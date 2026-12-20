@@ -84,6 +84,16 @@ def test_a_check_s_refusal_of_opus_s_delivered_mesh_goes_back_to_opus(tmp_path):
     assert G.route_after_executor({**st, "retry_count": bcfg.MAX_BUILDER_RETRIES + 1}) == G.END
 
 
+def test_a_refusal_an_earlier_turn_read_is_never_read_again(tmp_path):
+    # the record is never cleared: the turn after it reads it once (and a replay of that same turn again), while a
+    # later build - the re-mesh after a scoped repair - is not told a refusal of a mesh it never made
+    st = _cfd(openfoam_workspace=_delivered_cfd(tmp_path), executor_failed_gate="true_size", retry_count=1)
+    out = asyncio.run(G.node_engineer_refused(st))
+    assert OR.handback_words({**st, **out})                                   # attempt 2's turn reads it
+    assert OR.handback_words({**st, **out, "retry_count": 1})                 # ... and its replay, stepped back
+    assert OR.handback_words({**st, **out, "retry_count": 2}) == ""           # attempt 3 never does
+
+
 def test_a_refusal_of_an_opus_fea_mesh_goes_back_to_opus_too(tmp_path):
     st = _fea(openfoam_workspace=_delivered_fea(tmp_path), executor_failed_gate="true_size")
     assert G.route_after_executor(st) == "node_engineer_refused"

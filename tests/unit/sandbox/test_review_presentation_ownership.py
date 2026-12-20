@@ -40,7 +40,7 @@ def test_a_generated_manifest_contains_no_presentation_metadata(tmp_path):
 # 3-4. the builder cannot author the manifest or presentation
 
 def test_the_builder_cannot_write_the_manifest():
-    from meshpipeline.agents.builder.tools import _PROTECTED_PATHS
+    from meshpipeline.agents.builder.tools.workspace import _PROTECTED_PATHS
     assert "mesh_manifest.json" in _PROTECTED_PATHS
 
 
@@ -100,10 +100,7 @@ def test_every_categorical_colour_clears_the_contrast_floor():
             f"{rp.to_hex(rgb)} is {ratio:.2f}:1 against the review background")
 
 
-def test_reserved_colours_are_never_assigned_as_categories():
-    reserved = set(rp.RESERVED_COLORS)
-    got = set(rp.assign([f"patch_{i}" for i in range(40)], {}).values())
-    assert not (got & reserved), f"a reserved colour was handed out: {got & reserved}"
+def test_the_context_colour_is_never_a_category():
     assert rp.REVIEW_CONTEXT_COLOR not in rp.REVIEW_CATEGORICAL_COLORS
 
 
@@ -160,7 +157,7 @@ def test_render_metadata_exposes_engineering_facts_only():
 
 
 def test_the_renderer_owns_the_drawing_constants():
-    for const in ("REVIEW_BACKGROUND", "REVIEW_EDGE_COLOR", "REVIEW_EDGE_VISIBLE",
+    for const in ("REVIEW_BACKGROUND", "REVIEW_EDGE_VISIBLE",
                   "REVIEW_LINE_WIDTH", "REVIEW_OPACITY", "REVIEW_LIGHTING"):
         assert hasattr(rp, const), f"{const} is not renderer-owned"
     assert rp.REVIEW_EDGE_VISIBLE is True, "edges must stay visible in review evidence"

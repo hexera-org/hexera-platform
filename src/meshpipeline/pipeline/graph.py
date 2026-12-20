@@ -336,7 +336,7 @@ def route_after_handback(
     logger.warning("route_after_handback: the scoped repair committed nothing (%s) -> the mesher's "
                    "own refusal stands - job_id=%s", record.get("outcome"), state.get("job_id"))
     if opus_run.owns(state):
-        if engineer_delivered(state) and opus_run.attempts_left(state):
+        if opus_run.builds(state) and opus_run.attempts_left(state):
             logger.warning("route_after_handback: nothing committed on Opus's run -> the refusal goes back to Opus "
                            "with what it measured - job_id=%s", state.get("job_id"))
             return "node_engineer_refused"
@@ -351,13 +351,6 @@ async def node_engine_select_owned(state: PipelineState) -> dict:
     hand-off."""
     out = await node_engine_select(state)
     return {**out, opus_run.RUN_OWNER: opus_run.owner_of({**state, **out})}
-
-
-def engineer_delivered(state: PipelineState) -> bool:
-    """The AI mesh engineer built and reviewed this mesh (its workspace mark, pipeline/opus_run.builds): its own review
-    is the only one, so no ladder retry, no other review and no rebuild follows (ai_mesh_engineer addendum 1, sections
-    2 and 6). WHO BUILT IT - whose run it is, is opus_run.owns."""
-    return opus_run.builds(state)
 
 
 def _opus_kept_mesh(state: PipelineState) -> bool:
@@ -404,7 +397,7 @@ def _opus_after_failure(
         logger.warning("route_after_executor: Opus's mesh failed at the faces a check flagged (MESH-2) -> "
                        "node_repair_handback, once; the re-mesh is Opus's - job_id=%s", job_id)
         return "node_repair_handback"
-    if engineer_delivered(state) and opus_run.attempts_left(state):
+    if opus_run.builds(state) and opus_run.attempts_left(state):
         logger.warning("route_after_executor: %s refused the mesh Opus delivered → back to Opus with what it "
                        "measured - job_id=%s", state.get("executor_failed_gate"), job_id)
         return "node_engineer_refused"
@@ -437,13 +430,13 @@ def route_after_executor(
     retry_count        = state.get("retry_count", 0)
     solvability_failed = state.get("solvability_failed", False)
 
-    if success and (engineer_delivered(state) or opus_run.owns(state)):
+    if success and (opus_run.builds(state) or opus_run.owns(state)):
         # ONE AI: the engineer's mesh goes to the review step only to have the engineer's own verdict recorded
         # (agents/reviewer/visual.node_reviewer says nothing and judges nothing on it), then the run ends. A mesh on
         # Opus's run that Opus did not build (a typed engine with no Opus route yet) is recorded as not reviewed there
         # - never as Opus's review, never by the older reviewer (lead decision 1)
         logger.info("route_after_executor: %s - job_id=%s",
-                    "the AI mesh engineer delivered → its own review stands" if engineer_delivered(state) else
+                    "the AI mesh engineer delivered → its own review stands" if opus_run.builds(state) else
                     "a mesh on Opus's run that Opus did not build → recorded as not reviewed", state.get("job_id"))
         return "node_reviewer"
     if opus_run.owns(state):
@@ -650,6 +643,19 @@ def delivery_headline(best) -> str:
     return concerns_headline(concerns)
 
 
+def opus_earlier_mesh_line(state: PipelineState, best) -> str:
+    """Why Opus's run ends on an earlier mesh (pipeline R3): Opus's last attempt did not deliver, so its earlier mesh
+    is delivered, and the check that did not pass on it - said as that, never as a rule's "another try would not have
+    changed that" (Opus did try again)."""
+    from meshpipeline.pipeline import engine_fallback as _lad
+    best = best if isinstance(best, dict) else {}
+    line = (f"Opus's last attempt (attempt {state.get('retry_count')}) did not deliver a mesh, so the run delivers "
+            f"Opus's earlier mesh from attempt {best.get('attempt')}")
+    if best.get("refused"):
+        line += f"; {_lad.check_words(str(best.get('refused')))} did not pass on that mesh"
+    return line
+
+
 async def node_deliver_sound(state: PipelineState) -> dict:
     """LAD-cfd-3: THE RUN DELIVERS ITS BEST SOUND MESH (resolution_policy.deliverable_sound). The
     last attempt failed and none is left - or it is sound but resolves the narrowest gap less well -
@@ -679,11 +685,16 @@ async def node_deliver_sound(state: PipelineState) -> dict:
         "refused": str(best.get("refused") or ""),
         "refused_rule": _lad.LAD_RETRY_BEARS if best.get("refused") else "",
         "short_of": [str(c.get("kind")) for c in best.get("requirement_caveats") or []]}
+    _opus = opus_run.owns(state) and not _last_sound
+    if _opus:
+        # pipeline R3: ON OPUS'S RUN Opus did try again - never "another try with the same settings would not have
+        # changed that": its last attempt did not deliver, and this is its earlier mesh, with what the check found
+        ladder["delivered_from"]["why"] = opus_earlier_mesh_line(state, best)
     _same = _rp.attempt_choice(state) if _last_sound else None
     if _same is not None:
         # LAD-cfd-3 amended (rulebook 139): one engine's earlier mesh delivered over the last - why, in one plain line
         ladder["delivered_from"].update(why=_same["line"], choice_rule=_same["rule"])
-    _choice = _rp.engine_choice(state)
+    _choice = _rp.engine_choice(state) if not _opus else None
     if _choice is not None:
         # CFDREQ-28: the mesh of the other engine that was not chosen, and why, in one plain line
         _why = str(ladder["delivered_from"].get("why") or "")
@@ -707,6 +718,8 @@ async def node_deliver_sound(state: PipelineState) -> dict:
         logger.info("node_deliver_sound: the kept snapped mesh of attempt %s is removed before delivery - job_id=%s",
                     best.get("attempt"), state.get("job_id"))
     _said = delivery_headline(best)
+    if _opus:
+        _said = f"{opus_earlier_mesh_line(state, best)}." + (f" {_said}" if _said else "")
     if _said:
         try:
             from meshpipeline.application.execution_publisher import execution_publisher
@@ -746,11 +759,11 @@ def limits_end_the_review(state: PipelineState) -> bool:
 def route_after_reviewer(
     state: PipelineState,
 ) -> Literal["__end__", "node_classifier", "node_failure_handler", "node_review_retry"]:
-    if opus_run.owns(state) or (state.get("executor_success") is True and engineer_delivered(state)):
+    if opus_run.owns(state) or (state.get("executor_success") is True and opus_run.builds(state)):
         # the engineer's own review was the review: nothing is rebuilt or reviewed again, whatever else is set. Said
         # as that only when Opus built and looked at this mesh (reviewer_render R3): a mesh Opus did not build, or a
         # safety mesh it never looked at, is said as not reviewed
-        reviewed_by_opus = (state.get("executor_success") is True and engineer_delivered(state)
+        reviewed_by_opus = (state.get("executor_success") is True and opus_run.builds(state)
                             and not state.get("review_not_done"))
         logger.info("route_after_reviewer: %s → END - job_id=%s",
                     "the AI mesh engineer's own review stands" if reviewed_by_opus else

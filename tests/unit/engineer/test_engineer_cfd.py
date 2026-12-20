@@ -160,7 +160,7 @@ def test_the_cfd_final_check_gates_only_a_fatal_checkmesh_fault():
 
 
 def test_the_delivered_case_is_laid_in_the_run_as_the_hex_cores_and_read_as_the_engineers(tmp_path):
-    from meshpipeline.pipeline.graph import engineer_delivered
+    from meshpipeline.pipeline.opus_run import builds as engineer_delivered
 
     out = tmp_path / "run" / "builds" / "b2"
     case = out / "case"

@@ -208,12 +208,26 @@ def refusal_of(state: Mapping) -> dict[str, Any]:
             "attempt": int(state.get("retry_count", 0) or 0)}
 
 
+def is_current(rec: Mapping, state: Mapping | None) -> bool:
+    """The refusal is the one this turn answers: written for the attempt just judged (node_engineer_refused) or
+    refused before this build (geometry_admission), so its attempt is the run's attempt count as this turn starts - a
+    replay of the same turn (graph.node_infra_retry / node_guard_replay step the count back) reads it again."""
+    try:
+        return int(rec.get("attempt", -1)) == int((state or {}).get("retry_count", 0) or 0)
+    except (TypeError, ValueError):
+        return False
+
+
 def handback_words(state: Mapping | None) -> str:
     """What Opus's next turn reads when a check after its delivery refused its mesh ("" when none did): the check, what
     it measured, and that Opus decides - fix it and deliver again, or deliver its best mesh and tell the user plainly
     what the check found, or ask the user when only they can settle it (the part's size or unit)."""
     rec = (state or {}).get(REFUSAL_KEY)
     if not isinstance(rec, Mapping) or not rec.get("gate"):
+        return ""
+    if not is_current(rec, state):
+        # A REFUSAL AN EARLIER TURN ALREADY READ (the record is never cleared: the builder may not write it): the turn
+        # after a scoped repair's re-mesh builds the repaired part, not an answer to that refusal
         return ""
     measured = json.dumps(rec.get("facts") or {}, default=str, sort_keys=True)
     if rec.get("before_build"):
@@ -229,5 +243,5 @@ def handback_words(state: Mapping | None) -> str:
 
 
 __all__ = ["HANDOFF_FILE", "HANDOFF_KEY", "OWNER_KEPT", "OWNER_OPUS", "REFUSAL_KEY", "RUN_OWNER", "SOLID_INSTEAD_KEY",
-           "attempts_left", "builds", "drives", "handback_words", "handoff_of", "handoff_patch", "kind_owns", "layers_planned", "note_handoff",
+           "attempts_left", "builds", "drives", "handback_words", "handoff_of", "is_current", "handoff_patch", "kind_owns", "layers_planned", "note_handoff",
            "owner_of", "owns", "refusal_of"]

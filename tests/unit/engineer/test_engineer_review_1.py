@@ -30,7 +30,7 @@ def _engineer_ws(tmp_path):
 # ------------------------------------------------------------------------------- 1. no second reviewer
 def test_an_engineer_mesh_never_meets_the_old_reviewer(tmp_path, monkeypatch):
     from meshpipeline.agents.reviewer import visual
-    from meshpipeline.pipeline import graph
+    from meshpipeline.pipeline import graph, opus_run
     state = {"executor_success": True, "openfoam_workspace": _engineer_ws(tmp_path), "retry_count": 0,
              "job_id": "j1", "requirement_caveats": [{"what": "a near miss"}]}
     # no ladder retry, no other engine, no better-earlier swap: straight to the step that records its verdict
@@ -47,7 +47,7 @@ def test_an_engineer_mesh_never_meets_the_old_reviewer(tmp_path, monkeypatch):
     after = {**state, **got, "reviewer_verdict": "FAIL", "user_dispute": {"mode": "rebuild"}}
     assert graph.route_after_reviewer(after) == "__end__"
     # a mesh the engineer did not make is untouched by this
-    assert not graph.engineer_delivered({**state, "openfoam_workspace": str(tmp_path / "other")})
+    assert not opus_run.builds({**state, "openfoam_workspace": str(tmp_path / "other")})
 
 
 # ----------------------------------------------------------------- 2. the delivered mesh's settings stay set

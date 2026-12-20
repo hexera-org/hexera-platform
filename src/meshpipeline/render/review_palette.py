@@ -25,12 +25,6 @@ REVIEW_BACKGROUND: tuple[int, int, int] = (255, 255, 255)
 # floor for a graphical object, and a patch boundary is something a reviewer has to find.
 MIN_CONTRAST_RATIO = 3.0
 
-# RESERVED - one meaning each, wherever they appear. Never handed out as a category.
-REVIEW_DEFECT_COLOR: tuple[int, int, int] = (255, 0, 0)        # a marked defect / failed check
-REVIEW_SELECTION_COLOR: tuple[int, int, int] = (255, 0, 230)   # the patch under inspection
-RESERVED_COLORS: tuple[tuple[int, int, int], ...] = (
-    REVIEW_DEFECT_COLOR, REVIEW_SELECTION_COLOR)
-
 # CONTEXT - a far-field or enclosing domain frames the body; it must not compete with it.
 # Subdued, but still clearly above the background.
 REVIEW_CONTEXT_COLOR: tuple[int, int, int] = (110, 120, 132)
@@ -56,7 +50,6 @@ REVIEW_CATEGORICAL_COLORS: tuple[tuple[int, int, int], ...] = (
 )
 
 # Renderer-owned drawing constants. Nothing outside this module chooses them.
-REVIEW_EDGE_COLOR = "black"
 REVIEW_EDGE_VISIBLE = True
 # VER-look1: ONE PIXEL, AND LIT. A one-group body (a model route's solid skin, a single "free" surface) is drawn in one
 # saturated colour: with half-pixel black edges and no light it came back as a flat dark-blue shape - the element
@@ -166,8 +159,7 @@ def derive_patch_views(patch_bounds: Mapping[str, Sequence[float]],
 __all__ = [
     "REVIEW_BACKGROUND", "MIN_CONTRAST_RATIO",
     "REVIEW_CATEGORICAL_COLORS", "REVIEW_CONTEXT_COLOR",
-    "REVIEW_DEFECT_COLOR", "REVIEW_SELECTION_COLOR", "RESERVED_COLORS",
-    "CONTEXT_ROLES", "REVIEW_EDGE_COLOR", "REVIEW_EDGE_VISIBLE", "REVIEW_LINE_WIDTH",
+    "CONTEXT_ROLES", "REVIEW_EDGE_VISIBLE", "REVIEW_LINE_WIDTH",
     "REVIEW_OPACITY", "REVIEW_LIGHTING", "REVIEW_DEFAULT_PRESET", "REVIEW_AMBIENT", "REVIEW_DIFFUSE", "REVIEW_LIGHT_FROM",
     "REVIEW_EDGE_DARK", "REVIEW_EDGE_LIGHT", "RULE_LOOK", "edge_rgb_for",
     "contrast_ratio", "to_hex", "assign", "derive_patch_views",

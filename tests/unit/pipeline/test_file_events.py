@@ -71,7 +71,7 @@ def test_the_publisher_can_emit_it_and_nothing_wider():
 
 
 def test_a_successful_write_reports_whether_it_created_or_updated(tmp_path):
-    from meshpipeline.agents.builder.tools import _tool_write_file
+    from meshpipeline.agents.builder.tools.workspace import write_file as _tool_write_file
     first = _tool_write_file(tmp_path, "system/meshDict", "surfaceFile x;")
     assert first == {"written": "system/meshDict", "bytes": 14, "operation": "created"}
     again = _tool_write_file(tmp_path, "system/meshDict", "surfaceFile yy;")
@@ -79,14 +79,14 @@ def test_a_successful_write_reports_whether_it_created_or_updated(tmp_path):
 
 
 def test_the_byte_count_is_the_bytes_actually_written(tmp_path):
-    from meshpipeline.agents.builder.tools import _tool_write_file
+    from meshpipeline.agents.builder.tools.workspace import write_file as _tool_write_file
     body = "naïve—unicode\n"
     r = _tool_write_file(tmp_path, "notes.txt", body)
     assert r["bytes"] == len(body.encode()) == (tmp_path / "notes.txt").stat().st_size
 
 
 def test_a_blocked_write_carries_no_success_metadata(tmp_path):
-    from meshpipeline.agents.builder.tools import _tool_write_file
+    from meshpipeline.agents.builder.tools.workspace import write_file as _tool_write_file
     escaped = _tool_write_file(tmp_path, "../outside.txt", "x")
     assert "error" in escaped
     assert "written" not in escaped and "bytes" not in escaped, \

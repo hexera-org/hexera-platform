@@ -466,6 +466,21 @@ def _ensure_surface(workspace: Path, geometry, source_path: str, engine: str, jo
                      "at geometry_report - job_id=%s", job_id)
 
 
+def takes_model_loop(state, engine: str) -> bool:
+    """Whether a builder model may author this attempt: never on a run Opus owns (pipeline/opus_run.owns: its engine
+    driver or the engine's rules plan builds it), nor where the engine's deterministic driver takes the attempt. An
+    engine that cannot be resolved answers True - the prompt is written, as before."""
+    from meshpipeline.pipeline import opus_run
+    if opus_run.owns(state):
+        return False
+    try:
+        from meshpipeline.agents.builder.invoke import _driver_for
+        from meshpipeline.engines.registry import get_spec
+        return _driver_for(get_spec(engine), state) is None
+    except Exception:  # noqa: BLE001 - a question about the prompt never stops an attempt
+        return True
+
+
 def prepare(state, *, job_id: str, mode: str) -> BuilderAttempt:
     from meshpipeline.agents.builder.tools import _active_tools
     from meshpipeline.engines.registry import default_engine
@@ -483,6 +498,10 @@ def prepare(state, *, job_id: str, mode: str) -> BuilderAttempt:
     retry_count = state.get("retry_count", 0) + 1
     workspace = _setup_workspace(job_id=job_id, attempt_num=retry_count, engine=engine,
                                  generation=generation)
+    # THE OLD BUILDER MODEL'S PROMPT is written only for an attempt a builder model may read it on (reviewer_render R3):
+    # an engine driver (Opus's FEA solid and 3D CFD, the shell driver, snapgrid) and Opus's rules-plan run read no
+    # prompt, so the user's notes and a dispute's words are never put into one there
+    model_loop = takes_model_loop(state, engine)
 
     if mode in ("initial", "rebuild"):
         if source_path and Path(source_path).exists():
@@ -495,8 +514,8 @@ def prepare(state, *, job_id: str, mode: str) -> BuilderAttempt:
             from meshpipeline.agents.builder.workspace import write_closed_holes
             write_closed_holes(workspace, state.get("closed_holes") or None)
             _stage_declared(workspace, geometry, state, engine)
-        messages = _opening(workspace, state, engine=engine, source_path=source_path)
-        if mode == "rebuild":
+        messages = _opening(workspace, state, engine=engine, source_path=source_path) if model_loop else []
+        if mode == "rebuild" and model_loop:
             _append_to_opening(messages, _rebuild_note(state))
             logger.info("Builder rebuild mode: injected topology reset context - job_id=%s", job_id)
         request_txt, review_brief_txt = _context_files(workspace, state, source_path)
@@ -518,14 +537,15 @@ def prepare(state, *, job_id: str, mode: str) -> BuilderAttempt:
         _stage_mesh_hints(workspace, geometry, state)
         if source_path and Path(source_path).exists():
             _stage_declared(workspace, geometry, state, engine)
-        messages = _opening(workspace, state, engine=engine, source_path=source_path)
-        _append_to_opening(messages, _retry_note(state, retry_count))
+        messages = _opening(workspace, state, engine=engine, source_path=source_path) if model_loop else []
+        if model_loop:
+            _append_to_opening(messages, _retry_note(state, retry_count))
         max_rounds = bcfg.BUILDER_RETRY_MAX_ROUNDS
 
     return BuilderAttempt(
         mode=mode, engine=engine, generation=generation, retry_count=retry_count,
         workspace=workspace, geometry=geometry, source_path=source_path,
-        messages=messages, tools=_active_tools(engine),
+        messages=messages, tools=_active_tools(engine) if model_loop else [],
         request_txt=request_txt, review_brief_txt=review_brief_txt, max_rounds=max_rounds,
         system_snapshot=messages[0]["content"] if messages else "")
 

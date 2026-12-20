@@ -160,6 +160,14 @@ def _engine_label(engine: str) -> str:
     return _label(engine)
 
 
+def typed_no_route_line(engine: str, reason: str, *, typed: bool = True) -> str:
+    """The refusal said on Opus's run when the run's engine (the one the user asked for, `typed`) has no Opus route
+    (pipeline R4): the mesher's own reason, that nothing was built, and why no other mesher follows."""
+    who = f"You asked for the {engine} mesher, and" if typed else f"This run was started on the {engine} mesher, and"
+    return (f"{reason} Nothing was built. {who} Opus has no route that builds with {engine} yet, so Opus did not "
+            "build or review a mesh on this run and no other mesher was tried.")
+
+
 async def _refuse(state, job_id: str, engine: str, rejections: list, *, analysis) -> dict:
     import dataclasses
 
@@ -194,17 +202,23 @@ async def _refuse(state, job_id: str, engine: str, rejections: list, *, analysis
         able = able_engines(state, exclude=(engine,))
         # (S2: never on Opus's run - no ladder moves it, so a silent refusal there would be a dead end)
         moves_on = bool(able) and str(state.get("engine_source") or "") in _SWITCHABLE_SOURCES and not owned
-        if not moves_on:
+        if not moves_on and not owned:
             # the engine's own limit, that nothing was built, and the out - never "rejected" as if
             # the file were at fault, and never a crash (ENG-6: the user's own engine is never switched unasked)
             await _publish(job_id, "ERROR", f"{reason} Nothing was built. "
                                             f"{cap.who_can(flow, form, able=able, takers=takers_by_form(state))}")
         # (an engine we chose ourselves hands over: the ladder's switch note says which engine takes it, and why)
-    else:
+    elif not owned:
         # (the engine's own limit on this surface, said as that - never "input rejected" as if no engine could take
         # it: the run's end says what comes next)
         await _publish(job_id, "ERROR", f"{_engine_label(engine)} could not take "
                                         f"this surface, so nothing was built on it: {reason}")
+    if owned:
+        # pipeline R4: OPUS'S RUN ON A TYPED ENGINE OPUS HAS NO ROUTE FOR (gmsh CFD): no rule's offer of other engines
+        # (no ladder moves Opus's run) - which mesher refused, that it was the one asked for, and that Opus neither
+        # built nor reviewed anything on it
+        await _publish(job_id, "ERROR", typed_no_route_line(
+            engine, reason, typed=str(state.get("engine_source") or "") in ("user_direct", "dispute")))
     try:
         from meshpipeline.capture.logger import TrainingLogger
         TrainingLogger(job_id).log(

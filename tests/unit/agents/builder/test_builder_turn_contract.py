@@ -46,6 +46,12 @@ def _state(tmp_path, **over):
     return st
 
 
+def _kept(tmp_path, **over):
+    # a KEPT route the builder model still authors on (the 2D flow route; engines/cfd_engineer.applies is 3D only): the
+    # old builder's prompt is written only where a model may read it (reviewer_render R3)
+    return _state(tmp_path, **{"dimensionality": "2D", **over})
+
+
 class _Probe:
 
     def __init__(self):
@@ -124,14 +130,23 @@ def test_the_engine_matrix_covers_every_registered_engine():
 
 # prompts and tools
 
+#: the engines a builder model authors on the kept 2D route (the others' deterministic driver takes every attempt)
+MODEL_ENGINES = [e for e in ENGINES if attempt_mod.takes_model_loop({"engine": e, "dimensionality": "2D",
+                                                                     "purpose": "external_cfd"}, e)]
+
+
 @pytest.mark.parametrize("engine", ENGINES)
 def test_3_the_opening_is_the_shared_prompt_plus_this_engines_guidance(engine, tmp_path):
-    prepared = attempt_mod.prepare(_state(tmp_path, engine=engine), job_id="j", mode="initial")
+    prepared = attempt_mod.prepare(_kept(tmp_path, engine=engine), job_id="j", mode="initial")
     system = prepared.system_snapshot
-    assert system, f"{engine}: no system prompt was composed"
     assert prepared.engine == engine
-    other = [e for e in ENGINES if e != engine]
-    prepared_others = {e: attempt_mod.prepare(_state(tmp_path / e, engine=e), job_id="j",
+    if engine not in MODEL_ENGINES:
+        # its driver builds every attempt: no model reads a prompt, so none is written
+        assert not system and not prepared.messages, f"{engine}: a prompt was written that no model reads"
+        return
+    assert system, f"{engine}: no system prompt was composed"
+    other = [e for e in MODEL_ENGINES if e != engine]
+    prepared_others = {e: attempt_mod.prepare(_kept(tmp_path / e, engine=e), job_id="j",
                                               mode="initial").system_snapshot for e in other}
     assert all(system != s for s in prepared_others.values()), (
         f"{engine}'s opening is identical to another engine's - guidance is not engine-specific")
@@ -139,10 +154,10 @@ def test_3_the_opening_is_the_shared_prompt_plus_this_engines_guidance(engine, t
 
 @pytest.mark.parametrize("engine", ENGINES)
 def test_4_an_attempt_carries_only_the_tools_its_engine_declares(engine, tmp_path):
-    prepared = attempt_mod.prepare(_state(tmp_path, engine=engine), job_id="j", mode="initial")
+    prepared = attempt_mod.prepare(_kept(tmp_path, engine=engine), job_id="j", mode="initial")
     declared = set(get_spec(engine).tool_names)
     offered = [t["function"]["name"] for t in prepared.tools]
-    if not declared:
+    if not declared or engine not in MODEL_ENGINES:
         # an engine no builder model drives (bodyfit: every attempt is the AI mesh engineer's) is offered nothing
         assert not offered, f"{engine} declares no builder tool but was offered {offered}"
         return
@@ -320,10 +335,25 @@ def test_7_a_timeout_is_not_authored_but_still_reports_the_workspace(tmp_path, m
 
 # context and engine
 
+@pytest.mark.parametrize("mode", ["initial", "rebuild", "retry"])
+def test_no_builder_prompt_is_written_on_a_run_opus_owns(mode, tmp_path):
+    # reviewer_render R3: Opus's run (every 3D flow run, the FEA solid) is built by its engine's driver or, on a typed
+    # engine with no Opus route, by the rules plan - no builder model reads a prompt, so the user's notes, a review's
+    # or a dispute's words are never written into one; the context files the executor reads are still written
+    from meshpipeline.pipeline import opus_run
+    for engine in ENGINES:
+        st = _state(tmp_path / engine, engine=engine, builder_mode=mode, retry_count=1 if mode == "retry" else 0,
+                    reviewer_feedback="SECRET-FEEDBACK-TOKEN", user_notes=["SECRET-NOTE-TOKEN"])
+        assert opus_run.owns(st)
+        prepared = attempt_mod.prepare(st, job_id="j", mode=mode)
+        assert prepared.messages == [] and prepared.tools == [] and prepared.system_snapshot == "", engine
+        assert prepared.request_txt and prepared.review_brief_txt, engine
+
+
 def test_11_reviewer_feedback_reaches_the_next_turn_fenced_as_untrusted(tmp_path):
     prepared = attempt_mod.prepare(
-        _state(tmp_path, builder_mode="rebuild",
-               reviewer_feedback="the boundary layer is too coarse"), job_id="j", mode="rebuild")
+        _kept(tmp_path, builder_mode="rebuild",
+              reviewer_feedback="the boundary layer is too coarse"), job_id="j", mode="rebuild")
     opening = prepared.messages[1]["content"]
     assert "the boundary layer is too coarse" in opening
     assert "UNTRUSTED ADVISORY" in opening
@@ -332,8 +362,8 @@ def test_11_reviewer_feedback_reaches_the_next_turn_fenced_as_untrusted(tmp_path
 
 def test_12_the_failure_summary_reaches_a_retry_fenced_as_untrusted(tmp_path):
     prepared = attempt_mod.prepare(
-        _state(tmp_path, builder_mode="retry", retry_count=1,
-               classifier_result={"summary": "the mesh had 12 negative cells"}),
+        _kept(tmp_path, builder_mode="retry", retry_count=1,
+              classifier_result={"summary": "the mesh had 12 negative cells"}),
         job_id="j", mode="retry")
     opening = prepared.messages[1]["content"]
     assert "12 negative cells" in opening and "UNTRUSTED ADVISORY" in opening
@@ -341,8 +371,9 @@ def test_12_the_failure_summary_reaches_a_retry_fenced_as_untrusted(tmp_path):
 
 def test_advisory_context_never_lands_on_the_system_prompt(tmp_path):
     prepared = attempt_mod.prepare(
-        _state(tmp_path, builder_mode="rebuild", reviewer_feedback="SECRET-FEEDBACK-TOKEN"),
+        _kept(tmp_path, builder_mode="rebuild", reviewer_feedback="SECRET-FEEDBACK-TOKEN"),
         job_id="j", mode="rebuild")
+    assert prepared.system_snapshot and "SECRET-FEEDBACK-TOKEN" in prepared.messages[1]["content"]
     assert "SECRET-FEEDBACK-TOKEN" not in prepared.system_snapshot
     assert "UNTRUSTED ADVISORY" not in prepared.system_snapshot
 
@@ -386,11 +417,11 @@ def test_15_the_capture_transcript_drops_images_and_keeps_reasoning():
 
 def test_15b_no_system_prompt_or_secret_reaches_the_returned_patch(tmp_path, monkeypatch):
     probe = _Probe()
-    prepared = attempt_mod.prepare(_state(tmp_path), job_id="job-6f", mode="initial")
+    prepared = attempt_mod.prepare(_kept(tmp_path), job_id="job-6f", mode="initial")
     snapshot = prepared.system_snapshot
     assert snapshot and len(snapshot) > 200, "no system prompt was composed to compare against"
 
-    out = _run(_state(tmp_path), probe, monkeypatch=monkeypatch)
+    out = _run(_kept(tmp_path), probe, monkeypatch=monkeypatch)
     blob = str(out)
     assert snapshot not in blob, "the composed system prompt reached the graph patch"
     # any substantial run of it, not just the whole thing

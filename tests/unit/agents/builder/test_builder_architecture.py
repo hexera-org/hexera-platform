@@ -43,7 +43,7 @@ def test_builder_dispatch_tool_surface_is_exactly_the_bounded_set():
 def test_builder_retains_run_mesh_it_is_not_a_spec_only_stub():
     assert "run_mesh" in EXPECTED_DISPATCH_TOOLS
     assert "run_mesh" in _dispatch_tool_names()
-    assert hasattr(tools, "_tool_run_mesh")
+    assert hasattr(tools.meshing, "run_mesh")
 
 
 def test_unknown_tool_name_is_contained_not_executed(tmp_path):

@@ -247,6 +247,16 @@ async def node_builder(state: PipelineState) -> dict:
         # An API failure routes to the failure sink; execution truth is the executor's to write.
         return _patch(retry_count=attempt.retry_count, api_failure=outcome.api_failure)
 
+    if outcome.asked_user:
+        # OPUS ASKED THE USER A QUESTION before it built (invoke.STOP_ASKED_USER): its question is already said, so no
+        # closing note follows it; the stop reaches the graph, which ends the run waiting on the answer - never the
+        # executor, whose "nothing built" would read as a mesher failure
+        logger.info("Builder stop: the engineer asked the user a question - the run waits on the answer - "
+                    "job_id=%s", job_id)
+        attempt_capture.record_attempt(job_id, attempt=attempt, outcome=outcome)
+        return _patch(retry_count=attempt.retry_count, noop_count=state.get("builder_noop_count", 0),
+                      stop=outcome.driver_stop)
+
     # A STOP: the retry a review rejection caused wrote exactly the case that review rejected, so
     # the driver built nothing. No attempt is spent - the attempt counter and the workspace stay on
     # the reviewed mesh, so the run ends on the verdict, findings and mesh that review actually

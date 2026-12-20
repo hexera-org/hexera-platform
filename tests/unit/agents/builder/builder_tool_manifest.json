@@ -1,46 +1,4 @@
 {
- "actions": {
-  "configure_mesh": {
-   "async": false,
-   "qualname": "Setting the meshing strategy"
-  },
-  "geometry_report": {
-   "async": false,
-   "qualname": "Inspecting the geometry"
-  },
-  "list_directory": {
-   "async": false,
-   "qualname": "Checking the workspace"
-  },
-  "measure_scales": {
-   "async": false,
-   "qualname": "Measuring the body's length scales"
-  },
-  "read_file": {
-   "async": false,
-   "qualname": "Reading the brief"
-  },
-  "run_mesh": {
-   "async": false,
-   "qualname": "Generating the mesh"
-  },
-  "run_python": {
-   "async": false,
-   "qualname": "Computing sizes"
-  },
-  "submit_mesh": {
-   "async": false,
-   "qualname": "Submitting the mesh"
-  },
-  "web_search": {
-   "async": false,
-   "qualname": "Looking up guidance"
-  },
-  "write_file": {
-   "async": false,
-   "qualname": "Writing the mesh spec"
-  }
- },
  "engine_scope": {
   "bodyfit": [],
   "cfmesh": [

@@ -100,7 +100,6 @@ async def _run_tool_loop(
                 raise
             except Exception:  # noqa: BLE001
                 pass
-        executor.announce([c.name for c in result.tool_calls])
         if result.finish_reason == "length":
             policy.note_truncated()
             # A truncated round still consumed wall-clock. It counts as a round either

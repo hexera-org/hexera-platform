@@ -317,7 +317,7 @@ def test_run_mesh_gate_is_inert_for_wrap_then_fill_engines(tmp_path, monkeypatch
         return True
     monkeypatch.setattr("meshpipeline.cad.surface_checks.self_intersection_report", _tripwire)
     (tmp_path / "input.stl").write_text("")
-    assert tools.input_contract_rejection(ec.get_spec("snappy"), tmp_path) == ""
+    assert tools.meshing.input_contract_rejection(ec.get_spec("snappy"), tmp_path) == ""
     assert called["v"] is False
 
 

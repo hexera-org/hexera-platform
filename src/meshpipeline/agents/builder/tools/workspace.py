@@ -74,11 +74,6 @@ SCHEMAS: list[dict] = [
     },
 ]
 
-ACTIONS: dict[str, str] = {
-    "write_file":      "Writing the mesh spec",
-    "read_file":       "Reading the brief",
-    "list_directory":  "Checking the workspace",
-}
 
 _PROTECTED_PATHS = frozenset({
     "input.stl",

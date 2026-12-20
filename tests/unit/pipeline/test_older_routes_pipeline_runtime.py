@@ -247,10 +247,21 @@ def test_an_admission_refusal_on_a_typed_engine_opus_has_no_route_for_is_said_ne
         said.append(text)
     monkeypatch.setattr(GA, "_publish", _pub)
     rejection = SimpleNamespace(message="The tube mesh takes a CAD solid.", phase="declared", code=GA.FORM_REFUSED)
-    st = _cfd(purpose="internal_cfd", flow_topology="internal", engine="gmsh", engine_source="system", retry_count=0)
+    st = _cfd(purpose="internal_cfd", flow_topology="internal", engine="gmsh", engine_source="user_direct",
+              retry_count=0)
+    assert OR.owns(st) and not OR.drives(st)
     out = asyncio.run(GA._refuse(st, "j", "gmsh", [rejection], analysis=None))
-    assert said and "Nothing was built" in said[0]
+    assert said == [GA.typed_no_route_line("gmsh", rejection.message)]
+    # pipeline R4: the mesher asked for, that Opus neither built nor reviewed, and no rule's offer of other engines
+    assert "Nothing was built" in said[0] and "You asked for the gmsh mesher" in said[0]
+    assert "did not build or review" in said[0] and "no other mesher was tried" in said[0]
     assert out["retry_count"] == bcfg.MAX_BUILDER_RETRIES + 1      # no ladder will move it: told, not waited on
+    # the same refusal on a measured surface: one line, the same words, never "could not take this surface"
+    said.clear()
+    measured = SimpleNamespace(message="The surface crosses itself at 3 places.", phase="measured",
+                               code="self_intersection")
+    asyncio.run(GA._refuse(st, "j", "gmsh", [measured], analysis=None))
+    assert said == [GA.typed_no_route_line("gmsh", measured.message)]
 
 
 def test_a_mesher_refusal_nothing_repaired_goes_back_to_opus_while_attempts_are_left(tmp_path):
@@ -273,3 +284,27 @@ def test_opus_s_earlier_mesh_a_check_refused_is_delivered_rather_than_nothing(tm
     st = _cfd(retry_count=bcfg.MAX_BUILDER_RETRIES + 1,
               sound_attempts=[{**kept[0], "workspace": str(other)}])
     assert G.route_after_executor(st) == G.END
+
+
+def test_opus_s_earlier_mesh_is_said_as_opus_s_never_as_a_try_that_would_not_have_changed_it(tmp_path, monkeypatch):
+    # pipeline R3: Opus did try again - the record and the line say its last attempt did not deliver, and which check
+    # did not pass on the earlier mesh delivered
+    import meshpipeline.application.execution_publisher as EP
+    said = []
+
+    class _Pub:
+        async def anote(self, text, **_k):
+            said.append(text)
+    monkeypatch.setattr(EP, "execution_publisher", lambda *_a, **_k: _Pub())
+    ws = _engineer_cfd_ws(tmp_path / "a1")
+    (tmp_path / "a1" / "mesh_manifest.json").write_text(json.dumps({"quality": {"cells": 1000}}))
+    kept = [{"attempt": 1, "workspace": ws, "refused": "port_areas", "requirement_caveats": [], "engine": "bodyfit"}]
+    st = _cfd(retry_count=bcfg.MAX_BUILDER_RETRIES + 1, sound_attempts=kept, run_owner="opus")
+    assert OR.owns(st)
+    out = asyncio.run(G.node_deliver_sound(st))
+    why = out["engine_ladder"]["delivered_from"]["why"]
+    assert why == G.opus_earlier_mesh_line(st, kept[0])
+    assert "Opus's last attempt" in why and "earlier mesh from attempt 1" in why and "did not pass" in why
+    assert "same settings" not in why
+    assert said and said[0].startswith(G.opus_earlier_mesh_line(st, kept[0]))
+    assert out["openfoam_workspace"] == ws and out["executor_success"] is True

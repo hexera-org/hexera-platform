@@ -136,10 +136,8 @@ def not_built_by_opus_words(engine: str) -> str:
 async def node_reviewer(state: PipelineState) -> dict:
     job_id    = state.get("job_id", "unknown")
     workspace = Path(state.get("openfoam_workspace", ""))
-    from meshpipeline.engines.cfd_engineer import is_engineer_cfd
-    from meshpipeline.engines.fea_engineer import is_engineer_workspace
-    if state.get("executor_success") is True and str(workspace) not in ("", ".") \
-            and (is_engineer_workspace(workspace) or is_engineer_cfd(workspace)):
+    from meshpipeline.pipeline import opus_run
+    if state.get("executor_success") is True and opus_run.builds(state):
         logger.info("Reviewer: the AI mesh engineer reviewed this mesh itself - no second review - job_id=%s", job_id)
         from meshpipeline.engines.fea_engineer import unreviewed_said
         unreviewed = unreviewed_said(workspace)
@@ -150,7 +148,6 @@ async def node_reviewer(state: PipelineState) -> dict:
                                     reviewer_feedback=unreviewed, review_not_done=unreviewed,
                                     reviewer_axis_findings=[], reviewer_tool_calls=[0])
         return _reviewer_return(**_ENGINEER_REVIEWED, reviewer_axis_findings=[], reviewer_tool_calls=[0])
-    from meshpipeline.pipeline import opus_run
     if state.get("executor_success") is True and opus_run.owns(state):
         # OPUS'S RUN, A MESH OPUS DID NOT BUILD (reviewer_render R3, lead decision 1): the older reviewer never judges
         # a run Opus owns, and nothing records this as Opus's review - the user is told which mesher built it and that

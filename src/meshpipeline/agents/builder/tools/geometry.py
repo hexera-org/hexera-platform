@@ -59,10 +59,6 @@ SCHEMAS: list[dict] = [
     },
 ]
 
-ACTIONS: dict[str, str] = {
-    "geometry_report": "Inspecting the geometry",
-    "measure_scales":  "Measuring the body's length scales",
-}
 
 def geometry_report(ctx: BuilderToolContext, args: dict | None = None) -> dict:
     # Input is an STL surface (CAD is tessellated to input.stl upstream); the ENGINE's own

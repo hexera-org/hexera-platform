@@ -9,8 +9,6 @@ from __future__ import annotations
 import asyncio
 import types
 
-import pytest
-
 import meshpipeline.agents.builder.invoke as invoke
 from meshpipeline.engines import cfd_engineer as CE
 from meshpipeline.pipeline import engine_fallback as lad
@@ -68,9 +66,6 @@ def test_a_real_failure_of_the_engineer_ends_on_its_own_words_and_never_reaches_
     assert route_after_executor(st) == "__end__"
 
 
-@pytest.mark.xfail(strict=True, reason="agents/builder/agent.py reads only repeats_reviewed_case and patches "
-                                      "builder_stop=STOP_REVIEWED_CASE_REPEATS: it must carry outcome.driver_stop "
-                                      "(lead to wire; not this agent's file)")
 def test_node_builder_carries_the_question_stop_to_the_graph(monkeypatch, tmp_path):
     from tests.execution_publisher_double import install
 

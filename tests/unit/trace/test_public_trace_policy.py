@@ -249,7 +249,7 @@ def test_control_characters_never_reach_the_page(mode):
 
 
 def test_every_production_tool_has_an_approved_public_label():
-    from meshpipeline.agents.builder.tools import ACTIONS as B
+    from meshpipeline.agents.builder.tools import _ROUTES as B
     from meshpipeline.agents.reviewer.tools import REVIEWER_TOOLS
     roster = set(B) | {t["function"]["name"] for t in REVIEWER_TOOLS} | {
         "submit_requirements", "propose_engine_selection", "confirm_engine_selection",

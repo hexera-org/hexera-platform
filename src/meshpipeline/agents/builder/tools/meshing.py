@@ -59,11 +59,6 @@ SCHEMAS: list[dict] = [
     },
 ]
 
-ACTIONS: dict[str, str] = {
-    "configure_mesh":  "Setting the meshing strategy",
-    "run_mesh":        "Generating the mesh",
-    "submit_mesh":     "Submitting the mesh",
-}
 
 def submit_flag_responses_property(flags: tuple) -> dict:
     return {
