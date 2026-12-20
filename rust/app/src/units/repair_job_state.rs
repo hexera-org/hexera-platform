@@ -1,6 +1,7 @@
-//! Glue from the front door to `repair-job-state-rs`: the admin repair queue and its throughput
-//! (`api/v1/admin_repair.py` `read_queue`, `read_throughput`, with `RepairJobRepository`'s
-//! `operator_queue` and `service_throughput` as SQL). Cross-tenant: the admin key is the gate.
+//! Glue from the front door to `repair-job-state-rs`: the admin repair queue, its throughput, one
+//! job, and the operator's writes on it (`api/v1/admin_repair.py` `read_queue`, `read_throughput`,
+//! `read_job`, `assign_job`, `decide_job`, and `run_standalone`'s refusals, with
+//! `RepairJobRepository`'s SQL). Cross-tenant: the admin key is the gate.
 
 use std::collections::HashMap;
 
@@ -84,6 +85,9 @@ fn queue_query(req: &Request) -> Option<Queue> {
 }
 
 pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) -> Response {
+    if route.starts_with("POST ") {
+        return write(route, params, req).await;
+    }
     let job = if route == "GET /api/v1/admin/repair/jobs/{job_id}" {
         // `_parse`: uuid.UUID reads other spellings too; Python answers those (and refuses the rest)
         match super::projects::canonical_param(&params, "job_id") {
@@ -361,14 +365,11 @@ async fn read_job(id: uuid::Uuid) -> Result<(StatusCode, Value), String> {
     .fetch_all(pool)
     .await
     .map_err(col)?;
-    let decisions = sqlx::query(
-        "SELECT decision, from_status, actor, reason, notes, created_at FROM cad_repair_decisions \
-         WHERE cad_repair_decisions.repair_job_id = $1 ORDER BY cad_repair_decisions.created_at ASC",
-    )
-    .bind(id)
-    .fetch_all(pool)
-    .await
-    .map_err(col)?;
+    let decisions = sqlx::query(DECISIONS_SQL)
+        .bind(id)
+        .fetch_all(pool)
+        .await
+        .map_err(col)?;
     let mut attempt_rows = Vec::with_capacity(attempts.len());
     let mut latest_report = json!({});
     for a in &attempts {
@@ -395,16 +396,7 @@ async fn read_job(id: uuid::Uuid) -> Result<(StatusCode, Value), String> {
     }
     let decision_rows = decisions
         .iter()
-        .map(|d| {
-            Ok(json!({
-                "decision": d.try_get::<String, _>("decision").map_err(col)?,
-                "from_status": d.try_get::<String, _>("from_status").map_err(col)?,
-                "actor": d.try_get::<String, _>("actor").map_err(col)?,
-                "reason": d.try_get::<Option<String>, _>("reason").map_err(col)?,
-                "notes": d.try_get::<Option<String>, _>("notes").map_err(col)?,
-                "created_at": iso(d.try_get("created_at").map_err(col)?),
-            }))
-        })
+        .map(decision_row)
         .collect::<Result<Vec<_>, String>>()?;
     let status: String = job.try_get("status").map_err(col)?;
     let recommendation = triage_rs::port::recommend_dict(
@@ -430,5 +422,401 @@ async fn read_job(id: uuid::Uuid) -> Result<(StatusCode, Value), String> {
             "recommendation": recommendation,
             "available_decisions": available,
         }),
+    ))
+}
+
+/// `RepairJobRepository.decisions_for_job`.
+const DECISIONS_SQL: &str = "SELECT decision, from_status, actor, reason, notes, created_at FROM cad_repair_decisions \
+     WHERE cad_repair_decisions.repair_job_id = $1 ORDER BY cad_repair_decisions.created_at ASC";
+
+/// `admin_repair._decision_row`.
+fn decision_row(d: &sqlx::postgres::PgRow) -> Result<Value, String> {
+    let col = |e: sqlx::Error| e.to_string();
+    Ok(json!({
+        "decision": d.try_get::<String, _>("decision").map_err(col)?,
+        "from_status": d.try_get::<String, _>("from_status").map_err(col)?,
+        "actor": d.try_get::<String, _>("actor").map_err(col)?,
+        "reason": d.try_get::<Option<String>, _>("reason").map_err(col)?,
+        "notes": d.try_get::<Option<String>, _>("notes").map_err(col)?,
+        "created_at": iso(d.try_get("created_at").map_err(col)?),
+    }))
+}
+
+/// `admin_repair._NEEDS_REASON`: decisions that stop or refuse a customer's job.
+const NEEDS_REASON: [&str; 4] = ["block", "ask_customer", "escalate", "manual_cleanup"];
+
+/// `RepairProfile` values, sorted as `sorted(allowed)` prints them.
+const PROFILES: [&str; 3] = ["conservative", "manual_review", "mesh_ready"];
+
+/// A request body, read as its pydantic model reads it.
+enum Body {
+    /// `AssignIn`.
+    Assign {
+        operator: String,
+        claim: bool,
+        holder: String,
+    },
+    /// `DecideIn`.
+    Decide {
+        decision: String,
+        actor: String,
+        reason: String,
+        notes: String,
+        strategy: String,
+    },
+    /// `StandaloneIn`, valid: only its refusal is answered here.
+    Standalone,
+}
+
+/// The first `n` characters, as Python's `s[:n]` takes them.
+fn cut(s: &str, n: usize) -> String {
+    s.chars().take(n).collect()
+}
+
+/// The model's fields when every one is a value pydantic takes as it is (a string within its
+/// length, a JSON boolean, a JSON number); `None` for anything else, which Python answers.
+fn read_body(route: &str, b: &Map<String, Value>) -> Option<Body> {
+    let text = |name: &str, min: usize, max: usize, default: Option<&str>| -> Option<String> {
+        match b.get(name) {
+            None => default.map(str::to_owned),
+            Some(Value::String(s)) if (min..=max).contains(&s.chars().count()) => Some(s.clone()),
+            Some(_) => None,
+        }
+    };
+    if route.ends_with("/assign") {
+        let claim = match b.get("claim") {
+            None => true,
+            Some(Value::Bool(v)) => *v,
+            Some(_) => return None,
+        };
+        Some(Body::Assign {
+            operator: text("operator", 0, 256, Some(""))?,
+            claim,
+            holder: text("holder", 0, 256, Some(""))?,
+        })
+    } else if route.ends_with("/decide") {
+        Some(Body::Decide {
+            decision: text("decision", 1, 32, None)?,
+            actor: text("actor", 1, 256, None)?,
+            reason: text("reason", 0, 2000, Some(""))?,
+            notes: text("notes", 0, 4000, Some(""))?,
+            strategy: text("strategy", 0, 32, Some(""))?,
+        })
+    } else {
+        text("goal", 0, 32, Some("standalone"))?;
+        text("actor", 0, 256, Some(""))?;
+        match b.get("auto_accept_deviation_mm") {
+            None | Some(Value::Null | Value::Number(_)) => Some(Body::Standalone),
+            Some(_) => None,
+        }
+    }
+}
+
+/// `POST /api/v1/admin/repair/jobs/{job_id}/assign`, `/decide` and `/standalone`.
+async fn write(route: &str, params: HashMap<String, String>, req: Request) -> Response {
+    // `_parse`: uuid.UUID reads other spellings too; Python answers those
+    let Some(id) = super::projects::canonical_param(&params, "job_id") else {
+        return to_python(req).await;
+    };
+    let (parts, body) = req.into_parts();
+    let Ok(bytes) = axum::body::to_bytes(body, 16 * 1024 * 1024).await else {
+        return respond(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            &json!({ "detail": "body too large" }),
+        );
+    };
+    let json_body = parts
+        .headers
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| {
+            v.split(';')
+                .next()
+                .is_some_and(|t| t.trim().eq_ignore_ascii_case("application/json"))
+        });
+    // A body that is not a JSON object is refused before the admin check (FastAPI parses the
+    // JSON first); Python answers it, as it does a field pydantic would convert or refuse.
+    let object = json_body
+        .then(|| serde_json::from_slice::<Value>(&bytes).ok())
+        .flatten()
+        .and_then(|v| match v {
+            Value::Object(m) => Some(m),
+            _ => None,
+        });
+    let Some(object) = object else {
+        return to_python(Request::from_parts(parts, axum::body::Body::from(bytes))).await;
+    };
+    let body = read_body(route, &object);
+    let check = admin_check(&parts.headers);
+    // `CAD_REPAIR_STANDALONE_JOBS` live: the re-dispatch runs in Python
+    let standalone_live = matches!(body, Some(Body::Standalone))
+        && python_api::optional_env("CAD_REPAIR_STANDALONE_JOBS", "off") == "live";
+    if check == Admin::Allowed && (body.is_none() || standalone_live) {
+        return to_python(Request::from_parts(parts, axum::body::Body::from(bytes))).await;
+    }
+    let req = Request::from_parts(parts, axum::body::Body::empty());
+    let counted = crate::rate_limit::plan(&req);
+    drop(req);
+    if let Some(limited) = crate::rate_limit::enforce(counted).await {
+        return limited;
+    }
+    // the admin dependency runs before the body's fields are validated
+    if let Some(refused) = admin_refused(check) {
+        return refused;
+    }
+    let got = match body {
+        Some(Body::Assign {
+            operator,
+            claim,
+            holder,
+        }) => assign(id, &operator, claim, &holder).await,
+        Some(Body::Decide {
+            decision,
+            actor,
+            reason,
+            notes,
+            strategy,
+        }) => decide(id, &decision, &actor, &reason, &notes, &strategy).await,
+        Some(Body::Standalone) => Ok((
+            StatusCode::CONFLICT,
+            json!({ "detail": "standalone repair jobs are not enabled in this deployment (CAD_REPAIR_STANDALONE_JOBS)" }),
+        )),
+        None => return python_api::server_error("repair_job_state", "unreachable"),
+    };
+    match got {
+        Ok((status, body)) => respond(status, &body),
+        Err(e) => python_api::server_error("repair_job_state", e),
+    }
+}
+
+fn not_found() -> (StatusCode, Value) {
+    (
+        StatusCode::NOT_FOUND,
+        json!({ "detail": "repair job not found" }),
+    )
+}
+
+fn conflict(detail: String) -> (StatusCode, Value) {
+    (StatusCode::CONFLICT, json!({ "detail": detail }))
+}
+
+/// `RepairJobRepository.operator_job`, inside the caller's transaction.
+async fn operator_job(
+    db: &mut sqlx::PgConnection,
+    id: uuid::Uuid,
+) -> Result<Option<sqlx::postgres::PgRow>, String> {
+    sqlx::query(&format!(
+        "SELECT {JOB_COLUMNS} FROM cad_repair_jobs WHERE cad_repair_jobs.id = $1"
+    ))
+    .bind(id)
+    .fetch_optional(db)
+    .await
+    .map_err(|e| e.to_string())
+}
+
+/// The job as read after the commit (`operator_job` in a new transaction).
+async fn job_after(id: uuid::Uuid) -> Result<Value, String> {
+    let pool = crate::db::pool().ok_or("database settings unreadable")?;
+    let mut db = pool.acquire().await.map_err(|e| e.to_string())?;
+    match operator_job(&mut db, id).await? {
+        Some(job) => job_row(&job),
+        // deleted between the commit and the read: `_job_row(None)` raises
+        None => Err("the repair job was gone after the commit".into()),
+    }
+}
+
+/// `admin_repair.assign_job` over `RepairJobRepository.assign`.
+async fn assign(
+    id: uuid::Uuid,
+    operator: &str,
+    claim: bool,
+    holder: &str,
+) -> Result<(StatusCode, Value), String> {
+    let pool = crate::db::pool().ok_or("database settings unreadable")?;
+    let col = |e: sqlx::Error| e.to_string();
+    let mut tx = pool.begin().await.map_err(col)?;
+    let Some(job) = operator_job(&mut tx, id).await? else {
+        return Ok(not_found());
+    };
+    // the holder is read only for a release, and the operator is tested as sent (unstripped)
+    let holder = if operator.is_empty() {
+        py_compat::strip(holder)
+    } else {
+        ""
+    };
+    let claim_only = claim && !operator.is_empty();
+    let who = cut(py_compat::strip(operator), 256);
+    let took = sqlx::query(
+        "UPDATE cad_repair_jobs SET assigned_operator = $2, \
+         assigned_at = CASE WHEN $2::varchar IS NULL THEN NULL ELSE now() END, updated_at = now() \
+         WHERE cad_repair_jobs.id = $1 AND (NOT $3::bool OR cad_repair_jobs.assigned_operator IS NULL) \
+         AND ($4::varchar = '' OR cad_repair_jobs.assigned_operator = $4::varchar) \
+         RETURNING cad_repair_jobs.id",
+    )
+    .bind(id)
+    .bind((!who.is_empty()).then_some(who))
+    .bind(claim_only)
+    .bind(cut(holder, 256))
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(col)?;
+    if took.is_none() {
+        let held: Option<String> = job.try_get("assigned_operator").map_err(col)?;
+        return Ok(conflict(format!(
+            "already assigned to {}",
+            held.as_deref().unwrap_or("None")
+        )));
+    }
+    tx.commit().await.map_err(col)?;
+    Ok((StatusCode::OK, json!({ "job": job_after(id).await? })))
+}
+
+/// `admin_repair.decide_job` over `RepairJobRepository.transition` and `record_decision`.
+async fn decide(
+    id: uuid::Uuid,
+    decision: &str,
+    actor: &str,
+    reason: &str,
+    notes: &str,
+    strategy: &str,
+) -> Result<(StatusCode, Value), String> {
+    let unprocessable = |detail: String| {
+        (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            json!({ "detail": detail }),
+        )
+    };
+    let name = py_compat::strip(decision);
+    let Some(target) = DECISIONS.iter().find(|(n, _)| *n == name).map(|(_, t)| *t) else {
+        return Ok(unprocessable(format!("unknown decision: {name}")));
+    };
+    let reason = py_compat::strip(reason);
+    let needs_reason = NEEDS_REASON.contains(&name);
+    if needs_reason && reason.is_empty() {
+        return Ok(unprocessable(format!(
+            "{name} must state a reason - it stops a customer's job"
+        )));
+    }
+    let strategy = py_compat::strip(strategy);
+    if name == "choose_strategy" {
+        if !PROFILES.contains(&strategy) {
+            let allowed = PROFILES.map(|p| format!("'{p}'")).join(", ");
+            return Ok(unprocessable(format!(
+                "choose_strategy needs one of [{allowed}]; got {}",
+                py_compat::repr_str(strategy)
+            )));
+        }
+    } else if !strategy.is_empty() {
+        return Ok(unprocessable(format!("{name} does not take a strategy")));
+    }
+    let pool = crate::db::pool().ok_or("database settings unreadable")?;
+    let col = |e: sqlx::Error| e.to_string();
+    let mut tx = pool.begin().await.map_err(col)?;
+    let Some(job) = operator_job(&mut tx, id).await? else {
+        return Ok(not_found());
+    };
+    let was: String = job.try_get("status").map_err(col)?;
+    // legality first, so the operator hears the move is unavailable before what the job lacks
+    if !rs::is_legal(json!(was), json!(target))? {
+        return Ok(conflict(format!(
+            "{name} is not available from {was} - re-read the job"
+        )));
+    }
+    let owed = match name {
+        "deliver" => Some("mesh"),
+        "deliver_repair" => Some("repaired geometry"),
+        _ => None,
+    };
+    if let Some(owed) = owed {
+        let produced = if name == "deliver" {
+            job.try_get::<Option<String>, _>("simulation_job_id")
+                .map_err(col)?
+                .is_some()
+        } else {
+            let outputs: Vec<Option<String>> = sqlx::query_scalar(
+                "SELECT output_sha256 FROM cad_repair_attempts \
+                 WHERE cad_repair_attempts.repair_job_id = $1 ORDER BY cad_repair_attempts.attempt_no ASC",
+            )
+            .bind(id)
+            .fetch_all(&mut *tx)
+            .await
+            .map_err(col)?;
+            outputs
+                .iter()
+                .any(|o| o.as_deref().is_some_and(|o| !o.is_empty()))
+        };
+        if !produced {
+            return Ok(conflict(format!(
+                "{name} claims the customer received {owed}, and this job has none recorded"
+            )));
+        }
+    }
+    // the compare-and-set narrowed to the status this operator read; only the fields the
+    // decision passes are written (a blocking reason, a chosen strategy)
+    let moved = sqlx::query(
+        "UPDATE cad_repair_jobs SET status = $2::repairjobstatus, \
+         blocked_reason = CASE WHEN $4::bool THEN $3::text ELSE cad_repair_jobs.blocked_reason END, \
+         current_strategy = CASE WHEN $6::varchar = '' THEN cad_repair_jobs.current_strategy ELSE $6::varchar END, \
+         updated_at = now() \
+         WHERE cad_repair_jobs.id = $1 AND cad_repair_jobs.status = $5::repairjobstatus RETURNING cad_repair_jobs.id",
+    )
+    .bind(id)
+    .bind(target)
+    .bind(reason)
+    .bind(needs_reason)
+    .bind(&was)
+    .bind(cut(strategy, 32))
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(col)?;
+    if moved.is_none() {
+        let now: Option<String> = sqlx::query_scalar(
+            "SELECT status::text FROM cad_repair_jobs WHERE cad_repair_jobs.id = $1",
+        )
+        .bind(id)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(col)?;
+        let outcome = match now.as_deref() {
+            None => return Ok(not_found()),
+            Some(s) if s == target => "already_at_target",
+            Some(_) => "rejected_current_state",
+        };
+        return Ok(conflict(format!(
+            "{name} could not be applied from {was} - the job moved; re-read it ({outcome})"
+        )));
+    }
+    // `record_decision` refuses an actor that is only whitespace; the transaction rolls back
+    let actor = py_compat::strip(actor);
+    if actor.is_empty() {
+        return Err("actor is required - an unattributed decision is not an audit".into());
+    }
+    let notes = py_compat::strip(notes);
+    sqlx::query(
+        "INSERT INTO cad_repair_decisions (id, repair_job_id, decision, from_status, actor, reason, notes) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7)",
+    )
+    .bind(uuid::Uuid::new_v4())
+    .bind(id)
+    .bind(cut(name, 32))
+    .bind(cut(&was, 32))
+    .bind(cut(actor, 256))
+    .bind((!reason.is_empty()).then_some(reason))
+    .bind((!notes.is_empty()).then_some(notes))
+    .execute(&mut *tx)
+    .await
+    .map_err(col)?;
+    tx.commit().await.map_err(col)?;
+    let decisions = sqlx::query(DECISIONS_SQL)
+        .bind(id)
+        .fetch_all(pool)
+        .await
+        .map_err(col)?
+        .iter()
+        .map(decision_row)
+        .collect::<Result<Vec<_>, String>>()?;
+    Ok((
+        StatusCode::OK,
+        json!({ "job": job_after(id).await?, "applied": "applied", "decisions": decisions }),
     ))
 }

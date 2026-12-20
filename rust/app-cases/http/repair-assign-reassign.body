@@ -1,0 +1,1 @@
+{"job":{"id":"[..]","owner_id":"recorder-user","organization_id":"[..]","status":"received","target_engine":"gmsh","simulation_job_id":null,"service_priority":2,"repair_status":"pending","current_strategy":"auto","assigned_operator":"ops-dee","blocked_reason":null,"awaiting_human":false,"blocked":false,"settled":false,"created_at":"[..]","updated_at":"[..]","assigned_at":"[..]"}}

@@ -527,3 +527,28 @@ BEGIN;
 INSERT INTO artifacts (id, job_id, artifact_type, logical_key, delivery_attempt, execution_generation, storage_key, size_bytes, checksum, created_at, updated_at) VALUES
 ('0aa00000-0000-4000-8000-000000000006', '0a10b000-0000-4000-8000-000000000001', 'signoff_report', 'signoff_report', 1, 0, 'jobs/0a10b000-0000-4000-8000-000000000001/signoff_report.html', 300, NULL, '2026-11-02 10:00:05+00', '2026-11-02 10:00:05+00');
 COMMIT;
+
+-- admin repair decisions (rust port recordings): a delivery decision needs what it claims to deliver.
+-- 6 mesh_review with no mesh run, 7 repair_review with attempts that produced nothing, 8 repair_review
+-- with produced geometry, 9 mesh_review with its mesh run
+BEGIN;
+INSERT INTO cad_repair_jobs (id, owner_id, organization_id, geometry_source_id, geometry_interpretation_id, simulation_job_id, status,
+                             target_engine, service_priority, customer_intent, current_strategy, repair_status, blocked_reason,
+                             created_at, updated_at, assigned_operator, assigned_at) VALUES
+('0ac7e000-0000-4000-8000-000000000006', 'recorder-user', '0a000000-0000-4000-8000-000000000001', '0a90e000-0000-4000-8000-000000000001',
+ NULL, NULL, 'mesh_review', 'gmsh', 2, NULL, 'mesh_ready', 'repaired', NULL,
+ '2026-03-08 09:00:00+00', '2026-03-08 09:00:00+00', NULL, NULL),
+('0ac7e000-0000-4000-8000-000000000007', 'recorder-user', '0a000000-0000-4000-8000-000000000001', '0a90e000-0000-4000-8000-000000000001',
+ NULL, NULL, 'repair_review', 'gmsh', 2, NULL, 'conservative', 'pending', NULL,
+ '2026-03-08 09:00:00+00', '2026-03-08 09:00:00+00', 'ops-ana', '2026-03-08 09:01:00+00'),
+('0ac7e000-0000-4000-8000-000000000008', 'recorder-user', '0a000000-0000-4000-8000-000000000001', '0a90e000-0000-4000-8000-000000000001',
+ NULL, NULL, 'repair_review', 'gmsh', 2, NULL, 'conservative', 'repaired', 'old reason',
+ '2026-03-08 09:00:00+00', '2026-03-08 09:00:00+00', NULL, NULL),
+('0ac7e000-0000-4000-8000-000000000009', 'recorder-user', '0a000000-0000-4000-8000-000000000001', '0a90e000-0000-4000-8000-000000000001',
+ NULL, '0a10b000-0000-4000-8000-000000000002', 'mesh_review', 'gmsh', 2, NULL, 'mesh_ready', 'repaired', NULL,
+ '2026-03-08 09:00:00+00', '2026-03-08 09:00:00+00', NULL, NULL);
+INSERT INTO cad_repair_attempts (id, repair_job_id, attempt_no, mode, profile, tool_version, input_sha256, output_sha256, status, report, caps, measurements, started_at, ended_at, created_at) VALUES
+('0ac8e000-0000-4000-8000-000000000011', '0ac7e000-0000-4000-8000-000000000007', 1, 'repair', 'default', 'v1', 'aa', NULL, 'failed', NULL, NULL, NULL, NULL, NULL, '2026-03-08 09:02:00+00'),
+('0ac8e000-0000-4000-8000-000000000012', '0ac7e000-0000-4000-8000-000000000007', 2, 'repair', 'default', 'v1', 'aa', '', 'failed', NULL, NULL, NULL, NULL, NULL, '2026-03-08 09:03:00+00'),
+('0ac8e000-0000-4000-8000-000000000013', '0ac7e000-0000-4000-8000-000000000008', 1, 'repair', 'default', 'v1', 'aa', 'dd', 'done', NULL, NULL, NULL, NULL, NULL, '2026-03-08 09:02:00+00');
+COMMIT;
