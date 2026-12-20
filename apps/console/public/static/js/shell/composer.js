@@ -803,8 +803,12 @@ export async function watchGeometryCheck(sessionId) {
   // SHSTAGE-2: THE SHELL CHECK runs on its own and lands after the check: the stage is told each time its view moves
   // (and the choice settled at Proceed), and only then
   // (WORD-tmp2: the size line too - "Sizing the mesh..." lands as sizes after the check is ready)
+  // (and the measurement, with the reading status: a confirm taken before the walls and hot spots landed leaves the
+  // panel on "Measuring…" until the watch tells the stage they are in)
   const shellSigOf = (d) => JSON.stringify((d && d.fea && d.fea.shell) || null) + "|"
     + JSON.stringify((d && d.fea && d.fea.plan) || null) + "|"
+    + JSON.stringify((d && d.fea && d.fea.measure) || null) + "|"
+    + JSON.stringify((d && d.progress) || null) + "|"
     + ((d && d.confirmed && d.confirmed.fea_mesh_as) || "");
   let shellSig = "";
   // after Proceed the watch goes on, quietly, only for what the open stage still waits on: its mid-surface, or its plan
@@ -966,6 +970,8 @@ export async function watchGeometryCheck(sessionId) {
       // used to open here anyway - as the flow form, whatever the user then said ("fea" in the chat, 5 Dec: the
       // chat said "an FEA mesh" beside the fluid, far field and flow rows) - and the watch then stopped, so no
       // later poll could turn it into the FEA stage
+      // (the part view's panel follows the check meanwhile: its size and reading status)
+      if (stage && stageKind === "view") safeUpdate(stage, d);
     } else if (status === "ready" && d.named !== false) {
       // NAMED ON THE PREVIEW (a big file whose full reading is still running): the watch goes on
       // until that reading lands, and the stage is handed the check once more when it does - not

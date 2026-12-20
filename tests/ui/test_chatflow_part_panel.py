@@ -197,3 +197,60 @@ def test_a_small_status_says_the_part_is_still_read_on_the_panel_and_goes_when_i
     s = _panel(live, sid)
     assert s["status"] == "" and len(s["groups"]) == 3 and s["rows"]["Thinnest wall"] == "1.2 mm on face 1"
     assert_clean(live, "the reading status")
+
+
+def test_a_confirm_taken_before_the_measurement_lands_still_redraws_the_panel_when_it_does(live):
+    """The stage sends the facts on by itself while the walls and hot spots are still measured, and the server takes
+    them; the measurement lands polls later. The watch (composer.watchGeometryCheck) goes on after the confirm and the
+    panel follows: the thinnest wall and the features drawn, the reading status gone - never "Measuring…" for good."""
+    sid = "cfpanelwatch"
+    reading = {"state": "running", "live": True, "current": "Measuring the walls and hot spots…"}
+    live.evaluate("""(async () => {
+      const SKIN = __SKIN__, THICK = __THICK__, HEALTH = __HEALTH__, EARLY = __EARLY__, LATE = __LATE__;
+      const real = window.fetch.bind(window);
+      const json = (x) => Promise.resolve(new Response(JSON.stringify(x), {status: 200, headers: {'Content-Type': 'application/json'}}));
+      const W = window.__W = {polls: 0, confirms: 0, landed: false, done: false};
+      window.fetch = (u, o) => {
+        const s = String(u);
+        if (s.includes('/geometry/__S__/check/skin')) return json(SKIN);
+        if (s.includes('/geometry/__S__/check/edge-health')) return json(HEALTH);
+        if (s.includes('/geometry/__S__/check/thickness')) return json(THICK);
+        if (s.includes('/geometry/__S__/check/confirm')) { W.confirms++; return json({ok: true, message: 'confirmed', next: null}); }
+        if (s.endsWith('/geometry/__S__/check')) { W.polls++;
+          const d = W.landed ? LATE : EARLY;
+          return json(W.confirms ? {...d, confirmed: {fea_mesh_as: 'solid'}} : d); }
+        return real(u, o);
+      };
+      const { openGeometryStage } = await import('/static/js/viewer/geometry_stage.js');
+      const c = await import('/static/js/shell/composer.js');
+      const st = await import('/static/js/core/state.js');
+      c.configureComposer({
+        notice: {show() {}, clear() {}}, chat() {}, checkProgress() {},
+        geometryCheck: async (sid, d, confirm) => openGeometryStage(sid, d, confirm,
+          {anchorEl: document.getElementById('stage'), fallback: () => {}}),
+      });
+      st.set.sessionId('__S__');
+      c.watchGeometryCheck('__S__').then(() => { W.done = true; });
+    })()""".replace("__SKIN__", json.dumps(_skin())).replace("__THICK__", json.dumps(_thickness()))
+       .replace("__HEALTH__", json.dumps(_clean()))
+       .replace("__EARLY__", json.dumps({**_check(measured=False, progress=reading), "opus": True}))
+       .replace("__LATE__", json.dumps({**_check(), "opus": True})).replace("__S__", sid), timeout=60)
+    live.wait_for(f"window._vdbg && window._vdbg['gstage:{sid}']", timeout=90, what="the FEA stage")
+    live.wait_for("window.__W.confirms >= 1", timeout=20, what="the facts sent on by themselves while still measured")
+    s = _panel(live, sid)
+    assert s["status"] == "Measuring the walls and hot spots…" and s["groups"] == [], s
+    assert "Thinnest wall" not in s["rows"] and "Still measuring" not in s["text"], s
+    # confirmed, the watch goes on: the measurement lands a few polls later and the panel follows
+    polls = live.evaluate("window.__W.polls")
+    live.wait_for(f"window.__W.polls >= {polls + 1}", timeout=20, what="the watch going on after the confirm")
+    assert not live.evaluate("window.__W.done"), "the watch stopped at the confirm"
+    live.evaluate("window.__W.landed = true")
+    live.wait_for(f"!!document.querySelector('#gstage-{sid} .fea-spot-group')", timeout=20, what="the features drawn")
+    live.wait_for(f"document.querySelector('#gstage-{sid} .fea-reading').hidden", timeout=20, what="the status gone")
+    s = _panel(live, sid)
+    assert s["rows"]["Thinnest wall"] == "1.2 mm on face 1", s["rows"]
+    assert s["groups"] == [["Fillets", 3, "r 1.5 – 4 mm"], ["Holes", 2, "r 3 mm"], ["Sharp inside corners", 1, "90°"]]
+    assert live.evaluate("window.__W.confirms") == 1
+    # everything it waited on in, the watch stops by itself
+    live.wait_for("window.__W.done === true", timeout=30, what="the watch to stop once the panel is whole")
+    assert_clean(live, "the measurement after the confirm")

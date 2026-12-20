@@ -1,8 +1,8 @@
-// Responsibility: THE ONE SLOT right above the chat box (Areen, 18 Dec), one thing at a time: "Reading your part…" from the
-// moment of upload; "✓ Part read · 43 s" for a few seconds once it is read; the one thing missing ("What unit is this
-// file in?"); the part's one live card - closed to its title and one line, open on a click to its rows (the rows that
+// Responsibility: THE ONE SLOT right above the chat box (Areen, 18 Dec), one thing at a time: a part that could not be
+// read; the one thing missing ("What unit is this file in?"); the part's one live card - closed to its title and one line, open on a click to its rows (the rows that
 // changed since the last revision marked), Proceed and the repair choice beside it; and nothing at all after Proceed,
-// until there is a new plan. Once approved, the same card is drawn in the conversation as the record of what was
+// until there is a new plan. The part's reading is never said here (chat flow, 20 Dec): it is a small status on the part's
+// own panel (render/fea_form.js followReading); only the card's state word says the plan waits on it. Once approved, the same card is drawn in the conversation as the record of what was
 // approved (drawRecord).
 // Boundaries: it draws what the server sent (contracts/workspace.LiveCard and GET /chat/card's part_reading) and makes up
 // no number of its own; the only fixed words are the slot's own states and the two repair options. Only its Proceed
@@ -10,14 +10,9 @@
 // pick is saved at once (deps.repair), the press waiting for that save. Wired by chat/index.js; it keeps nothing across a
 // reload (the record does).
 
-import { workingMark } from "../../render/thinking.js";
-
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 /** How long a changed row glows after a new revision comes (it stays marked, quietly, until the next one). */
 export const MARK_MS = 4000;
-/** How long "✓ Part read" stays before it fades. */
-export const DONE_MS = 3500;
-const FADE_MS = 400;
 const CHEV = `<svg class="lc-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.5 7.5 6 5l2.5 2.5"/></svg>`;
 const TICK = `<svg class="lc-tick" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.4 5 8.9l4.5-5.4"/></svg>`;
 
@@ -29,14 +24,6 @@ export const REPAIR = {
 
 const rowsOf = (card) => ((card && card.rows) || []).filter((r) => Array.isArray(r) && r.length);
 const isTable = (rows) => rows.some((r) => r.length > 2);
-
-/** "43 s", "2 min 5 s" (a part's reading time, from the server's seconds). */
-export function secondsWords(sec) {
-  const s = Math.max(0, Math.round(Number(sec) || 0));
-  if (s < 60) return `${s} s`;
-  const m = Math.floor(s / 60), r = s % 60;
-  return r ? `${m} min ${r} s` : `${m} min`;
-}
 
 /** The rows of `next` that `prev` did not have as they are now: their places in `next.rows`. A row is the same row when
  *  its first cell is (the second of two with one label is compared with the second). Nothing is marked on a first card. */
@@ -101,7 +88,7 @@ export function repairParts(r, picked) {
  *  Returns { show({card, part_reading}), turn(state), clear(), el(), card(), mode() }. */
 export function createLiveCard(host, deps) {
   let card = null, reading = null, open = false, marked = [], glow = false, line = "", sending = false, working = false;
-  let choice = null, doneUntil = 0, fading = false, timer = null, doneTimer = null, fadeTimer = null, el = null;
+  let choice = null, timer = null, el = null;
 
   /* what the slot shows now: one thing at a time */
   function mode() {
@@ -109,8 +96,6 @@ export function createLiveCard(host, deps) {
     // card shows then, "Still reading your part…" and its Proceed off, and the one missing thing comes after it)
     if (card && card.state === "waiting")
       return card.missing && !card.can_approve && !(reading && reading.state === "running") ? "missing" : "card";
-    if (reading && reading.state === "running") return "reading";
-    if (doneUntil && reading && reading.state === "done") return "done";
     if (reading && reading.state === "failed") return "failed";
     return "";
   }
@@ -164,11 +149,8 @@ export function createLiveCard(host, deps) {
     const heldKey = held ? (held.dataset.choice || held.className.split(" ")[0]) : "";
     el.dataset.mode = m;
     el.classList.toggle("lc-one", m !== "card");
-    el.classList.toggle("lc-fading", m === "done" && fading);
     if (m !== "card") { el.classList.remove("lc-open", "lc-marked", "lc-has-repair"); delete el.dataset.state; delete el.dataset.cardKind; }
-    if (m === "reading") el.innerHTML = `<p class="lc-say">${workingMark()}<span>Reading your part…</span></p>`;
-    else if (m === "done") el.innerHTML = `<p class="lc-say">${TICK}<span>Part read · ${esc(secondsWords(reading.seconds))}</span></p>`;
-    else if (m === "failed") el.innerHTML = `<p class="lc-say lc-ask">${esc(String(reading.why || "").trim() || "Your part could not be read.")}</p>`;
+    if (m === "failed") el.innerHTML = `<p class="lc-say lc-ask">${esc(String(reading.why || "").trim() || "Your part could not be read.")}</p>`;
     else if (m === "missing") el.innerHTML = `<p class="lc-say lc-ask">${esc(card.missing)}</p>`
       + (line ? `<p class="lc-line" role="status">${esc(line)}</p>` : "");
     else el.innerHTML = cardHtml();
@@ -223,21 +205,7 @@ export function createLiveCard(host, deps) {
     if (glow) timer = setTimeout(() => { glow = false; draw(); }, MARK_MS);
   }
 
-  function readingNow(next) {
-    const was = reading;
-    reading = next || null;
-    // read while this page watched: "✓ Part read" for a few seconds, then it fades (a reload that finds it read says nothing)
-    if (was && was.state === "running" && reading && reading.state === "done") {
-      clearTimeout(doneTimer); clearTimeout(fadeTimer);
-      doneUntil = Date.now() + DONE_MS; fading = false;
-      doneTimer = setTimeout(() => {
-        fading = true; draw();
-        fadeTimer = setTimeout(() => { doneUntil = 0; fading = false; draw(); }, FADE_MS);
-      }, DONE_MS);
-    } else if (!reading || reading.state !== "done") {
-      clearTimeout(doneTimer); clearTimeout(fadeTimer); doneUntil = 0; fading = false;
-    }
-  }
+  function readingNow(next) { reading = next || null; }
 
   return {
     /** What the server has now: {card} (null: no card) and, when it came with it, {part_reading}. */
@@ -265,7 +233,6 @@ export function createLiveCard(host, deps) {
     },
     clear() {
       card = null; reading = null; line = ""; open = false; sending = false; choice = null; mark([]);
-      clearTimeout(doneTimer); clearTimeout(fadeTimer); doneUntil = 0; fading = false;
       draw();
     },
     el: () => el,

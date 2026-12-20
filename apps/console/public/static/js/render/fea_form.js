@@ -646,6 +646,35 @@ export function feaPanelHtml(f, p, progress = null) {
     </div>`;
 }
 
+/** THE PART BEFORE ITS PURPOSE IS SAID (RENDER FIRST, upload on): the same glass panel with only what is known - the
+ *  part's name, its size once measured, and the reading status. No chip (the purpose is the user's to say), no rows
+ *  that are still to come. The scene reads its `.gc-form`. */
+export function partPanelHtml(p, progress = null) {
+  const title = realName(p.part) || "Your part";
+  const size = (p.size_mm || []).length === 3
+    ? `<div class="rc-row fea-size-row"><div class="rc-k">Size</div><div class="rc-v fea-size">${esc(sizeText(p))}</div></div>` : "";
+  return `<div class="v-row v-titlerow fea-head"><b class="v-title fea-title" title="${attr(title)}">${esc(title)}</b></div>
+    ${statusHtml(readingText(progress))}
+    <div class="gc-form fea-form"><div class="fea-facts">${size}</div></div>`;
+}
+
+/** The part view's panel as the check now stands: its name, size and reading status, followed in place (the scene
+ *  holds the panel's form). True when it changed. */
+export function followPartPanel(root, p, progress) {
+  if (!root) return false;
+  let moved = followReading(root, progress);
+  const title = root.querySelector(".fea-title"), name = realName(p.part) || "Your part";
+  if (title && title.textContent !== name) { title.textContent = name; title.title = name; moved = true; }
+  const facts = root.querySelector(".fea-facts");
+  const size = (p.size_mm || []).length === 3 ? sizeText(p) : "";
+  const row = facts && facts.querySelector(".fea-size");
+  if (facts && (row ? row.textContent : "") !== size) {
+    facts.innerHTML = size ? `<div class="rc-row fea-size-row"><div class="rc-k">Size</div><div class="rc-v fea-size">${esc(size)}</div></div>` : "";
+    moved = true;
+  }
+  return moved;
+}
+
 /** The body the part's confirmation sends: the part as measured - its name, size, the unit it was read in and the
  *  scale - and which way is up. Every answer the panel once held (joins, gaps, the mesh size, a shell's elements, the
  *  repair choice) is left out: the server takes its own rule for each, and the user's words in the chat change it. */

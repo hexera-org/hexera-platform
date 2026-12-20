@@ -102,7 +102,7 @@ BOXES = """(() => { const b = (q) => { const e = document.querySelector(q); if (
 
 def _same_view(was: dict, now: dict) -> None:
     """The box, the top row and the fold never move. The conversation keeps its place, and gives way at its foot only
-    to the one slot above the chat box ("Reading your part…" from the upload on): it ends above the slot."""
+    to the one slot above the chat box (a missing answer, the card): it ends above the slot."""
     assert {k: now[k] for k in ("box", "top", "fold")} == {k: was[k] for k in ("box", "top", "fold")}, (was, now)
     assert now["stage"][:3] == was["stage"][:3], (was, now)
     if now["slot"]:

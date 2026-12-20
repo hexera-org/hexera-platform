@@ -23,7 +23,7 @@ import { esc } from "../core/format.js";
 import { get as getState } from "../core/state.js";
 import { applyFlow, bindAxis, bindUnit, changedAnswers, chatOnly, CLOSED, extentAlong, followOpenings, followSuggestion,
   followUnit, formHtml, goesOnLater, noteDrawn, markConfirmed, readExternal, readForm, rowHtml, shown, sizeWords, tableHead, unitOf } from "../render/geometry_form.js";
-import { bindFeaPanel, bindMeasure, effectiveMeshAs, feaHolds, feaPanelHtml, featureOf, followAssembly, followClean, followMeasure,
+import { bindFeaPanel, bindMeasure, effectiveMeshAs, feaHolds, feaPanelHtml, featureOf, followPartPanel, partPanelHtml, followAssembly, followClean, followMeasure,
   followMeshAs, followReading, readFeaForm, interfaceMarks, lightSpotRow, shellLegendHtml, shellMarks, showsShell, wallColour } from "../render/fea_form.js";
 import { bindThermalPanel, partDetails, thermalPanelHtml, watts } from "../render/thermal_form.js";
 import { circleThrough, clickIndex, firstHit, snapAt } from "./open_ends.js";
@@ -1604,9 +1604,10 @@ export async function openPartView(sessionId, d, opts) {
   const p = { ...(d.proposal || {}), openings: [], hot_spots: [] };
   const id = "gstage-" + sessionId;
   document.getElementById(id)?.remove();
-  const box = document.createElement("div"); box.className = "viewer gc-stage part-view"; box.id = id;
-  // the scene reads a panel and its form: here they are empty and stay hidden
-  box.innerHTML = `<div class="v-bar gc-panel" hidden><div class="gc-form"></div></div>
+  const box = document.createElement("div"); box.className = "viewer gc-stage part-view info-tab"; box.id = id;
+  // THE GLASS PANEL FROM THE UPLOAD ON (chat flow, 20 Dec): the part's name, its size once measured and the small
+  // reading status - the one place the reading is said (never in the chat). The scene reads the panel and its form.
+  box.innerHTML = `<div class="v-bar v-glass gc-panel fea-panel">${partPanelHtml(p, d.progress)}</div>
     <div class="v-canvas gc-canvas" id="gs-canvas-${sessionId}">
       <div class="v-loading" id="gs-load-${sessionId}"><div>Loading the part…</div></div>
       ${stageToolsHtml(sessionId, savedUp("session", sessionId) || (isUpAxis(p.up_axis) ? p.up_axis : "+z"), { measure: true })}
@@ -1622,7 +1623,12 @@ export async function openPartView(sessionId, d, opts) {
   return {
     release, settle: () => settleIntake(box), awaitsShell: () => false,
     // VIEW-1: the part drawn before the check landed asks for its Health once the full reading is stored
-    update: (d2) => { if (scene && d2 && d2.preview !== "running") scene.loadHealth(); },
+    update: (d2) => {
+      if (!d2) return;
+      if (d2.proposal) Object.assign(p, d2.proposal, { openings: [], hot_spots: [] });
+      followPartPanel(box.querySelector(".fea-panel"), p, d2.progress);
+      if (scene && d2.preview !== "running") scene.loadHealth();
+    },
     preset: (v) => scene && scene.preset && scene.preset(v), isNaming: () => false, view: true,
   };
 }
@@ -1636,7 +1642,7 @@ export async function openPartView(sessionId, d, opts) {
    there by the composer - and the same facts are not sent again until the proposal has moved (the user's words).
    It never waits on a button and holds no timer keyed on one: only on the data. */
 const TRY_AGAIN_MS = [1500, 3000, 6000, 10000, 15000];
-function autoGo(box, { ready, body, send, say }) {
+function autoGo(box, { ready, body, send, say, quiet }) {
   let busy = false, done = false, refused = null, tries = 0, timer = null;
   const later = (ms) => { if (!timer && !done) timer = setTimeout(tick, ms); };
   async function tick() {
@@ -1653,7 +1659,8 @@ function autoGo(box, { ready, body, send, say }) {
       const why = (e && e.message) || "";
       busy = false;
       if (goesOnLater(why)) {
-        say(/still measuring/i.test(why) ? HOLD_WORDS : "Sending the facts on again in a moment…");
+        // (on Opus's parts the panel's reading status is the one word on it: the retry is silent bookkeeping)
+        if (!(quiet && quiet())) say(/still measuring/i.test(why) ? HOLD_WORDS : "Sending the facts on again in a moment…");
         later(TRY_AGAIN_MS[Math.min(tries++, TRY_AGAIN_MS.length - 1)]);
         return;
       }
@@ -1743,6 +1750,7 @@ async function openFeaStage(sessionId, d, confirm, opts) {
     body: () => readFeaForm(panel.querySelector(".fea-form") || panel, p),
     send: () => fea.goOn(),
     say: (text) => { if (panelLine) { panelLine.textContent = text || ""; panelLine.hidden = !text; } },
+    quiet: () => (typeof d.opus === "boolean" ? d.opus : getState.opus()),
   });
   return {
     release, settle: () => settleIntake(box),
@@ -1811,7 +1819,9 @@ async function openFeaStage(sessionId, d, confirm, opts) {
      *  until the view is there). */
     awaitsViews: () => box.isConnected && !!scene && (
       (!scene.hasSizes() && !!f.plan && f.plan.state === "sizing")
-      || (!scene.hasThickness() && !f.measure)),
+      || (!scene.hasThickness() && !(f.measure && f.measure.measured))
+      // the reading status still up: the panel waits on the check to say it is done
+      || !!panel.querySelector(".fea-reading:not([hidden])")),
   };
 }
 

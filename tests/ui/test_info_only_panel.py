@@ -469,10 +469,11 @@ def test_the_same_fea_part_shows_the_same_panel_whatever_the_timing(live, base_u
             _size(live)
         _watch(live, sid, skin, first or check)
         if first is before_words:
-            # the part alone first - no panel, no card on it - and the words then open the FEA screen in its place
+            # the part first with only its glass panel (name, size, the reading status: chat flow, 20 Dec) - no card on
+            # it - and the words then open the FEA screen in its place
             assert live.evaluate(f"!!document.querySelector('#gstage-{sid}.part-view')")
             rs = _right_side(live, sid)
-            assert rs["panels"] == [] and rs["others"] == [], rs
+            assert rs["panels"] == ["v-bar v-glass gc-panel fea-panel"] and rs["others"] == [], rs
         if first is not None:
             live.evaluate(f"window.__check = {json.dumps(check)}")
             live.wait_for(f"!!document.querySelector('#gstage-{sid}.fea-stage')", timeout=30, what="the FEA screen")

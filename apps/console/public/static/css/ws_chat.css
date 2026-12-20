@@ -117,7 +117,6 @@ button.wsx-more:hover{color:var(--text-muted)}
   background:var(--surface-raised);color:var(--text);font:400 var(--fs-sm)/1.45 var(--sans);overflow:hidden}
 #cc .im-card.lc-record{display:block;width:100%;max-width:none;box-sizing:border-box;background:color-mix(in srgb,var(--text) 2.5%,transparent);
   border-color:transparent}
-.lc.lc-fading{opacity:0;transition:opacity .4s ease-out}
 /* a one-line state: the part being read, "Part read", the one thing missing */
 .lc-say{display:flex;align-items:center;gap:9px;min-height:38px;margin:0;padding:0 14px;color:var(--text-muted)}
 .lc-say>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -194,5 +193,4 @@ button.wsx-more:hover{color:var(--text-muted)}
 @media (prefers-reduced-motion:reduce){
   #input-bar>#live-card{animation:none}
   .lc-chev,.lc-row,.lc-opt,.lc-go{transition:none}
-  .lc.lc-fading{transition:none}
 }

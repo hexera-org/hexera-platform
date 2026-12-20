@@ -122,7 +122,8 @@ def test_the_part_is_drawn_before_anything_is_said_with_the_chat_open_and_clicks
                proceed: !!root.querySelector('.gc-proceed, .fea-proceed'), text: root.innerText}};
     }})()""")
     assert out["held"] is False and out["pickReady"] is True, out
-    assert out["panelShown"] is False and out["proceed"] is False, out
+    # (chat flow, 20 Dec: the glass part panel with its reading status shows from the upload on - never a form)
+    assert out["panelShown"] is True and out["proceed"] is False, out
     live.wait_for(f"document.querySelector('#gstage-{sid}.fea-stage')", timeout=90, what="the FEA stage once said")
     assert not live.evaluate(f"!!document.querySelector('#gstage-{sid}.part-view')")
     assert_clean(live, "the part drawn first, then the FEA stage")
