@@ -1,0 +1,200 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/contracts/intake_formats.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "intake-formats-rs",
+  "exports": [
+    {
+      "name": "staged_name_for",
+      "file": "src/meshpipeline/contracts/intake_formats.py",
+      "line": 181,
+      "params": [
+        {
+          "name": "suffix",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "declares_units",
+      "file": "src/meshpipeline/contracts/intake_formats.py",
+      "line": 186,
+      "params": [
+        {
+          "name": "suffix",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "check_mode_of",
+      "file": "src/meshpipeline/contracts/intake_formats.py",
+      "line": 198,
+      "params": [
+        {
+          "name": "key",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "is_cad",
+      "file": "src/meshpipeline/contracts/intake_formats.py",
+      "line": 224,
+      "params": [
+        {
+          "name": "path_or_suffix",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "is_surface",
+      "file": "src/meshpipeline/contracts/intake_formats.py",
+      "line": 228,
+      "params": [
+        {
+          "name": "path_or_suffix",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "refusal_suffix",
+      "file": "src/meshpipeline/contracts/intake_formats.py",
+      "line": 304,
+      "params": [
+        {
+          "name": "filename",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "unsupported_message",
+      "file": "src/meshpipeline/contracts/intake_formats.py",
+      "line": 311,
+      "params": [
+        {
+          "name": "suffix",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "capability_payload",
+      "file": "src/meshpipeline/contracts/intake_formats.py",
+      "line": 324,
+      "params": [],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "GeometryKind",
+      "file": "src/meshpipeline/contracts/intake_formats.py",
+      "line": 13,
+      "reason": "class: inherits from str, Enum, public class attribute `cad`, public class attribute `surface`"
+    },
+    {
+      "name": "IntakeFormat",
+      "file": "src/meshpipeline/contracts/intake_formats.py",
+      "line": 26,
+      "reason": "class: decorated with `@dataclass`, public class attribute `canonical`, public class attribute `check_mode`, public class attribute `declares_units`, public class attribute `fixed_unit_reason`, public class attribute `fixed_unit`, public class attribute `key`, public class attribute `kind`, public class attribute `label`, public class attribute `media_type`, public class attribute `staged_as`, public class attribute `suffixes`"
+    },
+    {
+      "name": "NativeCadFormat",
+      "file": "src/meshpipeline/contracts/intake_formats.py",
+      "line": 233,
+      "reason": "class: decorated with `@dataclass`, public class attribute `export`, public class attribute `suffixes`, public class attribute `tool`"
+    },
+    {
+      "name": "format_for_suffix",
+      "file": "src/meshpipeline/contracts/intake_formats.py",
+      "line": 172,
+      "reason": "returns an instance of `IntakeFormat`, which would cross as plain data, not as the class"
+    },
+    {
+      "name": "format_for_key",
+      "file": "src/meshpipeline/contracts/intake_formats.py",
+      "line": 177,
+      "reason": "returns an instance of `IntakeFormat`, which would cross as plain data, not as the class"
+    },
+    {
+      "name": "unit_fixing_format",
+      "file": "src/meshpipeline/contracts/intake_formats.py",
+      "line": 191,
+      "reason": "returns an instance of `IntakeFormat`, which would cross as plain data, not as the class"
+    },
+    {
+      "name": "geometry_kind",
+      "file": "src/meshpipeline/contracts/intake_formats.py",
+      "line": 214,
+      "reason": "returns an instance of `GeometryKind`, which would cross as plain data, not as the class"
+    },
+    {
+      "name": "native_format_for_suffix",
+      "file": "src/meshpipeline/contracts/intake_formats.py",
+      "line": 299,
+      "reason": "returns an instance of `NativeCadFormat`, which would cross as plain data, not as the class"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold"
+}

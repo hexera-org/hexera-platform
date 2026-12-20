@@ -2,7 +2,18 @@
   "schema": "rust-anything/front-door@1",
   "name": "run_api",
   "commands": [],
-  "units": [],
+  "units": [
+    {
+      "name": "intake-formats",
+      "crate": "intake-formats-rs",
+      "path": "../intake-formats-rs",
+      "commands": [],
+      "routes": [
+        "GET /api/v1/client-config"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_INTAKE_FORMATS"
+    }
+  ],
   "kind": "http",
   "routes": [
     "DELETE /api/v1/api-keys/00000000-0000-4000-8000-000000000001",

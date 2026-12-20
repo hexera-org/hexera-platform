@@ -27,10 +27,18 @@ skill (`whole-app.md`).
 | 1 | Decisions (round 1) | done 2026-12-19 |
 | 2 | Map the service/geometry boundary | done 2026-12-19 (findings in HANDOFF.md) |
 | 3 | Research dependencies into `research/` | open |
-| 4 | Record the app (`app record --http`) | open (needs a running stack) |
-| 5 | Front door (`app front-door`), replay 100% | open |
+| 4 | Record the app (`app record --http`) | done 2026-12-20: 516 cases, original replays 516/516 |
+| 5 | Front door (`app front-door`), replay 100% | done: `rust/app` (axum), replays 516/516; fallback 99.8% |
 | 6 | Port units wave by wave | in progress (leaf files first) |
 | 7 | Lift, prove, cut over | open |
+
+## Front door
+
+`rust/app` owns the API entry point and proxies what is not ported to the Python API. Shared pieces every
+Rust route uses: `python_api.rs` (security headers, JSON responses, settings readers with Python's parsing)
+and `rate_limit.rs` (the Python middleware's buckets in the same Redis keys; Rust counts only what it
+answers). Routes in Rust: `GET /api/v1/client-config`. Replay: `rust/capped.sh rust-anything app replay .`
+(local stack: `rust/tools/db_reset.sh`, `rust/tools/run_api.sh`).
 
 ## Units
 
@@ -48,6 +56,7 @@ The analysis sees `src/meshpipeline` as one tangled unit, so file units need `--
 | `contracts/true_size.py` | `rust/true-size-rs` | **done**: gate passed (91 recorded, 41 held-out) | `SizeVerdict`, `judge` kept in Python (return a dataclass). `float()` of non-ASCII digit strings not ported (ASCII only) |
 | `contracts/body_names.py` | `rust/body-names-rs` | **parked**: 1444/1444 recorded, 331 held-out match; clippy, tests pass; gate fails only `size` | Uses the shared `rust/py-compat` crate (Python str/repr, truthiness, iteration, `re` semantics), whose 449 lines the gate counts against each small unit. Waiting on the owner decision below |
 | `contracts/api_key.py` | `rust/api-key-rs` | **done**: gate passed (515 recorded, 164 held-out) | `hash_secret`, `secret_matches` (constant-time, Python's non-ASCII `TypeError`); `mint` (random) and `parse` (returns a dataclass) kept in Python |
+| `contracts/intake_formats.py` | `rust/intake-formats-rs` | **done + wired**: gate passed (1345 recorded, 332 held-out); answers `GET /api/v1/client-config` in the front door | Dataclass/enum-returning lookups kept in Python |
 
 Next leaves to take: the remaining pure `contracts/` files (`engine_text`,
 `one_click`, `shell_thickness`, `geometry_units`: needs py-compat, waits on decision 1), then `redis_keys.py` with `settings`.

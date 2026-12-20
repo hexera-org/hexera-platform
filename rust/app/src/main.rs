@@ -1,4 +1,6 @@
 mod original;
+mod python_api;
+mod rate_limit;
 mod units;
 
 use std::net::SocketAddr;
@@ -21,7 +23,11 @@ async fn main() {
     let listener = listener.tap_io(|tcp| {
         let _ = tcp.set_nodelay(true);
     });
-    let serving = axum::serve(listener, app).with_graceful_shutdown(shutdown_signal());
+    let serving = axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .with_graceful_shutdown(shutdown_signal());
     tokio::select! {
         served = std::future::IntoFuture::into_future(serving) => served.expect("serving"),
         () = async {

@@ -1,0 +1,58 @@
+{
+  "unit": "src/meshpipeline/contracts/intake_formats.py",
+  "files": 1,
+  "fingerprint": "e1628f6b3dc1ca08",
+  "file_sha256": {
+    "src/meshpipeline/contracts/intake_formats.py": "b8088f58bc1a67883cd3328b053e888b2589968332d67d4921f6b6cb99830e56"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 1345,
+  "cases_hash": "6188498d64a091ba",
+  "coverage": {
+    "lines": 200,
+    "reached": 198,
+    "files": [
+      {
+        "file": "src/meshpipeline/contracts/intake_formats.py",
+        "lines": 200,
+        "reached": 198,
+        "missed": "194-195"
+      }
+    ]
+  },
+  "generated": 1345,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/intake-formats-rs",
+      "--messages",
+      "--inputs",
+      "rust/intake-formats-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}
