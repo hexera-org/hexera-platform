@@ -894,6 +894,20 @@
     "trap-297-post-api",
     "trap-298-post-api",
     "trap-299-post-api",
-    "trap-300-post-api"
+    "trap-300-post-api",
+    "uuid-download-both-bad",
+    "uuid-job-bad-char",
+    "uuid-job-bad-group",
+    "uuid-job-bad-no-user",
+    "uuid-job-braces",
+    "uuid-job-hyphens-off",
+    "uuid-job-long",
+    "uuid-job-short",
+    "uuid-job-simple-upper",
+    "uuid-job-space",
+    "uuid-job-underscores",
+    "uuid-job-unicode",
+    "uuid-job-urn",
+    "uuid-surface-braces"
   ]
 }

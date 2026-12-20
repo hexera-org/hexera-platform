@@ -71,6 +71,11 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
     if auth::needs_python(req.headers()) {
         return to_python(req).await;
     }
+    let params = match crate::validation::ids_alone(&req, &params, &["key_id"], &[]) {
+        Ok(canonical) => canonical,
+        Err(Some(items)) => return crate::validation::refused_for_owner(req, items).await,
+        Err(None) => return to_python(req).await,
+    };
     let (ask, req) = match route {
         "GET /api/v1/api-keys" => {
             let Some(pairs) = query_pairs(req.uri().query()) else {

@@ -42,6 +42,11 @@ const STATUS_WORDS: [(&str, &str); 5] = [
 ];
 
 pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) -> Response {
+    let params = match crate::validation::ids_alone(&req, &params, &["sid"], &["n", "build"]) {
+        Ok(canonical) => canonical,
+        Err(Some(items)) => return crate::validation::refused_for_owner(req, items).await,
+        Err(None) => return to_python(req).await,
+    };
     if route.contains("/studies") {
         return studies::handle(route, params, req).await;
     }

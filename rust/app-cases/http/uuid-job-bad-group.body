@@ -1,0 +1,1 @@
+{"detail":[{"type":"uuid_parsing","loc":["path","job_id"],"msg":"Input should be a valid UUID, invalid group count: expected 5, found 4","input":"0a10b0000000-4000-8000-000000000001","ctx":{"error":"invalid group count: expected 5, found 4"}}]}

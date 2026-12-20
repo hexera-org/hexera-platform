@@ -26,6 +26,11 @@ const COLUMNS: &str = "id, session_id::text AS session_id, name, major, minor, b
     bundle_key, bundle, key_numbers, facts, family, created_by, created_at, deleted_at";
 
 pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) -> Response {
+    let params = match crate::validation::ids_alone(&req, &params, &["sid"], &[]) {
+        Ok(canonical) => canonical,
+        Err(Some(items)) => return crate::validation::refused_for_owner(req, items).await,
+        Err(None) => return to_python(req).await,
+    };
     let version_id = params.get("version_id").cloned();
     // a `/` in the decoded id: Starlette routes the decoded path, so the original decides
     if version_id.as_deref().is_some_and(|v| v.contains('/')) {

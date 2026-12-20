@@ -62,6 +62,30 @@ fn limit_param(query: Option<&str>) -> Result<Option<i64>, ()> {
 }
 
 pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) -> Response {
+    // the `uuid.UUID` path parameters, read as FastAPI reads them before any handler runs
+    let ids: &[&str] = match route {
+        "GET /api/v1/chat/attachments/{session_id}/{attachment_id}" => &["session_id"],
+        "GET /api/v1/simulation/{job_id}/artifacts/{artifact_id}/download" => {
+            &["job_id", "artifact_id"]
+        }
+        "GET /api/v1/projects/{session_id}" | "PATCH /api/v1/projects/{session_id}" => {
+            &["session_id"]
+        }
+        r if r.starts_with("GET /api/v1/simulation/{job_id}") => &["job_id"],
+        _ => &[],
+    };
+    let params = match crate::validation::path_uuids(&params, ids) {
+        Ok(canonical) => canonical,
+        // a body or a query of the route's own would add its errors to the list: Python answers
+        Err(_)
+            if route.starts_with("PATCH")
+                || route.ends_with("/signoff.html")
+                || auth::needs_python(req.headers()) =>
+        {
+            return to_python(req).await;
+        }
+        Err(items) => return crate::validation::refused_for_owner(req, items).await,
+    };
     match route {
         "GET /api/v1/projects" => list(req).await,
         "GET /api/v1/simulation" => list_runs(req).await,

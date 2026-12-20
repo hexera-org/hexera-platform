@@ -1,0 +1,1 @@
+{"detail":[{"type":"uuid_parsing","loc":["path","job_id"],"msg":"Input should be a valid UUID, invalid group length in group 4: expected 12, found 13","input":"0a10b000-0000-4000-8000-0000000000011","ctx":{"error":"invalid group length in group 4: expected 12, found 13"}}]}

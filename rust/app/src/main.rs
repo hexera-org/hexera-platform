@@ -9,6 +9,7 @@ mod queue;
 mod rate_limit;
 mod storage;
 mod units;
+mod validation;
 
 use std::net::SocketAddr;
 
