@@ -61,6 +61,9 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
         let id = v.str(field).unwrap_or_default().to_owned();
         return ws_ticket(req, kind, id).await;
     }
+    if route == "PUT /api/v1/organization/meshing-standard" {
+        return save_empty_standard(req).await;
+    }
     if route == "GET /api/v1/organization/meshing-standard" {
         return meshing_standard(req).await;
     }
@@ -536,4 +539,139 @@ async fn meshing_standard(req: Request) -> Response {
             "updated_at": at,
         }),
     )
+}
+
+/// `MeshingStandardIn` as pydantic reads it, for the bodies saved here: `Some((kind, set))` when the
+/// text is absent or a string that is empty once normalised (`replace("\r\n", "\n").strip()`), the
+/// switch "quads" or "triangles" (or absent) and its flag a boolean (or absent). Words to read call the
+/// builder model, and any other body is pydantic's to judge: Python answers those.
+fn empty_standard_body(
+    headers: &axum::http::HeaderMap,
+    body: &[u8],
+) -> Option<(&'static str, bool)> {
+    let json_body = headers
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| {
+            v.split(';')
+                .next()
+                .is_some_and(|t| t.trim().eq_ignore_ascii_case("application/json"))
+        });
+    let Value::Object(m) = json_body
+        .then(|| serde_json::from_slice::<Value>(body).ok())
+        .flatten()?
+    else {
+        return None;
+    };
+    let text = match m.get("text") {
+        None => String::new(),
+        Some(Value::String(s)) if s.chars().count() <= 24_000 => s.replace("\r\n", "\n"),
+        Some(_) => return None,
+    };
+    if !py_compat::strip(&text).is_empty() {
+        return None;
+    }
+    let kind = match m.get("shell_elements") {
+        None => "quads",
+        Some(Value::String(s)) if s == "quads" => "quads",
+        Some(Value::String(s)) if s == "triangles" => "triangles",
+        Some(_) => return None,
+    };
+    let set = match m.get("shell_elements_set") {
+        None => false,
+        Some(Value::Bool(b)) => *b,
+        Some(_) => return None,
+    };
+    Some((kind, set))
+}
+
+/// `PUT /api/v1/organization/meshing-standard` with no words (`meshing_standard_service.save`): Quads
+/// clears the standard, Triangles keeps the switch with no words and no reading. Audited as cleared.
+async fn save_empty_standard(req: Request) -> Response {
+    let (parts, body) = req.into_parts();
+    let Ok(bytes) = axum::body::to_bytes(body, 1024 * 1024).await else {
+        return respond(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            &json!({ "detail": "body too large" }),
+        );
+    };
+    let Some((kind, set)) = empty_standard_body(&parts.headers, &bytes) else {
+        return to_python(Request::from_parts(parts, axum::body::Body::from(bytes))).await;
+    };
+    let req = Request::from_parts(parts, axum::body::Body::empty());
+    let counted = crate::rate_limit::plan(&req);
+    let headers = req.headers().clone();
+    drop(req);
+    if let Some(limited) = crate::rate_limit::enforce(counted).await {
+        return limited;
+    }
+    let p = match auth::resolve(&headers).await {
+        Credential::Resolved(p) => p,
+        Credential::Refused(res) => return res,
+        Credential::Proxy => {
+            return python_api::server_error("tenant_scope", "unexpected credential");
+        }
+    };
+    let org = match own_organization(&p).await {
+        Ok(Some(org)) => org,
+        Ok(None) => {
+            return python_api::json_dumps(
+                StatusCode::NOT_FOUND,
+                &json!({ "detail": NO_ORGANISATION }),
+            );
+        }
+        Err(e) => return python_api::server_error("tenant_scope", e),
+    };
+    let Some(pool) = crate::db::pool() else {
+        return python_api::server_error("tenant_scope", "database settings unreadable");
+    };
+    // STD-4: the switch counts as the user's when they set it (Triangles can only be set)
+    let chosen = set || kind == "triangles";
+    let got = if kind == "quads" {
+        sqlx::query("DELETE FROM organization_meshing_standards WHERE organization_meshing_standards.organization_id = $1")
+            .bind(org)
+            .execute(pool)
+            .await
+            .map(|_| json!({ "text": "", "lines": [], "status": "empty", "shell_elements": "quads",
+                             "shell_elements_set": false, "updated_by": null, "updated_at": null }))
+    } else {
+        let updated_by: String = p.owner_id.chars().take(320).collect();
+        sqlx::query_as::<_, (String, chrono::DateTime<chrono::Utc>)>(
+            "INSERT INTO organization_meshing_standards (organization_id, text, reading, updated_by, shell_elements, shell_elements_set) \
+             VALUES ($1, '', 'null'::jsonb, $2, $3, $4) \
+             ON CONFLICT (organization_id) DO UPDATE SET text = excluded.text, reading = excluded.reading, \
+             shell_elements = excluded.shell_elements, shell_elements_set = excluded.shell_elements_set, \
+             updated_by = excluded.updated_by, updated_at = now() \
+             RETURNING updated_by, updated_at",
+        )
+        .bind(org)
+        .bind(&updated_by)
+        .bind(kind)
+        .bind(chosen)
+        .fetch_one(pool)
+        .await
+        .map(|(by, at)| {
+            json!({ "text": "", "lines": [], "status": "empty", "shell_elements": kind,
+                    "shell_elements_set": chosen,
+                    "updated_by": if by.is_empty() { Value::Null } else { json!(by) },
+                    "updated_at": if at.timestamp_subsec_micros() == 0 {
+                        at.format("%Y-%m-%dT%H:%M:%S+00:00").to_string()
+                    } else {
+                        at.format("%Y-%m-%dT%H:%M:%S%.6f+00:00").to_string()
+                    } })
+        })
+    };
+    match got {
+        Ok(view) => {
+            crate::audit::record_with(
+                "meshing_standard.cleared",
+                "console",
+                &p.organization_id,
+                "",
+                &json!({ "chars": 0, "read": false, "shell_elements": view["shell_elements"] }),
+            );
+            respond(StatusCode::OK, &view)
+        }
+        Err(e) => python_api::server_error("tenant_scope", e),
+    }
 }

@@ -1,0 +1,18 @@
+[request]
+method = "PUT"
+path = "/api/v1/organization/meshing-standard"
+body = '{"shell_elements": "hex"}'
+
+[request.headers]
+Content-Type = "application/json"
+X-User-Id = "recorder-user"
+
+[response]
+status = 422
+optional_headers = []
+
+[response.headers]
+content-type = "application/json"
+referrer-policy = "strict-origin-when-cross-origin"
+x-content-type-options = "nosniff"
+x-frame-options = "DENY"

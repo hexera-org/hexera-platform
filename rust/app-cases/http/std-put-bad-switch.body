@@ -1,0 +1,1 @@
+{"detail":[{"type":"literal_error","loc":["body","shell_elements"],"msg":"Input should be 'quads' or 'triangles'","input":"hex","ctx":{"expected":"'quads' or 'triangles'"}}]}

@@ -45,7 +45,7 @@ Plan (2026-12-20):
 - `PUT /api/v1/organization/meshing-standard`: words that need reading call the builder model
   (`MS.read_at_save`). The answer for read words also needs `MS.understood` (engines/meshing_standard,
   engines/mesh_requirements) and `key_of` (a hash over the full prompt and tool schema). Only the empty-text
-  cases could be answered without it.
+  cases could be answered without it; those are in Rust (clearing, Triangles with no words).
 - `GET /api/v1/organization/meshing-standard` for a standard that was read: proxied today (needs `MS.understood`).
 - `POST /api/v1/chat/message`, `GET /api/v1/chat/engineer/{session_id}/{key}`, `POST /api/v1/chat/engineer/{session_id}/stop`.
 - `POST /api/v1/simulation/{job_id}/review/run`.

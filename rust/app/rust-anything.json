@@ -87,7 +87,8 @@
         "POST /api/v1/ws/ticket",
         "POST /api/v1/ws/chat-ticket",
         "GET /api/v1/account/export",
-        "POST /api/v1/account/erasure"
+        "POST /api/v1/account/erasure",
+        "PUT /api/v1/organization/meshing-standard"
       ],
       "switch": "RUST_ANYTHING_UNIT_TENANT_SCOPE"
     },
