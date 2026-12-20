@@ -3054,9 +3054,9 @@ def _name_after_wait(*, session_id: str, owner_id: str, purpose_text: str, inter
         try:
             from meshpipeline.application import shell_check
 
-            # BACKGROUND MID-SURFACE: started for every FEA part (shell_check.BACKGROUND_ON_FEA), unseen unless
-            # a shell is said; stopped quietly if the part goes solid. Never on Opus's solid: Opus never reads it
-            if opus is None and (shell_check.wants_shell(facts) or shell_check.BACKGROUND_ON_FEA):
+            # BACKGROUND MID-SURFACE: started for every FEA part of the older route, unseen unless a shell is said;
+            # stopped quietly if the part goes solid. Never on Opus's solid: Opus never reads it
+            if opus is None:
                 shell_check.start(session_id, owner_id, facts=facts, interpretation=interpretation)
         except Exception as exc:  # noqa: BLE001 - no shell check: the run still makes a said shell
             logger.warning("geometry naming: the shell check was not started (%s)", type(exc).__name__)
@@ -3118,8 +3118,10 @@ def _name_after_wait(*, session_id: str, owner_id: str, purpose_text: str, inter
     if proposal.get("understanding"):
         facts["understanding"] = proposal["understanding"]
     # API-NO-CAD: the shape's traits for the engine ranking, measured HERE on the worker and kept beside the check -
-    # a chat turn reads them and never measures (the yacht's confirm died at the request's 300 s doing it)
-    _keep_shape_traits(session_id, stored, facts, proposal)
+    # a chat turn reads them and never measures (the yacht's confirm died at the request's 300 s doing it). Only the
+    # older intake's ranking reads them (measured_choice.kept_traits): never measured on Opus's part (intake R1)
+    if opus is None:
+        _keep_shape_traits(session_id, stored, facts, proposal)
     # what the scout stored, minus the fields write_status writes itself: the status, the clock,
     # and the session id - which it also takes as its first argument
     result = {k: v for k, v in stored.items() if k not in _STAMPED_KEYS + _FAILURE_KEYS}
@@ -4563,13 +4565,16 @@ def _proposal(facts: dict, vision: dict | None, words: str = "", opus: dict | No
     # A PERFORATED PLATE OR A GRILLE (INS-23): its sides (or one lid over it) are proposed as its openings, and the
     # stage asks the user to confirm it - "No, each hole is its own passage" brings back the openings as read before
     # AIR-tmp4: a file read as the air round a part - the line said, and the question when the reading is not sure
+    # (NOT ON OPUS'S PART, application R11: no fixed question is put to the user - the air region keeps its line, the
+    # holes the plain statement of what was read; Opus reads both in its stage facts and asks in its own words)
     air = air_region_proposal(facts)
     if air is not None:
-        proposal["air_region"] = air
+        proposal["air_region"] = air if opus is None else {**air, "question": ""}
     perf: dict = facts["perforated"] if isinstance(facts.get("perforated"), dict) else {}
     if perf.get("proposed"):
         proposal["perforated"] = {"rule": PERFORATED_RULE, "kind": perf.get("kind"),
-                                  "question": perforated_question(perf), "answers": list(PERFORATED_ANSWERS),
+                                  "question": perforated_question(perf) if opus is None else perforated_statement(perf),
+                                  "answers": list(PERFORATED_ANSWERS),
                                   "holes_openings": [dict(o) for o in perf.get("holes_openings") or []]}
     # THE LEAKS (INS-8): the openings above assume them closed; the stage proposes closing every one
     # up to the size proposed here, a switch the user can turn off or a size they can change
@@ -4768,11 +4773,6 @@ def unit_inference(proposal: dict, facts: dict | None = None, words: str = "") -
     return inferred.as_dict() if inferred is not None else None
 
 
-def is_fea_purpose(purpose_text: str) -> bool:
-    """Whether the user's words send the part down the FEA path (the progress line's words follow)."""
-    return _is_fea(purpose_text)
-
-
 #: the shell-or-solid record the naming keeps on Opus's part: nothing read from the words (Opus reads them)
 OPUS_MESH_AS = {"value": "", "by": "", "why": "Opus's part: Opus reads the words"}
 
@@ -4781,7 +4781,9 @@ def _opus_route_said(session_id: str, purpose_text: str) -> str | None:
     """THE ROUTE OF A PART OPUS OWNS, for the naming (a worker: no session): the analysis Opus set in the user's words
     (its set_route / reopen_part_check, the last line of the naming's text: geometry_hold.purpose_from), else the route
     the last turn was asked on (engineer_chat.mark_early: the one ownership check's own early route). "fea", "cfd" or
-    "" (not said yet); None when neither is known yet. Never raises."""
+    "" (not said yet). A turn asked at the plan step or after it ("plan") is the route the part check was confirmed on
+    (_confirmed_route); nothing kept yet is "" - unsaid: no word pattern decides on Opus's part (application R2), and
+    a part named before it turned FEA gets its walls measured late (measure_if_missing). Never raises."""
     from meshpipeline.application.purpose_map import ROUTE_FEA, SET_ANALYSES
     lines = [ln.strip() for ln in str(purpose_text or "").splitlines() if ln.strip()]
     for route, _topology, line in SET_ANALYSES.values():
@@ -4792,20 +4794,34 @@ def _opus_route_said(session_id: str, purpose_text: str) -> str | None:
         from meshpipeline.artifact_keys import engineer_chat_key
         from meshpipeline.contracts.object_storage import get_object_store
         row = json.loads(get_object_store().get_bytes(object_key=engineer_chat_key(str(session_id), EC.EARLY)))
-        got = str((row or {}).get("route") or "") if isinstance(row, dict) else None
-    except Exception:  # noqa: BLE001 - no turn asked yet
-        return None
-    return got if got in ("fea", "cfd", "") else None
+        got = str((row or {}).get("route") or "") if isinstance(row, dict) else ""
+    except Exception:  # noqa: BLE001 - no turn asked yet: unsaid
+        return ""
+    if got == "plan":
+        return _confirmed_route(session_id)
+    return got if got in ("fea", "cfd") else ""
+
+
+def _confirmed_route(session_id: str) -> str:
+    """The route the part check was confirmed on (confirmed.json check_mode): "fea" for the FEA stage, "cfd" for any
+    other confirmation, "" when there is none (or it cannot be read). Never raises."""
+    from meshpipeline.application.fea_check import STAGE_FEA
+    from meshpipeline.contracts.object_storage import get_object_store
+    try:
+        record = json.loads(get_object_store().get_bytes(object_key=check_object_key(session_id, "confirmed.json")))
+    except Exception:  # noqa: BLE001 - no confirmation: unsaid
+        return ""
+    if not isinstance(record, dict):
+        return ""
+    return "fea" if record.get("check_mode") == STAGE_FEA else "cfd"
 
 
 def naming_is_fea(session_id: str, purpose_text: str, opus: dict | None) -> bool:
     """Whether the naming measures the part as an FEA part. On Opus's part (`opus`, read_opus_stage, not None) the
-    route ownership stands on (_opus_route_said); only while no turn of Opus's was asked yet do the words decide, by
-    the same first-guess patterns ownership itself reads then (application/purpose_map). Off Opus's part the words."""
+    route ownership stands on (_opus_route_said: what Opus set, the turn's early route, the confirmed stage), never a
+    word pattern - unsaid is not FEA. Off Opus's part the words (application/purpose_map)."""
     if opus is not None:
-        said = _opus_route_said(session_id, purpose_text)
-        if said is not None:
-            return said == "fea"
+        return _opus_route_said(session_id, purpose_text) == "fea"
     return _is_fea(purpose_text)
 
 

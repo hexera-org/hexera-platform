@@ -265,10 +265,9 @@ def test_the_check_starts_only_when_a_shell_was_asked_for(store):
 
 
 def test_the_background_check_is_unseen_on_the_stage(store):
-    """The BACKGROUND MID-SURFACE (8 Dec, BACKGROUND_ON_FEA) is unseen unless a shell is said (view_for). Which namings
+    """The BACKGROUND MID-SURFACE (8 Dec) is unseen unless a shell is said (view_for). Which namings
     start it - a part the older FEA route answers, never Opus's - is tested on the naming itself
     (test_older_routes_fea_sizing)."""
-    assert sc.BACKGROUND_ON_FEA
     assert sc.view_for(SID, {}, [], owned=False) is None   # (nothing on the stage for a part no shell was said for)
 
 

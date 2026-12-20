@@ -923,10 +923,6 @@ def confirmed_port_locations(session_id) -> list[dict]:
     return out
 
 
-#: An opening the stage measured is never asked for again (docs/RULES.md)
-LOCATIONS_RULE = "INS-10"
-
-
 def with_locations(patches: list, located: list[dict]) -> list:
     """INS-10: each inlet / outlet sent with no near_mm takes the measured location of the confirmed opening it is -
     the one of its name, else the only confirmed opening of its role when it is the only port of that role. A port
@@ -960,7 +956,6 @@ BUILT_IN_WALL = "wall"
 #: (cad/inside_space) finds no passage with two mouths, and fewer than two openings are confirmed
 #: on it, the stage asks one plain question - with the one-click way out of flowing around it -
 #: instead of a job that can only fail.
-FLOW_KIND_RULE = "INS-3"
 NO_INSIDE_QUESTION = "This part has no openings or inside for fluid. Did you mean flow around it?"
 ONE_MOUTH_QUESTION = ("The space inside this part has only one opening, so the fluid has no way through it. "
                       "Did you mean flow around it?")
@@ -1005,7 +1000,6 @@ def preview_hold(stored_check: dict | None, now: float, *, fea: bool = False) ->
     return (STILL_MEASURING_FEA if fea else STILL_MEASURING).format(s=max(1, math.ceil(left)))
 
 
-FLOW_SAID_RULE = "FLOW-said"
 SAID_INSIDE_STILL_MEASURING = ("You said the fluid flows inside the part, and its open ends are still being found. "
                                "It goes on by itself once they show - say \"around the part\" if you meant the "
                                "flow outside it.")

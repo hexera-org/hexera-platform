@@ -44,8 +44,7 @@ MEASURING, READY, UNAVAILABLE = "measuring", "ready", "unavailable"
 #: a said shell), the steps that need it just finish sooner - the check, the preview and the run reuse the one result
 #: (cad/shell_cache: the same faces and settings). A part that then goes CFD or solid stops it quietly (cancel_quietly).
 #: Only on a part the older FEA route answers: never on Opus's (geometry_check's naming reads the OPUS_STAGE marker),
-#: which never reads it (decision 3, 20 Dec).
-BACKGROUND_ON_FEA = True
+#: which never reads it (decision 3, 20 Dec). (Always on: geometry_check starts it for every older-route FEA part.)
 #: the status of a check stopped that way (as if never started: a shell said later starts it again)
 CANCELLED = "cancelled"
 #: a stop asked for: {"run": the check's run token}; the worker reads it while the extraction runs

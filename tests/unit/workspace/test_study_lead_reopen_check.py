@@ -32,7 +32,7 @@ from meshpipeline.application import fea_check
 from meshpipeline.application import geometry_hold as gh
 from meshpipeline.application import geometry_materializer as GM
 from meshpipeline.application import purpose_map as pm
-from meshpipeline.application.geometry_check import is_fea_purpose
+from meshpipeline.application.geometry_check import _is_fea as is_fea_purpose
 from meshpipeline.engineer import ws_registry as WR
 from meshpipeline.engineer.ws_tools import study_lead as T
 

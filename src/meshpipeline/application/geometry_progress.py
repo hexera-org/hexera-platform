@@ -347,23 +347,6 @@ def _words(key: str, thermal: bool, fea: bool = False) -> tuple[str, str]:
             or _WORDS[key])
 
 
-def is_fea(stored: dict | None, requested: dict | None) -> bool:
-    """Whether the check is an FEA part's: its measurement is stored, or the words it was named
-    with (the request's, else the stored check's) send it to stress analysis."""
-    facts = (stored or {}).get("facts")
-    if isinstance(facts, dict):
-        from meshpipeline.cad.fea_measure import FACT_KEY
-
-        if FACT_KEY in facts:
-            return True
-    text = str((requested or {}).get("purpose_text") or (stored or {}).get("purpose_text") or "")
-    if not text.strip():
-        return False
-    from meshpipeline.application.geometry_check import is_fea_purpose
-
-    return is_fea_purpose(text)
-
-
 def _size_words(work: dict) -> str:
     mb = float(work.get("size_bytes") or 0) / 1e6
     if mb <= 0:
@@ -460,7 +443,7 @@ RERUN_NOTE = "Still checking your part - the first try stopped part way, so it i
 
 def progress_view(stored: dict | None, requested: dict | None, progress: dict | None,
                   now: float | None = None, *, scout_limit_s: float, naming_limit_s: float,
-                  confirmed: bool = False, fea: bool | None = None,
+                  confirmed: bool = False, fea: bool = False,
                   queue: dict | None = None) -> dict | None:
     """`_progress_view`, and while the check runs again by itself after a lost worker, its calm note."""
     view = _progress_view(stored, requested, progress, now, scout_limit_s=scout_limit_s,
@@ -473,7 +456,7 @@ def progress_view(stored: dict | None, requested: dict | None, progress: dict | 
 
 def _progress_view(stored: dict | None, requested: dict | None, progress: dict | None,
                   now: float | None = None, *, scout_limit_s: float, naming_limit_s: float,
-                  confirmed: bool = False, fea: bool | None = None,
+                  confirmed: bool = False, fea: bool = False,
                   queue: dict | None = None) -> dict | None:
     """THE LIVE LINE, as the chat shows it, from the check as reported (through its time box), the
     naming request and the worker's record. Pure. `state` is one of queued, running, waiting (on
@@ -483,7 +466,7 @@ def _progress_view(stored: dict | None, requested: dict | None, progress: dict |
     (as `current`), `reason` and `advice`. `scout_limit_s` / `naming_limit_s` are the worker's own
     limits, after which a step stops by itself. A check the user has `confirmed` is done whatever
     the naming did: the user went on without it. `fea` says the part is on the FEA path (its steps
-    are said in FEA words); None works it out from the check. `queue` is what the queue says of the
+    are said in FEA words): the stage's own route, as the API settled it. `queue` is what the queue says of the
     check's tasks ({"scout": {...}, "naming": {...}}, each {"ahead": N} while it waits, {"running": True}
     once a worker has it - application/geometry_check.queue_state), so a waiting line says how many checks
     are ahead of it, never that no worker is free. None when there is no check, or it is off."""
@@ -502,9 +485,8 @@ def _progress_view(stored: dict | None, requested: dict | None, progress: dict |
     if naming is not None and (not requested or float(naming.get("picked_at") or 0.0) < asked_at - 30.0):
         naming = None                    # an earlier naming's record, not this request's
     thermal = stored.get("check_mode") == "thermal" or (scout or {}).get("mode") == "thermal"
-    # an FEA part's steps are said in its own words: the route the API settled from the user's
-    # words (`fea`), else what the stored check and the naming request say
-    fea = not thermal and (fea if fea is not None else is_fea(stored, requested))
+    # an FEA part's steps are said in its own words: the stage's route as the API settled it (`fea`)
+    fea = not thermal and bool(fea)
     work = dict((scout or {}).get("work") or {})
     suffix = str(work.get("suffix") or (stored.get("source") or {}).get("suffix_hint") or "")
     scout_steps = (scout or {}).get("steps") or {}
@@ -681,6 +663,6 @@ def _failed(view: dict, stored: dict, key: str, step: dict, suffix: str, fea: bo
 
 
 __all__ = ["BEAT_EVERY_S", "BEAT_STALE_S", "CHECKING", "MEASURING", "NAMING", "OPENINGS", "PICTURES", "QUEUED", "READING", "SCOUT_STEPS", "Tracker",
-           "beating", "duration_words", "is_fea", "mark", "note_work", "progress_key", "progress_view", "queued_words",
+           "beating", "duration_words", "mark", "note_work", "progress_key", "progress_view", "queued_words",
            "read_progress",
            "skin_triangles", "soft_limit_s", "track", "untrack"]

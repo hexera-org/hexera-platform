@@ -434,9 +434,12 @@ async def get_check(session_id: uuid.UUID, owner_id: str = Depends(owner_dep),
             # measured)
             from meshpipeline.engines.fea_feature_offers import next_run_offers
             _offers = await asyncio.to_thread(next_run_offers, str(session_id), session, _facts)
-        payload["fea"] = await asyncio.to_thread(fea_check.fea_view, _facts,
-                                                 getattr(session, "messages", None), live=_live,
-                                                 notes=getattr(session, "user_notes", None), offers=_offers)
+        # DECISION 1 (20 Dec): ON OPUS'S PART NO WORD RULE READS SHELL, A GAP'S WAY ON OR A THICKNESS - the file's shape
+        # alone (a surface file is a shell by what it is); shell or solid is Opus's set_route, the thickness its plan
+        _words = None if _owned else getattr(session, "messages", None)
+        payload["fea"] = await asyncio.to_thread(fea_check.fea_view, _facts, _words, live=_live,
+                                                 notes=getattr(session, "user_notes", None), offers=_offers,
+                                                 opus=_owned)
         if _opus and isinstance(payload["fea"], dict):
             # null, not left out (live run 2, 15 Dec: the line drawn before the part was known to be an FEA solid stood
             # on - a poll without the key changes nothing): null takes the drawn line away (fea_form.dropPlan)
@@ -446,7 +449,7 @@ async def get_check(session_id: uuid.UUID, owner_id: str = Depends(owner_dep),
         # OPUS'S PART: no word rule reads "shell" there - Opus reads the words, and a shell it does not mesh is its
         # set_route with opus_meshes false, after which the part is the older route's and this runs (clean-out, 20 Dec)
         from meshpipeline.application import shell_check
-        _msgs = getattr(session, "messages", None)
+        _msgs = _words
         # SURF-6: A FILE THAT IS A SURFACE is a shell by what it is: its one line, and no mid-surface to extract
         from meshpipeline.application import surface_check
         _shell = surface_check.view(payload.get("facts"), _msgs, live=_live)
@@ -1133,7 +1136,11 @@ async def confirm_measured(session_id: uuid.UUID, body: ConfirmIn, owner_id: str
     if body.check_mode == fea_check.STAGE_FEA:
         facts = _stored_check.get("facts") or {}
         _live = fea_check.check_live(_stored_check)
-        blocked, _kind, way_out = fea_check.blocker(facts, session.messages, live=_live)
+        # DECISION 1 (20 Dec): on Opus's part no word rule reads shell, a gap's way on or a thickness here - a 409 is the
+        # file's shape alone, and fea_mesh_as is never settled "shell" from the words (that would hand the part away
+        # from Opus by a word table: engineer_chat._stage_says_solid reads it)
+        _words = None if _owned else session.messages
+        blocked, _kind, way_out = fea_check.blocker(facts, _words, live=_live, opus=_owned)
         if blocked:
             # VERSION 1 MESHES ONE CLOSED SOLID AT A TIME: no guessing at how parts connect, and no
             # solid mesh of a surface - said with the way on, never a silent failure later
@@ -1152,7 +1159,7 @@ async def confirm_measured(session_id: uuid.UUID, body: ConfirmIn, owner_id: str
         # form's: it has no pick), else a solid as before shell existed. The run never waits on the user after this.
         from meshpipeline.application import shell_check, surface_check
         # SURF-6: a surface file is a shell by what it is, at the thickness the user's words gave (None: not set)
-        _view = surface_check.view(facts, session.messages, live=_live)
+        _view = surface_check.view(facts, _words, live=_live)
         if _view is None and not _owned:
             # (not on Opus's part: a shell Opus does not mesh is its set_route, and the part is then not its own)
             try:
@@ -1177,7 +1184,7 @@ async def confirm_measured(session_id: uuid.UUID, body: ConfirmIn, owner_id: str
         from meshpipeline.application import shell_elements
         _elements = {"pick": "", "by": "", "words": ""}
         if _settled["mesh_as"] == "shell":
-            _started = shell_elements.start(session.messages, standard=await _meshing_standard_of(organization_id))
+            _started = shell_elements.start(_words, standard=await _meshing_standard_of(organization_id))
             _elements = shell_elements.settle(None, _started)
         # CHAT-llm11: a model whose parts are set differently (this one solid, the rest shells) is said part by part -
         # never "one shell model" / "You asked for a shell mesh" over the user's own mix
@@ -1199,7 +1206,7 @@ async def confirm_measured(session_id: uuid.UUID, body: ConfirmIn, owner_id: str
             "size_mm": body.size_mm or proposed.get("size_mm"),
             "scale_to_m": body.scale_to_m or proposed.get("scale_to_m") or facts.get("scale_to_m"),
             "bodies": fea_check.body_count(facts),
-            "clean_summary": fea_check.declared_clean(facts, session.messages)})
+            "clean_summary": fea_check.declared_clean(facts, _words, opus=_owned)})
     elif body.check_mode == THERMAL_CHECK:
         # the panel sends only the detail level: a thermal model is always an assembly of solid
         # parts with the air among them, so its kind and flow are the server's to fill - and its

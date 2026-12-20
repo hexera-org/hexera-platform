@@ -51,6 +51,9 @@ def naming(monkeypatch):
     monkeypatch.setattr(shell_check, "start", lambda *a, **k: seen.started.append(a) and False)
     monkeypatch.setattr(shell_check, "stage_choice", lambda sid: seen.mesh_as)
     monkeypatch.setattr(gc, "read_opus_stage", lambda sid: seen.opus)
+    # (on Opus's part the naming's route is the one Opus set - the turn's early route, engineer_chat.mark_early - never
+    # the words: application R2, wave 3)
+    monkeypatch.setattr(gc, "_opus_route_said", lambda sid, text: "fea")
     from meshpipeline.application import mesh_as
     real = mesh_as.read_mesh_as_sync
     monkeypatch.setattr(mesh_as, "read_mesh_as_sync", lambda text, **k: seen.read.append(text) or real(text, **k))

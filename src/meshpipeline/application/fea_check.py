@@ -14,10 +14,8 @@ from __future__ import annotations
 
 from meshpipeline.cad import fea_pairs as FP
 
-#: The question the stage asks (design 3.1, Areen's words).
-QUESTION = "Is this your part and are the units right?"
-#: An assembly's one question (design 14), and its answers: bonded is the default.
-CONNECTION_QUESTION = "How are the parts connected?"
+#: An assembly's connection answers (design 14): bonded is the default (the older route's rule; never served on a
+#: part Opus owns, assembly_view `opus`).
 CONNECTION_OPTIONS = (
     {"key": "bonded", "label": "Bonded", "words": "welded or glued: the parts move as one where they touch"},
     {"key": "contact", "label": "Contact", "words": "they can slide or separate where they touch"},
@@ -130,19 +128,21 @@ def clean_words(facts: dict | None) -> tuple[bool | None, str]:
     return False, summary or "The geometry is not clean."
 
 
-def declared_clean(facts: dict | None, messages=None) -> str:
+def declared_clean(facts: dict | None, messages=None, *, opus: bool = False) -> str:
     """The clean check's sentence for the confirmation's declaration. A FILE THAT IS A SURFACE (SURF-6) is not
     declared "not clean" for the open edges that make it a surface: what else the check found is said, else that it
-    is a surface."""
+    is a surface. `opus`: a part Opus owns - the file's shape alone, no word read (blocker)."""
     from meshpipeline.application import surface_check
 
+    if opus:
+        messages = None
     if surface_check.is_surface(facts, messages):
         return str((surface_check.clean_view(facts) or {}).get("clean_summary") or surface_check.DECLARED_CLEAN)
     # THE STAGE'S OWN LINE LEADS (fea_view clean_short): the Confirmed card and the stage say the same
     # thing about the same part - a part the stage flagged is never declared "clean", and one the check
     # never ran on is "Not checked", never "not clean"
     clean, said = clean_words(facts)
-    blocked = blocker(facts, messages)[0]
+    blocked = blocker(facts, messages, opus=opus)[0]
     short = clean_line(facts, clean, blocked, [] if blocked else warnings(facts))
     if short == "Not checked":
         return said if said.lower().startswith("not checked") else f"Not checked: {said}"
@@ -278,20 +278,25 @@ def check_live(stored: dict | None) -> bool:
     return str((stored or {}).get("status") or "") in (STATUS_PENDING, STATUS_SCOUTED)
 
 
-def blocker(facts: dict | None, messages=None, *, live: bool = True) -> tuple[str, str, str]:
+def blocker(facts: dict | None, messages=None, *, live: bool = True, opus: bool = False) -> tuple[str, str, str]:
     """(what stops version 1, its kind - "surface" | "gap" | "surface_reading" | "surface_unread" | "", the way on)
     for the stage and the confirmation alike. Several bodies are no stop: an assembly is meshed (design 14); a body
     that crosses itself is (it needs CAD repair; detected only, never healed). A CAD FILE THAT IS A SURFACE
     (application/surface_check, SURF-1) is no stop either: it is meshed as a shell. `messages`: the
     conversation, for a shell or a thickness said after the check. SURF-18: a CAD file with no solid whose surface
     reading is still to come (`live`: the check is still running) waits ("surface_reading", no way out to give);
-    one whose measurement ended with no reading says what stopped it ("surface_unread") - never "coming"."""
+    one whose measurement ended with no reading says what stopped it ("surface_unread") - never "coming".
+    `opus`: A PART OPUS OWNS (engineer_chat.owns; decision 1, 20 Dec) - no word rule reads shell or a thickness: the
+    file's shape alone decides, and the gap's way on says to tell Opus about the part, never a word formula to type."""
     from meshpipeline.application import surface_check
 
+    if opus:
+        messages = None
     if surface_check.is_surface(facts, messages):
         return "", "", ""
     if surface_check.is_gap(facts, messages) and not has_solid(facts):
-        return surface_check.GAP_WORDS, "gap", surface_check.GAP_WAY_OUT
+        return (surface_check.GAP_WORDS, "gap",
+                surface_check.GAP_WAY_OUT_OPUS if opus else surface_check.GAP_WAY_OUT)
     # MESH-1 (Areen, 24 Oct): only a file no closed solid can be read from stops here - a surface, or
     # nothing at all. A face crossing another, a fold, an open or invalid patch on a readable solid are
     # warnings (warnings()): the mesh is tried, and only a mesh that fails at that spot says
@@ -385,14 +390,18 @@ def _said(note) -> str:
     return t[:1].upper() + t[1:].rstrip(".") + "."
 
 
-def fea_view(facts: dict | None, messages=None, *, live: bool = True, notes=None, offers: dict | None = None) -> dict:
+def fea_view(facts: dict | None, messages=None, *, live: bool = True, notes=None, offers: dict | None = None,
+             opus: bool = False) -> dict:
     """What the FEA stage shows beside the part (the size and unit come with the proposal); for an
-    assembly also its parts, their interfaces and the connection question. SURF-18: while a CAD file with no solid
-    is still being read as a surface, `waiting` says so and Proceed waits - no stop and no way out is shown."""
+    assembly also its parts and their interfaces. SURF-18: while a CAD file with no solid
+    is still being read as a surface, `waiting` says so and Proceed waits - no stop and no way out is shown. `opus`: a
+    part Opus owns - no word read (blocker), and the assembly as measured, without the older route's joins."""
     from meshpipeline.application import surface_check
 
+    if opus:
+        messages = None
     clean, said = clean_words(facts)
-    blocked, kind, way_out = blocker(facts, messages, live=live)
+    blocked, kind, way_out = blocker(facts, messages, live=live, opus=opus)
     waiting = ""
     if kind == surface_check.PENDING_KIND:
         waiting, blocked = blocked, ""
@@ -400,7 +409,7 @@ def fea_view(facts: dict | None, messages=None, *, live: bool = True, notes=None
     details = clean_details(said, clean, found)
     if found:
         said = f"{said} {' '.join(found)}".strip()
-    out = {"question": QUESTION, "bodies": body_count(facts), "pieces": piece_count(facts),
+    out = {"bodies": body_count(facts), "pieces": piece_count(facts),
            "clean": clean, "clean_summary": said, "single_part_only": blocked, "blocked_kind": kind, "way_out": way_out,
            "can_proceed": not (blocked or waiting), "waiting": waiting, "warnings": found,
            "measure": None if waiting else measure_view(facts),
@@ -426,8 +435,8 @@ def fea_view(facts: dict | None, messages=None, *, live: bool = True, notes=None
         # to measure, and its sizes are the shell rules'
         out.update(surface_check.clean_view(facts) or {})
         out["measure"] = None
-    # several closed solids: an assembly, with its one question (a surface that is no solid stops first)
-    asm = None if blocked or waiting else assembly_view(facts)
+    # several closed solids: an assembly (a surface that is no solid stops first)
+    asm = None if blocked or waiting else assembly_view(facts, opus=opus)
     if asm is not None:
         out["assembly"] = asm
     plan = None if blocked or waiting else plan_view(facts, notes, offers=offers)
@@ -732,12 +741,13 @@ def planned_sizes(session_id: str, facts: dict | None = None) -> dict:
     return out
 
 
-def assembly_view(facts: dict | None) -> dict | None:
+def assembly_view(facts: dict | None, *, opus: bool = False) -> dict | None:
     """An assembly as the stage shows it: its parts (Part_k and the CAD's name), the interfaces the
     measurement found - where parts touch (contact candidates) and where they pass into each other
-    (interference) - each with a place to mark, and the one question, bonded the default. None for
-    a single part. A file of several bodies not measured yet still gets the question, with no
-    interfaces to show."""
+    (interference) - each with a place to mark, and the older route's joins by rule, bonded the default. None for
+    a single part. A file of several bodies not measured yet still gets its parts' count, with no
+    interfaces to show. `opus`: AN ASSEMBLY OPUS OWNS (decision 1/R6, 20 Dec) - how the parts are joined is Opus's
+    (its set_joints), so only what was measured is served: no rule's default, pair types, gap switch or join notes."""
     from meshpipeline.cad.fea_assembly import FACT_KEY as ASM_KEY
     from meshpipeline.cad.fea_measure import FACT_KEY
 
@@ -759,6 +769,10 @@ def assembly_view(facts: dict | None) -> dict | None:
     over = sum(1 for i in interfaces if i["kind"] == "overlap")
     gaps = [i for i in interfaces if i["kind"] == "gap" or i.get("line")]
     words = [f"{len(parts) or n} parts", *joint_phrases(interfaces)]
+    if opus:
+        # (the console then lists each interface as measured - its kind, a gap's width - and says no join)
+        return {"parts": parts, "interfaces": interfaces, "free_parts": list(rec.get("free_parts") or []),
+                "notes": list(rec.get("notes") or []), "summary": ", ".join(words), "measured": bool(rec)}
     label ={p["id"]: (p["name"] or p["id"]) for p in parts}
     raw_joins = rec.get("joins")
     joins: dict = raw_joins if isinstance(raw_joins, dict) else {}
@@ -785,7 +799,7 @@ def assembly_view(facts: dict | None) -> dict | None:
                           for i in gaps],
             "gap_question": GAP_JOIN_QUESTION if gaps else "", "gap_default": DEFAULT_GAP_JOINS,
             "join_notes": list(joins.get("notes") or []),
-            "question": CONNECTION_QUESTION, "options": [dict(o) for o in CONNECTION_OPTIONS],
+            "options": [dict(o) for o in CONNECTION_OPTIONS],
             "default": DEFAULT_CONNECTION,
             "overlap_note": ("Where parts pass into each other, a bonded mesh makes them one piece of material "
                              "there, and the smaller part keeps its full shape (the larger gives way); with contact, "
@@ -1049,8 +1063,8 @@ def in_unit(record: dict | None, scale_to_m: float | None) -> dict | None:
     return out
 
 
-__all__ = ["TRY_ANYWAY", "declared_clean", "has_solid", "warnings", "CONNECTION_OPTIONS", "CONNECTION_QUESTION", "DEFAULT_CONNECTION", "NOT_SOLID", "NOT_SOLID_REASONS",
-           "QUESTION", "SHOWN_HOT_SPOTS", "GAP_JOIN_QUESTION", "DEFAULT_GAP_JOINS", "gap_words",
+__all__ = ["TRY_ANYWAY", "declared_clean", "has_solid", "warnings", "CONNECTION_OPTIONS", "DEFAULT_CONNECTION", "NOT_SOLID", "NOT_SOLID_REASONS",
+           "SHOWN_HOT_SPOTS", "GAP_JOIN_QUESTION", "DEFAULT_GAP_JOINS", "gap_words",
            "PAIR_NOTE", "confirmed_pairs", "pair_rows", "joint_counts", "joint_phrases", "joints_words", "FLOW_ONLY_KEYS", "without_flow_openings",
            "gap_joins_answer", "confirmed_gap_joins", "STAGE_FEA", "STAGE_FLOW", "STAGE_THERMAL", "WAY_OUT_SOLID", "assembly_view",
            "SIZING_OUT_OF_TIME", "SIZING_WORKER_GONE", "blocker", "body_count", "sewn_body_count", "clean_details", "clean_line", "clean_words", "confirmed_connection", "connection_answer", "fea_view",
