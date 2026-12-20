@@ -882,7 +882,7 @@ def owed_note(session: Any) -> dict | None:
 
 
 async def answer_owed(session: Any, view: Mapping | None, *, owner_id: str, session_repo, db_factory,
-                      organization_id: str = "", write_fn=None) -> str:
+                      organization_id: str = "") -> str:
     """The reply owed to the conversation's last requirement, written now from `view` and kept in the conversation
     (once: the conversation is read again before it is kept). "" when none is owed. Never raises."""
     from meshpipeline.application import part_matches as PM
@@ -899,23 +899,13 @@ async def answer_owed(session: Any, view: Mapping | None, *, owner_id: str, sess
                 # from the numbers the product holds before the run - never "I couldn't find a mesh setting"
                 from meshpipeline.application import fea_check
                 plan = await asyncio.to_thread(fea_check.planned_sizes, sid)
-                if write_fn is None:
-                    got = await _question_said(session, str(note.get("text") or ""), view, plan,
-                                               faces=list(note.get("faces") or ()),
-                                               pictures=len(PT.pictures_of(note)), owner_id=owner_id)
-                else:
-                    got = await answered(str(note.get("text") or ""), view, plan,
-                                         faces=list(note.get("faces") or ()), pictures=len(PT.pictures_of(note)),
-                                         last_reply=last_reply_of(getattr(session, "messages", None) or ()),
-                                         session_id=sid, user_id=owner_id)
+                got = await _question_said(session, str(note.get("text") or ""), view, plan,
+                                           faces=list(note.get("faces") or ()),
+                                           pictures=len(PT.pictures_of(note)), owner_id=owner_id)
                 reply, source = got["text"], got["source"]
-            elif write_fn is None:
+            else:
                 # CHAT-llm1: the reply writer, from the conversation, the part and what this message really set
                 reply, source = await requirement_said(session, note, view, note_id=nid, owner_id=owner_id)
-            else:
-                reply, source = await (write_fn or write)(
-                    note, view, note_id=nid, last_reply=last_reply_of(getattr(session, "messages", None) or ()),
-                    session_id=sid, user_id=owner_id)
             async with db_factory() as db:
                 fresh = await session_repo.get_for_owner(db, session.id, owner_id,
                                                          organization_id=organization_id)
@@ -1296,7 +1286,7 @@ async def _question_said(session: Any, text: str, view: Mapping | None, plan: Ma
 
 async def answer_question(session: Any, view: Mapping | None, plan: Mapping | None, *, owner_id: str, session_repo,
                           db_factory, organization_id: str = "", text: str = "", faces: Sequence[Any] = (),
-                          pictures: int = 0, ask_fn=None, chat: bool = False) -> str:
+                          pictures: int = 0, chat: bool = False) -> str:
     """NOTE-20: the answer to the conversation's last message - a question about the mesh - written now and kept in
     the conversation, once (the conversation is read again first: an answer already given, or a conversation that
     moved on, keeps nothing). Never raises; "" when nothing was kept."""
@@ -1309,14 +1299,9 @@ async def answer_question(session: Any, view: Mapping | None, plan: Mapping | No
     lock = _LOCKS.setdefault(sid, asyncio.Lock())
     async with lock:
         try:
-            if ask_fn is None:
-                # CHAT-llm1: the one reply writer (the old answerer stays for its own callers and tests)
-                got = await _question_said(session, text, view, plan, faces=faces or list(asked.get("faces") or ()),
-                                           pictures=pictures, owner_id=owner_id, chat=chat)
-            else:
-                got = await answered(text, view, plan, faces=faces or list(asked.get("faces") or ()),
-                                     pictures=pictures, last_reply=last_reply_of(messages), session_id=sid,
-                                     user_id=owner_id, ask_fn=ask_fn)
+            # CHAT-llm1: the one reply writer
+            got = await _question_said(session, text, view, plan, faces=faces or list(asked.get("faces") or ()),
+                                       pictures=pictures, owner_id=owner_id, chat=chat)
             async with db_factory() as db:
                 fresh = await session_repo.get_for_owner(db, session.id, owner_id, organization_id=organization_id)
                 last = list(getattr(fresh, "messages", None) or [])[-1:] if fresh is not None else []

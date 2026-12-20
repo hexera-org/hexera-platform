@@ -820,11 +820,7 @@ async def confirm_pending_approval(session, session_repo, owner_id: str, session
     source_repo = source_repo or GeometrySourceRepository()
     dispatch = dispatch or dispatch_pipeline
 
-    # Fast path only; the AUTHORITATIVE check is under the row lock.
-    if session.job_id:
-        logger.info("approval: session %s already linked to job %s - no re-dispatch",
-                    session_id, session.job_id)
-        return _already_running(session.job_id)
+    # (a run already linked is refused under the row lock: _open_transaction; the press lets an ended run go first)
     if not getattr(session, "geometry_source_id", None):
         return ConfirmOutcome(ConfirmStatus.no_geometry,
                               "No geometry is associated with this session. Upload a file first.")

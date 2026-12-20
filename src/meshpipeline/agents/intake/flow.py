@@ -725,10 +725,9 @@ def owned(messages: Iterable[Any]) -> bool:
 
 def return_line(messages: Iterable[Any], *, approval_live: bool, silent: bool = False) -> str:
     """The fixed words an off-script answer closes with, so the chat returns to the step it left:
-    the plan's when a plan stands; the analysis question while an FEA part's analysis is open; the
-    flow-conditions question while a CFD part's conditions are open; the purpose question while no
-    route is settled. "" when nothing is open. (`silent`: the model said nothing - the same line.)"""
-    from meshpipeline.application import purpose_map as pm
+    the plan's when a plan stands; the flow-conditions question while a CFD part's conditions are open.
+    "" when nothing is open - an FEA part's analysis never is (analysis_said: static unless the words
+    say another). (`silent`: the model said nothing - the same line.)"""
     from meshpipeline.application.geometry_confirmation import fea_declared
 
     msgs = [m for m in messages or () if isinstance(m, dict)]
@@ -737,7 +736,7 @@ def return_line(messages: Iterable[Any], *, approval_live: bool, silent: bool = 
     if repair_only(msgs):
         return ""               # a repair-only part has no analysis or flow question open
     if fea_declared(msgs):
-        return "" if analysis_said(msgs) else pm.ANALYSIS_QUESTION
+        return ""
     if cfd_declared(msgs):
         return "" if conditions_answered(msgs) else conditions_question(msgs)
     # RENDER FIRST (Areen, 10 Dec): no route yet is no question - the part is on screen and the user says what they
@@ -1080,12 +1079,8 @@ def turn_mode(messages, *, approval_live: bool, plan_was_shown: bool) -> str:
       reads the change first, and the application submits if it did not (MODE_READ_THEN_PLAN);
     - the user asked something: the model answers in words only, with no tool that changes anything,
       and the plan follows when it is due (MODE_ANSWER_THEN_PLAN) or the open step's own words close
-      the answer (MODE_ANSWER);
-    - an FEA part's analysis is still open and the words did not give it: the model answers in words
-      and the analysis question follows (MODE_ANSWER).
+      the answer (MODE_ANSWER).
     Anything else is the model's turn as it always was (MODE_FREE)."""
-    from meshpipeline.application.geometry_confirmation import fea_declared
-
     msgs = [m for m in messages or () if isinstance(m, dict)]
     if not owned(msgs):
         return MODE_FREE
@@ -1101,8 +1096,6 @@ def turn_mode(messages, *, approval_live: bool, plan_was_shown: bool) -> str:
             # (flow conditions alone - "make it 50 m/s" - are read in code: the application redoes the plan, CFDREQ-37)
             return MODE_READ_THEN_PLAN
         return MODE_PLAN
-    if fea_declared(msgs) and not analysis_said(msgs) and not approval_live:
-        return MODE_ANSWER
     return MODE_FREE
 
 
