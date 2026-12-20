@@ -135,7 +135,10 @@ async fn read_subscription(organization_id: &str) -> Result<Value, String> {
     }))
 }
 
-pub async fn handle(route: &str, _params: HashMap<String, String>, req: Request) -> Response {
+pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) -> Response {
+    if route.starts_with("GET /api/v1/admin/") {
+        return admin(route, params, req).await;
+    }
     if auth::needs_python(req.headers()) {
         return to_python(req).await;
     }
@@ -158,4 +161,166 @@ pub async fn handle(route: &str, _params: HashMap<String, String>, req: Request)
         Ok(body) => respond(StatusCode::OK, &body),
         Err(e) => respond(StatusCode::INTERNAL_SERVER_ERROR, &json!({ "detail": e })),
     }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Admin (`api/v1/admin_ops.py`, `api/v1/admin_billing.py`)
+// ---------------------------------------------------------------------------------------------
+
+/// `admin_dep`: `None` to go on, else the refusal (404 with no admin key configured, 403 with the
+/// audit line for a wrong one).
+fn admin_refusal(headers: &axum::http::HeaderMap) -> Option<Response> {
+    let configured = optional_env("ADMIN_API_KEY", "");
+    let configured = configured.trim();
+    if configured.is_empty() {
+        return Some(respond(
+            StatusCode::NOT_FOUND,
+            &json!({ "detail": "not found" }),
+        ));
+    }
+    let given: String = headers
+        .get("x-admin-key")
+        .map(|v| v.as_bytes().iter().map(|&b| char::from(b)).collect())
+        .unwrap_or_default();
+    let given =
+        given.trim_matches(|c: char| c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c));
+    let same = given.len() == configured.len()
+        && given
+            .bytes()
+            .zip(configured.bytes())
+            .fold(0u8, |a, (x, y)| a | (x ^ y))
+            == 0;
+    if same {
+        return None;
+    }
+    crate::audit::record_outcome("admin.authenticate", "refused", "admin", "", "", &json!({}));
+    Some(respond(
+        StatusCode::FORBIDDEN,
+        &json!({ "detail": "admin credential required" }),
+    ))
+}
+
+/// One integer query parameter as FastAPI reads it: `Ok(default)` when absent, `Err` (Python
+/// answers) when it is anything but plain digits with an optional minus.
+fn int_query(req: &Request, name: &str, default: i64) -> Result<i64, ()> {
+    let Some(pairs) = super::pagination::query_pairs(req.uri().query()) else {
+        return Err(());
+    };
+    match super::pagination::single(&pairs, name)? {
+        None => Ok(default),
+        Some(v) => {
+            let digits = v.strip_prefix('-').unwrap_or(v);
+            if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+                return Err(());
+            }
+            v.parse().map_err(|_| ())
+        }
+    }
+}
+
+async fn admin(route: &str, _params: HashMap<String, String>, req: Request) -> Response {
+    let limit = match route {
+        "GET /api/v1/admin/ops/activity" => int_query(&req, "limit", 50),
+        _ => return to_python(req).await,
+    };
+    let counted = crate::rate_limit::plan(&req);
+    let headers = req.headers().clone();
+    let limit_known = limit.is_ok();
+    // admin_dep runs before the query is validated: a refusal wins over a bad `limit`
+    if let Some(refused) = {
+        let r = admin_refusal(&headers);
+        if r.is_none() && !limit_known {
+            return to_python(req).await;
+        }
+        r
+    } {
+        drop(req);
+        if let Some(limited) = crate::rate_limit::enforce(counted).await {
+            return limited;
+        }
+        return refused;
+    }
+    drop(req);
+    if let Some(limited) = crate::rate_limit::enforce(counted).await {
+        return limited;
+    }
+    match read_activity(limit.unwrap_or(50)).await {
+        Ok(body) => respond(StatusCode::OK, &body),
+        Err(e) => respond(StatusCode::INTERNAL_SERVER_ERROR, &json!({ "detail": e })),
+    }
+}
+
+fn iso_opt(t: Option<DateTime<Utc>>) -> Value {
+    t.map_or(Value::Null, |t| Value::String(iso(t)))
+}
+
+/// `_duration_seconds`: start to end (or last update), whole seconds, never negative.
+fn duration_seconds(
+    started: Option<DateTime<Utc>>,
+    ended: Option<DateTime<Utc>>,
+    updated: Option<DateTime<Utc>>,
+) -> Value {
+    let (Some(s), Some(f)) = (started, ended.or(updated)) else {
+        return Value::Null;
+    };
+    let micros = (f - s).num_microseconds().unwrap_or(0);
+    json!(((micros as f64) / 1e6).trunc().max(0.0) as i64)
+}
+
+/// `job_repo.list_recent_admin` rows rendered by `_run` (no charges: `charged_credits` 0).
+async fn read_activity(limit: i64) -> Result<Value, String> {
+    let bounded = 1.max(limit.min(250));
+    let pool = crate::db::pool().ok_or("database settings unreadable")?;
+    let rows = sqlx::query(
+        "SELECT simulation_jobs.id, simulation_jobs.owner_id, simulation_jobs.organization_id, simulation_jobs.status::text AS status, \
+         simulation_jobs.created_at, simulation_jobs.updated_at, simulation_jobs.started_at, simulation_jobs.ended_at, \
+         simulation_jobs.current_attempt, simulation_jobs.failed_reason::text AS failed_reason, simulation_jobs.pipeline_backend, \
+         simulation_jobs.pipeline_dispatch_state, simulation_jobs.pipeline_execution_id, simulation_jobs.pipeline_submitted_at, \
+         simulation_jobs.pipeline_launch_error, simulation_jobs.lease_heartbeat_at, \
+         coalesce(chat_sessions.domain, nullif(jsonb_extract_path_text(simulation_jobs.dispatch_payload, 'domain'), '')) AS task_label, \
+         organizations.name AS organization_name \
+         FROM simulation_jobs LEFT OUTER JOIN chat_sessions ON chat_sessions.job_id = simulation_jobs.id \
+         LEFT OUTER JOIN organizations ON organizations.id = simulation_jobs.organization_id \
+         ORDER BY simulation_jobs.created_at DESC, simulation_jobs.id DESC LIMIT $1",
+    )
+    .bind(bounded)
+    .fetch_all(pool)
+    .await
+    .map_err(|e| e.to_string())?;
+    let col = |e: sqlx::Error| e.to_string();
+    let text = |r: &sqlx::postgres::PgRow, c: &str| -> Result<String, String> {
+        Ok(r.try_get::<Option<String>, _>(c)
+            .map_err(col)?
+            .unwrap_or_default())
+    };
+    let mut runs = Vec::with_capacity(rows.len());
+    for r in &rows {
+        let started: Option<DateTime<Utc>> = r.try_get("started_at").map_err(col)?;
+        let ended: Option<DateTime<Utc>> = r.try_get("ended_at").map_err(col)?;
+        let updated: Option<DateTime<Utc>> = r.try_get("updated_at").map_err(col)?;
+        let org: Option<uuid::Uuid> = r.try_get("organization_id").map_err(col)?;
+        runs.push(json!({
+            "attempts": r.try_get::<Option<i32>, _>("current_attempt").map_err(col)?,
+            "charged_credits": 0,
+            "created_at": iso_opt(r.try_get("created_at").map_err(col)?),
+            "duration_seconds": duration_seconds(started, ended, updated),
+            "ended_at": iso_opt(ended),
+            "failed_reason": r.try_get::<Option<String>, _>("failed_reason").map_err(col)?,
+            "id": r.try_get::<uuid::Uuid, _>("id").map_err(col)?.to_string(),
+            "lease_heartbeat_at": iso_opt(r.try_get("lease_heartbeat_at").map_err(col)?),
+            "organization_id": org.map(|o| o.to_string()).unwrap_or_default(),
+            "organization_name": text(r, "organization_name")?,
+            "owner_id": r.try_get::<String, _>("owner_id").map_err(col)?,
+            "pipeline_backend": text(r, "pipeline_backend")?,
+            "pipeline_dispatch_state": text(r, "pipeline_dispatch_state")?,
+            "pipeline_execution_id": text(r, "pipeline_execution_id")?,
+            "pipeline_launch_error": text(r, "pipeline_launch_error")?,
+            "pipeline_submitted_at": iso_opt(r.try_get("pipeline_submitted_at").map_err(col)?),
+            "started_at": iso_opt(started),
+            "status": r.try_get::<Option<String>, _>("status").map_err(col)?,
+            "task_label": text(r, "task_label")?,
+            "updated_at": iso_opt(updated),
+        }));
+    }
+    Ok(json!({ "runs": runs }))
 }

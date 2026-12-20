@@ -50,6 +50,18 @@ pub fn record_with(
     target: &str,
     detail: &serde_json::Value,
 ) {
+    record_outcome(action, "success", actor, organization_id, target, detail);
+}
+
+/// Write one audit line with its outcome (`success`, `refused`, ...).
+pub fn record_outcome(
+    action: &str,
+    outcome: &str,
+    actor: &str,
+    organization_id: &str,
+    target: &str,
+    detail: &serde_json::Value,
+) {
     let now = Utc::now();
     let timestamp = if now.nanosecond() / 1000 == 0 {
         now.format("%Y-%m-%dT%H:%M:%S+00:00").to_string()
@@ -58,10 +70,11 @@ pub fn record_with(
     };
     let actor = if actor.is_empty() { "anonymous" } else { actor };
     println!(
-        "{{\"severity\": \"NOTICE\", \"message\": {}, \"timestamp\": {}, \"logging.googleapis.com/labels\": {{\"component\": \"api\", \"kind\": \"audit\"}}, \"audit\": {{\"action\": {}, \"outcome\": \"success\", \"actor\": {}, \"organization_id\": {}, \"target\": {}, \"detail\": {}}}}}",
-        py_json_str(&format!("audit {action} success")),
+        "{{\"severity\": \"NOTICE\", \"message\": {}, \"timestamp\": {}, \"logging.googleapis.com/labels\": {{\"component\": \"api\", \"kind\": \"audit\"}}, \"audit\": {{\"action\": {}, \"outcome\": {}, \"actor\": {}, \"organization_id\": {}, \"target\": {}, \"detail\": {}}}}}",
+        py_json_str(&format!("audit {action} {outcome}")),
         py_json_str(&timestamp),
         py_json_str(action),
+        py_json_str(outcome),
         py_json_str(actor),
         py_json_str(organization_id),
         py_json_str(target),

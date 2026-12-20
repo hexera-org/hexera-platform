@@ -93,6 +93,10 @@ fn decode(text: &str) -> String {
 pub fn router() -> Router<Original> {
     Router::new()
         .route(
+            "/api/v1/admin/ops/activity",
+            get(route_16).fallback(original::proxy),
+        )
+        .route(
             "/api/v1/api-keys",
             get(route_6).post(route_7).fallback(original::proxy),
         )
@@ -273,4 +277,11 @@ async fn route_15(State(original): State<Original>, req: Request) -> Response {
         return original::proxy(State(original), req).await;
     }
     billing_service::handle("GET /api/v1/billing/plans", HashMap::new(), req).await
+}
+
+async fn route_16(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("BILLING_SERVICE") {
+        return original::proxy(State(original), req).await;
+    }
+    billing_service::handle("GET /api/v1/admin/ops/activity", HashMap::new(), req).await
 }
