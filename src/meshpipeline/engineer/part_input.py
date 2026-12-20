@@ -37,16 +37,57 @@ READINGS = {
 #: (engineer/session._reading_said): while it runs, once it could not be read, and when it has landed since they spoke
 STILL_READING = ("This part is still being read in the background. Only what is written here is known so far: its faces, "
                  "edges, holes, fillets and wall thicknesses are not known yet.")
+#: WHAT OPUS SAYS WHILE THE PART IS STILL BEING READ (Areen, 19 Dec): at once, what it understood; plainly that it is
+#: still reading the part and roughly how long (from {eta}: engineer_part.reading_eta, never a number of its own); that
+#: the plan comes when it is read. The plan is then posted by itself (one turn nobody typed, application/engineer_chat),
+#: so the user is never asked to send anything - and never told of messages they cannot see.
 READING_SAID = {
-    "running": ("\nTHE PART IS STILL BEING READ, in the background. Known so far: {known}. Answer now, from that and from "
-                "what the user said; never wait for it and never guess a face, hole, fillet, wall or size that is not "
-                "there. If their message is about the part, end your reply with one short plain line saying the part is "
-                "still being read. A plan that needs the part's own faces waits: you are given the part by yourself the "
-                "moment it is read, with no new message from them, and make or update the plan then."),
+    "running": ("\nTHE PART IS STILL BEING READ, in the background. Known so far: {known}. How far the reading has got: "
+                "{eta}\nAnswer NOW, in one short reply, from that and from what the user said; never wait for it and "
+                "never guess a face, hole, fillet, wall or size that is not there. Say, in this order and in your own "
+                "plain words: (1) what you understood they want (\"Static stress FEA, got it.\"); (2) that you are "
+                "still reading their part and roughly how long it will take, from the estimate above only - with the "
+                "fact that explains a long one when there is one (\"it has a lot of open edges, so give me a minute\"); "
+                "with no estimate, say it is still being read and give no time; never invent a number; (3) that you "
+                "will put the plan up as soon as it is read. Give no plan and no card yet when the plan needs the "
+                "part's own faces. The plan comes BY ITSELF when the reading ends: you are given the part then, "
+                "with no message from them, and post it in one message - so never ask them to send anything, wait, "
+                "or press anything to get it. Never say \"I'll read this\", never speak of messages, notes or "
+                "instructions they cannot see, and never mention the reading's internals (basis, markers, workers)."),
     "failed": ("\nTHE PART COULD NOT BE READ ({why}). Say so once, in plain words with no error text, and go on from "
                "what is known: {known}."),
-    "landed": "\nTHE PART HAS BEEN READ since you last spoke; this replaces what you were told of it. The part: {known}.",
+    "landed": ("\nTHE PART HAS BEEN READ since you last spoke; this replaces what you were told of it. The part: "
+               "{known}.\nNow answer in ONE message: the plan, with its card (give `plan`), made from the part as read "
+               "- and in the same message answer anything the user said since your last reply that is still open. "
+               "Do not repeat what they were already told, do not say you were reading or have now read it at "
+               "length (at most a few words, \"Your part's read.\"), and never speak of messages they cannot see."),
 }
+
+
+def eta_said(eta: Mapping | None) -> str:
+    """The reading's progress and estimate (application/engineer_part.reading_eta) as the plain lines Opus is given:
+    how long it has been, how far it has got when that is measured, roughly how long is left and what that is based
+    on, and the facts that explain a long reading; a plain "not known" when nothing is."""
+    e = dict(eta or {})
+    if not e:
+        return "not known; say it is still being read and give no time."
+    out: list[str] = []
+    if e.get("elapsed_s") is not None:
+        out.append(f"it has been going {float(e['elapsed_s']):.0f} s")
+    if e.get("progress") is not None:
+        out.append(f"it is about {round(100 * float(e['progress']))}% through")
+    if e.get("remaining_s") is not None:
+        out.append(f"roughly {e.get('remaining_words') or str(round(float(e['remaining_s']))) + ' s'} left "
+                   f"(about {float(e['remaining_s']):.0f} s; estimated from {e.get('basis_words') or e.get('basis')})")
+    elif e.get("past_estimate"):
+        out.append("it is taking longer than parts like it usually do, so there is no time to give: say it is taking "
+                   "a little longer and give no number")
+    else:
+        out.append("nothing can say how long yet: give no time")
+    why = [str(w) for w in e.get("why_slow") or [] if w]
+    if why:
+        out.append("what makes it slow: " + "; ".join(why))
+    return "; ".join(out) + "."
 #: the check's box and the engineer's must agree within this (per cent of the box's largest side)
 AGREE_PCT = 0.5
 #: the CAD part's own triangle surface: OpenCascade's chords at this share of the part's real diagonal
@@ -537,6 +578,6 @@ def _again(here: Path, upload: str | Path | None, facts: Mapping | None,
 
 
 __all__ = ["AGREE_PCT", "CAD", "CHECK_SKIN", "FACTS", "READINGS", "READING_SAID", "SKIN", "STILL_READING", "SURFACE",
-           "PartInput", "agreement", "with_check",
+           "PartInput", "agreement", "eta_said", "with_check",
            "cad_unit_to_mm", "check_box_mm", "check_digest", "ensure_scene", "facts_scene", "from_upload", "in_unit",
            "skin_of", "surface_unit_to_mm"]
