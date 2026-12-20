@@ -1,0 +1,1 @@
+{"detail":[{"type":"value_error","loc":["body"],"msg":"Value error, The note is empty.","input":{"session_id":"[..]"},"ctx":{"error":{}}}]}

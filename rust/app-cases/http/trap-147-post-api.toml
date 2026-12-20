@@ -1,0 +1,17 @@
+[request]
+method = "POST"
+path = "/api/h%C3%A9llo%20w%C3%B6rld/parts/00000000-0000-4000-8000-000000000001/studies/00000000-0000-4000-8000-000000000001/stop"
+
+[request.headers]
+X-User-Id = "recorder-user"
+
+[response]
+status = 429
+optional_headers = []
+
+[response.headers]
+content-type = "application/json"
+referrer-policy = "strict-origin-when-cross-origin"
+retry-after = "[..]"
+x-content-type-options = "nosniff"
+x-frame-options = "DENY"

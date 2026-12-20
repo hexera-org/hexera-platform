@@ -1,0 +1,1 @@
+{"detail":"No upload with that id is waiting to be finished. Start the upload again with POST /api/v1/upload/direct."}

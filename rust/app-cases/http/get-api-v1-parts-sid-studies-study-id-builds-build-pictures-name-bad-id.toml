@@ -1,0 +1,16 @@
+[request]
+method = "GET"
+path = "/api/v1/parts/not-an-id/studies/not-an-id/builds/not-an-id/pictures/not-an-id"
+
+[request.headers]
+X-User-Id = "recorder-user"
+
+[response]
+status = 422
+optional_headers = []
+
+[response.headers]
+content-type = "application/json"
+referrer-policy = "strict-origin-when-cross-origin"
+x-content-type-options = "nosniff"
+x-frame-options = "DENY"

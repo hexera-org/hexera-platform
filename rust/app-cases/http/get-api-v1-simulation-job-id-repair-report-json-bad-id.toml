@@ -1,0 +1,16 @@
+[request]
+method = "GET"
+path = "/api/v1/simulation/not-an-id/repair/report.json"
+
+[request.headers]
+X-User-Id = "recorder-user"
+
+[response]
+status = 422
+optional_headers = []
+
+[response.headers]
+content-type = "application/json"
+referrer-policy = "strict-origin-when-cross-origin"
+x-content-type-options = "nosniff"
+x-frame-options = "DENY"

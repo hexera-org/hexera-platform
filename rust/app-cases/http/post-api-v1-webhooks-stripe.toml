@@ -1,0 +1,16 @@
+[request]
+method = "POST"
+path = "/api/v1/webhooks/stripe"
+
+[request.headers]
+X-User-Id = "recorder-user"
+
+[response]
+status = 503
+optional_headers = []
+
+[response.headers]
+content-type = "application/json"
+referrer-policy = "strict-origin-when-cross-origin"
+x-content-type-options = "nosniff"
+x-frame-options = "DENY"

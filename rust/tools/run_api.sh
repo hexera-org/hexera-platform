@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Start the Python API for `app record` / `app replay`: the local recording stack's settings,
+# the port rust-anything hands over as the first argument (or PORT).
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+ENV_FILE="${HEXERA_RECORD_ENV:-/tmp/claude-1000/s/762642848952/scratchpad/stack/stack.env}"
+set -a; . "$ENV_FILE"; set +a
+exec "$ROOT/.venv/bin/uvicorn" meshpipeline.runtime.api_server:app --host 127.0.0.1 --port "${1:-${PORT:?}}" --workers 1
