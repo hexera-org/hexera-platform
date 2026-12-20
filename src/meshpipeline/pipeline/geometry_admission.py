@@ -172,6 +172,18 @@ async def _refuse(state, job_id: str, engine: str, rejections: list, *, analysis
     codes = [r.code for r in rejections]
     by_design = FORM_REFUSED in codes
     flow, form = cap.flow_of(state.get("purpose")), cap.geometry_form_of_state(state)
+    from meshpipeline.pipeline import opus_run
+    owned = opus_run.owns(state)
+    if owned and opus_run.drives(state):
+        # R8 / S2: ON OPUS'S RUN, ON AN ENGINE OPUS BUILDS, the refusal is Opus's to read before it builds - never a
+        # rule's end with fixed words. Opus is told what the check measured (opus_run.handback_words) and decides.
+        logger.warning("geometry_admission: Opus's run - the refusal goes to Opus before it builds - job_id=%s",
+                       job_id)
+        return {opus_run.REFUSAL_KEY: {
+            "gate": "geometry_admission", "proves": reason[:600], "cause": "geometry", "before_build": True,
+            "engine": _engine_label(engine),
+            "facts": {"codes": codes, "phases": sorted({r.phase for r in rejections}), "flow": flow, "form": form},
+            "attempt": int(state.get("retry_count", 0) or 0)}}
     able: list[str] = []
     moves_on = False
     if by_design:
@@ -180,7 +192,8 @@ async def _refuse(state, job_id: str, engine: str, rejections: list, *, analysis
         # can never name an engine the ladder would refuse
         from meshpipeline.pipeline.engine_fallback import _SWITCHABLE_SOURCES, able_engines, takers_by_form
         able = able_engines(state, exclude=(engine,))
-        moves_on = bool(able) and str(state.get("engine_source") or "") in _SWITCHABLE_SOURCES
+        # (S2: never on Opus's run - no ladder moves it, so a silent refusal there would be a dead end)
+        moves_on = bool(able) and str(state.get("engine_source") or "") in _SWITCHABLE_SOURCES and not owned
         if not moves_on:
             # the engine's own limit, that nothing was built, and the out - never "rejected" as if
             # the file were at fault, and never a crash (ENG-6: the user's own engine is never switched unasked)

@@ -9,6 +9,9 @@ fills only the passage its seed point is in, refused every one before it ran. Th
 each engine to its declared passage count (FlowSupport.max_passages), everywhere an engine is
 chosen: the recommender, the ladder's rungs, the switch, the offer a failed run ends with.
 """
+# KEPT-ROUTE STATES (clean-out wave 2, 20 Dec): the ladder, its offers and the word readers below run only on a
+# kept route's run ("run_owner": "kept" - the 2D flow route of lead decision 2); on Opus's run none of them runs
+# (tests/unit/pipeline/test_older_routes_pipeline_runtime.py).
 from __future__ import annotations
 
 import asyncio
@@ -45,7 +48,7 @@ def _cfmesh_broke(passages: int | None = None, tried: tuple = (), **kw) -> dict:
         rec["attempts"] = [{"engine": e} for e in tried]
     if passages is not None:
         rec.update(passages=passages, passages_source=lad.PASSAGES_STAGED)
-    s = {"job_id": "j", "engine": "cfmesh", "engine_source": lad.SOURCE_SUGGESTED,
+    s = {"job_id": "j", "run_owner": "kept", "engine": "cfmesh", "engine_source": lad.SOURCE_SUGGESTED,
          "purpose": "internal_cfd", "input_kind": "body-surface", "dimensionality": "3D",
          "intake_patches": [dict(p) for p in INTERNAL], "engine_params": {},
          "request_txt": "Internal CFD mesh of the part: water through it at 5 m/s.",

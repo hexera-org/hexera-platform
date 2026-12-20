@@ -3,6 +3,9 @@
 # measured, in the same rules' order over the whole flow - never a fixed list.
 # Boundaries: pipeline/engine_fallback.py and pipeline/engine_select.py over a real STEP solid built here and a
 # synthetic fitness table; no mesher runs.
+# KEPT-ROUTE STATES (clean-out wave 2, 20 Dec): the ladder, its offers and the word readers below run only on a
+# kept route's run ("run_owner": "kept" - the 2D flow route of lead decision 2); on Opus's run none of them runs
+# (tests/unit/pipeline/test_older_routes_pipeline_runtime.py).
 from __future__ import annotations
 
 import asyncio
@@ -40,7 +43,7 @@ def _tube_state(tmp_path, **kw) -> dict:
     ref = source_ref(local_file=path, filename="tube.step")
     mg = MaterializedGeometry(ref=ref, interpretation=interpretation_ref(geometry_source_id=ref.source_id),
                               local_path=path)
-    s = {"job_id": "j", "engine": "", "engine_source": lad.SOURCE_SYSTEM, "purpose": "internal_cfd",
+    s = {"job_id": "j", "run_owner": "kept", "engine": "", "engine_source": lad.SOURCE_SYSTEM, "purpose": "internal_cfd",
          "input_kind": "fluid-domain", "dimensionality": "3D", "geometry": mg.to_state(),
          "intake_patches": [dict(p) for p in INTERNAL], "engine_params": {},
          "request_txt": "Internal flow of water through a pipe.", "review_brief_txt": "",

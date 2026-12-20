@@ -104,7 +104,11 @@ async def _measured_ladder(state, engine: str) -> dict:
     # (pipeline/engine_fallback.seed_measured_order): the run's geometry measured and the engines
     # that can build the approved request ranked by their lab record on shapes like it. {} when
     # there is no geometry to measure, or it could not be ranked in time - the declared order
-    # stands. Never load-bearing for the selection itself.
+    # stands. Never load-bearing for the selection itself. Never on Opus's run (R5 / cfd R11): no ladder walks
+    # there, so its geometry is not measured for one (and no guard clock of the ladder's runs on it).
+    from meshpipeline.pipeline import opus_run
+    if opus_run.owns(state):
+        return {}
     try:
         from meshpipeline.pipeline.engine_fallback import seed_measured_order
         return await seed_measured_order({**state, "engine": engine})
@@ -140,14 +144,16 @@ async def engine_for_asks(state, engine: str) -> dict:
     that admit this request and mesh its passages (engine_fallback.able_engines), never one whose own declared turf
     marks this case weak or outside. The state update ({} when the engine stays): the engine, its own default
     parameters, and the ladder record's "asks" (from, to, the plain line) that the run's line and result say.
-    Never on a run the engineer drives (engines/cfd_engineer.engineer_reads_words): Opus reads the words itself and
-    sets what they ask on its own mesh, so no rule moves its run to another engine for them.
+    Never on Opus's run (pipeline/opus_run.owns - every CFD run Opus takes, whichever engine): Opus reads the words
+    itself and sets what they ask on its own mesh, so no rule moves its run to another engine for them. Kept for the
+    routes Opus does not take yet (a 2D flow, decision 2 of 20 Dec).
     Never raises (but a fenced worker's stale publish)."""
     from meshpipeline.contracts.event_stream import StaleExecutionPublish
     job_id = str(state.get("job_id") or "")
     try:
         from meshpipeline.pipeline import engine_fallback as lad
-        if not engine or not lad.may_switch_on_its_own(state):
+        from meshpipeline.pipeline import opus_run
+        if not engine or not lad.may_switch_on_its_own(state) or opus_run.owns(state):
             return {}
         from meshpipeline.engines import cfd_engineer as CE
         if CE.engineer_reads_words(engine, state):

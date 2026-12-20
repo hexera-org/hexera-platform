@@ -1121,6 +1121,9 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
         logger.info("fea engineer: the user's words ask for a shell - the shell route meshes it - job_id=%s",
                     job_id)
         await say_engine()
+        # decision 3 (20 Dec): the hand-off is recorded on the run, so the shell route owns it from here (opus_run.owns)
+        from meshpipeline.pipeline.opus_run import note_handoff
+        note_handoff(workspace, mesh_as="shell", by="engineer_handoff", why="the user's words ask for a shell")
         return await FD.drive(workspace, {**s, "fea_mesh_as": "shell"}, job_id=job_id, publish=publish, run=run,
                               source_path=source_path)
     if not out.mesh_path or not Path(out.mesh_path).exists():

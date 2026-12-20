@@ -367,9 +367,21 @@ def _no_mesh_cause(state, workspace, cause: str, facts: dict) -> tuple[str, dict
 
 
 async def node_executor(state: PipelineState) -> dict:
+    """Judge the attempt the builder left. A mid-run hand-off the attempt's driver recorded (a shell run handed to Opus
+    as a solid, or a solid Opus handed to the shell route: pipeline/opus_run.handoff_patch, lead decision 3) goes on
+    the run's state first, so this judgement and every route after it read the run as the route it went to."""
+    from meshpipeline.pipeline import opus_run
+    handed = opus_run.handoff_patch(state)
+    out = await _judge({**state, **handed} if handed else state)
+    return {**handed, **out} if handed else out
+
+
+async def _judge(state: PipelineState) -> dict:
     job_id         = state.get("job_id", "unknown")
     workspace      = state.get("openfoam_workspace", "")
     _domain        = state.get("domain", "")
+    from meshpipeline.pipeline import opus_run as _opus
+    _owned         = _opus.owns(state)
 
     # FENCE - before native output is validated and gate results are ACCEPTED as this run's
     # evidence. A fenced worker's mesh must never satisfy the current generation's gates.
@@ -813,12 +825,14 @@ async def node_executor(state: PipelineState) -> dict:
                             "Executor: domain-extent gate REJECTED mesh (%s) - job_id=%s - %s",
                             _v.status, job_id, _v.detail[:160])
                         _domain_check_failed = True
-                else:
+                elif not _owned:
                     try:
                         # LEGACY prose path (pre-v5 approvals): the engine seam parses the
                         # request text; strict blocking, unchanged. Applicability is decided
                         # by the CASE/ARTIFACT - it no-ops unless the request declares
-                        # far-field extents AND the manifest records a domain box.
+                        # far-field extents AND the manifest records a domain box. Never on
+                        # Opus's run (R7): no regex reads the user's words there - Opus read
+                        # them, and set its far field from them
                         _ext = get_engine(state.get("engine", "")).check_domain_extents(
                             state.get("request_txt", ""), mesh_manifest)
                         if _ext is not None and not _ext[0]:
@@ -956,8 +970,14 @@ async def node_executor(state: PipelineState) -> dict:
     # gates only validity: engines/cfd_engineer.final_check); a gate here that refuses that valid mesh on one of our
     # bars says its concern beside it, and the mesh is delivered as the engineer's - never handed to the ladder, which
     # would switch the run away from the engineer's mesh to another engine's.
+    # R4 (clean-out, 20 Dec): ON OPUS'S RUN, WHILE OPUS HAS ATTEMPTS LEFT, THE REFUSAL GOES BACK TO OPUS as measured
+    # (graph.node_engineer_refused): Opus fixes what the check found, or delivers its best mesh and says plainly what it
+    # found. The refused mesh stays kept (LAD-cfd-8, below), so the run still ends on it when Opus's next attempt does
+    # not deliver (graph._opus_end). Only with no attempt left is the mesh delivered here with the concern said.
     _engineer_kept = False
-    if not executor_success and _refused_deliverable is not None and workspace and _engineer_built(workspace):
+    _to_opus = _owned and _opus.attempts_left(state)
+    if (not executor_success and _refused_deliverable is not None and workspace and _engineer_built(workspace)
+            and not _to_opus):
         requirement_caveats = [*requirement_caveats, *[
             {k: v for k, v in c.items() if k != "also"}
             for c in (_refused_deliverable, *(_refused_deliverable.get("also") or ()))
@@ -1034,7 +1054,11 @@ async def node_executor(state: PipelineState) -> dict:
     )
     if executor_success:
         # rule 6: when a check said no above (the engineer's mesh kept, NODE-1), the line never says every check passed
+        # R10: on Opus's run nothing reviews after the checks - Opus already looked at its mesh as it built it
         await _pub.anote("The mesh is valid - the check it missed is said with the delivery" if _engineer_kept else
+                         "Every check passed - Opus already reviewed this mesh as it built it"
+                         if _owned and _engineer_built(workspace) else
+                         "Every check passed" if _owned else
                          "Every check passed - sending the mesh for review", op_id=f"outcome:{_n}")
     else:
         # The executor does NOT announce a rebuild - whether one happens is the ROUTER's

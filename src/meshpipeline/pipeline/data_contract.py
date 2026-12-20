@@ -610,6 +610,12 @@ STATE_FIELDS: dict[str, str] = {
     "builder_noop_count":    "no-op builder rounds counter (retry-storm guard)",
     "engineer_refusal":      "the check that refused the mesh Opus delivered, as measured (pipeline/opus_run.refusal_of): "
                              "Opus's next turn reads it (graph.node_engineer_refused); {} = none",
+    "run_owner":             "whose run this is, recorded once at its start (pipeline/opus_run.RUN_OWNER): opus | kept",
+    "route_handoff":         "a mid-run hand-off between the shell route and Opus's solid (pipeline/opus_run.HANDOFF_KEY): "
+                             "mesh_as, by, why; opus_run.owns reads it first",
+    "fea_solid_instead":     "a shell run already handed to Opus as a solid (engines/fea_driver.SOLID_INSTEAD): why",
+    "review_not_done":       "a delivered mesh no reviewer looked at (agents/reviewer/visual): the plain line said, "
+                             "read by the result as 'delivered, not reviewed'",
     "builder_stop":          "the Builder's declared stop (driver_run.STOP_*): it built nothing because "
                              "another attempt cannot change the outcome (a review retry that wrote the "
                              "rejected case again); the graph ends on the verdict already reached",

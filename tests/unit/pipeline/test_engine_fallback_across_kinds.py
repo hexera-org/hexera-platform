@@ -2,6 +2,9 @@
 # to the next ranked engine that differs only in the KIND of mesh (format, cell type) - announced, recorded,
 # and never for an engine the user named or for a mesh that only missed a measured bar.
 # Boundaries: pipeline/engine_fallback.py and contracts/decision_record.py over plain states; no mesher runs.
+# KEPT-ROUTE STATES (clean-out wave 2, 20 Dec): the ladder, its offers and the word readers below run only on a
+# kept route's run ("run_owner": "kept" - the 2D flow route of lead decision 2); on Opus's run none of them runs
+# (tests/unit/pipeline/test_older_routes_pipeline_runtime.py).
 from __future__ import annotations
 
 import pytest
@@ -25,7 +28,7 @@ def _vmtk_failed(cause: str, *, source: str = lad.SOURCE_SUGGESTED, facts: dict 
                  layers: bool = True) -> dict:
     """VMTK, the home engine for a tube, picked by the ranking and confirmed; its first attempt
     failed with `cause`."""
-    return {"job_id": "j", "engine": "vmtk", "engine_source": source, "purpose": "internal_cfd",
+    return {"job_id": "j", "run_owner": "kept", "engine": "vmtk", "engine_source": source, "purpose": "internal_cfd",
             "input_kind": "fluid-domain", "dimensionality": "3D",
             "intake_patches": [dict(p) for p in PATCHES], "engine_params": {},
             "request_txt": "Internal CFD mesh: water at 5 m/s."

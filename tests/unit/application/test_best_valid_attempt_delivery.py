@@ -1,5 +1,8 @@
 # Responsibility: Verify a finished run delivers its best VALID attempt by the fixed measured ranking, under the engine that built it, and that a review never moves a run to another engine.
 # Boundaries: application/review_delivery (candidates, ranking, the swap), the uploader's engine check, terminal status, the ladder's closing record and routing - replayed on job 0d0fc370's recorded facts.
+# KEPT-ROUTE STATES (clean-out wave 2, 20 Dec): the ladder, its offers and the word readers below run only on a
+# kept route's run ("run_owner": "kept" - the 2D flow route of lead decision 2); on Opus's run none of them runs
+# (tests/unit/pipeline/test_older_routes_pipeline_runtime.py).
 from __future__ import annotations
 
 import asyncio
@@ -94,7 +97,7 @@ def _replay_end(root: Path, *, snappy_non_ortho: float, snappy_cover: float,
         for h in history:
             h.pop("engine"), h.pop("engine_params")
     return {
-        "job_id": JOB, "engine": "cfmesh", "engine_source": lad.SOURCE_SUGGESTED,
+        "job_id": JOB, "run_owner": "kept", "engine": "cfmesh", "engine_source": lad.SOURCE_SUGGESTED,
         "engine_params": {}, "purpose": "external_cfd", "input_kind": "body-surface",
         "dimensionality": "3D", "intake_patches": [dict(p) for p in PATCHES],
         "request_txt": "External aerodynamics around the body, production-grade mesh.",
@@ -219,7 +222,7 @@ def _cand_state(root: Path, metas: list[dict], **over) -> dict:
                         quality={"skew_fraction": 0.0, "wake_refinement": WAKE, **meta})
         history.append(_entry(n, ws, engine, findings))
     last = history[-1]
-    s = {"job_id": "j", "engine": "snappy", "engine_source": lad.SOURCE_SUGGESTED,
+    s = {"job_id": "j", "run_owner": "kept", "engine": "snappy", "engine_source": lad.SOURCE_SUGGESTED,
          "engine_params": {}, "purpose": "external_cfd", "intake_patches": PATCHES,
          "request_txt": "External aero.", "review_brief_txt": "", "api_failure": "",
          "retry_count": len(metas), "executor_success": True, "executor_failed_gate": "",
@@ -300,7 +303,7 @@ def test_rank_key_is_measured_facts_and_order_only(tmp_path):
 
 
 def test_no_valid_mesh_fails_with_each_attempts_reason_and_the_users_options():
-    st = {"job_id": "j", "engine": "snappy", "engine_source": lad.SOURCE_SUGGESTED,
+    st = {"job_id": "j", "run_owner": "kept", "engine": "snappy", "engine_source": lad.SOURCE_SUGGESTED,
           "engine_params": {}, "purpose": "external_cfd", "input_kind": "body-surface",
           "dimensionality": "3D", "intake_patches": PATCHES, "request_txt": "External aero.",
           "review_brief_txt": "", "retry_count": 2, "api_failure": "",

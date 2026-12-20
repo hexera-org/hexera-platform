@@ -310,9 +310,14 @@ def _params_of(state: Mapping, best: Candidate) -> dict:
 
 def select(state: Mapping) -> dict:
     """The final state to derive the run's outcome from: the given one, or the same run moved onto
-    its best valid mesh. Fail-safe: anything unreadable keeps the given state."""
+    its best valid mesh. Fail-safe: anything unreadable keeps the given state. Never on Opus's run
+    (pipeline/opus_run.owns): Opus chose the mesh it delivered, and no rule moves the run onto another attempt's
+    (application K10)."""
     out = dict(state)
     if state.get("user_dispute"):
+        return out
+    from meshpipeline.pipeline import opus_run
+    if opus_run.owns(state):
         return out
     pool = candidates(state)
     if not pool:

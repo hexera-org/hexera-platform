@@ -52,7 +52,6 @@ def _record(*, outcome="concerns", asks=None, missed=()):
 def test_a_typed_ask_missed_is_never_passed_with_notes():
     rec = _record(asks={"missed": 1, "total": 3})
     assert fr.review_outcome_of(rec) == "asks_not_met"
-    assert "asks_not_met" in fr.REVIEW_OUTCOMES
     assert fr.asks_of(rec) == {"missed": 1, "total": 3}
 
 

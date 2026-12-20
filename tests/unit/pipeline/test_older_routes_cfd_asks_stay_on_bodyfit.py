@@ -19,15 +19,15 @@ ABLE = ["bodyfit", "snappy", "cfmesh"]
 
 #: three asks the hex core's rule table has no setting for (cfd_requirements._cannot), each a typed number
 ASKS = {
-    "layer stack total thickness": dict(
-        notes="layers 3 mm thick in total",
-        layers=[{"what": "total_thickness", "value": 3, "unit": "mm", "quote": "layers 3 mm thick in total"}]),
-    "cell growth": dict(
-        notes="cells grow by 1.1",
-        sizes=[{"what": "growth", "value": 1.1, "unit": "none", "quote": "cells grow by 1.1"}]),
-    "size in a named place": dict(
-        notes="2 mm cells around the wing",
-        local=[{"where": "the wing", "what": "size", "value": 2, "unit": "mm", "quote": "2 mm cells around the wing"}]),
+    "layer stack total thickness": {
+        "notes": "layers 3 mm thick in total",
+        "layers": [{"what": "total_thickness", "value": 3, "unit": "mm", "quote": "layers 3 mm thick in total"}]},
+    "cell growth": {
+        "notes": "cells grow by 1.1",
+        "sizes": [{"what": "growth", "value": 1.1, "unit": "none", "quote": "cells grow by 1.1"}]},
+    "size in a named place": {
+        "notes": "2 mm cells around the wing",
+        "local": [{"where": "the wing", "what": "size", "value": 2, "unit": "mm", "quote": "2 mm cells around the wing"}]},
 }
 
 
@@ -83,11 +83,14 @@ def test_the_engineers_cfd_run_stays_on_the_hex_core_whatever_the_notes_ask(ES, 
     assert ES.said == []
 
 
-def test_a_cfd_engine_no_engineer_drives_still_moves_for_the_asks(ES, monkeypatch):
+def test_only_a_kept_route_s_flow_run_still_moves_for_the_asks(ES, monkeypatch):
     from meshpipeline.pipeline import engine_fallback as lad
     monkeypatch.setattr(lad, "able_engines", lambda *_a, **_k: ["vmtk", "snappy", "cfmesh"])
     ask = ASKS["size in a named place"]
     ES.current["sec"] = _section(ask)
-    st = _opus_run(ask, engine="vmtk", purpose="internal_cfd")
+    # on Opus's run - whichever engine it is on - no rule moves it for the words (clean-out wave 2, R/D3)
+    assert asyncio.run(ES.engine_for_asks(_opus_run(ask, engine="vmtk", purpose="internal_cfd"), "vmtk")) == {}
+    # a kept route's run (the 2D flow route, lead decision 2) keeps ENG-10
+    st = _opus_run(ask, engine="vmtk", purpose="internal_cfd", run_owner="kept")
     up = asyncio.run(ES.engine_for_asks(st, "vmtk"))
     assert up["engine"] in ("snappy", "cfmesh") and up["engine_ladder"]["asks"]["from"] == "vmtk"

@@ -1,4 +1,7 @@
 # Responsibility: Verify the engine fallback ladder switches only when another engine delivers the approved mesh, and offers - never delivers - anything less.
+# KEPT-ROUTE STATES (clean-out wave 2, 20 Dec): the ladder, its offers and the word readers below run only on a
+# kept route's run ("run_owner": "kept" - the 2D flow route of lead decision 2); on Opus's run none of them runs
+# (tests/unit/pipeline/test_older_routes_pipeline_runtime.py).
 from __future__ import annotations
 
 import asyncio
@@ -17,7 +20,7 @@ INTERNAL = [{"name": "inlet", "type": "inlet"}, {"name": "outlet", "type": "outl
 
 
 def _external(**kw) -> dict:
-    s = {"job_id": "j", "engine": "cfmesh", "engine_source": lad.SOURCE_SUGGESTED,
+    s = {"job_id": "j", "run_owner": "kept", "engine": "cfmesh", "engine_source": lad.SOURCE_SUGGESTED,
          "purpose": "external_cfd", "input_kind": "body-surface", "dimensionality": "3D",
          "intake_patches": [dict(p) for p in EXTERNAL], "engine_params": {},
          "request_txt": "External flow around a wing at 40 m/s, standard mesh.",
@@ -37,7 +40,7 @@ _CFMESH_TRIED = {"approved": "cfmesh", "source": lad.SOURCE_SUGGESTED,
 
 
 def _fluid_domain(**kw) -> dict:
-    s = {"job_id": "j", "engine": "gmsh", "engine_source": lad.SOURCE_SUGGESTED,
+    s = {"job_id": "j", "run_owner": "kept", "engine": "gmsh", "engine_source": lad.SOURCE_SUGGESTED,
          "purpose": "internal_cfd", "input_kind": "fluid-domain", "dimensionality": "3D",
          "intake_patches": [dict(p) for p in INTERNAL], "engine_params": {"element_order": "2"},
          "request_txt": "Internal flow through a blade-row passage.", "review_brief_txt": "",

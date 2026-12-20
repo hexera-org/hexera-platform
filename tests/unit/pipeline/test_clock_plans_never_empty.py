@@ -239,7 +239,7 @@ def test_no_mesh_no_check_lines():
     import inspect
 
     from meshpipeline.pipeline import executor as E
-    src = inspect.getsource(E.node_executor)
+    src = inspect.getsource(E._judge)  # (node_executor puts a recorded hand-off on state, then judges)
     for line in ("Checking the mesh", "The mesh did not pass its checks"):
         at = src.index(f'"{line}"')
         assert "if _refusal is None" in src[max(0, at - 700):at], line

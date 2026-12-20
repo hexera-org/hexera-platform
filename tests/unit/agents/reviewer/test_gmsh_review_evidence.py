@@ -231,6 +231,9 @@ def _drive(reviewer, monkeypatch, tmp_path):
         "geometry_source": _GEOMETRY_SOURCE,
         "request_txt": "mesh the fluid domain", "review_brief_txt": "check it",
         "user_id": "u", "executor_success": True,
+        # the older reviewer judges only a kept route's run (a 2D flow, lead decision 2 of 20 Dec): on Opus's run a
+        # mesh Opus did not build is recorded as not reviewed (tests/unit/pipeline/test_older_routes_pipeline_runtime)
+        "run_owner": "kept",
     }
     return asyncio.run(visual.node_reviewer(state))
 

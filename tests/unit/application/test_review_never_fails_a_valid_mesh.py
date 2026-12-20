@@ -1,5 +1,8 @@
 # Responsibility: Verify a run with a gate-passing mesh is delivered whatever the review said: the measured limits decide (docs/RULES.md VER-1..5) and the review's points, a wrong-problem claim included, are notes.
 # Boundaries: terminal status, the closing message and record, the API's review outcome, best-mesh selection, routing and the identical-evidence memo.
+# KEPT-ROUTE STATES (clean-out wave 2, 20 Dec): the ladder, its offers and the word readers below run only on a
+# kept route's run ("run_owner": "kept" - the 2D flow route of lead decision 2); on Opus's run none of them runs
+# (tests/unit/pipeline/test_older_routes_pipeline_runtime.py).
 from __future__ import annotations
 
 import json
@@ -29,7 +32,7 @@ CRM_FINDINGS = [
 
 
 def _state(**over) -> dict:
-    s = {"job_id": "e0fa8ad0", "engine": "snappy", "purpose": "external_cfd",
+    s = {"job_id": "e0fa8ad0", "run_owner": "kept", "engine": "snappy", "purpose": "external_cfd",
          "engine_source": "suggested_confirmed", "input_kind": "solid-body", "dimensionality": "3D",
          "intake_patches": [{"name": "aircraft", "type": "wall"},
                             {"name": "farfield", "type": "farfield"},

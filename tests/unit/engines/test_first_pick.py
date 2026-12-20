@@ -3,6 +3,9 @@
 # hex core is the first pick for flow through a CAD part with its openings confirmed, never for a fluid-domain upload;
 # the record carries the rule; a user's own engine still wins; and a failed first pick falls back on the CAD.
 # Boundaries: engines/fitness.recommend, engines/home_turf, contracts/decision_record and the fallback ladder; no mesher.
+# KEPT-ROUTE STATES (clean-out wave 2, 20 Dec): the ladder, its offers and the word readers below run only on a
+# kept route's run ("run_owner": "kept" - the 2D flow route of lead decision 2); on Opus's run none of them runs
+# (tests/unit/pipeline/test_older_routes_pipeline_runtime.py).
 from __future__ import annotations
 
 import pytest
@@ -161,7 +164,7 @@ def test_the_wrap_pick_is_recorded_as_its_own_rule():
 
 def test_a_failed_first_pick_moves_to_the_hex_dominant_meshers_on_the_cad_as_drawn():
     # the system's own pick made no mesh: SW-16 moves the run to the next ranked engine, another kind of cells only
-    st = {"job_id": "j", "engine": "bodyfit", "engine_source": lad.SOURCE_SUGGESTED, "purpose": "external_cfd",
+    st = {"job_id": "j", "run_owner": "kept", "engine": "bodyfit", "engine_source": lad.SOURCE_SUGGESTED, "purpose": "external_cfd",
           "input_kind": "body-surface", "dimensionality": "3D",
           "intake_patches": [{"name": "body", "type": "wall"}, {"name": "farfield", "type": "farfield"}],
           "engine_params": {}, "request_txt": "External flow around a body at 40 m/s.", "review_brief_txt": "",

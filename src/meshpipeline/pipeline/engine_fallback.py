@@ -337,12 +337,6 @@ VALIDITY_CHECKS = frozenset({"fatal", "inverted", "fea_inverted", "wall_faces", 
 #: Element-shape rows where a value at or under 0 is an inverted or zero-volume element (validity); above 0 it is a
 #: shape caveat. Unmeasured (None), validity is unknown, so the refusal stands.
 SIGNED_SHAPE_CHECKS = frozenset({"min_sicn", "sicn", "min_quality", "min_scaled_jacobian"})
-#: The refusals that had their own concern words before NODE-1 (every other non-validity refusal now gets plain ones).
-DELIVERABLE_GATES = frozenset({"cad_fidelity", "port_areas", "quality_floor", "solvability", "wall_function_layer",
-                               "layer_stack", "domain_extent"})
-#: G8 (LAD-cfd-8): the far-field size, the region count and an unmeasured cell-shape row refuse a sound mesh; it is kept
-#: deliverable with what was found said - a typed box size missed is the next best, told, never no mesh
-RULE_G8 = "LAD-cfd-8"
 #: A mesh that misses more than this share of the wetted CAD - or whose wall lies off the CAD on
 #: more than it - is far from the user's part: kept only as the run's last resort (LAD_FAR_FROM_CAD), ranked
 #: under every other kept mesh and delivered with that said when no engine built a closer one.
@@ -356,7 +350,8 @@ SHAPE_CHECKS = frozenset({"skew_fraction", "max_skewness", "max_non_ortho"})
 
 
 #: THE RULE for a flow mesh past the solver's hard non-orthogonality (docs/RULES.md): solver-unsafe, so it is not
-#: valid for flow - refused like a broken cell, never delivered (NODE-1's flow validity, 19 Dec).
+#: valid for flow - refused like a broken cell, never delivered (NODE-1's flow validity, 19 Dec). (Kept: this constant
+#: is the rule's citation tests/unit/hygiene/test_rulebook reads.)
 LAD_PAST_HARD = "LAD-cfd-11"
 #: The engines whose next attempt changes a mesh past SOLVER_HARD_NON_ORTHO: snappy repairs its layer folds where
 #: they were found or turns the plan strict; cfMesh's rescue optimises the cells. Any other engine - VMTK's tet fill
@@ -541,7 +536,7 @@ def _plain_concern(gate: str, q: Mapping, f: Mapping, proves: str) -> dict:
 
 
 def _named_concern(gate: str, q: Mapping, f: Mapping) -> dict | None:
-    """The refusals with words of their own (DELIVERABLE_GATES and the group checks); None for any other, or when the
+    """The refusals with words of their own (the group checks and the gates with words of their own); None for any other, or when the
     facts carry nothing to word - deliverable_refusal then words it plainly."""
     if gate == "patch_contract":
         typed = [m for m in f.get("mistyped") or () if isinstance(m, Mapping)]
@@ -711,8 +706,9 @@ def _extent_concern(f: Mapping) -> dict:
 #: The caveat kind a sound mesh delivered on a refusal no retry could change carries (LAD-cfd-8).
 GATE_CONCERN = "gate_concern"
 
-#: The rule that chooses between sound meshes the same gate refused (docs/RULES.md).
+#: The rule that chooses between sound meshes the same gate refused (docs/RULES.md; the rulebook's citation).
 LAD_NEAREST_THE_BAR = "LAD-cfd-9"
+
 
 
 def gate_distance(gate: str, quality: Mapping | None, facts: Mapping | None) -> float | None:
@@ -933,7 +929,6 @@ def covers_case(engine: str, state: Mapping) -> bool:
 #: (the flow, the file's form, the geometry kind) is no rung and no taker - its weak spot there is where its capability
 #: has no delivered evidence (the hex core and a triangle file in internal flow), so a run is never moved to it on its
 #: own, as ENG-10 never moves one there for the notes' asks. The engine a user names or confirms is untouched.
-RULE_TURF_HOLDS_BACK = "INT-tmp29"
 
 
 def turf_holds_back(engine: str, state: Mapping, *, form: str | None = None) -> bool:
@@ -1049,8 +1044,15 @@ def plan_requirements(state: Mapping, approved_spec: Any = None) -> tuple[str, .
     * prism layers - the brief asks for them, or the approved engine builds them on a run that is
       not a draft and whose brief does not say "no layers";
     * the wake refinement - an external flow on an engine that refines the wake on its own, unless
-      the brief says it wants none."""
+      the brief says it wants none.
+
+    ON OPUS'S RUN (pipeline/opus_run.owns; R6 / cfd R10) no regex reads the user's words: Opus read them and planned
+    the mesh. Its plan is read instead - the near-wall layers its delivered commands lay (opus_run.layers_planned);
+    the wake is Opus's to plan and judge, so no rule holds its mesh to one."""
     from meshpipeline.engines.capability import flow_of
+    from meshpipeline.pipeline import opus_run
+    if opus_run.owns(state):
+        return (REQ_PRISM_LAYERS,) if opus_run.layers_planned(state) else ()
     if approved_spec is None:
         try:
             from meshpipeline.engines.registry import get_spec
@@ -1793,8 +1795,12 @@ def improvement_offer(state: Mapping) -> dict | None:
     """AN OPTIONAL IMPROVEMENT beside a DELIVERED mesh: when every point the review left open is
     about the near-wall layers, the same mesh with fewer layers - offered, never run. A mesh with
     nothing left open, or open points elsewhere, carries no offer. A mesh whose fluid region is plainly not the
-    part's inside offers its way back first (INT-tmp45 on INT-tmp41): fewer layers on the wrong region helps nothing."""
+    part's inside offers its way back first (INT-tmp45 on INT-tmp41): fewer layers on the wrong region helps nothing.
+    Never on Opus's run (S1)."""
     from meshpipeline.engines.registry import get_spec
+    from meshpipeline.pipeline import opus_run
+    if opus_run.owns(state):
+        return None
     region = region_way_offer(state)
     if region is not None:
         return region
@@ -1902,7 +1908,11 @@ def offer(state: Mapping, record: Mapping) -> dict | None:
     with the differences stated, then - when the only engines left would refuse the case's
     separate passages - one file per passage or the same engine again; last, what the user can
     change (NODE-2). Never a switch the user did not ask for. A stop that carries its own way forward (INT-tmp45: the user's to settle - the openings, a hole,
-    the part's CAD - which no engine changes) offers that way, before any engine."""
+    the part's CAD - which no engine changes) offers that way, before any engine. Never on Opus's run (S1): Opus's
+    own words say the way on there."""
+    from meshpipeline.pipeline import opus_run
+    if opus_run.owns(state):
+        return None
     failure = classify(state)
     if failure is None:
         return None
@@ -1992,6 +2002,12 @@ def final_record(state: Mapping, *, succeeded: bool, system_failure: bool) -> di
     failure = None if succeeded else classify(state)
     rec = with_attempt(state, failure)
     rec["delivered_by"] = str(state.get("engine") or "") if succeeded else ""
+    from meshpipeline.pipeline import opus_run
+    if opus_run.owns(state):
+        # S1 / cfd R9: ON OPUS'S RUN NO RULE WRITES THE WAY ON ("cfMesh can build the same mesh ... Reply \"use
+        # cfMesh\""): Opus's own words end its run, and the user's next message goes to Opus
+        rec["offer"] = None
+        return rec
     # A delivered mesh carries at most an OPTIONAL improvement; a failed run the one offer.
     rec["offer"] = (improvement_offer(state) if succeeded else
                     None if system_failure else offer(state, rec))

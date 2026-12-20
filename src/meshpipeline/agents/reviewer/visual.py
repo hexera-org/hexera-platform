@@ -114,6 +114,23 @@ def _with_adjudicated_deviations(brief: str, caveats: list) -> str:
 #: engineer's - a pass, a floor it could not reach told in its own report.
 _ENGINEER_REVIEWED = {"reviewer_result": "PASS\n(Opus's own review)", "reviewer_verdict": "PASS",
                       "reviewer_feedback": "", "reviewer_rebuild_required": False}
+#: A DELIVERED MESH NO REVIEWER LOOKED AT (R9 / application R16, reviewer_render R3): a safety mesh Opus never looked
+#: at, or a mesh on Opus's run that Opus did not build (a typed engine with no Opus route yet: lead decision 1). No
+#: verdict is recorded - never PASS - and `review_not_done` carries the plain line the result says ("delivered, not
+#: reviewed", application/final_result.review_outcome_of).
+_NOT_REVIEWED = {"reviewer_verdict": "", "reviewer_rebuild_required": False}
+
+
+def not_built_by_opus_words(engine: str) -> str:
+    """The plain line of a mesh on Opus's run that another mesher built and Opus did not review: which mesher, and
+    that nobody reviewed it (lead decision 1)."""
+    try:
+        from meshpipeline.engines.registry import engine_label
+        name = engine_label(engine, start=True) or str(engine or "The mesher")
+    except Exception:  # noqa: BLE001 - the engine's key is said instead
+        name = str(engine or "The mesher")
+    return (f"{name} built this mesh, as you asked, and Opus did not review it: Opus has no route for this mesher on "
+            "this part yet. The automatic checks passed; nobody looked at the mesh itself.")
 
 
 async def node_reviewer(state: PipelineState) -> dict:
@@ -127,11 +144,29 @@ async def node_reviewer(state: PipelineState) -> dict:
         from meshpipeline.engines.fea_engineer import unreviewed_said
         unreviewed = unreviewed_said(workspace)
         if unreviewed:
-            # (a safety mesh Opus never looked at goes out, said plainly - never recorded as Opus's review)
-            return _reviewer_return(**{**_ENGINEER_REVIEWED, "reviewer_result": f"PASS\n(not reviewed: {unreviewed})",
-                                       "reviewer_feedback": unreviewed},
+            # (a safety mesh Opus never looked at goes out, said plainly - never recorded as Opus's review, and no
+            # verdict at all: R9 / application R16)
+            return _reviewer_return(**_NOT_REVIEWED, reviewer_result=f"NOT REVIEWED\n(not reviewed: {unreviewed})",
+                                    reviewer_feedback=unreviewed, review_not_done=unreviewed,
                                     reviewer_axis_findings=[], reviewer_tool_calls=[0])
         return _reviewer_return(**_ENGINEER_REVIEWED, reviewer_axis_findings=[], reviewer_tool_calls=[0])
+    from meshpipeline.pipeline import opus_run
+    if state.get("executor_success") is True and opus_run.owns(state):
+        # OPUS'S RUN, A MESH OPUS DID NOT BUILD (reviewer_render R3, lead decision 1): the older reviewer never judges
+        # a run Opus owns, and nothing records this as Opus's review - the user is told which mesher built it and that
+        # Opus did not review it
+        words = not_built_by_opus_words(str(state.get("engine") or ""))
+        logger.warning("Reviewer: Opus's run, a mesh Opus did not build (%s) - not reviewed, said plainly - job_id=%s",
+                       state.get("engine"), job_id)
+        try:
+            await execution_publisher(job_id, agent="reviewer").anote(words, op_id="not-reviewed")
+        except StaleExecutionPublish:
+            raise
+        except Exception:  # noqa: BLE001 - the line rides with the delivery as well
+            logger.info("Reviewer: the not-reviewed line was not said live - job_id=%s", job_id, exc_info=True)
+        return _reviewer_return(**_NOT_REVIEWED, reviewer_result=f"NOT REVIEWED\n(not reviewed: {words})",
+                                reviewer_feedback=words, review_not_done=words,
+                                reviewer_axis_findings=[], reviewer_tool_calls=[0])
     manifest  = _recover_manifest(state.get("mesh_manifest", {}), workspace, job_id)
 
     from meshpipeline.engines.registry import get_spec
@@ -408,6 +443,8 @@ _REVIEWER_RETURN_KEYS = frozenset({
     # where the mesh is, and what it found. Append-only. It lets an identical mesh keep its review
     # instead of being judged twice, and lets the run deliver its best gate-passing mesh.
     "review_history",
+    # a delivered mesh no reviewer looked at: the plain line the result says (R9, reviewer_render R3)
+    "review_not_done",
 })
 
 

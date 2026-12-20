@@ -1,5 +1,8 @@
 """ENG-10: what the user typed steers the engine, by what each engine declares it can set - among the valid engines
 only, never one the user named, and nothing typed changes nothing."""
+# KEPT-ROUTE STATES (clean-out wave 2, 20 Dec): the ladder, its offers and the word readers below run only on a
+# kept route's run ("run_owner": "kept" - the 2D flow route of lead decision 2); on Opus's run none of them runs
+# (tests/unit/pipeline/test_older_routes_pipeline_runtime.py).
 from __future__ import annotations
 
 import asyncio
@@ -81,7 +84,7 @@ def test_the_record_replays_and_a_named_engine_stays():
 
 
 def _state(source: str) -> dict:
-    return {"job_id": "j-eng10", "purpose": "internal_cfd", "engine": "vmtk", "engine_source": source,
+    return {"job_id": "j-eng10", "run_owner": "kept", "purpose": "internal_cfd", "engine": "vmtk", "engine_source": source,
             "user_notes": [{"text": "y+ of 1 on the walls please", "source": "console"}],
             "engine_ladder": {"order": ["vmtk", "cfmesh", "snappy"], "order_turf": {"netgen": "weak"}}}
 

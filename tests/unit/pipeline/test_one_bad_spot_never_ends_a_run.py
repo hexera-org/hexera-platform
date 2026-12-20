@@ -117,13 +117,18 @@ def test_an_engine_we_chose_hands_over_when_admission_refuses_it(monkeypatch):
     monkeypatch.setattr(lad, "able_engines", lambda state, exclude=(), **_kw: ["snappy"])
     refusal = types.SimpleNamespace(code=GA.FORM_REFUSED, phase="declared", message="This engine cannot take it.")
 
-    def _refuse(source):
+    def _refuse(source, **over):
         state = {"job_id": "j", "engine": "gmsh", "engine_source": source, "purpose": "external_cfd",
-                 "retry_count": 1, "input_kind": "body-surface"}
+                 "retry_count": 1, "input_kind": "body-surface", **over}
         return asyncio.run(GA._refuse(state, "j", "gmsh", [refusal], analysis=None))
+    # a kept route's run (the 2D flow route, lead decision 2): the ladder moves on by itself; its switch note says so
+    out = _refuse(lad.SOURCE_SUGGESTED, run_owner="kept")
+    assert out["retry_count"] == 1 and not said
+    # on Opus's run no ladder moves it, so the refusal is never silent (a typed gmsh has no Opus route: said plainly)
     out = _refuse(lad.SOURCE_SUGGESTED)
-    assert out["retry_count"] == 1 and not said            # the ladder moves on by itself; its switch note says so
-    out = _refuse(lad.SOURCE_USER)
+    assert out["retry_count"] == bcfg.MAX_BUILDER_RETRIES + 1 and said
+    said.clear()
+    out = _refuse(lad.SOURCE_USER, run_owner="kept")
     assert out["retry_count"] == bcfg.MAX_BUILDER_RETRIES + 1 and said   # ENG-6: the user's own engine is asked
 
 

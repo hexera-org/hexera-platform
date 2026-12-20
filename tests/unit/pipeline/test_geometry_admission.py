@@ -149,7 +149,8 @@ def test_a_file_no_engine_takes_is_refused_by_design_before_anything_is_built(
     # nothing staged, nothing built - with the facts the message is told from
     _cad_only_fea(monkeypatch)
     tripped = _tripwired(monkeypatch)
-    out = _run({"job_id": "t", "engine": "gmsh", "purpose": "structural",
+    # (a kept route's run: on Opus's run the refusal goes to Opus before it builds - test_older_routes_pipeline_runtime)
+    out = _run({"job_id": "t", "engine": "gmsh", "purpose": "structural", "run_owner": "kept",
                 "input_kind": "solid-body", "dimensionality": "3D", "intake_patches": [],
                 "engine_params": ec.resolve_engine_params("gmsh", {}),
                 "geometry": geometry_state(tmp_path, filename="bracket.stl")})

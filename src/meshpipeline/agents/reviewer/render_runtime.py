@@ -42,7 +42,6 @@ logger = logging.getLogger(__name__)
 
 #: VER-11: a CAD face as the user's viewer names it (one patch per CAD face on an FEA mesh, a region of a staged
 #: flow skin) - where a user's mark is, never a boundary group a review session isolates
-RULE_MARK_SHOWN = "VER-11"
 _VIEWER_FACE = re.compile(r"^(?:Part_\d+_)?Face_\d+$|^Region_\d+$")
 
 # `fn` is not a viewer tool - the caller owns it (submit_findings / unknown).

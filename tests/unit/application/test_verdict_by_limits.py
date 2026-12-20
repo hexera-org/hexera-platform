@@ -1,5 +1,8 @@
 # Responsibility: Verify the verdict by measured limits (docs/RULES.md VER-1..4): it always decides, so a review cannot change a status, cause a rebuild, a bonus attempt or a retry, or fail a job; the verdict follows from the measured numbers alone and replays from the why record.
 # Boundaries: routing after the review, terminal status, the closing message and record, the API readers, best-mesh ranking and the why record. Pure; nothing meshes.
+# KEPT-ROUTE STATES (clean-out wave 2, 20 Dec): the ladder, its offers and the word readers below run only on a
+# kept route's run ("run_owner": "kept" - the 2D flow route of lead decision 2); on Opus's run none of them runs
+# (tests/unit/pipeline/test_older_routes_pipeline_runtime.py).
 from __future__ import annotations
 
 import logging
@@ -37,7 +40,7 @@ def _manifest(**quality) -> dict:
 
 
 def _state(**over) -> dict:
-    s = {"job_id": "v1", "engine": "snappy", "purpose": "external_cfd",
+    s = {"job_id": "v1", "run_owner": "kept", "engine": "snappy", "purpose": "external_cfd",
          "flow_topology": "external", "engine_source": "suggested_confirmed",
          "intake_patches": [{"name": "aircraft", "type": "wall"},
                             {"name": "farfield", "type": "farfield"}],

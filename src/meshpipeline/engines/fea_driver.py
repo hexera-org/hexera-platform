@@ -2572,6 +2572,9 @@ async def solid_instead(ws: Path, state, *, why: str, job_id: str, publish, run,
         await _N.asay(publish, words, op_id="fea:solid_instead")
     except Exception:  # noqa: BLE001 - the words are a courtesy; the hand-over is the out
         logger.warning("fea driver: the solid-instead line was not said - job_id=%s", job_id, exc_info=True)
+    # decision 3 (20 Dec): the hand-off is recorded on the run, so the run is Opus's from here (pipeline/opus_run.owns)
+    from meshpipeline.pipeline.opus_run import note_handoff
+    note_handoff(ws, mesh_as="solid", by=SOLID_INSTEAD, why=why)
     return await FE.drive(ws, {**(state or {}), "fea_mesh_as": "solid", SOLID_INSTEAD: why}, job_id=job_id,
                           publish=publish, run=run, source_path=source_path)
 

@@ -1278,6 +1278,11 @@ def _render_outcome(fr: FinalResult) -> str:
             # VER-mark24: a change's mark not made never stands under a bare "passed" (case 7, 10 Dec: the only ask
             # not done, "Verdict: passed") - said once, beside it
             verdict = (marks_not_made_words(fr.mark_results) or verdict) if verdict == "passed" else verdict
+            unreviewed = str((measured or {}).get(NOT_REVIEWED) or "")
+            if said_outcome == "delivered_not_reviewed" and unreviewed and unreviewed not in "\n".join(fr.lead or []):
+                # which mesher built it and that nobody reviewed it, said once (the engineer's own line already
+                # says it for a safety mesh)
+                verdict = f"{verdict}. {unreviewed}"
             lines.append("Verdict: " + verdict)
         elif fr.reviewer_verdict is ReviewVerdict.passed:
             lines.append("Review: passed")
@@ -1436,6 +1441,9 @@ class RunOutcome:
     #: A STANDALONE repair job's ending (pipeline/repair_deliver.py), None on every other run. That
     #: branch never reaches the builder, executor or reviewer, so its status is read from here.
     standalone_delivery: Any = None
+    #: R9 / application R16: a delivered mesh no reviewer looked at (agents/reviewer/visual: a safety mesh Opus never
+    #: looked at, a mesh on Opus's run another mesher built) - the plain line said; "" when it was reviewed
+    not_reviewed: str = ""
 
     @classmethod
     def from_graph_state(cls, state: Mapping) -> RunOutcome:
@@ -1471,7 +1479,8 @@ class RunOutcome:
                    layers_planned=_layers_planned(state),
                    loose_surface=(dict(state["loose_surface"]) if isinstance(state.get("loose_surface"), Mapping)
                                   else None),
-                   standalone_delivery=_standalone_delivery(state))
+                   standalone_delivery=_standalone_delivery(state),
+                   not_reviewed=str(state.get("review_not_done") or ""))
 
 
 def _standalone_delivery(state: Mapping) -> dict | None:
@@ -1496,7 +1505,7 @@ def _standalone_delivery(state: Mapping) -> dict | None:
 
 def _layers_planned(state: Mapping) -> bool:
     """Whether the approved plan builds prism layers (pipeline/engine_fallback.plan_requirements:
-    declared and approved facts only, never a review)."""
+    declared and approved facts only, never a review; on Opus's run, Opus's own delivered commands)."""
     try:
         from meshpipeline.pipeline.engine_fallback import REQ_PRISM_LAYERS, plan_requirements
         return REQ_PRISM_LAYERS in plan_requirements(state)
@@ -1685,6 +1694,10 @@ def measured_verdict_caveat(outcome: RunOutcome) -> dict | None:
     tally = _asks_of_manifest(outcome.manifest)
     if tally["total"]:
         out["asks"] = tally
+    if outcome.not_reviewed:
+        # R9 / application R16: the measured limits decided, and nobody reviewed the mesh - the record says so, so the
+        # result never reads "passed" for it (review_outcome_of: "delivered_not_reviewed")
+        out[NOT_REVIEWED] = outcome.not_reviewed
     return out
 
 
@@ -2249,7 +2262,8 @@ PAST_A_LIMIT_HEADING = "Past a limit:"
 #: The run's verdict, in the words of its one outcome (review_outcome_of).
 _VERDICT_WORDS = {"passed": "passed", "passed_with_notes": "passed, with notes",
                   "asks_not_met": "delivered, but not everything you asked for was met",
-                  "delivered_with_concerns": "delivered with concerns"}
+                  "delivered_with_concerns": "delivered with concerns",
+                  "delivered_not_reviewed": "delivered, not reviewed"}
 
 
 def count_noun_of(fr: FinalResult) -> str:
@@ -2559,14 +2573,17 @@ def derive_terminal_status(outcome: RunOutcome, *, job_id: str, jlog) -> StatusD
     return StatusDecision(JobStatus.failed, FailedReason.mesh_generation)
 
 
-#: What the API says about a finished run's review, in one word the console can show. A delivered
-#: mesh whose review left points open is never "passed".
+#: What the API says about a finished run's review, in one word the console can show (review_outcome_of): "passed",
+#: "passed_with_notes", "asks_not_met", "delivered_with_concerns", "delivered_not_reviewed", "review_inconclusive",
+#: "wrong_problem". A delivered mesh whose review left points open is never "passed".
 #: "passed_with_notes": the measured limits decided and the mesh is valid with some figures past a
 #: limit - said "Passed, with notes" on the job and on the result screen alike
 #: "asks_not_met" (WORD-tmp1): a valid mesh delivered with something the user typed not met - never a pass; the
 #: count is the job's `review_asks` (asks_of)
-REVIEW_OUTCOMES = ("passed", "passed_with_notes", "asks_not_met", "delivered_with_concerns", "review_inconclusive",
-                   "wrong_problem")
+#: "delivered_not_reviewed" (R9 / application R16): a valid mesh nobody reviewed (a safety mesh Opus never looked at,
+#: a mesh on Opus's run another mesher built) - never "passed"
+#: the measured verdict's key that carries the plain line of a mesh nobody reviewed
+NOT_REVIEWED = "not_reviewed"
 
 
 def review_outcome_of(fr: Mapping | None) -> str | None:
@@ -2591,6 +2608,9 @@ def review_outcome_of(fr: Mapping | None) -> str | None:
         asks = asks_of(fr)
         if asks and asks["missed"]:
             return "asks_not_met"
+        if measured.get(NOT_REVIEWED):
+            # R9 / application R16: nobody reviewed this mesh - never "passed", with notes or without
+            return "delivered_not_reviewed"
         # WRAP-told: a mesh built on a wrapped surface is never a plain pass - it passes with its wrap note
         return ("passed_with_notes" if measured.get("outcome") == "concerns" or WRAPPED_SURFACE in kinds
                 else "passed")

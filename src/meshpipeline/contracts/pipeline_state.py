@@ -277,6 +277,14 @@ class PipelineState(TypedDict):
     builder_stop:           str
     # the check that refused the mesh Opus delivered, as measured (pipeline/opus_run): Opus's next turn reads it
     engineer_refusal:       dict
+    # whose run this is, recorded once at its start (pipeline/opus_run.RUN_OWNER): "opus" | "kept" ("" = not recorded)
+    run_owner:              str
+    # a mid-run hand-off between the shell route and Opus's solid (pipeline/opus_run.HANDOFF_KEY); {} = none
+    route_handoff:          dict
+    # a shell run already handed to Opus as a solid (engines/fea_driver.SOLID_INSTEAD): why; "" = not handed
+    fea_solid_instead:      str
+    # a delivered mesh no reviewer looked at (agents/reviewer/visual): the plain line said; "" = reviewed or none
+    review_not_done:        str
     # This run's CONCLUDED reviews, one per reviewed mesh (reviewer-owned, append-only): the
     # attempt, its workspace, the identity of the evidence it was shown, the verdict and the judged
     # findings. An identical mesh keeps its review instead of being judged twice, and the run
