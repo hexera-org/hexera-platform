@@ -1,7 +1,7 @@
 /* Responsibility: The workspace frame (spec F1/F3/F4/F13, contract workspace-v1): the top row's breadcrumbs and window
    icons, the work area's windows (one, or two stacked), the Builds list, the shown build's header and outputs in the
    facts panel, the "About #7" chip above the chat box, a chat card no package has drawn yet, and the empty state's asks.
-   Boundaries: loaded by ui/js/workspace/frame/index.js through registry.css(), after every other sheet. Only classes the
+   Boundaries: loaded by apps/console/public/static/js/workspace/frame/index.js through registry.css(), after every other sheet. Only classes the
    workspace adds (.ws-*, .wsc-*, .bl-*, .bh-*, .ov-*, .box-about) and #workbench.ws-on states; with no builds served
    the frame adds none of them and the page is as before. Each package styles its own screens in its own sheet.
    Hexera's look only: tokens.css colours, Geist and Geist Mono, refit's glass. Status colour only on a build's status

@@ -12,7 +12,8 @@ pytestmark = pytest.mark.ui
 
 PLAY = """
   const { Stage } = await import('/static/js/render/stage.js');
-  const { dispatch, laneLabel } = await import('/static/js/core/events.js');
+  const { dispatch } = await import('/static/js/core/events.js');
+  const { rowFor, rowDef } = await import('/static/js/core/run_rows.js');
   Stage.mount();
   let cur = null;
   const ev = (e) => { cur = dispatch(e, Stage, cur); };
@@ -35,7 +36,7 @@ PLAY = """
 
 def _play(live, line: str, tone: str = "info") -> dict:
     return live.evaluate("(async () => {" + PLAY.replace("__LINE__", json.dumps(line)).replace("__TONE__", tone) + """
-      return {label: laneLabel('repair'), checking, rows: rows(),
+      return {label: rowDef(rowFor('repair', null, false)).title, checking, rows: rows(),
               inCard: !!document.querySelector('.proc .proc-head .proc-title') && !!document.querySelector('.proc #tl .tl-node')};
     })()""", timeout=60)
 

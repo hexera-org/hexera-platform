@@ -1,7 +1,7 @@
 # Responsibility: Draw the USER'S COPY of a review picture in the 3D viewport's look - a copper part (one muted colour
 #       per part on an assembly), dark mesh lines and a soft sheen on a SEE-THROUGH background, so the page puts the
 #       user's own viewport background behind it - and say where that copy is kept beside the reviewer's own picture.
-# Owns: the viewport look's numbers (from ui/css/tokens.css and ui/js/viewer/viewer.js), which part a patch belongs to,
+# Owns: the viewport look's numbers (from ui/css/tokens.css and apps/console/public/static/js/viewer/viewer.js), which part a patch belongs to,
 #       dressing a scene in that look for one picture and putting it back exactly, reading the picture back with clean
 #       see-through edges, the label plates, and the default charcoal a page with no setting (the report) puts behind it.
 # Boundaries: the AI reviewer's pictures are NEVER drawn here: they stay render/review_palette's white background and

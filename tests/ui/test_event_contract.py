@@ -105,7 +105,10 @@ def test_the_browser_can_render_everything_the_backend_publishes(live, event_voc
     # whether adding a stage requires a UI change - is never exercised.
     stages = (*stages, "adaptive_refinement_sweep")
     out = live.evaluate(FAKE + """(async () => {
-      const { dispatch, laneLabel } = await import('/static/js/core/events.js');
+      const { dispatch } = await import('/static/js/core/events.js');
+      // the row a stage's event goes to, as the run box picks it (render/stage.js rowFor), by its title
+      const { rowFor, rowDef } = await import('/static/js/core/run_rows.js');
+      const laneLabel = (s) => rowDef(rowFor(s, null, false)).title;
       const [types, stages] = __VOCABULARY__;
       const rendered = {};
       for (const t of types) {

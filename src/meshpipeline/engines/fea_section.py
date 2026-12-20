@@ -5,7 +5,7 @@
 # ones the heatmap colours the skin with), reads no mesh file (engines/gmsh/viewer_surface.read_msh does) and decides
 # nothing about the mesh. Anything that goes wrong is logged: the view then clips the surface as it always did.
 # Collaborates with: engines/gmsh/spec.py (writes it beside the viewer payload), application/artifact_uploader.py (stores
-# it), api/v1/simulation.py (serves it), ui/js/viewer/section_volume.js (draws it), engineer/pictures.py (the AI's cut).
+# it), api/v1/simulation.py (serves it), apps/console/public/static/js/viewer/section_volume.js (draws it), engineer/pictures.py (the AI's cut).
 """ONE FILE, LITTLE-ENDIAN, GZIPPED:
 
     b"HXSV" | uint32 header length | header JSON (space-padded to 4 bytes)
@@ -38,7 +38,7 @@ MAGIC = b"HXSV"
 VERSION = 1
 #: past this many tetrahedra the view keeps the surface clip (about 140 MB raw: more than a browser tab should read)
 MAX_SECTION_TETS = 2_000_000
-#: a tetrahedron's faces, face f opposite corner f (the viewer's own table, ui/js/viewer/section_volume.js)
+#: a tetrahedron's faces, face f opposite corner f (the viewer's own table, apps/console/public/static/js/viewer/section_volume.js)
 FACES = ((1, 2, 3), (0, 3, 2), (0, 1, 3), (0, 2, 1))
 
 

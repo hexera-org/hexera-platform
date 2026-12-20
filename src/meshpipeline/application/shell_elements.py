@@ -10,7 +10,7 @@
 # (engines/meshing_standard.stage, STD-4) - one field, one path. A control left where it started changes nothing.
 # Collaborates with: api/v1/geometry.py (serves the view on the shell line, settles it at Proceed),
 # application/pipeline_run.py (reads the settled pick into the run), engines/meshing_standard.py (applies it),
-# ui/js/render/fea_form.js (draws it).
+# apps/console/public/static/js/render/fea_form.js (draws it).
 from __future__ import annotations
 
 import json

@@ -4,7 +4,7 @@
 # Boundaries: words only - it decides nothing, counts only what the nodes recorded, and never fails a
 #             run: the user stream is never load-bearing.
 # Collaborates with: pipeline/repair_inspect.py (opens the lane), pipeline/repair_attempt.py (says the
-#                    line), ui/js/render/stage.js (draws it on the lane's row).
+#                    line), apps/console/public/static/js/render/stage.js (draws it on the lane's row).
 from __future__ import annotations
 
 from collections.abc import Mapping

@@ -116,7 +116,6 @@ def base_url():
         return
 
     os.environ.setdefault("STATIC_DIR", str(STATIC))
-    os.environ.setdefault("DEEPSEEK_API_KEY", "x")
     os.environ.setdefault("DEEPINFRA_API_KEY", "x")
     os.environ.setdefault("POSTGRES_PASSWORD", "x")
     # The runtime data roots default to CWD-relative ./data and ./workspaces, and

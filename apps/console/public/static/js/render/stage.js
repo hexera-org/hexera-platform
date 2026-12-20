@@ -1489,8 +1489,10 @@ export const Stage = {
     // WORD-tmp1: a typed ask the mesh did not meet - never a pass with notes: the warning mark and the count in words
     const asks=data.pass&&data.reviewOutcome==='asks_not_met'?(data.asks||{missed:1,total:0}):null;
     const missed=asks?(asksWords(asks)||'something you asked for was not met'):'';
+    // NOTHING IS SHOWN AS REVIEWED WHEN IT WAS NOT: a mesh delivered with its review inconclusive wears the warning mark
+    const unreviewed=data.pass&&data.reviewOutcome==='review_inconclusive';
     const failed=!data.pass&&!cancelled;
-    const outcome=concerns||asks?'concerns':notes?'notes':data.pass?'pass':cancelled?'cancelled':'fail';
+    const outcome=concerns||asks||unreviewed?'concerns':notes?'notes':data.pass?'pass':cancelled?'cancelled':'fail';
     // THE MARKS FOLLOW HOW THE RUN ENDED (see markOf). A cancelled run's open row stopped; a failed
     // run shows its failure where it stopped, unless a row already shows it; a delivered mesh whose
     // review left points open is a warning on that review, not a failure.
@@ -1520,7 +1522,7 @@ export const Stage = {
     this.at(data.endedAt);
     if(this.rows)this._endBuildSteps(this.rows.build);
     {const t0=Date.parse(data.createdAt||''),t1=Date.parse(data.endedAt||'');
-     Run.final({...data,concerns,notes,asks,totalMs:t0>0&&t1>0?t1-t0:(this.t0?this.now()-this.t0:null)},this.now());}
+     Run.final({...data,concerns,notes,asks,unreviewed,totalMs:t0>0&&t1>0?t1-t0:(this.t0?this.now()-this.t0:null)},this.now());}
     open.forEach(n=>this._close(n));
     this._repairClose();
     this.clock(data.createdAt,data.endedAt);

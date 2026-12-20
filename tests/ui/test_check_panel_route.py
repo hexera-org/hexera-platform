@@ -38,7 +38,9 @@ FEA = {"question": "Is this your part and are the units right?", "bodies": 1, "c
 
 
 def _check(route: str) -> dict:
-    out = {"status": "ready", "named": True, "skin": True, "pictures": [], "route": route, "proposal": PROPOSAL}
+    # (`opus` false: the kept routes' part - a shell on the FEA stage, a 2D flow part on the flow stage)
+    out = {"status": "ready", "named": True, "skin": True, "pictures": [], "route": route, "proposal": PROPOSAL,
+           "opus": False}
     if route == "fea":
         out["fea"] = FEA
     return out
@@ -206,9 +208,12 @@ def test_the_flow_panel_is_clean_keeps_its_setup_and_has_no_proceed(live):
 
 
 def _lost_turn(live, sid: str, lost: int) -> dict:
+    """THE CONFIRM'S PICK-UP ON A KEPT ROUTE: a shell part (the FEA stage, `opus` false - no Opus path owns a shell),
+    whose older intake asks its next question from the confirm. On Opus's part nothing is sent in the user's name
+    (test_older_routes_console)."""
     live.evaluate(f"window.__lostTurns = {lost}; window.__continues = []")
     live.evaluate("""(async () => { (await import('/static/js/shell/composer.js')).setPickupWaits([150, 150, 150]); })()""")
-    _watch(live, sid, ["", "", "external"])
+    _watch(live, sid, ["", "", "fea"])
     live.wait_for("window.__confirmed !== null", timeout=90, what="the flow screen to go on by itself")
     during = live.evaluate("""(() => ({mark: !!document.querySelector('#cc .im-pending .tk-mark')}))()""")
     live.wait_for("!document.querySelector('#cc .im-pending') && /plan/.test(document.getElementById('cc').innerText)",
@@ -235,8 +240,9 @@ def test_a_confirm_whose_next_turn_was_lost_asks_for_it_again_and_the_plan_comes
 def test_a_confirm_whose_next_turn_never_comes_says_so_with_the_way_on(live):
     out = _lost_turn(live, "lost-turn-never", lost=9)
     assert len(out["sent"]) == 3, out                                  # three tries, then it stops asking
-    assert "Your part is confirmed, but the plan did not come back. Type go to carry on." in out["chat"], out
-    assert out["input"] is False, out                                  # the chat is open: "go" is the way on
+    assert "Your part is confirmed, but the plan did not come back. Send any message to carry on." in out["chat"], out
+    assert "Type go" not in out["chat"], out                            # no magic word to type
+    assert out["input"] is False, out                                  # the chat is open: any message is the way on
     assert_clean(live, "a lost turn after the confirm, never answered")
 
 

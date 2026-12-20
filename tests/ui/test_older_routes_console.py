@@ -105,10 +105,12 @@ def _confirm_flow(live, sid: str, *, opus: bool, next_turn: dict | None) -> None
 
 def test_nothing_is_sent_in_the_users_name_after_the_check_on_opus_part(live):
     _confirm_flow(live, "or-pickup-opus", opus=True, next_turn=None)
-    live.wait_for("document.getElementById('cc').innerText.includes('did not come back')", timeout=30,
+    live.wait_for("document.getElementById('cc').innerText.includes('Opus did not answer')", timeout=30,
                   what="the plain line")
     live.settle(1.0)
     assert live.evaluate("window.__sent") == [], "words were sent in the user's name on Opus's part"
+    chat = live.evaluate("document.getElementById('cc').innerText")
+    assert "Say in the chat what you want next." in chat and "Type go" not in chat, chat
     assert live.evaluate("document.getElementById('chat-input').disabled") is False
     assert_clean(live, "a lost turn after the check, on Opus's part")
 
@@ -133,19 +135,22 @@ def test_a_turn_that_names_a_run_after_the_check_starts_nothing(live):
     assert_clean(live, "a turn naming a run after the check")
 
 
-_SAID_IN_CHAT = ".gc-flow, .gc-axis, .gc-ground, .gc-extents input"
+_SAID_IN_CHAT = "input, select, button, textarea"
 _PANEL = """(() => {
   const form = document.querySelector('#gstage-__S__ .gc-form');
   const said = [...form.querySelectorAll('__SAID__')];
+  // what Opus had no tool for before set_stage_openings / set_stage_inputs (engineer/ws_tools/stage_inputs)
   const kept = [...form.querySelectorAll('.gc-ref, .gc-kind, .gc-add')];
-  return {said: said.length, saidOff: said.filter(e => e.disabled).length, titles: said.map(e => e.title),
-          kept: kept.length, keptOff: kept.filter(e => e.disabled).length, axis: (form.querySelector('.gc-axis') || {}).value};
+  const tools = form.querySelector('.gc-tools');
+  return {said: said.length, saidOff: said.filter(e => e.disabled).length, titles: [...new Set(said.map(e => e.title))],
+          kept: kept.length, keptOff: kept.filter(e => e.disabled).length, axis: (form.querySelector('.gc-axis') || {}).value,
+          addHint: !!tools && !tools.hidden};
 })()"""
 
 
-def _open_flow_stage(live, sid: str, opus: bool) -> dict:
+def _open_flow_stage(live, sid: str, opus: bool, proposal: dict | None = None) -> dict:
     check = {"status": "ready", "named": True, "skin": True, "pictures": [], "route": "flow",
-             "proposal": PROPOSAL, "opus": opus, "confirmed": {"message": "kept"}}
+             "proposal": proposal or PROPOSAL, "opus": opus, "confirmed": {"message": "kept"}}
     live.evaluate("""(async () => {
       const SKIN = __SKIN__;
       const json = (v) => Promise.resolve(new Response(JSON.stringify(v), {status: 200, headers: {'Content-Type': 'application/json'}}));
@@ -161,19 +166,95 @@ def _open_flow_stage(live, sid: str, opus: bool) -> dict:
 
 def test_the_flow_panel_shows_what_opus_sets_and_takes_none_of_it_on_its_part(live):
     got = _open_flow_stage(live, "or-panel-opus", opus=True)
-    # the flow, its direction, the ground and the far field: said in the chat (Opus's set_flow, set_ground, set_domain)
-    assert got["said"] >= 7 and got["saidOff"] == got["said"], got
-    assert set(got["titles"]) == {"Say it in the chat to change it."}, got
+    # EVERY input is said in the chat (set_stage_flow, set_flow, set_ground, set_domain, set_stage_openings,
+    # set_stage_inputs): the flow, its direction, the ground, the far field, the file kind, the reference length, adding
+    # an opening - none is taken on the panel
+    assert got["said"] >= 9 and got["saidOff"] == got["said"], got
+    assert got["titles"] == ["Say it in the chat to change it."], got
     assert got["axis"] == "+x", got                       # still shown, as the check measured it
-    # what Opus has no tool for yet stays the user's: the reference length, the file kind, adding an opening
-    assert got["kept"] == 3 and got["keptOff"] == 0, got
+    assert got["kept"] == 3 and got["keptOff"] == 3 and got["addHint"] is False, got
     assert_clean(live, "the flow panel on Opus's part")
 
 
 def test_the_flow_panel_keeps_its_inputs_on_an_older_route(live):
+    # (`opus` false on a flow stage: a route Opus does not mesh - the kept 2D route)
     got = _open_flow_stage(live, "or-panel-older", opus=False)
-    assert got["said"] >= 7 and got["saidOff"] == 0 and got["keptOff"] == 0, got
+    assert got["said"] >= 9 and got["saidOff"] == 0 and got["keptOff"] == 0 and got["addHint"] is True, got
     assert_clean(live, "the flow panel on an older route")
+
+
+#: a pipe through which the fluid flows, two openings measured, one hole more the check found, leaks closed
+THROUGH = {"part": "a pipe", "input_kind": "body-surface", "flow": "internal", "size_mm": [40.0, 40.0, 200.0],
+           "seed_point_mm": None, "unit": "mm", "unit_basis": "file_declared", "scale_to_m": 0.001, "notes": [],
+           "openings": [{"id": 1, "name": "end_1", "role": "inlet", "shape": "circle", "diameter_mm": 40.0,
+                         "centroid_mm": [20.0, 20.0, 0.0], "normal": [0, 0, -1], "confidence": 0.9},
+                        {"id": 2, "name": "end_2", "role": "outlet", "shape": "circle", "diameter_mm": 40.0,
+                         "centroid_mm": [20.0, 20.0, 200.0], "normal": [0, 0, 1], "confidence": 0.9}],
+           "leaks": {"found": 1, "close_up_to_mm": 0.5, "leaks": [{"width_mm": 0.3, "at_mm": [0, 0, 100]}]}}
+
+
+def test_on_opus_part_the_panel_draws_what_opus_set_and_sends_it_on_with_no_hand_input(live):
+    """BEFORE THE PLAN STEP, on Opus's part: Opus renamed an opening, added one and switched the leaks off with its
+    own tools (engineer/ws_tools/stage_inputs); the next read of the check serves that proposal, and the panel draws it
+    as served and sends it on as an amendment - nothing on the panel itself could have changed it."""
+    sid = "or-opus-inputs"
+    _open_flow_stage(live, sid, opus=True, proposal=THROUGH)
+    served = json.loads(json.dumps(THROUGH))
+    served["openings"][0]["name"] = "water_in"
+    served["openings"].append({"id": 3, "name": "drain", "role": "outlet", "shape": "circle", "diameter_mm": 8.0,
+                               "centroid_mm": [0.0, 20.0, 100.0], "normal": [-1, 0, 0], "confidence": 0.5,
+                               "added": True})
+    served["leaks"]["off"] = True
+    got = live.evaluate("""(async () => {
+      const SKIN = __SKIN__;
+      const json = (v) => Promise.resolve(new Response(JSON.stringify(v), {status: 200, headers: {'Content-Type': 'application/json'}}));
+      const real = window.fetch.bind(window);
+      window.fetch = (u, o) => String(u).includes('/check/skin') ? json(SKIN) : real(u, o);
+      const G = await import('/static/js/viewer/geometry_stage.js');
+      window.__amended = [];
+      const check = {status: 'ready', named: true, skin: true, pictures: [], route: 'flow', proposal: __P__, opus: true};
+      const stage = await G.openGeometryStage('__S__-2', check, async (b) => ({}),
+        {amend: async (sid, body) => { window.__amended.push(body); return {}; }, amendMs: 0});
+      // the facts went on by themselves once the part was named
+      await new Promise((r) => { const t = setInterval(() => {
+        if (document.querySelector('#gstage-__S__-2 .gc-form[data-confirmed]')) { clearInterval(t); r(); } }, 50); });
+      stage.update({...check, proposal: __SERVED__});
+      await new Promise((r) => setTimeout(r, 400));
+      const form = document.querySelector('#gstage-__S__-2 .gc-form');
+      return {names: [...form.querySelectorAll('.gc-name')].map((e) => e.value),
+              leakOn: form.querySelector('.gc-leak-on').checked,
+              off: [...form.querySelectorAll('input, select, button')].every((e) => e.disabled),
+              amended: window.__amended};
+    })()""".replace("__SKIN__", json.dumps(_skin())).replace("__P__", json.dumps(THROUGH))
+       .replace("__SERVED__", json.dumps(served)).replace("__S__", sid), timeout=90)
+    assert got["names"] == ["water_in", "end_2", "drain"] and got["leakOn"] is False and got["off"], got
+    assert got["amended"], got
+    sent = got["amended"][-1]
+    assert [o["name"] for o in sent["openings"]] == ["water_in", "end_2", "drain"], sent
+    assert sent["close_leaks_mm"] == 0, sent
+    assert_clean(live, "Opus's settings drawn and sent on")
+
+
+def test_the_far_field_is_never_a_number_written_in_the_console(live):
+    """R2: on Opus's part no far field is sent from the panel (set_domain owns it); on a kept route a blank box is
+    not sent and no margin is clamped - never "5 part lengths" written by the page."""
+    out = live.evaluate("""(async () => {
+      const F = await import('/static/js/render/geometry_form.js');
+      const P = __P__;
+      const box = (p, opus) => { const d = document.createElement('div'); d.innerHTML = F.formHtml(p);
+        document.body.appendChild(d); F.chatOnly(d, opus); return d; };
+      const blank = {...P, extents: {}};
+      const opus = F.readForm(box(P, true), P);
+      const older = F.readForm(box(blank, false), blank);
+      const small = box(P, false); small.querySelector('.gc-ext-upstream').value = '0.2';
+      const typed = F.readForm(small, P);
+      return {opus: 'extents' in opus, older: older.extents === undefined,
+              boxes: [...box(blank, false).querySelectorAll('.gc-extents input')].map((i) => i.value), typed: typed.extents};
+    })()""".replace("__P__", json.dumps(PROPOSAL)))
+    assert out["opus"] is False and out["older"] is True, out
+    assert out["boxes"] == ["", "", "", ""], out
+    assert out["typed"] == {"upstream": 0.2, "downstream": 10, "lateral": 5, "vertical": 5}, out
+    assert_clean(live, "the far field")
 
 
 def test_this_is_acceptable_goes_to_the_chat_on_opus_part(live):
@@ -197,3 +278,91 @@ def test_this_is_acceptable_goes_to_the_chat_on_opus_part(live):
     })()""")
     assert modal is True
     assert_clean(live, "a held-back mesh said acceptable")
+
+
+def test_this_is_acceptable_with_the_chat_box_closed_still_starts_nothing_on_opus_part(live):
+    """R3: the chat box is not open (toChat answers false): on Opus's part the page says to type it in the chat - no
+    box of its own, nothing posted, no run started; an older route keeps its box."""
+    out = live.evaluate("""(async () => {
+      window.__disputes = 0;
+      const real = window.fetch.bind(window);
+      window.fetch = (u, o) => { if (String(u).includes('/dispute')) window.__disputes += 1; return real(u, o); };
+      const D = await import('/static/js/viewer/dispute.js');
+      let reruns = 0;
+      D.configureDispute({onRerun: () => { reruns += 1; }, opus: () => true, chat: () => false});
+      D.acceptMesh('job-held-closed', ['worst shape']);
+      const m = document.querySelector('.v-modal');
+      const got = {modal: !!m, text: m ? m.innerText : '', box: !!(m && m.querySelector('textarea')),
+                   go: !!(m && m.querySelector('#v-acc-go')), said: D.SAY_IN_CHAT};
+      m?.querySelector('#v-acc-ok')?.click();
+      got.closed = !document.querySelector('.v-modal'); got.reruns = reruns;
+      D.configureDispute({});
+      return got;
+    })()""")
+    assert out["modal"] and out["said"] in out["text"] and not out["box"] and not out["go"], out
+    assert out["closed"] and out["reruns"] == 0, out
+    assert live.evaluate("window.__disputes") == 0
+    assert_clean(live, "a held-back mesh said acceptable with the chat box closed")
+
+
+def _after_run(live, sid: str, opus: bool) -> dict:
+    return live.evaluate("""(async () => {
+      const st = await import('/static/js/core/state.js');
+      st.set.sessionId('__S__');
+      const C = await import('/static/js/shell/composer.js');
+      C.noteOwner({brief: __BRIEF__});
+      C.enableInput();
+      C.offerNewRun();
+      const chip = document.getElementById('rerun-again');
+      return {chip: !!chip, opus: st.get.opus()};
+    })()""".replace("__S__", sid).replace("__BRIEF__", json.dumps(OPUS_BRIEF if opus else OLDER_BRIEF)))
+
+
+def test_no_run_again_chip_sends_fixed_words_on_opus_part(live):
+    """R4: after a run on Opus's part no chip offers to send "Run it again with the same requirements." in the
+    user's name - Opus offers the next step on its card; an older route keeps its chip."""
+    got = _after_run(live, "or-rerun-opus", opus=True)
+    assert got == {"chip": False, "opus": True}, got
+    got = _after_run(live, "or-rerun-older", opus=False)
+    assert got == {"chip": True, "opus": False}, got
+    assert_clean(live, "the Run again chip")
+
+
+def test_a_chat_reply_naming_a_run_or_a_change_attaches_nothing_on_opus_part(live):
+    """R7: before the plan step, a chat reply that carries a run (done + job_id) or a change (change_of + job_id)
+    starts and attaches nothing on Opus's part - only the card's Proceed does."""
+    sid = "or-reply-run"
+    _chat_answers(live, sid, {"session_id": sid, "reply": "Noted.", "choices": [], "brief": OPUS_BRIEF,
+                              "done": True, "job_id": "run-from-reply", "change_of": "run-before"})
+    live.evaluate("(async () => { await (await import('/static/js/shell/composer.js')).say('change the inlet'); })()",
+                  timeout=30)
+    live.wait_for("document.getElementById('cc').innerText.includes('Noted.')", what="the reply")
+    live.settle(1.0)
+    got = live.evaluate("""(async () => ({job: (await import('/static/js/core/state.js')).get.jobId(),
+      boxes: document.querySelectorAll('#cc .proc').length}))()""")
+    assert got == {"job": None, "boxes": 0}, got
+    assert_clean(live, "a chat reply naming a run on Opus's part")
+
+
+def test_nothing_is_shown_as_reviewed_when_the_review_was_inconclusive(live):
+    """R8: a run delivered with its review inconclusive is never "Passed." (nor a tick), and a run the review found
+    for the wrong problem is a fail - on the result panel, the review row, its verdict word and the run box."""
+    out = live.evaluate("""(async () => {
+      const { verdictOf } = await import('/static/js/viewer/result_panel.js');
+      const { reviewEnd, reviewMark } = await import('/static/js/render/review_row.js');
+      const { verdictWords } = await import('/static/js/core/run_format.js');
+      const { createRunProgress } = await import('/static/js/render/run_progress.js');
+      const data = {pass: true, reviewOutcome: 'review_inconclusive', concerns: [], notes: [], findings: []};
+      const end = reviewEnd(data, {checks: {bad: []}, verdict: 'PASS'});
+      let t = 0; const m = createRunProgress(() => t);
+      m.final({pass: true, unreviewed: true, totalMs: 60000}, 0);
+      return {panel: verdictOf({outcome: 'review_inconclusive', withNotes: []}),
+              wrong: verdictOf({outcome: 'wrong_problem'}),
+              row: end.verdict, mark: reviewMark(end, {checks: {bad: []}}), word: verdictWords(data),
+              box: m.view().current};
+    })()""")
+    assert out["panel"]["cls"] == "warn" and out["panel"]["head"] == "Delivered, not reviewed.", out
+    assert out["wrong"]["cls"] == "fail" and "Passed" not in out["wrong"]["head"], out
+    assert out["row"] == "Delivered, not reviewed." and out["mark"] == "warn", out
+    assert out["word"] == "Not reviewed" and out["box"].startswith("Mesh ready, not reviewed"), out
+    assert_clean(live, "an inconclusive review")

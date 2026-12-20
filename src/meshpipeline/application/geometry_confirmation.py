@@ -973,7 +973,7 @@ ONE_MOUTH_QUESTION = ("The space inside this part has only one opening, so the f
 #: preview's "around" is nobody's answer: while the part is still measured, a stated inside flow holds Proceed with one
 #: plain line; once measured, the check's proposal follows the words (FLOW-1) and a flip the user makes is theirs.
 #: VER-hold: Proceed on the stage's unmeasured preview is held this long from the preview's writing (the stage's
-#: own wait, ui/js/viewer/geometry_stage.HOLD_MS); past it the user was told what is not known yet and goes on
+#: own wait, apps/console/public/static/js/viewer/geometry_stage.HOLD_MS); past it the user was told what is not known yet and goes on
 PREVIEW_HOLD_S = 60.0
 #: CHAT-N8 (dev, 12 Dec, the first case after a deploy, exercise_jion for FEA): "Could not confirm: Still measuring
 #: your part - a few seconds. Proceed again when its openings show." - on an FEA part, which has no openings, and for

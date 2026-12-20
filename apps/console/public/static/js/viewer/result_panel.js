@@ -32,6 +32,10 @@ export function verdictOf(opts = {}, fea = null) {
   // CLEAN SCREEN (14 Dec): the head is the verdict; a second line only when there is something to do about it - a
   // pass needs no "Your mesh is ready." under it (the Download button says that)
   if (opts.unreviewed) return { cls: "fail", head: "Not signed off.", sub: "The mesh is valid, but the review did not pass it." };
+  // THE REVIEW SAID THE MESH SOLVES ANOTHER PROBLEM (the API's "wrong_problem", application/final_result
+  // REVIEW_OUTCOMES): a fail, whatever else the run carries
+  if (opts.outcome === "wrong_problem")
+    return { cls: "fail", head: "Failed.", sub: "The review found this mesh is not for the problem you described." };
   if (outcome === "fail" || (opts.metrics && opts.metrics.pass === false))
     return { cls: "fail", head: "Failed.", sub: "This mesh did not pass its checks." };
   // A MESH DELIVERED WITH CONCERNS is not a pass (the car of 3 Dec read "Passed with notes" here, "with concerns"
@@ -44,6 +48,10 @@ export function verdictOf(opts = {}, fea = null) {
     const missed = asksWords(opts.asks) || "something you asked for was not met";
     return { cls: "warn", head: `Delivered, but ${missed}.`, sub: "" };
   }
+  // NOTHING IS SHOWN AS REVIEWED WHEN IT WAS NOT (the API's "review_inconclusive"): the mesh is valid and delivered,
+  // but no review passed it - never a tick, never "Passed."
+  if (opts.outcome === "review_inconclusive")
+    return { cls: "warn", head: "Delivered, not reviewed.", sub: "The review could not finish; check the mesh before you rely on it." };
   // ...and a figure only this page measured (`pageNotes`), or the reviewer's notes, are listed under Notes here
   const notes = (opts.withNotes || []).length || opts.outcome === "passed_with_notes"
     || outcome === "concerns" || outcome === "unmeasured" || Number(opts.pageNotes) > 0;

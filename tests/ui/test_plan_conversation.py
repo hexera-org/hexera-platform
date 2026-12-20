@@ -4,7 +4,7 @@
 #   reply whose reading takes longer than the send waits arrives with the card's poll and takes the place of
 #   "Reading…"; words never start the run (only the card's Proceed does, Areen 18 Dec); over the file limit the box
 #   says so before anything is sent.
-# Boundaries: the page's own wiring (ui/js/main.js); only the network and the run's start are stood in for. It reads
+# Boundaries: the page's own wiring (apps/console/public/static/js/main.js); only the network and the run's start are stood in for. It reads
 #   the DOM; with HEXERA_SHOTS set it also saves screenshots there for a person to look at.
 from __future__ import annotations
 
@@ -19,7 +19,10 @@ pytestmark = pytest.mark.ui
 
 FACE = {"id": "Face_32", "label": "Face 32 · round Ø6 mm"}
 PLAN_LINE = "Here's the plan. Tell me any mesh requirements here, then say go or press Proceed."
-BRIEF = {"purpose": "structural", "purpose_label": "Structural (FEA)", "engine": "gmsh", "engine_label": "Gmsh",
+# the older plan card and its part matches are a kept route's: a shell part (no Opus path owns a shell; Opus's own plan
+# carries mesh_plan.engineer and draws no such card - render/stage.js brief)
+BRIEF = {"purpose": "structural", "mesh_as": "shell", "purpose_label": "Structural (FEA)", "engine": "gmsh",
+         "engine_label": "Gmsh",
          "label": "Bracket static stress", "user_notes": [], "proceed_ask": PLAN_LINE,
          "checks": [{"label": "Closed solid", "status": "pass"}, {"label": "Units: mm", "status": "pass"}]}
 ROW_FACE = {"phrase": 0, "quote": "can you do a 1 mm mesh sizing in here?", "words": "can you do a 1 mm mesh sizing in here?",

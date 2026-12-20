@@ -1,6 +1,6 @@
 # Responsibility: Write the Mesh report - one self-contained HTML page that holds everything the result screen leaves out: every limit with its measured number, the places set aside (cusps, micro details) with their coordinates, the plan in words, the full hot-spot list, the per-solver checks, every joined pair, the faces accounted for and the units.
 # Boundaries: pure. It reads the stored viewer payload (application/viewer_payload + engines/fea_results) and returns text; it reads no workspace, measures nothing and decides no verdict. No clock, no paths: the same payload always gives the same bytes, so the Everything bundle stays deterministic.
-# Collaborates with: application/artifact_uploader.py (writes it into the Everything bundle), api/v1/simulation.py (serves it as its own download), ui/js/viewer/result_panel.js (the short result screen that points here).
+# Collaborates with: application/artifact_uploader.py (writes it into the Everything bundle), api/v1/simulation.py (serves it as its own download), apps/console/public/static/js/viewer/result_panel.js (the short result screen that points here).
 """THE MESH REPORT.
 
 The result screen is short on purpose: a verdict, four numbers, the downloads and two folded

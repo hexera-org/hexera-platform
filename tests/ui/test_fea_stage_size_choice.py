@@ -24,7 +24,8 @@ def _check(plan_fact: dict) -> dict:
     from meshpipeline.application import fea_check
 
     plan = fea_check.plan_view({fea_check.PLAN_FACT_KEY: plan_fact})
-    return {"status": "ready", "named": True, "skin": True, "pictures": [], "proposal": {
+    # `opus` false: the rule-sized plan's choice is a kept route's (a shell part); Opus's part gets no rule size
+    return {"status": "ready", "named": True, "skin": True, "pictures": [], "opus": False, "proposal": {
         "part": "extrusion", "input_kind": "body-surface", "size_mm": [150.0, 10.0, 10.0], "unit": "mm",
         "unit_basis": "file", "notes": [], "openings": [], "faces": [], "holes": []},
         "fea": {"question": "Is this your part and are the units right?", "bodies": 1, "clean": True,

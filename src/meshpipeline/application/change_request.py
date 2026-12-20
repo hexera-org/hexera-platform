@@ -139,7 +139,7 @@ def _point(flag: Mapping) -> tuple[float, float, float] | None:
 
 def radius_of(flag: Mapping, *, span_factor: float) -> float:
     """The mark's radius in metres: the viewer sends `span` = its radius times the span factor
-    (ui/js/viewer/viewer.js placeMarker, settings VIEWER_FLAG_SPAN_FACTOR)."""
+    (apps/console/public/static/js/viewer/viewer.js placeMarker, settings VIEWER_FLAG_SPAN_FACTOR)."""
     try:
         span = float(flag.get("span") or 0.0)
     except (TypeError, ValueError):

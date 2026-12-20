@@ -7,7 +7,7 @@
 #   the rest in the part's own colour (--part-body);
 #   a mark goes with its requirement and with the run. One plan card, where it was. A reload at the plan step draws
 #   the part again, settled, so its faces can be picked.
-# Boundaries: the page's own wiring (ui/js/main.js); the server is stood in for in the page, like the real one: the
+# Boundaries: the page's own wiring (apps/console/public/static/js/main.js); the server is stood in for in the page, like the real one: the
 #   skin in metres, the parts model in MILLIMETRES (the measured surface of a CAD file), and faces/at answers only a
 #   point on the part in metres. It reads screen pixels through the DevTools screenshot.
 from __future__ import annotations
@@ -29,7 +29,9 @@ pytestmark = pytest.mark.ui
 
 OX, OY, OZ = ORIGIN
 PLAN_LINE = "Here's the plan. Tell me any mesh requirements here, then say go or press Proceed."
-BRIEF = {"purpose": "structural", "purpose_label": "Structural (FEA)", "engine": "gmsh", "engine_label": "Gmsh",
+# a shell part's plan step (a kept route): its older plan card and parts checklist, `opus` false on its check - on
+# Opus's part neither is drawn (the brief carries mesh_plan.engineer)
+BRIEF = {"purpose": "structural", "mesh_as": "shell", "purpose_label": "Structural (FEA)", "engine": "gmsh", "engine_label": "Gmsh",
          "label": "Tube static stress", "user_notes": [], "proceed_ask": PLAN_LINE,
          "checks": [{"label": "Closed solid", "status": "pass"}]}
 ODD: list = []        # the last look's samples that were not the colour of their kind (for the failure message)
@@ -189,7 +191,7 @@ SETUP = """
 
 
 def _setup() -> str:
-    return (SETUP.replace("__SKIN__", json.dumps(_skin(_tube(R_OUT, R_IN)))).replace("__CHECK__", json.dumps(_check(None)))
+    return (SETUP.replace("__SKIN__", json.dumps(_skin(_tube(R_OUT, R_IN)))).replace("__CHECK__", json.dumps({**_check(None), "opus": False}))
             .replace("__FACES__", json.dumps(FACES)).replace("__MODEL__", json.dumps(_model()))
             .replace("__BRIEF__", json.dumps(BRIEF)).replace("__ORDER__", json.dumps(ORDER))
             .replace("__O__", json.dumps(list(ORIGIN))).replace("__L__", repr(LENGTH))

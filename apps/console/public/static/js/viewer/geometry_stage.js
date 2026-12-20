@@ -466,14 +466,26 @@ export async function openGeometryStage(sessionId, d, confirm, opts) {
       const mine = p.scale_to_m || 0.001, theirs = p2.scale_to_m || mine;    // a missing scale is the display's default
       const rescaled = Math.abs(theirs - mine) > 1e-12;
       const words = rescaled ? Object.fromEntries(Object.entries(p2).filter(([k]) => !/_mm$|_m$|^faces$|^holes$/.test(k))) : p2;
-      const answered = {};
-      if (p.flow_axis_touched) Object.assign(answered, { flow_axis: p.flow_axis, flow_axis_guessed: false });
-      if (p.reference_length_typed) answered.reference_length_mm = p.reference_length_mm;
-      // ...and every other answer the user changed on the panel - the kind, the flow, the far field, the ground
-      p.user_set = { ...(p.user_set || {}), ...changedAnswers(form) };
-      Object.assign(p, words, { openings: merged }, answered, p.user_set);
-      if (p.flow_axis_touched && !p.reference_length_typed) {
-        const along = extentAlong(p, p.flow_axis); if (along !== null) p.reference_length_mm = along;
+      if (opusPart && !rescaled) {
+        // ON OPUS'S PART THE SERVER'S PROPOSAL IS THE ANSWER (the panel takes nothing): what Opus set since - an opening
+        // named, added or taken away, a diameter, the flow, the far field (engineer/ws_tools stage_flow, stage_inputs) -
+        // is drawn as served, never kept back by what the panel drew before
+        if (JSON.stringify(p.openings || []) !== JSON.stringify(p2.openings || [])) {
+          // the pins of openings that moved or went go first (as the holes' answer swaps them, bindPerforated)
+          p.openings = []; form.innerHTML = formHtml(p); if (scene) scene.rebind();
+        }
+        for (const k of Object.keys(p)) if (!(k in p2) && k !== "faces" && k !== "holes") delete p[k];
+        Object.assign(p, p2);
+      } else {
+        const answered = {};
+        if (p.flow_axis_touched) Object.assign(answered, { flow_axis: p.flow_axis, flow_axis_guessed: false });
+        if (p.reference_length_typed) answered.reference_length_mm = p.reference_length_mm;
+        // ...and every other answer the user changed on the panel - the kind, the flow, the far field, the ground
+        p.user_set = { ...(p.user_set || {}), ...changedAnswers(form) };
+        Object.assign(p, words, { openings: merged }, answered, p.user_set);
+        if (p.flow_axis_touched && !p.reference_length_typed) {
+          const along = extentAlong(p, p.flow_axis); if (along !== null) p.reference_length_mm = along;
+        }
       }
       redraw();
     } else {
@@ -493,7 +505,8 @@ export async function openGeometryStage(sessionId, d, confirm, opts) {
     const set = {};
     if (s2.input_kind && s2.input_kind !== p.input_kind) set.input_kind = s2.input_kind;
     if ((s2.flow === "internal" || s2.flow === "external") && s2.flow !== p.flow) set.flow = s2.flow;
-    if (Object.keys(set).length) {
+    // (on Opus's part the flow is Opus's, set on the server and drawn from its proposal - update - never preset here)
+    if (Object.keys(set).length && !opusPart) {
       // the names and roles typed on the panel outlive the re-draw
       form.querySelectorAll(".gc-table tbody tr").forEach((tr) => {
         const o = (p.openings || []).find((x) => Number(x.id) === Number(tr.dataset.id)); if (!o) return;

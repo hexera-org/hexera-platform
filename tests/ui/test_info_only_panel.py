@@ -221,6 +221,8 @@ def test_fea_the_panel_shows_the_part_and_its_joins_with_no_control(live):
 
 def _external() -> tuple[dict, dict]:
     from test_geometry_stage_external import _check, _skin
+    # (its `opus` false: the kept 2D flow route, whose panel still takes the set-up; on Opus's part every input is
+    # said in the chat - test_older_routes_console)
     return _skin(), {**_check(), "route": "cfd"}
 
 
@@ -246,7 +248,9 @@ def test_cfd_external_the_panel_shows_the_flow_and_its_setup_with_no_proceed(liv
 
 def _internal() -> tuple[dict, dict]:
     from test_geometry_stage import _check, _skin
-    return _skin(), {**_check(), "named": True, "route": "cfd"}
+    # `opus` false: the kept 2D flow route, whose panel still takes the openings (on Opus's part they are
+    # set_stage_openings', engineer/ws_tools/stage_inputs - test_older_routes_console)
+    return _skin(), {**_check(), "named": True, "route": "cfd", "opus": False}
 
 
 def test_cfd_internal_the_panel_lists_the_openings_with_their_setup_and_no_proceed(live):

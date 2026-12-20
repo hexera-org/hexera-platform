@@ -181,10 +181,12 @@ export function engineFacts(engine) {
   return out;
 }
 
-/** THE REVIEW SECTION'S VERDICT, in three words at most: Passed, Passed with notes, or Not delivered. */
+/** THE REVIEW SECTION'S VERDICT, in three words at most: Passed, Passed with notes, Not reviewed, or Not delivered. */
 export function verdictWords(data) {
   const d = data || {};
   if (!d.pass) return d.cancelled ? "Cancelled" : "Not delivered";
   const o = String(d.reviewOutcome || "");
+  // a mesh delivered with no review that passed it is never "Passed"
+  if (o === "review_inconclusive") return "Not reviewed";
   return o && o !== "passed" ? "Passed with notes" : "Passed";
 }

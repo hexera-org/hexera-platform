@@ -19,10 +19,10 @@ RULE = "WS-A1"
 #: the contract's status words (contracts/workspace.BuildStatus)
 STATUS_WORDS = {"building": "Building", "passed": "Passed", "notes": "Passed with notes",
                 "not_delivered": "Not delivered", "stopped": "Stopped"}
-#: the five steps of "Creating the mesh" (ui/js/core/run_format.BUILD_STEPS), in order; "Boundary layers" only on flow
+#: the five steps of "Creating the mesh" (apps/console/public/static/js/core/run_format.BUILD_STEPS), in order; "Boundary layers" only on flow
 STEP_NAMES = (("ready", "Getting the machine ready"), ("surface", "Meshing the surface"),
               ("volume", "Filling the volume"), ("layers", "Boundary layers"), ("improve", "Improving the elements"))
-#: which step a narration kind is part of (the same table as ui/js/core/run_format.KIND_STEP)
+#: which step a narration kind is part of (the same table as apps/console/public/static/js/core/run_format.KIND_STEP)
 KIND_STEP = {"machine": "ready", "read": "surface", "measure": "surface", "refine": "surface", "fill": "volume",
              "layer": "layers", "check": "improve", "export": "improve"}
 #: the FEA run's own step keys (engines/fea_times.NAMES) that narration.STAGES does not name, by their step

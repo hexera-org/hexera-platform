@@ -23,8 +23,9 @@ def _skin() -> dict:
 
 
 def _check() -> dict:
-    # an external-flow part whose unit is the file's own: nothing on it needs the user, so the screen goes on by itself
-    return {"status": "scouted", "named": False, "skin": True, "pictures": [], "route": "cfd",
+    # an external-flow part whose unit is the file's own: nothing on it needs the user, so the screen goes on by itself;
+    # Opus's part (engineer_chat.owns), its panel information only
+    return {"status": "scouted", "named": False, "skin": True, "pictures": [], "route": "cfd", "opus": True,
             "proposal": {"part": "", "input_kind": "solid-body", "flow": "external",
                          "size_mm": [4800.0, 1900.0, 1350.0], "notes": [], "openings": [],
                          "flow_axis": "+x", "reference_length_mm": 4800.0, "grounded": False,

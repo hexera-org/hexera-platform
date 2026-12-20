@@ -1,7 +1,7 @@
 # Responsibility: Verify the page opens the part check's stage again when Opus did ("actually it is CFD"): live, once its
 #   reply is polled - the reply, then the stage's line, then the check is read again - and after a reload of a finished
 #   run's page. A reply that opens nothing reads no check; the reason it could not open is said under the reply.
-# Boundaries: the page's own wiring (ui/js/shell/composer.js engineerLater and reopenStage, ui/js/main.js openRun); only
+# Boundaries: the page's own wiring (apps/console/public/static/js/shell/composer.js engineerLater and reopenStage, apps/console/public/static/js/main.js openRun); only
 #   the network is stood in for. The stage itself is tests/ui/test_geometry_stage_*.
 from __future__ import annotations
 

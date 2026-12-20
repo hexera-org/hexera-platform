@@ -14,13 +14,6 @@
  * liftable onto a CDN.
  */
 import { fmtBytes } from "./format.js";
-import { STAGE_ROW, rowDef } from "./run_rows.js";
-
-/** The title of the row a stage feeds (core/run_rows.js), so a stage is never shown as a raw key.
- *  A stage the table does not know joins the run's current row, and reads as that row. */
-export function laneLabel(agent) {
-  return rowDef(STAGE_ROW[agent] || "engine").title;
-}
 
 /** The verdict line the timeline shows. Kept here, not in the renderer, because it is a
  *  statement about the run rather than a piece of layout. Module-private: only the `verdict`

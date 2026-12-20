@@ -838,7 +838,7 @@ async def test_a_change_of_analysis_after_the_stage_opens_the_stage_again(monkey
 async def test_a_reload_mid_intake_serves_the_conversation_and_its_open_step(monkeypatch, script, open_step, buttons,
                                                                             plan):
     # the page restores an unfinished conversation from the history: its messages, the open step's
-    # buttons, and the plan card when a plan stands (ui/js/main.js openSession, one drawing path)
+    # buttons, and the plan card when a plan stands (apps/console/public/static/js/main.js openSession, one drawing path)
     from meshpipeline.api.v1 import chat as chatmod
     world = await _run(monkeypatch, script)
     history = await chatmod.get_chat_history(SID, owner_id="alice", organization_id="")
@@ -850,7 +850,7 @@ async def test_a_reload_mid_intake_serves_the_conversation_and_its_open_step(mon
 
 @pytest.mark.asyncio
 async def test_a_repair_only_plan_cards_proceed_line_is_the_one_the_chat_said(monkeypatch):
-    # the console finds the plan line in the chat by the card's proceed_ask (ui/js/render/stage.js): both are the
+    # the console finds the plan line in the chat by the card's proceed_ask (apps/console/public/static/js/render/stage.js): both are the
     # repair's, and a yes or a hedge at the plan is answered with it too
     from meshpipeline.agents.intake import message as msgmod
     from meshpipeline.api.v1 import chat as chatmod

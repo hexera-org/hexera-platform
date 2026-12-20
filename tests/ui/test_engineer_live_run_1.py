@@ -3,7 +3,7 @@
 # closing report reads as it
 # wrote it - paragraphs and real bullets, no "Needs a look" over a passed mesh; the panel and the chat round a measured
 # figure the same way (1.065 -> 1.07 on both).
-# Boundaries: the page's own modules (ui/js/render/stage.js, render/outcome.js, viewer/result_panel.js,
+# Boundaries: the page's own modules (apps/console/public/static/js/render/stage.js, render/outcome.js, viewer/result_panel.js,
 # realtime/stream.js) in the WSL Chrome; no server behind them.
 from __future__ import annotations
 

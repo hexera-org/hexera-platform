@@ -2,7 +2,7 @@
 # message that started it with every earlier message still there, a reload (or the run re-opened) draws the same
 # order, a re-run's boxes each sit where their run began, the composer says a run is going while it is, and the
 # conversation stays where the user scrolled while the run updates.
-# Boundaries: the page's own wiring (ui/js/main.js, a real reload through ?job=); only the network is stood in for.
+# Boundaries: the page's own wiring (apps/console/public/static/js/main.js, a real reload through ?job=); only the network is stood in for.
 from __future__ import annotations
 
 import json

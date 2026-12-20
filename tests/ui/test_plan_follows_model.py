@@ -1,6 +1,6 @@
 # Responsibility: Verify NOTE-spec17 in a real browser: the plan card is drawn again from the server when the "Your
 # model" card is read from new words or edited, and never over a job that is already running.
-# Boundaries: the shipped ui/js/shell/composer.js and ui/js/render/model_panel.js only; the network is stood in for.
+# Boundaries: the shipped apps/console/public/static/js/shell/composer.js and apps/console/public/static/js/render/model_panel.js only; the network is stood in for.
 from __future__ import annotations
 
 import json
@@ -35,12 +35,13 @@ def test_the_plan_card_is_drawn_again_with_the_mix_the_model_card_shows(live):
 
 
 def test_a_running_jobs_card_is_left_as_it_stands(live):
-    got = _run(live, {"session_id": "s-1", "brief": {"purpose": "structural"}, "job_id": "j-9"})
+    got = _run(live, {"session_id": "s-1", "brief": {"purpose": "structural", "mesh_as": "shell"}, "job_id": "j-9"})
     assert got["told"] is False and got["drawn"] == [], got
 
 
 def test_another_sessions_model_never_redraws_this_pages_plan(live):
-    got = _run(live, {"session_id": "s-2", "brief": {"purpose": "structural"}, "job_id": None}, sid="s-2")
+    got = _run(live, {"session_id": "s-2", "brief": {"purpose": "structural", "mesh_as": "shell"}, "job_id": None},
+               sid="s-2")
     assert got["told"] is False and got["drawn"] == [], got
 
 
@@ -68,6 +69,8 @@ COST = """(async () => {
 })()"""
 
 
+# (A KEPT ROUTE'S: the parts checklist's cost and the "Your model" card are served only on a part no Opus path owns -
+# a shell or shell + solid (api/v1/geometry _opus_reads); on Opus's part neither is read)
 def test_the_plan_card_is_drawn_again_once_the_typed_sizes_are_costed(live):
     # NOTE-42 (K01, 11 Dec): the card said "Base size 11.5 mm: our default ... about 360k" after "5 mm" was set
     src = live.evaluate("""(async () => (await (await fetch('/static/js/render/stage.js')).text()))()""")
@@ -78,6 +81,7 @@ def test_the_plan_card_is_drawn_again_once_the_typed_sizes_are_costed(live):
     assert live.evaluate(COST) == ["plan"]
 
 
+# (a kept route's, as above: a shell part's "Your model" card)
 def test_the_model_card_tells_its_listener_when_it_is_read_or_edited(live):
     src = live.evaluate("""(async () => (await (await fetch('/static/js/render/model_panel.js')).text()))()""")
     assert "export function onModelChanged" in src

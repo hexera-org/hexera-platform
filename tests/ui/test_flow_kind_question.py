@@ -1,4 +1,4 @@
-# Responsibility: Verify the flow-kind question asked beside the open stage (the part still undecided once named) is one plain sentence in an open chat (render first, 10 Dec), that the screen waits for the answer, and that a typed answer sets the stage's "The fluid flows" and "The file is" - and the screen then goes on with what was answered.
+# Responsibility: Verify, ON A KEPT ROUTE (a 2D flow part, no Opus path), the flow-kind question asked beside the open stage (the part still undecided once named) is one plain sentence in an open chat (render first, 10 Dec), that the screen waits for the answer, and that a typed answer sets the stage's "The fluid flows" and "The file is" - and the screen then goes on with what was answered.
 # Boundaries: the page the user is served, with its own composer and stage; only the network is stood in for (the check, the skin, the chat reply as the server gives it).
 from __future__ import annotations
 
@@ -27,7 +27,10 @@ def _check() -> dict:
     record = {"kind": "undecided", "flow": "external", "best_guess": "external", "confidence": 0.5, "by": "guess",
               "rule": "FLOW-4", "reasons": ["the shape alone cannot tell"], "question": flow.FLOW_KIND_QUESTION,
               "input_kind": "solid-body"}
-    return {"status": "ready", "named": True, "skin": True, "pictures": [], "route": "flow",
+    # A ROUTE NO OPUS PATH OWNS (`opus` false - the kept 2D flow route): the server sends its fixed flow-kind question
+    # only there (api/v1/geometry, `ask` and not owned). On Opus's part Opus asks in its own words and sets the flow
+    # with set_stage_flow (test_older_routes_console, tests/unit/application/test_older_routes_geometry_words).
+    return {"status": "ready", "named": True, "skin": True, "pictures": [], "route": "flow", "opus": False,
             "ask": {"reply": flow.FLOW_KIND_QUESTION, "choices": choices_for(flow.FLOW_KIND_QUESTION)},
             "proposal": {"part": "a bar", "input_kind": "solid-body", "flow": "external", "flow_kind": record,
                          "openings": [{"id": 1, "name": "end_1", "role": "inlet", "shape": "circle", "diameter_mm": 40.0,

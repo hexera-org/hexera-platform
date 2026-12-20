@@ -2668,7 +2668,7 @@ _PROCESS_WORDS = re.compile(r"adjudicat|wrong[- ]problem finding|rubric", re.IGN
 
 
 #: the evidence tags and cite ids a finding carries ("[evidence: c-002]", "(c-001, c-004)") - the same rule as the run
-#: box's review row (ui/js/render/review_row.findingWords), so the two places read the same
+#: box's review row (apps/console/public/static/js/render/review_row.findingWords), so the two places read the same
 _EVIDENCE = re.compile(r"\[(?:evidence|cites?)[^\]]*\]|\(\s*[a-z]-\d{3}(?:\s*,\s*[a-z]-\d{3})*\s*\)", re.IGNORECASE)
 _SNAKE = re.compile(r"\b([a-z]+(?:_[a-z0-9]+)+)\b")
 

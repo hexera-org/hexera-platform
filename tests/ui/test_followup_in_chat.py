@@ -3,7 +3,7 @@
 # is started from it: a change it asked for is on the part's card and starts with its Proceed (application/
 # engineer_followup writes no job_id; the page's old branch that opened one is gone). No separate timer: the reply's
 # own poll.
-# Boundaries: the page's own wiring (ui/js/shell/composer.js engineerLater, ui/js/main.js adoptChange); only the
+# Boundaries: the page's own wiring (apps/console/public/static/js/shell/composer.js engineerLater, apps/console/public/static/js/main.js adoptChange); only the
 # network is stood in for, and the poll's pace is quickened through the composer's support hook.
 from __future__ import annotations
 

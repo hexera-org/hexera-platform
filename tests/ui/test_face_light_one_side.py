@@ -1,6 +1,6 @@
 # Responsibility: Verify in a real browser that a picked face is lit on its own side of a thin wall only (11 Dec: a face
 # picked on a 1 mm sheet-metal tab was lit in patches on the far side of the tab too).
-# Boundaries: the shipped ui/js/viewer/face_pick.js `onSkin` only, evaluated in the page; no viewer, no network.
+# Boundaries: the shipped apps/console/public/static/js/viewer/face_pick.js `onSkin` only, evaluated in the page; no viewer, no network.
 from __future__ import annotations
 
 SHEET = """(async () => {

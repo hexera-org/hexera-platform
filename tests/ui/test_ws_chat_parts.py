@@ -4,7 +4,7 @@
 #   card for what Opus showed, live and from the history, and its button shows it again; Send during a turn queues
 #   the message (greyed, in place) and it goes after the turn, in order; Send now stops the turn and sends; Stop stops.
 #   Screenshots at 1280, 1440, 1920 and 2560 px when FEATURE_SHOTS names a folder.
-# Boundaries: the modules are loaded into the served page (ui/js/workspace/chat/*); the registry's `chat` is stood in
+# Boundaries: the modules are loaded into the served page (apps/console/public/static/js/workspace/chat/*); the registry's `chat` is stood in
 #   for by a small double with the same names (the frame's own wiring is checked with the seam, test_ws_chat_flow.py).
 from __future__ import annotations
 

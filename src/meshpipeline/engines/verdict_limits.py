@@ -671,7 +671,7 @@ def through_wall_built(fea: Mapping | None) -> dict:
 
 
 def limit_num(v: Any) -> str:
-    """A limit as every screen writes it (ui/js/workspace/plot/format.num): under 1 at least two decimals ("0.10",
+    """A limit as every screen writes it (apps/console/public/static/js/workspace/plot/format.num): under 1 at least two decimals ("0.10",
     "0.05"), never rounded ("0.707" stays); "20 M" and "30 k" for big ones, never "20000000"."""
     if not isinstance(v, (int, float)) or isinstance(v, bool) or not math.isfinite(v):
         return str(v)

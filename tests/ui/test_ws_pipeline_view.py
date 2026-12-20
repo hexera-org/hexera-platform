@@ -2,7 +2,7 @@
 #   exactly one box in the order a mesh is made, with its time or "Reused"; the view has no inputs; clicking a setting
 #   puts that build, box and setting in the chip; while a study runs, "3 of 6 done" follows the study's pushes; the
 #   empty and error states say plain words.
-# Boundaries: the package's own modules (ui/js/workspace/pipeline/) in the console page, with the workspace api and the
+# Boundaries: the package's own modules (apps/console/public/static/js/workspace/pipeline/) in the console page, with the workspace api and the
 #   frame stood in for by recorders. The build is the contract's example (8.2) with one step reused.
 from __future__ import annotations
 

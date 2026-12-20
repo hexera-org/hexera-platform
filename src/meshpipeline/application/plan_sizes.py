@@ -68,7 +68,7 @@ def face_sizes(plan: Mapping | None, face_ids: Iterable[str]) -> dict[str, dict]
 
 def length(v_mm: float) -> str:
     """A length in the stage's words, as a token the stage says in the unit and rounding of the panel's own lengths
-    ("{mm:4.5}" -> "4.5 mm", "0.177 in": ui/js/render/fea_form.lengthsIn). One reading, rounded once, on the screen:
+    ("{mm:4.5}" -> "4.5 mm", "0.177 in": apps/console/public/static/js/render/fea_form.lengthsIn). One reading, rounded once, on the screen:
     the server never picks the unit the words are said in. Pure."""
     v = float(v_mm)
     return "{mm:%s}" % (f"{v:.6g}" if math.isfinite(v) and v > 0 else "0")

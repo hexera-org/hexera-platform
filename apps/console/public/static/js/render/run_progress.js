@@ -175,6 +175,7 @@ export function createRunProgress(now = () => Date.now()) {
         if (s.state === "active") { if (failed) { s.state = "failed"; s.seconds = (at - s.t0) / 1000; } else finish(s, at); }
       });
       ended = { pass: !!data.pass, cancelled: !!data.cancelled, concerns: !!data.concerns, notes: !!data.notes,
+                unreviewed: !!data.unreviewed,
                 asks: data.asks ? (asksWords(data.asks) || "something you asked for was not met") : "",
                 total: data.totalMs != null ? data.totalMs / 1000 : null };
     },
@@ -193,7 +194,8 @@ export function createRunProgress(now = () => Date.now()) {
         if (ended.pass && ended.asks && !ended.concerns) return { state: "done", live: false, steps: shown,
           current: `Mesh ready${took}, but ${ended.asks}` };
         if (ended.pass) return { state: "done", live: false, steps: shown,
-          current: (ended.concerns ? "Mesh delivered with concerns" : ended.notes ? "Mesh ready, with notes" : "Mesh ready")
+          current: (ended.concerns ? "Mesh delivered with concerns" : ended.unreviewed ? "Mesh ready, not reviewed"
+            : ended.notes ? "Mesh ready, with notes" : "Mesh ready")
             + took };
         if (ended.cancelled) return { state: "failed", live: false, steps: shown, current: "Run cancelled.",
           advice: "", can_retry: false };

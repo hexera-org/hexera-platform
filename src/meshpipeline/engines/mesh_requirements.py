@@ -3472,7 +3472,7 @@ def asks_missed_words(missed: int, total: int = 0, unchecked: int = 0) -> str:
     """WORD-tmp1: the typed asks the built mesh missed, in the words the headline, the review line and the closing
     message share: "1 of the 3 things you asked for was not met" ("2 things you asked for were not met" when the
     total is not known). NOTE-33: asks the run could not check at all are said so ("the 2 things you asked for could
-    not be checked") - never a pass. "" with none missed. (ui/js/render/outcome.js asksWords says the same.)"""
+    not be checked") - never a pass. "" with none missed. (apps/console/public/static/js/render/outcome.js asksWords says the same.)"""
     n, of, u = int(missed or 0), int(total or 0), max(0, min(int(unchecked or 0), int(missed or 0)))
     if n <= 0:
         return ""

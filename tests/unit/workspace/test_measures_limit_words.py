@@ -1,4 +1,4 @@
-# Responsibility: Verify that the server writes a limit the way every workspace screen does (ui/js/workspace/plot/
+# Responsibility: Verify that the server writes a limit the way every workspace screen does (apps/console/public/static/js/workspace/plot/
 #   format.num): "limit 0.10", never "0.1"; "20 M", never "20000000"; and never rounds a limit it was given.
 from __future__ import annotations
 

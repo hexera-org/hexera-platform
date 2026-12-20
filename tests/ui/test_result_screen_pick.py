@@ -4,7 +4,7 @@
 # it drops it too. A chat send carries it (chips.payload) and the chip leaves the box with the message, as in Claude's
 # chat; the face keeps a quiet mark (--pick-kept) on this mesh. Picked again, it is lit and its mark hidden; dropped,
 # the mark shows again.
-# Boundaries: the shipped ui/js/viewer/mesh_pick.js bound to a stand-in scene in the page; the server's face-under-a-
+# Boundaries: the shipped apps/console/public/static/js/viewer/mesh_pick.js bound to a stand-in scene in the page; the server's face-under-a-
 # click answer (POST /simulation/{job}/faces/at) is stubbed in the page's fetch; no run, no real mesh.
 from __future__ import annotations
 

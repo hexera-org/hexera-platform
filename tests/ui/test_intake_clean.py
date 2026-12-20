@@ -2,7 +2,7 @@
 # and no lab numbers, the user's own words (in the chat or a note) still choose another, the chat stays open beside
 # the stage, a doubtful unit is said on it (never asked there: INFO-ONLY, 17 Dec) while it goes on with the unit it
 # read, and the confirmation reads as a short card.
-# Boundaries: the page's own wiring (ui/js/main.js); only the network is stood in for.
+# Boundaries: the page's own wiring (apps/console/public/static/js/main.js); only the network is stood in for.
 from __future__ import annotations
 
 import json
@@ -37,7 +37,9 @@ def _declaration_internal() -> str:
 
 
 def _brief() -> dict:
-    return {"purpose": "external_cfd", "purpose_label": "External CFD", "engine": "snappy",
+    # an external CFD car is Opus's part (engineer_chat.owns): its brief says so (mesh_plan.engineer), so the page
+    # draws no rule-written plan card and Opus's own words are the plan
+    return {"mesh_plan": {"engineer": True}, "purpose": "external_cfd", "purpose_label": "External CFD", "engine": "snappy",
             "engine_label": "snappyHexMesh", "input_kind": "solid-body", "input_kind_label": "Solid body",
             "label": "Camaro external aero", "submitted": False, "user_notes": [],
             "mesh_fidelity_label": "Standard (default)", "checks": []}
@@ -66,14 +68,14 @@ def test_the_engine_is_chosen_with_no_card_and_the_plan_names_it_in_one_line(liv
       await c.say('air over this car, external aero');
     })()""".replace("__JSON__", _json_fetch()).replace("__BRIEF__", json.dumps(_brief()))
        .replace("__S__", session), timeout=60)
-    live.wait_for("document.querySelector('.req-card')", timeout=30, what="the plan card")
+    live.wait_for("document.getElementById('cc').innerText.includes('What speed is the car going?')", timeout=30,
+                  what="Opus's reply")
     seen = live.evaluate("""(() => ({
       card: document.querySelectorAll('.eng-choice, .ec-row, .ec-pick').length,
-      engine: [...document.querySelectorAll('.req-card .rc-row')].filter(r => r.querySelector('.rc-k').textContent === 'Engine')
-        .map(r => r.querySelector('.rc-v').textContent),
+      oldCard: document.querySelectorAll('.req-card').length,
       text: document.getElementById('cc').innerText}))()""")
-    assert seen["card"] == 0, seen
-    assert seen["engine"] == ["snappyHexMesh"], seen
+    # no engine card from the choice payload, and no rule-written plan card on Opus's part
+    assert seen["card"] == 0 and seen["oldCard"] == 0, seen
     for word in ("passed", "% ", "95% sure", "Heads-up", "Pick the mesh engine", "Why this engine"):
         assert word not in seen["text"], (word, seen["text"])
     assert_clean(live, "the plan with its engine line")
@@ -103,7 +105,8 @@ def test_an_engine_named_at_the_plan_step_is_typed_in_the_chat_as_said(live):
       await c.say('external aero of this car');
     })()""".replace("__JSON__", _json_fetch()).replace("__BRIEF__", json.dumps({**_brief(), "proceed_ask": "x"}))
        .replace("__S__", session), timeout=60)
-    live.wait_for("document.querySelector('.req-card')", timeout=30, what="the plan card")
+    live.wait_for("document.getElementById('cc').innerText.includes('Here is the plan.')", timeout=30,
+                  what="Opus's plan")
     assert live.evaluate("document.querySelectorAll('#plan-bar, .req-card .rc-go').length") == 0
     assert live.evaluate("document.querySelectorAll('.req-card .rc-notes-in, .req-card textarea').length") == 0
     live.evaluate("""(() => {
@@ -125,8 +128,8 @@ def _skin() -> dict:
 
 
 def _camaro_check() -> dict:
-    # a triangle file with no unit, read as millimetres, and a size that makes the server doubt it
-    return {"status": "ready", "skin": True, "pictures": [], "route": "cfd", "unit_needed": True,
+    # a triangle file with no unit, read as millimetres, and a size that makes the server doubt it - Opus's part
+    return {"status": "ready", "skin": True, "pictures": [], "route": "cfd", "unit_needed": True, "opus": True,
             "proposal": {"part": "Camaro", "input_kind": "solid-body", "flow": "external",
                          "size_mm": [4836.0, 1920.0, 1350.0], "notes": [], "openings": [],
                          "flow_axis": "+x", "reference_length_mm": 4836.0, "grounded": True,

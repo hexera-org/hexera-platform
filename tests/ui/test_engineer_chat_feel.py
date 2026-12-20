@@ -3,7 +3,7 @@
 # line); while it works, its status lines stand where the reply will be and the checked reply takes their place,
 # typed out quickly; nothing of the reply shows before the server hands it over whole; with the chat push up, a
 # reply shows the moment it is ready though the poll is slow; a reopened conversation shows a reply whole.
-# Boundaries: the page's own wiring (ui/js/shell/composer.js engineerLater, render/stage.js, render/thinking.js,
+# Boundaries: the page's own wiring (apps/console/public/static/js/shell/composer.js engineerLater, render/stage.js, render/thinking.js,
 # render/reveal.js, core/format.js mdChat); only the network and the socket are stood in for.
 from __future__ import annotations
 

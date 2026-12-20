@@ -2,7 +2,7 @@
 #   (dev, 18 Dec, session 518ad6c4: "Proceed" typed during "Looking at the part..."): the answer names the message that
 #   waited, the page waits for that one too, and each reply is drawn once - whether the page itself sent both messages
 #   or was opened again in between.
-# Boundaries: the page's own wiring (ui/js/shell/composer.js engineerLater); only the network is stood in for. What the
+# Boundaries: the page's own wiring (apps/console/public/static/js/shell/composer.js engineerLater); only the network is stood in for. What the
 #   server answers is tests/unit/workspace/test_study_lead_before_build.
 from __future__ import annotations
 

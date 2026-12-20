@@ -256,7 +256,8 @@ def test_the_checklist_shows_a_picked_face_and_a_click_in_the_parts_view_with_no
                      pick: async (i, ids) => { window.__picks.push([i, ids]); return null; },
                      mount: async (h, m, o) => (window.__view = await mountPartsView(h, m, o)),
                      host: () => partsHost(), drop: (el) => dropPartsHost(el)};
-      Stage.brief({purpose: 'structural', engine: 'gmsh', user_notes: [{text: 'the rail'}, {text: '2 mm elements here',
+      // the parts checklist is a kept route's (a shell part: the server serves none on Opus's part)
+      Stage.brief({purpose: 'structural', mesh_as: 'shell', engine: 'gmsh', user_notes: [{text: 'the rail'}, {text: '2 mm elements here',
                    faces: [{id: 'Face_12', label: 'Face 12 · round Ø15 mm'}]}], part_matches: done}, async () => {}, parts);
     })()""".replace("__MODEL__", MODEL).replace("__SERVED__", json.dumps(served)), timeout=40)
     live.wait_for("window.__view && window.__view.debug.ready()", timeout=40, what="the parts model to be drawn")

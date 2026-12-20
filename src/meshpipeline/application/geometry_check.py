@@ -4656,6 +4656,11 @@ def _upright(proposal: dict, facts: dict, vision: dict | None, flow_axis, words:
         inferred = unit_inference(proposal, facts)
         if inferred is not None:
             proposal["unit_inference"] = inferred
+    if opus:
+        # ON OPUS'S PART the panel takes no input: the openings, the file's kind, the reference length, the leaks, the
+        # holes' and the air region's answers are what Opus set from the user's words (engineer/ws_tools/stage_inputs)
+        from meshpipeline.engineer.ws_tools.stage_inputs import apply as opus_inputs
+        opus_inputs(proposal, opus)
     return proposal
 
 

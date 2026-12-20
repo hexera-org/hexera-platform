@@ -1,6 +1,6 @@
 # Responsibility: The viewer measures in a real browser: the size-type Colour by rows, the size ramp and its key,
 #                 range by dragging the key, bands, the Surface menu, regions, a range Opus set, the orbit hint.
-# Boundaries: the shipped modules under ui/js/workspace/measures; B1's registry and viewer are stood in for
+# Boundaries: the shipped modules under apps/console/public/static/js/workspace/measures; B1's registry and viewer are stood in for
 #             (test_ws_measures_kit), with the mesh drawn for real.
 from __future__ import annotations
 

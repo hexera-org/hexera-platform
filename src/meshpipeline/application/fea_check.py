@@ -7,7 +7,7 @@
 # It also serves what the measurement found (cad/fea_measure, FEA build step 3) - the thinnest wall
 # and the stress hot spots - for the stage to show, and re-reads that record in a confirmed unit.
 # Collaborates with: application/purpose_map.py (the route), api/v1/geometry.py (serves the view,
-# takes the connection answer), ui/js/render/fea_form.js (draws it), cad/fea_measure.py and
+# takes the connection answer), apps/console/public/static/js/render/fea_form.js (draws it), cad/fea_measure.py and
 # cad/fea_assembly.py (the record), application/geometry_check.py (measures and stores it),
 # application/pipeline_run.py (reads the stored answer into the run).
 from __future__ import annotations

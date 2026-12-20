@@ -304,7 +304,7 @@ export function leaksHtml(p) {
   const more = Number(lk.found) > shown.length ? `; and ${Number(lk.found) - shown.length} more` : "";
   const n = Number(lk.found);
   return `<div class="rc-row gc-leaks"><div class="rc-k">Leaks</div><div class="rc-v">
-      <label><input class="gc-leak-on" type="checkbox" checked> close every leak up to</label>
+      <label><input class="gc-leak-on" type="checkbox"${lk.off ? "" : " checked"}> close every leak up to</label>
       <input class="gc-num gc-leak-size" type="number" min="0" step="any" value="${exact(raw(num(lk.close_up_to_mm, 0), p))}" aria-label="the widest leak to close"> ${sym(p)}
       <div class="gc-note">${esc(`${n} leak${n === 1 ? "" : "s"} in the surface: ${rows}${more}. They are closed for the mesh only; your file is not changed.`)}</div>
     </div></div>`;
@@ -335,26 +335,45 @@ export function perforatedHtml(p) {
 export function airRegionHtml(p) {
   const a = p && p.air_region;
   if (!a || !a.line) return "";
+  const k = Number(a.answer || 0);
   const opts = (a.answers || []).map((t, i) =>
-    `<label><input class="gc-air-a" type="radio" name="gc-air" value="${i}"${i === 0 ? " checked" : ""}> ${esc(t)}</label>`).join(" ");
+    `<label><input class="gc-air-a" type="radio" name="gc-air" value="${i}"${i === k ? " checked" : ""}> ${esc(t)}</label>`).join(" ");
   const ask = a.question ? `<div class="gc-ask">${esc(a.question)}</div>` : "";
   return `<div class="rc-row gc-air"><div class="rc-k">Air region</div><div class="rc-v">${ask}<div class="gc-note">${esc(a.line)}</div>${opts}</div></div>`;
 }
 
-/** OPUS OWNS THE PART (the check's `opus`, application/engineer_chat.owns): chat is the only input, so the settings
- *  Opus sets with its own tools are shown here and never taken - the user says them in the chat (engineer/tools:
- *  set_flow for the way the flow goes, set_ground for the ground and which way is up, set_domain for the far field;
- *  reopen_part_check for through or around). Still taken here, because Opus has no tool for them yet: the openings
- *  (names, roles, add, remove), the holes' answer, the air region, the leaks and the reference length. */
-export const SAID_IN_CHAT = ".gc-flow, .gc-axis, .gc-ground, .gc-extents input";
+/** OPUS OWNS THE PART (the check's `opus`, application/engineer_chat.owns): chat is the only input, so the panel shows
+ *  what is set and takes nothing - every control on it is said in the chat and set by Opus's own tools: the flow,
+ *  which way is up, its direction and the ground (engineer/ws_tools/stage_flow set_stage_flow; at the plan set_flow,
+ *  set_ground), the far field (set_domain), the openings - names, roles, added, removed, a diameter - (ws_tools/
+ *  stage_inputs set_stage_openings) and what the file is, the reference length, the leaks, the holes' and the air
+ *  region's answers (set_stage_inputs); reopen_part_check for through or around once confirmed. */
+export const SAID_IN_CHAT = "input, select, button, textarea";
 export const SAY_IT_IN_CHAT = "Say it in the chat to change it.";
+export const PLAN_ON_CARD = "What the part check read. Opus's plan on the card is what the run uses; say any change in the chat.";
 export function chatOnly(root, on) {
   if (!root) return;
+  // readForm reads it: on Opus's part the far field is Opus's (set_domain), never sent from here
+  if (on) root.dataset.opus = "1"; else delete root.dataset.opus;
   root.querySelectorAll(SAID_IN_CHAT).forEach((el) => {
     el.disabled = !!on;
-    if (on) el.title = SAY_IT_IN_CHAT;
-    else if (el.title === SAY_IT_IN_CHAT) el.removeAttribute("title");
+    if (on) {
+      if (el.title !== SAY_IT_IN_CHAT) el.dataset.ownTitle = el.title || "";
+      el.title = SAY_IT_IN_CHAT;
+    } else if (el.title === SAY_IT_IN_CHAT) {
+      if (el.dataset.ownTitle) el.title = el.dataset.ownTitle; else el.removeAttribute("title");
+      delete el.dataset.ownTitle;
+    }
   });
+  // nothing on the panel says "click" or "type" on Opus's part: the add hint goes with the button
+  root.querySelectorAll(".gc-tools").forEach((el) => { el.hidden = !!on; });
+  // THE PANEL IS THE PART CHECK, NOT THE PLAN (wave 2 known 10): Opus's plan may set the flow's direction, the ground
+  // and the far field again (set_flow, set_ground, set_domain) - the card says what the run uses
+  let note = root.querySelector(".gc-opus-note");
+  if (on && !note) {
+    note = document.createElement("div"); note.className = "gc-note gc-opus-note"; note.textContent = PLAN_ON_CARD;
+    root.appendChild(note);
+  } else if (!on && note) note.remove();
 }
 
 /** The form for one proposal: the kind and flow selects, the openings table, the notes, and the
@@ -377,7 +396,7 @@ export function formHtml(p) {
       ${row("Flow along", `${sel("gc-sel gc-axis", AXES, p.flow_axis || "unknown")}${p.flow_axis_guessed || p.flow_axis_check ? tag("check") : ""}`)}
       ${row("Ref. length", `<input class="gc-num gc-ref" type="number" min="0" step="any" value="${p.reference_length_mm == null ? 0 : exact(raw(num(p.reference_length_mm, 0), p))}" aria-label="reference length along the flow"> ${sym(p)}`)}
       <div class="rc-row"><div class="rc-k" title="in part lengths">Far field</div><div class="rc-v gc-extents">${EXTENTS.map(([k, l]) =>
-        `<label>${esc(SHORT_EXTENT[k])}<input class="gc-num gc-ext-${k}" data-k="${k}" type="number" min="0.5" step="0.5" value="${num(ext[k], 5)}" aria-label="${attr(l)}, in part lengths"></label>`).join("")}</div></div>
+        `<label>${esc(SHORT_EXTENT[k])}<input class="gc-num gc-ext-${k}" data-k="${k}" type="number" min="0" step="any" value="${ext[k] == null || isNaN(ext[k]) ? "" : Number(ext[k])}" aria-label="${attr(l)}, in part lengths"></label>`).join("")}</div></div>
       ${row("On the ground", `<input class="gc-ground" type="checkbox"${p.grounded ? " checked" : ""} aria-label="the part stands on the ground">`)}
       ${p.yaw_deg != null && !isNaN(p.yaw_deg) ? row("Yaw", `${esc(String(Number(p.yaw_deg)))}° ${tag("set in your solver", "gc-muted")}`) : ""}
     </div>`;
@@ -524,9 +543,9 @@ export function bindAxis(root, p) {
 /** The external-flow answers as the form holds them now; the reference length typed in the
  *  file's units, read back in the reading's millimetres. */
 export function readExternal(root, p) {
-  const ext = {};
-  // a margin below half a body length is no far field at all; a blank box keeps the default
-  root.querySelectorAll(".gc-extents input[data-k]").forEach((el) => { ext[el.dataset.k] = Math.max(0.5, num(el.value, 5)); });
+  // THE FAR FIELD IS MEASURED OR OPUS'S, never a number written here: a box left blank (or not above zero) is not
+  // sent, and the server's own reading stands; on Opus's part none is sent at all (its set_domain owns them)
+  const ext = farField(root);
   const axisEl = root.querySelector(".gc-axis"), refEl = root.querySelector(".gc-ref"), gEl = root.querySelector(".gc-ground");
   const axis = axisEl ? axisEl.value : "unknown", ref = refEl ? num(refEl.value, 0) : 0;
   // AIR-tmp4: the answer to "the air around a part?" - the first answer keeps the reading, the second meshes the file as is
@@ -536,7 +555,19 @@ export function readExternal(root, p) {
            reference_length_mm: ref > 0 ? typed(ref, p) : extentAlong(p, axis),
            // the server corrects a length left behind by a turned axis, never one the user typed
            reference_length_typed: !!(p && p.reference_length_typed),
-           extents: ext, grounded: !!(gEl && gEl.checked) };
+           ...(ext ? { extents: ext } : {}), grounded: !!(gEl && gEl.checked) };
+}
+
+/** The far-field margins the boxes hold, each a number above zero, or null when none is to be sent (Opus's part, or
+ *  every box blank). Never a default and never a clamp. */
+function farField(root) {
+  if (root.dataset && root.dataset.opus) return null;
+  const ext = {};
+  root.querySelectorAll(".gc-extents input[data-k]").forEach((el) => {
+    const v = Number(el.value);
+    if (el.value !== "" && Number.isFinite(v) && v > 0) ext[el.dataset.k] = v;
+  });
+  return Object.keys(ext).length ? ext : null;
 }
 
 export function readForm(root, p) {
@@ -597,7 +628,8 @@ export function changedAnswers(root) {
   if (now.input_kind !== was.input_kind) out.input_kind = now.input_kind;
   if (now.flow !== was.flow) out.flow = now.flow;
   if (Object.keys(now.extents).some((k) => now.extents[k] !== was.extents[k])) {
-    out.extents = Object.fromEntries(Object.entries(now.extents).map(([k, x]) => [k, Math.max(0.5, num(x, 5))]));
+    out.extents = Object.fromEntries(Object.entries(now.extents).map(([k, x]) => [k, x === "" ? null : Number(x)])
+      .filter(([, x]) => Number.isFinite(x) && x > 0));
   }
   if (now.grounded !== was.grounded) out.grounded = now.grounded;
   return out;

@@ -31,6 +31,9 @@ export function configureDispute({ onRerun: fn, onWaits: waits, opus, chat } = {
 
 /** What the chat box is given when the user says a held-back mesh is good enough, on a part Opus owns. */
 export const ACCEPT_IN_CHAT = "This mesh is good enough for my study, because ";
+/** ...and what is said when the chat box is not open to take them (on Opus's part nothing else takes them). */
+export const SAY_IN_CHAT = "Type in the chat why this mesh is good enough for your study. Opus reads it, and any "
+  + "second look goes on the card for its Proceed.";
 
 function modal(html) {
   const m = document.createElement("div");
@@ -68,7 +71,16 @@ export function revisionEnded(job) { revisions.delete(job); }
  *  ON A PART OPUS OWNS (`opus`, or the page's own reading of the server) there is no box of its own and nothing starts
  *  here: the words go in the chat box, Opus answers them, and any second look waits on the card's Proceed. */
 export function acceptMesh(job, findings, { opus = false } = {}) {
-  if ((opus || opusOwns()) && toChat(ACCEPT_IN_CHAT)) return;
+  if (opus || opusOwns()) {
+    if (toChat(ACCEPT_IN_CHAT)) return;
+    // the chat box is not open: the way on is still the chat - no box of its own here, nothing posted, no run started
+    const { el: m, close } = modal(`<div class="box">
+      <h3>Say it in the chat</h3>
+      <div>${esc(SAY_IN_CHAT)}</div>
+      <div class="row2"><button class="v-btn primary" id="v-acc-ok">OK</button></div></div>`);
+    m.querySelector("#v-acc-ok").onclick = close;
+    return;
+  }
   const { el: m, close } = modal(`<div class="box">
     <h3>Is this mesh good enough for your study?</h3>
     <div>It was held back on ${findings.length ? "<b>" + findings.map(esc).join("</b>, <b>") + "</b>" : "quality"}.

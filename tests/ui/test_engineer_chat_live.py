@@ -2,7 +2,7 @@
 # thinking lines show as they come (grey, a mark each, a thin rule at the left); once the answer starts they fold
 # under a clickable "Thought for N s" and the answer shows as it is written; the checked reply then takes its place in
 # place, carrying the fold - and when its words differ from what streamed, nothing is said about it (Areen, 18 Dec).
-# Boundaries: the page's own wiring (ui/js/shell/composer.js engineerLater, render/live_reply.js, render/stage.js);
+# Boundaries: the page's own wiring (apps/console/public/static/js/shell/composer.js engineerLater, render/live_reply.js, render/stage.js);
 # only the network and the socket are stood in for.
 from __future__ import annotations
 

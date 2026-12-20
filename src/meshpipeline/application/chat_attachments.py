@@ -54,7 +54,7 @@ MAX_PER_SESSION = 30
 
 IMAGE_MIMES = {"PNG": "image/png", "JPEG": "image/jpeg", "WEBP": "image/webp"}
 
-# the same lines the browser says before it sends (ui/js/shell/attach.js)
+# the same lines the browser says before it sends (apps/console/public/static/js/shell/attach.js)
 TOO_BIG_IMAGE = "That picture is too large: 10 MB is the most."
 TOO_BIG_FILE = "That file is too large: 20 MB is the most."
 NOT_ACCEPTED = "That kind of file cannot be attached. Pictures, PDF, Word, email and text files can."

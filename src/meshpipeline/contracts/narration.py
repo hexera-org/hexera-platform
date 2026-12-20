@@ -4,7 +4,7 @@
 # Boundaries: words only - it decides nothing and reads only its arguments. A line that fails the guard is
 # dropped, never published; a publisher that cannot narrate (an older double) is skipped.
 # Collaborates with: events (the NARRATE type), contracts/mesh_progress (the mesher's stages), engines/fea_driver
-# (machine, plan and retry lines), ui/js/render/run_progress.js (draws them).
+# (machine, plan and retry lines), apps/console/public/static/js/render/run_progress.js (draws them).
 from __future__ import annotations
 
 import re
@@ -20,7 +20,7 @@ KINDS = ("read", "measure", "plan", "refine", "layer", "fill", "check", "export"
 #: What the running mesher is doing, by the stage key engines/mesher_stage and runtime/mesh_runner report.
 #: The user reads THESE words, never the mesher's own label: those name tools and phases ("castellating").
 #: THE KIND IS THE STEP (owner, 6 Dec: one format on every route): "Creating the mesh" shows the same five steps for
-#: every mesher, and the kind says which one a stage is part of (ui/js/core/run_format.KIND_STEP): machine = getting
+#: every mesher, and the kind says which one a stage is part of (apps/console/public/static/js/core/run_format.KIND_STEP): machine = getting
 #: the machine ready, read/measure/refine = meshing the surface, fill = filling the volume, layer = boundary layers,
 #: check/export = improving the elements. A mesher that fills before it snaps (snappy) keeps its snap in the fill.
 STAGES: dict[str, tuple[str, str]] = {
@@ -328,7 +328,7 @@ async def amended(publish: Any, mended: dict | None, *, op_id: str = "") -> bool
 
 
 #: THE NEW-ATTEMPT SIGNAL inside one build: a "plan" step counted in this unit. The run box reads it as "Attempt N",
-#: with its words as the one line saying why and what happens next (ui/js/core/run_format.isNewTry).
+#: with its words as the one line saying why and what happens next (apps/console/public/static/js/core/run_format.isNewTry).
 ATTEMPTS_UNIT = "attempts"
 
 
@@ -417,7 +417,7 @@ SKEWNESS_LIMIT = _QL.SKEWNESS_LIMIT
 
 
 def three_figures(v: float) -> str:
-    """A measured figure as the result panel says it (ui/js/viewer/result_panel.js `three`): three significant
+    """A measured figure as the result panel says it (apps/console/public/static/js/viewer/result_panel.js `three`): three significant
     figures, half up from the record's digits (live run 3, 15 Dec: the run box said 0.24 beside a panel saying 0.245)."""
     from decimal import ROUND_HALF_UP, Decimal
 
@@ -457,7 +457,7 @@ def layer_cover_words(q: Mapping[str, Any] | None) -> str | None:
 def wall_count(tw: float) -> str:
     """The elements through a wall as ONE figure on every screen - two significant figures: "0.86", "2.6", "12"
     (CHAT-N6, dev 12 Dec: the panel's "0.9" beside the note's and the chat's "0.86" for the same wall). The result
-    panel rounds the same way (ui/js/viewer/result_panel.js wallCount)."""
+    panel rounds the same way (apps/console/public/static/js/viewer/result_panel.js wallCount)."""
     x = float(tw)
     n = round(x, 2 if abs(x) < 1 else 1 if abs(x) < 10 else 0)
     return f"{n:g}"
@@ -585,7 +585,7 @@ def quality_facts(q: dict | None, *, worst_limit: float | None = None) -> list[d
                 + (f" (limit {three_figures(worst_limit)}; 1 is perfect)" if worst_limit else " (1 is perfect)"))
         if worst is not None and worst_limit and worst < worst_limit:
             # THE REASON, IN PLAIN WORDS (live on dev, 18 Dec: "Not delivered" said no why): how many elements are
-            # under the shape limit - the run box says it with "Not delivered" (ui/js/render/review_row.js)
+            # under the shape limit - the run box says it with "Not delivered" (apps/console/public/static/js/render/review_row.js)
             panel = (q.get("engineer") or {}).get("panel") or {}
             under = _num(panel.get("under_floor"))
             under = int(under if under is not None else (_num(q.get("elements_under_floor")) or 0))

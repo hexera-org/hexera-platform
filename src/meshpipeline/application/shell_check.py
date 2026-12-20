@@ -12,7 +12,7 @@
 # store, the upload's reading, the FEA naming that starts this), application/fea_check.py (the FEA view this
 # joins), api/v1/geometry.py (serves the view and the drawing, starts a check asked for later, settles it),
 # application/pipeline_run.py (reads the settled choice into the run), engines/fea_driver.py (meshes the shell),
-# contracts/geometry_check.py (the worker seam), ui/js/render/fea_form.js and ui/js/viewer/geometry_stage.js.
+# contracts/geometry_check.py (the worker seam), apps/console/public/static/js/render/fea_form.js and apps/console/public/static/js/viewer/geometry_stage.js.
 from __future__ import annotations
 
 import json

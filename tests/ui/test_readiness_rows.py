@@ -22,7 +22,9 @@ def test_k7_the_engine_shown_is_the_one_the_server_reported_and_survives_rerende
       const S = await import('/static/js/render/stage.js');
       const Stage = S.default || S.Stage || S;
       Stage.mount();
-      const brief = {purpose: 'external_cfd', engine: 'snappy_multiregion',
+      // an ECXML thermal model's card (a kept route: its multi-region mesher, check_mode thermal) - Opus's own plan
+      // carries mesh_plan.engineer and draws no such card
+      const brief = {purpose: 'external_cfd', engine: 'snappy_multiregion', check_mode: 'thermal',
                      input_kind: 'fluid-domain', dimensionality: '3D'};
       Stage.brief ? Stage.brief(brief) : null;
       const first = document.body.innerText;

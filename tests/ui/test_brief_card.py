@@ -112,6 +112,9 @@ def _open_case(live, sid: str, case: str) -> dict:
     check = _check()
     check["proposal"].update(part=case, size_mm=[round(float(x), 1) for x in np.ptp(part.reshape(-1, 3), axis=0) * 1000])
     check["fea"]["bodies"] = len(v["bodies"])
+    # the "Your model" card is a kept route's (a shell or shell + solid): `opus` false - on Opus's part the server
+    # serves no such card and runs no word reader (api/v1/geometry _opus_reads)
+    check["opus"] = False
     _open(live, sid, v, part=part, check=check)
     return v
 

@@ -1,6 +1,6 @@
 # Responsibility: The per-element quality an FEA result's viewer colours its surface with - a solid's tetrahedra (aspect ratio, scaled Jacobian, angle between faces) and a shell's plate elements (aspect ratio, warp, skew, corner angles, Jacobian, taper) - packed in the viewer's one heatmap form (render/face_quality's `quality_fields`).
 # Boundaries: measurement and packing only. It decides nothing about the mesh: the figures are engines/fea_quality's and engines/shell_quality's own, the limits the ones the result and the verdict read (the user's own limit where they typed one), and the counts the result's own. Nothing that goes wrong here may cost the user the mesh: every failure is logged and the view ships without a heatmap.
-# Collaborates with: engines/gmsh/spec.py (the FEA viewer hook attaches it), engines/gmsh/viewer_surface.read_msh (the surface and the tetrahedra), ui/js/viewer/viewer.js (draws it - the same control as a flow mesh's).
+# Collaborates with: engines/gmsh/spec.py (the FEA viewer hook attaches it), engines/gmsh/viewer_surface.read_msh (the surface and the tetrahedra), apps/console/public/static/js/viewer/viewer.js (draws it - the same control as a flow mesh's).
 """THE FEA HEATMAP, ONE VALUE PER DRAWN ELEMENT.
 
 * A SOLID: every surface triangle carries the figure of the tetrahedron behind it; where two

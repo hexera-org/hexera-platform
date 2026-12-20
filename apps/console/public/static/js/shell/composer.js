@@ -573,6 +573,9 @@ function engineerLater(sessionId, key, waiting) {
       if (got.next_reply && !_awaited.has(String(got.next_reply))) engineerLater(sessionId, got.next_reply, deps.pending());
       // OPUS OPENED THE PART CHECK AGAIN (the analysis changed, or the openings are marked again): its stage opens
       if (got.restage) { end(); reopenStage(sessionId); return; }
+      // WHAT OPUS SET ON THE PART CHECK in its turn (an opening, the flow, the leaks: engineer/ws_tools stage_flow,
+      // stage_inputs) reaches the open stage now, which sends it on as an amendment once the facts went on
+      followCheckAfterWords(sessionId);
       // (Opus's reply never starts a run, a typed yes included: only the card's Proceed does - application/card_press)
       const f = got.followup;
       if (f === "waiting") { again(FOLLOW_UP_POLL_MS); return; }
@@ -614,7 +617,10 @@ const PICKUP_WAITS_MS = [2000, 8000, 20000];
 /* ...and no try starts once this long has passed since Proceed: a turn that keeps running past the server's request
    limit (a 20,000-face yacht, 12 Dec: 503 after 300 s) is asked for once more, not three times over a quarter hour */
 const PICKUP_BUDGET_MS = 6 * 60 * 1000;
-const PICKUP_FAILED = "Your part is confirmed, but the plan did not come back. Type go to carry on.";
+/* ...and when it still does not come, the chat says so plainly - no magic word to type: on an older route any message
+   runs the turn again (application/geometry_hold), and on Opus's part Opus reads whatever the user says next */
+const PICKUP_FAILED = "Your part is confirmed, but the plan did not come back. Send any message to carry on.";
+const OPUS_SILENT = "Your part is confirmed, but Opus did not answer. Say in the chat what you want next.";
 let _pickupWaits = PICKUP_WAITS_MS;
 /* support hook for the ui tier: shorter waits between the tries */
 export function setPickupWaits(ms) { _pickupWaits = ms || PICKUP_WAITS_MS; }
@@ -821,7 +827,7 @@ export async function watchGeometryCheck(sessionId) {
         if (getState.sessionId() !== sessionId) return reply;
       }
       if (again) next = again;
-      else if (!next || !next.brief) deps.chat("assistant", PICKUP_FAILED);
+      else if (!next || !next.brief) deps.chat("assistant", getState.opus() ? OPUS_SILENT : PICKUP_FAILED);
     }
     if (next) {
       if (next.reply) deps.chat("assistant", next.reply);
@@ -1002,7 +1008,8 @@ let _offerEl = null;
 export function offerNewRun() {
   clearNewRunOffer();
   const inner = $("input-inner");
-  if (!getState.sessionId() || !inner) return;
+  // ON OPUS'S PART NO WORDS ARE SENT IN THE USER'S NAME: Opus offers the next step on its card
+  if (!getState.sessionId() || !inner || getState.opus()) return;
   const row = document.createElement("div");
   row.className = "rerun"; row.id = "rerun";
   const lead = document.createElement("span");
@@ -1024,8 +1031,10 @@ export function clearNewRunOffer() {
 /* A REPLY THAT STARTS A RUN is answered by the run's box, drawn next. Its words ("accepted and queued … Job ID: …")
    are not kept in the conversation, so a reload could never draw them again: live and reloaded read the same. */
 function startsRun(d) {
-  // (a reply that names the run already going - a message sent during it - starts nothing: its words are said)
-  return !!(d && d.done && d.job_id && !(String(d.job_id) === String(getState.jobId() || "") && !isTerminal()));
+  // (a reply that names the run already going - a message sent during it - starts nothing: its words are said; on
+  // Opus's part no reply starts one - the card's Proceed does - so its words are always said)
+  return !!(d && d.done && d.job_id && !getState.opus()
+    && !(String(d.job_id) === String(getState.jobId() || "") && !isTerminal()));
 }
 
 async function send() {
@@ -1116,11 +1125,14 @@ async function sendTurn(txt, sessionId, extra, carries, drawn = null) {
     // (a message answered while ITS run goes names that run: its box is drawn already - never a second one; the box
     // stays open and says again that the run is going)
     const ofThisRun = !!(d.done && d.job_id && String(d.job_id) === String(getState.jobId() || ""));
+    // ON OPUS'S PART A CHAT REPLY STARTS OR ATTACHES NO RUN (the card's Proceed is the one start, application/card_press;
+    // its press attaches the run it started): the client keeps the rule even if a reply carried a run
+    const older = !getState.opus();
     if (ofThisRun && !isTerminal()) holdForRun();
-    else if (d.done && d.job_id && !ofThisRun) deps.onJobStarted(d.job_id);
+    else if (older && d.done && d.job_id && !ofThisRun) deps.onJobStarted(d.job_id);
     // A CHANGE ASKED HERE ON THE DELIVERED MESH (CHAT-llm13): its reply is said above; the run is a change - that mesh
     // held as "being changed", its faces ringed on the new one
-    else if (d.change_of && d.job_id) deps.onChangeStarted(d.change_of, d.job_id, { faces: d.change_faces || [], sessionId });
+    else if (older && d.change_of && d.job_id) deps.onChangeStarted(d.change_of, d.job_id, { faces: d.change_faces || [], sessionId });
     else if (_stageOpen) holdForDrawing();
     else enableInput();
   } catch (e) {

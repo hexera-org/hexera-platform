@@ -1,7 +1,7 @@
 # Responsibility: Say what a run decided about its mesh before it built it - the same record for every route - as one receipt for the run box's "Designing the mesh" row.
 # Owns: which decision-record stages are design decisions, how a decision becomes a plain row, and the one publisher every mesher start calls.
 # Boundaries: words only. It reads the run's own records (the decision record, the planned size the engine wrote beside its case, the notes and the remarks steps left on them) and decides nothing; a row that fails the narration leak guard is dropped, and a failure never touches the run.
-# Collaborates with: contracts/decision_record (the decisions), engines/live_estimate (the planned size), contracts/user_notes (the notes and remarks), events.receipt (the event), ui/js/core/run_rows.js (draws it in row 2).
+# Collaborates with: contracts/decision_record (the decisions), engines/live_estimate (the planned size), contracts/user_notes (the notes and remarks), events.receipt (the event), apps/console/public/static/js/core/run_rows.js (draws it in row 2).
 """THE MESH DESIGN, as one receipt.
 
 Every route designs its mesh before it builds it: a size to aim for, a base size, where it refines,

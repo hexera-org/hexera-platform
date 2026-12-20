@@ -1,7 +1,7 @@
 # Responsibility: The Compare window in a real browser: 2-6 builds in ONE WebGL context, cameras locked together,
 #                 one shared key, a click on a cell opens that build alone, and every state (nothing ticked, one, a
 #                 build that will not load, more than six).
-# Boundaries: the shipped modules under ui/js/workspace/compare; the registry and the API answers are stood in for.
+# Boundaries: the shipped modules under apps/console/public/static/js/workspace/compare; the registry and the API answers are stood in for.
 from __future__ import annotations
 
 import re

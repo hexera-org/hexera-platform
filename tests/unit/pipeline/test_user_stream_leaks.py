@@ -66,7 +66,7 @@ def test_every_tool_has_a_word_for_the_person_watching():
 
 # 4. the frontend is a renderer.
 # There used to be a scan here forbidding eight engine words from appearing anywhere under
-# ui/js/. It forbade nothing a new engine would actually do - an engine reaches the browser as
+# apps/console/public/static/js/. It forbade nothing a new engine would actually do - an engine reaches the browser as
 # event DATA, and a scan cannot tell data from a comment - while failing for any unrelated file
 # that happened to use one of the words. The durable property is behavioural and lives with the
 # code that would break it: tests/unit/pipeline/test_ui_data_parity.py drives the real

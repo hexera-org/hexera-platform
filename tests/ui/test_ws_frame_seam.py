@@ -1,5 +1,5 @@
 # Responsibility: Verify the workspace UI seam (spec Part 5.2) in a real browser: the registry's names, a package
-#                 dropped in ui/js/workspace/ registering a window, a card and a Colour by row that each show, the
+#                 dropped in apps/console/public/static/js/workspace/ registering a window, a card and a Colour by row that each show, the
 #                 api/workspace.js functions answering from the contract's examples on ?mock=1, mock_push reaching
 #                 onPush, history cards and answers, the "About" context going with a message, and the shape heatmap
 #                 unchanged by a registered row.
