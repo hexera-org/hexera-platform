@@ -15,6 +15,11 @@ tool's own process asks, with a test that fails without it and an independent re
 | `0014-*` | a crate depending by path on another port's cdylib (`repair-report-rs` on `repair-plain-rs`) rebuilt that cdylib without `python-module` into the shared target folder (cdylib outputs carry no hash), and the owner's next build installed a library without `PyInit` | `cache::tests::a_crate_never_shares_the_folder_with_a_cdylib_it_depends_on`, `a_cdylib_reached_through_other_path_dependencies_is_claimed_too`, `a_dependency_whose_manifest_cannot_be_read_never_lets_the_crate_share`, `the_first_of_a_cdylib_and_its_dependent_keeps_the_folder_and_a_takeover_forgets` | fresh agent, 2026-12-20: nothing blocking; its findings fixed in the second commit (transitive path dependencies, fail closed on an unreadable manifest, forget the last owner's units on a takeover, staticlib is hashed and not claimed) | `rust/repair-plain-rs` (589/589 after the fix) |
 | `0015-*` | the front door could not register a FastAPI route with text after a parameter in its segment (`/check/parts/{name}.png`): axum (matchit 0.8.4) refuses it at startup | `front_door_http::tests::a_parameter_with_text_after_it_is_registered_bare_and_checked_in_the_dispatcher`, `a_template_matches_only_paths_keeping_its_text` | fresh agent, 2026-12-20: one blocking finding (a lifted app's HEAD arm skipped the template check) and five smaller ones, all fixed in the second commit with tests (an escape cut by the suffix falls back; a wrong method on a checked lifted path is a 405 with `Allow`; two parameters in a segment, and a bare parameter beside a checked template on one path, are refused at wiring; nothing after an unguarded arm) | `rust/projects-rs` (the geometry check pictures) |
 
+Known, not patched yet (found 2026-12-20 porting `goog4.sign`): the generated Python bindings' `pyconv::from_py`
+has no `datetime` branch, so a bridged function that takes a real `datetime` raises `TypeError: unsupported
+argument type datetime` when called from Python (`enable`/`shadow` would break such a unit). `record` passes
+datetimes to the original as dicts, so `diff` and `gate` do not see it. Rust callers are unaffected.
+
 Apply and build (capped):
 
     cp -r ~/.cargo/registry/src/*/rust-anything-6.3.0 /tmp/ra && cd /tmp/ra
