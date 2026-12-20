@@ -1,0 +1,15 @@
+[package]
+name = "py-compat"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+publish = false
+description = "Python built-in semantics the Rust port must keep: truthiness, str/repr, str.split, float parsing, re patterns, recording markers"
+
+[dependencies]
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip", "unbounded_depth"] }
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[workspace]

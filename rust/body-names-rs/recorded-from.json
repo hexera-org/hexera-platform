@@ -1,0 +1,58 @@
+{
+  "unit": "src/meshpipeline/contracts/body_names.py",
+  "files": 1,
+  "fingerprint": "da2a8dfc4fe1cd9d",
+  "file_sha256": {
+    "src/meshpipeline/contracts/body_names.py": "fc024cdee6f3c7c6365d5a70ebe32a3b9b98bf473d50736739c636e39ebf51e5"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 1444,
+  "cases_hash": "70a36a7c93a0afa1",
+  "coverage": {
+    "lines": 48,
+    "reached": 48,
+    "files": [
+      {
+        "file": "src/meshpipeline/contracts/body_names.py",
+        "lines": 48,
+        "reached": 48,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 1444,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/body-names-rs",
+      "--messages",
+      "--inputs",
+      "rust/body-names-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

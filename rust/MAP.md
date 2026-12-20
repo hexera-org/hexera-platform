@@ -46,8 +46,9 @@ The analysis sees `src/meshpipeline` as one tangled unit, so file units need `--
 | `contracts/review_outcome.py` | `rust/review-outcome-rs` | **done**: gate passed (227 recorded, 64 held-out) | `ReviewVerdict`, `ReviewExecution` enums kept in Python |
 | `contracts/display_names.py` | `rust/display-names-rs` | **done**: gate passed (565 recorded, 165 held-out) | |
 | `contracts/true_size.py` | `rust/true-size-rs` | **done**: gate passed (91 recorded, 41 held-out) | `SizeVerdict`, `judge` kept in Python (return a dataclass). `float()` of non-ASCII digit strings not ported (ASCII only) |
+| `contracts/body_names.py` | `rust/body-names-rs` | **parked**: 1444/1444 recorded, 331 held-out match; clippy, tests pass; gate fails only `size` | Uses the shared `rust/py-compat` crate (Python str/repr, truthiness, iteration, `re` semantics), whose 449 lines the gate counts against each small unit. Waiting on the owner decision below |
 
-Next leaves to take: the remaining pure `contracts/` files (`body_names`, `engine_text`,
+Next leaves to take: the remaining pure `contracts/` files (`engine_text`,
 `one_click`, `shell_thickness`, `geometry_units`, `api_key`), then `redis_keys.py` with `settings`.
 Shared Python-semantics helpers (whitespace, IGNORECASE classes, mapping markers) repeat per crate
 for now; fold them into one crate at the lift.
@@ -59,7 +60,10 @@ for now; fold them into one crate at the lift.
 
 ## Owner decisions waiting
 
-None yet.
+1. **Shared helper crate and the size check.** `rust/py-compat` holds Python built-in semantics every unit needs.
+   The gate's `size` check counts a path dependency's lines as part of each unit (3x the Python + 50), so a small
+   unit that uses it fails (`body_names`: 217 port lines + 449 shared, limit 227). Options: a standing `[[size]]`
+   allowance for `py-compat` (recommended), or copy only the needed helpers into each unit.
 
 ## Open questions
 
