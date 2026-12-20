@@ -185,6 +185,44 @@ fn write_json(out: &mut String, v: &Value, ascii: bool) {
     }
 }
 
+/// `json.dumps(v, sort_keys=True, separators=(",", ":"))` (`ensure_ascii` on): every object's keys in
+/// code point order, no spaces; floats as `repr`.
+pub fn json_dumps_sorted_compact(v: &Value) -> String {
+    let mut out = String::new();
+    write_sorted_compact(&mut out, v);
+    out
+}
+
+fn write_sorted_compact(out: &mut String, v: &Value) {
+    match v {
+        Value::Array(a) => {
+            out.push('[');
+            for (i, x) in a.iter().enumerate() {
+                if i > 0 {
+                    out.push(',');
+                }
+                write_sorted_compact(out, x);
+            }
+            out.push(']');
+        }
+        Value::Object(m) => {
+            let mut items: Vec<(&String, &Value)> = m.iter().collect();
+            items.sort_by(|a, b| a.0.cmp(b.0));
+            out.push('{');
+            for (i, (k, x)) in items.into_iter().enumerate() {
+                if i > 0 {
+                    out.push(',');
+                }
+                write_json_str(out, k, true);
+                out.push(':');
+                write_sorted_compact(out, x);
+            }
+            out.push('}');
+        }
+        scalar => write_json(out, scalar, true),
+    }
+}
+
 fn write_json_str(out: &mut String, s: &str, ascii: bool) {
     out.push('"');
     for c in s.chars() {

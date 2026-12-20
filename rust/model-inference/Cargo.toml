@@ -4,10 +4,14 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.97"
 publish = false
-description = "The model-inference layer (adapters/model_inference, contracts/model_inference, model_routing, model_capacity, inference_telemetry, the circuit breakers) over the providers' HTTP APIs"
+description = "The model-inference layer (adapters/model_inference, contracts/model_inference, model_routing, model_capacity, inference_telemetry, the circuit breakers, the decision cache) over the providers' HTTP APIs"
 
 [dependencies]
 py-compat = { path = "../py-compat" }
+py-re = { path = "../py-re" }
+fancy-regex = "0.14"
+sha2 = "0.10"
+hmac = "0.12"
 serde_json = { version = "1.0.140", features = ["preserve_order", "float_roundtrip"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "time", "sync", "net"] }
 reqwest = { version = "0.12.4", default-features = false, features = ["stream", "rustls-tls"] }

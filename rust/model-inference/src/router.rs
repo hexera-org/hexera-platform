@@ -3,8 +3,8 @@
 //! failure marker; the summarizer raises its RouteExhausted; the repair proposer answers a priced reply.
 //!
 //! The installed router is a `dyn ModelRouter` (`set_model_router`), so the decision cache
-//! (`contracts/decision_cache.py`, not ported yet) can wrap `Router` exactly as `CachingModelRouter`
-//! wraps the Python router module.
+//! (`decision_cache.rs`, `contracts/decision_cache.py`) wraps `Router` exactly as
+//! `CachingModelRouter` wraps the Python router module.
 
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 
@@ -77,6 +77,18 @@ pub struct ProposeRequest {
     pub max_output_tokens: Option<i64>,
 }
 
+/// `recorded(step, messages=..., tools=..., tool_choice=..., job_id=..., user_id=...)`: the question
+/// whose saved answer is asked for (decision_cache).
+#[derive(Clone, Debug)]
+pub struct RecordedQuery {
+    pub step: String,
+    pub messages: Vec<Value>,
+    pub tools: Option<Vec<Value>>,
+    pub tool_choice: Value,
+    pub job_id: String,
+    pub user_id: String,
+}
+
 /// What a router answers: the Python ModelRouter protocol, call for call.
 pub trait ModelRouter: Send + Sync {
     fn call_builder_model(
@@ -116,6 +128,14 @@ pub trait ModelRouter: Send + Sync {
         r: ProposeRequest,
     ) -> BoxFuture<'_, Result<ProposeReply, CallError>>;
     fn repair_v4_prices(&self, route: &str) -> Result<(f64, f64, f64), CallError>;
+    /// The saved answer to this exact question, without asking the model. A router that keeps no
+    /// record has none (Python: a router with no `recorded` attribute).
+    fn recorded(
+        &self,
+        _q: RecordedQuery,
+    ) -> BoxFuture<'_, Result<Option<ModelRoundResult>, CallError>> {
+        Box::pin(async { Ok(None) })
+    }
 }
 
 /// The model router over the providers' HTTP APIs.
@@ -774,6 +794,11 @@ pub fn set_model_router(router: Option<Arc<dyn ModelRouter>>) {
 
 pub fn router_installed() -> bool {
     slot().read().unwrap_or_else(|p| p.into_inner()).is_some()
+}
+
+/// The installed router, if any.
+pub fn installed_router() -> Option<Arc<dyn ModelRouter>> {
+    slot().read().unwrap_or_else(|p| p.into_inner()).clone()
 }
 
 fn installed() -> Result<Arc<dyn ModelRouter>, CallError> {

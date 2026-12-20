@@ -3,6 +3,7 @@
 model layer (contracts/model_inference.py -> adapters/model_inference/router.py), against the fake provider.
 
 Usage: check_models_driver.py <scenarios.json> <profile> <fake_port>   (scenario results, one JSON per line)
+       check_models_driver.py --clear-store                            (empty and remove MINIO_BUCKET's records)
        check_models_driver.py --config <scenarios.json>                (the config checks, one JSON per line)
        check_models_driver.py --config-one                             (the settings of this environment)
        check_models_driver.py --compare <python.jsonl> <rust.jsonl>    (one result line per scenario)
@@ -17,6 +18,12 @@ Determinism, through seams that change nothing in the code under test:
   - every sleep the layer takes between attempts (routing's asyncio.sleep, the openai SDK's anyio.sleep) is
     recorded and returns at once, and advances a virtual clock that routing's budget reads (`routing.time`).
 The Rust driver uses the same seeds through the same seams (rust/model-inference's Clock and PyRandom).
+  - the decision cache's wall clock: `decision_cache.time` reads DECISION_TIME (the Rust driver gives
+    CachingModelRouter the same through its wall-clock seam).
+
+A scenario with a "cache" mode runs through CachingModelRouter(router, model_of=_route_model), with the object store
+of this environment (MINIO_BUCKET is a bucket of the check's own); a "seed" step reads the records the other side
+listed from the file MODELCHECK_SEED names.
 """
 from __future__ import annotations
 
@@ -33,6 +40,10 @@ import urllib.request  # noqa: E402
 
 ROUTING_SEED = 1234
 SDK_SEED = 5678
+#: what time.time() reads in contracts/decision_cache.py (a decision's "at", a record's "stored_at")
+DECISION_TIME = 1766232000.37
+#: where the decision cache keeps its records (contracts/decision_cache.PREFIX, under it)
+DECISION_PREFIX = "decision-cache/"
 
 
 def ctl(port: int, path: str, body: object | None = None) -> dict:
@@ -72,6 +83,64 @@ def result_dict(r) -> dict:
     }
 
 
+def _minio():
+    import os
+    from minio import Minio
+    return Minio(os.environ.get("MINIO_ENDPOINT", "localhost:9000"),
+                 access_key=os.environ.get("MINIO_ACCESS_KEY", "minioadmin"),
+                 secret_key=os.environ.get("MINIO_SECRET_KEY", "minioadmin"), secure=False,
+                 region=os.environ.get("MINIO_REGION", "us-east-1")), os.environ["MINIO_BUCKET"]
+
+
+def store_keys() -> list[str]:
+    from minio.error import S3Error
+    client, bucket = _minio()
+    try:
+        return sorted(o.object_name for o in client.list_objects(bucket, prefix=DECISION_PREFIX, recursive=True))
+    except S3Error as exc:
+        if exc.code == "NoSuchBucket":
+            return []
+        raise
+
+
+def store_dump() -> list[list[str]]:
+    """Every record in the store: [object key, its bytes as text]."""
+    client, bucket = _minio()
+    out = []
+    for key in store_keys():
+        resp = client.get_object(bucket, key)
+        try:
+            out.append([key, resp.read().decode()])
+        finally:
+            resp.close()
+            resp.release_conn()
+    return out
+
+
+def store_put(key: str, text: str) -> None:
+    import io
+    client, bucket = _minio()
+    data = text.encode()
+    client.put_object(bucket, key, io.BytesIO(data), len(data), content_type="application/json")
+
+
+def store_clear(remove_bucket: bool = False) -> None:
+    client, bucket = _minio()
+    for key in store_keys():
+        client.remove_object(bucket, key)
+    if remove_bucket and client.bucket_exists(bucket):
+        client.remove_bucket(bucket)
+
+
+def seeded_records(seed_path: str, scenario: str, step: int) -> list[list[str]]:
+    """The records the other side's driver listed after step `step` of `scenario`."""
+    for line in open(seed_path):
+        d = json.loads(line)
+        if d["name"] == scenario:
+            return d["steps"][step]["stored"]
+    raise KeyError(f"no scenario {scenario} in {seed_path}")
+
+
 def run_profile(path: str, profile: str, port: int) -> None:
     from meshpipeline.adapters._shared import resilience
     from meshpipeline.adapters.inference_telemetry.redis import RedisInferenceTelemetrySink
@@ -85,8 +154,20 @@ def run_profile(path: str, profile: str, port: int) -> None:
     from meshpipeline.contracts.model_routing import ModelRoute, RetryPolicy, RouteTarget
     import openai._base_client as oai_base
 
+    from meshpipeline.adapters.object_storage.factory import build_object_store
+    from meshpipeline.contracts import decision_cache as dc
+    from meshpipeline.contracts import object_storage
+    from meshpipeline.runtime.composition import _route_model
+    import os
+
     doc = json.load(open(path))
     mi.set_model_router(router)
+    object_storage.set_object_store(build_object_store())
+    dc.time = types.SimpleNamespace(time=lambda: DECISION_TIME)
+    models: dict[str, str] = {}
+
+    def model_of(step: str) -> str:
+        return models.get(step) or _route_model(step)
 
     class Sink:
         def __init__(self) -> None:
@@ -128,12 +209,35 @@ def run_profile(path: str, profile: str, port: int) -> None:
         tel.set_inference_telemetry(redis_sink or sink)
         if redis_sink is not None:
             redis_sink._client().delete(k("inference:calls"), "job:redis-job:inference")
+        cache = sc.get("cache")
+        listed = bool(cache) and sc.get("store_listed", True)
+        if cache:
+            mi.set_model_router(dc.CachingModelRouter(router, model_of=model_of, mode=cache))
+            if listed:
+                store_clear()
+        else:
+            mi.set_model_router(router)
         steps = []
         for step in sc["steps"]:
             if "pause" in step:
                 await asyncio.sleep(step["pause"])
                 steps.append({"pause": step["pause"]})
                 continue
+            if "corrupt" in step:
+                keys = store_keys()
+                for key in keys:
+                    store_put(key, step["corrupt"])
+                steps.append({"corrupted": keys, "stored": store_dump()})
+                continue
+            if "seed" in step:
+                records = seeded_records(os.environ["MODELCHECK_SEED"], step["seed"]["scenario"],
+                                         step["seed"]["step"])
+                for key, text in records:
+                    store_put(key, text)
+                steps.append({"seeded": records, "stored": store_dump()})
+                continue
+            models.clear()
+            models.update(step.get("models") or {})
             ctl(port, "/_control/script", {"responses": step["answers"]})
             clock.sleeps.clear()
             sink.records.clear()
@@ -160,9 +264,13 @@ def run_profile(path: str, profile: str, port: int) -> None:
                         value = await router._run_glm_stream(
                             route, "Builder", args["messages"], args.get("tools"),
                             args.get("tool_choice", "auto"), args.get("job_id", ""), args.get("user_id", ""))
+                    elif step["call"] == "recorded_answer":
+                        value = dc.recorded_answer(**args)
                     else:
                         value = await getattr(mi, step["call"])(**args)
-                if isinstance(value, mi.ProposeReply):
+                if step["call"] == "recorded_answer":
+                    out = {"recorded": None if value is None else result_dict(value)}
+                elif isinstance(value, mi.ProposeReply):
                     out = {"propose": {"reply": result_dict(value.reply), "cost_usd": value.cost_usd,
                                        "provider": value.provider, "model": value.model}}
                 else:
@@ -184,6 +292,10 @@ def run_profile(path: str, profile: str, port: int) -> None:
                 out["telemetry"] = redis_sink.recent(100)
                 out["redis_depth"] = await controller.depth("openai:default:gpt-5.6-luna")
             out["breakers"] = resilience.breaker_states()
+            if cache:
+                out["decisions"] = dc.decisions_for(step["args"].get("job_id", ""))
+                if listed:
+                    out["stored"] = store_dump()
             steps.append(out)
         return {"name": sc["name"], "steps": steps}
 
@@ -227,6 +339,12 @@ def config_one() -> None:
         out = {"summary": routes.summary(), "missing": routes.missing_provider_credentials(),
                "providers": sorted(routes.enabled_llm_providers()), "unpriced": routes.unpriced_role_models(),
                "proposer_unpriced": routes.unpriced_proposer_models()}
+        # the decision cache: its mode (refused at import) and the model each step is keyed by
+        from meshpipeline.contracts import decision_cache
+        from meshpipeline.runtime.composition import _route_model
+        out["decision_cache"] = decision_cache.AI_DECISION_CACHE
+        out["route_models"] = {step: _route_model(step) for step in (
+            "builder", "planner", "intake", "repair_review", "reviewer", "shell_fixer", "chat", "summarizer")}
     except Exception as exc:  # noqa: BLE001
         out = {"error": f"{type(exc).__name__}: {exc}"}
     print(json.dumps(out, sort_keys=True))
@@ -289,8 +407,9 @@ def config_compare(path: str, rust_bin: str) -> int:
         if outs[0] == outs[1]:
             o = outs[0]
             told = o.get("error") or (f"route summary equal, missing={o.get('missing')}, "
-                                      f"unpriced={o.get('unpriced')}, proposer_unpriced={o.get('proposer_unpriced')}")
-            print(f"same config {tag}: {told[:160]}")
+                                      f"unpriced={o.get('unpriced')}, proposer_unpriced={o.get('proposer_unpriced')}, "
+                                      f"decision_cache={o.get('decision_cache')}, route_models={o.get('route_models')}")
+            print(f"same config {tag}: {told[:600]}")
         else:
             bad += 1
             print(f"DIFF config {tag}:\n    python: {json.dumps(outs[0])[:1500]}\n    rust:   {json.dumps(outs[1])[:1500]}")
@@ -298,6 +417,9 @@ def config_compare(path: str, rust_bin: str) -> int:
 
 
 if __name__ == "__main__":
+    if sys.argv[1] == "--clear-store":
+        store_clear(remove_bucket=True)
+        sys.exit(0)
     if sys.argv[1] == "--config":
         run_config(sys.argv[2])
     elif sys.argv[1] == "--config-one":

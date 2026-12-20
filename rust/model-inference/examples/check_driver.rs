@@ -3,19 +3,28 @@
 //! the shape rust/tools/check_models_driver.py prints.
 //!
 //! Usage: check_driver <scenarios.json> <profile> <fake_port>
-//!        check_driver --config <scenarios.json>      (one config check, from the process environment)
+//!        check_driver --config-one                   (one config check, from the process environment)
+//!
+//! A scenario with a "cache" mode runs through `CachingModelRouter` (model_of = `route_model`, the object
+//! store of this environment, the wall clock fixed at DECISION_TIME); a "seed" step reads the records the
+//! Python side listed from the file MODELCHECK_SEED names.
 
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use model_inference::capacity::{
     self, BoxFuture, CapacityController, Lease, LocalCapacityController, RedisCapacityController,
 };
 use model_inference::contract::{ProposeReply, ToolSchema};
+use model_inference::decision_cache::{self, CachingModelRouter};
 use model_inference::errors::CallError;
 use model_inference::model_routing::{ModelRoute, RetryPolicy, RouteSpec, RouteTarget};
+use model_inference::object_store::ObjectStore;
 use model_inference::protocols::ReasoningSink;
 use model_inference::resilience;
-use model_inference::router::{self, ProposeRequest, RoundRequest, Router};
+use model_inference::router::{
+    self, ModelRouter, ProposeRequest, RecordedQuery, RoundRequest, Router,
+};
 use model_inference::runtime::{RecordingClock, Runtime};
 use model_inference::settings::Settings;
 use model_inference::telemetry::{
@@ -25,6 +34,63 @@ use serde_json::{Map, Value, json};
 
 const ROUTING_SEED: u64 = 1234;
 const SDK_SEED: u64 = 5678;
+/// What the decision cache's wall clock reads (the Python driver's DECISION_TIME).
+const DECISION_TIME: f64 = 1766232000.37;
+/// Where the decision cache keeps its records (under it).
+const DECISION_PREFIX: &str = "decision-cache/";
+
+async fn store_keys(store: &ObjectStore) -> Vec<String> {
+    let mut keys = store
+        .list_keys(DECISION_PREFIX)
+        .await
+        .unwrap_or_else(|e| panic!("list: {e}"));
+    keys.sort();
+    keys
+}
+
+/// Every record in the store: [object key, its bytes as text].
+async fn store_dump(store: &ObjectStore) -> Value {
+    let mut out = Vec::new();
+    for key in store_keys(store).await {
+        let bytes = store
+            .get_bytes(&key)
+            .await
+            .unwrap_or_else(|e| panic!("get {key}: {e:?}"));
+        out.push(json!([key, String::from_utf8_lossy(&bytes)]));
+    }
+    Value::Array(out)
+}
+
+async fn store_put(store: &ObjectStore, key: &str, text: &str) {
+    store
+        .put_bytes(key, text.as_bytes().to_vec(), "application/json")
+        .await
+        .unwrap_or_else(|e| panic!("put {key}: {e}"));
+}
+
+async fn store_clear(store: &ObjectStore) {
+    for key in store_keys(store).await {
+        store
+            .delete(&key)
+            .await
+            .unwrap_or_else(|e| panic!("delete {key}: {e}"));
+    }
+}
+
+/// The records the other side's driver listed after step `step` of `scenario`.
+fn seeded_records(seed_path: &str, scenario: &str, step: usize) -> Vec<Value> {
+    let text = std::fs::read_to_string(seed_path).unwrap_or_else(|e| panic!("seed: {e}"));
+    for line in text.lines() {
+        let d: Value = serde_json::from_str(line).unwrap_or_else(|e| panic!("seed: {e}"));
+        if d["name"] == scenario {
+            return d["steps"][step]["stored"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default();
+        }
+    }
+    panic!("no scenario {scenario} in {seed_path}")
+}
 
 struct Sink(Mutex<Vec<Value>>);
 
@@ -187,6 +253,18 @@ async fn run_step(router: &Router, step: &Value, sink: Option<ReasoningSink>) ->
                     .await
                     .map_or_else(|e| error_json(&e), |p| propose_json(&p))
             }
+            "recorded_answer" => {
+                let q = RecordedQuery {
+                    step: s(args, "step"),
+                    messages: args["messages"].as_array().cloned().unwrap_or_default(),
+                    tools: args.get("tools").and_then(Value::as_array).cloned(),
+                    tool_choice: args.get("tool_choice").cloned().unwrap_or(Value::Null),
+                    job_id: s(args, "job_id"),
+                    user_id: s(args, "user_id"),
+                };
+                let got = decision_cache::recorded_answer(q).await;
+                json!({"recorded": got.map(|r| r.to_json())})
+            }
             other => {
                 let req = request(args, sink);
                 let out = match other {
@@ -238,6 +316,25 @@ async fn run_profile(path: &str, profile: &str, port: &str) {
     let runtime = Arc::new(Runtime::with(clock.clone(), ROUTING_SEED, SDK_SEED));
     let router = Arc::new(Router::new(settings, runtime.clone()));
     router::set_model_router(Some(router.clone()));
+    let store = ObjectStore::from_env();
+    let models: Arc<Mutex<HashMap<String, String>>> = Arc::default();
+    let model_of: decision_cache::ModelOf = {
+        let models = models.clone();
+        let settings = router.settings.clone();
+        Arc::new(move |step: &str| {
+            let over = models
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .get(step)
+                .cloned()
+                .unwrap_or_default();
+            if over.is_empty() {
+                decision_cache::route_model(&settings, step)
+            } else {
+                over
+            }
+        })
+    };
     let sink = Arc::new(Sink(Mutex::new(Vec::new())));
     telemetry::set_inference_telemetry(Some(sink.clone()));
     let http = reqwest::Client::new();
@@ -281,6 +378,20 @@ async fn run_profile(path: &str, profile: &str, port: &str) {
             }
             None => telemetry::set_inference_telemetry(Some(sink.clone())),
         }
+        let cache = s(&sc, "cache");
+        let listed = !cache.is_empty() && sc["store_listed"].as_bool().unwrap_or(true);
+        if cache.is_empty() {
+            router::set_model_router(Some(router.clone()));
+        } else {
+            let caching = CachingModelRouter::new(router.clone(), model_of.clone())
+                .unwrap_or_else(|e| panic!("decision cache: {e}"))
+                .with_mode(&cache)
+                .with_wall_clock(Arc::new(|| DECISION_TIME));
+            router::set_model_router(Some(Arc::new(caching) as Arc<dyn ModelRouter>));
+            if listed {
+                store_clear(&store).await;
+            }
+        }
         let mut steps = Vec::new();
         for step in sc["steps"].as_array().cloned().unwrap_or_default() {
             if let Some(p) = step.get("pause") {
@@ -290,6 +401,41 @@ async fn run_profile(path: &str, profile: &str, port: &str) {
                 .await;
                 steps.push(json!({"pause": p}));
                 continue;
+            }
+            if let Some(text) = step.get("corrupt").and_then(Value::as_str) {
+                let keys = store_keys(&store).await;
+                for key in &keys {
+                    store_put(&store, key, text).await;
+                }
+                steps.push(json!({"corrupted": keys, "stored": store_dump(&store).await}));
+                continue;
+            }
+            if let Some(seed) = step.get("seed") {
+                let path = std::env::var("MODELCHECK_SEED").unwrap_or_default();
+                let records = seeded_records(
+                    &path,
+                    &s(seed, "scenario"),
+                    seed["step"].as_u64().map_or(0, |n| n as usize),
+                );
+                for r in &records {
+                    store_put(
+                        &store,
+                        r[0].as_str().unwrap_or(""),
+                        r[1].as_str().unwrap_or(""),
+                    )
+                    .await;
+                }
+                steps.push(json!({"seeded": records, "stored": store_dump(&store).await}));
+                continue;
+            }
+            {
+                let mut m = models.lock().unwrap_or_else(|p| p.into_inner());
+                m.clear();
+                if let Some(o) = step.get("models").and_then(Value::as_object) {
+                    for (k, v) in o {
+                        m.insert(k.clone(), v.as_str().unwrap_or("").to_owned());
+                    }
+                }
             }
             ctl(
                 &http,
@@ -359,6 +505,15 @@ async fn run_profile(path: &str, profile: &str, port: &str) {
                 .map(|(k, v)| (k, json!(v)))
                 .collect();
             o.insert("breakers".into(), Value::Object(breakers));
+            if !cache.is_empty() {
+                o.insert(
+                    "decisions".into(),
+                    Value::Array(decision_cache::decisions_for(&s(&step["args"], "job_id"))),
+                );
+                if listed {
+                    o.insert("stored".into(), store_dump(&store).await);
+                }
+            }
             steps.push(out);
         }
         println!("{}", json!({"name": sc["name"], "steps": steps}));
@@ -376,12 +531,34 @@ fn config_one() {
                     .map_err(|e| format!("{}: {}", e.class, e.text))?;
                 let proposer = model_inference::routes::unpriced_proposer_models()
                     .map_err(|e| format!("{}: {}", e.class, e.text))?;
+                let mode = decision_cache::mode_from_env()
+                    .map_err(|e| format!("{}: {}", e.class, e.message))?;
+                let route_models: serde_json::Map<String, Value> = [
+                    "builder",
+                    "planner",
+                    "intake",
+                    "repair_review",
+                    "reviewer",
+                    "shell_fixer",
+                    "chat",
+                    "summarizer",
+                ]
+                .iter()
+                .map(|step| {
+                    (
+                        (*step).to_owned(),
+                        json!(decision_cache::route_model(&st, step)),
+                    )
+                })
+                .collect();
                 Ok(json!({
                     "summary": summary,
                     "missing": model_inference::routes::missing_provider_credentials(&st),
                     "providers": model_inference::routes::enabled_llm_providers(&st),
                     "unpriced": unpriced,
                     "proposer_unpriced": proposer,
+                    "decision_cache": mode,
+                    "route_models": route_models,
                 }))
             })();
             r.unwrap_or_else(|e| json!({"error": e}))

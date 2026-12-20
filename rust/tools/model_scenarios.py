@@ -47,6 +47,13 @@ profiles = {
         "MODEL_PRICE_OVERRIDES": "deepinfra:custom/Model=1.5,2.5,0.5",
         "MODEL_DOMAIN_BUDGETS": "anthropic:default:claude-opus-5-5=3",
     },
+    # the decision cache (contracts/decision_cache.py) over the stack's object store, in a bucket of its own that the
+    # check empties and removes; the shipped openai routes
+    "decisions": {"MINIO_BUCKET": "modelcheck-decisions"},
+    # the cross-reads: each side replays the records the OTHER side wrote in profile "decisions"
+    "decisions_cross": {"MINIO_BUCKET": "modelcheck-decisions"},
+    # an object store that cannot be reached: nothing is kept, every lookup fails, the model is asked
+    "decisions_nostore": {"MINIO_BUCKET": "modelcheck-decisions", "MINIO_ENDPOINT": "127.0.0.1:1"},
     # anthropic with the server-side fallback off, thinking shown, no headroom
     "anthropic": {
         "BUILDER_PROVIDER": "anthropic", "BUILDER_MODEL": "claude-opus-5-5",
@@ -191,13 +198,22 @@ def a_tool(name, json_parts, tid="toolu_01"):
 scenarios: list[dict] = []
 
 
-def scenario(name, profile, steps, *, capacity="local", fresh=True):
-    scenarios.append({"name": name, "profile": profile, "capacity": capacity, "fresh_breakers": fresh,
-                      "steps": steps})
+def scenario(name, profile, steps, *, capacity="local", fresh=True, cache=None, store_listed=True):
+    sc = {"name": name, "profile": profile, "capacity": capacity, "fresh_breakers": fresh, "steps": steps}
+    if cache is not None:
+        # the role calls go through CachingModelRouter(router, model_of=_route_model) in this mode; each step also
+        # reports the records in the store (key and bytes; emptied when the scenario starts) and the job's decisions
+        # (decisions_for). An unreachable store is neither emptied nor listed.
+        sc["cache"] = cache
+        sc["store_listed"] = store_listed
+    scenarios.append(sc)
 
 
-def call(fn, args, answers, *, sink=False, scope=""):
-    return {"call": fn, "args": args, "answers": answers, "reasoning_sink": sink, "scope": scope}
+def call(fn, args, answers, *, sink=False, scope="", models=None):
+    out = {"call": fn, "args": args, "answers": answers, "reasoning_sink": sink, "scope": scope}
+    if models:
+        out["models"] = models  # model_of answers these for these steps (a model change is a new key)
+    return out
 
 
 CONV = [SYS, USER]
@@ -494,6 +510,221 @@ scenario("anthropic_intake_bad_image", "anthropic", [
 scenario("anthropic_pause_turn", "anthropic", [
     call("call_intake_model", {"messages": CONV}, [a_events([a_text("x")], stop="pause_turn")] * 5)])
 
+# ---- the decision cache ----
+def recorded(args):
+    """recorded_answer(step, messages=..., tools=..., tool_choice=..., job_id=..., user_id=...): no provider call."""
+    return {"call": "recorded_answer", "args": args, "answers": [], "reasoning_sink": False, "scope": ""}
+
+
+def corrupt(text):
+    """Overwrite every record in the store with these bytes."""
+    return {"corrupt": text}
+
+
+def seed(name, step):
+    """Put the records the OTHER side kept after step `step` of scenario `name` (profile decisions) into the store."""
+    return {"seed": {"scenario": name, "step": step}}
+
+
+OWNER, OWNER2 = "owner-1", "owner-2"
+ANSWER = r_stream(response([r_text("Setting it."), r_call("set_mesh", '{"size": 2}')]))
+BUILD = {"messages": CONV, "tools": TOOLS, "job_id": "dc-job-1", "user_id": OWNER}
+
+
+def b(**over):
+    return {**BUILD, **over}
+
+
+def turn(text):
+    return [SYS, {"role": "user", "content": text}]
+
+
+NOISY_A = turn("Mesh job 123e4567-e89b-12d3-a456-426614174000 at 2026-12-20T10:11:12Z from /tmp/ws_abc123/part.step, "
+               "view https://store.example/v.png?X-Amz-Signature=aaaa, run deadbeefcafe0001, "
+               f"picture {PNG}")
+NOISY_B = turn("Mesh job 99999999-0000-4000-8000-123456789abc at 2026-12-21T01:02:03.456+01:00 from /var/x/ws_zz9988/part.step, "
+               "view https://store.example/v.png?X-Amz-Signature=bbbb, run 0123456789abcdef, "
+               f"picture {PNG}")
+REVIEW_CONV = CONV + [
+    {"role": "assistant", "content": None, "tool_calls": [
+        {"id": "call_9", "type": "function", "function": {"name": "inspect_site", "arguments": '{"site": 3}'}}]},
+    {"role": "tool", "tool_call_id": "call_9", "name": "inspect_site", "content": '{"ok": true, "face": "f12"}'}]
+
+
+def review_conv(call_id, content):
+    return CONV + [
+        {"role": "assistant", "content": None, "tool_calls": [
+            {"id": call_id, "type": "function", "function": {"name": "inspect_site", "arguments": '{"site": 3}'}}]},
+        {"role": "tool", "tool_call_id": call_id, "name": "inspect_site", "content": content}]
+
+
+scenario("dc_builder_store_then_replay", "decisions", [
+    call("call_builder_model", b(), [ANSWER]),
+    call("call_builder_model", b(), []),
+    recorded({"step": "builder", "messages": CONV, "tools": TOOLS, "tool_choice": "auto", "job_id": "dc-job-1",
+              "user_id": OWNER}),
+    recorded({"step": "builder", "messages": CONV, "tools": TOOLS, "tool_choice": "auto", "job_id": "dc-job-1",
+              "user_id": OWNER2}),
+    recorded({"step": "builder", "messages": CONV, "tools": TOOLS, "tool_choice": "auto", "job_id": "dc-job-1",
+              "user_id": ""}),
+], cache="reuse")
+scenario("dc_builder_misses", "decisions", [
+    call("call_builder_model", b(job_id="dc-job-2"), [ANSWER]),
+    call("call_builder_model", b(job_id="dc-job-2", messages=turn("Mesh the bracket at 3 mm.")), [ANSWER]),
+    call("call_builder_model", b(job_id="dc-job-2", tools=[TOOL_LOOSE]), [ANSWER]),
+    call("call_builder_model", b(job_id="dc-job-2"), [ANSWER], models={"builder": "openai:gpt-other"}),
+    call("call_builder_model", b(job_id="dc-job-2", user_id=OWNER2), [ANSWER]),
+    call("call_builder_model", b(job_id="dc-job-2", tool_choice="required"), [ANSWER]),
+    call("call_builder_model", b(job_id="dc-job-2", messages=[
+        {"role": "system", "content": "You are a careful meshing assistant. v2"}, USER]), [ANSWER]),
+    # run noise only: the same question, answered from the record
+    call("call_builder_model", b(job_id="dc-job-2", messages=NOISY_A), [ANSWER]),
+    call("call_builder_model", b(job_id="dc-job-2", messages=NOISY_B), []),
+    # and the first question again, still kept
+    call("call_builder_model", b(job_id="dc-job-2"), []),
+], cache="reuse")
+scenario("dc_not_kept", "decisions", [
+    call("call_intake_model", {"messages": CONV, "job_id": "dc-job-3", "user_id": OWNER},
+         [oa_err(400, "bad", "invalid_request_error")]),
+    call("call_intake_model", {"messages": CONV, "job_id": "dc-job-3", "user_id": OWNER},
+         [oa_err(400, "bad", "invalid_request_error")]),
+    call("call_intake_model", {"messages": CONV, "job_id": "dc-job-3", "user_id": OWNER},
+         [js(response([r_text("   ")]))]),
+    call("call_intake_model", {"messages": CONV, "job_id": "dc-job-3", "user_id": OWNER},
+         [js(response([r_text("Cut off mid")], status="incomplete", incomplete="max_output_tokens"))]),
+    call("call_builder_model", b(job_id="dc-job-3", user_id=""), [ANSWER]),
+    call("call_builder_model", b(job_id="dc-job-3", user_id=""), [ANSWER]),
+    call("call_builder_model", b(job_id="", user_id=""), [ANSWER]),
+], cache="reuse")
+scenario("dc_not_replayable", "decisions", [
+    call("call_builder_model", b(job_id="dc-job-4"),
+         [r_stream(response([r_call("set_mesh", '{"size": 2, "preview_TOKEN": "pt-1"}')]))]),
+    call("call_builder_model", b(job_id="dc-job-4"),
+         [r_stream(response([r_call("set_mesh", '{"size": 2, "preview_TOKEN": "pt-2"}')]))]),
+    recorded({"step": "builder", "messages": CONV, "tools": TOOLS, "tool_choice": "auto", "job_id": "dc-job-4",
+              "user_id": OWNER}),
+    call("call_builder_model", b(job_id="dc-job-4", messages=turn("Where is it kept?")),
+         [r_stream(response([r_text("At /srv/runs/abc/out.msh, run 123e4567-e89b-12d3-a456-426614174000.")]))]),
+    call("call_builder_model", b(job_id="dc-job-4", messages=turn("Where is it kept?")),
+         [r_stream(response([r_text("Still there.")]))]),
+], cache="reuse")
+scenario("dc_record_mode", "decisions", [
+    call("call_builder_model", b(job_id="dc-job-5"), [ANSWER]),
+    call("call_builder_model", b(job_id="dc-job-5"), [ANSWER]),
+    recorded({"step": "builder", "messages": CONV, "tools": TOOLS, "tool_choice": "auto", "job_id": "dc-job-5",
+              "user_id": OWNER}),
+], cache="record")
+scenario("dc_off_mode", "decisions", [
+    call("call_builder_model", b(job_id="dc-job-6"), [ANSWER]),
+    call("call_builder_model", b(job_id="dc-job-6"), [ANSWER]),
+    recorded({"step": "builder", "messages": CONV, "tools": TOOLS, "tool_choice": "auto", "job_id": "dc-job-6",
+              "user_id": OWNER}),
+], cache="off")
+FORCED = {"type": "function", "function": {"name": "set_mesh"}}
+PLAN = {"messages": CONV, "tools": TOOLS, "job_id": "dc-job-7", "user_id": OWNER}
+scenario("dc_planner_effort", "decisions", [
+    call("call_planner_model", {**PLAN, "effort": "low"}, [ANSWER]),
+    call("call_planner_model", {**PLAN, "effort": "high"}, [ANSWER]),
+    call("call_planner_model", {**PLAN, "effort": "low"}, []),
+    call("call_planner_model", PLAN, [ANSWER]),
+    call("call_planner_model", {**PLAN, "effort": "low", "tool_choice": FORCED},
+         [r_stream(response([r_call("set_mesh", '{"size": 2}')]))]),
+    call("call_planner_model", {**PLAN, "effort": "low", "tool_choice": FORCED}, []),
+    call("call_planner_model", {**PLAN, "tool_choice": FORCED}, [r_stream(response([r_call("set_mesh", '{"size": 2}')]))]),
+], cache="reuse")
+IMAGES = [SYS, {"role": "user", "content": [
+    {"type": "text", "text": "Judge this view."}, {"type": "image_url", "image_url": {"url": PNG, "detail": "low"}},
+    {"type": "image_url", "image_url": {"url": "https://example.com/v.png?sig=1"}}]}]
+scenario("dc_every_kept_kind", "decisions", [
+    call("call_intake_model", {"messages": CONV, "job_id": "dc-job-8", "user_id": OWNER, "name": "BriefReader",
+                               "max_tokens": 5000}, [js(response([r_text("brief")]))]),
+    call("call_intake_model", {"messages": CONV, "job_id": "dc-job-8", "user_id": OWNER, "name": "BriefReader",
+                               "max_tokens": 5000}, []),
+    call("call_intake_model", {"messages": CONV, "job_id": "dc-job-8", "user_id": OWNER}, [js(response([r_text("hi")]))]),
+    call("call_chat_model", {"messages": CONV, "tools": [SCHEMA_DEF], "job_id": "dc-job-8", "user_id": OWNER},
+         [js(response([r_text("A reply.")]))]),
+    call("call_chat_model", {"messages": CONV, "job_id": "dc-job-8", "user_id": OWNER}, []),
+    call("call_reviewer_with_tools", {"messages": IMAGES, "tools": TOOLS, "job_id": "dc-job-8", "user_id": OWNER},
+         [r_stream(response([r_text("PASS")]))]),
+    call("call_reviewer_with_tools", {"messages": IMAGES, "tools": TOOLS, "job_id": "dc-job-8", "user_id": OWNER}, []),
+    call("call_shell_fixer", {"messages": CONV, "tools": TOOLS, "job_id": "dc-job-8", "user_id": OWNER},
+         [r_stream(response([r_call("set_mesh", '{"size": 1}')]))]),
+    call("call_shell_fixer", {"messages": CONV, "tools": TOOLS, "job_id": "dc-job-8", "user_id": OWNER}, []),
+], cache="reuse")
+RR = {"tools_schema": [SCHEMA], "user_id": OWNER, "job_id": "dc-job-9"}
+scenario("dc_repair_review_trace", "decisions", [
+    call("call_repair_review_model", {**RR, "messages": review_conv("call_9", '{"ok": true, "face": "f12"}')},
+         [js(response([r_text("Site 3 is fine.")]))]),
+    # another run's call id: the same investigation, replayed
+    call("call_repair_review_model", {**RR, "messages": review_conv("call_77abcdef", '{"ok": true, "face": "f12"}')}, []),
+    # one tool result differs: another question
+    call("call_repair_review_model", {**RR, "messages": review_conv("call_9", '{"ok": true, "face": "f13"}')},
+         [js(response([r_text("Site 3 differs.")]))]),
+    call("call_repair_review_model", {"messages": CONV, "user_id": OWNER, "job_id": "dc-job-9", "name": "PackageReview"},
+         [js(response([r_text("Approved.")]))]),
+    call("call_repair_review_model", {"messages": CONV, "user_id": OWNER, "job_id": "dc-job-9", "name": "PackageReview"},
+         []),
+    call("call_repair_review_model", {"messages": CONV, "job_id": "dc-job-9"}, [js(response([r_text("Approved.")]))]),
+    call("call_repair_review_model", {"messages": CONV, "job_id": "dc-job-9"}, [js(response([r_text("Approved.")]))]),
+], cache="reuse")
+scenario("dc_never_kept_kinds", "decisions", [
+    call("call_summarizer_model", {"messages": CONV, "job_id": "dc-job-10"}, [js(response([r_text("Summary.")]))]),
+    call("call_summarizer_model", {"messages": CONV, "job_id": "dc-job-10"}, [js(response([r_text("Summary.")]))]),
+    call("call_repair_v4_propose", {"messages": CONV, "tools": TOOLS, "route": "openai:gpt-6-astra",
+                                    "job_id": "dc-job-10", "user_id": OWNER},
+         [js(response([r_call("set_mesh", '{"size": 1}')]))]),
+    call("call_repair_v4_propose", {"messages": CONV, "tools": TOOLS, "route": "openai:gpt-6-astra",
+                                    "job_id": "dc-job-10", "user_id": OWNER},
+         [js(response([r_call("set_mesh", '{"size": 1}')]))]),
+], cache="reuse")
+scenario("dc_unreadable_records", "decisions", [
+    call("call_builder_model", b(job_id="dc-job-11"), [ANSWER]),
+    corrupt("{not json"),
+    call("call_builder_model", b(job_id="dc-job-11"), [ANSWER]),
+    call("call_builder_model", b(job_id="dc-job-11"), []),
+    corrupt("[1, 2]"),
+    recorded({"step": "builder", "messages": CONV, "tools": TOOLS, "tool_choice": "auto", "job_id": "dc-job-11",
+              "user_id": OWNER}),
+    call("call_builder_model", b(job_id="dc-job-11"), [ANSWER]),
+    corrupt('{"result": "not a dict"}'),
+    call("call_builder_model", b(job_id="dc-job-11"), [ANSWER]),
+    corrupt("{}"),
+    call("call_builder_model", b(job_id="dc-job-11"), [ANSWER]),
+], cache="reuse")
+WORDS = "Gr\u00f6\u00dfe 2 mm \u2014 fertig \u2713 \U0001d4c1"
+scenario("dc_non_ascii", "decisions", [
+    call("call_builder_model", b(job_id="dc-job-12", messages=turn("Wie gro\u00df? \u2014 \U0001d4c1")),
+         [r_stream(response([r_text(WORDS)]))]),
+    call("call_builder_model", b(job_id="dc-job-12", messages=turn("Wie gro\u00df? \u2014 \U0001d4c1")), []),
+], cache="reuse")
+# each side replays what the other wrote (seeded from the other side's profile "decisions" output)
+scenario("dcx_builder_across", "decisions_cross", [
+    seed("dc_builder_store_then_replay", 0),
+    call("call_builder_model", b(job_id="dcx-job-1"), []),
+    recorded({"step": "builder", "messages": CONV, "tools": TOOLS, "tool_choice": "auto", "job_id": "dcx-job-1",
+              "user_id": OWNER}),
+], cache="reuse")
+scenario("dcx_trace_across", "decisions_cross", [
+    seed("dc_repair_review_trace", 0),
+    call("call_repair_review_model", {**RR, "job_id": "dcx-job-2",
+                                      "messages": review_conv("call_5", '{"ok": true, "face": "f12"}')}, []),
+], cache="reuse")
+scenario("dcx_non_ascii_across", "decisions_cross", [
+    seed("dc_non_ascii", 0),
+    call("call_builder_model", b(job_id="dcx-job-3", messages=turn("Wie gro\u00df? \u2014 \U0001d4c1")), []),
+], cache="reuse")
+scenario("dcx_planner_across", "decisions_cross", [
+    seed("dc_planner_effort", 4),
+    call("call_planner_model", {**PLAN, "job_id": "dcx-job-4", "effort": "low"}, []),
+    call("call_planner_model", {**PLAN, "job_id": "dcx-job-4", "effort": "low", "tool_choice": FORCED}, []),
+], cache="reuse")
+scenario("dc_store_unreachable", "decisions_nostore", [
+    call("call_builder_model", b(job_id="dc-job-13"), [ANSWER]),
+    call("call_builder_model", b(job_id="dc-job-13"), [ANSWER]),
+    recorded({"step": "builder", "messages": CONV, "tools": TOOLS, "tool_choice": "auto", "job_id": "dc-job-13",
+              "user_id": OWNER}),
+], cache="reuse", store_listed=False)
+
 config_checks = [
     {"BUILDER_STANDBY_PROVIDER": "openai"},
     {"BUILDER_STANDBY_PROVIDER": "anthropic", "BUILDER_STANDBY_MODEL": "claude-opus-5-5"},
@@ -528,6 +759,15 @@ config_checks = [
     {"MINIO_BUCKET": "Bad_Bucket"},
     {"SNAPPY_THIN_LAYER_POLICY": "maybe"},
     {"INTAKE_STANDBY_PROVIDER": "openai", "INTAKE_STANDBY_MODEL": "gpt-5.6-luna"},
+    # the decision cache's mode and the model each step is keyed by (runtime/composition._route_model)
+    {"AI_DECISION_CACHE": " Record "},
+    {"AI_DECISION_CACHE": ""},
+    {"AI_DECISION_CACHE": "sometimes"},
+    {"CHAT_PROVIDER": "anthropic", "CHAT_MODEL": "claude-opus-5-5", "SHELL_FIXER_PROVIDER": "deepinfra",
+     "SHELL_FIXER_MODEL": "Qwen/Qwen3-VL-235B-A22B-Thinking", "PLANNER_PROVIDER": "anthropic",
+     "PLANNER_MODEL": "claude-opus-5-5", "VISUAL_REVIEWER_PROVIDER": "anthropic",
+     "VISUAL_REVIEWER_MODEL": "claude-opus-5-5"},
+    {"CHAT_MODEL": "gpt-5.6-luna"},
 ]
 
 if __name__ == "__main__":

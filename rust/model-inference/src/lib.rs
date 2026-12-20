@@ -2,7 +2,8 @@
 //! `contracts/model_routing.py`, `adapters/model_inference/` (routes, providers, the three wire
 //! protocols, the attempt loop, the router), the role calls of `contracts/model_inference.py`,
 //! `adapters/_shared/resilience.py`'s breakers, `contracts/model_capacity.py` and its controllers,
-//! `contracts/inference_telemetry.py` and its Redis sink, and the pricing table.
+//! `contracts/inference_telemetry.py` and its Redis sink, the pricing table, and the decision cache
+//! (`contracts/decision_cache.py`) over the object store.
 //!
 //! Providers are called over their HTTP APIs (ADR-004). Equivalence with Python is checked against a
 //! fake provider (rust/tools/check_models.sh, ADR-008).
@@ -13,9 +14,11 @@ pub mod anthropic_errors;
 pub mod call_kwargs;
 pub mod capacity;
 pub mod contract;
+pub mod decision_cache;
 pub mod errors;
 pub mod failure_markers;
 pub mod model_routing;
+pub mod object_store;
 pub mod partial_json;
 pub mod pricing;
 pub mod protocols;

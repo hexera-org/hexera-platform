@@ -16,8 +16,11 @@ recorded units.
 
 Done (2026-12-20): steps 1-5 below are `rust/model-inference`, a standalone crate; rust/tools/check_models.sh runs 64
 fake-provider scenarios (openai, deepinfra, deepseek, anthropic: retries, Retry-After, timeouts, streams, tool calls,
-breakers, capacity, failover) and 34 configuration checks through Python and Rust and finds them the same. Left: the
-decision cache (step 6), the crate's wiring into rust/app, and the agents over it. Not ported, by design: the SDKs'
+breakers, capacity, failover) and 34 configuration checks through Python and Rust and finds them the same. Step 6, the
+decision cache, is `decision_cache.rs` (CachingModelRouter, `_route_model`, records in the object store under
+`decision-cache/v1/`, byte-compatible keys and records): check_models.sh adds 17 scenarios (profiles `decisions`,
+`decisions_nostore`, `decisions_cross`, the last replaying what the other side wrote) and 5 configuration checks. Left:
+the crate's wiring into rust/app, and the agents over it. Not ported, by design: the SDKs'
 platform headers (they name the Python client), Langfuse tracing (acts only with its keys set), the engineer's
 `live_reply` stream watcher.
 

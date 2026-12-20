@@ -15,8 +15,14 @@
 # the settings each side reads from the same environment (route summary, missing credentials, unpriced models)
 # or the first refusal, class and text.
 #
+# The decision cache (contracts/decision_cache.py, rust/model-inference/src/decision_cache.rs): profile
+# "decisions" runs role calls through CachingModelRouter on both sides against the stack's MinIO, in a bucket of the
+# check's own (modelcheck-decisions, emptied per scenario and removed at the end); each step also compares the
+# records in the store (object keys and bytes) and the job's decisions. Profile "decisions_cross" runs after the
+# others: each side is seeded with the records the OTHER side wrote and must replay them without a request.
+#
 # Needs the stack's Redis on 127.0.0.1:6379 (the Redis capacity and telemetry scenario uses its db 9, keys
-# under modelcheck:). Exit 0 when every scenario and config check agrees.
+# under modelcheck:) and its MinIO on 127.0.0.1:9000. Exit 0 when every scenario and config check agrees.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 FAKE_PORT="${MODELS_FAKE_PORT:-18350}"
@@ -31,8 +37,17 @@ fi
 if ! (exec 3<>/dev/tcp/127.0.0.1/6379) 2>/dev/null; then
   echo "no Redis on 127.0.0.1:6379: start the recording stack first" >&2; exit 2
 fi
+if ! (exec 3<>/dev/tcp/127.0.0.1/9000) 2>/dev/null; then
+  echo "no MinIO on 127.0.0.1:9000: start the recording stack first" >&2; exit 2
+fi
 PIDS=()
-cleanup() { for p in "${PIDS[@]}"; do kill "$p" 2>/dev/null || true; done; }
+STORE_BUCKET=modelcheck-decisions
+cleanup() {
+  for p in "${PIDS[@]}"; do kill "$p" 2>/dev/null || true; done
+  # the decision cache's records and the check's bucket
+  env -i PATH=/usr/bin:/bin HOME="$HOME" MINIO_BUCKET="$STORE_BUCKET" "$PY" "$ROOT/rust/tools/check_models_driver.py" \
+    --clear-store || echo "could not empty the bucket $STORE_BUCKET" >&2
+}
 trap cleanup EXIT
 
 (cd "$ROOT/rust/model-inference" && "$CAPPED" cargo build --examples -q)
@@ -54,19 +69,30 @@ BASE=(PATH=/usr/bin:/bin HOME="$HOME"
       REDIS_URL=redis://127.0.0.1:6379/9 REDIS_KEY_PREFIX=modelcheck:)
 
 status=0
-for profile in $(python3 -I -c 'import json,sys; print(" ".join(json.load(open(sys.argv[1]))["profiles"]))' "$OUT/scenarios.json"); do
+# the cross-read profiles last: they read what each side wrote in their base profile
+PROFILES=$(python3 -I -c 'import json,sys; p=list(json.load(open(sys.argv[1]))["profiles"]); print(" ".join([x for x in p if not x.endswith("_cross")] + [x for x in p if x.endswith("_cross")]))' "$OUT/scenarios.json")
+# MODELS_PROFILES="a b" runs only those profiles (while iterating; the full check runs them all)
+PROFILES="${MODELS_PROFILES:-$PROFILES}"
+for profile in $PROFILES; do
   mapfile -t OVER < <(python3 -I -c 'import json,sys; [print(f"{k}={v}") for k,v in json.load(open(sys.argv[1]))["profiles"][sys.argv[2]].items()]' "$OUT/scenarios.json" "$profile")
-  "$CAPPED" env -i "${BASE[@]}" "${OVER[@]}" "$PY" "$ROOT/rust/tools/check_models_driver.py" \
+  SEED_PY=() SEED_RS=()
+  if [[ "$profile" == *_cross ]]; then
+    SEED_PY=(MODELCHECK_SEED="$OUT/rust-${profile%_cross}.jsonl")
+    SEED_RS=(MODELCHECK_SEED="$OUT/python-${profile%_cross}.jsonl")
+  fi
+  "$CAPPED" env -i "${BASE[@]}" "${OVER[@]}" "${SEED_PY[@]}" "$PY" "$ROOT/rust/tools/check_models_driver.py" \
     "$OUT/scenarios.json" "$profile" "$FAKE_PORT" > "$OUT/python-$profile.jsonl" 2> "$OUT/python-$profile.log"
-  "$CAPPED" env -i "${BASE[@]}" "${OVER[@]}" "$RUST_DRIVER" \
+  "$CAPPED" env -i "${BASE[@]}" "${OVER[@]}" "${SEED_RS[@]}" "$RUST_DRIVER" \
     "$OUT/scenarios.json" "$profile" "$FAKE_PORT" > "$OUT/rust-$profile.jsonl" 2> "$OUT/rust-$profile.log"
   echo "== profile $profile"
   "$CAPPED" env -i "${BASE[@]}" "$PY" "$ROOT/rust/tools/check_models_driver.py" --compare \
     "$OUT/python-$profile.jsonl" "$OUT/rust-$profile.jsonl" || status=1
 done
-echo "== config checks"
-"$CAPPED" env -i "${BASE[@]}" "$PY" "$ROOT/rust/tools/check_models_driver.py" --config-compare \
-  "$OUT/scenarios.json" "$RUST_DRIVER" || status=1
+if [ -z "${MODELS_PROFILES:-}" ]; then
+  echo "== config checks"
+  "$CAPPED" env -i "${BASE[@]}" "$PY" "$ROOT/rust/tools/check_models_driver.py" --config-compare \
+    "$OUT/scenarios.json" "$RUST_DRIVER" || status=1
+fi
 
 scen=$(cat "$OUT"/python-*.jsonl | wc -l)
 echo "outputs in $OUT"
