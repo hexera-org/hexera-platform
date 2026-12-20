@@ -73,6 +73,7 @@ section = gzip.compress(bytes(range(200)) * 3, mtime=0)
 c.put_object(bucket, "jobs/0a10b000-0000-4000-8000-000000000001/viewer_section.bin.gz", io.BytesIO(section), len(section),
              content_type="application/octet-stream")
 put("jobs/0a10b000-0000-4000-8000-000000000006/repair_viewer.json", b"[1, 2]")
+put("sessions/s1/0123456789abcdef/file", b"%PDF-1.4 a made-up spec")
 for o in c.list_objects(bucket, prefix="studies/st-2/", recursive=True):
     c.remove_object(bucket, o.object_name)
 png = b"\x89PNG\r\n\x1a\n" + bytes(range(64))

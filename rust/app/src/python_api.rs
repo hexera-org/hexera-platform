@@ -142,10 +142,19 @@ pub const BLAMELESS_500: &str = "Internal server error - please try again. If it
 
 pub fn server_error(route: &str, e: impl std::fmt::Display) -> Response {
     eprintln!("Unhandled error on {route}: {e}");
-    json(
+    // Starlette answers an unhandled exception in its outermost middleware, outside the app's
+    // own: the reply carries none of the security headers the app's middleware adds
+    let mut res = (
         StatusCode::INTERNAL_SERVER_ERROR,
-        &serde_json::json!({ "detail": BLAMELESS_500 }),
+        [(header::CONTENT_TYPE, "application/json")],
+        render(
+            &serde_json::json!({ "detail": BLAMELESS_500 }),
+            Floats::Dumps,
+        ),
     )
+        .into_response();
+    res.extensions_mut().insert(AnsweredHere);
+    res
 }
 
 /// `GZipMiddleware(minimum_size=8192)` (`api/app.py`) for the responses answered here: a body of at

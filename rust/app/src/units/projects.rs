@@ -66,6 +66,9 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
         "GET /api/v1/projects" => list(req).await,
         "GET /api/v1/simulation" => list_runs(req).await,
         "GET /api/v1/chat" => list_chats(req).await,
+        "GET /api/v1/chat/attachments/{session_id}/{attachment_id}" => {
+            attachment(params, req).await
+        }
         "GET /api/v1/simulation/{job_id}/artifacts/{artifact_id}/download" => {
             download_link(params, req).await
         }
@@ -1166,4 +1169,130 @@ async fn chats_page(
         _ => Value::Null,
     };
     Ok(json!({ "items": items, "next_cursor": next_cursor }))
+}
+
+/// `chat_attachments._SERVED`: the types a kept file is served as; anything else is plain text.
+const SERVED: [&str; 4] = ["image/png", "image/jpeg", "image/webp", "application/pdf"];
+
+/// `GET /api/v1/chat/attachments/{session_id}/{attachment_id}` (`chat_attachment_file`): one
+/// attached file as kept, for its owner only (`chat_attachments.open_for_owner`).
+async fn attachment(params: HashMap<String, String>, req: Request) -> Response {
+    let Some(sid) = canonical_param(&params, "session_id") else {
+        return to_python(req).await;
+    };
+    let id = params.get("attachment_id").cloned().unwrap_or_default();
+    if auth::needs_python(req.headers()) {
+        return to_python(req).await;
+    }
+    let counted = crate::rate_limit::plan(&req);
+    let headers = req.headers().clone();
+    drop(req);
+    if let Some(limited) = crate::rate_limit::enforce(counted).await {
+        return limited;
+    }
+    let principal = match auth::resolve(&headers).await {
+        Credential::Resolved(p) => p,
+        Credential::Refused(res) => return res,
+        Credential::Proxy => unreachable_proxy(),
+    };
+    let not_found = || {
+        respond(
+            StatusCode::NOT_FOUND,
+            &json!({ "detail": "Attachment not found" }),
+        )
+    };
+    let entry = match attachment_entry(&principal, sid, &id).await {
+        Ok(Some(e)) => e,
+        Ok(None) => return not_found(),
+        Err(e) => return python_api::server_error("projects", e),
+    };
+    // `entry["object_key"]`: an entry without one is an unhandled KeyError, as in Python
+    let Some(key) = entry.get("object_key").map(py_compat::to_str) else {
+        return python_api::server_error("projects", "KeyError: 'object_key'");
+    };
+    let data = match crate::storage::read_object(&key).await {
+        Ok(d) => d,
+        Err(crate::storage::ReadError::NotFound) => return not_found(),
+        Err(crate::storage::ReadError::Storage) => {
+            return python_api::server_error("projects", "StorageError");
+        }
+    };
+    let mime = entry
+        .get("mime")
+        .filter(|m| py_compat::truthy(m))
+        .map_or_else(String::new, py_compat::to_str);
+    let served = if SERVED.contains(&mime.as_str()) {
+        mime.as_str()
+    } else {
+        "text/plain; charset=utf-8"
+    };
+    let name = entry
+        .get("name")
+        .filter(|n| py_compat::truthy(n))
+        .map_or_else(|| "file".to_owned(), py_compat::to_str);
+    let shown: String = name
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | ' ' | '-') {
+                c
+            } else {
+                '_'
+            }
+        })
+        .take(120)
+        .collect();
+    let how = if served == "application/pdf" {
+        "attachment"
+    } else {
+        "inline"
+    };
+    let mut res = (StatusCode::OK, axum::body::Body::from(data)).into_response();
+    let h = res.headers_mut();
+    let mut set = |k: header::HeaderName, v: String| {
+        if let Ok(v) = HeaderValue::from_str(&v) {
+            h.insert(k, v);
+        }
+    };
+    set(header::CONTENT_TYPE, served.to_owned());
+    set(
+        header::CONTENT_DISPOSITION,
+        format!("{how}; filename=\"{shown}\""),
+    );
+    set(
+        header::CONTENT_SECURITY_POLICY,
+        "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox".to_owned(),
+    );
+    set(header::CACHE_CONTROL, "private, max-age=3600".to_owned());
+    res.extensions_mut().insert(python_api::AnsweredHere);
+    python_api::with_security_headers(res)
+}
+
+/// `chat_attachments.stored`: the index entry of an attachment this session holds, by a
+/// 16-hex-digit id (`re.match` with `$`: a final newline passes too).
+async fn attachment_entry(
+    p: &auth::Principal,
+    sid: uuid::Uuid,
+    id: &str,
+) -> Result<Option<Map<String, Value>>, String> {
+    let pool = crate::db::pool().ok_or("database settings unreadable")?;
+    let (where_, arg) = scope("chat_sessions", p);
+    let row = sqlx::query(&format!("SELECT chat_sessions.attachments FROM chat_sessions WHERE chat_sessions.id = $2 AND {where_}"))
+        .bind(arg)
+        .bind(sid)
+        .fetch_optional(pool)
+        .await
+        .map_err(|e| e.to_string())?;
+    let Some(row) = row else { return Ok(None) };
+    let index: Option<Value> = row.try_get("attachments").map_err(|e| e.to_string())?;
+    let well_formed = {
+        let bare = id.strip_suffix('\n').unwrap_or(id);
+        bare.len() == 16 && bare.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+    };
+    Ok(match index {
+        Some(Value::Object(m)) if well_formed => match m.get(id) {
+            Some(Value::Object(e)) => Some(e.clone()),
+            _ => None,
+        },
+        _ => None,
+    })
 }

@@ -1,6 +1,6 @@
 [request]
 method = "GET"
-path = "/api/v1/h%C3%A9llo%20w%C3%B6rld/meshing-standard"
+path = "/api/h%C3%A9llo%20w%C3%B6rld/geometry/not-an-id/check/shell-surface"
 
 [request.headers]
 X-User-Id = "recorder-user"

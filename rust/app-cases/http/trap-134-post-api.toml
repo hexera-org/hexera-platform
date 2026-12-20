@@ -1,6 +1,6 @@
 [request]
 method = "POST"
-path = "/api/h%C3%A9llo%20w%C3%B6rld/geometry/not-an-id/check/confirm"
+path = "/api/h%C3%A9llo%20w%C3%B6rld/chat/notes"
 body = "{}"
 
 [request.headers]
