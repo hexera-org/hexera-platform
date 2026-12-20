@@ -56,7 +56,10 @@ pub async fn handle(route: &str, _params: HashMap<String, String>, req: Request)
         return to_python(req).await;
     }
     if route == "POST /api/v1/ws/ticket" {
-        return ws_ticket(req).await;
+        return ws_ticket(req, Ticket::Job).await;
+    }
+    if route == "POST /api/v1/ws/chat-ticket" {
+        return ws_ticket(req, Ticket::Chat).await;
     }
     if route == "GET /api/v1/organization/meshing-standard" {
         return meshing_standard(req).await;
@@ -264,9 +267,34 @@ fn v4_uuid(s: &str) -> bool {
         && matches!(b[19].to_ascii_lowercase(), b'8' | b'9' | b'a' | b'b')
 }
 
-/// `POST /api/v1/ws/ticket` (`api/v1/ws.py` `issue_ws_ticket`): a one-use, 30-second ticket for one
-/// job's live stream, stored as `adapters/ws_ticket/redis.py` stores it.
-async fn ws_ticket(req: Request) -> Response {
+/// What a live-updates ticket is for.
+#[derive(Clone, Copy, PartialEq)]
+enum Ticket {
+    /// `issue_ws_ticket`: one job's stream.
+    Job,
+    /// `issue_chat_ticket`: one conversation's chat pushes (`contracts/chat_push`), scoped
+    /// `chat:<session>` so it never opens a job's stream. The API runtime always binds the push
+    /// (`runtime/composition.py`), so its "not available here" refusal is not reached.
+    Chat,
+}
+
+/// `POST /api/v1/ws/ticket` and `/ws/chat-ticket` (`api/v1/ws.py`): a one-use, 30-second ticket,
+/// stored as `adapters/ws_ticket/redis.py` stores it.
+async fn ws_ticket(req: Request, kind: Ticket) -> Response {
+    let (field, table, missing, unavailable) = match kind {
+        Ticket::Job => (
+            "job_id",
+            "simulation_jobs",
+            "Job not found or access denied",
+            "Live updates are temporarily unavailable - please retry shortly.",
+        ),
+        Ticket::Chat => (
+            "session_id",
+            "chat_sessions",
+            "Session not found or access denied",
+            "Live updates are temporarily unavailable.",
+        ),
+    };
     let (parts, body) = req.into_parts();
     let Ok(bytes) = axum::body::to_bytes(body, 1024 * 1024).await else {
         return respond(
@@ -286,7 +314,7 @@ async fn ws_ticket(req: Request) -> Response {
     let job_id = json_body
         .then(|| serde_json::from_slice::<Value>(&bytes).ok())
         .flatten()
-        .and_then(|v| v.get("job_id").and_then(Value::as_str).map(str::to_owned))
+        .and_then(|v| v.get(field).and_then(Value::as_str).map(str::to_owned))
         .filter(|j| !j.ends_with('\n'));
     let Some(job_id) = job_id else {
         return to_python(Request::from_parts(parts, Body::from(bytes))).await;
@@ -308,7 +336,7 @@ async fn ws_ticket(req: Request) -> Response {
     if !v4_uuid(&job_id) {
         return respond(
             StatusCode::UNPROCESSABLE_ENTITY,
-            &json!({ "detail": "Invalid job_id format" }),
+            &json!({ "detail": format!("Invalid {field} format") }),
         );
     }
     let Some(pool) = crate::db::pool() else {
@@ -316,37 +344,39 @@ async fn ws_ticket(req: Request) -> Response {
     };
     let (where_, arg) = match uuid::Uuid::parse_str(&p.organization_id) {
         Ok(org) => (
-            "simulation_jobs.organization_id = $1::uuid",
+            format!("{table}.organization_id = $1::uuid"),
             org.to_string(),
         ),
-        Err(_) => ("simulation_jobs.owner_id = $1", p.owner_id.clone()),
+        Err(_) => (format!("{table}.owner_id = $1"), p.owner_id.clone()),
     };
-    let found: Result<Option<(uuid::Uuid,)>, _> =
-        sqlx::query_as(&format!("SELECT simulation_jobs.id FROM simulation_jobs WHERE simulation_jobs.id = $2::uuid AND {where_}"))
-            .bind(arg)
-            .bind(job_id.to_lowercase())
-            .fetch_optional(pool)
-            .await;
+    let found: Result<Option<(uuid::Uuid,)>, _> = sqlx::query_as(&format!(
+        "SELECT {table}.id FROM {table} WHERE {table}.id = $2::uuid AND {where_}"
+    ))
+    .bind(arg)
+    .bind(job_id.to_lowercase())
+    .fetch_optional(pool)
+    .await;
     match found {
         Ok(Some(_)) => {}
         Ok(None) => {
-            return respond(
-                StatusCode::NOT_FOUND,
-                &json!({ "detail": "Job not found or access denied" }),
-            );
+            return respond(StatusCode::NOT_FOUND, &json!({ "detail": missing }));
         }
         Err(e) => {
             return python_api::server_error("tenant_scope", e);
         }
     }
-    match issue_ticket(&p.owner_id, &job_id).await {
+    let scope = match kind {
+        Ticket::Job => job_id,
+        Ticket::Chat => format!("chat:{job_id}"),
+    };
+    match issue_ticket(&p.owner_id, &scope).await {
         Ok(ticket) => respond(
             StatusCode::OK,
             &json!({ "ticket": ticket, "expires_in_seconds": 30 }),
         ),
         Err(_) => respond(
             StatusCode::SERVICE_UNAVAILABLE,
-            &json!({ "detail": "Live updates are temporarily unavailable - please retry shortly." }),
+            &json!({ "detail": unavailable }),
         ),
     }
 }

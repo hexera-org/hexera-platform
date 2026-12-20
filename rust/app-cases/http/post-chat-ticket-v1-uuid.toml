@@ -1,0 +1,18 @@
+[request]
+method = "POST"
+path = "/api/v1/ws/chat-ticket"
+body = '{"session_id": "0a5e0000-0000-1000-8000-000000000001"}'
+
+[request.headers]
+Content-Type = "application/json"
+X-User-Id = "recorder-user"
+
+[response]
+status = 422
+optional_headers = []
+
+[response.headers]
+content-type = "application/json"
+referrer-policy = "strict-origin-when-cross-origin"
+x-content-type-options = "nosniff"
+x-frame-options = "DENY"

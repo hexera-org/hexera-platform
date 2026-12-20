@@ -462,6 +462,13 @@
 {"name": "post-ws-ticket-v1-uuid", "method": "POST", "path": "/api/v1/ws/ticket", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"job_id\": \"0a10b000-0000-1000-8000-000000000001\"}"}
 {"name": "post-ws-ticket-trailing-newline", "method": "POST", "path": "/api/v1/ws/ticket", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"job_id\": \"0a10b000-0000-4000-8000-000000000001\\n\"}"}
 {"name": "post-ws-ticket-missing-job", "method": "POST", "path": "/api/v1/ws/ticket", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"x\": 1}"}
+{"name": "post-chat-ticket-own", "method": "POST", "path": "/api/v1/ws/chat-ticket", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"session_id\": \"0a5e0000-0000-4000-8000-000000000001\"}"}
+{"name": "post-chat-ticket-own-upper", "method": "POST", "path": "/api/v1/ws/chat-ticket", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"session_id\": \"0A5E0000-0000-4000-8000-000000000001\"}"}
+{"name": "post-chat-ticket-other-org", "method": "POST", "path": "/api/v1/ws/chat-ticket", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"session_id\": \"0b5e0000-0000-4000-8000-000000000001\"}"}
+{"name": "post-chat-ticket-bad-format", "method": "POST", "path": "/api/v1/ws/chat-ticket", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"session_id\": \"not-a-uuid\"}"}
+{"name": "post-chat-ticket-v1-uuid", "method": "POST", "path": "/api/v1/ws/chat-ticket", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"session_id\": \"0a5e0000-0000-1000-8000-000000000001\"}"}
+{"name": "post-chat-ticket-trailing-newline", "method": "POST", "path": "/api/v1/ws/chat-ticket", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"session_id\": \"0a5e0000-0000-4000-8000-000000000001\\n\"}"}
+{"name": "post-chat-ticket-number", "method": "POST", "path": "/api/v1/ws/chat-ticket", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"session_id\": 5}"}
 {"name": "get-billing-team-org", "method": "GET", "path": "/api/v1/billing", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "get-billing-unsubscribed-org", "method": "GET", "path": "/api/v1/billing", "headers": {"X-User-Id": "other@example.com"}}
 {"name": "get-billing-no-org", "method": "GET", "path": "/api/v1/billing", "headers": {"X-User-Id": "nobody@example.com"}}
