@@ -4,7 +4,8 @@
 #   answering is queued at once and answered after it, both kept; Opus's set_route overrides the word patterns (the misreads
 #   of HANDOVER: another language, "wind loads on this sign", "stress in the pipe wall from the water flowing through
 #   it", a purpose said in a later message, cooling words on CAD) and is applied once its turn's reply is collected -
-#   dropped when a newer message has been answered since or the part check was confirmed; a 2D plane-stress model stays off Opus; a turn
+#   also when a newer message has been answered since (on it), dropped once the part check was confirmed; a 2D
+#   plane-stress model stays off Opus; a turn
 #   nobody typed never quotes the user; and no rule question's buttons are drawn under Opus's replies.
 # Boundaries: the message authority's accept and the worker queue are faked (the queue records what it was handed);
 #   the unit tier's in-memory object store holds the engineer's records. No network, no model.
@@ -196,13 +197,16 @@ async def test_a_stage_open_on_another_route_opens_again(world):
     assert EC.early_route(world.row) == EC.EARLY_FEA
 
 
-async def test_the_route_set_is_dropped_when_a_newer_message_has_been_answered(world):
+async def test_the_route_set_is_applied_when_a_newer_message_has_been_answered_on_it(world):
+    # (20 Dec, dev-areen 0ce4b579: the newer message's turn starts on the route set before it - engineer_chat._route_now
+    # - so its answer was on that route: the route is kept, never dropped)
     world.row = _session(world.sid, ["wind loads on this sign"])
     key = (await _say(world, "wind loads on this sign")).engineer_reply
     _opus_sets(world, key, "wind loads", "fea")
     EC._write_owed(str(world.sid), {"key": "newer", "status": "done", "since": time.time()})
-    assert await chat._route_set(world.sid, key, world.repo, "alice") is None
-    assert pm.ANALYSIS_SET not in world.row.messages[-2] and RS.pending(str(world.sid)) is None
+    assert await chat._route_set(world.sid, key, world.repo, "alice") == {}
+    assert world.row.messages[-1][pm.ANALYSIS_SET] == "fea" and RS.pending(str(world.sid)) is None
+    assert EC.early_route(world.row) == EC.EARLY_FEA
 
 
 async def test_the_route_set_is_dropped_once_the_part_check_is_confirmed(world, monkeypatch):

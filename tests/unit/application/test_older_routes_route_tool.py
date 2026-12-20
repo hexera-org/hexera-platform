@@ -37,15 +37,47 @@ def test_the_tool_and_its_hook_are_registered():
 def test_opus_s_route_is_kept_for_the_turn_and_applied_to_the_user_s_message(turn):
     got = RS.set_route(turn.session, {"said": "análisis estructural", "why": "structural, in Spanish",
                                       "analysis": "fea"})
-    assert got.get("kept") is True and "make no plan" in got["says"]
+    # (an FEA solid on an FEA turn is in force at once: the plan and its card come in this same reply - 20 Dec)
+    assert got.get("kept") is True and "make no plan" not in got["says"] and "comes next" not in got["says"].replace(
+        "Never say the plan comes next", "")
+    assert "in force now" in got["says"] and "same reply" in got["says"] and "card" in got["says"]
+    assert turn.session.t[RS.IN_TURN] == "fea" and not EC.purpose_unsaid(turn.sid)
     row = RS.pending(turn.sid, turn.key)
-    assert row is not None and row["analysis"] == "fea" and row["opus"] is True
+    assert row is not None and row["analysis"] == "fea" and row["opus"] is True and row["in_turn"] is True
     assert RS.pending(turn.sid, "another-turn") is None
     kept = pm.with_route_set([{"role": "user", "content": WORDS}], row["analysis"], opus=row["opus"])
     assert pm.opus_route(kept)[0] == pm.OPUS_FEA
     assert "an FEA solid" in RS.follow_text(row)
     RS.settled(turn.sid, row, RS.DONE)
     assert RS.pending(turn.sid) is None
+
+
+@pytest.mark.parametrize(("analysis", "says", "due"), [
+    ("internal_cfd", "follows by itself", True),          # (a flow needs the CFD session's turn: one follows at once)
+    ("external_cfd", "follows by itself", True),
+    ("cfd", "through the part or around it", False),      # (through or around not said: Opus asks it in this turn)
+])
+def test_a_flow_is_not_in_force_in_its_own_turn_and_its_plan_follows_at_once(turn, analysis, says, due):
+    words = "air flowing around and through this part"
+    turn.session.t["text"] = words
+    got = RS.set_route(turn.session, {"said": words, "why": "a flow", "analysis": analysis})
+    assert got.get("kept") is True and says in got["says"] and RS.IN_TURN not in turn.session.t
+    row = RS.pending(turn.sid, turn.key)
+    assert not row.get("in_turn") and EC.purpose_unsaid(turn.sid)      # (this turn makes no plan on it)
+    assert RS.follow_due(row, {"status": "done", "reply": "Flow, got it."}, asked=False) is due
+
+
+def test_a_route_in_force_in_its_own_turn_is_followed_only_when_that_turn_left_no_card_and_asked_nothing():
+    row = {"analysis": "fea", "opus": True, "in_turn": True}
+    assert RS.follow_due(row, {"status": "done", "reply": "Here is the plan.", "plan": "Tets, 2 mm"}, asked=False) \
+        is False
+    assert RS.follow_due(row, {"status": "done", "reply": "Which face is loaded?"}, asked=True) is False
+    # never "the plan comes next" and nothing: no card and no question - the one turn nobody typed follows
+    assert RS.follow_due(row, {"status": "done", "reply": "I'll put that plan up next."}, asked=False) is True
+    # begun while the part was being read: the chat flow's one continuation brings the plan instead
+    assert RS.follow_due(row, {"status": "done", "reply": "Still reading.", "answered_unread": True},
+                         asked=False) is False
+    assert RS.follow_due({**row, "opus": False}, {"status": "done"}, asked=False) is False
 
 
 def test_a_route_opus_does_not_mesh_is_kept_with_no_follow_up_turn(turn):

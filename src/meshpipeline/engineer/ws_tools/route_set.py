@@ -1,9 +1,15 @@
 # Responsibility: OPUS SETS THE ROUTE BEFORE THE PLAN STEP (older-routes clean-out, 19 Dec; decision 3, 20 Dec): no
 #   word pattern reads what the mesh is for on Opus's part; Opus reads the user's words itself and its set_route sets
 #   it - FEA solid, CFD around, CFD through, or not its to mesh (an older route answers).
-# Owns: the set_route tool, the turn_context hook that tells Opus the route in force, and the request record the
-#   tool leaves for the API (route_set.json beside the engineer's chat state): kept, then applied once the turn's reply
-#   is collected.
+# Owns: the set_route tool, the turn_context hook that tells Opus the route in force, the request record the tool
+#   leaves for the API (route_set.json beside the engineer's chat state): kept, then applied once the turn's reply is
+#   collected - and what a turn starting before it is applied reads of it (carry), and whether the API's one turn
+#   nobody typed follows it (follow_due).
+# IN THE SAME REPLY (dev-areen, 20 Dec, session 0ce4b579: "I'll put that plan up next" and no card came): an FEA
+#   solid Opus meshes is in force at once, in the turn that set it - the turn's card gate reads it (IN_TURN on the
+#   turn) and the early marker is written - so Opus plans and the card goes up in that reply (or, with the part still
+#   being read, the chat flow's one continuation brings it). A flow needs a turn on the CFD session (the turn's purpose,
+#   its part read and its mesher list are fixed as it starts), so it is the API's one turn nobody typed, at once.
 # Boundaries: the worker never touches the database: the tool only keeps the request. The API applies it to the user's
 #   message (purpose_map.with_route_set) once the turn's reply is collected (api/v1/chat._route_set, through
 #   agents/intake/message.keep_route_set under the session's lock), where every reader of the route - the part
@@ -36,6 +42,10 @@ FOLLOW_TEXT = ("[Nobody typed this. The route you set from the user's words is n
 #: what each analysis is, in plain words (the follow-up turn and the hook)
 WHAT = {"fea": "an FEA solid (structural)", "external_cfd": "CFD, the flow around the part",
         "internal_cfd": "CFD, the flow through the part", "cfd": "CFD, through or around not said yet"}
+#: on the turn (EngineerSession.t): the analysis Opus set in this very turn and meshes now - the card goes up this turn
+IN_TURN = "route_set_in_turn"
+#: the early route (engineer_chat.EARLY_*) of each analysis Opus may set; "cfd" (through or around not said) is none yet
+_EARLY_OF = {"fea": "fea", "external_cfd": "cfd", "internal_cfd": "cfd", "cfd": ""}
 #: the route in force, by the early route the API kept for the turn (engineer_chat.mark_early): set by Opus's set_route
 #: or the part check's settled purpose - never read from the words by code (decision 3, 20 Dec)
 _GUESS = {"fea": "an FEA solid (structural)", "cfd": "CFD (a flow around or through the part)",
@@ -70,10 +80,12 @@ def _write(session_id: str, row: dict[str, Any]) -> bool:
 
 
 # ------------------------------------------------------------------------------------------------ the API's side
-def keep(session_id: str, key: str, *, analysis: str, opus: bool, said: str, why: str) -> bool:
-    """Opus's set_route for turn `key`, kept until the API applies it. False when it could not be kept."""
+def keep(session_id: str, key: str, *, analysis: str, opus: bool, said: str, why: str, in_turn: bool = False) -> bool:
+    """Opus's set_route for turn `key`, kept until the API applies it (`in_turn`: in force in that turn already, its
+    plan made there). False when it could not be kept."""
     return _write(session_id, {"key": str(key), "analysis": str(analysis), "opus": bool(opus), "said": str(said),
-                               "why": str(why), "state": ASKED, "at": time.time()})
+                               "why": str(why), "state": ASKED, "at": time.time(),
+                               **({"in_turn": True} if in_turn else {})})
 
 
 def pending(session_id: str, key: str | None = None) -> dict[str, Any] | None:
@@ -96,6 +108,54 @@ def follow_text(row: dict[str, Any]) -> str:
     return FOLLOW_TEXT.format(what=WHAT.get(str(row.get("analysis") or ""), "the route you set"))
 
 
+def follow_due(row: dict[str, Any], slot: dict[str, Any] | None, *, asked: bool) -> bool:
+    """WHETHER THE ONE TURN NOBODY TYPED FOLLOWS the turn that set route `row` (the API starts it once that turn's
+    reply is collected; `slot`: that turn's reply slot, `asked`: it ended on a question of Opus's). Never for a route
+    Opus does not mesh, nor for a flow with through or around not said (Opus asks that in the turn), nor when the turn
+    began while the part was being read (the chat flow's one continuation brings the plan when the reading ends). A
+    route in force in its own turn follows only when that turn left no card and asked nothing: never "the plan comes
+    next" and nothing."""
+    from meshpipeline.application import engineer_chat as EC
+    if not follow_text(row) or str(row.get("analysis") or "") == "cfd" or (slot or {}).get("answered_unread"):
+        return False
+    if row.get("in_turn"):
+        return not EC._has_card(slot or {}) and not asked
+    return True
+
+
+def _solid_stage(session_id: str) -> bool:
+    """The part check's stage left the part a solid (engineer_chat._stage_says_solid): unknown is a solid."""
+    try:
+        from meshpipeline.application import shell_check
+        return shell_check.stage_choice(str(session_id)) not in ("shell", "mixed")
+    except Exception:  # noqa: BLE001 - unknown is the solid, as the run reads it
+        return True
+
+
+def early_of(session_id: str, row: dict[str, Any] | None) -> str:
+    """The early route (engineer_chat.EARLY_*) the request `row` puts in force: "fea", "cfd", or "" when it puts none
+    (not Opus's to mesh, a flow with through or around not said, an FEA solid on a stage settled as a shell)."""
+    if not row or not row.get("opus", True):
+        return ""
+    route = _EARLY_OF.get(str(row.get("analysis") or ""), "")
+    return "" if route == "fea" and not _solid_stage(session_id) else route
+
+
+def carry(session_id: str, row: dict[str, Any] | None, purpose: str,
+          flow: dict | None) -> tuple[str, dict | None, str]:
+    """THE ROUTE AN EARLIER TURN SET, FOR A TURN STARTING NOW (application/engineer_chat._route_now): (the turn's
+    purpose, its flow, the early route) on request `row`; as given, with "", when it puts no route in force."""
+    route = early_of(session_id, row)
+    if not route:
+        return purpose, flow, ""
+    if route == "fea":
+        return "fea", None, route
+    if str((row or {}).get("analysis")) != "internal_cfd":
+        return "cfd", None, route
+    inside = flow if (flow or {}).get("flow_topology") == "internal" else None
+    return "cfd", inside or {"flow_topology": "internal", "intake_patches": []}, route
+
+
 def _early(session_id: str) -> str | None:
     """The route the API kept for this turn (engineer_chat.mark_early): "fea", "cfd", "" (not said), "plan" (the plan
     step or after), or None when none was kept."""
@@ -116,7 +176,8 @@ def _early(session_id: str) -> str | None:
     "not said). opus_meshes: false when their words ask for a mesh you do not make - a shell or mid-surface model, "
     "shell + solid, a 2D plane-stress model, a drawing - then the older route answers from the next message; say so "
     "in one plain line. Never for a question that only mentions an analysis. After the part check is confirmed, a "
-    "change of analysis is reopen_part_check, not this. Make no plan this turn: the plan comes next, on the route set.",
+    "change of analysis is reopen_part_check, not this. An FEA solid you mesh is in force at once: go on in the same "
+    "reply with the plan and its card - never say the plan comes next.",
     {"said": {"type": "string", "description": "the user's own words from this message that say what the mesh is for"},
      "why": {"type": "string", "description": "what you read, in a few plain words"},
      "analysis": {"type": "string", "enum": ["fea", "external_cfd", "internal_cfd", "cfd"]},
@@ -146,13 +207,32 @@ def set_route(session, args: dict[str, Any]) -> dict[str, Any]:
     if turn is not None and CX.unasked(sid, turn.key) is not None:
         # (a turn nobody typed - the part read, a study round: its words are ours, never the user's purpose)
         return {"refused": "this turn was not typed by the user: ask them what the mesh is for"}
-    if turn is None or not keep(sid, turn.key, analysis=analysis, opus=opus, said=said, why=why):
+    # IN FORCE IN THIS TURN (20 Dec): an FEA solid on a turn asked as FEA - the turn's purpose, part and meshers are
+    # already the FEA solid's. A flow needs the CFD session's turn: the API's one turn nobody typed (follow_due).
+    in_turn = opus and analysis == "fea" and str(getattr(session, "purpose", "fea") or "fea") == "fea" \
+        and _solid_stage(sid)
+    if turn is None or not keep(sid, turn.key, analysis=analysis, opus=opus, said=said, why=why, in_turn=in_turn):
         return {"refused": "it could not be kept just now, so nothing changed: ask the user to send the message again"}
     if not opus:
         return {"kept": True, "says": "the older route answers from the user's next message: say in one plain line "
                                       "what they asked for and that it is set up on the part check; make no plan"}
-    return {"kept": True, "says": f"set: {WHAT[analysis]}. Say in one short line what you read; make no plan this "
-                                  "turn - it comes next, on this route"}
+    if in_turn:
+        from meshpipeline.application import engineer_chat as EC
+        t = getattr(session, "t", None)
+        if isinstance(t, dict):
+            t[IN_TURN] = analysis                   # (this turn's card gate: engineer_chat._talk)
+        EC.mark_early(sid, EC.EARLY_FEA)            # (what the rest of this turn and the next one read)
+        return {"kept": True, "says": f"set: {WHAT[analysis]}, in force now. Go on in this same reply: look at the "
+                                      "part, set the commands you would build with and give the plan - it goes on "
+                                      "the card with its Proceed. If the part is still being read, say what you "
+                                      "understood, that you are still reading it and roughly how long, and that the "
+                                      "plan comes as soon as it is read: it then comes by itself. Never say the plan "
+                                      "comes next in any other case."}
+    if analysis == "cfd":
+        return {"kept": True, "says": f"set: {WHAT[analysis]}. Ask in one short line whether the flow goes through "
+                                      "the part or around it; make no plan until they say"}
+    return {"kept": True, "says": f"set: {WHAT[analysis]}. Say in one short line what you read: the plan on this "
+                                  "route follows by itself at once, in a message of its own, so make none here"}
 
 
 # ---------------------------------------------------------------------------------------------------- the hook
@@ -163,12 +243,19 @@ def route_guessed(session) -> str | None:
     early = _early(sid) if sid else None
     if early is None or early not in _GUESS:
         return None
-    return (f"WHAT THE MESH IS FOR, BEFORE THE PART CHECK IS CONFIRMED: the route in force is {_GUESS[early]}. No "
+    said = (f"WHAT THE MESH IS FOR, BEFORE THE PART CHECK IS CONFIRMED: the route in force is {_GUESS[early]}. No "
             "code reads it from the user's words: read them yourself, in any language and any phrasing. When they "
             "say what the mesh is for and it is not that route, call set_route with their words. When they ask "
             "for a mesh you do not make - a shell or mid-surface model, shell + solid, a 2D plane-stress or "
             "plane-strain model, a drawing - call set_route with opus_meshes false, even when the route is FEA.")
+    if early:
+        # (a route already set - by an earlier message's turn too: it is never asked for again, and the plan is owed)
+        from meshpipeline.application import engineer_chat as EC
+        if EC.no_card_yet(sid):
+            said += (" They have said what the mesh is for: never ask it again. No plan is up yet: unless the part is "
+                     "still being read or something must be asked first, make the plan in this reply, with its card.")
+    return said
 
 
-__all__ = ["ASKED", "DONE", "FAILED", "FOLLOW_KIND", "ROUTE_SET", "follow_text", "keep", "pending",
-           "route_guessed", "set_route", "settled"]
+__all__ = ["ASKED", "DONE", "FAILED", "FOLLOW_KIND", "IN_TURN", "ROUTE_SET", "carry", "early_of", "follow_due",
+           "follow_text", "keep", "pending", "route_guessed", "set_route", "settled"]
