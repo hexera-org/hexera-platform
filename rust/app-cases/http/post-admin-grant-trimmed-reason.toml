@@ -1,0 +1,18 @@
+[request]
+method = "POST"
+path = "/api/v1/admin/ops/organizations/0b000000-0000-4000-8000-000000000001/credit-grants"
+body = '{"amount": 7, "operation_id": "0e000000-0000-4000-8000-000000000002", "reason": "  trimmed reason  "}'
+
+[request.headers]
+Content-Type = "application/json"
+X-Admin-Key = "recording-admin-key-example"
+
+[response]
+status = 200
+optional_headers = []
+
+[response.headers]
+content-type = "application/json"
+referrer-policy = "strict-origin-when-cross-origin"
+x-content-type-options = "nosniff"
+x-frame-options = "DENY"

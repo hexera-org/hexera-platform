@@ -1,0 +1,18 @@
+[request]
+method = "POST"
+path = "/api/v1/admin/ops/organizations/not-an-org/manual-plan"
+body = '{"plan": "team"}'
+
+[request.headers]
+Content-Type = "application/json"
+X-Admin-Key = "recording-admin-key-example"
+
+[response]
+status = 404
+optional_headers = []
+
+[response.headers]
+content-type = "application/json"
+referrer-policy = "strict-origin-when-cross-origin"
+x-content-type-options = "nosniff"
+x-frame-options = "DENY"

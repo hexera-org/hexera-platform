@@ -136,6 +136,9 @@ async fn read_subscription(organization_id: &str) -> Result<Value, String> {
 }
 
 pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) -> Response {
+    if route.starts_with("POST /api/v1/admin/") {
+        return admin_write(route, params, req).await;
+    }
     if route.starts_with("GET /api/v1/admin/") {
         return admin(route, params, req).await;
     }
@@ -651,4 +654,226 @@ async fn billing_organization(organization_id: &str) -> Result<Value, String> {
         return Err("__404__organisation not found".into());
     };
     read_subscription(&org).await
+}
+
+/// A canonical (hyphenated) UUID string; any other spelling is pydantic's to read (Python answers).
+fn canonical_uuid(v: &Value) -> Option<uuid::Uuid> {
+    let s = v.as_str()?;
+    uuid::Uuid::parse_str(s)
+        .ok()
+        .filter(|u| u.hyphenated().to_string() == s.to_lowercase())
+}
+
+/// The admin writes: `POST .../credit-grants` and `POST .../manual-plan` (`api/v1/admin_ops.py`).
+async fn admin_write(route: &str, params: HashMap<String, String>, req: Request) -> Response {
+    let (parts, body) = req.into_parts();
+    let Ok(bytes) = axum::body::to_bytes(body, 1024 * 1024).await else {
+        return respond(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            &json!({ "detail": "body too large" }),
+        );
+    };
+    let headers = parts.headers.clone();
+    let json_body = headers
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| {
+            v.split(';')
+                .next()
+                .is_some_and(|t| t.trim().eq_ignore_ascii_case("application/json"))
+        });
+    let body: Option<serde_json::Map<String, Value>> = json_body
+        .then(|| serde_json::from_slice::<Value>(&bytes).ok())
+        .flatten()
+        .and_then(|v| v.as_object().cloned());
+    // The body as pydantic would accept it; anything else is Python's to answer (after admin_dep).
+    let grant = route.ends_with("/credit-grants");
+    let valid = body.as_ref().and_then(|b| {
+        if grant {
+            let amount = b
+                .get("amount")
+                .filter(|a| a.is_i64() || a.is_u64())?
+                .as_i64()
+                .filter(|a| (1..=10_000_000).contains(a))?;
+            let op = canonical_uuid(b.get("operation_id")?)?;
+            let reason = b
+                .get("reason")?
+                .as_str()
+                .filter(|r| (1..=128).contains(&r.chars().count()))?;
+            Some((amount, Some(op), reason.to_owned()))
+        } else {
+            let plan = b.get("plan")?.as_str()?; // required: ManualPlanRequest has no default
+            (plan.chars().count() <= 64).then(|| (0, None, plan.to_owned()))
+        }
+    });
+    let req = Request::from_parts(parts, axum::body::Body::empty());
+    let counted = crate::rate_limit::plan(&req);
+    let refusal = admin_refusal(&headers);
+    if refusal.is_none() && valid.is_none() {
+        return to_python(Request::from_parts(
+            req.into_parts().0,
+            axum::body::Body::from(bytes),
+        ))
+        .await;
+    }
+    drop(req);
+    if let Some(limited) = crate::rate_limit::enforce(counted).await {
+        return limited;
+    }
+    if let Some(refused) = refusal {
+        return refused;
+    }
+    let Some((amount, op, text)) = valid else {
+        return respond(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            &json!({ "detail": "unreachable" }),
+        );
+    };
+    let org_param = params.get("organization_id").map_or("", String::as_str);
+    let got = if grant {
+        grant_credits(org_param, amount, op, &text).await
+    } else {
+        manual_plan(org_param, &text).await
+    };
+    match got {
+        Ok(body) => respond(StatusCode::OK, &body),
+        Err((status, detail)) => respond(status, &json!({ "detail": detail })),
+    }
+}
+
+type Refusal = (StatusCode, String);
+
+fn parse_org(organization_id: &str) -> Result<uuid::Uuid, Refusal> {
+    tenant_scope_rs::port::parsed_organization_id(organization_id.to_owned())
+        .ok()
+        .flatten()
+        .and_then(|v| {
+            v["$uuid"]
+                .as_str()
+                .and_then(|s| uuid::Uuid::parse_str(s).ok())
+        })
+        .ok_or((StatusCode::NOT_FOUND, "organisation not found".into()))
+}
+
+fn server_error(e: impl std::fmt::Display) -> Refusal {
+    (StatusCode::INTERNAL_SERVER_ERROR, e.to_string())
+}
+
+/// `grant_credits` (`credit_service.grant`: idempotent on the operation id).
+async fn grant_credits(
+    organization_id: &str,
+    amount: i64,
+    op: Option<uuid::Uuid>,
+    reason: &str,
+) -> Result<Value, Refusal> {
+    let org = parse_org(organization_id)?;
+    let reason =
+        reason.trim_matches(|c: char| c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c));
+    if reason.is_empty() {
+        return Err((
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "reason is required".into(),
+        ));
+    }
+    let pool = crate::db::pool().ok_or_else(|| server_error("database settings unreadable"))?;
+    let mut tx = pool.begin().await.map_err(server_error)?;
+    let exists: Option<(uuid::Uuid,)> =
+        sqlx::query_as("SELECT id FROM organizations WHERE id = $1")
+            .bind(org)
+            .fetch_optional(&mut *tx)
+            .await
+            .map_err(server_error)?;
+    if exists.is_none() {
+        return Err((StatusCode::NOT_FOUND, "organisation not found".into()));
+    }
+    let existing: Option<(uuid::Uuid, String, i64, String)> = sqlx::query_as(
+        "SELECT organization_id, entry_type::text, amount, reason FROM credit_ledger WHERE id = $1",
+    )
+    .bind(op)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(server_error)?;
+    match existing {
+        Some((o, t, a, r)) if o != org || t != "grant" || a != amount || r != reason => {
+            return Err((
+                StatusCode::CONFLICT,
+                "credit grant operation id was already used".into(),
+            ));
+        }
+        Some(_) => {}
+        None => {
+            let reason: String = reason.chars().take(128).collect();
+            sqlx::query(
+                "INSERT INTO credit_ledger (id, organization_id, entry_type, amount, reason, overage) VALUES ($1, $2, 'grant', $3, $4, 0)",
+            )
+            .bind(op.unwrap_or_else(uuid::Uuid::new_v4))
+            .bind(org)
+            .bind(amount)
+            .bind(reason)
+            .execute(&mut *tx)
+            .await
+            .map_err(server_error)?;
+        }
+    }
+    let (balance,): (i64,) = sqlx::query_as("SELECT coalesce(sum(amount), 0)::bigint FROM credit_ledger WHERE organization_id = $1::uuid")
+        .bind(org)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(server_error)?;
+    tx.commit().await.map_err(server_error)?;
+    let target = op.map(|o| o.to_string()).unwrap_or_default();
+    crate::audit::record_with(
+        "admin.credit_grant",
+        "admin",
+        &org.to_string(),
+        &target,
+        &json!({ "amount": amount }),
+    );
+    Ok(json!({ "balance": balance }))
+}
+
+/// `set_manual_plan` (`organization_repo.set_manual_plan`): a known plan (or none), refused while a
+/// provider subscription is live; the answer is the organisation as `_organization` renders it.
+async fn manual_plan(organization_id: &str, plan: &str) -> Result<Value, Refusal> {
+    let org = parse_org(organization_id)?;
+    let plan = plan
+        .trim_matches(|c: char| c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c))
+        .to_lowercase();
+    if !plan.is_empty() && !["starter", "team", "enterprise"].contains(&plan.as_str()) {
+        return Err((StatusCode::UNPROCESSABLE_ENTITY, "unknown plan".into()));
+    }
+    let pool = crate::db::pool().ok_or_else(|| server_error("database settings unreadable"))?;
+    let row: Option<(Option<String>, Option<String>)> = sqlx::query_as(
+        "SELECT stripe_subscription_id, subscription_status FROM organizations WHERE id = $1",
+    )
+    .bind(org)
+    .fetch_optional(pool)
+    .await
+    .map_err(server_error)?;
+    let Some((subscription, status)) = row else {
+        return Err((StatusCode::NOT_FOUND, "organisation not found".into()));
+    };
+    let status = status.unwrap_or_default().trim().to_lowercase();
+    let live =
+        ["active", "trialing", "past_due", "unpaid", "incomplete"].contains(&status.as_str());
+    if subscription.is_some_and(|s| !s.is_empty()) && live {
+        return Err((
+            StatusCode::CONFLICT,
+            "cannot set a manual plan while a provider subscription is live".into(),
+        ));
+    }
+    let stored: String = plan.chars().take(64).collect();
+    sqlx::query("UPDATE organizations SET plan = $1, subscription_status = '', current_period_end = NULL WHERE id = $2")
+        .bind(&stored)
+        .bind(org)
+        .execute(pool)
+        .await
+        .map_err(server_error)?;
+    let all = list_organizations(0).await.map_err(server_error)?;
+    let organization = all["organizations"]
+        .as_array()
+        .and_then(|o| o.iter().find(|x| x["id"] == json!(org.to_string())))
+        .cloned()
+        .ok_or((StatusCode::NOT_FOUND, "organisation not found".into()))?;
+    Ok(json!({ "organization": organization }))
 }

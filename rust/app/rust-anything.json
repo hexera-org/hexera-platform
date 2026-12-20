@@ -82,6 +82,8 @@
         "GET /api/v1/admin/ops/activity",
         "GET /api/v1/admin/ops/organizations",
         "GET /api/v1/admin/ops/organizations/{organization_id}",
+        "POST /api/v1/admin/ops/organizations/{organization_id}/credit-grants",
+        "POST /api/v1/admin/ops/organizations/{organization_id}/manual-plan",
         "GET /api/v1/admin/billing/organizations",
         "GET /api/v1/admin/billing/organizations/{organization_id}",
         "GET /api/v1/admin/billing/plans",
