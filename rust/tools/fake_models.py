@@ -63,7 +63,11 @@ class Handler(BaseHTTPRequestHandler):
         return self.rfile.read(n) if n else b""
 
     def _send(self, status: int, body: bytes, ctype: str = "application/json", extra: dict | None = None) -> None:
+        # one request per connection: a pooled connection the server has dropped would make a client
+        # retry on its own, and whether that happens would depend on timing, not on the code checked
+        self.close_connection = True
         self.send_response(status)
+        self.send_header("connection", "close")
         self.send_header("content-type", ctype)
         self.send_header("content-length", str(len(body)))
         for k, v in (extra or {}).items():
@@ -134,7 +138,9 @@ class Handler(BaseHTTPRequestHandler):
             text = data if isinstance(data, str) else json.dumps(data)
             head = f"event: {ev['event']}\n" if ev.get("event") else ""
             chunks.append(f"{head}data: {text}\n\n".encode())
+        self.close_connection = True
         self.send_response(status)
+        self.send_header("connection", "close")
         self.send_header("content-type", "text/event-stream")
         self.send_header("transfer-encoding", "chunked")
         for k, v in extra.items():

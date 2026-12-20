@@ -154,9 +154,8 @@ fn valid_bucket_name(name: &str, var: &str) -> Result<String, ConfigError> {
         problems.push("must be 3-63 characters");
     }
     if b != b.to_lowercase() {
-        problems.push(
-            "must be lowercase (S3/MinIO reject uppercase - a common legacy-codename trap)",
-        );
+        problems
+            .push("must be lowercase (S3/MinIO reject uppercase - a common legacy-codename trap)");
     }
     if !b
         .chars()
@@ -205,8 +204,10 @@ impl Providers {
                 py_compat::repr_str(&anthropic_fallbacks)
             )));
         }
-        let anthropic_thinking_display =
-            lower(&strip(&optional_env("ANTHROPIC_THINKING_DISPLAY", "omitted")));
+        let anthropic_thinking_display = lower(&strip(&optional_env(
+            "ANTHROPIC_THINKING_DISPLAY",
+            "omitted",
+        )));
         if !["omitted", "summarized"].contains(&anthropic_thinking_display.as_str()) {
             return Err(cfg(format!(
                 "ANTHROPIC_THINKING_DISPLAY must be 'omitted' or 'summarized', got {}",
@@ -241,8 +242,10 @@ impl Providers {
         } else {
             "1h".to_owned()
         };
-        let engineer_thinking_display =
-            lower(&strip(&optional_env("ENGINEER_THINKING_DISPLAY", "summarized")));
+        let engineer_thinking_display = lower(&strip(&optional_env(
+            "ENGINEER_THINKING_DISPLAY",
+            "summarized",
+        )));
         if !["omitted", "summarized"].contains(&engineer_thinking_display.as_str()) {
             return Err(cfg(format!(
                 "ENGINEER_THINKING_DISPLAY must be 'omitted' or 'summarized', got {}",
@@ -276,7 +279,10 @@ impl Providers {
             )));
         }
         // object storage and datastores: read here only for the refusals they raise at import
-        valid_bucket_name(&optional_env("MINIO_BUCKET", "mesh-artifacts"), "MINIO_BUCKET")?;
+        valid_bucket_name(
+            &optional_env("MINIO_BUCKET", "mesh-artifacts"),
+            "MINIO_BUCKET",
+        )?;
         env_int("MINIO_SIGNED_URL_TTL", "900")?;
         env_int("POSTGRES_PORT", "5432")?;
         for (name, default) in [
@@ -721,6 +727,14 @@ pub struct Settings {
     pub circuit: Circuit,
 }
 
+/// `not (x <= 0.0)`: NaN passes, as in Python.
+fn not_at_most_zero(x: f64) -> bool {
+    !matches!(
+        x.partial_cmp(&0.0),
+        Some(std::cmp::Ordering::Less | std::cmp::Ordering::Equal)
+    )
+}
+
 fn check_range(ok: bool, message: String) -> Result<(), ConfigError> {
     if ok { Ok(()) } else { Err(cfg(message)) }
 }
@@ -927,7 +941,7 @@ fn load_planner() -> Result<Planner, ConfigError> {
     )?;
     let razor = env_float("SNAPPY_RAZOR_CELL_FACTOR", "1.0")?;
     check_range(
-        !(razor <= 0.0),
+        not_at_most_zero(razor),
         format!(
             "SNAPPY_RAZOR_CELL_FACTOR must be positive, got {}",
             py::str_float(razor)
@@ -935,7 +949,7 @@ fn load_planner() -> Result<Planner, ConfigError> {
     )?;
     let stack = env_float("SNAPPY_THIN_STACK_FACTOR", "2.0")?;
     check_range(
-        !(stack <= 0.0),
+        not_at_most_zero(stack),
         format!(
             "SNAPPY_THIN_STACK_FACTOR must be positive, got {}",
             py::str_float(stack)
@@ -1033,8 +1047,11 @@ fn providers_list() -> String {
     format!("[{}]", quoted.join(", "))
 }
 
+/// (input, output, cached input) USD per 1M tokens.
+pub type Prices = (f64, f64, f64);
+
 /// `price_overrides()`: MODEL_PRICE_OVERRIDES as `{provider:model: (in, out, cached)}`.
-pub fn price_overrides() -> Result<Vec<(String, (f64, f64, f64))>, ConfigError> {
+pub fn price_overrides() -> Result<Vec<(String, Prices)>, ConfigError> {
     let setting = "MODEL_PRICE_OVERRIDES";
     let raw = strip(&optional_env(setting, ""));
     let mut table: Vec<(String, (f64, f64, f64))> = Vec::new();
@@ -1143,7 +1160,9 @@ mod tests {
     #[test]
     fn bucket_names_are_refused_as_python_refuses_them() {
         assert_eq!(
-            valid_bucket_name("Mesh_Bucket", "MINIO_BUCKET").unwrap_err().message,
+            valid_bucket_name("Mesh_Bucket", "MINIO_BUCKET")
+                .unwrap_err()
+                .message,
             "MINIO_BUCKET='Mesh_Bucket' is not a valid object-store bucket name: must be lowercase \
              (S3/MinIO reject uppercase - a common legacy-codename trap); may contain only \
              lowercase letters, digits, '-' and '.'. Use e.g. 'mesh-artifacts'."

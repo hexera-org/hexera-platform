@@ -274,6 +274,18 @@ scenario("openai_breaker_opens_then_recovers", "openai", [
 ])
 scenario("openai_capacity_refused", "openai",
          [call("call_intake_model", {"messages": CONV}, [])], capacity="refuse")
+scenario("openai_summarizer_queue_deadline", "openai",
+         [call("call_summarizer_model", {"messages": CONV}, [])], capacity="refuse")
+scenario("openai_intake_500_should_not_retry", "openai", [
+    call("call_intake_model", {"messages": CONV},
+         [oa_err(500, "do not retry", headers={"x-should-retry": "false"}),
+          oa_err(500, "still failing", headers={"x-should-retry": "false"})])])
+scenario("openai_redis_capacity_and_telemetry", "openai", [
+    call("call_intake_model", {"messages": CONV, "job_id": "redis-job", "name": "RepairReview"},
+         [js(response([r_text("stored")]))]),
+    call("call_intake_model", {"messages": CONV, "job_id": "redis-job"},
+         [oa_err(400, "bad", "invalid_request_error")]),
+], capacity="redis")
 scenario("openai_capacity_broken", "openai",
          [call("call_builder_model", {"messages": CONV, "tools": TOOLS}, [])], capacity="raise")
 scenario("openai_capacity_missing", "openai",
@@ -433,6 +445,8 @@ scenario("mixed_planner_fallback_blocks", "mixed", [
 scenario("mixed_chat_writer_anthropic", "mixed", [
     call("call_chat_model", {"messages": CONV, "tools": [SCHEMA_DEF], "name": "ChatReply", "job_id": "c1"},
          [a_events([a_text("Your mesh is ready.")])])])
+scenario("mixed_summarizer_budget_override", "mixed",
+         [call("call_summarizer_model", {"messages": CONV}, [])], capacity="refuse")
 scenario("mixed_repair_review_no_tools", "mixed", [
     call("call_repair_review_model", {"messages": CONV, "name": "RepairPackageReview"},
          [chat("Approved.")])])
@@ -501,6 +515,19 @@ config_checks = [
     {"INTAKE_MAX_ROUNDS": "0"},
     {"SHELL_FIXER_QUEUE_DEADLINE": "1e400"},
     {"VISUAL_REVIEWER_MAX_ATTEMPTS": " 4 "},
+    {"OPENAI_API_KEY": ""},
+    {"WEB_SEARCH_PROVIDER": "tavily"},
+    {"WEB_SEARCH_PROVIDER": "bing"},
+    {"BUILDER_MODEL": "gpt-9-unpriced", "PLANNER_PROVIDER": "deepseek", "PLANNER_MODEL": "deepseek-v4-pro"},
+    {"MODEL_DOMAIN_BUDGETS": "openai:default:gpt-5.6-terra=12; deepseek:default:x=4"},
+    {"MODEL_DOMAIN_BUDGETS": "openai:gpt=3"},
+    {"MODEL_DOMAIN_BUDGETS": "openai:default:gpt-5.6-luna=0"},
+    {"MODEL_PRICE_OVERRIDES": "openai:gpt-6-astra=1,2"},
+    {"MODEL_PRICE_OVERRIDES": "acme:model=1,2,3"},
+    {"MODEL_PRICE_OVERRIDES": "openai:gpt-9-unpriced=1,2,3", "BUILDER_MODEL": "gpt-9-unpriced"},
+    {"MINIO_BUCKET": "Bad_Bucket"},
+    {"SNAPPY_THIN_LAYER_POLICY": "maybe"},
+    {"INTAKE_STANDBY_PROVIDER": "openai", "INTAKE_STANDBY_MODEL": "gpt-5.6-luna"},
 ]
 
 if __name__ == "__main__":

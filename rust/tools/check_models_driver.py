@@ -4,6 +4,9 @@ model layer (contracts/model_inference.py -> adapters/model_inference/router.py)
 
 Usage: check_models_driver.py <scenarios.json> <profile> <fake_port>   (scenario results, one JSON per line)
        check_models_driver.py --config <scenarios.json>                (the config checks, one JSON per line)
+       check_models_driver.py --config-one                             (the settings of this environment)
+       check_models_driver.py --compare <python.jsonl> <rust.jsonl>    (one result line per scenario)
+       check_models_driver.py --config-compare <scenarios.json> <rust check_driver binary>
 
 The process environment is the whole configuration: the repository's .env is never read (its loader is made
 unimportable before meshpipeline is imported, so settings/env.py takes its ImportError path).
@@ -71,7 +74,10 @@ def result_dict(r) -> dict:
 
 def run_profile(path: str, profile: str, port: int) -> None:
     from meshpipeline.adapters._shared import resilience
+    from meshpipeline.adapters.inference_telemetry.redis import RedisInferenceTelemetrySink
     from meshpipeline.adapters.model_capacity.local import LocalCapacityController
+    from meshpipeline.adapters.model_capacity.redis import RedisCapacityController
+    from meshpipeline.redis_keys import k
     from meshpipeline.adapters.model_inference import router, routing
     from meshpipeline.contracts import inference_telemetry as tel
     from meshpipeline.contracts import model_capacity
@@ -114,10 +120,14 @@ def run_profile(path: str, profile: str, port: int) -> None:
         if sc["fresh_breakers"]:
             resilience.reset_breakers()
         cap = sc["capacity"]
-        model_capacity.set_capacity_controller(
-            {"local": LocalCapacityController, "refuse": Refusing, "raise": Broken}.get(cap, lambda: None)())
+        controller = {"local": LocalCapacityController, "refuse": Refusing, "raise": Broken,
+                      "redis": RedisCapacityController}.get(cap, lambda: None)()
+        model_capacity.set_capacity_controller(controller)
         sink = Sink()
-        tel.set_inference_telemetry(sink)
+        redis_sink = RedisInferenceTelemetrySink() if cap == "redis" else None
+        tel.set_inference_telemetry(redis_sink or sink)
+        if redis_sink is not None:
+            redis_sink._client().delete(k("inference:calls"), "job:redis-job:inference")
         steps = []
         for step in sc["steps"]:
             if "pause" in step:
@@ -169,6 +179,10 @@ def run_profile(path: str, profile: str, port: int) -> None:
             out["sleeps"] = list(clock.sleeps)
             out["reasoning_sink"] = reasoning
             out["telemetry"] = list(sink.records)
+            if redis_sink is not None:
+                # what the Redis sink kept (newest first), and the leases left in the domain's set
+                out["telemetry"] = redis_sink.recent(100)
+                out["redis_depth"] = await controller.depth("openai:default:gpt-5.6-luna")
             out["breakers"] = resilience.breaker_states()
             steps.append(out)
         return {"name": sc["name"], "steps": steps}
@@ -218,10 +232,79 @@ def config_one() -> None:
     print(json.dumps(out, sort_keys=True))
 
 
+#: per-call timing in a telemetry record: when it ran and how long it took, never the same twice
+TIMING = ("started_at", "ended_at", "latency_s", "ttft_s", "queue_wait_s")
+
+
+def _comparable(step: dict) -> dict:
+    step = dict(step)
+    step["telemetry"] = [{k: v for k, v in t.items() if k not in TIMING} for t in step.get("telemetry", [])]
+    return step
+
+
+def compare(py_path: str, rust_path: str) -> int:
+    """One result line per scenario; the differing keys of a scenario that differs."""
+    py = {d["name"]: d for d in map(json.loads, open(py_path))}
+    rs = {d["name"]: d for d in map(json.loads, open(rust_path))}
+    bad = 0
+    for name in sorted(set(py) | set(rs)):
+        if name not in py or name not in rs:
+            bad += 1
+            print(f"DIFF {name}: only in {'python' if name in py else 'rust'}")
+            continue
+        a = [_comparable(s) for s in py[name]["steps"]]
+        b = [_comparable(s) for s in rs[name]["steps"]]
+        calls = sum(1 for s in a if "pause" not in s)
+        reqs = sum(len(s.get("requests", [])) for s in a)
+        if a == b:
+            print(f"same {name}: {calls} call(s), {reqs} provider request(s)")
+            continue
+        bad += 1
+        print(f"DIFF {name}:")
+        for i, (x, y) in enumerate(zip(a, b)):
+            for key in sorted(set(x) | set(y)):
+                if x.get(key) != y.get(key):
+                    print(f"  step {i} {key}:\n    python: {json.dumps(x.get(key), sort_keys=True)[:2000]}"
+                          f"\n    rust:   {json.dumps(y.get(key), sort_keys=True)[:2000]}")
+        if len(a) != len(b):
+            print(f"  steps: python {len(a)}, rust {len(b)}")
+    return bad
+
+
+def config_compare(path: str, rust_bin: str) -> int:
+    """Each config check run as a fresh process on both sides, from the same environment."""
+    import os
+    import subprocess
+
+    doc = json.load(open(path))
+    bad = 0
+    for over in [{}] + doc["config_checks"]:
+        env = {**os.environ, **over}
+        outs = []
+        for cmd in ([sys.executable, "-I", __file__, "--config-one"], [rust_bin, "--config-one"]):
+            p = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=120)
+            last = p.stdout.strip().splitlines()[-1] if p.stdout.strip() else ""
+            outs.append(json.loads(last) if last else {"no output": p.stderr[-400:]})
+        tag = json.dumps(over, sort_keys=True)
+        if outs[0] == outs[1]:
+            o = outs[0]
+            told = o.get("error") or (f"route summary equal, missing={o.get('missing')}, "
+                                      f"unpriced={o.get('unpriced')}, proposer_unpriced={o.get('proposer_unpriced')}")
+            print(f"same config {tag}: {told[:160]}")
+        else:
+            bad += 1
+            print(f"DIFF config {tag}:\n    python: {json.dumps(outs[0])[:1500]}\n    rust:   {json.dumps(outs[1])[:1500]}")
+    return bad
+
+
 if __name__ == "__main__":
     if sys.argv[1] == "--config":
         run_config(sys.argv[2])
     elif sys.argv[1] == "--config-one":
         config_one()
+    elif sys.argv[1] == "--compare":
+        sys.exit(1 if compare(sys.argv[2], sys.argv[3]) else 0)
+    elif sys.argv[1] == "--config-compare":
+        sys.exit(1 if config_compare(sys.argv[2], sys.argv[3]) else 0)
     else:
         run_profile(sys.argv[1], sys.argv[2], int(sys.argv[3]))

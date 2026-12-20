@@ -215,8 +215,12 @@ fn write_json_str(out: &mut String, s: &str, ascii: bool) {
 
 /// `float(s)`; `Err` is the `ValueError` text.
 pub fn float(s: &str) -> Result<f64, String> {
-    py_compat::parse_float(s)
-        .ok_or_else(|| format!("could not convert string to float: {}", py_compat::repr_str(s)))
+    py_compat::parse_float(s).ok_or_else(|| {
+        format!(
+            "could not convert string to float: {}",
+            py_compat::repr_str(s)
+        )
+    })
 }
 
 /// `int(s)` (base 10); `Err` is the `ValueError` text.
@@ -292,8 +296,32 @@ pub fn json_loads(body: &[u8]) -> Result<Value, String> {
             };
             Err(format!("{msg}: line {lineno} column {colno} (char {pos})"))
         }
-        // a document Python reads and serde_json does not (NaN, a huge number): not modelled
-        _ => Err("Expecting value: line 1 column 1 (char 0)".to_owned()),
+        // a document Python reads and serde_json does not (a number past 64 bits): its nearest JSON
+        py_json::Loaded::Value(v) => Ok(from_py(v)),
+        // NaN/Infinity, another encoding: not modelled
+        py_json::Loaded::Python => Err("Expecting value: line 1 column 1 (char 0)".to_owned()),
+    }
+}
+
+fn from_py(v: py_json::Py) -> Value {
+    use py_json::Py;
+    match v {
+        Py::None => Value::Null,
+        Py::Bool(b) => Value::Bool(b),
+        Py::Int(d) => d
+            .parse::<i64>()
+            .map(Value::from)
+            .or_else(|_| d.parse::<u64>().map(Value::from))
+            .unwrap_or_else(|_| {
+                d.parse::<f64>()
+                    .ok()
+                    .and_then(serde_json::Number::from_f64)
+                    .map_or(Value::Null, Value::Number)
+            }),
+        Py::Float(f) => serde_json::Number::from_f64(f).map_or(Value::Null, Value::Number),
+        Py::Str(s) => Value::String(s),
+        Py::List(a) => Value::Array(a.into_iter().map(from_py).collect()),
+        Py::Dict(items) => Value::Object(items.into_iter().map(|(k, x)| (k, from_py(x))).collect()),
     }
 }
 
@@ -348,7 +376,10 @@ mod tests {
     fn decode_errors_like_python() {
         assert_eq!(
             json_loads(b"{not json"),
-            Err("Expecting property name enclosed in double quotes: line 1 column 2 (char 1)".into())
+            Err(
+                "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+                    .into()
+            )
         );
         assert_eq!(
             json_loads(b""),

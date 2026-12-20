@@ -14,6 +14,13 @@ ADR-004 says providers are called over their HTTP APIs and ADR-008 that recordin
 responses. Port it as glue-level Rust with a fake provider server (as check_stripe.sh fakes Stripe), not as
 recorded units.
 
+Done (2026-12-20): steps 1-5 below are `rust/model-inference`, a standalone crate; rust/tools/check_models.sh runs 64
+fake-provider scenarios (openai, deepinfra, deepseek, anthropic: retries, Retry-After, timeouts, streams, tool calls,
+breakers, capacity, failover) and 34 configuration checks through Python and Rust and finds them the same. Left: the
+decision cache (step 6), the crate's wiring into rust/app, and the agents over it. Not ported, by design: the SDKs'
+platform headers (they name the Python client), Langfuse tracing (acts only with its keys set), the engineer's
+`live_reply` stream watcher.
+
 Plan (2026-12-20):
 - Build it as its own library crate, `rust/model-inference`, so it compiles and tests on its own before
   the front door depends on it. Bottom-up:
