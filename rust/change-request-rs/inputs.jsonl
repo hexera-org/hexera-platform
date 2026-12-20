@@ -1,0 +1,18 @@
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": "abcd1234-0000"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job abcd1234): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": "abcd1234-0000"}, {"change_of": ""}, {"note": "x"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job ffff0000) then CHANGE ASKED ON THE PREVIOUS RESULT (job abcd1234)"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": "abcd1234-0000"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job abcd1234) CHANGE ASKED ON THE PREVIOUS RESULT (job ffff0000)"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": "abcd1234-0000"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job abcd1234)"}, "abcd1234-0000"]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": "ABCD-123"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job ABCD-123)"}, "x"]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": 5}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 5)"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": "str", "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job abc)"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": "abc"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job abcdefghi)"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": "abc"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job )"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": "abc"}], "review_brief_txt": ["not", "str"]}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": 5, "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job abc)"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": null}, ""]}
+{"fn": "changed_from", "args": [{}, ""]}
+{"fn": "changed_from", "args": [null, ""]}
+{"fn": "changed_from", "args": ["notadict", ""]}
+{"fn": "changed_from", "args": [[1, 2], ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": "abc"}], "review_brief_txt": "change asked on the previous result (job abc)"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": "\u00e9"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job \u00e9)"}, ""]}

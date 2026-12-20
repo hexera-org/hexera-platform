@@ -1,0 +1,58 @@
+{
+  "unit": "src/meshpipeline/pipeline/repair_goal.py",
+  "files": 1,
+  "fingerprint": "a56c83e8fceefbd1",
+  "file_sha256": {
+    "src/meshpipeline/pipeline/repair_goal.py": "a93342a31ff30989a7cee9aadff866996aa8ef27cc614fc0730d0fcf777c7856"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 47,
+  "cases_hash": "fd3b35a245e91ba2",
+  "coverage": {
+    "lines": 96,
+    "reached": 84,
+    "files": [
+      {
+        "file": "src/meshpipeline/pipeline/repair_goal.py",
+        "lines": 96,
+        "reached": 84,
+        "missed": "91-94, 104, 127, 188-189, 210-211, 216-217"
+      }
+    ]
+  },
+  "generated": 47,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/repair-goal-rs",
+      "--messages",
+      "--inputs",
+      "rust/repair-goal-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

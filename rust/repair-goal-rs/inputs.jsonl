@@ -1,0 +1,31 @@
+{"fn": "choice_of", "args": [{"repair_goal": "meshing"}]}
+{"fn": "choice_of", "args": [{"repair_goal": "standalone"}]}
+{"fn": "choice_of", "args": [{"repair_goal": "off"}]}
+{"fn": "choice_of", "args": [{"repair_goal": "Off"}]}
+{"fn": "choice_of", "args": [{"repair_goal": ""}]}
+{"fn": "choice_of", "args": [{"repair_goal": null}]}
+{"fn": "choice_of", "args": [{"repair_goal": 5}]}
+{"fn": "choice_of", "args": [{"repair_goal": true}]}
+{"fn": "choice_of", "args": [{"repair_goal": ["off"]}]}
+{"fn": "choice_of", "args": [{"repair_goal": {"goal": "off"}}]}
+{"fn": "choice_of", "args": [{"repair_goal": {"goal": "standalone", "auto_accept_deviation_mm": 0.25}}]}
+{"fn": "choice_of", "args": [{"repair_goal": {"goal": "standalone", "auto_accept_deviation_mm": 1}}]}
+{"fn": "choice_of", "args": [{"repair_goal": {"goal": "standalone", "auto_accept_deviation_mm": 1.0000001}}]}
+{"fn": "choice_of", "args": [{"repair_goal": {"goal": "standalone", "auto_accept_deviation_mm": -0.0}}]}
+{"fn": "choice_of", "args": [{"repair_goal": {"goal": "standalone", "auto_accept_deviation_mm": -1}}]}
+{"fn": "choice_of", "args": [{"repair_goal": {"goal": "standalone", "auto_accept_deviation_mm": true}}]}
+{"fn": "choice_of", "args": [{"repair_goal": {"goal": "standalone", "auto_accept_deviation_mm": "0.5"}}]}
+{"fn": "choice_of", "args": [{"repair_goal": {"goal": "meshing", "auto_accept_repairs": true}}]}
+{"fn": "choice_of", "args": [{"repair_goal": {"goal": "meshing", "auto_accept_repairs": "true"}}]}
+{"fn": "choice_of", "args": [{"repair_goal": {"goal": "meshing", "auto_accept_repairs": null}}]}
+{"fn": "choice_of", "args": [{"repair_goal": {"goal": "off", "auto_accept_repairs": 1}}]}
+{"fn": "choice_of", "args": [{"repair_goal": {"goal": "off", "auto_accept_deviation_mm": 5}}]}
+{"fn": "choice_of", "args": [{"repair_goal": {"goal": null}}]}
+{"fn": "choice_of", "args": [{"repair_goal": {"goal": "standalone", "extra": 1}}]}
+{"fn": "choice_of", "args": [{"repair_goal": {}}]}
+{"fn": "choice_of", "args": [{}]}
+{"fn": "choice_of", "args": [null]}
+{"fn": "choice_of", "args": ["repair_goal"]}
+{"fn": "choice_of", "args": [[]]}
+{"fn": "choice_of", "args": [{"other": 1}]}
+{"fn": "choice_of", "args": [3]}

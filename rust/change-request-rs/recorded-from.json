@@ -1,0 +1,58 @@
+{
+  "unit": "src/meshpipeline/application/change_request.py",
+  "files": 1,
+  "fingerprint": "ce14a52914a47b1b",
+  "file_sha256": {
+    "src/meshpipeline/application/change_request.py": "4a6d00cdea67a9618b8b87d59294f1e94f824afc87213b14c6552b42ad5b5028"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 229,
+  "cases_hash": "81e8bf23219df70b",
+  "coverage": {
+    "lines": 531,
+    "reached": 118,
+    "files": [
+      {
+        "file": "src/meshpipeline/application/change_request.py",
+        "lines": 531,
+        "reached": 118,
+        "missed": "75, 84, 86-87, 102-109, 114, 129, 133-137, 143-149, 154, 156, 158-175, 186, 188-194, 196-206, 209-221, 232-258, 269, 271-283, 288-295, 301-311, 319, 321-322, 348-351, 363-364, 366-374, 382, 384-387, 393, 395-402, 410-411, 413-415, 417-429, 438, 440-444, 451, 453-456, 458, 465, 467-474, 481, 483-492, 501, 503-510, 516, 522, 527-531, 584-586, 592-593, 596-602, 605-607, 609-610, 612, 614, 619-620, 622-626, 628-631, 633-639, 642-643, 645-646, 649-650, 654-656, 658-660, 662-665, 667-673, 675-676, 678-685, 689-690, 702-717, 722-723, 725-729, 731-737, 739-745, 747-749, 751-758, 760-765, 770-773, 780-794, 798-800, 805-806, 808-815, 820-824, 826, 828-829, 831-836, 842-846"
+      }
+    ]
+  },
+  "generated": 229,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/change-request-rs",
+      "--messages",
+      "--inputs",
+      "rust/change-request-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

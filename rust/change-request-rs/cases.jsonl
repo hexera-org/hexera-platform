@@ -1,0 +1,229 @@
+{"fn": "changed_from", "args": [{"$undefined": true}, "  padded  "], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "İstanbul{name} has {count} items"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{}, ""], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"a": "b"}, "a"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "ΣΊΣΥΦΟΣ"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "key_name-1"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [true, {"$undefined": true}], "ok": null, "post": true}
+{"fn": "changed_from", "args": ["x", "x"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [true, "emoji 👍🏽 mix"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}], "ok": null, "post": true}
+{"fn": "changed_from", "args": [null, "a"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{}, "ΣΊΣΥΦΟΣ"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, {"$undefined": true}], "ok": null, "post": true}
+{"fn": "changed_from", "args": ["x", "İstanbul"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [["a", 1], {"$undefined": true}], "ok": null, "post": true}
+{"fn": "changed_from", "args": [null, ""], "ok": null, "post": true}
+{"fn": "changed_from", "args": [null, "straße"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"a": "b"}, "hello"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [[], {"$undefined": true}], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "😀"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "hello"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "日本語のテキスト"], "ok": null, "post": true}
+{"fn": "changed_from", "args": ["x", "a😀b😀c"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [[], "ab"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [0, ""], "ok": null, "post": true}
+{"fn": "changed_from", "args": [[], "abc"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, ""], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"a": {"b": "c"}}], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "tab\tseparated"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [null, {"$undefined": true}], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{}, "ünïcödé"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "a"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [0, {"$undefined": true}], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "trailing."], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "emoji 👍🏽 mix"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [[], "日本語のテキスト"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [true, "😀"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [[], "straßea.b.c"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [null, "a:b:c"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [[], "ns:key.path"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"a": "b"}, {"$undefined": true}], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "line1\nline2"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"a": "b"}, "ΣΊΣΥΦΟΣ"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [true, "./x/**/*.json"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "Hello World"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{}, "a😀b😀c"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [0, "Hello World"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "{name} has {count} items"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [0, "a.b.c"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"a": "b"}, "﻿bom"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [[], "{name} has {count} items"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "abünïcödé"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"a": {"b": "c"}}, "trailing."], "ok": null, "post": true}
+{"fn": "changed_from", "args": [["a", 1], "key_name-1"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "hello world"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "é"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "straße"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [null, "trailing.abc"], "ok": null, "post": true}
+{"fn": "changed_from", "args": ["x", "a:b:c"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "İstanbul"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [["a", 1], "straße"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "a:b:c"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"a": "b"}, "emoji 👍🏽 mix"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [null, "line1\nline2"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "étab\tseparated"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{}], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"a": "b"}, "line1\nline2"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [["a", 1], "﻿boma😀b😀c"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"a": "b"}, "Hello World"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{}, {"$undefined": true}], "ok": null, "post": true}
+{"fn": "changed_from", "args": [["a", 1], "emoji 👍🏽 mix"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [null, "key_name-1"], "ok": null, "post": true}
+{"fn": "changed_from", "args": ["x", "./x/**/*.json"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "﻿bom"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "a😀b😀c"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"a": {"b": "c"}}, "ab"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"a": {"b": "c"}}, "ns:key.path"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{}, "trailing."], "ok": null, "post": true}
+{"fn": "changed_from", "args": [["a", 1], "hello"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [["a", 1], "a.b.c"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"a": {"b": "c"}}, "Hello World"], "ok": null, "post": true}
+{"fn": "changed_from", "args": ["x", "hello"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [null, "ΣΊΣΥΦΟΣ"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, ".leading"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [null], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{}, "hello"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"a": "b"}, "./x/**/*.json"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [[], "hello"], "ok": null, "post": true}
+{"fn": "changed_from", "args": ["x", "src/a/b.ts"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "é{name} has {count} items"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [0, "a😀b😀c"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [[], "abca:b:c"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"a": {"b": "c"}}, {"$undefined": true}], "ok": null, "post": true}
+{"fn": "changed_from", "args": [0, "İstanbul"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [[], ""], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"a": "b"}, "trailing."], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"a": {"b": "c"}}, ""], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"a": "b"}, "ab"], "ok": null, "post": true}
+{"fn": "changed_from", "args": ["C", "a:b:c"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "ünïcödéa.b.c"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{}, "😀"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "a..b"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"a": "b"}, ""], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"a": "b"}, "hello world"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [[], "key_name-1"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [true, "key_name-1HELLO"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"a": {"b": "c"}}, "  padded  "], "ok": null, "post": true}
+{"fn": "changed_from", "args": [["a", 1], "HELLO"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [null, "a..ba..b"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [0, "line1\nline2"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, ":"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"a": {"b": "c"}}, "hello world"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [[], "a😀b😀c"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [["a", 1], "ns:key.path"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [["a", 1], "é"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{}, "﻿bom"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "./x/**/*.json"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "ns:key.path"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{}, "a:b:c"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [["a", 1], "Hello Worldkey_name-1"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "ab"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "ünïcödé"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{}, "./x/**/*.jsoné"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "HELLO"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [0, "a:b:c"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [null, "a:"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [["a", 1], "  padded  "], "ok": null, "post": true}
+{"fn": "changed_from", "args": [[]], "ok": null, "post": true}
+{"fn": "changed_from", "args": [true, "a:b:c"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "key_name-1ünïcödé"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"a": "b"}, "src/a/b.ts"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"a": {"b": "c"}}, ".leading"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [true, "  padded  "], "ok": null, "post": true}
+{"fn": "changed_from", "args": [[], "straße"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [0], "ok": null, "post": true}
+{"fn": "changed_from", "args": [true], "ok": null, "post": true}
+{"fn": "changed_from", "args": [0, "İstanbulsrc/a/b.ts"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "src/a/b.ts"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [[], "😀"], "ok": null, "post": true}
+{"fn": "changed_from", "args": ["x"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "abc"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [["a", 1], "ünïcödé"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [0, "ΣΊΣΥΦΟΣline1\nline2"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [null, "😀"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"a": {"b": "c"}}, ".leadingtrailing."], "ok": null, "post": true}
+{"fn": "changed_from", "args": [["a", 1], "trailing."], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"a": {"b": "c"}}, "a"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [true, "hello"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "trailing.hello"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [null, "src/a/b.ts"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{}, "line1\nline2"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [0, "HELLO"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "{name} has {count} items﻿bom"], "ok": null, "post": true}
+{"fn": "changed_from", "args": ["x", "Hello World"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [[], "./x/**/*.jsona..b"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [null, "hello"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [true, "İstanbul"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [true, "ΣΊΣΥΦΟΣ"], "ok": null, "post": true}
+{"fn": "changed_from", "args": ["x", {"$undefined": true}], "ok": null, "post": true}
+{"fn": "changed_from", "args": [true, "é"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [0, "straße"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"a": "b"}, "é"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [true, "a..b"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"a": {"b": "c"}}, "src/a/b.ts"], "ok": null, "post": true}
+{"fn": "changed_from", "args": ["x", "日本語のテキスト"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"a": "b"}, "key_name-1trailing."], "ok": null, "post": true}
+{"fn": "changed_from", "args": [true, "trailing."], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{}, ".leading"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [0, "{name} has {count} items"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"a": {"b": "c"}}, ":"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "HELLO日本語のテキスト"], "ok": null, "post": true}
+{"fn": "changed_from", "args": ["x", "trailing."], "ok": null, "post": true}
+{"fn": "changed_from", "args": [["a", 1], "abc"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [[], "hello world"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"a": {"b": "c"}}, "{name} has {count} items"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"a": {"b": "c"}}, "./x/**/*.json"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [null, "İstanbul"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"a": "b"}, "HELLO"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "ünïcödéab"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"a": {"b": "c"}}, "a:b:c"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{}, "{name} has {count} items"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [0, "emoji 👍🏽 mix"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"a": "b"}, "tab\tseparated"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"a": {"b": "c"}}, "tab\tseparateda.b.c"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [[], "src/a/b.ts"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"a": "b"}, "{name} has {count} items"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "éabc"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "a😀b😀c日本語のテキスト"], "ok": null, "post": true}
+{"fn": "changed_from", "args": ["b", "ab"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [0, "line1\nline2:"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "hello😀"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [["a", 1], "tab\tseparated"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{}, "emoji 👍🏽 mix"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [0, "hello"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"a": "b"}], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{}, "HELLO"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [["a", 1], "😀"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"a": {"b": "c"}}, "key_name-1"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{}, "hello.leading"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [["a", 1]], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "héllo wörld"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "👍🏽 thumbs"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "日本語"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "ılık ırmak"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "👨‍👩‍👧 family"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "a b"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "a😀b"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "a²b x½ y①"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "aⅠb Ⅻ"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "a𐐀b 𝐀bc"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"$undefined": true}, "कि ٣٤"], "ok": null, "post": true}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": "abcd1234-0000"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job abcd1234): finer here"}, ""], "ok": "abcd1234-0000", "post": true,"from":{"source":"inputs","line":1,"file":"rust/change-request-rs/inputs.jsonl"}}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": "abcd1234-0000"}, {"change_of": ""}, {"note": "x"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job ffff0000) then CHANGE ASKED ON THE PREVIOUS RESULT (job abcd1234)"}, ""], "ok": "abcd1234-0000", "post": true,"from":{"source":"inputs","line":2,"file":"rust/change-request-rs/inputs.jsonl"}}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": "abcd1234-0000"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job abcd1234) CHANGE ASKED ON THE PREVIOUS RESULT (job ffff0000)"}, ""], "ok": null, "post": true,"from":{"source":"inputs","line":3,"file":"rust/change-request-rs/inputs.jsonl"}}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": "abcd1234-0000"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job abcd1234)"}, "abcd1234-0000"], "ok": null, "post": true,"from":{"source":"inputs","line":4,"file":"rust/change-request-rs/inputs.jsonl"}}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": "ABCD-123"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job ABCD-123)"}, "x"], "ok": "ABCD-123", "post": true,"from":{"source":"inputs","line":5,"file":"rust/change-request-rs/inputs.jsonl"}}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": 5}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 5)"}, ""], "ok": "5", "post": true,"from":{"source":"inputs","line":6,"file":"rust/change-request-rs/inputs.jsonl"}}
+{"fn": "changed_from", "args": [{"user_notes": "str", "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job abc)"}, ""], "ok": null, "post": true,"from":{"source":"inputs","line":7,"file":"rust/change-request-rs/inputs.jsonl"}}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": "abc"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job abcdefghi)"}, ""], "ok": null, "post": true,"from":{"source":"inputs","line":8,"file":"rust/change-request-rs/inputs.jsonl"}}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": "abc"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job )"}, ""], "ok": null, "post": true,"from":{"source":"inputs","line":9,"file":"rust/change-request-rs/inputs.jsonl"}}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": "abc"}], "review_brief_txt": ["not", "str"]}, ""], "ok": null, "post": true,"from":{"source":"inputs","line":10,"file":"rust/change-request-rs/inputs.jsonl"}}
+{"fn": "changed_from", "args": [{"user_notes": 5, "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job abc)"}, ""], "error": "TypeError: 'int' object is not iterable", "post": true,"from":{"source":"inputs","line":11,"file":"rust/change-request-rs/inputs.jsonl"}}
+{"fn": "changed_from", "args": [{"user_notes": null}, ""], "ok": null, "post": true,"from":{"source":"inputs","line":12,"file":"rust/change-request-rs/inputs.jsonl"}}
+{"fn": "changed_from", "args": [{}, ""], "ok": null, "post": true,"from":{"source":"inputs","line":13,"file":"rust/change-request-rs/inputs.jsonl"}}
+{"fn": "changed_from", "args": [null, ""], "ok": null, "post": true,"from":{"source":"inputs","line":14,"file":"rust/change-request-rs/inputs.jsonl"}}
+{"fn": "changed_from", "args": ["notadict", ""], "ok": null, "post": true,"from":{"source":"inputs","line":15,"file":"rust/change-request-rs/inputs.jsonl"}}
+{"fn": "changed_from", "args": [[1, 2], ""], "ok": null, "post": true,"from":{"source":"inputs","line":16,"file":"rust/change-request-rs/inputs.jsonl"}}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": "abc"}], "review_brief_txt": "change asked on the previous result (job abc)"}, ""], "ok": null, "post": true,"from":{"source":"inputs","line":17,"file":"rust/change-request-rs/inputs.jsonl"}}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": "é"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job é)"}, ""], "ok": null, "post": true,"from":{"source":"inputs","line":18,"file":"rust/change-request-rs/inputs.jsonl"}}

@@ -1,0 +1,458 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/final_result.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "final-result-rs",
+  "exports": [
+    {
+      "name": "render_message_dict",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 1010,
+      "params": [
+        {
+          "name": "fr",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "asks_of",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 1807,
+      "params": [
+        {
+          "name": "fr",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "review_outcome_of",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 2654,
+      "params": [
+        {
+          "name": "fr",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "review_concerns_of",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 2692,
+      "params": [
+        {
+          "name": "fr",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "review_notes_of",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 2715,
+      "params": [
+        {
+          "name": "fr",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "TerminalStatus",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 27,
+      "reason": "class: inherits from str, enum.Enum, public class attribute `cancelled`, public class attribute `failed`, public class attribute `succeeded`"
+    },
+    {
+      "name": "FailureCategory",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 40,
+      "reason": "class: inherits from str, enum.Enum, public class attribute `attempts_exhausted`, public class attribute `authoring_failed`, public class attribute `delivery_failed`, public class attribute `gate_failed`, public class attribute `incompatible_requirements`, public class attribute `input_rejected`, public class attribute `internal_pipeline_failure`, public class attribute `native_execution_failed`, public class attribute `never_started`, public class attribute `required_output_missing`, public class attribute `review_rejected`, public class attribute `timed_out`, public class attribute `worker_lost`"
+    },
+    {
+      "name": "FinalResult",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 118,
+      "reason": "class: `@staticmethod` method `from_dict`, decorated with `@dataclass`, public class attribute `approved_snapshot_id`, public class attribute `attempts_max`, public class attribute `attempts`, public class attribute `cad_fidelity`, public class attribute `check_said`, public class attribute `delivered_types`, public class attribute `dimensionality`, public class attribute `effective_mesh_fidelity`, public class attribute `engine_ladder`, public class attribute `engine`, public class attribute `executor_success`, public class attribute `failed_gate`, public class attribute `failure_category`, public class attribute `failure_cause`, public class attribute `failure_detail`, public class attribute `failure_next_step`, public class attribute `fidelity_policy_version`, public class attribute `finalized_at`, public class attribute `job_id`, public class attribute `lead_by`, public class attribute `lead`, public class attribute `mark_results`, public class attribute `mesh_fidelity_source`, public class attribute `mesh_size`, public class attribute `missing_outputs`, public class attribute `notes_remarks`, public class attribute `optional_warnings`, public class attribute `outcome_code`, public class attribute `owner_id`, public class attribute `patch_contract_ok`, public class attribute `purpose`, public class attribute `repair_lineage`, public class attribute `repair`, public class attribute `requested_mesh_fidelity`, public class attribute `required_ready`, public class attribute `requirement_caveats`, public class attribute `retry_skipped`, public class attribute `review_execution`, public class attribute `review_left`, public class attribute `review_parked`, public class attribute `review_truncated`, public class attribute `reviewer_verdict`, public class attribute `schema_version`, public class attribute `status`, special method `__post_init__`"
+    },
+    {
+      "name": "RunOutcome",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 1409,
+      "reason": "class: `@classmethod` method `from_graph_state`, decorated with `@dataclass`, public class attribute `api_failure`, public class attribute `axis_findings`, public class attribute `body_size_m`, public class attribute `cfd_wrap`, public class attribute `engine`, public class attribute `executor_success`, public class attribute `failed_gate`, public class attribute `flow_topology`, public class attribute `grounded`, public class attribute `is_dispute`, public class attribute `layers_planned`, public class attribute `loose_surface`, public class attribute `manifest`, public class attribute `purpose`, public class attribute `quality`, public class attribute `requirement_caveats`, public class attribute `requirements_strict`, public class attribute `retry_count`, public class attribute `review_reruns`, public class attribute `reviewer_rebuild_required`, public class attribute `reviewer_verdict`, public class attribute `standalone_delivery`, public class attribute `unit`, public class attribute `words`"
+    },
+    {
+      "name": "StatusDecision",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 2537,
+      "reason": "class: `@property` method `succeeded`, decorated with `@dataclass`, public class attribute `failed_reason`, public class attribute `limits_failed`, public class attribute `status`"
+    },
+    {
+      "name": "merge_durable_facts",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 306,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "build_final_result",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 342,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "build_cancelled_result",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 503,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "with_engine_ladder",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 656,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "with_cad_fidelity",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 661,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "with_mesh_size",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 666,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "mesh_size_record",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 671,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "first_pick_line",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 815,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "with_repair_lineage",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 844,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "with_repair",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 855,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "with_review_parked",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 861,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "with_review_left",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 867,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "with_notes_remarks",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 873,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "marks_not_made_words",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 879,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "with_mark_results",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 889,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "with_lead",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 895,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "with_check_said",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 903,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "checked_before_line",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 913,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "with_review_truncated",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 922,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "render_message",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 946,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "signoff_lines",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 1015,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "render_standalone",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 1034,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "render_change_review",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 1074,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "worker_lost_result",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 1371,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "refused_result",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 1379,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "never_started_result",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 1388,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "layer_coverage_caveat",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 1527,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "review_inconclusive_caveat",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 1625,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "measured_verdict",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 1737,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "limits_failure_checks",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 1767,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "measured_verdict_caveat",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 1779,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "settled_by_measurement",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 1859,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "reviewer_notes_caveat",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 1891,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "recorded_review_verdict",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 1913,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "recorded_review_rule",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 1942,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "record_verdict",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 1961,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "cad_fidelity_caveat",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 1994,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "cad_fidelity_record",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 2035,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "narrow_passage_caveat",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 2073,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "part_needs_more_caveat",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 2117,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "fluid_gap_named_caveat",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 2137,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "loose_surface_caveat",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 2156,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "wrapped_surface_caveat",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 2165,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "delivered_size_m",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 2186,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "physical_scale_caveat",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 2217,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "count_noun_of",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 2328,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "count_words",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 2363,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "measured_concerns_closing",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 2388,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "gate_concern_closing",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 2401,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "review_concerns_closing",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 2409,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "review_inconclusive_closing",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 2414,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "past_of_said",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 2477,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "derive_terminal_status",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 2550,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "apply_delivery",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 2765,
+      "reason": "no ported route calls it yet"
+    }
+  ],
+  "end_state": "scaffold"
+}

@@ -1,0 +1,75 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/pipeline/repair_goal.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "repair-goal-rs",
+  "exports": [
+    {
+      "name": "choice_of",
+      "file": "src/meshpipeline/pipeline/repair_goal.py",
+      "line": 202,
+      "params": [
+        {
+          "name": "state",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "GoalRequestError",
+      "file": "src/meshpipeline/pipeline/repair_goal.py",
+      "line": 63,
+      "reason": "class: inherits from ValueError"
+    },
+    {
+      "name": "GoalRequest",
+      "file": "src/meshpipeline/pipeline/repair_goal.py",
+      "line": 68,
+      "reason": "class: `@property` method `choice`, decorated with `@dataclass`, public class attribute `auto_accept_mm`, public class attribute `bypass_review`, public class attribute `goal`, public class attribute `repair_off`"
+    },
+    {
+      "name": "posture",
+      "file": "src/meshpipeline/pipeline/repair_goal.py",
+      "line": 97,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "parse",
+      "file": "src/meshpipeline/pipeline/repair_goal.py",
+      "line": 146,
+      "reason": "returns an instance of `GoalRequest`, which would cross as plain data, not as the class"
+    },
+    {
+      "name": "from_state",
+      "file": "src/meshpipeline/pipeline/repair_goal.py",
+      "line": 174,
+      "reason": "returns an instance of `GoalRequest`, which would cross as plain data, not as the class"
+    },
+    {
+      "name": "repair_off",
+      "file": "src/meshpipeline/pipeline/repair_goal.py",
+      "line": 208,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "bypass_review",
+      "file": "src/meshpipeline/pipeline/repair_goal.py",
+      "line": 214,
+      "reason": "no ported route calls it yet"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold"
+}

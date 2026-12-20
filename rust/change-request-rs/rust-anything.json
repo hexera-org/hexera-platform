@@ -1,0 +1,184 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/change_request.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "change-request-rs",
+  "exports": [
+    {
+      "name": "changed_from",
+      "file": "src/meshpipeline/application/change_request.py",
+      "line": 329,
+      "params": [
+        {
+          "name": "payload",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "own_id",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
+      "returns": "string | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "MarkFaces",
+      "file": "src/meshpipeline/application/change_request.py",
+      "line": 119,
+      "reason": "class: `@property` method `tied`, decorated with `@dataclass`, public class attribute `faces`, public class attribute `ordinal`, public class attribute `radius_m`"
+    },
+    {
+      "name": "ChangeFacts",
+      "file": "src/meshpipeline/application/change_request.py",
+      "line": 555,
+      "reason": "class: decorated with `@dataclass`, public class attribute `cannot`, public class attribute `each_mark`, public class attribute `faces`, public class attribute `flow_cannot_size_a_face`, public class attribute `kind`, public class attribute `last_run_minutes`, public class attribute `local_only`, public class attribute `marks_lost`, public class attribute `marks`, public class attribute `one_place`, public class attribute `read_by_run`, public class attribute `size_change`, public class attribute `spots`, public class attribute `untied`, public class attribute `whole_face_only`, public class attribute `words`"
+    },
+    {
+      "name": "is_change",
+      "file": "src/meshpipeline/application/change_request.py",
+      "line": 78,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "size_step",
+      "file": "src/meshpipeline/application/change_request.py",
+      "line": 98,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "one_place_words",
+      "file": "src/meshpipeline/application/change_request.py",
+      "line": 112,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "radius_of",
+      "file": "src/meshpipeline/application/change_request.py",
+      "line": 140,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "resolve_marks",
+      "file": "src/meshpipeline/application/change_request.py",
+      "line": 178,
+      "reason": "returns an instance of `MarkFaces`, which would cross as plain data, not as the class"
+    },
+    {
+      "name": "flags_of_picked",
+      "file": "src/meshpipeline/application/change_request.py",
+      "line": 228,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "picked_faces",
+      "file": "src/meshpipeline/application/change_request.py",
+      "line": 265,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "faces_of",
+      "file": "src/meshpipeline/application/change_request.py",
+      "line": 286,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "separate_spots",
+      "file": "src/meshpipeline/application/change_request.py",
+      "line": 298,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "change_note",
+      "file": "src/meshpipeline/application/change_request.py",
+      "line": 315,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "brief_line",
+      "file": "src/meshpipeline/application/change_request.py",
+      "line": 345,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "change_payload",
+      "file": "src/meshpipeline/application/change_request.py",
+      "line": 355,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "delivered_engine",
+      "file": "src/meshpipeline/application/change_request.py",
+      "line": 390,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "mark_notes",
+      "file": "src/meshpipeline/application/change_request.py",
+      "line": 405,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "review_payload",
+      "file": "src/meshpipeline/application/change_request.py",
+      "line": 432,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "cannot_here",
+      "file": "src/meshpipeline/application/change_request.py",
+      "line": 461,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "nothing_else_asked",
+      "file": "src/meshpipeline/application/change_request.py",
+      "line": 477,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "marks_of",
+      "file": "src/meshpipeline/application/change_request.py",
+      "line": 513,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "upload_gone",
+      "file": "src/meshpipeline/application/change_request.py",
+      "line": 519,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "minutes_of",
+      "file": "src/meshpipeline/application/change_request.py",
+      "line": 525,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "plain_reply",
+      "file": "src/meshpipeline/application/change_request.py",
+      "line": 720,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "said_in_chat",
+      "file": "src/meshpipeline/application/change_request.py",
+      "line": 839,
+      "reason": "no ported route calls it yet"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold"
+}

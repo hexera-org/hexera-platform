@@ -1,0 +1,47 @@
+{"fn": "choice_of", "args": [{}], "ok": "meshing", "post": true}
+{"fn": "choice_of", "args": [null], "ok": "meshing", "post": true}
+{"fn": "choice_of", "args": [[]], "ok": "meshing", "post": true}
+{"fn": "choice_of", "args": [{"a": "b"}], "ok": "meshing", "post": true}
+{"fn": "choice_of", "args": [0], "ok": "meshing", "post": true}
+{"fn": "choice_of", "args": [["a", 1]], "ok": "meshing", "post": true}
+{"fn": "choice_of", "args": [true], "ok": "meshing", "post": true}
+{"fn": "choice_of", "args": [{"a": {"b": "c"}}], "ok": "meshing", "post": true}
+{"fn": "choice_of", "args": ["x"], "ok": "meshing", "post": true}
+{"fn": "choice_of", "args": [{"zebra": 1, "apple": 2, "10": 3, "2": 4, "é": 5, "Apple": 6}], "ok": "meshing", "post": true}
+{"fn": "choice_of", "args": [{"n": 9007199254740993, "f": 1e+21, "t": 0.1, "neg": -7}], "ok": "meshing", "post": true}
+{"fn": "choice_of", "args": [{"extra": {"keep": "v1"}}], "ok": "meshing", "post": true}
+{"fn": "choice_of", "args": [{"extra": {"keep": "v1"}, "value": null}], "ok": "meshing", "post": true}
+{"fn": "choice_of", "args": [{"extra": {"keep": "v1"}, "value": false}], "ok": "meshing", "post": true}
+{"fn": "choice_of", "args": [{"extra": {"keep": "v1"}, "value": 0}], "ok": "meshing", "post": true}
+{"fn": "choice_of", "args": [[3, 1, 2]], "ok": "meshing", "post": true}
+{"fn": "choice_of", "args": [{"repair_goal": "meshing"}], "ok": "meshing", "post": true,"from":{"source":"inputs","line":1,"file":"rust/repair-goal-rs/inputs.jsonl"}}
+{"fn": "choice_of", "args": [{"repair_goal": "standalone"}], "ok": "standalone", "post": true,"from":{"source":"inputs","line":2,"file":"rust/repair-goal-rs/inputs.jsonl"}}
+{"fn": "choice_of", "args": [{"repair_goal": "off"}], "ok": "off", "post": true,"from":{"source":"inputs","line":3,"file":"rust/repair-goal-rs/inputs.jsonl"}}
+{"fn": "choice_of", "args": [{"repair_goal": "Off"}], "ok": "meshing", "post": true,"from":{"source":"inputs","line":4,"file":"rust/repair-goal-rs/inputs.jsonl"}}
+{"fn": "choice_of", "args": [{"repair_goal": ""}], "ok": "meshing", "post": true,"from":{"source":"inputs","line":5,"file":"rust/repair-goal-rs/inputs.jsonl"}}
+{"fn": "choice_of", "args": [{"repair_goal": null}], "ok": "meshing", "post": true,"from":{"source":"inputs","line":6,"file":"rust/repair-goal-rs/inputs.jsonl"}}
+{"fn": "choice_of", "args": [{"repair_goal": 5}], "ok": "meshing", "post": true,"from":{"source":"inputs","line":7,"file":"rust/repair-goal-rs/inputs.jsonl"}}
+{"fn": "choice_of", "args": [{"repair_goal": true}], "ok": "meshing", "post": true,"from":{"source":"inputs","line":8,"file":"rust/repair-goal-rs/inputs.jsonl"}}
+{"fn": "choice_of", "args": [{"repair_goal": ["off"]}], "ok": "meshing", "post": true,"from":{"source":"inputs","line":9,"file":"rust/repair-goal-rs/inputs.jsonl"}}
+{"fn": "choice_of", "args": [{"repair_goal": {"goal": "off"}}], "ok": "off", "post": true,"from":{"source":"inputs","line":10,"file":"rust/repair-goal-rs/inputs.jsonl"}}
+{"fn": "choice_of", "args": [{"repair_goal": {"goal": "standalone", "auto_accept_deviation_mm": 0.25}}], "ok": "standalone", "post": true,"from":{"source":"inputs","line":11,"file":"rust/repair-goal-rs/inputs.jsonl"}}
+{"fn": "choice_of", "args": [{"repair_goal": {"goal": "standalone", "auto_accept_deviation_mm": 1}}], "ok": "standalone", "post": true,"from":{"source":"inputs","line":12,"file":"rust/repair-goal-rs/inputs.jsonl"}}
+{"fn": "choice_of", "args": [{"repair_goal": {"goal": "standalone", "auto_accept_deviation_mm": 1.0000001}}], "ok": "meshing", "post": true,"from":{"source":"inputs","line":13,"file":"rust/repair-goal-rs/inputs.jsonl"}}
+{"fn": "choice_of", "args": [{"repair_goal": {"goal": "standalone", "auto_accept_deviation_mm": -0.0}}], "ok": "standalone", "post": true,"from":{"source":"inputs","line":14,"file":"rust/repair-goal-rs/inputs.jsonl"}}
+{"fn": "choice_of", "args": [{"repair_goal": {"goal": "standalone", "auto_accept_deviation_mm": -1}}], "ok": "meshing", "post": true,"from":{"source":"inputs","line":15,"file":"rust/repair-goal-rs/inputs.jsonl"}}
+{"fn": "choice_of", "args": [{"repair_goal": {"goal": "standalone", "auto_accept_deviation_mm": true}}], "ok": "meshing", "post": true,"from":{"source":"inputs","line":16,"file":"rust/repair-goal-rs/inputs.jsonl"}}
+{"fn": "choice_of", "args": [{"repair_goal": {"goal": "standalone", "auto_accept_deviation_mm": "0.5"}}], "ok": "meshing", "post": true,"from":{"source":"inputs","line":17,"file":"rust/repair-goal-rs/inputs.jsonl"}}
+{"fn": "choice_of", "args": [{"repair_goal": {"goal": "meshing", "auto_accept_repairs": true}}], "ok": "meshing", "post": true,"from":{"source":"inputs","line":18,"file":"rust/repair-goal-rs/inputs.jsonl"}}
+{"fn": "choice_of", "args": [{"repair_goal": {"goal": "meshing", "auto_accept_repairs": "true"}}], "ok": "meshing", "post": true,"from":{"source":"inputs","line":19,"file":"rust/repair-goal-rs/inputs.jsonl"}}
+{"fn": "choice_of", "args": [{"repair_goal": {"goal": "meshing", "auto_accept_repairs": null}}], "ok": "meshing", "post": true,"from":{"source":"inputs","line":20,"file":"rust/repair-goal-rs/inputs.jsonl"}}
+{"fn": "choice_of", "args": [{"repair_goal": {"goal": "off", "auto_accept_repairs": 1}}], "ok": "meshing", "post": true,"from":{"source":"inputs","line":21,"file":"rust/repair-goal-rs/inputs.jsonl"}}
+{"fn": "choice_of", "args": [{"repair_goal": {"goal": "off", "auto_accept_deviation_mm": 5}}], "ok": "meshing", "post": true,"from":{"source":"inputs","line":22,"file":"rust/repair-goal-rs/inputs.jsonl"}}
+{"fn": "choice_of", "args": [{"repair_goal": {"goal": null}}], "ok": "meshing", "post": true,"from":{"source":"inputs","line":23,"file":"rust/repair-goal-rs/inputs.jsonl"}}
+{"fn": "choice_of", "args": [{"repair_goal": {"goal": "standalone", "extra": 1}}], "ok": "standalone", "post": true,"from":{"source":"inputs","line":24,"file":"rust/repair-goal-rs/inputs.jsonl"}}
+{"fn": "choice_of", "args": [{"repair_goal": {}}], "ok": "meshing", "post": true,"from":{"source":"inputs","line":25,"file":"rust/repair-goal-rs/inputs.jsonl"}}
+{"fn": "choice_of", "args": [{}], "ok": "meshing", "post": true,"from":{"source":"inputs","line":26,"file":"rust/repair-goal-rs/inputs.jsonl"}}
+{"fn": "choice_of", "args": [null], "ok": "meshing", "post": true,"from":{"source":"inputs","line":27,"file":"rust/repair-goal-rs/inputs.jsonl"}}
+{"fn": "choice_of", "args": ["repair_goal"], "ok": "meshing", "post": true,"from":{"source":"inputs","line":28,"file":"rust/repair-goal-rs/inputs.jsonl"}}
+{"fn": "choice_of", "args": [[]], "ok": "meshing", "post": true,"from":{"source":"inputs","line":29,"file":"rust/repair-goal-rs/inputs.jsonl"}}
+{"fn": "choice_of", "args": [{"other": 1}], "ok": "meshing", "post": true,"from":{"source":"inputs","line":30,"file":"rust/repair-goal-rs/inputs.jsonl"}}
+{"fn": "choice_of", "args": [3], "ok": "meshing", "post": true,"from":{"source":"inputs","line":31,"file":"rust/repair-goal-rs/inputs.jsonl"}}
