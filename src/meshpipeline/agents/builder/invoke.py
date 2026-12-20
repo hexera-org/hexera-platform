@@ -42,9 +42,18 @@ class TurnOutcome:
     def repeats_reviewed_case(self) -> bool:
         return self.driver_stop == STOP_REVIEWED_CASE_REPEATS
 
+    @property
+    def asked_user(self) -> bool:
+        return self.driver_stop == STOP_ASKED_USER
+
+
+#: A driver's STOP, not a failure: the AI mesh engineer asked the user a question before it built (a mark it could
+#: not place, words it could not read) and said it. Another engine, or a wrapped surface, would mesh a part whose
+#: question is still open: the run ends waiting on the answer, and the answer builds it.
+STOP_ASKED_USER = "engineer_asked_user"
 
 #: The driver markers that are stops the graph acts on - every other marker stays diagnostics only.
-_DRIVER_STOPS = frozenset({STOP_REVIEWED_CASE_REPEATS})
+_DRIVER_STOPS = frozenset({STOP_REVIEWED_CASE_REPEATS, STOP_ASKED_USER})
 
 
 async def _run_engine_driver(driver, attempt: BuilderAttempt, state, *, job_id: str,
@@ -355,4 +364,4 @@ async def run_attempt(attempt: BuilderAttempt, state, *, job_id: str,
         return TurnOutcome()
 
 
-__all__ = ["API_FAILURE_MARK", "TurnOutcome", "run_attempt"]
+__all__ = ["API_FAILURE_MARK", "STOP_ASKED_USER", "TurnOutcome", "run_attempt"]

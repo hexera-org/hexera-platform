@@ -18,7 +18,9 @@ logger = logging.getLogger(__name__)
 
 #: the delivered case's quality file (engines/bodyfit/foam_exec) carries the engineer's block under this key
 MARK_KEY = "engineer"
-#: the run's end when no mesh could be made (the ladder does not go on to another engine: the engineer said why)
+#: the attempt's end when the engineer made no mesh: a real failure, so the fallback ladder and the wrap rung still
+#: bring a valid mesh (NODE-1). A stop where the engineer asked the user a question is no failure and carries
+#: agents/builder/invoke.STOP_ASKED_USER instead: the run waits on the answer
 BUILD_FAILED = "cfd_engineer_build_failed"
 #: the engine the engineer's external CFD route builds with (engines/bodyfit)
 ROUTE_ENGINE = "bodyfit"

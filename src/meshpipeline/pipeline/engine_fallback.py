@@ -315,8 +315,9 @@ _REASON_BY_GATE: dict[str, str] = {
     "wall_function_layer": "its wall-function first layer sat under much thinner cells over too much of the wall",
     "layer_stack": "its boundary-layer stack was kept on too little of the wall",
 }
-#: The engines whose next attempt is planned by rules alone (GATE_LEVERS speaks for them).
-RULES_PLANNED = frozenset({"snappy", "cfmesh", "bodyfit"})
+#: The engines whose next attempt is planned by rules alone (GATE_LEVERS speaks for them). Not the hex core: every
+#: attempt on it is the AI mesh engineer's (engines/cfd_engineer), which reads the refusal itself.
+RULES_PLANNED = frozenset({"snappy", "cfmesh"})
 #: NODE-1 (clean-out batch 1, commit 2; rule 1 of hexera_briefs/CLEANOUT_no_dead_ends.md): A VALID MESH IS ALWAYS
 #: DELIVERED. The refusals a sound mesh may NOT be delivered on are the validity rails only; every other refusal is a
 #: concern said beside a delivered mesh. Before this, DELIVERABLE_GATES was a closed allow-list: a valid mesh refused by

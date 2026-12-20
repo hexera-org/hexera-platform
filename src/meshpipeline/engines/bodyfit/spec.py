@@ -7,6 +7,7 @@ import meshpipeline.settings.runtime as rtcfg
 from meshpipeline.cad.fluid_passages import MAX_PASSAGES
 from meshpipeline.contracts.review_evidence import TargetKind
 from meshpipeline.engines.base import (
+    Briefing,
     Deliverable,
     DeliveredMesh,
     DownstreamTarget,
@@ -21,20 +22,9 @@ from meshpipeline.engines.base import DeliverableMember as M
 from meshpipeline.engines.base import ValidationAxis as _VA
 from meshpipeline.engines.base import ValidationCoverage as _VC
 from meshpipeline.engines.bodyfit._shared import _INSPECTION_TARGETS, _RENDER_ARTIFACTS
-from meshpipeline.engines.bodyfit.builder_guidance import BRIEFING
 
 #: ENG-11: the rule that places this route on the external ladder (its turf rows below)
 RULE_LADDER = "ENG-11"
-
-
-def _prompt() -> str:
-    from meshpipeline.engines.bodyfit.pack import BODYFIT_SYSTEM
-    return BODYFIT_SYSTEM
-
-
-def _tools() -> set[str]:
-    from meshpipeline.engines.bodyfit.pack import BODYFIT_TOOL_NAMES
-    return BODYFIT_TOOL_NAMES
 
 
 def _gates() -> tuple:
@@ -175,8 +165,10 @@ SPEC = EngineSpec(
             "own passage, grows the layers on the wall only and names each opening as declared; where that solid "
             "cannot be built it steps aside and the standard meshers run."
         ),
-        _load_prompt=_prompt,
-        _load_tools=_tools,
+        # no model loop: every attempt is the AI mesh engineer's (engines/cfd_engineer.drive), so there is no builder
+        # prompt and no builder tool on this engine
+        _load_prompt=str,
+        _load_tools=set,
         implemented=True,
         export_formats=("openfoam_polymesh",),
         intake_guidance=(
@@ -272,7 +264,13 @@ SPEC = EngineSpec(
         render_artifacts=_RENDER_ARTIFACTS,
         inspection_targets=_INSPECTION_TARGETS,
         _load_target_obligations=lambda: _target_obligations,
-        briefing=BRIEFING,
+        # the first message every attempt composes (agents/builder/messages); the engineer's run does not read it
+        briefing=Briefing(
+            geometry_line="The part has been staged beside the case for the AI mesh engineer.",
+            workflow="The AI mesh engineer (engines/cfd_engineer) plans, builds, looks at and fixes this mesh.",
+            contract_title="Patch contract (user-confirmed) - the mesh will expose these",
+            contract_guidance="The engineer names the patches as approved.",
+            domain_default="CFD"),
         deliverable=Deliverable(
             marker="constant/polyMesh/owner",
             bundle="bodyfit_case.tar.gz", prefix="bodyfit_case",
