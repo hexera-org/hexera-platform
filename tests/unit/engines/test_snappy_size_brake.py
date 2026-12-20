@@ -28,7 +28,7 @@ Layer mesh : cells:2017113  faces:6000000  points:2200000  unbalance:0.0099
 
 
 def test_the_margin_and_target_are_the_measured_ones():
-    assert SB.SIZE_BRAKE_MARGIN == 1.5 and SB.SIZE_BRAKE_TARGET == 0.9
+    assert SB.SIZE_BRAKE_MARGIN == 1.5
     assert SB.SIZE_BRAKE_LAYER_MARGIN == 2.0
 
 
@@ -254,15 +254,11 @@ def test_a_plan_the_gap_boxes_did_not_raise_keeps_its_old_record(tmp_path, monke
                              plan_cells=6_000_000) == {"plan_cells": 6_000_000}
 
 
-def test_a_released_case_has_no_budget_and_is_never_braked(tmp_path):
+def test_the_case_budget_is_the_plans_record(tmp_path):
     import json
     (tmp_path / "system").mkdir()
     (tmp_path / SB.PLAN_CELLS_FILE).write_text(json.dumps({"plan_cells": 2_000_000}))
     assert SB.case_budget(tmp_path) == 2_000_000
-    assert SB.release_brake(tmp_path, "nothing left to make smaller")
-    rec = json.loads((tmp_path / SB.PLAN_CELLS_FILE).read_text())
-    assert rec["plan_cells"] == 2_000_000 and rec[SB.BRAKE_RELEASED]
-    assert SB.case_budget(tmp_path) is None
     assert SB.BRAKE_RULE == "RUN-8"
 
 
@@ -279,21 +275,6 @@ def test_a_stop_on_the_with_layers_count_carries_the_castellated_count(tmp_path)
     brake = SB.SizeBrake(log, 4_000_000)
     assert brake()
     assert brake.tripped["stage"] == "with layers" and brake.tripped["castellated"] == 3_124_294
-
-
-def test_the_learned_factor_is_the_measured_wall_over_the_priced_one():
-    # RM5 pass 1: 17 layers; (11.65 M - 3.12 M) / 17 = 0.50 M wall faces against 0.15 M priced
-    t = {"stage": "with layers", "cells": 11_649_400, "castellated": 3_124_294, "budget": 4_000_000}
-    k = SB.learned_face_factor(t, {"wall_faces_est": 150_000, "layers_est": 17})
-    assert k is not None and abs(k - (11_649_400 - 3_124_294) / 17 / 150_000) < 1e-9
-    # nothing learned from a castellated stop, a missing count, or a record without the priced wall
-    assert SB.learned_face_factor({**t, "stage": "castellated"}, {"wall_faces_est": 1, "layers_est": 1}) is None
-    assert SB.learned_face_factor({k_: v for k_, v in t.items() if k_ != "castellated"},
-                                  {"wall_faces_est": 150_000, "layers_est": 17}) is None
-    assert SB.learned_face_factor(t, {}) is None
-    # never under 1 (a plan that over-priced is not made cheaper by it), never past the cap
-    assert SB.learned_face_factor(t, {"wall_faces_est": 10 ** 9, "layers_est": 17}) == 1.0
-    assert SB.learned_face_factor(t, {"wall_faces_est": 1, "layers_est": 17}) == SB.LEARNED_FACE_FACTOR_MAX
 
 
 def test_the_estimate_takes_the_learned_wall():

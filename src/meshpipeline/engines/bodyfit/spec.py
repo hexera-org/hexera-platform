@@ -103,17 +103,16 @@ HOME_TURF = (
             "thin parts keep their shape instead of being stair-stepped by cubes.", flow="external"),
 )
 
+#: (the rule ids are cited as engines/fitness.RULE_FIRST_PICK, RULE_FIRST_PICK_INTERNAL, RULE_FIRST_PICK_WRAP)
 #: ENG-12: THE SYSTEM'S FIRST PICK for a clean external CAD solid - a CAD file whose surface is one closed skin, air
 #: round it (on the ground too: it lays the ground as the box's floor, LAD-cfd-20). Where it cannot mesh it, it steps
 #: aside in seconds with its reason, which goes to the AI mesh engineer with the build (engineer/routes/hexcore).
-RULE_FIRST_PICK = "ENG-12"
 #: ENG-16: ...AND FOR FLOW THROUGH A CAD PART - a CAD upload of the part's body (input kind body-surface) with its
 #: openings confirmed (an inlet and an outlet at least). It builds the fluid from the CAD (INS-50) - or, where that
 #: cannot be built, from the inside wrap (INS-54) - and grows its layers on the fluid's wall; where it cannot mesh it,
 #: it steps aside with its reason, told to the AI mesh engineer. The founder's call (1 Dec 2026): on the hard
 #: internal set its record is level with today's meshers, not ahead. A fluid-domain upload stays with today's
 #: meshers (this mesher does not take one yet); a user's typed engine still wins (ENG-6).
-RULE_FIRST_PICK_INTERNAL = "ENG-16"
 FIRST_PICK = (
     TurfRow("form", "==", "cad", "home", "The file is CAD, so the wall is meshed on its own faces.", flow="external"),
     TurfRow("closed", "is", True, "home", "The part is one closed solid, which is what this mesher wraps.",
@@ -130,7 +129,6 @@ FIRST_PICK = (
 #: (cad/alpha_wrap, WRAP-1..6) and meshed with route P's layers and the cube fill (LAD-cfd-30); when the wrap is
 #: refused or its mesh is not sound the AI mesh engineer is told why and decides (LAD-cfd-31). A user's typed
 #: engine still wins (ENG-6). Internal flow: ENG-16 above.
-RULE_FIRST_PICK_WRAP = "ENG-13"
 FIRST_PICK_WRAP = (
     (TurfRow("closed", "is", False, "home", "The file is not one closed solid, so it is wrapped into one clean wall "
              "first and meshed on the wrap.", flow="external"),),

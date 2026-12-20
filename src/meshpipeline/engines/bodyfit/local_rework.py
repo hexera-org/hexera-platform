@@ -2288,8 +2288,6 @@ REWORK_FILE = "rework_spec.json"
 MADE_FILE = "rework_cells.npy"
 #: each rework's row and the views of each redone area (read back by the route's measure step)
 RESULTS_FILE = "rework_results.json"
-#: the tools, as the engineer names them
-TOOLS = ("remesh_size", "improve_quality", "layers")
 #: a close-up of an area's edge is drawn this many of the area's cells wide either side
 EDGE_VIEW_CELLS = 8.0
 

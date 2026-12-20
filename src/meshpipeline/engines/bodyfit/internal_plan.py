@@ -379,7 +379,7 @@ def make_sizes(*, points, faces, radius, port_diameters: list[float], volume_m3:
     under the wall cells). `extra`: (points, radius) of wall the plan's points do not reach (CFDREQ-911) - sized by the
     same rule at the end ("extra_sizes"), never counted in the estimate (the wall area already is).
 
-    CFDREQ-new4: `target` - the user's "about N" cells (cfd_requirements.Ask.count_aim) - is aimed at both ways: a plan
+    CFDREQ-new4: `target` - the engineer's "about N" cells (its command, engines/bodyfit/internal) - is aimed at both ways: a plan
     of fewer cells is made finer, every size by one factor, until its estimate is N (aim_finer); one of more is held to
     N by the budget hold below (`soft_budget` is their count). The plan's `count_why` says why it stops short when it
     must (the passages' 12 cells across, a size the user typed).

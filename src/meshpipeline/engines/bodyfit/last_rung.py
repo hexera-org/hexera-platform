@@ -24,13 +24,12 @@ FILL_CELLS_PER_S = 40_000.0
 FIXED_S = 150.0
 #: a fill that stopped at named places is run once more on a wall mended there, at most this many times a rung
 MEND_TRIES = 2
-#: a wrapped wall is not made yet when its attempt starts: its reserve is planned on this many wall triangles (the
-#: wrapped walls of the lab sweep: 0.25-1.0 M), so the attempt's safety stop comes that much before the run's end
-WRAP_TRIANGLES_PLAN = 500_000
 
 
 def reserve_seconds(wall_triangles: int) -> float:
-    """The seconds the last rung is planned to take on a wall of `wall_triangles` (counts and fixed rates only)."""
+    """The seconds the last rung is planned to take on a wall of `wall_triangles` (counts and fixed rates only).
+    LAD-cfd-tmp69: recorded only, never held back from the routes (the owner, 5 Dec: no time limit ends or refuses a
+    step that is still making progress; each route is stopped only when the shared watch finds it stuck)."""
     from meshpipeline.engines.bodyfit.wrapped_run import TETS_CELLS_PER_WALL_TRIANGLE
     return FIXED_S + TETS_CELLS_PER_WALL_TRIANGLE * max(0, int(wall_triangles)) / FILL_CELLS_PER_S
 
@@ -56,11 +55,6 @@ def floor_words(n: int) -> str:
     """LAD-cfd-tmp61's sentence: wall faces lying flat on the floor taken out."""
     return (f"{n} small wall face{'s' if n != 1 else ''} lying flat on the floor under the body "
             f"{'were' if n != 1 else 'was'} taken out where the fill could not start (the floor covers {'them' if n != 1 else 'it'}).")
-
-
-#: LAD-cfd-tmp69: the reserve above is recorded only, never held back from the routes (the owner, 5 Dec: no time limit
-#: ends or refuses a step that is still making progress; each route is stopped only when the shared watch finds it stuck)
-RESERVE_OFF = True
 
 
 #: LAD-cfd-tmp66, A LAST RUNG WITHOUT ITS LAYERS IS A SPARE: plain tetrahedra with no wall layers (or under half the asked
@@ -150,5 +144,5 @@ def broken_places_mm(ws: Path) -> list:
     return (places * 1000.0).round(5).tolist() if len(places) else []
 
 
-__all__ = ["broken_places_mm", "FILL_CELLS_PER_S", "FIXED_S", "MEND_TRIES", "ROUTES", "RULE", "WRAP_TRIANGLES_PLAN", "floor_words",
+__all__ = ["broken_places_mm", "FILL_CELLS_PER_S", "FIXED_S", "MEND_TRIES", "ROUTES", "RULE", "floor_words",
            "reserve_seconds", "run", "sound", "words"]

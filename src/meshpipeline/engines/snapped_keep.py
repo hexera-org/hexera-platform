@@ -1,7 +1,8 @@
 # Responsibility: Keep a snappyHexMesh attempt's snapped mesh until its layer verdict is known, so the relative retry adds only the layers.
 # Owns: the kept snapped mesh beside the attempt (KEEP_DIR), its key, the layers-only plan and the record of which path ran.
 # Boundaries: files in the attempt workspaces only; it decides nothing about the stack - the gate and the ladder do (CFDREQ-33).
-# Collaborates with: engines/snappy/native (keeps the phases, restarts), engines/snappy/drivers (adopts it on the retry),
+# Collaborates with: engines/snappy/native (keeps the phases, restarts; the retry's own adopting step left with the
+# snappy rules driver, 20 Dec, so no layers-only plan is written today),
 # pipeline/executor and pipeline/graph (drop it once the attempt's choice is made), engines/return_scope (leaves it out first).
 """THE RELATIVE RETRY ADDS ONLY THE LAYERS (CFDREQ-33 amended, rulebook 116).
 
@@ -246,53 +247,6 @@ def read_reuse(workspace) -> dict | None:
     return rec if isinstance(rec, dict) else None
 
 
-def adopt(workspace) -> dict | None:
-    """THE RELATIVE RETRY (driver side, before its run): take over the previous attempt's kept snapped mesh when its
-    castellation and snapping inputs are this case's, and plan the layers only (LAYERS_ONLY_FILE). Returns the record
-    of the path planned, None for an attempt that is not the relative retry. The previous attempt keeps nothing
-    either way."""
-    from meshpipeline.engines.gate_facts import relative_stack_next
-    ws = Path(workspace)
-    (ws / LAYERS_ONLY_FILE).unlink(missing_ok=True)
-    (ws / REUSE_FILE).unlink(missing_ok=True)
-    if not relative_stack_next(ws):
-        return None
-    m = re.fullmatch(r"attempt_(\d+)", ws.name)
-    prev = ws.parent / f"attempt_{int(m.group(1)) - 1}" if m and int(m.group(1)) >= 2 else None
-    src = prev / KEEP_DIR if prev is not None else None
-    rec: dict = {"path": "full", "rule": "CFDREQ-33"}
-    if not LAYERS_ONLY_RETRY:
-        rec["why"] = "the layers-only retry is switched off"
-    elif src is None or not src.is_dir():
-        rec["why"] = "the first attempt kept no snapped mesh"
-    else:
-        kept = _whole(src)
-        try:
-            key = snap_key(ws)
-        except OSError:
-            key = ""
-        if kept is None:
-            rec["why"] = "the kept snapped mesh is incomplete"
-        elif kept.get("key") != key:
-            rec["why"] = "this attempt's castellation or snapping is not the first attempt's"
-        else:
-            try:
-                drop(ws)
-                src.rename(ws / KEEP_DIR)
-                (ws / LAYERS_ONLY_FILE).write_text(json.dumps({"from": prev.name if prev else "", "key": key,
-                                                               "nproc": int(kept.get("nproc") or 0)}))
-                rec = {"path": "layers_only", "rule": "CFDREQ-33", "from": prev.name if prev else "",
-                       "kept_bytes": int(kept.get("bytes") or 0)}
-            except OSError:
-                drop(ws)
-                rec["why"] = "the kept snapped mesh could not be moved into this attempt"
-    if src is not None:
-        shutil.rmtree(src, ignore_errors=True)
-    write_reuse(ws, rec)
-    logger.info("snappy relative retry: %s%s", rec["path"], f" ({rec['why']})" if rec.get("why") else "")
-    return rec
-
-
 def layers_only_ready(workspace, nproc: int) -> tuple[bool, str]:
     """Native side: (True, "") when the layers-only plan and a whole kept mesh on `nproc` ranks are both here;
     otherwise (False, why) and the kept mesh is removed - the run rebuilds in full."""
@@ -318,6 +272,6 @@ def unpack(workspace) -> None:
     drop(ws)
 
 
-__all__ = ["KEEP_DIR", "KEY_FILE", "LAYERS_ONLY_FILE", "REUSE_FILE", "adopt", "drop", "layers_on", "promote_phases",
+__all__ = ["KEEP_DIR", "KEY_FILE", "LAYERS_ONLY_FILE", "REUSE_FILE", "drop", "layers_on", "promote_phases",
            "layers_only_ready", "read_reuse", "settle", "snap_key", "stage_dict", "stage_text", "unpack",
            "wants_keep", "write_reuse"]

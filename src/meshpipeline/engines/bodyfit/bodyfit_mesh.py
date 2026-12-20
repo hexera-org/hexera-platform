@@ -623,15 +623,11 @@ def join_lost(ref: dict, got: dict) -> str:
 #: as drawn (lab, 2026-12-04); on the batch-001 file whose import throws they did not help either
 RULE_WALL = "WALL-tmp1"
 HEAL = [False]
-HEAL_OPTIONS: dict[str, int] = {}
 HEAL_ALGORITHM = 1
 
 
 def _import_cad(gmsh, ws: Path, cad: dict) -> None:
     from meshpipeline.cad.iges_read import gmsh_import_path
-    for k, v in HEAL_OPTIONS.items():
-        # WALL-tmp1: the kernel's shape fixes only on the second way (the first meshes the file exactly as drawn)
-        gmsh.option.setNumber(k, v if HEAL[0] else 0)
     from meshpipeline.engineer.gmsh_facts import close_faces
 
     def once() -> None:
@@ -1479,7 +1475,7 @@ def surface(ws: Path, spec: dict, cad: dict, rec: dict) -> int:
         # WALL-tmp1: the second way meshes every face with MeshAdapt (it takes faces the Delaunay mesher stops on)
         gmsh.option.setNumber("Mesh.Algorithm", HEAL_ALGORITHM if HEAL[0] else 6)
         if HEAL[0]:
-            rec["healed"] = {"rule": RULE_WALL, "options": dict(HEAL_OPTIONS), "algorithm": HEAL_ALGORITHM}
+            rec["healed"] = {"rule": RULE_WALL, "algorithm": HEAL_ALGORITHM}
         # repeatable: the curves meshed on one thread. In parallel the same part gave a different wall from run to
         # run (rotor 00008237: 46,988 / 46,982 / 46,988 triangles, three different files); with the curves on one
         # thread three runs gave the same file, the surfaces still meshed in parallel (lab, 30 Nov)

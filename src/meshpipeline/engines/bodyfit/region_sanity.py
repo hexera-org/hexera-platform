@@ -63,8 +63,6 @@ REMARK_CHOICE = OC.click(OC.REMARK_SEND)
 #: INT-tmp45: the delivered mesh's way forward - its one sentence and that click
 REGION_WAY = OC.way("and I will show your part again so you can mark its openings",
                     before="To mesh the space the flow fills")
-#: the told note's key (contracts/user_notes)
-REMARK = "bodyfit_region_sanity"
 
 
 # ------------------------------------------------------------------------------------------------ judging ----

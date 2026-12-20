@@ -1,0 +1,41 @@
+# Responsibility: Verify a typed gmsh external flow build never sizes its far field from the user's words (cfd R2).
+# An external gmsh case is 3D, and every 3D flow run is Opus's (lead decision 9): the driver used to read
+# request.txt with the domain-extent regexes and let a typed "N body lengths downstream" set the box. Now only the
+# strategy, the structured extents the approval recorded, and the defaults size it.
+from __future__ import annotations
+
+import json
+
+import pytest
+
+gmsh = pytest.importorskip("gmsh")
+
+from meshpipeline.engines.far_field import DEFAULT_MARGINS  # noqa: E402
+from meshpipeline.engines.gmsh import driver as D  # noqa: E402
+
+
+def test_the_request_words_do_not_size_the_far_field_box(tmp_path):
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
+    from OCP.STEPControl import STEPControl_AsIs, STEPControl_Writer
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    (ws / "flow_topology").write_text("external")
+    (ws / "dimensionality").write_text("3D")
+    (ws / "input_kind").write_text("body-surface")
+    (ws / "port_declaration.json").write_text(json.dumps(
+        [{"name": "car", "type": "wall"}, {"name": "outer", "type": "farfield"}]))
+    # the structured extents leave downstream out; the words name it
+    (ws / "far_field_request.json").write_text(json.dumps(
+        {"requested_extents": {"upstream": 2, "lateral": 2, "vertical": 2}, "flow_axis": "+x"}))
+    (ws / "request.txt").write_text("External aero of a box. D_DOWNSTREAM = 3.")
+    (ws / "gmsh_spec.json").write_text(json.dumps({"element_order": "1", "optimize": False,
+                                                   "size": {"mode": "factor", "value": 0.08}}))
+    w = STEPControl_Writer()
+    w.Transfer(BRepPrimAPI_MakeBox(0.4, 0.2, 0.1).Shape(), STEPControl_AsIs)
+    w.Write(str(ws / "geometry.step"))
+    assert D.main(str(ws)) == 0
+    q = json.loads((ws / "quality.json").read_text())
+    (dmin, dmax), _ = q["domain_box"], q["body_bounds"]
+    # upstream from the structured extents, downstream the default - never the 3 the words typed
+    assert dmin[0] == pytest.approx(-0.8, abs=1e-6)
+    assert dmax[0] == pytest.approx(0.4 + DEFAULT_MARGINS["down"] * 0.4, abs=1e-6)

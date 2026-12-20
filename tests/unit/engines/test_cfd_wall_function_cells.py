@@ -166,30 +166,7 @@ def test_a_feature_thinner_than_the_layer_suits_keeps_the_cells_it_needs_and_say
     assert "stands under thinner cells" in held.layer_note
 
 
-def test_the_keep_cell_is_the_wall_function_layer_over_the_jump_allowed():
-    acc = _ask(typed=False)
-    D = 0.04447
-    keep = CR.wall_function_keep_cell(acc, bore_D=D, wall_cell_m=0.00342)
-    h = CR.y_plus_height(50.0, acc.req["physics"], length_m=D, length_from="the bore")[0]
-    assert keep == pytest.approx(min(h, CR.FIRST_CAP_REL * 0.00342) / CR.FIRST_CAP_REL)     # CFDREQ-29
-    # no wall-function layer to keep: a wall that will be resolved, or none asked
-    assert CR.wall_function_keep_cell(acc, bore_D=D, wall_cell_m=0.0005) is None
-    assert CR.wall_function_keep_cell(None, bore_D=D, wall_cell_m=0.00342) is None
-
-
 # -- CFDREQ-29: no thinner cell above the wall-function layer -----------------------------------------------------------
-
-def test_the_keep_cell_leaves_the_cell_above_the_layer_no_jump():
-    # snappy pushes the wall into the cell the layer stands on: the cell above is about that cell less the layer, so a
-    # cell of the keep size leaves it at least half the layer (00157704: 1.57 mm on 1.31 mm cells)
-    acc = _ask(typed=False)
-    D, wall = 0.034, 0.002628
-    keep = CR.wall_function_keep_cell(acc, bore_D=D, wall_cell_m=wall)
-    layer = keep * CR.FIRST_CAP_REL
-    assert keep <= wall * (1 + 1e-9)                         # never coarser than the wall cell the plan sized
-    assert (keep - layer) / layer >= 1.0 / 2.0
-    assert wall / 2 < keep                                   # the +1 level 00157704 took is under it
-
 
 def test_a_thin_spot_no_reachable_level_captures_is_not_refined_under_a_wall_function_layer():
     # a 0.03 mm reading under 2.628 mm wall cells: even +4 (0.164 mm) is wider than it, so the refinement captures

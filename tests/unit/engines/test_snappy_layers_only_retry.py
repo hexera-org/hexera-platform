@@ -1,6 +1,6 @@
-# Responsibility: Verify CFDREQ-33 as amended in rulebook 116 - the relative retry adds only the layers to the first
-# attempt's kept snapped mesh, rebuilds in full when that mesh is missing, changed or unreadable, and the kept mesh is
-# removed once the attempt's choice is made; and a retry prices the near-wake boxes into its budget once.
+# Responsibility: Verify CFDREQ-33 as amended in rulebook 116 - an attempt that may be retried relative keeps its
+# snapped mesh (switched on), and the kept mesh is removed once the attempt's choice is made. (The retry's adopting
+# step, snapped_keep.adopt, left 20 Dec with the snappy rules driver that called it.)
 from __future__ import annotations
 
 import json
@@ -17,14 +17,6 @@ snapControls { nSmoothPatch 3; }
 addLayersControls { relativeSizes false; /* relativeOnRetry 0.002; */ layers { body { nSurfaceLayers 10; } }
   firstLayerThickness 0.0001; minThickness 0.00001; }
 meshQualityControls { maxNonOrtho 65; minVol 1e-15; relaxed { maxNonOrtho 75; } }
-"""
-_RELATIVE = """castellatedMesh true; snap true; addLayers true;
-geometry { body.stl { type triSurfaceMesh; name body; } }
-castellatedMeshControls { maxLocalCells 100; maxGlobalCells 100; }
-snapControls { nSmoothPatch 3; }
-addLayersControls { relativeSizes true; /* plainWallCell 0.002; */ layers { body { nSurfaceLayers 10; } }
-  firstLayerThickness 0.05; minThickness 0.005; }
-meshQualityControls { maxNonOrtho 65; minVol 1.95e-18; relaxed { maxNonOrtho 75; } }
 """
 _POLY = ("points", "faces", "owner", "neighbour", "boundary")
 
@@ -104,9 +96,6 @@ def test_by_default_the_retry_rebuilds_in_full_and_nothing_is_kept(tmp_path, mon
     line = next(c for c in fake.calls if "snappyHexMesh" in c)
     assert "-overwrite" in line and "writeFormat ascii;" in fake.snappy[0][1]      # exactly today's run
     assert not (ws / SK.KEEP_DIR).exists() and SK.read_reuse(ws) is None
-    retry = _case(tmp_path / "job" / "attempt_2", _RELATIVE)
-    (retry / "gate_facts.json").write_text(json.dumps({"gate": "layer_stack", "facts": {"relative_next": True}}))
-    assert SK.adopt(retry)["why"] == "the layers-only retry is switched off"
 
 
 @pytest.fixture
@@ -152,70 +141,6 @@ def test_a_plain_attempt_runs_snappy_once_and_keeps_nothing(tmp_path, native, mo
     native._run_snappy_local(ws)
     assert len(fake.snappy) == 1 and "addLayers true;" in fake.snappy[0][0]
     assert not (ws / SK.KEEP_DIR).exists() and SK.read_reuse(ws) is None
-
-
-def _retry(tmp_path, shm: str = _RELATIVE) -> Path:
-    ws = _case(tmp_path / "job" / "attempt_2", shm)
-    (ws / "gate_facts.json").write_text(json.dumps({"gate": "layer_stack", "facts": {"relative_next": True}}))
-    return ws
-
-
-def test_the_relative_retry_asks_for_a_layers_only_run_on_the_kept_mesh(tmp_path, native, monkeypatch):
-    first, _ = _first_attempt(tmp_path, native, monkeypatch)
-    ws = _retry(tmp_path)
-    plan = SK.adopt(ws)
-    assert plan["path"] == "layers_only" and plan["from"] == "attempt_1"
-    assert (ws / SK.LAYERS_ONLY_FILE).is_file() and not (first / SK.KEEP_DIR).exists()
-    fake = _Fake()
-    monkeypatch.setattr(native, "run_guarded", fake)
-    out = native._run_snappy_local(ws)
-    assert not any("decomposePar" in c for c in fake.calls), "the kept decomposition is the one used"
-    assert len(fake.snappy) == 1
-    assert "castellatedMesh false; snap false; addLayers true;" in fake.snappy[0][0]
-    assert "relativeSizes true" in fake.snappy[0][0]               # the retry's own layer stage
-    assert out["layer_reuse"]["path"] == "layers_only"
-    assert not (ws / SK.KEEP_DIR).exists() and not list(ws.glob("processor*"))
-    assert (ws / "system" / "snappyHexMeshDict").read_text() == _RELATIVE
-
-
-def test_the_retry_rebuilds_in_full_when_no_mesh_was_kept(tmp_path, native, monkeypatch):
-    ws = _retry(tmp_path)
-    plan = SK.adopt(ws)
-    assert plan == {"path": "full", "rule": "CFDREQ-33", "why": "the first attempt kept no snapped mesh"}
-    fake = _Fake()
-    monkeypatch.setattr(native, "run_guarded", fake)
-    out = native._run_snappy_local(ws)
-    assert any("decomposePar" in c for c in fake.calls)
-    assert len(fake.snappy) == 1 and "castellatedMesh true; snap true; addLayers true;" in fake.snappy[0][0]
-    assert out["layer_reuse"]["path"] == "full"
-
-
-def test_the_retry_rebuilds_in_full_when_its_castellation_differs(tmp_path, native, monkeypatch):
-    first, _ = _first_attempt(tmp_path, native, monkeypatch)
-    ws = _retry(tmp_path, _RELATIVE.replace("maxGlobalCells 100", "maxGlobalCells 200"))
-    plan = SK.adopt(ws)
-    assert plan["path"] == "full" and "castellation or snapping" in plan["why"]
-    assert not (first / SK.KEEP_DIR).exists(), "the unused kept mesh is removed"
-
-
-def test_the_retry_rebuilds_in_full_when_the_kept_mesh_is_incomplete(tmp_path, native, monkeypatch):
-    first, _ = _first_attempt(tmp_path, native, monkeypatch)
-    (first / SK.KEEP_DIR / "processor0" / "constant" / "polyMesh" / "faces").unlink()
-    plan = SK.adopt(_retry(tmp_path))
-    assert plan["path"] == "full" and "incomplete" in plan["why"]
-
-
-def test_an_unreadable_kept_mesh_falls_back_to_the_whole_mesh(tmp_path, native, monkeypatch):
-    _first_attempt(tmp_path, native, monkeypatch)
-    ws = _retry(tmp_path)
-    assert SK.adopt(ws)["path"] == "layers_only"
-    fake = _Fake(snappy_rc=(1, 0))                 # the layers-only run fails; the full run then builds
-    monkeypatch.setattr(native, "run_guarded", fake)
-    out = native._run_snappy_local(ws)
-    assert len(fake.snappy) == 2 and any("decomposePar" in c for c in fake.calls)
-    assert "castellatedMesh true; snap true; addLayers true;" in fake.snappy[1][0]
-    assert out["layer_reuse"]["path"] == "full" and "exited 1" in out["layer_reuse"]["why"]
-    assert out["rc"] == 0
 
 
 def test_the_kept_mesh_is_removed_once_the_choice_is_made(tmp_path, native, monkeypatch):

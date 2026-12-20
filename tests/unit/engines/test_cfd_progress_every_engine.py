@@ -483,23 +483,7 @@ def test_an_over_size_fill_moves_the_run_to_another_engine(monkeypatch, tmp_path
     assert classify(state).kind == ENGINE
 
 
-def test_the_spec_says_a_non_untangling_layer_moves_on_only_when_layers_are_asked_and_an_engine_is_left(tmp_path):
-    import json
-
-    from meshpipeline.engines.vmtk import vmtk_runner as V
-    spec = tmp_path / "vmtk_spec.json"
-    spec.write_text(json.dumps({"boundary_layers": 4}))
-    V._note_way_on(tmp_path, "snappy")
-    assert json.loads(spec.read_text())[V.LAYERS_MOVE_ON] == "snappy"
-    V._note_way_on(tmp_path, "")                         # no later engine: the layer-free fill
-    assert V.LAYERS_MOVE_ON not in json.loads(spec.read_text())
-    spec.write_text(json.dumps({"boundary_layers": 0}))   # no layers asked: nothing to move on for
-    before = spec.read_text()
-    V._note_way_on(tmp_path, "snappy")
-    assert spec.read_text() == before                    # a run that never meets the brake ships as before
-
-
-def _brake_run(tmp_path, monkeypatch, move_on):
+def _brake_run(tmp_path, monkeypatch):
     import json
 
     from meshpipeline.engines.vmtk import vmtk_runner as V
@@ -523,25 +507,15 @@ def _brake_run(tmp_path, monkeypatch, move_on):
 
     monkeypatch.setattr(V, "run_guarded", fake_run)
     spec = V.resolve_strategy({"sizing_array": "LocalRadius", "boundary_layers": 4})
-    if move_on:
-        spec[V.LAYERS_MOVE_ON] = move_on
     (tmp_path / "vmtk_spec.json").write_text(json.dumps(spec))
     (tmp_path / "lumen_open.vtp").write_text("staged")
     res = V._run_vmtk_local(tmp_path, timeout=NT.CLOUD_RUN_WALL_S)
     return res, [c for c in calls if len(c) > 1 and c[1] == "vmtkmeshgenerator"]
 
 
-def test_layers_that_will_not_untangle_move_the_run_on_when_the_plan_asks_for_layers(tmp_path, monkeypatch):
-    res, gens = _brake_run(tmp_path, monkeypatch, "snappy")
-    assert len(gens) == 1                                    # no layer-free fill
-    assert {k: res["layers_not_converging"][k] for k in ("retangled", "next_engine")} == {
-        "retangled": 2, "next_engine": "snappy"}
-    assert "VMTK layers kept re-tangling (2 rounds) - next engine (snappy)" in res["repair_note"]
-    assert not (tmp_path / "mesh.vtu").exists()
-
-
-def test_with_no_engine_left_the_layer_free_fill_still_delivers(tmp_path, monkeypatch):
-    res, gens = _brake_run(tmp_path, monkeypatch, "")
+def test_layers_that_will_not_untangle_give_way_to_the_layer_free_fill(tmp_path, monkeypatch):
+    # (the old "next engine" branch went 20 Dec: VMTK is Opus's only, and its builds never move on to another engine)
+    res, gens = _brake_run(tmp_path, monkeypatch)
     assert len(gens) == 2 and "-boundarylayer 0" in " ".join(gens[1]) and not res.get("layers_not_converging")
 
 
@@ -570,10 +544,9 @@ def test_the_builder_ends_the_attempt_and_the_ladder_moves_on(monkeypatch, tmp_p
     assert classify(state).kind == ENGINE
 
 
-def test_moving_on_the_brake_fires_as_soon_as_the_layer_needs_untangling():
-    """With a next engine to go to, the layered fill stops at "untangle procedure" (0 of 706 passing
-    layered VMTK runs ever needed it); staying on VMTK for its layer-free fill it waits for the
-    second re-tangle."""
+def test_the_brake_waits_for_the_second_re_tangle():
+    """The layered fill is stopped only once its final warp tangled the layer again more than once; a layer that
+    settles, or one untangling round, is left alone."""
     import os
     import tempfile
 
@@ -592,60 +565,9 @@ def test_moving_on_the_brake_fires_as_soon_as_the_layer_needs_untangling():
 
     settled = b"Generating boundary layer\nCapping inner surface\n"
     untangling = b"Generating boundary layer\nuntangle procedure.. \n"
-    assert _fires(settled, at_untangle=True) is None             # a layer that settles: left alone
-    why = _fires(untangling, at_untangle=True)
-    assert why and "needed untangling" in why and "0 of 706" in why
-    assert _fires(untangling + b"try last : try last : ") is None    # staying: one more round
+    assert _fires(settled) is None                                   # a layer that settles: left alone
+    assert _fires(untangling) is None
+    assert _fires(untangling + b"try last : try last : ") is None    # one more round
     assert _fires(untangling + b"try last : " * 3)
 
 
-def test_the_layered_step_moving_on_runs_with_the_early_brake(tmp_path, monkeypatch):
-    import json
-
-    from meshpipeline.engines.vmtk import vmtk_runner as V
-    seen = []
-
-    def fake_pype(ws, argv, *, timeout, retangles=V.UNTANGLE_RETANGLES, at_untangle=False):
-        seen.append((argv[1] if len(argv) > 1 else "", at_untangle))
-        if "vmtksurfaceremeshing" in argv:
-            (tmp_path / "lumen.vtp").write_text("remeshed")
-        else:
-            (tmp_path / "mesh.vtu").write_text("filled")
-        return {"rc": 0, "timed_out": False, "log_tail": "Done executing vmtkmeshgenerator."}
-
-    monkeypatch.setattr(V, "_run_pype", fake_pype)
-    monkeypatch.setattr(V, "_folded_share", lambda ws: 0.0)
-    for move_on, want in (("snappy", True), ("", False)):
-        spec = V.resolve_strategy({"sizing_array": "LocalRadius", "boundary_layers": 4})
-        if move_on:
-            spec[V.LAYERS_MOVE_ON] = move_on
-        (tmp_path / "vmtk_spec.json").write_text(json.dumps(spec))
-        (tmp_path / "lumen_open.vtp").write_text("staged")
-        seen.clear()
-        V._run_vmtk_local(tmp_path, timeout=NT.CLOUD_RUN_WALL_S)
-        assert ("vmtkmeshgenerator", want) in seen
-
-
-def test_moving_on_at_the_untangle_is_said_plainly(tmp_path, monkeypatch):
-    import json
-
-    from meshpipeline.engines.vmtk import vmtk_runner as V
-    from meshpipeline.sandbox.safe_exec import StoppedByWatch
-
-    def fake_run(argv, timeout=None, **kw):
-        if "vmtksurfaceremeshing" in " ".join(argv):
-            (tmp_path / "lumen.vtp").write_text("remeshed")
-            return subprocess.CompletedProcess(argv, 0, stdout="Done.", stderr="")
-        brake = kw["watch"]
-        assert brake.at_untangle
-        brake.tripped = {"untangling": True, "final_warps": 0, "retangled": 0}
-        raise StoppedByWatch(argv, "the boundary layer needed untangling")
-
-    monkeypatch.setattr(V, "run_guarded", fake_run)
-    spec = V.resolve_strategy({"sizing_array": "LocalRadius", "boundary_layers": 4})
-    spec[V.LAYERS_MOVE_ON] = "snappy"
-    (tmp_path / "vmtk_spec.json").write_text(json.dumps(spec))
-    (tmp_path / "lumen_open.vtp").write_text("staged")
-    res = V._run_vmtk_local(tmp_path, timeout=NT.CLOUD_RUN_WALL_S)
-    words = "VMTK layer needed untangling - no passing layered VMTK run ever did (0 of 706) - next engine (snappy)"
-    assert words in res["repair_note"] and res["layers_not_converging"]["words"] == words

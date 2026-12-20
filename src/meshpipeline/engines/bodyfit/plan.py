@@ -501,6 +501,11 @@ def plan_words(plan: Mapping) -> str:
     if plan.get("ruler_flat") and plan.get("ruler_words"):
         # PLAN-cfd-new2: a body flat across the flow is measured across it, and the plan says so
         flow += f". The far field is measured in {plan['ruler_words']}"
+    # cfd R8 (20 Dec): the planner's own coarsening of the default wall cell (fit_budget) is said while the wall cell is
+    # still the one it coarsened to - a size or count the engineer set over the plan replaces both
+    coarse = plan.get("coarsened") if plan.get("coarsened_m") and math.isclose(
+        float(plan["wall_m"]), float(plan["coarsened_m"]), rel_tol=1e-6) else ""
+    flow += f". {str(coarse)[:1].upper()}{str(coarse)[1:]}" if coarse else ""
     return (f"{CC.plan_lead(HX.choose(plan)[0])}: wall cells {_mm(plan['wall_m'])} ({plan.get('wall_why')}), growing into the air "
             f"to {_mm(plan['far_m'])}; {plan.get('layer_words')}; about {_cells(plan['estimated_cells'])} cells{flow}")
 

@@ -3,7 +3,6 @@ applied only when the built mesh measures it there."""
 from __future__ import annotations
 
 import json
-import re
 from types import SimpleNamespace
 
 import numpy as np
@@ -402,27 +401,6 @@ def test_a_relative_ask_is_judged_against_the_cell_before_it(tmp_path):
     assert bad["applied"] is False
     good = CR._place_row(tmp_path, coarser, coarser["rows"][0], {**p, "built_m": 0.001, "before_m": 0.0005})
     assert good["applied"] is True
-
-
-def test_the_stack_a_picked_face_is_priced_with_is_the_one_the_dict_writes():
-    """CFDREQ-36: the elbow's row priced its face with the plan's layers while snappy_dict wrote the y+ stack (16):
-    "needs about 32 M" where ~77 M was right. The count priced is snappy_dict's own, and no row is touched."""
-    from meshpipeline.engines import mesh_requirements as MR
-    base = {"stated_unit": "none", "sizes": [], "counts": [], "physics": [], "element_kind": [], "limits": [],
-            "other": [], "local": [],
-            "layers": [{"what": "first_height", "value": 0.0224, "unit": "mm", "quote": "first layer 0.0224 mm"}]}
-    req, _d, _na = MR.check(json.dumps(base), "first layer 0.0224 mm", route="flow")
-    ask = CR.Ask(req, "snappy")
-    bridge = {"faces": 110_000, "room": 3_000_000}
-    dict_text = ("addLayersControls { relativeSizes true; layers { wall { nSurfaceLayers 5; } }\n"
-                 "  expansionRatio 1.2; finalLayerThickness 0.3; minThickness 0.05; nGrow 0; featureAngle 130; }\n")
-    before = json.dumps(ask.rows, sort_keys=True, default=str)
-    n = CR.snappy_layers_written(ask, 5, wall_cell_m=0.00436, bridge=bridge, last_rel=0.3)
-    assert json.dumps(ask.rows, sort_keys=True, default=str) == before
-    written = CR.snappy_dict(ask, dict_text, wall_cell_m=0.00436, bridge=bridge)
-    assert n == int(re.search(r"nSurfaceLayers (\d+);", written).group(1)) and n > 5
-    assert CR.snappy_layers_written(CR.Ask({"rows": [], "local": []}, "snappy"), 3, wall_cell_m=0.004) == 3
-    assert CR.snappy_layers_written(None, 3) == 3
 
 
 def test_a_picked_face_priced_with_the_written_stack_says_the_right_count(tmp_path, limit_8m):

@@ -71,9 +71,12 @@ class VmtkCfd(PassageCfd):
                 h = float(c["size_mm"]) * 1e-3
                 f = round(max(EDGE_LENGTH_FACTOR_MIN, h / r), 4)
                 s["edge_length_factor"] = f
+                # cfd R9 (20 Dec): a size finer than VMTK takes is said as clamped, with the size asked
+                clamped = (f" - clamped: {_mm(h)} asked is under the finest VMTK takes, {EDGE_LENGTH_FACTOR_MIN:g} "
+                           "of the local radius" if h / r < EDGE_LENGTH_FACTOR_MIN else "")
                 _rows(applied, c, True, f"wall cells {f:g} of the local radius: {_mm(f * r)} where the passage has "
                                         f"its median radius {_mm(r)}, finer in narrower ones (VMTK sizes from the "
-                                        "radius; the built size is measured)")
+                                        f"radius; the built size is measured){clamped}")
         for c in controls:
             if c.get("op") == "count_target" and c.get("elements"):
                 s["max_cells"] = int(c["elements"])

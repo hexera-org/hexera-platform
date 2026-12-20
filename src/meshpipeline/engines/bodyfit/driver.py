@@ -265,7 +265,7 @@ def plan_case(ws: Path, state, *, wrap_reason: str = "") -> dict | None:
             "rule_edges": P.RULE_EDGES, "edge_m": edge_m, "edge_triangles": P.edge_triangles(edge_m, h),
             # PLAN-cfd-902: the curved faces' finer wall triangles read on the staged body, and every finer one as meshed
             "curve_triangles": round(curve_tris(h), 1), "fine_triangles": round(P.fine_triangles(edge_m, h, curve_tris(h)), 1),
-            "budget": int(budget), "coarsened": coarse_words, "blockage": blockage, "ground": ground,
+            "budget": int(budget), "coarsened": coarse_words, "coarsened_m": h if coarse_words else None, "blockage": blockage, "ground": ground,
             # LAD-cfd-912: the box's own inlet, outlet, sides and top under a body on the ground, when approved
             **_box_fields(state.get("intake_patches") or [], ground),
             # LAD-cfd-30: whether the run may wrap the file when it is not one clean closed solid

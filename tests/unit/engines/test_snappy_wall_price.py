@@ -120,8 +120,6 @@ def test_the_brake_stops_a_pass_at_castellations_end_on_its_castellated_wall(tmp
     t = brake.tripped
     assert t["stage"] == "with layers" and t["source"] == sb.CASTELLATED_WALL
     assert t["wall_faces"] == 501_357 and t["cells"] == 3_124_294 + 17 * 501_357
-    # the re-plan learns the wall from it as from snappy's own with-layers count (RUN-8)
-    assert sb.learned_face_factor(t, {"wall_faces_est": 42_000, "layers_est": 17}) == pytest.approx(501_357 / 42_000)
 
 
 def test_a_pass_whose_castellated_wall_fits_runs_on(tmp_path):

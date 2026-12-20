@@ -1091,11 +1091,9 @@ def _run_bodyfit_once(workspace, *, timeout: int = 3600, bashrc: str = _DEFAULT_
         wrapped = True
         spec["wrap"] = {**dict(spec.get("wrap") or {}), "reason": WRP.reason_of(spec, rc_s, surf)}
         t_w = time.monotonic()
-        # LAD-cfd-tmp60: the wrapped attempt's safety stop leaves the last rung its planned reserve (counted on the
-        # wrapped wall's planned size, never on a measured second)
-        # LAD-cfd-tmp69: the reserve is recorded, never held back - no clock ends a step that is still making progress
-        wrap_end = deadline if LR.RESERVE_OFF else max(t_w, deadline - LR.reserve_seconds(LR.WRAP_TRIANGLES_PLAN))
-        record["clock"]["wrapped_reserve_s"] = round(deadline - wrap_end, 1)
+        # LAD-cfd-tmp69: no reserve is held back from the wrapped attempt - no clock ends a step that is still making
+        # progress (the last rung's reserve is recorded only, below)
+        wrap_end = deadline
 
         def _prepare() -> None:
             _floor_mend(ws, spec, record)

@@ -1,6 +1,6 @@
 # Responsibility: Tell a meshing step that is still making progress from one that is STALLED (no progress token
 #                 for its stage's window) or CRAWLING (its own measured pace says it will never finish), for an
-#                 in-process loop (Watch) and for a child process (ChildWatch, run_watched), stop only the stuck
+#                 in-process loop (Watch) and for a child process (ChildWatch), stop only the stuck
 #                 child's whole process group, and say what happened in one plain sentence.
 # Owns: the stage kinds and their windows (measured, below), what counts as a progress token, the crawl rule,
 #       the process-group stop, the WatchRecord and its user sentence.
@@ -573,39 +573,7 @@ class ChildOutcome:
         return self.record.fired
 
 
-def run_watched(cmd: Sequence[str], kind: str | StageKind, *, cwd: str | os.PathLike | None = None,
-                env: Mapping[str, str] | None = None, log_path: str | os.PathLike | None = None,
-                logs: Sequence[str | os.PathLike] = (), counters: Mapping[str, str] | None = None,
-                outputs: Sequence[str | os.PathLike] = (), total: float | None = None,
-                total_counter: str | None = None, poll_s: float = 5.0, user_limit_s: float | None = None,
-                clock: Callable[[], float] = time.monotonic, sleep: Callable[[float], None] = time.sleep,
-                cpu_reader: Callable[[int], float | None] = _tree_cpu, window_s: float | None = None,
-                plain: str = "", popen: Callable[..., subprocess.Popen] = subprocess.Popen) -> ChildOutcome:
-    """Run `cmd` in its own process group until it ends, or until it is stalled / crawling (then its whole group
-    is stopped). Its stdout and stderr go to `log_path` (watched) when given; `logs` are more logs to watch.
-    No clock of its own: only the watch, and `user_limit_s` when the user typed one."""
-    out_fh = open(log_path, "ab") if log_path is not None else subprocess.DEVNULL
-    try:
-        proc = popen(list(cmd), cwd=cwd, env=dict(env) if env is not None else None, stdout=out_fh,
-                     stderr=subprocess.STDOUT, **new_group())
-        watched = list(logs) + ([log_path] if log_path is not None else [])
-        w = ChildWatch(proc.pid, kind, logs=watched, counters=counters, outputs=outputs, total=total,
-                       total_counter=total_counter, clock=clock, cpu_reader=cpu_reader, window_s=window_s,
-                       user_limit_s=user_limit_s, plain=plain,
-                       watched=os.path.basename(str(cmd[0])) if cmd else "child")
-        while proc.poll() is None:
-            if w.poll() is not None:
-                stopped = kill_group(proc, sleep=sleep)
-                return ChildOutcome(proc.returncode, w.record(stopped=stopped), list(cmd))
-            sleep(poll_s)
-        w.poll()
-        return ChildOutcome(proc.returncode, w.record(), list(cmd))
-    finally:
-        if log_path is not None and hasattr(out_fh, "close"):
-            out_fh.close()
-
-
 __all__ = ["COUNTERS", "CRAWL_FLOOR_S", "CRAWL_MULTIPLE", "CRAWL_PACE_S", "CRAWL_RULE", "FLOOR_S", "IDLE_WINDOW_S",
            "LONGEST_WINDOW_S", "RULE", "STAGE_KINDS", "STOP_RULE", "WINDOW_MULTIPLE", "ChildOutcome",
            "ChildWatch", "StageKind", "Verdict", "Watch", "WatchRecord", "kill_group", "kind_of",
-           "new_group", "run_watched", "user_sentence"]
+           "new_group", "user_sentence"]

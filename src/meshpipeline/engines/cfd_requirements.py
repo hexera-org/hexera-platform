@@ -1516,32 +1516,6 @@ def wall_function_bore_cells(ask: Ask | None, *, bore_D: float, cells_across: in
     return n
 
 
-def wall_function_keep_cell(ask: Ask | None, *, bore_D: float, wall_cell_m: float,
-                            cap_rel: float = FIRST_CAP_REL) -> float | None:
-    """CFDREQ-24, LOCAL REFINEMENT AT THE WALL SUITS THE WALL-FUNCTION LAYER: the smallest cell a local refinement (a
-    thin feature's) may put at the wall of an internal flow in wall-function mode - the first layer that will be built
-    there (the conditions' y+ on the bore, capped at `cap_rel` of the wall cell as wall_fit caps it) over `cap_rel`
-    (CFDREQ-29: the cell the layer stands on keeps the share of it the wall cell was sized to give it). None when there is no such layer: no wall-function y+, a height or stack of the user's, a
-    laminar flow, or a wall that will be resolved."""
-    if (ask is None or (ask.treatment != "functions" and not wall_functions_typed(ask)) or ask.y_plus is None
-            or ask.first_m is not None or ask.total_m is not None or not bore_D or not wall_cell_m
-            or (ask.req.get("physics") or {}).get("flow") != "internal"):
-        return None
-    h, missing, how = y_plus_height(float(ask.y_plus), ask.req.get("physics"), length_m=float(bore_D),
-                                    length_from="the bore")
-    if h is None or missing or how.get("laminar"):
-        return None
-    built = float(h) if ask.treatment is None else min(float(h), float(cap_rel) * float(wall_cell_m))
-    if y_plus_of(built, how, float(ask.y_plus)) < WALL_FUNCTIONS_FLOOR * (1 - 1e-9):
-        return None
-    # CFDREQ-29: CELL HEIGHTS DO NOT SHRINK INTO A JUMP GOING AWAY FROM THE WALL. snappyHexMesh makes room for the
-    # layer by pushing the snapped wall into the cell it stands on, so the cell above is about that cell less the
-    # layer: the layer needs a cell at least built / cap_rel tall (the share wall_fit sizes the wall cell by; the cell
-    # above is then 0.67 of the layer). The keep cell was once the layer over 2, which let a 1.57 mm layer
-    # stand on 1.31 mm cells - the cell above read 0.33 of it on 61% of the wall (00157704, batch 7)
-    return built / float(cap_rel)
-
-
 def wall_functions_typed(ask: Ask | None) -> bool:
     """CFDREQ-25: the user asked for wall functions in so many words - the conditions step's choice (not only the
     proposal accepted), or a y+ of 30 or more typed in the notes (no wall treatment of the conditions behind it)."""
@@ -2560,108 +2534,6 @@ def snapgrid_plan(ask: Ask, plan: Mapping) -> dict:
     return out
 
 
-# #
-# the vessel mesher (engines/vmtk): edge-length clamps on its radius-adaptive size, the layers, the budget
-# #
-
-#: CFDREQ-13: VMTK's stack is a share of the local radius; never deeper than our own 0.10 (vmtk/pack.py: thicker stacks
-#: fold at branch crotches; the board, 20 Nov: 0.148 with 4 layers needed untangling on a transition duct, VMTK failed)
-VMTK_STACK_MAX = 0.10
-VMTK_GROWTH = 1.25
-
-
-def _vmtk_wall(ask: Ask, out: dict, radius_m: float) -> bool:
-    """CFDREQ-13 on VMTK: the wall treatment's first layer as its stack (a share of the vessel's radius, over the
-    reference radius). True when it decided the y+ row."""
-    if not ask.treatment or ask.first_m is not None or ask.y_plus is None or not radius_m:
-        return False
-    first = ask.first_layer(length_m=2.0 * float(radius_m), length_from="the vessel's diameter")
-    if first is None:
-        return True                                       # laminar, or numbers missing: the row says which
-    R = float(radius_m)
-    ef = float(out.get("edge_length_factor") or 0.15)
-    g = float(out.get("layer_growth") or VMTK_GROWTH)
-    _bl = out.get("boundary_layers")
-    n0 = int(_bl) if _bl is not None else 5
-    t0 = float(out.get("boundary_layer_thickness_factor") or 0.10)
-    if n0 <= 0:
-        return False
-    if ask.treatment == "functions":
-        fit = wall_fit(ask, float(first), ef * R, cap_rel=min(FIRST_CAP_REL, VMTK_STACK_MAX / ef))
-    else:
-        fit = {"treatment": "resolved", "first_m": float(first), "y_plus": y_plus_of(float(first), ask.how),
-               "why": ""}
-    if fit["treatment"] == "functions":
-        n = n0 if ask.n_layers is not None else stack_count(fit["first_m"], ef * R, g)
-        while True:
-            t = fit["first_m"] * ((g ** n - 1.0) / (g - 1.0) if g > 1.0001 else n) / R
-            if t <= VMTK_STACK_MAX or n <= 1 or ask.n_layers is not None:
-                break
-            n -= 1
-        t = min(t, VMTK_STACK_MAX)
-        out["boundary_layers"], out["boundary_layer_thickness_factor"] = int(n), float(f"{t:.4g}")
-        built = t * R * ((g - 1.0) / (g ** n - 1.0) if g > 1.0001 else 1.0 / n)
-        _say_wall(ask, dict(fit, first_m=built, y_plus=y_plus_of(built, ask.how, float(ask.y_plus))), n, g)
-        return True
-    # a resolved wall: a stack thin enough for y+ 1 makes slivers here (under 5% of the radius), so the stack stays
-    # ours and the row says the y+ it gives
-    built = t0 * R * ((g - 1.0) / (g ** n0 - 1.0) if g > 1.0001 else 1.0 / n0)
-    yp = y_plus_of(built, ask.how, float(ask.y_plus))
-    _say_wall(ask, dict(fit, first_m=built, y_plus=yp,
-                        why=(fit.get("why", "") + ("; " if fit.get("why") else "")
-                             + "this mesher's thinnest stack that does not fold is ours")), n0, g)
-    return True
-
-
-@guarded(lambda ask, s, **kw: dict(s))
-def vmtk_spec(ask: Ask, s: Mapping, *, radius_m: float | None = None) -> dict:
-    """The VMTK spec with the user's sizes as clamps on its radius-adaptive edge length (metres), their layer count
-    and growth, and their cell count as its budget. A size in a named place, a volume growth, a stack thickness and
-    a first layer height are not settings it has (it sizes everything from the local vessel radius): said."""
-    out = dict(s)
-    lo, hi = out.get("min_edge_length"), out.get("max_edge_length")
-    if ask.wall_m is not None:
-        lo = hi = ask.wall_m
-        ask.done("near_wall", f"wall triangles of {_mm(ask.wall_m)} (the cells inside follow them)", built_m=ask.wall_m)
-    elif ask.global_m is not None:
-        lo, hi = 0.5 * ask.global_m, 1.5 * ask.global_m
-        ask.done("global", f"cells between {_mm(lo)} and {_mm(hi)}, sized by the vessel's radius inside that band",
-                 built_m=ask.global_m)
-    if ask.min_m is not None:
-        lo = max(float(lo or 0.0), ask.min_m)
-        ask.done("min_edge", f"no cell edge under {_mm(ask.min_m)}", built_m=ask.min_m)
-    if ask.max_m is not None:
-        hi = min(float(hi), ask.max_m) if hi else ask.max_m
-        ask.done("max_edge", f"no cell edge over {_mm(ask.max_m)}", built_m=ask.max_m)
-    if lo is not None and hi is not None and float(lo) > float(hi):
-        lo = hi
-    if lo is not None:
-        out["min_edge_length"] = float(lo)
-    if hi is not None:
-        out["max_edge_length"] = float(hi)
-    # NOTE-13: the controls the user's words set - cells across every passage is the edge factor (2 / N)
-    out = ask.controls(out)
-    if ask.user_budget() or ask.floor is not None:
-        out["max_cells"] = ask.budget(int(out.get("max_cells") or _hard()))
-    if ask.n_layers is not None:
-        out["boundary_layers"] = int(ask.n_layers)
-        ask.done("layers:count", "no boundary layers" if int(ask.n_layers) == 0 else
-                 f"{int(ask.n_layers)} layers on the vessel wall (the budget may take some back, said if it does)")
-    if ask.layer_growth is not None:
-        out["layer_growth"] = float(ask.layer_growth)
-        ask.done("layers:growth", f"each layer {MR._g(ask.layer_growth)} times the one under it")
-    walled = _vmtk_wall(ask, out, float(radius_m or 0.0))
-    for f in ("layers:first_height", "layers:total_thickness", "layers:y_plus"):
-        if ask.rid(f) and not (walled and f == "layers:y_plus"):
-            ask.not_here(f, "this mesher sizes the layer stack as a share of the local vessel radius; an absolute layer "
-                            "thickness is not a setting it has")
-    if ask.growth is not None:
-        ask.not_here("growth", "this mesher sizes every cell from the local vessel radius and has no growth setting")
-    for e in ask.local:
-        ask.not_here(e["id"], "this mesher sizes cells from the local vessel radius; it has no setting for one named place")
-    return out
-
-
 def cfmesh_cells_built(ask: Ask, asked: Mapping, *, passage_d: float, wall_cell: float) -> None:
     """NOTE-13 on cfMesh: the cells across the passage the octree really builds (its width over the cell cfMesh lands
     on at the walls) against the count asked - said with the number either way."""
@@ -2675,135 +2547,6 @@ def cfmesh_cells_built(ask: Ask, asked: Mapping, *, passage_d: float, wall_cell:
         ask.nearest(str(rid), f"{said}: the finest the passage's own cap and the run's time allow")
     else:
         ask.done(str(rid), said)
-
-
-def vmtk_cells_built(ask: Ask, edge_length_factor: float) -> None:
-    """NOTE-13 on VMTK: the cells across every passage the spec really carries (2 / its edge factor, after the cell
-    budget's fit) against the count asked - kept as asked, or the nearest with the number."""
-    c = (ask.req.get("controls") or {}).get("cells_across") or {}
-    rid, n = c.get("id"), c.get("value")
-    row = ask.rows.get(str(rid or ""))
-    if not row or row.get("status") != "applied" or not n or edge_length_factor <= 0:
-        return
-    got = 2.0 / float(edge_length_factor)
-    if got < 0.95 * float(n):
-        ask.nearest(str(rid), f"{MR._g(round(got, 1))} cells across every passage: {int(n)} would not fit the cell "
-                              "budget")
-
-
-# #
-# the internal-flow tetrahedra + prism mesher (engines/netgen): size clamps, the budget, the prism stack
-# #
-
-@guarded(lambda ask, *, layers, **_k: {"layers": int(layers)})
-def netgen_inputs(ask: Ask, *, layers: int, port_diameters, soft_budget: int, cell_limit: int) -> dict:
-    """make_plan's keywords (engines/netgen/plan.py) for the user's requirements: their size at the walls (every
-    point Netgen sizes is a wall point), else their global size as a band, their smallest and largest edge as
-    clamps on the passage-sized edge; their cell count as the plan's budget (a target also refines toward it);
-    their layer count, first layer (or y+, with the widest opening as the reference length), stack and growth.
-    Netgen grades its cells by its own rate: a growth ratio is not a setting it has, nor is a size in one named
-    place. Nothing asked: {"layers": layers}, the plan exactly as the rules make it."""
-    out: dict = {"layers": int(layers)}
-    lo = hi = None
-    if ask.wall_m is not None:
-        lo = hi = ask.wall_m
-        ask.done("near_wall", f"wall cells of {_mm(ask.wall_m)} (the cells inside grade from them)", built_m=ask.wall_m)
-        if ask.global_m is not None:
-            ask.done("global", f"the cells grow from {_mm(ask.wall_m)} at the walls into the passage")
-    elif ask.global_m is not None:
-        lo, hi = 0.5 * ask.global_m, 1.5 * ask.global_m
-        ask.done("global", f"cells between {_mm(lo)} and {_mm(hi)}, sized by the local passage inside that band",
-                 built_m=ask.global_m)
-    if ask.min_m is not None:
-        lo = max(float(lo or 0.0), ask.min_m)
-        ask.done("min_edge", f"no cell edge aimed under {_mm(ask.min_m)}", built_m=ask.min_m)
-    if ask.max_m is not None:
-        hi = min(float(hi), ask.max_m) if hi is not None else ask.max_m
-        ask.done("max_edge", f"no cell edge aimed over {_mm(ask.max_m)}", built_m=ask.max_m)
-    if lo is not None and hi is not None and float(lo) > float(hi):
-        lo = hi
-    if lo is not None:
-        out["size_lo"] = float(lo)
-    if hi is not None:
-        out["size_hi"] = float(hi)
-    if ask.user_budget() or ask.floor is not None:
-        out["soft_budget"] = ask.budget(int(soft_budget), hard=int(cell_limit))
-        out["user_budget"] = ask.user_budget()
-        if ask.target is not None:
-            out["target_cells"] = min(int(ask.target), int(cell_limit))
-    n = int(layers)
-    if ask.n_layers is not None:
-        n = int(ask.n_layers)
-        out["layers"] = n
-        ask.done("layers:count", "no boundary layers" if n == 0 else
-                 f"{n} prism layers on every wall (a thinner stack, then none, only if the mesher cannot build them; "
-                 "said if so)")
-    if n == 0:
-        for f in ("layers:first_height", "layers:total_thickness", "layers:growth", "layers:y_plus"):
-            if ask.rid(f):
-                ask.not_here(f, "no boundary layers are built on this mesh")
-    else:
-        g = float(ask.layer_growth) if ask.layer_growth is not None else None
-        if g is not None:
-            out["growth"] = g
-            ask.done("layers:growth", f"each layer {MR._g(g)} times the one under it")
-        d = max([float(x) for x in port_diameters or []] or [0.0]) or None
-        first = ask.first_layer(length_m=d, length_from="the widest opening's diameter")
-        if first is not None:
-            out["first_layer"] = float(first)
-            if ask.first_m is not None:
-                ask.done("layers:first_height", f"a first layer {_mm(first)} high")
-        if ask.total_m is not None:
-            if first is not None and ask.n_layers is not None:
-                gg = g if g is not None else 1.2
-                got = float(first) * sum(gg ** k for k in range(n))
-                ask.nearest("layers:total_thickness", f"your first layer, count and growth make a stack {_mm(got)} "
-                                                      "thick, so that is built")
-            else:
-                out["layer_stack"] = float(ask.total_m)
-                ask.done("layers:total_thickness", f"a layer stack {_mm(ask.total_m)} thick")
-    if ask.growth is not None:
-        ask.not_here("growth", "this mesher grades its cells from the walls inward at its own rate; it has no growth "
-                               "setting")
-    for e in ask.local:
-        ask.not_here(e["id"], "this mesher sizes every wall point from the local passage; it has no setting for one "
-                              "named place")
-    return out
-
-
-def netgen_planned(ask: Ask, plan: Mapping) -> None:
-    """After make_plan: when the user's own sizes held every size against their cell count (a wall size and a count
-    that do not fit together), the sizes are kept and the count is the nearest, said with the plan's estimate."""
-    if not plan.get("sizes_held"):
-        return
-    est = int(plan.get("estimated_cells") or 0)
-    for f in ("cells:target", "cells:ceiling", "cells:floor"):
-        if ask.rid(f):
-            ask.nearest(f, f"your sizes make about {_cells(est)} cells, so the mesh follows your sizes, not the count",
-                        planned=est)
-
-
-def netgen_built(workspace, built: Mapping | None) -> None:
-    """After the native run (NG-5's ladder): a mesh built on a thinner rung than planned changes what the layer
-    rows say - the stack half as thick, or no layers. Nothing to do on the planned rung or with no record."""
-    rung = int((built or {}).get("rung") or 1)
-    path = Path(workspace) / PLAN_FILE
-    if rung <= 1 or not path.exists():
-        return
-    try:
-        rec = json.loads(path.read_text())
-        req = requirements_for(workspace) or {}
-        ids = {r["field"]: r["id"] for r in req.get("rows") or []}
-        why = ("the planned layers could not be built, so they were built half as thick" if int(
-            (built or {}).get("layers") or 0) else "no layers could be built here, so the mesh has none")
-        for f in ("layers:count", "layers:first_height", "layers:total_thickness", "layers:y_plus"):
-            rid = ids.get(f)
-            row = (rec.get("rows") or {}).get(rid) if rid else None
-            if row and row.get("status") in ("applied", "nearest"):
-                row.update(status="nearest", built=f"{row.get('built')}; {why}")
-        path.write_text(json.dumps(rec, indent=1, sort_keys=True))
-    except (OSError, ValueError, KeyError, TypeError):
-        logger.warning("cfd requirements: the Netgen rung was not told", exc_info=True)
 
 
 # #
@@ -2991,31 +2734,6 @@ def snappy_dict(ask: Ask | None, text: str, *, wall_cell_m: float | None = None,
         ask.done(lim["id"], f"the mesher holds every cell it makes to {MR._g(want)} (ours is {MR._g(ours)})",
                  lever=name, ours=ours)
     return out
-
-
-def snappy_layers_written(ask: Ask | None, n_layers: int, *, wall_cell_m: float | None = None,
-                          bridge: Mapping | None = None, last_rel: float = 0.3, band: bool = False,
-                          relative_ok: bool = False) -> int:
-    """CFDREQ-36: the layers snappy_dict will write on the wall of a plan with `n_layers` - snappy_dict itself run on
-    a stand-in addLayersControls with the same inputs (a copy of the ask, so no row is touched), so a picked face is
-    priced with the stack the case gets (the elbow: the plan's 3, the y+ stack 16). The plan's count when nothing
-    the user asked changes it, or when it cannot be read."""
-    import copy
-
-    n = max(0, int(n_layers))
-    if ask is None or n == 0:
-        return n
-    text = (f"addLayersControls {{ relativeSizes true; layers {{ wall {{ nSurfaceLayers {n}; }} }} "
-            f"expansionRatio 1.2; finalLayerThickness {float(last_rel):g}; minThickness 0.05; }}\n")
-    try:
-        out = snappy_dict(copy.deepcopy(ask), text, wall_cell_m=wall_cell_m, bridge=bridge, band=band,
-                          relative_ok=relative_ok)
-    except Exception:  # noqa: BLE001 - priced with the plan's count, never a failed plan
-        logger.warning("cfd requirements: the layer stack to price was not read; the plan's count is used",
-                       exc_info=True)
-        return n
-    counts = [int(x) for x in re.findall(r"\bnSurfaceLayers\s+(\d+)\s*;", out)]
-    return max(counts) if counts else n
 
 
 #: CFDREQ-9: a first layer more than this many times thinner than the wall cells it grows into is not kept by
@@ -3515,8 +3233,8 @@ _ASK_NAMES = {"layers:first_height": "the first layer height", "layers:y_plus": 
 
 
 #: ENG-10: WHAT EACH CFD ENGINE HAS NO SETTING FOR, by requirement field - the one declaration the engine pick reads
-#: (each engine's applier below says "not applied" for the same fields: cfmesh_strategy, gmsh_sizes, snapgrid_plan,
-#: vmtk_spec, netgen_inputs). The layer heights are FIRST_LAYER_ENGINES' (above); a control is its lane's NotHere.
+#: (each engine's applier below says "not applied" for the same fields: cfmesh_strategy, gmsh_sizes, snapgrid_plan;
+#: VMTK and Netgen are Opus's, told their settings by their routes). The layer heights are FIRST_LAYER_ENGINES' (above); a control is its lane's NotHere.
 #: no prism layers at all: every layer field
 NO_LAYER_ENGINES = frozenset({"gmsh", "snapgrid"})
 #: a layer stack's total thickness as a setting
@@ -3584,10 +3302,7 @@ def asks_of(sec: Mapping | None, *, conditions_y_plus: bool = False) -> list[dic
     return out
 
 
-def _settable(engine: str, ask: Mapping, *, functions: bool, conditions_y_plus: bool) -> bool:
-    if ask["field"] == "layers:y_plus" and engine == "vmtk" and functions and not conditions_y_plus:
-        # CFDREQ-13: VMTK sizes a wall-function stack itself (_vmtk_wall); only a resolved wall is past it
-        return True
+def _settable(engine: str, ask: Mapping) -> bool:
     place = ask.get("place") if isinstance(ask.get("place"), Mapping) else None
     if ask["field"] == "local" and place is not None and place.get("faces"):
         return engine in PICKED_SIZE_ENGINES             # VER-mark7
@@ -3639,10 +3354,9 @@ def steer(sec: Mapping | None, engine: str, candidates, *, conditions_y_plus: bo
         out["unlocated"] = unlocated
     if not asks:
         return out
-    functions = ((MR.requirements_of(sec) or {}).get("layers") or {}).get("treatment") == "functions"
 
     def can(e: str) -> list[bool]:
-        return [_settable(e, a, functions=functions, conditions_y_plus=conditions_y_plus) for a in asks]
+        return [_settable(e, a) for a in asks]
 
     order = [engine, *[str(e) for e in candidates or () if str(e) != engine]]
     missing_here = [a for a, ok in zip(asks, can(engine), strict=True) if not ok]
@@ -5055,7 +4769,6 @@ def attach(workspace, quality: dict, engine: str) -> dict:
 
 
 __all__ = ["Ask", "CONSUMER", "DEFINITIONS", "ENGINES", "NU", "PLAN_FILE", "ROUTE", "SNAPPY_QUALITY", "attach",
-           "cells_between_levels", "flow_run", "level_for", "netgen_built", "netgen_inputs", "netgen_planned",
-           "read_for_attempt", "relative_on_retry",
+           "cells_between_levels", "flow_run", "level_for", "read_for_attempt", "relative_on_retry",
            "report", "requirements_for",
            "skin_friction", "snappy_dict", "summary", "y_plus_height"]

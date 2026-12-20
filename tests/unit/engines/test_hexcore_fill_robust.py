@@ -373,7 +373,7 @@ def test_the_cube_cutting_has_no_planned_stop(tmp_path, monkeypatch):
 def test_no_route_is_skipped_or_cut_short_for_time():
     # LAD-cfd-tmp69: the last rung's reserve is recorded only; no "too little time left" skip
     from meshpipeline.engines.bodyfit import runner as RN
-    assert LR.RESERVE_OFF is True and not hasattr(RN, "B_MIN_SECONDS")       # (INT-tmp48 took the floor out)
+    assert not hasattr(RN, "B_MIN_SECONDS")       # (INT-tmp48 took the floor out; LAD-cfd-tmp69: no reserve held)
 
 
 def test_no_run_ends_without_a_reason():

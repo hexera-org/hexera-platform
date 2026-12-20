@@ -1576,6 +1576,8 @@ def mesher_defaults(box_mm: list[float] | None) -> dict[str, Any]:
     numbers for this body where its size gives them - told to the engineer BEFORE it decides (look_engines)."""
     import meshpipeline.settings.policy as polcfg
     from meshpipeline.engines import far_field as FF
+    from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
+    from meshpipeline.engines.bodyfit import enclosed_air as EA
     from meshpipeline.engines.bodyfit import plan as P
     ext = None
     if box_mm and len(box_mm) == 6:
@@ -1610,6 +1612,20 @@ def mesher_defaults(box_mm: list[float] | None) -> dict[str, Any]:
         "rework": {"reach_wall_cells": REWORK_REACH_WALL_CELLS, "non_ortho_limit_deg": REWORK_NON_ORTHO_DEG,
                    "rule": "a rework reaches this many wall cells round its faces unless reach_mm is given, and may "
                            "come out worse only up to this non-orthogonality unless quality_limits sets max_non_ortho"},
+        # cfd R8 (20 Dec): the hex core's own fixed rules inside the build, told before it, with their numbers
+        "enclosed_rooms": {"opening_cells": EA.OPENING_CELLS,
+                           "rule": "after the fill, air in a room reached only through openings narrower than this many "
+                                   "wall cells (on a wrapped wall: the wrap's sealed width) is taken out of the fluid; "
+                                   "the build's facts say which rooms went (layer_route.rooms_words)"},
+        "wall_refits": {"max": BM.WALL_REFITS, "cells_at": BM.REFIT_AT,
+                        "rule": "when the wall's own triangles take the mesh past the plan's estimate (and past "
+                                "cells_at, or your count when smaller), its smallest curved details are meshed again "
+                                f"coarser, up to {P.MAX_COARSEN:g} times a pass and at most max passes; the build's "
+                                "facts say so (wall_refit)"},
+        "default_wall_coarsening": {"max_factor": P.MAX_COARSEN,
+                                    "rule": "with no wall size or count of yours, the default wall cell is made up to "
+                                            "this many times coarser until the plan fits cells_without_asking; the "
+                                            "plan line says so"},
         "wrapped_attempt_minutes": {"value": round(float(polcfg.BODYFIT_WRAPPED_ATTEMPT_MAX_S) / 60.0, 1),
                                     "rule": "a file that is not one clean closed solid (or a triangle file) is wrapped "
                                             "first; that wrapped attempt keeps to these minutes. When the user says to "
@@ -1936,6 +1952,18 @@ def build_choices(out: Path, q: dict[str, Any]) -> dict[str, Any]:
     if isinstance(cr, dict):
         told["ceiling_retry"] = {k: cr.get(k) for k in ("cells", "ceiling", "coarser", "cells_after", "kept_first",
                                                          "words") if cr.get(k) is not None}
+    # cfd R8 (20 Dec): the wall meshed again coarser inside the build (bodyfit_mesh._mesh_wall: WALL_REFITS, REFIT_AT)
+    for name in ("bodyfit_surface.json", "bodyfit_isurface.json"):
+        try:
+            rec = json.loads((out / "case" / name).read_text())
+        except (OSError, ValueError):
+            continue
+        n = int((rec or {}).get("wall_refits") or 0) if isinstance(rec, dict) else 0
+        if n:
+            told["wall_refit"] = {"passes": n, "words": rec.get("wall_refit_words") or (
+                f"the wall was meshed again {n} time{'s' if n != 1 else ''} with its small details coarser, to keep "
+                "the mesh near its plan")}
+            break
     return told
 
 

@@ -77,22 +77,13 @@ def test_snappy_sizes_the_first_layer_from_the_conditions(tmp_path):
     assert ask.rows["c1"]["status"] == "applied" and "first layer" in ask.rows["c1"]["built"]
 
 
-def test_cfmesh_and_netgen_take_it_and_the_engines_without_layers_say_so():
+def test_cfmesh_takes_it_and_the_engines_without_layers_say_so():
     req = MR.requirements_of(CR.with_conditions(MR.section("none"), {"request_txt": EXT}))
     a = CR.Ask(req, "cfmesh")
     out = CR.cfmesh_strategy(a, {"n_layers": 3}, length_m=4.0)
     assert out["first_layer_thickness"] > 0 and a.rows["c1"]["status"] == "applied"
-    a = CR.Ask(req, "netgen")
-    out = CR.netgen_inputs(a, layers=3, port_diameters=[0.05], soft_budget=1_000_000, cell_limit=8_000_000)
-    # CFDREQ-17: Netgen's length here is the 50 mm port - Re 3.3e4 round a body is laminar: wall functions do not suit
-    # it, so the wall is resolved instead, said on the row; CFDREQ-22: sized on its boundary layer (BL_CELLS layers
-    # filling it until the wall cells are known), not from y+ 1
-    assert out["first_layer"] == pytest.approx(
-        CR.laminar_bl_m(a.how) / CR.stack_height(1.0, CR.LAMINAR_GROWTH, CR.BL_CELLS)) and a.fallback["why"] == "laminar"
-    assert "the wall is resolved instead" in a.rows["c1"]["built"]
     for engine, fn in (("gmsh", lambda x: CR.gmsh_sizes(x, 0.01, external=True)),
-                       ("snapgrid", lambda x: CR.snapgrid_plan(x, {"max_cells": 1_000_000})),
-                       ("vmtk", lambda x: CR.vmtk_spec(x, {"boundary_layers": 5}))):
+                       ("snapgrid", lambda x: CR.snapgrid_plan(x, {"max_cells": 1_000_000}))):
         a = CR.Ask(req, engine)
         fn(a)
         assert a.rows["c1"]["status"] == "not_applied", engine

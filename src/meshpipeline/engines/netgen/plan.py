@@ -45,6 +45,8 @@ CELLS_ACROSS = 16.0
 #: delivered walls of the lab cases: the carotid's 0.187 mm asked read 0.245 mm, 1.31x), so the size
 #: handed to Netgen is the planned edge over it
 EDGE_PER_H = 1.35
+#: Netgen's shortest edge (minedgelen): this share of the plan's smallest size (said in plan_words)
+MIN_EDGE_SHARE = 0.05
 #: NG-4: the plan never coarsens below the gate's floor plus this margin
 CELLS_ACROSS_MIN = 12.5
 #: NG-4: the size the plan aims under before it gives up cells across (never below the floor for
@@ -212,7 +214,7 @@ def make_plan(*, wall_points: np.ndarray, wall_faces: np.ndarray, radius: np.nda
     return {
         "rule": "NG-1..NG-5", "cells_across": round(across, 2), "scale": round(scale, 4),
         "ceiling_m": ceiling, "h_typ_m": h_typ, "h_narrow_m": h_narrow, "h_min_m": h_min,
-        "maxh_m": maxh, "min_edge": h_min * 0.05, "grading": GRADING,
+        "maxh_m": maxh, "min_edge": h_min * MIN_EDGE_SHARE, "grading": GRADING,
         "layers": layers, "first_layer_m": first, "growth": growth, "layer_stack_m": stack,
         "walls": walls, "estimated_cells": est, "cell_limit": cell_limit, "notes": notes,
         "volume_m3": volume, "wall_area_m2": wall_area, "rungs": rungs,
@@ -244,9 +246,12 @@ def plan_words(plan: dict) -> str:
     """The plan in one plain sentence for the run's record."""
     n = int(plan.get("layers") or 0)
     lay = (f"{n} prism layers, {plan['layer_stack_m'] * 1e3:.3g} mm thick" if n else "no prism layers")
-    s = (f"Netgen: about {plan['cells_across']:g} cells across every passage (cells "
-         f"{plan['h_narrow_m'] * 1e3:.3g}-{plan['maxh_m'] * 1e3:.3g} mm), {lay}, "
-         f"about {int(plan['estimated_cells']):,} cells")
+    # cfd R9 (20 Dec): the sizes as built - each is handed to Netgen EDGE_PER_H times smaller, since its edges come
+    # out that much longer than asked - and its shortest edge, said, so a commanded size reads as it is built
+    s = (f"Netgen: about {plan['cells_across']:g} cells across every passage (cells about "
+         f"{plan['h_narrow_m'] * EDGE_PER_H * 1e3:.3g}-{plan['maxh_m'] * EDGE_PER_H * 1e3:.3g} mm as built: each size "
+         f"is handed to Netgen {EDGE_PER_H:g} times smaller, as its edges come out that much longer than asked, and "
+         f"no edge under {MIN_EDGE_SHARE:g} of the smallest), {lay}, about {int(plan['estimated_cells']):,} cells")
     if plan.get("notes"):
         s += "; " + "; ".join(plan["notes"])
     return s + "."

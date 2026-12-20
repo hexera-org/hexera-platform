@@ -259,19 +259,13 @@ def test_the_registry_declares_each_controls_own_subject_and_the_reader_is_told(
     assert '"through each wall", "across the pipe"' in MR.SYSTEM
 
 
-def test_cells_across_reaches_vmtk_and_cfmesh_through_the_registry():
-    """4d (VMTK, "30 cells across the pipe"): edge_length_factor 0.0667 was set outside the registry and the result
-    said "could not be applied"; 4e (cfMesh): "capped at 20+ across" said over 16.8 built. One seam each now."""
+def test_cells_across_reaches_cfmesh_through_the_registry():
+    """4e (cfMesh): "capped at 20+ across" said over 16.8 built. One seam now. (VMTK's lane went with its word
+    reader, 20 Dec: VMTK is Opus's only, and Opus sets its cells across itself.)"""
     req, _d, _na = _read("30 cells across the pipe", route="flow",
                          controls=[_ctl("cells_across", "30 cells across the pipe", 30, where="the pipe")])
-    assert isinstance(MC.lane_of("vmtk", "cells_across"), str) and isinstance(MC.lane_of("cfmesh", "cells_across"), str)
-    ask = CR.Ask(req, "vmtk")
-    spec = CR.vmtk_spec(ask, {"edge_length_factor": 0.15, "boundary_layers": 5})
-    assert spec["edge_length_factor"] == pytest.approx(2 / 30, rel=1e-4)
+    assert isinstance(MC.lane_of("cfmesh", "cells_across"), str)
     rid = req["controls"]["cells_across"]["id"]
-    assert ask.rows[rid]["status"] == "applied" and "30 cells across every passage" in ask.rows[rid]["built"]
-    CR.vmtk_cells_built(ask, 0.16)                          # the budget fit coarsened it to 12.5 across
-    assert ask.rows[rid]["status"] == "nearest" and ask.rows[rid]["built"].startswith("12.5 cells across")
     # cfMesh: the wall band's cell is the passage's width over the count, and the octree's cell is said
     ask = CR.Ask(req, "cfmesh")
     knobs = ask.controls({"internal": True, "passage_d": 0.29, "wall_cell": 0.0172})

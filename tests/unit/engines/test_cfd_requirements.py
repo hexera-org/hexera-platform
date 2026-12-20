@@ -225,7 +225,6 @@ def test_every_line_said_before_meshing_passes_the_live_guard(tmp_path):
     _snappy(tmp_path / "g", ask)
     asks.append(ask)
     for engine, fn in (("cfmesh", lambda a: CR.cfmesh_strategy(a, {"n_layers": 3}, length_m=1.0)),
-                       ("vmtk", lambda a: CR.vmtk_spec(a, {"boundary_layers": 5, "max_cells": 8_000_000})),
                        ("gmsh", lambda a: CR.gmsh_sizes(a, 0.01, external=True)),
                        ("snapgrid", lambda a: CR.snapgrid_plan(a, {"max_cells": 4_000_000, "growth": 1.3}))):
         a = CR.Ask(req, engine)
@@ -346,17 +345,7 @@ def test_cfmesh_takes_sizes_layers_and_a_wake(tmp_path):
     assert "maxCellSize 0.24;" in text2 and "body { cellSize 0.03003;" in text2
 
 
-# ------------------------------------------------------------------ VMTK, gmsh, the snap grid ----------------------
-def test_vmtk_clamps_and_layers_and_what_it_cannot_do():
-    req, _d, _ = _read("cells about 1 mm, 4 layers, first layer 0.01 mm",
-                       sizes=[{"what": "global", "value": 1, "unit": "mm", "quote": "cells about 1 mm"}],
-                       layers=[{"what": "count", "value": 4, "unit": "none", "quote": "4 layers"},
-                               {"what": "first_height", "value": 0.01, "unit": "mm", "quote": "first layer 0.01 mm"}])
-    ask = CR.Ask(req, "vmtk")
-    s = CR.vmtk_spec(ask, {"boundary_layers": 5, "max_cells": 8_000_000})
-    assert s["min_edge_length"] == pytest.approx(5e-4) and s["max_edge_length"] == pytest.approx(1.5e-3)
-    assert s["boundary_layers"] == 4
-    assert ask.rows[ask.rid("layers:first_height")]["status"] == "not_applied"
+# ------------------------------------------------------------------ gmsh, the snap grid ----------------------------
 
 
 def test_gmsh_takes_the_size_and_tells_the_layers():

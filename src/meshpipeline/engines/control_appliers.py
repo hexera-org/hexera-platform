@@ -189,18 +189,6 @@ def snappy_cells_across(target: dict, value) -> tuple[str, str]:
     return "applied", f"{n} cells across the bore"
 
 
-def vmtk_cells_across(target: dict, value) -> tuple[str, str]:
-    """VMTK (the vessel mesher): cells across every passage - its edge is `edge_length_factor` times the local radius,
-    so 2 / factor cells span a diameter (engines/vmtk/authoring: 0.15 puts about 13 across). The budget fit may
-    coarsen it after (engines/vmtk/vmtk_runner says so on the row)."""
-    n = int(value)
-    if n < 2:
-        target["edge_length_factor"] = 1.0
-        return "nearest", "2 cells across each passage: an edge no longer than the local radius is the coarsest"
-    target["edge_length_factor"] = round(2.0 / n, 5)
-    return "applied", f"{n} cells across every passage (each edge {2.0 / n:.3g} times the local radius)"
-
-
 def cfmesh_cells_across(target: dict, value) -> tuple[str, str]:
     """cfMesh, a flow through a passage: cells across it - the wall band's cell is the passage's width / N (its
     typical width, `passage_d`; engines/cfmesh/cfmesh_runner then puts it on the octree and says what it built)."""
@@ -242,5 +230,5 @@ def shell_place_sizes(target: dict, value) -> tuple[str, str]:
     return ("nearest" if got.get("held") else "applied"), SP.summary_words(got)
 
 
-__all__ = ["RECORD_KEY", "RULE", "apply", "asked", "asked_count", "cfmesh_cells_across", "vmtk_cells_across", "fea_growth", "fea_wall_elements", "report_row",
+__all__ = ["RECORD_KEY", "RULE", "apply", "asked", "asked_count", "cfmesh_cells_across", "fea_growth", "fea_wall_elements", "report_row",
            "shell_place_sizes", "snappy_cells_across", "snappy_surface_level"]
