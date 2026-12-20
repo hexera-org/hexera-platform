@@ -35,7 +35,8 @@ S1, S2 = "0a5e0000-0000-4000-8000-000000000001", "0a5e0000-0000-4000-8000-000000
 SB = "0b5e0000-0000-4000-8000-000000000001"
 G = "/api/v1/geometry/"
 PATHS = [G + S1 + "/check/skin", G + S2 + "/check/skin", G + SB + "/check/skin", G + S1 + "/check/edge-health",
-         G + S2 + "/check/edge-health", G + S1 + "/check/parts/model", G + S2 + "/check/parts/model",
+         G + S2 + "/check/edge-health", G + S1 + "/check/shell-surface", G + S2 + "/check/shell-surface",
+         G + SB + "/check/shell-surface", G + S1 + "/check/parts/model", G + S2 + "/check/parts/model",
          G + S1 + "/check/parts/card_a.png", G + S1 + "/check/parts/card_b.png", G + S1 + "/check/parts/parts_iso.png",
          G + "%7B" + S1 + "%7D/check/skin", G + "x-1/check/skin"]
 def ask(port, path):

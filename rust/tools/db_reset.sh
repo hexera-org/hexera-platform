@@ -70,6 +70,7 @@ put("sessions/0a5e0000-0000-4000-8000-000000000002/geometry_check/scout.json", j
 G1 = "sessions/0a5e0000-0000-4000-8000-000000000001/geometry_check/"
 put(G1 + "skin.json", b'{"faces": [1, 2],  "scale": 1e-05, "name": "\xc3\xa9l\xc3\xa9ment"}\n')
 put(G1 + "edge_health.json", b'{"open": [], "branching": [[3, 4]], "loose": 0}')
+put(G1 + "shell/overlay.json", b'{"triangles": [[0.0, 1e-05, 2.5]], "walls_mm": [1.5], "open_edges": []}')
 put(G1 + "parts/model.json", b'{"triangles": [0.5, 1.0e16], "parts": ["shaft"]}')
 put(G1 + "parts/card_a.png", b"\x89PNG\r\n\x1a\n" + bytes(range(256)))
 put(G1 + "parts/parts_iso.png", b"\x89PNG\r\n\x1a\nnot a card")

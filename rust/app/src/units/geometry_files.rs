@@ -1,5 +1,6 @@
 //! The stored files of a session's geometry check that the stage reads as they are
-//! (`api/v1/geometry.py` `get_check_skin`, `get_check_edge_health`, `get_check_parts_picture`,
+//! (`api/v1/geometry.py` `get_check_skin`, `get_check_edge_health`, `get_check_shell_surface`,
+//! `get_check_parts_picture`,
 //! `get_check_parts_model`): nothing about the CAD is read here, the bytes the worker stored are
 //! handed through. Behind the owner credential; the session must be the caller's
 //! (`_owned_session`). The skin and the edge health answer only where the geometry check is on
@@ -87,7 +88,9 @@ pub async fn handle(
             return python_api::server_error("geometry_files", "unexpected credential");
         }
     };
-    let checked = route.ends_with("/skin") || route.ends_with("/edge-health");
+    let checked = route.ends_with("/skin")
+        || route.ends_with("/edge-health")
+        || route.ends_with("/shell-surface");
     if checked {
         match bool_env("GEOMETRY_CHECK_ENABLED", "false") {
             Some(true) => {}
@@ -110,6 +113,12 @@ pub async fn handle(
             (
                 "skin.json",
                 "No skin has been stored for this session's geometry check",
+            )
+        } else if route.ends_with("/shell-surface") {
+            // `get_check_shell_surface`: the mid-surface overlay cad/shell_preview stored
+            (
+                "shell/overlay.json",
+                "No mid-surface has been stored for this session's part",
             )
         } else {
             (
@@ -149,11 +158,10 @@ pub async fn handle(
 }
 
 /// The routes that read the switch before anything else, and what they answer with the check off.
-const OFF_FIRST: [&str; 5] = [
+const OFF_FIRST: [&str; 4] = [
     "/check",
     "/check/plan-sizes",
     "/check/thickness",
-    "/check/shell-surface",
     "/check/retry",
 ];
 
