@@ -56,9 +56,14 @@ def build(*, job_id: str, artifacts, final_result: Mapping | None = None) -> dic
     the durable rows would be a claim nobody can check. Everything here is readable again a year
     later from the same two sources.
     """
+    return build_from_entries(job_id=job_id, entries=[_artifact_entry(a) for a in (artifacts or [])],
+                              final_result=final_result)
+
+
+def build_from_entries(*, job_id: str, entries: list, final_result: Mapping | None = None) -> dict:
+    """`build` over the artifact rows already read as entries (`_artifact_entry`): pure, over dicts."""
     fr = dict(final_result or {})
-    entries = sorted((_artifact_entry(a) for a in (artifacts or [])),
-                     key=lambda e: (e["class"], e["logical_key"]))
+    entries = sorted(entries, key=lambda e: (e["class"], e["logical_key"]))
 
     _raw_lineage = fr.get("repair_lineage")
     lineage: dict = dict(_raw_lineage) if isinstance(_raw_lineage, Mapping) else {}
