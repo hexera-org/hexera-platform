@@ -64,4 +64,4 @@ async def test_while_a_study_card_waits_the_history_sends_the_plan_card_without_
     _study(part)
     got = await _history()
     assert got["brief"] is not None and "proceed_ask" not in got["brief"]
-    assert got["brief"]["mesh_plan"]["state"] == "replaced" and got["awaiting_confirmation"] is False
+    assert got["brief"]["mesh_plan"] == {"engineer": True} and got["awaiting_confirmation"] is False

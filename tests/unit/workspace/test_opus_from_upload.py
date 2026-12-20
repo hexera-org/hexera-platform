@@ -1,6 +1,6 @@
 # ruff: noqa: F811 - the fixtures `live` and `route` are imported from the harness
-# Responsibility: Verify Opus from the upload on (18 Dec): before the plan step every message on a route that has the Opus
-#   chat goes to Opus at once (the authority's own line for the turn taken back); with nothing said of what the mesh is
+# Responsibility: Verify Opus from the upload on (18 Dec): every message on a part Opus owns goes to Opus at once (the
+#   authority's own line for the turn taken back; 19 Dec: at every step, whatever the authority settled); with nothing said of what the mesh is
 #   for, Opus is told to ask and no card goes up; Proceed stays off while the part is being read; and a plan Opus made
 #   before the intake's plan step gets its approval record at the press, one the approval authority accepts unchanged.
 # Boundaries: the route and the press use test_study_lead_proceed_route's harness; the rest is unit-level with fakes.
@@ -116,7 +116,7 @@ def early(monkeypatch):
     @asynccontextmanager
     async def db():
         yield None
-    got = SimpleNamespace(taken=[], asked=[], route=EC.EARLY_UNSAID, reachable=True)
+    got = SimpleNamespace(taken=[], asked=[], owns=True)
 
     async def take_back(sid, texts, **kw):
         got.taken.extend(texts)
@@ -126,26 +126,28 @@ def early(monkeypatch):
         got.asked.append(kw)
         return chat.ChatResponse(session_id=SID, reply="", reply_later=True, engineer_reply="k1")
     monkeypatch.setattr(chat, "get_db", db)
-    monkeypatch.setattr(EC, "early_route", lambda s: got.route)
-    monkeypatch.setattr(msg, "_opus_reachable", lambda sid: got.reachable)
+    monkeypatch.setattr(EC, "owns", lambda s: got.owns)
     monkeypatch.setattr(msg, "take_back_turn_reply", take_back)
     monkeypatch.setattr(chat, "_engineer_reply", reply)
     return got
 
 
-async def _send(status, reply: str = "", write_reply: str = ""):
-    outcome = SimpleNamespace(status=status, reply=reply, write_reply=write_reply, restage=False, stage_flow=None)
+async def _send(status, reply: str = "", write_reply: str = "", **kw):
+    outcome = SimpleNamespace(status=status, reply=reply, write_reply=write_reply, restage=False, stage_flow=None,
+                              job_id=None, **kw)
     body = SimpleNamespace(content="what is this part?", attachments=(), context=None)
-    return await chat._early_reply(outcome, body, _Repo(_session()), "alice", SID, "", [])
+    return await chat._opus_turn(outcome, body, _Repo(_session()), "alice", SID, "", [])
 
 
 @pytest.mark.parametrize("status", [msg.MessageStatus.geometry_hold, msg.MessageStatus.purpose_question,
                                     msg.MessageStatus.before_route_talk, msg.MessageStatus.proceed,
-                                    msg.MessageStatus.unit_question])
-async def test_every_message_before_the_plan_step_goes_to_opus_at_once(early, status):
+                                    msg.MessageStatus.unit_question, msg.MessageStatus.requirement,
+                                    msg.MessageStatus.plan_question, msg.MessageStatus.approval_deferred,
+                                    msg.MessageStatus.yes_nothing_pending])
+async def test_every_message_on_opus_s_part_goes_to_opus_at_once(early, status):
     got = await _send(status, reply="I'm reading your part now.")
     assert got is not None and got.engineer_reply == "k1"
-    assert early.asked[0]["early"] == EC.EARLY_UNSAID and early.asked[0]["text"] == "what is this part?"
+    assert early.asked[0]["text"] == "what is this part?" and early.asked[0]["told"] == ""
     assert early.taken == ["I'm reading your part now."]          # (the authority's own line is Opus's to say now)
 
 
@@ -154,16 +156,17 @@ async def test_a_line_the_route_writes_is_not_taken_back(early):
     assert early.taken == [] and early.asked
 
 
-@pytest.mark.parametrize("status", [msg.MessageStatus.requirement, msg.MessageStatus.plan_question,
-                                    msg.MessageStatus.already_dispatched])
-async def test_the_plan_steps_and_a_runs_messages_keep_their_own_path(early, status):
-    assert await _send(status) is None and early.asked == []
+async def test_a_message_while_opus_s_run_goes_is_opus_s_with_the_run(early):
+    job = uuid.uuid4()
+    outcome = SimpleNamespace(status=msg.MessageStatus.already_dispatched, reply=msg.STILL_RUNNING_REPLY,
+                              write_reply="", restage=False, stage_flow=None, job_id=job)
+    body = SimpleNamespace(content="how far along is it?", attachments=(), context=None)
+    got = await chat._opus_turn(outcome, body, _Repo(_session()), "alice", SID, "", [])
+    assert got.engineer_reply == "k1" and early.asked[0]["job_id"] == job and early.taken == []
 
 
-async def test_not_opus_s_route_or_opus_unreachable_keeps_the_old_path(early):
-    early.route = None
-    assert await _send(msg.MessageStatus.geometry_hold, reply="x") is None
-    early.route, early.reachable = EC.EARLY_FEA, False
+async def test_a_part_with_no_opus_path_keeps_its_own_route(early):
+    early.owns = False
     assert await _send(msg.MessageStatus.geometry_hold, reply="x") is None
     assert early.asked == [] and early.taken == []
 

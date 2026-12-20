@@ -100,17 +100,19 @@ async def _send_waiting(session_id, repo, owner_id: str, organization_id: str = 
             return
         async with get_db() as db:
             held = await repo.get_for_owner(db, session_id, owner_id, organization_id=organization_id)
-        if done.get("restage") or held is None or not await asyncio.to_thread(EC.owns, held):
-            await asyncio.to_thread(EC.drop_waiting, sid)      # (the part check is open again: that comes first)
+        if held is None or not await asyncio.to_thread(EC.owns, held):
+            await asyncio.to_thread(EC.drop_waiting, sid)      # (no longer Opus's part: nobody would read it)
             return
         rows = list(row.get("rows") or [])
         job = str(getattr(held, "job_id", None) or "")
         # the first turn failed: Opus has read nothing yet, so it gets every word said so far
         text = _users_words(held) if got.get("status") == "failed" else "\n".join(str(r.get("text") or "") for r in rows)
         context = next((r["context"] for r in reversed(rows) if r.get("context")), None)
+        # (the answer it waited for opened the part check again: Opus reads the message knowing it - 19 Dec)
         await asyncio.to_thread(EC.ask, held, owner_id=owner_id, text=text, key=str(row["key"]),
                                 faces=[f for r in rows for f in r.get("faces") or []],
                                 images=[i for r in rows for i in r.get("images") or []],
+                                **({"told": REOPENED_NOTE} if done.get("restage") else {}),
                                 **({"context": context} if context else {}),
                                 **({"running": True, "job_id": job} if job else {}))
     except Exception:  # noqa: BLE001
@@ -175,19 +177,28 @@ async def _stage_open_again(session_id, messages) -> bool:
         return False
 
 
+#: OPUS'S BRIEF, whole (19 Dec): the console reads only the engineer flag on it (render/stage.js Stage.brief returns at
+#: once, approvedCard draws nothing) - Opus's plan is its own chat message and the one live card above the chat box
+OPUS_BRIEF = {"mesh_plan": {"engineer": True}}
+
+
 async def _brief(session, owner_id: str, card: dict | None = None):
     """The request card, with the parts checklist read off the event loop (store reads only: drawing the card never
-    starts a reading - Finalize notes does)."""
+    starts a reading - Finalize notes does). On a part Opus owns (engineer_chat.owns), from the upload on: only the
+    engineer flag (OPUS_BRIEF) and the card's title - no purpose, engine, input or check rows, no Proceed line, no
+    planner sizes; nothing of the older card is built."""
     import asyncio
 
+    from meshpipeline.application import card_rule as CR
     from meshpipeline.application import engineer_chat as EC
     from meshpipeline.application import part_matches as PM
     if session is None:
         return None
-    card = card or await _live_card(session)
-    engineer = await asyncio.to_thread(EC.owns, session)
-    if not getattr(session, "request_txt", None) and not engineer:
+    if await asyncio.to_thread(EC.owns, session):
+        return {**OPUS_BRIEF, "mesh_plan": dict(OPUS_BRIEF["mesh_plan"]), "title": CR.title("plan")}
+    if not getattr(session, "request_txt", None):
         return build_brief(session)
+    card = card or await _live_card(session)
     pm = await asyncio.to_thread(lambda: PM.view(session, owner_id=owner_id))
     stage_plan = None
     if getattr(session, "id", None) and _fea(getattr(session, "purpose", None)):
@@ -199,30 +210,13 @@ async def _brief(session, owner_id: str, card: dict | None = None):
         shell = await asyncio.to_thread(PC.shell_planned, str(session.id))
         if shell:
             stage_plan = {**stage_plan, "shell": shell}
-    if engineer:
-        # AN FEA SOLID IS THE AI MESH ENGINEER'S (addendum 1): no planner estimate on its card - the engineer's own
-        # plan, as targets, once it has told one
-        stage_plan = None
     brief = build_brief(session, part_matches=pm, stage_plan=stage_plan)
-    if engineer:
-        # THE ENGINEER'S CARD NEEDS NO REQUEST TEXT (live run 2, 15 Dec: no Proceed after any change plan): a dispatch
-        # clears request_txt, so build_brief has nothing after the first run - the engineer's plan and its Proceed
-        # stand on their own
-        plan = await asyncio.to_thread(EC.plan_of, str(session.id))
-        # ONE LIVE CARD (Areen, 18 Dec): once another kind of card took its place, the plan shows Replaced, greyed
-        mesh_plan = {"engineer": True, "plan": plan}
-        if card is not None and card["kind"] != "plan":
-            mesh_plan["state"] = "replaced"
-        brief = {**(brief or {}), "mesh_plan": mesh_plan}
-        brief.pop("part_matches", None)
     if brief is not None and _waits(card):
         # the line that points at the card's Proceed (a "Repair CAD only" plan's asks for no mesh requirements)
         brief["proceed_ask"] = (ap.REPAIR_PROCEED_ASK if brief.get("repair_goal") == "standalone"
                                 else ap.PROCEED_ASK)
     if brief is not None:
-        # ONE CARD WAITS (Areen, 18 Dec): the plan card's title starts with its kind on every route, the intake's
-        # older plan card (internal CFD's included) as well as the engineer's
-        from meshpipeline.application import card_rule as CR
+        # ONE CARD WAITS (Areen, 18 Dec): the plan card's title starts with its kind on every route
         brief.setdefault("title", CR.title("plan"))
     return brief
 
@@ -548,15 +542,11 @@ async def _history_brief(session, owner_id: str, card: dict | None = None) -> di
     return ap.dispatched_card(getattr(session, "intake_gate", None))
 
 
-#: the turns the authority settles that stay its own before the plan step: the plan step's and a run's are Opus's
-#: by their own path below
-_NOT_EARLY = ("not_found", "requirement", "plan_question", "already_dispatched")
-
-
 async def _go_on_by_itself(session_id, owner_id: str, organization_id: str, session_repo) -> bool:
-    """THE PART CHECK GOES ON BY ITSELF (19 Dec): a message on Opus's FEA solid once the part is read and nothing holds
-    it - the server confirms what the check measured, as the page would, before Opus answers, so the turn can plan.
-    No turn of its own (this message is the turn). True when confirmed now. Never raises."""
+    """THE PART CHECK GOES ON BY ITSELF (19 Dec): a message on a part Opus owns (engineer_chat.owns: an FEA solid, or a
+    flow round or through a part) once the part is read and nothing holds it - the server confirms what the check
+    measured, as the page would, before Opus answers, so the turn can plan (application/check_by_itself decides what
+    the stage lets it confirm). No turn of its own (this message is the turn). True when confirmed now. Never raises."""
     import asyncio
 
     from meshpipeline.agents.intake import reply_writer as RW
@@ -571,7 +561,7 @@ async def _go_on_by_itself(session_id, owner_id: str, organization_id: str, sess
             return False            # (its end goes on instead: engineer_chat.wake_reading)
         async with get_db() as db:
             session = await session_repo.get_for_owner(db, session_id, owner_id, organization_id=organization_id)
-        if session is None or not await asyncio.to_thread(EC.solid_path, session):
+        if session is None or not await asyncio.to_thread(EC.owns, session):
             return False
         return await CB.confirm_if_free(session_id, owner_id, organization_id, go_on=False) is not None
     except Exception:  # noqa: BLE001 - the page goes on as before
@@ -579,60 +569,77 @@ async def _go_on_by_itself(session_id, owner_id: str, organization_id: str, sess
         return False
 
 
-async def _early_reply(outcome, body, session_repo, owner_id: str, session_id, organization_id, faces):
-    """OPUS FROM THE UPLOAD ON (Areen, 18 Dec): before the plan step, on a route that has the Opus chat, every message
-    goes to Opus at once - the authority has done its bookkeeping (the part check queued, a unit recorded) and its own
-    line for the turn (a holding line, the purpose question) is taken back. Opus answers from what is known; nothing
-    starts. None when the message is not Opus's this way (then the old path answers, as when Opus is unreachable)."""
+#: what Opus is told beside the message when the authority did something for it first (the turn's own context does
+#: not show the part check's state); never kept as the user's words
+REOPENED_NOTE = ("[The app did this for the user's message: the part check is open again on the part beside the chat. "
+                 "The user confirms the part there before a new plan can be built.]")
+FLOW_SET_NOTE = ("[The app did this for the user's message: the part check's form now says the fluid flows {flow} the "
+                 "part{kind}. The user confirms it there with the check's Proceed.]")
+
+
+def _told(outcome) -> str:
+    """What the authority's bookkeeping did for this message, for Opus ("" when nothing Opus needs to be told)."""
+    if getattr(outcome, "restage", False):
+        return REOPENED_NOTE
+    flow = getattr(outcome, "stage_flow", None)
+    if isinstance(flow, dict) and flow.get("flow"):
+        way = {"internal": "through", "external": "around"}.get(str(flow["flow"]), str(flow["flow"]))
+        kind = f" (the file is: {flow['input_kind']})" if flow.get("input_kind") else ""
+        return FLOW_SET_NOTE.format(flow=way, kind=kind)
+    return ""
+
+
+async def _opus_turn(outcome, body, session_repo, owner_id: str, session_id, organization_id, faces):
+    """OPUS GOVERNS EVERY STEP ON ITS PART (Areen, 19 Dec): on a part Opus owns (engineer_chat.owns) every message goes
+    to Opus - before the plan step, at it, while a run goes and after it. The authority has done its bookkeeping (the
+    part check queued or opened again, a unit recorded, the stage's flow set, the plan kept untouched) and its own line
+    for the turn is taken back; Opus is told what that bookkeeping did when it changed what the user sees (the part
+    check opened again, the stage's flow set), and the console still reopens the stage or presets its form. Nothing
+    starts here. Opus not answering is said plainly and the message kept for it (_engineer_reply) - never an older
+    route's line. None only when the part is not Opus's (the routes with no Opus path answer then)."""
     import asyncio
 
     from meshpipeline.application import engineer_chat as EC
-    status = getattr(getattr(outcome, "status", None), "value", None)
-    if status is None or status in _NOT_EARLY or getattr(outcome, "restage", False) \
-            or getattr(outcome, "stage_flow", None):
-        return None
     async with get_db() as db:
         session = await session_repo.get_for_owner(db, session_id, owner_id, organization_id=organization_id)
-    if session is None:
+    if session is None or not await asyncio.to_thread(EC.owns, session):
         return None
-    route = await asyncio.to_thread(EC.early_route, session)
-    if route is None or not await asyncio.to_thread(msg._opus_reachable, str(session_id)):
-        return None
+    running = getattr(outcome, "status", None) is msg.MessageStatus.already_dispatched
     said = str(getattr(outcome, "reply", "") or "")
-    if said and not getattr(outcome, "write_reply", ""):
+    if said and not getattr(outcome, "write_reply", "") and not running:
+        # (a line the route writes - write_reply - was never kept, nor is the running line)
         await msg.take_back_turn_reply(session_id, (said,), session_repo=session_repo, db_factory=get_db)
-    logger.info("chat: before the plan step, to Opus at once (route %r) - session=%s", route, session_id)
-    return await _engineer_reply(session_repo, owner_id, session_id, organization_id, text=body.content, faces=faces,
-                                 session=session, attachments=getattr(body, "attachments", None) or (),
-                                 context=getattr(body, "context", None), early=route)
+    restage, stage_flow = bool(getattr(outcome, "restage", False)), getattr(outcome, "stage_flow", None)
+    logger.info("chat: Opus owns the part - the message is Opus's (%s%s) - session=%s",
+                getattr(getattr(outcome, "status", None), "value", ""), ", the part check opened again" if restage
+                else ", the stage's flow set" if stage_flow else "", session_id)
+    out = await _engineer_reply(session_repo, owner_id, session_id, organization_id, text=body.content, faces=faces,
+                                session=session, attachments=getattr(body, "attachments", None) or (),
+                                context=getattr(body, "context", None), told=_told(outcome),
+                                job_id=getattr(outcome, "job_id", None) if running else None)
+    # (the console reopens the stage, or sets its form, as it does for the authority's own line)
+    out.restage, out.stage_flow = restage, stage_flow
+    return out
 
 
 async def _engineer_reply(session_repo, owner_id: str, session_id, organization_id, *, text: str, faces=(),
                           session=None, first: bool = False, attachments=(), job_id=None,
-                          context: dict | None = None, early: str | None = None) -> ChatResponse | None:
-    """ADDENDUM 1: an FEA solid's message at the plan step or after a run goes to the AI mesh engineer, who answers
-    from the job record on the geometry worker; the send answers at once with the key the console polls. What it
-    then plans goes on the part's card (engineer_chat._plan_card); nothing is started here. None when this is not the engineer's session (or,
-    with `first`, when the engineer has already spoken in it)."""
+                          context: dict | None = None, told: str = "") -> ChatResponse:
+    """A MESSAGE ON A PART OPUS OWNS goes to Opus (the caller has read engineer_chat.owns), who answers from the job
+    record on the geometry worker; the send answers at once with the key the console polls. What it then plans goes on
+    the part's card (engineer_chat._plan_card); nothing is started here. `first`: the turn that made the plan of a part
+    that became Opus's in that turn - Opus reads every word said so far. `told`: what the app did for this message,
+    said to Opus beside it. A turn that cannot be queued is asked once more; then the message is kept for Opus (it goes
+    with the next read: engineer_chat.hold) and the user is told plainly that Opus is not answering (rule 2: never an
+    older route's line on Opus's part)."""
     import asyncio
 
     from meshpipeline.application import engineer_chat as EC
     if session is None:
         async with get_db() as db:
             session = await session_repo.get_for_owner(db, session_id, owner_id, organization_id=organization_id)
-    if session is None or not (early is not None or await asyncio.to_thread(EC.applies, session)):
-        # (before the plan step only _early_reply sends a message here, with its route: a turn it left to the older
-        # path - Opus unreachable, the stage opened again - stays there)
-        return None
-    # (the route this turn is asked on, for the turn: before the plan step, or at it and after - 18 Dec)
-    await asyncio.to_thread(EC.mark_early, str(session_id), early)
+    session = _require_session(session, session_id)
     if first:
-        spoken = await asyncio.to_thread(EC.owed, str(session_id))
-        if spoken is not None:
-            # (the plan after the part check was opened again is a first plan: the new route's is Opus's to give too)
-            from meshpipeline.application import card_rule as CR
-            if not await asyncio.to_thread(CR.part_reopened, str(session_id), str(spoken.get("key") or "")):
-                return None
         # the engineer's first turn reads every word the user said while the job was set up, verbatim
         text = _users_words(session)
     running = job_id is not None
@@ -652,17 +659,31 @@ async def _engineer_reply(session_repo, owner_id: str, session_id, organization_
             wait = await asyncio.to_thread(EC.answering, str(session_id))
     from meshpipeline.application import chat_attachments as ca
     images = [r for r in ca.resolve(session, attachments or ()) if r.get("kind") == "image"]
+    def keep_for_opus() -> str:
+        # (what the app did is told with the message: one that waits carries it in its own words)
+        return EC.hold(str(session_id), text="\n\n".join(t for t in (text, told) if t), faces=list(faces or ()),
+                       images=images, context=context)
+    key, kept = "", ""
     if wait:
-        key = await asyncio.to_thread(EC.hold, str(session_id), text=text, faces=list(faces or ()), images=images,
-                                      context=context)
+        key = await asyncio.to_thread(keep_for_opus)
     else:
-        key = await asyncio.to_thread(EC.ask, session, owner_id=owner_id, text=text, faces=list(faces or ()),
-                                  images=images, running=running,
-                                  **({"first": True} if first else {}),
-                                  **({"context": context} if context and not first else {}),
-                                  **({"job_id": str(job_id)} if running else {}))
+        for _ in range(2):          # (asked once more when it could not be queued)
+            key = await asyncio.to_thread(EC.ask, session, owner_id=owner_id, text=text, faces=list(faces or ()),
+                                          images=images, running=running,
+                                          **({"first": True} if first else {}),
+                                          **({"told": told} if told else {}),
+                                          **({"context": context} if context and not first else {}),
+                                          **({"job_id": str(job_id)} if running else {}))
+            if key:
+                break
+        if not key:
+            # OPUS IS NOT ANSWERING (19 Dec): the message is kept for Opus - the next read sends it - and that is said
+            kept = await asyncio.to_thread(keep_for_opus)
+            logger.warning("chat: Opus's turn could not be queued - the message %s - session=%s",
+                           "is kept for Opus" if kept else "could not be kept", session_id)
     async with get_db() as db:
-        failed = EC.NO_PLAN_YET if not running and await _no_card_yet(session) else EC.NO_ANSWER
+        failed = EC.OPUS_DOWN if kept else \
+            EC.NO_PLAN_YET if not running and await _no_card_yet(session) else EC.NO_ANSWER
         if not key:
             await session_repo.append_message(db, session_id, "assistant", failed)
             await db.commit()
@@ -674,7 +695,7 @@ async def _engineer_reply(session_repo, owner_id: str, session_id, organization_
         await asyncio.to_thread(CX.keep_context, str(session_id), users, context)
     if running:
         # a run is going: the engineer answers from the record as it stands; the run's own box is untouched
-        return ChatResponse(session_id=session_id, reply="" if key else EC.NO_ANSWER, reply_later=bool(key),
+        return ChatResponse(session_id=session_id, reply="" if key else failed, reply_later=bool(key),
                             engineer_reply=key or None, done=True, job_id=job_id)
     if not key:
         return ChatResponse(session_id=session_id, reply=failed,
@@ -962,28 +983,18 @@ async def _chat_turn(body: ChatMessageWithContext, owner_id: str, organization_i
     from meshpipeline.application.geometry_hold import CONTINUE_TEXT
     if body.content != CONTINUE_TEXT:
         await _go_on_by_itself(session_id, owner_id, organization_id, session_repo)
-    early = await _early_reply(outcome, body, session_repo, owner_id, session_id, organization_id, faces)
-    if early is not None:
-        return early
-    if outcome.status in (msg.MessageStatus.requirement, msg.MessageStatus.plan_question):
-        # ADDENDUM 1: an FEA solid's words at the plan step are the AI mesh engineer's to answer
-        mine = await _engineer_reply(session_repo, owner_id, session_id, organization_id, text=body.content,
-                                     faces=faces, session=outcome.session, attachments=getattr(body, "attachments", None) or (),
-                                     context=getattr(body, "context", None))
-        if mine is not None:
-            return mine
+    # OPUS GOVERNS EVERY STEP ON ITS PART: every message there is Opus's, whatever the authority settled
+    mine = await _opus_turn(outcome, body, session_repo, owner_id, session_id, organization_id, faces)
+    if mine is not None:
+        return mine
+    # ----- from here on, only the routes with no Opus path (shell, shell + solid, 2D, analysis decks, ECXML thermal,
+    # drawings, electronics cooling, no upload yet): their own replies
     if outcome.status is msg.MessageStatus.requirement:
         return await _requirement_reply(outcome, session_repo, owner_id, session_id, organization_id)
     if outcome.status is msg.MessageStatus.plan_question:
         return await _question_reply(session_repo, owner_id, session_id, organization_id, text=body.content,
                                      faces=faces, chat=bool(getattr(outcome, "chat", False)))
     if outcome.status is msg.MessageStatus.already_dispatched:
-        # ONE VOICE: on an FEA solid the engineer answers while its run is going, from the record as it stands
-        mine = await _engineer_reply(session_repo, owner_id, session_id, organization_id, text=body.content,
-                                     faces=faces, session=outcome.session, attachments=getattr(body, "attachments", None) or (),
-                                     job_id=outcome.job_id, context=getattr(body, "context", None))
-        if mine is not None:
-            return mine
         reply = await _while_running_reply(session_repo, owner_id, session_id, organization_id,
                                            text=body.content, fallback=outcome.reply, job_id=outcome.job_id)
         return ChatResponse(session_id=session_id, reply=reply, done=True,
@@ -1013,13 +1024,6 @@ async def _chat_turn(body: ChatMessageWithContext, owner_id: str, organization_i
                             restage=outcome.restage, stage_flow=outcome.stage_flow)
 
     session = _require_session(outcome.session, session_id)
-    # ADDENDUM 1: after a run (or at the plan step), an FEA solid's words go to the AI mesh engineer - never the old
-    # intake's change replies
-    mine = await _engineer_reply(session_repo, owner_id, session_id, organization_id, text=body.content, faces=faces,
-                                 session=session, attachments=getattr(body, "attachments", None) or (),
-                                 context=getattr(body, "context", None))
-    if mine is not None:
-        return mine
     previous_run = outcome.previous_run
     if previous_run is not None and previous_run.status == "succeeded":
         # what the run delivered, measured: the chat answers "how big is it?" from this
@@ -1059,22 +1063,25 @@ async def _chat_turn(body: ChatMessageWithContext, owner_id: str, organization_i
     async with get_db() as db:
         _sess = await session_repo.get_for_owner(db, session_id, owner_id,
                                                   organization_id=organization_id)
-    await _read_kept_notes(_sess, owner_id, organization_id)
     from meshpipeline.application.purpose_map import choices_for
     _reply = _extract_reply(result)
     _then = str(result.get("then_ask") or "") if _reply.strip() else ""
-    if _sess is not None and _sess.job_id is None:
-        # ADDENDUM 1: THE TURN THAT MADE AN FEA SOLID'S PLAN is answered by the engineer alone: its own plan, as
-        # targets, from the record. The old intake's reply (and its planner numbers) is taken back, never shown.
+    import asyncio
+
+    from meshpipeline.application import engineer_chat as EC
+    if _sess is not None and _sess.job_id is None and await asyncio.to_thread(EC.owns, _sess):
+        # THE TURN THAT MADE THE PLAN OF A PART THAT IS OPUS'S NOW (its route was settled in this very turn) is answered
+        # by Opus alone: its own plan, as targets, from every word said so far. The intake's reply (its plan line, the
+        # conditions said back, its planner numbers) is taken back, never shown - whatever Opus said in it before.
+        await msg.take_back_turn_reply(session_id, (_reply, result.get("then_ask")), session_repo=session_repo,
+                                       db_factory=get_db)
         first = await _engineer_reply(session_repo, owner_id, session_id, organization_id, text="", session=_sess,
                                       first=True, faces=faces, attachments=getattr(body, "attachments", None) or ())
-        if first is not None:
-            await msg.take_back_turn_reply(session_id, (_reply, result.get("then_ask")), session_repo=session_repo,
-                                           db_factory=get_db)
-            return ChatResponse(session_id=session_id, reply="", reply_later=True,
-                                engineer_reply=first.engineer_reply,
-                                awaiting_confirmation=first.awaiting_confirmation, brief=first.brief,
-                                trace=project_all(result.get("_public_trace", [])))
+        return ChatResponse(session_id=session_id, reply=first.reply, reply_later=first.reply_later,
+                            engineer_reply=first.engineer_reply,
+                            awaiting_confirmation=first.awaiting_confirmation, brief=first.brief,
+                            trace=project_all(result.get("_public_trace", [])))
+    await _read_kept_notes(_sess, owner_id, organization_id)
     return ChatResponse(
         session_id=session_id,
         reply=_reply,

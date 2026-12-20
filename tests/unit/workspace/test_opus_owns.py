@@ -84,7 +84,7 @@ async def test_proceed_waits_while_opus_reads_the_last_message_before_the_plan_s
 
 
 def test_before_the_plan_step_the_authority_keeps_its_bookkeeping_and_the_early_route_asks_opus(solid):
-    # (the naming queued, a unit recorded, the stage's flow: then chat._early_reply hands Opus the message)
+    # (the naming queued, a unit recorded, the stage's flow: then chat._opus_turn hands Opus the message)
     s = _session()
     assert EC.owns(s) and not msg._engineer_session(s)
 

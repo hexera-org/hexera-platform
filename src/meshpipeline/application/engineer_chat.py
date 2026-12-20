@@ -41,6 +41,10 @@ PART_NOT_READ_TEXT = ("[Nobody typed this. The part could not be read; the user 
 NO_ANSWER = "I couldn't answer that just now. Please send it again, or press Proceed to build the plan as it stands."
 #: the same before any plan was given: there is nothing to press Proceed on
 NO_PLAN_YET = "I couldn't finish that just now, so there is no plan yet. Send me any message and I'll try again."
+#: said when Opus's turn could not be queued, even asked twice, and the message is kept for it (hold): the next read of
+#: the chat - the user's next message, or the page opened again - sends it to Opus (api/v1/chat._send_waiting)
+OPUS_DOWN = ("Opus isn't answering right now. Your message is kept: Opus reads it with your next message, or when this "
+             "page is opened again.")
 #: the engineer's first turn at the plan step, when the conversation has no talk yet (its words are the user's own)
 FIRST_ASK = "[The user just set up this job. Their words so far are above. Reply with your plan, as targets.]"
 
@@ -217,8 +221,20 @@ def early_route(session) -> str | None:
     return None if reading.route else EARLY_UNSAID
 
 
+def turn_route(session) -> str | None:
+    """The route a turn asked now is on: early_route before the plan step, None at it and after (and when it cannot be
+    read). Never raises."""
+    try:
+        return early_route(session)
+    except Exception:  # noqa: BLE001 - unknown: the turn plans as before
+        logger.warning("engineer chat: the early route was not read - session=%s", getattr(session, "id", ""),
+                       exc_info=True)
+        return None
+
+
 def mark_early(session_id: str, route: str | None) -> None:
-    """The route this turn is asked on, kept for the turn (None: the plan step or after it). Never raises."""
+    """The route this turn is asked on, kept for the turn (None: the plan step or after it). Never raises. Every turn
+    marks it as it is asked (ask): a turn never reads the route an earlier turn was asked on."""
     from meshpipeline.artifact_keys import engineer_chat_key
     from meshpipeline.contracts.object_storage import get_object_store
     try:
@@ -449,7 +465,7 @@ def drop_waiting(session_id: str) -> None:
 # --------------------------------------------------------------------------------------------------- the API side
 def ask(session, *, owner_id: str, text: str, faces: list | tuple = (), images: list | tuple = (),
         running: bool = False, job_id: str = "", context: dict | None = None, kind: str | None = None,
-        first: bool = False, key: str = "") -> str:
+        first: bool = False, key: str = "", told: str = "") -> str:
     """Queue one talk turn for this message; the key the console polls. '' when it could not be queued. `faces`:
     the faces picked with it (the face map's id, label and signature); `images`: the pictures pasted or attached
     with it (the session's attachment rows - the worker reads their bytes); `running`: a run is going - the engineer
@@ -459,7 +475,9 @@ def ask(session, *, owner_id: str, text: str, faces: list | tuple = (), images: 
     shown as the user's, it never touches the reply slot of the user's own messages, and its reply is kept in the
     conversation by itself (keep_unasked), with its steps and cards, whether or not a page is watching.
     `first`: the plan's first turn - nothing of an earlier plan is carried. `key`: the key the console polls already (a
-    message that waited)."""
+    message that waited). `told`: what the app did for this message (the part check opened again, the stage's flow
+    set), said to Opus after the user's words - never kept as their answer. Every turn marks the route it is asked on
+    (mark_early), so the turn reads this one's (engineer/ws_tools/early_turn)."""
     from meshpipeline.application import chat_extras as CX
     from meshpipeline.contracts.geometry_check import enqueue_engineer_talk
     from meshpipeline.contracts.geometry_source import GeometrySourceRef
@@ -469,6 +487,7 @@ def ask(session, *, owner_id: str, text: str, faces: list | tuple = (), images: 
     waited, key = bool(key), key or uuid.uuid4().hex
     before = {} if first else owed(str(session.id)) or {}
     ctx = CX.clean_context(context)
+    mark_early(str(session.id), turn_route(session))
     if kind:
         return _ask_unasked(session, owner_id=owner_id, text=text, kind=str(kind), key=key, ctx=ctx)
     if before.get("key") and before.get("status") in ("done", "failed") and not waited:
@@ -484,7 +503,8 @@ def ask(session, *, owner_id: str, text: str, faces: list | tuple = (), images: 
                                       **({"job_id": str(job_id)} if running and job_id else {})})
         purpose, flow = purpose_of(session), flow_of(session)
         named = _named_of(session)
-        ok = enqueue_engineer_talk(session_id=str(session.id), owner_id=str(owner_id), key=key, text=str(text or ""),
+        said = "\n\n".join(t for t in (str(text or ""), str(told or "")) if t.strip())
+        ok = enqueue_engineer_talk(session_id=str(session.id), owner_id=str(owner_id), key=key, text=said,
                                    faces=[dict(f) for f in faces or ()], source=source,
                                    **({"purpose": purpose} if purpose != "fea" else {}),
                                    **({"named": named} if named else {}),
@@ -603,7 +623,7 @@ def wake_reading(session_id: str, state: str) -> bool:
     try:
         row, going = _in_own_loop(load)
         # (before the plan step too: Opus answers from the upload on, and the part read is its to tell - 18 Dec)
-        if row is not None and not going and (applies(row) or early_route(row) is not None):
+        if row is not None and not going and owns(row):
             # THE PART CHECK GOES ON BY ITSELF (19 Dec): read, and nothing holding it, the check is confirmed as the
             # page would - its own turn is Opus's answer now (application/check_by_itself), else Opus is told the part
             key = _went_on(row) if state == "done" else ""
@@ -1122,6 +1142,7 @@ async def _talk(here: Path, *, session_id: str, owner_id: str, text: str, faces:
             bool(session.s.get("plan_to_build")))
 
 
-__all__ = ["EARLY_CFD", "EARLY_FEA", "EARLY_UNSAID", "FIRST_ASK", "NO_ANSWER", "OWED", "PART_READ_KIND",
-           "TALK_LIMIT_S", "UNSAID_LINE", "WAKE", "applies", "ask", "collect", "early_route", "keep_unasked", "mark_early", "owed",
-           "plan_of", "purpose_unsaid", "requirement_rows", "run_talk", "solid_path", "wake_reading"]
+__all__ = ["EARLY_CFD", "EARLY_FEA", "EARLY_UNSAID", "FIRST_ASK", "NO_ANSWER", "OPUS_DOWN", "OWED", "PART_READ_KIND",
+           "TALK_LIMIT_S", "UNSAID_LINE", "WAKE", "applies", "ask", "collect", "early_route", "keep_unasked",
+           "mark_early", "owed", "owns", "plan_of", "purpose_unsaid", "requirement_rows", "run_talk", "solid_path",
+           "turn_route", "wake_reading"]

@@ -34,7 +34,7 @@ async def test_each_kinds_card_title_starts_with_its_kind(route):  # noqa: F811
     assert CR.title("change", "the delivered mesh") == "Change · the delivered mesh"
     # the plan step's card is shown as replaced while a study waits, without a Proceed of its own
     got = await route.send("how long will it take?")
-    assert got.brief["title"] == "Single mesh" and got.brief["mesh_plan"]["state"] == "replaced"
+    assert got.brief["title"] == "Single mesh" and got.brief["mesh_plan"] == {"engineer": True}
     assert "proceed_ask" not in got.brief and got.awaiting_confirmation is False
 
 

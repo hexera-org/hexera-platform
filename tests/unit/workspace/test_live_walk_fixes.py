@@ -140,7 +140,7 @@ async def test_a_message_once_the_part_is_read_confirms_before_opus_answers(monk
     monkeypatch.setattr(chat, "get_db", db)
     monkeypatch.setattr(RW, "check_confirmed", lambda sid, *a: False)
     monkeypatch.setattr(CP, "part_reading", lambda sid: {"state": "done"})
-    monkeypatch.setattr(EC, "solid_path", lambda s: True)
+    monkeypatch.setattr(EC, "owns", lambda s: True)            # (any part Opus owns: FEA solid or CFD - 19 Dec)
     went = AsyncMock(return_value={"ok": True})
     monkeypatch.setattr(CB, "confirm_if_free", went)
     assert await chat._go_on_by_itself(SID, "alice", "", repo) is True
@@ -152,7 +152,7 @@ async def test_a_message_once_the_part_is_read_confirms_before_opus_answers(monk
     monkeypatch.setattr(RW, "check_confirmed", lambda sid, *a: True)
     assert await chat._go_on_by_itself(SID, "alice", "", repo) is False and not went.await_count
     monkeypatch.setattr(RW, "check_confirmed", lambda sid, *a: False)
-    monkeypatch.setattr(EC, "solid_path", lambda s: False)
+    monkeypatch.setattr(EC, "owns", lambda s: False)
     assert await chat._go_on_by_itself(SID, "alice", "", repo) is False and not went.await_count
 
 
@@ -241,8 +241,6 @@ async def test_the_second_message_on_a_delivered_mesh_waits_for_the_first_answer
     async def db():
         yield AsyncMock()
     monkeypatch.setattr(chat, "get_db", db)
-    monkeypatch.setattr(EC, "applies", lambda s: True)
-    monkeypatch.setattr(EC, "mark_early", lambda *a: None)
     monkeypatch.setattr(chat, "_send_waiting", AsyncMock())
     monkeypatch.setattr(chat, "_no_card_yet", AsyncMock(return_value=False))
     monkeypatch.setattr(chat, "_brief", AsyncMock(return_value=None))
