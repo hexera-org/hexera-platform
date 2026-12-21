@@ -4,6 +4,8 @@
 
 #![forbid(unsafe_code)]
 
+use ground_plane_rs::port::{iterate, type_name};
+use measured_setup_rs::port::float;
 use serde_json::{Map, Value, json};
 use vocabulary_rs::port::marker;
 
@@ -322,6 +324,57 @@ pub fn assess_budget_data(
     }))
 }
 
+/// A whole number as its digits, whatever type of number holds it.
+fn digits(v: &Value) -> Option<String> {
+    match (type_name(v), v) {
+        // (minus zero is zero)
+        ("float" | "bool", _) => float(v)
+            .filter(|x| x.fract() == 0.0)
+            .map(|x| format!("{:.0}", x + 0.0)),
+        (_, Value::Object(m)) => marker(m).and_then(|(_, n)| n.as_str().map(str::to_owned)),
+        _ => Some(v.to_string()),
+    }
+}
+
+/// A dict's items, those with keys that are no str too.
+fn pairs(v: &Value) -> Option<Vec<(Value, &Value)>> {
+    if let Some(m) = ground_plane_rs::port::dict(v) {
+        return Some(m.iter().map(|(k, x)| (json!(k), x)).collect());
+    }
+    let held = v
+        .as_object()
+        .and_then(marker)
+        .filter(|(k, _)| *k == "$dict")?
+        .1;
+    let all = held.as_array()?.iter().filter_map(Value::as_array);
+    Some(
+        all.filter(|p| p.len() == 2)
+            .map(|p| (p[0].clone(), &p[1]))
+            .collect(),
+    )
+}
+
+/// `a == b` of two values: numbers exactly by value (a bool is one, NaN equals nothing), dicts whatever their order.
+pub fn equal(a: &Value, b: &Value) -> bool {
+    let number = |v: &Value| matches!(type_name(v), "int" | "float" | "bool");
+    if number(a) && number(b) {
+        return match (digits(a), digits(b)) {
+            (None, None) => float(a).is_some_and(|x| float(b) == Some(x)),
+            (x, y) => x == y,
+        };
+    }
+    if let (Some(x), Some(y)) = (pairs(a), pairs(b)) {
+        let same = |(k, v): &(Value, &Value)| y.iter().any(|(l, w)| equal(k, l) && equal(v, w));
+        return x.len() == y.len() && x.iter().all(same);
+    }
+    match (iterate(a), iterate(b)) {
+        (Ok(x), Ok(y)) if type_name(a) == type_name(b) && !a.is_string() => {
+            x.len() == y.len() && x.iter().zip(&y).all(|(p, q)| equal(p, q))
+        }
+        _ => a == b,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -346,5 +399,28 @@ mod tests {
         );
         assert!(defers_to_default(json!("I do not know, use a sensible default")).unwrap());
         assert!(!defers_to_default(json!("what is a default? up to you")).unwrap());
+    }
+
+    #[test]
+    fn numbers_are_equal_by_value_and_dicts_in_any_order() {
+        let big = json!({ "$int": "100000000000000000000" });
+        assert!(
+            equal(&json!(1), &json!(1.0))
+                && equal(&json!(true), &json!(1))
+                && equal(&json!(-0.0), &json!(0))
+        );
+        assert!(equal(&big, &json!(1e20)) && !equal(&big, &json!(1e21)));
+        assert!(equal(
+            &json!({ "a": 1, "b": [2] }),
+            &json!({ "b": [2.0], "a": true })
+        ));
+        assert!(
+            !equal(&json!({ "$num": "NaN" }), &json!({ "$num": "NaN" }))
+                && !equal(&json!("1"), &json!(1))
+        );
+        assert!(!equal(
+            &json!(9007199254740993_i64),
+            &json!(9007199254740992.0)
+        ));
     }
 }

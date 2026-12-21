@@ -1,0 +1,70 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/agents/intake/plan_reply_check.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "plan-reply-check-rs",
+  "exports": [
+    {
+      "name": "check",
+      "file": "src/meshpipeline/agents/intake/plan_reply_check.py",
+      "line": 222,
+      "params": [
+        {
+          "name": "reply",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "f",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "last_reply",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\"",
+          "keyword_only": true
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "check_answer",
+      "file": "src/meshpipeline/agents/intake/plan_reply_check.py",
+      "line": 306,
+      "params": [
+        {
+          "name": "reply",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "f",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "scaffold"
+}

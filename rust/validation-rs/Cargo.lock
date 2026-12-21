@@ -489,6 +489,7 @@ name = "turn-rs"
 version = "0.1.0"
 dependencies = [
  "consent-rs",
+ "ground-plane-rs",
  "measured-setup-rs",
  "mimalloc",
  "pyo3",

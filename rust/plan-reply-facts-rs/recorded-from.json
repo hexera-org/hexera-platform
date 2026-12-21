@@ -1,0 +1,86 @@
+{
+  "unit": "src/meshpipeline/agents/intake/plan_reply_facts.py",
+  "files": 14,
+  "fingerprint": "8cd2bbb48ec6f5e4",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/agents/__init__.py": "5cd9206ff2bfd4e01a7364758d798e890014445ffc8bafc3ae94f0c0a44c2d42",
+    "src/meshpipeline/agents/intake/__init__.py": "3ddb8da793fcda7da956a80fe8a56771b6e56a9e17330867a06e97e9d5fb5d89",
+    "src/meshpipeline/agents/intake/plan_reply_facts.py": "fc33eacd3852384f9b369a27727754459e49391881dcf4fde711bb08efffcca1",
+    "src/meshpipeline/agents/intake/plan_talk.py": "263eda63444423c10f67da1461323b0c4eec73cf4b19208f62216517488647ca",
+    "src/meshpipeline/agents/intake/reply_rules.py": "19c6ae05e91b1ed550217c50d4887a7b974327a41575622ab6acf89261849086",
+    "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
+    "src/meshpipeline/application/part_matches.py": "c7c5cfc433bac98b2c80aa33ea03457d00bd1ebbd92637314325cc177a68552b",
+    "src/meshpipeline/cad/__init__.py": "22e4ababe6d0fe9a284fcc2d1af7f7a56bc98ba94536c73bed00625ad531b0b4",
+    "src/meshpipeline/cad/bolt_places.py": "560daed87404f061e0d040d3f02eecd0a4362b74cd9b431746cffa18aedfd54a",
+    "src/meshpipeline/cad/part_words.py": "419c54482511e4406f20c99c00759b045de044d0d9ac711afe43f8c69e7e0ffc",
+    "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
+    "src/meshpipeline/contracts/event_stream.py": "2f14f7912eb555a2f74ec4f304dddc59c00499575d349ab5b3805b6dc5b5a1e1",
+    "src/meshpipeline/contracts/user_notes.py": "9bbefbc3729b8cc2e0c78ab5293eadc86ed19ac3449b702ec10404c974b194a6"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 5806,
+  "cases_hash": "3e41674d47c91404",
+  "coverage": {
+    "lines": 220,
+    "reached": 220,
+    "files": [
+      {
+        "file": "src/meshpipeline/agents/intake/plan_reply_facts.py",
+        "lines": 220,
+        "reached": 220,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 5806,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/agents/__init__.py",
+    "src/meshpipeline/agents/intake/__init__.py",
+    "src/meshpipeline/agents/intake/plan_talk.py",
+    "src/meshpipeline/agents/intake/reply_rules.py",
+    "src/meshpipeline/application/__init__.py",
+    "src/meshpipeline/application/part_matches.py",
+    "src/meshpipeline/cad/__init__.py",
+    "src/meshpipeline/cad/bolt_places.py",
+    "src/meshpipeline/cad/part_words.py",
+    "src/meshpipeline/contracts/__init__.py",
+    "src/meshpipeline/contracts/event_stream.py",
+    "src/meshpipeline/contracts/user_notes.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "plan-reply-facts-rs",
+      "--messages",
+      "--inputs",
+      "plan-reply-facts-rs/inputs.jsonl"
+    ],
+    "cwd": ".."
+  }
+}

@@ -507,6 +507,17 @@ pub fn check(reply: String, f: Value) -> Result<String, String> {
 
 /// Whether a text names the fluid as a word of its own, re.IGNORECASE: a dotless i and a long s are an i and an s there.
 fn names(key: &str, text: &str) -> bool {
+    if key.chars().all(|c| matches!(c, ' '..='~')) {
+        let folded = fold(text);
+        let letter = |c: Option<char>| c.is_some_and(|c| c.is_ascii_alphanumeric() || c == '_');
+        // `\b`: a letter on one side of the place only
+        let edge = |at: usize| {
+            letter(folded[..at].chars().next_back()) != letter(folded[at..].chars().next())
+        };
+        return folded
+            .match_indices(key)
+            .any(|(at, _)| edge(at) && edge(at + key.len()));
+    }
     let mut words = String::new();
     for c in key.chars() {
         match c {

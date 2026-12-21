@@ -4,6 +4,7 @@
 
 #![forbid(unsafe_code)]
 
+use std::collections::HashMap;
 use std::sync::OnceLock;
 
 use engine_text_rs::port::{compile, found, translate};
@@ -66,6 +67,7 @@ const LABELS: [(&str, &str); 7] = [
 ];
 const STEP_SAID: &str =
     r"\bproceed\b|\bpress\b|\bplan\b|\bconfirm\w*|\bon the right\b|\bpanel\b|\bsay go\b";
+const DIGIT: &str = r"\d";
 const SHELL_SAID: &str = r"\bshells?\b|\bmid-?surface";
 const TASK: &str = concat!(
     "The engineer has just answered one of the setup questions by typing, and the app's own next line ",
@@ -133,16 +135,20 @@ fn at(v: &Value, key: &str) -> Result<Value, String> {
 }
 
 /// The words of a table's row.
-fn of<'t>(table: &[(&str, &'t str)], key: &str) -> Option<&'t str> {
+fn of(table: &[(&str, &'static str)], key: &str) -> Option<&'static str> {
     table
         .iter()
         .find(|(k, _)| *k == key)
         .map(|(_, words)| *words)
 }
 
-/// Whether a text says one of this module's values, re.IGNORECASE.
-fn says(pattern: &str, folded: &str) -> bool {
-    Words::new(pattern).found(folded)
+/// Whether a text says one of this module's values, re.IGNORECASE; each pattern is compiled once.
+fn says(pattern: &'static str, folded: &str) -> bool {
+    static R: OnceLock<HashMap<&str, Words>> = OnceLock::new();
+    let tables = SAYS.iter().chain(&ANALYSIS_SAYS).map(|(_, words)| *words);
+    let all = tables.chain([STEP_SAID, SHELL_SAID, DIGIT, flow::GO_ANSWER]);
+    let rx = R.get_or_init(|| all.map(|p| (p, Words::new(p))).collect());
+    rx.get(pattern).is_some_and(|words| words.found(folded))
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -412,7 +418,6 @@ fn without_label(folded: &str, label: &str) -> String {
 pub fn check(reply: String, f: Value) -> Result<String, String> {
     let text = joined(&reply);
     let folded = fold(&text);
-    const DIGIT: &str = r"\d";
     let wrong = if text.is_empty() {
         "empty"
     } else if text.chars().count() > MAX_CHARS {

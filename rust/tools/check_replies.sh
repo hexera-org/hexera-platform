@@ -2,7 +2,7 @@
 # rust/reply-rules-rs, rust/step-ack-rs and rust/conditions-reply-rs guard the sentences the intake's model writes and read
 # what an answer was taken as. Every code point c is put inside and beside the words that decide, and random conversations,
 # plans and replies made of the modules' own words are read whole. The originals and the built ports must agree on each.
-# About a minute; FULL=1 reads every assigned code point and more random texts (8 minutes).
+# Seconds; FULL=1 reads every assigned code point and more random texts (about two minutes).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"

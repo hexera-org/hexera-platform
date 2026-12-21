@@ -18,7 +18,7 @@ use serde_json::{Map, Value, json};
 use user_notes_rs::port::{capital, is_digit, said as note_said};
 use vocabulary_rs::port::{engines_named_in, str_or_empty, truthy};
 
-const ASK_LINE: &str = "To start the mesh, press Proceed on the card.";
+pub const ASK_LINE: &str = "To start the mesh, press Proceed on the card.";
 const ASKED_BEFORE: &str = "Start the mesh now?";
 const STILL_READING: &str =
     "Still reading that one. The list on the card will show it in a moment.";
@@ -40,12 +40,12 @@ const PICTURE_NOTE: &str = concat!(
     "I've kept the picture with your note, but I don't read pictures myself, so the place comes from ",
     "your words or a face you click."
 );
-const NO_CHECKLIST: &str =
+pub const NO_CHECKLIST: &str =
     "It's read when the run starts, and the result says whether this mesher could apply it.";
 const CONFIRM_ON_RESULT: &str = "I'll confirm on the result whether this mesher could apply it.";
 const CLICK_IF_ELSEWHERE: &str =
     "That's my guess from your words; click it on the model if you meant another spot.";
-const COUNT_SETS_HOW_FINE: &str = "The count sets how fine the whole part is.";
+pub const COUNT_SETS_HOW_FINE: &str = "The count sets how fine the whole part is.";
 const EDGES_WHERE: &str = "the edges";
 const MAX_SAID: usize = 3;
 
@@ -214,7 +214,7 @@ fn no_attribute(v: &Value) -> String {
 }
 
 /// `v.get(key)`: null for a key that is not there; Python's AttributeError for what is no mapping.
-fn at(v: &Value, key: &str) -> Result<Value, String> {
+pub fn at(v: &Value, key: &str) -> Result<Value, String> {
     Ok(get(v, key)
         .ok_or_else(|| no_attribute(v))?
         .cloned()
@@ -222,7 +222,7 @@ fn at(v: &Value, key: &str) -> Result<Value, String> {
 }
 
 /// `(v or {}).get(key)`.
-fn at_or(v: &Value, key: &str) -> Result<Value, String> {
+pub fn at_or(v: &Value, key: &str) -> Result<Value, String> {
     if truthy(v) {
         at(v, key)
     } else {
@@ -231,12 +231,12 @@ fn at_or(v: &Value, key: &str) -> Result<Value, String> {
 }
 
 /// `str(v.get(key) or "")`.
-fn text_at(v: &Value, key: &str) -> Result<String, String> {
+pub fn text_at(v: &Value, key: &str) -> Result<String, String> {
     str_or_empty(&at(v, key)?)
 }
 
 /// `str(v.get(first) or v.get(second) or "")`.
-fn either(v: &Value, first: &str, second: &str) -> Result<String, String> {
+pub fn either(v: &Value, first: &str, second: &str) -> Result<String, String> {
     let said = text_at(v, first)?;
     if said.is_empty() {
         text_at(v, second)
@@ -245,12 +245,12 @@ fn either(v: &Value, first: &str, second: &str) -> Result<String, String> {
     }
 }
 
-fn is_mapping(v: &Value) -> bool {
+pub fn is_mapping(v: &Value) -> bool {
     get(v, "").is_some()
 }
 
 /// `raw or ()`, iterated.
-fn items(raw: &Value) -> Result<Vec<Value>, String> {
+pub fn items(raw: &Value) -> Result<Vec<Value>, String> {
     if truthy(raw) {
         iterate(raw)
     } else {
@@ -259,12 +259,12 @@ fn items(raw: &Value) -> Result<Vec<Value>, String> {
 }
 
 /// The mappings among `raw or ()`.
-fn mappings(raw: &Value) -> Result<Vec<Value>, String> {
+pub fn mappings(raw: &Value) -> Result<Vec<Value>, String> {
     Ok(items(raw)?.into_iter().filter(is_mapping).collect())
 }
 
 /// `str(v)`.
-fn py_str(v: &Value) -> Result<String, String> {
+pub fn py_str(v: &Value) -> Result<String, String> {
     if let Value::String(s) = v {
         return Ok(s.clone());
     }
@@ -278,7 +278,7 @@ fn repr(s: &str) -> Result<String, String> {
 }
 
 /// `float(v)`, or Python's error.
-fn number(v: &Value) -> Result<f64, String> {
+pub fn number(v: &Value) -> Result<f64, String> {
     match (float(v), v) {
         (Some(f), _) => Ok(f),
         (None, Value::String(s)) => Err(format!(
@@ -306,7 +306,7 @@ fn truncated(x: f64) -> Result<BigInt, String> {
 }
 
 /// `int(v)`, or Python's error.
-fn whole(v: &Value) -> Result<BigInt, String> {
+pub fn whole(v: &Value) -> Result<BigInt, String> {
     match (type_name(v), v) {
         ("float", _) => truncated(float(v).unwrap_or(f64::NAN)),
         ("int", _) => py_str(v)?
@@ -346,7 +346,7 @@ fn as_float(n: &BigInt) -> Result<f64, String> {
 }
 
 /// `int(v or 0)`.
-fn whole_or_0(v: &Value) -> Result<BigInt, String> {
+pub fn whole_or_0(v: &Value) -> Result<BigInt, String> {
     if truthy(v) {
         whole(v)
     } else {
@@ -360,7 +360,7 @@ fn number_or_0(v: &Value) -> Result<f64, String> {
 }
 
 /// An int as the bindings carry it.
-fn int(n: &BigInt) -> Value {
+pub fn int(n: &BigInt) -> Value {
     i64::try_from(n).map_or_else(|_| json!({ "$int": n.to_string() }), |n| json!(n))
 }
 
@@ -380,7 +380,7 @@ fn commas(n: &BigInt) -> String {
 }
 
 /// `f"{v:g}"` of a number.
-fn general(v: &Value) -> Result<String, String> {
+pub fn general(v: &Value) -> Result<String, String> {
     match type_name(v) {
         "int" | "float" | "bool" => Ok(g(number(v)?, 6)),
         "str" => Err("ValueError: Unknown format code 'g' for object of type 'str'".into()),
@@ -391,7 +391,7 @@ fn general(v: &Value) -> Result<String, String> {
 }
 
 /// `v[i]`, or Python's error.
-fn index(v: &Value, i: usize) -> Result<Value, String> {
+pub fn index(v: &Value, i: usize) -> Result<Value, String> {
     let kind = type_name(v);
     match (kind, v) {
         ("list" | "tuple", _) => {
@@ -426,7 +426,7 @@ fn part(text: &str, (from, to): (usize, usize)) -> String {
 }
 
 /// `" ".join(text.split())`.
-fn joined(text: &str) -> String {
+pub fn joined(text: &str) -> String {
     let words: Vec<&str> = text.split(space).filter(|w| !w.is_empty()).collect();
     words.join(" ")
 }
@@ -436,7 +436,7 @@ fn norm(text: &str) -> String {
     casefold(&joined(text))
 }
 
-fn found(rx: &Words, text: &str) -> bool {
+pub fn found(rx: &Words, text: &str) -> bool {
     rx.found(&fold(text))
 }
 
@@ -800,7 +800,7 @@ pub fn kept_line(text: String, faces: Option<Value>) -> Result<String, String> {
 }
 
 /// `_and`: "a, b and c".
-fn and(parts: &[String]) -> String {
+pub fn and(parts: &[String]) -> String {
     match parts {
         [] => String::new(),
         [one] => one.clone(),
@@ -1388,7 +1388,7 @@ fn row_words(row: &Value) -> Result<String, String> {
 }
 
 /// `_what`: what a row sets.
-fn what_of(row: &Value) -> Result<String, String> {
+pub fn what_of(row: &Value) -> Result<String, String> {
     let size = text_at(row, "size")?;
     if truthy(&at(row, "count")?) {
         return Ok(capital(&size));
@@ -1476,7 +1476,7 @@ pub fn row_place(row: Value) -> Result<Value, String> {
 }
 
 /// `over_count`: beside a typed count, a whole part asked finer or coarser is the count's to size.
-fn split_by_count(rows: Vec<Value>) -> Result<(Vec<Value>, Vec<Value>), String> {
+pub fn split_by_count(rows: Vec<Value>) -> Result<(Vec<Value>, Vec<Value>), String> {
     let mut counted = false;
     for r in &rows {
         counted = counted || truthy(&at(r, "count")?);
@@ -1560,7 +1560,7 @@ pub fn plural(noun: String) -> Result<String, String> {
 }
 
 /// `which_one_line`: a phrase that names one place where the part has several, "" for any other.
-fn which_one(u: &Value) -> Result<String, String> {
+pub fn which_one(u: &Value) -> Result<String, String> {
     let n = at(u, "which_one")?;
     if type_name(&n) != "int" || whole(&n)? < BigInt::from(2) {
         return Ok(String::new());
@@ -1581,7 +1581,7 @@ pub fn which_one_line(u: Value) -> Result<String, String> {
 }
 
 /// `none_line`: a phrase that names a kind of place this part has none of, "" for any other.
-fn none_of(u: &Value) -> Result<String, String> {
+pub fn none_of(u: &Value) -> Result<String, String> {
     let (noun, has) = (text_at(u, "none_of")?, text_at(u, "found")?);
     let (noun, has) = (noun.trim_matches(space), has.trim_matches(space));
     if noun.is_empty() {
@@ -1614,7 +1614,11 @@ fn is_mine(row: &Value, note_id: &str, said: &str) -> Result<bool, String> {
 }
 
 /// `mine`: this message's rows, and its phrases no place was found for.
-fn rows_of(note: &Value, view: &Value, note_id: &str) -> Result<(Vec<Value>, Vec<Value>), String> {
+pub fn rows_of(
+    note: &Value,
+    view: &Value,
+    note_id: &str,
+) -> Result<(Vec<Value>, Vec<Value>), String> {
     let said = norm(&note_said(note.clone())?);
     let of = |key: &str| -> Result<Vec<Value>, String> {
         let mut out = Vec::new();
@@ -1728,7 +1732,7 @@ pub fn after_turn(waiting: Option<Value>, text: String, faces: bool) -> Result<V
 // ------------------------------------------------------------------------------------------------
 // the reply
 
-fn pictures(note: &Value) -> Result<Vec<Value>, String> {
+pub fn pictures(note: &Value) -> Result<Vec<Value>, String> {
     let mut out = Vec::new();
     for a in mappings(&at(note, "attachments")?)? {
         if text_at(&a, "kind")? == "image" || text_at(&a, "mime")?.starts_with("image/") {
@@ -1767,7 +1771,12 @@ fn covered(ask: &Value, rows: &Value) -> Result<bool, String> {
 }
 
 /// `asks_mine`: this message's asks as the notes' reader holds them, without what its own rows already say.
-fn own_asks(note: &Value, view: &Value, note_id: &str, rows: &Value) -> Result<Vec<Value>, String> {
+pub fn own_asks(
+    note: &Value,
+    view: &Value,
+    note_id: &str,
+    rows: &Value,
+) -> Result<Vec<Value>, String> {
     let said = norm(&note_said(note.clone())?);
     let mut out = Vec::new();
     for a in mappings(&at_or(view, "asks")?)? {

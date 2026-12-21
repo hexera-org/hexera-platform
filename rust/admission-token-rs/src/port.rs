@@ -108,31 +108,7 @@ pub fn py_float(v: &Value) -> Result<f64, String> {
     }
 }
 
-/// `a == b` of two values: numbers exactly by value (a bool is one, NaN equals nothing), dicts whatever their order.
-pub fn equal(a: &Value, b: &Value) -> bool {
-    let number = |v: &Value| matches!(py_type(v), "int" | "float" | "bool");
-    if number(a) && number(b) {
-        let float = measured_setup_rs::port::float;
-        let whole = |v: &Value| {
-            let is = py_type(v) != "float" || float(v).is_some_and(|x| x.fract() == 0.0);
-            py_int(v).ok().filter(|_| is)
-        };
-        return match (whole(a), whole(b)) {
-            (None, None) => float(a).is_some_and(|x| float(b) == Some(x)),
-            (x, y) => x == y,
-        };
-    }
-    if let (Some(x), Some(y)) = (items_of(a), items_of(b)) {
-        let same = |(k, v): &(Value, Value)| y.iter().any(|(l, w)| equal(k, l) && equal(v, w));
-        return x.len() == y.len() && x.iter().all(same);
-    }
-    match (uc::iterate(a), uc::iterate(b)) {
-        (Some(x), Some(y)) if py_type(a) == py_type(b) && !a.is_string() => {
-            x.len() == y.len() && x.iter().zip(&y).all(|(p, q)| equal(p, q))
-        }
-        _ => a == b,
-    }
-}
+pub use turn_rs::port::equal;
 
 /// A float as the bindings carry it.
 pub fn num(x: f64) -> Value {
