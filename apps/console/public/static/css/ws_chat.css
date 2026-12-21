@@ -133,45 +133,47 @@ button.wsx-more:hover{color:var(--text-muted)}
 /* the form: it scrolls inside the card when the chat is short; the title and the buttons stay */
 .lc-body{max-height:min(64vh,620px);overflow:auto;overscroll-behavior:contain}
 .lc-folded .lc-body{display:none}
-.lc-goal{display:grid;grid-template-columns:64px minmax(0,1fr);align-items:center;gap:8px;padding:0 18px 12px}
+.lc-goal{display:grid;grid-template-columns:48px minmax(0,1fr);align-items:center;gap:8px;padding:0 18px 12px}
 .lc-gl{color:var(--text-faint)}
 .lc-gt{padding:4px 10px;border:1px solid var(--border);border-radius:var(--r-md);background:var(--background);
   color:var(--text);overflow-wrap:anywhere}
 .lc-sec{padding:10px 18px 12px;border-top:1px solid var(--divider)}
 .lc-sh{margin:0 0 4px;font:500 10.5px/1.6 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--text-faint)}
 /* a row: Stage | Setting | Value | x (Limits: Metric | Is | Value | x; Variables: Variable | From | To | Count) */
-.lc-r{display:grid;grid-template-columns:96px minmax(96px,150px) minmax(0,1fr) 22px;align-items:center;gap:10px;
+.lc-r{display:grid;grid-template-columns:minmax(48px,72px) minmax(84px,132px) minmax(0,1fr) 22px;align-items:center;gap:8px;
   min-height:32px;padding:0 0 0 10px;margin:0 -2px 0 -10px;border-radius:var(--radius);box-shadow:inset 2px 0 0 transparent;
   transition:background-color .15s ease-out,box-shadow .15s ease-out}
 .lc-rls>.lc-r,.lc-r.lc-rl{grid-template-columns:minmax(0,1.5fr) 56px minmax(0,1.1fr) 22px}
 .lc-r.lc-rv{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr) minmax(0,.6fr)}
 .lc-colh{min-height:24px;color:var(--text-faint);font-size:var(--fs-sm)}
 .lc-c1{color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lc-c2{color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lc-metric{color:var(--text)}
-.lc-c3{display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0;padding:3px 0}
+.lc-c2{color:var(--text);line-height:1.3;overflow-wrap:anywhere}
+.lc-metric{color:var(--text);line-height:1.3;white-space:normal;overflow-wrap:anywhere}
+.lc-c3{display:flex;align-items:center;gap:6px;min-width:0;padding:3px 0}
+.lc-c3>.lc-num{flex:none}
+.lc-c3>.lc-sel{flex:0 1 auto;min-width:0}
 .lc-op{color:var(--text-muted);font-variant-numeric:tabular-nums}
 .lc-val{color:var(--text);font-variant-numeric:tabular-nums}
-.lc-place{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 9px;border:1px solid var(--border);
+.lc-place{flex:0 1 auto;min-width:5ch;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 9px;border:1px solid var(--border);
   border-radius:var(--radius);color:var(--text-muted)}
-.lc-hint{flex:1 1 180px;min-width:0;color:var(--text-faint);font-size:var(--fs-sm)}
+.lc-hint{margin:-2px 0 4px;color:var(--text-faint);font-size:var(--fs-sm)}
 /* an edited row: a quiet bar at its left and the saved value struck before the new one */
 .lc-r.lc-changed{background:var(--hover);box-shadow:inset 2px 0 0 var(--text-muted)}
-.lc-was{color:var(--text-faint);text-decoration:line-through;font-variant-numeric:tabular-nums}
+.lc-was{flex:none;color:var(--text-faint);text-decoration:line-through;font-size:var(--fs-sm);white-space:nowrap;font-variant-numeric:tabular-nums}
 .lc-was:empty{display:none}
 /* a value that can't work: its row says why, in the server's words (red is a failure, nowhere else on the card) */
 .lc-r.lc-bad{box-shadow:inset 2px 0 0 var(--danger)}
 .lc-r.lc-bad .lc-num{border-color:var(--danger)}
-.lc-why{margin:0 0 4px;padding:0 0 2px 10px;color:var(--danger);font-size:var(--fs-sm)}
+.lc-why{margin:0 0 4px;padding:0 0 2px 0;color:var(--danger);font-size:var(--fs-sm)}
 /* the fields: a number with its unit, a choice */
-.lc-num,.lc-sel{display:inline-flex;align-items:center;height:26px;box-sizing:border-box;border:1px solid var(--border);
+.lc-num,.lc-sel{display:inline-flex;max-width:100%;align-items:center;height:26px;box-sizing:border-box;border:1px solid var(--border);
   border-radius:var(--radius);background:var(--background);transition:border-color .15s ease-out}
 .lc-num{padding:0 8px 0 0}
 .lc-num:focus-within,.lc-sel:focus-within{border-color:var(--border-bright)}
-.lc-num input{width:9ch;min-width:0;height:100%;padding:0 4px 0 8px;border:0;background:none;color:var(--text-bright);
+.lc-num input{width:8ch;min-width:0;height:100%;padding:0 4px 0 8px;border:0;background:none;color:var(--text-bright);
   font:inherit;font-variant-numeric:tabular-nums;text-align:right;outline:none}
 .lc-unit{color:var(--text-faint)}
-.lc-sel select,.lc-add select{height:100%;padding:0 26px 0 9px;border:0;background:transparent;color:var(--text);font:inherit;
+.lc-sel select,.lc-add select{height:100%;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;padding:0 26px 0 9px;border:0;background:transparent;color:var(--text);font:inherit;
   appearance:none;cursor:pointer;outline:none;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3.5 4.75 6 7.25l2.5-2.5' fill='none' stroke='%2386857c' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E");
   background-repeat:no-repeat;background-position:right 7px center;background-size:12px}
@@ -239,16 +241,15 @@ button.wsx-more:hover{color:var(--text-muted)}
 .lc-table td{padding:3px 10px 3px 0;text-align:left;white-space:nowrap}
 /* (a Proceed's own words in an older conversation, and a card that waited in the chat: the record says it now) */
 #cc .im.user.lc-said,#cc .im-card.lc-gone{display:none}
-@container (max-width:520px){
+@container (max-width:400px){
   .lc-r{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) 22px;column-gap:8px}
   .lc-r>.lc-c1:not(.lc-metric){display:none}
-  .lc-colh>span:first-child{display:none}
+  .lc-sec[data-sec="Settings"] .lc-colh>span:first-child{display:none}
+  .lc-c3{flex-wrap:wrap}
   .lc-rls>.lc-r,.lc-r.lc-rl{grid-template-columns:minmax(0,1.3fr) 40px minmax(0,1fr) 22px}
   .lc-r.lc-rv>.lc-c1{display:block}
   .lc-goal{grid-template-columns:1fr}
   .lc-top,.lc-sec,.lc-foot,.lc-goal{padding-left:12px;padding-right:12px}
-  .lc-foot{flex-wrap:wrap}
-  .lc-says{flex-basis:100%}
   .lc-head{flex-wrap:wrap;row-gap:0}
   .lc-short{flex:1 0 100%;order:1;padding-left:20px;white-space:normal}
   .lc-row{grid-template-columns:1fr;gap:0}

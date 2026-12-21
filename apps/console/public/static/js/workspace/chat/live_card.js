@@ -53,6 +53,9 @@ const choiceLabel = (row, v) => {
   const c = (row.allowed || []).find((x) => x.value === v);
   return c ? c.label : fmt(v);
 };
+/** A number only read here (a family's range): four significant figures, as the server's own rows say it. */
+const shown = (v) => (typeof v === "number" && !Number.isInteger(v) ? Number(v.toPrecision(4)).toLocaleString("en-US", { maximumFractionDigits: 6 }) : fmt(v));
+const rangeWords = (v, unit) => `${shown(v)}${unit ? ` ${unit}` : ""}`;
 const valueWords = (v, unit) => (v === true ? "On" : v === false ? "Off" : `${fmt(v)}${unit ? ` ${unit}` : ""}`);
 
 /* ------------------------------------------------------------------ the record's pieces (the conversation) */
@@ -184,7 +187,8 @@ export function createLiveCard(host, deps) {
     const foot = n ? (n === 1 ? "One value can't work. Nothing was saved." : `${n} values can't work. Nothing was saved.`)
       : changed.length ? `${changed.length} change${changed.length === 1 ? "" : "s"}, not saved`
         : line || `Only Proceed starts the ${many() ? "meshes" : "mesh"}.`;
-    return { changed, go, word, foot, canSave: changed.length > 0 && !saving && !sending };
+    // (Save waits while Opus answers: that turn ends by putting its plan on the card - application/card_press)
+    return { changed, go, word, foot, canSave: changed.length > 0 && !saving && !sending && !working };
   }
 
   /* -------- rows */
@@ -238,8 +242,8 @@ export function createLiveCard(host, deps) {
     let out = goal ? `<div class="lc-goal"><span class="lc-gl">Goal</span><span class="lc-gt">${esc(goal)}</span></div>` : "";
     // a family's or study's variables: shown; changed through Opus when the server takes no edit of them
     const vars = (f.variables || []).map((v) => `<div class="lc-r lc-rv" data-row="${esc(v.id)}">`
-      + `<span class="lc-c1">${esc(v.label)}</span><span class="lc-val">${esc(valueWords(v.from, v.unit))}</span>`
-      + `<span class="lc-val">${esc(valueWords(v.to, v.unit))}</span><span class="lc-val">${v.count == null ? "" : esc(fmt(v.count))}</span></div>`).join("");
+      + `<span class="lc-c1">${esc(v.label)}</span><span class="lc-val">${esc(rangeWords(v.from, v.unit))}</span>`
+      + `<span class="lc-val">${esc(rangeWords(v.to, v.unit))}</span><span class="lc-val">${v.count == null ? "" : esc(fmt(v.count))}</span></div>`).join("");
     const askVars = (f.variables || []).some((v) => !v.editable)
       ? `<p class="lc-note">To change these, ask Opus in the chat.</p>` : "";
     out += section("Variables", `<div class="lc-r lc-rv lc-colh"><span>Variable</span><span>From</span><span>To</span><span>Count</span></div>`,
@@ -253,10 +257,11 @@ export function createLiveCard(host, deps) {
       const field = rp.locked ? `<span class="lc-val">${esc(REPAIR[now].label)}</span>`
         : `<span class="lc-sel"><select data-repair aria-label="Before meshing">${Object.keys(REPAIR).map((k) =>
           `<option value="${k}"${k === now ? " selected" : ""}>${esc(REPAIR[k].label)}${k === sug ? " · suggested" : ""}</option>`).join("")}</select></span>`;
-      const note = String(rp.why || "").trim() || REPAIR[now].line;
+      // (its words only when there is something to say: why it is suggested or fixed, or what a repair does)
+      const note = String(rp.why || "").trim() || (now === "repair" ? REPAIR.repair.line : "");
       rows.push(rowHtml("repair", `<span class="lc-c1">CAD</span><span class="lc-c2">Before meshing</span>`
-        + `<span class="lc-c3"><span class="lc-was"></span>${field}<span class="lc-hint">${esc(note)}</span></span><span></span>`,
-      REPAIR[rp.choice || "direct"].label));
+        + `<span class="lc-c3"><span class="lc-was"></span>${field}</span><span></span>`,
+      REPAIR[rp.choice || "direct"].label) + (note ? `<p class="lc-hint">${esc(note)}</p>` : ""));
     }
     for (const r of f.settings || []) if (!ed.removed.has(r.id)) rows.push(settingRow(r));
     out += section("Settings", `<div class="lc-r lc-colh"><span>Stage</span><span>Setting</span><span>Value</span><span></span></div>`,
@@ -439,7 +444,7 @@ export function createLiveCard(host, deps) {
 
   /* SAVE: the edits as the same card's next revision; nothing goes into the chat */
   function save() {
-    if (!card || saving || sending) return;
+    if (!card || saving || sending || working) return;
     const s = saveOf(card, ed);
     if (!s.ops.length && !s.repair) return;
     saving = true; line = "";
@@ -460,6 +465,9 @@ export function createLiveCard(host, deps) {
           line = (got && got.line) || "";
         }
         draw();
+        // the first row that can't work is in sight, its words under it
+        const w = el && el.querySelector(".lc-why");
+        if (w) w.scrollIntoView({ block: "nearest" });
       });
   }
 
