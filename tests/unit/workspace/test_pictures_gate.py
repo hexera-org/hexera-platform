@@ -66,7 +66,7 @@ def test_the_switch_on_and_the_jail_holding_offers_them(reg, monkeypatch, caplog
         mod = _load(monkeypatch, flag="1")
     assert _offered(reg) and "draw_picture" in reg.prompt_text("lead")
     assert mod.gate() == (True, "")
-    assert "pictures: on (OPUS_PICTURES=1 and the picture jail holds on this kernel)" in caplog.text
+    assert "pictures: on (OPUS_PICTURES is on and the picture jail holds on this kernel)" in caplog.text
 
 
 @pytest.mark.parametrize("jail", [(False, "the picture jail could not be applied on this machine: nothing ran"),
@@ -81,7 +81,7 @@ def test_a_kernel_that_cannot_build_the_jail_keeps_them_off_and_says_why(reg, mo
     warned = [r for r in caplog.records if r.levelno == logging.WARNING and r.name == MOD]
     assert len(warned) == 1, caplog.text
     msg = warned[0].getMessage()
-    assert "pictures: OFF although OPUS_PICTURES=1" in msg and why in msg
+    assert "pictures: OFF although OPUS_PICTURES is on" in msg and why in msg
 
 
 def test_the_outcome_is_logged_once(reg, monkeypatch, caplog):
@@ -138,10 +138,13 @@ def test_the_chat_worker_runs_the_self_test_at_its_start_and_never_dies_of_it(mo
     src = inspect.getsource(CW._compose_thread_worker)
     assert src.index("_pictures_self_test()") < src.index("_load_chat()")
     P = importlib.import_module(MOD)                     # (the module the worker's own import finds)
+    from meshpipeline.runtime import logging as RL
     called = []
-    monkeypatch.setattr(P, "startup_self_test", lambda: called.append(1) or True)
+    # the app's logging first (celery sends worker_init before it sets logging up), then the self-test
+    monkeypatch.setattr(RL, "setup_logging", lambda: called.append("logging"))
+    monkeypatch.setattr(P, "startup_self_test", lambda: called.append("self-test") or True)
     CW._pictures_self_test()
-    assert called == [1]
+    assert called == ["logging", "self-test"]
 
     def boom():
         raise RuntimeError("broken")

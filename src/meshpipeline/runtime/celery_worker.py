@@ -96,8 +96,11 @@ def _load_chat() -> None:
 def _pictures_self_test() -> None:
     """OPUS'S PICTURES (engineer/ws_tools/pictures): with OPUS_PICTURES=1 the picture jail's self-test runs now, at the
     chat worker's start, and its outcome is logged; a kernel that cannot build the jail keeps pictures off (FAIL CLOSED).
-    Never stops the worker."""
+    Never stops the worker. (Celery sends worker_init before it sets up logging: the app's own logging is set up first,
+    so the outcome is in the log whichever it is.)"""
     try:
+        from meshpipeline.runtime.logging import setup_logging
+        setup_logging()
         from meshpipeline.engineer.ws_tools.pictures import startup_self_test
         startup_self_test()
     except Exception:  # noqa: BLE001 - pictures stay off; the chat runs

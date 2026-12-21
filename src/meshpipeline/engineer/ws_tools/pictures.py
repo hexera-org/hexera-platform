@@ -72,9 +72,9 @@ def startup_self_test() -> bool:
     if not _said:
         _said = True
         if on:
-            logger.info("pictures: on (%s=1 and the picture jail holds on this kernel)", FLAG)
+            logger.info("pictures: on (%s is on and the picture jail holds on this kernel)", FLAG)
         elif enabled():
-            logger.warning("pictures: OFF although %s=1 - the picture jail cannot be built or does not hold on this "
+            logger.warning("pictures: OFF although %s is on - the picture jail cannot be built or does not hold on this "
                            "kernel (%s); Opus is not offered draw_picture / post_picture here", FLAG, why)
         else:
             logger.info("pictures: off (%s is not set)", FLAG)
