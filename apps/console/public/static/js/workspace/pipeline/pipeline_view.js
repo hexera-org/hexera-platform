@@ -182,10 +182,10 @@ function timeOf(node) {
 /* ------------------------------------------------------------------ the view ---------------------------------- */
 export function createPipelineView(deps) {
   const { api = {}, setContext = () => {}, getContext = () => ({}), currentPart = () => ({}), run = null,
-          picker = null, pictures = stagePics, stepPanel = defaultStepPanel } = deps || {};
+          picker = null, pictures = stagePics, stepPanel = defaultStepPanel, onPlace = null } = deps || {};
   const fn = { graph: api.buildGraph, study: api.studyGraph, builds: api.listBuilds };
   const S = { el: null, sid: null, n: null, graph: null, family: null, members: [], seq: 0, state: "idle",
-              sel: null, stack: null, timer: 0, beat: 0, skew: 0, runSig: "", ro: null, picKey: "", pics: null,
+              sel: null, stack: null, timer: 0, beat: 0, skew: 0, runSig: "", ro: null,
               closeTimer: 0 };
   let head, sub, status, clock, work, pipe, list, lines, famHead, pop, popHead, stageBox, panelBox, hint, empty;
   let pick = null, offPick = null;
@@ -630,7 +630,20 @@ export function createPipelineView(deps) {
       meta ? h("span", { class: "wpl-pop-meta" }, meta) : null,
       h("button", { type: "button", class: "wpl-x", "aria-label": "Close", title: "Close (Esc)" }, "\u00d7"));
     let panel = null;
-    try { panel = stepPanel(node, S.graph, { sid: S.sid, build: S.n, family: !!S.family, members: S.members }); } catch { panel = null; }
+    const opts = {
+      sid: S.sid, build: S.n, family: !!S.family, members: S.members,
+      // the export's signed links expire: the panel asks for the node again, read fresh from the server, at a click
+      freshFiles: async (nd) => {
+        const g = S.family ? null : await call(fn.graph, S.sid, S.n);
+        return (g && Array.isArray(g.nodes) && g.nodes.find((x) => x.id === (nd || node).id)) || null;
+      },
+      // a check finding's place was clicked: whoever shows places on the part hears it (deps.onPlace, and an event)
+      onPlace: (info) => {
+        if (typeof onPlace === "function") { try { onPlace(info); } catch { /* its own */ } }
+        if (S.el) S.el.dispatchEvent(new CustomEvent("wpl-place", { detail: info, bubbles: true }));
+      },
+    };
+    try { panel = stepPanel(node, S.graph, opts); } catch { panel = null; }
     panelBox.replaceChildren(...(panel instanceof Node ? [panel] : []));
   }
   function openStep(id) {

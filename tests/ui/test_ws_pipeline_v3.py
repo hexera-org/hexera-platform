@@ -98,8 +98,8 @@ SETUP = """(async () => {
     stageStack: (graph, id, host) => { rec('stack')(id); host.dataset.stack = id;
       return { dispose: () => { rec('dispose')(id); delete host.dataset.stack; } }; },
   };
-  const stepPanel = (node) => { const el = document.createElement('div'); el.className = 'panel-stub';
-    el.textContent = 'panel ' + node.id; return el; };
+  const stepPanel = (node, graph, opts) => { const el = document.createElement('div'); el.className = 'panel-stub';
+    el.textContent = 'panel ' + node.id; window.__panelOpts = opts; return el; };
   const view = createPipelineView({ api, pictures, stepPanel,
     setContext: (c) => { window.__ctx = c; window.__calls.push(['ctx', JSON.stringify(c)]); },
     getContext: () => window.__ctx, currentPart: () => ({ sid: D.sid, build: null }),
@@ -371,3 +371,17 @@ def test_every_step_is_reachable_and_openable_from_the_keyboard(live):
     live.evaluate("document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}))")
     assert slid(live)[0] is False
     assert live.evaluate("document.activeElement.dataset.node") == "volume", "focus goes back to the step"
+
+
+def test_the_step_panel_gets_fresh_files_and_tells_a_place(live):
+    setup(live)
+    live.evaluate("document.querySelector('#t-host .wpl-step[data-node=export]').click()")
+    n = live.evaluate("window.__calls.filter((c) => c[0] === 'graph').length")
+    fresh = live.evaluate("window.__panelOpts.freshFiles({id: 'export'}).then((x) => x && x.id)")
+    assert fresh == "export"
+    assert live.evaluate("window.__calls.filter((c) => c[0] === 'graph').length") == n + 1, "read anew from the server"
+    got = live.evaluate("""(() => { let d = null;
+      document.getElementById('t-host').addEventListener('wpl-place', (e) => { d = e.detail; }, {once: true});
+      window.__panelOpts.onPlace({node: {id: 'check'}, finding: {code: 'open_edges'}, place: {at: [12, 4, 30]}});
+      return d && [d.node.id, d.finding.code, d.place.at]; })()""")
+    assert got == ["check", "open_edges", [12, 4, 30]]
