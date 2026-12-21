@@ -196,9 +196,8 @@ def _read_back(path: str, tmp: Path) -> int:
 @pytest.mark.parametrize("arm", ARMS)
 def test_repair_v4_produces_a_step_a_verdict_and_a_measured_answer(
         arm: str, defect_step: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, wire: Wire) -> None:
-    # check 2 below pins the FOUR-MESHER panel: `portable` mode since the owner decision of 2026-12-05 (the product
-    # mode's input verdict is `test_repair_v4_product_mode_judges_the_input_with_hexeras_mesher`)
-    monkeypatch.setenv("CRS_TARGET_MESHER", "portable")
+    # product mode is the single supported target (portable 4-mesher mode was retired in #628)
+    monkeypatch.setenv("CRS_TARGET_MESHER", "product")
     run = _drive_repair_v4(arm, defect_step, tmp_path, monkeypatch)
     _record("repair_v4", run, delivered=getattr(run.result, "delivered", None),
             summary=getattr(run.result, "verdict_summary", None), h_mm_seen=run.notes["h_mm_seen"],
@@ -224,8 +223,6 @@ def test_repair_v4_produces_a_step_a_verdict_and_a_measured_answer(
     assert panel and list(panel) == expected, \
         f"ARM {arm!r}: the input verdict's panel {list(panel or [])} is not the full panel {expected}"
     assert all(status != "None" for status in panel.values()), f"ARM {arm!r}: a panel member has no status: {panel}"
-    assert any("gmsh" not in name for name in panel), \
-        f"ARM {arm!r}: the panel is one mesher's opinion (only gmsh members): {list(panel)}"
     # 3. a report row carrying whether the file was measured. `V4Result` is the only thing `conservative` hands the
     #    report; the rule's inputs must be derivable from it
     search = summary.get("search", {})
