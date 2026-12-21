@@ -65,9 +65,10 @@ def _cfmesh_native(tmp_path, geom, monkeypatch) -> float:
     monkeypatch.setattr(R, "_to_fms", lambda ws, angle, bashrc: "geom.fms")
     ws = tmp_path / "cf"
     surface = prepare_surface(geom, ws / "input.stl", engine="cfmesh")
+    from tests.engine_workspaces import engineer_box
     out = R.configure_mesh(ws, geometry_file="input.stl", surface=surface, strategy={},
                            wall_patch="body", contract_patches=[{"name": "body", "type": "wall"}],
-                           args={}, cell_budget=8_000_000)
+                           args=engineer_box(ws, surface), cell_budget=8_000_000)
     assert out.get("success"), out
     return max(_extent(surface.path))
 

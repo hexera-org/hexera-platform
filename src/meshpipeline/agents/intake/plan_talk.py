@@ -664,8 +664,7 @@ def _why_not(t: Mapping) -> str:
                 f"every element between {band[0]:g} and {band[1]:g} mm" if len(band) == 2 and band[0] != band[1]
                 else f"elements at {band[0]:g} mm" if band else "the sizes")
         if t.get("from_settings"):
-            return (f"your saved meshing settings keep {held}, and a size comes before a count. Clear that size in "
-                    "your settings, or type a size here, to change it")
+            return f"your saved meshing settings keep {held}, and a size comes before a count"
         return f"you asked for {held}, and your sizes come before the count"
     return "that is as close as the plan gets"
 

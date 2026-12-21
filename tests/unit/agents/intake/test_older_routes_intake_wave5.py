@@ -140,7 +140,7 @@ async def test_a_kept_part_held_for_its_check_asks_no_purpose_question(monkeypat
     repo.append_message = AsyncMock()
     out = await msg._settle_geometry_hold(
         msg.InboundMessage(session_id=SID, owner_id="alice", content="lol ok"), AsyncMock(), locked=locked,
-        messages=messages, revision="r1", session_repo=repo, logger=MagicMock())
+        messages=messages, session_repo=repo, logger=MagicMock())
     assert out is not None and out.status is msg.MessageStatus.geometry_hold and len(queued) == 1
     said = [c.args[-1] for c in repo.append_message.await_args_list]
     assert not any(q in s for s in said for q in pm.QUESTIONS.values())

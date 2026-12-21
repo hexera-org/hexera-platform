@@ -140,9 +140,9 @@ def _gate_patch_contract(ctx: GateCtx) -> tuple[bool, str]:
 
 
 def _gate_boundary_types(ctx: GateCtx) -> tuple[bool, str]:
-    from meshpipeline.engines.bodyfit.deliverable import reconcile_boundary_types
-    reason = reconcile_boundary_types(ctx.workspace, ctx.intake_patches or [])
-    return (False, reason) if reason else (True, "")
+    # the one boundary_types gate of every OpenFOAM flow engine: nothing read or compared is not judged
+    from meshpipeline.engines.boundary_types import gate_boundary_types
+    return gate_boundary_types(ctx)
 
 
 def _gate_quality_floor(ctx: GateCtx) -> tuple[bool, str]:

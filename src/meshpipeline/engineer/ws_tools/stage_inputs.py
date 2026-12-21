@@ -375,13 +375,16 @@ def stage_text(p: dict[str, Any]) -> str:
                 "left open" if lk.get("off") else f"closed up to {lk.get('close_up_to_mm')} mm"))
     else:
         parts.append(f"reference length {p.get('reference_length_mm')} mm")
+    # (Opus's part is served no answers to draw - console R1 - so the answer is named from the check's own list)
+    from meshpipeline.application.geometry_check import AIR_ANSWERS, PERFORATED_ANSWERS
     pf = p.get("perforated")
     if isinstance(pf, dict) and pf.get("question"):
+        held = pf.get("answers") or PERFORATED_ANSWERS
         parts.append(f"perforated: \"{pf['question']}\" answered: "
-                     f"{(pf.get('answers') or ['?'])[int(p.get('perforated_answer') or 0)]}")
+                     f"{held[min(int(p.get('perforated_answer') or 0), len(held) - 1)]}")
     air = p.get("air_region")
     if isinstance(air, dict) and air.get("line"):
-        answers = air.get("answers") or ["?"]
+        answers = air.get("answers") or AIR_ANSWERS
         parts.append(f"air region: {air['line']} answered: {answers[min(int(air.get('answer') or 0), len(answers) - 1)]}")
     return "THE PART CHECK'S STAGE (what its panel shows; set it with set_stage_flow, set_stage_openings, " \
            "set_stage_inputs): " + "; ".join(parts)

@@ -88,7 +88,7 @@ async def _say(text: str, history: list[dict]):
     repo = MagicMock(); repo.append_message = AsyncMock(); repo.set_intake_gate = AsyncMock()
     inbound = msg.InboundMessage(session_id=SID, owner_id="alice", content=text, organization_id="org-1")
     outcome = await msg._settle(inbound, AsyncMock(), gate={}, locked=_locked(messages), messages=messages,
-                                revision="r1", session_repo=repo, logger=MagicMock())
+                                session_repo=repo, logger=MagicMock())
     return outcome, [*messages, *([{"role": "assistant", "content": outcome.reply}] if outcome.reply else [])]
 
 

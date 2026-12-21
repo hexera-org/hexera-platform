@@ -55,7 +55,7 @@ def _ready() -> dict:
     return _shell("ready", share=0.95, t_min_mm=8.0, t_max_mm=12.0, bodies=[{"body": "Part_1", "verdict": "shell"}],
                   not_shelled=[
                       {"id": "", "kind": "solid_head", "words": "1 thick region (12% of the part's volume) is not in "
-                       "this shell mesh. For a mesh that includes it, ask for a solid mesh.", "short": "1 thick region "
+                       "this shell mesh. A solid mesh includes it.", "short": "1 thick region "
                        "(12% of the part's volume) is not in this shell mesh.", "at_mm": None, "faces": []},
                       {"id": "S1", "kind": "solid", "words": "A thick region of the part (4 faces, 12% of the part's "
                        "volume) is not in this shell mesh: it is 30 mm thick or more, too thick for a shell.",

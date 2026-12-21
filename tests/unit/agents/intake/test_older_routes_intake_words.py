@@ -62,7 +62,7 @@ def test_the_pre_plan_turn_asks_nothing_on_a_kept_2d_flow():
     locked = KP.session(messages=_flow_case(KP.opus_off_2d), dimensionality="2D")
     KP.assert_kept(locked)
     got = asyncio.run(msg._settle_cfd_conditions(SimpleNamespace(session_id=str(locked.id)), None,
-                                                messages=list(locked.messages), revision="r1",
+                                                messages=list(locked.messages),
                                                 session_repo=repo, logger=SimpleNamespace(info=lambda *a, **k: None)))
     assert got is None and repo.append_message.await_count == 0
 

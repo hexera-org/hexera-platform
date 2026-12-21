@@ -387,8 +387,8 @@ def inspect_stl(workspace, geometry_file: str = "input.stl", *, context=None) ->
         "bbox": [b[0], b[2], b[4], b[1], b[3], b[5]],
         "diag": diag,
         "n_surface_cells": int(surf.n_cells),
-        "note": ("Each open profile is a candidate inlet/outlet cap - map them onto the "
-                 "contracted patch names. If any exist, keep cap_openings=true. A surface with "
+        "note": ("Each open profile is a candidate inlet or outlet; the engine caps every opening by "
+                 "default. A surface with "
                  "NO open profiles cannot be meshed by this engine: vmtk takes its centerline "
                  "endpoints from real boundary loops, and a sealed anatomy states none."),
     }

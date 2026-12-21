@@ -745,7 +745,11 @@ def _measure(job: dict[str, Any]) -> None:
     result.setdefault("notes", [])
     try:
         plan = json.loads((out / "plan.json").read_text())
-        q = json.loads((ws / "mesh_quality.json").read_text()) if (ws / "mesh_quality.json").exists() else {}
+        if not (ws / "mesh_quality.json").exists():
+            # AN UNMEASURED CHECK IS NEITHER FAILED NOR PASSED (wave 7 cfd R4): with no checkMesh record the build is
+            # not measured - it fails as unmeasured, as the hex core's does - never "checkMesh faults: 1"
+            raise FileNotFoundError("checkMesh left no record (mesh_quality.json) for this build: it was not measured")
+        q = json.loads((ws / "mesh_quality.json").read_text())
         patches = read_boundary_patches(ws / "constant" / "polyMesh")
         walls = [p["name"] for p in patches if str(p.get("type") or "") == "wall"] or [str(plan.get("wall") or "wall")]
         facts, arrays = _wall_facts(ws, scene, scene_path.with_suffix(".npz"), walls)

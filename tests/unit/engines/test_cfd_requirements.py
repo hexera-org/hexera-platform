@@ -406,21 +406,22 @@ def test_a_sheared_grid_reads_its_angle(tmp_path):
 def test_the_report_rows_reach_the_verdict_and_a_miss_is_a_note(tmp_path):
     from meshpipeline.engines import verdict_limits as VL
 
+    # (a kept-route engine: snappy builds only on Opus's runs, which read no notes)
     _box_mesh(tmp_path, shear=0.5)
     req, _d, _ = _read("non-ortho under 10, max 1M cells, 5 layers",
                        counts=[{"what": "ceiling", "value": 1e6, "quote": "max 1M cells"}],
                        layers=[{"what": "count", "value": 5, "unit": "none", "quote": "5 layers"}],
                        limits=[_lim("non_orthogonality", 10, "non-ortho under 10")])
     MR.write(tmp_path, MR.section("used", requirements=req))
-    ask = CR.Ask(req, "snappy")
+    ask = CR.Ask(req, "cfmesh")
     ask.budget(2_000_000, hard=8_000_000)
     ask.done("layers:count", "5 layers on every wall")
     ask.write(tmp_path)
-    q = CR.attach(tmp_path, {"cells": 27, "max_non_ortho": 26.6, "layer_coverage_pct": 91.0}, "snappy")
+    q = CR.attach(tmp_path, {"cells": 27, "max_non_ortho": 26.6, "layer_coverage_pct": 91.0}, "cfmesh")
     rows = {r["field"]: r for r in q["requirements"]["rows"]}
     assert rows["cells:ceiling"]["met"] is True and rows["layers:count"]["met"] is True
     assert rows["limit:non_orthogonality"]["met"] is False and "cells" in rows["limit:non_orthogonality"]["delivered"]
-    inputs = VL.inputs_for(engine="snappy", topology="external", manifest={"quality": q}, valid=True)
+    inputs = VL.inputs_for(engine="cfmesh", topology="external", manifest={"quality": q}, valid=True)
     mine = [r for r in inputs["limits"] if r["key"].startswith("asked_")]
     assert len(mine) == 3 and sum(1 for r in mine if r["measured"]) == 1
     facts = CR.facts_text({"quality": q})

@@ -70,16 +70,3 @@ class GeometryInterpretationRepository:
                                    organization_id=organization_id)))
         row = res.scalar_one_or_none()
         return _to_domain(row) if row is not None else None
-
-    async def latest_for_source(self, db: AsyncSession, *, owner_id: str,
-                                geometry_source_id: uuid.UUID,
-                                organization_id: str = "") -> GeometryInterpretation | None:
-        res = await db.execute(
-            select(GeometryInterpretationRow)
-            .where(tenant_scope.scope(GeometryInterpretationRow, owner_id=owner_id,
-                                      organization_id=organization_id),
-                   GeometryInterpretationRow.geometry_source_id == geometry_source_id)
-            .order_by(GeometryInterpretationRow.created_at.desc(),
-                      GeometryInterpretationRow.id.desc()))
-        row = res.scalars().first()
-        return _to_domain(row) if row is not None else None

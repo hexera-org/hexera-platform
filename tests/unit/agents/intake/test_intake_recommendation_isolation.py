@@ -77,8 +77,13 @@ def _last_tool_payload():
 
 
 def _state(msg=_ASK, gate=None):
-    s = {"job_id": "j", "session_id": "s", "user_id": "u",
-         "messages": [{"role": "user", "content": msg}]}
+    # (re-audit 6 tests R9: the kept 2D flow route - Opus read the user's first message as a 2D case and handed it on,
+    # its set_route two_d with opus_meshes false, with the part's upload - so the real check the turn reads says the
+    # older intake's)
+    from tests.unit.agents.intake import kept_part as KP
+    s = KP.turn_state([{"role": "user", "content": "2D air flow round this wing section"},
+                       {"role": "assistant", "content": "Noted: a 2D flow round the section."},
+                       {"role": "user", "content": msg}], analysis="external_cfd")
     if gate is not None:
         s["intake_gate"] = gate
     return s
@@ -146,7 +151,9 @@ def test_an_impossible_candidate_never_hijacks_the_turn():
 
 
 def test_recommendation_is_refused_when_the_user_did_not_ask():
-    state = _state("My geometry is a duct. Purpose is internal CFD.")
+    # (a flow named outright on a kept part hands it back to Opus - purpose_map._route_back_to_opus - so the
+    # unrelated message here names none)
+    state = _state("My geometry is a duct section with three patches.")
     out, ncalls = _run(state, [
         _resp([_tc("recommend_compatible_engines", json.dumps(_EXACTLY_ONE))]),
         _resp(content="Would you like me to suggest which engines are compatible?")])

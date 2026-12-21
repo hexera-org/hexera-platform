@@ -875,12 +875,17 @@ def run_reading(*, session_id: str, key: str, user_notes=None, request_txt: str 
     raises: a reading that fails is stored as such (the card then shows nothing; the run reads again).
     `meshing_standard`: the team's saved standard as a run is dispatched with it (engines/meshing_standard.snapshot),
     for the cost of an FEA solid's requirements (NOTE-26). `stand`: no reading - the stage card's count for nothing
-    typed (application/plan_cost.stand), on the same worker queue."""
+    typed (application/plan_cost.stand), on the same worker queue. ON A PART OPUS OWNS NOW (the OPUS_STAGE marker, as
+    cost_when_sized and read_owed read it: queued while the part was on an older route, then the part became Opus's)
+    nothing is read, costed or stored: Opus reads the user's words itself."""
+    from meshpipeline.application.geometry_check import read_check, read_opus_stage
+    if read_opus_stage(session_id) is not None:
+        logger.info("part matches: the queued reading is dropped - the part is Opus's now - session=%s", session_id)
+        return {"status": "none"}
     if stand:
         from meshpipeline.application import plan_cost
         got = plan_cost.stand(session_id, standard=meshing_standard, owner_id=owner_id, request_txt=request_txt)
         return {"status": "stand", "elements": int(((got or {}).get("side") or {}).get("elements") or 0)}
-    from meshpipeline.application.geometry_check import read_check
     from meshpipeline.cad import part_words as PW
     from meshpipeline.contracts.object_storage import get_object_store
 

@@ -1094,7 +1094,7 @@ def render_cfmesh_case(workspace, *, surface_file: str, wall_patch: str,
                 _thin_note = _thin.note(base_cells=_t_base, limit=_t_lim)
                 _thin.write(ws, engine="cfmesh", max_cell_m=max_cell, base_cells=int(_t_base), limit=int(_t_lim),
                             full_rule=bool(_t_full))
-                # RUN-18: what this part needs, said plainly; held under it, what is short and what to type
+                # RUN-18: what this part needs, said plainly; held under it, what is short and what a full run takes
                 _thin_note = _CN.write_need(ws, base_cells=_t_base, thin=_thin, limit=_t_lim,
                                             theirs=_CN.user_count(_ask) is not None) or _thin_note
             else:
@@ -1964,41 +1964,16 @@ def _external_wake_request(workspace, strategy: dict):
 def _configure_external_3d(workspace, *, geometry_file: str, strategy: dict, wall_patch: str,
                            contract_patches: list, args: dict, cell_budget: int,
                            surface=None) -> dict:
+    if not (args.get("domain_min") and args.get("domain_max")):
+        # the far-field box comes from the engineer's route (engineer/routes/foam_cfd.far_box): no other caller
+        # configures 3D cfMesh around a part
+        return {"success": False, "error": (
+            "3D cfMesh around a part needs its far-field box (domain_min / domain_max) from the engineer's route.")}
+    dmin, dmax = args["domain_min"], args["domain_max"]
     from meshpipeline.cad.analysis import analyze_surface
     from meshpipeline.cad.prepared_surface import require_metre_surface
     _metre = require_metre_surface(surface, workspace, geometry_file)
     analysis = analyze_surface(_metre)
-    body_bbox = (analysis["bbox_min"], analysis["bbox_max"])
-    if args.get("domain_min") and args.get("domain_max"):
-        dmin, dmax = args["domain_min"], args["domain_max"]
-    else:
-        from meshpipeline.engines.workspace_facts import read_far_field_request, read_request_txt
-        _req = {**read_far_field_request(workspace), "request_txt": read_request_txt(workspace)}
-        dmin, dmax = domain_from_strategy(body_bbox, analysis["L"], strategy, request=_req)
-        from meshpipeline.engines.ground_plane import ground_patch_name
-        if not (ground_patch_name(contract_patches or []) or any(
-                str((p or {}).get("type") or "").lower() in ("symmetry", "symmetryplane")
-                for p in (contract_patches or []))):
-            # PLAN-cfd-6: the cross-section widened until the body blocks at most 3% of it (a free body only: a
-            # floor or a symmetry plane stays where it is declared, so such a box is left as planned)
-            from meshpipeline.engines.far_field import (
-                blockage_words,
-                flow_axis_of,
-                grow_for_blockage,
-                projected_areas_of,
-                ruler_of,
-            )
-            _areas = projected_areas_of(Path(workspace) / geometry_file)
-            _ax, _ = flow_axis_of(_req.get("flow_axis"))
-            if _areas:
-                dmin, dmax = list(dmin), list(dmax)
-                from meshpipeline.engines.far_field import chosen_ruler
-                _rec = grow_for_blockage(dmin, dmax, _ax, _areas[_ax], ruler_m=ruler_of(
-                    body_bbox[0], body_bbox[1], _req.get("flow_axis"),
-                    strategy.get("reference_length_m") or chosen_ruler(body_bbox[0], body_bbox[1],
-                                                                       _req.get("flow_axis"), _req)[0]))
-                if _rec is not None:
-                    logger.warning("far field: %s", blockage_words(_rec))
     from meshpipeline.engines.declared_boundary import body_walls, farfield_name
     _patches = list(contract_patches or [])
     _farfield = farfield_name(_patches)

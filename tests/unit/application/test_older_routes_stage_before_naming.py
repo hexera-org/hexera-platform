@@ -23,7 +23,7 @@ from meshpipeline.application import purpose_map as pm
 from meshpipeline.contracts import object_storage
 
 SID = "dddd1111-2222-4222-b222-dddddddddddd"
-ROLES = "Which way does the fluid go? We guessed in at inlet, out at outlet. Change the roles below if it runs another way."
+ROLES = "Which way does the fluid go? The roles are a guess: in at inlet, out at outlet. Change the roles below if it runs another way."
 #: a straight bar with two flat ends, read as a passage
 BAR = {"body_kind": "bar", "flow": "internal", "input_kind": "fluid-domain", "size_mm": [40.0, 40.0, 200.0],
        "scale_to_m": 0.001,

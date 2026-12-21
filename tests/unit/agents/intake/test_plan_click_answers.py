@@ -189,7 +189,7 @@ def _settle(monkeypatch, text, faces, gate, reading):
             {"role": "user", "content": text, **({"faces": faces} if faces else {})}]
     inbound = M.InboundMessage(session_id=sid, owner_id="alice", content=text, faces=tuple(faces))
     out = asyncio.run(M._settle(inbound, AsyncMock(), gate=dict(gate), locked=SimpleNamespace(), messages=msgs,
-                                revision="r1", session_repo=repo, logger=logging.getLogger("t")))
+                                session_repo=repo, logger=logging.getLogger("t")))
     stored = repo.set_intake_gate.await_args.args[2]
     notes = repo.set_user_notes.await_args.args[2] if repo.set_user_notes.await_args else []
     return out, stored, notes
@@ -200,13 +200,15 @@ GATE = {"approval": {"status": "awaiting", "expires_at": 4e9}, PT.WAITING: WAITI
 
 def test_a_click_sent_alone_is_kept_with_the_words_it_answers(monkeypatch):
     out, stored, notes = _settle(monkeypatch, "", [HOLE_FACE], GATE, PT.NOTE)
-    assert out.note["answers"] == SAID and notes[0]["faces"][0]["id"] == "Face_12" and notes[0]["text"] == ""
+    assert out.status.value == "requirement"
+    assert notes[0]["answers"] == SAID and notes[0]["faces"][0]["id"] == "Face_12" and notes[0]["text"] == ""
     assert PT.WAITING not in stored
 
 
 def test_a_click_with_words_of_its_own_drops_the_ask_unsaid(monkeypatch):
-    out, stored, _n = _settle(monkeypatch, "1 mm here", [HOLE_FACE], GATE, PT.NOTE)
-    assert "answers" not in out.note and PT.WAITING not in stored
+    out, stored, notes = _settle(monkeypatch, "1 mm here", [HOLE_FACE], GATE, PT.NOTE)
+    assert out.status.value == "requirement" and notes[0]["text"] == "1 mm here"
+    assert "answers" not in notes[0] and PT.WAITING not in stored
 
 
 def test_a_turn_with_no_click_keeps_it_once(monkeypatch):

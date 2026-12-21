@@ -177,7 +177,7 @@ def test_gmsh_element_quality_and_its_own_group_names():
 
 
 def test_a_wrong_boundary_type_is_named(tmp_path):
-    from meshpipeline.engines.snappy.finalize import reconcile_boundary_types
+    from meshpipeline.engines.boundary_types import reconcile_boundary_types
     pm = tmp_path / "constant" / "polyMesh"
     pm.mkdir(parents=True)
     (pm / "boundary").write_text("1\n(\n    sym\n    {\n        type patch;\n        nFaces 4;\n"

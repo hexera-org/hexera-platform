@@ -348,11 +348,6 @@ SPEC = EngineSpec(
             # 43,771 bad faces left, the SAE notchback with 182 - on plans of 1-3M cells that fit
             # the cap with room to spare (e2e, 2026-10-17). More time does not mend that.
             timed_out_defects=_timed_out_defects,
-            timeout_hint=("The run outlasted the time its plan was given: the wall band and the "
-                          "background are sized for this body, so a fill that does not finish is "
-                          "an objectRefinement that is far too fine, or a surface cfMesh cannot "
-                          "untangle - drop or widen the objectRefinements first, then run_mesh "
-                          "again; if it times out again, stop."),
             ok_guidance="Valid mesh (no fatal defects) - call submit_mesh.",
             fail_label="cartesianMesh failed",
             fail_hint=("Adjust the meshDict (fewer/thinner boundaryLayers, or "

@@ -128,7 +128,7 @@ def _approval(selection=None, msg_count=1, owner="u", session="s", **over):
                     canonical=canon, fingerprint=at.fingerprint(canon),
                     intent_canonical=intent, intent_fingerprint=at.fingerprint(intent),
                     payload=dict(_SUBMIT),
-                    summary=at.CONFIRM_REQUIREMENTS_ASK, proposal_revision="r1",
+                    summary="", proposal_revision="r1",
                     proposal_msg_count=msg_count)
     rec.update(over)
     return rec, selection
@@ -355,7 +355,7 @@ def test_on_opus_part_a_typed_turn_at_the_plan_step_is_opus_to_answer(said, monk
     from meshpipeline.application import engineer_chat as EC
     seen: list = []
     real = msg._to_engineer
-    monkeypatch.setattr(msg, "_to_engineer", lambda rev: seen.append(rev) or real(rev))
+    monkeypatch.setattr(msg, "_to_engineer", lambda: seen.append(True) or real())
     rec, sel = _approval(msg_count=1)
     session = _session_with(rec, sel, [])
     assert EC.owns(session) and EC.applies(session)

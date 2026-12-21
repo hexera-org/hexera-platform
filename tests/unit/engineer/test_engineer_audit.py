@@ -46,13 +46,13 @@ def test_the_old_flow_notes_reader_does_not_run_under_the_engineer(monkeypatch, 
         called.append(k.get("engine"))
     monkeypatch.setattr(CR, "read_for_attempt", read)
     monkeypatch.setattr(CR, "flow_run", lambda ws, state: True)
-    attempt = SimpleNamespace(workspace=tmp_path, engine="bodyfit")
+    attempt = SimpleNamespace(workspace=tmp_path, engine="cfmesh")
     monkeypatch.setattr(CE, "applies", lambda state: True)
     asyncio.run(INV._read_flow_requirements(attempt, {}, job_id="j", publish=None))
     assert called == []                                   # the engineer reads the words itself
     monkeypatch.setattr(CE, "applies", lambda state: False)
     asyncio.run(INV._read_flow_requirements(attempt, {}, job_id="j", publish=None))
-    assert called == ["bodyfit"]                          # the platform's own route keeps its reader
+    assert called == ["cfmesh"]                           # the platform's own route keeps its reader
 
 
 def test_the_engineer_knows_each_meshers_defaults_before_it_decides():

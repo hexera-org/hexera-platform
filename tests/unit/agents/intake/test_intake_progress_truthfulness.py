@@ -22,7 +22,6 @@ def rig(monkeypatch):
     monkeypatch.setattr(ex_mod.es, "verify_confirmed", lambda *a, **k: (True, ""))
     monkeypatch.setattr(ex_mod, "preview_admission",
                         lambda *a, **k: {"verdict": "supported", "selected_engine": "snappy"})
-    monkeypatch.setattr(ex_mod.at, "CONFIRM_REQUIREMENTS_ASK", "SUMMARY")
     ex = IntakeToolExecutor(state=st, job_id="j", implemented_engines=["snappy", "cfmesh"],
                             search_tool=lambda *a, **k: "")
     return st, IntakeLoopPolicy(exec_state=st, executor=ex)

@@ -221,8 +221,6 @@ SPEC = EngineSpec(
             # at the machine's wall (the driver's cap; RUN-5 moves a run at the Cloud Run wall to a VM).
             run_timeout=lambda: min(3600, rtcfg.OPENFOAM_COMMAND_TIMEOUT * 6),
             watched=True,
-            timeout_hint=("A build that makes no progress for the stall window is stuck, not slow: "
-                          "choose a coarser mesh fidelity (draft) and run again."),
             ok_guidance="Every region is meshed and checked clean - call submit_mesh.",
             fail_label="snap-grid meshing failed",
             fail_hint=("The build report (snapgrid_report.json) and log.snapgrid say why: a file "

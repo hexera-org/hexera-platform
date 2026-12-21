@@ -51,12 +51,18 @@ export function verdictOf(opts = {}, fea = null) {
   }
   // NOTHING IS SHOWN AS REVIEWED WHEN IT WAS NOT (the API's "review_inconclusive" / "delivered_not_reviewed", or no
   // outcome at all): the mesh is valid and delivered, but no review passed it - never a tick, never "Passed."
-  if (notReviewed(opts.outcome))
+  // ...and Opus's own FEA block that says nobody reviewed the mesh (engines/fea_engineer: `reviewed: false`)
+  if (notReviewed(opts.outcome) || (fea && fea.reviewed === false))
     return { cls: "warn", head: "Delivered, not reviewed.", sub: opts.outcome === "review_inconclusive"
       ? "The review could not finish; check the mesh before you rely on it." : "Check the mesh before you rely on it." };
-  // ...and a figure only this page measured (`pageNotes`), or the reviewer's notes, are listed under Notes here
+  // A CHECK THAT MEASURED NOTHING IS NEVER PUBLISHED AS PASSED (wave 7 decision 2): the FEA block's "unmeasured"
+  // (engines/fea_results: "Not fully checked: some figures were not measured") is a warning, never a tick
+  if (outcome === "unmeasured")
+    return { cls: "warn", head: "Not fully checked.", sub: "Some figures were not measured on this mesh." };
+  // ...and a figure only this page measured (`pageNotes`), or the reviewer's notes, are listed under Notes here; Opus's
+  // FEA "note" (engines/fea_engineer: the element floor not met) is a non-deciding limit past its mark
   const notes = (opts.withNotes || []).length || opts.outcome === "passed_with_notes"
-    || outcome === "concerns" || outcome === "unmeasured" || Number(opts.pageNotes) > 0;
+    || outcome === "concerns" || outcome === "note" || Number(opts.pageNotes) > 0;
   if (notes) return { cls: "notes", head: "Passed with notes.", sub: "" };
   return { cls: "pass", head: "Passed.", sub: "" };
 }

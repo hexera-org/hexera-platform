@@ -785,12 +785,6 @@ def _run_and_judge(ctx: BuilderToolContext, prepared: PreparedMeshRun) -> dict:
                 "guidance": (f"Not meshed: {_line}. Do NOT run_mesh again and do NOT reconfigure - end your "
                              "turn now."),
                 "log_tail": res.get("log_tail", "")}
-    if res.get("timed_out") and res.get("kept_pass"):
-        # TIME-tmp1, THE KEPT PASS (engines/snappy/native.kept_snapped_phase): stopped by its time after its snapped
-        # mesh was written whole - that mesh is judged as built, with no layers, never a step aside with nothing
-        logger.warning("run_mesh: stopped by its time; its snapped mesh (%s cells, no layers) is kept (TIME-tmp1)",
-                       (res.get("kept_pass") or {}).get("cells"))
-        res = {**res, "timed_out": False, "rc": 0}
     if res["timed_out"] and not res.get("stalled") and not _attempt_tripped(workspace):
         _over = _past_its_share(workspace, res)
         if _over is not None:

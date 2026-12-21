@@ -637,3 +637,37 @@ def test_a_refused_stop_is_said_in_its_dialog_never_as_the_assistant(live):
       return out;
     })()""", timeout=30)
     assert got["err"] == got["want"] and got["bubbles"] == 0, got
+
+
+@pytest.mark.parametrize("outcome,word", [
+    ("delivered_with_concerns", "Delivered with concerns"),
+    ("asks_not_met", "Delivered, but 1 of the 3 things you asked for was not met"),
+    ("passed_with_notes", "Passed with notes"),
+    ("passed", "Passed"),
+])
+def test_the_review_rows_heading_says_the_servers_status_words(live, outcome, word):
+    """Wave 7 A2 (console D1): the review row's heading (core/run_format.verdictWords) is never "Passed with notes"
+    over a mesh delivered with concerns or with an ask missed - the same words as the result panel and the ledger."""
+    got = live.evaluate("""(async () => {
+      const { verdictWords } = await import('/static/js/core/run_format.js');
+      return verdictWords({pass: true, reviewOutcome: '__O__', asks: {missed: 1, total: 3}});
+    })()""".replace("__O__", outcome))
+    assert got == word, got
+
+
+def test_an_fea_check_that_measured_nothing_is_never_passed_and_opus_floor_note_is_a_note(live):
+    """Wave 7 A2 (console D2, decision 2): the FEA block's "unmeasured" check reads "Not fully checked." with a
+    warning, never "Passed with notes."; Opus's own FEA "note" (its element floor not met) on a reviewed mesh is a pass
+    with notes, never a plain "Passed."; and Opus's FEA block saying nobody reviewed it is "Delivered, not reviewed."."""
+    got = live.evaluate("""(async () => {
+      const { verdictOf } = await import('/static/js/viewer/result_panel.js');
+      const o = {metrics: {pass: true}, outcome: 'passed'};
+      return {unmeasured: verdictOf(o, {check: {outcome: 'unmeasured'}}),
+              note: verdictOf(o, {check: {outcome: 'note'}}),
+              unreviewed: verdictOf(o, {check: {outcome: 'note'}, reviewed: false}),
+              pass: verdictOf(o, {check: {outcome: 'pass'}, reviewed: true})};
+    })()""")
+    assert got["unmeasured"]["cls"] == "warn" and got["unmeasured"]["head"] == "Not fully checked.", got
+    assert got["note"]["cls"] == "notes" and got["note"]["head"] == "Passed with notes.", got
+    assert got["unreviewed"]["cls"] == "warn" and got["unreviewed"]["head"] == "Delivered, not reviewed.", got
+    assert got["pass"]["head"] == "Passed.", got

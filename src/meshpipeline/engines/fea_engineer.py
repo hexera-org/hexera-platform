@@ -686,11 +686,12 @@ def is_engineer_workspace(ws: str | Path) -> bool:
     return (q.get("fea") or {}).get("made_by") == "engineer"
 
 
-def unreviewed_said(ws: str | Path) -> str:
-    """The plain line of a delivered engineer mesh that went out NOT reviewed (any mesh Opus did not look at and decide
-    on with the checker's verdict: engineer/session.reviewed / _unreviewed), read from the delivery's own files - FEA's quality.json or CFD's mesh_quality.json;
-    "" for a reviewed mesh or a run that is not the engineer's."""
+def _delivery_floor(ws: str | Path) -> dict:
+    """The delivered engineer mesh's floor record (engines/fea_engineer.drive_with: `floor`), read from the delivery's
+    own files - FEA's quality.json or CFD's mesh_quality.json; {} on a run that is not the engineer's."""
     from meshpipeline.engines.cfd_engineer import MARK_KEY
+    if str(ws or "") in ("", "."):
+        return {}
     for name, key in (("quality.json", "fea"), ("mesh_quality.json", MARK_KEY)):
         path = Path(ws) / name
         if not path.is_file():
@@ -703,10 +704,27 @@ def unreviewed_said(ws: str | Path) -> str:
         mark = (q.get(key) or {}) if isinstance(q, dict) else {}
         if mark.get("made_by") != "engineer":
             continue
-        floor = mark.get("floor") or {}
-        if floor.get("reviewed") is False:
-            return str((floor.get("unreviewed") or {}).get("said") or "This mesh was not reviewed.")
+        floor = mark.get("floor")
+        return dict(floor) if isinstance(floor, dict) else {}
+    return {}
+
+
+def unreviewed_said(ws: str | Path) -> str:
+    """The plain line of a delivered engineer mesh that went out NOT reviewed (any mesh Opus did not look at and decide
+    on with the checker's verdict: engineer/session.reviewed / _unreviewed), read from the delivery's own files - FEA's
+    quality.json or CFD's mesh_quality.json; "" for a reviewed mesh or a run that is not the engineer's."""
+    floor = _delivery_floor(ws)
+    if floor.get("reviewed") is False:
+        return str((floor.get("unreviewed") or {}).get("said") or "This mesh was not reviewed.")
     return ""
+
+
+def unmet_said(ws: str | Path) -> dict:
+    """What Opus's own checker found not met on the mesh it delivered anyway (engineer/session.unmet_of: {"asks":
+    {"total", "missed"}, "lines": [plain sentence]}), read from the delivery's own files; {} when nothing is open or
+    the run is not the engineer's (wave 7 end_to_end R1)."""
+    unmet = _delivery_floor(ws).get("unmet")
+    return dict(unmet) if isinstance(unmet, dict) and unmet.get("lines") else {}
 
 
 def engineer_results(ws: str | Path) -> dict | None:
@@ -745,6 +763,8 @@ def engineer_results(ws: str | Path) -> dict | None:
         rows.append({**r, "ok": ok, "gating": r["key"] == "fea_inverted", "words": words(r)})
     met = (fea.get("floor") or {}).get("met", True)
     not_reviewed = unreviewed_said(ws)
+    # an ask or a line Opus's own checker found not met is never a "pass" on the panel (wave 7 end_to_end R1)
+    unmet = [str(x) for x in (unmet_said(ws).get("lines") or [])]
     return {
         "title": "FEA mesh", "made_by": "engineer", "elements": cells, "element_words": element_words,
         "summary": f"{cells:,} {element_words}, a solid mesh.",
@@ -754,9 +774,10 @@ def engineer_results(ws: str | Path) -> dict | None:
                   "under_floor": panel.get("under_floor"), "worst_where": panel.get("worst_where") or {},
                   "size_min_mm": panel.get("size_min_mm"), "size_median_mm": panel.get("size_median_mm"),
                   "size_max_mm": panel.get("size_max_mm"), "growth_max": panel.get("growth_max")},
-        "check": {"outcome": "pass" if met and not q.get("fatal") and not not_reviewed else "note", "rows": rows,
+        "check": {"outcome": "pass" if met and not q.get("fatal") and not not_reviewed and not unmet else "note",
+                  "rows": rows,
                   "words": " ".join(w for w in ("" if met else (fea.get("floor") or {}).get("note") or "",
-                                                not_reviewed) if w)},
+                                                not_reviewed, *unmet) if w)},
         "reviewed": not not_reviewed,
         "exports": fea.get("exports") or {},
         "units": {"mesh": COMPLETED_MESH_UNIT.value, "words": export_units_words()},
@@ -847,8 +868,6 @@ class EngineerJob:
                 delivered: str) -> None:
         write_delivery(ws, mesh_path, controls=list(build.get("controls") or []), report=report, floor_check=floor,
                        panel={**panel_numbers(build), "build": delivered}, named=self.named)
-        (ws / "fea_passes.json").write_text(json.dumps({"passes": [], "delivered": "engineer",
-                                                        "build": delivered}, indent=1))
 
 
 #: WHAT THE USER DOES NEXT after a run that delivered nothing, said as it really happens (clean-out end_to_end R5-R7,
@@ -1179,18 +1198,7 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
         return await _stop(no_mesh_words(session.s, session.t), "the engineer delivered no mesh")
     build = session.s["builds"].get(str(out.delivered), {})
     report = "\n".join(out.messages[1:]) if len(out.messages) > 1 else (out.messages[0] if out.messages else "")
-    misses = list(build.get("final_check") or [])
-    # A MESH OPUS DID NOT REVIEW (engineer/session.reviewed: looked at and decided on, with the checker's own verdict)
-    # is never written down as reviewed: the files, the result's check and the run's verdict say it went out
-    # unreviewed, which mesher it ended on, and why
-    unreviewed = dict(session.t.get("unreviewed") or {})
-    floor = {"checked_in_loop": not unreviewed, "reviewed": not unreviewed,
-             **({"unreviewed": unreviewed} if unreviewed else {}), "met": not misses, "misses": misses,
-             # a floor the engineer could not reach is let out only with its tries spent and the note said
-             "note": report if misses else "",
-             # why it may go out under the floor ("" = it may not): a fix tried, a cap or the stop rule hit
-             "spent": session.floor_spent() if misses else "",
-             "tries": len(session.t.get("builds") or []), "review_sendbacks": session.t.get("sendbacks", 0)}
+    floor = delivery_floor(session, str(out.delivered), report)
     # NODE-2: a valid mesh is never dropped for a failed write - the write is tried twice (a full disk or a lost
     # mount can clear), and a write that still fails keeps the build, so the next message delivers it unbuilt
     for attempt in (1, 2):
@@ -1215,6 +1223,31 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
     await run.fence("deliver builder outcome")
     outcome = run.outcome(produced_deliverable=True, exhausted=False, failure_marker="")
     return outcome.produced_deliverable, (outcome.terminal_value or kind.failure_marker), outcome
+
+
+def delivery_floor(session: Any, delivered: str, report: str) -> dict:
+    """The delivery's own record of how the delivered mesh stands (`floor`, written with the mesh by every engineer
+    route's deliver: FEA's quality.json, CFD's mesh_quality.json): the product's final check, whether Opus reviewed it,
+    and what Opus's own checker found not met on it."""
+    build = session.s["builds"].get(str(delivered), {})
+    misses = list(build.get("final_check") or [])
+    # A MESH OPUS DID NOT REVIEW (engineer/session.reviewed: looked at and decided on, with the checker's own verdict)
+    # is never written down as reviewed: the files, the result's check and the run's verdict say it went out
+    # unreviewed, which mesher it ended on, and why
+    unreviewed = dict(session.t.get("unreviewed") or {})
+    floor = {"checked_in_loop": not unreviewed, "reviewed": not unreviewed,
+             **({"unreviewed": unreviewed} if unreviewed else {}), "met": not misses, "misses": misses,
+             # a floor the engineer could not reach is let out only with its tries spent and the note said
+             "note": report if misses else "",
+             # why it may go out under the floor ("" = it may not): a fix tried, a cap or the stop rule hit
+             "spent": session.floor_spent() if misses else "",
+             "tries": len(session.t.get("builds") or []), "review_sendbacks": session.t.get("sendbacks", 0)}
+    # WHAT OPUS'S OWN CHECKER FOUND NOT MET on this mesh, delivered anyway (wave 7 end_to_end R1): written with the
+    # delivery, so the run's status reads concerns (final_result.review_outcome_of), never "passed" (unmet_said)
+    unmet = session.unmet_of(str(delivered)) if hasattr(session, "unmet_of") else {}
+    if unmet:
+        floor["unmet"] = unmet
+    return floor
 
 
 def keep_for_ledger(workspace, session: Any, out: Any, *, flow: bool = False) -> None:

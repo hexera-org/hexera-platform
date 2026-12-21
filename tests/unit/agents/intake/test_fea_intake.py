@@ -50,7 +50,7 @@ async def _settle(monkeypatch, messages, *, applies="queue", locked=None, kept=T
     opus = await msg.opus_reads(inbound, locked, gate={}, messages=messages)
     assert (opus == "") is kept, opus
     out = await msg._settle(inbound, AsyncMock(), gate={}, locked=locked, messages=messages,
-                            revision="r1", session_repo=repo, logger=MagicMock(), opus=opus)
+                            session_repo=repo, logger=MagicMock(), opus=opus)
     return out, queued
 
 

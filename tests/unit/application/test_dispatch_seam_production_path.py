@@ -62,7 +62,7 @@ def _approved_session():
     snap = ap.create(owner_id="alice", session_id=str(_SID), selection_id=sel["id"],
                      token_id="tok", canonical=canon, fingerprint=at.fingerprint(canon),
                      intent_canonical=intent, intent_fingerprint=at.fingerprint(intent),
-                     payload=dict(_APPROVED), summary=at.CONFIRM_REQUIREMENTS_ASK,
+                     payload=dict(_APPROVED), summary="",
                      proposal_revision="r1", proposal_msg_count=1)
     session = SimpleNamespace(
         id=_SID, owner_id="alice", job_id=None,

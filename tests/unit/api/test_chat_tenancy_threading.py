@@ -91,7 +91,7 @@ async def test_a_unit_confirmed_in_conversation_is_recorded_for_the_organisation
         await msg._settle_unit(
             msg.InboundMessage(session_id=SID, owner_id=OWNER, content="millimetres",
                                organization_id=ORG),
-            AsyncMock(), gate=dict(locked.intake_gate), locked=locked, revision="r1",
+            AsyncMock(), gate=dict(locked.intake_gate), locked=locked,
             session_repo=repo, logger=MagicMock())
 
     assert seen["owner_id"] == OWNER
@@ -118,7 +118,7 @@ async def test_an_owner_with_no_organisation_still_records_the_unit():
     with patch.object(uc, "record", _record):
         outcome = await msg._settle_unit(
             msg.InboundMessage(session_id=SID, owner_id=OWNER, content="millimetres"),
-            AsyncMock(), gate=dict(locked.intake_gate), locked=locked, revision="r1",
+            AsyncMock(), gate=dict(locked.intake_gate), locked=locked,
             session_repo=repo, logger=MagicMock())
 
     assert outcome.status is msg.MessageStatus.unit_recorded

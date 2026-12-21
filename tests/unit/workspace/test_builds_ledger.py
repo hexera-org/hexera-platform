@@ -150,8 +150,10 @@ async def test_a_build_written_at_its_end_keeps_its_facts_through_the_sync(part)
 def test_status_words():
     assert R.status_of("running", None) == "building"
     assert R.status_of("pending_review", None) == "building"
-    assert R.status_of("succeeded", {}) == "passed"
-    assert R.status_of("succeeded", {"requirement_caveats": [{"x": 1}]}) == "notes"
+    # no review outcome on record is no review, and an unknown caveat makes no notes (wave 7 decision 1)
+    assert R.status_of("succeeded", {}) == "not_reviewed"
+    assert R.status_of("succeeded", {"requirement_caveats": [{"x": 1}]}) == "not_reviewed"
+    assert R.status_of("succeeded", {"status": "succeeded", "reviewer_verdict": "passed"}) == "passed"
     assert R.status_of("failed", {}) == "not_delivered"
     assert R.status_of("cancelled", {}) == "stopped"
 

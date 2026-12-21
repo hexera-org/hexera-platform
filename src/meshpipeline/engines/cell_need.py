@@ -11,7 +11,7 @@ aircraft of 30 Nov needed about 12 M cells for its thin parts at 2 cells across 
 built at 4.9 M with the thin parts at 0.7 across. Now the plan works out what the part needs and builds it up to
 settings/policy.CELL_BUILD_WITHOUT_ASKING (20 M) with no question, on a machine that holds it (RUN-9 routes by
 size). Past it the mesh is built to that size and the run says, in one line, what the part needs, roughly how long
-that takes, what this run left short, and what to type. A cell count the user typed wins over all of it.
+that takes, what this run left short, and how many cells a run that builds it fully takes. A cell count the user typed wins over all of it.
 """
 from __future__ import annotations
 
@@ -152,7 +152,7 @@ def need_words(cells: float) -> str:
     return f"this part needs about {millions(cells)} cells for a good mesh"
 
 
-def typed_example(cells: float) -> str:
+def whole_millions(cells: float) -> str:
     """`cells` in millions, rounded up to a whole million (the run that builds it fully)."""
     m = float(cells) / 1e6
     return f"{int(math.ceil(m))} million"
@@ -170,7 +170,7 @@ def over_words(need: float, built: float, *, theirs: bool, short: str) -> str:
            f"{lim}")
     out += f": {short}." if short else "."
     if not by_time:
-        out += f" Building it fully takes a run of about {typed_example(need)} cells."
+        out += f" Building it fully takes a run of about {whole_millions(need)} cells."
     return out
 
 
@@ -235,4 +235,4 @@ def read_need(workspace) -> dict:
 
 __all__ = ["FILE", "FIT_FLOOR_CELLS", "FIT_SHARE", "RULE_FIT", "TIME_WORDS", "read_need", "write_need", "ENGINES", "RULE",
            "ROUGH_CELLS_PER_S", "build_without_asking", "engine_limit", "fit_to_share", "held_by_time", "hours",
-           "job_limit", "millions", "need_words", "over_words", "time_fit", "time_words", "typed_example", "user_count"]
+           "job_limit", "millions", "need_words", "over_words", "time_fit", "time_words", "user_count", "whole_millions"]

@@ -177,13 +177,31 @@ CELL_LIMIT_PROVES = ("The mesh fits the cells one job is built to (a bigger soun
                      "delivered, with a note)")
 
 
+def _count_asked(workspace) -> float | None:
+    """The count the mesh was asked to: on Opus's build, its own count_target on the delivered build
+    (engines/cfd_engineer.count_target_of: Opus reads the user's words, so the kept notes file is never read there);
+    on a kept route, the user's count read from the notes (cfd_requirements.requirements_for). None when none."""
+    if not workspace:
+        return None
+    try:
+        from meshpipeline.engines.cfd_engineer import count_target_of, is_engineer_cfd
+        if is_engineer_cfd(workspace):
+            return count_target_of(workspace)
+        from meshpipeline.engines.cfd_requirements import requirements_for
+        cells = (requirements_for(workspace) or {}).get("cells") or {}
+        return _num(cells.get("ceiling")) or _num(cells.get("target"))
+    except Exception:  # noqa: BLE001 - an unread record is no count asked
+        logger.warning("cell limit: the count asked could not be read", exc_info=True)
+        return None
+
+
 def gate_cell_limit(ctx) -> tuple[bool, str]:
     """LAD-cfd-4: the delivered mesh against one job's cell limit. Declared blocking=False on every
     flow engine: over the limit, a sound mesh is delivered with the note - the size is what the
     geometry needed, and a retry could only shrink it. It used to sit inside each engine's manifest
     check and fail the run ("the mesh is TOO FINE. COARSEN it"; 7 dev files of the census)."""
     from meshpipeline.contracts.failure_cause import FailureCause
-    from meshpipeline.engines.gates import refuse
+    from meshpipeline.engines.gates import not_judged, refuse
     mf = ctx.manifest_or_load() or {}
     n = _num(mf.get("cell_count"))
     q = mf.get("quality") if isinstance(mf.get("quality"), Mapping) else {}
@@ -191,21 +209,19 @@ def gate_cell_limit(ctx) -> tuple[bool, str]:
     if is_fea_mesh(q):
         # AN FEA MESH (NODE-4: by purpose, whichever route built it) has its own element limit, planned and machine-sized before meshing (PLAN-fea-8, RUN-19):
         # the flow route's one-job cell limit is not its rule (a 14 M-element FEA mesh was told "14.1 M cells" and
-        # the flow route's 8 M note)
-        return True, ""
+        # the flow route's 8 M note); nothing is measured against it, so it is never listed as passed
+        return True, not_judged("an FEA mesh: the flow route's cell limit is not its rule")
+    if n is None:
+        # no cell count on the mesh's record: nothing was measured (wave 7 decision 2)
+        return True, not_judged("no cell count on this mesh's record")
     # RUN-18: on snappyHexMesh and cfMesh the limit is the size built without asking, or the user's own count; the
     # other flow engines keep the standard machine's
     from meshpipeline.engines.cell_need import engine_limit
     limit = int(engine_limit(str(mf.get("engine") or getattr(ctx, "engine", "") or "")))
-    try:
-        from meshpipeline.engines.cfd_requirements import requirements_for
-        cells = (requirements_for(ctx.workspace) or {}).get("cells") or {}
-        theirs = _num(cells.get("ceiling")) or _num(cells.get("target"))
-        if theirs:
-            limit = max(limit, int(theirs))
-    except Exception:  # noqa: BLE001 - an unread request is no count of the user's
-        pass
-    if n is None or n <= limit:
+    theirs = _count_asked(ctx.workspace)
+    if theirs:
+        limit = max(limit, int(theirs))
+    if n <= limit:
         return True, ""
     # RUN-9: the machine it was meshed on, when that was a bigger one sized for the count asked for
     # (the note then only says the size); still a note, so the worker never runs its trial solve

@@ -19,7 +19,7 @@ So every chat turn is given the facts the application holds - the user's notes, 
 unit, the size once a run has measured it (and, before that, that it is not computed yet), and the
 last run's result - and a reply that states a cell count or a file unit those facts do not back has
 that sentence replaced by the fact. The size of a mesh is the run's planner's to compute (it shows in
-the run box: "I expect about 6M cells"); before a run it is not known, and the chat says so.
+the run box once the run starts); before a run it is not known, and the chat says so.
 """
 from __future__ import annotations
 
@@ -30,8 +30,7 @@ from dataclasses import dataclass, field
 #: What the chat says of the size before any run has measured it.
 SIZE_NOT_COMPUTED = (
     "The mesh's size is not computed yet: the run works it out from your measured part when it starts, "
-    "and its estimate then shows in the run box (\"I expect about ... {what}\"). It is not guessed "
-    "beforehand.")
+    "and its estimate of how many {what} then shows in the run box. It is not guessed beforehand.")
 
 # #
 # the facts

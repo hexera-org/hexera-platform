@@ -208,7 +208,7 @@ def create_for_engineer(*, owner_id: str, session_id: str, payload: dict, source
         request_txt=payload["request_txt"], source_ref=source_ref)
     snap = create(owner_id=str(owner_id), session_id=str(session_id), selection_id=sel["id"], token_id="engineer",  # noqa: S106 - a label, not a secret
                   canonical=canon, fingerprint=at.fingerprint(canon), intent_canonical=intent,
-                  intent_fingerprint=at.fingerprint(intent), payload=dict(payload), summary=at.CONFIRM_REQUIREMENTS_ASK,
+                  intent_fingerprint=at.fingerprint(intent), payload=dict(payload), summary="",  # Opus's card shows the plan
                   proposal_revision=str(revision), proposal_msg_count=int(proposal_msg_count))
     return snap, sel
 

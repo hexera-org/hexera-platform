@@ -156,14 +156,16 @@ def test_delivery_counter_increments_and_fails_open():
 async def test_reviewer_without_a_renderable_mesh_is_a_system_failure_not_a_verdict(tmp_path):
     from meshpipeline.agents.reviewer.visual import node_reviewer
     from meshpipeline.errors import FailureClass, classify_api_failure
+    from meshpipeline.pipeline import opus_run
 
-    out = await node_reviewer({
-        "job_id": "job-novis", "openfoam_workspace": str(tmp_path),
-        "engine": "snappy", "purpose": "external_cfd",
-        "mesh_manifest": {}, "retry_count": 0,
-        # a kept route's run: on Opus's run the older reviewer never runs here (reviewer_render R1)
-        "run_owner": "kept",
-    })
+    # a kept route's run - a 2D flow on cfMesh - its owner recorded as the run's start records it (opus_run.owner_of,
+    # pipeline/engine_select): on Opus's run the older reviewer never runs here (reviewer_render R1; re-audit 6
+    # tests R13)
+    run = {"job_id": "job-novis", "openfoam_workspace": str(tmp_path),
+           "engine": "cfmesh", "purpose": "external_cfd", "dimensionality": "2D",
+           "mesh_manifest": {}, "retry_count": 0}
+    assert opus_run.owner_of(run) == opus_run.OWNER_KEPT, "the fixture is Opus's run, not a kept one"
+    out = await node_reviewer({**run, opus_run.RUN_OWNER: opus_run.owner_of(run)})
 
     # A pre-loop failure now ALSO leaves the canonical run record - that is what makes an
     # unreviewable mesh diagnosable after the fact. It carries no verdict.

@@ -8,7 +8,7 @@ from __future__ import annotations
 import uuid
 import zlib
 
-from sqlalchemy import func, select, text
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from meshpipeline.persistence.models import ChatSession, PartBuild, PartCheckList, SimulationJob
@@ -41,10 +41,6 @@ class BuildRepository:
         res = await db.execute(select(PartBuild).where(PartBuild.session_id == session_id)
                                .order_by(PartBuild.number))
         return list(res.scalars().all())
-
-    async def top_number(self, db: AsyncSession, session_id: uuid.UUID) -> int:
-        got = await db.execute(select(func.max(PartBuild.number)).where(PartBuild.session_id == session_id))
-        return int(got.scalar() or 0)
 
     async def get_number(self, db: AsyncSession, session_id: uuid.UUID, number: int) -> PartBuild | None:
         res = await db.execute(select(PartBuild).where(PartBuild.session_id == session_id,

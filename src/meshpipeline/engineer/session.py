@@ -334,6 +334,10 @@ def _jump_miss(facts: dict[str, Any]) -> float | None:
     return round(max(0.0, float(j["median"]) - float(j["warn_above"])) / float(j["warn_above"]), 4)
 
 
+#: the product's final check raised on a build (wave 7 cfd R3): recorded as not judged, never as passing
+NOT_JUDGED_CHECK = "the product's final check could not run"
+
+
 def _check_miss(misses: list[dict[str, Any]]) -> float:
     """How far a build is from passing the product's final check: 0 when it passes; else the summed shortfall
     of each miss against its floor (at least 0.01 a miss, 1 when a miss has no number)."""
@@ -2372,17 +2376,21 @@ class EngineerSession:
         return ACC.nearer_the_ask(self.t["lines"], measured, prev)
 
     def _final_misses(self, rec: dict[str, Any], mesh: MeshFacts) -> list[dict[str, Any]]:
-        """The product's final code check on this build, with where the worst element is: [] when it passes."""
+        """The product's final code check on this build, with where the worst element is: [] when it passes. A check
+        that raises is NEVER a pass (wave 7 cfd R3): it is recorded as not judged - a miss of its own, said plainly with
+        the delivery - beside the floor lines' own numbers."""
+        floor_misses = [{"what": ln.get("says"), "measured": rec.get("measured", {}).get(ln["id"]),
+                         "line": ln["id"]} for ln in self._floor_lines()
+                        if ACC.within(ln, rec.get("measured", {}).get(ln["id"])) is False]
         if self.final_check is not None:
             try:
                 misses = list(self.final_check(rec, mesh.facts))
-            except Exception as exc:      # noqa: BLE001 - the floor lines' own numbers stand in
+            except Exception as exc:      # noqa: BLE001 - not judged, said; the floor lines' own numbers stand beside
                 logger.warning("engineer: the final check could not run (%s)", type(exc).__name__)
-                misses = []
+                misses = [{"what": NOT_JUDGED_CHECK, "measured": f"nothing ({type(exc).__name__})",
+                           "not_judged": True}] + floor_misses
         else:
-            misses = [{"what": ln.get("says"), "measured": rec.get("measured", {}).get(ln["id"]),
-                       "line": ln["id"]} for ln in self._floor_lines()
-                      if ACC.within(ln, rec.get("measured", {}).get(ln["id"])) is False]
+            misses = floor_misses
         bad = mesh.facts.get("bad_elements") or {}
         if misses and bad.get("worst"):
             w = bad["worst"][0]
@@ -2475,6 +2483,8 @@ class EngineerSession:
         # #1130: an inverted / invalid element is a fail; one past the shape limit (corner scaled Jacobian 0.1) is
         # worked on first and said, never a refusal of its own
         what = str(m.get("what") or "a quality check")
+        if m.get("not_judged"):
+            return f"{what[:1].upper()}{what[1:]}, so this mesh was not judged by it."
         # each catch by its own name (the route writes it: FEA's shape limit, CFD's checkMesh faults)
         count = f"{m['under_floor']} element(s), " if m.get("under_floor") else ""
         return f"{what[:1].upper()}{what[1:]}: {count}measured {m.get('measured')}" + (f" {place}" if place else "") + "."
@@ -2605,9 +2615,13 @@ class EngineerSession:
         # past the shape limit, or a checklist line off its bar, with rebuilds left go out when Opus decides so - the
         # note says what a fix there could gain, the report says what is not met. The rebuild cap is the rail.
         weigh: list[str] = []
-        if final and not self.floor_spent():
+        caught = [m for m in final if not m.get("not_judged")]
+        if any(m.get("not_judged") for m in final):
+            # (a check that could not run is never a pass, and no fix at a spot lifts it: it is said with the mesh)
+            weigh.append(f"{NOT_JUDGED_CHECK} on this mesh: it is not judged, and the delivery says so")
+        if caught and not self.floor_spent():
             weigh.append("the product's final check caught this mesh and no fix was tried at those spots yet: "
-                         + " ".join(self._floor_line(m) for m in final)
+                         + " ".join(self._floor_line(m) for m in caught)
                          + f" With {left} rebuild(s) left, a local size or set_optimise there (or rework_region on "
                            f"{best}) may lift them; delivering now is your call - say the spots in the report")
         rows += [{"id": "product_check", **m} for m in final]
@@ -2728,6 +2742,38 @@ class EngineerSession:
                 "numbers": b.get("numbers") or {}, "product_check": b.get("final_check") or "passes",
                 "rule": "the report describes THIS mesh only - it is the one the user gets; numbers from other "
                         "builds are history and may be mentioned only as what was tried"}
+
+    def unmet_of(self, bid: str | None) -> dict[str, Any]:
+        """WHAT OPUS'S OWN CHECKER FOUND NOT MET ON THE MESH IT DELIVERED (wave 7 end_to_end R1): the delivered build's
+        checklist lines the checker failed (the rows `_t_decide` records as t["unmet"] when Opus delivers anyway, read
+        off the build itself so a build Opus named instead is judged on its own verdicts) and the broken things it
+        named. {"asks": {"total", "missed"} over the lines the user ASKED for, "lines": [plain sentence, ...]}; {}
+        when nothing is open. The delivery's record carries it (engines/fea_engineer.drive_with: floor["unmet"]), so
+        the run's status reads "concerns", never "passed", over a mesh Opus itself judged short of the ask."""
+        b = self.s["builds"].get(str(bid or "")) or {}
+        verdicts = b.get("verdicts") or {}
+        measured = b.get("measured") or {}
+        notes = (b.get("review") or {}).get("notes")
+        notes = notes if isinstance(notes, dict) else {}
+        lines = [ln for ln in self.t.get("lines") or [] if isinstance(ln, dict) and ln.get("id")]
+        failed = [ln for ln in lines if verdicts.get(ln["id"]) is False]
+        broken = [x for x in (b.get("review") or {}).get("broken") or [] if isinstance(x, dict)]
+        if not failed and not broken:
+            return {}
+
+        def said(ln: dict[str, Any]) -> str:
+            got = measured.get(ln["id"])
+            text = str(ln.get("says") or ln["id"])
+            if isinstance(got, int | float) and not isinstance(got, bool):
+                text += f" (measured {got:g})"
+            note = str(notes.get(ln["id"]) or "").strip()
+            return f"Not met: {text}" + (f" - {note}" if note else "")
+        out = [said(ln) for ln in failed]
+        out += [f"Found broken: {x.get('what')} at {x.get('where')} ({x.get('number'):g}"
+                f"{' ' + str(x['unit']) if x.get('unit') else ''})" for x in broken]
+        asked = [ln for ln in lines if ln.get("kind") == "asked"]
+        return {"asks": {"total": len(asked), "missed": sum(1 for ln in failed if ln.get("kind") == "asked")},
+                "lines": out}
 
     def _median_moved(self, bid: str) -> str:
         """A plain line when the whole mesh's median size moved by more than MEDIAN_MOVED from the mesh the user has,

@@ -225,7 +225,7 @@ def test_the_internal_panel_says_its_doubt_its_question_and_what_the_region_leav
     fitting's missing pipe are each one line on the one panel - read-only: the answer is the chat's."""
     check = _check()
     check["proposal"].update(flow="internal", input_kind="fluid-domain", part_doubt=DOUBT, fitting_note=FITTING,
-                             roles_question="Which way does the fluid go? We guessed in at inlet, out at outlet. "
+                             roles_question="Which way does the fluid go? The roles are a guess: in at inlet, out at outlet. "
                                             "Change the roles below if it runs another way.",
                              openings=[{"id": 1, "name": "inlet", "role": "inlet", "shape": "circle", "diameter_mm": 96,
                                         "centroid_mm": [0, 0, 0], "confidence": 0.85,

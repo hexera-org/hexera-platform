@@ -770,7 +770,8 @@ def bound_places(rows: list[dict], facts: Mapping) -> list[dict]:
     groups do not say "bolt circle" were left "Not found yet: bolt holes" and asked about (dev, 11 Dec, exercise_jion:
     six hole groups). The next best is the natural reading - the holes a bolt would use (cad/bolt_places: a flange's
     through holes, else the small repeated ones), every hole when the part has none of those - applied and said
-    ("the two 4.5 mm holes and the two 11 mm holes; say if you meant other holes"); "the flanges" are the part's
+    ("at the two 4.5 mm holes and the two 11 mm holes, the holes a bolt would use - other holes can be clicked on
+    the model"); "the flanges" are the part's
     flanges. The size there is the notes reading's (cad/part_words ties the same words to the same holes on the run),
     so the row carries no setting of the spec's own. A part with no such place keeps the row as it was (a click).
     In place; returns `rows`."""
@@ -791,7 +792,7 @@ def bound_places(rows: list[dict], facts: Mapping) -> list[dict]:
             bolts = [h for h in holes if h.get("bolt")] if bolt_words else []
             got = bolts or holes
             words = BP.holes_words(got)
-            told = (f"at {words}, the holes a bolt would use - say if you meant other holes" if bolts
+            told = (f"at {words}, the holes a bolt would use - other holes can be clicked on the model" if bolts
                     else f"at {words}" + (" - no hole here is marked as a bolt's, so every hole" if bolt_words else ""))
         elif flanges and BP.FLANGE_WORDS.search(text):
             got = flanges

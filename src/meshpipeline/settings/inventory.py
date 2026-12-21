@@ -342,6 +342,8 @@ INVENTORY: list[Group] = [
     Group("Agent models and sampling", note="Read whatever provider serves the role. OpenAI's Responses API rejects temperature, top_p and presence_penalty and drops them with a warning; they are still honoured by a route pointed at deepinfra, which is why they are not deleted.", vars=[
         EnvVar("BUILDER_MAX_TOKENS", "16384", help="the builder's output ceiling; sent as max_output_tokens on every Responses call, max_tokens on a chat one. It began as DeepInfra's own per-response cap and is kept as the budget"),
         EnvVar("REVIEWER_MAX_TOKENS", "16384", help="the same ceiling for one review round"),
+        EnvVar("CHAT_PROVIDER", "", help="which provider writes the chat's replies (the words the user reads); blank is INTAKE_PROVIDER. The readers that decide what a message sets stay on the intake route"),
+        EnvVar("CHAT_MODEL", "", help="the model that writes the chat's replies; blank is INTAKE_MODEL"),
         # Qwen's recommended Thinking-variant sampling, kept so a route pointed back at DeepInfra
         # still gets it.
         EnvVar("REVIEWER_TEMPERATURE", "0.7", help="reviewer sampling; the value the shipped stack has always run with"),
@@ -423,7 +425,7 @@ INVENTORY: list[Group] = [
         EnvVar("LANGFUSE_SECRET_KEY", "", secret=True),
         EnvVar("LANGFUSE_HOST", ""),
     ]),
-    Group("Geometry check", note="The labelled picture of an upload the user confirms before the intake asks: openings, kind of body, flow direction. Read by the worker (how long the picture-naming model may take); every upload is scouted.", vars=[
+    Group("Geometry check", note="The scout's labelled picture of every upload (openings, kind of body, flow direction) and the part understanding the chat reads. Read by the worker (how long the picture-naming model may take); every upload is scouted.", vars=[
         EnvVar("GEOMETRY_CHECK_VISION_TIMEOUT_S", "60", kind="int", exposure="internal",
                help="seconds the vision naming step may take before the check ships with the code's own names"),
         EnvVar("PART_UNDERSTANDING_ENABLED", "true", kind="bool", exposure="internal",
@@ -721,7 +723,7 @@ INVENTORY: list[Group] = [
         EnvVar("WORKER_LEASE_SECONDS", "900", kind="int"),
         EnvVar("WORKER_HEARTBEAT_SECONDS", "60", kind="int", help="must be well under WORKER_LEASE_SECONDS (validated at import)"),
         EnvVar("REQUIRE_DURABLE_CHECKPOINTER", "", kind="bool", help="forced on outside development; leave blank"),
-        EnvVar("PIPELINE_BACKEND", "celery", help="which execution backend the run is attributed to"),
+        EnvVar("PIPELINE_BACKEND", "celery", help="how the pipeline is launched: celery (the worker) or deferred (payload kept for an explicit later launch)"),
         EnvVar("WORKER_WAKE_MINUTES", "8", kind="int", help="how long a worker takes to pick a job up when the fleet is scaled to zero (autoscaler reaction + VM boot + image pull); the console shows 'waiting for a worker to start (about N minutes)' while a job is pending. 0 hides the estimate"),
         EnvVar("WORKER_IDLE_RETIRE_MINUTES", "10", kind="int", help="a fleet worker that has held no job this long removes its own VM from the managed instance group, when the group is larger than the autoscaler recommends and above its floor; the autoscaler only scales out, so a VM running a job is never the one removed. 0 turns it off (then nothing shrinks the group)"),
     ]),
@@ -749,7 +751,7 @@ INVENTORY: list[Group] = [
         EnvVar("CELL_HARD_LIMIT", "8000000", kind="int", help="the cells the STANDARD mesh machine is sized for: a flow plan past it runs on a bigger machine (RUN-9); still the cap for the flow engines not yet on RUN-18"),
         EnvVar("CELL_BUILD_WITHOUT_ASKING", "20000000", kind="int",
                help="snappyHexMesh / cfMesh: the cells a flow mesh is built to without asking (RUN-18) - the part's "
-                    "own need up to this; past it the mesh is built to it and the run says the need and what to type"),
+                    "own need up to this; past it the mesh is built to it and the run says the part's need plainly"),
     ]),
 
     Group("Shell AI fix", note="The AI tidy of a finished shell mesh (engines/shell_ai_loop.py, AILOOP-11): areas with triangles, knots, size jumps or holes without rings are looked at by the shell_fixer model route, redone one at a time and kept only when they measure and look better. Off by default. When on, shell and surface runs are made on the worker (the mesh job holds no model key).", vars=[
@@ -809,7 +811,7 @@ INVENTORY: list[Group] = [
         EnvVar("VMTK_BIN", "vmtk", help="vmtk runs as an isolated subprocess: its conda VTK cannot coexist with the app's"),
         EnvVar("CCX_BIN", "", kind="path", exposure="internal", help="the CalculiX binary the analysis model's own checks run (engines/model_check: modes, gravity reactions, rigid modes); blank = ccx on the PATH, and with none the checks are skipped and said"),
         EnvVar("CCX_THREADS", "2", kind="int", exposure="internal", help="OpenMP threads of those CalculiX checks (handed to ccx as its own OMP_NUM_THREADS)"),
-        EnvVar("BUILDER_AI", "on", exposure="internal", help="on | off: on the kept routes (cfMesh and gmsh 2D, snappy multi-region) attempts are built by the builder model, and by the rules plan whenever it gives no mesh (engines/rules_plan.py, AIG-1); off = the rules plan only. A run Opus owns never reaches the builder model"),
+        EnvVar("BUILDER_AI", "on", exposure="internal", help="on | off: on the kept routes the engineer has no driver for (2D: cfMesh / gmsh 2D, plane stress; the multi-region thermal route, snappy multi-region) attempts are built by the builder model, and by the rules plan whenever it gives no mesh (engines/rules_plan.py, AIG-1); off = the rules plan only. A run Opus owns never reaches the builder model"),
     ]),
 
     Group("Repeatability", note="INTERNAL. Same clean file in, same result out (engines/determinism.py, contracts/decision_cache.py). Every native run is stamped with what it ran under (reproducibility.json beside the mesh); every AI decision is keyed by what the model was shown.", vars=[
@@ -835,8 +837,6 @@ INVENTORY: list[Group] = [
         EnvVar("INTAKE_MAX_TOKENS", "2048", kind="int", exposure="internal"),
         EnvVar("INTAKE_BRIEF_MAX_TOKENS", "12000", kind="int", exposure="internal",
                help="answer allowance of one section of the brief reader; a cut-off answer is read again in halves"),
-        EnvVar("CHAT_PROVIDER", "", help="which provider writes the chat's replies (the words the user reads); blank is INTAKE_PROVIDER. The readers that decide what a message sets stay on the intake route"),
-        EnvVar("CHAT_MODEL", "", help="the model that writes the chat's replies; blank is INTAKE_MODEL"),
         EnvVar("CHAT_MAX_TOKENS", "", kind="int", exposure="internal", help="answer allowance of one chat reply; blank is INTAKE_MAX_TOKENS"),
         EnvVar("PLANNER_TEMPERATURE", "0.3", kind="float", exposure="internal"),
         EnvVar("PLANNER_TOP_P", "0.95", kind="float", exposure="internal"),

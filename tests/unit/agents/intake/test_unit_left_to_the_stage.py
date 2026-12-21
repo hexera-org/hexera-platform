@@ -58,7 +58,7 @@ async def _settle(content, *, gate, monkeypatch, size, hold="queue"):
     messages = PURPOSE + [{"role": "user", "content": content}]
     inbound = msg.InboundMessage(session_id=SID, owner_id="alice", content=content, organization_id="org-1")
     outcome = await msg._settle(inbound, AsyncMock(), gate=dict(gate), locked=_locked(gate, messages),
-                                messages=messages, revision="r1", session_repo=repo, logger=MagicMock())
+                                messages=messages, session_repo=repo, logger=MagicMock())
     return outcome, recorded, queued
 
 

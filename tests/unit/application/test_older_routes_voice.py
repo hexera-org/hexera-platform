@@ -47,7 +47,7 @@ def test_a_review_that_did_not_finish_is_never_a_passed_build():
 
 
 def test_a_reviewed_build_keeps_passed_and_notes_and_the_others_their_own():
-    assert R.status_of("succeeded", _measured()) == "notes"            # a measured caveat: passed with notes
+    assert R.status_of("succeeded", _measured()) == "passed"           # a plain measured pass is a pass (wave 7)
     assert R.status_of("succeeded", {"status": "succeeded", "reviewer_verdict": "passed"}) == "passed"
     # (console R2, server half: a delivered mesh with no verdict on record is "not reviewed", never "passed")
     assert R.status_of("succeeded", {"status": "succeeded"}) == "not_reviewed"

@@ -410,9 +410,14 @@ def proceeded(session: Any, record: Mapping | None = None) -> bool:
 def read_now(session: Any, *, owner_id: str = "") -> dict:
     """Read the user's words as they stand into the spec (the model once per change of the words or the facts), drop
     the edits the newer words overtook (NOTE-spec3), keep it, and answer the panel - with `ask`: the one question, the
-    first time it comes up. Blocking (call it off the event loop). Never raises."""
+    first time it comes up. Blocking (call it off the event loop). Never raises. Nothing is read on a part Opus owns
+    (engineer_chat.owns): Opus reads every word itself, so the reader (brief_reader, its bolt-hole binding included)
+    never runs there, whichever caller asks."""
+    from meshpipeline.application import engineer_chat as EC
     from meshpipeline.application.geometry_check import read_check
     sid = str(getattr(session, "id", "") or "")
+    if EC.owns(session):
+        return {"status": "none"}
     try:
         check = read_check(sid)
         route = _route(session, check)

@@ -465,7 +465,7 @@ def doubt(understanding: dict, openings) -> str:
 
 def roles_question(understanding: dict, openings) -> str:
     """CHECK-2: when the roles are a guess, the one question the card asks: which way the fluid goes, with
-    the guess said in names ("We guessed in at inlet, out at outlet_1 and outlet_2"). "" when nothing is
+    the guess said in names ("The roles are a guess: in at inlet, out at outlet_1 and outlet_2"). "" when nothing is
     guessed. For a tee or a wye the flow case decides the pressure drop, so it is named."""
     ps = [o for o in ports(openings) if not o.get("declared_by")]
     if len(ps) < 2 or not any((o.get("role_reason") or {}).get("guess") for o in ps):
@@ -478,7 +478,8 @@ def roles_question(understanding: dict, openings) -> str:
     def _list(names: list[str]) -> str:
         return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
 
-    guess = f"We guessed in at {_list(ins)}, out at {_list(outs)}" if ins and outs else "The roles are a guess"
+    guess = (f"The roles are a guess: in at {_list(ins)}, out at {_list(outs)}" if ins and outs
+             else "The roles are a guess")
     cls = str((understanding or {}).get("class") or "")
     case = ""
     if cls in ("tee", "wye") and len(ps) == 3:

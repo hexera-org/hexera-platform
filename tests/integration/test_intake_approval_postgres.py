@@ -56,7 +56,7 @@ def _snapshot(session_id: str, selection: dict, msg_count: int = 1, *,
                      token_id="tok", canonical=canon, fingerprint=at.fingerprint(canon),
                      intent_canonical=intent, intent_fingerprint=at.fingerprint(intent),
                      payload={**_PAYLOAD, "mesh_fidelity": mesh_fidelity},
-                     summary=at.CONFIRM_REQUIREMENTS_ASK,
+                     summary="",
                      proposal_revision="r1", proposal_msg_count=msg_count)
 
 

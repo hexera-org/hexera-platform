@@ -268,9 +268,6 @@ SPEC = EngineSpec(
             # stopped only after the stall window with no sign of life, or at the machine's wall.
             run_timeout=lambda: min(3000, rtcfg.OPENFOAM_COMMAND_TIMEOUT * 5),
             watched=True,
-            timeout_hint=("A build that makes no progress for the stall window is stuck, not slow: "
-                          "lower max_cells and/or the per-region surface levels, then run_mesh "
-                          "again."),
             ok_guidance="Every declared region split cleanly (no fatal defects) - call submit_mesh.",
             fail_label="multi-region snappyHexMesh / splitMeshRegions failed",
             fail_hint=("Adjust the strategy via configure_mesh (coarser refinement, fewer "

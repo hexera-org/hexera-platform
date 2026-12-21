@@ -314,12 +314,12 @@ def test_both_flow_gates_pass_a_mesh_whose_only_shortfall_is_a_side_passage():
     assert CG._gate_resolution_floor(_ctx(m)) == (True, "")
 
 
-def test_the_snappy_gate_names_the_lever_that_moves_it_and_what_a_rebuild_costs():
+def test_the_snappy_gate_gives_opus_the_facts_and_what_a_rebuild_costs():
     from meshpipeline.engines.gates import cause_of, facts_of
     from meshpipeline.engines.snappy import flow_gates as SG
     ok, fb = SG._gate_resolution_floor(_ctx({"quality": _quality(8.3), "cell_count": 4_178_590}))
     assert not ok and cause_of(fb) == "under_resolved"
-    assert "cells_across_diameter" in fb and "surface_level alone does not change it" in fb
+    assert "cells_across_diameter" not in fb and "surface_level" not in fb      # Opus's route: no builder knob
     assert "8.3 cells across the passage at the narrowest wall" in fb
     f = facts_of(fb)
     assert f["cells_across"] == 8.3 and f["needed"] == 12 and f["scope"] == "narrowest"

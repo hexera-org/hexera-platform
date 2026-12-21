@@ -145,7 +145,8 @@ def test_the_words_name_the_holes_taken_and_the_holes_left_out():
     said = finer_words({"name": "2 holes", "change": True, "there_mm": 1.2, "there_low_mm": 1.2, "target_mm": 0.6,
                         "chosen": entries[0]["chosen"], "left": entries[0]["left"]})
     assert "the last mesh had about 1.2 mm there; this one has about 0.6 mm" in said
-    assert "We took the two 4.5 mm holes as the holes a bolt would use; the three 11 mm holes are as they were" in said
+    assert ("The two 4.5 mm holes were taken as the holes a bolt would use; the three 11 mm holes are as they were; "
+            "other holes can be clicked on the model.") in said and "We " not in said
 
 
 def test_half_the_size_there_is_finer_against_the_delivered_mesh_never_a_size_of_half_a_millimetre():

@@ -330,15 +330,19 @@ def _run(state, responses):
 
 
 def _state(msg, gate):
-    return {"job_id": "j", "session_id": "s", "user_id": "u",
-            "messages": [{"role": "assistant", "content": "I'd mesh this with a tetrahedral or shell mesh. OK, or do you use a different mesher?"},
-                         {"role": "user", "content": msg}],
-            "intake_gate": gate}
+    # (re-audit 6 tests R10: the kept 2D flow route - Opus read the user's first message as a 2D case and handed it on,
+    # its set_route two_d with opus_meshes false, with the part's upload - so the real check the turn reads says the
+    # older intake's)
+    from tests.unit.agents.intake import kept_part as KP
+    return KP.turn_state(
+        [{"role": "user", "content": "2D water flow through this duct section"},
+         {"role": "assistant", "content": "I'd mesh this with a tetrahedral or shell mesh. OK, or do you use a different mesher?"},
+         {"role": "user", "content": msg}], analysis="internal_cfd", intake_gate=gate)
 
 
 def _proposed_gmsh():
-    # asked before the one user message the state carries
-    return es.propose("gmsh", session_id="s", owner_id="u", revision="r-earlier", user_msg_count=0)
+    # asked after the first user message the state carries, before the reply under test
+    return es.propose("gmsh", session_id="s", owner_id="u", revision="r-earlier", user_msg_count=1)
 
 
 def test_a_plain_yes_confirms_in_code_and_unlocks_admission_without_a_confirm_call():

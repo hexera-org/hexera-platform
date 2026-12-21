@@ -5,6 +5,8 @@ from __future__ import annotations
 import asyncio
 from unittest.mock import patch
 
+from tests.unit.agents.intake import kept_part as KP
+
 import meshpipeline.agents.intake.agent as intake
 from meshpipeline.agents.intake.loop_policy import repeats_a_question
 from meshpipeline.contracts.model_inference import ModelRoundResult
@@ -28,8 +30,9 @@ def _run(state, replies):
         return asyncio.run(intake.node_intake(state))
 
 
-_STATE = {"job_id": "j", "session_id": "s", "user_id": "u",
-          "messages": [{"role": "user", "content": "external aero on a wing, snappy"}]}
+# (re-audit 6 tests R2: a kept route's part - a 2D flow Opus handed on, with its upload - the only part an older-intake
+# turn reads; every 3D flow is Opus's from the upload)
+_STATE = KP.turn_state([{"role": "user", "content": "2D air flow round this wing section, snappy"}])
 
 
 # the rule, stated to the model

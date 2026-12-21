@@ -29,7 +29,7 @@ from meshpipeline.cad.stl_io import (  # noqa: F401
 # Shared, engine-agnostic helpers imported from their canonical homes (not from
 # cfmesh_runner - these were never cfMesh-specific). Re-exported (F401) so the
 # snappy engine adapter in engines.runtime can getattr them off this module.
-from meshpipeline.contracts.mesh_limits import NON_ORTHO_LIMIT as _NON_ORTHO_BAR
+from meshpipeline.contracts.quality_limits import NON_ORTHO_LIMIT as _NON_ORTHO_BAR
 from meshpipeline.engines.ground_contact import GroundContact, measure_contact
 from meshpipeline.engines.ground_plane import (
     DEFAULT_FLOOR,
@@ -199,7 +199,7 @@ def balanced_quality() -> tuple[str, int, int, float, str]:
 #: the snap's stricter 65, which only throws away layers the delivery would have kept, and not the
 #: limit itself, which the finished mesh reads just past.
 LAYER_NON_ORTHO_MARGIN = 2
-LAYER_MAX_NON_ORTHO = int(_NON_ORTHO_BAR) - LAYER_NON_ORTHO_MARGIN     # VER-2's one bar (contracts/mesh_limits)
+LAYER_MAX_NON_ORTHO = int(_NON_ORTHO_BAR) - LAYER_NON_ORTHO_MARGIN     # VER-2's one bar (contracts/quality_limits)
 
 
 def layer_min_vol(finest_cell_m: float, *, n_layers: int, min_thickness_rel: float) -> float:
@@ -979,7 +979,8 @@ def render_snappy_case(workspace, *, surface_name: str, feature_file: str, analy
             _thin_note = _thin.note(base_cells=_t_used, limit=_t_lim)
             _thin.write(ws, engine="snappy", wall_level=smax, base_cells=int(_t_used), limit=int(_t_lim),
                         full_rule=bool(_t_full))
-            # RUN-18: what this part needs, said plainly; held under it, the plan's note says what and what to type
+            # RUN-18: what this part needs, said plainly; held under it, the plan's note says what is short and what a full
+            # run takes
             _thin_note = (_CN.write_need(ws, base_cells=_t_used, thin=_thin, limit=_t_lim, theirs=_their_count)
                           or _thin_note)
         else:

@@ -1,6 +1,6 @@
 # Responsibility: A SHELL RUN DELIVERS THE SHELL (SHSTAGE-7). When the user asked for a shell and engines/shell_run made
 # it, the shell IS the result: no solid tet mesh is made beside it. This writes the records the delivery path reads
-# (the deck marker mesh.inp, the viewer's mesh.msh, quality.json, fea_plan.json, gmsh_spec.json, fea_passes.json) from
+# (the deck marker mesh.inp, the viewer's mesh.msh, quality.json, fea_plan.json, gmsh_spec.json) from
 # the shell run's own record, and builds what the result screen and the verdict say of it: the shell's element count,
 # its quality against the shell limits (engines/shell_quality), the user's count, and one plain line.
 # Boundaries: deterministic, reads and writes only the workspace; never meshes. A shell run that made no shell is
@@ -491,7 +491,6 @@ def deliver(workspace, rec: Mapping, *, target: Mapping | None = None) -> bool:
     (ws / "fea_plan.json").write_text(json.dumps(plan, indent=1, sort_keys=True, default=float))
     (ws / "gmsh_spec.json").write_text(json.dumps({"element_order": 1, "shell": True,
                                                    "made_by": "engines/shell_run.py"}, indent=1))
-    (ws / "fea_passes.json").write_text(json.dumps({"passes": [], "delivered": "shell", "levers": []}, indent=1))
     return True
 
 
@@ -506,7 +505,7 @@ def _element_words(element: str, tria: bool, calculix_tria: str = "") -> str:
 
 #: SHWRITE-new1: said when an all-triangle CalculiX deck carries S3 because the user typed 3-node (or linear) elements
 TRIA_S3_WARNING = ("CalculiX turns a 3-node triangle (S3) into wedges that are too stiff in bending: on test plates "
-                   "they bent about half as far as they should. Ask for quadratic triangles to get 6-node S6.")
+                   "they bent about half as far as they should. 6-node S6 comes from quadratic triangles.")
 
 
 def calculix_s6(requirements: Mapping | None) -> bool | None:

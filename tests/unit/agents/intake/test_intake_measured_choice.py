@@ -201,7 +201,10 @@ def _turn(messages, gate, model, rec):
     async def measured(state, msgs):
         return rec
 
-    state = {"job_id": "j", "session_id": "s", "user_id": "u", "messages": list(messages)}
+    # (re-audit 6 tests R6: Opus read the 2D case and handed it to the kept 2D route - set_route two_d, opus_meshes
+    # false - with the part's upload; the "2D" in the user's words alone hands nothing on)
+    from tests.unit.agents.intake import kept_part as KP
+    state = KP.turn_state(messages, analysis="internal_cfd")
     if gate is not None:
         state["intake_gate"] = gate
     with patch.object(llm_router, "call_intake_model", model), \

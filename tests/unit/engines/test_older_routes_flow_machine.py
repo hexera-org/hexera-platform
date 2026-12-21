@@ -97,4 +97,4 @@ def test_the_vmtk_builder_seams_are_stubs():
     assert sp.authoring_tool is None and sp.validate_authoring({"edge_length_factor": 5}) == []
     assert "configure_mesh" not in sp.tool_names and sp.run_enricher is None
     assert "nothing for this builder to author" in sp.system_prompt
-    assert "configure_mesh" not in sp.run_policy.fail_hint + sp.run_policy.timeout_hint + sp.run_policy.submit_hint
+    assert "configure_mesh" not in sp.run_policy.fail_hint + sp.run_policy.submit_hint

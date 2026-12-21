@@ -6,7 +6,6 @@ import json
 
 import numpy as np
 
-from meshpipeline.contracts import user_notes as un
 from meshpipeline.engines import cfd_requirements as CR
 from meshpipeline.engines import mesh_requirements as MR
 from meshpipeline.engines.netgen import plan as P
@@ -42,10 +41,6 @@ def _plan(**kw):
                     wall_area=1.26e-2, walls=["wall"], cell_limit=8_000_000, **{"layers": 5, **kw})
     p["sizes"] = p["sizes"].tolist()
     return p
-
-
-def test_netgen_is_an_engine_of_the_seam_and_reads_the_notes():
-    assert "netgen" in CR.ENGINES and "mesh_requirements" in un.ENGINE_CONSUMERS["netgen"]
 
 
 def test_nothing_asked_the_netgen_plan_is_exactly_the_rules_own():

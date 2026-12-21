@@ -142,6 +142,13 @@ _FIVE_ARGS = json.dumps({"selected_engine": "cfmesh", "purpose": "external_cfd",
                          "input_kind": "body-surface", "dimensionality": "2D", "patches": _FIVE_2D})
 
 
+def _kept_2d(messages):
+    """(re-audit 6 tests R8) The turn's state on the kept 2D flow route: Opus read the 2D case and handed it on (its
+    set_route two_d, opus_meshes false), with the part's upload, and the real check the turn reads says not Opus's."""
+    from tests.unit.agents.intake import kept_part as KP
+    return KP.turn_state(messages, analysis="external_cfd")
+
+
 def _confirmed(state, engine):
     sel = es.select_from_structured_input(
         engine, session_id=str(state.get("session_id", "")), owner_id=str(state.get("user_id", "")),
@@ -163,8 +170,7 @@ _ONE_WALL_ARGS = json.dumps({
 
 def _five_walls_state(said="cfmesh, 2D external CFD, body surface, separate wall patches "
                            "fuselage/wing/htail/nacelles/pylons + farfield"):
-    state = {"job_id": "j", "session_id": "s", "user_id": "u",
-             "messages": [{"role": "user", "content": said}]}
+    state = _kept_2d([{"role": "user", "content": said}])
     _confirmed(state, "cfmesh")
     return state
 
@@ -330,8 +336,7 @@ def test_the_refusal_stays_on_the_public_trace():
 
 
 def test_impossible_preview_then_submit_in_same_response_writes_nothing():
-    state = {"job_id": "j", "session_id": "s", "user_id": "u",
-             "messages": [{"role": "user", "content": "five wall patches on cfmesh"}]}
+    state = _kept_2d([{"role": "user", "content": "five wall patches on cfmesh"}])
     _confirmed(state, "cfmesh")
     out, _ = _run(state, [
         _resp([_tool_call("preview_selected_admission", _FIVE_ARGS),
@@ -351,8 +356,7 @@ _SUPPORTED_SUBMIT = json.dumps({
 
 
 def test_a_pending_supported_submit_is_voided_by_a_later_impossible_preview_same_turn():
-    state = {"job_id": "j", "session_id": "s", "user_id": "u",
-             "messages": [{"role": "user", "content": "two different things"}]}
+    state = _kept_2d([{"role": "user", "content": "two different things"}])
     _confirmed(state, "cfmesh")
     out, _ = _run(state, [
         _resp([_tool_call("submit_requirements", _SUPPORTED_SUBMIT),
@@ -364,8 +368,7 @@ def test_a_pending_supported_submit_is_voided_by_a_later_impossible_preview_same
 
 
 def test_submit_that_collapses_declared_patches_is_refused_by_token_mismatch():
-    state = {"job_id": "j", "session_id": "s", "user_id": "u",
-             "messages": [{"role": "user", "content": "five wall patches on cfmesh"}]}
+    state = _kept_2d([{"role": "user", "content": "five wall patches on cfmesh"}])
     # Seed a confirmed cfmesh selection + a valid token for the FIVE-patch cfmesh canonical.
     sel = _confirmed(state, "cfmesh")
     tok = at.issue(session_id="s", owner_id="u", revision=at.revision_of(state["messages"]),
