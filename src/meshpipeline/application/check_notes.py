@@ -1,4 +1,4 @@
-# Responsibility: NOTE-shown - which of the check's notes the user's screen shows, in plain words: the inside-space
+# Responsibility: Which of the check's notes the user's screen shows, in plain words: the inside-space
 #       reading's own working (mouths, flat ends, skin gaps, odd flat faces) stays out, and a rule id never shows.
 # Boundaries: pure; the stored proposal keeps every note (the model and the chat read them there) - only what is
 #       served to the screen is filtered (api/v1/geometry).
@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import re
 
-RULE = "NOTE-shown"
 #: notes of the inside-space reading's own working: tagged with its rules (INS-n), or these untagged ones
 _WORKING = re.compile(r"\(INS-\d+[a-z]?\)|inside-space map|mouth-like|odd flat faces|drawn skin|"
                       r"\bmouth\(s\)|tessellation", re.I)
@@ -33,4 +32,4 @@ def shown(notes) -> list[str]:
     return out
 
 
-__all__ = ["RULE", "shown"]
+__all__ = ["shown"]

@@ -23,7 +23,7 @@ DUMMY = "_seam_dummy"
 REGISTRY_NAMES = ["registerWindow", "openWindow", "registerCard", "registerSidePanel", "onPush", "onHistoryMessage",
                   "onChoice", "setContext", "getContext", "onContext", "chat", "registerColourBy", "onViewer", "css",
                   "currentPart"]
-CHAT_NAMES = ["send", "turnRunning", "onTurnState", "stopTurn", "interceptSend", "controlsHost"]
+CHAT_NAMES = ["press", "repair", "card", "turnRunning", "onTurnState", "interceptSend", "controlsHost"]
 API_NAMES = ["listBuilds", "getBuild", "buildSurface", "gridSurface", "buildOutputs", "fields", "series", "histogram", "spreads",
              "listStudies", "getStudy", "stopStudy", "listVersions", "getVersion", "versionDiff", "versionBundle",
              "deleteVersion", "sendMessage", "stopTurn", "history"]

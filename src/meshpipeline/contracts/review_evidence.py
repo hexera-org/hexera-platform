@@ -143,14 +143,6 @@ class RenderCapabilities:
     def view_ids(self) -> frozenset[str]:
         return frozenset(v.view_id for v in self.views)
 
-    @property
-    def target_ids(self) -> frozenset[str]:
-        return frozenset(t.target_id for t in self.targets)
-
-    @property
-    def required_target_ids(self) -> frozenset[str]:
-        return frozenset(t.target_id for t in self.targets if t.required)
-
     def supports(self, kind: CommandKind) -> bool:
         return kind in self.operations
 

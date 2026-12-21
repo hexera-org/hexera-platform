@@ -199,36 +199,80 @@ def engineer_talk(**kwargs) -> dict:
     # THE AI MESH ENGINEER ANSWERS ONE MESSAGE (addendum 1): an FEA solid's chat at the plan step and after a run,
     # from the job record. A queue of its own (celery_app.task_routes), counted while it runs as a chat turn.
     # One conversation's turns go one after the other (talk_order); no other conversation is waited on.
+    # A TURN LOST WITH ITS MACHINE IS ASKED AGAIN, once, from the start (lost_talk): recorded while it runs, inside its
+    # running mark; an attempt a later one has replaced is refused.
+    from meshpipeline.adapters.pipeline_execution import lost_talk
     from meshpipeline.adapters.pipeline_execution.geometry_running import RUNNING_TALK_KEY_TEMPLATE, running
     from meshpipeline.adapters.pipeline_execution.talk_order import in_order, talk_task_id
     from meshpipeline.application.engineer_chat import run_talk
+    attempt = int(kwargs.pop(lost_talk.ATTEMPT_ARG, 1) or 1)
     session_id, key = str(kwargs.get("session_id") or ""), str(kwargs.get("key") or "")
-    with running(talk_task_id(session_id, key), template=RUNNING_TALK_KEY_TEMPLATE), \
+    task_id = talk_task_id(session_id, key)
+    if lost_talk.superseded(task_id, attempt):
+        return {"status": "superseded"}
+    with running(task_id, template=RUNNING_TALK_KEY_TEMPLATE), lost_talk.claimed(task_id, kwargs, attempt), \
             in_order(session_id, key) as behind_own_s:
         return run_talk(**kwargs, behind_own_s=behind_own_s)
+
+
+def ask_talk_again(kwargs: dict, attempt: int, task_id: str) -> None:
+    """The lost-turn sweep's enqueue (lost_talk.sweep): the same turn, as its next attempt, under its own task id. Its
+    place in the conversation's line is the one it already holds (talk_order: not joined again). The page is told in
+    one plain line while it waits for a worker."""
+    from meshpipeline.adapters.pipeline_execution import lost_talk
+    engineer_talk.apply_async(kwargs={**kwargs, lost_talk.ATTEMPT_ARG: int(attempt)},
+                              task_id=f"{task_id}-a{int(attempt)}")
+    from meshpipeline.application.engineer_chat import tell_lost
+    tell_lost(str(kwargs.get("session_id") or ""), str(kwargs.get("key") or ""))
+
+
+def sweep_lost_work() -> dict:
+    """THE LOST-MACHINE SWEEP every worker runs (runtime/celery_worker): study builds whose heartbeat stopped
+    (application/study_service.sweep_lost) and talk turns whose running mark stopped (lost_talk.sweep), each picked up
+    again from the start, once. Never raises."""
+    from meshpipeline.adapters.pipeline_execution import lost_talk
+    from meshpipeline.application import study_service
+    from meshpipeline.application.engineer_chat import lost_twice
+    out: dict = {}
+    try:
+        out["studies"] = study_service.sweep_lost()
+    except Exception:  # noqa: BLE001 - the next sweep tries again
+        logger.warning("lost work: the study sweep failed", exc_info=True)
+    out["talk"] = lost_talk.sweep(
+        enqueue=ask_talk_again,
+        give_up=lambda kw: lost_twice(str(kw.get("session_id") or ""), str(kw.get("key") or "")))
+    return out
 
 
 @celery_app.task(
     name=study_cfg.STUDY_TASK,
     bind=False,
     max_retries=0,
-    # acknowledged on receipt (celery_app.task_acks_late=False): a lost worker is never re-run by the broker; the study
-    # records it as stalled (application/study_service.reap). NO TIME LIMIT (Areen, 16 Dec): a build stops only on the
-    # engineer's own stall rule (engineer/routes/base.STALL_S).
+    # ACKNOWLEDGED LATE, as the pipeline task and for its reason (20 Dec, family st_ebe9feedba884c97ad7a90c1): acked on
+    # receipt, a study container busy with its builds reserved the next turns and sat on them, acked, so a preempted
+    # VM took them with it and nothing ever gave them to another worker. Late, a container reserves no turn it cannot
+    # start, and a reserved one stays the broker's. A build whose machine is lost WHILE it runs is restarted by the
+    # study's heartbeat sweep (application/study_service.reap), as a new attempt; the old message, should the broker's
+    # visibility window ever hand it back, is refused at the attempt check (study_workers.run_worker). NO TIME LIMIT
+    # (Areen, 16 Dec): a build stops only on the engineer's own stall rule (engineer/routes/base.STALL_S).
+    acks_late=True,
 )
 def study_worker_turn(**kwargs) -> dict:
     # A STUDY WORKER OPUS BUILDS ONE POINT (workspace package 04, spec 6.2): the lead's brief, built by a full engineer
     # with its own record, on the study queue so studies never slow another user's chat (application/study_workers).
     # (not marked as a running geometry check: the study queue's fleet is sized apart, deploy/gcp/worker/study_workers)
     from meshpipeline.application.study_workers import run_worker
-    return run_worker(str(kwargs.get("study_id") or ""), int(kwargs.get("build") or 0))
+    return run_worker(str(kwargs.get("study_id") or ""), int(kwargs.get("build") or 0),
+                      int(kwargs.get("attempt") or 1))
 
 
-def start_study_worker(*, study_id: str, build: int) -> None:
+def start_study_worker(*, study_id: str, build: int, attempt: int = 1) -> None:
     """The study engine's starter (application/study_service): one worker on the study queue, its task id fixed by
-    the study and build so a second start of the same worker is the same task."""
-    study_worker_turn.apply_async(kwargs={"study_id": str(study_id), "build": int(build)},
-                                  task_id=f"study-{study_id}-b{int(build)}", queue=study_cfg.STUDY_QUEUE)
+    the study and build (and the attempt, for a build restarted after a machine loss) so a second start of the same
+    worker is the same task."""
+    tail = f"-a{int(attempt)}" if int(attempt) > 1 else ""
+    study_worker_turn.apply_async(kwargs={"study_id": str(study_id), "build": int(build), "attempt": int(attempt)},
+                                  task_id=f"study-{study_id}-b{int(build)}{tail}", queue=study_cfg.STUDY_QUEUE)
 
 
 STUDY_VIEW_TASK = "worker.tasks.study_build_view"

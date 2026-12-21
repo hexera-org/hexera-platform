@@ -189,7 +189,9 @@ LOOK = [
                                 "description": "only these builds' full numbers (all, in short, unless set)"}}, [],
           {"builds": ["b2"]}),
     _tool("look_plan", "The commands set now, the locked acceptance list, every build so far with its numbers, "
-          "the engine, the delivered mesh, the time used.", {}, [], {}),
+          "the engine, the delivered mesh, the time used - and on the tetrahedral route the element count the "
+          "commands set now will make, MEASURED (a quick surface mesh of the part at these sizes, seconds on most "
+          "parts): one number with its measured range, or none when it cannot be measured.", {}, [], {}),
     _tool("look_engines", "Every engine for this job, described by its cells, layers, speed, what it is good at "
           "and its limits.", {}, [], {}),
 ]
@@ -261,9 +263,10 @@ ACT = [
                        "properties": dict.fromkeys(("max_non_ortho", "max_skewness", "max_aspect_ratio",
                                                     "min_quality", "max_growth"), _SOURCE)}}, ["sources"],
           {"min_quality": 0.2, "sources": {"min_quality": {"from": "user", "quote": "no element worse than 0.2"}}}),
-    _tool("set_count_target", "Aim for about this many elements: every size is scaled together to get near it "
-          "(never exact). Above the cells built without asking (the system prompt gives the number) needs the user's "
-          "own words.",
+    _tool("set_count_target", "Aim for about this many elements: every size is scaled together by the factor a "
+          "quick surface mesh of the part says lands it, so ONE build lands near it (never exact); it is built again "
+          "only when the real count lands far off (outside the estimate's measured range), and the build says so. "
+          "Above the cells built without asking (the system prompt gives the number) needs the user's own words.",
           {"elements": {"type": "integer"}, "sources": _sources("elements")}, ["elements", "sources"],
           {"elements": 500000, "sources": {"elements": {"from": "user", "quote": "about half a million cells"}}}),
     _tool("set_time_allowance", "CFD hex core: the minutes the wrapped attempt may take (a file that is not one clean "
@@ -380,10 +383,13 @@ ACT = [
            "pairs": {"type": "array", "items": {"type": "array", "items": {"type": "string"}}},
            "gap_mm": {"type": "number"}, "sources": _sources("gap_mm")}, ["how"],
           {"how": "tie", "pairs": [["P1", "P2"]]}),
-    _tool("set_volume_mesher", "FEA on gmsh: the mesher that fills the volume. 'delaunay' (the default), 'hxt' "
-          "(gmsh's parallel Delaunay: faster on big parts), 'frontal' (often better shapes, slower).",
-          {"algorithm": {"type": "string", "enum": list(VOLUME_MESHERS)}}, ["algorithm"],
-          {"algorithm": "hxt"}),
+    _tool("set_volume_mesher", "FEA on gmsh: the mesher that fills the volume. 'delaunay' (the default, one thread), "
+          "'hxt' (gmsh's parallel Delaunay: runs on every vCPU of the machine), 'frontal' (often better shapes, "
+          "slower). Pick the option of finish_options that finishes soonest (measured; an option whose quality is "
+          "worse on this kind of part is not offered) and say why in one line: the run box shows the pick and why.",
+          {"algorithm": {"type": "string", "enum": list(VOLUME_MESHERS)},
+           "why": {"type": "string", "description": "one line: why this mesher (e.g. soonest of the options)"}},
+          ["algorithm"], {"algorithm": "hxt", "why": "soonest of the measured options"}),
     _tool("set_mesh_faces_as_one", "Mesh two or more touching faces as one surface (the CAD is unchanged): a "
           "sliver face between them then no longer forces tiny, badly shaped elements along its edges. Faces that "
           "do not join through shared edges are not merged, and the build's row says so. Faces whose outward "
@@ -466,14 +472,18 @@ ACCEPTANCE_LINE = {"type": "object", "required": ["id", "says", "measure"], "pro
     "equals": {"anyOf": [{"type": "number"}, {"type": "string"}], "description": "a count or a word (an engine)"}},
     "description": "the bar is ONE of: target with tolerance_pct (or tolerance_abs); at_most; at_least; equals"}
 
+#: what Opus is told of the count it gives with a plan (the measured element estimate: engineer/count_estimate)
+EXPECT_WORDS = ("the element count to expect, [low, high]: look_plan's expect_elements_now - MEASURED from a quick "
+                "surface mesh of the part at the sizes set - said as one number with its range ('expect about 210k, "
+                "likely 180k-250k'), never as a fact. Leave it out when it could not be measured (say the count is "
+                "known after the build); never a count of your own")
+
 FLOW = [
     _tool("state_plan", "Before building: the ONE short chat message the user reads now (what you will do, with "
           "numbers; the engine only when the user asked about it or it is not the usual one; about how many elements) and the acceptance list that becomes the bar. "
           "The list locks at the first build of this turn.",
           {"message": {"type": "string"},
-           "expect_elements": {"type": "array", "items": {"type": "integer"}, "description":
-                "the element count to expect, [low, high]: the last set_* result's expect_elements_now (from the part "
-                "and the sizes), said as an expectation ('expect about 30k-40k elements'), never as a fact"},
+           "expect_elements": {"type": "array", "items": {"type": "integer"}, "description": EXPECT_WORDS},
            "acceptance": {"type": "array", "items": ACCEPTANCE_LINE}},
           ["message", "acceptance"],
           {"message": "2.5 mm tetrahedra on the bracket, 0.8 mm round the bolt holes: expect about 180k-220k "
@@ -541,9 +551,7 @@ REPLY = _tool("reply", "Answer the user now, in ONE short chat message: what you
                 "bad spot to look at, how to do what the card already says). changes_plan: it asks for anything the "
                 "approved card did not say (another size, count, mesher, analysis, a feature to change). question: it "
                 "asks for nothing to be built"},
-               "expect_elements": {"type": "array", "items": {"type": "integer"}, "description":
-                "the element count to expect, [low, high]: the last set_* result's expect_elements_now (from the part "
-                "and the sizes), said as an expectation ('expect about 30k-40k elements'), never as a fact"}},
+               "expect_elements": {"type": "array", "items": {"type": "integer"}, "description": EXPECT_WORDS}},
               ["message"],
               {"message": "I'll mesh it at 2.5 mm with 0.8 mm round the holes: expect about 180k-220k elements.",
                "plan": "2.5 mm tetrahedra, 0.8 mm at the holes, about 200k elements",

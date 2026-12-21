@@ -117,10 +117,6 @@ class SetupWords:
     yaw_said: str = ""
     conflicts: tuple[str, ...] = field(default_factory=tuple)
 
-    @property
-    def says_direction(self) -> bool:
-        return bool(self.flow_axis or self.flow_line or self.along_length or self.across)
-
 
 def _flip(axis: str) -> str:
     return ("-" if axis[0] == "+" else "+") + axis[1]

@@ -242,7 +242,8 @@ async def test_give_me_a_coarse_medium_and_fine_mesh_on_a_fresh_part(live):
     card = await live.card()
     assert card["kind"] == "family" and card["title"] == "Mesh family · Bracket" and card["can_approve"] is True
     meshes = [r for r in card["rows"] if r[0] in ("Coarse", "Medium", "Fine")]
-    assert len(meshes) == 3 and all("about" in r[1] and "mm" in r[1] for r in meshes), meshes
+    # (no count probe measured these sizes here: the measured estimate or no number - never Opus's guess)
+    assert len(meshes) == 3 and all("cells known after the build" in r[1] and "mm" in r[1] for r in meshes), meshes
     assert ["Ratio", "1.40 per direction"] in card["rows"]
     _nothing_started(live)
     assert live.lead.ledger.list_builds(str(SID)) == []

@@ -957,6 +957,7 @@ def plan_requirements(state: Mapping, approved_spec: Any = None) -> tuple[str, .
     from meshpipeline.pipeline import opus_run
     if opus_run.owns(state):
         return (REQ_PRISM_LAYERS,) if opus_run.layers_planned(state) else ()
+    opus_run.never_on_opus("the ladder's word reads (engine_fallback.plan_requirements)", state)
     if approved_spec is None:
         try:
             from meshpipeline.engines.registry import get_spec
@@ -1576,6 +1577,7 @@ def improvement_offer(state: Mapping) -> dict | None:
     from meshpipeline.pipeline import opus_run
     if opus_run.owns(state):
         return None
+    opus_run.never_on_opus("the ladder's improvement offer (engine_fallback.improvement_offer)", state)
     engine = str(state.get("engine") or "")
     open_points = [str(f.get("axis_key") or "").lower()
                    for f in (state.get("reviewer_axis_findings") or [])
@@ -1628,6 +1630,7 @@ def offer(state: Mapping, record: Mapping) -> dict | None:
     from meshpipeline.pipeline import opus_run
     if opus_run.owns(state):
         return None
+    opus_run.never_on_opus("the ladder's offer (engine_fallback.offer)", state)
     failure = classify(state)
     if failure is None:
         return None
@@ -1701,6 +1704,7 @@ def final_record(state: Mapping, *, succeeded: bool, system_failure: bool) -> di
         # cfMesh\""): Opus's own words end its run, and the user's next message goes to Opus
         rec["offer"] = None
         return rec
+    opus_run.never_on_opus("the ladder's way-on record (engine_fallback.final_record)", state)
     # A delivered mesh carries at most an OPTIONAL improvement; a failed run the one offer.
     rec["offer"] = (improvement_offer(state) if succeeded else
                     None if system_failure else offer(state, rec))
@@ -1802,8 +1806,9 @@ async def node_engine_fallback(state: PipelineState) -> dict:
     # the selection node's own event and stream helpers: a switch is a selection, announced and
     # recorded the way the first one was
     from meshpipeline.engines.registry import resolve_engine_params
+    from meshpipeline.pipeline import opus_run
     from meshpipeline.pipeline.engine_select import _ladder_facts, _log_selection, _publish
-
+    opus_run.never_on_opus("the engine ladder (engine_fallback.node_engine_fallback)", state)
     job_id = state.get("job_id", "unknown")
     # THE ORDER FOR THIS GEOMETRY: measured at the start of the run (node_engine_select); measured
     # here if the start could not, so the rung chosen next is the best for this shape.

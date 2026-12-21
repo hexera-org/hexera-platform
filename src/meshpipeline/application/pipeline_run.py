@@ -672,6 +672,8 @@ def mesh_as_for_run(session_id: str, state, notes) -> tuple[str, str, bool]:
     staged = stage_choice(session_id)
     if opus_run.owns({**dict(state or {}), "fea_mesh_as": staged}):
         return staged, "", True
+    opus_run.never_on_opus("the notes' shell-or-solid reading (pipeline_run.mesh_as_for_run)",
+                           {**dict(state or {}), "fea_mesh_as": staged})
     mesh_as, why = confirmed_choice(session_id, notes)
     return mesh_as, why, False
 
@@ -1070,6 +1072,8 @@ async def _run_async(req: JobRequest) -> dict:
             # no separate MarkIntent model, nor its mark_asks word rules, there
             if _route and not _CS.opus_reads(initial_state) \
                     and (_CS.words_of(req.user_notes)[1] or _MI.items_of(req.user_notes)):
+                from meshpipeline.pipeline import opus_run as _OR
+                _OR.never_on_opus("the change's word reading (change_spec.at_run_start)", initial_state)
                 await _say_reading(_SPEC.READING_WORDS, "change-read")
                 # VER-any6: the marks' own words read for what they mean, with the route the mesh was made on
                 _mroute = ("flow" if _route == _SPEC.ROUTE_FLOW else

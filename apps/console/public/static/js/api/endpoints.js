@@ -214,7 +214,12 @@ export async function getJob(jobId, { throwOnError = true } = {}) {
     if (throwOnError) throw await readError(r);
     return null;
   }
-  return r.json();
+  const job = await r.json();
+  // THE SERVER'S "NOW" with it (its answer's Date): the run's clock reads every server time against the server's own
+  // clock, never this page's (render/stage.syncServer)
+  const now = Date.parse((r.headers && r.headers.get && r.headers.get("Date")) || "");
+  if (job && typeof job === "object" && now > 0) job.server_now = now;
+  return job;
 }
 
 /** The intake conversation a run came out of: {session_id, messages, job_id}. Returns null when

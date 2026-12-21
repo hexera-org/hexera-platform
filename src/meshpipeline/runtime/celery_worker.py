@@ -1,5 +1,7 @@
 # Responsibility: Start the pipeline worker: bind adapters per fork, and own the worker's logging, metrics and shutdown lifecycle.
 # Boundaries: a process entry point.
+import logging
+
 from celery import bootsteps
 from celery.signals import (
     setup_logging,
@@ -13,6 +15,8 @@ from celery.signals import (
 from meshpipeline.adapters.pipeline_execution.celery_app import celery_app  # noqa: F401  (celery -A target)
 from meshpipeline.runtime.observability.sentry import setup_sentry
 from meshpipeline.settings import study as study_cfg
+
+logger = logging.getLogger(__name__)
 
 
 class ConsumerHeartbeat(bootsteps.StartStopStep):
@@ -264,6 +268,31 @@ def _on_worker_ready(sender=None, **kwargs):
     # adapters/mesh_execution/vm_sweep.py; job 6cb2d606's VM billed for hours after its run)
     from meshpipeline.adapters.mesh_execution.vm_sweep import run_forever
     threading.Thread(target=run_forever, name="mesh-vm-sweep", daemon=True).start()
+    # ...and, on the chat's worker (one per fleet VM, composed in this process - a prefork main process is not), pick
+    # up again the study builds and chat turns whose machine was taken away (adapters/pipeline_execution/celery
+    # sweep_lost_work): the new VM that replaces a preempted one runs it from its first minute (20 Dec, family
+    # st_ebe9feedba884c97ad7a90c1, "Building" for 9 hours)
+    if runs_threads(sender):
+        threading.Thread(target=sweep_lost_forever, name="lost-work-sweep", daemon=True).start()
+
+
+#: how often the lost-machine sweep runs: once per study heartbeat (study_service.BEAT_S), so a lost build is seen
+#: within a sweep of its LOST_AFTER_BEATS-th missed beat, and a lost chat turn within a sweep of its running mark expiring
+LOST_SWEEP_EVERY_S = 60.0
+
+
+def sweep_lost_forever(stop=None) -> None:
+    """Sweep now and every LOST_SWEEP_EVERY_S until `stop` (a threading.Event) is set; for a worker's own thread."""
+    import threading
+
+    from meshpipeline.adapters.pipeline_execution.celery import sweep_lost_work
+    stop = stop or threading.Event()
+    while not stop.is_set():
+        try:
+            sweep_lost_work()
+        except Exception:  # noqa: BLE001 - a sweep never stops the worker
+            logger.exception("lost-work sweep failed")
+        stop.wait(LOST_SWEEP_EVERY_S)
 
 
 @worker_process_shutdown.connect

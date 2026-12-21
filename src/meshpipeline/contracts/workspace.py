@@ -204,6 +204,14 @@ class BuildSummary(_Shape):
     checks: list[Check] = PField(default_factory=list)
     fails: int = 0
     summary: str = ""
+    # a family's or study's mesh (application/build_slots, derived on read): which mesh of it this row is (0-based),
+    # which try at that mesh (1..; a rebuild is the same slot, try + 1), the slot's name ("coarse"), the study's kind,
+    # and a rebuild's one-line why. Null on a single build and on a row the records do not place.
+    slot: int | None = None
+    try_: int | None = PField(default=None, alias="try")
+    slot_name: str | None = None
+    study_kind: str | None = None
+    why: str | None = None
 
 
 class Build(BuildSummary):

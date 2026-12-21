@@ -17,6 +17,7 @@ from types import SimpleNamespace
 
 import pytest
 from test_standard_questionnaire import SID, OpusChat, World, _Model
+from tests.unit.agents.intake import kept_part
 
 from meshpipeline.agents.intake import approval as ap
 from meshpipeline.application import engineer_chat as EC
@@ -135,10 +136,12 @@ def test_a_part_off_opus_still_has_its_reading_asked(monkeypatch):
     from meshpipeline.application import model_spec as SPEC
     seen: list = []
     monkeypatch.setattr(gc, "read_check", lambda sid: seen.append(sid) or {})
-    monkeypatch.setattr(EC, "owns", lambda s: False)
-    monkeypatch.setattr(SPEC, "_route", lambda session, check: "")
-    assert SPEC.read_now(SimpleNamespace(id=SID, owner_id="alice")) == {"status": "none"}
-    assert seen == [str(SID)]
+    # a part with its upload that Opus routed to a kept route (set_route, opus_meshes false), read through the real check
+    session = kept_part.session(sid=SID, messages=kept_part.opus_off([{"role": "user", "content": WORDS[0]}]))
+    kept_part.assert_kept(session)
+    # the words settle the FEA route, so the reader waits on the part's facts (none are stored here)
+    assert SPEC.read_now(session) == {"status": "waiting"}
+    assert seen and set(seen) == {str(SID)}   # (the ownership check reads the same check)
 
 
 # --------------------------------------------------------------- the worker's reading (celery read_part_words)

@@ -31,8 +31,31 @@ logger = logging.getLogger(__name__)
 
 RULE = "WS-04"
 #: a working worker that has said nothing for this long is stalled: the engineer's own stall rule (STALL_S) doubled - a
-#: build may be quiet for a whole stall window and still be alive
+#: build may be quiet for a whole stall window and still be alive. Only for a worker row WITHOUT a heartbeat (one
+#: started before the heartbeat below existed); a worker with one is judged by it.
 WORKER_SILENT_S = 2 * STALL_S
+
+# A BUILD LOST TO A MACHINE LOSS RESTARTS BY ITSELF (shared dev, 20 Dec, family st_ebe9feedba884c97ad7a90c1: Google
+# preempted the spot worker at 03:44, the group recreated it and its containers came up idle at 03:46, and rebuilds
+# #4-#6 showed "Building" for 9 hours). The study task was acknowledged on receipt, so the broker never gave it to
+# another worker; this engine's only catch (reap) ran only when GET /studies/{id} was read, saw only "working" rows,
+# and recorded the build as Not delivered - never restarted it.
+#: THE MEASURED HEARTBEAT: a working worker's own thread writes `beat` this often while its process is alive
+#: (study_workers.run_worker), and says it does by keeping `beat_s` on its row
+BEAT_S = 60.0
+#: a worker whose heartbeat is this many beats old is lost: one late beat is a slow write, three in a row is a process
+#: that is no longer running. Measured on the row's own beat period, never a guess of how long a build takes.
+LOST_AFTER_BEATS = 3
+#: how many times a build lost with its machine is started again FROM THE START. One, as the job reaper does
+#: (application/maintenance/cleanup.RERUN_MARK): a build that loses its machine twice may be what is killing the
+#: machine (a mesh that runs it out of memory), and a third machine would go the same way - so the second loss ends
+#: the build plainly as Not delivered instead of looping.
+MAX_LOSS_RESTARTS = 1
+#: what the user reads in the run block, and Opus in the build's facts, when a lost build is started again
+LOST_LINE = "The machine running build #{n} was taken back; restarting it."
+#: ...and when it was lost again after its restart
+LOST_TWICE = ("The machine running build #{n} was taken back again after its restart, so it was not delivered. "
+              "Start it again if it is still wanted.")
 
 
 class StudyError(Exception):
@@ -98,13 +121,17 @@ def _now() -> str:
     return _ports.clock().strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def _start_worker(study_id: str, build: int) -> None:
+def _start_worker(study_id: str, build: int, attempt: int = 1) -> None:
     """Put one worker on the study queue through the starter the queue's adapter installed (adapters/pipeline_execution/
     celery.py installs it when it loads; tests install their own). With none, the worker is not started and pump
-    records why."""
+    records why. `attempt` > 1: the restart of a build lost with its machine (its own task id, so the first try's
+    message, if it ever comes back, is told apart and refused)."""
     if _ports.starter is None:
         raise StudyError("No study queue is connected in this process, so the worker could not start.")
-    _ports.starter(study_id=study_id, build=build)
+    if int(attempt) > 1:
+        _ports.starter(study_id=study_id, build=build, attempt=int(attempt))
+    else:
+        _ports.starter(study_id=study_id, build=build)
 
 
 def _push(session_id: str, status: str, body: dict[str, Any]) -> None:
@@ -233,8 +260,9 @@ def _get(b: Any, key: str) -> Any:
 
 def estimate(session_id: str, *, builds: int, engine: str | None) -> dict:
     """How long `builds` builds take in the pool, as facts: {"seconds", "at_once"} plus how it was worked out. A study
-    takes about (rounds) x (the slowest build of a round, the engine's 90th percentile, plus the worker's own Opus
-    turns) + one lead turn between rounds. With no timing for the engine anywhere, "seconds" is left out (never made
+    takes about (rounds) x (the slowest build of a round, the engine's 90th percentile) + one lead turn between rounds.
+    The workers' own Opus turns around a build are not in the figure: their time is not recorded apart from the
+    build's (settings/study.LEAD_TURN_S), and the basis says so. With no timing for the engine anywhere, "seconds" is left out (never made
     up) and "basis" says so."""
     n = max(0, int(builds))
     at_once = max(1, min(n, _pool())) if n else 0
@@ -262,10 +290,11 @@ def estimate(session_id: str, *, builds: int, engine: str | None) -> dict:
     if per is None:
         out["basis"] = "no build of this engine has been timed yet, so no time can be given"
         return out
-    out["seconds"] = int(round(rounds * (per + cfg.WORKER_TALK_S) + rounds * cfg.LEAD_TURN_S))
+    out["seconds"] = int(round(rounds * per + rounds * cfg.LEAD_TURN_S))
     out["per_build_s"] = int(per)
     out["basis"] = basis + (f"; {rounds} round{'s' if rounds != 1 else ''} of up to {at_once} at once, plus a lead "
-                            f"turn of about {cfg.LEAD_TURN_S:g} s after each")
+                            f"turn of about {cfg.LEAD_TURN_S:g} s after each; each worker's own talk around its "
+                            "build is not timed yet, so it is not counted")
     return out
 
 
@@ -313,7 +342,7 @@ def get_study(study_id: str) -> Any:
     st = _require(study_id)
     rounds = _store().rounds(st["id"])
     if st["status"] == "running" or any(w.get("state") == "working" for r in rounds for w in r["workers"]):
-        if reap(st, rounds):
+        if reap(st, rounds, restart=_ports.starter is not None):
             st, rounds = _require(study_id), _store().rounds(st["id"])
     return _as_study(st, rounds)
 
@@ -504,7 +533,8 @@ def pump() -> list[tuple[str, int, int]]:
     def mark(w: dict[str, Any]) -> None:
         w["dispatched"] = True
         w["dispatched_at"] = stamp
-        w["doing"] = "Starting"
+        # (a build restarted after its machine was lost keeps saying so until its new worker begins)
+        w["doing"] = w.get("doing") if w.get("lost") and w.get("doing") else "Starting"
     chosen = _store().claim(lambda a, r: pick(a, r, _pool()), mark)
     for sid, n, build in chosen:
         st = _store().get(sid)
@@ -513,7 +543,7 @@ def pump() -> list[tuple[str, int, int]]:
         if st is not None and w is not None:
             _push_worker(st, w)
         try:
-            _start_worker(sid, build)
+            _start_worker(sid, build, attempt_of(w or {}))
         except Exception:  # noqa: BLE001 - LOCAL FIX, NEVER FATAL
             logger.warning("study %s: worker for build #%s was not started", sid, build, exc_info=True)
             words = "Its worker could not be started on the study queue."
@@ -523,25 +553,152 @@ def pump() -> list[tuple[str, int, int]]:
     return chosen
 
 
-def reap(st: Mapping[str, Any], rounds: list[dict[str, Any]]) -> bool:
-    """A working worker silent for longer than the engineer's own stall rule allows (WORKER_SILENT_S) is
-    recorded as Not delivered, so its round can end. True when one was."""
-    limit = _ports.clock().timestamp() - WORKER_SILENT_S
-    stale = []
+def attempt_of(w: Mapping[str, Any]) -> int:
+    """Which start of its build the worker row is on: 1, or 1 + the restarts after a machine loss."""
+    return int(w.get("attempt") or 1)
+
+
+def _stamp_s(stamp: Any) -> float | None:
+    try:
+        return datetime.strptime(str(stamp), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC).timestamp()
+    except (TypeError, ValueError):
+        return None
+
+
+def lost(w: Mapping[str, Any], now_s: float) -> bool:
+    """Whether a working worker's process is gone, by its MEASURED heartbeat: its beat older than LOST_AFTER_BEATS of
+    its own beat period. A row without a heartbeat (`beat_s`) is never judged lost here - the silence rule
+    (WORKER_SILENT_S) still covers it."""
+    if w.get("state") != "working" or not w.get("beat_s"):
+        return False
+    t = _stamp_s(w.get("beat") or w.get("since"))
+    return t is not None and now_s - t > LOST_AFTER_BEATS * float(w["beat_s"])
+
+
+def reap(st: Mapping[str, Any], rounds: list[dict[str, Any]], *, restart: bool = True) -> bool:
+    """Settle the working workers that are gone. True when one was.
+    - A worker with a heartbeat whose beat stopped (lost): its build starts again FROM THE START, once (MAX_LOSS_RESTARTS),
+      the user and Opus told; lost again after that, it is recorded as Not delivered. Only where a starter is installed
+      (`restart`): a process that cannot start a worker leaves it to one that can (the workers' own sweep).
+    - A worker without one, silent for longer than the engineer's own stall rule allows (WORKER_SILENT_S): recorded as
+      Not delivered, so its round can end."""
+    now_s = _ports.clock().timestamp()
+    limit = now_s - WORKER_SILENT_S
+    stale, gone = [], []
     for r in rounds:
         for w in r["workers"]:
-            beat = w.get("beat") or w.get("since")
-            if w.get("state") == "working" and beat:
-                t = datetime.strptime(beat, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC).timestamp()
-                if t < limit:
-                    stale.append(int(w["build"]))
+            if w.get("state") != "working":
+                continue
+            if w.get("beat_s"):
+                if restart and lost(w, now_s):
+                    gone.append((r["n"], dict(w)))
+                continue
+            t = _stamp_s(w.get("beat") or w.get("since"))
+            if t is not None and t < limit:
+                stale.append(int(w["build"]))
     for b in stale:
         minutes = int(WORKER_SILENT_S // 60)
         worker_finished(st["id"], b, ok=False, status="not_delivered",
                         reason=f"Its worker said nothing for over {minutes} minutes, so it was taken as stalled.")
         _finish_ledger(st, b, status="not_delivered",
                        summary=f"Not delivered: its worker stalled (nothing for over {minutes} minutes).")
-    return bool(stale)
+    acted = bool(stale)
+    for n, w in gone:
+        acted = _machine_lost(st, n, w) or acted
+    return acted
+
+
+def _machine_lost(st: Mapping[str, Any], n: int, seen: Mapping[str, Any]) -> bool:
+    """One worker whose heartbeat stopped: restarted from the start, or (lost again, or its study no longer running)
+    recorded as Not delivered. A compare-and-set on the row as it was seen (same attempt, same beat), under the row's
+    lock: a worker that beat in between was late, not lost, and keeps its build; two sweeps never restart it twice."""
+    build = int(seen["build"])
+    restarts = int(seen.get("lost") or 0)
+    again = restarts < MAX_LOSS_RESTARTS and st.get("status") == "running"
+    line = LOST_LINE.format(n=build)
+    stamp = _now()
+    took = {"now": False}
+
+    def edit(r: dict[str, Any]) -> None:
+        w = _find(r, build)
+        if (w is None or w.get("state") != "working" or attempt_of(w) != attempt_of(seen)
+                or w.get("beat") != seen.get("beat")):
+            return
+        took["now"] = True
+        if not again:
+            return
+        # BACK IN THE QUEUE FROM THE START: nothing of the lost try is kept (its folder is made afresh when it starts,
+        # study_workers.engineer_runner), its place in the pool is given back, and pump starts it as the next attempt
+        for k in ("report", "beat", "beat_s", "step", "of"):
+            w.pop(k, None)
+        w.update(state="waiting", dispatched=False, attempt=attempt_of(w) + 1, lost=restarts + 1, doing=line,
+                 since=stamp)
+    _store().update_round(str(st["id"]), int(n), edit)
+    if not took["now"]:
+        return False
+    logger.warning("study %s: build #%s lost its machine (beat %s, attempt %s) - %s", st.get("id"), build,
+                   seen.get("beat"), attempt_of(seen), "restarted from the start" if again else "not delivered")
+    if not again:
+        words = (LOST_TWICE.format(n=build) if restarts >= MAX_LOSS_RESTARTS
+                 else f"The machine running build #{build} was taken back after its study ended.")
+        worker_finished(st["id"], build, ok=False, status="not_delivered", reason=words)
+        _finish_ledger(st, build, status="not_delivered", summary=f"Not delivered: {words}")
+        return True
+    rnd = next((r for r in _store().rounds(str(st["id"])) if r["n"] == int(n)), None)
+    w = _find(rnd, build) if rnd else None
+    if w is not None:
+        _push_worker(st, w)               # the run block's line: "The machine running build #N was taken back; ..."
+    # OPUS IS TOLD THE SAME, as a fact: the build's row (still "building" - it is) carries the line, and the part's
+    # facts say a changed build again on the lead's next turn (engineer/ws_tools/part_facts)
+    _finish_ledger(st, build, summary=line)
+    pump()
+    return True
+
+
+def sweep_lost() -> int:
+    """THE WORKERS' OWN SWEEP (runtime/celery_worker starts it on every worker, so the new machine that replaces a lost
+    one runs it): every study with a working worker, reaped by the measured rules above. How many studies had one
+    settled. Never raises."""
+    n = 0
+    try:
+        ids = _store().working_studies()
+    except Exception:  # noqa: BLE001 - the next sweep reads again
+        logger.info("study sweep: the working studies were not read", exc_info=True)
+        return 0
+    for sid in ids:
+        try:
+            st = _store().get(str(sid))
+            if st is not None and reap(st, _store().rounds(st["id"]), restart=_ports.starter is not None):
+                n += 1
+        except Exception:  # noqa: BLE001 - one study never stops the sweep of the others
+            logger.warning("study sweep: study %s was not reaped", sid, exc_info=True)
+    return n
+
+
+def owns(study_id: str, build: int, attempt: int) -> bool:
+    """Whether attempt `attempt` of the build is still the one its worker row is on (a restarted build's earlier
+    attempt is not: it writes nothing). Unknown rows: True (nothing to fence against)."""
+    rnd = _round_of(str(study_id), int(build))
+    w = _find(rnd, int(build)) if rnd else None
+    return w is None or attempt_of(w) == int(attempt)
+
+
+def worker_beat(study_id: str, build: int, attempt: int = 1) -> bool:
+    """THE HEARTBEAT: the worker's process is alive. Written without a push (the page has nothing new to show). False
+    when this attempt no longer owns the build (it was restarted, or it is settled): the beating stops."""
+    rnd = _round_of(str(study_id), int(build))
+    if rnd is None:
+        return False
+    stamp = _now()
+    alive = {"ok": False}
+
+    def edit(r: dict[str, Any]) -> None:
+        w = _find(r, int(build))
+        if w is not None and w.get("state") == "working" and attempt_of(w) == int(attempt):
+            w["beat"] = stamp
+            alive["ok"] = True
+    _store().update_round(str(study_id), rnd["n"], edit)
+    return alive["ok"]
 
 
 # ================================================================================================== one worker
@@ -562,7 +719,8 @@ def worker_brief(study_id: str, build: int) -> dict[str, Any] | None:
         return None
     w = _find(rnd, int(build)) or {}
     return {"study": st, "round": rnd["n"], "why": rnd.get("why") or "", "build": int(build),
-            "brief": dict(w.get("brief") or {}), "state": w.get("state")}
+            "brief": dict(w.get("brief") or {}), "state": w.get("state"), "attempt": attempt_of(w), "beat_s": w.get("beat_s"),
+            "lost": int(w.get("lost") or 0)}
 
 
 def _update_worker(study_id: str, build: int, change: Callable[[dict[str, Any]], None]) -> dict[str, Any] | None:
@@ -585,26 +743,33 @@ def _update_worker(study_id: str, build: int, change: Callable[[dict[str, Any]],
     return got
 
 
-def worker_started(study_id: str, build: int) -> bool:
+def worker_started(study_id: str, build: int, *, beat_s: float | None = None) -> bool:
     """The worker's task has begun: it is working. False when its study stopped or ended before it began (it then
-    builds nothing, and is recorded as stopped)."""
+    builds nothing, and is recorded as stopped). `beat_s`: the worker beats every that many seconds (worker_beat), so
+    a stopped beat is read as a lost machine (lost)."""
     st = _require(study_id)
     if st["status"] in ("stopped", "ended"):
         worker_finished(study_id, build, ok=True, status="stopped", reason="Stopped before it started.")
         _finish_ledger(st, build, status="stopped", summary="Stopped before it started.")
         return False
     stamp = _now()
-    _update_worker(study_id, build, lambda w: w.update(state="working", doing="Reading the brief", since=stamp,
-                                                         beat=stamp))
+
+    def edit(w: dict[str, Any]) -> None:
+        w.update(state="working", doing="Reading the brief", since=stamp, beat=stamp)
+        if beat_s:
+            w["beat_s"] = float(beat_s)
+    _update_worker(study_id, build, edit)
     return True
 
 
-def worker_doing(study_id: str, build: int, doing: str, *, step: int | None = None, of: int | None = None) -> None:
-    """What the worker is doing now, in the engineer's own status words, with the step it is on when known."""
+def worker_doing(study_id: str, build: int, doing: str, *, step: int | None = None, of: int | None = None,
+                 attempt: int | None = None) -> None:
+    """What the worker is doing now, in the engineer's own status words, with the step it is on when known. A
+    restarted build's earlier attempt (`attempt` no longer the row's) writes nothing."""
     stamp = _now()
 
     def edit(w: dict[str, Any]) -> None:
-        if w.get("state") != "working":
+        if w.get("state") != "working" or (attempt is not None and attempt_of(w) != int(attempt)):
             return
         w.update(doing=str(doing or "")[:160], beat=stamp)
         if step is not None:
@@ -801,6 +966,7 @@ def use_memory() -> MemoryStudyStore:
 
 
 __all__ = ["StudyError", "StudyNotFound", "cell_ceiling", "configure", "create_study", "dump", "end_study",
-           "estimate", "get_study", "list_studies", "now_iso", "pick", "public_worker", "pump", "reap", "reset",
+           "estimate", "get_study", "list_studies", "lost", "now_iso", "owns", "pick", "public_worker", "pump", "reap",
+           "reset", "attempt_of", "sweep_lost", "worker_beat",
            "round_results", "start_round", "stop_study", "stopping", "study_record", "use_memory", "worker_brief",
            "worker_doing", "worker_finished", "worker_report", "worker_report_of", "worker_started"]

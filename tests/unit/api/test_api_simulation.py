@@ -279,36 +279,21 @@ def test_a_flow_mesh_offers_no_surface_preview_and_an_fea_mesh_keeps_its_file():
 
 
 
-async def test_a_change_run_names_the_run_it_was_made_from():
-    """RESULT-8: "Before | After" reads the earlier mesh after a reload too - the job says the run a change was made
-    from (its own dispatch payload's user_dispute.of_job_id, mode rebuild); any other run says none."""
-    parent = "5b1c4b2e-9f7a-4a51-8d0e-111111111111"
-    job = _make_mock_job()
-    job.dispatch_payload = {"session_id": "s", "user_dispute": {"of_job_id": parent, "mode": "rebuild"}}
-    assert (await _get(job)).json()["changed_from"] == parent
-    job.dispatch_payload = {"user_dispute": {"of_job_id": parent, "mode": "accept"}}
-    assert (await _get(job)).json()["changed_from"] is None
-    job.dispatch_payload = {"session_id": "s"}
-    assert (await _get(job)).json()["changed_from"] is None
-
-
-async def test_a_change_asked_on_the_result_screen_names_its_run_after_a_reload():
-    """RESULT-8 on the change path (VER-9: "Finer here" or words asking a change - change_request.change_payload, no
-    user_dispute): dev 13 Dec, 21fe96f2 made from bcd4b9f2 said changed_from None after a reload, so no Before | After.
-    The run is named by its own change notes and brief; a chain names the run just before; a fresh run whose notes
-    still carry an earlier change's stamp names none."""
+def test_a_change_run_is_named_by_its_own_change_notes_and_brief():
+    """The build ledger's "made from" (application/build_ledger_record reads change_request.changed_from; the job API
+    carries no `changed_from` since RESULT-8's Before | After was retired): the run is named by its own change notes and
+    brief; a chain names the run just before; a fresh run whose notes still carry an earlier change's stamp names
+    none."""
     from meshpipeline.application import change_request as CR
     a = "aaaaaaaa-0000-4000-8000-000000000001"
     b = "bbbbbbbb-0000-4000-8000-000000000002"
-    job = _make_mock_job()
     first = CR.change_note("Finer here", [{"id": "Face_3"}], of_job_id=a)
-    job.dispatch_payload = {"session_id": "s", "user_notes": [first],
-                            "review_brief_txt": "brief" + CR.brief_line("Finer here", [], of_job_id=a)}
-    assert (await _get(job)).json()["changed_from"] == a
+    assert CR.changed_from({"session_id": "s", "user_notes": [first],
+                            "review_brief_txt": "brief" + CR.brief_line("Finer here", [], of_job_id=a)}, "own") == a
     second = CR.change_note("coarser there", [{"id": "Face_9"}], of_job_id=b)
-    job.dispatch_payload = {"session_id": "s", "user_notes": [first, second],
+    assert CR.changed_from({"session_id": "s", "user_notes": [first, second],
                             "review_brief_txt": "brief" + CR.brief_line("Finer here", [], of_job_id=a)
-                            + CR.brief_line("coarser there", [], of_job_id=b)}
-    assert (await _get(job)).json()["changed_from"] == b
-    job.dispatch_payload = {"session_id": "s", "user_notes": [first], "review_brief_txt": "a fresh run's brief"}
-    assert (await _get(job)).json()["changed_from"] is None
+                            + CR.brief_line("coarser there", [], of_job_id=b)}, "own") == b
+    assert CR.changed_from({"session_id": "s", "user_notes": [first], "review_brief_txt": "a fresh run's brief"},
+                           "own") is None
+

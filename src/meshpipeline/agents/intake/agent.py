@@ -1512,6 +1512,20 @@ def _opus_part(state: Mapping, source_ref: Any) -> bool:
     return EC.owns(session)
 
 
+def _tripwire_turn(what: str, state: Mapping) -> None:
+    """pipeline/opus_run.never_on_opus on this turn's session as _opus_part reads it (the upload's reference from the
+    turn's state)."""
+    from meshpipeline.agents.intake import reply_writer as _rw
+    from meshpipeline.pipeline import opus_run
+    from meshpipeline.pipeline.geometry_state import geometry_ref
+    try:
+        session = _rw.card_session_of(state)
+        session.geometry_source = geometry_ref(state)
+    except Exception:  # noqa: BLE001 - the tripwire's own lookup never stops a turn
+        return
+    opus_run.never_on_opus(what, session)
+
+
 def _declared_case(state_messages) -> tuple | None:
     from meshpipeline.application.geometry_confirmation import declared_case
     return declared_case(state_messages)
@@ -1553,6 +1567,8 @@ async def node_intake(state: PipelineState) -> dict:
 
     logger.info("Intake: starting - job_id=%s session_id=%s confirming=%s",
                 job_id, state.get("session_id", ""), _awaiting_confirmation)
+    # THE TRIPWIRE: the older intake's turn runs only off Opus's parts (api/v1/chat._opus_turn answers Opus's first)
+    await asyncio.to_thread(_tripwire_turn, "the older intake (agents/intake/agent.node_intake)", state)
 
     system = compose_intake_system()
     if _awaiting_confirmation:

@@ -463,7 +463,6 @@ async def get_job(job_id: uuid.UUID, owner_id: str = Depends(owner_dep),
                         and job.dispatch_payload.get("session_id")
                         else None),
             repair=repair_section_of(job, _fr_dict),
-            changed_from=changed_from_of(job),
         )
 
 
@@ -483,23 +482,6 @@ def repair_section_of(job, final_result: dict | None) -> dict:
         choice, bypass = "meshing", False
     return {"choice": choice, "ran": False, "needs_review": False, "auto_accepted": False,
             "review_bypass": bypass}
-
-
-def changed_from_of(job) -> str | None:
-    """RESULT-8: the run a change run was made from, so the result screen can show the earlier mesh beside this one
-    after a reload too: a second look's rebuild (its dispatch payload's user_dispute.of_job_id, mode "rebuild") or a
-    change (VER-9, "Finer here" or words asking a change: change_request.changed_from - dev 13 Dec, 21fe96f2 said none
-    after a reload); None on any other run."""
-    p = getattr(job, "dispatch_payload", None)
-    own = str(getattr(job, "id", ""))
-    d = p.get("user_dispute") if isinstance(p, dict) else None
-    if isinstance(d, dict):
-        if d.get("mode", "rebuild") != "rebuild":
-            return None
-        of = d.get("of_job_id")
-        return of if isinstance(of, str) and of and of != own else None
-    from meshpipeline.application.change_request import changed_from
-    return changed_from(p if isinstance(p, dict) else None, own)
 
 
 def geometry_filename_of(job) -> str | None:
@@ -1150,11 +1132,13 @@ async def send_change(job_id: uuid.UUID, body: DisputeIn, *, owner_id: str, plan
         out, said_by_them = await _change_request(job_id, body, owner_id=owner_id, plan=plan,
                                                   organization_id=organization_id, operation=_operation,
                                                   pressed=pressed)
-        return await _answered(out, "" if from_chat else "Proceed" if pressed else said_by_them, owner_id=owner_id)
+        return await _answered(out, "" if from_chat or pressed else said_by_them, owner_id=owner_id)
 
     out, said_by_them = await _second_look(job_id, body, user_dispute, mode=_mode, owner_id=owner_id, plan=plan,
                                            organization_id=organization_id, operation=_operation, pressed=pressed)
-    return await _answered(out, "" if from_chat else "Proceed" if pressed else said_by_them, owner_id=owner_id)
+    # (a card's Proceed is a press, never words: nothing is kept as the user's turn - the reply alone, on the card's
+    # own pressed state; lead decision 1, wave 8)
+    return await _answered(out, "" if from_chat or pressed else said_by_them, owner_id=owner_id)
 
 
 #: DisputeOut.kind of a send-back that went to Opus's conversation: Opus answers it there (its reply comes as the
@@ -1238,6 +1222,7 @@ async def _to_opus(job_id: uuid.UUID, body: DisputeIn, *, mode: str, owner_id: s
     from meshpipeline.application import change_request as CR
     from meshpipeline.application import engineer_chat as EC
     from meshpipeline.persistence.repositories.session_repository import SessionRepository
+    from meshpipeline.pipeline import opus_run as OR
 
     repo = SessionRepository()
     async with get_db() as db:
@@ -1256,10 +1241,13 @@ async def _to_opus(job_id: uuid.UUID, body: DisputeIn, *, mode: str, owner_id: s
         # run had an upload. On Opus's run no older word rule or reviewer answers - and with no conversation there is
         # nothing to send to Opus either, so that is said plainly
         if not await asyncio.to_thread(_run_is_opus, payload):
+            await asyncio.to_thread(OR.never_on_opus, "the kept send-back (api/v1/simulation._to_opus, no session)",
+                                    payload)
             return None
         logger.info("send-back on run %s: Opus's run with no conversation kept - said plainly, nothing sent", job_id)
         return DisputeOut(job_id=None, dispute_of=job_id, flags=len(body.flags), kind=KIND_OPUS, reply=CHAT_GONE)
     if not await asyncio.to_thread(EC.owns, session):
+        await asyncio.to_thread(OR.never_on_opus, "the kept send-back (api/v1/simulation._to_opus)", session)
         return None
     sid = str(session.id)
     flags = [f.model_dump(exclude_none=True) for f in body.flags]
@@ -1267,15 +1255,17 @@ async def _to_opus(job_id: uuid.UUID, body: DisputeIn, *, mode: str, owner_id: s
     faces = CR.faces_of(marks)
     text = _send_back_words(body.comment or "", flags, marks, mode=mode, of_job=str(job_id), marks_lost=lost,
                             pressed=pressed)
-    if not from_chat:
-        # the person's side in the conversation first (the chat keeps its own message itself), so Opus's answer follows it
-        said = "Proceed" if pressed else CR.said_in_chat(
+    if not from_chat and not pressed:
+        # the person's side in the conversation first (the chat keeps its own message itself), so Opus's answer follows
+        # it. A card's press is no words of theirs: nothing is written in their name (Opus is told of the press in its
+        # turn, by _send_back_words with the press; lead decision 1, wave 8)
+        said = CR.said_in_chat(
             body.comment, marks=len(flags), where=CR.ChangeFacts(kind=CR.KIND_CHANGE, words="", faces=faces).where())
         async with get_db() as db:
             await repo.append_message(db, session.id, "user", said)
             await db.commit()
     got = await CHAT._engineer_reply(repo, owner_id, session.id, organization_id, text=text, faces=faces,
-                                     session=session)
+                                     session=session, **({"pressed": True} if pressed else {}))
     key = str(getattr(got, "engineer_reply", "") or "")
     logger.info("send-back on run %s to Opus (%s, %d mark(s), %d face(s)) - session=%s key=%s", job_id, mode,
                 len(flags), len(faces), sid, key or "not queued")

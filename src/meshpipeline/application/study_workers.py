@@ -19,6 +19,7 @@ import asyncio
 import json
 import logging
 import shutil
+import threading
 import time
 import uuid
 from collections.abc import Callable, Mapping
@@ -63,17 +64,54 @@ MODE_WORDS = {
 
 
 # ================================================================================================== the turn
-def run_worker(study_id: str, build: int) -> dict:
+def _beating(study_id: str, build: int, attempt: int) -> Callable[[], None]:
+    """THE WORKER'S HEARTBEAT (study_service.BEAT_S): a thread of this process writes the row's beat while the build
+    runs, so a machine taken away is seen by its stopped beat (study_service.lost), never by a guess of the build's
+    length. Returns the stop. It stops by itself once this attempt no longer owns the build."""
+    stop = threading.Event()
+
+    def beat() -> None:
+        while not stop.wait(SS.BEAT_S):
+            try:
+                if not SS.worker_beat(str(study_id), int(build), int(attempt)):
+                    return
+            except Exception:  # noqa: BLE001 - one missed beat is not a lost machine (LOST_AFTER_BEATS)
+                logger.info("study worker: a beat was not written - study=%s build=%s", study_id, build)
+    threading.Thread(target=beat, name=f"study-beat-{build}", daemon=True).start()
+    return stop.set
+
+
+def run_worker(study_id: str, build: int, attempt: int = 1) -> dict:
     """THE CELERY TASK'S BODY (study_worker_turn): one worker, start to end. Never raises: a worker that fails is
-    recorded as Not delivered with the reason, and the round goes on."""
+    recorded as Not delivered with the reason, and the round goes on. `attempt`: which start of the build this is (a
+    build lost with its machine is started again from the start as attempt 2, study_service.reap); an attempt the row
+    has moved past builds and writes nothing."""
     got = SS.worker_brief(str(study_id), int(build))
     if got is None:
         logger.warning("study worker: no brief for study=%s build=%s", study_id, build)
         return {"status": "missing"}
     if got.get("state") in ("done", "failed"):
         return {"status": "already settled"}
-    if not SS.worker_started(str(study_id), int(build)):
+    if int(got.get("attempt") or 1) != int(attempt):
+        # (the first try's message come back after its machine was lost and the build restarted: never run twice)
+        logger.info("study worker: attempt %s of build #%s is superseded by attempt %s", attempt, build,
+                    got.get("attempt"))
+        return {"status": "superseded"}
+    if got.get("state") == "working" and got.get("beat_s"):
+        # (a second delivery of a turn a live worker is on - the broker's visibility window passed under a long build -
+        # or of one whose machine was lost, which the heartbeat sweep restarts as the next attempt: never run twice)
+        logger.info("study worker: build #%s attempt %s is already being built", build, attempt)
+        return {"status": "already running"}
+    if not SS.worker_started(str(study_id), int(build), beat_s=SS.BEAT_S):
         return {"status": "stopped"}
+    stop_beat = _beating(str(study_id), int(build), int(attempt))
+    try:
+        return _run_started(str(study_id), int(build), int(attempt), got)
+    finally:
+        stop_beat()
+
+
+def _run_started(study_id: str, build: int, attempt: int, got: Mapping[str, Any]) -> dict:
     st = got["study"]
     sid = str(st["session_id"])
     started = SS.now_iso()
@@ -81,7 +119,7 @@ def run_worker(study_id: str, build: int) -> dict:
 
     def doing(words: str, step: int | None = None, of: int | None = None) -> None:
         try:
-            SS.worker_doing(str(study_id), int(build), words, step=step, of=of)
+            SS.worker_doing(str(study_id), int(build), words, step=step, of=of, attempt=attempt)
         except Exception:  # noqa: BLE001 - a status line never stops a build
             logger.info("study worker: a status line was not kept", exc_info=True)
 
@@ -91,6 +129,11 @@ def run_worker(study_id: str, build: int) -> dict:
     except Exception as exc:  # noqa: BLE001 - LOCAL FIX, NEVER FATAL
         logger.warning("study worker: the turn failed - study=%s build=%s", study_id, build, exc_info=True)
         out = {"status": "not_delivered", "reason": f"Its engineer stopped on an error ({type(exc).__name__})."}
+    if not SS.owns(str(study_id), int(build), attempt):
+        # (this attempt was taken as lost - its beat stopped - and the build restarted: the restart's result counts)
+        logger.warning("study worker: build #%s attempt %s ended after it was restarted - its result is dropped",
+                       build, attempt)
+        return {"status": "superseded"}
     out = held_to_ceiling(out, SS.cell_ceiling(st))
     status = out.get("status") if out.get("status") in ("passed", "notes", "concerns", "not_reviewed",
                                                         "not_delivered", "stopped") else "not_delivered"
@@ -105,6 +148,8 @@ def run_worker(study_id: str, build: int) -> dict:
         summary = summary_of(status, out.get("facts") or {})
     if status != "not_delivered" and out.get("caveat"):
         summary = f"{summary} {out['caveat']}".strip()
+    if int(got.get("lost") or 0):
+        summary = f"{summary} (Restarted from the start after the machine running it was taken back.)".strip()
     facts = dict(out.get("facts") or {})
     if status != "not_delivered":
         facts.setdefault("seconds", round(time.monotonic() - t0, 1))   # (a fact: the ledger has no seconds field)

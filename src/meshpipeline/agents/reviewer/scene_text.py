@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from meshpipeline.contracts.review_evidence import SceneContext
 
-# Reproduced verbatim from `get_navigation_context()`. It is prose, so it belongs here rather
-# than in the renderer that used to emit it.
+# The navigation note the renderer's old get_navigation_context() emitted, verbatim. It is prose,
+# so it lives here rather than in the renderer.
 _NAV_NOTE = (
     "move_camera distance defaults to pan_step_mm if omitted. "
     "zoom() uses zoom_step if factor omitted. "

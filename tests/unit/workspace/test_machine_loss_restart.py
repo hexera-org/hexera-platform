@@ -1,0 +1,347 @@
+# Responsibility: Verify a build or chat turn lost with its machine is picked up again by itself, from the start, once:
+#   the worker is killed mid-build in the fakes, its measured heartbeat stops, the sweep restarts it (a family of 3
+#   still ends with 3 builds, the finished ones untouched), a second loss ends it plainly, the user's line and Opus's
+#   fact are there, and an attempt that was replaced never writes. Also the chat turn's sweep and the single run's line.
+# Boundaries: the study engine on its in-memory store with a fake runner and ledger; a dict-backed fake Redis for the
+#   chat turns; the job reaper's note on a recording session. No broker, no database.
+from __future__ import annotations
+
+import asyncio
+import json
+from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+from tests import _press as press
+
+import meshpipeline.contracts.workspace  # noqa: F401
+from meshpipeline.adapters.pipeline_execution import lost_talk
+from meshpipeline.adapters.pipeline_execution.geometry_running import RUNNING_TALK_KEY_TEMPLATE
+from meshpipeline.application import study_service as SS
+from meshpipeline.application import study_workers as SW
+
+SID = "33333333-3333-4333-8333-333333333333"
+
+# THE INCIDENT THIS PINS. Shared dev, 20 Dec, family st_ebe9feedba884c97ad7a90c1: Google preempted the spot worker
+# running rebuilds #4-#6 at 03:44; the new worker's containers came up idle at 03:46, nothing ran the lost builds again,
+# and the page said "Build #6 Building" for 9 hours while Opus told the user the rebuilds were running.
+
+
+class Killed(BaseException):
+    """The worker's process dying mid-build: nothing after it runs (not an Exception, so no handler records it)."""
+
+
+class Ledger:
+    def __init__(self) -> None:
+        self.rows: dict[int, dict[str, Any]] = {}
+
+    def reserve_build(self, session_id, *, parent, study_id, round, started_by, worker_mode, engine):
+        n = 1 + max(self.rows or [0])
+        self.rows[n] = {"number": n, "study_id": study_id, "round": round, "status": "building",
+                        "status_words": "Building", "facts": {}, "summary": "", "engine": engine or ""}
+        return n
+
+    def finish_build(self, session_id, number, **fields):
+        self.rows[int(number)].update(fields)
+
+    def get_build(self, session_id, number):
+        return self.rows.get(int(number))
+
+    def list_builds(self, session_id, *, study_id=None):
+        return [r for _n, r in sorted(self.rows.items()) if study_id is None or r["study_id"] == study_id]
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.t = datetime(2026, 12, 20, 3, 0, 0, tzinfo=UTC)
+
+    def __call__(self) -> datetime:
+        return self.t
+
+
+@pytest.fixture
+def eng():
+    SS.reset()
+    e = SimpleNamespace(ledger=Ledger(), pushes=[], hooks=[], started=[], clock=Clock(), kill=set(), runs=[])
+
+    def starter(study_id, build, attempt=1):
+        e.started.append((study_id, build, attempt))
+
+    def runner(*, study, build, round_n, brief, doing):
+        e.runs.append(build)
+        doing("Building the mesh", step=2, of=4)
+        if build in e.kill:
+            e.kill.discard(build)
+            raise Killed
+        return {"status": "passed", "facts": {"cells": 1000 * build}}
+    e.store = SS.use_memory()
+    SS.configure(ledger=e.ledger, pusher=lambda sid, status, body: e.pushes.append((status, body)),
+                 hooks=lambda name, *a: e.hooks.append((name, *a)), starter=starter,
+                 owner=lambda sid: ("u1", None), history=lambda engine, purpose: None, pool=16, clock=e.clock)
+    old = SW.use_runner(runner)
+    yield e
+    SW.use_runner(old)
+    SS.reset()
+
+
+def _start(e, n: int, kind: str = "study"):
+    st = SS.create_study(SID, kind=kind, name="Convergence set", aim=None, limits=[], vary=[], worker_mode="as_set",
+                         plan="p", budget_builds=n, card_numbers=["cells"])
+    with press.study(st.id):
+        SS.start_round(st.id, why="the family", briefs=[{"commands": [], "mode": "as_set"} for _ in range(n)])
+    return st
+
+
+def _worker(st, build: int) -> dict[str, Any]:
+    return next(w for r in SS._store().rounds(st.id) for w in r["workers"] if w["build"] == build)
+
+
+def _kill_mid_build(e, st, build: int, attempt: int = 1) -> None:
+    e.kill.add(build)
+    with pytest.raises(Killed):
+        SW.run_worker(st.id, build, attempt)
+    assert _worker(st, build)["state"] == "working"          # nobody said it ended: the machine just went away
+
+
+def _lose_the_beat(e) -> None:
+    e.clock.t += timedelta(seconds=SS.LOST_AFTER_BEATS * SS.BEAT_S + 1)
+
+
+# ------------------------------------------------------------------------------------------------- study builds
+def test_a_build_killed_mid_build_restarts_once_from_the_start(eng):
+    st = _start(eng, 1)
+    _kill_mid_build(eng, st, 1)
+    assert SS.sweep_lost() == 0                               # its beat is fresh: not lost yet
+    _lose_the_beat(eng)
+    assert SS.sweep_lost() == 1
+    w = _worker(st, 1)
+    assert w["attempt"] == 2 and w["lost"] == 1 and w["dispatched"] and w["state"] == "waiting"
+    assert "beat_s" not in w and "report" not in w           # nothing of the lost try is kept
+    assert eng.started[-1] == (st.id, 1, 2)                   # queued again, as its own task
+    assert SS.sweep_lost() == 0                               # restarted once, not on every sweep
+    assert SW.run_worker(st.id, 1, 2) == {"status": "passed"}
+    assert eng.runs == [1, 1]                                 # built from the start, twice in all
+    row = eng.ledger.rows[1]
+    assert row["status"] == "passed" and "Restarted from the start" in row["summary"]
+    assert eng.hooks.count(("study_round_done", st.id, 1)) == 1
+
+
+def test_the_user_reads_the_line_in_the_run_block_and_opus_gets_it_as_a_fact(eng):
+    from meshpipeline.engineer.ws_tools.part_facts import build_item
+    st = _start(eng, 1)
+    _kill_mid_build(eng, st, 1)
+    _lose_the_beat(eng)
+    SS.sweep_lost()
+    line = "The machine running build #1 was taken back; restarting it."
+    said = [b["worker"]["doing"] for s, b in eng.pushes if s == "worker" and b["worker"]["build"] == 1]
+    assert said[-1] == line                                   # the run block's worker line
+    assert SS.dump(SS.get_study(st.id))["rounds"][0]["workers"][0]["doing"] == line
+    row = eng.ledger.rows[1]
+    assert row["status"] == "building" and row["summary"] == line
+    assert line in build_item(row)["text"]                    # what Opus reads on its next turn
+
+
+def test_a_build_lost_again_after_its_restart_ends_plainly_instead_of_looping(eng):
+    st = _start(eng, 1)
+    _kill_mid_build(eng, st, 1)
+    _lose_the_beat(eng)
+    SS.sweep_lost()
+    _kill_mid_build(eng, st, 1, attempt=2)
+    _lose_the_beat(eng)
+    assert SS.sweep_lost() == 1
+    w = _worker(st, 1)
+    assert w["state"] == "failed" and w["status"] == "not_delivered" and "taken back again" in w["doing"]
+    assert eng.ledger.rows[1]["status"] == "not_delivered"    # never "Building" on a build no worker owns
+    assert [s for s in eng.started if s[1] == 1] == [(st.id, 1, 1), (st.id, 1, 2)]
+    assert eng.hooks.count(("study_round_done", st.id, 1)) == 1
+
+
+def test_a_live_worker_that_keeps_beating_is_never_restarted(eng):
+    st = _start(eng, 1)
+    _kill_mid_build(eng, st, 1)                               # (stands for a long quiet build: its row is working)
+    for _ in range(5):
+        eng.clock.t += timedelta(seconds=SS.BEAT_S)
+        assert SS.worker_beat(st.id, 1, 1)
+        assert SS.sweep_lost() == 0
+    assert SS.attempt_of(_worker(st, 1)) == 1 and len(eng.started) == 1
+
+
+def test_a_replaced_attempt_never_runs_or_writes(eng):
+    st = _start(eng, 1)
+    _kill_mid_build(eng, st, 1)
+    _lose_the_beat(eng)
+    SS.sweep_lost()
+    # the first try's message handed back by the broker: refused, nothing built
+    assert SW.run_worker(st.id, 1, 1) == {"status": "superseded"}
+    assert not SS.worker_beat(st.id, 1, 1) and not SS.owns(st.id, 1, 1)
+    assert SS.owns(st.id, 1, 2)
+    # a second delivery of the restart while it builds: refused too
+    SS.worker_started(st.id, 1, beat_s=SS.BEAT_S)
+    assert SW.run_worker(st.id, 1, 2) == {"status": "already running"}
+    assert eng.runs == [1]
+
+
+def test_a_family_of_3_completes_with_3_builds_and_its_finished_ones_are_not_redone(eng):
+    st = _start(eng, 3, kind="family")
+    assert SW.run_worker(st.id, 1) == {"status": "passed"}
+    assert SW.run_worker(st.id, 2) == {"status": "passed"}
+    done = {n: dict(eng.ledger.rows[n]) for n in (1, 2)}
+    _kill_mid_build(eng, st, 3)
+    _lose_the_beat(eng)
+    SS.sweep_lost()
+    assert [s for s in eng.started if s[2] == 2] == [(st.id, 3, 2)]     # only the lost one
+    assert SW.run_worker(st.id, 3, 2) == {"status": "passed"}
+    assert sorted(eng.ledger.rows) == [1, 2, 3]                         # 3 slots, no 4th build
+    assert {n: eng.ledger.rows[n] for n in (1, 2)} == done              # finished builds untouched
+    assert eng.runs.count(1) == 1 and eng.runs.count(2) == 1 and eng.runs.count(3) == 2
+    got = SS.get_study(st.id)
+    assert [w.state for w in got.rounds[0].workers] == ["done"] * 3 and got.budget.used == 3
+    assert eng.hooks.count(("study_round_done", st.id, 1)) == 1
+
+
+def test_a_process_with_no_starter_leaves_a_lost_build_to_the_workers_sweep(eng):
+    st = _start(eng, 1)
+    _kill_mid_build(eng, st, 1)
+    _lose_the_beat(eng)
+    SS.configure(starter=None)
+    SS.get_study(st.id)                                       # (the API's read: it cannot start a worker)
+    assert _worker(st, 1)["state"] == "working" and eng.ledger.rows[1]["status"] == "building"
+
+
+def test_a_worker_from_before_the_heartbeat_keeps_the_silence_rule(eng):
+    st = _start(eng, 1)
+    SS.worker_started(st.id, 1)                               # no beat_s: an old worker's row
+    _lose_the_beat(eng)
+    assert SS.sweep_lost() == 0
+    eng.clock.t += timedelta(seconds=SS.WORKER_SILENT_S)
+    assert SS.sweep_lost() == 1
+    assert _worker(st, 1)["state"] == "failed" and eng.ledger.rows[1]["status"] == "not_delivered"
+
+
+# ------------------------------------------------------------------------------------------------- chat turns
+class FakeRedis:
+    def __init__(self) -> None:
+        self.kv: dict[str, str] = {}
+        self.h: dict[str, dict[str, str]] = {}
+
+    def hset(self, key, field, value):
+        self.h.setdefault(key, {})[field] = value
+
+    def hdel(self, key, field):
+        return 1 if self.h.get(key, {}).pop(field, None) is not None else 0
+
+    def hgetall(self, key):
+        return dict(self.h.get(key, {}))
+
+    def exists(self, key):
+        return 1 if key in self.kv else 0
+
+    def set(self, key, value, ex=None):
+        self.kv[key] = value
+
+    def get(self, key):
+        return self.kv.get(key)
+
+
+def _talk(r: FakeRedis, task_id: str, attempt: int, *, alive: bool) -> dict:
+    kwargs = {"session_id": "s1", "key": "k1", "text": "make it finer"}
+    r.hset(lost_talk.CLAIMS_KEY, task_id, json.dumps({"kwargs": kwargs, "attempt": attempt}))
+    if alive:
+        r.set(RUNNING_TALK_KEY_TEMPLATE.format(task_id=task_id), "1")
+    return kwargs
+
+
+def test_a_lost_talk_turn_is_asked_again_once_and_its_old_message_refused():
+    r, asked, ended = FakeRedis(), [], []
+    kwargs = _talk(r, "engineer-talk-s1-k1", 1, alive=False)
+    _talk(r, "engineer-talk-s1-k2", 1, alive=True)
+    got = lost_talk.sweep(enqueue=lambda kw, a, t: asked.append((kw, a, t)), give_up=ended.append,
+                          client_factory=lambda: r, prefix="")
+    assert got == {"retried": ["engineer-talk-s1-k1"], "ended": []}
+    assert asked == [(kwargs, 2, "engineer-talk-s1-k1")] and not ended
+    assert lost_talk.superseded("engineer-talk-s1-k1", 1, client_factory=lambda: r, prefix="")
+    assert not lost_talk.superseded("engineer-talk-s1-k1", 2, client_factory=lambda: r, prefix="")
+    assert "engineer-talk-s1-k2" in r.hgetall(lost_talk.CLAIMS_KEY)        # the live one is left alone
+    # the retry is lost too: ended plainly, not asked a third time
+    _talk(r, "engineer-talk-s1-k1", 2, alive=False)
+    got = lost_talk.sweep(enqueue=lambda kw, a, t: asked.append((kw, a, t)), give_up=ended.append,
+                          client_factory=lambda: r, prefix="")
+    assert got["ended"] == ["engineer-talk-s1-k1"] and ended == [kwargs] and len(asked) == 1
+
+
+def test_a_talk_turn_is_recorded_only_while_it_runs():
+    r = FakeRedis()
+    with lost_talk.claimed("t1", {"key": "k"}, 1, client_factory=lambda: r, prefix=""):
+        assert "t1" in r.hgetall(lost_talk.CLAIMS_KEY)
+    assert r.hgetall(lost_talk.CLAIMS_KEY) == {}
+
+
+def test_the_page_is_told_and_a_second_loss_is_said_plainly(monkeypatch):
+    from meshpipeline.application import chat_extras as CX
+    from meshpipeline.application import engineer_chat as EC
+    from meshpipeline.contracts import chat_push
+    slots = {"k1": {"key": "k1", "status": EC.RUNNING, "since": 1.0, "began": 2.0}}
+    pushed, doing = [], []
+    monkeypatch.setattr(CX, "unasked", lambda sid, key: None)
+    monkeypatch.setattr(chat_push, "publish", lambda sid, key, status, words="", **k: pushed.append(words))
+    monkeypatch.setattr(EC, "_read_json", lambda sid, name: dict(slots["k1"]))
+    monkeypatch.setattr(EC, "_write_slot", lambda sid, key, row: slots.__setitem__(key, row))
+    monkeypatch.setattr(EC, "_write_doing", lambda sid, key, words: doing.append(words))
+    EC.tell_lost("s1", "k1")
+    assert pushed == [EC.LOST_TURN_LINE] and doing == [EC.LOST_TURN_LINE]
+    assert slots["k1"]["status"] == EC.QUEUED and not EC.overdue(slots["k1"])
+    EC.lost_twice("s1", "k1")
+    assert slots["k1"]["status"] == "failed" and slots["k1"]["reply"] == EC.LOST_TWICE_REPLY
+
+
+def test_the_talk_task_refuses_an_attempt_a_later_one_replaced(monkeypatch):
+    from meshpipeline.adapters.pipeline_execution import celery as C
+    monkeypatch.setattr(lost_talk, "superseded", lambda task_id, attempt: attempt < 2)
+    import meshpipeline.application.engineer_chat as EC
+    monkeypatch.setattr(EC, "run_talk", lambda **kw: pytest.fail("a replaced attempt ran"))
+    assert C.engineer_talk(session_id="s1", key="k1", text="hi") == {"status": "superseded"}
+
+
+# ------------------------------------------------------------------------------------------------- single runs
+def test_a_re_run_single_build_says_its_number_and_keeps_the_line_for_opus(monkeypatch):
+    from meshpipeline.application.maintenance import cleanup
+    from meshpipeline.persistence.repositories import build_repository
+    row = SimpleNamespace(number=4, status="building", summary="")
+    commits = []
+
+    class Session:
+        async def __aenter__(self): return self
+        async def __aexit__(self, *a): return False
+        async def commit(self): commits.append(1)
+
+    async def get_by_job(self, db, job_id):
+        return row
+    monkeypatch.setattr(build_repository.BuildRepository, "get_by_job", get_by_job)
+    line = asyncio.run(cleanup.lost_build_note(Session, "job-1"))
+    assert line == "The machine running build #4 was taken back; restarting it."
+    assert row.summary == line and commits
+
+
+def test_the_ledger_sync_keeps_the_line_while_the_re_run_builds():
+    from meshpipeline.application import build_ledger_db as DB
+    from meshpipeline.application.maintenance.cleanup import RERUN_MARK
+    now = datetime.now(UTC)
+    job = SimpleNamespace(id="j", status="running", final_result=None, dispatch_payload={}, started_at=now,
+                          created_at=now, ended_at=None, pipeline_dispatch_state=RERUN_MARK)
+    assert DB.job_fields(job)["summary"] is None
+    job.pipeline_dispatch_state = "submitted"
+    assert DB.job_fields(job)["summary"] == ""
+
+
+async def test_the_reaper_tells_the_run_block_the_build_s_number(monkeypatch):
+    from tests.unit.application.test_worker_loss_rerun import _Launcher, _lost, _reap
+
+    from meshpipeline.application.maintenance import cleanup
+
+    async def note(session_factory, job_id):
+        return "The machine running build #4 was taken back; restarting it."
+    monkeypatch.setattr(cleanup, "lost_build_note", note)
+    result, _updates, events = await _reap(monkeypatch, [_lost()], _Launcher())
+    assert result["rerun"] == ["job-lost"]
+    assert [e[2] for e in events if e[0] == "note"] == ["The machine running build #4 was taken back; restarting it."]

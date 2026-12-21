@@ -456,6 +456,8 @@ def approved_card(session) -> dict | None:
         from meshpipeline.application import engineer_chat as EC
         if EC.owns(session):
             return None
+        from meshpipeline.pipeline import opus_run as OR
+        OR.never_on_opus("the older routes' rule card (intake/approval.approved_card)", session)
         from meshpipeline.application.intake_brief import build_brief
         brief = build_brief(session)
     except Exception:  # noqa: BLE001 - a card is a picture of the plan; the run never waits on it

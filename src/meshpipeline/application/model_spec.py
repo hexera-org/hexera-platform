@@ -389,11 +389,6 @@ def view(session: Any) -> dict:
         return {"status": "none"}
 
 
-#: NOTE-spec16: once Proceed is pressed (the plan approved, the words marked for the run, or the run made) the panel
-#: asks nothing more
-RULE_NO_ASK_AFTER_GO = "NOTE-spec16"
-
-
 def proceeded(session: Any, record: Mapping | None = None) -> bool:
     """Whether the user already pressed Proceed (or said go): the run exists, its words were marked for it, or the
     plan's approval was given. Pure; never raises."""
@@ -418,6 +413,8 @@ def read_now(session: Any, *, owner_id: str = "") -> dict:
     sid = str(getattr(session, "id", "") or "")
     if EC.owns(session):
         return {"status": "none"}
+    from meshpipeline.pipeline import opus_run as OR
+    OR.never_on_opus("the model_spec reader (model_spec.read_now)", session)
     try:
         check = read_check(sid)
         route = _route(session, check)
@@ -436,8 +433,9 @@ def read_now(session: Any, *, owner_id: str = "") -> dict:
                                  owner_id=owner_id or str(getattr(session, "owner_id", "")))
         out = _view(record, facts, status="ready")
         if ask and went:
-            # NOTE-spec16: nothing asks a question once Proceed was pressed - the run goes on what it has
-            logger.info("model spec: a question after Proceed not asked (%s) - session=%s", RULE_NO_ASK_AFTER_GO, sid)
+            # once Proceed is pressed (the plan approved, the words marked for the run, or the run made) the panel
+            # asks nothing more - the run goes on what it has
+            logger.info("model spec: a question after Proceed not asked - session=%s", sid)
             ask = ""
         return {**out, **({"ask": ask} if ask else {})}
     except Exception as exc:  # noqa: BLE001 - nothing read; the panel shows what it had
@@ -514,6 +512,8 @@ def read_for_run(session_id: str, *, state: Mapping | None = None) -> str:
     Blocking. Never raises."""
     if _opus_run(state):
         return ""
+    from meshpipeline.pipeline import opus_run as OR
+    OR.never_on_opus("the model_spec reader at the run's start (model_spec.read_for_run)", state)
     try:
         record = load(session_id)
         pend = record.get("for_run")

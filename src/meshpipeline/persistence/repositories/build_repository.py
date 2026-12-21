@@ -42,6 +42,13 @@ class BuildRepository:
                                .order_by(PartBuild.number))
         return list(res.scalars().all())
 
+    async def facts_with(self, db: AsyncSession, key: str, *, limit: int = 500) -> list[dict]:
+        """THE FACTS OF THE NEWEST BUILDS OF EVERY PART that measured `key` (the speed table's samples: no part's
+        names or files, only its numbers), newest first, at most `limit`."""
+        res = await db.execute(select(PartBuild.facts).where(PartBuild.facts.has_key(key))
+                               .order_by(PartBuild.ended_at.desc().nulls_last()).limit(int(limit)))
+        return [dict(f) for f in res.scalars().all() if isinstance(f, dict)]
+
     async def get_number(self, db: AsyncSession, session_id: uuid.UUID, number: int) -> PartBuild | None:
         res = await db.execute(select(PartBuild).where(PartBuild.session_id == session_id,
                                                        PartBuild.number == int(number)))

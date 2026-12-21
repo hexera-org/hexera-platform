@@ -4,7 +4,7 @@
 // Owns: the lists of what was registered, and the context ("About #7") the next message carries.
 // Boundaries: it imports nothing and draws nothing of its own. The page's own modules (composer.js, stage.js,
 //             viewer.js, the workspace frame) bind the working parts with the _bind* calls at the bottom; until they
-//             do, a call waits (openWindow, chat.send) or answers plainly (turnRunning() -> false). A package's hook
+//             do, a call waits (openWindow) or answers plainly (turnRunning() -> false). A package's hook
 //             that throws is logged and skipped: one bad package never breaks the page or another package.
 //
 // The names below are a contract between packages. Change one only through the integration session.
@@ -169,18 +169,14 @@ export function onContext(fn) { _contextFns.add(fn); return () => _contextFns.de
 
 /* ------------------------------------------------------------------ the chat */
 
-let _chat = null;          // {send(text, {context}), press(context, tell), repair(choice), turnRunning(), stopTurn(), controlsHost()} from composer.js
-const _sendQueue = [];
+// {press(context, tell), repair(choice), card(), controlsHost()} from composer.js. No package sends words in the user's
+// name: a card's Proceed is a press (chat.press), never a typed "Proceed" (lead decision 1, wave 8)
+let _chat = null;
 const _turnFns = new Set();
 const _intercepts = [];
 let _turn = "idle";
 
 export const chat = {
-  /** Send `text` to Opus as the user's message, with `context` (default: the chip's). */
-  send(text, { context } = {}) {
-    if (!_chat) return new Promise((resolve) => _sendQueue.push([text, context, resolve]));
-    return _chat.send(text, { context });
-  },
   turnRunning() { return _turn === "running"; },
   /** fn("idle" | "running") on each change of the talk turn. */
   onTurnState(fn) { _turnFns.add(fn); return () => _turnFns.delete(fn); },
@@ -192,7 +188,6 @@ export const chat = {
   repair(choice) { return _chat && _chat.repair ? _chat.repair(choice) : Promise.resolve("That did not save. Pick again."); },
   /** What the slot above the chat box shows now: {card, part_reading} as the composer last had them. */
   card() { return _chat && _chat.card ? _chat.card() : { card: null, part_reading: null }; },
-  stopTurn() { return _chat ? _chat.stopTurn() : Promise.resolve(null); },
   /** fn(text) -> true when it handled a typed message (then nothing is sent). */
   interceptSend(fn) { _intercepts.push(fn); return () => { const i = _intercepts.indexOf(fn); if (i >= 0) _intercepts.splice(i, 1); }; },
   /** The element where Stop / Send now / Send sit. */
@@ -289,7 +284,6 @@ export function _bindCardButtons(fn) { _builtinButton = fn; }
 export function _bindFallbackCard(fn) { _fallbackCard = fn; }
 export function _bindChat(impl) {
   _chat = impl;
-  while (_sendQueue.length) { const [t, c, resolve] = _sendQueue.shift(); resolve(impl.send(t, { context: c })); }
 }
 
 // one object for tests and the browser console

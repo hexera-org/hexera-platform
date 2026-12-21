@@ -149,9 +149,10 @@ def test_a_count_with_an_estimate_draws_a_bar_under_the_words_and_a_count_alone_
       ev({type:'meshed', stage:'builder', cells:1900000});
       return {countOnly, both, beating, afterMesh: bar()};
     })()""", timeout=60)
-    # the step is one of the five; its caption says the count only against a total - a count alone is "Still ..."
+    # the step is one of the five; a count with no total is said as measured, "so far", over the moving bar (Areen,
+    # 20 Dec: the mesher's own count shows, so the user can tell moving from stuck)
     assert out["countOnly"]["step"] == "Filling the volume", out["countOnly"]
-    assert re.match(r"^Still filling the volume · \d", out["countOnly"]["now"]), out["countOnly"]
+    assert re.match(r"^Filling the volume · 1\.2M cells so far · \d", out["countOnly"]["now"]), out["countOnly"]
     assert out["countOnly"]["bar"]["moving"] and not out["countOnly"]["bar"]["width"]   # never 0% of nothing
     assert re.match(r"^Filling the volume · 1\.2M of about 1\.9M cells · \d", out["both"]["now"]), out["both"]
     assert out["both"]["bar"] == {"width": "64.2%", "moving": False, "hidden": "true"}
@@ -215,7 +216,9 @@ def test_passing_the_estimate_holds_the_bar_at_full_and_the_next_mesh_starts_wit
     assert re.match(r"^Filling the volume · 1\.8M of about 1\.9M cells · \d", out["nearly"]["now"]), out["nearly"]
     assert out["nearly"]["bar"] == "94.7%"
     # PAST THE ESTIMATE the count claims no total: the one bar keeps moving, never a fraction past its track
-    assert re.match(r"^Still filling the volume · \d", out["past"]["now"]) and out["past"]["bar"] == "", out["past"]
+    # (contracts/mesh_progress: "past the estimate the row says only the count it has measured - '2.9M cells so far'")
+    assert re.match(r"^Filling the volume · 2\.9M cells so far · \d", out["past"]["now"]) and out["past"]["bar"] == "", \
+        out["past"]
     # a stage that counts nothing moves the build to its next step, still one bar
     assert out["quiet"]["step"] == "Improving the cells" and out["quiet"]["bar"] == "", out["quiet"]
     assert re.match(r"^Still finishing up · \d", out["quiet"]["now"]), out["quiet"]

@@ -557,6 +557,8 @@ async def get_check(session_id: uuid.UUID, owner_id: str = Depends(owner_dep),
         # neither runs: Opus reads the words and sets the stage's flow with its own tool (engineer/ws_tools/
         # stage_flow - the stored check already carries it), and asks what is still open in its own words
         from meshpipeline.agents.intake import flow as intake_flow
+        from meshpipeline.pipeline import opus_run as _OR
+        await asyncio.to_thread(_OR.never_on_opus, "the stated flow and flow-kind question (api/v1/geometry)", session)
         said = getattr(session, "messages", None) or []
         stated = intake_flow.stated_flow_kind(facts_now, said)
         if stated is not None:
@@ -1267,6 +1269,9 @@ async def confirm_check(session_id: uuid.UUID, body: ConfirmIn, owner_id: str = 
     # THE INTAKE PICKS UP FROM HERE. The hold left the conversation waiting on this button; one
     # ordinary chat turn, in the user's name, lets the intake ask what is still missing. A turn
     # that fails leaves the confirmation in place; the user's next message runs it again.
+    from meshpipeline.pipeline import opus_run as _OR
+    await asyncio.to_thread(_OR.never_on_opus, "the intake's turn after the confirm (api/v1/geometry CONTINUE_TEXT)",
+                            session)
     nxt = None
     try:
         from meshpipeline.api.schemas.chat import ChatMessageIn

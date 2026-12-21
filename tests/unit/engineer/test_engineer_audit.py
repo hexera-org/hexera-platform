@@ -38,8 +38,8 @@ def test_a_hex_core_build_case_carries_no_reading_of_the_users_words(tmp_path):
 
 def test_the_old_flow_notes_reader_does_not_run_under_the_engineer(monkeypatch, tmp_path):
     from meshpipeline.agents.builder import invoke as INV
-    from meshpipeline.engines import cfd_engineer as CE
     from meshpipeline.engines import cfd_requirements as CR
+    from meshpipeline.pipeline import opus_run
     called = []
 
     async def read(*a, **k):
@@ -47,11 +47,17 @@ def test_the_old_flow_notes_reader_does_not_run_under_the_engineer(monkeypatch, 
     monkeypatch.setattr(CR, "read_for_attempt", read)
     monkeypatch.setattr(CR, "flow_run", lambda ws, state: True)
     attempt = SimpleNamespace(workspace=tmp_path, engine="cfmesh")
-    monkeypatch.setattr(CE, "applies", lambda state: True)
-    asyncio.run(INV._read_flow_requirements(attempt, {}, job_id="j", publish=None))
+    # real run states, owned as the run's start records them (opus_run.owner_of): a 3D external flow is Opus's, a 2D
+    # section on cfMesh the kept 2D route's
+    flow = {"job_id": "j", "engine": "cfmesh", "purpose": "external_cfd", "input_kind": "body-surface",
+            "request_txt": "External flow around a wing at 40 m/s."}
+    three_d = {**flow, "dimensionality": "3D"}
+    two_d = {**flow, "dimensionality": "2D"}
+    three_d[opus_run.RUN_OWNER], two_d[opus_run.RUN_OWNER] = opus_run.owner_of(three_d), opus_run.owner_of(two_d)
+    assert (three_d[opus_run.RUN_OWNER], two_d[opus_run.RUN_OWNER]) == (opus_run.OWNER_OPUS, opus_run.OWNER_KEPT)
+    asyncio.run(INV._read_flow_requirements(attempt, three_d, job_id="j", publish=None))
     assert called == []                                   # the engineer reads the words itself
-    monkeypatch.setattr(CE, "applies", lambda state: False)
-    asyncio.run(INV._read_flow_requirements(attempt, {}, job_id="j", publish=None))
+    asyncio.run(INV._read_flow_requirements(attempt, two_d, job_id="j", publish=None))
     assert called == ["cfmesh"]                           # the platform's own route keeps its reader
 
 

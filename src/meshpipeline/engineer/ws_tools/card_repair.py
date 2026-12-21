@@ -1,7 +1,8 @@
 # Responsibility: THE CARD'S REPAIR CHOICE FOR OPUS AND AT A RUN'S END (Areen, 18 Dec): set_repair (the user said in words
 #   to repair the CAD first, or to mesh it as it is) and the job_end hook that brings a kept route's direct run's card back
 #   with "repair" chosen when its CAD could not be meshed as it is (never on Opus's run: its card is Opus's plan).
-# Owns: the tool's spec and handler, the hook, and the prompt line on the choice.
+# Owns: the tool's spec and handler, the hook, and the prompt lines on the choice (and on the gaps fact:
+#   application/card_rule.repair_fact).
 # Boundaries: nothing here starts anything: the card's Proceed does (application/card_press). The choice is kept by
 #   application/card_rule (set_repair, repair_again); repair's own logic (pipeline/repair_goal, the repair stage) is not
 #   touched. A hook that fails is logged by the registry and skipped; a job's outcome is never touched.
@@ -21,6 +22,14 @@ logger = logging.getLogger(__name__)
 CAD_REFUSED = "input_rejected"
 #: why the card comes back with "repair" chosen
 REPAIR_WHY = "The CAD could not be meshed as it is{detail}. Repairing it first should let it mesh."
+
+
+REG.prompt(
+    "Gaps in the CAD. When the turn's facts say GAPS IN THE CAD (the part check found gaps, open edges or overlapping "
+    "bodies) and the card is on Mesh directly, say once in this chat, plainly and in one line, that the build may be "
+    "slow or fail because of them and that Repair CAD first is the safer choice. It blocks nothing: plan as asked, "
+    "and the user picks on the card (or tells you, and you set_repair).",
+    roles=("lead",))
 
 
 @REG.tool(_tool(

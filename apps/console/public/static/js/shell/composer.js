@@ -1052,8 +1052,8 @@ export function syncSend() {
 async function sendText(txt, { extra = null, drawn = null } = {}) {
   const sessionId = getState.sessionId();
   if (txt && noPart()) { holdWords(txt); return; }
-  // "About #7" goes with every message while it is set, a button's words too (data for Opus, never words); a card's
-  // own context (registry.chat.send(text, {context})) goes instead when it names one
+  // "About #7" goes with every message while it is set, a button's words too (data for Opus, never words); `extra`'s
+  // own context goes instead when it names one
   const context = extra && extra.context && Object.keys(extra.context).length ? extra.context : wsReg.getContext();
   if (Object.keys(context).length) extra = { attachments: [], faces: [], ...(extra || {}), context };
   else if (extra && extra.context) { extra = { ...extra }; delete extra.context; }
@@ -1252,11 +1252,9 @@ export function mountComposer() {
   chips.mountAbout($("input-inner"));
   // THE CHAT FOR THE WORKSPACE PACKAGES (workspace/registry.chat): their sends go the one way a typed message goes
   wsReg._bindChat({
-    send: (text, { context } = {}) => sendText(String(text || "").trim(), { extra: context ? { context } : null }),
     press: (of, tell) => pressCard(of || {}, tell || undefined),
     repair: (choice) => chooseRepair(choice),
     card: () => ({ card: _card, part_reading: _reading }),
-    stopTurn: () => stopTurn(),
     controlsHost,
   });
   // the one Send follows the words and the chips
