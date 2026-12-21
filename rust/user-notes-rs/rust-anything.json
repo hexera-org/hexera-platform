@@ -1,0 +1,743 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/contracts/user_notes.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "user-notes-rs",
+  "exports": [
+    {
+      "name": "system_written",
+      "file": "src/meshpipeline/contracts/user_notes.py",
+      "line": 149,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "without_lead",
+      "file": "src/meshpipeline/contracts/user_notes.py",
+      "line": 155,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "asked",
+      "file": "src/meshpipeline/contracts/user_notes.py",
+      "line": 179,
+      "params": [
+        {
+          "name": "messages",
+          "ts_type": "unknown[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "answer",
+      "file": "src/meshpipeline/contracts/user_notes.py",
+      "line": 185,
+      "params": [
+        {
+          "name": "messages",
+          "ts_type": "unknown[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "answers_now",
+      "file": "src/meshpipeline/contracts/user_notes.py",
+      "line": 199,
+      "params": [
+        {
+          "name": "messages",
+          "ts_type": "unknown[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "is_skip",
+      "file": "src/meshpipeline/contracts/user_notes.py",
+      "line": 216,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "carried",
+      "file": "src/meshpipeline/contracts/user_notes.py",
+      "line": 244,
+      "params": [
+        {
+          "name": "note",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "shown",
+      "file": "src/meshpipeline/contracts/user_notes.py",
+      "line": 256,
+      "params": [
+        {
+          "name": "note",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "check_mark",
+      "file": "src/meshpipeline/contracts/user_notes.py",
+      "line": 270,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "for_browser",
+      "file": "src/meshpipeline/contracts/user_notes.py",
+      "line": 276,
+      "params": [
+        {
+          "name": "message",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "mark_of",
+      "file": "src/meshpipeline/contracts/user_notes.py",
+      "line": 370,
+      "params": [
+        {
+          "name": "note",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "counts_said",
+      "file": "src/meshpipeline/contracts/user_notes.py",
+      "line": 385,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "make_at",
+      "file": "src/meshpipeline/contracts/user_notes.py",
+      "line": 414,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "source",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "turn",
+          "ts_type": "int | undefined",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "at",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "attachments",
+          "ts_type": "unknown[]",
+          "optional": true,
+          "rest": false,
+          "default": "()",
+          "keyword_only": true
+        },
+        {
+          "name": "faces",
+          "ts_type": "unknown[]",
+          "optional": true,
+          "rest": false,
+          "default": "()",
+          "keyword_only": true
+        },
+        {
+          "name": "answers",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\"",
+          "keyword_only": true
+        },
+        {
+          "name": "change_of",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\"",
+          "keyword_only": true
+        },
+        {
+          "name": "mark",
+          "ts_type": "Mapping | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "counts_before",
+          "ts_type": "number[]",
+          "optional": true,
+          "rest": false,
+          "default": "()",
+          "keyword_only": true
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "said",
+      "file": "src/meshpipeline/contracts/user_notes.py",
+      "line": 424,
+      "params": [
+        {
+          "name": "note",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "clicked_among",
+      "file": "src/meshpipeline/contracts/user_notes.py",
+      "line": 447,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "choices",
+          "ts_type": "unknown[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "user_turns",
+      "file": "src/meshpipeline/contracts/user_notes.py",
+      "line": 454,
+      "params": [
+        {
+          "name": "messages",
+          "ts_type": "unknown[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "capture_at",
+      "file": "src/meshpipeline/contracts/user_notes.py",
+      "line": 503,
+      "params": [
+        {
+          "name": "messages",
+          "ts_type": "unknown[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "quotes",
+          "ts_type": "unknown[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "turns",
+          "ts_type": "Mapping[]",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "at",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "clean",
+      "file": "src/meshpipeline/contracts/user_notes.py",
+      "line": 558,
+      "params": [
+        {
+          "name": "raw",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "merge",
+      "file": "src/meshpipeline/contracts/user_notes.py",
+      "line": 572,
+      "params": [
+        {
+          "name": "existing",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "new",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "without",
+      "file": "src/meshpipeline/contracts/user_notes.py",
+      "line": 588,
+      "params": [
+        {
+          "name": "existing",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "note_id",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "own_notes",
+      "file": "src/meshpipeline/contracts/user_notes.py",
+      "line": 615,
+      "params": [
+        {
+          "name": "notes",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "render",
+      "file": "src/meshpipeline/contracts/user_notes.py",
+      "line": 642,
+      "params": [
+        {
+          "name": "notes",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "limit",
+          "ts_type": "int | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "prompt_block",
+      "file": "src/meshpipeline/contracts/user_notes.py",
+      "line": 664,
+      "params": [
+        {
+          "name": "notes",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "consumer",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "limit",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "PROMPT_CHARS",
+          "keyword_only": true
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "context_block",
+      "file": "src/meshpipeline/contracts/user_notes.py",
+      "line": 692,
+      "params": [
+        {
+          "name": "notes",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "consumer",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "limit",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "PROMPT_CHARS",
+          "keyword_only": true
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "chat_block",
+      "file": "src/meshpipeline/contracts/user_notes.py",
+      "line": 707,
+      "params": [
+        {
+          "name": "notes",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "consumer",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"chat\"",
+          "keyword_only": true
+        },
+        {
+          "name": "limit",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "PROMPT_CHARS",
+          "keyword_only": true
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "says_internal_ids",
+      "file": "src/meshpipeline/contracts/user_notes.py",
+      "line": 776,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "given_remark",
+      "file": "src/meshpipeline/contracts/user_notes.py",
+      "line": 812,
+      "params": [
+        {
+          "name": "engines",
+          "ts_type": "string[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "result_lines",
+      "file": "src/meshpipeline/contracts/user_notes.py",
+      "line": 833,
+      "params": [
+        {
+          "name": "remarks",
+          "ts_type": "unknown[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "consumer",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"delivery\"",
+          "keyword_only": true
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "make",
+      "file": "src/meshpipeline/contracts/user_notes.py",
+      "line": 404,
+      "reason": "reads the clock; make_at is the ported part"
+    },
+    {
+      "name": "clicked",
+      "file": "src/meshpipeline/contracts/user_notes.py",
+      "line": 433,
+      "reason": "takes or returns a function"
+    },
+    {
+      "name": "capture",
+      "file": "src/meshpipeline/contracts/user_notes.py",
+      "line": 474,
+      "reason": "takes or returns a function"
+    },
+    {
+      "name": "write_file",
+      "file": "src/meshpipeline/contracts/user_notes.py",
+      "line": 674,
+      "reason": "writes the workspace's file"
+    },
+    {
+      "name": "workspace_block",
+      "file": "src/meshpipeline/contracts/user_notes.py",
+      "line": 724,
+      "reason": "reads the workspace's file"
+    },
+    {
+      "name": "record_remark",
+      "file": "src/meshpipeline/contracts/user_notes.py",
+      "line": 748,
+      "reason": "writes the workspace's file"
+    },
+    {
+      "name": "drop_remark",
+      "file": "src/meshpipeline/contracts/user_notes.py",
+      "line": 782,
+      "reason": "writes the workspace's file"
+    },
+    {
+      "name": "read_remarks",
+      "file": "src/meshpipeline/contracts/user_notes.py",
+      "line": 798,
+      "reason": "reads the workspace's file"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold"
+}

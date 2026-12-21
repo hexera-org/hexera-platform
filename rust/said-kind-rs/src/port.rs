@@ -143,7 +143,7 @@ pub fn clause_kind(clause: Value) -> Result<String, String> {
 }
 
 /// `v.get(key)` on a mapping; None when `v` is none.
-fn get<'a>(v: &'a Value, key: &str) -> Option<Option<&'a Value>> {
+pub fn get<'a>(v: &'a Value, key: &str) -> Option<Option<&'a Value>> {
     if let Some(m) = dict(v) {
         return Some(m.get(key));
     }

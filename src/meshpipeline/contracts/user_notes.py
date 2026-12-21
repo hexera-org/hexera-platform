@@ -407,8 +407,16 @@ def make(text: str, *, source: str, turn: int | None = None, at: str = "",
     """One note: the user's words exactly as typed (only cut past MAX_NOTE_CHARS), with the files they attached and
     the faces they picked when it has them (a note of a picture alone has no words). `answers` (NOTE-22): the user's
     earlier words a click sent alone answers ("make it finer in this hole"), kept beside the words, never in them."""
+    return make_at(text, source=source, turn=turn, at=at or _now(), attachments=attachments, faces=faces,
+                   answers=answers, change_of=change_of, mark=mark, counts_before=counts_before)
+
+
+def make_at(text: str, *, source: str, turn: int | None, at: str, attachments: Iterable[Any] = (),
+            faces: Iterable[Any] = (), answers: str = "", change_of: str = "", mark: Mapping | None = None,
+            counts_before: Iterable[float] = ()) -> dict:
+    """`make` with its time given."""
     return {"text": str(text or "")[:MAX_NOTE_CHARS], "source": source,
-            "turn": int(turn) if turn is not None else None, "at": at or _now(),
+            "turn": int(turn) if turn is not None else None, "at": at,
             **carried({"attachments": list(attachments or ()), "faces": list(faces or ())}), **_answers(answers),
             **_change_of(change_of), **_mark(mark), **_counts_before(counts_before)}
 
@@ -426,17 +434,32 @@ def clicked(text: Any, asked: Any, offered: Callable[[str], Iterable[Mapping]] |
     """Whether a user message is a click on a button the application offered under its message just before
     (`offered(asked)`: the buttons under that message, application/purpose_map.choices_for) - the button's own words,
     sent for the user. Such a message chooses among what WE offered; it is never the user's own note (NOTE-1)."""
-    if offered is None:
-        return False
-    said = _norm(text)
-    if not said:
+    if offered is None or not _norm(text):
         return False
     try:
         choices = list(offered(str(asked or "")) or ())
     except Exception:  # noqa: BLE001 - a question we cannot read offered no button
         logger.debug("user notes: the offered choices could not be read", exc_info=True)
         return False
-    return any(said in (_norm(c.get("send")), _norm(c.get("label"))) for c in choices if isinstance(c, Mapping))
+    return clicked_among(text, choices)
+
+
+def clicked_among(text: Any, choices: Sequence[Any]) -> bool:
+    """`clicked` with the buttons given: whether the message is one button's own words."""
+    said = _norm(text)
+    return bool(said) and any(said in (_norm(c.get("send")), _norm(c.get("label")))
+                              for c in choices if isinstance(c, Mapping))
+
+
+def user_turns(messages: Iterable[Any]) -> list[tuple[str, str]]:
+    """Each of the user's own turns, in order: (their words, what the assistant said last before them)."""
+    turns, asked_before = [], ""
+    for m in _own(messages):
+        if m.get("role") == "user":
+            turns.append((str(m.get("content") or ""), asked_before))
+        else:
+            asked_before = str(m.get("content") or "")
+    return turns
 
 
 #: NOTE-45 (11 Dec, fault 6): a first message typed before any route ("FEA, 5 mm overall", "FEA, 0.5 mm here" with a
@@ -468,31 +491,40 @@ def capture(messages: Iterable[Any], quotes: Sequence[Any] = (), *, consumer: st
     "Structural FEA mesh of this propeller for Nastran. Fine elements at the leading and trailing edges and the blade
     roots", typed as the answer to "What are you meshing this for?", was dropped and its ask never reached the plan."""
     _reader(consumer)
-    turns, turn, asked_before, clicks, with_files = [], 0, "", set(), {}
+    from meshpipeline.contracts import said_kind as SK
+    read = kind_of or SK.of
+    turns = [{"clicked": clicked(text, asked_before, offered),
+              "route": bool(route_question is not None and route_question(asked_before)),
+              "asks_more": None if asks_more is None else bool(asks_more(text)),
+              "kind": read(text)} for text, asked_before in user_turns(messages)]
+    return capture_at(messages, quotes, turns=turns, at=_now())
+
+
+def capture_at(messages: Iterable[Any], quotes: Sequence[Any], *, turns: Sequence[Mapping],
+               at: str) -> tuple[list[dict], list[str]]:
+    """`capture` as plain data: the time given, and `turns` what the readers said of each of `user_turns(messages)` -
+    `clicked` (a button we offered), `route` (it answers a route question), `asks_more` (None with no reader) and
+    `kind` (contracts/said_kind)."""
+    said_turns, clicks, with_files = [], set(), {}
     route_asks: dict[int, str] = {}
     before: dict[int, list[float]] = {}
-    for m in _own(messages):
-        if m.get("role") == "user":
-            turn += 1
-            text = str(m.get("content") or "")
-            turns.append((turn, text))
-            if asked_before:
-                before[turn] = counts_said(asked_before)          # NOTE-60
-            if carried(m):
-                with_files[turn] = m
-            route = route_question is not None and route_question(asked_before)
-            more = route and asks_more is not None and asks_more(text)
-            if turn == 1 and not route and asks_more is not None and (asks_more(text) or _ASKS_SIZE.search(text)):
-                # NOTE-45: THE FIRST MESSAGE, typed before any route is set, sets the route AND keeps what it asks of the
-                # mesh, whether or not the intake quoted it ("FEA, 5 mm overall" was used for the route only)
-                more = True
-            if more:
-                # NOTE-29: kept whether or not the intake quoted it - the ask rode in on the route's answer
-                route_asks[turn] = text
-            if clicked(text, asked_before, offered) or (route and not any(ch.isdigit() for ch in text) and not more):
-                clicks.add(turn)
-        else:
-            asked_before = str(m.get("content") or "")
+    for turn, ((text, asked_before), told) in enumerate(zip(user_turns(messages), turns, strict=True), start=1):
+        said_turns.append((turn, text))
+        if asked_before:
+            before[turn] = counts_said(asked_before)          # NOTE-60
+        route, more = told["route"], bool(told["route"] and told["asks_more"])
+        if turn == 1 and not route and told["asks_more"] is not None and (told["asks_more"] or _ASKS_SIZE.search(text)):
+            # NOTE-45: THE FIRST MESSAGE, typed before any route is set, sets the route AND keeps what it asks of the
+            # mesh, whether or not the intake quoted it ("FEA, 5 mm overall" was used for the route only)
+            more = True
+        if more:
+            # NOTE-29: kept whether or not the intake quoted it - the ask rode in on the route's answer
+            route_asks[turn] = text
+        if told["clicked"] or (route and not any(ch.isdigit() for ch in text) and not more):
+            clicks.add(turn)
+    for turn, m in enumerate((m for m in _own(messages) if m.get("role") == "user"), start=1):
+        if carried(m):
+            with_files[turn] = m
     picked: dict[int, str] = dict(route_asks)
     got = answer(messages)
     if got is not None and got[1].strip() and not is_skip(got[1]) and got[0] not in clicks:
@@ -502,7 +534,7 @@ def capture(messages: Iterable[Any], quotes: Sequence[Any] = (), *, consumer: st
         quote = _norm(q)
         if not quote:
             continue
-        hit = next(((t, text) for t, text in turns if quote in _norm(text)), None)
+        hit = next(((t, text) for t, text in said_turns if quote in _norm(text)), None)
         if hit is None:
             unmatched.append(str(q))
         elif not is_skip(hit[1]) and hit[0] not in clicks:
@@ -516,10 +548,10 @@ def capture(messages: Iterable[Any], quotes: Sequence[Any] = (), *, consumer: st
     # the intake's quotes, a pick): "how does a tet mesh differ from a hex mesh?" was kept and run as a hex solid
     # (dev, 11 Dec, fault 8). A document attached to it is still the user's information, and stays.
     from meshpipeline.contracts import said_kind as SK
-    read = kind_of or SK.of
-    asked_only = {t for t, text in picked.items()
-                  if not SK.asks(read(text)) and not (carried(with_files.get(t)).get("attachments"))}
-    return [make(text, source=SOURCE_CHAT, turn=t, counts_before=before.get(t, ()), **carried(with_files.get(t)))
+    asked_only = {t for t in picked
+                  if not SK.asks(turns[t - 1]["kind"]) and not (carried(with_files.get(t)).get("attachments"))}
+    return [make_at(text, source=SOURCE_CHAT, turn=t, at=at, counts_before=before.get(t, ()),
+                    **carried(with_files.get(t)))
             for t, text in sorted(picked.items()) if t not in asked_only], unmatched
 
 
@@ -809,11 +841,12 @@ def result_lines(remarks: Sequence[Any], *, consumer: str = "delivery") -> list[
             for r in remarks or () if str(r).strip()]
 
 
-__all__ = ["ATTACHED_TEXT_MAX", "ATTACHMENT_KEYS", "FACE_KEYS", "carried", "for_browser", "shown", "COMMON_CONSUMERS", "CONSUMERS", "ENGINE_CONSUMERS", "GUIDANCE", "NOTES_FILE",
-           "QUESTION", "REMARKS_FILE", "REMARK_DESCRIPTION", "ROUTE_CONSUMERS", "RULE_EVERY_ROUTE",
-           "RULE_NEVER_FAILS", "RULE_VERBATIM", "SOURCE_CHAT", "SOURCE_CONSOLE", "SOURCE_SETTINGS", "answer",
-           "answers_now", "asked", "capture", "chat_block", "clean", "clicked", "context_block", "drop_remark", "is_skip", "make", "says_internal_ids",
-           "merge", "own_notes", "MAX_ANSWERS_CHARS", "PLAN_LEAD", "RULE_CHANGE_OF", "RULE_CLICK_ANSWERS", "said",
-           "prompt_block", "SYSTEM_LEADS", "system_written", "without_lead",
-           "read_remarks", "record_remark", "render", "result_lines", "workspace_block",
-           "write_file"]
+__all__ = ["ATTACHED_TEXT_MAX", "ATTACHMENT_KEYS", "COMMON_CONSUMERS", "CONSUMERS", "ENGINE_CONSUMERS", "FACE_KEYS",
+           "GUIDANCE", "MAX_ANSWERS_CHARS", "NOTES_FILE", "PLAN_LEAD", "QUESTION", "REMARKS_FILE", "REMARK_DESCRIPTION",
+           "ROUTE_CONSUMERS", "RULE_CHANGE_OF", "RULE_CLICK_ANSWERS", "RULE_EVERY_ROUTE", "RULE_NEVER_FAILS",
+           "RULE_VERBATIM", "SOURCE_CHAT", "SOURCE_CONSOLE", "SOURCE_SETTINGS", "SYSTEM_LEADS", "answer", "answers_now",
+           "asked", "capture", "capture_at", "carried", "chat_block", "check_mark", "clean", "clicked", "clicked_among",
+           "context_block", "counts_said", "drop_remark", "for_browser", "given_remark", "is_skip", "make", "make_at",
+           "mark_of", "merge", "own_notes", "prompt_block", "read_remarks", "record_remark", "render", "result_lines",
+           "said", "says_internal_ids", "shown", "system_written", "user_turns", "without", "without_lead",
+           "workspace_block", "write_file"]
