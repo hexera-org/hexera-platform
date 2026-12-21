@@ -47,6 +47,11 @@ ROUTES = {
     "POST /api/v1/account/erasure": "/api/v1/account/erasure",
     "GET /api/v1/parts/{sid}/builds/{n}": "/api/v1/parts/{u}/builds/{i}",
     "GET /api/v1/parts/{sid}/builds/{n}/outputs": "/api/v1/parts/{u}/builds/{i}/outputs",
+    "GET /api/v1/parts/{sid}/builds/{n}/histogram": "/api/v1/parts/{u}/builds/{i}/histogram",
+    "GET /api/v1/parts/{sid}/builds/{n}/spreads": "/api/v1/parts/{u}/builds/{i}/spreads",
+    "GET /api/v1/parts/{sid}/builds/{n}/surface": "/api/v1/parts/{u}/builds/{i}/surface",
+    "GET /api/v1/parts/{sid}/builds/{n}/grid-surface": "/api/v1/parts/{u}/builds/{i}/grid-surface",
+    "GET /api/v1/parts/{sid}/builds/{n}/compare/{name}.png": "/api/v1/parts/{u}/builds/{i}/compare/side.png",
     "GET /api/v1/parts/{sid}/studies/{study_id}/builds/{build}/pictures/{name}":
         "/api/v1/parts/{u}/studies/st-1/builds/{i}/pictures/p.png",
     "GET /api/v1/admin/repair/queue": "/api/v1/admin/repair/queue",

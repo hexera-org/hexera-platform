@@ -45,6 +45,8 @@ delivery-manifest-rs = { path = "../delivery-manifest-rs", default-features = fa
 repair-goal-rs = { path = "../repair-goal-rs", default-features = false }
 mesh-report-rs = { path = "../mesh-report-rs", default-features = false }
 vtk-export-rs = { path = "../vtk-export-rs", default-features = false }
+view-shape-rs = { path = "../view-shape-rs", default-features = false }
+spread-records-rs = { path = "../spread-records-rs", default-features = false }
 signoff-report-rs = { path = "../signoff-report-rs", default-features = false }
 build-ledger-record-rs = { path = "../build-ledger-record-rs", default-features = false }
 repair-report-rs = { path = "../repair-report-rs", default-features = false }

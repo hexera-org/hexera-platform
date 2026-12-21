@@ -1,0 +1,66 @@
+{
+  "unit": "src/meshpipeline/render/spread_records.py",
+  "files": 4,
+  "fingerprint": "ffd145f5e1303933",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/render/__init__.py": "00bb0915aeddee5fd4e9a706c4356d47b77eb938ba41377950c08eff675a6b20",
+    "src/meshpipeline/render/spread_records.py": "604157ac6f0165af6e915bb955548bd98454c4ef8aa9df14a8e95ab4aff91468",
+    "src/meshpipeline/render/view_shape.py": "9d9470c18c803be0e05a1f7ea7bcc521830470313bbe5954e7dbecc38fe311b9"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 1179,
+  "cases_hash": "027ee7ed8bc83a6f",
+  "coverage": {
+    "lines": 187,
+    "reached": 177,
+    "files": [
+      {
+        "file": "src/meshpipeline/render/spread_records.py",
+        "lines": 187,
+        "reached": 177,
+        "missed": "83, 86, 96-100, 156-158"
+      }
+    ]
+  },
+  "generated": 1179,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/render/__init__.py",
+    "src/meshpipeline/render/view_shape.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "spread-records-rs",
+      "--messages",
+      "--inputs",
+      "spread-records-rs/inputs.jsonl"
+    ],
+    "cwd": ".."
+  }
+}

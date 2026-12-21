@@ -1,0 +1,1 @@
+{"detail":[{"type":"string_too_long","loc":["query","measure"],"msg":"String should have at most 64 characters","input":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","ctx":{"max_length":64}}]}

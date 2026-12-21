@@ -2016,6 +2016,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "signoff-report-rs",
+ "spread-records-rs",
  "sqlx",
  "subtle",
  "tenant-scope-rs",
@@ -2024,6 +2025,7 @@ dependencies = [
  "upload-rs",
  "uuid",
  "version-service-rs",
+ "view-shape-rs",
  "vtk-export-rs",
 ]
 
@@ -2281,6 +2283,24 @@ checksum = "d91ed6c858b01f942cd56b37a94b3e0a1798290327d1236e4d9cf4eaca44d29d"
 dependencies = [
  "base64ct",
  "der",
+]
+
+[[package]]
+name = "spread-records-rs"
+version = "0.1.0"
+dependencies = [
+ "ground-plane-rs",
+ "measured-setup-rs",
+ "mimalloc",
+ "num-bigint",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "unit-clarification-rs",
+ "view-shape-rs",
+ "vocabulary-rs",
+ "vtk-export-rs",
 ]
 
 [[package]]
@@ -2917,6 +2937,20 @@ name = "version_check"
 version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
+
+[[package]]
+name = "view-shape-rs"
+version = "0.1.0"
+dependencies = [
+ "ground-plane-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "unit-clarification-rs",
+ "vocabulary-rs",
+]
 
 [[package]]
 name = "vocabulary-rs"

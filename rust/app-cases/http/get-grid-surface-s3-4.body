@@ -1,0 +1,1 @@
+{"job_id":"","build":4,"patches":[{"name":"inlet_1","type":"inlet"}],"grid":{"thinned":true,"faces":1,"spacing":1e-05},"regions":[{"name":"inlet_1","kind":"opening","patches":["inlet_1"]}]}

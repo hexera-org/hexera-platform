@@ -1,0 +1,96 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/render/view_shape.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "view-shape-rs",
+  "exports": [
+    {
+      "name": "mm_per",
+      "file": "src/meshpipeline/render/view_shape.py",
+      "line": 17,
+      "params": [
+        {
+          "name": "unit",
+          "ts_type": "string | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "for_workspace",
+      "file": "src/meshpipeline/render/view_shape.py",
+      "line": 34,
+      "params": [
+        {
+          "name": "surface",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "regions_of",
+      "file": "src/meshpipeline/render/view_shape.py",
+      "line": 65,
+      "params": [
+        {
+          "name": "surface",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "with_regions",
+      "file": "src/meshpipeline/render/view_shape.py",
+      "line": 109,
+      "params": [
+        {
+          "name": "surface",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "mutates": [
+        "surface"
+      ]
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "tag_families",
+      "file": "src/meshpipeline/render/view_shape.py",
+      "line": 26,
+      "reason": "changes the caller's dict in place; for_workspace carries it"
+    }
+  ],
+  "messages": true,
+  "end_state": "replace"
+}

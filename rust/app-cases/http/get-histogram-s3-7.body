@@ -1,0 +1,1 @@
+{"measure":"scaled_jacobian","limit":0.1,"n":8,"bins":[{"from":0.0,"to":0.1,"count":1,"band":"past"},{"from":0.1,"to":0.5,"count":5,"band":"ok"},{"from":0.5,"to":1.0,"count":2,"band":"ok"}]}

@@ -1190,6 +1190,69 @@ const SPECS: &[(&str, Spec)] = &[
         },
     ),
     (
+        "GET /api/v1/parts/{sid}/builds/{n}/histogram",
+        Spec {
+            path: &[
+                field("sid", Kind::Uuid, Default::Required),
+                field("n", INT, Default::Required),
+            ],
+            query: &[field(
+                "measure",
+                Kind::Str {
+                    min: 0,
+                    max: Some(64),
+                },
+                Default::Str("scaled_jacobian"),
+            )],
+            body: BodySpec::Absent,
+        },
+    ),
+    (
+        "GET /api/v1/parts/{sid}/builds/{n}/spreads",
+        Spec {
+            path: &[
+                field("sid", Kind::Uuid, Default::Required),
+                field("n", INT, Default::Required),
+            ],
+            query: NO_QUERY,
+            body: BodySpec::Absent,
+        },
+    ),
+    (
+        "GET /api/v1/parts/{sid}/builds/{n}/surface",
+        Spec {
+            path: &[
+                field("sid", Kind::Uuid, Default::Required),
+                field("n", INT, Default::Required),
+            ],
+            query: NO_QUERY,
+            body: BodySpec::Absent,
+        },
+    ),
+    (
+        "GET /api/v1/parts/{sid}/builds/{n}/grid-surface",
+        Spec {
+            path: &[
+                field("sid", Kind::Uuid, Default::Required),
+                field("n", INT, Default::Required),
+            ],
+            query: NO_QUERY,
+            body: BodySpec::Absent,
+        },
+    ),
+    (
+        "GET /api/v1/parts/{sid}/builds/{n}/compare/{name}.png",
+        Spec {
+            path: &[
+                field("sid", Kind::Uuid, Default::Required),
+                field("n", INT, Default::Required),
+                field("name", TEXT, Default::Required),
+            ],
+            query: NO_QUERY,
+            body: BodySpec::Absent,
+        },
+    ),
+    (
         "GET /api/v1/parts/{sid}/builds/{n}",
         Spec {
             path: &[

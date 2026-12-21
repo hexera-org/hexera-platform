@@ -99,6 +99,15 @@ pub fn unsendable(v: &Value, nan_is_null: bool) -> bool {
 
 /// `json.dumps(v)` with its defaults: `", "` and `": "` between, every character outside ASCII escaped.
 pub fn dumps(v: &Value) -> String {
+    written(v, ", ", ": ")
+}
+
+/// `json.dumps(v, separators=(",", ":"))`.
+pub fn compact(v: &Value) -> String {
+    written(v, ",", ":")
+}
+
+fn written(v: &Value, comma: &str, colon: &str) -> String {
     fn text(units: impl Iterator<Item = u16>, out: &mut String) {
         out.push('"');
         for u in units {
@@ -116,7 +125,7 @@ pub fn dumps(v: &Value) -> String {
         }
         out.push('"');
     }
-    fn write(v: &Value, out: &mut String) {
+    fn write(v: &Value, out: &mut String, comma: &str, colon: &str) {
         match (marked(v), v) {
             (Some(Marked::NonFinite(s) | Marked::Int(s)), _) => out.push_str(s),
             (Some(Marked::HalfPair), _) => {
@@ -126,18 +135,18 @@ pub fn dumps(v: &Value) -> String {
             (None, Value::Array(items)) => {
                 out.push('[');
                 for (i, item) in items.iter().enumerate() {
-                    out.push_str(if i > 0 { ", " } else { "" });
-                    write(item, out);
+                    out.push_str(if i > 0 { comma } else { "" });
+                    write(item, out, comma, colon);
                 }
                 out.push(']');
             }
             (None, Value::Object(map)) => {
                 out.push('{');
                 for (i, (k, item)) in map.iter().enumerate() {
-                    out.push_str(if i > 0 { ", " } else { "" });
+                    out.push_str(if i > 0 { comma } else { "" });
                     text(k.encode_utf16(), out);
-                    out.push_str(": ");
-                    write(item, out);
+                    out.push_str(colon);
+                    write(item, out, comma, colon);
                 }
                 out.push('}');
             }
@@ -149,7 +158,7 @@ pub fn dumps(v: &Value) -> String {
         }
     }
     let mut out = String::new();
-    write(v, &mut out);
+    write(v, &mut out, comma, colon);
     out
 }
 

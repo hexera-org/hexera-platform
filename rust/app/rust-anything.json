@@ -181,7 +181,12 @@
         "GET /api/v1/parts/{sid}/studies/{study_id}/builds/{build}/pictures/{name}",
         "GET /api/v1/parts/{sid}/fields",
         "POST /api/v1/parts/{sid}/series",
-        "GET /api/v1/parts/{sid}/builds/{n}/outputs"
+        "GET /api/v1/parts/{sid}/builds/{n}/outputs",
+        "GET /api/v1/parts/{sid}/builds/{n}/histogram",
+        "GET /api/v1/parts/{sid}/builds/{n}/spreads",
+        "GET /api/v1/parts/{sid}/builds/{n}/surface",
+        "GET /api/v1/parts/{sid}/builds/{n}/grid-surface",
+        "GET /api/v1/parts/{sid}/builds/{n}/compare/{name}.png"
       ],
       "switch": "RUST_ANYTHING_UNIT_BUILD_LEDGER_RECORD"
     }

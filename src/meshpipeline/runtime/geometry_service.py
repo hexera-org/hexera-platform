@@ -103,6 +103,16 @@ async def _finished_face(args: dict):
     return got
 
 
+async def _view_grid(args: dict) -> str | None:
+    """A build's light grid (`application/build_mesh.astored_grid`), made from its stored view and kept beside it, as
+    JSON text (a stored view may hold what strict JSON cannot). Asked only for a view past the grid's size."""
+    from meshpipeline.application import build_mesh as BM
+    m = BM.BuildMesh(number=int(args["number"]), job_id=str(args.get("job_id") or ""),
+                     study_id=str(args.get("study_id") or ""), status=BM.WITH_MESH[0])
+    grid = await BM.astored_grid(m)
+    return None if grid is None else json.dumps(grid)
+
+
 async def _stage_check(args: dict):
     """`api/v1/geometry.get_check`, the stage's main read, for the caller the backend resolved and found owns the
     session: the route's own body, called with its arguments (one definition of the check as served)."""
@@ -248,7 +258,7 @@ RAW_FUNCTIONS = {"upload_check": _upload_check}
 #: The functions served, by name: each takes the decoded arguments and returns a JSON-able value (None included).
 #: An async one is awaited; a plain one runs in a thread, as the API route runs it.
 FUNCTIONS = {"face_at": _face_at, "face_among": _face_among, "wall_map": _wall_map, "plan_sizes": _plan_sizes,
-             "finished_face": _finished_face,
+             "finished_face": _finished_face, "view_grid": _view_grid,
              "stage_check": _stage_check, "standard_reading": _standard_reading, "standard_lines": _standard_lines,
              "upload_evidence": _upload_evidence, "start_scout": _start_scout}
 

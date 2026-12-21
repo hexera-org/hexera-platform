@@ -584,7 +584,7 @@ pub const SECTION: Refusals = Refusals {
 };
 
 /// `stored_up_axis`: what the user confirmed on the geometry check, else what it proposed.
-async fn stored_up_axis(session_id: &str) -> Option<String> {
+pub async fn stored_up_axis(session_id: &str) -> Option<String> {
     const UP_AXES: [&str; 6] = ["+z", "-z", "+y", "-y", "+x", "-x"];
     for name in ["confirmed.json", "scout.json"] {
         let raw = match crate::storage::read_object(&format!(

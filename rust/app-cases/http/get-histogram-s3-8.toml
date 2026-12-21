@@ -1,0 +1,16 @@
+[request]
+method = "GET"
+path = "/api/v1/parts/0a5e0000-0000-4000-8000-000000000003/builds/8/histogram"
+
+[request.headers]
+X-User-Id = "recorder-user"
+
+[response]
+status = 404
+optional_headers = []
+
+[response.headers]
+content-type = "application/json"
+referrer-policy = "strict-origin-when-cross-origin"
+x-content-type-options = "nosniff"
+x-frame-options = "DENY"

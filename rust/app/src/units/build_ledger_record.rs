@@ -20,6 +20,9 @@ use sqlx::postgres::PgRow;
 
 use super::projects::{canonical_param, scope, to_python, unreachable_proxy};
 
+/// A build's stored view and what is served from it.
+#[path = "build_views.rs"]
+mod build_views;
 /// The workspace contract's shapes, shared with the other workspace glue.
 #[path = "contract.rs"]
 pub(super) mod contract;
@@ -38,8 +41,7 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
         Ok(read) => read,
         Err(answer) => return answer,
     };
-    let numbered =
-        route.ends_with("/{n}") || route.ends_with("/outputs") || route.ends_with("/{name}");
+    let numbered = route.contains("/builds/{n}") || route.ends_with("/{name}");
     let (params, req, number) = if numbered {
         match int_path(route, params, req).await {
             Ok(checked) => checked,
@@ -58,7 +60,9 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
     let Some(sid) = canonical_param(&params, "sid") else {
         return to_python(req).await;
     };
-    if auth::needs_python(req.headers()) {
+    // a view past the light grid's size is thinned by the geometry service
+    let thins = route.ends_with("/grid-surface") && !crate::geometry::configured();
+    if thins || auth::needs_python(req.headers()) {
         return to_python(req).await;
     }
     let counted = crate::rate_limit::plan(&req);
@@ -72,6 +76,27 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
         Credential::Refused(res) => return res,
         Credential::Proxy => unreachable_proxy(),
     };
+    if let (Some(n), Some(last)) = (number, route.split("/builds/{n}/").nth(1))
+        && last != "outputs"
+    {
+        match studies::owns_part(&principal, sid).await {
+            Ok(true) => {}
+            Ok(false) => return respond(StatusCode::NOT_FOUND, &json!({ "detail": NO_PART })),
+            Err(e) => return python_api::server_error("build_views", e),
+        }
+        let said = |k: &str| params.get(k).map_or("", String::as_str);
+        return build_views::answer(match last {
+            "surface" => build_views::surface(sid, n).await,
+            "grid-surface" => build_views::grid(sid, n).await,
+            "spreads" => build_views::spreads(sid, n).await,
+            "histogram" => build_views::histogram(&principal, sid, n, said("measure")).await,
+            _ => {
+                return build_views::picture(sid, n, said("name"))
+                    .await
+                    .unwrap_or_else(build_views::refused);
+            }
+        });
+    }
     let answer = match (route, number) {
         ("GET /api/v1/parts/{sid}/fields" | "POST /api/v1/parts/{sid}/series", _) => {
             plotted(&principal, sid, spec).await
@@ -223,6 +248,9 @@ async fn int_path(
             let sid = v.uuid("sid").map(|u| u.hyphenated().to_string());
             params.insert("sid".into(), sid.unwrap_or_default());
             let number = v.int("n");
+            if let Some(measure) = v.str("measure") {
+                params.insert("measure".into(), measure.to_owned());
+            }
             if let Some(build) = v.int("build") {
                 params.insert("build".into(), build.to_string());
             }
@@ -1067,23 +1095,58 @@ async fn view_or_remake(study: &str, n: i64) -> Result<(), String> {
         }
         return Ok(());
     }
-    let mark_key = format!("{prefix}/viewer_data.asked.json");
-    let mark: Value = if crate::storage::exists(&mark_key).await.unwrap_or(false) {
-        crate::storage::get_bytes(&mark_key)
-            .await
-            .ok()
-            .and_then(|b| crate::stored_json::loads(&b))
-            .unwrap_or_default()
-    } else {
-        Value::Null
-    };
-    let at = mark.get("at").and_then(Value::as_f64).unwrap_or(0.0);
-    #[expect(clippy::cast_precision_loss, reason = "time.time() is a float")]
-    let now = Utc::now().timestamp_micros() as f64 / 1e6;
-    if now - at < REMAKE_AGAIN_S {
+    ask_remake(study, n).await
+}
+
+/// `build_mesh._mark`: a remake asked for, or why the last one failed. One that cannot be read is no mark.
+struct Remake(Value);
+
+impl Remake {
+    fn key(study: &str, n: i64) -> String {
+        format!("studies/{study}/b{n}/viewer_data.asked.json")
+    }
+
+    async fn of(study: &str, n: i64) -> Self {
+        let key = Self::key(study, n);
+        let raw = match crate::storage::exists(&key).await {
+            Ok(true) => crate::storage::get_bytes(&key).await.ok(),
+            _ => None,
+        };
+        Self(
+            raw.and_then(|b| crate::stored_json::loads(&b))
+                .unwrap_or_default(),
+        )
+    }
+
+    /// Asked for (or failed) within `REMAKE_AGAIN_S`.
+    fn recent(&self) -> bool {
+        now() - self.0.get("at").and_then(Value::as_f64).unwrap_or(0.0) < REMAKE_AGAIN_S
+    }
+
+    /// `_failed`: the reason a recent remake failed.
+    fn failed(&self) -> Option<String> {
+        let why = self.0.get("failed").filter(|_| self.recent())?;
+        Some(if truthy(why) {
+            to_str(why)
+        } else {
+            "it could not be drawn".into()
+        })
+    }
+}
+
+/// `time.time()`.
+#[expect(clippy::cast_precision_loss, reason = "time.time() is a float")]
+fn now() -> f64 {
+    Utc::now().timestamp_micros() as f64 / 1e6
+}
+
+/// `ask_remake`: once per `REMAKE_AGAIN_S`, marked beside the build.
+async fn ask_remake(study: &str, n: i64) -> Result<(), String> {
+    if Remake::of(study, n).await.recent() {
         return Ok(());
     }
-    let body = python_api::dumps(&json!({ "at": now }));
+    let mark_key = Remake::key(study, n);
+    let body = python_api::dumps(&json!({ "at": now() }));
     crate::storage::put_bytes(&mark_key, body.into_bytes(), "application/json").await?;
     let mut kwargs = Map::new();
     kwargs.insert("study_id".into(), json!(study));

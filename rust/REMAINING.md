@@ -1,7 +1,7 @@
 # What is left before the lift
 
 The Python app serves 118 operations (its OpenAPI paths) plus `/health`, `/readyz`, the WebSockets and the
-settings-dependent docs/metrics/static paths. On 2026-12-20, 77 of the 118 are answered in Rust (MAP.md lists
+settings-dependent docs/metrics/static paths. On 2026-12-21, 96 of the 118 are answered in Rust (MAP.md lists
 them by unit). This file lists the rest by what blocks each, so the next unit can be picked by its blocker.
 Update it when a route moves.
 
@@ -88,11 +88,6 @@ What the remaining routes reach, in Python lines (2026-12-20): agents 32.7k, eng
 54.8k (much of it already reached by ported routes), contracts 16.9k, adapters 9.5k. The service layer that
 ADR-001 assigns to Rust is still mostly in Python behind these routes; the geometry core (engines 215k,
 cad 143k) stays Python by ADR-001.
-
-## The builds' own numbers and pictures (their unit, build-ledger-data-rs, passes)
-
-- `GET /api/v1/parts/{sid}/builds/{n}/histogram`, `/spreads`, `/surface`, `/grid-surface`, `/compare/{name}.png`:
-  each reads the build's stored files; next to wire. (`outputs`, `fields`, `series` and the repair report page are in Rust.)
 
 ## Multi-unit chains (no single blocker, long)
 

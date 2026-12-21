@@ -31,7 +31,7 @@ docker exec "$REDIS" redis-cli SET "job:$J1:run_log:seq" 7 >/dev/null
 # Seed the object store: repair reports for the admin repair trace (made-up), each run's report under its job, and the
 # investigation transcript one of them points at. Written with minio-py, as the API writes objects.
 "$(dirname "$0")/../../.venv/bin/python" -I - <<'PY'
-import io, json, os
+import base64, io, json, os, struct
 from minio import Minio
 c = Minio(os.environ.get("MINIO_ENDPOINT", "localhost:9000"), access_key=os.environ.get("MINIO_ACCESS_KEY", "minioadmin"),
           secret_key=os.environ.get("MINIO_SECRET_KEY", "minioadmin"), secure=False, region=os.environ.get("MINIO_REGION", "us-east-1"))
@@ -42,6 +42,11 @@ for prefix in ("traces/", "jobs/0a10b000-0000-4000-8000-000000000002/", "jobs/0a
                "jobs/0a10b000-0000-4000-8000-000000000007/"):
     for o in c.list_objects(bucket, prefix=prefix, recursive=True):
         c.remove_object(bucket, o.object_name)
+# the grids and counts a read makes and keeps, and the marks of the views asked for
+for prefix in ("jobs/", "studies/"):
+    for o in list(c.list_objects(bucket, prefix=prefix, recursive=True)):
+        if o.object_name.endswith(("/viewer_grid.json", "/viewer_spreads.json", "/viewer_data.asked.json")):
+            c.remove_object(bucket, o.object_name)
 def put(key, data):
     c.put_object(bucket, key, io.BytesIO(data), len(data), content_type="application/json")
 trace = {"outcomes": [{"region": "fillet-3", "ended": "concluded", "package": None}, {"region": "hole-1", "ended": "budget"}],
@@ -77,6 +82,24 @@ put("studies/st-5/b7/outputs.json", json.dumps({"engine": "gmsh", "outputs": [
     {"artifact_type": "viewer_data", "logical_key": "viewer_data", "storage_key": "studies/st-5/b7/v.json", "size_bytes": 5},
     {"artifact_type": "signoff_report", "storage_key": "studies/st-5/b7/signoff.html", "size_bytes": 10}, {"artifact_type": "mesh"}, "x"]}).encode())
 put("studies/st-5/b8/outputs.json", b"[1, 2]")
+# the views of study builds: one measured before its spreads were counted, one with its counts and grid kept, one whose
+# remake failed and one still being made (marks dated ahead, so they stay recent); and a comparison's pictures
+B64 = lambda *v: base64.b64encode(struct.pack(f"<{len(v)}f", *v)).decode()
+put("studies/st-5/b7/viewer_data.json", json.dumps({"engine": "gmsh", "surface": {"kind": "polymesh", "mesh_units": "mm", "job_id": "x",
+    "patches": [{"name": "body", "face_count": 3}, {"name": "tip \u00e9", "tri_count": 2}], "place_index": {"a": 1},
+    "parts": [{"kind": "named_faces", "name": "Fix", "metadata": {"patches": ["tip \u00e9", "gone"]}}],
+    "quality_fields": {"patches": {"body": {"count": 3, "size_b64": B64(0.5, 1.25, 4.0), "scaled_jacobian_b64": B64(0.9, 0.4, 0.05)}},
+        "metrics": {"scaled_jacobian": {"limit": 0.1, "low": True, "spread": {"edges": [1.0, 0.5, 0.1, 0.0], "counts": [2, 5, 1], "past_counts": [0, 0, 1], "n": 8, "past": 1, "noun": "tetrahedron"}}},
+        "workspace_metrics": {"size": {"max": 4.0}}}}}).encode())
+put("studies/st-4/b4/viewer_spreads.json", json.dumps({"v": 1, "default": "size", "measures": [{"measure": "size", "bins": []}, {"measure": "warp", "bins": [1]}], "note": ""}).encode())
+put("studies/st-4/b4/viewer_data.json", b'{"surface": null}')
+put("studies/st-4/b4/viewer_grid.json", b'{"patches": [{"name": "inlet_1", "type": "inlet"}], "place_index": 5, "grid": {"thinned": true, "faces": 1, "spacing": 1e-05}}')
+put("studies/st-4/b5/viewer_data.asked.json", b'{"at": 4102444800, "failed": "the kept mesh has no surface"}')
+put("studies/st-4/b6/viewer_data.asked.json", b'{"at": 4102444800.5}')
+PNG = b"\x89PNG\r\n\x1a\n"
+put("jobs/0a10b000-0000-4000-8000-000000000001/compare/side-1.png", PNG + bytes(range(9)))
+put("studies/st-5/b7/compare/b7_iso.png", PNG + b"study")
+put("studies/st-5/b7/compare/empty.png", b"")
 # an assembly whose stored Health payload still lists its own joins as places (s6), a single part with the same (s7),
 # and one whose payload holds what strict JSON cannot (s8)
 SPOTS = {"spots": [{"code": "bodies_overlap", "words": "parts pass into each other", "at_mm": [1.0, 2.5, -0.0]},

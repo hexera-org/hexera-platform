@@ -223,7 +223,7 @@ fn b64decode(v: &Value) -> R<Vec<u8>> {
 }
 
 /// `np.frombuffer(base64.b64decode(v), <4-byte dtype>)`, as its little-endian words.
-fn words(v: &Value) -> R<Words> {
+pub fn words(v: &Value) -> R<Words> {
     let b = b64decode(v)?;
     match b.as_chunks::<4>() {
         (w, []) => Ok(w.to_vec()),
