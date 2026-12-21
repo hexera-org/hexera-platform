@@ -468,3 +468,159 @@ def write_mock_views() -> None:
 
 if __name__ == "__main__":
     write_mock_views()
+
+
+# ------------------------------------------------------------------------------------------ the light stage views
+# engineer/stage_views' payloads, made by the real writer from real volumes: the cases' tetrahedra or hexahedra, and a
+# flow case's fluid - the cells of five wall layers grown off the part's skin and a background grid filling its
+# far-field box round them (snappyHexMesh's shape: layers on the wall, hexahedra beyond), written as an OpenFOAM
+# polyMesh so the layers are counted by the product's own census.
+def _oriented(pts, tets):
+    """Tetrahedra turned to a positive volume (a mesher writes them so; the Kuhn split leaves half inverted)."""
+    p = pts[tets]
+    det = np.einsum("ij,ij->i", np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]), p[:, 3] - p[:, 0])
+    t = tets.copy()
+    t[det < 0] = t[det < 0][:, [0, 2, 1, 3]]
+    return t
+
+
+def solid_volume(bodies: list[Body], *, quads=False):
+    """A solid build's volume (engineer/stage_views.Volume): the bodies' tetrahedra, or hexahedra for a hex-core build."""
+    from meshpipeline.engineer import stage_views as SV
+    pts, cells, off = [], [], 0
+    for b in bodies:
+        pts.append(b.pts)
+        cells.append((b.hexes if quads else _oriented(b.pts, b.tets)) + off)
+        off += len(b.pts)
+    return SV.from_cells(np.concatenate(pts), [np.concatenate(cells)])
+
+
+def _vertex_normals(pts, quads):
+    p = pts[quads]
+    n = np.cross(p[:, 2] - p[:, 0], p[:, 3] - p[:, 1])
+    out = np.zeros_like(pts)
+    for k in range(4):
+        np.add.at(out, quads[:, k], n)
+    return out / np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-30)
+
+
+def _inside(points, pts, tris):
+    """Which points are inside a closed surface: rays along +x, crossings counted (odd: inside)."""
+    a, b, c = pts[tris[:, 0]], pts[tris[:, 1]], pts[tris[:, 2]]
+    out = np.zeros(len(points), bool)
+    for s in range(0, len(points), 2000):
+        q = points[s:s + 2000, None, :]
+        # barycentric test in the y-z plane, then the crossing must lie ahead in x
+        v0, v1, v2 = (c - a)[None, :, 1:], (b - a)[None, :, 1:], q[..., 1:] - a[None, :, 1:]
+        d00 = (v0 * v0).sum(-1); d01 = (v0 * v1).sum(-1); d11 = (v1 * v1).sum(-1)
+        d20 = (v2 * v0).sum(-1); d21 = (v2 * v1).sum(-1)
+        den = d00 * d11 - d01 * d01
+        with np.errstate(divide="ignore", invalid="ignore"):
+            u = (d11 * d20 - d01 * d21) / den
+            v = (d00 * d21 - d01 * d20) / den
+            hit = (u >= 0) & (v >= 0) & (u + v <= 1) & (np.abs(den) > 1e-18)
+            x = a[None, :, 0] + u * (c - a)[None, :, 0] + v * (b - a)[None, :, 0]
+        out[s:s + 2000] = ((hit & (x > q[..., 0])).sum(1) % 2) == 1
+    return out
+
+
+def flow_volume(bodies: list[Body], domain, *, layers=5, first=0.6, growth=1.25, cells=26):
+    """A flow build's fluid round one body, in mm: `layers` wall layers off its skin (first height `first`, growing by
+    `growth`) and a background grid of the box `domain` [x0, x1, y0, y1, z0, z1], graded towards the part, its cells in
+    and next to the layered part taken out. Returns (Volume, {patch: type})."""
+    from meshpipeline.engineer import stage_views as SV
+    b = bodies[0]
+    quads = boundary(b.pts, b.hexes, _HEX_FACES)
+    P, Q = _compact(b.pts, quads)
+    nrm = _vertex_normals(P, Q)
+    hs = np.cumsum([first * growth ** k for k in range(layers)])
+    levels = [P] + [P + nrm * h for h in hs]
+    LP = np.concatenate(levels)
+    n = len(P)
+    lay = np.concatenate([np.concatenate([Q + k * n, Q + (k + 1) * n], 1) for k in range(layers)])
+    # the background grid: fine round the part, growing outward to the box
+    lo, hi = P.min(0), P.max(0)
+    size = float(np.linalg.norm(hi - lo)) / cells
+
+    def axis(a0, a1, p0, p1):
+        inner = np.linspace(p0 - 2 * size, p1 + 2 * size, max(2, int((p1 - p0 + 4 * size) / size)) + 1)
+        left, right = [inner[0]], [inner[-1]]
+        st = size
+        while left[-1] - st * 1.3 > a0:
+            st *= 1.3
+            left.append(left[-1] - st)
+        st = size
+        while right[-1] + st * 1.3 < a1:
+            st *= 1.3
+            right.append(right[-1] + st)
+        return np.concatenate([[a0], left[::-1][:-1], inner, right[1:], [a1]])
+    gx, gy, gz = (axis(domain[2 * k], domain[2 * k + 1], lo[k], hi[k]) for k in range(3))
+    X, Y, Z = np.meshgrid(gx, gy, gz, indexing="ij")
+    GP = np.stack([X.ravel(), Y.ravel(), Z.ravel()], 1)
+    nid = np.arange(len(GP)).reshape(len(gx), len(gy), len(gz))
+    nx, ny, nz = len(gx) - 1, len(gy) - 1, len(gz) - 1
+    gh = np.stack([nid[di:nx + di, dj:ny + dj, dk:nz + dk].ravel() for di, dj, dk in _HEX], 1)
+    cen = GP[gh].mean(1)
+    # out: the cells whose centre is inside the layered part, or near its top
+    top = levels[-1]
+    tri = np.concatenate([Q[:, [0, 1, 2]], Q[:, [0, 2, 3]]])
+    near = np.all((cen > top.min(0) - size) & (cen < top.max(0) + size), axis=1)
+    out = np.zeros(len(gh), bool)
+    idx = np.flatnonzero(near)
+    if len(idx):
+        from scipy.spatial import cKDTree
+        d, _i = cKDTree(top).query(cen[idx])
+        out[idx] = _inside(cen[idx], top, tri) | (d < 0.9 * size)
+    gh = gh[~out]
+    pts = np.concatenate([LP, GP])
+    cells_all = np.concatenate([lay, gh + len(LP)])
+    # the patches: the part's skin, the box's sides, and the faces between the layers and the grid (left open here)
+    skin = Q
+    def box_faces(k, at):
+        fs = boundary(GP, gh, _HEX_FACES)
+        c = GP[fs].mean(1)
+        return fs[np.abs(c[:, k] - at) < 1e-6] + len(LP)
+    fs = boundary(GP, gh, _HEX_FACES)
+    c = GP[fs].mean(1)
+    on = [np.abs(c[:, k] - domain[2 * k + s]) < 1e-6 for k in range(3) for s in (0, 1)]
+    inlet, outlet = fs[on[0]], fs[on[1]]
+    far = fs[on[2] | on[3] | on[4] | on[5]]
+    gap_bg = fs[~np.any(on, axis=0)]
+    gap_top = Q[:, ::-1] + layers * n
+    groups = [("mirror", skin.tolist()), ("inlet", (inlet + len(LP)).tolist()), ("outlet", (outlet + len(LP)).tolist()),
+              ("farfield", (far + len(LP)).tolist()), ("gap", np.concatenate([gap_top, gap_bg + len(LP)]).tolist())]
+    v = SV.from_cells(pts, [cells_all], groups)
+    gi = v.patch_names.index("gap")
+    v.wall[v.patch_of == gi] = False
+    return v, {"mirror": "wall", "inlet": "patch", "outlet": "patch", "farfield": "patch", "gap": "patch"}
+
+
+def write_polymesh(d: Path, v, types: dict) -> Path:
+    """The volume as an ascii OpenFOAM polyMesh in metres (boundary faces grouped by patch), its folder."""
+    d = Path(d)
+    d.mkdir(parents=True, exist_ok=True)
+    ni, nb = v.n_internal, v.n_faces - v.n_internal
+    order = np.argsort(v.patch_of, kind="stable")
+    faces = list(range(ni)) + [ni + int(i) for i in order]
+    names = v.patch_names
+
+    def foam(name, cls, n, rows):
+        (d / name).write_text("FoamFile\n{\n    version     2.0;\n    format      ascii;\n"
+                              f"    class       {cls};\n    object      {name};\n}}\n\n{n}\n(\n" + rows + "\n)\n")
+    foam("points", "vectorField", len(v.points),
+         "\n".join(f"({x:.9g} {y:.9g} {z:.9g})" for x, y, z in v.points / 1000.0))
+    rows = []
+    for f in faces:
+        ids = v.face_flat[v.face_off[f]:v.face_off[f + 1]]
+        rows.append(f"{len(ids)}(" + " ".join(map(str, ids)) + ")")
+    foam("faces", "faceList", len(faces), "\n".join(rows))
+    foam("owner", "labelList", len(faces), "\n".join(str(int(v.owner[f])) for f in faces))
+    foam("neighbour", "labelList", ni, "\n".join(map(str, v.neighbour.tolist())))
+    blocks, start = [], ni
+    for i, name in enumerate(names):
+        k = int(np.count_nonzero(v.patch_of == i))
+        blocks.append(f"    {name}\n    {{\n        type            {types.get(name, 'patch')};\n"
+                      f"        nFaces          {k};\n        startFace       {start};\n    }}")
+        start += k
+    foam("boundary", "polyBoundaryMesh", len(names), "\n".join(blocks))
+    return d

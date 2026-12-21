@@ -26,7 +26,7 @@
      "lines": [{"role": "domain", "box": [...], "points_b64": uint16, "lines_b64": uint32 (E, 2)}],
      "measure": {key, label, unit, limit, low, best, min, max},       # the values' measure (surface, layers)
      "domain_mm": [x0, x1, y0, y1, z0, z1],                           # far field: the fluid's box
-     "cut": {"axis": 0 | 1 | 2, "at": mm}}                            # volume cut: the plane
+     "cut": {"axis": 0 | 1 | 2, "at": mm, "flow": bool}}              # volume cut: the plane (a flow mesh's?)
 
 A volume cut keeps BOTH halves' skins (side -1 below the plane, +1 above) and the plane's cell faces once (side 0):
 the faces across the plane are the same seen from either half, so the picture keeps the half whose cut faces its
@@ -457,7 +457,7 @@ def volume_cut(v: Volume) -> dict[str, Any] | None:
     if not surfaces:
         return None
     return _head(v, "volume_cut", surfaces=surfaces, decimated=any(s["decimated"] for s in surfaces),
-                 cut={"axis": ax, "at": float(at)})
+                 cut={"axis": ax, "at": float(at), "flow": flow})
 
 
 def _outline(v: Volume, ids: np.ndarray) -> np.ndarray:
