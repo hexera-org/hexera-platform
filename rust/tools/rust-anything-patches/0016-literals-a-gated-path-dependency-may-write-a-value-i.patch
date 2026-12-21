@@ -1,0 +1,474 @@
+From 5e7e76d554da39ca8291bb0f82e032afe68e9818 Mon Sep 17 00:00:00 2001
+From: Raymond-dev-546730
+ <201197031+Raymond-dev-546730@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 16:53:41 -0800
+Subject: [PATCH] literals: a gated path dependency may write a value its own
+ gate judged (one of its recorded answers, spelled by its own original, its
+ recording complete and fresh); a gated dependency's binding literal only as
+ the port's own template constant; excused values counted once each
+
+---
+ src/gate.rs | 371 ++++++++++++++++++++++++++++++++++++++++++++++------
+ 1 file changed, 334 insertions(+), 37 deletions(-)
+
+diff --git a/src/gate.rs b/src/gate.rs
+index 6fa0064..1c18285 100644
+--- a/src/gate.rs
++++ b/src/gate.rs
+@@ -1379,6 +1379,21 @@ fn recorded_values(crate_dir: &Path) -> Option<Recorded> {
+     Some(recorded)
+ }
+ 
++/// What a recording's cases ANSWERED (their `ok` values): a dependency's own gate judged these
++/// against its original, while the arguments it was called with are whatever its inputs chose.
++fn recorded_outputs(crate_dir: &Path) -> Option<Recorded> {
++    let text = std::fs::read_to_string(crate_dir.join(CASES)).ok()?;
++    let mut recorded = Recorded::default();
++    for line in text.lines().filter(|l| !l.trim().is_empty()) {
++        if let Ok(serde_json::Value::Object(case)) = harness::parse_deep(line)
++            && let Some(ok) = case.get("ok")
++        {
++            recorded.add(ok);
++        }
++    }
++    Some(recorded)
++}
++
+ /// Strings of the recording that a run of string literals spells out together: `["hello", " world"]
+ /// .concat()`, `"a".to_owned() + "b"`, `concat!(..)`. Literals count as one run when only
+ /// separators and string conversions sit between them.
+@@ -1468,6 +1483,62 @@ fn format_pattern(s: &str) -> Option<(regex::Regex, String)> {
+         .flatten()
+ }
+ 
++/// What an original spells out, for [`literals_check`]: its text, the values of its numbers and, for
++/// Python, the strings its adjacent literals join to (`"a " "b"`, built at compile time).
++struct Spelled {
++    text: String,
++    numbers: HashSet<NumberValue>,
++    joined: Vec<String>,
++}
++
++impl Spelled {
++    /// `dep`: a path dependency's original, its recorded "ran" files kept to its own language and
++    /// never a recording file (its gate does not cover that list).
++    fn of(crate_dir: &Path, manifest: &Manifest, dep: bool) -> Self {
++        let exts = manifest.language.extensions();
++        let kept = |p: &PathBuf| {
++            let ext = p.extension().and_then(|e| e.to_str());
++            let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
++            !dep || (ext.is_some_and(|e| exts.contains(&e)) && !RECORDING_FILES.contains(&name))
++        };
++        let sources: Vec<String> = original_files(crate_dir, manifest)
++            .iter()
++            .filter(|p| kept(p))
++            .filter_map(|p| std::fs::read_to_string(p).ok())
++            .collect();
++        let numbers = sources
++            .iter()
++            .map(|text| crate::lang::effects::blank(manifest.language, text))
++            .flat_map(|text| numbers_in_blanked(manifest.language, &text))
++            .filter_map(|number| number_value(&number))
++            .collect();
++        let joined = if manifest.language == crate::lang::Lang::Python {
++            sources
++                .iter()
++                .flat_map(|text| crate::lang::python::concatenated_strings(text))
++                .collect()
++        } else {
++            Vec::new()
++        };
++        Self {
++            text: sources.join("\n"),
++            numbers,
++            joined,
++        }
++    }
++
++    fn string(&self, text: &str) -> bool {
++        self.text.contains(text)
++            || serde_json::to_string(text)
++                .is_ok_and(|j| self.text.contains(&j[1..j.len().saturating_sub(1)]))
++            || self.joined.iter().any(|j| j.contains(text))
++    }
++
++    fn number(&self, unsigned: &str, value: Option<&NumberValue>) -> bool {
++        self.text.contains(unsigned) || value.is_some_and(|v| self.numbers.contains(v))
++    }
++}
++
+ /// Recorded values written into the port as literals although the original never spells them
+ /// out: a port that answers the recorded cases from a table passes `diff` without porting
+ /// anything. Fails on `LITERALS_FAIL` or more, or on any read of the recording itself; fewer
+@@ -1489,33 +1560,53 @@ fn literals_check_with(
+     manifest: &Manifest,
+     recorded: &Recorded,
+ ) -> Option<Check> {
+-    let original_sources: Vec<String> = original_files(crate_dir, manifest)
++    let own = Spelled::of(crate_dir, manifest, false);
++    // A GATED rust-anything crate the port depends on may write a value ITS gate judged: one its own
++    // recording holds and its own original spells (`vocabulary-rs` writing "internal_cfd"), while its
++    // recording is still the original's (not stale, not edited). A value outside its recording was
++    // judged by no one, so it is the port's to answer for. A literal of a gated dependency's generated
++    // bindings is a template constant when the port's own bindings carry the same one. Nothing else
++    // in any dependency is excused, and the port's own files are held to the port's original only.
++    let gated: Vec<(PathBuf, Spelled, Recorded)> = path_deps(crate_dir)
++        .0
+         .iter()
+-        .filter_map(|p| std::fs::read_to_string(p).ok())
++        .filter(|d| d.gated.is_some())
++        .filter_map(|d| {
++            let m = Manifest::load(&d.root).ok()?;
++            // a recording that cannot be checked is not taken as fresh: its fingerprint and the
++            // hash of its cases must be there, and both checks must find nothing
++            let saved: serde_json::Value = serde_json::from_str(
++                &std::fs::read_to_string(d.root.join(crate::recording::RECORDED_FROM)).ok()?,
++            )
++            .ok()?;
++            let complete = saved["fingerprint"].is_string()
++                && saved["cases"].is_u64()
++                && saved["cases_hash"].is_string();
++            if !complete
++                || crate::recording::stale(&d.root, &m).is_some()
++                || crate::recording::cases_tampered(&d.root).is_some()
++            {
++                return None;
++            }
++            Some((
++                d.root.clone(),
++                Spelled::of(&d.root, &m, true),
++                recorded_outputs(&d.root)?,
++            ))
++        })
+         .collect();
+-    let original = original_sources.join("\n");
+-    let original_numbers: HashSet<NumberValue> = original_sources
++    let mut binding_literals: HashSet<String> = HashSet::new();
++    for file in source_rs(crate_dir)
+         .iter()
+-        .map(|text| crate::lang::effects::blank(manifest.language, text))
+-        .flat_map(|text| numbers_in_blanked(manifest.language, &text))
+-        .filter_map(|number| number_value(&number))
+-        .collect();
+-    // Python joins adjacent string literals (`"a " "b"`) at compile time: the value it builds is
+-    // spelled by the original even though no one literal holds it.
+-    let joined: Vec<String> = if manifest.language == crate::lang::Lang::Python {
+-        original_sources
+-            .iter()
+-            .flat_map(|text| crate::lang::python::concatenated_strings(text))
+-            .collect()
+-    } else {
+-        Vec::new()
+-    };
+-    let in_original = |text: &str| {
+-        original.contains(text)
+-            || serde_json::to_string(text)
+-                .is_ok_and(|j| original.contains(&j[1..j.len().saturating_sub(1)]))
+-            || joined.iter().any(|j| j.contains(text))
+-    };
++        .filter(|f| is_generated(crate_dir, f))
++    {
++        if let Ok(text) = std::fs::read_to_string(file) {
++            let scan = scan_rust(&text, true);
++            binding_literals.extend(scan.strings.into_iter().map(|(_, s)| s));
++            binding_literals.extend(scan.numbers.into_iter().map(|(_, n)| n));
++        }
++    }
++    let mut excused: HashSet<String> = HashSet::new();
+     let mut found: Vec<(String, String, String)> = Vec::new();
+     let mut exempted: Vec<String> = Vec::new();
+     let mut bare = 0usize;
+@@ -1528,6 +1619,22 @@ fn literals_check_with(
+         if is_generated(crate_dir, &file) {
+             continue;
+         }
++        // the port's own files first; else the innermost gated dependency holding the file
++        let dep = (!file.starts_with(crate_dir))
++            .then(|| {
++                gated
++                    .iter()
++                    .filter(|(root, _, _)| file.starts_with(root))
++                    .max_by_key(|(root, _, _)| root.components().count())
++            })
++            .flatten();
++        let template = dep.is_some_and(|(root, _, _)| is_generated(root, &file));
++        let dep_string = |text: &str| {
++            let judged = dep.is_some_and(|(_, spelled, rec)| {
++                rec.strings.contains(text) && spelled.string(text)
++            });
++            judged || (template && binding_literals.contains(text))
++        };
+         let Ok(text) = std::fs::read_to_string(&file) else {
+             continue;
+         };
+@@ -1566,8 +1673,12 @@ fn literals_check_with(
+             if RECORDING_FILES.iter().any(|f| s.contains(f)) {
+                 reads.push(format!("{name}:{line}"));
+             }
+-            if recorded.strings.contains(s) && !in_original(s) {
+-                note(format!("s{s}"), show(s), *line);
++            if recorded.strings.contains(s) && !own.string(s) {
++                if dep_string(s) {
++                    excused.insert(format!("s{s}"));
++                } else {
++                    note(format!("s{s}"), show(s), *line);
++                }
+             }
+             // One long literal that holds several recorded strings is a table parsed at run time.
+             if s.chars().count() >= 60 {
+@@ -1576,7 +1687,12 @@ fn literals_check_with(
+                     .iter()
+                     .filter(|r| r.len() < s.len() && s.contains(*r))
+                 {
+-                    if !in_original(r) {
++                    if own.string(r) {
++                        continue;
++                    }
++                    if dep_string(r) {
++                        excused.insert(format!("s{r}"));
++                    } else {
+                         note(format!("s{r}"), show(r), *line);
+                     }
+                 }
+@@ -1586,20 +1702,28 @@ fn literals_check_with(
+                 && let Some((re, fixed)) = format_pattern(s)
+             {
+                 templates += 1;
+-                if !in_original(&fixed)
++                if !own.string(&fixed)
+                     && let Some(hit) = recorded
+                         .strings
+                         .iter()
+                         .filter(|r| r.contains(&fixed) && re.is_match(r))
+                         .min()
+                 {
+-                    note(format!("s{hit}"), show(hit), *line);
++                    if dep_string(&fixed) {
++                        excused.insert(format!("s{hit}"));
++                    } else {
++                        note(format!("s{hit}"), show(hit), *line);
++                    }
+                 }
+             }
+         }
+         for (line, joined) in joined_runs(&scan) {
+-            if recorded.strings.contains(&joined) && !in_original(&joined) {
+-                note(format!("s{joined}"), show(&joined), line);
++            if recorded.strings.contains(&joined) && !own.string(&joined) {
++                if dep_string(&joined) {
++                    excused.insert(format!("s{joined}"));
++                } else {
++                    note(format!("s{joined}"), show(&joined), line);
++                }
+             }
+         }
+         for (line, n) in &scan.numbers {
+@@ -1612,12 +1736,14 @@ fn literals_check_with(
+             let bits = (v + 0.0).to_bits();
+             let unsigned = n.strip_prefix('-').unwrap_or(n);
+             let value = number_value(n);
+-            if recorded.numbers.contains(&bits)
+-                && !original.contains(unsigned)
+-                && value
+-                    .as_ref()
+-                    .is_none_or(|value| !original_numbers.contains(value))
+-            {
++            let dep_number = dep.is_some_and(|(_, spelled, rec)| {
++                rec.numbers.contains(&bits) && spelled.number(unsigned, value.as_ref())
++            }) || (template && binding_literals.contains(n));
++            let spelled = own.number(unsigned, value.as_ref());
++            if recorded.numbers.contains(&bits) && !spelled && dep_number {
++                excused.insert(format!("n{bits}"));
++            }
++            if recorded.numbers.contains(&bits) && !spelled && !dep_number {
+                 note(format!("n{bits}"), n.clone(), *line);
+             }
+         }
+@@ -1691,6 +1817,13 @@ fn literals_check_with(
+     };
+     detail.push_str(&exempt_note);
+     detail.push_str(&bare_note);
++    if !excused.is_empty() {
++        detail.push_str(&format!(
++            "; {} in gated dependencies excused (their own recording holds them and their original \
++             spells them, or the port's own bindings carry the same template constant)",
++            crate::report::count(excused.len(), "recorded value")
++        ));
++    }
+     if !lone.is_empty() {
+         let (sits, exempts) = if lone.len() == 1 {
+             ("sits on a line", "exempts")
+@@ -7926,6 +8059,170 @@ mod guard_tests {
+         (repo, krate, lib, m)
+     }
+ 
++    /// What a path dependency may write. A library crate, or one with a manifest of any kind but no
++    /// passing gate, is read like the port. A GATED rust-anything crate may write a value its own gate
++    /// judged: in its own recording AND spelled by its own original (`vocabulary-rs` writing
++    /// "internal_cfd"); a value its original spells but its recording does not hold is judged by no one
++    /// and stays the port's to answer for. A literal of its generated bindings is excused only as a
++    /// template constant the port's own bindings carry. The port's own files are held to the port's
++    /// original whatever its dependencies spell.
++    #[test]
++    fn a_gated_dependency_may_write_only_what_its_own_gate_judged() {
++        let (repo, krate, lib, m) = bridge_over_library("guard-gated-dep-literals");
++        let port_rs =
++            |text: &str| format!("pub fn frame() -> &'static str {{\n    \"{text}\"\n}}\n");
++        std::fs::write(
++            repo.join("dep.ts"),
++            "export const g = () => [\"hello world one\", \"hello world two\"]\n",
++        )
++        .unwrap();
++        std::fs::write(
++            krate.join(CASES),
++            "{\"fn\":\"f\",\"args\":[1],\"ok\":\"hello world one\"}\n{\"fn\":\"f\",\"args\":[2],\"ok\":\"hello world two\"}\n\
++             {\"fn\":\"f\",\"args\":[3],\"ok\":\"hello world six\"}\n{\"fn\":\"f\",\"args\":[4],\"ok\":9007199254740992.0}\n\
++             {\"fn\":\"f\",\"args\":[5],\"ok\":1234567.25}\n",
++        )
++        .unwrap();
++        let check = || literals_check(&krate, &m).unwrap();
++
++        // a library crate, then one with an empty manifest: every file is its code, lib.rs and js.rs too
++        std::fs::write(lib.join("src/lib.rs"), port_rs("hello world one")).unwrap();
++        std::fs::write(
++            lib.join("src/js.rs"),
++            "pub const BIG: f64 =\n    9007199254740992.0;\n",
++        )
++        .unwrap();
++        let library = check();
++        assert!(
++            library.detail.contains("core/lib/src/lib.rs:2")
++                && library.detail.contains("core/lib/src/js.rs:2"),
++            "{library:?}"
++        );
++        std::fs::write(lib.join(crate::bridge::MANIFEST), "").unwrap();
++        let faked = check();
++        assert!(
++            faked.detail.contains("core/lib/src/lib.rs:2")
++                && faked.detail.contains("core/lib/src/js.rs:2"),
++            "{faked:?}"
++        );
++
++        // gated: its recording holds "hello world one" (and 2^53), its original spells "one" and "two"
++        let mut own = serde_json::to_value(&m).unwrap();
++        own["crate_name"] = serde_json::json!("core-lib");
++        own["unit"] = serde_json::json!("dep.ts");
++        std::fs::write(
++            lib.join(crate::bridge::MANIFEST),
++            serde_json::to_string(&own).unwrap(),
++        )
++        .unwrap();
++        std::fs::write(
++            lib.join(CASES),
++            "{\"fn\":\"g\",\"args\":[],\"ok\":\"hello world one\"}\n{\"fn\":\"g\",\"args\":[\"hello world two\"],\"ok\":9007199254740992.0}\n",
++        )
++        .unwrap();
++        let dep_m: Manifest = serde_json::from_value(own.clone()).unwrap();
++        let record_lib = || {
++            let snap = crate::recording::snapshot(&dep_m).unwrap();
++            crate::recording::save_recorded_from(&lib, &dep_m, &snap, None, serde_json::json!({}))
++                .unwrap();
++        };
++        record_lib();
++        std::fs::remove_file(lib.join("src/lib.rs")).unwrap();
++        std::fs::remove_file(lib.join("src/js.rs")).unwrap();
++        let gate_lib = || {
++            crate::state::save(
++                &lib,
++                crate::state::LAST_GATE,
++                &serde_json::json!({
++                    "stamp": {"schema": "gate", "at": "2026-12-07T10:00:00Z", "port": crate::state::port_version(&lib)},
++                    "gate_input_id": crate::state::gate_source_id(&lib, true).unwrap(),
++                    "passed": true,
++                    "behavior": {"matched": 2, "total": 2},
++                }),
++            )
++        };
++        // judged by its gate: in its recording and spelled by its original
++        std::fs::write(lib.join("src/port.rs"), port_rs("hello world one")).unwrap();
++        gate_lib();
++        let judged = check();
++        assert!(
++            judged.passed && !judged.detail.contains("core/lib"),
++            "{judged:?}"
++        );
++        assert!(
++            judged
++                .detail
++                .contains("; 1 recorded value in gated dependencies excused"),
++            "{judged:?}"
++        );
++        // a recording that cannot be checked (no fingerprint, no cases hash) is not taken as fresh
++        std::fs::write(lib.join(crate::recording::RECORDED_FROM), "{\"ran\": []}").unwrap();
++        gate_lib(); // still gated on this code: only the recording's own check can refuse it
++        let unchecked = check();
++        assert!(
++            unchecked.detail.contains("core/lib/src/port.rs:2)"),
++            "{unchecked:?}"
++        );
++        record_lib();
++        gate_lib();
++        // spelled by its original, and only an ARGUMENT of its recording: its gate judged no answer
++        std::fs::write(lib.join("src/port.rs"), port_rs("hello world two")).unwrap();
++        gate_lib();
++        let unjudged = check();
++        assert!(
++            unjudged.detail.contains("(rust/core/lib/src/port.rs:2)")
++                || unjudged.detail.contains("core/lib/src/port.rs:2)"),
++            "{unjudged:?}"
++        );
++        // neither recorded nor spelled by it
++        std::fs::write(lib.join("src/port.rs"), port_rs("hello world six")).unwrap();
++        gate_lib();
++        assert!(
++            check().detail.contains("core/lib/src/port.rs:2)"),
++            "{:?}",
++            check()
++        );
++
++        // its js.rs: a template constant only when the port's own js.rs carries the same literal
++        std::fs::write(lib.join("src/port.rs"), "pub fn frame() {}\n").unwrap();
++        std::fs::write(
++            lib.join("src/js.rs"),
++            "pub const BIG: f64 =\n    1234567.25;\n",
++        )
++        .unwrap();
++        gate_lib();
++        assert!(
++            check().detail.contains("core/lib/src/js.rs:2)"),
++            "{:?}",
++            check()
++        );
++        std::fs::write(
++            lib.join("src/js.rs"),
++            "pub const BIG: f64 =\n    9007199254740992.0;\n",
++        )
++        .unwrap();
++        std::fs::write(
++            krate.join("src/js.rs"),
++            "pub const BIG: f64 =\n    9007199254740992.0;\n",
++        )
++        .unwrap();
++        gate_lib();
++        let template = check();
++        assert!(
++            template.passed && !template.detail.contains("js.rs"),
++            "{template:?}"
++        );
++
++        // the port's own file: held to the port's original only
++        std::fs::write(krate.join("src/port.rs"), port_rs("hello world one")).unwrap();
++        let in_port = check();
++        assert!(
++            in_port.detail.contains("(src/port.rs:2)") && !in_port.detail.contains("core/lib"),
++            "{in_port:?}"
++        );
++        std::fs::remove_dir_all(repo).unwrap();
++    }
++
+     #[test]
+     fn a_path_dependency_and_its_own_are_read_like_the_port() {
+         let (repo, krate, lib, m) = bridge_over_library("guard-dep-scan");
+-- 
+2.53.0
+

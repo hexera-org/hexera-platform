@@ -1,0 +1,67 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/agents/intake/measured_setup.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "measured-setup-rs",
+  "exports": [
+    {
+      "name": "half_model_sides",
+      "file": "src/meshpipeline/agents/intake/measured_setup.py",
+      "line": 30,
+      "params": [
+        {
+          "name": "bbox_min",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "bbox_max",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "setup_errors",
+      "file": "src/meshpipeline/agents/intake/measured_setup.py",
+      "line": 111,
+      "params": [
+        {
+          "name": "args",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "facts",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "confirmed",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "end_state": "scaffold"
+}

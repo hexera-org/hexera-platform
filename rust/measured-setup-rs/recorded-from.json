@@ -1,0 +1,69 @@
+{
+  "unit": "src/meshpipeline/agents/intake/measured_setup.py",
+  "files": 6,
+  "fingerprint": "e29df9e208d1c126",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/agents/__init__.py": "5cd9206ff2bfd4e01a7364758d798e890014445ffc8bafc3ae94f0c0a44c2d42",
+    "src/meshpipeline/agents/intake/__init__.py": "3ddb8da793fcda7da956a80fe8a56771b6e56a9e17330867a06e97e9d5fb5d89",
+    "src/meshpipeline/agents/intake/measured_setup.py": "a7519026853a32bca7768c9d09a039ab3776de9693870f25b23a6d09359019e7",
+    "src/meshpipeline/engines/__init__.py": "fc267deb3a699bcdb0aa4c06c48c12badf4464017e97292383c249ec7b83f8b9",
+    "src/meshpipeline/engines/ground_plane.py": "af52210f8ff35e519511e0710de2eca68fa445b7254226734a3b4267197f0da0"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 1128,
+  "cases_hash": "be9b7a21eeabd8c2",
+  "coverage": {
+    "lines": 68,
+    "reached": 68,
+    "files": [
+      {
+        "file": "src/meshpipeline/agents/intake/measured_setup.py",
+        "lines": 68,
+        "reached": 68,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 1128,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/agents/__init__.py",
+    "src/meshpipeline/agents/intake/__init__.py",
+    "src/meshpipeline/engines/__init__.py",
+    "src/meshpipeline/engines/ground_plane.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/measured-setup-rs",
+      "--inputs",
+      "rust/measured-setup-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

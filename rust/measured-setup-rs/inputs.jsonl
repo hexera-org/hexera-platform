@@ -1,0 +1,831 @@
+{"fn": "half_model_sides", "args": [[0, -1, -1], [2, 1, 1]]}
+{"fn": "half_model_sides", "args": [[-2, -1, -1], [0, 1, 1]]}
+{"fn": "half_model_sides", "args": [[-1, -1, -1], [1, 1, 1]]}
+{"fn": "half_model_sides", "args": [[1, 1, 1], [2, 2, 2]]}
+{"fn": "half_model_sides", "args": [[0, 0, 0], [0, 0, 0]]}
+{"fn": "half_model_sides", "args": [[-1, -1, 0], [1, 1, 0.5]]}
+{"fn": "half_model_sides", "args": [[-1, -1, 0.0001], [1, 1, 3]]}
+{"fn": "half_model_sides", "args": [["0", "-1", "-1"], ["2", "1", "1"]]}
+{"fn": "half_model_sides", "args": [[0, -1], [2, 1]]}
+{"fn": "half_model_sides", "args": [null, [1, 2, 3]]}
+{"fn": "half_model_sides", "args": [[{"$num": "NaN"}, 0, 0], [1, 1, 1]]}
+{"fn": "half_model_sides", "args": [[0, -1, -1], [{"$num": "Infinity"}, 1, 1]]}
+{"fn": "half_model_sides", "args": ["abc", "def"]}
+{"fn": "half_model_sides", "args": [[true, -1, -1], [2, 1, 1]]}
+{"fn": "half_model_sides", "args": [[" 0 ", "-1_0", "-1"], ["٢", "1", "1"]]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, {}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, {}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, {}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, {}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, {}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, {}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, {}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, {}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, null, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, null, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, null, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, null, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, null, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, null, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, null, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, null, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, {}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, {}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, {}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, {}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, {}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, {}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, {}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, {}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, null, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, null, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, null, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, null, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, null, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, null, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, null, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, null, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, null, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, null, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, null, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, null, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, null, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, null, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, null, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, null, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, null, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, null, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, null, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, null, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, null, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, null, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, null, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, null, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, {}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, {}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, {}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, {}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, {}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, {}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, {}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, {}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, null, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, null, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, null, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, null, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, null, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, null, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, null, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, null, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, null, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, null, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, null, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, null, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, null, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, null, null]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, null, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, null, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, null, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, null, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, null, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, null, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, null, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, null, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, null, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, null, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, {}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, {}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, {}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, {}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, {}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, {}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, {}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, {}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, null, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, null, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, null, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, null, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, null, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, null, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, null, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, null, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, {}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, {}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, {}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, {}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, {}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, {}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, {}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, {}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, null, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, null, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, null, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, null, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, null, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, null, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, null, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, null, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, {}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, {}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, {}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, {}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, {}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, {}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, {}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, {}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, null, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, null, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, null, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, null, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, null, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, null, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, null, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, null, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, {}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, {}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, {}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, {}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, {}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, {}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, {}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, {}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, null, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, null, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, null, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, null, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, null, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, null, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, null, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, null, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, {}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, {}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, {}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, {}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, {}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, {}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, {}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, {}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, null, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, null, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, null, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, null, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, null, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, null, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, null, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, null, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, null, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, null, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, null, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, null, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, null, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, null, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, null, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, null, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, {}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, {}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, {}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, {}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, {}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, {}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, {}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, {}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, null, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, null, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, null, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, null, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, null, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, null, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, null, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, null, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, {}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, {}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, {}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, {}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, {}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, {}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, {}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, {}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, null, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, null, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, null, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, null, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, null, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, null, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, null, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, null, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, null, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, null, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, null, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, null, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, null, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, null, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, null, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, null, "x"]}
+{"fn": "setup_errors", "args": [{}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{}, {}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{}, {}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{}, {}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{}, {}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{}, {}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{}, {}, null]}
+{"fn": "setup_errors", "args": [{}, {}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{}, {}, "x"]}
+{"fn": "setup_errors", "args": [{}, null, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{}, null, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{}, null, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{}, null, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{}, null, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{}, null, null]}
+{"fn": "setup_errors", "args": [{}, null, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{}, null, "x"]}

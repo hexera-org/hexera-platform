@@ -16,7 +16,8 @@ fn text(v: &Value) -> Result<String, String> {
     Ok(strip(&str_or_empty(v)?).to_owned())
 }
 
-fn type_name(v: &Value) -> &'static str {
+/// Python's type name for a value as the bindings send it.
+pub fn type_name(v: &Value) -> &'static str {
     match v {
         Value::Null => "NoneType",
         Value::Bool(_) => "bool",
@@ -30,7 +31,7 @@ fn type_name(v: &Value) -> &'static str {
 }
 
 /// A plain dict, as the bindings send one (a tuple arrives as `{"$tuple": [...]}`).
-fn dict(v: &Value) -> Option<&Map<String, Value>> {
+pub fn dict(v: &Value) -> Option<&Map<String, Value>> {
     v.as_object()
         .filter(|m| !m.keys().any(|k| k.starts_with('$')))
 }
@@ -69,25 +70,24 @@ pub fn floor_of(up_axis: Value) -> Result<Value, String> {
     Ok(json!({ "$tuple": [2, "min"] }))
 }
 
+/// A decimal digit's value in any script (Unicode 15.0; a run of decimal digits always starts at its zero).
+pub fn digit(c: char) -> Option<u8> {
+    let nd = |c: char| {
+        format!("{:?}", unicode_general_category::get_general_category(c)) == "DecimalNumber"
+    };
+    if !nd(c) {
+        return None;
+    }
+    let mut start = c as u32;
+    while start > 0 && char::from_u32(start - 1).is_some_and(nd) {
+        start -= 1;
+    }
+    Some(((c as u32 - start) % 10) as u8)
+}
+
 /// `int(x)` of one value, as Python reads it (a str: spaces around, a sign, digits of any script with single
 /// underscores between; a float truncated).
 fn int_of(x: &Value) -> Result<i64, String> {
-    let digit = |c: char| -> Option<i64> {
-        if format!("{:?}", unicode_general_category::get_general_category(c)) != "DecimalNumber" {
-            return None;
-        }
-        // a run of decimal digits always starts at its zero
-        let mut start = c as u32;
-        while start > 0
-            && char::from_u32(start - 1).is_some_and(|p| {
-                format!("{:?}", unicode_general_category::get_general_category(p))
-                    == "DecimalNumber"
-            })
-        {
-            start -= 1;
-        }
-        Some(i64::from((c as u32 - start) % 10))
-    };
     match x {
         Value::Bool(b) => Ok(i64::from(*b)),
         Value::Number(n) if n.is_i64() => Ok(n.as_i64().unwrap_or(0)),
@@ -117,7 +117,7 @@ fn int_of(x: &Value) -> Result<i64, String> {
             for c in body.chars().filter(|c| *c != '_') {
                 v = v
                     .saturating_mul(10)
-                    .saturating_add(digit(c).ok_or_else(bad)?);
+                    .saturating_add(i64::from(digit(c).ok_or_else(bad)?));
             }
             Ok(if neg { -v } else { v })
         }
