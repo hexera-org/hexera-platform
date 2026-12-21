@@ -390,19 +390,34 @@ fn general(v: &Value) -> Result<String, String> {
     }
 }
 
-/// `v[i]` of a list or tuple.
+/// `v[i]`, or Python's error.
 fn index(v: &Value, i: usize) -> Result<Value, String> {
     let kind = type_name(v);
-    if kind != "list" && kind != "tuple" {
-        return Err(match kind {
-            "dict" => format!("KeyError: {i}"),
-            _ => format!("TypeError: '{kind}' object is not subscriptable"),
-        });
+    match (kind, v) {
+        ("list" | "tuple", _) => {
+            let all = iterate(v)?;
+            let out = || format!("IndexError: {kind} index out of range");
+            all.get(i).cloned().ok_or_else(out)
+        }
+        (_, Value::String(s)) => {
+            let c = s.chars().nth(i).map(|c| json!(c.to_string()));
+            c.ok_or_else(|| "IndexError: string index out of range".into())
+        }
+        ("dict", _) => {
+            // the int keys of a dict cross as pairs
+            let pairs = v
+                .get("$dict")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten();
+            let held = pairs
+                .filter_map(Value::as_array)
+                .find(|p| p.first() == Some(&json!(i)));
+            held.and_then(|p| p.get(1).cloned())
+                .ok_or_else(|| format!("KeyError: {i}"))
+        }
+        _ => Err(format!("TypeError: '{kind}' object is not subscriptable")),
     }
-    let all = iterate(v)?;
-    all.get(i)
-        .cloned()
-        .ok_or_else(|| format!("IndexError: {kind} index out of range"))
 }
 
 /// `text[from:to]`, in characters.
@@ -1091,9 +1106,13 @@ pub fn cost_mine(view: Option<Value>, rows: Value) -> Result<Option<Value>, Stri
     // plan_cost.worth_saying: the count moves by more than a quarter, or a bigger machine
     let was = whole_or_0(&at_or(&at(&cost, "before")?, "elements")?)?;
     let now = whole_or_0(&at_or(&after, "elements")?)?;
-    let (b, a) = (as_float(&was)?, as_float(&now)?);
-    let moved = (a - b).abs() > 0.25 * b;
-    let worth = b > 0.0 && a > 0.0 && (moved || truthy(&at(&cost, "bigger_machine")?));
+    if was <= BigInt::ZERO || now <= BigInt::ZERO {
+        return Ok(None);
+    }
+    let quarter = 0.25 * as_float(&was)?;
+    // a move past a float's range is past any quarter
+    let moved = as_float(&(&now - &was)).map_or(true, |m| m.abs() > quarter);
+    let worth = moved || truthy(&at(&cost, "bigger_machine")?);
     Ok(worth.then_some(cost))
 }
 
@@ -1152,8 +1171,12 @@ fn why_not(t: &Value) -> Result<String, String> {
     } else if !truthy(&band) {
         "the sizes".to_owned()
     } else {
-        let low = index(&band, 0)?;
+        let kind = type_name(&band);
+        if matches!(kind, "int" | "float" | "bool") {
+            return Err(format!("TypeError: object of type '{kind}' has no len()"));
+        }
         let two = iterate(&band)?.len() == 2;
+        let low = index(&band, 0)?;
         if two && !same_size(&low, &index(&band, 1)?) {
             format!(
                 "every element between {} and {} mm",
@@ -1173,10 +1196,12 @@ fn why_not(t: &Value) -> Result<String, String> {
     })
 }
 
-/// `a == b` of two sizes: numbers by value, anything else as it is.
+/// `a == b` of two sizes: numbers by value, an int exactly.
 fn same_size(a: &Value, b: &Value) -> bool {
     match (type_name(a), type_name(b)) {
-        ("int" | "float" | "bool", "int" | "float" | "bool") => float(a) == float(b),
+        ("int" | "float" | "bool", "int" | "float" | "bool") => {
+            float(a) == float(b) && whole(a).ok() == whole(b).ok()
+        }
         _ => a == b,
     }
 }

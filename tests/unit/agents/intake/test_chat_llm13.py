@@ -14,6 +14,7 @@ from types import SimpleNamespace
 import pytest
 
 from meshpipeline.agents.intake import plan_reply as PR
+from meshpipeline.agents.intake import plan_submission
 from meshpipeline.agents.intake import reply_writer as RW
 from meshpipeline.application import mesh_lookup as ML
 from meshpipeline.application import run_context as RC
@@ -325,11 +326,10 @@ def test_the_lookup_answers_a_place_by_point_kind_and_worst_from_the_index():
 
 
 def test_the_intake_model_can_call_look_up_mesh_and_gets_the_index_numbers(monkeypatch):
-    from meshpipeline.agents.intake import flow
     from meshpipeline.agents.intake.agent import INTAKE_TOOLS
     from meshpipeline.agents.intake.executor import IntakeExecutionState, IntakeToolExecutor, category_of
     assert "look_up_mesh" in {t["function"]["name"] for t in INTAKE_TOOLS}
-    assert "look_up_mesh" in flow.READ_ONLY_TOOLS and category_of("look_up_mesh") == "research"
+    assert "look_up_mesh" in plan_submission.READ_ONLY_TOOLS and category_of("look_up_mesh") == "research"
 
     async def delivered(job_id, *, reader=None):
         return INDEX if job_id == "job-7" else None

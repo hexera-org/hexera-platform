@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, Any
 import meshpipeline.settings.policy as polcfg
 from meshpipeline.agents.intake import approval as ap
 from meshpipeline.agents.intake import engine_selection as es
-from meshpipeline.agents.intake import flow, measured_choice, refusal, turn
+from meshpipeline.agents.intake import flow, measured_choice, plan_submission, refusal, turn
 from meshpipeline.agents.intake import settings as icfg
 from meshpipeline.agents.intake import vocabulary as _vocab
 from meshpipeline.agents.intake.executor import (
@@ -1723,7 +1723,7 @@ async def node_intake(state: PipelineState) -> dict:
     _mode = (flow.turn_mode(_said, approval_live=ap.is_live(_ctx.approval),
                             plan_was_shown=bool(state.get("request_txt")))
              if _plan_open else flow.MODE_FREE)
-    _script = flow.ScriptedPlanTurn(
+    _script = plan_submission.ScriptedPlanTurn(
         exec_state=_exec_state, messages=_said, model=_intake_provider, mode=_mode,
         intake_patches=list(state.get("intake_patches") or []))
     if _mode != flow.MODE_FREE:

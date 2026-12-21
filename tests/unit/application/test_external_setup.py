@@ -10,7 +10,7 @@ import copy
 
 import pytest
 
-from meshpipeline.agents.intake.flow import cfd_case
+from meshpipeline.agents.intake.plan_submission import cfd_case
 from meshpipeline.api.v1.geometry import ConfirmIn
 from meshpipeline.application import geometry_check as gc
 from meshpipeline.application.geometry_confirmation import confirmation_message, setup_said

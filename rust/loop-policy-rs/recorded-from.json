@@ -1,7 +1,7 @@
 {
   "unit": "src/meshpipeline/agents/intake/loop_policy.py",
   "files": 80,
-  "fingerprint": "fa20c70fa33ab9c0",
+  "fingerprint": "a29b718d3444e654",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/agents/__init__.py": "5cd9206ff2bfd4e01a7364758d798e890014445ffc8bafc3ae94f0c0a44c2d42",
@@ -11,7 +11,7 @@
     "src/meshpipeline/agents/intake/consent.py": "7a9eed92a9074336c319234c0b4f9b8d3dcebbd75509501fb465e9bac7a91821",
     "src/meshpipeline/agents/intake/diagnostics.py": "7b266550ba338d56b75997f84efb358308d148626ba4f8774ce7c03b19025f62",
     "src/meshpipeline/agents/intake/engine_selection.py": "457beddabb7573db23c4cbf4f38ac69343cdd8e7797532ca523903a6ae4ce459",
-    "src/meshpipeline/agents/intake/executor.py": "8dfc67469f606c276fed91a6ac6d3725ac928a2ead9ff55bd2ac32ed84eb63f1",
+    "src/meshpipeline/agents/intake/executor.py": "89f36c78e8ff8aa61e078a11eaf319f000d3c1662a691110cdf8079413adeb93",
     "src/meshpipeline/agents/intake/garbled.py": "90a9fbff26821ab17acc21c29484134c7d4267980baff523216c617aeb6305e1",
     "src/meshpipeline/agents/intake/loop_policy.py": "666390a7e460c29d7d3833371ba0f3d416e8933324d5e84e2ff15976aba3809b",
     "src/meshpipeline/agents/intake/measured_choice.py": "5f873dec4792e2fc83e30d9ee7911c7db4b7449b0a0bc14d1f361fdd6d40af72",

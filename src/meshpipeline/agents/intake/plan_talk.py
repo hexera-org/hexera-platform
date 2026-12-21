@@ -51,6 +51,8 @@ QUESTION = "question"
 ASK_LINE = "To start the mesh, press Proceed on the card."
 #: ...as it was asked before 18 Dec, when a yes in words started it: kept conversations still hold it
 ASKED_BEFORE = "Start the mesh now?"
+#: the one line a go typed in words gets (agents/intake/message says it, CHAT-card1)
+PRESS_PROCEED = "Press Proceed on the card to start it."
 #: the answer to a "wait"
 HOLD_LINE = "OK, I won't start yet. Tell me when you're ready, or add anything else you want first."
 #: the answer to "OK" to the flow conditions the plan assumed (CFDREQ-37): the plan line stands just above it, so it is

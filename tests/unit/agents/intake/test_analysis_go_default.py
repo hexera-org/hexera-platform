@@ -14,7 +14,7 @@ from meshpipeline.agents.intake import step_ack as SA
 def _asked_then(*users):
     msgs = [{"role": "assistant", "content": "Geometry received. What are you meshing this for?"},
             {"role": "user", "content": "FEA"},
-            {"role": "user", "content": flow._stage_continue()},
+            {"role": "user", "content": flow.stage_continue()},
             {"role": "assistant", "content": "What will you analyze?"}]
     return msgs + [{"role": "user", "content": u} for u in users]
 

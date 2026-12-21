@@ -4415,3 +4415,27 @@
 {"fn": "geometry_reading_data", "args": [{"flow_scout": "internal", "input_kind_scout": "fluid-domain", "body_kind": "single_solid", "size_mm": [100, 20, 20], "solids": 1, "openings": [{"role": "inlet", "normal": [-1, 0, 0], "centroid_mm": [0, 0, 0], "diameter_mm": 20}, {"role": "outlet", "normal": [1, 0, 0], "centroid_mm": [], "diameter_mm": 20}]}], "kwargs": {}}
 {"fn": "geometry_reading_data", "args": [{"flow_scout": "internal", "input_kind_scout": "fluid-domain", "body_kind": "single_solid", "size_mm": [100, 20, 20], "solids": 1, "openings": [{"role": "inlet", "normal": [-1, 0, 0], "centroid_mm": [0, 0, 0], "diameter_mm": 20}, {"role": "outlet", "normal": [1, 0, 0], "centroid_mm": [100, 0, 0], "diameter_mm": []}]}], "kwargs": {}}
 {"fn": "geometry_reading_data", "args": [{"flow_scout": "internal", "input_kind_scout": "fluid-domain", "body_kind": "single_solid", "size_mm": [100, 20, 20], "solids": 1, "openings": [{"role": "inlet", "normal": [-1, 0, 0], "centroid_mm": [0, 0, 0], "diameter_mm": 20}, {"role": "outlet", "normal": [1, 0, 0], "centroid_mm": [100, 0, 0], "diameter_mm": 20, "area_mm2": []}]}], "kwargs": {}}
+{"fn": "decide", "args": [{"flow": "internal", "confidence": {"input_kind": {"$num": "NaN"}}}], "kwargs": {}}
+{"fn": "decide", "args": [{"flow": "internal", "confidence": {"input_kind": {"$num": "NaN"}}}], "kwargs": {"words": "a car"}}
+{"fn": "decide", "args": [{"flow": "internal", "confidence": {"input_kind": {"$num": "NaN"}}}], "kwargs": {"vision": {"flow": "external", "confidence": 0.9}}}
+{"fn": "decide", "args": [{"flow": "internal", "confidence": {"input_kind": {"$num": "NaN"}}}], "kwargs": {"vision": {"flow": "internal", "confidence": {"$num": "NaN"}}}}
+{"fn": "decide", "args": [{"flow": "internal", "confidence": {"input_kind": "nan"}}], "kwargs": {}}
+{"fn": "decide", "args": [{"flow": "internal", "confidence": {"input_kind": "nan"}}], "kwargs": {"words": "a car"}}
+{"fn": "decide", "args": [{"flow": "internal", "confidence": {"input_kind": "nan"}}], "kwargs": {"vision": {"flow": "external", "confidence": 0.9}}}
+{"fn": "decide", "args": [{"flow": "internal", "confidence": {"input_kind": "nan"}}], "kwargs": {"vision": {"flow": "internal", "confidence": {"$num": "NaN"}}}}
+{"fn": "decide", "args": [{"flow": "internal", "confidence": {"input_kind": {"$num": "Infinity"}}}], "kwargs": {}}
+{"fn": "decide", "args": [{"flow": "internal", "confidence": {"input_kind": {"$num": "Infinity"}}}], "kwargs": {"words": "a car"}}
+{"fn": "decide", "args": [{"flow": "internal", "confidence": {"input_kind": {"$num": "Infinity"}}}], "kwargs": {"vision": {"flow": "external", "confidence": 0.9}}}
+{"fn": "decide", "args": [{"flow": "internal", "confidence": {"input_kind": {"$num": "Infinity"}}}], "kwargs": {"vision": {"flow": "internal", "confidence": {"$num": "NaN"}}}}
+{"fn": "decide", "args": [{"flow": "external", "confidence": {"input_kind": {"$num": "NaN"}}}], "kwargs": {}}
+{"fn": "decide", "args": [{"flow": "external", "confidence": {"input_kind": {"$num": "NaN"}}}], "kwargs": {"words": "a car"}}
+{"fn": "decide", "args": [{"flow": "external", "confidence": {"input_kind": {"$num": "NaN"}}}], "kwargs": {"vision": {"flow": "external", "confidence": 0.9}}}
+{"fn": "decide", "args": [{"flow": "external", "confidence": {"input_kind": {"$num": "NaN"}}}], "kwargs": {"vision": {"flow": "internal", "confidence": {"$num": "NaN"}}}}
+{"fn": "decide", "args": [{"flow": "external", "confidence": {"input_kind": "nan"}}], "kwargs": {}}
+{"fn": "decide", "args": [{"flow": "external", "confidence": {"input_kind": "nan"}}], "kwargs": {"words": "a car"}}
+{"fn": "decide", "args": [{"flow": "external", "confidence": {"input_kind": "nan"}}], "kwargs": {"vision": {"flow": "external", "confidence": 0.9}}}
+{"fn": "decide", "args": [{"flow": "external", "confidence": {"input_kind": "nan"}}], "kwargs": {"vision": {"flow": "internal", "confidence": {"$num": "NaN"}}}}
+{"fn": "decide", "args": [{"flow": "external", "confidence": {"input_kind": {"$num": "Infinity"}}}], "kwargs": {}}
+{"fn": "decide", "args": [{"flow": "external", "confidence": {"input_kind": {"$num": "Infinity"}}}], "kwargs": {"words": "a car"}}
+{"fn": "decide", "args": [{"flow": "external", "confidence": {"input_kind": {"$num": "Infinity"}}}], "kwargs": {"vision": {"flow": "external", "confidence": 0.9}}}
+{"fn": "decide", "args": [{"flow": "external", "confidence": {"input_kind": {"$num": "Infinity"}}}], "kwargs": {"vision": {"flow": "internal", "confidence": {"$num": "NaN"}}}}

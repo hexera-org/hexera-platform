@@ -169,6 +169,7 @@ def test_a_summary_redone_in_the_models_words_keeps_the_conditions():
     """E3, job 9a7fcd14: a "Use snappyHexMesh" note had the model submit a new summary in its own words, the conditions
     sentence was gone, and the run sized the layers as if the conditions were never answered."""
     from meshpipeline.agents.intake import flow as F
+    from meshpipeline.agents.intake import plan_submission
     msgs = [
         {"role": "user", "content": "internal CFD"},
         {"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): the file is the part's wall, hollow "
@@ -183,13 +184,13 @@ def test_a_summary_redone_in_the_models_words_keeps_the_conditions():
     patches = [{"name": "inlet", "type": "inlet", "diameter_mm": 149}, {"name": "outlet", "type": "outlet"}]
     args = {"request_txt": "Internal flow through the tapered pipe diffuser, meshed with snappyHexMesh.",
             "patches": patches}
-    got = F.with_conditions_sentence(msgs, args)
+    got = plan_submission.with_conditions_sentence(msgs, args)
     c = FC.read(got["request_txt"], patches)
     assert c is not None and c["fluid"] == "water" and c["velocity_ms"] == 1.0 and c["wall"] == "functions"
     assert got["request_txt"].startswith("Internal flow through the tapered pipe diffuser, meshed with snappyHexMesh.")
     # a summary that carries it already, or a run with no conditions step: left as it is
-    assert F.with_conditions_sentence(msgs, got) is got
-    assert F.with_conditions_sentence(msgs[:2], args) is args
+    assert plan_submission.with_conditions_sentence(msgs, got) is got
+    assert plan_submission.with_conditions_sentence(msgs[:2], args) is args
 
 
 def test_the_cfd_mesh_report_lists_the_users_asks():

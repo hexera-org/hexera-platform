@@ -15,17 +15,17 @@ use serde_json::{Map, Value, json};
 use unicode_general_category::{GeneralCategory as G, get_general_category};
 use vocabulary_rs::port::str_or_empty;
 
-const WALL_FUNCTIONS: &str = "wall functions (y⁺ 30–300)";
-const WALL_RESOLVED: &str = "a resolved wall (y⁺ ≈ 1)";
+pub const WALL_FUNCTIONS: &str = "wall functions (y⁺ 30–300)";
+pub const WALL_RESOLVED: &str = "a resolved wall (y⁺ ≈ 1)";
 const SOUND_AIR: f64 = 343.2;
-const SPEED: &str = r"(?:\bmach\s*\d+(?:\.\d+)?)|(?:\d+(?:[.,]\d+)?\s*(?:m/s|km/h|kph|mph|knots?|kts?|l/min|lpm|l/s|m3/s|m³/s|m3/h|m³/h|kg/s|kg/h|g/s|cfm|gpm)\b)";
-const FLUIDS: &str = r"\b(air|water|sea ?water|oil|nitrogen|helium|hydrogen|steam|blood|fuel|gasoline|petrol|diesel|kerosene|glycol|co2|exhaust gas|natural gas|methane|argon|refrigerant)\b";
+pub const SPEED: &str = r"(?:\bmach\s*\d+(?:\.\d+)?)|(?:\d+(?:[.,]\d+)?\s*(?:m/s|km/h|kph|mph|knots?|kts?|l/min|lpm|l/s|m3/s|m³/s|m3/h|m³/h|kg/s|kg/h|g/s|cfm|gpm)\b)";
+pub const FLUIDS: &str = r"\b(air|water|sea ?water|oil|nitrogen|helium|hydrogen|steam|blood|fuel|gasoline|petrol|diesel|kerosene|glycol|co2|exhaust gas|natural gas|methane|argon|refrigerant)\b";
 const PROPOSED_WORDS: &str = concat!(
     "the first layer is sized for wall functions (its cell centre at y⁺ about 50) at that speed; where ",
     "the cells a passage needs at the wall are too fine for that, the wall is resolved instead (y⁺ about ",
     "1), and the result says which"
 );
-const ACCEPTED_LEAD: &str = "Not chosen by the user, so the application's default:";
+pub const ACCEPTED_LEAD: &str = "Not chosen by the user, so the application's default:";
 const OLD_ACCEPTED_LEAD: &str = "Left to the application's proposal, which the user accepted:";
 
 // ------------------------------------------------------------------------------------------------

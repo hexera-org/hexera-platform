@@ -22,7 +22,7 @@ from types import SimpleNamespace
 import pytest
 
 import meshpipeline.agents.intake.approval as ap
-from meshpipeline.agents.intake import flow
+from meshpipeline.agents.intake import flow, plan_submission
 from meshpipeline.agents.intake import message as msg
 from meshpipeline.agents.intake.admission_token import CONFIRM_REQUIREMENTS_ASK
 from meshpipeline.application import geometry_hold as gh
@@ -208,14 +208,14 @@ class _Model:
             engine = got.group(1) if got else "Gmsh"
             self.engine = engine
             return _resp("preview_selected_admission", {"selected_engine": engine, "dimensionality": "3D",
-                                                        "engine_params": flow._engine_defaults(_key(engine)),
+                                                        "engine_params": plan_submission._engine_defaults(_key(engine)),
                                                         **case})
         if '"preview_token"' in last:
             token = json.loads(last.split("\n\n")[-1])["preview_token"]
             quotes = [str(m["content"]) for m in convo if m.get("role") == "user" and re.search(r"\d", str(m["content"]))
                       and not str(m["content"]).startswith("[SYSTEM]")]
             args = {"domain": "test case", "dimensionality": "3D", "mesh_engine": self.engine,
-                    "engine_source": "suggested_confirmed", "engine_params": flow._engine_defaults(_key(self.engine)),
+                    "engine_source": "suggested_confirmed", "engine_params": plan_submission._engine_defaults(_key(self.engine)),
                     "request_txt": ("A complete summary of the requirements the user confirmed for this case, with "
                                     "every stated value and the mesh requirements, in plain words."),
                     "review_brief_txt": "A valid mesh, every boundary present, well-shaped cells, features kept.",

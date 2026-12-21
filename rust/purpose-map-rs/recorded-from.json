@@ -1,12 +1,12 @@
 {
   "unit": "src/meshpipeline/application/purpose_map.py",
   "files": 6,
-  "fingerprint": "755de34a8bfe383e",
+  "fingerprint": "7b3478faee4f1d87",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
     "src/meshpipeline/application/flow_kind.py": "0985f3c620ed2239dd011a08be3885eeec8bc4eb08709b9628ae7e98dd02356d",
-    "src/meshpipeline/application/purpose_map.py": "8e889d09410db8397abfa807218e0e2c06914f3e881488b97ddff5de7167bae8",
+    "src/meshpipeline/application/purpose_map.py": "89241c0bdfcad442a2cc4c844948fdc938933c8454a34fa91dba3b5dd4f62d88",
     "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
     "src/meshpipeline/contracts/element_words.py": "bb7a406201ff761710aae40545caa67f732c1331c538a26131c333087bffb2b5"
   },
@@ -30,14 +30,14 @@
   "cases": 10195,
   "cases_hash": "9e6fb9972529e282",
   "coverage": {
-    "lines": 361,
-    "reached": 352,
+    "lines": 364,
+    "reached": 355,
     "files": [
       {
         "file": "src/meshpipeline/application/purpose_map.py",
-        "lines": 361,
-        "reached": 352,
-        "missed": "575-578, 580-582, 585-586"
+        "lines": 364,
+        "reached": 355,
+        "missed": "592-595, 597-599, 602-603"
       }
     ]
   },

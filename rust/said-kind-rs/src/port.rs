@@ -168,12 +168,21 @@ pub fn asks(kind: Value) -> Result<bool, String> {
 
 /// Characters a pattern may name beside ASCII, each with the ASCII one it is folded to: a capital for a word character
 /// (`\w`), a control character for any other. Folded text has no capitals of its own.
-const NAMED: [(char, char); 13] = [
+const NAMED: [(char, char); 22] = [
     ('µ', 'M'),
     ('μ', 'M'),
     ('Μ', 'M'),
     ('²', 'S'),
     ('³', 'C'),
+    ('ω', 'O'),
+    ('Ω', 'O'),
+    ('\u{2126}', 'O'),
+    ('ε', 'E'),
+    ('Ε', 'E'),
+    ('ϵ', 'E'),
+    ('º', 'R'),
+    ('⁺', '\u{F}'),
+    ('≈', '\u{10}'),
     ('°', '\u{2}'),
     ('±', '\u{E}'),
     ('–', '\u{3}'),
@@ -189,7 +198,7 @@ const NAMED: [(char, char); 13] = [
 pub fn fold(text: &str) -> String {
     let one = |c: char| match c {
         '\u{1C}'..='\u{1F}' => '\u{B}',
-        '\u{1}'..='\u{8}' | '\u{E}' => '\u{1}',
+        '\u{1}'..='\u{8}' | '\u{E}'..='\u{10}' => '\u{1}',
         c if c.is_ascii() => c.to_ascii_lowercase(),
         '\u{212A}' => 'k',
         '\u{17F}' => 's',
@@ -217,8 +226,11 @@ impl Words {
             match (c, NAMED.iter().find(|(n, _)| *n == c)) {
                 ('\\', _) => match chars.next() {
                     Some('d') => out.push_str("[0-9D]"),
+                    Some('D') => out.push_str("[^0-9D]"),
                     e => out.extend(std::iter::once('\\').chain(e)),
                 },
+                // the end, or before the newline that ends the text
+                ('$', _) => out.push_str(r"(?:\n?\z)"),
                 (_, Some((_, to))) => out.push(*to),
                 (c, None) => out.push(c.to_ascii_lowercase()),
             }

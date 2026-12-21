@@ -11,9 +11,9 @@ import pytest
 from meshpipeline.agents.intake import flow
 from meshpipeline.agents.intake import message as M
 from meshpipeline.agents.intake import model_spec_reader as R
-from meshpipeline.api.v1.upload import EARLIER_UPLOAD_ACKNOWLEDGEMENTS, UPLOAD_ACKNOWLEDGEMENT
 from meshpipeline.application import purpose_map as pm
 from meshpipeline.application.geometry_confirmation import CONFIRMED_MARK, FEA_LEAD
+from meshpipeline.application.purpose_map import EARLIER_UPLOAD_ACKNOWLEDGEMENTS, UPLOAD_ACKNOWLEDGEMENT
 
 FEA_DECLARATION = (f"{CONFIRMED_MARK} {FEA_LEAD}, input_kind solid-body: the part itself is meshed, "
                    "unit millimetres.")

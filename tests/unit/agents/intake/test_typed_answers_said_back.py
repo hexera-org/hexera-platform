@@ -18,7 +18,7 @@ from tests.unit.agents.intake.test_standard_questionnaire import (
 )
 
 import meshpipeline.agents.intake.approval as ap
-from meshpipeline.agents.intake import flow
+from meshpipeline.agents.intake import flow, plan_submission
 from meshpipeline.agents.intake import step_ack as SA
 from meshpipeline.application import geometry_hold as gh
 from meshpipeline.contracts import flow_conditions as FC
@@ -81,7 +81,7 @@ def test_a_summary_redone_with_the_old_sentence_takes_the_typed_value():
             {"role": "user", "content": "OK"}, {"role": "user", "content": "make it 50 m/s"}]
     old = ("External flow around the car. " + FC.sentence("air at 20 °C", "10 m/s", "functions", internal=False)
            + f" {FC.ACCEPTED_LEAD} the fluid, its speed, the wall treatment. The user's own words are kept.")
-    args = flow.with_conditions_sentence(msgs, {"request_txt": old, "patches": []})
+    args = plan_submission.with_conditions_sentence(msgs, {"request_txt": old, "patches": []})
     got = FC.read(args["request_txt"])
     assert got["speed_words"] == "50 m/s" and args["request_txt"].count("Fluid: ") == 1
     assert FC.accepted(args["request_txt"]) == {"the fluid", "the wall treatment"}

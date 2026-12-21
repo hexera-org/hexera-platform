@@ -1,0 +1,189 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/agents/intake/plan_submission.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "plan-submission-rs",
+  "exports": [
+    {
+      "name": "fea_part_words",
+      "file": "src/meshpipeline/agents/intake/plan_submission.py",
+      "line": 26,
+      "params": [
+        {
+          "name": "messages",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "fea_submission",
+      "file": "src/meshpipeline/agents/intake/plan_submission.py",
+      "line": 58,
+      "params": [
+        {
+          "name": "messages",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "engine",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "engine_params",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "repair_submission",
+      "file": "src/meshpipeline/agents/intake/plan_submission.py",
+      "line": 104,
+      "params": [
+        {
+          "name": "messages",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "engine",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "engine_params",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "cfd_case",
+      "file": "src/meshpipeline/agents/intake/plan_submission.py",
+      "line": 171,
+      "params": [
+        {
+          "name": "messages",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "intake_patches",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "cfd_submission",
+      "file": "src/meshpipeline/agents/intake/plan_submission.py",
+      "line": 198,
+      "params": [
+        {
+          "name": "messages",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "case",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "engine",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "engine_params",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "with_conditions_sentence",
+      "file": "src/meshpipeline/agents/intake/plan_submission.py",
+      "line": 249,
+      "params": [
+        {
+          "name": "messages",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "args",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "ScriptedPlanTurn",
+      "file": "src/meshpipeline/agents/intake/plan_submission.py",
+      "line": 303,
+      "reason": "class: async or generator method `run_plan`, decorated with `@dataclass`, public attribute `active` set by `__post_init__`, public attribute `rounds` set by `_call`, public attribute `used, result` set by `run_plan`, public class attribute `active`, public class attribute `exec_state`, public class attribute `handed_back`, public class attribute `intake_patches`, public class attribute `messages`, public class attribute `mode`, public class attribute `model`, public class attribute `rounds`, public class attribute `used`, special method `__call__`, special method `__post_init__`"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold"
+}

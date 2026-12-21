@@ -192,7 +192,7 @@ def test_a_shell_run_drops_treatments_that_kept_no_body_a_shell():
 
 # ------------------------------------------------------------------ what the plan and the stage say ------------
 def test_the_plan_says_what_is_kept_solid_in_one_sentence():
-    from meshpipeline.agents.intake.flow import fea_submission
+    from meshpipeline.agents.intake.plan_submission import fea_submission
 
     said = [{"role": "user", "content": SHELL_ASK},
             {"role": "assistant", "content": f"{gcf.CONFIRMED_MARK} {gcf.FEA_LEAD}, {sc.SHELL_HEAD} for Nastran."}]

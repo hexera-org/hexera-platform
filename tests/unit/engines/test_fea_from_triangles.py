@@ -242,7 +242,7 @@ def _nodes_blocks(gmsh):
 
 # ----------------------------------------------------------------------------------- the intake's turn ----
 def _scripted_turn(suffix: str):
-    from meshpipeline.agents.intake import flow
+    from meshpipeline.agents.intake import flow, plan_submission
     from meshpipeline.agents.intake.executor import IntakeExecutionState, IntakeToolExecutor
     from meshpipeline.application import geometry_confirmation as gcf
     from meshpipeline.engines.registry import engine_names
@@ -261,7 +261,7 @@ def _scripted_turn(suffix: str):
                               user_texts=tuple(m["content"] for m in msgs if m["role"] == "user"),
                               declared_case=gcf.declared_case([decl]), conversation=tuple(msgs), source_ref=ref)
     ex = IntakeToolExecutor(state=st, job_id="j", implemented_engines=engine_names(), search_tool=None)
-    turn = flow.ScriptedPlanTurn(exec_state=st, messages=msgs, model=None, mode=flow.MODE_PLAN)
+    turn = plan_submission.ScriptedPlanTurn(exec_state=st, messages=msgs, model=None, mode=flow.MODE_PLAN)
     return turn, ex, st
 
 

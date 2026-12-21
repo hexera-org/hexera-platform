@@ -4,6 +4,7 @@
 
 #![forbid(unsafe_code)]
 
+use std::cmp::Ordering;
 use std::sync::OnceLock;
 
 use ground_plane_rs::port::{iterate, type_name};
@@ -855,7 +856,8 @@ fn weigh(facts: &Value, words: &str, vision: &Value) -> Result<Value, String> {
         }
         return by_words(0.95, reasons);
     }
-    let decided = shaped && geo.confidence >= DECIDE_AT;
+    // a sureness that is no number is not under the bar either
+    let decided = shaped && !matches!(geo.confidence.partial_cmp(&DECIDE_AT), Some(Ordering::Less));
     let mut kind = if decided {
         geo.kind.clone()
     } else {

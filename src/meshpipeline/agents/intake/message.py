@@ -15,6 +15,7 @@ from typing import Any
 import meshpipeline.settings.policy as polcfg
 from meshpipeline.agents.intake import approval as ap
 from meshpipeline.agents.intake import unit_clarification as uc
+from meshpipeline.agents.intake.plan_talk import PRESS_PROCEED
 
 
 @dataclass(frozen=True)
@@ -1668,8 +1669,6 @@ _EVENT_KEYS = ("_intake_training_event", "_intake_agent_run_event")
 
 
 
-#: the answer to a go in words, on the routes our word rules read
-PRESS_PROCEED = "Press Proceed on the card to start it."
 
 
 async def under_session_lock(session_id, do, *, session_repo, db_factory) -> Any:

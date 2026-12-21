@@ -181,10 +181,11 @@ def case_now(st) -> tuple[str, str] | None:
     analysis, the part itself for a structural request made since, (purpose, "") for a flow named since; None when
     nothing says (current_purpose)."""
     from meshpipeline.agents.intake import flow as _flow
+    from meshpipeline.agents.intake import plan_submission as _plan
     if _flow.repair_only(getattr(st, "conversation", None) or ()):
-        # "REPAIR CAD ONLY": the case planned is the repair's own (flow.REPAIR_CASE), whatever the stage
+        # "REPAIR CAD ONLY": the case planned is the repair's own (plan_submission.REPAIR_CASE), whatever the stage
         # declared for a mesh - so no engine is judged, or swapped in, for a flow nobody will mesh
-        return str(_flow.REPAIR_CASE["purpose"]), str(_flow.REPAIR_CASE["input_kind"])
+        return str(_plan.REPAIR_CASE["purpose"]), str(_plan.REPAIR_CASE["input_kind"])
     case = tuple(getattr(st, "declared_case", None) or ())
     now = current_purpose(st)
     if case and now == case[0]:
@@ -1279,7 +1280,7 @@ class IntakeToolExecutor:
                 "paraphrase it. Nothing was saved. After their answer, re-run "
                 "preview_selected_admission and call submit_requirements again."))
         # CFDREQ-8: a summary the model redid in its own words keeps the conditions the user answered
-        from meshpipeline.agents.intake.flow import with_conditions_sentence
+        from meshpipeline.agents.intake.plan_submission import with_conditions_sentence
         args = with_conditions_sentence(st.conversation, args)
         st.submit_args = args
         st.user_notes = notes

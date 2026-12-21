@@ -125,7 +125,7 @@ def analysis_facts(messages, submit_args: Mapping) -> dict[str, Any] | None:
             return {**facts(ANALYSIS, words=latest, analysis=flow.DEFAULT_ANALYSIS, analysis_label=label),
                     "defaulted": True, "plain_version_that_is_exactly_right": defaulted_plain(label)}
         return None
-    buttons = flow._analysis_buttons() | flow._purpose_buttons() | {flow._stage_continue()}
+    buttons = flow.analysis_buttons() | flow.purpose_buttons() | {flow.stage_continue()}
     if not latest or latest in buttons or flow.asks_something(latest):
         return None
     key = pm.analysis_of(latest)

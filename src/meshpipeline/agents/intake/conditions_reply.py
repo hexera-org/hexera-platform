@@ -70,7 +70,7 @@ def _users(messages: list[dict]) -> list[tuple[int, str]]:
 
 
 def _carries_conditions(text: str) -> bool:
-    return any(flow._found(rx, text) is not None for rx in (FC.FLUIDS, FC.SPEED, flow._RESOLVED, flow._FUNCTIONS))
+    return any(flow.found(rx, text) is not None for rx in (FC.FLUIDS, FC.SPEED, flow._RESOLVED, flow._FUNCTIONS))
 
 
 def how_given(messages: Iterable[Any], *, first_plan: bool) -> tuple[str, list[str]]:
@@ -85,7 +85,7 @@ def how_given(messages: Iterable[Any], *, first_plan: bool) -> tuple[str, list[s
     at, latest = users[-1]
     if latest == flow.CONDITIONS_CHOICES[1][1]:
         return CLICKED, [latest]
-    if latest in flow._step_buttons() or flow._found(flow._OK, latest) or flow.asks_something(latest):
+    if latest in flow.step_buttons() or flow.found(flow.OK_WORDS, latest) or flow.asks_something(latest):
         latest_counts = False
     else:
         latest_counts = latest in flow._condition_words(msgs)
@@ -140,7 +140,7 @@ def _not_taken(words: list[str], how: str, fluid_words: str, speed_words: str) -
                 said = " ".join(s.group(0).split())
                 if said.lower() != stored_speed:
                     out.append({"words": said, "why": f"another speed than the one taken ({speed_words})"})
-            if flow._found(flow._RESOLVED, part) or flow._found(flow._FUNCTIONS, part):
+            if flow.found(flow._RESOLVED, part) or flow.found(flow._FUNCTIONS, part):
                 accounted = True
             if not accounted and how == TYPED:
                 out.append({"words": part, "why": "not read as a flow condition"})

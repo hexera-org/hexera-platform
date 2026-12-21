@@ -127,5 +127,10 @@ step at a time through `rust/capped.sh`).
 - **Before the lift:** a value nested about 7000 deep ends the process (a stack overflow in the bindings or serde, found by the
   review of user_notes) where Python's own limit answers with an error. The standalone app must bound the depth of a request
   body and of stored JSON before it is parsed.
+- Run unit tests from a separate worktree at the commit under test (`git worktree add --detach <dir> HEAD`, PYTHONPATH its
+  src): a run in the working tree reads half-made edits. Known failures at the branch point: tests/unit/architecture (6),
+  tests/unit/hygiene (architecture_boundaries 1, architecture_fitness 1, rulebook 3, publication_context_resolver 5,
+  mypy_baseline_ratchet), test_standard_questionnaire (32) and test_typed_answers_said_back (4), the last two for want of the
+  local database's password.
 - Compare numbers with `equal` (admission-token-rs) and a time with `compare` (engine-selection-rs): Python compares an int
   with a float exactly, not through f64.

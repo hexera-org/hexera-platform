@@ -18,6 +18,23 @@ from dataclasses import asdict, dataclass
 
 from meshpipeline.contracts.element_words import HEX_WORDS
 
+# THE upload acknowledgement. One sentence pair, owned here (api/v1/upload says it), returned to the caller and stored as
+# the session's first assistant message - so the UI renders what the API said instead of keeping a
+# second copy of the wording. It states only what is true the instant an upload lands: bytes
+# arrived. It does not name a format, claim the file was opened, or suggest an engine, because at
+# this point nothing has parsed the geometry and the engine is the user's choice.
+#
+# RENDER FIRST (Areen, 10 Dec): the part is drawn the moment it lands and nothing is asked - the user types what
+# they want and clicks faces or bodies on the part, in any order. The greeting asks no question: it says what
+# they can do.
+UPLOAD_ACKNOWLEDGEMENT = (
+    "Got your part. Say what you need, or click faces or bodies on it and tell me what to do with them."
+)
+#: the greetings sessions opened before render-first still carry (read back as the same step)
+EARLIER_UPLOAD_ACKNOWLEDGEMENTS = (
+    "Geometry received. What are you meshing this for?",
+)
+
 #: THE PATHS. "flow": CFD through or around the part, the geometry check confirms which on its
 #: stage. "fea": the part's own solid mesh for structural FEA. "electronics": electronics cooling
 #: (an ECXML model's own flow; for any other file, a cooling case through the flow check).
