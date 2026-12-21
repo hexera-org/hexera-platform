@@ -200,7 +200,8 @@ export function createPipelineView(deps) {
     pick = offPick = null;
     if (picker) {
       sub.classList.add("wpl-pick");
-      pick = picker.mountPicker(sub, { shown: () => S.n, onShow: (n) => open(S.sid, n), label: pickLabel });
+      pick = picker.mountPicker(sub, { shown: () => S.n, label: pickLabel,
+        onShow: (n, how) => open(S.sid, n, { study: (how && how.study) || null }) });
       offPick = picker.subscribe((what, n) => { if (what === "started" && S.el && Number.isInteger(n)) open(S.sid, n); });
     }
     status = h("span", { class: "wpl-status", hidden: true });
@@ -238,7 +239,8 @@ export function createPipelineView(deps) {
     const sid = a.sid || (ctx && ctx.sid) || (currentPart() || {}).sid;
     const n0 = Array.isArray(a.builds) && a.builds.length ? Number(a.builds[0]) : Number(a.build);
     const n = Number.isInteger(n0) ? n0 : null;
-    if (sid !== S.sid || (n !== null && n !== S.n)) open(sid, n);
+    if (a.study) { if (!S.family || S.family.study !== a.study || sid !== S.sid) open(sid, n, { study: a.study }); return; }
+    if (sid !== S.sid || (n !== null && n !== S.n) || (n !== null && S.family)) open(sid, n);
   }
 
   function unmount() {
@@ -278,11 +280,6 @@ export function createPipelineView(deps) {
   }
 
   /* ---------------------------------------------------------------- data ------------------------------------ */
-  function groupOf(n) {
-    if (!picker || typeof picker.groups !== "function" || typeof picker.findRow !== "function") return null;
-    const at = picker.findRow(picker.groups(), n);
-    return at && at.group && at.group.kind !== "single" && at.group.study ? at.group : null;
-  }
   function pickLabel() {
     if (S.family && picker) {
       const g = picker.groups().find((x) => x.study === S.family.study);
@@ -291,13 +288,16 @@ export function createPipelineView(deps) {
     return picker && Number.isInteger(S.n) ? picker.rowLabel(picker.groups(), S.n) : "";
   }
 
-  async function open(sid, n, { quiet = false } = {}) {
+  /** Show build `n`, or with `study` the whole family or study it belongs to (one spine for all its meshes). A quiet
+   *  re-read keeps what is shown. */
+  async function open(sid, n, { quiet = false, study = null } = {}) {
     if (!S.el) return;
     const my = ++S.seq;
     if (sid !== S.sid) { S.graph = null; S.family = null; }
+    if (quiet && S.family) study = S.family.study;
     S.sid = sid || null;
     if (!S.sid) { S.n = null; setEmpty("Open a part to see how its builds are made."); return; }
-    if (n === null) {
+    if (n === null && !study) {
       const list0 = await call(fn.builds, S.sid);
       if (my !== S.seq || !S.el) return;
       const rows = list0 && Array.isArray(list0.builds) ? list0.builds : Array.isArray(list0) ? list0 : null;
@@ -306,14 +306,13 @@ export function createPipelineView(deps) {
       n = nums.length ? Math.max(...nums) : null;
       if (n === null) { S.n = null; setEmpty("No build yet. Its steps show here once Opus starts the first one."); return; }
     }
-    const moved = n !== S.n;
+    const moved = n !== S.n || (study || null) !== (S.family ? S.family.study : null);
     if (moved && !quiet) { closeStep({ instant: true }); }
     S.n = n;
     if (!quiet && (moved || !S.graph)) loading();
-    const group = groupOf(n);
     let graph = null, members = [];
-    if (group) {
-      graph = await call(fn.study, S.sid, group.study);
+    if (study) {
+      graph = await call(fn.study, S.sid, study);
       if (graph) {
         // each mesh's own graph: its pictures and its own key numbers (only the newest try of each slot is a run)
         members = await Promise.all((graph.runs || []).map(async (r) => ({ ...r, graph: await call(fn.graph, S.sid, r.number) })));
@@ -324,7 +323,7 @@ export function createPipelineView(deps) {
     if (my !== S.seq || !S.el) return;
     if (!graph || !Array.isArray(graph.nodes)) {
       if (quiet && S.graph) return;           // a re-read that failed keeps what is on screen
-      setEmpty(`Build ${pickLabel() || `#${n}`} could not be read just now.`);
+      setEmpty(`${pickLabel() || (Number.isInteger(n) ? `Build #${n}` : "This family")} could not be read just now.`);
       return;
     }
     if (graph.now) {
@@ -332,7 +331,7 @@ export function createPipelineView(deps) {
       if (isFinite(t)) S.skew = t - Date.now();        // one clock: the server's
     }
     S.graph = graph;
-    S.family = group ? { study: group.study, of: graph.of || members.length } : null;
+    S.family = study ? { study, of: graph.of || members.length } : null;
     S.members = members;
     render();
     if (pick) pick.redraw();

@@ -218,6 +218,7 @@ export function listHtml(o) {
     rowsHtml.push(`<div class="bp-row bp-build${shown ? " is-shown" : ""}" data-key="${esc(g.key)}" data-n="${g.newest}">`
       + tickHtml(state, nums, `Tick Build ${g.k}`)
       + `<button type="button" class="bp-name" data-show="${many ? g.meshes[g.meshes.length - 1].n : g.meshes[0].n}"`
+      + (many && g.study ? ` data-group="${esc(g.study)}"` : "")
       + `${tip((many ? g.meshes[g.meshes.length - 1] : g.meshes[0]).row)}>Build ${g.k}</button>`
       + `<span class="bp-kind">${esc(g.kindWords)}`
       + (many ? ` <button type="button" class="bp-fold" data-fold="${esc(g.key)}" aria-expanded="${isOpen}"`
@@ -244,7 +245,8 @@ export function listHtml(o) {
   return `<div class="bp-list" role="list">${rowsHtml.join("")}</div>`;
 }
 
-/** Draw the list into `host` and wire it: a name shows that row (onShow(n)), a tick box ticks through the shared
+/** Draw the list into `host` and wire it: a name shows that row (onShow(n, {study?}): `study` when the name is a
+ *  family's or study's own row), a tick box ticks through the shared
  *  state, a fold opens a family. `o`: {shown, onShow, open: Set (kept by the caller, so a redraw keeps it), groups
  *  (default: the part's, from the shared state)}. */
 export function renderList(host, o = {}) {
@@ -263,7 +265,8 @@ export function renderList(host, o = {}) {
     });
     host.querySelectorAll(".bp-name").forEach((b) => b.addEventListener("click", (e) => {
       e.stopPropagation();
-      if (o.onShow) o.onShow(Number(b.dataset.show));
+      // (a family's or study's own row says so: the Pipeline shows the whole family for it, a mesh's row that mesh)
+      if (o.onShow) o.onShow(Number(b.dataset.show), b.dataset.group ? { study: b.dataset.group } : {});
     }));
     host.querySelectorAll(".bp-fold").forEach((b) => b.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -305,7 +308,7 @@ export function mountPicker(host, o = {}) {
   window.addEventListener("resize", place);
   const onScroll = (e) => { if (!pop.hidden && !pop.contains(e.target)) place(); };
   document.addEventListener("scroll", onScroll, true);
-  const pick = (n) => { close(); if (o.onShow) o.onShow(n); draw(); };
+  const pick = (n, how) => { close(); if (o.onShow) o.onShow(n, how || {}); draw(); };
   btn.addEventListener("click", (e) => {
     e.stopPropagation();
     if (!pop.hidden) { close(); return; }
