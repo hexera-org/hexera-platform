@@ -1,0 +1,40 @@
+{"fn": "parse_unit_value", "args": ["m"]}
+{"fn": "parse_unit_value", "args": ["M"]}
+{"fn": "parse_unit_value", "args": [" mm "]}
+{"fn": "parse_unit_value", "args": ["Millimetres."]}
+{"fn": "parse_unit_value", "args": ["metre"]}
+{"fn": "parse_unit_value", "args": ["meters.."]}
+{"fn": "parse_unit_value", "args": ["cm"]}
+{"fn": "parse_unit_value", "args": ["centimeter"]}
+{"fn": "parse_unit_value", "args": ["in"]}
+{"fn": "parse_unit_value", "args": ["INCHES"]}
+{"fn": "parse_unit_value", "args": ["inch."]}
+{"fn": "parse_unit_value", "args": [""]}
+{"fn": "parse_unit_value", "args": ["   "]}
+{"fn": "parse_unit_value", "args": ["..."]}
+{"fn": "parse_unit_value", "args": ["feet"]}
+{"fn": "parse_unit_value", "args": ["ft"]}
+{"fn": "parse_unit_value", "args": ["m m"]}
+{"fn": "parse_unit_value", "args": ["mm!"]}
+{"fn": "parse_unit_value", "args": ["İn"]}
+{"fn": "parse_unit_value", "args": ["Km"]}
+{"fn": "parse_unit_value", "args": ["ｍｍ"]}
+{"fn": "parse_unit_value", "args": ["mm "]}
+{"fn": "parse_unit_value", "args": ["it's"]}
+{"fn": "parse_unit_value", "args": ["a\"b'c"]}
+{"fn": "parse_unit_value", "args": ["\u0000"]}
+{"fn": "parse_unit_value", "args": ["metres\n"]}
+{"fn": "scale_to_metres", "args": ["m"]}
+{"fn": "scale_to_metres", "args": ["mm"]}
+{"fn": "scale_to_metres", "args": ["cm"]}
+{"fn": "scale_to_metres", "args": ["in"]}
+{"fn": "scale_to_metres", "args": ["M"]}
+{"fn": "scale_to_metres", "args": ["ft"]}
+{"fn": "scale_to_metres", "args": [""]}
+{"fn": "scale_to_metres", "args": [null]}
+{"fn": "scale_to_metres", "args": [1]}
+{"fn": "scale_to_metres", "args": [1.5]}
+{"fn": "scale_to_metres", "args": [true]}
+{"fn": "scale_to_metres", "args": [["m"]]}
+{"fn": "scale_to_metres", "args": [{"a": 1}]}
+{"fn": "scale_to_metres", "args": [{"$tuple": ["m"]}]}

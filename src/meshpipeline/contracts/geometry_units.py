@@ -37,6 +37,11 @@ class UnitResolutionError(ValueError):
 
 
 def parse_unit(answer: str) -> LengthUnit:
+    return LengthUnit(parse_unit_value(answer))
+
+
+def parse_unit_value(answer: str) -> str:
+    """`parse_unit` as plain data: the unit's value ("m", "mm", "cm", "in") (the part rust/geometry-units-rs ports)."""
     if not isinstance(answer, str):
         raise UnitResolutionError("no unit was given")
     token = answer.strip().lower().rstrip(".")
@@ -56,7 +61,7 @@ def parse_unit(answer: str) -> LengthUnit:
     if token not in aliases:
         raise UnitResolutionError(f"{answer!r} is not one of: metres, millimetres, "
                                   "centimetres, inches")
-    return aliases[token]
+    return aliases[token].value
 
 
 def scale_to_metres(unit: LengthUnit) -> float:
