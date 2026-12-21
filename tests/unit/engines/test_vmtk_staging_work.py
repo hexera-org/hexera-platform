@@ -119,7 +119,15 @@ def test_the_stop_is_the_stagings_refusal_and_moves_the_run_on(tmp_path, monkeyp
     assert refusal.facts["deterministic"] is True and refusal.facts["before_meshing"] is True
     # the same engine cannot change it; another engine's preparation does not share it
     assert not retry_can_help(refusal.cause, refusal.facts)
-    failure = lad.classify({"executor_success": False, "executor_failed_gate": "staging",
-                            "executor_failure_cause": refusal.cause, "engine": "vmtk",
-                            "executor_failure_facts": dict(refusal.facts)})
+    # VMTK meshes only 3D: a vessel's 3D internal flow with its upload is Opus's run (re-audit 8 tests ROUTE 23), so
+    # the reading is its ladder record's (engine_fallback.final_record) - Opus's route decides what next
+    from tests.unit.agents.intake import kept_part as KP
+
+    from meshpipeline.pipeline import opus_run
+    state = {"job_id": "j", "engine": "vmtk", "purpose": "internal_cfd", "input_kind": "fluid-domain",
+             "dimensionality": "3D", "geometry": {"ref": KP.upload_ref("vessel.stl")}, "intake_patches": PATCHES,
+             "executor_success": False, "executor_failed_gate": "staging",
+             "executor_failure_cause": refusal.cause, "executor_failure_facts": dict(refusal.facts)}
+    assert opus_run.owner_of(state) == opus_run.OWNER_OPUS
+    failure = lad.classify({**state, opus_run.RUN_OWNER: opus_run.OWNER_OPUS})
     assert failure is not None and failure.kind == lad.ENGINE

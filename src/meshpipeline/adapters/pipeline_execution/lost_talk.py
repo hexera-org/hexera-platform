@@ -12,7 +12,13 @@ message back only after its visibility window (celery_app.BROKER_VISIBILITY_TIME
 machine was preempted sat "thinking" until its slot read as overdue, and was never answered. Each running turn is now
 recorded here beside its running mark; a turn recorded here whose mark has expired lost its process, and the first
 sweep to take its record (HDEL: exactly one sweeper wins) queues it again as attempt 2. The first attempt's message, if
-the broker ever hands it back, finds a later attempt recorded and is refused."""
+the broker ever hands it back, finds a later attempt recorded and is refused.
+
+A LOST TURN KEEPS ITS PLACE (21 Dec). A later turn of the same conversation, waiting in talk_order, used to drop a turn
+whose running mark was gone after talk_order.GONE_S, then run; the re-asked attempt 2 then found nothing ahead of it
+and ran beside or after the later turn, from the same record. A turn now holds its place in the line (holds_place)
+while its claim is still recorded (the sweep has not reached it yet) and, once asked again, until its next attempt
+starts or REASKED_HOLD_S passes."""
 from __future__ import annotations
 
 import contextlib
@@ -41,6 +47,11 @@ ATTEMPT_ARG = "talk_attempt"
 #: how many times a turn lost with its machine is asked again. One, as for builds (study_service.MAX_LOSS_RESTARTS): a
 #: turn lost twice may be what kills its machine, so the second loss ends it plainly instead of looping.
 MAX_TALK_RETRIES = 1
+#: a re-asked turn's hold on its place in its conversation's line, from the sweep until its next attempt starts
+REASKED_KEY_TEMPLATE = "fleet:talk-reasked:{task_id}"
+#: how long a re-asked turn waiting for a worker holds its place (application/engineer_chat.TURN_STOP_S, a turn's own
+#: clock); past it the later turns go on, as they did before a turn could hold its place
+REASKED_HOLD_S = 900
 
 
 def _client(client_factory: Callable[[], Any] | None) -> Any:
@@ -64,6 +75,9 @@ def claimed(task_id: str, kwargs: dict, attempt: int, *, client_factory: Callabl
     except Exception as exc:  # noqa: BLE001 - the turn runs whatever Redis says (it is then not re-asked if lost)
         logger.info("lost talk: the turn was not recorded (%s)", type(exc).__name__)
         client = None
+    if client is not None:
+        with contextlib.suppress(Exception):          # this attempt started: it holds its place by its own mark now
+            client.delete(pre + REASKED_KEY_TEMPLATE.format(task_id=task_id))
     try:
         yield
     finally:
@@ -80,6 +94,18 @@ def superseded(task_id: str, attempt: int, *, client_factory: Callable[[], Any] 
         got = _client(client_factory).get(pre + ATTEMPT_KEY_TEMPLATE.format(task_id=task_id))
         return got is not None and int(_text(got)) > int(attempt)
     except Exception:  # noqa: BLE001 - unknown: run it
+        return False
+
+
+def holds_place(client: Any, task_id: str, *, prefix: str | None = None) -> bool:
+    """Whether a turn with no running mark still holds its place in its conversation's line (talk_order): its machine
+    was lost and the sweep has not asked it again yet (its claim is still recorded), or it was asked again and the next
+    attempt has not started. Never raises (False: the line goes on as before)."""
+    pre = _prefix() if prefix is None else prefix
+    try:
+        return bool(client.hexists(pre + CLAIMS_KEY, task_id)
+                    or client.exists(pre + REASKED_KEY_TEMPLATE.format(task_id=task_id)))
+    except Exception:  # noqa: BLE001 - unknown: the turn is taken as gone after GONE_S, as before
         return False
 
 
@@ -110,6 +136,7 @@ def sweep(*, enqueue: Callable[[dict, int, str], None], give_up: Callable[[dict]
                 logger.warning("lost talk: turn %s lost its machine again (attempt %s) - ended", task_id, attempt)
                 continue
             client.set(pre + ATTEMPT_KEY_TEMPLATE.format(task_id=task_id), str(attempt + 1), ex=ATTEMPT_TTL_S)
+            client.set(pre + REASKED_KEY_TEMPLATE.format(task_id=task_id), "1", ex=REASKED_HOLD_S)
             enqueue(kwargs, attempt + 1, task_id)
             out["retried"].append(task_id)
             logger.warning("lost talk: turn %s lost its machine - asked again as attempt %s", task_id, attempt + 1)
@@ -118,5 +145,5 @@ def sweep(*, enqueue: Callable[[dict, int, str], None], give_up: Callable[[dict]
     return out
 
 
-__all__ = ["ATTEMPT_ARG", "ATTEMPT_KEY_TEMPLATE", "ATTEMPT_TTL_S", "CLAIMS_KEY", "MAX_TALK_RETRIES", "claimed",
-           "superseded", "sweep"]
+__all__ = ["ATTEMPT_ARG", "ATTEMPT_KEY_TEMPLATE", "ATTEMPT_TTL_S", "CLAIMS_KEY", "MAX_TALK_RETRIES",
+           "REASKED_HOLD_S", "REASKED_KEY_TEMPLATE", "claimed", "holds_place", "superseded", "sweep"]

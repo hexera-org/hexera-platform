@@ -126,7 +126,8 @@ def assembly_block(asm: Mapping) -> dict | None:
                   f"{counts.get(FP.OFF, 0)} off" + (f" ({counts['edited']} set on the stage)." if counts.get("edited")
                                                      else "."))
     # PLAN-fea-21: AN OPEN BONDED PAIR, named in red with the way on - never a quiet pass
-    opened = [{"name": o.get("name"), "pair": o.get("pair"), "parts": o.get("parts"), "words": FP.open_words(o)}
+    opened = [{"name": o.get("name"), "pair": o.get("pair"), "parts": o.get("parts"),
+               "words": FP.open_words(o, engineer=asm.get("made_by") == "engineer")}
               for o in asm.get("open_bonded") or [] if isinstance(o, Mapping)]
     raw_check = asm.get("bonded_check")
     check: Mapping = raw_check if isinstance(raw_check, Mapping) else {}

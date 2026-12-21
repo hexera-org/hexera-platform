@@ -24,7 +24,7 @@
 * `first_layer_mm` (a flow mesh's walls): the height of the wall's first cell above each wall face, layer or not - the
   layer census's own first step (engines/layer_census._far_face).
 * `y_plus_est` (a flow mesh's walls, only where the run holds a viscous length): `y_plus_height` inverted at the wall
-  (y_plus_of_height). Called "y+ estimate" wherever a user reads it: it comes from the flow speed Opus set, not a solve.
+  (y_plus_of_height). Called "y+ estimate" wherever a user reads it: it comes from the run's viscous length, not a solve.
 * `layers` (a flow mesh's walls): the layers the census found on each wall face (uncapped).
 
 Every new metric's metadata says `family: "size"` and carries no `limit` (the page sets one when the user or Opus

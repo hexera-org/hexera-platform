@@ -99,12 +99,12 @@ def test_screenshot_bytes_are_streamed_live_but_not_persisted():
 
 def test_an_empty_list_survives_the_log_as_a_list_not_an_object():
     p = _pub()
-    p.action([])                       # the shape that broke
+    p.receipt("Checked", [])           # the shape that broke
     p.meshed(None)                     # and a null, while we are here
 
     log = [json.loads(x) for x in p._redis.lists[log_key_for("j1")]]
-    assert log[0]["actions"] == [], f"empty list corrupted into {log[0]['actions']!r}"
-    assert isinstance(log[0]["actions"], list)
+    assert log[0]["rows"] == [], f"empty list corrupted into {log[0]['rows']!r}"
+    assert isinstance(log[0]["rows"], list)
     assert log[1]["cells"] is None
     assert log[0]["seq"] == 1 and log[1]["seq"] == 2
 

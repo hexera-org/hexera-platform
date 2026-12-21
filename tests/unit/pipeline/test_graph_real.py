@@ -9,9 +9,11 @@ import pytest
 # real package is genuinely absent. Doing it per-module raced: whichever module was
 # imported first decided, and one of them shadowed an installed pyvista.
 from langgraph.graph import END
+from tests.unit.agents.intake import kept_part as KP
 
 import meshpipeline.agents.builder.settings as bcfg
 from meshpipeline.contracts.failure_cause import GO_AGAIN
+from meshpipeline.pipeline import opus_run
 from meshpipeline.pipeline.graph import (
     build_graph,
     node_failure_handler,
@@ -126,16 +128,27 @@ def test_node_infra_retry_clears_marker_and_replays_same_attempt():
     assert patch_out["retry_count"] == 0
 
 
+def _kept(state: dict) -> dict:
+    """The routes after the executor and the reviewer below are the kept routes' rule ladder: the run is a real kept
+    one (a 2D external flow round a section on cfMesh, with its upload), its owner read by opus_run.owner_of - never a
+    kind-less state the ownership check passes only because nothing names the run (re-audit 8 tests ROUTE 23)."""
+    s = {"job_id": "j", "engine": "cfmesh", "purpose": "external_cfd", "input_kind": "body-surface",
+         "dimensionality": "2D", "geometry": {"ref": KP.upload_ref("section.step")},
+         "intake_patches": [{"name": "body", "type": "wall"}, {"name": "farfield", "type": "farfield"},
+                            {"name": "frontAndBack", "type": "empty"}], **state}
+    assert opus_run.owner_of(s) == opus_run.OWNER_KEPT
+    return {**s, opus_run.RUN_OWNER: opus_run.OWNER_KEPT}
+
 
 def test_route_after_executor_success_goes_to_reviewer():
     state = {"executor_success": True, "retry_count": 1}
-    assert route_after_executor(state) == "node_reviewer"
+    assert route_after_executor(_kept(state)) == "node_reviewer"
 
 
 def test_route_after_executor_first_failure_goes_to_classifier():
     state = {"executor_success": False, "retry_count": 1}
     with patch.object(bcfg, "MAX_BUILDER_RETRIES", 3):
-        result = route_after_executor(state)
+        result = route_after_executor(_kept(state))
     assert result == "node_classifier"
 
 
@@ -146,7 +159,7 @@ def test_route_after_executor_budget_exhausted_non_solvability_ends_the_graph():
     # reviewer is how a text-only PASS could ship an unchecked mesh.
     state = {"executor_success": False, "retry_count": 4, "solvability_failed": False}
     with patch.object(bcfg, "MAX_BUILDER_RETRIES", 3):
-        result = route_after_executor(state)
+        result = route_after_executor(_kept(state))
     assert result == END
 
 
@@ -158,7 +171,7 @@ def test_route_after_executor_exhausted_and_unsolvable_ends_the_graph():
         "job_id": "x",
     }
     with patch.object(bcfg, "MAX_BUILDER_RETRIES", 3):
-        result = route_after_executor(state)
+        result = route_after_executor(_kept(state))
     assert result == END, (
         "exhausted+unsolvable must end the graph - reviewer is a "
         "visual-quality check and cannot rescue an unrunnable mesh"
@@ -168,28 +181,28 @@ def test_route_after_executor_exhausted_and_unsolvable_ends_the_graph():
 def test_route_after_executor_at_limit_boundary_goes_to_classifier():
     state = {"executor_success": False, "retry_count": 3}
     with patch.object(bcfg, "MAX_BUILDER_RETRIES", 3):
-        result = route_after_executor(state)
+        result = route_after_executor(_kept(state))
     assert result == "node_classifier"
 
 
 
 def test_route_after_reviewer_pass_ends_the_graph():
     state = {"reviewer_verdict": "PASS", "retry_count": 1, "api_failure": ""}
-    assert route_after_reviewer(state) == END
+    assert route_after_reviewer(_kept(state)) == END
 
 
 def test_route_after_reviewer_fail_with_budget_never_rebuilds():
     # the review only adds notes (docs/RULES.md VER-5): attempts left or not, a FAIL ends the run
     state = {"reviewer_verdict": "FAIL", "retry_count": 1, "api_failure": "", "executor_success": False}
     with patch.object(bcfg, "MAX_BUILDER_RETRIES", 3):
-        result = route_after_reviewer(state)
+        result = route_after_reviewer(_kept(state))
     assert result == END
 
 
 def test_route_after_reviewer_fail_budget_exhausted_ends_the_graph():
     state = {"reviewer_verdict": "FAIL", "retry_count": 5, "api_failure": "", "executor_success": False}
     with patch.object(bcfg, "MAX_BUILDER_RETRIES", 3):
-        result = route_after_reviewer(state)
+        result = route_after_reviewer(_kept(state))
     assert result == END
 
 
@@ -201,7 +214,7 @@ def test_route_after_reviewer_grants_no_bonus_attempt_for_executor_success():
         "executor_success": True,
     }
     with patch.object(bcfg, "MAX_BUILDER_RETRIES", 3):
-        result = route_after_reviewer(state)
+        result = route_after_reviewer(_kept(state))
     assert result == END
 
 
@@ -213,13 +226,13 @@ def test_route_after_reviewer_extended_retry_not_triggered_without_executor_succ
         "executor_success": False,
     }
     with patch.object(bcfg, "MAX_BUILDER_RETRIES", 3):
-        result = route_after_reviewer(state)
+        result = route_after_reviewer(_kept(state))
     assert result == END
 
 
 def test_route_after_reviewer_api_failure_goes_to_failure_handler():
     state = {"reviewer_verdict": "PASS", "retry_count": 1, "api_failure": "reviewer_timeout"}
-    assert route_after_reviewer(state) == "node_failure_handler"
+    assert route_after_reviewer(_kept(state)) == "node_failure_handler"
 
 
 

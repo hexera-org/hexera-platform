@@ -77,7 +77,6 @@ def test_the_model_rims_are_holes_and_edges_never_a_seam(gm):
     assert all(lp["points"].shape[1] == 3 and len(lp["faces"]) == 1 for lp in loops)
 
 
-
 class _FakeModel:
     # (a model of straight curves: tag -> (face, start point, end point); just the calls _rim_loops makes)
     def __init__(self, curves, points):
@@ -122,11 +121,6 @@ def test_a_free_chain_that_does_not_close_is_no_rim():
 
     loops = SA._rim_loops(G, 1.0)
     assert len(loops) == 1 and len(loops[0]["points"]) > 4
-    SA.RIM_OPEN_CHAINS = True
-    try:
-        assert len(SA._rim_loops(G, 1.0)) == 3
-    finally:
-        SA.RIM_OPEN_CHAINS = False
 
 
 def test_a_pinhole_far_smaller_than_an_element_is_no_lost_hole():

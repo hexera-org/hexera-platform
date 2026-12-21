@@ -159,10 +159,13 @@ def test_the_form_is_read_from_the_runs_geometry_reference():
 
 
 def _with_formats(monkeypatch, *, kind=None, faceted=None):
-    # FORMATS (#134) answers through the seam: contracts.intake_formats.geometry_kind and
-    # cad.ingest.step_facets.is_faceted_step, whichever of them is present
-    answers = {cap._FORMATS_KIND: kind, cap._FORMATS_FACETED: faceted}
-    monkeypatch.setattr(cap, "_formats", lambda where: answers.get(where))
+    # FORMATS answers: contracts.intake_formats.geometry_kind and cad.ingest.step_facets.is_faceted_step
+    from meshpipeline.cad.ingest import step_facets
+    from meshpipeline.contracts import intake_formats
+    if kind is not None:
+        monkeypatch.setattr(intake_formats, "geometry_kind", kind)
+    if faceted is not None:
+        monkeypatch.setattr(step_facets, "is_faceted_step", faceted)
     cap._FACETED.clear()
 
 
@@ -184,15 +187,15 @@ def test_a_step_file_that_is_a_faceted_mesh_is_a_surface(monkeypatch, tmp_path):
     assert cap.geometry_form("scan.stp") == "cad", "a name alone cannot say a STEP is faceted"
 
 
-def test_the_intake_reads_the_staged_file_before_the_name(monkeypatch, tmp_path):
-    import meshpipeline.settings.runtime as rtcfg
-    (tmp_path / "s").mkdir()
-    (tmp_path / "s" / "aorta.stp").write_text("ISO-10303-21;")
-    monkeypatch.setattr(rtcfg, "JOBS_DIR", tmp_path)
-    _with_formats(monkeypatch, faceted=lambda p: object())
+def test_the_intake_reads_the_checks_reading_before_the_name(monkeypatch):
+    # a turn never fetches the upload (API-NO-CAD): a STEP the geometry check read as the faceted mesh it is reads as a
+    # surface (measured_choice.upload_form: the check's reading first); with no reading kept, the name answers
+    import meshpipeline.application.geometry_check as gc
+    checks = {"s": {"facts": {"read_as": "mesh"}}}
+    monkeypatch.setattr(gc, "read_check", lambda sid: checks.get(str(sid)))
     ex = _intake("cad")
     assert ex._geometry_form() == "surface"
-    monkeypatch.setattr(rtcfg, "JOBS_DIR", tmp_path / "nowhere")
+    checks.clear()
     assert ex._geometry_form() == "cad"
 
 
@@ -241,32 +244,89 @@ def test_the_engines_offered_for_a_file_are_exactly_those_that_take_it(flow, for
     assert cap.engines_for(flow, form) == want
 
 
-@pytest.mark.parametrize("engine,flow,form", [
-    c for c in _cells() if c[1] in ("external", "internal") and (c[0], c[1]) in EXPECTED])
+#: the one spanwise patch a true 2D OpenFOAM case is declared with (engines/base: missing_empty_patch_2d)
+_EMPTY_2D = {"name": "frontAndBack", "type": "empty"}
+
+
+def _kept_kind(engine: str, flow: str) -> dict | None:
+    """What makes this (engine, flow) a REAL kept route's run (opus_run._kept_kind), or None when it has none: the
+    multi-region thermal run as it is (purpose conjugate_heat_transfer), a 2D flow on an engine that meshes 2D (with
+    the 'empty' front/back patch a 2D intake declares), a structural part the geometry stage settled as a shell. Every
+    3D flow run and every FEA solid is Opus's: no ladder walks there."""
+    if flow == "multi-region":
+        return {}
+    if flow == "structural":
+        return {"fea_mesh_as": "shell"}
+    if "2D" in get_spec(engine).input_contract.dimensionalities:
+        return {"dimensionality": "2D",
+                "intake_patches": [dict(p) for p in _PATCHES.get(flow, ())] + [dict(_EMPTY_2D)]}
+    return None
+
+
+def _kept_state(engine: str, flow: str, form: str, **kw) -> dict:
+    """A kept route's run, its owner read by the real start (opus_run.owner_of) - never set."""
+    from meshpipeline.pipeline import opus_run
+    st = _state(engine, flow, form, **{**_kept_kind(engine, flow), **kw})
+    assert opus_run.owner_of(st) == opus_run.OWNER_KEPT, (engine, flow, form)
+    return {**st, opus_run.RUN_OWNER: opus_run.OWNER_KEPT}
+
+
+_KEPT_CELLS = [c for c in _cells() if (c[0], c[1]) in EXPECTED and _kept_kind(c[0], c[1]) is not None]
+
+
+@pytest.mark.parametrize("engine,flow,form", _KEPT_CELLS)
 def test_the_ladder_never_carries_an_engine_that_cannot_take_the_file(engine, flow, form):
+    # the ladder walks on the kept routes only (2D flow, shell, the multi-region thermal run): there, no rung is an
+    # engine that cannot take the uploaded file's form for the flow
     from meshpipeline.pipeline import engine_fallback as lad
-    rungs = [r.engine for r in lad.ladder(_state(engine, flow, form))]
+    rungs = [r.engine for r in lad.ladder(_kept_state(engine, flow, form))]
     assert rungs[0] == engine
     for other in rungs[1:]:
         assert form in EXPECTED[(other, flow)], (
             f"{other} is a rung for {flow} from {form}, which it cannot take")
 
 
-def test_the_aorta_stl_offers_no_engine_that_cannot_take_an_stl():
-    # job d20ad762: snappyHexMesh, internal flow, an STL - the run ended offering VMTK, which then
-    # could not take an STL. Every rung now is an engine that takes a surface for internal flow.
+def test_the_kept_cells_cover_every_kept_route():
+    # the matrix above is no empty sweep: the 2D flows, the shell and the multi-region run are all in it
+    assert {(c[0], c[1]) for c in _KEPT_CELLS} == {
+        ("cfmesh", "external"), ("cfmesh", "internal"), ("gmsh", "external"), ("gmsh", "internal"),
+        ("gmsh", "structural"), ("snappy_multiregion", "multi-region"), ("snapgrid", "multi-region")}
+
+
+@pytest.mark.parametrize("upload,rung", [("board.ecxml", True), ("board.step", False), ("board.stl", False)])
+def test_the_multi_region_ladder_offers_the_snap_grid_only_on_a_file_it_takes(upload, rung):
+    # the kept multi-region run on snappyHexMesh's regions: the snap grid is a rung on the ECXML thermal model it reads,
+    # never on an STL (it takes a CAD solid only) nor on a STEP (it reads its own format only)
     from meshpipeline.pipeline import engine_fallback as lad
-    st = _state("snappy", "internal", "surface")
+    st = _kept_state("snappy_multiregion", "multi-region", "cad",
+                     geometry={"ref": {"suffix_hint": "." + upload.split(".")[-1], "original_filename": upload}})
     rungs = [r.engine for r in lad.ladder(st)]
-    assert rungs[0] == "snappy"
-    assert all("surface" in EXPECTED[(e, "internal")] for e in rungs)
+    assert rungs[0] == "snappy_multiregion"
+    assert ("snapgrid" in rungs) is rung, rungs
 
 
-def test_a_cad_file_keeps_every_internal_engine_on_the_ladder():
+_OPUS_FLOW_CELLS = [c for c in _cells() if c[1] in ("external", "internal") and (c[0], c[1]) in EXPECTED]
+
+
+@pytest.mark.parametrize("engine,flow,form", _OPUS_FLOW_CELLS)
+def test_a_3d_flow_run_is_opus_s_and_no_ladder_moves_it(engine, flow, form):
+    # every 3D flow run - the 2026-10-03 aorta STL on snappyHexMesh among them - is Opus's: a broken mesh never moves
+    # it to another engine (the builder is told of no move), and a failed attempt goes back to Opus, never to the
+    # rule ladder's classifier. Nothing on the way asks the kept ladder (the tripwire stays quiet)
+    from meshpipeline.contracts.failure_cause import FailureCause
     from meshpipeline.pipeline import engine_fallback as lad
-    rungs = [r.engine for r in lad.ladder(_state("snappy", "internal", "cad",
-                                                 input_kind="fluid-domain"))]
-    assert rungs[0] == "snappy" and {"cfmesh", "vmtk", "gmsh"} & set(rungs[1:])
+    from meshpipeline.pipeline import opus_run
+    from meshpipeline.pipeline.graph import route_after_executor
+    st = _state(engine, flow, form)
+    assert opus_run.owner_of(st) == opus_run.OWNER_OPUS
+    st[opus_run.RUN_OWNER] = opus_run.OWNER_OPUS
+    assert lad.moves_on_from_broken_mesh(st) == ""
+    failed = {**st, "retry_count": 1, "executor_success": False, "executor_failed_gate": "finalize",
+              "executor_failure_cause": FailureCause.MESH_QUALITY.value,
+              "executor_failure_facts": {"fatal": ["broken cells"], "meshers_started": 1}}
+    assert route_after_executor(failed) != "node_classifier"
+    assert lad.offer(failed, record=lad.with_attempt(failed, lad.classify(failed))) is None
+    assert opus_run.FIRED == []
 
 
 @pytest.mark.parametrize("form,engine", [("surface", "bodyfit"), ("cad", "bodyfit")])
@@ -341,14 +401,13 @@ def test_a_cad_solid_keeps_its_declared_kinds(internal_from_surface, engine, kin
     assert ("input_kind_incompatible" in codes) is refused, codes
 
 
-def test_the_aorta_stl_is_offered_every_internal_engine_once_they_take_surfaces(
-        internal_from_surface):
+def test_the_aorta_stl_is_taken_by_snappy_and_the_hex_core_stays_out_on_its_own(internal_from_surface):
+    # the aorta STL as the fluid volume: snappyHexMesh takes it now; the hex core is weak on a triangle file (no CAD
+    # faces and no delivered evidence, INT-tmp1), so it is never moved to on its own (INT-tmp29). The 3D flow run is
+    # Opus's, so no ladder walks it (test_a_3d_flow_run_is_opus_s_and_no_ladder_moves_it)
     from meshpipeline.pipeline import engine_fallback as lad
     st = _state("snappy", "internal", "surface", input_kind="fluid-domain")
     assert not get_spec("snappy").admit(lad._declared_evidence(st, "snappy"))
-    # Netgen late: its tetrahedra are not the hex-dominant mesh snappy was approved for; the hex core is no rung on a
-    # triangle file (weak there: no CAD faces and no delivered evidence, INT-tmp1) - never moved to on its own (INT-tmp29)
-    assert [r.engine for r in lad.ladder(st)] == ["snappy", "cfmesh", "vmtk", "gmsh", "netgen"]
     assert lad.turf_holds_back("bodyfit", st)
 
 

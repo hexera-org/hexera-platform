@@ -56,7 +56,7 @@ FOLDED_RC = 5
 B_OVER_SOUND = 2.0
 RULE_B_SIZE = "LAD-cfd-tmp10"
 #: CFDREQ-64 on the routes: route B's layers (snappyHexMesh) go on the whole wall alike, so with layers on chosen faces
-#: it is not run once route P (our own prisms, each group its own count, first layer and growth) gave a sound mesh - a
+#: it is not run once route P (the hex core's own prisms, each group its own count, first layer and growth) gave a sound mesh - a
 #: mesh with a few faces past 70 degrees keeps the asked groups over a cleaner one that drops them (v2412 lab, 16 Dec:
 #: P sound with 445 faces past 70, B clean and picked: F1 grew at 1.3 instead of 1.1 and the bare faces got 3 layers).
 #: When P gave no sound mesh, B still runs and, if delivered, the lost groups are said (groups_lost_words).
@@ -224,7 +224,7 @@ def _drop_empty_default(polymesh: Path) -> None:
     b.write_text(text)
 
 
-from meshpipeline.engines.bodyfit.deliverable import RULE_NO_MESH_WHY, no_mesh_why  # noqa: E402,F401
+from meshpipeline.engines.bodyfit.deliverable import no_mesh_why  # noqa: E402,F401
 
 
 def foam_kind(cmd: str) -> tuple[str, str]:
@@ -1144,9 +1144,9 @@ def _run_bodyfit_once(workspace, *, timeout: int = 3600, bashrc: str = _DEFAULT_
             # a body on the ground: gmsh's own layers cannot end on the floor, so routes A and A2 are not run
             a = {"route": "A", "why": "not run on a body on the ground (gmsh's layers cannot end on the floor)"}
         elif spec.get("layer_groups"):
-            # CFDREQ-64: layers on chosen faces are grown by our own prisms (route P, bodyfit_mesh.group_layers); gmsh's
+            # CFDREQ-64: layers on chosen faces are grown by the hex core's own prisms (route P, bodyfit_mesh.group_layers); gmsh's
             # own layers go on the whole wall alike, so routes A and A2 are not run
-            a = {"route": "A", "why": "not run: layers on chosen faces are grown by our own prisms (route P)"}
+            a = {"route": "A", "why": "not run: layers on chosen faces are grown by the hex core's own prisms (route P)"}
         elif spec.get("layer_route") == "P" and int(spec.get("layers") or 0) > 0:
             # the engineer chose the layers built cell by cell (the audit, 16 Dec): route A is not run; the ladder
             # after P (A2 needs A's mesh, so B) stays as the backstop
@@ -1166,7 +1166,7 @@ def _run_bodyfit_once(workspace, *, timeout: int = 3600, bashrc: str = _DEFAULT_
         choice, why = P.pick(a if "mesh_ok" in a else None, None)
         a2 = None
         if not P.clean(a):
-            # LAD-cfd-19: route P - our own prisms, stepped where there is no room (P1: the same with gmsh's
+            # LAD-cfd-19: route P - the hex core's own prisms, stepped where there is no room (P1: the same with gmsh's
             # Delaunay filler when HXT gave no mesh)
             a_kept = "mesh_ok" in a
             if a_kept:
@@ -1304,11 +1304,6 @@ def _run_bodyfit_once(workspace, *, timeout: int = 3600, bashrc: str = _DEFAULT_
             # LAD-cfd-912: the box's inlet, outlet, sides and top in place of the one far-field patch
             from meshpipeline.engines.bodyfit.box_patches import split_far_patch
             record["box"] = split_far_patch(ws / "constant" / "polyMesh", spec)
-        # VER-mark8..11: the marks' asks met on the built mesh HERE, where OpenFOAM is (the finalizing worker has none);
-        # the mesh checked again when a mark changed it
-        from meshpipeline.engines.mark_rework import rework_beside_mesher
-        if rework_beside_mesher(ws, bashrc=bashrc):
-            q.update(_check(ws, bashrc=bashrc))
         t = time.monotonic()
         # WALL-tmp4: route P built fewer layers for the machine's memory - counted against what was built, and said
         got = chosen.get("memory_fit") if isinstance(chosen, dict) else None

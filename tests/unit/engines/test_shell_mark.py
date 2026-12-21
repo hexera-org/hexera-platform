@@ -240,7 +240,9 @@ def test_a_mark_that_got_less_far_than_asked_is_told_partly_with_how_far():
 
 def test_better_quality_that_changed_nothing_is_never_told_done():
     words = SM.quality_kept_words(3, 1, True)
-    assert words.startswith("Nothing was changed") and "3 triangles" in words and "try" in words
+    assert words.startswith("Nothing was changed") and "3 triangles" in words and "wider marked area" in words
+    # a plain fact on the kept route, never an ask to type (re-audit 8 fea D16)
+    assert "asking" not in words and "try " not in words
     fx = {"route": "local", "changed_outside": 0, "elements": [10, 10], "rest_kept": True,
           "marks": [{"ordinal": 1, "kind": "quality", "size_mm": [1.0, 1.0]}],
           "marks_done": [{"ordinal": 1, "kind": "quality", "how": "kept", "unchanged": True, "note": words}]}
@@ -250,6 +252,7 @@ def test_better_quality_that_changed_nothing_is_never_told_done():
     fx["marks_done"] = [{"ordinal": 1, "kind": "quality", "how": "evened out", "badness": [21.4, 18.2]}]
     row = SM.rows_with_facts([{"ordinal": 1, "kind": "quality", "status": "done"}], fx)[0]
     assert row["status"] == "partly" and row["said"].startswith("Only smoothed") and "21 -> 18" in row["said"]
+    assert "asking" not in row["said"] and "is what could change more" in row["said"]
 
 
 def test_rows_more_skewed_than_the_mesh_allows_are_not_kept():

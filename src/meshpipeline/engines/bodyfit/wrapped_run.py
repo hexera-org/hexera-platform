@@ -216,9 +216,10 @@ def layers_by_counts(wall_triangles: int, layers: int, *, ceiling: int, typed: b
         while n > 1 and cells(n) > int(ceiling):
             n -= 1
     if cells(n) > int(ceiling):
-        said = (f"{asked} layer{'s' if asked != 1 else ''} {'you asked for' if typed else 'planned'} on this wall of "
-                f"{t:,} triangles make about {cells(n):,} cells, more than the {int(ceiling):,}-cell limit for this mesh; "
-                "say if it should be built anyway, or ask for fewer layers or a coarser wall")
+        # numbers only (LAD-cfd-tmp82's sibling line): what to do next is the engineer's, and a command's layer count is
+        # the engineer's, never "you asked for"
+        said = (f"{asked} layer{'s' if asked != 1 else ''} on this wall of {t:,} triangles make about {cells(n):,} "
+                f"cells, more than the {int(ceiling):,}-cell limit for this mesh")
         return {**out, "layers_used": 0, "cells": cells(n), "by": "cells", "stop": True, "words": said}
     by = "cells" if n < asked else ""
     m = n

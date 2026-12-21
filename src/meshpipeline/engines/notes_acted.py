@@ -30,7 +30,6 @@ from meshpipeline.contracts import element_words as EW
 
 logger = logging.getLogger(__name__)
 
-RULE = "NOTE-15"
 #: the section's key: one entry per act, {"act", "quotes", "line", ...}
 KEY = "acted"
 #: the report row's field for the engine the notes name
@@ -224,12 +223,11 @@ def _only_kind(quote: str, topology: str, covered: list[str]) -> bool:
     return bool(rest) and any(w in _KIND_CORE for w in rest) and all(w in vocab for w in rest)
 
 
-#: NOTE-spec25 (dev, 11 Dec, job f7e474b9: "FEA, static stress, hex mesh, 2 mm on the whole part" ended "1 other thing
-#: your notes say about the mesh could not be applied: "hex mesh" - no mesh setting of ours matches it yet"): WHAT TO
-#: MESH A PART AS (bricks, a shell, left out) IS THE MODEL'S. The model reader set it as the part's treatment and it has
-#: a row of its own among the asks (met, or met differently with why - engines/promises); the notes' reader holds no
-#: setting for it, and must not tell or count it as not applied.
-RULE_TREATMENT = "NOTE-spec25"
+# NOTE-spec25 (dev, 11 Dec, job f7e474b9: "FEA, static stress, hex mesh, 2 mm on the whole part" ended "1 other thing
+# your notes say about the mesh could not be applied: "hex mesh" - no mesh setting of ours matches it yet"): WHAT TO
+# MESH A PART AS (bricks, a shell, left out) IS THE MODEL'S. The model reader set it as the part's treatment and it has
+# a row of its own among the asks (met, or met differently with why - engines/promises); the notes' reader holds no
+# setting for it, and must not tell or count it as not applied.
 _TREAT_SAID = {"solid_hex": EW.HEX_RX,                    # CHAT-N2: the one shared set of hex words
                "shell": re.compile(r"\b(?:shells?|mid-?surface)\b", re.I),
                "leave_out": re.compile(r"\b(?:leave|left|omit\w*|skip\w*|exclude\w*)\b", re.I)}
@@ -504,11 +502,6 @@ def _apply(sec: dict, notes: str, facts: Mapping) -> dict:
     return sec
 
 
-def lines(sec: Mapping | None) -> list[str]:
-    """The acts' lines, one each ([] with none)."""
-    return [str(e.get("line")) for e in ((sec or {}).get(KEY) or []) if isinstance(e, Mapping) and e.get("line")]
-
-
 def engine_entry(sec: Mapping | None) -> dict | None:
     """The engine the notes chose, as the section keeps it (None with none)."""
     for e in (sec or {}).get(KEY) or []:
@@ -532,5 +525,5 @@ def report_row(sec: Mapping | None, engine: str) -> dict | None:
             "delivered": str(e.get("delivered") or "")}
 
 
-__all__ = ["ENGINE_FIELD", "KEY", "RULE", "apply", "engine_asked", "engine_entry", "facts_of", "lines", "report_row",
+__all__ = ["ENGINE_FIELD", "KEY", "apply", "engine_asked", "engine_entry", "facts_of", "report_row",
            "same_engine", "sentences", "why_not"]

@@ -90,7 +90,7 @@ def world(monkeypatch, tmp_path):
     monkeypatch.setattr(gc, "_prepared_coordinates", lambda *a, **k: (_Prepared(), ""))
     sized_here: list[dict] = []
 
-    def bounded(path, *, to_metres, budget_s, plans_out=None, told=None):
+    def bounded(path, *, to_metres, budget_s, plans_out=None, told=None, owner=None):
         sized_here.append({"path": Path(path).name, "to_metres": to_metres, "budget_s": budget_s})
         if plans_out:
             Path(plans_out).write_text(json.dumps(PLANS))

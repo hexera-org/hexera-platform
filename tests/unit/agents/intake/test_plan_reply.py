@@ -7,10 +7,10 @@ from __future__ import annotations
 import asyncio
 import uuid
 from contextlib import asynccontextmanager
-from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from tests.unit.agents.intake import kept_part as KP
 
 from meshpipeline.agents.intake import plan_reply as PR
 from meshpipeline.agents.intake import plan_talk as PT
@@ -71,19 +71,33 @@ def test_the_reading_stamps_each_row_with_the_note_it_was_read_from():
 
 # the reply owed, written once, through the poll as through the send
 
-def _session(messages, notes, approval_live=True):
+def _routed(messages):
+    """The conversation on a kept route's part (re-audit 8 tests ROUTE 13): Opus read the user's first message on the
+    upload and handed the part over (set_route, opus_meshes false), and the stage settled a shell - the kept FEA shell
+    route, the only one whose plan step these word rules still serve (engineer_chat.owns, the real check, says not
+    Opus's)."""
+    msgs = list(messages)
+    first = next(i for i, m in enumerate(msgs) if m.get("role") == "user")
+    return [*KP.opus_off(msgs[:first + 1]), *msgs[first + 1:]]
+
+
+def _session(monkeypatch, messages, notes, approval_live=True):
     from meshpipeline.agents.intake import approval as ap
     live = {"status": ap.AWAITING, "expires_at": 4e9, "id": "a1"} if approval_live else None
-    return SimpleNamespace(id=uuid.UUID("bbbbcccc-2222-4222-b222-bbbbbbbbbbbb"), job_id=None, messages=messages,
-                           user_notes=notes, intake_gate={"approval": live})
+    KP.settle_a_shell(monkeypatch)
+    row = KP.session(sid=uuid.UUID("bbbbcccc-2222-4222-b222-bbbbbbbbbbbb"), messages=messages, user_notes=notes,
+                     intake_gate={"approval": live})
+    row.messages = messages          # the conversation the repository appends to, as the session row's own
+    KP.assert_kept(row)
+    return row
 
 
 def test_the_reply_owed_is_written_once_and_kept(monkeypatch):
     from meshpipeline.agents.intake import approval as ap
     monkeypatch.setattr(ap, "is_live", lambda a: bool(a))
-    msgs = [{"role": "assistant", "content": "Here's the plan."}, {"role": "user", "content": "1 mm here"}]
+    msgs = _routed([{"role": "assistant", "content": "Here's the plan."}, {"role": "user", "content": "1 mm here"}])
     notes = [{"text": "1 mm here", "source": "chat", "turn": 1, "faces": [FACE32]}]
-    s = _session(msgs, notes)
+    s = _session(monkeypatch, msgs, notes)
     repo = MagicMock()
     repo.get_for_owner = AsyncMock(return_value=s)
     repo.append_message = AsyncMock(side_effect=lambda db, sid, role, text: msgs.append({"role": role, "content": text}))

@@ -243,11 +243,9 @@ def refused_words(why: str, *, by_clock: bool = False) -> str:
     w = str(why or "").strip().rstrip(".")
     if by_clock:
         # WALL-tmp21: nothing in the file is wrong - no repair asked for, no other machine named
-        return (f"The wrapped wall for the hex core mesher was not finished: {CLOCK_REFUSED}. The other meshers try "
-                "the file as drawn.")
+        return f"The wrapped wall for the hex core mesher was not finished: {CLOCK_REFUSED}."
     return (f"The file could not be wrapped into a wall for the hex core mesher: {w}. "
-            "A wrapped wall needs the CAD repaired into one closed solid (or the closed solid uploaded); meanwhile "
-            "the other meshers try the file as drawn.")
+            "A wrapped wall needs the CAD repaired into one closed solid (or the closed solid uploaded).")
 
 
 # ------------------------------------------------------------------------------- WRAP-8: the inside wrap's words ----

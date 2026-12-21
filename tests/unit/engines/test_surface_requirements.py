@@ -365,6 +365,9 @@ def _drive(ws: Path, mp, state: dict, reading: dict | None):
         from meshpipeline.contracts import model_inference as llm
 
         mp.setattr(llm, "call_builder_model", decide, raising=False)
+    # (a surface file reaches this driver as the shell route's: Proceed settles it as a shell - surface_check.settle -
+    # and a state with no mesh kind is a solid, Opus's, which driver_for never sends here; wave 9 decision 2)
+    state = {"fea_mesh_as": "shell", **state}
     ok, _marker, _o = asyncio.run(FD.drive(ws, state, job_id="t-surface-notes", publish=None, run=_Run()))
     return ok, calls, cited, asked_model
 
@@ -429,41 +432,3 @@ def test_a_surface_file_with_no_notes_asks_no_model_and_writes_nothing_new(tmp_p
     assert said == [("surface part", "SURF-1"), ("thickness", "SURF-4"), ("shell mesh", "SURF-3"),
                     ("shell delivered", "SURF-3")]
     assert "requirements" not in json.loads((ws / "quality.json").read_text())
-
-
-def test_a_file_that_is_not_a_surface_carries_the_same_reading_on(tmp_path, monkeypatch):
-    """A closed skin with a gap is not a surface part: the driver goes on as before, and the notes it read for the
-    surface run are the ones kept for the rest of the run (Opus, past the surface runs) - the model is not asked twice."""
-    ws = _stage(sx.skin_with_pinhole(), tmp_path / "ws")
-    asked_model: list = []
-    sec = MR.section("used", requirements=asked(), source="model")
-
-    async def decide(_state, **_kw):
-        asked_model.append(1)
-        return sec
-
-    class _Reached(Exception):
-        pass
-
-    async def stop(*_a, **_k):
-        raise _Reached
-
-    monkeypatch.setattr(MR, "decide", decide)
-    monkeypatch.setattr(FD, "_cite", lambda job_id, entries: None)
-    from meshpipeline.engines import fea_engineer as FE
-    monkeypatch.setattr(FE, "drive", stop)                    # past the surface runs, a solid is Opus's (R1, 20 Dec)
-    monkeypatch.setattr(FD, "open_single_skins", lambda _ws: None)
-    record = {"faces": {"Face_1": {"thickness_min_mm": 1.0}}, "bodies": 1, "notes": []}
-    monkeypatch.setattr(FD, "measure_staged", lambda _ws, **_k: (record, None, 0.1))
-    monkeypatch.setattr(FD.P, "zones", lambda _record, **_k: [])
-
-    async def no_ai(*_a, **_k):
-        return {}
-
-    monkeypatch.setattr(FD.FA, "decide", no_ai)
-    monkeypatch.setattr(FD, "element_target", lambda _state, _ai, *_more: None)
-    state = {"purpose": "structural", "user_notes": [{"id": "n1", "text": notes_of()}]}
-    with pytest.raises(_Reached):
-        asyncio.run(FD.drive(ws, state, job_id="t", publish=None, run=_Run()))
-    assert asked_model == [1] and surface_run.read(ws)["surface"]["kind"] == "gap"
-    assert shell_run.requirements_in(ws) == asked()

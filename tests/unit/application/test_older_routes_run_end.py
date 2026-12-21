@@ -101,7 +101,8 @@ def test_the_narrow_gap_note_tells_facts_from_the_record_and_ends_on_the_one_way
     c = {"kind": fr.NARROW_PASSAGES, "floor": 10.0, "cells_across": 7.1, "share": 0.065, "width_m": 0.021,
          "spots": 3, "aim": 15.0, "cells_needed": 20_000_000, "cell_limit": 8_000_000}
     text = "\n".join(fr._narrow_passage_lines(c))
-    assert "The floor is 10," in text and "The rule is 15 cells across every gap" in text
+    assert "The floor is 10." in text and "The rule is 15 cells across every gap" in text
+    assert "common practice" not in text and "20 to 40" not in text     # wave 9: no fixed practice range
     assert "15 cells across all of them takes about 20 million cells" in text
     assert not _TYPED_OR_WE.search(text) and text.endswith(GO_AGAIN)
 
@@ -109,7 +110,7 @@ def test_the_narrow_gap_note_tells_facts_from_the_record_and_ends_on_the_one_way
 def test_a_narrow_gap_record_without_its_floor_or_aim_reads_them_from_the_rule_never_a_literal():
     from meshpipeline.engines.gap_sizing import GAP_CELLS_ACROSS, GAP_FLOOR_CELLS
     text = "\n".join(fr._narrow_passage_lines({"kind": fr.NARROW_PASSAGES, "cells_across": 7.1, "spots": 2}))
-    assert f"The floor is {GAP_FLOOR_CELLS:g}," in text
+    assert f"The floor is {GAP_FLOOR_CELLS:g}." in text
     assert f"The rule is {GAP_CELLS_ACROSS:g} cells across every gap" in text
     assert "A finer mesh resolves these gaps." in text and text.endswith(GO_AGAIN)
     assert not _TYPED_OR_WE.search(text)

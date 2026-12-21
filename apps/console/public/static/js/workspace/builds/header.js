@@ -3,6 +3,7 @@
 // Boundaries: DOM for the header only. "Tag as version" tags nothing: it hands its words to the chat (onAsk).
 import { esc } from "../../core/format.js";
 import { engineShort, ordinal, statusRole, statusWord, stepTime } from "../frame/format.js";
+import { buildName } from "./picker.js";
 
 /** "Opus tried 3, kept the 2nd" - only when Opus built more than one try inside this build. */
 export function triesLine(tries) {
@@ -25,8 +26,8 @@ export function buildHeaderHtml(b) {
   const tries = tl ? `<details class="bh-tries"><summary>${esc(tl)}</summary><ol>${b.tries.map((x) =>
     `<li${x.kept ? ' class="bh-kept"' : ""}><span>${x.kept ? "Kept" : "Not kept"}</span> ${esc(x.why || "")}</li>`).join("")}</ol></details>` : "";
   return `<div class="bh" data-n="${b.number}">`
-    // ("Build #7" until the frame mounts the build picker's dropdown in its place)
-    + `<div class="bh-top"><h3 class="bh-title"><span class="bh-pick">Build #${b.number}</span>`
+    // (the build's name until the frame mounts the build picker's dropdown in its place)
+    + `<div class="bh-top"><h3 class="bh-title"><span class="bh-pick">${esc(buildName(b.number))}</span>`
     + ` · <span class="bh-word" data-role="${role}">${esc(statusWord(b.status, b.status_words))}</span>`
     + `${eng ? ` · <span class="bh-eng">${esc(eng)}</span>` : ""}</h3>`
     + `${b.status === "building" ? "" : `<button type="button" class="bh-tag" data-n="${b.number}">Tag as version</button>`}</div>`

@@ -163,6 +163,17 @@ def _not_reviewed(ws: Path) -> str:
         return ""
 
 
+def _opus_unmet(ws: Path) -> list[str]:
+    """What Opus's own checker left open on the mesh it delivered anyway (engines/fea_engineer.unmet_said: the lines
+    final_result reads as OPUS_UNMET), as plain sentences; [] when nothing is open or the run is not Opus's."""
+    try:
+        from meshpipeline.engines.fea_engineer import unmet_said
+        return [str(x) for x in (unmet_said(ws).get("lines") or []) if str(x or "").strip()]
+    except Exception:  # noqa: BLE001 - an unreadable record is absent evidence; the result screen still says it
+        logger.info("viewer payload: the engineer's open lines were not read", exc_info=True)
+        return []
+
+
 def build_viewer_payload(workspace: Path) -> dict[str, Any]:
     ws = Path(workspace)
     try:
@@ -185,6 +196,11 @@ def build_viewer_payload(workspace: Path) -> dict[str, Any]:
     said = _not_reviewed(ws)
     if said:
         payload["not_reviewed"] = said
+    # reviewer_render R1 (wave 11 F): what Opus's own checker left open on a mesh it delivered anyway, so the Mesh report
+    # reads "Delivered with concerns" as the result screen does (final_result OPUS_UNMET), with those lines
+    unmet = _opus_unmet(ws)
+    if unmet:
+        payload["opus_unmet"] = unmet
     # CFDREQ-6: the user's own asks against what the flow mesh delivers, for the mesh report's "You asked" rows (the
     # FEA block carries its own); absent when the notes asked nothing
     mq = manifest.get("quality")

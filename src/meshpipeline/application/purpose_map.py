@@ -519,8 +519,15 @@ def _latest_word(messages) -> tuple[PurposeReading | None, str]:
     return None, ""
 
 
-def set_analysis_line(messages) -> str:
-    """The plain line of the analysis Opus read, while it is the latest word on it; "" otherwise."""
+def set_analysis_line(messages, *, opus: bool = False) -> str:
+    """The plain line of the analysis Opus read, while it is the latest word on it; "" otherwise. `opus`: the part is
+    Opus's (engineer_chat.owns) - the line is the route Opus set last (_opus_set, the reader opus_route uses), and NO
+    WORD PATTERN runs over the user's messages: a later message naming another analysis never takes Opus's route line
+    away (Opus reads that message and sets the route again itself; application R1, wave 9)."""
+    if opus:
+        kept = _opus_set(messages)
+        got = SET_ANALYSES.get(str((kept or {}).get(ANALYSIS_SET) or "")) if kept is not None else None
+        return got[2] if got is not None else ""
     return _latest_word(messages)[1]
 
 
@@ -572,10 +579,9 @@ def choices_for(reply: str) -> list[dict]:
     from meshpipeline.application.geometry_hold import CHECK_FAILED_CHOICES, CHECK_FAILED_LINE
     if text == CHECK_FAILED_LINE:
         return [{"label": label, "send": send, "soon": False} for label, send in CHECK_FAILED_CHOICES]
-    # (no cell-count buttons: the count is the user's to state, never ours to ask - Areen, 14 Nov)
-    # the questionnaire's own steps (the CFD conditions, through-or-around): agents/intake/flow
-    from meshpipeline.agents.intake.flow import step_choices
-    return step_choices(text)
+    # (no cell-count buttons: the count is the user's to state, never ours to ask - Areen, 14 Nov; no buttons under
+    # through-or-around - render first, 10 Dec; the CFD conditions question is gone - wave 11, lead decision 1)
+    return []
 
 
 #: THE HOLD LINE an FEA part is checked under (after the drawing mark, which the intake never

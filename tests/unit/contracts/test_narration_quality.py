@@ -11,8 +11,16 @@ CFD_STEEP = {"cells": 2679296, "max_non_ortho": 67.9123, "max_skewness": 19.0431
 
 
 def test_a_clean_fea_mesh_reads_as_good_with_its_numbers():
-    assert N.quality_line(FEA_CLEAN) == \
+    assert N.quality_line(FEA_CLEAN, past_limits=[]) == \
         "Quality looks good: 4,197 elements, worst element 0.457 (1 is perfect), the thinnest wall 6 elements across."
+
+
+def test_an_fea_mesh_whose_limits_were_not_read_is_never_good():
+    # wave 9 (contracts R2): past_limits None means the verdict's limits were not read - nothing was judged
+    assert N.quality_line(FEA_CLEAN) == \
+        "The mesh is built: 4,197 elements, worst element 0.457 (1 is perfect), the thinnest wall 6 elements across."
+    thin = N.quality_line({**FEA_CLEAN, "fea": {"through_wall_min": 1.4}})
+    assert thin.startswith("The mesh is built:") and N.SOME_PAST not in thin     # no fixed wall bar of its own
 
 
 def test_an_fea_mesh_with_notes_says_so_and_never_good():
@@ -56,7 +64,7 @@ def test_the_worst_element_is_the_scaled_jacobian_the_result_screen_shows():
     # screen and the Mesh report said worst scaled Jacobian 0.198
     q = {"cells": 409108, "min_sicn": 0.3301, "fea_min_scaled_jacobian": 0.198, "fea_inverted": 0,
          "elements_under_floor": 0, "fea_rules_short": 0, "fea": {"through_wall_min": 2.0}}
-    assert N.quality_line(q) == \
+    assert N.quality_line(q, past_limits=[]) == \
         "Quality looks good: 409,108 elements, worst element 0.198 (1 is perfect), the thinnest wall 2 elements across."
 
 

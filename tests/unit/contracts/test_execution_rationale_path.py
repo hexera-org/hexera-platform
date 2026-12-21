@@ -149,8 +149,9 @@ def test_only_the_builder_closure_has_adopted_the_execution_route():
 def test_every_existing_say_caller_still_uses_the_synchronous_route():
     callers = [n for n in ast.walk(TREE)
                if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "_say"]
-    assert len(callers) == 10, (
-        f"the synchronous rationale surface changed: {len(callers)} _say calls, expected 10")
+    # 10 until wave 9 D: the unread sync geometry_admission and reviewer_verdict twins (2 each) left
+    assert len(callers) == 6, (
+        f"the synchronous rationale surface changed: {len(callers)} _say calls, expected 6")
     assert isinstance(EventPublisher, type) or True
 
 

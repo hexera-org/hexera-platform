@@ -7,6 +7,7 @@ import json
 import types
 
 import pytest
+from tests.unit.agents.intake import kept_part
 
 from meshpipeline.agents.builder import invoke
 from meshpipeline.contracts import decision_record as dr
@@ -97,7 +98,9 @@ def _run(tmp_path, monkeypatch, ai, *, engine="cfmesh", builder_ai=True):
     monkeypatch.setattr(invoke, "get_spec", lambda *_a, **_k: types.SimpleNamespace(build_driver=None),
                         raising=False)
     monkeypatch.setattr(rb, "BUILDER_AI", builder_ai)
-    state = {"job_id": "aig1", "retry_count": 0, "request_txt": "5 layers"}
+    # a kept route's run (a 2D flow with its upload): the builder model loop and the kept rules plan are the kept
+    # routes' (cfMesh 2D, gmsh 2D, the CHT pair)
+    state = kept_part.kept_run(engine, job_id="aig1", retry_count=0, request_txt="5 layers")
     out = asyncio.run(invoke.run_attempt(_attempt(tmp_path, engine), state, job_id="aig1", publish=None,
                                          timeout_s=60))
     return out, seen

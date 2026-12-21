@@ -849,14 +849,13 @@ def enqueue_reading(session_id: str, key: str, user_notes, request_txt, *, owner
 # 3. the worker's step
 # #
 
-def _route_ask(route: str) -> tuple[str, str, bool]:
-    """(the user-notes consumer, the mesh's purpose, whether the AI step is on: always, FEA_AI went on 20 Dec) for the
-    route."""
+def _route_ask(route: str) -> tuple[str, str]:
+    """(the user-notes consumer, the mesh's purpose) for the route. (The AI step has no switch: FEA_AI went on 20 Dec.)"""
     if route == ROUTE_CFD:
         from meshpipeline.engines.snappy import part_levels as PL
-        return PL.CONSUMER, PL.PURPOSE, True
+        return PL.CONSUMER, PL.PURPOSE
     from meshpipeline.engines import fea_part_sizes as PS
-    return PS.CONSUMER, PS.PURPOSE, True
+    return PS.CONSUMER, PS.PURPOSE
 
 
 def read_fea_notes(state: Mapping, session_id: str) -> tuple[dict, dict] | None:
@@ -889,6 +888,8 @@ def run_reading(*, session_id: str, key: str, user_notes=None, request_txt: str 
     if read_opus_stage(session_id) is not None:
         logger.info("part matches: the queued reading is dropped - the part is Opus's now - session=%s", session_id)
         return {"status": "none"}
+    # (the marker above is kept in step with engineer_chat.owns; the session row's owner is the wire's)
+    _tripwire("the part-words reading on the worker (part_matches.run_reading)", session_id)
     if stand:
         from meshpipeline.application import plan_cost
         got = plan_cost.stand(session_id, standard=meshing_standard, owner_id=owner_id, request_txt=request_txt)
@@ -906,7 +907,7 @@ def run_reading(*, session_id: str, key: str, user_notes=None, request_txt: str 
     state = {"user_notes": list(user_notes or []), "request_txt": request_txt or "", "user_id": owner_id,
              "session_id": str(session_id or "")}
     route = str(seen.get("route") or ROUTE_FEA)
-    consumer, purpose, enabled = _route_ask(route)
+    consumer, purpose = _route_ask(route)
     started = time.time()
     # NOTES-CFD-1: on the flow route the notes themselves are read too, as the run's CFD reader reads them - in a
     # thread of its own, beside the parts reading (the two model calls are independent; one after the other they
@@ -932,8 +933,6 @@ def run_reading(*, session_id: str, key: str, user_notes=None, request_txt: str 
         pool.shutdown(wait=False)
     if seen is NOTES_ONLY:
         section = PW.section("none", note="no parts to tie the words to")
-    elif not enabled:
-        section = PW.section("none", note="the AI step is off")
     else:
         try:
             with tempfile.TemporaryDirectory(prefix="part_words_") as tmp:
@@ -1084,6 +1083,7 @@ def cost_when_sized(session_id: str) -> bool:
             logger.info("part matches: the notes are not read again after the sizing - the part is Opus's now - "
                         "session=%s", session_id)
             return False
+        _tripwire("the notes read again after the sizing (part_matches.cost_when_sized)", session_id)
         from meshpipeline.application import plan_cost
         if not plan_cost.stage_sized(session_id):
             return False
@@ -1170,6 +1170,7 @@ def read_owed(session_id: str) -> bool:
             _write(session_id, OWED, {})
             logger.info("part matches: the kept notes are not read - the part is Opus's now - session=%s", session_id)
             return False
+        _tripwire("the kept notes read once measured (part_matches.read_owed)", session_id)
         if parts_seen(read_check(session_id)) is None:
             return False                            # not measured yet: kept for the landing that measures it
         _write(session_id, OWED, {})

@@ -1,7 +1,7 @@
 # Responsibility: Say how much work a step is planned to do, and turn that into the one clock it may have: a guard set from the planned work, never a decision.
 # Owns: the TIME rule IDs (docs/RULES.md), the guard factor, each engine's slow fill rate and old fixed cap, the guard arithmetic, the guard-trip outcome (replay once, then "ran out of time"), and the words for a trip.
 # Boundaries: pure arithmetic over plain numbers. It reads no clock, starts nothing and records nothing: engines/determinism.note_guard_trip records a trip, pipeline/graph acts on one.
-# Collaborates with: the native runners and their callers (engines/dispatch, engines/snappy/drivers, engines/cfmesh/cfmesh_runner, agents/builder/tools/meshing), pipeline/executor and pipeline/graph (a trip ends the attempt as ours), contracts/decision_record (the work-limit and guard entries replay through the functions here), the FEA driver (the same interface).
+# Collaborates with: the native runners and their callers (engines/dispatch, engines/snappy/drivers, engines/cfmesh/cfmesh_runner, agents/builder/tools/meshing), pipeline/executor and pipeline/graph (a trip ends the attempt as ours), contracts/decision_record (the guard entries replay through after_trip; the work-limit entries through PlannedWork, by tests/unit/decision_replay), the FEA driver (the same interface).
 """PLANNED WORK DECIDES. THE CLOCK ONLY GUARDS.
 
 A run must come out the same on a quiet machine and on a busy one. So nothing a run decides may
@@ -212,21 +212,6 @@ def guard_for(engine: str, *, cells: float | None = None, steps: float = 1.0,
                        steps=steps)
 
 
-def work_limit(inputs: Mapping[str, Any]) -> tuple[int, str]:
-    """The guard a step was given, decided again from its recorded planned work (the why record's
-    `work_limit` entry): (guard seconds, TIME-2). Nothing here reads the clock, so the same plan
-    gives the same guard on any machine."""
-    try:
-        work = PlannedWork(where=str(inputs.get("where") or ""), unit=str(inputs.get("unit") or ""),
-                           amount=_num(inputs.get("amount")), rate=_num(inputs.get("rate")),
-                           floor_s=float(inputs.get("floor_s") or 1.0),
-                           ceiling_s=float(inputs.get("ceiling_s") or 1.0),
-                           steps=float(inputs.get("steps") or 1.0))
-    except (TypeError, ValueError):
-        return 0, ""
-    return work.guard_seconds, TIME_GUARD
-
-
 #: What a run does after a guard trip (TIME-3).
 REPLAY = "replay"
 RAN_OUT_OF_TIME = "ran_out_of_time"
@@ -276,4 +261,4 @@ __all__ = ["CEILINGS_S", "FILL_RATES", "USUAL_FILL_RATES", "FLOORS_S", "GUARD_FA
            "TIME_JOB_GUARD", "TIME_KEEP_VALID", "TIME_OPTIONAL_STEP", "TIME_PASSAGE_STEP",
            "TIME_REPAIR_CLOCK", "TIME_STEP_BUDGET",
            "TIME_REPAIR_WORK", "TIME_TRIP", "TIME_WAIT", "after_trip",
-           "ends_attempt", "guard_for", "guard_seconds", "trip_words", "work_limit"]
+           "ends_attempt", "guard_for", "guard_seconds", "trip_words"]

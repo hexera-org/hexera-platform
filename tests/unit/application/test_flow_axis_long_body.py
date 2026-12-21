@@ -2,8 +2,6 @@
 which way is up; the user's words always win; a cube keeps its axis; the switch restores the old reading."""
 from __future__ import annotations
 
-import pytest
-
 from meshpipeline.application import external_setup as ES
 from meshpipeline.application.setup_words import read_setup_words
 from meshpipeline.contracts import geometry_fields as GF
@@ -14,13 +12,6 @@ HULL = [130.0, 110.0, 860.0]
 PLATE_STANDING = [10.0, 600.0, 1000.0]
 PLATE_LYING = [1000.0, 600.0, 10.0]
 CUBE = [500.0, 500.0, 500.0]
-
-
-@pytest.fixture
-def switch_off():
-    GF.LONG_AXIS_ON[0] = False
-    yield
-    GF.LONG_AXIS_ON[0] = True
 
 
 def _proposal(size, *, up_conf: float = 0.0) -> dict:
@@ -48,11 +39,6 @@ def test_hull_drawn_along_z_flows_along_its_length():
     assert out["flow_axis_check"] is True
 
 
-def test_hull_old_reading_with_the_switch_off(switch_off):
-    p = _proposal(HULL)
-    assert p["flow_axis"] == "+x" and p["reference_length_mm"] == 130.0
-
-
 def test_a_settled_up_keeps_the_old_reading():
     p = _proposal(HULL, up_conf=0.9)
     assert p["flow_axis"] == "+x"
@@ -78,24 +64,12 @@ def test_flat_plate_standing_flows_along_its_length():
 
 
 def test_flat_plate_lying_unchanged():
-    on = ES.settle(_proposal(PLATE_LYING), {}, read_setup_words(""))
-    GF.LONG_AXIS_ON[0] = False
-    try:
-        off = ES.settle(_proposal(PLATE_LYING), {}, read_setup_words(""))
-    finally:
-        GF.LONG_AXIS_ON[0] = True
-    assert on["flow_axis"] == off["flow_axis"] == "+x"
+    assert ES.settle(_proposal(PLATE_LYING), {}, read_setup_words(""))["flow_axis"] == "+x"
 
 
 def test_cube_keeps_its_axis():
     on = ES.settle(_proposal(CUBE), {}, read_setup_words(""))
-    GF.LONG_AXIS_ON[0] = False
-    try:
-        off = ES.settle(_proposal(CUBE), {}, read_setup_words(""))
-    finally:
-        GF.LONG_AXIS_ON[0] = True
-    assert on["flow_axis"] == off["flow_axis"] == "+x"
-    assert on["reference_length_mm"] == off["reference_length_mm"] == 500.0
+    assert on["flow_axis"] == "+x" and on["reference_length_mm"] == 500.0
 
 
 def test_deterministic():

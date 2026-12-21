@@ -752,13 +752,11 @@ def test_holes_out_of_step_keep_their_grid(tmp_path, monkeypatch, limited):
         assert all(r["met"] is not False for r in applied["requirements"]["rows"]), applied["requirements"]["rows"]
 
 
-@pytest.mark.parametrize("join", [False, True])
-def test_a_channels_web_and_flanges_are_gridded_across_their_joints(tmp_path, monkeypatch, join):
+def test_a_channels_faces_joined_through_strips_are_left_free_without_the_join(tmp_path, monkeypatch):
     """SHMESH-47c, a real column's channel (web and flanges with bolt holes, about 3.3 sizes from the flanges' free
-    edges, joined through narrow strips): each face's lines ended on its joint and cut the strip on one side only
-    (triangles there: the faces were left free), or a flange beside the web with holes was not gridded at all. Now the
-    faces are cut across at the same places, the strips straight across, and all three are gridded with every line
-    met."""
+    edges, joined through narrow strips): with the joints' rule off, each face's lines end on its joint and would cut
+    the strip on one side only, so the faces are left free. (The strips' own join, JOIN_STRIPS, was an always-off
+    switch and is gone - wave 9.)"""
     from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut, BRepAlgoAPI_Fuse
     from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox, BRepPrimAPI_MakeCylinder
     from OCP.BRepTools import BRepTools
@@ -781,24 +779,13 @@ def test_a_channels_web_and_flanges_are_gridded_across_their_joints(tmp_path, mo
     rec, surf = ms_extract(shape)
     brep = tmp_path / "channel.brep"
     BRepTools.Write_s(surf, str(brep))
-    monkeypatch.setattr(ST, "JOIN", join)
-    monkeypatch.setattr(ST, "JOIN_STRIPS", join)      # (this channel's faces meet through narrow strips)
-    # (the joints' rule is under test, with the strips joined - off in the product; there the web's two-ring bolt boxes
-    # of SHMESH-51 leave edges over the 15 mm line and the guard keeps the free mesh with its rings)
+    monkeypatch.setattr(ST, "JOIN", False)
     monkeypatch.setattr(ST, "BOLTS", False)
-    mesh, applied = _mesh(brep, rec, _criteria())
+    _mesh_, applied = _mesh(brep, rec, _criteria())
     s = applied["quality"]["structure"]
     assert "guard" not in s, s.get("guard")
-    if not join:
-        # (as before: the faces' grids spoil the strips between them and are left out)
-        assert s.get("not_gridded"), s
-        return
-    assert s["washers"] == 14 and s.get("not_gridded") in (None, {}), (s.get("not_gridded"), s.get("refused"))
-    assert all(h["kind"].endswith("gridded face") for h in s["hole_list"]), s["hole_list"]
-    assert applied["quality"]["valid"] and applied["quality"]["within_nastran"]
-    assert all(r["met"] is not False for r in applied["requirements"]["rows"]), applied["requirements"]["rows"]
-    again, _a = _mesh(brep, rec, _criteria())
-    assert _sha(again) == _sha(mesh)
+    # (the faces' grids spoil the strips between them and are left out)
+    assert s.get("not_gridded"), s
 
 
 def ms_extract(shape):

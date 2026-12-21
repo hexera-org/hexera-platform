@@ -12,7 +12,7 @@
  * stage, checked API health and ran the deep-link handler. Nothing here runs until the browser
  * loads this module, and this module is the only thing index.html loads.
  */
-import { apiFetch, setNotifier } from "./api/client.js";
+import { setNotifier } from "./api/client.js";
 import { cancelJob, getChatHistory, getJob, getPartMatches, getPartModel } from "./api/endpoints.js";
 import { dispatch, resultSurface } from "./core/events.js";
 import { beginRun, get as getState, isTerminalStatus, set as setState, waitingCopy }
@@ -25,7 +25,7 @@ import { configure as configureStream, lastSeq, replay, start as startStream, te
   from "./realtime/stream.js";
 import { confirmCancel } from "./shell/cancel.js";
 import { REPAIR_GOING, REVIEW_WAITING, RUN_GOING, browseForPart, configureComposer, continueSession, disableInput,
-  draft, enableInput, holdForRun, mountComposer, noteCard, noteOwner, offerNewRun, planAfterModel, promptForRun, reopenStage,
+  draft, enableInput, holdForRun, messagePrompt, mountComposer, noteCard, noteOwner, offerNewRun, planAfterModel, promptForRun, reopenStage,
   resumeEngineerReply, resumeSession, setPlaceholder, showRunFile, waitForPart }
   from "./shell/composer.js";
 import { intakeOrder, runOrder } from "./core/conversation.js";
@@ -64,8 +64,6 @@ const STREAM_DOWN_NOTICE = "Live steps are not reaching this page right now. The
   + "on the server: its status is checked every few seconds, and the steps are filled in when it "
   + "finishes. Reloading the page also brings them back.";
 const STREAM_DOWN_SUB = "running · live steps unavailable, checking status every few seconds";
-const STEPS_MISSING = "The step-by-step log could not be loaded on this page, so the steps above "
-  + "are incomplete. The result below is the server's own. Reload the page to see the full log.";
 let streamDown = false;
 
 async function finishRun(job, { streamDown: missedSteps = false } = {}) {
@@ -77,7 +75,7 @@ async function finishRun(job, { streamDown: missedSteps = false } = {}) {
     // A NEW RUN STARTED WHILE THIS ONE WAS CATCHING UP ("Run again" is offered at once): the
     // stage is the new run's now, and this run's ending must not be drawn over it.
     if (getState.jobId() !== run) return;
-    if (!read) Stage.chat("assistant", STEPS_MISSING);
+    if (!read) Stage.stepsMissing();
   }
   Stage.final(terminalResult(job, getState.outcomeMessage()));
 }
@@ -140,16 +138,15 @@ configureStream({
   },
 });
 
-/* A FINISHED RUN'S CONVERSATION TAKES THE NEXT WORD: a question about the mesh, a change, or the same run again. One
-   wording, live and reopened alike (R-01). */
-const NEXT_PROMPT = "Message Opus";
 /* THE WORKSPACE (Areen, 18 Dec): a part's conversation is open whenever its run is on the page, so the box never locks
    on it; only a run with no conversation at all says where talking happens, and a new part starts from Projects or
    the composer's + - never "upload a new part" while he is still talking about this one */
 const NO_CONVERSATION_PROMPT = "Open its part to talk about this run";
+/* A FINISHED RUN'S CONVERSATION TAKES THE NEXT WORD: a question about the mesh, a change, or the same run again. One
+   wording, live and reopened alike (R-01): the box says who answers (composer.messagePrompt). */
 function openForNext() {
   enableInput();
-  setPlaceholder(NEXT_PROMPT);
+  setPlaceholder(messagePrompt());
   offerNewRun();
 }
 
@@ -512,7 +509,7 @@ async function showRun(runId, job, sessionId = null) {
   if (isTerminalStatus(job.status)) {
     // REPLAY THE WHOLE RUN FIRST. A finished job still has its event log, and the point of
     // keeping one is that a user can see HOW they got their mesh, not just that they got it.
-    if (!(await replay(runId))) Stage.chat("assistant", STEPS_MISSING);
+    if (!(await replay(runId))) Stage.stepsMissing();
     Stage.final(terminalResult(job, getState.outcomeMessage()));
     return;
   }
@@ -533,10 +530,8 @@ async function showPastRun(runId) {
   openBox(runId);
   setState.jobStatus(job.status);
   Stage.clock(job.created_at, job.ended_at, job.server_now);
-  if (!(await replay(runId))) Stage.chat("assistant", STEPS_MISSING);
+  if (!(await replay(runId))) Stage.stepsMissing();
   Stage.final(terminalResult(job, getState.outcomeMessage()));
 }
 
 bootLive();
-
-export { apiFetch };   // re-exported so a console session can exercise the HTTP boundary

@@ -391,7 +391,7 @@ def test_the_incomplete_mesh_message_carries_the_builders_why(tmp_path):
     assert DL.delivery_problem(tmp_path).startswith("No mesh was made: The mesh builder was stopped before")
     (tmp_path / "bodyfit_report.json").write_text(json.dumps({"routes": [{"route": "P", "why": "stalled"}]}))
     assert DL.delivery_problem(tmp_path) == ("No mesh was made: Every way was tried and none gave sound cells; first, "
-                                             "our own wall layers (stalled).")
+                                             "the hex core's own wall layers (stalled).")
 
 
 #: what a user sentence must never carry (LAD-cfd-tmp74)

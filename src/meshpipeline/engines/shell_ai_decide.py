@@ -64,7 +64,8 @@ def prompt_text(name: str) -> str:
 
 
 #: the reference sheets (labelled good and bad examples, drawn like the pictures judged): prompts/shell_ai_loop/
-#: examples/sheet_*.png, built from our own test shapes and synthetic cases (never customer parts)
+#: examples/sheet_*.png, built from the product's own test shapes and synthetic cases (never customer parts); the
+#: close-ups they were built from are in docs/design/shell/ai_loop_examples
 EXAMPLES_DIR = _PROMPTS / "examples"
 
 

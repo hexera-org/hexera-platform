@@ -56,7 +56,7 @@ def test_schema_engine_enum_tracks_the_catalog():
 
 def test_schema_says_engine_is_direct_user_input():
     desc = _submit_schema()["parameters"]["properties"]["mesh_engine"]["description"]
-    assert "DIRECT USER INPUT" in desc and "CONFIRMED" in desc.upper()
+    assert "DIRECT USER INPUT" in desc and "the application selected it" in desc
 
 
 def test_intake_prompt_is_engine_first():
@@ -65,7 +65,7 @@ def test_intake_prompt_is_engine_first():
     assert "APPLICATION CHOOSES IT" in src       # no engine named: chosen for the user, nobody asked
     assert "Never ask the user which engine" in src
     assert "AUTHORITATIVE" in src                # a named engine is never second-guessed
-    assert "never silently applied" in src       # fallback = propose + confirm
+    assert "nobody is asked to agree to it" in src  # fallback = propose; the plan card names it
     assert "intake_guidance" in src or "_native_qs" in src  # engine-native follow-ups
     assert "catalog_menu" in src                 # options from the single catalog source
 
@@ -159,20 +159,26 @@ async def test_unknown_user_engine_left_to_deterministic_resolution(monkeypatch,
 
 
 async def test_dispute_pin_beats_user_engine(monkeypatch, tmp_path):
+    # the older reviewer's second look is a kept route's (api/v1/simulation._to_opus sends Opus's part to Opus and
+    # dispatches no second look there: tests/unit/api/test_older_routes_sendback_opus.py): a REAL kept 2D external flow, read as the kept route's by the real start, rebuilds on the parent's engine, not the pref
     import meshpipeline.application.pipeline_run as wt
+    from meshpipeline.pipeline import opus_run
     _install_pub(monkeypatch, wt)
     monkeypatch.setattr(rtcfg, "WORKSPACE_BASE", tmp_path)
     parent = "parent-x"
     ws = tmp_path / parent / "generation_1" / "attempt_1"
     ws.mkdir(parents=True)
-    (ws / "mesh_manifest.json").write_text(json.dumps({"mesh_mode": "snappy"}))
+    (ws / "mesh_manifest.json").write_text(json.dumps({"mesh_mode": "cfmesh"}))
     (ws / "request.txt").write_text("orig")
     captured: dict = {}
     _stub_infra(monkeypatch, wt, captured, tmp_path)
     await wt._run_async(wt.JobRequest(
-        job_id=str(_uuid.uuid4()), mesh_engine="cfmesh",
-        user_dispute={"of_job_id": parent, "flags": [], "comment": "finer"}))
-    assert captured["engine"] == "snappy"          # parent's engine, not the pref
+        job_id=str(_uuid.uuid4()), mesh_engine="gmsh", purpose="external_cfd", dimensionality="2D",
+        input_kind="body-surface", user_dispute={"of_job_id": parent, "flags": [], "comment": "finer"}))
+    assert opus_run.owner_of(captured) == opus_run.OWNER_KEPT
+    assert captured["engine"] == "cfmesh"          # parent's engine, not the pref
+    assert captured["user_dispute"]["of_job_id"] == parent
+    assert opus_run.FIRED == []
 
 
 # selector defers  #

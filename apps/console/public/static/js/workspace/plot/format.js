@@ -1,6 +1,7 @@
 // Responsibility: The plot's arithmetic and words: nice axis ticks, a linear map, a number said short ("3.4 M", "0.20",
 //                 "4 mm"), a field's label, and the calm colour scale (stone to cream) a third field is drawn in.
 // Boundaries: pure functions of their arguments; no DOM, no network. The colours are read from the theme by the caller.
+import { namesList } from "../builds/picker.js";
 
 /** A step that reads well on an axis (1, 2, 2.5 or 5 times a power of ten) for about `count` intervals over `span`. */
 export function niceStep(span, count = 5) {
@@ -94,11 +95,9 @@ export function lowerLabel(field) {
   return l && /^[A-Z][a-z]/.test(l) ? l.charAt(0).toLowerCase() + l.slice(1) : l;
 }
 
-/** "#5", "#5 and #7", "#5, #7 and #9". */
+/** "Build 1", "Build 1 and Build 2 · Fine", "Build 1, Build 3 and Build 4": builds named the picker's way. */
 export function buildList(ns) {
-  const t = (ns || []).map((n) => `#${n}`);
-  if (t.length < 2) return t.join("");
-  return `${t.slice(0, -1).join(", ")} and ${t[t.length - 1]}`;
+  return namesList(ns);
 }
 
 /** "#rrggbb" or "rgb(r, g, b)" to [r, g, b]; null when it cannot be read. */

@@ -1,6 +1,6 @@
 // Responsibility: THE ONE BUILD PICKER (Areen, 21 Dec; wave 8 lead decisions 1 and 2): a part's builds grouped the way
 //                 they were made - Build 1, 2, 3 in start order, each a single mesh, a family or a mesh study, a family's
-//                 or study's meshes inside it (Coarse / Medium / Fine, or "Mesh k"), a rebuild on its slot's row with
+//                 or study's meshes inside it (the server's slot name - Coarse / Medium / Fine - or "Mesh k"), a rebuild on its slot's row with
 //                 its replaced tries folded under it - drawn as the same plain list in the Pipeline and Viewer headers
 //                 (a dropdown), the Builds list (inline) and the Compare tab (a dropdown). Its tick boxes are ONE
 //                 shared state: every finished mesh is ticked unless the user unticked it (the newest MAX_CELLS when
@@ -16,11 +16,12 @@ import { WITH_MESH, statusWord } from "../frame/format.js";
 
 /** The most meshes Compare draws at once (compare/window.js reads it from here). */
 export const MAX_CELLS = 6;
-const FAMILY_NAMES = ["Coarse", "Medium", "Fine"];
 const KIND_WORDS = { single: "Single mesh", family: "Family", study: "Mesh study" };
 
 const cap = (s) => String(s || "").charAt(0).toUpperCase() + String(s || "").slice(1);
 const delivered = (row) => !!row && WITH_MESH.has(row.status);
+/* a mesh that passed its review, with or without notes: the only one a group counts as "done" */
+const passed = (row) => !!row && (row.status === "passed" || row.status === "notes");
 
 /** "845k", "1.2M", "640": a count short enough for a row. */
 export function shortCount(n) {
@@ -59,9 +60,9 @@ function slotsOf(rows, kind) {
     const tries = bySlot.get(slot).sort((a, b) => (Number(a.try) || 0) - (Number(b.try) || 0) || a.number - b.number);
     const row = tries[tries.length - 1];
     const named = tries.map((t) => t.slot_name).find(Boolean);
-    const name = kind === "family"
-      ? (named ? cap(named) : slots.length === 3 ? FAMILY_NAMES[i] : `Mesh ${i + 1}`)
-      : `Mesh ${i + 1}`;
+    // the server's slot name or "Mesh k": a row the server did not place is never guessed Coarse / Medium / Fine
+    // (application/build_slots: "unplaced, never guessed"; wave 9 decision 5)
+    const name = kind === "family" && named ? cap(named) : `Mesh ${i + 1}`;
     const earlier = tries.slice(0, -1).map((t, k) => ({
       row: t, n: t.number, try: Number(t.try) || k + 1,
       words: `try ${Number(t.try) || k + 1} (replaced)${tries[k + 1].why ? `: ${tries[k + 1].why}` : ""}`,
@@ -69,6 +70,21 @@ function slotsOf(rows, kind) {
     return { slot, name, row, n: row.number, status: meshStatus(row), count: delivered(row) ? shortCount((row.facts || {}).cells) : "",
              earlier };
   });
+}
+
+/** A family's or study's status in the real words (wave 9 decision 4): "Done" only when every mesh passed its review
+ *  (with or without notes); else "k of n done" - k counting only those - and each other finished mesh by its own word:
+ *  "0 of 3 done · 3 not reviewed", "2 of 3 done · 1 delivered with concerns". A mesh still building is the rest. */
+function groupStatus(meshes, building) {
+  const done = meshes.filter((m) => passed(m.row)).length;
+  if (!building && done === meshes.length) return "Done";
+  const said = new Map();
+  for (const m of meshes) {
+    if (passed(m.row) || m.row.status === "building") continue;
+    const w = m.status.toLowerCase();
+    said.set(w, (said.get(w) || 0) + 1);
+  }
+  return [`${done} of ${meshes.length} done`, ...[...said].map(([w, c]) => `${c} ${w}`)].join(" \u00b7 ");
 }
 
 /** THE GROUPING: [{k, key, kind, kindWords, meshes: [{name, n, row, status, count, earlier}], status, count, building,
@@ -95,10 +111,8 @@ export function groupBuilds(rows, studies = []) {
       ? [{ slot: 0, name: "", row: g.rows[0], n: g.rows[0].number, status: meshStatus(g.rows[0]),
            count: delivered(g.rows[0]) ? shortCount((g.rows[0].facts || {}).cells) : "", earlier: [] }]
       : slotsOf(g.rows, g.kind);
-    const done = meshes.filter((m) => delivered(m.row)).length;
     const building = g.rows.some((r) => r.status === "building");
-    const status = g.kind === "single" ? meshes[0].status
-      : (!building && done === meshes.length ? "Done" : `${done} of ${meshes.length} done`);
+    const status = g.kind === "single" ? meshes[0].status : groupStatus(meshes, building);
     return { k: i + 1, key: g.key, study: g.study || null, kind: g.kind, kindWords: KIND_WORDS[g.kind], meshes, status,
              count: g.kind === "single" ? meshes[0].count : "", building, newest: Math.max(...g.rows.map((r) => r.number)) };
   });
@@ -114,13 +128,41 @@ export function findRow(groups, n) {
   return null;
 }
 
-/** "Build 2", "Build 2 · Medium", "Build 2 · Medium, try 1": what a window's header says for ledger row `n`. */
+/** "Build 2", "Build 2 · Medium", "Build 2 · Medium, try 1": what a window's header says for ledger row `n`; "" for a
+ *  row not known here (the ledger number is never said: wave 9 decision 5). */
 export function rowLabel(groups, n) {
   const at = findRow(groups, n);
-  if (!at) return Number.isInteger(n) ? `#${n}` : "";
+  if (!at) return "";
   const base = `Build ${at.group.k}`;
   if (at.group.kind === "single") return base;
   return `${base} · ${at.mesh.name}${at.earlier ? `, try ${at.earlier.try}` : ""}`;
+}
+
+/** THE ONE NAME OF A BUILD IN WORDS THE USER READS (wave 9 decision 5): ledger row `n` named the way the picker names
+ *  it - "Build 3", or "Build 2 · Medium" for a family's or study's mesh - in the chat's run blocks, the compare cells,
+ *  the plot and the checks windows alike. A ledger number ("#14") stays internal: API fields, data-* and logs only.
+ *  Before the part's builds are read (or for a row not among them) it is plain "Build"; nameHtml's span is renamed in
+ *  place the moment they are. */
+export const UNNAMED = "Build";
+export function buildName(n) {
+  return rowLabel(S.groups, Number(n)) || UNNAMED;
+}
+/** buildName as HTML: a span that is renamed in place whenever the part's builds are read again (setBuilds). */
+export function nameHtml(n) {
+  const k = Number(n);
+  return Number.isInteger(k) ? `<span class="bp-said" data-build-name="${k}">${esc(buildName(k))}</span>` : esc(UNNAMED);
+}
+/** "Build 1 and Build 2 · Fine", "Build 1, Build 3 and Build 4": a list of builds in words. */
+export function namesList(numbers) {
+  const b = (numbers || []).map(buildName);
+  return b.length <= 2 ? b.join(" and ") : `${b.slice(0, -1).join(", ")} and ${b[b.length - 1]}`;
+}
+function renameSaid() {
+  if (typeof document === "undefined") return;
+  document.querySelectorAll("[data-build-name]").forEach((el) => {
+    const t = buildName(el.dataset.buildName);
+    if (el.textContent !== t) el.textContent = t;
+  });
 }
 
 /** "Medium", "Medium, try 2", "Mesh 3": a family's or study's mesh as its run block names it (a rebuild keeps its slot's
@@ -172,6 +214,7 @@ export function setBuilds(rows, studies = S.studies) {
   const real = S.rows.filter((r) => !r.live);
   const started = S.seen ? real.filter((r) => !S.seen.has(r.number) && r.status === "building").map((r) => r.number) : [];
   S.seen = new Set(real.map((r) => r.number));
+  renameSaid();
   emit("builds");
   if (started.length) emit("started", Math.max(...started));
 }

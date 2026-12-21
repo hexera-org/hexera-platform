@@ -319,9 +319,20 @@ async def test_a_live_run_still_refuses_a_second_dispatch_in_the_approval_author
 
 # what the intake turn is told
 
+#: the wing section's conversation after its first run: Opus set the route on the first message (a 2D flow, handed to
+#: the kept 2D route), and the user's next message asks for another run
+_AFTER_THE_RUN = [{"role": "user", "content": "2D external aero of this wing section, cfMesh"},
+                  {"role": "assistant", "content": "Shall I proceed?"},
+                  {"role": "user", "content": "yes"},
+                  {"role": "user", "content": "run it again"}]
+
+
 def _state(previous=None, gate=None, **over):
+    """The intake turn's state on the wing section: its STEP upload (the session's SOURCE) and Opus's 2D hand-off, so
+    the real check the turn reads (agent._opus_part) says the kept 2D route's (kept_part.turn_state asserts it)."""
+    from tests.unit.agents.intake import kept_part as KP
     base = {"job_id": str(SID), "session_id": str(SID), "user_id": OWNER,
-            "messages": [{"role": "user", "content": "run it again"}],
+            "geometry": {"ref": {**KP.upload_ref("wing.step", owner_id=OWNER), "source_id": str(SOURCE)}},
             "request_txt": "", "engine": "cfmesh", "purpose": "external_cfd",
             "input_kind": "body-surface", "dimensionality": "2D", "engine_params": {},
             "intake_patches": [], "requested_mesh_fidelity": None,
@@ -331,7 +342,14 @@ def _state(previous=None, gate=None, **over):
                                                      "successfully.\nThe mesh did not pass "
                                                      "review."}}
     base.update(over)
-    return base
+    return KP.turn_state(_AFTER_THE_RUN, analysis="external_cfd", filename="wing.step", **base)
+
+
+def test_the_turns_state_is_the_kept_2d_sections_with_its_upload():
+    from meshpipeline.pipeline import opus_run
+    state = _state()
+    assert state["geometry"]["ref"]["source_id"] == str(SOURCE)
+    assert opus_run.owner_of(state) == opus_run.OWNER_KEPT and not opus_run.owns(state)
 
 
 def _approved_args_in(block: str) -> dict:

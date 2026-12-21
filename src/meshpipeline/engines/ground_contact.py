@@ -222,23 +222,6 @@ def _footprint(segments: np.ndarray, tris: np.ndarray, z: float):
     return (float(lo[0]), float(lo[1])), (float(hi[0]), float(hi[1]))
 
 
-def describe(contact: GroundContact) -> str:
-    """The contact in the engineer's words, for the build note."""
-    if contact.kind == SEATED:
-        return (f"its sides rise steeply from the ground where it stands, so the floor sits at "
-                f"its lowest point (z = {contact.floor_z:.4g} m)")
-    mm = 1000.0 * contact.penetration_m
-    share = 100.0 * contact.penetration_m / contact.height
-    how = (f"where it meets the ground its surface curves down onto the floor, and the gap there "
-           f"is too thin for mesh cells, so the floor sits {mm:.3g} mm above its lowest point "
-           f"(z = {contact.floor_z:.4g} m, {share:.2g}% of its height) and cuts a small flat "
-           f"contact patch")
-    if contact.capped:
-        how += (f"; the cut stops at {share:.2g}% of the height, where the body meets the floor "
-                f"at {contact.contact_angle_deg:.0f} degrees")
-    return how
-
-
 __all__ = ["GRAZING", "MAX_PENETRATION_SHARE", "MIN_CONTACT_ANGLE_DEG", "MIN_PENETRATION_SHARE",
            "SEATED",
-           "GroundContact", "describe", "measure_contact"]
+           "GroundContact", "measure_contact"]

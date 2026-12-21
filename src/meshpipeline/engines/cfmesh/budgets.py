@@ -59,8 +59,7 @@ logger = logging.getLogger(__name__)
 #: TIME-28: every cfMesh step and the engine as a whole run under a budget from the plan's cells; a budget that runs out
 #: keeps the best valid mesh so far, else hands the run to the next engine at once - never a replay of the same work.
 BUDGET_RULE = TIME_STEP_BUDGET
-#: TIME-29: a running cfMesh step says how far it is, from the tool's own log (passes, bad faces left).
-PROGRESS_RULE = "TIME-29"
+# TIME-29: a running cfMesh step says how far it is, from the tool's own log (passes, bad faces left).
 #: LAD-cfd-32: a plan that cannot fit the machine's memory is not started.
 EARLY_RULE = "LAD-cfd-32"
 

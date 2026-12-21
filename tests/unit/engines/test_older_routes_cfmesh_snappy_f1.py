@@ -149,3 +149,29 @@ def test_an_opus_plan_past_the_standard_machine_is_priced_for_its_memory(tmp_pat
     (tmp_path / "small").mkdir()
     s = C.machine_for_plan(tmp_path / "small", {"estimated_cells": 15_000_000, "estimated_seconds": 60.0})
     assert s["machine"] == MM.SPEED_MACHINE_NAME and s["cloud_fits"], s
+
+
+def test_snappy_configure_on_the_engineers_route_carries_no_builder_directive(tmp_path, monkeypatch):
+    # wave 11 (cfd D2): snappy is built only by the engineer's route, which reads the case and `told`; the builder-loop
+    # "Call run_mesh NOW" line is gone from the result
+    pytest.importorskip("OCP.STEPControl")
+    from pathlib import Path
+
+    from tests._geometry_support import materialized
+    from tests.engine_workspaces import engineer_box
+    from tests.unit.cad.test_surface_family_metres import _cube_stl
+
+    from meshpipeline.cad.staging import prepare_surface
+    from meshpipeline.contracts.geometry_units import LengthUnit
+    from meshpipeline.engines.snappy import snappy_runner as R
+
+    geom = materialized(tmp_path / "stl", unit=LengthUnit.metre, filename="body.stl")
+    _cube_stl(Path(geom.local_path), 1.0)
+    ws = tmp_path / "sn"
+    surface = prepare_surface(geom, ws / "input.stl", engine="snappy")
+    monkeypatch.setattr(R, "prepare_surface", lambda ws, **kw: {"surface_name": "body", "feature_file": "body.eMesh"})
+    monkeypatch.setattr(R, "render_snappy_case", lambda ws, **kw: {"told": ["The wake line"]})
+    out = R.configure_mesh(ws, geometry_file="input.stl", surface=surface, strategy={}, wall_patch="body",
+                           contract_patches=[{"name": "body", "type": "wall"}], args=engineer_box(ws, surface),
+                           cell_budget=1_000_000)
+    assert out["success"] and out["told"] == ["The wake line"] and "next" not in out

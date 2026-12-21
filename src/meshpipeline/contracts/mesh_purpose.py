@@ -7,11 +7,10 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-#: NODE-4 (clean-out, 18 Dec 2026): every rule keys off what the mesh is FOR, never off which route built it. Before
-#: this, the same question was asked by route marker - `quality.fea.plan` (the plan route), `fea.made_by == "engineer"`
-#: (the engineer route) - in three files, each patched on its own; an engineer FEA mesh missed the plan-keyed skip in
-#: verdict_limits and a valid 664,428-element mesh was refused for 24 elements under the shape limit (job 0402ab09).
-RULE = "NODE-4"
+# NODE-4 (clean-out, 18 Dec 2026): every rule keys off what the mesh is FOR, never off which route built it. Before
+# this, the same question was asked by route marker - `quality.fea.plan` (the plan route), `fea.made_by == "engineer"`
+# (the engineer route) - in three files, each patched on its own; an engineer FEA mesh missed the plan-keyed skip in
+# verdict_limits and a valid 664,428-element mesh was refused for 24 elements under the shape limit (job 0402ab09).
 
 
 def is_fea_mesh(quality: Any) -> bool:

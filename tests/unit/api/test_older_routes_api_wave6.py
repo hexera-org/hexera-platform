@@ -55,8 +55,11 @@ async def test_on_opus_s_part_before_the_plan_step_the_confirm_never_quotes_the_
         {"id": 2, "role": "outlet", "normal": [0, 0, 1], "centroid_mm": [20, 20, 200], "diameter_mm": 40.0}])
     scout["proposal"]["part_doubt"] = DOUBT                  # the scout drew it with no owner known
     store.objects[key] = json.dumps(scout).encode()
-    monkeypatch.setattr(EC, "owns", lambda s: True)
-    monkeypatch.setattr(fea_check, "opus_stage", lambda s: fea_check.STAGE_FLOW)
+    # Opus's set_route: a flow through the uploaded part (opus_meshes true) - the real check owns it, its stage a flow
+    from meshpipeline.application import purpose_map as pm
+    session.messages = pm.with_route_set(session.messages, "internal_cfd")
+    assert EC.owns(session) and EC.early_route(session) == EC.EARLY_CFD
+    assert fea_check.opus_stage(session) == fea_check.STAGE_FLOW
     monkeypatch.setattr(EC, "ask", lambda session, **kw: "k")
     assert not getattr(session, "intake_gate", None)        # before the plan step
     await route.confirm_check(SID, route.ConfirmIn(unit="mm", input_kind="solid-body", flow="internal",

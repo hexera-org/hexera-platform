@@ -39,7 +39,7 @@ def test_show_me_the_worst_build_gives_one_build_card_from_the_record_and_one_vi
     CX.end_turn("S1", "k1")
     assert len(reg.cards) == 1 and len(reg.views) == 1
     card = reg.cards[0][1]
-    assert card["kind"] == "build" and card["ref"] == 6 and card["title"] == "Build #6 · Notes"
+    assert card["kind"] == "build" and card["ref"] == 6 and card["title"] == "Build 1 · Mesh 1 · Notes"   # the picker's name, never "#6"
     assert card["rows"] == [["Worst shape", "0.08 (limit 0.10)", "failed"], ["Cells", "8.1 M"], ["Time", "11 min"]]
     assert got[0]["not_in_record"] == ["layer_cover_pct"]            # never measured: left out, said back to Opus
     assert card["more"] == 2                                         # base size and growth, not shown
@@ -98,7 +98,7 @@ def test_a_step_card_carries_the_steps_own_time_then_the_rows_picked(screen):
     _call(reg, "show_card", {"kind": "step", "ref": 14, "step": "boundary layers",
                              "rows": ["layers", "first_layer_mm", "layer_cover_pct"]})
     card = reg.cards[-1][1]
-    assert card["kind"] == "step" and card["ref"] == 14 and card["title"] == "Build #14 · Boundary layers"
+    assert card["kind"] == "step" and card["ref"] == 14 and card["title"] == "Build 1 · Mesh 3 · Boundary layers"
     assert card["rows"] == [["Time", "4 min"], ["Layers", "8"], ["First layer", "0.012 mm"],
                             ["Layer cover", "97.2 %"]]
     got = _call(reg, "show_card", {"kind": "step", "ref": 14, "step": "Polishing", "rows": ["cells"]})
@@ -158,7 +158,7 @@ def spreads(monkeypatch):
     async def of(build):
         n = build["number"]
         if n == 9:
-            return {"build": 9, "default": None, "measures": [], "note": "Build #9 has no mesh to plot."}
+            return {"build": 9, "default": None, "measures": [], "note": "This build has no mesh to plot."}
         got = {**one, "build": n}
         if n == 6:                     # an older mesh: its shape, with two elements past the limit, and no size step
             got["measures"] = [{**m, "past": 2} if m["measure"] == "scaled_jacobian" else m for m in one["measures"]
@@ -174,21 +174,21 @@ def test_one_mesh_is_plotted_by_words_with_its_counts_on_the_card(screen, spread
     assert got["shown"]["measure"] == "scaled_jacobian" and got["shown"]["builds"] == [14]
     assert reg.views[-1][1]["plot"] == got["shown"] and reg.views[-1][1]["window"] == "plot"
     card = reg.cards[-1][1]
-    assert card["title"] == "Element shape \u00b7 build #14" and card["ref"] == [14]
-    assert card["rows"] == [["#14", "6,785 elements, none past limit 0.10"]]
+    assert card["title"] == "Element shape \u00b7 Build 1 \u00b7 Mesh 3" and card["ref"] == [14]
+    assert card["rows"] == [["Build 1 · Mesh 3", "6,785 elements, none past limit 0.10"]]
     assert got["measures"]["size_step"] == "Growth between neighbours"        # what it may change to, by its name
     # "show me the element size instead": no limit on it, so none is said
     got = _call(reg, "plot", {"kind": "histogram", "measure": "size", "builds": [14]})
-    assert reg.cards[-1][1]["title"] == "Element size \u00b7 build #14"
-    assert reg.cards[-1][1]["rows"] == [["#14", "6,785 elements"]]
+    assert reg.cards[-1][1]["title"] == "Element size \u00b7 Build 1 \u00b7 Mesh 3"
+    assert reg.cards[-1][1]["rows"] == [["Build 1 · Mesh 3", "6,785 elements"]]
 
 
 def test_two_meshes_lie_over_each_other_and_none_named_means_the_newest(screen, spreads):
     reg, _, _ = screen
     _call(reg, "plot", {"kind": "histogram", "builds": [14, 6]})
     card = reg.cards[-1][1]
-    assert card["title"] == "Element shape \u00b7 builds #6 and #14"
-    assert card["rows"][0] == ["#6", "6,785 elements, 2 past limit 0.10"]
+    assert card["title"] == "Element shape \u00b7 Build 1 \u00b7 Mesh 1 and Build 1 \u00b7 Mesh 3"
+    assert card["rows"][0] == ["Build 1 · Mesh 1", "6,785 elements, 2 past limit 0.10"]
     # the newest two are #9 and #14 (#15 still builds): the one with nothing measured is said back to Opus
     got = _call(reg, "plot", {"kind": "histogram"})
     assert got["shown"]["builds"] == [] and got["not_measured_on"] == ["#9"] and reg.cards[-1][1]["ref"] == [14]
@@ -201,7 +201,7 @@ def test_a_number_the_mesh_does_not_have_is_refused_with_the_ones_it_has(screen,
     n = len(reg.cards)
     got = _call(reg, "plot", {"kind": "histogram", "measure": "skewness", "builds": [14]})
     assert got["refused"] == "skewness was not measured on #14" and got["measures"]["max_dihedral"] == "Largest angle"
-    assert _call(reg, "plot", {"kind": "histogram", "builds": [9]})["refused"] == "Build #9 has no mesh to plot."
+    assert _call(reg, "plot", {"kind": "histogram", "builds": [9]})["refused"] == "#9: This build has no mesh to plot."   # (Opus: by number)
     assert len(reg.cards) == n
 
 

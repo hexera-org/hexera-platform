@@ -14,6 +14,7 @@ import pytest
 from meshpipeline.application import fea_check, shell_check, surface_check
 from meshpipeline.cad.fea_measure import FACT_KEY
 from meshpipeline.contracts import object_storage
+from meshpipeline.engines import surface_run
 
 SID = "5e55-5u2f"
 OPEN_SHELL = {"clean": False, "kind": "brep", "summary": "The geometry is not clean: the surface is not closed: 1 free "
@@ -63,8 +64,9 @@ def test_no_thickness_is_no_stop_and_no_question_only_a_line_on_how_to_set_it():
     assert fea_check.blocker(facts, msgs) == ("", "", "")
     fold = surface_check.view(facts, msgs)
     assert fold["label"] == "This file is a surface, not a solid. It is meshed as a shell."
-    assert fold["reason"] == ('No thickness given yet. Add it to your notes (for example "1.2 mm thick"), or set it '
-                              "later in the solver file.")
+    assert fold["reason"] == surface_run.NO_THICKNESS_YET and fold["reason"].startswith("No thickness given yet")
+    # a plain fact: nothing to type, no notes to add to (re-audit 8 fea D5)
+    assert "notes" not in fold["reason"] and '"' not in fold["reason"] and "1.2 mm" not in fold["reason"]
     assert fold["thickness_mm"] is None
     settled = shell_check.settle(fold)
     assert settled == {"mesh_as": "shell", "picked": "shell", "by": "surface file", "why": fold["label"]}

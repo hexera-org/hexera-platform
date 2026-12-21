@@ -1,4 +1,4 @@
-# Responsibility: Verify a declared 2D cfMesh case writes the marker dicts, merges on the contracted empty patch.
+# Responsibility: Verify a declared 2D cfMesh case writes the marker dicts, merges on the contracted empty patch; the cfMesh builder prompt teaches only that 2D external workflow.
 from __future__ import annotations
 
 import meshpipeline.engines.cfmesh.cfmesh_runner as R
@@ -145,3 +145,11 @@ def test_cfmesh_declares_2d_snappy_does_not():
 
 def test_finalize_declares_generated_patches_from_the_real_boundary():
     assert getattr(R, "review_surface_is_body_only", False) is True
+
+
+def test_the_cfmesh_builder_prompt_teaches_only_the_kept_2d_external_workflow():
+    # wave 11 (cfd D3): a typed 3D cfMesh is the engineer's; the builder loop runs cfMesh only on a 2D external case
+    from meshpipeline.engines.cfmesh.pack import CFMESH_SYSTEM
+    assert "cartesian2DMesh" in CFMESH_SYSTEM and "'empty'" in CFMESH_SYSTEM
+    for gone in ("INTERNAL FLOW", "narrowest wall", "undermeshed", "passage", "flow along +x"):
+        assert gone not in CFMESH_SYSTEM, gone

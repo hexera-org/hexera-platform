@@ -129,10 +129,27 @@ def _headers(owner: str) -> dict:
     return head
 
 
+def _kept_payload(job, session, source, interp, owner: str) -> dict:
+    """The parent's dispatch payload as the run was sent: a kept route's 2D flow (pipeline/opus_run.owns is False on
+    it), the fields a dispute child is rebuilt from (api/v1/simulation._rerun_base), built by the one producer."""
+    from meshpipeline.application.dispatch_contract import build
+    from meshpipeline.contracts.geometry_source import GeometryInterpretationRef, GeometrySourceRef
+    return build(job_id=str(job.id), owner_id=owner, session_id=str(session.id),
+                 geometry_source=GeometrySourceRef.from_row(source).to_payload(),
+                 geometry_interpretation=GeometryInterpretationRef.from_domain(interp).to_payload(),
+                 request_txt="mesh it", review_brief_txt="", intake_patches=[], dimensionality="2D",
+                 purpose="external_cfd", input_kind="", user_notes=[])
+
+
 async def _parent(owner: str) -> uuid.UUID:
     # Built through the PRODUCTION authorities. A succeeded job always carries a geometry source and
     # its interpretation together - dispatch_contract refuses the pair split - so the fixture does
-    # too, or the dispute could never be dispatched at all.
+    # too, or the dispute could never be dispatched at all. It is a KEPT ROUTE'S run (re-audit 9 tests R7): a 2D flow
+    # Opus handed to the kept 2D route (its set_route, opus_meshes false, on the first message), with the payload the
+    # run was dispatched with, so the real ownership checks (engineer_chat.owns on the session, opus_run.owns on the
+    # payload) send the dispute to the older route and not to Opus.
+    from tests.unit.agents.intake import kept_part
+
     from meshpipeline.contracts.geometry_source import source_object_key
     from meshpipeline.contracts.geometry_units import LengthUnit, ResolutionBasis
     from meshpipeline.persistence.models import GeometrySource, JobStatus
@@ -142,12 +159,14 @@ async def _parent(owner: str) -> uuid.UUID:
     from meshpipeline.persistence.repositories.job_repository import JobRepository
     from meshpipeline.persistence.repositories.session_repository import SessionRepository
     from meshpipeline.persistence.session import get_db
+    from meshpipeline.pipeline import opus_run
 
     async with get_db() as db:
         sid = uuid.uuid4()
-        db.add(GeometrySource(id=sid, owner_id=owner, original_filename="parent.step",
-                              suffix_hint=".step", object_key=source_object_key(sid),
-                              sha256=uuid.uuid4().hex * 2, size_bytes=48))
+        source = GeometrySource(id=sid, owner_id=owner, original_filename="parent.step",
+                                suffix_hint=".step", object_key=source_object_key(sid),
+                                sha256=uuid.uuid4().hex * 2, size_bytes=48)
+        db.add(source)
         await db.flush()
         interp = await GeometryInterpretationRepository().record(
             db, owner_id=owner, geometry_source_id=sid, unit=LengthUnit.millimetre,
@@ -160,9 +179,18 @@ async def _parent(owner: str) -> uuid.UUID:
         session.job_id = job.id
         session.geometry_source_id = sid
         session.request_txt = "mesh it"
+        session.purpose = "external_cfd"
+        session.dimensionality = "2D"
+        session.messages = kept_part.opus_off_2d([{"role": "user", "content": "a 2D flow over this section"}])
+        job.dispatch_payload = _kept_payload(job, session, source, interp, owner)
+        assert opus_run.owner_of(job.dispatch_payload) == opus_run.OWNER_KEPT
         await db.flush()
         job_id = job.id
         await db.commit()
+    async with get_db() as db:
+        stored = await SessionRepository().get_by_job_id(db, job_id)
+        assert stored.geometry_source is not None, "the seeded session has no upload: sessions are created only by one"
+        kept_part.assert_kept(stored)
     return job_id
 
 

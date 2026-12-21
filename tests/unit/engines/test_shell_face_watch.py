@@ -121,8 +121,8 @@ def test_a_face_gmsh_holds_goes_down_its_ladder_then_is_left_out_and_said(tmp_pa
     rec, applied = _run(tmp_path / "w", sheet)
     watch = applied["quality"].get("face_watch") or {}
     assert rec["made"] and rec["quality"]["valid"] is True
-    # (every rung tried - the curve rung only when on and gmsh named a curve -, then left out)
-    assert watch.get("trips") == len(SA.FACE_LADDER) + int(SA.CURVE_RUNG) and watch.get("left_out") == 1
+    # (every rung tried - the curve rung is not taken -, then left out)
+    assert watch.get("trips") == len(SA.FACE_LADDER) and watch.get("left_out") == 1
     assert watch["left_out_mm2"][0] > 0 and 0 < watch["left_out_share"] < 1
     # said first, plainly, and never a quiet pass
     assert "left out" in watch["words"] and "opening" in watch["words"] and "mm2 (" in watch["words"]
@@ -149,33 +149,6 @@ def test_with_nothing_tripped_the_watched_mesh_is_the_mesh_without_a_watchdog(tm
         assert abs(rec_on["elements"] - rec_off["elements"]) <= 0.1 * rec_off["elements"]
         return
     assert (tmp_path / "on" / "shell.bdf").read_bytes() == (tmp_path / "off" / "shell.bdf").read_bytes()
-
-
-def test_a_face_remade_once_that_stops_gmsh_again_is_left_out_not_remade_again(tmp_path, sheet, monkeypatch):
-    monkeypatch.setattr(SA, "MESH_DEADLINE_S", 0)       # in this process: the stops are raised here
-    monkeypatch.setattr(SA, "REMADE_EARLY", True)       # (the switch: off by default, re-made again as before)
-    monkeypatch.setattr(SA.SQQ, "WHOLE", False)         # (the structured path's guard is what this holds: SHMESH-116 off)
-    calls = {"once": 0, "remade": 0}
-    once, remade = SA._mesh_once, SA.respline
-
-    def stopping_once(*a, **k):
-        calls["once"] += 1
-        if calls["once"] <= 2:
-            raise SA._Periodic(0, loop=True)               # gmsh "stops" on the same face, before and after re-made
-        return once(*a, **k)
-
-    def counting_respline(*a, **k):
-        calls["remade"] += 1
-        return remade(*a, **k)
-
-    monkeypatch.setattr(SA, "_mesh_once", stopping_once)
-    monkeypatch.setattr(SA, "respline", counting_respline)
-    rec, applied = _run(tmp_path / "r", sheet)
-    assert rec["made"] and calls["remade"] == 1                       # re-made once, never again
-    # left out of the structured path; a path with fewer steps meshed it, and was kept
-    guard = (applied["quality"].get("structure") or {}).get("guard") or {}
-    assert ((applied["quality"].get("face_watch") or {}).get("left_out") == 1
-            or guard.get("rule") in ("SHMESH-72", "SHMESH-45g", "SHMESH-45"))
 
 
 def test_past_a_quarter_of_the_part_left_out_the_mesh_is_given_up(tmp_path, sheet, monkeypatch):

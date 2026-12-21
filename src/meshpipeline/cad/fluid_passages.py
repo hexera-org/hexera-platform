@@ -143,8 +143,7 @@ POCKET_SHARE = 0.01
 #: At most this many separate passages are meshed in one job (a shell-and-tube bundle's tubes);
 #: past it the file is a set of parts better meshed one by one, and the user is told so.
 MAX_PASSAGES = 24
-#: INS-40: the rule a passage with no inlet is left unmeshed (and told) under, beside a passage that has one
-NO_INLET_RULE = "INS-40"
+# INS-40: the rule a passage with no inlet is left unmeshed (and told) under, beside a passage that has one
 #: INS-40: the way out the user is given for a cavity no inlet opens into
 NO_INLET_WAY_OUT = "mark one of them as an inlet, or remove them"
 
@@ -497,7 +496,7 @@ def _winding(T: np.ndarray, p: np.ndarray) -> float:
     return float(np.sum(2.0 * np.arctan2(num, den))) / (4.0 * math.pi)
 
 
-__all__ = ["INSIDE_WINDING", "MAX_PASSAGES", "MAX_PIECES", "NO_INLET_RULE", "NO_INLET_WAY_OUT", "PASSAGES_FILE",
+__all__ = ["INSIDE_WINDING", "MAX_PASSAGES", "MAX_PIECES", "NO_INLET_WAY_OUT", "PASSAGES_FILE",
            "PASSAGES_READ_FILE", "POCKET_SHARE", "Passage", "PassagePlan", "PassageReading", "no_inlet_words",
            "openings_not_meshed", "passage_count", "passage_surface_files", "passage_surfaces", "passages_side_by_side",
            "plan_passages", "plan_staged", "read_passages", "stranded_openings",

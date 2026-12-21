@@ -189,8 +189,9 @@ def agreement(box_mm: list[float] | None, check_mm: list[float] | None) -> dict[
     out = {"agrees": worst <= AGREE_PCT, "worst_pct": round(worst, 3), "sizes_mm": [round(v, 4) for v in a],
            "check_sizes_mm": [round(v, 4) for v in b], "tolerance_pct": AGREE_PCT}
     if not out["agrees"]:
-        out["says"] = (f"My reading of the part's size ({' x '.join(f'{v:.4g}' for v in a)} mm) differs from the "
-                       f"geometry check's ({' x '.join(f'{v:.4g}' for v in b)} mm) by {worst:.2g}% of its largest "
+        # (a plain fact for Opus, no "my": the engineer's reading is this code's - clean-out re-audit 8, R10)
+        out["says"] = (f"The engineer's reading of the part's size ({' x '.join(f'{v:.4g}' for v in a)} mm) differs "
+                       f"from the geometry check's ({' x '.join(f'{v:.4g}' for v in b)} mm) by {worst:.2g}% of its largest "
                        "side: say so if a size matters.")
     return out
 

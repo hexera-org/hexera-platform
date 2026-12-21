@@ -181,7 +181,7 @@ SPEC = EngineSpec(
         # NO `topology` param - it was redundant with the user's PURPOSE (external_cfd IS
         # external flow), so the two answers could disagree: `internal_cfd` +
         # `topology=external` was an accepted submission. DERIVED from the purpose now
-        # (engines.purposes.flow_topology). The one optional choice: fewer cells across the
+        # (engines.purposes.topology_of). The one optional choice: fewer cells across the
         # narrowest gaps when the cell limit cannot hold the rule (engines/gap_sizing).
         intake_params=(NARROW_GAPS_PARAM_SPEC,),
         # body-fits a surface and fills a FLUID region → CFD only, in EITHER region

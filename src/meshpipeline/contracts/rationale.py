@@ -90,18 +90,6 @@ def intake_submission(publish: Any, *, authorized: bool, reason: str = "") -> No
 # geometry admission
 
 
-def geometry_admission(publish: Any, *, accepted: bool, detail: str = "") -> None:
-    if accepted:
-        _say(publish, "The geometry was accepted for meshing.",
-             detail or "the input parsed as a closed, watertight surface")
-    else:
-        _say(publish, "The geometry was not accepted.",
-             detail or "the input could not be used as a meshing surface")
-
-
-# builder
-
-
 async def ageometry_admission(publish: ExecutionEventPublisher, *, accepted: bool,
                               detail: str = "") -> None:
     if accepted:
@@ -131,29 +119,24 @@ async def areviewer_evidence_incomplete(publish: ExecutionEventPublisher, *,
                 detail or "the reviewer did not gather enough evidence to judge the mesh")
 
 
-def reviewer_verdict(publish: Any, *, passed: bool, failed_axes: tuple[str, ...] = ()) -> None:
-    if passed:
-        _say(publish, "The mesh meets your brief.",
-             "every acceptance criterion the brief set was checked and met")
-    else:
-        axes = ", ".join(a.replace("_", " ") for a in failed_axes if a)
-        _say(publish, "The mesh does not meet your brief yet.",
-             f"these criteria were not met: {axes}" if axes
-             else "at least one acceptance criterion was not met")
-
-
 # pipeline
 
 
 def terminal_failure(publish: Any, *, classification: str = "") -> None:
+    """The run ended with no mesh: said with the failure class's own plain sentence (errors.user_message_for), never
+    the class's internal id."""
+    from meshpipeline.errors import FailureClass, user_message_for
+    try:
+        because = user_message_for(FailureClass(classification)) if classification else ""
+    except ValueError:
+        because = ""
     _say(publish, "The run ended without a delivered mesh.",
-         f"the pipeline classified this as: {classification}" if classification
-         else "the pipeline could not complete the requested mesh")
+         because or "the pipeline could not complete the requested mesh")
 
 
 async def areviewer_verdict(publish: ExecutionEventPublisher, *, passed: bool,
                             failed_axes: tuple[str, ...] = (),
-                            rebuild_axes: tuple[str, ...] | None = None,
+                            rebuild_axes: tuple[str, ...] = (),
                             blocking_axes: tuple[str, ...] = (),
                             words: Mapping[str, str] | None = None, asks_missed: int = 0,
                             asks_total: int = 0) -> None:
@@ -187,13 +170,6 @@ async def areviewer_verdict(publish: ExecutionEventPublisher, *, passed: bool,
         return
     def _words(keys) -> str:
         return "; ".join(_plain(k for k in keys if k))
-    if rebuild_axes is None:
-        # a caller that has not judged its findings (agents/reviewer/review_policy) says it as before
-        axes = _words(failed_axes)
-        await _asay(publish, "The mesh does not meet your brief yet.",
-                    f"these criteria were not met: {axes}" if axes
-                    else "at least one acceptance criterion was not met")
-        return
     # A JUDGED review: only a confirmed wrong-problem finding says the mesh is wrong; anything else
     # is a request for a buildable change or a concern the delivery will list.
     if blocking_axes:

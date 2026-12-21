@@ -22,6 +22,5 @@ def test_the_dark_blue_a_one_group_body_is_drawn_in_gets_white_edges_and_a_light
 
 
 def test_the_review_is_drawn_lit_with_whole_pixel_edges():
-    assert rp.RULE_LOOK == "VER-look1"
     assert rp.REVIEW_LIGHTING is True and rp.REVIEW_LINE_WIDTH >= 1.0
     assert rp.REVIEW_AMBIENT + rp.REVIEW_DIFFUSE == pytest.approx(1.0) and rp.REVIEW_AMBIENT >= 0.4

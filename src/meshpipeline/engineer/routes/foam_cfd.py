@@ -186,6 +186,9 @@ class FoamCfd(GmshCfd):
             cell_budget=int(polcfg.CELL_HARD_LIMIT), surface=surface)
         return got, {"engine": self.name, "strategy": strategy, "wall": wall, "domain_min": dmin, "domain_max": dmax}
 
+    def configured_rows(self, got: dict[str, Any], applied: list[dict[str, Any]]) -> None:
+        """The applied rows brought to what the mesher's configure step wrote (none here: the commands stand)."""
+
     def _last_rows(self, controls: list[dict[str, Any]], applied: list[dict[str, Any]]) -> None:
         """The rows of the commands this mesher has no setting for (a local rework, the rest): not done, said."""
         for c in controls:
@@ -223,6 +226,7 @@ class FoamCfd(GmshCfd):
             return failed(f"the {self.makes.split(':')[0]} case could not be written: {type(exc).__name__}: {exc}")
         if not isinstance(got, dict) or not got.get("success"):
             return failed(str((got or {}).get("error") or "the mesher refused the case"))
+        self.configured_rows(got, applied)
         for key in ("size_floor_note", "layers_note"):
             if got.get(key):
                 notes.append(str(got[key]))
@@ -368,6 +372,7 @@ class CfMeshCfd(FoamCfd):
     def strategy(self, controls, scene, analysis, applied, notes):
         s: dict[str, Any] = {}
         features: list[dict[str, Any]] = []
+        self._wall_row: tuple[dict[str, Any], float] | None = None
         for c in controls:
             if c.get("op") != "size" or not c.get("size_mm"):
                 continue
@@ -387,6 +392,7 @@ class CfMeshCfd(FoamCfd):
                 s["wall_cell"] = cell
                 _rows(applied, c, True, f"wall cells of {_mm(cell)} (cfMesh refines by halving from its background "
                                         "cell; the built size is measured)")
+                self._wall_row = (applied[-1], cell)
         if features:
             s["features"] = features
         for c in controls:
@@ -418,6 +424,18 @@ class CfMeshCfd(FoamCfd):
         if "wall_cell" not in s:
             notes.append("wall cells: cfMesh's own size from the part's wetted area and the cells it may spend")
         return s
+
+    def configured_rows(self, got: dict[str, Any], applied: list[dict[str, Any]]) -> None:
+        """The commanded wall cell's row says the wall cell cfMesh's case was written with, when that is not the one
+        commanded (its halvings from the background, a passage's caps): the reason is in the build's notes."""
+        commanded = getattr(self, "_wall_row", None)
+        wrote = got.get("wall_cell_size")
+        if commanded is None or not wrote:
+            return
+        row, asked = commanded
+        if abs(float(wrote) - asked) > max(1e-3 * asked, 1e-6):
+            row["note"] = (f"wall cells of {_mm(float(wrote))} written, not the {_mm(asked)} commanded (the reason is "
+                           "in this build's notes; the built size is measured)")
 
 
 #: the engineer's OpenFOAM routes round a body, by engine name
@@ -794,14 +812,6 @@ def main(argv: list[str]) -> int:
     Path(job["out"]).mkdir(parents=True, exist_ok=True)
     if verb == "measure":
         _measure(job)
-        return 0
-    if verb == "scene":
-        from meshpipeline.engineer.routes.gmsh_fea import _scene
-        _scene(job)
-        return 0
-    if verb == "fine":
-        from meshpipeline.engineer.routes.gmsh_fea import _fine
-        _fine(job)
         return 0
     return 2
 

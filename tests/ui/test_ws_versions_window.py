@@ -94,7 +94,7 @@ def test_the_diff_says_exactly_the_record(live):
       calls: window.__T.calls.filter(c => c[0] === 'versionDiff'),
     }}))()""")
     assert got["title"] == "Wing v1.2 LATEST", got
-    assert got["by"] == "From build #14 · Areen · 1 h ago", got
+    assert got["by"] == "From Build 14 · Areen · 1 h ago", got
     assert got["facts"] == ("Key numbers Cells 3.4 M · Worst shape 0.23 "
                             "Bundle Fluent .msh · Mesh report · Settings · 6 pictures"), got
     assert got["from"] == "v1.1" and got["calls"] == [["versionDiff", "v_9c", "v_77"]], got
@@ -166,7 +166,7 @@ def test_delete_asks_first_and_the_version_leaves_the_list(live):
       return {{ asked, kept, calls: T.calls.filter(c => c[0] === 'deleteVersion'),
         wing: [...W.querySelectorAll('.ws-vgroup')][1].querySelector('.ws-vlist').innerText.split('\\n').map(s => s.trim()).filter(Boolean) }};
     }})()""")
-    assert got["asked"] == {"shown": True, "words": "Delete Wing v1.1? Build #8 stays.", "called": False}, got
+    assert got["asked"] == {"shown": True, "words": "Delete Wing v1.1? Build 8 stays.", "called": False}, got
     assert got["kept"] is True, got
     assert got["calls"] == [["deleteVersion", "v_77"]], got
     assert got["wing"] == ["v1.2", "LATEST", "1 h", "v1.0", "5 d"], got
@@ -194,10 +194,11 @@ def test_the_window_buttons_mount_alone_still_fills_both_windows(live):
 
 def test_empty_and_error_states(live):
     _load(live, versions=[])
+    # the example names a build the way the picker does ("Build k"), never by its ledger number
     _open(live)
     empty = live.evaluate(f"{WIN}.innerText.replace(/\\s+/g, ' ').trim()")
     assert empty == ('No versions yet. When a build is the one to hand off, ask Opus in the chat, '
-                     'for example "save #8 as the wing mesh".'), empty
+                     'for example "save Build 3 as the wing mesh".'), empty
     live.evaluate("(async () => { window.__T.versions = null; window.__T.reg.openWindow('versions', {}); "
                   "for (let i = 0; i < 4; i++) await window.__T.settle(); return true; })()")
     err = live.evaluate(f"{WIN}.innerText.replace(/\\s+/g, ' ').trim()")

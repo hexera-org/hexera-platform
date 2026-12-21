@@ -13,6 +13,7 @@ import json
 from pathlib import Path
 
 import pytest
+from tests.unit.agents.intake import kept_part
 
 from meshpipeline.contracts import mesh_execution as mx
 from meshpipeline.contracts.failure_cause import (
@@ -133,12 +134,24 @@ def _no_mesh(ex, ws: Path, engine: str, runs: list[dict] | None) -> dict:
                                          "engine": engine, "intake_patches": []}))
 
 
+def _run_of(engine: str) -> dict:
+    """The run each engine stops on, as its payload reaches the graph: snapgrid on the kept ECXML placed-parts grid,
+    cfMesh on a kept 2D flow, and snappy / netgen on Opus's 3D flow round a part (Opus builds them since 20 Dec)."""
+    if engine == "snapgrid":
+        return {"purpose": "conjugate_heat_transfer", "input_kind": "solid-assembly", "dimensionality": "3D",
+                "engine": engine, "geometry": {"ref": kept_part.upload_ref("board.ecxml")}}
+    if engine == "cfmesh":
+        return kept_part.kept_run("cfmesh")
+    return {"purpose": "external_cfd", "flow_topology": "external", "dimensionality": "3D", "engine": engine,
+            "geometry": {"ref": kept_part.upload_ref("car.step")}}
+
+
 # snappy and netgen have no platform driver since the clean-out (20 Dec, Opus builds them): snapgrid (the ECXML
 # placed-parts grid, a kept route) is the deterministic one here
-@pytest.mark.parametrize("engine,deterministic", [("snapgrid", True), ("netgen", False), ("snappy", False),
-                                                  ("cfmesh", False)])
+@pytest.mark.parametrize("engine,deterministic,owner", [("snapgrid", True, "kept"), ("netgen", False, "opus"),
+                                                        ("snappy", False, "opus"), ("cfmesh", False, "kept")])
 def test_no_mesher_started_is_told_as_not_built_never_a_crash(quiet_executor, tmp_path, engine,
-                                                              deterministic):
+                                                              deterministic, owner):
     from meshpipeline.pipeline.graph import route_after_executor
     out = _no_mesh(quiet_executor, tmp_path, engine, [])
     assert out["executor_failure_cause"] == "not_built"
@@ -148,9 +161,15 @@ def test_no_mesher_started_is_told_as_not_built_never_a_crash(quiet_executor, tm
                          engine="snappyHexMesh")
     assert "No mesh was built" in what and "before the mesher started" in what
     assert "crash" not in what and "stopped before it finished writing" not in what
-    # a deterministic driver that stopped before its mesher stops the same way again: no retry
-    st = {**out, "retry_count": 1, "job_id": "t"}
-    assert (route_after_executor(st) == "__end__") is deterministic
+    st = {**out, **_run_of(engine), "retry_count": 1, "job_id": "t"}
+    from meshpipeline.pipeline import opus_run
+    assert opus_run.owner_of(st) == owner
+    if owner == opus_run.OWNER_KEPT:
+        # a deterministic driver that stopped before its mesher stops the same way again: no retry (the kept ladder)
+        assert (route_after_executor(st) == "__end__") is deterministic
+    else:
+        # Opus's run ends on its own result: no ladder, no other engine (graph._opus_after_failure)
+        assert route_after_executor(st) == "__end__"
     assert retry_can_help("not_built", out["executor_failure_facts"]) is not deterministic
 
 
@@ -322,15 +341,20 @@ def _att(n, **kw):
     return {"attempt": n, "engine": "snappy", "kind": "engine", "cause": "x", **kw}
 
 
-def test_attempts_that_never_started_a_mesher_are_not_counted():
-    # d20ad762: two builder turns, no mesher ever started
-    st = {"engine": "snappy", "retry_count": 2, "executor_success": False,
+@pytest.mark.parametrize("engine", ["snappy", "cfmesh"])
+def test_attempts_that_never_started_a_mesher_are_not_counted(engine):
+    # d20ad762: two builder turns, no mesher ever started - on Opus's snappy run (its record carries no way on) and on
+    # a kept 2D cfMesh run (the ladder's own record)
+    st = {**_run_of(engine), "retry_count": 2, "executor_success": False,
           "executor_failed_gate": "finalize", "executor_failure_cause": "not_built",
           "executor_failure_facts": {"meshers_started": 0},
           "engine_ladder": {"attempts": [_att(1, built=False)]}}
     assert lad.attempts_made(st, succeeded=False) == 0
     rec = lad.final_record(st, succeeded=False, system_failure=False)
     assert rec["attempts"][-1]["built"] is False
+    from meshpipeline.pipeline import opus_run
+    if opus_run.owns(st):
+        assert rec["offer"] is None
 
 
 def test_an_attempt_that_meshed_counts_and_one_that_did_not_does_not():
@@ -450,15 +474,19 @@ def test_a_run_refused_before_any_mesher_started_publishes_nothing_about_a_mesh(
 
 
 @pytest.mark.parametrize("result,words", [
+    # (what happened, never a promise of rework or a retry: re-audit 8 reviewer_render FIX 2)
     ({"success": False, "rc": 1, "fatal_defects": ["neg"]},
-     "The mesh came back with defects - reworking it"),
+     "The mesh came back with defects"),
     ({"success": False, "timed_out": True},
-     "The mesher ran out of time before it finished - reworking it smaller"),
+     "The mesher ran out of time before it finished"),
     ({"success": False, "system_failure": True, "rc": -3},
-     "The mesh run did not complete on our side - trying it again"),
+     "The mesh run did not complete on our side"),
     ({"success": False, "patch_contract_mismatch": True, "rc": -5},
-     "The mesher was not started: the case did not build the boundaries you approved - "
-     "correcting it"),
+     "The mesher was not started: the case did not build the boundaries you approved"),
+    ({"success": False, "oversize": {"cells": 9}, "hands_off": True},
+     "The mesh run ended without a mesh to keep"),
+    ({"success": False, "rc": 1, "moves_on_to": "netgen"},
+     "The mesh run ended without a mesh to keep"),
     ({"success": True, "cells": 10}, None)])
 def test_an_announced_run_is_told_as_what_came_back(monkeypatch, tmp_path, result, words):
     ex, pub = _tool_executor(monkeypatch, tmp_path, result=result)

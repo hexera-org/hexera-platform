@@ -5,7 +5,9 @@
 #   (no word rule), the history says who owns the part (so a reloaded page keeps it), and a retried naming on Opus's
 #   part gets no user words.
 # Boundaries: the routes with the session, the store, the chat turn and the engineer queue stood in for; fea_check,
-#   card_rule and purpose_map are the real ones. No database, no model, no worker.
+#   card_rule and purpose_map are the real ones, and so is the ownership check (engineer_chat.owns) wherever a test
+#   reads it: Opus's part is an upload with Opus's set_route (opus_meshes true), a kept one the same upload with
+#   opus_meshes false (re-audit 8 tests ROUTE 26/27). No database, no model, no worker.
 from __future__ import annotations
 
 import uuid
@@ -24,11 +26,12 @@ from meshpipeline.application import geometry_hold as gh
 from meshpipeline.application import purpose_map as pm
 
 
-def _opus(monkeypatch, stage_route: str = fea_check.STAGE_FLOW) -> list:
-    """The part is Opus's on `stage_route`; the turns asked of Opus, kept."""
+def _opus(monkeypatch, session, analysis: str = "internal_cfd", stage_route: str = fea_check.STAGE_FLOW) -> list:
+    """The part (an upload) is Opus's: Opus set `analysis` with set_route and meshes it itself, so the real check owns
+    it on `stage_route`; the turns asked of Opus, kept."""
+    session.messages = pm.with_route_set(session.messages, analysis)
+    assert EC.owns(session) and fea_check.opus_stage(session) == stage_route
     asked: list = []
-    monkeypatch.setattr(EC, "owns", lambda s: True)
-    monkeypatch.setattr(fea_check, "opus_stage", lambda s: stage_route)
     monkeypatch.setattr(EC, "ask", lambda session, **kw: asked.append(kw) or "k-confirmed")
     return asked
 
@@ -47,7 +50,7 @@ def _no_user_turn(monkeypatch) -> list:
 @pytest.mark.asyncio
 async def test_on_opus_s_part_the_page_s_confirm_sends_nothing_and_says_nothing(stage, monkeypatch):  # noqa: F811
     session, _ = stage(["water flows through it"], kept=None)
-    asked = _opus(monkeypatch)
+    asked = _opus(monkeypatch, session)
     sent = _no_user_turn(monkeypatch)
     before = list(session.messages)
     out = await route.confirm_check(SID, route.ConfirmIn(unit="mm", input_kind="solid-body", flow="internal",
@@ -123,8 +126,16 @@ async def test_the_restage_flag_compares_opus_s_stage_with_the_route_it_set(rout
 async def test_the_history_says_whether_opus_owns_the_part(monkeypatch, owned):
     from meshpipeline.persistence.repositories import session_repository as srmod
 
-    session = SimpleNamespace(id=uuid.uuid4(), job_id=uuid.uuid4(), messages=[], geometry_source=None,
-                              intake_gate={})                    # after a run: the brief is None on Opus's part
+    # the real check decides (re-audit 8 tests ROUTE 26): after a run on the part's upload, Opus's 3D external flow
+    # round it (set_route, opus_meshes true), or the sheet-metal shell Opus handed to the kept shell route (opus_meshes
+    # false), which a structural purpose the run wrote afterwards does not take back (engineer_chat.handed_off)
+    if owned:
+        said = pm.with_route_set([{"role": "user", "content": "air flows round the car at 30 m/s"}], "external_cfd")
+        session = kept_part.session(messages=said, purpose="external_cfd", dimensionality="3D", job_id=uuid.uuid4())
+    else:
+        said = kept_part.opus_off([{"role": "user", "content": "stresses in this sheet-metal bracket"}], "fea")
+        session = kept_part.session(messages=said, purpose="structural", dimensionality="3D", job_id=uuid.uuid4())
+    assert EC.owns(session) is owned
 
     class _Repo:
         async def get_for_owner(self, db, session_id, owner_id, organization_id=""):
@@ -157,7 +168,6 @@ async def test_the_history_says_whether_opus_owns_the_part(monkeypatch, owned):
     monkeypatch.setattr(chatmod, "_last_choices", _empty)
     monkeypatch.setattr(chatmod, "_history_brief", _none)
     monkeypatch.setattr(chatmod, "_stage_open_again", _none)
-    monkeypatch.setattr(EC, "owns", lambda s: owned)
     got = await chatmod.get_chat_history(session.id, owner_id="alice", organization_id="org-1")
     assert got["opus"] is owned and got["brief"] is None
 

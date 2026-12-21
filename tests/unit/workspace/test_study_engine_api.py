@@ -40,7 +40,7 @@ def client():
     SS.reset()
     SS.use_memory()
     SS.configure(ledger=_Ledger(), pusher=lambda *a: None, hooks=lambda *a: None, starter=lambda **k: None,
-                 owner=lambda sid: ("u1", None), history=lambda *a: None)
+                 owner=lambda sid: ("u1", None))
     app = FastAPI()
     app.include_router(API.router, prefix="/api/v1")
 

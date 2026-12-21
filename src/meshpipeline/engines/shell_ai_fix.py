@@ -187,7 +187,12 @@ def result_lines(log: dict, trias_before: int, trias_after: int, *, undone_all: 
             stuck += 1
     if undone_all:
         fixed = 0
-    if not looked:
+    stop = STOP_WORDS.get(str(log.get("stop") or ""), "")
+    if not looked and stop:
+        # (the loop stopped before it looked at any area - an outage, its limits: never "nothing needed tidying",
+        # which is a claim nobody checked - re-audit 8 fea D6)
+        first = "Tidying the mesh: the mesh was not tidied, no area was looked at."
+    elif not looked:
         first = "Tidying the mesh: nothing needed tidying."
     else:
         first = (f"Tidying the mesh: looked at {_plural(looked, 'area')} and fixed {fixed:,}; triangles "
@@ -204,7 +209,6 @@ def result_lines(log: dict, trias_before: int, trias_after: int, *, undone_all: 
         not_fixed.append(f"{_plural(stuck, 'area')} could not be made tidier")
     if not_fixed:
         rest.append("Not fixed: " + ", ".join(not_fixed) + ".")
-    stop = STOP_WORDS.get(str(log.get("stop") or ""), "")
     if stop:
         rest.append(stop)
     return [first, " ".join(rest)] if rest else [first]

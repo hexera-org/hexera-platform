@@ -84,6 +84,9 @@ async def repair_card_after_refused_cad(job_id: str, session_id: str) -> None:
         # repair itself (set_repair) when it plans again
         logger.info("card repair: job %s is Opus's run; its card is left to Opus - session=%s", job_id, sid)
         return
+    from meshpipeline.pipeline.opus_run import never_on_opus
+    never_on_opus("the kept route's repair card after a refused CAD (card_repair.repair_card_after_refused_cad)",
+                  payload)
     detail = str(fr.get("failure_detail") or "").strip().rstrip(".")
     why = REPAIR_WHY.format(detail=f": {detail[0].lower() + detail[1:]}" if detail else "")
     if CR.repair_again(sid, why, job_id=str(job_id)) is not None:

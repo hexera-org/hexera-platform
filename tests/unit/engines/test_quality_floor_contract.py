@@ -14,6 +14,27 @@ from meshpipeline.pipeline.graph import route_after_executor
 REPAIRED = ("cfmesh", "snappy", "snappy_multiregion")
 
 
+def _run_state(engine: str, **over) -> dict:
+    """The run a gate chain's result is routed on, as its start records it (re-audit 8 tests ROUTE 23), never a
+    kind-less state: cfMesh's kept 2D external flow round a section, multi-region snappyHexMesh's kept conjugate
+    heat-transfer case from an ECXML model, and snappyHexMesh's 3D external flow round a hull - Opus's run (it meshes
+    no 2D), whose route sends a mesh to Opus's review and a failure back to Opus, never to the rule ladder."""
+    from tests.unit.agents.intake import kept_part as KP
+
+    from meshpipeline.pipeline import opus_run
+    s = {"job_id": "j", "engine": engine, "purpose": "external_cfd", "input_kind": "body-surface",
+         "dimensionality": "2D" if engine == "cfmesh" else "3D",
+         "geometry": {"ref": KP.upload_ref("section.step" if engine == "cfmesh" else "hull.step")},
+         "intake_patches": [{"name": "body", "type": "wall"}, {"name": "farfield", "type": "farfield"},
+                            *([{"name": "frontAndBack", "type": "empty"}] if engine == "cfmesh" else [])]}
+    if engine == "snappy_multiregion":
+        s.update(purpose="conjugate_heat_transfer", input_kind="solid-assembly", intake_patches=[],
+                 geometry={"local_path": "/x/board.step", "ref": KP.upload_ref("board.ecxml")})
+    owner = opus_run.owner_of(s)
+    assert owner == (opus_run.OWNER_OPUS if engine == "snappy" else opus_run.OWNER_KEPT), (engine, owner)
+    return {**s, opus_run.RUN_OWNER: owner, **over}
+
+
 def _stage(tmp_path, engine: str) -> None:
     def _write(pm):
         pm.mkdir(parents=True, exist_ok=True)
@@ -135,7 +156,7 @@ def test_failing_any_declared_bar_rejects_the_mesh_and_blocks_the_reviewer(tmp_p
             f"{engine}: the rejection for `{c.key}` does not name the bar: {feedback}")
         # and the reviewer is unreachable on that result
         assert route_after_executor(
-            {"executor_success": False, "retry_count": 99, "solvability_failed": False}
+            _run_state(engine, executor_success=False, retry_count=99, solvability_failed=False)
         ) == "__end__"
 
 

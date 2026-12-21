@@ -45,7 +45,7 @@ PARTS: list[tuple[str, str, str, float]] = [
     # the same tube at a third the size: about 4 M tetrahedra, where threads have more work to share
     ("bent_tube_4m", "@fixture:bent_tube_with_flanges", "one_solid", 0.4),
 ]
-#: the part classes, in words: what a part of each class is (engineer/mesher_speed reads the same keys)
+#: the part classes, in words: what a part of each class is (engineer/mesher_speed.part_class returns the same keys)
 CLASSES = {"one_solid": "one solid read from a STEP", "assembly": "two or more bodies meshed conformally",
            "sewn_faces": "a solid sewn from loose faces (an IGES of trimmed surfaces)"}
 MESHERS = {"delaunay": 1, "hxt": 10}

@@ -47,10 +47,6 @@ def _card(notes, quote=SAID):
     return {**PM.with_notes(PM.with_faces(PM.rows_of(reading, {"table": PANEL}, "s1"), own), own), "status": "done"}
 
 
-def test_the_rule_id_is_cited():
-    assert PW.NONE_HERE_RULE == "NOTE-23"
-
-
 @pytest.mark.parametrize("quote,noun", [
     (SAID, "fillet"), ("make the fillet finer", "fillet"), ("2 mm on the bosses", "boss"),
     ("finer at the shaft", "shaft"), ("finer on the flange", "flange"),

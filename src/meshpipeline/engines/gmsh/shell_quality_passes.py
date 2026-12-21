@@ -126,11 +126,6 @@ REMESH = True
 REMESH_RINGS = (1, 2)
 REMESH_MAX = 400
 REMESH_ON = 0.25
-#: (SHMESH-100, measuring only: the census of the elements still past a line, by cause, in the record; off in the
-#: product, set on in a lab tree)
-CENSUS = False
-CENSUS_MAX = 20000
-CENSUS_KEEP = 40
 #: SHMESH-89e's margin: an element within it of a solver limit is on it
 _SOLVER_TOL = SQ.MARGIN
 
@@ -563,14 +558,11 @@ class _Sweep:
         self.pos = 0
         self.marks: list[tuple[int, int]] = []
         self.banned: set[int] = set()
-        # (SHMESH-100: why a node's last try was refused, per node; and how often each reason was met)
-        self.why: dict[int, str] = {}
+        # (SHMESH-100: how often each reason a try was refused was met)
         self.refused: dict[str, int] = {}
 
     def _no(self, v: int | None, code: str) -> bool:
-        """A try refused for reason `code` (kept per node and counted); False."""
-        if v is not None:
-            self.why[v] = code
+        """A try refused for reason `code` (counted); False."""
         self.refused[code] = self.refused.get(code, 0) + 1
         return False
 
@@ -760,7 +752,6 @@ class _Sweep:
             return self._no(v, "zero_edge")
         for steps in (STEPS, FINE_STEPS):
             if self._move_at(v, e, j, steps, els, conns, loc, idx, lc, ie, ns, n, p0, nbr, h):
-                self.why.pop(v, None)
                 return True
         return False
 
@@ -947,8 +938,6 @@ class _Sweep:
             if not ok.any():
                 return self._no(None, "pair_on_cad_" + why[0])
         pick = int(np.flatnonzero(ok)[np.argmin(gain[ok])])
-        self.why.pop(v, None)
-        self.why.pop(w, None)
         for u, P in ((v, Pv), (w, Pw)):
             self.log.append(("x", u, X[u].copy(), P[pick].copy()))
             X[u] = P[pick]
@@ -1167,11 +1156,9 @@ def _outline(sw: _Sweep, P: set[int]) -> list[int] | None:
 
 
 def _remade(sw: _Sweep, mesh: ShellMesh, remesher: Remesher, project: Projector | None, past_cols: list[int],
-            stop_at: float | None, clock: Callable[[], float], rec: dict,
-            why_patch: dict | None = None) -> list[dict]:
+            stop_at: float | None, clock: Callable[[], float], rec: dict) -> list[dict]:
     """SHMESH-100: the patches round the elements still past a line, each made again where that is better with no
     figure in it worse (patches share no element)."""
-    why_patch = {} if why_patch is None else why_patch
     D = _deviations(sw.X, sw.Q, sw.T, sw.lines)
     cols = np.array(past_cols, dtype=np.int64)
     sub = np.where(np.isnan(D[:, cols]), -np.inf, D[:, cols] / sw.scale[cols])
@@ -1195,8 +1182,7 @@ def _remade(sw: _Sweep, mesh: ShellMesh, remesher: Remesher, project: Projector 
     refused = rec.setdefault("refused_patch", {})
 
     def no(e: int, code: str) -> None:
-        # (SHMESH-100: why the patch round element e was not re-made, kept by where it stands, and counted)
-        why_patch[_key(sw.X[sw._conn(e)].mean(axis=0))] = code
+        # (SHMESH-100: why the patch round element e was not re-made, counted)
         refused[code] = refused.get(code, 0) + 1
 
     for i in order.tolist():
@@ -1337,8 +1323,7 @@ def _patch_best_of(sw: _Sweep, Pl: list[int], ring: list[int], j: int, k: int, r
 def _remesh(mesh: ShellMesh, state: dict, face_of: np.ndarray, held: np.ndarray, frozen: np.ndarray,
             lines: list[dict], applied: Mapping, requirements: Mapping | None, low: float | None,
             high: float | None, project: Projector | None, remesher: Remesher, stop_at: float | None,
-            clock: Callable[[], float], rec: dict, known: dict[int, bool],
-            why_patch: dict | None = None) -> tuple[ShellMesh, dict] | None:
+            clock: Callable[[], float], rec: dict, known: dict[int, bool]) -> tuple[ShellMesh, dict] | None:
     """SHMESH-100: the local re-mesh on the passes' mesh; (the mesh, its state) when kept, else None."""
     past_cols = [j for j, s in enumerate(_summary(state, lines)) if s["past"]]
     if not past_cols:
@@ -1348,7 +1333,7 @@ def _remesh(mesh: ShellMesh, state: dict, face_of: np.ndarray, held: np.ndarray,
         return None
     sw = _Sweep(mesh, face_of, lines, frozen, low, high, held, project=project)
     sw._face_known.update(known)
-    patches = _remade(sw, mesh, remesher, sw.project, past_cols, stop_at, clock, rec, why_patch)
+    patches = _remade(sw, mesh, remesher, sw.project, past_cols, stop_at, clock, rec)
     rec["cad_s"] = round(float(rec.get("cad_s") or 0.0) + sw.cad_s, 2)
     if not patches:
         return None
@@ -1376,11 +1361,6 @@ def _remesh(mesh: ShellMesh, state: dict, face_of: np.ndarray, held: np.ndarray,
     return None
 
 
-def _key(p: Any) -> tuple:
-    """A place as a key (rounded to 1e-6 mm): a node or an element found again after a re-make renumbered them."""
-    return tuple(np.round(np.asarray(p, dtype=float), 6).tolist())
-
-
 def _reason(better: np.ndarray, shape: np.ndarray, guard: np.ndarray, ok: np.ndarray) -> str:
     """Why no candidate of a try was taken, as a short code ("" when one was)."""
     if ok.any():
@@ -1392,320 +1372,6 @@ def _reason(better: np.ndarray, shape: np.ndarray, guard: np.ndarray, ok: np.nda
     if not (better & shape & guard).any():
         return "another_figure_worse"
     return "edge_past_typed"
-
-
-#: (SHMESH-100 census: the causes, first named first: an element is counted under the first that holds for it)
-CAUSES = ("f_typed", "f_held", "b_cad_corner", "c_sliver_face", "a_strip", "b_corner_type", "d_transition",
-          "e_curved", "g_free", "h_locked")
-_CURVED_DEG = 10.0
-_SPREAD = 2.0
-
-
-def _ideal_ok(w_deg: float, shape: str, lines: list[dict], cache: dict) -> bool:
-    """Whether some element of `shape` with its corner in a CAD corner of w_deg degrees (the corner shared by 1 to 4
-    elements; the best-shaped such element) is inside every line in force."""
-    key = (round(w_deg, 1), shape)
-    if key in cache:
-        return cache[key]
-    tols = np.array([_tol(ln) for ln in lines])
-    ok = False
-    for n in range(1, 5):
-        a = math.radians(w_deg / n)
-        if not 0.0 < a < math.pi:
-            continue
-        c, s = math.cos(a / 2), math.sin(a / 2)
-        if shape == "tria":
-            cand = [[[0, 0, 0], [r * c, -r * s, 0], [c, s, 0]] for r in (0.5, 0.6, 0.7, 0.8, 0.9, 1.0)]
-        else:
-            cand = [[[0, 0, 0], [c, -s, 0], [x, 0, 0], [c, s, 0]] for x in c + np.linspace(0.05, 3.0, 40)]
-        k = 3 if shape == "tria" else 4
-        xyz = np.array(cand, dtype=float).reshape(-1, 3)
-        conn = np.arange(len(cand) * k, dtype=np.int64).reshape(-1, k)
-        empty3, empty4 = np.zeros((0, 3), dtype=np.int64), np.zeros((0, 4), dtype=np.int64)
-        D = _deviations(xyz, conn if k == 4 else empty4, conn if k == 3 else empty3, lines)
-        if np.where(np.isnan(D), True, D <= tols[None]).all(axis=1).any():
-            ok = True
-            break
-    cache[key] = ok
-    return ok
-
-
-def _corner_faces(applied: Mapping, face_of: np.ndarray, nq: int, sw, bedge: set, bnb: dict, wedge_of) -> dict:
-    """SHMESH-78/79 census, measuring only: for each face the mesher mapped on its corners (quality.corner_census, by
-    face index) what the mesh holds - its quads and triangles, its corner nodes (the boundary nodes turning most, as
-    many as the rule's corners), its sides' segment counts walked round its boundary, and where each triangle sits
-    (at a corner, on a side, inside). Held elements are added by census()."""
-    q = applied.get("quality") if isinstance(applied, Mapping) else None
-    cc = (q.get("corner_census") if isinstance(q, Mapping) else None) or {}
-    out: dict[int, dict] = {}
-    if not cc:
-        return out
-    edges: dict[int, list[tuple[int, int]]] = {}
-    for a, b, k in bedge:
-        if str(k) in cc:
-            edges.setdefault(int(k), []).append((int(a), int(b)))
-    for ks, plan in cc.items():
-        k = int(ks)
-        el = np.flatnonzero(face_of == k)
-        tr = el[el >= nq]
-        n_c = int(plan.get("corners") or 4)
-        bn = sorted({v for e_ in edges.get(k, []) for v in e_})
-        turn = sorted(((abs(180.0 - wedge_of(v, k)), v) for v in bn if len(bnb.get((v, k), ())) == 2), reverse=True)
-        corners = {v for _t, v in turn[:n_c]}
-        # (the sides' segment counts: the boundary walked as one loop from a corner, cut at each corner)
-        sides: list[int] = []
-        adj: dict[int, list[int]] = {}
-        for a, b in edges.get(k, []):
-            adj.setdefault(a, []).append(b)
-            adj.setdefault(b, []).append(a)
-        if corners and adj and all(len(x) == 2 for x in adj.values()):
-            start = min(corners)
-            prev, cur, run, steps = -1, start, 0, 0
-            while steps <= len(adj):
-                nxt = adj[cur][0] if adj[cur][0] != prev else adj[cur][1]
-                prev, cur, run, steps = cur, nxt, run + 1, steps + 1
-                if cur in corners:
-                    sides.append(run)
-                    run = 0
-                if cur == start:
-                    break
-            if steps != len(adj):
-                sides = []              # (more than one loop: not walked)
-        at = {"corner": 0, "side": 0, "inside": 0}
-        for e in tr.tolist():
-            conn = sw._conn(e)
-            at["corner" if any(v in corners for v in conn) else
-               "side" if any((v, k) in bnb for v in conn) else "inside"] += 1
-        opp = (len(sides) == 4 and (sides[0] != sides[2] or sides[1] != sides[3]))
-        out[k] = {**dict(plan), "quads": int(len(el) - len(tr)), "trias": int(len(tr)),
-                  "trias_at": at, "mesh_counts": sides, "opposite_differ": bool(opp), "held_elems": 0, "held": {},
-                  "corner_turn_deg": [round(t_, 1) for t_, _v in turn[:n_c]], "_corners": corners}
-    return out
-
-
-def census(mesh: ShellMesh, applied: Mapping, lines: list[dict], project: Projector | None,
-           why_node: Mapping | None = None, why_patch: Mapping | None = None, deadline: float | None = None,
-           clock: Callable[[], float] = time.monotonic) -> dict:
-    """SHMESH-100, measuring only: every element of `mesh` still past a line in force, put under one cause (CAUSES,
-    the first that holds), measured from the mesh: (f) a place the user sized / a structure's held node; (b) at a CAD
-    corner whose angle on the face (the face's elements' angles there, summed) no element of either kind can meet the
-    lines in, or (b_corner_type) only the other kind can; (c) on a face thinner than the element size (2 x area /
-    perimeter under the median element size); (a) in a strip one element wide between two runs of the face's edge;
-    (d) where the sizes round it differ over 2 times, or next to a sized place or held node; (e) on a curved face,
-    warped or turned over 10 degrees from an element by it; (g) a free element, with why its nodes' moves and its
-    patch were refused; (h) every node locked (on a CAD edge or a face not on the CAD). Bounded: counts, and at most
-    CENSUS_KEEP measures per cause."""
-    t0 = clock()
-    face_of = np.asarray(mesh.face_of, dtype=np.int64)  # type: ignore[attr-defined]
-    held = getattr(mesh, "held", None)
-    held = np.asarray(held, dtype=bool) if held is not None and len(held) == len(mesh.xyz) else None
-    hkind = getattr(mesh, "held_kind", None)
-    hkind = np.asarray(hkind, dtype=np.int64) if hkind is not None and len(hkind) == len(mesh.xyz) else None
-    from meshpipeline.engines.gmsh.shell_adapter import HELD_KINDS
-    held_by: dict[str, int] = {}
-    held_by_row: dict[str, dict[str, int]] = {}
-    held_face_rows: dict[str, dict[str, int]] = {}
-    frozen = _frozen_elements(mesh, applied)
-    sizing = applied.get("sizing") or {}
-    low = sizing.get("low_mm") if isinstance(sizing, Mapping) else None
-    high = sizing.get("high_mm") if isinstance(sizing, Mapping) else None
-    sw = _Sweep(mesh, face_of, lines, frozen, float(low) if low else None, float(high) if high else None, held,
-                project=project)
-    why_node, why_patch = why_node or {}, why_patch or {}
-    X, nq = sw.X, sw.nq
-    ne = nq + len(sw.T)
-    D = _deviations(X, sw.Q, sw.T, lines)
-    past = np.where(np.isnan(D), False, D > sw.tols[None])
-    hit = np.flatnonzero(past.any(axis=1))
-    out: dict = {"elements_past": int(len(hit)), "by_cause": {}, "by_row": {}, "any_label": {}, "subs": {},
-                 "measures": {}, "cut": False}
-    if not len(hit):
-        out["seconds"] = round(clock() - t0, 2)
-        return out
-    elem = np.full((ne, 4), -1, dtype=np.int64)
-    elem[:nq] = sw.Q
-    elem[nq:, :3] = sw.T
-    P = X[np.maximum(elem, 0)]
-    quad = np.arange(ne) < nq
-    d2 = np.where(quad[:, None], P[:, 2] - P[:, 0], P[:, 1] - P[:, 0])
-    d3 = np.where(quad[:, None], P[:, 3] - P[:, 1], P[:, 2] - P[:, 0])
-    area = 0.5 * np.linalg.norm(np.cross(d2, d3), axis=1)
-    nxt = np.where(quad[:, None, None], np.roll(P, -1, axis=1), np.concatenate([np.roll(P[:, :3], -1, axis=1),
-                                                                             P[:, 3:]], axis=1))
-    el = np.linalg.norm(nxt - P, axis=2)
-    size = np.where(quad, el.mean(axis=1), el[:, :3].mean(axis=1))
-    h0 = float(np.median(size))
-    # each face's boundary (an edge not shared by two of its own elements, or shared by more than two in all)
-    bnb: dict[tuple[int, int], set[int]] = {}
-    perim: dict[int, float] = {}
-    bedge: set[tuple[int, int, int]] = set()
-    for (a, b, k), n in sw._face_n.items():
-        if n != 2 or sw._all_n[(a, b)] != 2:
-            bedge.add((a, b, k))
-            bnb.setdefault((a, k), set()).add(b)
-            bnb.setdefault((b, k), set()).add(a)
-            perim[k] = perim.get(k, 0.0) + float(np.linalg.norm(X[a] - X[b]))
-    farea = np.bincount(face_of, weights=area)
-    wedge: dict[tuple[int, int], float] = {}
-
-    def wedge_of(v: int, k: int) -> float:
-        if (v, k) not in wedge:
-            tot = 0.0
-            for f in sw.of.get(v, []):
-                if int(face_of[f]) != k:
-                    continue
-                c = sw._conn(f)
-                i = c.index(v)
-                u, w = X[c[i - 1]] - X[v], X[c[(i + 1) % len(c)]] - X[v]
-                cs = float(u @ w) / max(float(np.linalg.norm(u) * np.linalg.norm(w)), 1e-300)
-                tot += math.degrees(math.acos(min(1.0, max(-1.0, cs))))
-            wedge[(v, k)] = tot
-        return wedge[(v, k)]
-
-    cface = _corner_faces(applied, face_of, nq, sw, bedge, bnb, wedge_of)
-    cache: dict = {}
-    ids = [str(ln["id"]) for ln in lines]
-    warp = {j for j, ln in enumerate(lines) if any("warp" in str(f) for f in ln["shapes"].values())}
-    by_cause: dict[str, int] = {}
-    any_label: dict[str, int] = {}
-    by_row: dict[str, dict[str, int]] = {}
-    subs: dict[str, dict[str, int]] = {}
-    meas: dict[str, list] = {}
-    order = hit[np.argsort(-np.nanmax(np.where(past[hit], D[hit] / sw.scale[None], -np.inf), axis=1),
-                           kind="stable")][:CENSUS_MAX]
-    if len(hit) > CENSUS_MAX:
-        out["not_classified"] = int(len(hit) - CENSUS_MAX)
-    for n_done, e in enumerate(order.tolist()):
-        if n_done % 256 == 0 and deadline is not None and clock() >= deadline:
-            out["cut"] = True
-            out["not_classified"] = int(len(order) - n_done)
-            break
-        conn = sw._conn(e)
-        k = int(face_of[e])
-        shape = "quad" if e < nq else "tria"
-        labels: list[str] = []
-        sub: dict[str, str] = {}
-        if bool(frozen[e]):
-            labels.append("f_typed")
-        if bool(sw.held[conn].any()):
-            labels.append("f_held")
-        width = 2.0 * float(farea[k]) / max(perim.get(k, 0.0), 1e-300)
-        if width < h0:
-            labels.append("c_sliver_face")
-            meas.setdefault("c_sliver_face", []).append(round(width / h0, 3))
-        bn = [v for v in conn if (v, k) in bnb]
-        worst_w, impossible, other_kind = math.inf, False, False
-        for v in bn:
-            if len(bnb[(v, k)]) != 2:
-                continue
-            w = wedge_of(v, k)
-            if abs(w - 180.0) <= 1.0:
-                continue
-            mine = _ideal_ok(w, shape, lines, cache)
-            if mine:
-                continue
-            if not _ideal_ok(w, "quad" if shape == "tria" else "tria", lines, cache):
-                impossible = True
-                worst_w = min(worst_w, w)
-            else:
-                other_kind = True
-        if impossible:
-            labels.append("b_cad_corner")
-            meas.setdefault("b_cad_corner", []).append(round(worst_w, 1))
-        if len(bn) == len(conn):
-            parent = {v: v for v in conn}
-
-            def root(v: int, parent: dict[int, int] = parent) -> int:
-                while parent[v] != v:
-                    v = parent[v]
-                return v
-            lens = []
-            for i, v in enumerate(conn):
-                w = conn[(i + 1) % len(conn)]
-                if (min(v, w), max(v, w), k) in bedge:
-                    parent[root(v)] = root(w)
-                    lens.append(float(np.linalg.norm(X[v] - X[w])))
-            if len({root(v) for v in conn}) >= 2:
-                labels.append("a_strip")
-                across = (2.0 * float(area[e]) / max(lens)) if shape == "tria" and lens else \
-                    float(area[e]) / max(float(np.mean(lens)) if lens else float(size[e]), 1e-300)
-                meas.setdefault("a_strip", []).append(round(across / h0, 3))
-        if other_kind:
-            labels.append("b_corner_type")
-        ring = sorted({f for v in conn for f in sw.of.get(v, [])})
-        sr = size[ring]
-        if float(sr.max()) > _SPREAD * max(float(sr.min()), 1e-300):
-            labels.append("d_transition")
-            sub["d_transition"] = "sizes_differ"
-            meas.setdefault("d_transition", []).append(round(float(sr.max() / max(float(sr.min()), 1e-300)), 2))
-        elif bool(frozen[ring].any()) or bool(sw.held[sorted({v for f in ring for v in sw._conn(f)})].any()):
-            labels.append("d_transition")
-            sub["d_transition"] = "next_to_typed_or_held"
-        if k not in sw.flat:
-            same = [f for f in ring if int(face_of[f]) == k and f != e]
-            turn = max((math.degrees(math.acos(min(1.0, abs(float(sw.en[e] @ sw.en[f]))))) for f in same),
-                       default=0.0)
-            if turn > _CURVED_DEG or any(past[e, j] for j in warp):
-                labels.append("e_curved")
-        if not labels:
-            free = [v for v in conn if sw._can(v)]
-            if free:
-                labels.append("g_free")
-                codes = sorted({str(why_node.get(_key(X[v]), "never_refused")) for v in free})
-                sub["g_free"] = "+".join(codes) + " | patch: " + str(why_patch.get(_key(X[conn].mean(axis=0)),
-                                                                                    "not_tried"))
-            else:
-                labels.append("h_locked")
-                sub["h_locked"] = "face_not_on_cad" if not sw._known(k) else (
-                    "every_node_on_the_face_edge" if len(bn) == len(conn) else "nodes_locked")
-        if "f_held" in labels:
-            sub["f_held"] = "+".join(x for x in labels if x != "f_held") or "only"
-        first = next(c for c in CAUSES if c in labels)
-        if first == "f_held":
-            # (which structure holds it: the held nodes' own kinds, joined)
-            ks = sorted({int(hkind[v]) for v in conn if bool(sw.held[v])}) if hkind is not None else []
-            hb = "+".join(HELD_KINDS[k] if 0 < k < len(HELD_KINDS) else "unknown" for k in ks) or "unknown"
-            held_by[hb] = held_by.get(hb, 0) + 1
-            hr = held_by_row.setdefault(hb, {})
-            for rid in sorted({ids[j] for j in np.flatnonzero(past[e]).tolist()}):
-                hr[rid] = hr.get(rid, 0) + 1
-            if "mapped strip" in hb:
-                # (per face: the mapped strip's held element-rows, joined to quality.strip_census by face index)
-                fr = held_face_rows.setdefault(str(k), {})
-                for rid in sorted({ids[j] for j in np.flatnonzero(past[e]).tolist()}):
-                    fr[rid] = fr.get(rid, 0) + 1
-                if k in cface:
-                    # (SHMESH-78/79 census: the held element's kind, where it sits on its corner-mapped face, rows)
-                    cf = cface[k]
-                    pos = ("corner" if any(v in cf["_corners"] for v in conn) else
-                           "side" if any((v, k) in bnb for v in conn) else "inside")
-                    cf["held_elems"] += 1
-                    for rid in sorted({ids[j] for j in np.flatnonzero(past[e]).tolist()}):
-                        key_ = f"{shape}|{pos}|{rid}"
-                        cf["held"][key_] = cf["held"].get(key_, 0) + 1
-        by_cause[first] = by_cause.get(first, 0) + 1
-        for c in labels:
-            any_label[c] = any_label.get(c, 0) + 1
-        if first in sub:
-            s = subs.setdefault(first, {})
-            s[sub[first]] = s.get(sub[first], 0) + 1
-        # (the solver's cards may stand on two lines: a card's elements are counted once)
-        for rid in sorted({ids[j] for j in np.flatnonzero(past[e]).tolist()}):
-            r = by_row.setdefault(rid, {})
-            r[first] = r.get(first, 0) + 1
-    out["rows"] = {str(ln["id"]): {"kind": ln["kind"], "name": ln["name"]} for ln in lines}
-    if cface:
-        out["corner_faces"] = {str(k_): {n_: v_ for n_, v_ in cf_.items() if not n_.startswith("_")}
-                               for k_, cf_ in cface.items() if cf_["trias"] or cf_["held_elems"]}
-        out["corner_faces_n"] = len(cface)
-    out.update(by_cause=by_cause, any_label=any_label, by_row=by_row, subs=subs, h0=round(h0, 4),
-               causes=sorted(by_cause), held_by=held_by, held_by_row=held_by_row, held_face_rows=held_face_rows)
-    for c, vals in meas.items():
-        vs = sorted(vals)
-        out["measures"][c] = {"n": len(vs), "min": vs[0], "median": vs[len(vs) // 2], "max": vs[-1],
-                              "smallest": vs[:CENSUS_KEEP]}
-    out["seconds"] = round(clock() - t0, 2)
-    return out
 
 
 def _words(rec: Mapping) -> str:
@@ -1895,13 +1561,12 @@ def run(mesh: ShellMesh, applied: Mapping, requirements: Mapping | None, *, dead
         rec.setdefault("remeshed", 0)
         # (SHMESH-100: why the node moves tried were refused, by reason: a few counts)
         rec["refused"] = dict(sorted(sw.refused.items()))
-        why_patch: dict = {}
         if REMESH and remesher is not None and not (stop_at is not None and clock() >= stop_at):
             # (SHMESH-100: the local re-mesh, where the passes left an element past a line)
             got = _remesh(kept_mesh, kept_state, np.asarray(face_of, dtype=np.int64),
                           held if held is not None else np.zeros(len(mesh.xyz), dtype=bool), frozen, lines, applied,
                           requirements, sw.low, sw.high, sw.project, remesher, stop_at, clock, rec,
-                          dict(sw._face_known), why_patch)
+                          dict(sw._face_known))
             if got is not None:
                 kept_mesh, kept_state = got
                 rec["kept"] += 1
@@ -1925,12 +1590,6 @@ def run(mesh: ShellMesh, applied: Mapping, requirements: Mapping | None, *, dead
             rec["strip_nodes"] = {"free": int(len(freed)), "moved": (
                 int(np.any(np.abs(x_out[freed] - x_in[freed]) > 0.0, axis=1).sum()) if len(x_out) == len(x_in)
                 else None)}
-        if CENSUS:
-            try:
-                why_node = {_key(sw.X[v]): c for v, c in sw.why.items()}
-                rec["census"] = census(mesh, applied, lines, sw.project, why_node, why_patch, deadline, clock)
-            except Exception as exc:  # noqa: BLE001 - measuring only: never costs the mesh
-                rec["census"] = {"failed": f"{type(exc).__name__}: {str(exc)[:200]}"}
     after = _summary(state, lines)
     rec["lines"] = []
     for ln, a0, b0 in zip(lines, before, after, strict=True):

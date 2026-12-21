@@ -536,45 +536,30 @@ def external_wall_cell(surface_area_m2: float, cell_budget: int, n_layers: int,
     return min(cell, L / 20.0)
 
 
-#: CFDREQ-45: THE BUILDER'S SIZES HAVE A FLOOR. A model-chosen wall cell or background (far) cell on an external body
-#: may be finer than the product's own rule (external_wall_cell; the background at its largest extent over
-#: BACKGROUND_FACTOR), never coarser than this many times it - two octree levels. Measured on the 123 external board
-#: parts (batch 5, testlab-4): the 20 cfMesh meshes landed at 0.7-1.7 x the rule's wall cell (median 1.1), snappy's
-#: 225 at median 2.7 x (p90 5.1 x), while the builder's "default L/20" is 20 x the rule at the median (p10 5 x) - a
-#: 1.3 m aircraft came out at 35 mm wall cells and 29 k cells in all
+#: CFDREQ-45: THE RULE'S FLOOR FOR A WALL CELL, said and never applied. On an external body a commanded wall cell more
+#: than this many times the product's own rule (external_wall_cell) - two octree levels - is told back to the engineer
+#: as a fact with the build; the command stands as given (wave 11: on the engineer's route Opus's commanded size is
+#: built, nothing is coarsened silently). Measured on the 123 external board parts (batch 5, testlab-4): the
+#: 20 cfMesh meshes landed at 0.7-1.7 x the rule's wall cell (median 1.1), snappy's 225 at median 2.7 x (p90 5.1 x)
 EXTERNAL_SIZE_FLOOR_MULTIPLE = 4.0
 #: the background's own rule: the domain's largest extent over this many cells (the strategy's max_cell_factor default)
 BACKGROUND_FACTOR = 40.0
 RULE_SIZE_FLOOR = "CFDREQ-45"
 
 
-def external_size_floor(ask, strategy: dict, *, rule_wall: float, largest_extent: float) -> tuple[dict, str]:
-    """CFDREQ-45: the builder's `strategy` with its wall_cell no coarser than EXTERNAL_SIZE_FLOOR_MULTIPLE x
-    `rule_wall` and its background no coarser than that multiple of the rule's (max_cell_factor no lower than
-    BACKGROUND_FACTOR / the multiple), and one plain sentence when the floor acted ("" when it did not). A size or a
-    cell count the user typed wins: nothing is changed then (their words are told by CFDREQ-1)."""
-    from meshpipeline.engines.thin_body import sizes_typed
-    if ask is not None and (sizes_typed(ask) or ask.user_budget()):
-        return strategy, ""
-    out = dict(strategy or {})
-    said: list[str] = []
-    w = out.get("wall_cell")
+def external_size_floor(strategy: dict, *, rule_wall: float) -> str:
+    """CFDREQ-45: the fact, for the engineer, when the commanded `strategy` wall_cell is coarser than
+    EXTERNAL_SIZE_FLOOR_MULTIPLE x `rule_wall` ("" when it is not). Nothing in `strategy` is changed: the command is
+    built as given, and the engineer decides what to do with the fact."""
+    w = (strategy or {}).get("wall_cell")
     top = EXTERNAL_SIZE_FLOOR_MULTIPLE * float(rule_wall or 0.0)
-    if w is not None and top > 0.0 and float(w) > top * (1.0 + 1e-9):
-        out["wall_cell"] = top
-        said.append(f"the cells on your model are {_mm_words(top)}, not the {_mm_words(float(w))} first planned")
-    f = out.get("max_cell_factor")
-    f_min = BACKGROUND_FACTOR / EXTERNAL_SIZE_FLOOR_MULTIPLE
-    if f is not None and float(f) < f_min and largest_extent > 0.0:
-        out["max_cell_factor"] = f_min
-        said.append(f"the cells far from it are {_mm_words(largest_extent / f_min)}, not "
-                    f"{_mm_words(largest_extent / max(float(f), 4.0))}")
-    if not said:
-        return out, ""
-    logger.warning("cfMesh: %s - the builder's sizes held to %g x the rule's (wall rule %.4g m): %s",
-                   RULE_SIZE_FLOOR, EXTERNAL_SIZE_FLOOR_MULTIPLE, float(rule_wall), "; ".join(said))
-    text = " and ".join(said) + ": that is the coarsest our sizing rule allows for a model this size"
-    return out, text[0].upper() + text[1:]
+    if w is None or not top > 0.0 or not float(w) > top * (1.0 + 1e-9):
+        return ""
+    logger.info("cfMesh: %s - commanded wall cell %.4g m is %.3g x the rule's floor %.4g m; built as commanded",
+                RULE_SIZE_FLOOR, float(w), float(w) / top, top)
+    return (f"The sizing rule's floor for this body's wall cell is {_mm_words(top)} "
+            f"({EXTERNAL_SIZE_FLOOR_MULTIPLE:g} x the rule's {_mm_words(float(rule_wall))}); the commanded "
+            f"{_mm_words(float(w))} is coarser by {float(w) / top:.3g} x and is built as commanded")
 
 
 def external_defaults() -> dict:
@@ -586,8 +571,9 @@ def external_defaults() -> dict:
     return {"sizes": ("cfMesh: hexahedra inside, polyhedra at the wall. With no wall size, the wall cell that spends "
                       f"{EXTERNAL_WALL_BUDGET_SHARE:g} of the cells on the wall from its wetted area (never coarser than "
                       f"a twentieth of the body), the background the box's largest side over {BACKGROUND_FACTOR:g}; "
-                      f"a wall size set is held to at most {EXTERNAL_SIZE_FLOOR_MULTIPLE:g} times that rule's and to at "
-                      f"most {EXTERNAL_MAX_HALVINGS} halvings of the background cell"),
+                      f"a wall size set is built as set within {EXTERNAL_MAX_HALVINGS} halvings of the background "
+                      f"cell; one coarser than {EXTERNAL_SIZE_FLOOR_MULTIPLE:g} times that rule's is said with the "
+                      "build"),
             "layers": f"no boundary layers unless set; set layers grow {DEFAULT_LAYER_GROWTH:g} unless a growth is set",
             "cells": {"most_without_asking": int(build_without_asking())},
             "added_by_the_mesher": ("a graded wake behind the body, bands round thin parts and boxes in narrow gaps "
@@ -669,7 +655,6 @@ CFMESH_CELLS_ACROSS = 15.0
 #: the reading's own scatter along a plain pipe (14.98 here, 15.02 there) boxed whole walls one
 #: level finer - 16 to 31 times the cells on five dev bends, reducers and transitions, offline.
 CFMESH_MIN_CELLS_ACROSS = CFMESH_CELLS_ACROSS - 0.5
-COARSER_PLAN_RULE = "PLAN-cfd-8"
 #: PLAN-cfd-8: a level coarser at the wall is taken only when it cuts the plan's estimate by at least this share.
 #: Where the wall carries the count a level cuts it four to eight times; abc 00063401's 210 M cells were 209.3 M
 #: of narrow-gap boxes priced at their own cells, and eight levels (0.85 mm to 218 mm) cut 0.3% of it.
@@ -1734,7 +1719,7 @@ def _stage_passages(ws: Path, srcs: dict, wall_key: str, declaration: list | Non
     """The staged surface split into the passages the mesh fills (cad/fluid_passages.plan_passages):
     {"srcs": the first passage's patch surfaces (cartesianMesh meshes it in the case itself),
     "sizing": every meshed passage's surfaces (what the passage measure sizes the cells from),
-    "bbox": their joint box, or None when nothing changed} - or {"error", "next"}: a declared
+    "bbox": their joint box, or None when nothing changed} - or {"error"}: a declared
     opening that opens into nothing a mesher can fill, said before any run. Each further passage
     is its own surface in `_passages/p<k>/geom.stl`, listed in PASSAGES_FILE for the native run
     (engines/cfmesh/native.mesh_passages) to mesh beside the first and merge. A surface whose
@@ -1748,9 +1733,7 @@ def _stage_passages(ws: Path, srcs: dict, wall_key: str, declaration: list | Non
         return unchanged
     why = plan.refusal()
     if why:
-        return {"error": why[0].upper() + why[1:],
-                "next": "Tell the user this with its way on - only they can say which openings are "
-                        "real. A strategy value does not change it; another engine or the user's answer may."}
+        return {"error": why[0].upper() + why[1:]}
     if not plan.left_out and not plan.several and not plan.no_inlet:
         # (INS-40: a passage left unmeshed for having no inlet is taken off the staged surface here too)
         return unchanged
@@ -1820,7 +1803,7 @@ def configure_staged(workspace, *, t: dict, srcs: dict, wall_key: str, declarati
     _staged = _stage_passages(ws, _srcs, _wall_key, _decl,
                               feature_angle=float(args.get("feature_angle", 30.0)))
     if "error" in _staged:
-        return {"success": False, "error": _staged["error"], "next": _staged["next"]}
+        return {"success": False, "error": _staged["error"]}
     _srcs = _staged["srcs"]
     prep = prepare_surface_internal(
         workspace, surfaces_src=_srcs,
@@ -1993,11 +1976,8 @@ def _configure_external_3d(workspace, *, geometry_file: str, strategy: dict, wal
     if _sized_here:
         # no size from the builder: spend the budget on the wall, measured from its area
         strategy = {**strategy, "wall_cell": _rule_wall}
-    # CFDREQ-45: the builder's own sizes may go finer than the rule, never more than a few times coarser
-    from meshpipeline.engines import cfd_requirements as _CRf
-    strategy, _floor_said = external_size_floor(
-        _CRf.Ask.of(workspace, "cfmesh"), strategy, rule_wall=_rule_wall,
-        largest_extent=max(float(dmax[i]) - float(dmin[i]) for i in range(3)))
+    # CFDREQ-45: a commanded wall cell far coarser than the rule is built as commanded and the rule's floor is said
+    _floor_said = external_size_floor(strategy, rule_wall=_rule_wall)
     summary = render_cfmesh_case(
         workspace, surface_file=prep["surface_file"], wall_patch=wall_patch,
         patches=_patches, body_bbox=prep["body_bbox"], L=analysis["L"],
@@ -2020,24 +2000,15 @@ def _configure_external_3d(workspace, *, geometry_file: str, strategy: dict, wal
                    "deterministic": not _sized_here, "meshers_started": 0,
                    "estimated_cells": plan.get("estimated_cells"),
                    "estimated_seconds": plan.get("estimated_seconds")}).write(workspace)
-        return {"success": False, "too_long_for_one_run": True, "error": _why, **summary,
-                "next": ("Do NOT run_mesh: this plan cannot finish in one run. "
-                         + ("Raise wall_cell (coarser wall cells) or drop objectRefinements, then "
-                            "configure_mesh again." if not _sized_here else
-                            "No setting of this engine makes it fit - STOP and end your turn."))}
+        return {"success": False, "too_long_for_one_run": True, "error": _why, **summary}
     _clear_run_too_long(workspace)
     if not _sized_here or strategy.get("features"):
         # PLAN-cfd-11: a size the caller set (the engineer's wall cell or regions) is built as set, never driven
         from meshpipeline.engines.cfmesh.count_drive import mark_sizes_given
         mark_sizes_given(workspace)
-    _thin_said = summary.get("thin_note")
     if _floor_said:
         summary["size_floor_note"] = _floor_said
-    return {"success": True, "wrote": ["system/meshDict"], "topology": "external", **summary,
-            "next": "meshDict written (valid + budget-clamped). "
-                    + (f"Tell the user, in these words: {_floor_said}. " if _floor_said else "")
-                    + (f"Tell the user, in these words: {_thin_said[0].upper() + _thin_said[1:]}. " if _thin_said else "")
-                    + "Call run_mesh NOW. Reconfigure ONLY in response to a concrete run_mesh failure."}
+    return {"success": True, "wrote": ["system/meshDict"], "topology": "external", **summary}
 
 
 def _configure_external_2d(workspace, *, geometry_file: str, strategy: dict, surface=None,

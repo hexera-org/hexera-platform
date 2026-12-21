@@ -35,11 +35,9 @@ _REGION = re.compile(r"^(slice|nearwall)_([xyz])(?:_centre)?$", re.IGNORECASE)
 #: "free" (engines/fea_review.ONE_PREVIEW_GROUP) beside the volume's "solid" - "Free, angled view" read as a word the
 #: customer never gave (owner, 10 Dec)
 OWN_GROUPS = {"free": "Outer surface", "solid": "Whole part"}
-#: NOTE-spec31 (dev, 11 Dec, hex round 2: "Model part 1 solid, angled view" four times): an analysis model's groups are
-#: named by us, "Model_<body>" (its plates) and "Model_<body>_solid" (its bricks and tetrahedra: engines/model_route) -
-#: the caption says the body, never our group's name; and a caption said before in the same review is numbered
-#: (kept: the rule's citation tests/unit/hygiene/test_rulebook reads)
-RULE_MODEL_GROUP = "NOTE-spec31"
+# NOTE-spec31 (dev, 11 Dec, hex round 2: "Model part 1 solid, angled view" four times): an analysis model's groups are
+# named by us, "Model_<body>" (its plates) and "Model_<body>_solid" (its bricks and tetrahedra: engines/model_route) -
+# the caption says the body, never our group's name; and a caption said before in the same review is numbered
 _MODEL_GROUP = re.compile(r"^model_(.+?)(?:_solid)?$", re.IGNORECASE)
 
 

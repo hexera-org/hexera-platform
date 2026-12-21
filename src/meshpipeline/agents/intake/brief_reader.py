@@ -25,7 +25,6 @@ from meshpipeline.contracts import model_spec as MS
 
 logger = logging.getLogger(__name__)
 
-RULE = "NOTE-spec6"
 MODEL_NAME = "ModelBrief"
 #: one section of a long text: what the model reads at once (characters), and how many sections at most
 SECTION_CHARS = 9_000
@@ -808,6 +807,6 @@ def bound_places(rows: list[dict], facts: Mapping) -> list[dict]:
     return rows
 
 
-__all__ = ["ACROSS_WHY", "CLICK_WHY", "MODEL_NAME", "ModelFailed", "RULE", "Reply", "SECTION_CHARS", "SYSTEM",
+__all__ = ["ACROSS_WHY", "CLICK_WHY", "MODEL_NAME", "ModelFailed", "Reply", "SECTION_CHARS", "SYSTEM",
            "checked_rows", "facts_for_model", "found", "halves", "merged", "messages_for", "parse", "picked_bodies", "placed", "read",
            "reply_of", "salvage", "sections_of"]

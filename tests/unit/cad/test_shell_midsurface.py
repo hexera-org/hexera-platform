@@ -954,17 +954,14 @@ def test_an_extraction_past_its_work_budget_fails_fast_in_words(tmp_path):
 
 
 def test_a_general_join_is_never_skipped_for_the_budget_left(monkeypatch):
-    # SHELL-61 (TIME-1): with under JOIN_MIN_S left after the reserve the general join still runs, so a loaded machine
-    # makes the same shell; as before (JOIN_TIMED) it did not start and the straight join stood, said (SHELL-18)
+    # SHELL-61 (TIME-1): with almost nothing of the work budget left the general join still runs, so a loaded machine
+    # makes the same shell (the old clock-skipping switches JOIN_TIMED / CLOSING_TIMED / PLATE_PASS_TIMED are gone)
     monkeypatch.setattr(ms, "CLOSE_STRIPS", False)
     monkeypatch.setattr(ms, "CLOSE_GAPS", False)     # ... and no SHELL-22 strips
-    monkeypatch.setattr(ms, "JOIN_RESERVE_S", 1e9)
+    monkeypatch.setattr(ms._Clock, "left", lambda self: 1.0)
     rec, _ = ms.extract(sf.tube_on_plate(), mm_per_unit=1.0)
     assert rec["sewn"][0]["join"] == "general" and not any("SHELL-18" in n for n in rec["notes"])
-    monkeypatch.setattr(ms, "JOIN_TIMED", True)
-    rec, _ = ms.extract(sf.tube_on_plate(), mm_per_unit=1.0)
-    assert rec["sewn"][0]["join"] == "straight"
-    assert any("SHELL-18" in n for n in rec["notes"])
+    assert not any(hasattr(ms, n) for n in ("JOIN_TIMED", "CLOSING_TIMED", "PLATE_PASS_TIMED", "JOIN_RESERVE_S"))
 
 
 def test_an_extraction_past_its_deadline_is_stopped_and_the_part_meshed_solid(monkeypatch, tmp_path):

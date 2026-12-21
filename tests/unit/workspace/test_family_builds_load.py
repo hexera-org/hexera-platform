@@ -272,10 +272,10 @@ def test_a_build_still_building_or_with_no_mesh_says_so(api):
     api.led.finish_build(SID, m, status="not_delivered")
     for path in ("surface", "grid-surface"):
         r = api.c.get(f"/api/v1/parts/{SID}/builds/{n}/{path}")
-        assert (r.status_code, r.json()["detail"]) == (404, f"Build #{n} is still building: its mesh is shown when "
+        assert (r.status_code, r.json()["detail"]) == (404, "This build is still building: its mesh is shown when "
                                                              "it ends.")
         r = api.c.get(f"/api/v1/parts/{SID}/builds/{m}/{path}")
-        assert (r.status_code, r.json()["detail"]) == (404, f"Build #{m} delivered no mesh to show.")
+        assert (r.status_code, r.json()["detail"]) == (404, "This build delivered no mesh to show.")
 
 
 # ================================================================================================== the backfill
@@ -314,11 +314,11 @@ def test_a_remake_that_fails_is_said_in_words_and_a_slow_one_says_try_again(api,
     remaker.then = fails
     r = api.c.get(f"/api/v1/parts/{SID}/builds/1/surface")
     assert (r.status_code, r.json()["detail"]) == (
-        404, "The 3D view of build #1 could not be made: build #1 kept no mesh. Its downloads have the full mesh.")
+        404, "The 3D view of this build could not be made: this build kept no mesh. Its downloads have the full mesh.")
     monkeypatch.setattr(BM, "REMAKE_WAIT_S", 0.05)
     r = api.c.get(f"/api/v1/parts/{SID}/builds/2/grid-surface")
     assert (r.status_code, r.json()["detail"]) == (
-        503, "The 3D view of build #2 is being made from its mesh. Try again in a minute.")
+        503, "The 3D view of this build is being made from its mesh. Try again in a minute.")
 
 
 def test_with_nothing_to_remake_an_old_build_says_it_has_no_mesh_to_show(api):
@@ -326,7 +326,7 @@ def test_with_nothing_to_remake_an_old_build_says_it_has_no_mesh_to_show(api):
     old = BM.use_remaker(None)
     try:
         r = api.c.get(f"/api/v1/parts/{SID}/builds/1/surface")
-        assert (r.status_code, r.json()["detail"]) == (404, "Build #1 delivered no mesh to show.")
+        assert (r.status_code, r.json()["detail"]) == (404, "This build delivered no mesh to show.")
     finally:
         BM.use_remaker(old)
 

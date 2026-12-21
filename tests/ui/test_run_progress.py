@@ -10,6 +10,9 @@ import re
 import pytest
 from conftest import assert_clean
 
+from meshpipeline.contracts.display_names import MESH_ENGINE_WHY, engine_builds
+from meshpipeline.engines.cfd_engineer import ENGINE_LINE, ROUTE_ENGINE
+
 pytestmark = pytest.mark.ui
 
 #: the five steps "Creating the mesh" shows on every route (core/run_format.BUILD_STEPS)
@@ -44,7 +47,7 @@ def test_the_run_line_follows_the_run_row_by_row(live):
       Stage.waiting('Waiting for a worker - about 4 min while the fleet wakes up');
       const waiting = line();
       ev({type:'stage', stage:'engine_select'});
-      ev({type:'note', stage:'engine_select', text:'Mesh engine: snappyHexMesh - it did best in our lab on shapes like this one', tone:'info'});
+      ev({type:'note', stage:'engine_select', text:'__ENGINE_LINE__', tone:'info'});
       ev({type:'stage', stage:'builder'});
       const planning = line();
       ev({type:'plan', stage:'builder', summary:'about 2.1M cells, 5 wall layers, finer cells in the wake'});
@@ -60,7 +63,7 @@ def test_the_run_line_follows_the_run_row_by_row(live):
       Stage.final({pass:true, reviewOutcome:'passed', createdAt:'2026-10-19T10:00:00Z', endedAt:'2026-10-19T10:07:12Z', attempts:1});
       return {waiting, planning, meshing, checking, reviewing, done: line(),
               clock: document.getElementById('proc-clock').textContent};
-    })()""", timeout=60)
+    })()""".replace("__ENGINE_LINE__", ENGINE_LINE), timeout=60)
     w = out["waiting"]
     # the wait is said once, as the line itself (S03-10): never again as a note under it
     assert w["live"] and w["row"] == "repair" and "fleet wakes up" in w["now"] and not w["note"], w
@@ -68,7 +71,8 @@ def test_the_run_line_follows_the_run_row_by_row(live):
     # every caption in the one format: "Still <doing> · <elapsed>" when nothing is counted
     assert p["row"] == "design" and re.match(r"^Still designing the mesh · \d", p["now"]), p
     # the engine's facts: the engine, then why
-    assert p["rows"][1] == "done:engine:snappyHexMeshWhy: it did best in our lab on shapes like this one.", p["rows"]
+    # (the line the server says: engines/cfd_engineer.ENGINE_LINE, display_names.MESH_ENGINE_WHY - wave 11 tests D5)
+    assert p["rows"][1] == f"done:engine:{engine_builds(ROUTE_ENGINE)}Why: {MESH_ENGINE_WHY[ROUTE_ENGINE]}.", p["rows"]
     m = out["meshing"]
     assert m["row"] == "build" and m["step"] in STEPS and re.match(r"^Still [a-z].* · \d", m["now"]), m
     assert any(r.startswith("done:design:Plan: about 2.1M cells, 5 wall layers, finer cells in the wake")

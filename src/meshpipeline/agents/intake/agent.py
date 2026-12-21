@@ -237,7 +237,7 @@ INTAKE_TOOLS: list[dict] = [
                 "`reason`. The application selects the engine for the part itself (the measured "
                 "recommendation, or an engine that reads the file itself, else your capable pick) with "
                 "no question to the user; the plan card names it. You never ask about the engine in your "
-                "own words. An engine the user already confirmed is never proposed again. NEVER call "
+                "own words. An engine already selected is never proposed again. NEVER call "
                 "this in a turn where you compared engines, to replace an engine the user chose, or to "
                 "route around a refusal."
             ),
@@ -262,9 +262,8 @@ INTAKE_TOOLS: list[dict] = [
                             "their latest message - by its name ('use snappyHexMesh') or by what they "
                             "want from it ('polyhedral cells at the wall', 'keep it all gmsh', "
                             "'whatever is fastest'): you read what they mean. Supply this whenever "
-                            "their words chose it - the application then selects it directly instead "
-                            "of asking them to confirm what they just said. A plain yes is not a "
-                            "choice of an engine (it answers the question asked). Leave it out if "
+                            "their words chose it - the application then selects it, over its own choice. "
+                            "A plain yes is not a choice of an engine. Leave it out if "
                             "their words did not ask for an engine; never invent or paraphrase it."),
                     },
                 },
@@ -275,37 +274,12 @@ INTAKE_TOOLS: list[dict] = [
     {
         "type": "function",
         "function": {
-            "name": "confirm_engine_selection",
-            "description": (
-                "Record the user's confirmation of an engine that is proposed and not yet selected. The "
-                "application selects the engine itself (propose_engine_selection) and asks nothing about "
-                "it, so this is rarely needed: an engine already selected is simply accepted. Otherwise "
-                "quote the user's words exactly: the application checks the quote against their actual "
-                "message and refuses words they did not write. If they named a different engine, call "
-                "propose_engine_selection for that engine instead."
-            ),
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "user_agreed_verbatim": {
-                        "type": "string",
-                        "description": ("The user's exact words confirming the engine. If you cannot "
-                                        "quote them from their latest message, they did not confirm."),
-                    },
-                },
-                "required": ["user_agreed_verbatim"],
-            },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
             "name": "preview_selected_admission",
             "description": (
-                "DETERMINISTICALLY check whether the user's CONFIRMED engine can mesh their DECLARED "
-                "setup, decided by the engine admission catalog - NOT your own judgement. Requires an "
-                "engine the user has explicitly selected AND confirmed; an engine that was merely "
-                "recommended, proposed, or assumed will be refused. Pass EVERY value the user has "
+                "DETERMINISTICALLY check whether the SELECTED engine can mesh their DECLARED "
+                "setup, decided by the engine admission catalog - NOT your own judgement. Requires the "
+                "engine propose_engine_selection selected (the user's own, or the application's choice); "
+                "an engine that was merely recommended, compared, or assumed will be refused. Pass EVERY value the user has "
                 "declared (purpose, input_kind, and also dimensionality, patches and engine_params "
                 "when known) - declaring patches is essential because some impossibilities depend on "
                 "patch count/roles. You MUST call this before telling the user their setup is "
@@ -538,9 +512,9 @@ INTAKE_TOOLS: list[dict] = [
                             "The engine that builds the mesh - a DIRECT USER INPUT, never "
                             "an inferred output. Either the user named their toolchain "
                             "(authoritative - do not second-guess it from the geometry), or "
-                            "they named none and you proposed one through "
-                            "propose_engine_selection and THEY CONFIRMED it. There is no "
-                            "'auto': every submission carries a user-confirmed engine."
+                            "they named none and the application selected it through "
+                            "propose_engine_selection, with no question to the user. Pass the "
+                            "selected engine."
                         ),
                     },
                     "engine_source": {
@@ -549,8 +523,8 @@ INTAKE_TOOLS: list[dict] = [
                         "description": (
                             "Provenance of mesh_engine: 'user_direct' = the user named "
                             "their engine/toolchain themselves; 'suggested_confirmed' = "
-                            "you proposed it through the application's one engine question "
-                            "and the user agreed."
+                            "they named none and the application selected it "
+                            "(propose_engine_selection); nobody was asked."
                         ),
                     },
                     "dimensionality": {
@@ -824,8 +798,8 @@ def _previous_run_block(state: Mapping[str, Any]) -> str:
         "  the specific change that addresses it, and ask whether to go with that.\n"
         "- You cannot tell what they want → ask ONE question whose proposal is the same settings\n"
         "  again.\n"
-        "If a tool answers that the engine selection is no longer confirmed, propose it again\n"
-        "and let the user confirm it in their next message.\n"
+        "If a tool answers that the engine selection is no longer confirmed, call\n"
+        "propose_engine_selection again: the application selects it, and nobody is asked.\n"
         "You cannot start the mesh yourself and must never claim it has started or will start.\n"
         "Do NOT re-ask for information already settled above."
     )
@@ -1036,7 +1010,7 @@ def _block_engine_first() -> str:
         "  6. THE ENGINE IS NEVER AN ASSUMPTION. Never go on with an engine the application has not "
         "     selected, and never write one into your reply as 'assumed', 'unconfirmed', 'not "
         "     stated' or 'carried forward' - if it is not settled, settle it (rule 3).\n"
-        "  7. ONCE SETTLED, LEAVE IT ALONE. After the user named or confirmed the engine, do not "
+        "  7. ONCE SETTLED, LEAVE IT ALONE. After the user named the engine or the application selected it, do not "
         "     mention it again - no 'for the X setup', no 'using X', no recap - unless the user "
         "     asks about it, a check refuses it, or a soft limitation needs its one 'Heads-up:' "
         "     line. The summary the user approves shows it. The application sends back a reply "
@@ -1053,8 +1027,8 @@ def _block_engine_first() -> str:
         "engine:\n" + native_qs + "\n"
         "FALLBACK - only when you cannot yet tell what kind of case it is: ask the objective-"
         "level question first (a body in a far-field vs a coupled multi-region assembly vs an "
-        "internal passage), then propose as in rule 3. The proposed engine is ALWAYS shown and "
-        "overridable, never silently applied: submit only after the user explicitly agrees "
+        "internal passage), then propose as in rule 3. The selected engine is ALWAYS shown on the "
+        "plan card and the user's own words override it; nobody is asked to agree to it "
         "(engine_source=suggested_confirmed). If the engine the user chose looks ill-suited (judge "
         "against the catalog gists), say so ONCE with your reasoning and ask them to "
         "confirm (do NOT name a replacement engine unless they ask); if they confirm, their word "
@@ -1369,7 +1343,7 @@ def _block_plain_text() -> str:
 INTAKE_PROMPT_BLOCKS: tuple = (
     ("quality_criteria", "evidence-backed production-grade bars the intake can cite",
      _block_quality_criteria),
-    ("engine_first", "engine as direct user input; an unnamed engine is asked once, as a proposal with a reason, never assumed; once settled never restated; native follow-ups",
+    ("engine_first", "engine as direct user input; an unnamed engine is chosen by the application, nobody is asked; a typed engine wins; once settled never restated; native follow-ups",
      _block_engine_first),
     ("geometry_check", "facts the user confirmed on the geometry-check picture are declared; never re-asked",
      _block_geometry_check),
@@ -1379,7 +1353,7 @@ INTAKE_PROMPT_BLOCKS: tuple = (
      _block_purpose_map),
     ("fea_path", "an FEA part confirmed on its stage: the analysis type is the only required question; supports, loads and materials are optional, never asked or invented; coming-soon types meshed as static",
      _block_fea_path),
-    ("propose_first", "every question carries a proposed answer read from what is known; 'ok' or 'I do not know' accepts it; one unclear reply and the model moves on; no question twice; the engine goes through its one question, the unit is asked",
+    ("propose_first", "every question carries a proposed answer read from what is known; 'ok' or 'I do not know' accepts it; one unclear reply and the model moves on; no question twice; the engine is never asked, the unit is asked",
      _block_propose_first),
     ("ask_plainly", "one clear thing per reply in plain words, a short numbered list when values are confirmed together; nothing settled is restated; no 'assumption' bookkeeping in chat",
      _block_ask_plainly),
@@ -1471,14 +1445,14 @@ async def _measured_recommendation(state, state_messages):
     # CHAT-N7: what the part check already counted (loose faces, open edges) where the kept traits lack it - so a file
     # that is not one closed solid gets its first pick at the plan, as the run's own measuring gives it
     traits = await asyncio.to_thread(measured_choice.with_check_facts, traits, sid, flow_of(purpose), kind)
-    form = await asyncio.to_thread(measured_choice.upload_form, "", ref, sid)
+    form = await asyncio.to_thread(measured_choice.upload_form, ref, sid)
     try:
         return measured_choice.rank(
-            path="", purpose=purpose, input_kind=kind, form=form, engines=_IMPLEMENTED_ENGINES,
+            purpose=purpose, input_kind=kind, form=form, engines=_IMPLEMENTED_ENGINES,
             patches=list(state.get("intake_patches") or []), said="\n".join(turn.user_texts(state_messages)),
             source_format=measured_choice.source_format_of(getattr(ref, "suffix_hint", ""),
                                                            getattr(ref, "original_filename", "")),
-            traits=traits, measure=False, dimensionality=str(state.get("dimensionality") or ""))
+            traits=traits, dimensionality=str(state.get("dimensionality") or ""))
     except Exception as exc:  # noqa: BLE001 - advice never breaks a turn
         logger.warning("Intake: engine recommendation unavailable (%s: %s)", type(exc).__name__, str(exc)[:200])
         return None
@@ -1648,37 +1622,14 @@ async def node_intake(state: PipelineState) -> dict:
         llm_messages, state_messages = turn.apply_notes_nudge(llm_messages, state_messages)
 
     _ctx = turn.hydrate(state, state_messages)
-    # A plain yes to an engine still only proposed is read HERE, before the model runs (the application
-    # selects the engine itself now and asks nothing, so a proposed engine is rare: a selection kept from
-    # before that change). The question named the engine, so "yes", "ok", "go with
-    # that" or "your call" binds to it and needs no quote; the model used to have to quote the
-    # user to confirm, and a "yes" it paraphrased was refused as words they never wrote - then
-    # asked again.
-    _assented = es.confirm_by_assent(
+    # "use cfMesh" over the engine the application chose: the user's words win, read here before the model runs
+    _picked = es.switch_by_words(
         _ctx.selection, session_id=_ctx.session_id, owner_id=_ctx.owner_id,
-        revision=_ctx.revision, latest_user_message=_ctx.latest_user_msg,
-        user_msg_count=_ctx.user_msg_count)
-    if _assented is not None:
-        logger.info("Intake: engine selection CONFIRMED by the user's plain yes engine=%s - "
-                    "job_id=%s", _assented["engine"], job_id)
-        _ctx = dataclasses.replace(_ctx, selection=_assented)
-    else:
-        # THE USER PICKS. The question listed every engine that can take the file; naming one of
-        # them plainly ("use cfMesh" - what the console's engine buttons send) selects it here,
-        # before the model runs, the way a plain yes selects the proposed one.
-        _picked = es.choose_listed(
-            _ctx.selection, session_id=_ctx.session_id, owner_id=_ctx.owner_id,
-            revision=_ctx.revision, latest_user_message=_ctx.latest_user_msg,
-            user_msg_count=_ctx.user_msg_count)
-        if _picked is None:
-            # "use cfMesh" over the engine the application chose: the user's words win
-            _picked = es.switch_by_words(
-                _ctx.selection, session_id=_ctx.session_id, owner_id=_ctx.owner_id,
-                revision=_ctx.revision, latest_user_message=_ctx.latest_user_msg)
-        if _picked is not None:
-            logger.info("Intake: engine selection CONFIRMED - the user picked %s "
-                        "- job_id=%s", _picked["engine"], job_id)
-            _ctx = dataclasses.replace(_ctx, selection=_picked)
+        revision=_ctx.revision, latest_user_message=_ctx.latest_user_msg)
+    if _picked is not None:
+        logger.info("Intake: engine selection CONFIRMED - the user picked %s "
+                    "- job_id=%s", _picked["engine"], job_id)
+        _ctx = dataclasses.replace(_ctx, selection=_picked)
     # A JobPublisher only exists once a job does - and Intake runs BEFORE one. Rather than mint a
     # fake job id or instantiate a worker-owned publisher in the request path, the turn collects
     # the same typed events through a sink and returns them with the response.
@@ -1735,17 +1686,13 @@ async def node_intake(state: PipelineState) -> dict:
             messages=messages, job_id=job_id, user_id=user_id, name="Intake", tools=tools)
 
     # THE QUESTIONNAIRE'S ORDER IS THE APPLICATION'S (agents/intake/flow). On a route it owns (an FEA
-    # part, a flow through or around a part) the plan is submitted by the application itself, through
+    # part, a "Repair CAD only" part; never a 3D flow, which is Opus's) the plan is submitted by the application itself, through
     # the executor's own tools, once it is due; a user's question is answered by the model in words
     # only (no tool that changes anything), and the plan or the open step's own words follow it.
     _said = list(state.get("messages", []) or [])
     _plan_open = not state.get("previous_run") and not _exec_state.thermal and not _exec_state.answer_only
-    _mode = (flow.turn_mode(_said, approval_live=ap.is_live(_ctx.approval),
-                            plan_was_shown=bool(state.get("request_txt")))
-             if _plan_open else flow.MODE_FREE)
-    _script = flow.ScriptedPlanTurn(
-        exec_state=_exec_state, messages=_said, model=_intake_provider, mode=_mode,
-        intake_patches=list(state.get("intake_patches") or []))
+    _mode = flow.turn_mode(_said, approval_live=ap.is_live(_ctx.approval)) if _plan_open else flow.MODE_FREE
+    _script = flow.ScriptedPlanTurn(exec_state=_exec_state, messages=_said, model=_intake_provider, mode=_mode)
     if _mode != flow.MODE_FREE:
         logger.info("Intake: the questionnaire owns this turn (%s) - job_id=%s", _mode, job_id)
 
@@ -1805,9 +1752,9 @@ async def node_intake(state: PipelineState) -> dict:
     # THE PLAN AFTER THE ANSWER (agents/intake/flow): the model answered what the user asked - or read a
     # change to a plan that stood and did not submit it - and the plan is due: the application submits it
     _answered_then_planned = ""
-    if (_mode in (flow.MODE_ANSWER_THEN_PLAN, flow.MODE_READ_THEN_PLAN) and not _exec_state.submit_args
+    if (_mode == flow.MODE_ANSWER_THEN_PLAN and not _exec_state.submit_args
             and not ap.is_live(_exec_state.approval) and _loop_result.exit is not _LoopExit.terminal_action):
-        _answer = str(_loop_result.payload or "").strip() if _mode == flow.MODE_ANSWER_THEN_PLAN else ""
+        _answer = str(_loop_result.payload or "").strip()
         if await _script.run_plan(_executor) and _exec_state.submit_summary:
             _answered_then_planned = (f"{_answer}\n\n" if _answer else "") + _exec_state.submit_summary
 
@@ -1890,23 +1837,8 @@ async def node_intake(state: PipelineState) -> dict:
                                     notes=list(state.get("user_notes") or []))
         if _lead:
             assistant_text = f"{_lead}\n\n{assistant_text.strip()}"
-    _then_ask = ""
-    _cfd_plan = (_exec_state.submit_args and _mode != flow.MODE_FREE and not fea_path(_exec_state)
-                 and flow.cfd_declared(_said) and assistant_text.rstrip().endswith(ap.PROCEED_ASK)
-                 and not _opus)
-    # (on Opus's CFD part Opus settles the fluid, the speed and the wall itself, in its plan: no second voice asks
-    # them under the card or says them back - engines/cfd_engineer)
-    if _cfd_plan and flow.conditions_ask_after_plan(_said):
-        # CFDREQ-37 (rulebook 122): THE CONDITIONS ARE ASKED AFTER THE PLAN - the plan stands on the proposal, and one
-        # more message, under the card, says what it assumed, with its two buttons; nothing waits on it
-        _then_ask = flow.conditions_question(_said)
-    elif _cfd_plan:
-        # CFDREQ-37: THE CONDITIONS THE USER TYPED ARE SAID BACK before the plan line - the values the plan
-        # really carries, in a sentence the model writes under a guard (the plain sentence when it cannot)
-        from meshpipeline.agents.intake import conditions_reply
-        assistant_text = await conditions_reply.said_back(
-            _said, _exec_state.submit_args, assistant_text, first_plan=not state.get("request_txt"),
-            session_id=_ctx.session_id, user_id=_ctx.owner_id)
+    # (no flow conditions are asked or said back here: a 3D flow is Opus's, and Opus settles the fluid, the speed
+    # and the wall itself, in its plan - wave 11, lead decision 1)
     if (_exec_state.submit_args and fea_path(_exec_state) and _mode != flow.MODE_FREE and not _opus
             and state.get("previous_run") and assistant_text.lstrip().startswith("Changed from the last run")):
         # CHAT-llm12: A CHANGE ASKED AFTER DELIVERY IS ANSWERED BY THE MODEL - what will change and where, from the
@@ -1959,11 +1891,7 @@ async def node_intake(state: PipelineState) -> dict:
             _requirements.domain, _requirements.mesh_engine, _requirements.engine_params,
             _requirements.dimensionality, len(_requirements.intake_patches),
             len(_requirements.request_txt), len(_requirements.review_brief_txt), job_id)
-        _done = turn.completed_patch(_ctx, _record, _requirements, _exec_state.user_notes)
-        if _then_ask:
-            # stored as its own message after the plan's (agents/intake/message.persist_turn), sent as `then`
-            _done["then_ask"] = _then_ask
-        return _done
+        return turn.completed_patch(_ctx, _record, _requirements, _exec_state.user_notes)
 
     if (_ctx.approval is not None and not _turn_moved_the_summary(_exec_state)
             and ap.revivable(_ctx.approval, user_msg_count=_ctx.user_msg_count)):
@@ -1981,8 +1909,8 @@ async def node_intake(state: PipelineState) -> dict:
 
 def _turn_moved_the_summary(st: IntakeExecutionState) -> bool:
     """Whether the turn moved anything a summary stands on: a submission, the engine selection
-    proposed again, or the application's own question asked in place of a summary."""
-    return (bool(st.submit_args) or st.selection_prompt is not None or st.notes_prompt is not None
+    made again, or the application's own question asked in place of a summary."""
+    return (bool(st.submit_args) or st.notes_prompt is not None
             or "propose_engine_selection" in st.tools_invoked)
 
 

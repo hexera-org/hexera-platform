@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 
 import pytest
-from conftest import assert_clean
+from conftest import assert_clean, seed_builds
 from test_ws_plot_chart import PRELUDE
 
 pytestmark = pytest.mark.ui
@@ -75,6 +75,7 @@ SETUP = """
 
 def setup(live, *, build=BUILD, builds=None, fail=False):
     _pipeline_css(live)
+    seed_builds(live)
     data = {"fields": FIELDS, "build": build, "outputs": OUTPUTS, "sid": SID, "fail": fail,
             "builds": builds if builds is not None else [{"number": 14, "status": "passed"}]}
     live.evaluate(SETUP.replace("__PRELUDE__", PRELUDE).replace("__D__", json.dumps(data)))
@@ -109,7 +110,7 @@ def test_every_fact_lands_in_one_box_in_order(live):
     assert by["quality"]["lines"] == ["Cells \u2264 20 M", "Worst shape \u2265 0.10", "Layer cover \u2265 98failed"], by
     assert by["export"]["lines"] == ["Fluent .msh", "Mesh report"] and by["export"]["time"] == "", by["export"]
     head = live.evaluate("document.querySelector('#t-host .wpl-head').textContent")
-    assert head == "Pipeline \u00b7 Build #14Passed", head
+    assert head == "Pipeline \u00b7 Build 14Passed", head
     # the failed check, and only it, wears the failure colour (status colour only where it means something)
     seen = live.evaluate("""(() => {
       const probe = document.createElement('span'); probe.style.color = 'var(--danger)';
@@ -210,7 +211,7 @@ def test_empty_and_error_states(live):
     assert words == "No build yet. Its steps show here once Opus starts the first one.", words
     setup(live, fail=True)
     words = live.evaluate("document.querySelector('#t-host .wpl-empty').textContent")
-    assert words == "Build #14 could not be read just now.Try again", words
+    assert words == "Build 14 could not be read just now.Try again", words
     assert_clean(live, "the empty and error states")
 
 

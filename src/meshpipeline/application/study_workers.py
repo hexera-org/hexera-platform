@@ -792,12 +792,15 @@ def engineer_runner(*, study: Mapping[str, Any], build: int, round_n: int, brief
         n = rework_base(brief)
         base = None
         if n is not None:
-            doing(f"Reading build #{n}", step=1, of=STEPS)
+            # (the run block's words: the user names builds the picker's way, so no ledger "#n" - wave 10; Opus has
+            # the base's number in the brief it wrote)
+            doing("Reading the mesh it reworks", step=1, of=STEPS)
             try:
                 base = base_folder(sid, n, here / "_base")
             except BaseMissing as why:
+                from meshpipeline.application.build_slots import this_build
                 return {"status": "not_delivered", "facts": {}, "summary": "",
-                        "reason": f"Its base, build #{n}, could not be read here: {why}."}
+                        "reason": f"The mesh it reworks could not be read here: {this_build(why, 'that build')}."}
             brief = {**brief, "base_id": base[1]}
         as_worker_record(here, brief, purpose, base)
         shutil.rmtree(here / "_base", ignore_errors=True)
@@ -1184,7 +1187,10 @@ def remake_view(study_id: str, build: int) -> dict[str, Any]:
             logger.warning("study worker: the 3D view of build #%s was not remade", n, exc_info=True)
             reason = f"its mesh could not be read ({type(exc).__name__})"
     try:
+        # (the Viewer says it under the build's picker name: never the ledger "#n", application/build_slots)
+        from meshpipeline.application.build_slots import this_build
         from meshpipeline.render.grid_payload import put_json_at
+        reason = this_build(reason)
         put_json_at(study_key(study["id"], n, BM.REMAKE_MARK), {"at": time.time(), "failed": reason})
     except Exception:  # noqa: BLE001
         logger.info("study worker: the remake's failure was not marked", exc_info=True)

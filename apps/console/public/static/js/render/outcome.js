@@ -167,7 +167,7 @@ export function asksWords(asks) {
 }
 
 /** The closing message as HTML. `opts.concerns` marks a delivered mesh with points to weigh; `opts.asks` one with a
- *  typed ask not met (never "with notes" over it); `opts.change` a change to a delivered mesh (its places are on the
+ *  typed ask not met (never "with notes" over it); `opts.unreviewed` one delivered that no review passed; `opts.change` a change to a delivered mesh (its places are on the
  *  result panel's "Your change"). A delivered mesh reads lean (leanOutcome); every other ending as it always has. */
 export function outcomeHtml(text, opts = {}) {
   const o = parseOutcome(text);
@@ -203,7 +203,8 @@ const REVIEWER_LIST = /^Reviewer notes\b/;
  *  notes" - said once, by the headline */
 const saidByHead = (v, opts) => { const t = String(v).trim().toLowerCase();
   return t === "passed" ? !opts.concerns && !opts.asks : t === "passed, with notes" ? !!opts.notes
-    : t === "delivered with concerns" ? !!opts.concerns : false; };
+    : t === "delivered with concerns" ? !!opts.concerns
+    : t === "delivered, not reviewed" || t === "not reviewed" ? !!opts.unreviewed : false; };
 
 const cap = (s) => String(s).charAt(0).toUpperCase() + String(s).slice(1);
 const dot = (s) => { const t = String(s).trim(); return !t || /[.!?)"]$/.test(t) ? t : t + "."; };
@@ -332,7 +333,9 @@ export function leanOutcome(text, opts = {}, o = parseOutcome(text)) {
   const noun = size ? countNoun(facts.get("Engine"), size.noun) : "";
   const count = size ? `${size.n} ${noun}` : "";
   const missed = asksWords(opts.asks);
-  const word = opts.concerns ? ", with concerns" : opts.notes && !missed ? ", with notes" : "";
+  // a mesh delivered that no review passed never reads plain "Mesh ready" (wave 9 decision 4)
+  const word = opts.concerns ? ", with concerns" : opts.unreviewed && !missed ? ", not reviewed"
+    : opts.notes && !missed ? ", with notes" : "";
   const head = missed ? `Mesh ready${count ? `: ${count},` : ","} but ${missed}.`
     : `Mesh ready${word}${count ? `: ${count}` : ""}.`;
 
@@ -399,6 +402,7 @@ function fullHtml(o, opts) {
   const missed = asksWords(opts.asks);
   const head = o.kind === "done" && missed ? `Your mesh is ready, but ${missed}.`
     : o.kind === "done" && opts.concerns ? "Your mesh is ready, with concerns."
+    : o.kind === "done" && opts.unreviewed ? "Your mesh is ready, not reviewed."
     : o.kind === "done" && opts.notes ? "Your mesh is ready, with notes."
     : HEADLINE[o.kind] || "";
   if (head) html += `<p class="oc-head">${esc(head)}</p>`;

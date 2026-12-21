@@ -28,6 +28,8 @@ def _broken(rows: Any) -> list[dict[str, Any]]:
     return out
 
 
+#: the note on a line nobody judged: the review left it out (or could not be reached) and no number measured it
+NOT_MEASURED = "not judged: the review did not judge it and no measured number stands in"
 #: NO ARTIFICIAL LIMITS (Areen, 16 Dec): the review looks as often as it needs and stops on a stall - a look it has
 #: already taken, or one that shows nothing new; this count is only a high safety net
 LOOKS = 12
@@ -71,7 +73,7 @@ async def honest(port, *, report: str, delivering: dict[str, Any]) -> dict[str, 
 
 async def judge(port, *, review: dict[str, Any], lines: list[dict[str, Any]], measured: dict[str, Any],
                 look=None, pictures: list[str] | None = None) -> dict[str, Any]:
-    """{'verdicts': {line id: bool}, 'notes': {id: str}, 'broken': [...], 'measured': {...}, 'summary': str,
+    """{'verdicts': {line id: bool, None when not judged}, 'notes': {id: str}, 'broken': [...], 'measured': {...}, 'summary': str,
     'by': 'checker'|'checker_part'|'numbers', 'not_judged': [ids]}. `review` is the record's facts for this build (the user's words, the plan said, the
     mesh's numbers, the worst elements, the bad spots measured on it); `lines` the locked checklist. THE REVIEW
     CHOOSES ITS OWN PICTURES (Areen, 16 Dec): `look(show)` draws the views it asks for ([data URL], {views...}) -
@@ -88,9 +90,14 @@ async def judge(port, *, review: dict[str, Any], lines: list[dict[str, Any]], me
         content.append({"type": "image_url", "image_url": {"url": url}})
     messages = [{"role": "system", "content": PR.CHECKER}, {"role": "user", "content": content}]
     ids = {ln["id"] for ln in lines}
+    # NOTHING MEASURED IS NOT A PASS (clean-out re-audit 8, end_to_end R3; gates.not_judged): a line the numbers stand
+    # in for is True / False against its bar, and None - not judged, listed in `not_judged` - when it measured
+    # nothing (a by-eye line, a value not measured)
+    by_numbers = {ln["id"]: ACC.within(ln, measured.get(ln["id"])) for ln in lines}
+    unmeasured = sorted(lid for lid, ok in by_numbers.items() if ok is None)
     fallback: dict[str, Any] = {
-        "verdicts": {ln["id"]: bool(ACC.within(ln, measured.get(ln["id"])) is not False) for ln in lines},
-        "notes": {}, "broken": [], "measured": measured, "by": "numbers",
+        "verdicts": by_numbers, "notes": dict.fromkeys(unmeasured, NOT_MEASURED), "broken": [],
+        "measured": measured, "by": "numbers", **({"not_judged": unmeasured} if unmeasured else {}),
         "summary": "The review could not be reached; the measured numbers against their bars stand in."}
     looks, seen_looks, stalled, nudged = 0, set(), False, False
     for _attempt in range(3 + LOOKS):
@@ -155,9 +162,9 @@ async def judge(port, *, review: dict[str, Any], lines: list[dict[str, Any]], me
             said_measured[lid] = row.get("measured")
         unjudged = sorted(ids - set(verdicts))
         for lid in unjudged:
-            ln = next(x for x in lines if x["id"] == lid)
-            verdicts[lid] = bool(ACC.within(ln, measured.get(lid)) is not False)
-            notes[lid] = "not judged by the review; the measured number against its bar stands in"
+            verdicts[lid] = by_numbers[lid]
+            notes[lid] = (NOT_MEASURED if by_numbers[lid] is None else
+                          "not judged by the review; the measured number against its bar stands in")
         # a locked line with a number is never passed against its own measurement: the number decides it
         for ln in lines:
             if ACC.within(ln, measured.get(ln["id"])) is False and verdicts.get(ln["id"]):

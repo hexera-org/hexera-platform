@@ -5,6 +5,7 @@
 //             removes the version, never the build.
 import { pickHtml, wirePick } from "./pick.js";
 import { ageWords, countWords, esc, fieldInfo, named, valueWords } from "../studies/words.js";
+import { buildName } from "../builds/picker.js";
 
 const versionTitle = (v) => (v ? `${v.name || ""} v${v.number || ""}`.trim() : "");
 
@@ -83,7 +84,7 @@ export function listHtml(groups, selected, fields, now = Date.now()) {
 
 /** The detail column's HTML for one version (the diff fills in after). */
 export function detailHtml(v, group, fields, now = Date.now()) {
-  const by = [v.build !== undefined && v.build !== null ? `From build #${v.build}` : "", v.created_by || "",
+  const by = [v.build !== undefined && v.build !== null ? `From ${buildName(v.build)}` : "", v.created_by || "",
     v.created_at ? `${ageWords(v.created_at, now)} ago`.replace(/^now ago$/, "just now") : ""].filter(Boolean).join(" · ");
   const keys = Object.entries(v.key_numbers || {}).map(([k, n]) => named(k, n, fields)).filter(Boolean);
   const files = (v.bundle && v.bundle.files) || [];
@@ -112,7 +113,7 @@ export function detailHtml(v, group, fields, now = Date.now()) {
       <button type="button" class="ws-vdel">Delete</button>
     </div>
     <div class="ws-vconfirm" hidden>
-      <span>Delete ${esc(versionTitle(v))}? Build #${esc(v.build)} stays.</span>
+      <span>Delete ${esc(versionTitle(v))}? ${esc(buildName(v.build))} stays.</span>
       <button type="button" class="ws-vdel-yes">Delete version</button>
       <button type="button" class="ws-vdel-no">Keep</button>
     </div>
@@ -172,7 +173,7 @@ export function mountVersionsWindow(el, deps) {
       el.querySelector(".ws-versions").classList.add("ws-vstate");
       col.innerHTML = "";
       main.innerHTML = `<div class="ws-vempty"><p>No versions yet.</p><p class="ws-quiet">When a build is the one to hand `
-        + `off, ask Opus in the chat, for example "save #8 as the wing mesh".</p></div>`;
+        + `off, ask Opus in the chat, for example "save Build 3 as the wing mesh".</p></div>`;
       return;
     }
     el.querySelector(".ws-versions").classList.remove("ws-vstate");

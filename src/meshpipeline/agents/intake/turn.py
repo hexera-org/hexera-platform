@@ -301,20 +301,14 @@ def unsettled_reply(state, exit_reason=None) -> str:
     # while its approval is live - an expired one is not a question anyone is waiting on.
     from meshpipeline.agents.intake import approval as ap
     from meshpipeline.agents.intake import engine_selection as es
-    from meshpipeline.agents.intake import vocabulary as _vocab
-    selection = state.selection or {}
-    # the name the user reads, never the registry key ("snappy")
-    engine = _vocab.to_display(_vocab.ENGINE, str(selection.get("engine") or "").strip())
-    chosen = es.state_of(selection)
+    chosen = es.state_of(state.selection or {})
     if ap.is_live(state.approval):
         # THE PLAN STANDS: the turn returns to it in its own words (agents/intake/flow), never a
         # second way of asking for the same yes
         from meshpipeline.agents.intake import flow as _flow
         return _flow.plan_line(getattr(state, "conversation", None) or (), (state.approval or {}).get("payload"))
     # a plain notice of what is still open - never "say yes", "tell me" or "I will continue" (wave-6 G, intake D9)
-    if chosen == es.PROPOSED:
-        left = f"{engine} is proposed and not yet confirmed" if engine else "no engine is chosen yet"
-    elif chosen == es.CONFIRMED:
+    if chosen == es.CONFIRMED:
         left = "the question above is still open"
     else:
         left = "what is meshed, and for which simulation, is still open"

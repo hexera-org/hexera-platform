@@ -26,8 +26,8 @@ answers in chat:
   changed" claim when the did-list set nothing, a length claimed as set that the did-list does not hold as set, and
   an element or cell count stated for this mesh that the note does not hold. Advice ("around 2 mm suits it"),
   general knowledge and textbook numbers are never checked. A miss is named to the model ONCE and its corrected
-  reply is said as written (a miss still in it is logged and counted). The code's plain sentence is said only when
-  the model call fails or times out - logged and counted in `STATS`.
+  reply is said as written (a miss still in it is logged). The code's plain sentence is said only when
+  the model call fails or times out - logged.
 """
 from __future__ import annotations
 
@@ -55,8 +55,6 @@ HISTORY_CHARS = 2000
 MODEL_NAME = "ChatReply"
 
 SOURCE_MODEL, SOURCE_RETRY, SOURCE_FALLBACK = "model", "model_retry", "fallback"
-#: counted (not a source) when a corrected reply still claims something the did-list does not hold
-SOURCE_MISSED = "still_missed"
 
 # what the system did with one item of the message (the did-list's statuses)
 SET = "set"                     # really set now: the plan / card carries it
@@ -69,15 +67,6 @@ SET_DIFFERENTLY = "set_differently"  # set, but the nearest there is to what was
 STATUSES = (SET, SET_DIFFERENTLY, KEPT, NOT_PLACED, WAITING, NOT_POSSIBLE, NOTHING)
 #: the statuses that set something now
 SETS = (SET, SET_DIFFERENTLY)
-
-#: how often each source was used since the process started, per place (measured, never shown)
-STATS: dict[str, dict[str, int]] = {}
-
-
-def _count(where: str, source: str) -> None:
-    STATS.setdefault(where, {}).setdefault(source, 0)
-    STATS[where][source] += 1
-
 
 # #
 # the did-list
@@ -1723,11 +1712,9 @@ async def write(b: Mapping, *, conversation: Sequence[Any] = (), fallback: str, 
             break                                 # the internal record is never said: the plain sentence instead
         if not miss or attempt == 2:
             if miss:
-                _count(where, SOURCE_MISSED)
                 logger.warning("chat reply: the corrected reply still claims something not done (%s, %s): %s - said "
                                "as written - session=%s", RULE, where, miss, session_id)
             source = SOURCE_MODEL if attempt == 1 else SOURCE_RETRY
-            _count(where, source)
             logger.info("chat reply: written by the model (%s, %s, try %d) - session=%s", RULE, where, attempt,
                         session_id)
             return {"text": raw, "source": source, "why": miss, "raw": raw}
@@ -1737,7 +1724,6 @@ async def write(b: Mapping, *, conversation: Sequence[Any] = (), fallback: str, 
         msgs = [*msgs, {"role": "assistant", "content": raw},
                 {"role": "user", "content": f"One thing in that reply isn't true: {why}. Please write your reply "
                                             "again with that corrected."}]
-    _count(where, SOURCE_FALLBACK)
     logger.warning("chat reply: FALLBACK TEXT USED (%s, %s): %s - session=%s", RULE, where, why, session_id)
     said = str(fallback or "")
     return {"text": without_internal(said) if leaks(said) else said, "source": SOURCE_FALLBACK, "why": why, "raw": raw}
@@ -1900,6 +1886,10 @@ async def revision_reply(conversation: Sequence[Any], session: Any, *, job_id: s
         words = next((str(m.get("content") or "") for m in reversed(msgs) if m.get("role") == "user"), "")
         if not sid or not words.strip():
             return ""
+        from meshpipeline.pipeline import opus_run as OR
+        # (by the session id: node_intake hands a bare namespace with no upload on it, so the row is read)
+        await asyncio.to_thread(OR.never_on_opus, "the older revision reply (intake/reply_writer.revision_reply)",
+                                sid)
         card = await card_now(session)
         did = did_from_card(rows_of_card(card), words) if card.get("status") == "ready" else []
         if card.get("status") == CARD_STALE:
@@ -2039,6 +2029,6 @@ async def while_running(conversation: Sequence[Any], text: str, *, fallback: str
 
 __all__ = ["AFTER_RUN_NEXT", "while_running", "CHAT_FALLBACK", "KEPT", "MODEL_NAME", "NOTHING", "NOT_PLACED",
            "NOT_POSSIBLE", "PLAN_NEXT", "SYSTEM_PROMPT", "RULE", "RUNNING_FALLBACK", "RUNNING_NEXT",
-           "SET", "SOURCE_FALLBACK", "SOURCE_MISSED", "SOURCE_MODEL", "SOURCE_RETRY", "STATS", "STATUSES", "WAITING", "brief",
+           "SET", "SOURCE_FALLBACK", "SOURCE_MODEL", "SOURCE_RETRY", "STATUSES", "WAITING", "brief",
            "card_rows", "check", "compose_system", "did_from_plan_facts", "downgrade_by_card", "intake_next_step_block",
            "item", "messages_for", "part_facts", "plan_numbers", "write"]

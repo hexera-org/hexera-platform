@@ -29,6 +29,7 @@ _CASES = [
     (FailureCause.MESH_QUALITY, {"fea": True, "built_none": True, "passes": 2}),
     (FailureCause.MESH_QUALITY, {"fea": True, "cad_defect": {"faces": ["Face_3"], "suspects": [{"kind": "fold"}]}}),
     (FailureCause.UNDER_RESOLVED, {"cells_across": 2, "needed": 4}),
+    (FailureCause.UNDER_RESOLVED, {"cells_across": 2, "needed": 4, "rebuild_cells": 9e7, "cell_limit": 5e7}),
     (FailureCause.CELL_BUDGET, {"cells": 9e7, "limit": 5e7}),
     (FailureCause.DOMAIN_EXTENT, {"misses": [{"direction": "upstream", "requested": 5, "measured": 2}]}),
     (FailureCause.DOMAIN_EXTENT, {"misses": [{"direction": "-y", "measured": 0, "symmetry_patch": "sym",
@@ -78,6 +79,15 @@ def test_a_next_step_toward_another_run_is_the_real_one(cause, facts):
     assert GO_AGAIN in describe(cause, facts)[1]
 
 
+def test_an_under_resolved_mesh_no_rebuild_fits_is_the_fact_and_go_again():
+    # wave 11 (contracts R2 / lead decision 8): no "try another mesher" or "mesh a smaller part" advice; the fact, then
+    # the one way on (on Opus's run Opus picks the engine)
+    what, nxt = describe(FailureCause.UNDER_RESOLVED,
+                         {"cells_across": 2, "needed": 4, "rebuild_cells": 9e7, "cell_limit": 5e7})
+    assert "about 90 million cells, more than the 50 million one job may build" in what
+    assert nxt == GO_AGAIN
+
+
 def test_final_result_says_the_same_go_again():
     from meshpipeline.application import final_result
     assert final_result.GO_AGAIN is GO_AGAIN
@@ -117,3 +127,11 @@ def test_the_wrap_sentences_never_ask_for_a_typed_run():
     for s in said:
         assert not re.search(r"run (it )?again", s, re.I), s
         assert not _FIRST_PERSON.search(s), s
+
+
+def test_a_refused_wrap_promises_no_other_mesher():
+    # wave 11 (contracts R2 / lead decision 8): the hex core is Opus's engine and no ladder follows a refused wrap on
+    # Opus's part; what runs next is Opus's choice, so the sentence says only what happened
+    from meshpipeline.cad.alpha_wrap import words as W
+    for said in (W.refused_words("it has open edges"), W.refused_words("too slow", by_clock=True)):
+        assert "other meshers" not in said and "meanwhile" not in said and "as drawn" not in said, said

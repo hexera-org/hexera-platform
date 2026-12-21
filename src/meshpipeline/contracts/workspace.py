@@ -2,7 +2,7 @@
 #   chat push serve - builds, checks, fields, plot specs and series, histograms, outputs, the chat context, studies with
 #   their rounds and workers, versions and their diffs, the push messages, the history additions and the viewer additions.
 # Owns: the pydantic models of those shapes, and the version string. tests/fixtures/workspace/*.json are the contract's
-#   own examples, word for word; tests/contract/test_workspace_contract.py checks these models against them.
+#   own examples, word for word; tests/unit/contracts/test_workspace_contract.py checks these models against them.
 # Boundaries: shapes only. Nothing here reads a record, measures a mesh or decides anything; a field Opus did not get from
 #   the record is never filled here. A change to any shape is written in the spec's Part 8 and its change log first.
 # Collaborates with: api/v1/workspace/*.py (serve them), application/build_ledger.py (fills Build), engineer/ws_registry.py
@@ -361,6 +361,9 @@ class Card(_Shape):
     round: int | None = None
     # ONE CARD WAITS (application/card_rule): "replaced" when a newer card took its place; None for any other card
     state: CardState | None = None
+    # a finished family card: the ledger numbers of its delivered meshes, coarse to fine (what its Compare link opens);
+    # its rows name them the build picker's way ("Build 2 · Medium"), never "#n", so the console reads them here
+    builds: list[int] = PField(default_factory=list)
 
 
 class CardStarted(_Shape):
@@ -475,8 +478,6 @@ class ViewerAdditions(BaseModel):
     regions: list[Region] = PField(default_factory=list)
 
 
-#: the new per-face metrics a viewer payload may carry (8.6), each packed as "<metric>_b64" per patch
-NEW_FACE_METRICS = ("first_layer_mm", "y_plus_est", "layers", "cad_gap_mm", "size")
 
 #: the file the AI mesh engineer leaves in its attempt workspace for the build ledger to read at the job's end
 #: (written by engines/fea_engineer.keep_for_ledger, read by application/build_ledger_db)
@@ -485,7 +486,7 @@ ENGINEER_FILE = "engineer_build.json"
 
 __all__ = ["VERSION", "Aim", "Answered", "Best", "Budget", "Build", "BuildList", "BuildStatus", "BuildSummary",
            "Bundle", "Card", "CardStarted", "Change", "Check", "Context", "ENGINEER_FILE", "Estimate", "FamilyRole", "Field", "Histogram",
-           "HistogramBin", "HistoryAdditions", "Limit", "LiveCard", "NEW_FACE_METRICS", "Output", "Picture", "PlotSpec",
+           "HistogramBin", "HistoryAdditions", "Limit", "LiveCard", "Output", "Picture", "PlotSpec",
            "PushCard", "PushStudy", "PushView", "PushWorker", "Region", "Round", "Series", "SeriesLimit",
            "SeriesPoint", "SeriesSpread", "Spreads", "Step", "Study", "Try", "Vary", "Version", "VersionDiff",
            "ViewShow", "ViewerAdditions", "Worker"]

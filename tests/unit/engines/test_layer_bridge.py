@@ -55,7 +55,7 @@ def _first(mm: float = FIRST_MM, count: int | None = None):
 ])
 def test_a_thick_first_layer_gets_the_layers_that_fit_our_own_stack(first_mm, cell_mm, layers):
     """Round 6: a first layer the user TYPED inside the wall-function band is an ask - its layers must still grow.
-    The plan's 5 layers from it stacked several wall cells deep; as few as fill the stack our plan gives the wall."""
+    The plan's 5 layers from it stacked several wall cells deep; as few as fill the stack the plan gives the wall."""
     n, first, stack = CR.layer_fit(first_mm * 1e-3, cell_mm * 1e-3, n_plan=5, growth=1.2, last_rel=0.3)
     assert n == layers and first == pytest.approx(first_mm * 1e-3)
     assert first * (1.2 ** n - 1) / 0.2 <= stack * (1 + 1e-9)
@@ -64,7 +64,7 @@ def test_a_thick_first_layer_gets_the_layers_that_fit_our_own_stack(first_mm, ce
     assert _num(text, "nSurfaceLayers") == layers and _num(text, "firstLayerThickness") == pytest.approx(first_mm * 1e-3)
     row = ask.rows[ask.rid("layers:first_height")]
     assert row["status"] == "applied" and row["layers"] == layers
-    assert "(not our usual 5): from a first layer that high our usual 5 would make a stack" in row["built"]
+    assert "(not the plan's usual 5): from a first layer that high the usual 5 would make a stack" in row["built"]
     # a first layer thicker than the whole stack: one layer of that stack, the nearest, said
     n, first, stack = CR.layer_fit(3e-3, cell_mm * 1e-3, n_plan=5, growth=1.2, last_rel=0.3)
     assert n == 1 and first == pytest.approx(stack)
@@ -110,7 +110,7 @@ def test_a_thin_first_layer_gets_its_layers_and_a_determinant_bar_it_can_pass():
     assert _num(text, "minDeterminant") == 0.001              # the snap keeps our own bar
     row = ask.rows[ask.rid("layers:first_height")]
     assert row["status"] == "applied" and row["layers"] == 21
-    assert "21 layers (not our usual 5)" in row["built"] and "not kept with only 5" in row["built"]
+    assert "21 layers (not the plan's usual 5)" in row["built"] and "not kept with only 5" in row["built"]
 
 
 def test_a_y_plus_that_cannot_be_kept_as_asked_says_the_y_plus_it_gives():

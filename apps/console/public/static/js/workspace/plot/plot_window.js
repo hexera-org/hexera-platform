@@ -10,6 +10,7 @@ import { drawChart } from "./chart.js";
 import { meshed, starterSpecs } from "./starters.js";
 import { buildList, fieldOf, keyWords, measureWords } from "./format.js";
 import { measureOf, measuresOf, spreadNote, wallLine } from "./spread.js";
+import { buildName } from "../builds/picker.js";
 
 export const KINDS = [["scatter", "Scatter"], ["line", "Line"], ["histogram", "Histogram"], ["bar", "Bar"]];
 /** The builds laid over each other in one spread: at most, and how many of the newest when none is picked. */
@@ -79,8 +80,8 @@ export function createPlotWindow(deps) {
           light = null } = deps || {};
   const storage = deps && "storage" in deps ? deps.storage : globalThis.localStorage;
   const fn = {
-    fields: api.fields || api.listFields,
-    series: api.series || api.getSeries,
+    fields: api.fields,
+    series: api.series,
     spreads: api.spreads,
     builds: api.listBuilds,
   };
@@ -252,8 +253,8 @@ export function createPlotWindow(deps) {
   function renderHead() {
     if (!S.el) return;
     const done = meshed(S.recs), n = S.builds.length;
-    S.sub.textContent = n > 1 ? ` · ${n} builds ticked` : n ? ` · Build #${S.builds[0]}`
-      : done.length > 1 ? ` · all ${done.length} builds` : done.length ? ` · Build #${done[0].number}` : "";
+    S.sub.textContent = n > 1 ? ` · ${n} builds ticked` : n ? ` · ${buildName(S.builds[0])}`
+      : done.length > 1 ? ` · all ${done.length} builds` : done.length ? ` · ${buildName(done[0].number)}` : "";
     S.add.hidden = !done.length;
   }
 
@@ -527,14 +528,15 @@ export function createPlotWindow(deps) {
       const notes = got.filter((g) => g && g.note);
       if (!hists.length) {
         setNote(p, "");
-        const whys = [...new Set(notes.map((g) => g.note))].join(" ");
+        // (the server says "This build ..."; with several builds each says whose, by its picker name)
+        const whys = [...new Set(notes.map((g) => (ns.length > 1 ? `${buildName(g.build)}: ${g.note}` : g.note)))].join(" ");
         if (got.every((x) => x === null)) message(p, "The numbers for this plot could not be read just now.", true);
         else message(p, p.measures.length ? `${measureWords(measure)} was not measured on ${buildList(ns)}. ${whys}`.trim()
                                           : whys || `${buildList(ns)} ${ns.length === 1 ? "has" : "have"} nothing measured to plot.`);
         renderBar(p);
         return;
       }
-      const more = notes.map((g) => (ns.length > 1 ? `#${g.build}: ${g.note}` : g.note));
+      const more = notes.map((g) => (ns.length > 1 ? `${buildName(g.build)}: ${g.note}` : g.note));
       const wall = ns.length === 1 ? wallLine(hists[0].hist, (S.recs || []).find((b) => b.number === ns[0]), got[0].measures) : "";
       p.data = { hists, left, more: [wall, ...more].filter(Boolean).join(" ") };
       sayHist(p);

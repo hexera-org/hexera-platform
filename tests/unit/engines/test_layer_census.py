@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from meshpipeline.engines.layer_census import bl_cells, census, layer_census, requested_layers
+from meshpipeline.engines.layer_census import bl_cells, census, requested_layers
 
 HDR = ('FoamFile\n{{\n    version 2.0;\n    format ascii;\n    class {cls};\n    object {obj};\n}}\n')
 
@@ -70,7 +70,7 @@ def _write_column_mesh(pm: Path, heights, nx: int = 3) -> None:
 def test_three_extruded_layers_are_counted(tmp_path):
     pm = tmp_path / "polyMesh"
     _write_column_mesh(pm, [0.05, 0.06, 0.072, 1.0, 1.0, 1.0])
-    out = layer_census(pm, 3, ["wall"])["wall"]
+    out = census(pm, 3, ["wall"])[0]["wall"]
     assert out["faces"] == 9 and out["coverage_pct"] == 100.0
     assert out["area_with_full_layers"] == 1.0 and out["mean_layers"] == 3.0
 
@@ -78,14 +78,14 @@ def test_three_extruded_layers_are_counted(tmp_path):
 def test_a_mesh_without_layers_reads_none(tmp_path):
     pm = tmp_path / "polyMesh"
     _write_column_mesh(pm, [1.0, 1.0, 1.0, 1.0])
-    out = layer_census(pm, 3, ["wall"])["wall"]
+    out = census(pm, 3, ["wall"])[0]["wall"]
     assert out["coverage_pct"] == 0.0 and out["area_with_any_layer"] == 0.0
 
 
 def test_one_of_two_asked_layers(tmp_path):
     pm = tmp_path / "polyMesh"
     _write_column_mesh(pm, [0.05, 1.0, 1.0])
-    out = layer_census(pm, 2, ["wall"])["wall"]
+    out = census(pm, 2, ["wall"])[0]["wall"]
     assert out["coverage_pct"] == 50.0 and out["area_with_full_layers"] == 0.0
 
 
@@ -94,7 +94,7 @@ def test_a_flat_background_cell_past_one_layer_is_not_a_second_layer(tmp_path):
     # parallel, but ten times the layer's height: a single layer, not the two that were asked
     pm = tmp_path / "polyMesh"
     _write_column_mesh(pm, [0.05, 0.5, 1.0, 1.0])
-    out = layer_census(pm, 2, ["wall"])["wall"]
+    out = census(pm, 2, ["wall"])[0]["wall"]
     assert out["mean_layers"] == 1.0 and out["coverage_pct"] == 50.0
     assert out["layers_by_area"] == {1: 1.0}
     assert out["area_with_full_layers"] == 0.0
@@ -103,7 +103,7 @@ def test_a_flat_background_cell_past_one_layer_is_not_a_second_layer(tmp_path):
 def test_a_growing_stack_is_counted_with_its_heights(tmp_path):
     pm = tmp_path / "polyMesh"
     _write_column_mesh(pm, [0.02, 0.024, 0.0288, 0.03456, 0.041472, 1.0, 1.0])
-    out = layer_census(pm, 5, ["wall"])["wall"]
+    out = census(pm, 5, ["wall"])[0]["wall"]
     assert out["mean_layers"] == 5.0 and out["mean_layers_found"] == 5.0
     assert abs(out["first_layer_m"] - 0.02) < 1e-9
     assert abs(out["growth"] - 1.2) < 1e-6
@@ -124,7 +124,7 @@ def test_layers_short_of_the_request_read_as_short(tmp_path):
     # two layers where five were asked: 40% of the requested layer cells, and the figures say so
     pm = tmp_path / "polyMesh"
     _write_column_mesh(pm, [0.05, 0.06, 1.0, 1.0])
-    out = layer_census(pm, 5, ["wall"])["wall"]
+    out = census(pm, 5, ["wall"])[0]["wall"]
     assert out["mean_layers"] == 2.0 and out["coverage_pct"] == 40.0
 
 
@@ -159,10 +159,10 @@ def test_the_requested_count_is_the_users(tmp_path):
 
 
 def test_nothing_is_claimed_without_a_mesh_or_layers(tmp_path):
-    assert layer_census(tmp_path / "nope", 3, ["wall"]) == {}
+    assert census(tmp_path / "nope", 3, ["wall"])[0] == {}
     pm = tmp_path / "polyMesh"
     _write_column_mesh(pm, [1.0, 1.0])
-    assert layer_census(pm, 0, ["wall"]) == {}
+    assert census(pm, 0, ["wall"])[0] == {}
     (tmp_path / "meshDict").write_text("boundaryLayers { patchBoundaryLayers { body { nLayers 3; } } }")
     assert requested_layers(tmp_path / "meshDict") == 3
     assert requested_layers(tmp_path / "missing") == 0

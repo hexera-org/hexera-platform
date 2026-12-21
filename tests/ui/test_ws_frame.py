@@ -231,7 +231,7 @@ def test_a_build_click_shows_it_and_puts_about_above_the_chat_box(page, base_url
                others: document.querySelectorAll('#workbench > .viewer:not([hidden])').length,
                shown: v.querySelector('.ws-builds-list .bp-row.is-shown').dataset.n };
     })()""")
-    assert got["about"] == "About #3✕" and got["title"].startswith("Build 3 \u25be") and got["others"] == 1
+    assert got["about"] == "About Build 3✕" and got["title"].startswith("Build 3 \u25be") and got["others"] == 1
     assert got["shown"] == "3"
     # the header's own dropdown shows a mesh of the study
     page.evaluate("""(() => { const v = document.querySelector('#viewer-mockjob-3');
@@ -1046,7 +1046,8 @@ def test_a_finished_run_of_the_parts_conversation_keeps_the_chat_open(page, base
         got = page.evaluate("""(async () => { const st = await import('/static/js/core/state.js');
           const i = document.getElementById('chat-input');
           return { session: st.get.sessionId(), disabled: i.disabled, placeholder: i.placeholder }; })()""")
-        assert got == {"session": session, "disabled": False, "placeholder": "Message Opus"}, got
+        # (a history that does not say Opus owns the part: the box says who answers - wave 11 console D5)
+        assert got == {"session": session, "disabled": False, "placeholder": "Message Hexera"}, got
     finally:
         page._send("Page.removeScriptToEvaluateOnNewDocument", {"identifier": sid})
 
@@ -1133,7 +1134,7 @@ def test_a_reply_opus_was_writing_at_a_reload_still_arrives(page, base_url):
     job, session = "rb-reply", "rb-reply-sess"
     said = [{"role": "user", "content": "static stress", "job_id": job},
             {"role": "user", "content": "make the holes finer"}]
-    hist = {**_history(session, said), "job_id": None, "last_job_id": job, "engineer_reply": "rk-1"}
+    hist = {**_history(session, said), "job_id": None, "last_job_id": job, "engineer_reply": "rk-1", "opus": True}
     cfg = {"jobs": {job: _job(job, session, status="succeeded")}, "history": {session: hist}, "replies": []}
     reply = r"""(() => { const real = window.fetch.bind(window); let asked = 0;
       window.fetch = (u, o) => String(u).includes('/api/v1/chat/engineer/rb-reply-sess/rk-1')

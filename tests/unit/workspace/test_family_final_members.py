@@ -80,10 +80,18 @@ def test_a_finished_family_cards_rows_name_its_meshes():
     members = [{"role": "coarse", "build": 5, "build_obj": {"status": "passed", "facts": {"cells": 18_101}}},
                {"role": "medium", "build": 2, "build_obj": {"status": "passed", "facts": {"cells": 56_674}}},
                {"role": "fine", "build": 3, "build_obj": {"status": "passed", "facts": {"cells": 176_885}}}]
-    card = VS.family_card_done("st_fam", {"set": "Shaft family v1", "name": "Shaft", "dims": 3}, members)
+    names = {2: "Build 2 · Medium, try 1", 3: "Build 2 · Fine", 5: "Build 2 · Coarse"}
+    card = VS.family_card_done("st_fam", {"set": "Shaft family v1", "name": "Shaft", "dims": 3}, members, names)
     rows = {r[0]: r[1] for r in card["rows"]}
-    # the console's link compares the builds these rows start with (apps/console/public/static/js/workspace/chat/index.js familyBuilds)
-    assert [rows[k].split(" ")[0] for k in ("Coarse", "Medium", "Fine")] == ["#5", "#2", "#3"]
+    # each row names its mesh the build picker's way, never "#n"; the console's link compares the card's `builds`
+    # (apps/console/public/static/js/workspace/chat/index.js familyBuilds)
+    assert [rows[k].split(" · 1")[0].split(" · 5")[0] for k in ("Coarse", "Fine")] == ["Build 2 · Coarse",
+                                                                                        "Build 2 · Fine"]
+    assert rows["Medium"].startswith("Build 2 · Medium, try 1 · ")
+    assert card["builds"] == [5, 2, 3] and not any("#" in r[1] for r in card["rows"])
+    # the builds not read: "The build", never the ledger number
+    bare = VS.family_card_done("st_fam", {"set": "Shaft family v1", "name": "Shaft", "dims": 3}, members)
+    assert all(r[1].startswith("The build · ") for r in bare["rows"][:3]) and bare["builds"] == [5, 2, 3]
 
 
 # =========================================================================== (2) the chat finds a study build

@@ -64,10 +64,11 @@ def run_limits(left_s: float | None) -> tuple[float, float]:
     return limit, max(limit, cap)
 SURFACE_LINE = "This file is a surface, not a solid. It is meshed as a shell"
 #: with no thickness given: what the stage says before the run, and what the result says after it
-NO_THICKNESS_YET = ('No thickness given yet. Add it to your notes (for example "1.2 mm thick"), or set it later in '
-                    "the solver file.")
-NO_THICKNESS = ('No thickness was given, so none is set in the files: set it on the property line in the file, or '
-                'give one (for example "1.2 mm thick") with the next run.')
+#: (plain facts: no typed phrase to send, no "add it to your notes" - re-audit 8 fea D5)
+NO_THICKNESS_YET = ("No thickness given yet: none is set in the solver files until one is given, and it can be set "
+                    "later on the property line in the file.")
+NO_THICKNESS = ("No thickness was given, so none is set in the files: it can be set on the property line in the "
+                "file.")
 
 
 def _mm(v: float) -> str:
@@ -556,11 +557,6 @@ SAME_THICKNESS = 0.05
 THICKNESS_VARIES = 0.05
 #: the faces left out named one by one up to this many
 SKINS_NAMED = 6
-#: SURF-20b: the mid-faces are never fused as a whole part at once (SURF-2's imprint, in the reading and as SURF-12's
-#: last way to join a changed face): mid-faces of neighbouring pairs lap a hair at each bend, so the fuse always
-#: changes the area past IMPRINT_AREA and is refused - on a stamped part 4 tries, 40 s each, none kept, of a 4 min
-#: reading. A changed face is still joined to the faces concerned (surface_mend._imprint_some). False: as before
-WHOLE_IMPRINT_MIDS = False
 #: SURF-20b: THE SURFACES ARE MADE TO MEET ACROSS AT LEAST THIS SHARE OF THE WALL. Mid-faces of two plates meeting at a
 #: corner or a rib's foot end where the other plate's skin starts: half a wall short of its mid-face, whatever the
 #: part's size - and SURF-12's reach is 1/100 of the part (a 40 mm bracket of 3.3 mm plate: 0.4 mm, its 11 mid-faces
@@ -856,7 +852,12 @@ def run(workspace: Path | str, step: Path | str, *, mm_per_unit: float, thicknes
                                 stitch=stitch, sew_mm=sew_mm, holes_mm=holes_mm, mend=mend,
                                 element_mm=_global_mm(requirements), wall_mm=wall if given else None,
                                 closed_skin=closed_skin, hole_max_mm=hole_max,
-                                whole_imprint=not (skins is not None and not WHOLE_IMPRINT_MIDS),
+                                # SURF-20b: mid-faces are never fused as a whole part at once (SURF-2's imprint,
+                                # in the reading and as SURF-12's last way): mid-faces of neighbouring pairs lap a hair
+                                # at each bend, so the fuse always changes the area past IMPRINT_AREA and is refused -
+                                # on a stamped part 4 tries, 40 s each, none kept. A changed face is still joined to the
+                                # faces concerned (surface_mend._imprint_some).
+                                whole_imprint=skins is None,
                                 reach_min_mm=JUNCTION_REACH * float(skins.thickness_mm) if skins is not None else None)
         if reading["kind"] == "closed" and (said_shell or given):
             # SURF-19: the solid route made no solid of these faces (it sent the file here), and they close: the part

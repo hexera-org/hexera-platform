@@ -57,4 +57,5 @@ def test_a_two_round_study_through_mock_push_lands_in_time_order(page, base_url)
     })()""")
     assert got["mine"] == ["start", "round 1", "round 2", "end"], got
     assert got["h1"].endswith("round 1 · 4 workers") and got["h2"].endswith("round 2 · 3 workers"), got
-    assert got["foot"] == "Best #14 · 7 of 8 builds used", got
+    # ledger #14 is the demo study's 10th mesh: named the way the picker names it
+    assert got["foot"] == "Best Build 5 · Mesh 10 · 7 of 8 builds used", got

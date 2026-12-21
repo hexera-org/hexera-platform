@@ -179,13 +179,17 @@ async def test_with_no_stage_confirmed_the_engine_is_ranked_on_the_words_and_the
         return SimpleNamespace(engine="bodyfit")
     monkeypatch.setattr(mc, "kept_traits", lambda sid, flow, kind: kept if (sid, flow) == (str(SID), "external")
                         else None)
-    monkeypatch.setattr(mc, "upload_form", lambda staged, ref, sid="": "cad")
+    monkeypatch.setattr(mc, "upload_form", lambda ref, sid="": "cad")
     monkeypatch.setattr(mc, "rank", _rank)
-    state = {"session_id": str(SID), "messages": [{"role": "user", "content": WORDS}]}
+    # the kept 2D flow route's turn (re-audit 8 tests ROUTE 14): the tail plane section's upload, Opus's set_route with
+    # the 2D case handed over - the real check says not Opus's (kept_part.turn_state asserts it)
+    state = KP.turn_state([{"role": "user", "content": WORDS}], analysis="external_cfd", filename="tail_plane.step",
+                          session_id=str(SID))
     rec = await agent._measured_recommendation(state, state["messages"])
     assert rec.engine == "bodyfit"
     assert ranked["purpose"] == "external_cfd" and ranked["input_kind"] == "body-surface"
-    assert ranked["traits"] is kept and ranked["measure"] is False and ranked["path"] == ""
+    # (rank takes no file and measures nothing: the measure / path arguments are gone with staged_upload)
+    assert ranked["traits"] is kept and "measure" not in ranked and "path" not in ranked
 
 
 def test_words_that_settle_no_flow_rank_nothing():

@@ -1246,7 +1246,10 @@ async def _to_opus(job_id: uuid.UUID, body: DisputeIn, *, mode: str, owner_id: s
             return None
         logger.info("send-back on run %s: Opus's run with no conversation kept - said plainly, nothing sent", job_id)
         return DisputeOut(job_id=None, dispute_of=job_id, flags=len(body.flags), kind=KIND_OPUS, reply=CHAT_GONE)
-    if not await asyncio.to_thread(EC.owns, session):
+    # the session reads kept AND the run reads kept: the older path answers. A run recorded as Opus's (its own owner,
+    # hand-off or kind) is Opus's even if the session now reads kept - the send-back is about that run
+    if not await asyncio.to_thread(EC.owns, session) and not (payload and await asyncio.to_thread(_run_is_opus,
+                                                                                                    payload)):
         await asyncio.to_thread(OR.never_on_opus, "the kept send-back (api/v1/simulation._to_opus)", session)
         return None
     sid = str(session.id)

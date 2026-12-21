@@ -252,7 +252,7 @@ def test_every_production_tool_has_an_approved_public_label():
     from meshpipeline.agents.builder.tools import _ROUTES as B
     from meshpipeline.agents.reviewer.tools import REVIEWER_TOOLS
     roster = set(B) | {t["function"]["name"] for t in REVIEWER_TOOLS} | {
-        "submit_requirements", "propose_engine_selection", "confirm_engine_selection",
+        "submit_requirements", "propose_engine_selection",
         "recommend_compatible_engines", "preview_selected_admission", "submit_findings",
     }
     missing = sorted(roster - set(SAFE_LABELS))

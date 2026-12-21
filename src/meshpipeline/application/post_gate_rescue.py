@@ -16,7 +16,9 @@ THE RULE: once the executor has passed the mesh, an exception in a later step ne
 The run is finished from the latest state the graph saved (the checkpoint of the last step that
 completed; in memory on a MemorySaver run), and delivered:
   - with no review verdict yet, on a kept route: marked `reviewer_crashed`, which the terminal path
-    delivers as a mesh whose review did not conclude, saying so (final_result.review_inconclusive_caveat);
+    delivers as a mesh whose review did not conclude, saying so (final_result.review_inconclusive_caveat), and
+    as NOT REVIEWED, as the reviewer's own non-verdict says it (agents/reviewer/visual._nonverdict): never
+    "passed", on the result screen or in the Mesh report (wave 11 F, reviewer_render R2);
   - with no review verdict yet, on Opus's run: what the reviewer step would have recorded (_opus_review):
     Opus's own review when Opus built and looked at the mesh, else the plain not-reviewed line;
   - with a verdict already in hand (the crash came after the review): as that verdict says.
@@ -60,9 +62,29 @@ def rescue(state: dict | None, exc: BaseException) -> dict | None:
         opus = _opus_review(state)
         if opus is None:
             out["api_failure"] = REVIEWER_CRASHED
+            # (a kept review that did not conclude is "not reviewed", as visual._nonverdict records it: the measured
+            # limits then deliver the mesh as "delivered, not reviewed" - final_result NOT_REVIEWED)
+            out["review_not_done"] = str(state.get("review_not_done") or "") or crashed_words()
         else:
             out.update(opus)
     return out
+
+
+def crashed_words() -> str:
+    """The plain line of a kept mesh whose review crashed before it concluded."""
+    from meshpipeline.contracts.failure_cause import review_stopped_reason
+    return (f"The final review of this mesh did not finish ({review_stopped_reason(REVIEWER_CRASHED)}), so it was "
+            "not reviewed. Check the mesh before you rely on it.")
+
+
+def _mark(rescued: dict) -> None:
+    """The not-reviewed line of a rescued mesh, left in its workspace where the viewer payload reads it for the Mesh
+    report (agents/reviewer/visual._mark_not_reviewed): the crash may have come before the reviewer wrote it."""
+    words = str(rescued.get("review_not_done") or "")
+    if not words:
+        return
+    from meshpipeline.agents.reviewer.visual import _mark_not_reviewed
+    _mark_not_reviewed(str(rescued.get("openfoam_workspace") or ""), words, str(rescued.get("job_id") or ""))
 
 
 def _opus_review(state: dict) -> dict | None:
@@ -114,6 +136,10 @@ async def run_to_end(graph, graph_input, config, *, jlog: Any = logger) -> dict:
         rescued = rescue(latest, exc)
         if rescued is None:
             raise
+        try:
+            _mark(rescued)
+        except Exception:  # noqa: BLE001 - the mark is a reading aid for the report; the mesh is the deliverable
+            jlog.warning("post-gate rescue: the not-reviewed mark was not written")
         how = ("its review marked as not concluded" if rescued.get("api_failure") == REVIEWER_CRASHED
                else "marked not reviewed" if rescued.get("review_not_done")
                else f"with its {rescued.get('reviewer_verdict')} verdict")
@@ -127,4 +153,4 @@ async def run_to_end(graph, graph_input, config, *, jlog: Any = logger) -> dict:
         return rescued
 
 
-__all__ = ["REVIEWER_CRASHED", "rescue", "run_to_end"]
+__all__ = ["REVIEWER_CRASHED", "crashed_words", "rescue", "run_to_end"]

@@ -137,12 +137,38 @@ def test_a_terminal_failure_rationale_carries_no_stack_trace():
     assert "Traceback" not in body and 'File "' not in body
 
 
-def test_a_failed_review_names_its_typed_axes_in_readable_words():
+def test_a_terminal_failure_rationale_says_the_class_in_plain_words_never_its_id():
+    # wave 11 (contracts D2): "the pipeline classified this as: dependency_down" was an internal id on the live stream
     from meshpipeline.contracts import rationale as R
+    from meshpipeline.errors import FailureClass, user_message_for
+    for fc in FailureClass:
+        s = _Sink()
+        R.terminal_failure(s, classification=fc.value)
+        body = json.dumps(s.events)
+        assert "classified" not in body and f": {fc.value}" not in body
+        assert json.dumps(user_message_for(fc))[1:-1] in body
     s = _Sink()
-    R.reviewer_verdict(s, passed=False, failed_axes=("cell_quality", "boundary_integrity"))
+    R.terminal_failure(s, classification="executor_failed")
+    assert "executor_failed" not in json.dumps(s.events)
+
+
+def test_a_failed_review_names_its_typed_axes_in_readable_words():
+    import asyncio
+
+    from meshpipeline.contracts import rationale as R
+
+    class _Execution:
+        def __init__(self):
+            self.events = []
+
+        async def arationale(self, conclusion, because):
+            self.events.append({"conclusion": conclusion, "because": because})
+
+    s = _Execution()
+    asyncio.run(R.areviewer_verdict(s, passed=False, failed_axes=("cell_quality", "boundary_integrity"),
+                                    rebuild_axes=("cell_quality", "boundary_integrity")))
     said = s.events[-1]
-    assert "does not meet" in said["conclusion"]
+    assert "rebuild" in said["conclusion"]
     assert "cell quality" in said["because"] and "boundary integrity" in said["because"]
 
 

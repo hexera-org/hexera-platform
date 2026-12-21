@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 from tests.execution_publisher_double import RecordingExecutionPublisher
 from tests.unit._render_fakes import FakeBackend
+from tests.unit.agents.intake import kept_part as KP
 
 import meshpipeline.agents.reviewer.visual as visual
 from meshpipeline.agents.reviewer.deterministic_evidence import collect_deterministic_evidence
@@ -31,6 +32,7 @@ from meshpipeline.contracts.review_evidence import TargetKind
 from meshpipeline.engines.assurance import derive_assurance_plan
 from meshpipeline.engines.manifest import write_manifest
 from meshpipeline.engines.registry import engine_names, get_spec
+from meshpipeline.pipeline import opus_run
 
 # THE DEFECT (path audit, 2026-10-19): the review demanded evidence the engine never produced.
 # A run that published no volume (multi-region wrote its constant/ DIRECTORY as the volume;
@@ -43,10 +45,11 @@ from meshpipeline.engines.registry import engine_names, get_spec
 _REGION_ENGINES = [n for n in engine_names()
                    if any(t.kind is TargetKind.REGION for t in get_spec(n).inspection_targets)]
 
-_GEOMETRY_SOURCE = {'source_id': '11111111-1111-4111-8111-111111111111', 'owner_id': 'o',
-                    'object_key': 'sources/11111111-1111-4111-8111-111111111111',
-                    'sha256': '1cf0557a718c367ab1cb8e34e7a86a191fbc5f1ff9f1b64f4466c8d2784ba4b8',
-                    'size_bytes': 512, 'original_filename': 'part.step', 'suffix_hint': '.step'}
+# a multi-region run is the kept electronics-thermal route's: a whole thermal model (ECXML) uploaded and read as a
+# conjugate heat-transfer case (application/geometry_confirmation: "conjugate_heat_transfer", "solid-assembly"),
+# meshed on snappy_multiregion (engines/registry._OUTSIDE_CATALOG) - never kept by an empty purpose
+_CHT = "conjugate_heat_transfer"
+_GEOMETRY = {"ref": KP.upload_ref("board.ecxml")}
 
 
 def _manifest(ws: Path, engine: str, volume_path):
@@ -155,13 +158,14 @@ def test_a_multiregion_run_without_a_volume_file_is_reviewed(monkeypatch, tmp_pa
         def log(self, *a, **k): pass
     monkeypatch.setattr("meshpipeline.capture.logger.TrainingLogger", _TL)
     _install_backend(monkeypatch, ["inlet", "outlet", "wall"])
-    model = _Model(derive_assurance_plan(get_spec("snappy_multiregion"), "").axis_names)
+    model = _Model(derive_assurance_plan(get_spec("snappy_multiregion"), _CHT).axis_names)
     monkeypatch.setattr(llm_router, "call_reviewer_with_tools", model)
-    state = {"job_id": "job", "engine": "snappy_multiregion", "purpose": "",
+    state = {"job_id": "job", "engine": "snappy_multiregion", "purpose": _CHT,
              "openfoam_workspace": str(tmp_path), "mesh_manifest": m, "engine_params": {},
-             "retry_count": 0, "review_rerun_count": 0, "geometry_source": _GEOMETRY_SOURCE,
+             "retry_count": 0, "review_rerun_count": 0, "geometry": _GEOMETRY,
              "request_txt": "mesh it", "review_brief_txt": "check it", "user_id": "u",
              "executor_success": True}
+    assert opus_run.owner_of(state) == opus_run.OWNER_KEPT
     out = asyncio.run(visual.node_reviewer(state))
     assert model.calls >= 2
     assert not out.get("api_failure"), out.get("api_failure")

@@ -53,8 +53,8 @@ def test_a_turn_never_fetches_the_upload_staged_or_stored(jobs, monkeypatch):
     monkeypatch.setattr(gm, "get_object_store", lambda: pytest.fail("a turn fetched the upload"))
     (jobs / "sess").mkdir()
     (jobs / "sess" / "input.stl").write_bytes(_STL)
-    assert measured_choice.staged_upload("sess", _ref(_STL)) == ""
-    assert measured_choice.staged_upload("other", _ref(_STL)) == ""
+    # (no staging reader is left on the intake: the turn reads the upload's kind from its name only)
+    assert not hasattr(measured_choice, "staged_upload")
     assert sorted(p.name for p in (jobs / "sess").iterdir()) == ["input.stl"]
 
 
@@ -98,7 +98,6 @@ def test_the_api_copy_fetches_the_stored_source_once_and_refuses_bytes_that_do_n
 
 
 def test_no_source_too_big_or_an_unreachable_store_answers_nothing(jobs, monkeypatch):
-    assert measured_choice.staged_upload("sess", None) == ""
     assert gm.session_upload_path("sess", None) == ""
     big = _ref(_STL)
     big = dataclasses.replace(big, size_bytes=gm.INTAKE_COPY_MAX_BYTES + 1)

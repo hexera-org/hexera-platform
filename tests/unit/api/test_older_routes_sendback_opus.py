@@ -170,9 +170,17 @@ async def test_after_the_part_check_opened_again_the_send_back_is_still_opus_s(o
     assert out.kind == SIM.KIND_OPUS
 
 
+def _shell_parent() -> SimpleNamespace:
+    """The shell run the older path started: its payload carries the kept kind (fea_mesh_as shell)."""
+    p = _parent()
+    p.dispatch_payload = {**p.dispatch_payload, "dimensionality": "3D", "fea_mesh_as": "shell"}
+    return p
+
+
 async def test_a_shell_part_keeps_the_older_path(opus, monkeypatch):
     opus.shape.mesh_as = "shell"
-    assert not EC.owns(opus.session)
+    monkeypatch.setattr(SIM.svc, "get_job", AsyncMock(return_value=_shell_parent()))
+    assert not EC.owns(opus.session) and not SIM._run_is_opus(_shell_parent().dispatch_payload)
     monkeypatch.setattr(CR, "asks_change", lambda flags, comment: True)
     monkeypatch.setattr(MA, "for_flags", lambda flags, comment: [None for _ in flags])
     older = AsyncMock(return_value=(DisputeOut(job_id=None, dispute_of=PARENT, flags=0, kind=CR.KIND_CHANGE,
@@ -183,3 +191,13 @@ async def test_a_shell_part_keeps_the_older_path(opus, monkeypatch):
     opus.asked.assert_not_awaited()
     older.assert_awaited_once()
     assert out.kind == CR.KIND_CHANGE and out.reply == "on the card"
+
+
+async def test_a_kept_session_whose_run_was_opus_s_sends_back_to_opus(opus, monkeypatch):
+    """The session reads kept now (a shell chosen after), but the run sent back was Opus's FEA solid: the send-back is
+    about that run, so Opus takes it - never the older reviewer on Opus's run (the dispute seed's tripwire)."""
+    opus.shape.mesh_as = "shell"
+    assert not EC.owns(opus.session) and SIM._run_is_opus(_parent().dispatch_payload)
+    out = await _send({"comment": WORDS})
+    opus.asked.assert_awaited()
+    assert out.kind == SIM.KIND_OPUS

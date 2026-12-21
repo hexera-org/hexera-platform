@@ -208,6 +208,15 @@ def opus_brief() -> dict:
     return {"mesh_plan": {"engineer": True}}
 
 
+async def _kept_wire(what: str, session) -> None:
+    """pipeline/opus_run.never_on_opus at a kept reading of this module (after its EC.owns guard read False), as
+    api/v1/geometry._kept_wire: the older route's readings below it are never reached on an Opus part."""
+    import asyncio
+
+    from meshpipeline.pipeline import opus_run as _OR
+    await asyncio.to_thread(_OR.never_on_opus, what, session)
+
+
 async def _brief(session, owner_id: str, card: dict | None = None):
     """The request card, with the parts checklist read off the event loop (store reads only: drawing the card never
     starts a reading - Finalize notes does). On a part Opus owns (engineer_chat.owns), from the upload on: only the
@@ -221,6 +230,7 @@ async def _brief(session, owner_id: str, card: dict | None = None):
         return None
     if await asyncio.to_thread(EC.owns, session):
         return opus_brief()
+    await _kept_wire("the older request card's readings (api/v1/chat._brief)", session)
     if not getattr(session, "request_txt", None):
         return build_brief(session)
     card = card or await _live_card(session)
@@ -401,6 +411,7 @@ async def _last_choices(session) -> list[dict]:
 
     if await asyncio.to_thread(EC.owns, session):
         return []
+    await _kept_wire("the fixed question's buttons (api/v1/chat._last_choices)", session)
     last = list(getattr(session, "messages", None) or [])[-1:]
     if not last or not isinstance(last[0], dict) or last[0].get("role") != "assistant":
         return []
@@ -552,6 +563,7 @@ async def _history_brief(session, owner_id: str, card: dict | None = None) -> di
     brief = await _brief(session, owner_id, card) if session.job_id is None else None
     if brief is not None or await asyncio.to_thread(EC.owns, session):
         return brief
+    await _kept_wire("the older approved card (api/v1/chat._history_brief)", session)
     return ap.dispatched_card(getattr(session, "intake_gate", None))
 
 
@@ -729,7 +741,8 @@ async def _while_running_reply(session_repo, owner_id: str, session_id, organiza
             held = await session_repo.get_for_owner(db, session_id, owner_id, organization_id=organization_id)
             if job_id is not None:
                 from meshpipeline.persistence.repositories.job_repository import JobRepository
-                run = RW.run_facts(await JobRepository().get_internal(db, job_id))
+                run = RW.run_facts(await JobRepository().get_for_owner(db, job_id, owner_id,
+                                                                            organization_id=organization_id or ""))
     except Exception:  # noqa: BLE001 - answered without the conversation or the run's state
         pass
     return await RW.while_running(list(getattr(held, "messages", None) or []), text, fallback=fallback,
@@ -935,7 +948,15 @@ async def _chat_turn(body: ChatMessageWithContext, owner_id: str, organization_i
     if mine is not None:
         return mine
     # ----- from here on, only the routes with no Opus path (shell, shell + solid, 2D, analysis decks, ECXML thermal,
-    # drawings, electronics cooling, no upload yet): their own replies
+    # drawings, electronics cooling, no upload yet): their own replies. ONE tripwire covers every reply below
+    import asyncio as _aio
+
+    from meshpipeline.pipeline import opus_run as _OR
+    _kept = outcome.session
+    if _kept is None:
+        async with get_db() as db:
+            _kept = await session_repo.get_for_owner(db, session_id, owner_id, organization_id=organization_id)
+    await _aio.to_thread(_OR.never_on_opus, "the older chat replies (api/v1/chat._chat_turn)", _kept)
     if outcome.status is msg.MessageStatus.requirement:
         return await _requirement_reply(outcome, session_repo, owner_id, session_id, organization_id)
     if outcome.status is msg.MessageStatus.plan_question:
@@ -1007,7 +1028,6 @@ async def _chat_turn(body: ChatMessageWithContext, owner_id: str, organization_i
                                                   organization_id=organization_id)
     from meshpipeline.application.purpose_map import choices_for
     _reply = _extract_reply(result)
-    _then = str(result.get("then_ask") or "") if _reply.strip() else ""
     import asyncio
 
     from meshpipeline.application import engineer_chat as EC
@@ -1016,7 +1036,7 @@ async def _chat_turn(body: ChatMessageWithContext, owner_id: str, organization_i
         # the plan of a part whose words alone did not make it Opus's - shell words on a part the stage left a solid)
         # is answered by Opus alone: its own plan, as targets, from every word said so far. The intake's reply is taken
         # back, never shown - otherwise its plan line would point at a card that never goes up (Opus owns the card now).
-        await msg.take_back_turn_reply(session_id, (_reply, result.get("then_ask")), session_repo=session_repo,
+        await msg.take_back_turn_reply(session_id, (_reply,), session_repo=session_repo,
                                        db_factory=get_db)
         first = await _engineer_reply(session_repo, owner_id, session_id, organization_id, text="", session=_sess,
                                       first=True, faces=faces, attachments=getattr(body, "attachments", None) or ())
@@ -1029,8 +1049,6 @@ async def _chat_turn(body: ChatMessageWithContext, owner_id: str, organization_i
         reply=_reply,
         # the buttons under the application's own question (a purpose question; never a cell count)
         choices=choices_for(_reply),
-        # the conditions the plan assumed, asked under its card (CFDREQ-37)
-        then={"reply": _then, "choices": choices_for(_then)} if _then else None,
         awaiting_confirmation=bool(_sess.request_txt) and _sess.job_id is None,
         brief=await _brief(_sess, owner_id),
     )

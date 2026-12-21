@@ -19,10 +19,11 @@ SRC = pathlib.Path(visual.__file__).resolve().parents[2]
 
 #: The reviewer's own publications, and where they live.
 REVIEWER = {
-    # (call sites: a verdict and a picture are each published from two branches; the second note is the
-    # numbers-only line of a review that looked at no picture)
-    "agents/reviewer/visual.py": {"astage": 1, "anote": 2, "averdict": 2, "awarn": 1,
-                                  "ascreenshot": 2},
+    # (call sites: a verdict is published from two branches; every picture goes out through one helper
+    # (_publish_inspection_image); the notes are the not-reviewed line of an Opus-owned run whose mesh Opus did not build,
+    # the identical-mesh line and the numbers-only line of a review that looked at no picture)
+    "agents/reviewer/visual.py": {"astage": 1, "anote": 3, "averdict": 2, "awarn": 1,
+                                  "ascreenshot": 1},
 }
 
 #: Published after execution ownership has ended, so they must stay plain and ungated.
@@ -225,13 +226,15 @@ class _Rationale:
         self.calls.append(("rationale", conclusion, because))
 
 
-def test_the_reviewer_rationale_counterparts_say_the_same_thing(monkeypatch):
+def test_the_reviewer_rationale_goes_through_the_ownership_checked_contract(monkeypatch):
+    # (wave 9, contracts D1/D2: the synchronous twin and the unjudged branch had no caller and are gone)
     from meshpipeline.contracts import rationale as R
 
+    said = {}
     for passed in (True, False):
-        sync_inner, async_inner = _Rationale(), _Rationale()
-        R.reviewer_verdict(sync_inner, passed=passed, failed_axes=("skew",))
-        _bind(monkeypatch, own=_Own(job_id=async_inner.job_id))
-        asyncio.run(R.areviewer_verdict(OwnershipCheckedPublisher(async_inner),
-                                        passed=passed, failed_axes=("skew",)))
-        assert sync_inner.calls == async_inner.calls, (sync_inner.calls, async_inner.calls)
+        inner = _Rationale()
+        _bind(monkeypatch, own=_Own(job_id=inner.job_id))
+        asyncio.run(R.areviewer_verdict(OwnershipCheckedPublisher(inner), passed=passed, failed_axes=("skew",)))
+        said[passed] = [c for c in inner.calls if c[0] == "rationale"][-1]
+    assert said[True][1:] == ("The mesh meets your brief.", "every acceptance criterion the brief set was checked and met")
+    assert said[False][1].startswith("The reviewer noted concerns") and said[False][2] == "noted on: skew"

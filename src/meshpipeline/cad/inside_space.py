@@ -823,12 +823,11 @@ def _widest_join(cubes: np.ndarray, nb: np.ndarray, flat_lab: np.ndarray, dist: 
 #: INS-32: a piece of a passage this share of its largest piece's size (or more) is a passage piece the
 #: mesh must keep, even with no opening on it
 NECK_PIECE_SHARE = 0.05
-#: INS-34: the walk from one opening to the rest of its passage reads narrow spots in a row until the opening
-#: joins at the needed size or the narrowest step is no measured spot - never a fixed number of steps. Each
-#: step names a spot not named before (a named spot is meshed across), so the walk ends within one step per
-#: measured spot. abc 63401: outlet_3 needed nine (eight 0.1 mm slits and a 1.6 mm gap); a cap of 8 left the
-#: ninth unboxed at 1.9 cells across, cfMesh cut it and dropped outlet_3's piece.
-NECK_RULE_WALK = "INS-34"
+# INS-34: the walk from one opening to the rest of its passage reads narrow spots in a row until the opening
+# joins at the needed size or the narrowest step is no measured spot - never a fixed number of steps. Each
+# step names a spot not named before (a named spot is meshed across), so the walk ends within one step per
+# measured spot. abc 63401: outlet_3 needed nine (eight 0.1 mm slits and a 1.6 mm gap); a cap of 8 left the
+# ninth unboxed at 1.9 cells across, cfMesh cut it and dropped outlet_3's piece.
 
 
 #: INS-33: how far (in cubes) round a needed spot's box the gap's own extent is read
@@ -1780,5 +1779,5 @@ def leak_test(V: np.ndarray, F: np.ndarray, seed, *, cells: int = GRID_CELLS, li
 
 
 __all__ = ["GRID_CELLS", "MAP_MAX_TRIANGLES", "MIN_ACROSS", "PASSAGE_SHARE", "Grid", "InsideMap", "Leak", "PartialMap",
-           "Mouth", "NECK_PIECE_SHARE", "NECK_RULE_WALK", "Pocket", "leak_test", "opening_necks", "raster",
+           "Mouth", "NECK_PIECE_SHARE", "Pocket", "leak_test", "opening_necks", "raster",
            "read_inside", "read_inside_or_none"]

@@ -80,7 +80,7 @@
 .rp-foot{margin:8px 0 0;font:400 12px/16px var(--sans);color:var(--text-faint)}
 
 /* ---------- section heads: sentence case, quiet, no shouting capitals ---------- */
-.v-bar .v-sec-h,.v-bar .v-sec-l{font:500 12px/18px var(--sans);letter-spacing:0;text-transform:none;color:var(--text-muted)}
+.v-bar .v-sec-h{font:500 12px/18px var(--sans);letter-spacing:0;text-transform:none;color:var(--text-muted)}
 
 /* ============================== the file bar and the tabs ============================== */
 

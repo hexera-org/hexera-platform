@@ -111,13 +111,15 @@ def test_a_requirement_typed_once_the_plan_stood_is_read_before_the_run():
 
 # CHAT-new6 / CHAT-new7 and the wider sweep: no line says what did not happen
 
-def test_a_typed_fluid_or_speed_is_never_said_as_assumed():
-    """C-20: "For the flow around it, I've assumed air at 20 °C at 40 m/s" after the user typed 40 m/s."""
+def test_the_fixed_conditions_question_is_gone_and_its_stored_words_still_read():
+    """C-20 ("I've assumed air at 20 °C at 40 m/s" after the user typed 40 m/s) is moot since wave 11 (lead decision 1):
+    the older intake asks no flow conditions - a 3D flow is Opus's, which settles them in its own plan. A stored
+    conversation that carries the question still reads as one."""
     from meshpipeline.agents.intake import flow
-    typed = [{"role": "user", "content": "external aero over this car at 40 m/s"}]
-    assert flow.conditions_question(typed).startswith(flow.EXTERNAL_TAKEN + " air at 20 °C at 40 m/s")
-    assert flow.conditions_question([]).startswith(flow.EXTERNAL_LEAD)
-    assert flow.is_conditions_question(flow.conditions_question(typed))
+    assert not hasattr(flow, "conditions_question") and not hasattr(flow, "EXTERNAL_TAKEN")
+    for stored in ("For the flow around it, the plan uses air at 20 °C at 40 m/s, with wall functions.",
+                   "For the flow through it, the plan assumes water at 20 °C at 1 m/s at the inlet, with wall functions."):
+        assert flow.is_conditions_question(stored)
 
 
 def test_a_shell_asked_is_said_back_and_a_shell_not_asked_never_is():
@@ -146,4 +148,4 @@ def test_the_hex_core_layer_words_round_the_growth(monkeypatch):
     """S09-19: "5 layers growing 1.2203, the first ..." in the hex core plan."""
     from meshpipeline.engines.bodyfit import plan as BP
     monkeypatch.setattr(BP, "default_stack", lambda wall_m: (5, 0.0005, 1.2203))
-    assert "5 layers growing 1.22, the first" in BP.layer_plan(None, 0.01, 0.01, "rule")["words"]
+    assert "5 layers growing 1.22, the first" in BP.layer_plan(0.01)["words"]

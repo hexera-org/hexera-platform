@@ -23,7 +23,7 @@ def _owe(key, status="thinking"):
 
 
 def _card(n, kind="build"):
-    return {"kind": kind, "ref": n, "title": f"Build #{n} · Passed", "rows": [["Cells", "3.4 M"]], "more": 0,
+    return {"kind": kind, "ref": n, "title": f"Build {n} · Passed", "rows": [["Cells", "3.4 M"]], "more": 0,
             "buttons": ["show_in_viewer"]}
 
 
@@ -146,7 +146,7 @@ def test_a_swarm_cards_round_and_a_compare_cards_pictures_stay_in_the_history(CX
     CX.begin_turn(SID, "k1")
     CX.keep_card(SID, swarm)
     CX.keep_card(SID, compare)
-    CX.keep_card(SID, {"kind": "build", "ref": 3, "title": "Build #3", "rows": [["Cells", 12]]})   # not the contract's
+    CX.keep_card(SID, {"kind": "build", "ref": 3, "title": "Build 3", "rows": [["Cells", 12]]})   # not the contract's
     CX.end_turn(SID, "k1")
     kept = CX.for_reply(SID, "k1")["cards"]
     assert kept[0]["round"] == 2 and "pictures" not in kept[0]

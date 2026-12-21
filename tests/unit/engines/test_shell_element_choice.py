@@ -135,12 +135,13 @@ def test_no_control_for_a_solid_or_a_shell_that_cannot_be_made():
     assert SE.view({"mesh_as": "solid"}, []) is None
 
 
-def test_proceed_keeps_only_the_users_own_click():
-    started = {"value": "quads", "from": "settings"}
-    assert SE.settle("triangles", started) == {"pick": "triangles", "by": "stage", "value": "triangles",
-                                               "words": "Elements: triangles, chosen on the stage."}
-    assert SE.settle("quads", started)["pick"] == "" and SE.settle("", started)["by"] == "settings"
-    assert SE.settle("quads", {"value": "quads", "from": "default"})["words"] == ""
+def test_proceed_settles_where_the_notes_and_settings_put_it():
+    """(wave 11, api D1: the form sends no pick, so Proceed settles where the control started; no stage branch)"""
+    started = {"value": "triangles", "from": "settings"}
+    assert SE.settle(started) == {"by": "settings", "value": "triangles",
+                                  "words": "Elements: triangles, from your settings."}
+    assert SE.settle({"value": "quads", "from": "default"})["words"] == ""
+    assert SE.settle(None) == {"by": "default", "value": "quads", "words": ""}
 
 
 # ------------------------------------------------------------------ one field: settings < notes < the stage (STD-4)

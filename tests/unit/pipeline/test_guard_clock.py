@@ -6,11 +6,14 @@ import asyncio
 import json
 
 import pytest
+from tests.unit.agents.intake import kept_part as KP
+from tests.unit.decision_replay import replay, work_limit
 
 from meshpipeline.contracts import work_limits as W
 from meshpipeline.contracts.failure_cause import FailureCause
 from meshpipeline.engines import determinism as det
 from meshpipeline.pipeline import graph as G
+from meshpipeline.pipeline import opus_run as OR
 
 # #
 # the guard arithmetic (TIME-2)
@@ -41,10 +44,10 @@ def test_every_engine_guard_is_at_least_its_old_cap():
 
 def test_the_guard_replays_from_its_recorded_planned_work():
     work = W.guard_for("snappy", cells=2_000_000)
-    guard, rule = W.work_limit(work.as_dict())
+    guard, rule = work_limit(work.as_dict())
     assert (guard, rule) == (work.guard_seconds, W.TIME_GUARD) == (4000, "TIME-2")
     # the dict that goes into the why record survives JSON
-    assert W.work_limit(json.loads(json.dumps(work.as_dict()))) == (4000, "TIME-2")
+    assert work_limit(json.loads(json.dumps(work.as_dict()))) == (4000, "TIME-2")
 
 
 def test_the_fea_driver_gets_the_same_interface():
@@ -52,7 +55,7 @@ def test_the_fea_driver_gets_the_same_interface():
     work = W.PlannedWork(where="fea.gmsh", unit="elements", amount=3_000_000, rate=5000.0,
                          floor_s=600.0, ceiling_s=3600.0)
     assert work.planned_seconds == 600.0 and work.guard_seconds == 1800
-    assert W.work_limit(work.as_dict()) == (1800, "TIME-2")
+    assert work_limit(work.as_dict()) == (1800, "TIME-2")
 
 
 # #
@@ -65,27 +68,47 @@ def test_a_trip_is_replayed_once_then_the_run_ran_out_of_time():
     assert W.after_trip({"replays": 0, "allowed": 0}) == (W.RAN_OUT_OF_TIME, "TIME-3")
 
 
+def _kept_run(**over) -> dict:
+    """A kept route's run (re-audit 8 tests ROUTE 23): a 2D external flow round a section on cfMesh, with its upload -
+    its only rung is its own engine - the owner read by opus_run.owner_of, never a kind-less state."""
+    s = {"job_id": "j", "engine": "cfmesh", "purpose": "external_cfd", "input_kind": "body-surface",
+         "dimensionality": "2D", "geometry": {"ref": KP.upload_ref("section.step")},
+         "intake_patches": [{"name": "body", "type": "wall"}, {"name": "farfield", "type": "farfield"},
+                            {"name": "frontAndBack", "type": "empty"}], **over}
+    assert OR.owner_of(s) == OR.OWNER_KEPT
+    return {**s, OR.RUN_OWNER: OR.OWNER_KEPT}
+
+
 def _tripped(**over) -> dict:
-    state = {"job_id": "j", "engine": "snappy", "retry_count": 1, "executor_success": False,
-             "executor_failed_gate": "finalize",
-             "executor_failure_cause": FailureCause.ENGINE_TIMED_OUT.value,
-             "executor_failure_facts": {"engine": "snappyHexMesh",
-                                        "guard": {"where": "snappy", "guard_s": 4000.0}}}
-    state.update(over)
-    return state
+    return _kept_run(**{"retry_count": 1, "executor_success": False, "executor_failed_gate": "finalize",
+                        "executor_failure_cause": FailureCause.ENGINE_TIMED_OUT.value,
+                        "executor_failure_facts": {"engine": "cfMesh",
+                                                   "guard": {"where": "cfmesh", "guard_s": 4000.0}},
+                        **over})
 
 
-def test_a_trip_is_routed_to_the_replay_never_to_the_classifier_or_the_ladder():
-    assert G.route_after_executor(_tripped()) == "node_guard_replay"
+def _opus_tripped(**over) -> dict:
+    """The same trip on Opus's run: a 3D external flow round a hull on snappyHexMesh, with its upload."""
+    s = {**_tripped(**over), "engine": "snappy", "dimensionality": "3D", "geometry": {"ref": KP.upload_ref("hull.step")},
+         "intake_patches": [{"name": "body", "type": "wall"}, {"name": "farfield", "type": "farfield"}],
+         "executor_failure_facts": {"engine": "snappyHexMesh", "guard": {"where": "snappy", "guard_s": 4000.0}}}
+    s.pop(OR.RUN_OWNER)
+    assert OR.owner_of(s) == OR.OWNER_OPUS
+    return {**s, OR.RUN_OWNER: OR.OWNER_OPUS}
+
+
+@pytest.mark.parametrize("tripped", [_tripped, _opus_tripped], ids=["kept", "opus"])
+def test_a_trip_is_routed_to_the_replay_never_to_the_classifier_or_the_ladder(tripped):
+    assert G.route_after_executor(tripped()) == "node_guard_replay"
     # ...however many regular attempts are left: a trip spends none and moves nothing
-    assert G.route_after_executor(_tripped(retry_count=0)) == "node_guard_replay"
+    assert G.route_after_executor(tripped(retry_count=0)) == "node_guard_replay"
     # after its one replay, a second trip ends the run as ran out of time
-    assert G.route_after_executor(_tripped(guard_replay_count=1)) == G.END
+    assert G.route_after_executor(tripped(guard_replay_count=1)) == G.END
 
 
 def test_a_timeout_that_is_not_a_guard_trip_routes_as_before():
     # a cause with no `guard` fact (an older record) keeps the old path
-    plain = _tripped(executor_failure_facts={"engine": "snappyHexMesh"})
+    plain = _tripped(executor_failure_facts={"engine": "cfMesh"})
     assert G.guard_trip_of(plain) == {}
     assert G.route_after_executor(plain) != "node_guard_replay"
 
@@ -137,7 +160,7 @@ def test_the_routing_cites_the_rule_in_the_why_record():
     got = [(e["stage"], e["value"], e["rule"], e["source"]) for e in dr.cited_for("cite-guard")]
     assert got == [("guard", "replay", "TIME-3", "guard-clock"),
                    ("guard", "ran_out_of_time", "TIME-3", "guard-clock")]
-    assert dr.replay(dr.cited_for("cite-guard")) == []
+    assert replay(dr.cited_for("cite-guard")) == []
 
 
 # #
@@ -185,7 +208,7 @@ def test_a_tripped_attempt_is_never_judged_whatever_is_on_disk(tmp_path, monkeyp
     assert out["executor_success"] is False
     assert out["executor_failure_cause"] == FailureCause.ENGINE_TIMED_OUT.value
     assert out["executor_failure_facts"]["guard"]["where"] == "cfmesh.rescue"
-    assert G.route_after_executor({**out, "job_id": "j", "retry_count": 1}) == "node_guard_replay"
+    assert G.route_after_executor({**_kept_run(), **out, "retry_count": 1}) == "node_guard_replay"
 
 
 # #

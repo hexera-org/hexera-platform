@@ -6,7 +6,9 @@
 #   shell + solid or 2D plane stress Opus does not mesh);
 # - after the stage, a shell the stage settled (shell_check.stage_choice), as wave 3 L's suites do;
 # - a 2D flow (cfd_engineer.applies is False on 2D), until Opus's 2D hand-off lands (wave 4 group I).
-# Boundaries: builds rows and conversations only; each test still stubs its own stores.
+# - a kept run's state, as the graph and the ladder read it (re-audit 9 tests R3-R5): a 2D flow with its upload, or the
+#   FEA shell route's part.
+# Boundaries: builds rows, run states and conversations only; each test still stubs its own stores.
 from __future__ import annotations
 
 import uuid
@@ -76,6 +78,21 @@ def turn_state(messages, *, analysis: str = "cfd", two_d: bool = True, filename:
     return state
 
 
+def kept_run(engine: str = "cfmesh", *, shell: bool = False, **over) -> dict:
+    """A kept route's run state as its payload reaches the graph: a 2D flow over a section (cfMesh / gmsh 2D) with its
+    upload, or (shell) the FEA shell route's bracket. The real check (opus_run.owner_of) says kept."""
+    from meshpipeline.pipeline import opus_run
+    if shell:
+        state = {"purpose": "structural", "dimensionality": "3D", "fea_mesh_as": "shell", "engine": engine,
+                 "geometry": {"ref": upload_ref("bracket.step")}}
+    else:
+        state = {"purpose": "external_cfd", "flow_topology": "external", "dimensionality": "2D", "engine": engine,
+                 "geometry": {"ref": upload_ref("section.step")}}
+    state.update(over)
+    assert opus_run.owner_of(state) == opus_run.OWNER_KEPT, "the fixture is a run Opus owns"
+    return state
+
+
 def assert_kept_turn(state) -> None:
     """The real check an intake turn reads (agent._opus_part, with the turn's own upload) says not Opus's."""
     from meshpipeline.agents.intake import agent
@@ -91,4 +108,4 @@ def assert_kept(locked) -> None:
     assert not EC.owns(locked), "the fixture is a part Opus owns: the older intake never reads its words"
 
 
-__all__ = ["UPLOAD_ID", "assert_kept", "assert_kept_turn", "opus_off", "opus_off_2d", "session", "settle_a_shell", "step_upload", "turn_state", "upload_ref"]
+__all__ = ["UPLOAD_ID", "assert_kept", "assert_kept_turn", "kept_run", "opus_off", "opus_off_2d", "session", "settle_a_shell", "step_upload", "turn_state", "upload_ref"]

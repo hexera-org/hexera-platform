@@ -96,15 +96,15 @@ def test_the_jobs_end_does_nothing_while_the_job_goes_on_and_a_crash_calls_it_on
     store = _Store()
     _left_in_the_record(tmp_path, store, _note("make it 2 mm instead", "m7"))
     job = _job("running")                     # a fenced crash: another worker carries the job on
-    EF, db, start, keep, started, kept = _wired(monkeypatch, job)
+    EF, db, keep, kept, asked = _wired(monkeypatch, job)
     assert asyncio.run(EF.after_run("jobA", db_factory=db, store=store, keep=keep)) == {}
-    assert started == [] and kept == []
+    assert asked == [] and kept == []
     assert not REC.run_over(SID, "jobA", store=store) and REC.claimer(SID, "m7", store=store) is None
     assert not REC.settled(SID, "jobA", store=store)
     # the new owner's run ends without a mesh: the message waits on the card, said truly
     job.status = _job("failed").status
     got = asyncio.run(EF.after_run("jobA", db_factory=db, store=store, keep=keep))
-    assert got["card"] is True and started == []
+    assert got["card"] is True and asked == []
     assert kept[0][2].startswith("This run did not deliver a mesh. The change you sent while it was building is on the card")
     assert REC.claimer(SID, "m7", store=store) == {"id": "m7", "by": "jobA", "delivered": False}
     assert REC.settled(SID, "jobA", store=store)
@@ -121,16 +121,16 @@ def test_a_run_parked_on_a_question_is_not_handed_over_and_its_message_waits(tmp
     store = _Store()
     _left_in_the_record(tmp_path, store, _note("make it 2 mm instead", "m7"))
     job = _job("pending_review")
-    EF, db, start, keep, started, kept = _wired(monkeypatch, job)
+    EF, db, keep, kept, asked = _wired(monkeypatch, job)
     assert asyncio.run(EF.after_run("jobA", db_factory=db, store=store, keep=keep)) == {}
-    assert started == [] and kept == [] and not REC.run_over(SID, "jobA", store=store)
+    assert asked == [] and kept == [] and not REC.run_over(SID, "jobA", store=store)
     assert [n["id"] for n in REC.leftovers(SID, store=store)] == ["m7"]      # still queued, unclaimed
     assert REC.claimer(SID, "m7", store=store) is None
     # the user answers and the run goes on to deliver: now it is handed over
     job.status = _job("succeeded").status
     asyncio.run(EF.after_run("jobA", db_factory=db, store=store, keep=keep))
     assert kept[0][2].startswith("Here's the mesh. The change you sent while it was building is on the card: “make it "
-                                 "2 mm instead”.") and started == []
+                                 "2 mm instead”.") and asked == []
 
 
 # ------------------------------------------------------------- 4. a stop tells the user what became of it
@@ -169,9 +169,9 @@ def test_a_cancel_tells_the_user_their_message_is_kept_for_the_next_run(tmp_path
     monkeypatch.undo()
     store = _Store()
     _left_in_the_record(tmp_path, store, _note("finer holes", "m8"))
-    EF, db, start, keep, started, kept = _wired(monkeypatch, _job("cancelled"))
+    EF, db, keep, kept, asked = _wired(monkeypatch, _job("cancelled"))
     asyncio.run(EF.after_run("jobA", db_factory=db, store=store, keep=keep))
-    assert started == []
+    assert asked == []
     assert kept[0][2] == ("The run was stopped, so the change you sent while it was building was not made. It is on "
                           "the card: “finer holes”. Press Proceed to start it.")
     assert kept[0][3] == {"followup_of": "jobA", "followup": ["m8"]}

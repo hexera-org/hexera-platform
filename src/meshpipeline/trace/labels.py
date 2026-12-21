@@ -11,7 +11,6 @@ SAFE_LABELS: Final[dict[str, str]] = {
     # Intake: settling what the user actually asked for
     "submit_requirements":         "Submitted requirements",
     "propose_engine_selection":    "Proposed a meshing approach",
-    "confirm_engine_selection":    "Confirmed the meshing approach",
     "recommend_compatible_engines": "Checked compatible approaches",
     "preview_selected_admission":  "Validated configuration",
     # Builder: authoring and running the mesh

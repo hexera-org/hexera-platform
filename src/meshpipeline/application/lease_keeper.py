@@ -66,7 +66,7 @@ logger = logging.getLogger("meshpipeline.application.lease_keeper")
 #: Unit tests that fake the lease turn the keeper off with it (tests/unit/conftest.py).
 ENABLED = True
 #: How long the worker may show no sign of life before the keeper stops renewing for it - the same
-#: window that marks a native run as stuck (engines/gmsh/gmsh_runner.FEA_STALL_WINDOW_S).
+#: window that marks a native run as stuck (contracts/native_time.STALL_WINDOW_S).
 STALL_WINDOW_S = 900.0
 #: The renewal the keeper calls, as "module:function" - overridable for its own tests.
 DEFAULT_RENEW = "meshpipeline.application.lease_keeper:renew_in_database"

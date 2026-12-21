@@ -161,7 +161,7 @@ def test_a_quad_past_a_user_limit_is_cut_only_when_the_cut_mends_it_and_only_pas
     assert keep.tolist() == [0, 1, 2] and len(tri) == 0
     # SHMESH-87c: quads preferred (no strict words), inside the allowance the quad stays a quad too (the allowance is
     # the user's own; cutting to the target freed gridded faces)
-    assert lim.tria_free is True and SQ.AIM_TO_TARGET is False
+    assert lim.tria_free is True
     keep, tri, _came = SQ.split_aimed_quads(xyz, quads, n_elements=1000, limits=lim)
     assert keep.tolist() == [0, 1, 2] and len(tri) == 0
     # and with no user limit nothing is ever cut here
@@ -684,21 +684,6 @@ def test_a_mesh_past_a_limit_is_set_against_435s_steps_and_the_record_tells_both
         assert {"elements", "trias", "past_solver", "nastran_past", "lines"} <= set(c) and len(c["lines"]) == 7
         assert all({"id", "asked", "outside", "beyond", "worst", "met"} <= set(r) for r in c["lines"])
     assert kept["why"] and set(kept["standing"]) == set(names)
-
-
-def test_cutting_to_the_target_is_a_switch_left_off(monkeypatch):
-    lim = SR.limits_in_force(criteria())
-    xyz = np.array([[0, 0, 0], [10, 0, 0], [10, 10, 0], [0, 10, 0],
-                    [20, 0, 0], [30, 0, 0], [31, 9, 0], [25, 7.5, 0],
-                    [40, 0, 0], [90, 0, 0], [90, 10, 0], [40, 10, 0]], dtype=float)
-    quads = np.array([[0, 1, 2, 3], [4, 5, 6, 7], [8, 9, 10, 11]])
-    monkeypatch.setattr(SQ, "AIM_TO_TARGET", True)
-    monkeypatch.setattr(SQ, "AIMED_BAND_KEPT", False)
-    # on, the cut aims at the target inside the allowance too; the aspect-5 quad, which no cut mends, stays a quad
-    keep, tri, came = SQ.split_aimed_quads(xyz, quads, n_elements=1000, limits=lim)
-    assert keep.tolist() == [0, 2] and came.tolist() == [1, 1] and len(tri) == 2
-    keep, tri, _came = SQ.split_aimed_quads(xyz, quads, n_elements=1000, limits=replace(lim, tria_free=False))
-    assert keep.tolist() == [0, 1, 2] and len(tri) == 0
 
 
 def test_a_quad_between_a_target_and_its_outer_limit_stays_a_quad():

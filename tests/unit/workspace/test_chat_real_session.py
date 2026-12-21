@@ -45,7 +45,7 @@ def test_opus_shows_the_worst_build_inside_a_real_turn(tmp_path, monkeypatch, CX
     CX.end_turn(SID, "k1")
     assert len(reg.cards) == 1
     card = reg.cards[0][1]
-    assert card["title"] == "Build #6 · Notes"
+    assert card["title"] == "Build 1 · Mesh 1 · Notes"
     assert card["rows"] == [["Worst shape", "0.08 (limit 0.10)", "failed"], ["Cells", "8.1 M"]]
     assert [v["builds"] for _sid, v in reg.views] == [[6]]
     assert CX.for_reply(SID, "k1")["cards"] == [reg.cards[0][1]]

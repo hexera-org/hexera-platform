@@ -466,9 +466,17 @@ def test_an_over_size_fill_moves_the_run_to_another_engine(monkeypatch, tmp_path
     assert "end your turn" in out["guidance"] and "40,000,000" in out["guidance"]
     ref = read_refusal(tmp_path)
     assert ref is not None
-    state = {"engine": "gmsh", "executor_success": False, "executor_failed_gate": "finalize",
+    from tests.unit.agents.intake import kept_part as KP
+
+    from meshpipeline.pipeline import opus_run
+    # a passage-sized 3D fill is a 3D internal flow with its upload: Opus's run (re-audit 8 tests ROUTE 23), so the
+    # reading is its ladder record's (engine_fallback.final_record) - Opus's route, not the ladder, decides what next
+    state = {"engine": "gmsh", "purpose": "internal_cfd", "input_kind": "fluid-domain", "dimensionality": "3D",
+             "geometry": {"ref": KP.upload_ref("manifold.step")}, "job_id": "j",
+             "executor_success": False, "executor_failed_gate": "finalize",
              "executor_failure_cause": ref.cause, "executor_failure_facts": dict(ref.facts)}
-    assert classify(state).kind == ENGINE
+    assert opus_run.owner_of(state) == opus_run.OWNER_OPUS
+    assert classify({**state, opus_run.RUN_OWNER: opus_run.OWNER_OPUS}).kind == ENGINE
 
 
 def _brake_run(tmp_path, monkeypatch):

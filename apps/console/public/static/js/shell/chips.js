@@ -14,6 +14,7 @@
  *                silent only to the chips' own onRemove) - so a picked face can be un-lit when its chip goes
  */
 import { getContext, onContext, setContext } from "../workspace/registry.js";
+import { buildName } from "../workspace/builds/picker.js";
 
 const _boxes = new Map();
 let _seq = 0;
@@ -141,7 +142,7 @@ const aboutNow = () => { const c = getContext(); const label = aboutLabel(c); re
 
 export function aboutLabel(ctx = {}) {
   const bits = [];
-  if (ctx.build != null) bits.push(`#${ctx.build}`);
+  if (ctx.build != null) bits.push(buildName(ctx.build));
   if (ctx.version) bits.push(String(ctx.version));
   if (ctx.study && !bits.length) bits.push("the study");
   if (ctx.step) bits.push(String(ctx.step));
