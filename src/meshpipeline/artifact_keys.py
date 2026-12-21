@@ -79,7 +79,7 @@ def signoff_report_key(job: str, digest: str) -> str:
 
 
 def stage_view_key(job: str, build: str, name: str) -> str:
-    """One step's light view of one build of a run (engineer/stage_views: its surface with quality, the mesh cut open,
+    """One step's light view of one build of a run (render/stage_views: its surface with quality, the mesh cut open,
     the far field, the layers), gzipped JSON: jobs/<job>/stage_views/<build>/<name>.json.gz."""
     return f"{_PREFIX}/{job}/stage_views/{build}/{name}.json.gz"
 

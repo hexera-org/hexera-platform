@@ -202,7 +202,7 @@ def view_refs(sid: str, build: dict, *, check_views: set[str], job_keys: set[str
         if job and SECTION_LOGICAL_KEY in job_keys:
             refs["section"] = f"/api/v1/simulation/{job}/section.bin"
     if build.get("status") != "building" and light:
-        # THE LIGHT VIEWS of every build of the run (engineer/stage_views; `light` its index {build: {file: bytes}}):
+        # THE LIGHT VIEWS of every build of the run (render/stage_views; `light` its index {build: {file: bytes}}):
         # "<kind>@<build id>" -> its file's route, for each kind whose file that build kept
         from meshpipeline.application.build_graph_detail import LIGHT_KINDS
         n = build.get("number")
@@ -237,7 +237,7 @@ async def build_graph_of(part: Part, build: dict, *, check: dict | None = None, 
         check_views = {*check_views, "cad_pictures"}
     light = None
     if job and build.get("status") != "building":
-        from meshpipeline.engineer.stage_views import read_index
+        from meshpipeline.render.stage_views import read_index
         light = await asyncio.to_thread(read_index, job)
     refs = view_refs(sid, build, check_views=check_views, job_keys=keys, outputs=outputs, light=light)
     return BG.graph_of(build, trace=trace, events=events, check=check, repair=repair, outputs=outputs,
@@ -254,14 +254,14 @@ async def build_graph(n: int, part: Part = Depends(part_session)):
 
 @router.get("/parts/{sid}/builds/{n}/stage-views/{build_id}/{name}")
 async def build_stage_view(n: int, build_id: str, name: str, part: Part = Depends(part_session)):
-    """One step's light view of one round of this build (engineer/stage_views: its surface with quality, the mesh cut
+    """One step's light view of one round of this build (render/stage_views: its surface with quality, the mesh cut
     open, the far field, the layers), gzipped JSON as stored. Caller: the build graph's node views, drawn by
     js/workspace/pipeline/stage_views_light.js. Never while the build runs: no partial mesh on screen."""
     from fastapi import Response
 
     from meshpipeline.artifact_keys import stage_view_key
     from meshpipeline.contracts.object_storage import get_object_store
-    from meshpipeline.engineer.stage_views import BUILD_ID_RE, FILES
+    from meshpipeline.render.stage_views import BUILD_ID_RE, FILES
     if name not in FILES or not BUILD_ID_RE.match(build_id):
         raise HTTPException(404, "There is no such view of this build.")
     build = await _build(part, n)

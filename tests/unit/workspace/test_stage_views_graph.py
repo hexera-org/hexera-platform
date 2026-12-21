@@ -118,7 +118,7 @@ def _build():
 
 def test_the_route_serves_a_rounds_view_and_the_graph_offers_it(client, fake_ledger, tmp_path):
     from meshpipeline.application import build_ledger as BL
-    from meshpipeline.engineer import stage_views as SV
+    from meshpipeline.render import stage_views as SV
     n = _build()
     fake_ledger.attach_job(SID, n, JOB)
     payload = {"version": 1, "kind": "volume_cut", "surfaces": []}

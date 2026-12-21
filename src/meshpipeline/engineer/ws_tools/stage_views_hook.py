@@ -1,10 +1,10 @@
 # Responsibility: THE LIGHT STAGE VIEWS AFTER EVERY BUILD (v3 Pipeline, "no empty stage boxes"): as each engineer build
 #   ends - whichever route made it (gmsh FEA, hex core, snappyHexMesh, cfMesh, VMTK: every route's build reaches the
 #   session's after_build point with its record's mesh_path) - its surface with quality, its cut, its far field and its
-#   layers are made and stored (engineer/stage_views), so every round's steps have their own picture.
+#   layers are made and stored (render/stage_views), so every round's steps have their own picture.
 # Boundaries: a hook only. The work runs on its own thread (a big mesh's read never holds the run up) and the job's end
 #   waits for it, bounded; nothing here ever fails a build or a turn.
-# Collaborates with: engineer/ws_registry.py (after_build, job_end), engineer/stage_views.py.
+# Collaborates with: engineer/ws_registry.py (after_build, job_end), render/stage_views.py.
 from __future__ import annotations
 
 import json
@@ -36,7 +36,7 @@ def start(job_id: str, build: dict, folder: Path) -> threading.Thread | None:
     """The build's views made on their own thread (not a daemon: the process waits for them at exit)."""
     if not job_id or not build.get("ok") or not build.get("mesh_path"):
         return None
-    from meshpipeline.engineer.stage_views import keep_build
+    from meshpipeline.render.stage_views import keep_build
     th = threading.Thread(target=keep_build, args=(job_id, dict(build), folder / "stage_views"),
                           kwargs={"diag_mm": _diag_of(folder)}, name=f"stage-views-{build.get('id')}", daemon=False)
     with _LOCK:

@@ -1,4 +1,4 @@
-# Responsibility: The light stage views' writer (engineer/stage_views) and its hook (ws_tools/stage_views_hook) on small
+# Responsibility: The light stage views' writer (render/stage_views) and its hook (ws_tools/stage_views_hook) on small
 #   synthetic meshes of every cell kind - tetrahedra, hexahedra, prisms with hexahedra, and OpenFOAM polyMeshes (a flow
 #   case in its far-field box, a wall with five layers): what each payload keeps, measured with the product's figures,
 #   the cut plane and its two halves, the far field's outline, the layers counted, the face budget, the unit, and that a
@@ -13,7 +13,7 @@ import numpy as np
 import pytest
 from tests.foam_fixtures import write_volume_polymesh
 
-from meshpipeline.engineer import stage_views as SV
+from meshpipeline.render import stage_views as SV
 
 _HEX = [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0), (0, 0, 1), (1, 0, 1), (1, 1, 1), (0, 1, 1)]
 

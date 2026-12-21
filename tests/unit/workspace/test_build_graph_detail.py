@@ -26,7 +26,7 @@ def test_every_step_carries_its_own_detail_from_the_records():
     f = by["check"]["detail"]["findings"]
     assert f[0] == {"code": "open_edges", "severity": "error", "message": "2 edges are open", "count": 2,
                     "places": [{"at": [12.0, 4.0, 30.0]}]}
-    assert "places" not in f[1] and by["check"]["detail"]["units"] == "mm"
+    assert "places" not in f[1] and "units" not in by["check"]["detail"]
     # sizes asked per face group (with Opus's note) and measured per part
     surf = by["surface"]["detail"]
     assert [a["id"] for a in surf["asked"]] == ["C1", "C2"] and surf["asked"][1]["note"] == "the bolt holes"
@@ -96,7 +96,7 @@ def test_each_step_has_the_stored_view_of_the_part_as_it_was_there():
     assert by["check"]["views"] == [{"kind": "findings", "url": R.VIEWS["findings"]}]
     # the stored mesh is the delivered build's: its views are the delivered fix round's, not the first build's
     assert [v["kind"] for v in by["fix:b2"]["views"]][:3] == ["surface_mesh", "section", "quality_colours"]
-    # ...and every round's own light views (engineer/stage_views) its own steps: the first build's surface, cut and
+    # ...and every round's own light views (render/stage_views) its own steps: the first build's surface, cut and
     # quality, Opus's review of it by its quality, the fix round by its own after the stored ones
     assert by["surface"]["views"] == [{"kind": "round_surface", "url": R.VIEWS["round_surface@b1"]}]
     assert by["volume"]["views"] == [{"kind": "volume_cut", "url": R.VIEWS["volume_cut@b1"]}]

@@ -450,7 +450,7 @@ def mock_views() -> dict:
            R.CFD_VIEWS["repair_surfaces"]: repair_payload(cfd),
            R.CFD_VIEWS["surface_mesh"]: surface_payload(cfd, quads=True, build=5,
                                                         domain=[box[0], box[3], box[1], box[4], box[2], box[5]])}
-    # THE LIGHT VIEWS of every round (engineer/stage_views on real volumes): the bracket's first try (coarser) and its
+    # THE LIGHT VIEWS of every round (render/stage_views on real volumes): the bracket's first try (coarser) and its
     # fix round, the mirror's fluid in its box with five wall layers
     light = {"b1": light_payloads(l_bracket(0.8, seed=12)), "b2": light_payloads(fea)}
     for key, url in R.VIEWS.items():
@@ -478,7 +478,7 @@ def write_mock_views() -> None:
 
 
 # ------------------------------------------------------------------------------------------ the light stage views
-# engineer/stage_views' payloads, made by the real writer from real volumes: the cases' tetrahedra or hexahedra, and a
+# render/stage_views' payloads, made by the real writer from real volumes: the cases' tetrahedra or hexahedra, and a
 # flow case's fluid - the cells of five wall layers grown off the part's skin and a background grid filling its
 # far-field box round them (snappyHexMesh's shape: layers on the wall, hexahedra beyond), written as an OpenFOAM
 # polyMesh so the layers are counted by the product's own census.
@@ -492,8 +492,8 @@ def _oriented(pts, tets):
 
 
 def solid_volume(bodies: list[Body], *, quads=False):
-    """A solid build's volume (engineer/stage_views.Volume): the bodies' tetrahedra, or hexahedra for a hex-core build."""
-    from meshpipeline.engineer import stage_views as SV
+    """A solid build's volume (render/stage_views.Volume): the bodies' tetrahedra, or hexahedra for a hex-core build."""
+    from meshpipeline.render import stage_views as SV
     pts, cells, off = [], [], 0
     for b in bodies:
         pts.append(b.pts)
@@ -535,7 +535,7 @@ def flow_volume(bodies: list[Body], domain, *, layers=5, first=0.6, growth=1.25,
     """A flow build's fluid round one body, in mm: `layers` wall layers off its skin (first height `first`, growing by
     `growth`) and a background grid of the box `domain` [x0, x1, y0, y1, z0, z1], graded towards the part, its cells in
     and next to the layered part taken out. Returns (Volume, {patch: type})."""
-    from meshpipeline.engineer import stage_views as SV
+    from meshpipeline.render import stage_views as SV
     b = bodies[0]
     quads = boundary(b.pts, b.hexes, _HEX_FACES)
     P, Q = _compact(b.pts, quads)
@@ -618,11 +618,11 @@ LIGHT_KINDS = {"round_quality": ("surface", ("quality", "review", "fix")), "volu
 
 
 def light_payloads(bodies: list[Body], *, quads=False, domain=None, layers=5) -> dict:
-    """One build's light views as engineer/stage_views makes them, {file: payload}: a solid's from its own cells, a flow
+    """One build's light views as render/stage_views makes them, {file: payload}: a solid's from its own cells, a flow
     case's from its fluid written as a polyMesh (the layers counted by the census)."""
     import tempfile
 
-    from meshpipeline.engineer import stage_views as SV
+    from meshpipeline.render import stage_views as SV
     if domain is None:
         return SV.payloads(solid_volume(bodies, quads=quads))
     v, types = flow_volume(bodies, domain, layers=layers)

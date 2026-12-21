@@ -78,7 +78,7 @@ def test_idle_and_volume_selected_draw_the_real_part(live, base_url, size):
     _open(live, base_url, size=size)
     got = _pictured(live, 8, "the build's pictures")
     # every step that ran has a picture: CAD in, Check and the delivered fix round by their stored views, the first
-    # try's Surface / Volume / Quality and Opus's review of it by that round's own light views (engineer/stage_views);
+    # try's Surface / Volume / Quality and Opus's review of it by that round's own light views (render/stage_views);
     # Export ships the delivered mesh, so it is pictured by the fix round's view; each picture fills its slot
     assert sorted({g[0] for g in got}) == ["cad", "check", "export", "fix:b2", "quality", "review", "surface",
                                            "volume"], got

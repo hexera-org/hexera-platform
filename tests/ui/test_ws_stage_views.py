@@ -4,7 +4,7 @@
 #   step that ran has a picture (a skipped repair none, as the approved mockup), each one the real part framed by the
 #   build's one camera, a volume of any cells cut open with the half facing the camera, a flow case's far field and
 #   layers pictured; and the ?mock=1 Pipeline has no empty slot on a finished FEA, flow or family build.
-# Boundaries: the shipped modules; payloads are engineer/stage_views' own output on the fixtures' volumes
+# Boundaries: the shipped modules; payloads are render/stage_views' own output on the fixtures' volumes
 #   (tests/ui/fixtures/stage_pictures.light_case), handed to the page through the module's fetch hook.
 from __future__ import annotations
 

@@ -1,7 +1,7 @@
 // Responsibility: THE LIGHT STAGE VIEWS (v3 Pipeline, "no empty stage boxes"): the steps the stored mesh views do not
 //   picture - a round's own surface and quality colours (every round, not only the delivered one), any volume mesh cut
 //   open (hexahedra, prisms, polyhedra as well as tetrahedra), the walls with the layers each face got, and the part in
-//   its far-field box - drawn from the small payloads engineer/stage_views.py stores per build.
+//   its far-field box - drawn from the small payloads render/stage_views.py stores per build.
 // Owns: the payload's decoding (uint16 points across each surface's box, polygons by size, per-face values) and what
 //   each kind draws: which half of a cut faces the build's camera, the layer-cover colours.
 // Boundaries: called by stage_pictures.js (lightStage) for a kind it does not know:
@@ -112,7 +112,7 @@ export function keptSide(parts, axis) {
 }
 
 /**
- * Draw one light view. `kind` a LIGHT_KINDS kind, `payload` its stored file (engineer/stage_views), `ctx` the
+ * Draw one light view. `kind` a LIGHT_KINDS kind, `payload` its stored file (render/stage_views), `ctx` the
  * stage pictures' context ({colours, ...}). Returns {layers[, domain]} in mm, or null when the payload has nothing.
  */
 export function lightView(kind, payload, ctx = {}) {

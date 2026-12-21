@@ -168,7 +168,7 @@ VIEWS = {"cad_skin": f"/api/v1/geometry/{SID}/check/skin", "findings": f"/api/v1
          "surface_mesh": f"/api/v1/parts/{SID}/builds/3/surface",
          "quality_colours": f"/api/v1/parts/{SID}/builds/3/surface",
          "section": "/api/v1/simulation/4f1c0e2a-0000-4000-8000-000000000003/section.bin",
-         # each round's light views (engineer/stage_views; builds.view_refs "<kind>@<build>"): the first try's own
+         # each round's light views (render/stage_views; builds.view_refs "<kind>@<build>"): the first try's own
          # surface, cut and quality, and the fix round's
          **{f"{kind}@{b}": f"/api/v1/parts/{SID}/builds/3/stage-views/{b}/{name}"
             for b in ("b1", "b2") for kind, name in (("round_quality", "surface"), ("volume_cut", "volume_cut"),

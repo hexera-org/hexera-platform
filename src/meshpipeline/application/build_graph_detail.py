@@ -46,7 +46,7 @@ VIEW_KINDS = {
     "quality_colours": ("quality", "fix"),
 }
 MESH_VIEWS = ("surface_mesh", "section", "quality_colours")
-#: THE LIGHT VIEWS (engineer/stage_views, stored per build of a run): kind -> (its file, the nodes it pictures), in the
+#: THE LIGHT VIEWS (render/stage_views, stored per build of a run): kind -> (its file, the nodes it pictures), in the
 #: order a node prefers them (the Pipeline draws a node by its first view: a round's quality colours say most about it,
 #: then its cut, its layers, its far field, its bare surface). Each is a build's own: offered to the nodes of the build
 #: that made it (refs key "<kind>@<build id>"), only on a finished step of a finished build - they show a mesh.
@@ -123,11 +123,11 @@ def _check(check: Mapping[str, Any]) -> dict[str, Any]:
             if not isinstance(f, Mapping) or not f.get("code"):
                 continue
             # where it is: the check's own places (a point, how many there, the spot's size; a gap's length or a
-            # tolerance), in the check's units - it records no face or edge ids
+            # tolerance), in the part's own units - it records no face or edge ids
             places = [dict(p) for p in f.get("places") or [] if isinstance(p, Mapping)]
             findings.append(_present({"code": str(f["code"]), "severity": word, "message": f.get("message"),
                                       "count": f.get("count"), "places": places}))
-    return _present({"findings": findings, "units": v.get("units"),
+    return _present({"findings": findings,
                      "clean": v.get("clean") if isinstance(v.get("clean"), bool) else None,
                      "complete": v.get("complete") if isinstance(v.get("complete"), bool) else None,
                      "measured": v.get("measured"), "version": v.get("version"), "seconds": v.get("seconds")})

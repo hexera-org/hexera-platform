@@ -91,7 +91,7 @@ def write_row_of_hexes(polymesh: Path, *, shear_last_y: float = 0.0,
 
 
 def write_volume_polymesh(d: Path, v, types: dict) -> Path:
-    """A volume (engineer/stage_views.Volume, mm) as an ascii OpenFOAM polyMesh in metres, boundary faces grouped by
+    """A volume (render/stage_views.Volume, mm) as an ascii OpenFOAM polyMesh in metres, boundary faces grouped by
     patch (`types`: patch -> its type), its folder."""
     import numpy as np
     d = Path(d)
