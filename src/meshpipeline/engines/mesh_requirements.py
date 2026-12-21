@@ -68,6 +68,12 @@ import re
 from collections.abc import Iterable, Mapping, Sequence
 
 from meshpipeline.contracts import mesh_controls as _MC
+from meshpipeline.contracts.ask_words import (  # noqa: F401 - re-exported: its callers read them here
+    _ONE_MM,
+    _ONLY_THERE,
+    plain_size_mm,
+    says_whole_mesh,
+)
 from meshpipeline.contracts.event_stream import StaleExecutionPublish
 from meshpipeline.contracts.run_outcome import (  # noqa: F401 - these keep their old address too
     DEFAULT_LEAD,
@@ -1086,9 +1092,6 @@ def check(arguments: str, notes: str, route: str = "") -> tuple[dict, list[str],
 # NOTE-17: what is typed with faces picked on the model is for those faces
 # #
 RULE_PICKED = "NOTE-17"
-#: words that say a size typed with a pick is for the whole mesh all the same
-_WHOLE = re.compile(r"\b(?:global(?:ly)?|whole|overall|everywhere|entire|all\s+over|everything|rest\s+of|"
-                    r"elsewhere|every\s*where\s+else|everything\s+else|the\s+rest)\b", re.I)
 
 
 def picked_where(faces) -> str:
@@ -1180,39 +1183,12 @@ def faces_for(quote, notes) -> list | None:
     return _faces_in(_carrying(notes), quote, notes)
 
 
-#: VER-10: words that say ONLY THERE ("nowhere else", "just that", "only here") - they beat a whole-mesh word, so
-#: "finer on this hole, NO where else, just that whole" (the owner's own words, "whole" for "hole") stays on the
-#: picked faces and never spreads over the whole mesh
-_ONLY_THERE = re.compile(r"\b(?:no\s*where\s+else|not?\s+(?:any\s*where|elsewhere)|nothing\s+else|only|just\s+"
-                         r"(?:that|this|there|here|these|those|the\s+marked)|specifically)\b", re.I)
-
-
 def flow_sizes_picked_faces(engine: str) -> bool:
     """NOTE-17: whether a FLOW engine sizes a picked face on its own triangles - cfMesh does on its 2D route
     (engines/cfd_requirements.cfmesh_picked, CFDREQ-34); snappyHexMesh, built by the engineer's route, sizes the whole
     wall only; the others tell it with the next best (VER-12 says so up front). VER-mark7: the body-fitted / hex-core
     engine too (engines/bodyfit/mark_sizing)."""
     return str(engine or "").strip().lower() in ("cfmesh", "bodyfit")
-
-
-# NOTE-31: a whole-mesh word that only counts the user's own pick ("everything I've selected here", "all the faces I
-# picked", "all of these", "the whole selection") is THE PICK, never the whole mesh. dev, 11 Dec: "on everything ive
-# sslected here, mesh at 0.5mm" sent with 5 faces picked was read as the whole mesh for its "everything", the faces
-# were never tied to it, and the part came out at 0.5 mm everywhere (606,418 elements for a 5 mm ask). No number may
-# stand between the two words: "the whole part at 5 mm and these at 1 mm" is two asks, and stays so.
-_PICK_WORD = (r"(?:s+e?l+e?ct\w*|pick(?:ed|s)?|click(?:ed)?|chosen?|highlight(?:ed)?|marked|tagged|these|those|"
-              r"selection)")
-_ALL_OF_THE_PICK = re.compile(
-    r"\b(?:every\s*thing|all|each|every|whole|entire)\b[^.;,\n\d]{0,40}?\b" + _PICK_WORD + r"\b"
-    r"|\b(?:every\s*thing|all)\s+(?:(?:in|around|on)\s+)?here\b", re.I)
-
-
-def says_whole_mesh(quote) -> bool:
-    """Words that keep a size typed with a pick for the whole mesh all the same ("2 mm overall") - never when they
-    also say only there (VER-10), and never when the whole-mesh word only counts the pick itself
-    ("everything I've selected here", NOTE-31)."""
-    words = str(quote or "")
-    return bool(_WHOLE.search(words)) and not _ONLY_THERE.search(words) and not _ALL_OF_THE_PICK.search(words)
 
 
 # NOTE-43 (11 Dec, F13): WORDS TYPED WITH A PICK THAT SIZE THE BODY the picked faces lie on - "this part at 3 mm",
@@ -1468,21 +1444,6 @@ def unplaced_row(field: str) -> dict | None:
 #: of it - the pick is where, the number is what, and neither needs a model (the floor under the reading, as a mark's
 #: typed ask is under it, VER-mark3)
 RULE_PICKED_FLOOR = "NOTE-32"
-_ONE_MM = re.compile(r"(?<![\d.,])(\d+(?:[.,]\d+)?)\s*mm\b", re.I)
-
-
-def plain_size_mm(text: str) -> float | None:
-    """The one size in millimetres a short message holds and nothing else numeric ("mesh at 0.5mm", "1 mm on these
-    too"); None for a range, two sizes, a count or no size."""
-    text = str(text or "")
-    sizes = _ONE_MM.findall(text)
-    if len(sizes) != 1 or len(re.findall(r"\d+(?:[.,]\d+)?", text)) != 1:
-        return None
-    try:
-        v = float(sizes[0].replace(",", "."))
-    except ValueError:
-        return None
-    return v if v > 0 else None
 
 
 def _picked_floor(req: dict, notes, bind, *, cells: bool) -> None:

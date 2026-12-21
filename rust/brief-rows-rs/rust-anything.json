@@ -1,0 +1,294 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/agents/intake/brief_rows.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "brief-rows-rs",
+  "exports": [
+    {
+      "name": "found",
+      "file": "src/meshpipeline/agents/intake/brief_rows.py",
+      "line": 40,
+      "params": [
+        {
+          "name": "quote",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "texts",
+          "ts_type": "string[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "checked_rows",
+      "file": "src/meshpipeline/agents/intake/brief_rows.py",
+      "line": 99,
+      "params": [
+        {
+          "name": "raw_rows",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "items",
+          "ts_type": "Mapping[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "facts",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "picked_name",
+      "file": "src/meshpipeline/agents/intake/brief_rows.py",
+      "line": 158,
+      "params": [
+        {
+          "name": "n",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "on_pick",
+      "file": "src/meshpipeline/agents/intake/brief_rows.py",
+      "line": 165,
+      "params": [
+        {
+          "name": "r",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "item",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "mutates": [
+        "r"
+      ]
+    },
+    {
+      "name": "merged",
+      "file": "src/meshpipeline/agents/intake/brief_rows.py",
+      "line": 203,
+      "params": [
+        {
+          "name": "groups",
+          "ts_type": "Mapping[][]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "without_questions",
+      "file": "src/meshpipeline/agents/intake/brief_rows.py",
+      "line": 223,
+      "params": [
+        {
+          "name": "rows",
+          "ts_type": "dict[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "items",
+          "ts_type": "Mapping[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "question_kept",
+      "file": "src/meshpipeline/agents/intake/brief_rows.py",
+      "line": 266,
+      "params": [
+        {
+          "name": "question",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "unplaced",
+          "ts_type": "Mapping[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "items",
+          "ts_type": "Mapping[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "placed",
+      "file": "src/meshpipeline/agents/intake/brief_rows.py",
+      "line": 297,
+      "params": [
+        {
+          "name": "rows",
+          "ts_type": "dict[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "bound_places",
+      "file": "src/meshpipeline/agents/intake/brief_rows.py",
+      "line": 328,
+      "params": [
+        {
+          "name": "rows",
+          "ts_type": "dict[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "facts",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "parse",
+      "file": "src/meshpipeline/agents/intake/brief_rows.py",
+      "line": 396,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "salvage",
+      "file": "src/meshpipeline/agents/intake/brief_rows.py",
+      "line": 416,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "halves",
+      "file": "src/meshpipeline/agents/intake/brief_rows.py",
+      "line": 441,
+      "params": [
+        {
+          "name": "sec",
+          "ts_type": "Mapping[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[][] | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "Reply",
+      "file": "src/meshpipeline/agents/intake/brief_rows.py",
+      "line": 379,
+      "reason": "class: a plain holder of one answer's text, made by reply_of"
+    },
+    {
+      "name": "reply_of",
+      "file": "src/meshpipeline/agents/intake/brief_rows.py",
+      "line": 386,
+      "reason": "returns an instance of `Reply`, which would cross as plain data, not as the class"
+    }
+  ],
+  "messages": true,
+  "end_state": "replace"
+}

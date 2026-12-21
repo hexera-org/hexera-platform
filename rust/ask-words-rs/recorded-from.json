@@ -1,0 +1,64 @@
+{
+  "unit": "src/meshpipeline/contracts/ask_words.py",
+  "files": 3,
+  "fingerprint": "b7294611250abeea",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
+    "src/meshpipeline/contracts/ask_words.py": "a5fe3cd60c4ceeba7f709a6f1ced26ff0a4a3527c353b7a7ce3d5122c0a06865"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 2017,
+  "cases_hash": "b70a0a570495a80a",
+  "coverage": {
+    "lines": 42,
+    "reached": 40,
+    "files": [
+      {
+        "file": "src/meshpipeline/contracts/ask_words.py",
+        "lines": 42,
+        "reached": 40,
+        "missed": "53-54"
+      }
+    ]
+  },
+  "generated": 2017,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/contracts/__init__.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "ask-words-rs",
+      "--messages",
+      "--inputs",
+      "ask-words-rs/inputs.jsonl"
+    ],
+    "cwd": ".."
+  }
+}

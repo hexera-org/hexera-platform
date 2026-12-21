@@ -1,0 +1,106 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/agents/intake/brief_prompt.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "brief-prompt-rs",
+  "exports": [
+    {
+      "name": "facts_for_model",
+      "file": "src/meshpipeline/agents/intake/brief_prompt.py",
+      "line": 28,
+      "params": [
+        {
+          "name": "facts",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "picked_bodies",
+      "file": "src/meshpipeline/agents/intake/brief_prompt.py",
+      "line": 154,
+      "params": [
+        {
+          "name": "faces",
+          "ts_type": "unknown[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "facts",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "messages_for",
+      "file": "src/meshpipeline/agents/intake/brief_prompt.py",
+      "line": 170,
+      "params": [
+        {
+          "name": "items",
+          "ts_type": "Mapping[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "facts",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "section",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\"",
+          "keyword_only": true
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "sections_of",
+      "file": "src/meshpipeline/agents/intake/brief_prompt.py",
+      "line": 187,
+      "params": [
+        {
+          "name": "items",
+          "ts_type": "Mapping[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[][]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

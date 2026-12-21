@@ -13,10 +13,16 @@ from __future__ import annotations
 
 import logging
 import math
-import re
 from collections.abc import Mapping, Sequence
 
 import numpy as np
+
+from meshpipeline.contracts.ask_words import (  # noqa: F401 - re-exported: its callers read them here
+    BOLT_WORDS,
+    FLANGE_WORDS,
+    HOLE_WORDS,
+    holes_words,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -33,12 +39,6 @@ PLATE_SHARE = 0.5
 BEYOND_SHARE = 0.5
 #: centres on one circle: each within this share of the mean radius
 RING_SHARE = 0.03
-#: words that name holes, the holes a bolt uses, and flanges
-HOLE_WORDS = re.compile(r"\b(?:holes?|bores?|bolt ?holes?|through ?holes?)\b", re.I)
-BOLT_WORDS = re.compile(r"\b(?:bolt|bolting|mounting|fixing|fastener|fastening|screw|attachment|clearance)[\s-]*"
-                        r"holes?\b|\bbolt[\s-]*(?:circle|pattern|ring)s?\b|\bholes?\s+(?:for|of)\s+the\s+bolts?\b",
-                        re.I)
-FLANGE_WORDS = re.compile(r"\bflanges?\b", re.I)
 
 
 def _v(x) -> np.ndarray | None:
@@ -289,21 +289,6 @@ def _find(record: Mapping, surface) -> dict:
         if len(alike) >= 2:
             bolt.add(h["id"])
     return {"bolt": bolt, "flanges": flanges}
-
-
-def holes_words(rows: Sequence[Mapping]) -> str:
-    """The hole areas bound, as the reply names them: "the two 4.5 mm holes and the five 11 mm holes". Pure."""
-    said = []
-    for r in rows:
-        n = int(r.get("count") or 1)
-        name = str(r.get("name") or "")
-        size = name.split(",", 1)[1].strip().replace(" across", "") if "," in name else ""
-        word = {1: "", 2: "two ", 3: "three ", 4: "four ", 5: "five ", 6: "six ", 7: "seven ", 8: "eight "}.get(n, f"{n} ")
-        noun = "hole" if n == 1 else "holes"
-        said.append(f"the {word}{size + ' ' if size else ''}{noun}".replace("  ", " "))
-    if len(said) < 2:
-        return "".join(said)
-    return ", ".join(said[:-1]) + f" and {said[-1]}"
 
 
 __all__ = ["BOLT_SHARE", "BOLT_WORDS", "FLANGE_WORDS", "HOLE_WORDS", "RULE", "find", "holes_words", "ring_diameter",
