@@ -603,34 +603,12 @@ def flow_volume(bodies: list[Body], domain, *, layers=5, first=0.6, growth=1.25,
 
 
 def write_polymesh(d: Path, v, types: dict) -> Path:
-    """The volume as an ascii OpenFOAM polyMesh in metres (boundary faces grouped by patch), its folder."""
-    d = Path(d)
-    d.mkdir(parents=True, exist_ok=True)
-    ni, nb = v.n_internal, v.n_faces - v.n_internal
-    order = np.argsort(v.patch_of, kind="stable")
-    faces = list(range(ni)) + [ni + int(i) for i in order]
-    names = v.patch_names
-
-    def foam(name, cls, n, rows):
-        (d / name).write_text("FoamFile\n{\n    version     2.0;\n    format      ascii;\n"
-                              f"    class       {cls};\n    object      {name};\n}}\n\n{n}\n(\n" + rows + "\n)\n")
-    foam("points", "vectorField", len(v.points),
-         "\n".join(f"({x:.9g} {y:.9g} {z:.9g})" for x, y, z in v.points / 1000.0))
-    rows = []
-    for f in faces:
-        ids = v.face_flat[v.face_off[f]:v.face_off[f + 1]]
-        rows.append(f"{len(ids)}(" + " ".join(map(str, ids)) + ")")
-    foam("faces", "faceList", len(faces), "\n".join(rows))
-    foam("owner", "labelList", len(faces), "\n".join(str(int(v.owner[f])) for f in faces))
-    foam("neighbour", "labelList", ni, "\n".join(map(str, v.neighbour.tolist())))
-    blocks, start = [], ni
-    for i, name in enumerate(names):
-        k = int(np.count_nonzero(v.patch_of == i))
-        blocks.append(f"    {name}\n    {{\n        type            {types.get(name, 'patch')};\n"
-                      f"        nFaces          {k};\n        startFace       {start};\n    }}")
-        start += k
-    foam("boundary", "polyBoundaryMesh", len(names), "\n".join(blocks))
-    return d
+    """tests/foam_fixtures.write_volume_polymesh (one writer for the unit and the browser tests)."""
+    import importlib.util as _u
+    spec = _u.spec_from_file_location("foam_fixtures", Path(__file__).parents[2] / "foam_fixtures.py")
+    m = _u.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m.write_volume_polymesh(d, v, types)
 
 
 #: the light kinds each step is pictured by, in the order a node prefers them (build_graph_detail.LIGHT_KINDS)

@@ -308,7 +308,7 @@ def _merge_down(pts: np.ndarray, flat: np.ndarray, sizes: np.ndarray, values: np
                 low: bool) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray | None]:
     """A surface over `budget` polygons merged down by clustering its points on a grid (coarser until it fits): the
     shape kept, its elements not - the result is triangles. A merged triangle keeps the worst value among the faces
-    that made it."""
+    that made it (a face merged into a point is gone with its value: the payload's `measure` keeps the true range)."""
     tri, poly = _fan(flat, sizes)
     lo = pts.min(0)
     diag = float(np.linalg.norm(pts.max(0) - lo)) or 1.0
@@ -437,7 +437,12 @@ def volume_cut(v: Volume) -> dict[str, Any] | None:
     if flow and len(cut):
         b = np.array(part_box(v))
         ext = b[1::2] - b[::2]
-        reach = CUT_REACH * float(np.delete(ext, ax).max())
+        # (at least a few of the cells on the wall: a coarse mesh's first cells reach further than a share of the part)
+        walls_ = ni + np.flatnonzero(v.wall)
+        first = v.face_flat[v.face_off[walls_]]
+        second = v.face_flat[v.face_off[walls_] + 1]
+        cell = float(np.median(np.linalg.norm(v.points[second] - v.points[first], axis=1))) if len(walls_) else 0.0
+        reach = max(CUT_REACH * float(np.delete(ext, ax).max()), 3.0 * cell)
         lo, hi = b[::2] - reach, b[1::2] + reach
         c = fc[cut]
         cut = cut[np.all((c >= lo) & (c <= hi), axis=1)]

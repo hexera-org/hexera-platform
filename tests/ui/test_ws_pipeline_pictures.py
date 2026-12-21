@@ -57,7 +57,7 @@ def _slots(live):
 def _one_box(slots):
     """pictures, waiting slots and empty ones are one box with one left edge (per member column in a family)"""
     cols = {}
-    for node, member, _st, left, w, h, _b, _p in slots:
+    for _node, member, _st, left, w, h, _b, _p in slots:
         cols.setdefault(member, set()).add((left, w, h))
     assert all(len(v) == 1 for v in cols.values()), cols
 

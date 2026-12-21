@@ -173,7 +173,8 @@ def _mock_slots(live):
 def test_mock_pipeline_has_no_empty_slot_on_a_finished_build(live, base_url, which):
     """Every step that ran on a finished build has its picture on the real Pipeline tab: a skipped step alone has none
     (and no frame); a family's finished members likewise, its running member's mesh steps waiting."""
-    from test_ws_pipeline_frame import PANE, _open as open_pipeline
+    from test_ws_pipeline_frame import PANE
+    from test_ws_pipeline_frame import _open as open_pipeline
     from test_ws_pipeline_pictures import CFD, _graphs
     from test_ws_pipeline_v3 import STUDY, member_graphs
     if which == "family":
