@@ -1,7 +1,7 @@
 {
   "unit": "src/meshpipeline/agents/intake/vocabulary.py",
-  "files": 54,
-  "fingerprint": "1c32190d9010f663",
+  "files": 55,
+  "fingerprint": "ca2ea6a45aa061e3",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/agents/__init__.py": "5cd9206ff2bfd4e01a7364758d798e890014445ffc8bafc3ae94f0c0a44c2d42",
@@ -13,7 +13,8 @@
     "src/meshpipeline/contracts/display_names.py": "6ae40617a4da3c9d62300d927d3b334c7fba6f95b41fc2b0d8764032a5cca50f",
     "src/meshpipeline/contracts/review_evidence.py": "4f6fe91e3b7886009b3b0104fd65bae1dd33093c10c15f28f4ca4850d3f66965",
     "src/meshpipeline/engines/__init__.py": "fc267deb3a699bcdb0aa4c06c48c12badf4464017e97292383c249ec7b83f8b9",
-    "src/meshpipeline/engines/base.py": "42fb680673774f93f644ebe92a2a93baf2f0e7eb431a70bc06e5eef863850b5e",
+    "src/meshpipeline/engines/admission_rules.py": "3662d4c42d80fd1159f2c6956d8acd4807114e361921bed55d22f116c3b3f27a",
+    "src/meshpipeline/engines/base.py": "6b9b4d51b5d1519e088515106b78095b8bbe57cf8754bf49f20d40fce52f605e",
     "src/meshpipeline/engines/bodyfit/__init__.py": "2dd77fd474d40af36d1d928b7bcee9ef73c7222ad264c48ef0c19bfb1abe7da8",
     "src/meshpipeline/engines/bodyfit/_shared.py": "5034248e2341d330e18d3a870e8ef41c9e0b51380e33b95b71671aeb0ad11f0f",
     "src/meshpipeline/engines/bodyfit/builder_guidance.py": "9fb1441856aad5609e9f6b3b0c55e61793f6866a4195c862590b09167b341848",
@@ -104,6 +105,7 @@
     "src/meshpipeline/contracts/display_names.py",
     "src/meshpipeline/contracts/review_evidence.py",
     "src/meshpipeline/engines/__init__.py",
+    "src/meshpipeline/engines/admission_rules.py",
     "src/meshpipeline/engines/base.py",
     "src/meshpipeline/engines/bodyfit/__init__.py",
     "src/meshpipeline/engines/bodyfit/_shared.py",

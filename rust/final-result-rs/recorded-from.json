@@ -1,7 +1,7 @@
 {
   "unit": "src/meshpipeline/application/final_result.py",
-  "files": 83,
-  "fingerprint": "c68984b7a4381ce1",
+  "files": 84,
+  "fingerprint": "a5868ea86a12ddaf",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
@@ -25,7 +25,8 @@
     "src/meshpipeline/contracts/solver_limits.py": "9af7d44e0030aa0482bcc185210f418fb2ce2ffc121ccbde9b06029f13d6ab14",
     "src/meshpipeline/contracts/user_notes.py": "ab70b16efd310cdedafb615686034dfc844866cd87dd270b2fbb5d6d8fa03165",
     "src/meshpipeline/engines/__init__.py": "fc267deb3a699bcdb0aa4c06c48c12badf4464017e97292383c249ec7b83f8b9",
-    "src/meshpipeline/engines/base.py": "42fb680673774f93f644ebe92a2a93baf2f0e7eb431a70bc06e5eef863850b5e",
+    "src/meshpipeline/engines/admission_rules.py": "3662d4c42d80fd1159f2c6956d8acd4807114e361921bed55d22f116c3b3f27a",
+    "src/meshpipeline/engines/base.py": "6b9b4d51b5d1519e088515106b78095b8bbe57cf8754bf49f20d40fce52f605e",
     "src/meshpipeline/engines/bodyfit/__init__.py": "2dd77fd474d40af36d1d928b7bcee9ef73c7222ad264c48ef0c19bfb1abe7da8",
     "src/meshpipeline/engines/bodyfit/_shared.py": "5034248e2341d330e18d3a870e8ef41c9e0b51380e33b95b71671aeb0ad11f0f",
     "src/meshpipeline/engines/bodyfit/builder_guidance.py": "9fb1441856aad5609e9f6b3b0c55e61793f6866a4195c862590b09167b341848",
@@ -145,6 +146,7 @@
     "src/meshpipeline/contracts/solver_limits.py",
     "src/meshpipeline/contracts/user_notes.py",
     "src/meshpipeline/engines/__init__.py",
+    "src/meshpipeline/engines/admission_rules.py",
     "src/meshpipeline/engines/base.py",
     "src/meshpipeline/engines/bodyfit/__init__.py",
     "src/meshpipeline/engines/bodyfit/_shared.py",

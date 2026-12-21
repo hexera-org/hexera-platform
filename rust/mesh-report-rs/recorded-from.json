@@ -1,14 +1,14 @@
 {
   "unit": "src/meshpipeline/render/mesh_report.py",
   "files": 13,
-  "fingerprint": "3412bbf2c060bd3f",
+  "fingerprint": "d8668bc27179c93e",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
     "src/meshpipeline/contracts/event_stream.py": "2f14f7912eb555a2f74ec4f304dddc59c00499575d349ab5b3805b6dc5b5a1e1",
-    "src/meshpipeline/contracts/geometry_units.py": "bacdd0fa70677c44b3e1cee234530d858e100bf8bde2c42347b8069abac0cb17",
+    "src/meshpipeline/contracts/geometry_units.py": "fdd3c6b110e725b6d2f879dc7be5c69b875629874842cc202e2cef69ea1260f7",
     "src/meshpipeline/contracts/mesh_controls.py": "00f7d83239b3b6d15e7491c93541786c6437fe6321383097b6fe9bbe60641beb",
-    "src/meshpipeline/contracts/mesh_units.py": "08e84c570e26bb69cadb1c8aa1fc7c8ca416dd8d075b7a56416549b46badfa9b",
+    "src/meshpipeline/contracts/mesh_units.py": "9a99e946e7a4d6f668236c62136da28e6d194d694b635e4bbaf42f18d77437e1",
     "src/meshpipeline/contracts/narration.py": "79719276631ad2eee25c5387b354a6809cd51badc5fde812c9350c642f6675e0",
     "src/meshpipeline/contracts/quality_limits.py": "b597553948f729a5312e093417d758e2a83f9fca18e48b9defd1104f65f8b88b",
     "src/meshpipeline/contracts/solver_limits.py": "9af7d44e0030aa0482bcc185210f418fb2ce2ffc121ccbde9b06029f13d6ab14",
