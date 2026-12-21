@@ -329,9 +329,6 @@ def views(nodes: list[dict[str, Any]], refs: Mapping[str, str] | None, *, live: 
             if kind in MESH_VIEWS and (live or n.get("status") != "done" or n.get("build") != delivered):
                 continue
             got.append({"kind": kind, "url": refs[kind]})
-        if n.get("kind") == "repair" and n.get("status") == "skipped" and "cad_skin" in refs:
-            # (no repair ran: the part went on as it was read)
-            got.append({"kind": "cad_skin", "url": refs["cad_skin"]})
         if not live and n.get("status") == "done" and n.get("build"):
             for kind, (_file, owners) in LIGHT_KINDS.items():
                 url = refs.get(f"{kind}@{n['build']}")

@@ -58,9 +58,9 @@ MAX_CELLS = 12_000_000
 DOMAIN_RE = re.compile(r"inlet|outlet|far.?field|freestream|symmetry|frontandback|empty", re.I)
 #: an edge of the far field's outline: two of its faces meet at more than this, or two patches meet
 OUTLINE_DEG = 30.0
-#: around a flow part, how far the volume cut's plane faces reach (share of the part's diagonal): the cells round the
-#: part, not the whole box
-CUT_REACH = 0.35
+#: around a flow part, how far the volume cut's plane faces reach past the part (share of its largest size across the
+#: plane): its layers and the cells next to them, not the whole box
+CUT_REACH = 0.15
 #: the files a build keeps, by payload kind
 FILES = ("surface", "volume_cut", "far_field", "layers")
 
@@ -436,7 +436,8 @@ def volume_cut(v: Volume) -> dict[str, Any] | None:
     flow = not bool(v.wall.all())
     if flow and len(cut):
         b = np.array(part_box(v))
-        reach = CUT_REACH * float(np.linalg.norm(b[1::2] - b[::2]))
+        ext = b[1::2] - b[::2]
+        reach = CUT_REACH * float(np.delete(ext, ax).max())
         lo, hi = b[::2] - reach, b[1::2] + reach
         c = fc[cut]
         cut = cut[np.all((c >= lo) & (c <= hi), axis=1)]

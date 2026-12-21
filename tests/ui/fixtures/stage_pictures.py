@@ -624,3 +624,67 @@ def write_polymesh(d: Path, v, types: dict) -> Path:
         start += k
     foam("boundary", "polyBoundaryMesh", len(names), "\n".join(blocks))
     return d
+
+
+#: the light kinds each step is pictured by, in the order a node prefers them (build_graph_detail.LIGHT_KINDS)
+LIGHT_KINDS = {"round_quality": ("surface", ("quality", "review", "fix")), "volume_cut": ("volume_cut", ("volume", "fix")),
+               "layer_cover": ("layers", ("layers",)), "far_field_box": ("far_field", ("far_field",)),
+               "round_surface": ("surface", ("surface", "fix"))}
+
+
+def light_payloads(bodies: list[Body], *, quads=False, domain=None, layers=5) -> dict:
+    """One build's light views as engineer/stage_views makes them, {file: payload}: a solid's from its own cells, a flow
+    case's from its fluid written as a polyMesh (the layers counted by the census)."""
+    import tempfile
+
+    from meshpipeline.engineer import stage_views as SV
+    if domain is None:
+        return SV.payloads(solid_volume(bodies, quads=quads))
+    v, types = flow_volume(bodies, domain, layers=layers)
+    with tempfile.TemporaryDirectory() as tmp:
+        d = write_polymesh(Path(tmp) / "constant" / "polyMesh", v, types)
+        return SV.payloads(SV.from_polymesh(d), polymesh=d, asked=layers)
+
+
+def add_light(graph_: dict, refs: dict) -> dict:
+    """The graph's finished steps given their light views as build_graph_detail.views does: refs "<kind>@<build>"."""
+    if graph_.get("live"):
+        return graph_
+    for n in graph_["nodes"]:
+        if n.get("status") != "done" or not n.get("build"):
+            continue
+        for kind, (_f, owners) in LIGHT_KINDS.items():
+            url = refs.get(f"{kind}@{n['build']}")
+            if url and n["kind"] in owners:
+                n.setdefault("views", []).append({"kind": kind, "url": url})
+    return graph_
+
+
+def light_case(name: str) -> dict:
+    """case(name) with every finished step's light views, made from the case's own volume."""
+    c = case(name)
+    graphs = [(c["graph"], name)] if name != "family" else [(g, f"family_{k}") for k, g in c["members"].items()]
+    cells = {11: 0.6, 12: 1.0, 13: 1.6}
+    for g, key in graphs:
+        if g.get("live"):
+            continue
+        if name == "family":
+            bodies, o = l_bracket(cells[int(key.split("_")[1])], seed=20), {}
+        else:
+            spec = {"thin_shell": (thin_shell, {}), "long_tube": (long_tube, {}), "assembly_9": (assembly_9, {}),
+                    "cfd_case": (wing, {"domain": WING_DOMAIN}), "hex_core": (lambda: l_bracket(), {"quads": True})}
+            fn, o = spec[name]
+            bodies = fn()
+        made = light_payloads(bodies, quads=o.get("quads", False), domain=o.get("domain"))
+        refs = {}
+        for f, p in made.items():
+            url = f"/fixture/{key}/sv/b1/{f}.json"
+            c["files"][url] = p
+            for kind, (file, _o) in LIGHT_KINDS.items():
+                if file == f:
+                    refs[f"{kind}@b1"] = url
+        add_light(g, refs)
+        for n in g["nodes"]:
+            if n["id"] == "quality":
+                n["delivered"] = True                      # (the graph marks the delivered build's last step)
+    return c

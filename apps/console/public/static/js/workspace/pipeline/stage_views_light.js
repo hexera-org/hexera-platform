@@ -9,7 +9,8 @@
 //   nothing itself and fetches nothing (the payload comes loaded). Quality colours use the ramp the viewer and Compare
 //   share (compare/shape_ramp.js); element edges are drawn only on a surface that was not merged down (`decimated`), so
 //   no edge is shown that the mesh does not have.
-// Rules it keeps: one colour per part, the part framed (a flow cut's cells beyond the part do not count in its frame),
+// Rules it keeps: one colour per part, the part framed (a flow cut keeps only the cells next to the part: they frame
+//   with it),
 //   nothing invented (an unmeasured face keeps the part's colour).
 
 import { b64u8 } from "../../viewer/scene/vtk_load.js";
@@ -122,12 +123,12 @@ export function lightView(kind, payload, ctx = {}) {
   if (!surfs.length) return null;
   const m = payload.measure || null;
   if (kind === "volume_cut") {
-    const axis = (payload.cut && payload.cut.axis) | 0, flow = !!(payload.cut && payload.cut.flow);
+    const axis = (payload.cut && payload.cut.axis) | 0;
     const parts = surfs.filter((s) => s.role === "part");
     const keep = keptSide(parts.length ? parts : surfs, axis);
     const layers = [];
     surfs.forEach((s) => {
-      if (s.role === "cut") layers.push(surfaceLayer(s, cutColour, { part: !flow }));
+      if (s.role === "cut") layers.push(surfaceLayer(s, cutColour));
       else if (s.side === keep || s.side === 0) layers.push(surfaceLayer(s, body));
     });
     return layers.length ? { layers } : null;
