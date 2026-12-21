@@ -76,8 +76,8 @@ window.__show = async (graph, nodeId, members, title) => {
     tx.querySelector("span").textContent = e ? e.view : (n.status || "");
     row.append(slot, tx); rows.appendChild(row);
     out.nodes.push(n.id);
-    if (e) out.entries[n.id] = { view: e.view, bounds: e.bounds, camera: e.camera, domain: e.domain || null,
-      rects: await measure(e), members: e.members ? e.members.map((m) => ({ number: m.number, has: !!m.el, camera: m.camera })) : null };
+    if (e) out.entries[n.id] = { view: e.view, bounds: e.bounds, camera: e.camera, domain: e.domain || null, cut: e.cut || null,
+      rects: await measure(e), members: e.members ? e.members.map((m) => ({ number: m.number, has: !!m.el, camera: m.camera, cut: m.cut })) : null };
   }
   if (stack) stack.dispose();
   document.getElementById("stack").innerHTML = "";

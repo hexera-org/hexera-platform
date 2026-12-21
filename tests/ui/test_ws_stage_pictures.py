@@ -68,6 +68,18 @@ def _fills(rect, what, margin=0.015, least=0.72):
     assert max(x1 - x0, y1 - y0) >= least, f"{what} is small in its picture: {rect}"
 
 
+def _direction(cam):
+    d = [p - f for p, f in zip(cam["position"], cam["focal"])]
+    n = sum(x * x for x in d) ** 0.5
+    return [x / n for x in d]
+
+
+def _cut_faces_camera(cut, cam, what):
+    """The half kept is the one whose cut face looks at the camera."""
+    ax, at = cut["axis"], cut["at"]
+    assert (cam["position"][ax] > at) == (cut["kept"] == "below"), (what, cut, cam)
+
+
 def _same_camera(cams, what):
     first = cams[0]
     for c in cams[1:]:
@@ -83,11 +95,17 @@ def test_every_stage_fills_its_picture_with_one_camera(page, base_url, name):
     with_view = [n["id"] for n in c["graph"]["nodes"] if n.get("views")]
     assert sorted(got["entries"]) == sorted(with_view), (got["entries"].keys(), with_view)
     for nid, e in got["entries"].items():
-        # the volume picture is the part cut open: half of it, still framed by the build's camera
-        _fills(e["rects"][0], f"{name}/{nid}", least=0.5 if e["view"] == "section" else 0.72)
+        # the volume picture is the part cut open across its length: half of it, framed by the build's one camera
+        _fills(e["rects"][0], f"{name}/{nid}", least=0.4 if e["view"] == "section" else 0.72)
     _same_camera([e["camera"] for e in got["entries"].values()], name)
-    # the chosen stage forward and large, every stage of the build behind it
+    # the chosen stage forward and large, every stage of the build behind it, seen from the same direction
     assert got["stack"]["big"] and got["stack"]["back"] == list(got["entries"]), got["stack"]
+    one = _direction(next(iter(got["entries"].values()))["camera"])
+    big = _direction(got["stack"]["big"]["camera"])
+    assert all(abs(a - b) < 1e-6 for a, b in zip(one, big)), (one, big)
+    if "volume" in got["entries"]:
+        e = got["entries"]["volume"]
+        _cut_faces_camera(e["cut"], e["camera"], name)
     assert_clean(page, f"the stage pictures of {name}")
 
 
@@ -141,7 +159,10 @@ def test_family_has_one_picture_per_member(page, base_url):
     _same_camera([m["camera"] for e in got["entries"].values() for m in e["members"] if m["camera"]], "family")
     for nid, e in got["entries"].items():
         for r in e["rects"]:
-            _fills(r, f"family/{nid}", least=0.5 if e["view"] == "section" else 0.72)
+            _fills(r, f"family/{nid}", least=0.4 if e["view"] == "section" else 0.72)
+    for m in got["entries"]["volume"]["members"]:
+        if m["cut"]:
+            _cut_faces_camera(m["cut"], m["camera"], f"family {m['number']}")
     assert_clean(page, "a family's stage pictures")
 
 

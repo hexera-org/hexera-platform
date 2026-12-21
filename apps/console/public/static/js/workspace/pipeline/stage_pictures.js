@@ -112,7 +112,7 @@ function load(url, as, opts) {
    camera, so the one camera can be made from all of them. */
 function colours() {
   const body = themeRgb("--stone", [0.686, 0.682, 0.635]);
-  return { body, cut: themeRgb("--stone-bright", [0.725, 0.722, 0.678]), outline: body, health: healthColours() };
+  return { body, cut: mix(body, themeRgb("--text-bright", [0.93, 0.92, 0.89]), 0.45), outline: body, health: healthColours() };
 }
 
 function skinLayers(skin, C, { edges = true } = {}) {
@@ -214,8 +214,8 @@ function surfaceLayers(surf, C, { quality = false } = {}) {
 
 /* THE VOLUME MESH, CUT OPEN: the whole elements on the far side of a plane through the part's middle, the plane's
    faces showing the elements across the part (section_volume.crinkle, as the viewer's Section cuts). The plane is
-   chosen with the camera: square to whichever of the part's two longer axes the camera looks along most, its kept
-   half the one away from the camera, so the cut faces the viewer. */
+   square to the part's longest axis (its profile: an L-bracket's L, a pipe's ring), the half kept the one whose cut
+   faces the camera (the camera looks a little along that axis, so the cut is seen three-quarter on). */
 function sectionLayers(vol, k, cam, C) {
   if (vol.scaledBy !== k) {
     const by = k / (vol.scaledBy || 1);
@@ -224,17 +224,32 @@ function sectionLayers(vol, k, cam, C) {
     vol.scaledBy = k;
   }
   const b = grow(EMPTY(), vol.pts), ext = [b[1] - b[0], b[3] - b[2], b[5] - b[4]];
-  const longer = [0, 1, 2].sort((x, y) => ext[x] - ext[y]).slice(1);
-  const ax = longer.sort((x, y) => Math.abs(cam.dir[y]) - Math.abs(cam.dir[x]))[0];
+  const ax = [0, 1, 2].sort((x, y) => ext[y] - ext[x] || Math.abs(cam.dir[y]) - Math.abs(cam.dir[x]))[0];
   const at = (b[2 * ax] + b[2 * ax + 1]) / 2;
-  const out = crinkle(vol, ax, at, cam.dir[ax] < 0, null);
-  return [
+  const flip = cam.dir[ax] < 0;
+  const out = crinkle(vol, ax, at, flip, null);
+  return { cut: { axis: ax, at, kept: flip ? "above" : "below" }, layers: [
     { type: "surface", pts: vol.pts, polys: polysOf(out.skinTri, out.nSkin), colour: C.body, edges: EDGE_MESH, part: true },
     { type: "surface", pts: vol.pts, polys: polysOf(out.cutTri, out.nCut), colour: C.cut, edges: EDGE_MESH, part: true },
-  ];
+  ] };
 }
 
 /** where the part's surface gathers: the area-weighted centre of its triangles (a polygon by its first three corners) */
+/** a surface layer's area (a polygon by its fan of triangles) */
+function areaOf(l) {
+  const p = l.pts, q = l.polys;
+  let s = 0;
+  for (let i = 0; i < q.length; i += q[i] + 1) {
+    const a = 3 * q[i + 1];
+    for (let t = 2; t < q[i]; t++) {
+      const b = 3 * q[i + t], c = 3 * q[i + t + 1];
+      const u = [p[b] - p[a], p[b + 1] - p[a + 1], p[b + 2] - p[a + 2]], v = [p[c] - p[a], p[c + 1] - p[a + 1], p[c + 2] - p[a + 2]];
+      s += Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2;
+    }
+  }
+  return s;
+}
+
 function areaCentre(layers) {
   let sx = 0, sy = 0, sz = 0, sa = 0;
   layers.forEach((l) => {
@@ -329,13 +344,13 @@ function refine(cam, pts, aspect, fill) {
 
 function place(cam, spec, bounds, aspect, sample) {
   const c = centre(bounds), d = span(bounds) || 1;
-  cam.setParallelProjection(false);
+  cam.setParallelProjection(!!spec.parallel);
   cam.setViewAngle(spec.angle);
   cam.setFocalPoint(...c);
   cam.setPosition(c[0] + spec.dir[0] * d, c[1] + spec.dir[1] * d, c[2] + spec.dir[2] * d);
   cam.setViewUp(...spec.up);
   fitBounds(cam, bounds, aspect, FIT_FILL);
-  refine(cam, sample, aspect, FIT_FILL);
+  if (!spec.parallel) refine(cam, sample, aspect, FIT_FILL);
 }
 
 // ------------------------------------------------------------------------------------------------- the one renderer
@@ -417,16 +432,24 @@ function draw(layers, spec, frame, w, h, scale) {
     const V = window.vtk, g = renderer();
     const pw = Math.max(1, Math.round(w * scale)), ph = Math.max(1, Math.round(h * scale));
     g.view.setSize(pw, ph);
-    // A MESH READS AS A MESH AT ANY SIZE: its element edges full strength where an element has room on screen, faded
-    // toward the part's colour where they would crowd it black (a thumbnail of 60,000 triangles)
-    const cells = layers.reduce((n, l) => n + (l.edges ? count(l.polys) : 0), 0);
-    const room = cells ? Math.sqrt(pw * ph * 0.7 / cells) : 99;
-    const fade = Math.min(1, Math.max(0.12, (room - 2) / 10));
-    const made = layers.map((l) => actorOf(V, { ...l, width: (l.width || 1) * scale, size: l.size ? l.size * scale : 0,
-      edges: l.edges && mix(l.colour, l.edges, fade) }));
-    made.forEach((m) => g.ren.addActor(m.actor));
     const cam = g.ren.getActiveCamera();
     place(cam, spec, frame, pw / ph, spec.sample);
+    // A MESH READS AS A MESH AT ANY SIZE: its element edges at full strength where an element has room on screen,
+    // faded toward the part's colour as they crowd, and left out where an element is a pixel or two (a thumbnail of a
+    // fine mesh would be all edge, and the quality colours under them lost). An element's room: the part's surface
+    // seen from one side (a quarter of its area, as for any closed surface) over the elements on that side.
+    const meshed = layers.filter((l) => l.edges);
+    let fade = 1;
+    if (meshed.length) {
+      const dist = Math.hypot(...sub(cam.getPosition(), cam.getFocalPoint()));
+      const mmPerPx = 2 * Math.tan((cam.getViewAngle() * Math.PI / 180) / 2) * dist / ph;
+      const cells = meshed.reduce((n, l) => n + count(l.polys), 0), area = meshed.reduce((n, l) => n + areaOf(l), 0);
+      const room = Math.sqrt((area / 4) / (mmPerPx * mmPerPx) / Math.max(1, cells / 2)) / scale;
+      fade = Math.min(1, Math.max(0, (room - 1.5) / 6));
+    }
+    const made = layers.map((l) => actorOf(V, { ...l, width: (l.width || 1) * scale, size: l.size ? l.size * scale : 0,
+      edges: l.edges && fade >= 0.15 ? mix(l.colour, l.edges, fade) : null }));
+    made.forEach((m) => g.ren.addActor(m.actor));
     g.ren.resetCameraClippingRange();
     const shot = g.view.captureNextImage("image/png");
     g.rw.render();
@@ -532,15 +555,21 @@ async function drawAll(jobs, opts) {
   const w = opts.width || W, h = opts.height || H, scale = opts.scale || Math.min(2, Math.max(1, window.devicePixelRatio || 1)) * 2;
   const C2 = C;
   for (const j of jobs) {
-    if (!j.stage) continue;
+    if (!j.stage || j.draw === false) continue;
     const el = pictureEl(j.node.id, j.stage.view, j.w || w, j.h || h);
     if (j.stage.image) { el.appendChild(imgEl("sp-part", j.stage.image)); j.el = el; j.bounds = null; continue; }
-    if (j.stage.vol) j.stage.layers = sectionLayers(j.stage.vol, j.stage.volScale, spec, C2);
+    if (j.stage.vol) { const sl = sectionLayers(j.stage.vol, j.stage.volScale, spec, C2); j.stage.layers = sl.layers; j.cut = sl.cut; }
     if (j.stage.domain) {
-      const o = outlineOf(j.stage.domain);
-      const d = await draw([{ type: "lines", pts: o.pts, lines: o.lines, colour: C2.outline, width: 1, opacity: 1 }], spec, all,
-        j.w || w, j.h || h, scale);
-      el.appendChild(imgEl("sp-domain", d.url, "opacity:.35"));
+      /* THE FAR FIELD, AS AN OUTLINE BESIDE THE PART. The box is many part-lengths wide: framed with the part it is a
+         few stray lines off the picture's edge, framed whole the part is a speck. So the picture is the part's, and
+         in its corner the box is drawn whole, thin, from the build's same direction, the part a solid speck where it
+         really sits in it. */
+      const o = outlineOf(j.stage.domain), pw0 = j.w || w, ph0 = j.h || h;
+      const iw = Math.max(24, Math.round(pw0 * 0.3)), ih = Math.max(16, Math.round(ph0 * 0.42));
+      const speck = j.stage.layers.filter((l) => l.part).map((l) => ({ ...l, edges: null, rgb: null }));
+      const d = await draw([{ type: "lines", pts: o.pts, lines: o.lines, colour: C2.outline, width: 1, opacity: 0.8 },
+        ...speck], { ...spec, parallel: true, sample: null }, j.stage.domain, iw, ih, scale);
+      el.appendChild(imgEl("sp-domain", d.url, "inset:auto 0 0 auto;width:30%;height:42%;opacity:.7"));
       j.domain = j.stage.domain.slice();
     }
     const got = await draw(j.stage.layers, spec, all, j.w || w, j.h || h, scale);
@@ -564,33 +593,37 @@ const sameNode = (a, id) => a && (a.id === id || (id === "fix" && String(a.id).s
 export async function stagePictures(graph, opts = {}) {
   const out = new Map();
   if (!graph || !Array.isArray(graph.nodes)) return out;
+  // every stage is loaded even when `only` some are drawn: the camera is the whole build's, whichever is shown
   const only = opts.only ? new Set(opts.only) : null;
-  const nodes = graph.nodes.filter((n) => n && n.id && (!only || only.has(n.id)));
-  if (Array.isArray(graph.runs) && graph.runs.length) return familyPictures(graph, nodes, opts, out);
-  const jobs = nodes.map((node) => ({ key: node.id, graph, node }));
+  const nodes = graph.nodes.filter((n) => n && n.id);
+  if (Array.isArray(graph.runs) && graph.runs.length) return familyPictures(graph, nodes, opts, out, only);
+  const jobs = nodes.map((node) => ({ key: node.id, graph, node, draw: !only || only.has(node.id) }));
   await drawAll(jobs, opts);
   jobs.forEach((j) => {
     if (!j.el) return;
     out.set(j.key, { el: j.el, bounds: j.bounds, view: j.stage.view, camera: j.camera || null,
-      ...(j.domain ? { domain: j.domain } : {}) });
+      ...(j.domain ? { domain: j.domain } : {}), ...(j.cut ? { cut: j.cut } : {}) });
   });
   return out;
 }
 
-async function familyPictures(fam, nodes, opts, out) {
+async function familyPictures(fam, nodes, opts, out, only = null) {
   const runs = fam.runs.slice();
   const getMember = opts.member || ((r) => (opts.fetch || defaultFetch)(
     `/api/v1/parts/${encodeURIComponent(opts.sid)}/builds/${r.number}/graph`, "json"));
   const members = await Promise.all(runs.map((r) => Promise.resolve(getMember(r)).catch(() => null)));
   const n = runs.length, gap = opts.gap ?? 6;
-  const w = Math.max(8, Math.floor(((opts.width || W) - gap * (n - 1)) / n)), h = opts.height || H;
+  // a member's picture keeps the spine's family shape (62 x 33 in the approved mockup), never taller than one picture
+  const w = Math.max(8, Math.floor(((opts.width || W) - gap * (n - 1)) / n));
+  const h = Math.min(opts.height || H, Math.round(w * 0.53));
   const jobs = [];
   nodes.forEach((fn) => members.forEach((g, i) => {
     const node = g && (g.nodes || []).find((x) => sameNode(x, fn.id));
-    if (node) jobs.push({ key: fn.id, member: i, graph: g, node, w, h });
+    if (node) jobs.push({ key: fn.id, member: i, graph: g, node, w, h, draw: !only || only.has(fn.id) });
   }));
   await drawAll(jobs, opts);
   nodes.forEach((fn) => {
+    if (only && !only.has(fn.id)) return;
     const mine = jobs.filter((j) => j.key === fn.id && j.el);
     if (!mine.length) return;
     const row = document.createElement("div");
@@ -608,7 +641,7 @@ async function familyPictures(fam, nodes, opts, out) {
       el.dataset.member = String(r.number);
       row.appendChild(el);
       return { number: r.number, slot_name: r.slot_name, el: j ? j.el : null, bounds: j ? j.bounds : null,
-        camera: j ? j.camera : null };
+        camera: j ? j.camera : null, cut: j ? j.cut || null : null };
     });
     out.set(fn.id, { el: row, bounds: validBounds(bounds) ? bounds : null, view: mine[0].stage.view,
       camera: mine.find((j) => j.camera)?.camera || null, members: list });
@@ -634,11 +667,21 @@ export function stageStack(graph, nodeId, host, opts = {}) {
     await new Promise((r) => requestAnimationFrame(r));
     const W0 = host.clientWidth || 560, H0 = host.clientHeight || 400;
     // the row has a slot per stage that has a picture; nodes without one are not counted (the row stays centred)
-    const live = isLive(graph), runs = Array.isArray(graph.runs) && graph.runs.length;
-    const shown = (graph.nodes || []).filter((n) => runs || viewOf(n, live)).length || 1;
+    // (a family's members are read once here and handed on, so the row is sized by what they can picture)
+    let o = opts, shown;
+    if (Array.isArray(graph.runs) && graph.runs.length) {
+      const get = opts.member || ((r) => (opts.fetch || defaultFetch)(
+        `/api/v1/parts/${encodeURIComponent(opts.sid)}/builds/${r.number}/graph`, "json"));
+      const ms = await Promise.all(graph.runs.map((r) => Promise.resolve(get(r)).catch(() => null)));
+      const by = new Map(graph.runs.map((r, i) => [r.number, ms[i]]));
+      o = { ...opts, member: (r) => by.get(r.number) };
+      shown = (graph.nodes || []).filter((fn) => ms.some((g) => g && (g.nodes || [])
+        .some((n) => sameNode(n, fn.id) && viewOf(n, isLive(g))))).length;
+    } else shown = (graph.nodes || []).filter((n) => viewOf(n, isLive(graph))).length;
+    shown = shown || 1;
     const rowH = Math.round(H0 * 0.3), bigH = Math.round(H0 * 0.72);
     const slotW = Math.min(Math.floor(W0 * 0.96 / shown), Math.round(rowH * 2.05));
-    const back = await stagePictures(graph, { ...opts, width: slotW, height: rowH });
+    const back = await stagePictures(graph, { ...o, width: slotW, height: rowH });
     if (gone) return null;
     const row = document.createElement("div");
     row.className = "sp-back";
@@ -649,7 +692,7 @@ export function stageStack(graph, nodeId, host, opts = {}) {
       row.appendChild(e.el);
     });
     wrap.appendChild(row);
-    const big = await stagePictures(graph, { ...opts, only: [nodeId], width: W0, height: bigH });
+    const big = await stagePictures(graph, { ...o, only: [nodeId], width: W0, height: bigH });
     if (gone) return null;
     const e = big.get(nodeId);
     if (e) {
@@ -658,6 +701,9 @@ export function stageStack(graph, nodeId, host, opts = {}) {
       e.el.style.left = "0"; e.el.style.top = `${H0 - bigH}px`;
       e.el.style.filter = "drop-shadow(0 22px 26px rgba(0,0,0,.75))";
       wrap.appendChild(e.el);
+      // a family's members sit side by side, lower than the room: in its middle
+      const hh = e.el.offsetHeight;
+      if (hh && hh < bigH) e.el.style.top = `${H0 - bigH + Math.round((bigH - hh) / 2)}px`;
     }
     return { entries: back, big: e || null };
   })();
