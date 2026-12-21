@@ -97,9 +97,13 @@ export function compareWindow(deps) {
     // window takes focus on a pick (never scrolled), so Enter is heard while it has it
     el.tabIndex = -1;
     el.addEventListener("keydown", (e) => {
-      if (e.target && e.target.closest && e.target.closest("button, a, input, select, textarea, [role=checkbox], .bp-pop")) return;
+      const t = e.target && e.target.closest ? e.target : null;
+      // Escape from anywhere in the window but a field or an open list (the panel's own buttons included) lets it go
+      if (e.key === "Escape" && state.selected != null && !(t && t.closest("input, select, textarea, .bp-pop, .ws-menu"))) {
+        e.preventDefault(); select(null); return;
+      }
+      if (t && t.closest("button, a, input, select, textarea, [role=checkbox], .bp-pop")) return;
       if (e.key === "Enter" && state.selected != null) { e.preventDefault(); openSelected(); }
-      else if (e.key === "Escape" && state.selected != null) { e.preventDefault(); select(null); }
     });
     bindSelect();
     // ONE DROPDOWN: the picker's list with its tick boxes; a name opens that build in the Viewer

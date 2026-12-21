@@ -408,3 +408,12 @@ def test_the_shared_bar_reads_0_at_the_left_and_1_at_the_right_with_each_builds_
     on = live.evaluate("[...document.querySelectorAll('.ws-cmp-key .ws-cmpk-b.on')].map((b) => b.dataset.n)")
     assert on == ["5"], on
     shot(live, "compare_bar_selected_1440")
+
+
+def test_escape_on_the_panels_own_button_lets_the_mesh_go(live):
+    _open(live, [3, 5], colour_by="scaled_jacobian", details={"5": FULL})
+    _click_cell(live, 1)
+    live.evaluate("document.querySelector('.ws-cmp-open').focus(); document.activeElement.dispatchEvent("
+                  "new KeyboardEvent('keydown', {key: 'Escape', bubbles: true})); true")
+    assert live.evaluate("[window.__cw.selected(), document.querySelector('.ws-cmpp').hidden]") == [None, True]
+    assert live.evaluate("window.__reg.R.opened") == [], "Escape never opens"
