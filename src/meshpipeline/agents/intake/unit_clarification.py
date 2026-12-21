@@ -122,7 +122,7 @@ def leaves_unit_to_us(message: str) -> bool:
     return _turn.defers_to_default(text) or bool(_UNIT_UNKNOWN.search(text.lower()))
 
 
-def size_hint(size_mm) -> str:
+def size_hint(size_mm: list[float]) -> str:
     """The part's longest side in each candidate unit, for the user to tell which one their file
     is in: "Its longest side would be 1.05 m if millimetres, 10.5 m if centimetres, ...\"."""
     longest = max(float(v) for v in size_mm)
@@ -207,7 +207,7 @@ def holding(size_mm, proposal: LengthUnit | None = None, inference: dict | None 
             f"say. {reading}{size_hint(size_mm)} Say ok for {_UNIT_WORDS[take]}, or name the unit.")
 
 
-def holds_check(intake_gate) -> bool:
+def holds_check(intake_gate: dict | None) -> bool:
     """Whether the question was asked because the part check waits for nothing but the unit."""
     return bool(((intake_gate or {}).get("unit_question") or {}).get("holds"))
 
@@ -221,7 +221,7 @@ def needs_confirmation(session) -> bool:
         session, "geometry_interpretation_id", None)
 
 
-def already_asked(intake_gate) -> bool:
+def already_asked(intake_gate: dict | None) -> bool:
     return bool((intake_gate or {}).get("unit_question"))
 
 
@@ -380,10 +380,66 @@ def asked(intake_gate, proposal: LengthUnit | None = None, *, holds: bool = Fals
     return gate
 
 
-def answered(intake_gate) -> dict:
+def answered(intake_gate: dict | None) -> dict:
     gate = dict(intake_gate or {})
     gate.pop("unit_question", None)
     return gate
+
+
+# #
+# as plain data: units as their values ("mm", "cm", "m", "in") - the parts rust/unit-clarification-rs ports
+# #
+
+def _unit(value: str | None) -> LengthUnit | None:
+    return LengthUnit(value) if value is not None else None
+
+
+def _value(unit: LengthUnit | None) -> str | None:
+    return unit.value if unit is not None else None
+
+
+def believable_data(size_mm: list[float] | None, unit: str, words: str = "") -> bool:
+    return believable(size_mm, LengthUnit(unit), words)
+
+
+def proposal_for_value(size_mm: list[float] | None, words: str = "", inference: dict | None = None) -> str:
+    return proposal_for(size_mm, words, inference).value
+
+
+def question_for_data(size_mm: list[float] | None, proposal: str | None = None, inference: dict | None = None) -> str:
+    return question_for(size_mm, _unit(proposal), inference)
+
+
+def before_run_data(size_mm: list[float] | None, proposal: str | None, inference: dict | None = None) -> str:
+    return before_run(size_mm, _unit(proposal), inference)
+
+
+def holding_data(size_mm: list[float] | None, proposal: str | None = None, inference: dict | None = None) -> str:
+    return holding(size_mm, _unit(proposal), inference)
+
+
+def noted_data(unit: str) -> str:
+    return noted(LengthUnit(unit))
+
+
+def proposed_value(intake_gate: dict | None) -> str | None:
+    return _value(proposed(intake_gate))
+
+
+def classify_value(message: str, proposal: str | None = None) -> str | None:
+    return _value(classify(message, _unit(proposal)))
+
+
+def stated_unit_value(message: str) -> str | None:
+    return _value(stated_unit(message))
+
+
+def says_file_unit_wrong_data(message: str, file_unit: str) -> bool:
+    return says_file_unit_wrong(message, LengthUnit(file_unit))
+
+
+def asked_data(intake_gate: dict | None, proposal: str | None = None, *, holds: bool = False) -> dict:
+    return asked(intake_gate, _unit(proposal), holds=holds)
 
 
 async def record(db, *, owner_id: str, geometry_source_id, unit: LengthUnit,

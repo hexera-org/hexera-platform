@@ -1,0 +1,74 @@
+{
+  "unit": "src/meshpipeline/agents/intake/unit_clarification.py",
+  "files": 8,
+  "fingerprint": "782f665aae9fa7e0",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/agents/__init__.py": "5cd9206ff2bfd4e01a7364758d798e890014445ffc8bafc3ae94f0c0a44c2d42",
+    "src/meshpipeline/agents/intake/__init__.py": "3ddb8da793fcda7da956a80fe8a56771b6e56a9e17330867a06e97e9d5fb5d89",
+    "src/meshpipeline/agents/intake/consent.py": "7a9eed92a9074336c319234c0b4f9b8d3dcebbd75509501fb465e9bac7a91821",
+    "src/meshpipeline/agents/intake/unit_clarification.py": "c865bc69241d6d9eb049045b328b6ab3d1eaf9bbe56ddd440b105f278a3cfa44",
+    "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
+    "src/meshpipeline/contracts/geometry_units.py": "fdd3c6b110e725b6d2f879dc7be5c69b875629874842cc202e2cef69ea1260f7",
+    "src/meshpipeline/contracts/unit_plausibility.py": "03f7b024439a19cb2df90543a39fef034c3c13c6dd748c37d5c929c99a119855"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 5985,
+  "cases_hash": "f3a8971771d08860",
+  "coverage": {
+    "lines": 215,
+    "reached": 202,
+    "files": [
+      {
+        "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+        "lines": 215,
+        "reached": 202,
+        "missed": "117, 119-122, 220-221, 447-448, 451-454"
+      }
+    ]
+  },
+  "generated": 5985,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/agents/__init__.py",
+    "src/meshpipeline/agents/intake/__init__.py",
+    "src/meshpipeline/agents/intake/consent.py",
+    "src/meshpipeline/contracts/__init__.py",
+    "src/meshpipeline/contracts/geometry_units.py",
+    "src/meshpipeline/contracts/unit_plausibility.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "unit-clarification-rs",
+      "--messages",
+      "--inputs",
+      "unit-clarification-rs/inputs.jsonl"
+    ],
+    "cwd": ".."
+  }
+}

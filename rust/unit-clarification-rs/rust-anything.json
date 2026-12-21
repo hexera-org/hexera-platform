@@ -1,0 +1,501 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/agents/intake/unit_clarification.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "unit-clarification-rs",
+  "exports": [
+    {
+      "name": "size_hint",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 125,
+      "params": [
+        {
+          "name": "size_mm",
+          "ts_type": "number[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "mentions_unit",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 133,
+      "params": [
+        {
+          "name": "message",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "holds_check",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 210,
+      "params": [
+        {
+          "name": "intake_gate",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "already_asked",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 224,
+      "params": [
+        {
+          "name": "intake_gate",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "only_states_unit",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 366,
+      "params": [
+        {
+          "name": "message",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "answered",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 383,
+      "params": [
+        {
+          "name": "intake_gate",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "believable_data",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 401,
+      "params": [
+        {
+          "name": "size_mm",
+          "ts_type": "number[] | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "unit",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "words",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "proposal_for_value",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 405,
+      "params": [
+        {
+          "name": "size_mm",
+          "ts_type": "number[] | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "words",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        },
+        {
+          "name": "inference",
+          "ts_type": "dict | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "question_for_data",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 409,
+      "params": [
+        {
+          "name": "size_mm",
+          "ts_type": "number[] | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "proposal",
+          "ts_type": "string | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        },
+        {
+          "name": "inference",
+          "ts_type": "dict | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "before_run_data",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 413,
+      "params": [
+        {
+          "name": "size_mm",
+          "ts_type": "number[] | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "proposal",
+          "ts_type": "string | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "inference",
+          "ts_type": "dict | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "holding_data",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 417,
+      "params": [
+        {
+          "name": "size_mm",
+          "ts_type": "number[] | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "proposal",
+          "ts_type": "string | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        },
+        {
+          "name": "inference",
+          "ts_type": "dict | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "noted_data",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 421,
+      "params": [
+        {
+          "name": "unit",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "proposed_value",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 425,
+      "params": [
+        {
+          "name": "intake_gate",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "classify_value",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 429,
+      "params": [
+        {
+          "name": "message",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "proposal",
+          "ts_type": "string | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "string | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "stated_unit_value",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 433,
+      "params": [
+        {
+          "name": "message",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "says_file_unit_wrong_data",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 437,
+      "params": [
+        {
+          "name": "message",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "file_unit",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "asked_data",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 441,
+      "params": [
+        {
+          "name": "intake_gate",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "proposal",
+          "ts_type": "string | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        },
+        {
+          "name": "holds",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "False",
+          "keyword_only": true
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "leaves_unit_to_us",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 114,
+      "reason": "reads agents/intake/turn.defers_to_default, not ported yet"
+    },
+    {
+      "name": "believable",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 139,
+      "reason": "takes or returns the LengthUnit enum; a *_data or *_value adapter is its plain-data port"
+    },
+    {
+      "name": "proposal_for",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 149,
+      "reason": "takes or returns the LengthUnit enum; a *_data or *_value adapter is its plain-data port"
+    },
+    {
+      "name": "question_for",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 170,
+      "reason": "takes or returns the LengthUnit enum; a *_data or *_value adapter is its plain-data port"
+    },
+    {
+      "name": "before_run",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 188,
+      "reason": "takes or returns the LengthUnit enum; a *_data or *_value adapter is its plain-data port"
+    },
+    {
+      "name": "holding",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 197,
+      "reason": "takes or returns the LengthUnit enum; a *_data or *_value adapter is its plain-data port"
+    },
+    {
+      "name": "noted",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 215,
+      "reason": "takes or returns the LengthUnit enum; a *_data or *_value adapter is its plain-data port"
+    },
+    {
+      "name": "needs_confirmation",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 219,
+      "reason": "reads a session object's attributes"
+    },
+    {
+      "name": "proposed",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 228,
+      "reason": "takes or returns the LengthUnit enum; a *_data or *_value adapter is its plain-data port"
+    },
+    {
+      "name": "classify",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 237,
+      "reason": "takes or returns the LengthUnit enum; a *_data or *_value adapter is its plain-data port"
+    },
+    {
+      "name": "stated_unit",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 292,
+      "reason": "takes or returns the LengthUnit enum; a *_data or *_value adapter is its plain-data port"
+    },
+    {
+      "name": "says_file_unit_wrong",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 338,
+      "reason": "takes or returns the LengthUnit enum; a *_data or *_value adapter is its plain-data port"
+    },
+    {
+      "name": "asked",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 376,
+      "reason": "takes or returns the LengthUnit enum; a *_data or *_value adapter is its plain-data port"
+    },
+    {
+      "name": "record",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 445,
+      "reason": "an async database write"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold"
+}
