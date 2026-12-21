@@ -187,6 +187,19 @@ def test_a_comparison_picture_of_a_family_build_is_served_from_its_study(api):
     assert BM.get_compare_picture(m, "../../secrets") is None
 
 
+def test_a_picture_opus_posted_is_served_from_the_parts_folder(api):
+    """post_picture (engineer/ws_tools/pictures) keeps its PNG under the part; the card's url serves it."""
+    from meshpipeline.application import chat_pictures
+    url = chat_pictures.put(SID, "p-0123456789abcdef", b"\x89PNG-pic")
+    assert f"sessions/{SID}/chat_pictures/p-0123456789abcdef.png" in api.store.objects
+    r = api.c.get(url)
+    assert r.status_code == 200 and r.content == b"\x89PNG-pic" and r.headers["content-type"] == "image/png"
+    r = api.c.get(f"/api/v1/parts/{SID}/pictures/p-ffffffffffffffff.png")
+    assert r.status_code == 404 and "Ask Opus to draw it again" in r.text
+    assert api.c.get(f"/api/v1/parts/{SID}/pictures/secret.png").status_code == 404
+    assert chat_pictures.get(SID, "../../secrets") is None
+
+
 def test_the_outputs_of_a_family_build_are_its_kept_downloads(api, monkeypatch):
     from meshpipeline.application import job_service, study_workers
 

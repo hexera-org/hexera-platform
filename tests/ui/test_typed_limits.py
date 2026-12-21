@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from conftest import assert_clean
 from test_result_panel import _open
-from test_worst_elements import _clear_of_card, _shot
+from test_worst_elements import _chosen_in_place, _shot
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from tests.foam_fixtures import ROW_SHEAR, ROW_SHEAR_NON_ORTHO_DEG, write_row_of_hexes  # noqa: E402
@@ -68,18 +68,18 @@ def test_a_typed_limit_on_tetrahedra_goes_to_the_elements_past_it(live):
         assert f"({n})" not in rows[key]["why"] and f"({n:,})" not in rows[key]["why"], rows[key]
     heat = f"window._vdbg['{job}:heat']"
     live.evaluate(f"document.querySelector('#viewer-{job} button.rp-past[data-row=asked_r1]').click()")
-    live.wait_for(f"{heat}.selection() && !{heat}.flying()", timeout=10, what="the glide to the typed limit")
+    live.wait_for(f"{heat}.selection() && !{heat}.flying()", timeout=10, what="the typed limit chosen")
     on = _state(live, job)
     # the aspect ratio coloured at the user's 2.7: its line, its count, each element placed
     assert on["active"] == "aspect_ratio" and on["sel"]["points"] == n_ar and on["limit"], on
     assert on["hint"] == f"{n_ar} elements past your limit · Esc to go back", on
     assert on["over"].replace(" under ", " past ").replace(" over ", " past ") == f"{n_ar} elements past your limit", on
     assert on["words"] == "" and on["axis"].count("limit") == 1, on
-    _clear_of_card(live, job)
+    _chosen_in_place(live, job)
     _shot(live, "result4_typed_limit_tets.png")
     # the corner-angle limit: no map colours it - its elements are ringed, framed, counted the same
     live.evaluate(f"document.querySelector('#viewer-{job} button.rp-past[data-row=asked_r2]').click()")
-    live.wait_for(f"{heat}.selection() && !{heat}.flying()", timeout=10, what="the glide to the angles")
+    live.wait_for(f"{heat}.selection() && !{heat}.flying()", timeout=10, what="the angles chosen")
     ang = _state(live, job)
     assert ang["sel"]["key"] == "asked_r2" and ang["sel"]["points"] == n_ang and ang["rings"] == n_ang, ang
     assert ang["hint"].startswith(f"{n_ang} elements past your limit"), ang
@@ -119,7 +119,7 @@ def test_a_typed_limit_on_a_flow_mesh_draws_its_own_line_while_chosen(live, tmp_
     assert {k: rows["ask:n1"][k] for k in ("tag", "cnt")} == {"tag": "BUTTON", "cnt": cnt}, rows
     heat = f"window._vdbg['{job}:heat']"
     live.evaluate(f"document.querySelector('#viewer-{job} button.rp-past[data-row=\"ask:n1\"]').click()")
-    live.wait_for(f"{heat}.selection() && !{heat}.flying()", timeout=10, what="the glide")
+    live.wait_for(f"{heat}.selection() && !{heat}.flying()", timeout=10, what="the row chosen")
     on = _state(live, job)
     assert on["active"] == "non_ortho" and on["sel"]["points"] == n and on["limit"], on
     # the scale is graded at the user's limit while the row is chosen: one limit on the scale, the line and the red
@@ -129,7 +129,7 @@ def test_a_typed_limit_on_a_flow_mesh_draws_its_own_line_while_chosen(live, tmp_
     assert "limit 5°" in on["axis"] and on["over"].replace(" under ", " past ").replace(" over ", " past ") == cnt, on
     assert live.evaluate(f"{heat}.spread('non_ortho').past") == n
     assert on["hint"] == f"{cnt} · Esc to go back", on
-    _clear_of_card(live, job)
+    _chosen_in_place(live, job)
     _shot(live, "result4_typed_limit_flow.png")
     live.press("Escape", vk=27)
     live.wait_for(f"!{heat}.selection()", what="back")

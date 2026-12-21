@@ -1,0 +1,18 @@
+{
+ "/api/v1/geometry/7a1d2c3e-0000-4000-8000-0000000000aa/check/edge-health": "v0.json",
+ "/api/v1/geometry/7a1d2c3e-0000-4000-8000-0000000000aa/check/skin": "v1.json",
+ "/api/v1/geometry/7a1d2c3e-0000-4000-8000-0000000000cf/check/edge-health": "v2.json",
+ "/api/v1/geometry/7a1d2c3e-0000-4000-8000-0000000000cf/check/skin": "v3.json",
+ "/api/v1/parts/7a1d2c3e-0000-4000-8000-0000000000aa/builds/3/stage-views/b1/surface": "v4.json",
+ "/api/v1/parts/7a1d2c3e-0000-4000-8000-0000000000aa/builds/3/stage-views/b1/volume_cut": "v5.json",
+ "/api/v1/parts/7a1d2c3e-0000-4000-8000-0000000000aa/builds/3/stage-views/b2/surface": "v6.json",
+ "/api/v1/parts/7a1d2c3e-0000-4000-8000-0000000000aa/builds/3/stage-views/b2/volume_cut": "v7.json",
+ "/api/v1/parts/7a1d2c3e-0000-4000-8000-0000000000aa/builds/3/surface": "v8.json",
+ "/api/v1/parts/7a1d2c3e-0000-4000-8000-0000000000cf/builds/5/stage-views/b1/far_field": "v9.json",
+ "/api/v1/parts/7a1d2c3e-0000-4000-8000-0000000000cf/builds/5/stage-views/b1/layers": "v10.json",
+ "/api/v1/parts/7a1d2c3e-0000-4000-8000-0000000000cf/builds/5/stage-views/b1/surface": "v11.json",
+ "/api/v1/parts/7a1d2c3e-0000-4000-8000-0000000000cf/builds/5/stage-views/b1/volume_cut": "v12.json",
+ "/api/v1/parts/7a1d2c3e-0000-4000-8000-0000000000cf/builds/5/surface": "v13.json",
+ "/api/v1/simulation/4f1c0e2a-0000-4000-8000-000000000003/section.bin": "v14.bin",
+ "/api/v1/simulation/9b2e5d10-0000-4000-8000-000000000007/repair/surfaces": "v15.json"
+}

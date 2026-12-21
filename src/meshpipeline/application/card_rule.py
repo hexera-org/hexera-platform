@@ -144,12 +144,12 @@ def repair_of(row: dict[str, Any] | None) -> dict[str, Any]:
 
 def put_up(session_id: str, kind: str, ref: Any, card_title: str, *, rows: Any = (), what: str = "",
            data: dict[str, Any] | None = None, turn: str = "",
-           repair: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+           repair: dict[str, Any] | None = None, form: dict[str, Any] | None = None) -> list[dict[str, Any]]:
     """WHAT WILL BE BUILT IS NOW THIS. The card that waits is changed in place: same id, the next revision; with none
     waiting (none yet, or the last was approved) a new card goes up. The same content again changes nothing. `what`: the
     mark of its content (finger), when its rows do not say all of it; `data`: what its press needs to start exactly
     this; `turn`: the reply that put it up; `repair`: the repair choice it carries (else the card's own as it was, and
-    direct on a new card). Returns the older studies, families or versions it replaced."""
+    direct on a new card); `form`: the plan as a form (application/card_form), None for a card with none. Returns the older studies, families or versions it replaced."""
     sid = str(session_id)
     rows = [[str(x) for x in r] for r in rows or () if isinstance(r, list | tuple) and len(r) == 2]
     mark = finger(kind, ref, card_title, rows, what)
@@ -173,7 +173,7 @@ def put_up(session_id: str, kind: str, ref: Any, card_title: str, *, rows: Any =
     row = {"id": prev["id"] if live else f"c_{uuid.uuid4().hex[:12]}",
            "revision": int(prev.get("revision") or 1) + 1 if live else 1,
            "kind": kind, "ref": ref, "title": card_title, "rows": rows, "finger": mark, "state": WAITING, "at": now,
-           "turn": turn, "data": dict(data or {}),
+           "turn": turn, "data": dict(data or {}), "form": dict(form) if form else None,
            "repair": repair_of({"repair": repair}) if repair is not None else repair_of(prev if live else None),
            # (the last plan of Opus's that was on the card: the same plan still kept in its record is not a new one)
            "last_plan": what if kind == "plan" else (prev or {}).get("last_plan") or ""}
@@ -336,7 +336,8 @@ def not_started(session_id: str, card_id: str) -> None:
 def shown(row: dict[str, Any] | None, *, missing: str = "",
           suggest: tuple[bool, str] = (False, "")) -> dict[str, Any] | None:
     """The card as the page draws it (contracts/workspace.LiveCard). None when there is none to show. `suggest`: whether
-    the part check's findings suggest repairing first, and why."""
+    the part check's findings suggest repairing first, and why. Its form (when it has one) carries the revision its
+    `saved` values are at: the card's."""
     if row is None or row.get("state") == WITHDRAWN:
         return None
     approved = row.get("state") == APPROVED
@@ -351,7 +352,8 @@ def shown(row: dict[str, Any] | None, *, missing: str = "",
             "can_approve": not approved and not missing, "missing": "" if approved else missing, "button": BUTTON,
             "started": {"job_id": (row.get("started") or {}).get("job_id"),
                         "study_id": (row.get("started") or {}).get("study_id")} if approved else None,
-            "repair": repair}
+            "repair": repair,
+            **({"form": {**row["form"], "revision": int(row.get("revision") or 1)}} if row.get("form") else {})}
 
 
 def said_to_opus(session_id: str) -> str:
@@ -369,10 +371,27 @@ def said_to_opus(session_id: str) -> str:
         " Repair: " + ("the CAD is repaired first" if kept["choice"] == REPAIR else "direct, the CAD is meshed as it is")
         + (f" ({kept['why']})" if kept["why"] else "") + "; the user changes it on the card, or in words through "
         "set_repair.")
-    return (f"THE CARD IN FRONT, not started: {name}{'. ' + rows if rows else ''}.{repair} It starts only when the user "
+    form = (" The user can change its settings, limits and files on the card and Save them: what they saved is set in "
+            "your commands (source from card) and told to you as THE USER SAVED THE CARD - keep it unless they take it "
+            "back." + _form_said(row["form"])) if row.get("form") and row.get("kind") == "plan" else ""
+    return (f"THE CARD IN FRONT, not started: {name}{'. ' + rows if rows else ''}.{repair}{form} It starts only when the user "
             "presses Proceed on it. If this message says go in words, change nothing and answer in one short line that "
             "Proceed on the card starts it. If it changes what should be built, change the card, and keep in the new "
             "plan everything on it that the user has not taken back.")
+
+
+def _form_said(form: dict[str, Any]) -> str:
+    """The card's form as saved, in one line for Opus: its settings, limits and the files ticked."""
+    def val(v: Any, unit: str) -> str:
+        return f"{v} {unit}".strip() if not isinstance(v, bool) else ("on" if v else "off")
+    rows = [f"{r.get('label')}{' on ' + str(r['place']) if r.get('place') and r.get('place') != 'Whole part' else ''}: "
+            f"{val(r.get('value'), str(r.get('unit') or ''))}" for r in form.get("settings") or []]
+    rows += [f"{lim.get('label')} {lim.get('op')} {val(lim.get('value'), str(lim.get('unit') or ''))}"
+             for lim in form.get("limits") or []]
+    files = [str(o.get("label")) for o in form.get("outputs") or [] if o.get("ticked")]
+    if files:
+        rows.append("files: " + ", ".join(files))
+    return (" On the card as saved: " + "; ".join(rows) + ".") if rows else ""
 
 
 def repair_fact(session_id: str) -> str:

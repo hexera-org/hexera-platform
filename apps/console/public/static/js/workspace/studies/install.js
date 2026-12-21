@@ -85,7 +85,10 @@ export function installStudies(reg, api, opts = {}) {
   function showBuild(n) {
     if (!Number.isFinite(n)) return;
     try { reg.setContext && reg.setContext({ ...(reg.getContext ? reg.getContext() || {} : {}), build: n }); } catch {}
-    try { reg.openWindow && reg.openWindow("viewer", { builds: [n] }); } catch {}
+    try {
+      if (reg.openInViewer) reg.openInViewer(n);
+      else if (reg.openWindow) reg.openWindow("viewer", { builds: [n] });
+    } catch {}
   }
   function showStudy(id) {
     shownStudy = id || null;

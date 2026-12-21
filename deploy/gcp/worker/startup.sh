@@ -117,6 +117,7 @@ for pair in "deployment-id:DEPLOYMENT_ID" \
             "shell-ai-fix:SHELL_AI_FIX" \
             "shell-ai-fix-max-seconds:SHELL_AI_FIX_MAX_SECONDS" \
             "shell-ai-fix-max-calls:SHELL_AI_FIX_MAX_CALLS" \
+            "opus-pictures:OPUS_PICTURES" \
             "intake-provider:INTAKE_PROVIDER" \
             "intake-model:INTAKE_MODEL" \
             "intake-effort:INTAKE_EFFORT" \

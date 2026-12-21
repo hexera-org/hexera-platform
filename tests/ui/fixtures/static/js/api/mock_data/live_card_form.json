@@ -1,0 +1,288 @@
+{
+  "id": "c_3f9a1c2b7d10",
+  "revision": 4,
+  "kind": "plan",
+  "ref": null,
+  "title": "Single mesh",
+  "rows": [
+    [
+      "Plan",
+      "Quadratic tetrahedra for the bracket's stress run: 2.5 mm overall, 0.8 mm at the bolt holes, worst shape at least 0.2."
+    ],
+    [
+      "Expected cells",
+      "about 410,000 (likely 360,000 to 470,000)"
+    ]
+  ],
+  "state": "waiting",
+  "can_approve": true,
+  "missing": "",
+  "button": "Proceed",
+  "started": null,
+  "repair": {
+    "choice": "direct",
+    "suggested": false,
+    "why": "",
+    "locked": false
+  },
+  "form": {
+    "version": 1,
+    "revision": 4,
+    "goal": {
+      "analysis": "fea",
+      "text": "Quadratic tetrahedra for the bracket's stress run: 2.5 mm overall, 0.8 mm at the bolt holes, worst shape at least 0.2."
+    },
+    "settings": [
+      {
+        "id": "mesher",
+        "stage": "Mesher",
+        "key": "mesher",
+        "label": "Mesher",
+        "value": "gmsh",
+        "unit": "",
+        "editable": true,
+        "allowed": [
+          {
+            "value": "gmsh",
+            "label": "gmsh"
+          },
+          {
+            "value": "shell",
+            "label": "the shell mesher"
+          }
+        ]
+      },
+      {
+        "id": "volume_mesher",
+        "stage": "Mesher",
+        "key": "volume_mesher",
+        "label": "Volume mesher",
+        "value": "delaunay",
+        "unit": "",
+        "editable": true,
+        "allowed": [
+          {
+            "value": "delaunay",
+            "label": "Delaunay"
+          },
+          {
+            "value": "frontal",
+            "label": "Frontal"
+          },
+          {
+            "value": "hxt",
+            "label": "HXT"
+          }
+        ]
+      },
+      {
+        "id": "elements.kind",
+        "stage": "Elements",
+        "key": "elements.kind",
+        "label": "Element type",
+        "value": "tetrahedra",
+        "unit": "",
+        "editable": true,
+        "allowed": [
+          {
+            "value": "tetrahedra",
+            "label": "Tetrahedra"
+          },
+          {
+            "value": "hexahedra",
+            "label": "Hexahedra"
+          },
+          {
+            "value": "hexahedra_by_splitting",
+            "label": "Hexahedra by splitting"
+          }
+        ]
+      },
+      {
+        "id": "elements.order",
+        "stage": "Elements",
+        "key": "elements.order",
+        "label": "Order",
+        "value": 2,
+        "unit": "",
+        "editable": true,
+        "allowed": [
+          {
+            "value": 1,
+            "label": "Linear"
+          },
+          {
+            "value": 2,
+            "label": "Quadratic"
+          }
+        ]
+      },
+      {
+        "id": "size.base",
+        "stage": "Sizes",
+        "key": "size.base",
+        "label": "Base size",
+        "value": 2.5,
+        "unit": "mm",
+        "editable": true,
+        "range": {
+          "gt": 0
+        }
+      },
+      {
+        "id": "size.local@F12,F13",
+        "stage": "Sizes",
+        "key": "size.local",
+        "label": "Local size",
+        "value": 0.8,
+        "unit": "mm",
+        "editable": true,
+        "range": {
+          "gt": 0
+        },
+        "where": [
+          "F12",
+          "F13"
+        ],
+        "place": "bolt_holes",
+        "removable": true
+      },
+      {
+        "id": "refinement@all",
+        "stage": "Sizes",
+        "key": "refinement",
+        "label": "Automatic refinement",
+        "value": true,
+        "unit": "",
+        "editable": true,
+        "allowed": [
+          {
+            "value": true,
+            "label": "On"
+          },
+          {
+            "value": false,
+            "label": "Off"
+          }
+        ],
+        "where": [
+          "all"
+        ],
+        "place": "Whole part"
+      },
+      {
+        "id": "refinement.points_per_circle@all",
+        "stage": "Sizes",
+        "key": "refinement.points_per_circle",
+        "label": "Elements round a circle",
+        "value": 12,
+        "unit": "",
+        "editable": true,
+        "range": {
+          "min": 1,
+          "whole": true
+        },
+        "where": [
+          "all"
+        ],
+        "place": "Whole part"
+      }
+    ],
+    "limits": [
+      {
+        "id": "limit:min_quality",
+        "metric": "min_quality",
+        "label": "Min element shape",
+        "op": ">=",
+        "value": 0.2,
+        "unit": "",
+        "removable": true
+      },
+      {
+        "id": "limit:elements",
+        "metric": "elements",
+        "label": "Elements",
+        "op": "~",
+        "value": 400000,
+        "unit": "",
+        "removable": true
+      }
+    ],
+    "limit_choices": [
+      {
+        "metric": "max_aspect_ratio",
+        "label": "Max aspect ratio",
+        "op": "<=",
+        "unit": "",
+        "range": {
+          "min": 1
+        }
+      },
+      {
+        "metric": "max_growth",
+        "label": "Max size ratio",
+        "op": "<=",
+        "unit": "",
+        "range": {
+          "gt": 1
+        }
+      }
+    ],
+    "add_local_size": true,
+    "variables": [],
+    "outputs": [
+      {
+        "id": "output:inp",
+        "format": "inp",
+        "label": "Abaqus / CalculiX .inp",
+        "ticked": true,
+        "editable": false
+      },
+      {
+        "id": "output:bdf",
+        "format": "bdf",
+        "label": "Nastran .bdf",
+        "ticked": true,
+        "editable": false
+      },
+      {
+        "id": "output:cdb",
+        "format": "cdb",
+        "label": "Ansys .cdb",
+        "ticked": true,
+        "editable": false
+      },
+      {
+        "id": "output:msh",
+        "format": "msh",
+        "label": "gmsh .msh",
+        "ticked": true,
+        "editable": false
+      },
+      {
+        "id": "output:unv",
+        "format": "unv",
+        "label": "I-DEAS universal .unv",
+        "ticked": false,
+        "editable": true
+      }
+    ],
+    "saved": {
+      "mesher": "gmsh",
+      "volume_mesher": "delaunay",
+      "elements.kind": "tetrahedra",
+      "elements.order": 2,
+      "size.base": 2.5,
+      "size.local@F12,F13": 0.8,
+      "refinement@all": true,
+      "refinement.points_per_circle@all": 12,
+      "limit:min_quality": 0.2,
+      "limit:elements": 400000,
+      "output:inp": true,
+      "output:bdf": true,
+      "output:cdb": true,
+      "output:msh": true,
+      "output:unv": false
+    }
+  }
+}

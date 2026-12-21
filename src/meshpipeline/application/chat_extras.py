@@ -46,7 +46,7 @@ CONTEXT_CHARS = 120
 #: the card fields kept (8.7); anything else a package sends is dropped
 #: a card's fields the history always carries; "pictures" (a compare card's) and "round" (a swarm card's) only when set
 CARD_FIELDS = ("kind", "ref", "title", "rows", "more", "buttons")
-CARD_KINDS = ("build", "step", "compare", "version", "study", "plot", "family")
+CARD_KINDS = ("build", "step", "compare", "version", "study", "plot", "family", "picture")
 #: the status words of tools that ARE the answer (the reply, the question): not a step the user needs to read
 NOT_STEPS = frozenset({"reply", "ask_user", "report"})
 

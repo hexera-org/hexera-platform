@@ -107,23 +107,114 @@ button.wsx-more:hover{color:var(--text-muted)}
    and the question card 2.5 %. Over the solid chat (--background) they read as --surface-raised and --surface-1 did;
    over the veil the part still shows through them. */
 
-/* ---- THE ONE SLOT right above the chat box (chat/live_card.js), one thing at a time: the part being read, "Part read",
-   the one thing missing, or the live card that waits for Proceed. The one-line states and a closed card without a repair
-   choice are one height (40 px), so nothing jumps between them; the chat box never moves - the conversation gives way.
-   The same card in the conversation once approved (.lc-record). */
-#input-bar>#live-card{order:0;box-sizing:border-box;width:100%;max-width:var(--chat-col,1060px);margin:0 auto 8px;
+/* ---- THE ONE SLOT right above the chat box (chat/live_card.js), one thing at a time: a part that could not be read,
+   the one thing missing, or the live card that waits for Proceed - a structured form (mockups v2 b_card_*, approved
+   21 Dec): goal, settings, limits, variables, outputs; a quiet Save beside Proceed. The chat box never moves - the
+   conversation gives way. The same card in the conversation once approved (.lc-record). */
+#input-bar>#live-card{order:0;box-sizing:border-box;width:100%;max-width:var(--chat-col,1060px);margin:0 auto 10px;
   animation:lc-in .18s ease-out both}
 .lc,#cc .im-card.lc-record{container-type:inline-size;padding:0;border:1px solid var(--border);border-radius:10px;
-  background:var(--surface-raised);color:var(--text);font:400 var(--fs-sm)/1.45 var(--sans);overflow:hidden}
-#cc .im-card.lc-record{display:block;width:100%;max-width:none;box-sizing:border-box;background:color-mix(in srgb,var(--text) 2.5%,transparent);
-  border-color:transparent}
-/* a one-line state: the part being read, "Part read", the one thing missing */
+  background:var(--surface-2);color:var(--text);font:400 var(--fs-md)/1.45 var(--sans);overflow:hidden;color-scheme:dark}
+#cc .im-card.lc-record{display:block;width:100%;max-width:none;box-sizing:border-box;font-size:var(--fs-sm);
+  background:color-mix(in srgb,var(--text) 2.5%,transparent);border-color:transparent}
+/* a one-line state: a part that could not be read, the one thing missing */
 .lc-say{display:flex;align-items:center;gap:9px;min-height:38px;margin:0;padding:0 14px;color:var(--text-muted)}
-.lc-say>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lc-say .tk-mark{width:15px;height:15px}
-.lc-say .lc-tick{width:13px;height:13px}
 .lc-ask{color:var(--text)}
-/* the card: its title and one line (Proceed at the right when there is no repair choice) */
+.lc-line{margin:-2px 14px 10px;color:var(--text-muted)}
+
+/* the card's title line: its name, what it is for, and one quiet state word at the right */
+.lc-top{display:flex;align-items:baseline;gap:10px;padding:13px 18px 9px}
+.lc-name{display:flex;align-items:baseline;gap:6px;min-width:0;padding:0;border:0;background:none;color:inherit;
+  font:inherit;text-align:left;cursor:pointer;border-radius:var(--radius)}
+.lc-top .lc-title{font-size:var(--fs-lg);font-weight:500;color:var(--text-bright);white-space:nowrap}
+.lc-sub{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-muted)}
+.lc-state{flex:none;margin-left:auto;color:var(--text-faint);font-size:var(--fs-sm);white-space:nowrap}
+.lc-state:empty{display:none}
+/* the form: it scrolls inside the card when the chat is short; the title and the buttons stay */
+.lc-body{max-height:min(64vh,620px);overflow:auto;overscroll-behavior:contain}
+.lc-folded .lc-body{display:none}
+.lc-goal{display:grid;grid-template-columns:48px minmax(0,1fr);align-items:center;gap:8px;padding:0 18px 12px}
+.lc-gl{color:var(--text-faint)}
+.lc-gt{padding:4px 10px;border:1px solid var(--border);border-radius:var(--r-md);background:var(--background);
+  color:var(--text);overflow-wrap:anywhere}
+.lc-sec{padding:10px 18px 12px;border-top:1px solid var(--divider)}
+.lc-sh{margin:0 0 4px;font:500 10.5px/1.6 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--text-faint)}
+/* a row: Stage | Setting | Value | x (Limits: Metric | Is | Value | x; Variables: Variable | From | To | Count) */
+.lc-r{display:grid;grid-template-columns:minmax(48px,72px) minmax(84px,132px) minmax(0,1fr) 22px;align-items:center;gap:8px;
+  min-height:32px;padding:0 0 0 10px;margin:0 -2px 0 -10px;border-radius:var(--radius);box-shadow:inset 2px 0 0 transparent;
+  transition:background-color .15s ease-out,box-shadow .15s ease-out}
+.lc-rls>.lc-r,.lc-r.lc-rl{grid-template-columns:minmax(0,1.5fr) 56px minmax(0,1.1fr) 22px}
+.lc-r.lc-rv{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr) minmax(0,.6fr)}
+.lc-colh{min-height:24px;color:var(--text-faint);font-size:var(--fs-sm)}
+.lc-c1{color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lc-c2{color:var(--text);line-height:1.3;overflow-wrap:anywhere}
+.lc-metric{color:var(--text);line-height:1.3;white-space:normal;overflow-wrap:anywhere}
+.lc-c3{display:flex;align-items:center;gap:6px;min-width:0;padding:3px 0}
+.lc-c3>.lc-num{flex:none}
+.lc-c3>.lc-sel{flex:0 1 auto;min-width:0}
+.lc-op{color:var(--text-muted);font-variant-numeric:tabular-nums}
+.lc-val{color:var(--text);font-variant-numeric:tabular-nums}
+.lc-place{flex:0 1 auto;min-width:5ch;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 9px;border:1px solid var(--border);
+  border-radius:var(--radius);color:var(--text-muted)}
+.lc-hint{margin:-2px 0 4px;color:var(--text-faint);font-size:var(--fs-sm)}
+/* an edited row: a quiet bar at its left and the saved value struck before the new one */
+.lc-r.lc-changed{background:var(--hover);box-shadow:inset 2px 0 0 var(--text-muted)}
+.lc-was{flex:none;color:var(--text-faint);text-decoration:line-through;font-size:var(--fs-sm);white-space:nowrap;font-variant-numeric:tabular-nums}
+.lc-was:empty{display:none}
+/* a value that can't work: its row says why, in the server's words (red is a failure, nowhere else on the card) */
+.lc-r.lc-bad{box-shadow:inset 2px 0 0 var(--danger)}
+.lc-r.lc-bad .lc-num{border-color:var(--danger)}
+.lc-why{margin:0 0 4px;padding:0 0 2px 0;color:var(--danger);font-size:var(--fs-sm)}
+/* the fields: a number with its unit, a choice */
+.lc-num,.lc-sel{display:inline-flex;max-width:100%;align-items:center;height:26px;box-sizing:border-box;border:1px solid var(--border);
+  border-radius:var(--radius);background:var(--background);transition:border-color .15s ease-out}
+.lc-num{padding:0 8px 0 0}
+.lc-num:focus-within,.lc-sel:focus-within{border-color:var(--border-bright)}
+.lc-num input{width:8ch;min-width:0;height:100%;padding:0 4px 0 8px;border:0;background:none;color:var(--text-bright);
+  font:inherit;font-variant-numeric:tabular-nums;text-align:right;outline:none}
+.lc-unit{color:var(--text-faint)}
+.lc-sel select,.lc-add select{height:100%;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;padding:0 26px 0 9px;border:0;background:transparent;color:var(--text);font:inherit;
+  appearance:none;cursor:pointer;outline:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3.5 4.75 6 7.25l2.5-2.5' fill='none' stroke='%2386857c' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 7px center;background-size:12px}
+.lc-sel option,.lc-add option{background:var(--surface-raised);color:var(--text)}
+.lc-x{display:inline-grid;place-items:center;width:22px;height:22px;padding:0;border:0;border-radius:var(--radius);
+  background:none;color:var(--text-faint);cursor:pointer}
+.lc-x svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round}
+.lc-x:hover{color:var(--text);background:var(--hover)}
+/* + Add limit: the choices the card offers, as a quiet word */
+.lc-add{display:inline-flex;height:28px;margin-top:4px}
+.lc-add select{padding:0 4px 0 0;background-image:none;color:var(--text-muted)}
+.lc-add select:hover{color:var(--text)}
+.lc-note{margin:4px 0 0;color:var(--text-faint);font-size:var(--fs-sm)}
+/* the files: ticked or not; one the card can't change is dim */
+.lc-files{display:flex;flex-wrap:wrap;gap:6px 22px;padding-top:4px}
+.lc-file{display:inline-flex;align-items:center;gap:8px;color:var(--text);cursor:pointer}
+.lc-file input{appearance:none;display:inline-grid;place-items:center;width:14px;height:14px;margin:0;border:1px solid var(--border-strong);
+  border-radius:3px;background:var(--background);cursor:pointer}
+.lc-file input:checked{border-color:var(--text);background:var(--text)}
+.lc-file input:checked::after{content:"";width:7px;height:4px;margin-top:-2px;border:solid var(--primary-ink);border-width:0 0 1.6px 1.6px;
+  transform:rotate(-45deg)}
+.lc-file.lc-fixed{cursor:default}
+.lc-file.lc-fixed input{cursor:default;opacity:.55}
+.lc-file:not(:has(input:checked)) span{color:var(--text-faint)}
+.lc-file.lc-changed span{color:var(--text-bright)}
+/* the foot: one quiet line, Save (dim until something differs from the saved card), Proceed */
+.lc-foot{display:flex;align-items:center;gap:10px;padding:11px 18px 12px;border-top:1px solid var(--divider)}
+.lc-says{flex:1 1 auto;min-width:0;color:var(--text-faint);font-size:var(--fs-sm)}
+.lc[data-dirty]:not([data-dirty="0"]) .lc-says{color:var(--text-muted)}
+.lc-save,.lc-go{flex:none;height:32px;padding:0 16px;border-radius:var(--r-md);font:500 var(--fs-md)/1 var(--sans);cursor:pointer;
+  transition:color .15s ease-out,border-color .15s ease-out,background-color .15s ease-out,filter .15s ease-out}
+.lc-save{border:1px solid var(--border-strong);background:none;color:var(--text-bright)}
+.lc-save:hover:not(:disabled){border-color:var(--border-bright)}
+.lc-save:disabled{border-color:var(--border);color:var(--text-faint);cursor:default}
+.lc-go{border:0;background:var(--rf-stone,var(--primary));color:var(--rf-stone-ink,var(--primary-ink))}
+.lc-go:hover:not(:disabled){filter:brightness(1.06)}
+.lc-go:disabled{background:var(--border);color:var(--text-faint);cursor:default}
+:is(.lc-name,.lc-save,.lc-go,.lc-x,.lc-head,.lc-link):focus-visible,.lc-file input:focus-visible,.lc-add select:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.lc[data-state="updating"] .lc-body{opacity:.6}
+
+/* THE RECORD in the conversation (drawRecord): its title and one line, open on a click to its rows */
 .lc-bar{display:flex;align-items:center;gap:6px;min-height:38px;padding:0 7px 0 4px}
 .lc-head{flex:1 1 0;display:flex;align-items:baseline;gap:8px;min-width:0;padding:8px 4px 8px 8px;border:0;background:none;
   color:inherit;font:inherit;text-align:left;cursor:pointer;border-radius:var(--radius)}
@@ -131,66 +222,78 @@ button.wsx-more:hover{color:var(--text-muted)}
   stroke-linecap:round;stroke-linejoin:round;transition:transform .16s ease-out}
 .lc-tick{stroke:var(--text-muted)}
 .lc-open .lc-chev{transform:rotate(180deg)}
-.lc-title{flex:none;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;color:var(--text-bright)}
-.lc-short{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-muted);
-  font-variant-numeric:tabular-nums}
+.lc-bar .lc-title{flex:none;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;color:var(--text-bright)}
+.lc-short{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-muted);font-variant-numeric:tabular-nums}
 .lc-open .lc-short{white-space:normal}
-.lc-state{flex:none;margin-left:auto;color:var(--text-faint);font-size:var(--fs-xs);white-space:nowrap}
-.lc-state:empty{display:none}
-.lc-foot>.lc-state:empty+.lc-go{margin-left:auto}
-.lc-go{flex:none;height:28px;padding:0 14px;border:0;border-radius:var(--radius);background:var(--rf-stone,var(--primary));
-  color:var(--rf-stone-ink,var(--primary-ink));font:600 var(--fs-sm)/1 var(--sans);cursor:pointer;transition:filter .15s ease-out}
-.lc-go:hover:not(:disabled){filter:brightness(1.06)}
-.lc-go:disabled{background:var(--border);color:var(--text-faint);cursor:default}
+.lc-bar .lc-state{font-size:var(--fs-xs)}
 .lc-link{flex:none;padding:4px 9px;border:0;border-radius:var(--radius);background:none;color:var(--text-muted);
   font:500 var(--fs-xs)/1.4 var(--sans);cursor:pointer}
 .lc-link:hover{color:var(--text);background:var(--hover)}
-:is(.lc-head,.lc-go,.lc-link,.lc-opt):focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
-.lc-go:focus-visible{outline-offset:2px}
-/* the repair choice, beside Proceed: two options, one picked; one quiet line under it */
-.lc-foot{display:flex;align-items:center;gap:8px;min-height:38px;padding:0 7px 0 12px}
-.lc-seg{display:inline-flex;flex:none;gap:2px;padding:2px;border:1px solid var(--border);border-radius:var(--radius)}
-.lc-opt{display:inline-flex;align-items:baseline;gap:6px;padding:3px 10px;border:0;border-radius:calc(var(--radius) - 2px);
-  background:none;color:var(--text-muted);font:500 var(--fs-xs)/1.5 var(--sans);white-space:nowrap;cursor:pointer;
-  transition:background-color .15s ease-out,color .15s ease-out}
-.lc-opt:hover{color:var(--text)}
-.lc-opt[aria-checked="true"]{background:color-mix(in srgb,var(--text) 10%,transparent);color:var(--text-bright)}
-.lc-sug{font:500 9.5px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--text-faint)}
-.lc-fixed{color:var(--text);font-size:var(--fs-xs)}
-.lc-rq{margin:-4px 12px 10px;color:var(--text-faint);font-size:var(--fs-xs);line-height:1.5}
-.lc-line{margin:-2px 12px 10px;color:var(--text-muted)}
-.lc:not(.lc-has-repair) .lc-line{margin-left:32px}
-.lc-one .lc-line{margin-left:14px}
-/* the card open: its rows, the ones that changed since the last revision marked */
-.lc-plan{max-height:min(38vh,320px);overflow:auto;padding:2px 12px 10px 32px;border-top:1px solid var(--border)}
-.lc-has-repair .lc-plan{border-bottom:1px solid var(--border)}
-.lc-record .lc-plan{max-height:none;border-top:0}
+.lc-plan{padding:2px 12px 10px 32px;border-top:1px solid var(--border)}
+.lc-record .lc-plan{border-top:0}
 .lc-rows{margin:6px 0 0}
-.lc-row{display:grid;grid-template-columns:minmax(96px,28%) minmax(0,1fr);gap:14px;padding:3px 6px;margin:0 -6px;border-radius:4px;
-  transition:background-color .6s ease-out}
+.lc-row{display:grid;grid-template-columns:minmax(96px,28%) minmax(0,1fr);gap:14px;padding:3px 0}
 .lc-row dt{color:var(--text-muted)}
 .lc-row dd{margin:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .lc-tablewrap{overflow-x:auto;margin-top:6px}
 .lc-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 .lc-table th{padding:3px 10px 3px 0;color:var(--text-faint);font-weight:400;text-align:left;white-space:nowrap}
 .lc-table td{padding:3px 10px 3px 0;text-align:left;white-space:nowrap}
-.lc-new{box-shadow:inset 2px 0 0 var(--text-muted)}
-.lc-new.lc-glow{background:color-mix(in srgb,var(--text) 10%,transparent)}
-.lc-marked:not(.lc-open) .lc-short{color:var(--text-bright)}
-.lc[data-state="updating"] .lc-short,.lc[data-state="updating"] .lc-plan{opacity:.6}
 /* (a Proceed's own words in an older conversation, and a card that waited in the chat: the record says it now) */
 #cc .im.user.lc-said,#cc .im-card.lc-gone{display:none}
-@container (max-width:380px){
+@container (max-width:400px){
+  .lc-r{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) 22px;column-gap:8px}
+  .lc-r>.lc-c1:not(.lc-metric){display:none}
+  .lc-sec[data-sec="Settings"] .lc-colh>span:first-child{display:none}
+  .lc-c3{flex-wrap:wrap}
+  .lc-rls>.lc-r,.lc-r.lc-rl{grid-template-columns:minmax(0,1.3fr) 40px minmax(0,1fr) 22px}
+  .lc-r.lc-rv>.lc-c1{display:block}
+  .lc-goal{grid-template-columns:1fr}
+  .lc-top,.lc-sec,.lc-foot,.lc-goal{padding-left:12px;padding-right:12px}
   .lc-head{flex-wrap:wrap;row-gap:0}
-  .lc-short{flex:1 0 100%;order:1;padding-left:20px;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;
-    -webkit-line-clamp:2}
-  .lc-foot{flex-wrap:wrap;row-gap:6px;padding-top:6px;padding-bottom:6px}
+  .lc-short{flex:1 0 100%;order:1;padding-left:20px;white-space:normal}
   .lc-row{grid-template-columns:1fr;gap:0}
   .lc-plan{padding-left:12px}
-  .lc:not(.lc-has-repair) .lc-line{margin-left:12px}
 }
 @keyframes lc-in{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){
   #input-bar>#live-card{animation:none}
-  .lc-chev,.lc-row,.lc-opt,.lc-go{transition:none}
+  .lc-chev,.lc-r,.lc-save,.lc-go,.lc-num,.lc-sel{transition:none}
+}
+
+/* ------------------------------------------------------------------ a picture Opus drew (chat/picture.js) */
+/* The image sits in the reply like any chat's (mockups d_chat_plot, d_chat_render): no frame, no fill, no padding,
+   the reply's width at most, never scaled up. Its place is held faintly while it loads; one that cannot be loaded is
+   one faint line. The frame's card box (.ws-card, workspace.css, and its glass lift) is taken off it. */
+/* the ground the picture was drawn for (sandbox/picture_lib THEME["background"], saved clear): under it wherever the
+   page's own ground is not that dark one (the full view on its scrim, the light theme) */
+:root{--pic-ground:#0c0c0c}
+#cc .im-card.ws-card[data-kind="picture"]{width:100%;max-width:none;box-sizing:border-box;padding:0;border-radius:0;
+  background:none!important;box-shadow:none!important;animation:wsx-in .18s ease-out both}
+.wsx-pic{display:block;max-width:100%;padding:0;border:0;margin:0;background:none;cursor:zoom-in;border-radius:6px;
+  line-height:0}
+.wsx-pic img{display:block;max-width:100%;height:auto;border-radius:6px}
+html[data-theme="light"] .wsx-pic img{background:var(--pic-ground);padding:8px;box-sizing:border-box}
+.wsx-pic:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+[data-picture-state="loading"] .wsx-pic{width:100%;aspect-ratio:2/1;
+  background:color-mix(in srgb,var(--text) 3%,transparent)}
+[data-picture-state="loading"] .wsx-pic img{opacity:0}
+[data-picture-state="shown"] .wsx-pic img{animation:wsx-pic-in .2s ease-out both}
+.wsx-pic-failed{margin:0;font-size:12.5px;line-height:1.45;color:var(--text-faint)}
+@keyframes wsx-pic-in{from{opacity:0}to{opacity:1}}
+/* full size, over the page: the picture at its own size (the window's at most) on the dialog scrim, Opus's caption
+   under it; a click anywhere, Esc or x closes it */
+.wsx-pic-full{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:40px;
+  box-sizing:border-box;background:var(--scrim);backdrop-filter:blur(6px);cursor:zoom-out;outline:none;
+  animation:wsx-pic-in .15s ease-out both}
+.wsx-pic-full figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:10px;max-width:100%;max-height:100%}
+.wsx-pic-full img{display:block;max-width:100%;max-height:calc(100vh - 120px);object-fit:contain;border-radius:8px;
+  padding:12px;box-sizing:border-box;background:var(--pic-ground);box-shadow:var(--shadow-2)}
+.wsx-pic-full figcaption{max-width:72ch;text-align:center;font-size:12.5px;line-height:1.45;color:var(--text-muted)}
+.wsx-pic-close{position:absolute;top:14px;right:18px;width:32px;height:32px;padding:0;border:0;border-radius:6px;
+  background:none;color:var(--text-muted);font:300 22px/1 var(--sans);cursor:pointer}
+.wsx-pic-close:hover{color:var(--text-bright);background:var(--hover)}
+.wsx-pic-close:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){
+  #cc .im-card.ws-card[data-kind="picture"],[data-picture-state="shown"] .wsx-pic img,.wsx-pic-full{animation:none}
 }

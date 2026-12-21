@@ -44,6 +44,11 @@ def engineer_midrun_key(session: str, name: str) -> str:
     return f"sessions/{session}/engineer/midrun/{name}"
 
 
+def build_trace_key(job: str) -> str:
+    """What one Opus run really did, build by build (engineer/build_trace): the pipeline canvas reads it."""
+    return f"{_PREFIX}/{job}/build_trace.json"
+
+
 def engineer_chat_key(session: str, name: str) -> str:
     """The engineer's chat state for one conversation (application/engineer_chat.py): the reply owed, the plan."""
     return f"sessions/{session}/engineer/{name}"
@@ -71,6 +76,17 @@ def signoff_report_key(job: str, digest: str) -> str:
     """Where a delivered run's sign-off report (RESULT-5) lives. Content-addressed, as the repair report's."""
     return f"{_PREFIX}/{job}/signoff-report-{digest[:16]}.html"
 
+
+
+def stage_view_key(job: str, build: str, name: str) -> str:
+    """One step's light view of one build of a run (render/stage_views: its surface with quality, the mesh cut open,
+    the far field, the layers), gzipped JSON: jobs/<job>/stage_views/<build>/<name>.json.gz."""
+    return f"{_PREFIX}/{job}/stage_views/{build}/{name}.json.gz"
+
+
+def stage_views_index_key(job: str) -> str:
+    """Which light views a run's builds kept ({build: {name: bytes}}): the build graph reads it once."""
+    return f"{_PREFIX}/{job}/stage_views/index.json"
 
 def investigation_trace_key(job: str, digest: str) -> str:
     """Where a repair's investigation trace (JSONL, dev diagnostics) lives. Content-addressed."""

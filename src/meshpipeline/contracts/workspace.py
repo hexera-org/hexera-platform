@@ -342,7 +342,9 @@ class VersionDiff(_Shape):
 
 
 # ------------------------------------------------------------------------------------------------------------ 8.7
-CardKind = Literal["build", "step", "compare", "version", "study", "plot", "family", "plan"]
+#: "picture": a picture Opus drew and posted in its reply (engineer/ws_tools/pictures.py): no rows, no buttons; its
+#: one picture (url, caption) is the image, its title the caption, its ref the builds it shows (None for the part alone)
+CardKind = Literal["build", "step", "compare", "version", "study", "plot", "family", "plan", "picture"]
 #: a card that waits for the user's approval: "replaced" once a newer card went up (greyed, no button; Areen, 18 Dec)
 CardState = Literal["waiting", "replaced"]
 
@@ -382,6 +384,110 @@ class CardRepair(_Shape):
     locked: bool = False
 
 
+#: a form row's operator: the study contract's, plus "~" (about: a count target is aimed at, never exact)
+FormOp = Literal["<=", ">=", "<", ">", "==", "~"]
+FormValue = int | float | str | bool
+
+
+class FormRange(_Shape):
+    """What a number may be: above `gt` / from `min`, below `lt` / up to `max`; `whole`: a whole number."""
+    gt: Number | None = None
+    min: Number | None = None
+    lt: Number | None = None
+    max: Number | None = None
+    whole: bool = False
+
+
+class FormChoice(_Shape):
+    """One value a setting may take, with its words."""
+    value: FormValue
+    label: str
+
+
+class FormGoal(_Shape):
+    """What the mesh is for: the analysis (plan), Opus's plan as stated, a study's aim."""
+    analysis: Literal["fea", "cfd"] | None = None
+    text: str = ""
+    aim: Aim | None = None
+
+
+class FormSetting(_Shape):
+    """One setting of the plan as saved, with what the card may change it to. `key` + `where` name it; `id` is both."""
+    id: str
+    stage: str
+    key: str
+    label: str
+    value: FormValue | None
+    unit: str = ""
+    editable: bool = False
+    allowed: list[FormChoice] | None = None
+    range: FormRange | None = None
+    # the places it applies to (faces F12, parts P1, "all"), for a local size or layers; None for a whole-plan setting
+    where: list[str | dict] | None = None
+    # those places in the user's words: "Whole part", a group's name, or the ids
+    place: str = ""
+    # a local size can be taken off the card
+    removable: bool = False
+
+
+class FormLimit(_Shape):
+    id: str
+    metric: str
+    label: str
+    op: FormOp
+    value: Number
+    unit: str = ""
+    removable: bool = True
+
+
+class FormLimitChoice(_Shape):
+    """A limit the card can add: its metric, the operator it is kept with, and what the value may be."""
+    metric: str
+    label: str
+    op: FormOp
+    unit: str = ""
+    range: FormRange | None = None
+
+
+class FormVariable(_Shape):
+    """A family's or study's variable: from, to, how many points (changed through Opus, not on the card)."""
+    id: str
+    name: str
+    label: str
+    from_: Number = PField(alias="from")
+    to: Number
+    count: int | None = None
+    unit: str = ""
+    editable: bool = False
+
+
+class FormOutput(_Shape):
+    id: str
+    format: str
+    label: str
+    ticked: bool
+    editable: bool = False
+
+
+class CardForm(_Shape):
+    """THE CARD AS A FORM (brief item 5; Save, then Proceed - Areen, 21 Dec): every row from the plan as it really is
+    (Opus's record, a study's or family's record), as saved; a setting the plan does not have is not on it. `saved`: each
+    row's id -> its saved value (a setting's value, a limit's value, a file's tick, a range's [from, to, count]) at the
+    card's `revision`: the page lights Save on any difference from it. Save: POST /chat/card/{sid}/save."""
+    version: Literal[1] = 1
+    revision: int | None = None
+    goal: FormGoal | None = None
+    settings: list[FormSetting] = PField(default_factory=list)
+    limits: list[FormLimit] = PField(default_factory=list)
+    # the limits + Add limit offers (the ones not on the card yet)
+    limit_choices: list[FormLimitChoice] = PField(default_factory=list)
+    # local sizes can be added (faces picked on the part)
+    add_local_size: bool = False
+    variables: list[FormVariable] = PField(default_factory=list)
+    outputs: list[FormOutput] = PField(default_factory=list)
+    saved: dict[str, FormValue | list[FormValue | None] | None] = PField(default_factory=dict)
+
+
 class LiveCard(_Shape):
     """THE PART'S ONE LIVE CARD (Areen, 18 Dec): what will be built, changed in place by every message that changes the
     plan (the id stays, the revision goes up), started only by its Proceed (POST /chat/card/{sid}/approve)."""
@@ -399,6 +505,8 @@ class LiveCard(_Shape):
     started: CardStarted | None = None
     # mesh the CAD as it is or repair it first (POST /chat/card/{sid}/repair); Proceed sends what this says
     repair: CardRepair = PField(default_factory=CardRepair)
+    # the plan as a form, as saved (POST /chat/card/{sid}/save); None on a card with no form (a version, a change)
+    form: CardForm | None = None
 
 
 class ViewShow(_Shape):
@@ -485,7 +593,8 @@ ENGINEER_FILE = "engineer_build.json"
 
 
 __all__ = ["VERSION", "Aim", "Answered", "Best", "Budget", "Build", "BuildList", "BuildStatus", "BuildSummary",
-           "Bundle", "Card", "CardStarted", "Change", "Check", "Context", "ENGINEER_FILE", "Estimate", "FamilyRole", "Field", "Histogram",
+           "Bundle", "Card", "CardForm", "CardStarted", "Change", "Check", "Context", "ENGINEER_FILE", "Estimate", "FamilyRole", "Field", "FormChoice", "FormGoal", "FormLimit",
+           "FormLimitChoice", "FormOutput", "FormRange", "FormSetting", "FormVariable", "Histogram",
            "HistogramBin", "HistoryAdditions", "Limit", "LiveCard", "Output", "Picture", "PlotSpec",
            "PushCard", "PushStudy", "PushView", "PushWorker", "Region", "Round", "Series", "SeriesLimit",
            "SeriesPoint", "SeriesSpread", "Spreads", "Step", "Study", "Try", "Vary", "Version", "VersionDiff",

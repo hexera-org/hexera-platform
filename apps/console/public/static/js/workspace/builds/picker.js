@@ -245,9 +245,11 @@ function tickHtml(state, nums, label) {
     + ` data-ticks="${nums.join(",")}"></span>`;
 }
 
-/** The list's HTML. `o`: {groups, ticked:Set, shown (ledger n), open:Set (group keys opened)}. */
+/** The list's HTML. `o`: {groups, ticked:Set, shown (ledger n), open:Set (group keys opened), nameTitle (the words a
+ *  name says on hover when a click opens it in the Viewer: on every row but one still building, which opens nothing)}. */
 export function listHtml(o) {
   const t = o.ticked || new Set(), open = o.open || new Set();
+  const tip = (row) => (o.nameTitle && row && row.status !== "building" ? ` title="${esc(o.nameTitle)}"` : "");
   if (!(o.groups || []).length) return `<p class="bp-none">No builds yet.</p>`;
   const rowsHtml = [];
   for (const g of o.groups) {
@@ -258,7 +260,9 @@ export function listHtml(o) {
     const shown = !many && g.meshes[0].n === o.shown;
     rowsHtml.push(`<div class="bp-row bp-build${shown ? " is-shown" : ""}" data-key="${esc(g.key)}" data-n="${g.newest}">`
       + tickHtml(state, nums, `Tick Build ${g.k}`)
-      + `<button type="button" class="bp-name" data-show="${many ? g.meshes[g.meshes.length - 1].n : g.meshes[0].n}">Build ${g.k}</button>`
+      + `<button type="button" class="bp-name" data-show="${many ? g.meshes[g.meshes.length - 1].n : g.meshes[0].n}"`
+      + (many && g.study ? ` data-group="${esc(g.study)}"` : "")
+      + `${tip((many ? g.meshes[g.meshes.length - 1] : g.meshes[0]).row)}>Build ${g.k}</button>`
       + `<span class="bp-kind">${esc(g.kindWords)}`
       + (many ? ` <button type="button" class="bp-fold" data-fold="${esc(g.key)}" aria-expanded="${isOpen}"`
                + ` aria-label="${isOpen ? "Fold" : "Open"} Build ${g.k}">${isOpen ? "\u25BE" : "\u25B8"}</button>` : "")
@@ -267,7 +271,7 @@ export function listHtml(o) {
     for (const m of g.meshes) {
       rowsHtml.push(`<div class="bp-row bp-mesh${m.n === o.shown ? " is-shown" : ""}" data-n="${m.n}">`
         + tickHtml(t.has(m.n) ? "true" : "false", [m.n], `Tick Build ${g.k} ${m.name}`)
-        + `<button type="button" class="bp-name" data-show="${m.n}">${esc(m.name)}</button><span class="bp-kind"></span>`
+        + `<button type="button" class="bp-name" data-show="${m.n}"${tip(m.row)}>${esc(m.name)}</button><span class="bp-kind"></span>`
         + `<span class="bp-status">${esc(m.status)}</span><span class="bp-count">${esc(m.count)}</span></div>`);
       if (!m.earlier.length) continue;
       const tryOpen = open.has(`t:${m.n}`) || m.earlier.some((e) => e.n === o.shown);
@@ -276,7 +280,7 @@ export function listHtml(o) {
       if (tryOpen) {
         for (const e of m.earlier) {
           rowsHtml.push(`<div class="bp-row bp-try${e.n === o.shown ? " is-shown" : ""}" data-n="${e.n}"><span></span>`
-            + `<button type="button" class="bp-name bp-try-name" data-show="${e.n}">${esc(e.words)}</button></div>`);
+            + `<button type="button" class="bp-name bp-try-name" data-show="${e.n}"${tip(e.row)}>${esc(e.words)}</button></div>`);
         }
       }
     }
@@ -284,13 +288,15 @@ export function listHtml(o) {
   return `<div class="bp-list" role="list">${rowsHtml.join("")}</div>`;
 }
 
-/** Draw the list into `host` and wire it: a name shows that row (onShow(n)), a tick box ticks through the shared
+/** Draw the list into `host` and wire it: a name shows that row (onShow(n, {study?}): `study` when the name is a
+ *  family's or study's own row), a tick box ticks through the shared
  *  state, a fold opens a family. `o`: {shown, onShow, open: Set (kept by the caller, so a redraw keeps it), groups
  *  (default: the part's, from the shared state)}. */
 export function renderList(host, o = {}) {
   const open = o.open || (host.__bpOpen = host.__bpOpen || new Set());
   const draw = () => {
-    host.innerHTML = listHtml({ groups: o.groups || S.groups, ticked: new Set(ticked()), shown: o.shown, open });
+    host.innerHTML = listHtml({ groups: o.groups || S.groups, ticked: new Set(ticked()), shown: o.shown, open,
+                                nameTitle: o.nameTitle });
     host.querySelectorAll(".bp-tick").forEach((el) => {
       const go = (e) => {
         e.preventDefault(); e.stopPropagation();
@@ -302,7 +308,8 @@ export function renderList(host, o = {}) {
     });
     host.querySelectorAll(".bp-name").forEach((b) => b.addEventListener("click", (e) => {
       e.stopPropagation();
-      if (o.onShow) o.onShow(Number(b.dataset.show));
+      // (a family's or study's own row says so: the Pipeline shows the whole family for it, a mesh's row that mesh)
+      if (o.onShow) o.onShow(Number(b.dataset.show), b.dataset.group ? { study: b.dataset.group } : {});
     }));
     host.querySelectorAll(".bp-fold").forEach((b) => b.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -318,7 +325,7 @@ export function renderList(host, o = {}) {
 /* ---------------------------------------------------------------- the dropdown */
 
 /** One dropdown in a window's header: a button naming the shown build ("Build 2 ▾", or `label` when the caller has
- *  its own words) that opens the list under it. `o`: {shown: () => n, onShow(n), label?: () => text}. Redraws itself
+ *  its own words) that opens the list under it. `o`: {shown: () => n, onShow(n), label?: () => text, nameTitle?}. Redraws itself
  *  on every change of the rows or the ticks. Returns {redraw, close, destroy}. */
 export function mountPicker(host, o = {}) {
   host.classList.add("bp");
@@ -330,7 +337,7 @@ export function mountPicker(host, o = {}) {
   const draw = () => {
     btn.textContent = `${label()} \u25BE`;
     btn.hidden = !S.groups.length && !o.label;
-    if (!pop.hidden) { renderList(pop, { shown: shown(), open, onShow: pick }); place(); }
+    if (!pop.hidden) { renderList(pop, { shown: shown(), open, onShow: pick, nameTitle: o.nameTitle }); place(); }
   };
   // while open, the list lives on the page's body, fixed under its button: a panel that scrolls, clips or has a glass
   // filter (the Viewer's facts panel) never cuts it; it is kept inside the window (opened leftward near the right edge)
@@ -344,7 +351,7 @@ export function mountPicker(host, o = {}) {
   window.addEventListener("resize", place);
   const onScroll = (e) => { if (!pop.hidden && !pop.contains(e.target)) place(); };
   document.addEventListener("scroll", onScroll, true);
-  const pick = (n) => { close(); if (o.onShow) o.onShow(n); draw(); };
+  const pick = (n, how) => { close(); if (o.onShow) o.onShow(n, how || {}); draw(); };
   btn.addEventListener("click", (e) => {
     e.stopPropagation();
     if (!pop.hidden) { close(); return; }

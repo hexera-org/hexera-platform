@@ -130,7 +130,8 @@ def _cad_segments(skin: Mapping | None, k: float) -> np.ndarray:
         return np.zeros((0, 2, 3))
 
 
-def _panel(ax, faces, at, n, u, v, half: float, segs: np.ndarray, *, ring_mm: float, title: str) -> int:
+def _panel(ax, faces, at, n, u, v, half: float, segs: np.ndarray, *, ring_mm: float, title: str,
+           ink: str = "black") -> int:
     from matplotlib.collections import LineCollection, PolyCollection
     cen, _nrm, _area, polys = faces
     d = cen - at
@@ -161,9 +162,9 @@ def _panel(ax, faces, at, n, u, v, half: float, segs: np.ndarray, *, ring_mm: fl
     ax.set_xticks([])
     ax.set_yticks([])
     bar = _nice(half * 0.4)
-    ax.plot([-half * 0.92, -half * 0.92 + bar], [-half * 0.9] * 2, color="black", linewidth=3)
-    ax.text(-half * 0.92, -half * 0.84, f"{bar:g} mm", fontsize=9)
-    ax.set_title(title, fontsize=10)
+    ax.plot([-half * 0.92, -half * 0.92 + bar], [-half * 0.9] * 2, color=ink, linewidth=3)
+    ax.text(-half * 0.92, -half * 0.84, f"{bar:g} mm", fontsize=9, color=ink)
+    ax.set_title(title, fontsize=10, color=ink)
     return len(order)
 
 
@@ -236,9 +237,10 @@ def _nice(x: float) -> float:
 
 def picture(surface: Mapping, at_mm: Sequence[float], half_mm: float, *, skin: Mapping | None = None,
             normal_hint: Sequence[float] | None = None, ring_mm: float = 0.0,
-            faces: Any = None) -> tuple[bytes, dict] | None:
+            faces: Any = None, ground: str | None = None, ink: str = "black") -> tuple[bytes, dict] | None:
     """(PNG, what was drawn) for the place, or None when nothing of the mesh is there. `faces` = faces_mm(surface)
-    when the caller has it already. Never raises."""
+    when the caller has it already. `ground` / `ink`: the picture's background and its words' colour (the chat's
+    figures draw it on Hexera's dark ground; None keeps matplotlib's white). Never raises."""
     try:
         import matplotlib
         matplotlib.use("Agg")
@@ -254,16 +256,22 @@ def picture(surface: Mapping, at_mm: Sequence[float], half_mm: float, *, skin: M
         u, v = _basis(n)
         segs = _cad_segments(skin, _scale(str((skin or {}).get("mesh_units") or "m"))) if skin else np.zeros((0, 2, 3))
         fig, axes = plt.subplots(1, 2, figsize=(2 * PANEL_PX / 100, PANEL_PX / 100), dpi=100)
+        if ground:
+            fig.patch.set_facecolor(ground)
+            for ax in axes:
+                ax.set_facecolor(ground)
+                for sp in ax.spines.values():
+                    sp.set_visible(False)
         drawn = _panel(axes[0], f, at, n, u, v, half, segs, ring_mm=ring_mm,
-                       title=f"close up ({_mm(2 * half)} mm across)")
+                       title=f"close up ({_mm(2 * half)} mm across)", ink=ink)
         if drawn == 0:
             plt.close(fig)
             return None
         wide = _panel(axes[1], f, at, n, u, v, half * CONTEXT_FACTOR, segs, ring_mm=half,
-                      title=f"where it is ({_mm(2 * half * CONTEXT_FACTOR)} mm across)")
+                      title=f"where it is ({_mm(2 * half * CONTEXT_FACTOR)} mm across)", ink=ink)
         fig.subplots_adjust(left=0.02, right=0.98, bottom=0.02, top=0.92, wspace=0.04)
         buf = io.BytesIO()
-        fig.savefig(buf, format="png")
+        fig.savefig(buf, format="png", facecolor=fig.get_facecolor())
         plt.close(fig)
         return buf.getvalue(), {"faces_drawn": int(drawn), "faces_drawn_wide": int(wide), "window_mm": _r(2 * half),
                                 "looking_along": [_r(x) for x in (-n).tolist()], "cad_edges_drawn": bool(len(segs))}

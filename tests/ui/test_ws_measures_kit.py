@@ -109,6 +109,7 @@ window.__reg = (() => {
     registerWindow: (w) => { R.windows[w.id] = w; },
     registerCard: (k, c) => { R.cards[k] = c; },
     openWindow: (id, a) => R.opened.push([id, a]),
+    openInViewer: (n, a) => { R.opened.push(['viewer', Object.assign({builds: [n]}, a || {})]); return Promise.resolve(true); },
     currentPart: () => ({sid: 's1', build: 6}),
     css};
 })();

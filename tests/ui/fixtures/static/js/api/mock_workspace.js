@@ -12,9 +12,9 @@
 /* THE SEED: one entry per example file of the contract (Part 8), word for word. Everything else here (the demo part's
    other builds, its study, its versions) is made FROM these shapes, never in a shape of its own. A UI test can hand in
    its own seed as window.__WS_SEED__ before this module loads. */
-export const SEED_FILES = ["build", "builds", "check", "context", "field", "histogram", "history_message", "output",
-  "plot_spec", "push_card", "push_card_compare", "push_card_round", "push_study", "push_view", "push_view_plot",
-  "push_worker", "round", "series", "study", "version",
+export const SEED_FILES = ["build", "build_graph", "builds", "check", "context", "field", "histogram", "history_message",
+  "output", "plot_spec", "push_card", "push_card_compare", "push_card_round", "push_study", "push_view",
+  "push_view_plot", "push_worker", "round", "series", "study", "study_graph", "version",
   "version_diff", "viewer_additions", "worker"];
 
 /** The seed read from mock_data/: {build, check, fields, ...} (field.json is `fields`, a list). */
@@ -289,6 +289,67 @@ export function spreadsOf(b) {
   ] };
 }
 
+/* the ledger's settings (application/build_ledger_data.FIELDS, kind "setting"), in its order, with their words */
+const SETTINGS = [["base_size_mm", "Base size", "mm"], ["growth", "Growth", ""], ["layers", "Layers", ""],
+  ["first_layer_mm", "First layer", "mm"], ["layer_growth", "Layer growth", ""], ["layer_total_mm", "Layer total height", "mm"],
+  ["count_target", "Count aimed at", ""], ["element_kind", "Element kind", ""], ["element_order", "Element order", ""],
+  ["volume_mesher", "Volume mesher", ""], ["local_sizes", "Local sizes", ""]];
+/* the worst value of a demo measure, from the build's own facts (the server reads it from the measure's range) */
+const WORST = { non_ortho: "max_non_ortho", skewness: "max_skewness" };
+
+/* Opus's review notes as the job's final_result stores them (not on the ledger row): #14 is the one demo build with them */
+const REVIEW_NOTES = { 14: ["The one to keep: the worst shape, 0.23, sits at the flap root, and at 3.4 M cells it is well under the 20 M budget."] };
+
+/** GET .../details?vs=: the Compare panel's record of one mesh (application/build_details), from the demo build's
+ *  facts, spreads and outputs, against the builds in `vs`. A section with no data is left out, as the server does. */
+export function detailsOf(part, b, vs, seed) {
+  const f = b.facts || {}, put = (o, k, v) => {
+    if (v === null || v === undefined || v === "" || (Array.isArray(v) && !v.length)
+        || (typeof v === "object" && !Array.isArray(v) && !Object.keys(v).length)) return;
+    o[k] = v;
+  };
+  const out = { build: b.number };
+  put(out, "status", b.status);
+  const el = {};
+  put(el, "kind", f.element_kind); put(el, "order", f.element_order); put(el, "count", f.cells); put(el, "nodes", f.nodes);
+  put(out, "elements", el);
+  if (b.status !== "building") {
+    put(out, "measures", spreadsOf(b).measures.filter((m) => m.n > 0).map((m) => {
+      const r = { key: m.measure, label: m.label, unit: m.unit, n: m.n };
+      put(r, "worst", WORST[m.measure] ? f[WORST[m.measure]] : null);
+      if (m.limit !== null) Object.assign(r, { limit: m.limit, past: m.past, past_share: m.past / m.n, past_side: "above" });
+      put(r, "bins", m.bins.map((x) => ({ from: x.from, to: x.to, count: x.count, past: x.past })));
+      return r;
+    }));
+  }
+  const size = {};
+  put(size, "min_mm", f.size_min_mm); put(size, "median_mm", f.size_median_mm); put(size, "max_mm", f.size_max_mm);
+  put(out, "size", size);
+  const time = {};
+  put(time, "seconds", b.seconds);
+  put(time, "steps", (b.steps || []).filter((x) => x.name && Number.isFinite(x.seconds)).map((x) => ({ name: x.name, seconds: x.seconds })));
+  put(out, "time", time);
+  const mesher = {};
+  put(mesher, "engine", b.engine); put(mesher, "volume_mesher", f.volume_mesher);
+  put(out, "mesher", mesher);
+  const others = part.builds.filter((x) => vs.includes(x.number) && x.number !== b.number);
+  if (others.length) {
+    put(out, "differs", SETTINGS.flatMap(([key, label, unit]) => {
+      if (f[key] === undefined || f[key] === null) return [];
+      const theirs = others.filter((o) => o.facts && o.facts[key] !== undefined && o.facts[key] !== null);
+      if (!theirs.length || theirs.every((o) => JSON.stringify(o.facts[key]) === JSON.stringify(f[key]))) return [];
+      return [{ key, label, unit, value: f[key], others: Object.fromEntries(theirs.map((o) => [String(o.number), o.facts[key]])) }];
+    }));
+  }
+  const verdict = {};
+  put(verdict, "status", b.status); put(verdict, "words", b.status_words); put(verdict, "summary", b.summary);
+  // the review's own notes and open points as the job stored them (final_result), only where the demo build has them
+  put(verdict, "notes", REVIEW_NOTES[b.number]);
+  put(out, "verdict", verdict);
+  put(out, "files", outputsOf(b, seed).filter((o) => o.url).map((o) => ({ kind: o.kind, label: o.label, bytes: o.bytes, url: o.url })));
+  return out;
+}
+
 export function diffOf(part, v, from) {
   const a = part.builds.find((b) => b.number === from.build), z = part.builds.find((b) => b.number === v.build);
   const settings = [], numbers = [];
@@ -403,6 +464,39 @@ export function surfaceOf(b, { grid = false } = {}) {
   };
 }
 
+/** GET .../builds/{n}/quality[?metric=key] for a demo build, as render/quality_metrics answers it: every measure its
+ *  surface payload carries a per-face array of (key, label, unit, better, limit, past, best, floor, range, ...), and
+ *  with `metric` that measure's entry plus its per-face values. */
+export function qualityOf(surf, b, metric = null) {
+  const qf = (surf && surf.quality_fields) || {}, pats = qf.patches || {};
+  const f32 = (s) => { const u = Uint8Array.from(atob(s), (c) => c.charCodeAt(0)); return new Float32Array(u.buffer); };
+  const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+  const entryOf = (k, md) => {
+    const rows = Object.entries(pats).filter(([, r]) => r && r[`${k}_b64`]);
+    if (!rows.length) return null;
+    let lo = Infinity, hi = -Infinity;
+    for (const [, r] of rows) for (const v of f32(r[`${k}_b64`])) if (Number.isFinite(v) && Math.abs(v) < 1e29) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+    const limit = num(md.limit), better = md.low === true ? "high" : limit != null ? "low" : null;
+    const raw = String(md.label || k);
+    return { key: k, label: raw.charAt(0).toUpperCase() + raw.slice(1), unit: String(md.unit || ""), better, limit,
+             past: limit == null || !better ? null : better === "high" ? "below" : "above", best: num(md.best),
+             floor: num(md.floor), boundary_limit: num(md.boundary_limit),
+             range: Number.isFinite(lo) ? { min: lo, max: hi } : null, family: md.family || "shape", noun: qf.noun || "face",
+             n_over: Number.isInteger(md.n_over) ? md.n_over : null, from: null, histogram: false,
+             _rows: rows };
+  };
+  const all = Object.entries(qf.metrics || {}).map(([k, md]) => entryOf(k, md || {})).filter(Boolean);
+  const bare = (e) => { const { _rows, ...rest } = e; return rest; };
+  const out = { job_id: b.job_id, build: b.number, metrics: all.map(bare) };
+  if (metric) {
+    const e = all.find((x) => x.key === metric);
+    if (!e) return null;
+    out.field = { ...bare(e), patches: Object.fromEntries(e._rows.map(([n, r]) => [n, { [`${metric}_b64`]: r[`${metric}_b64`], count: r.count }])),
+                  hotspots: (qf.hotspots || []).filter((h) => h && h.metric === metric), spread: null, counts: null };
+  }
+  return out;
+}
+
 /* ---------------------------------------------------------------- the fetch shim */
 
 let _installed = null;
@@ -422,6 +516,9 @@ export function install({ seed = null, now = Date.now() } = {}) {
   const missing = () => json({ detail: "not in the demo" }, 404);
   const surfaces = new Map();
   const surfaceFor = (b, grid) => {
+    // a test may put a payload of its own on a build (globalThis.__WS_SURFACE_FOR__ = {n: payload}), read at each request
+    const own = globalThis.__WS_SURFACE_FOR__ && globalThis.__WS_SURFACE_FOR__[b.number];
+    if (own) return own;
     const k = b.number + (grid ? "g" : "");
     if (!surfaces.has(k)) surfaces.set(k, surfaceOf(b, { grid }));
     return surfaces.get(k);
@@ -473,9 +570,30 @@ export function install({ seed = null, now = Date.now() } = {}) {
       return json(nameOf()); }],
     [/^\/api\/v1\/parts\/[^/]+\/builds\/(\d+)\/grid-surface$/, (m) => { const b = byN(m[1]); return b ? json(surfaceFor(b, true)) : missing(); }],
     [/^\/api\/v1\/parts\/[^/]+\/builds\/(\d+)\/surface$/, (m) => { const b = byN(m[1]); return b ? json(surfaceFor(b, false)) : missing(); }],
+    // the build's measures (render/quality_metrics): a test's own answers (globalThis.__WS_QUALITY_FOR__ = {n: {"": list,
+    // key: field}}), else the demo surface's own
+    [/^\/api\/v1\/parts\/[^/]+\/builds\/(\d+)\/quality$/, (m, u) => {
+      const b = byN(m[1]); if (!b) return missing();
+      const k = u.searchParams.get("metric") || "", own = globalThis.__WS_QUALITY_FOR__ && globalThis.__WS_QUALITY_FOR__[b.number];
+      if (own) return own[k] ? json(own[k]) : missing();
+      const got = qualityOf(surfaceFor(b, false), b, k || null);
+      return got ? json(got) : missing(); }],
     [/^\/api\/v1\/parts\/[^/]+\/builds\/(\d+)\/outputs$/, (m) => { const b = byN(m[1]); return b ? json({ outputs: outputsOf(b, useSeed) }) : missing(); }],
     [/^\/api\/v1\/parts\/[^/]+\/builds\/(\d+)\/histogram$/, (m, u) => {
       const b = byN(m[1]); return b ? json(histogramOf(b, u.searchParams.get("measure") || "scaled_jacobian")) : missing(); }],
+    [/^\/api\/v1\/parts\/[^/]+\/builds\/(\d+)\/details$/, (m, u) => {
+      const b = byN(m[1]);
+      const vs = String(u.searchParams.get("vs") || "").split(",").map(Number).filter((x) => Number.isInteger(x) && x > 0);
+      return b ? json(detailsOf(part, b, vs, useSeed)) : missing(); }],
+    // THE BUILD GRAPH (the pipeline canvas): the server's own graph of a realistic build (build_graph.json is
+    // application/build_graph.graph_of over tests/unit/workspace/build_graph_records.py), told as this build's
+    [/^\/api\/v1\/parts\/[^/]+\/builds\/(\d+)\/graph$/, (m) => {
+      // a test may tell one build as another graph of the seed's shape (a family's mesh still being made)
+      const own = (globalThis.__WS_GRAPHS__ || {})[m[1]];
+      if (own) return json({ ...clone(own), build: Number(m[1]) });
+      const b = byN(m[1]);
+      return b ? json({ ...clone(useSeed.build_graph), build: b.number }) : missing(); }],
+    [/^\/api\/v1\/parts\/[^/]+\/studies\/([^/]+)\/graph$/, (m) => json({ ...clone(useSeed.study_graph), study: m[1] })],
     [/^\/api\/v1\/parts\/[^/]+\/builds\/(\d+)\/spreads$/, (m) => { const b = byN(m[1]); return b ? json(spreadsOf(b)) : missing(); }],
     [/^\/api\/v1\/parts\/[^/]+\/builds\/(\d+)$/, (m) => { const b = byN(m[1]); return b ? json(clone(b)) : missing(); }],
     [/^\/api\/v1\/parts\/[^/]+\/builds$/, () => json({ builds: part.builds.map(summaryOf) })],
@@ -501,7 +619,10 @@ export function install({ seed = null, now = Date.now() } = {}) {
     [/^\/api\/v1\/simulation\/mockjob-(\d+)$/, (m) => { const b = byN(m[1]);
       return b ? json({ job_id: b.job_id, status: b.status === "building" ? "running" : "succeeded",
                         created_at: b.started_at, ended_at: b.ended_at }) : missing(); }],
-    [new RegExp(`^/api/v1/chat/history/${sid}$`), () => json(clone(history))],
+    // a test may add messages after these (window.__WS_HISTORY_MORE__, read at each request: set it before the page
+    // loads and they are the conversation a reload reads back)
+    [new RegExp(`^/api/v1/chat/history/${sid}$`), () => json({ ...clone(history),
+      messages: [...clone(history.messages), ...clone(globalThis.__WS_HISTORY_MORE__ || [])] })],
     [new RegExp(`^/api/v1/chat/engineer/${sid}/stop$`), () => json({ ok: true })],
     [/^\/api\/v1\/(ws\/ticket|chat\/ticket)/, () => json({ detail: "no stream in the demo" }, 404)],
     // a message to the demo part is kept (a test reads what it carried) and answered in one plain line
@@ -512,9 +633,27 @@ export function install({ seed = null, now = Date.now() } = {}) {
       part.sent.push(body);
       return json({ session_id: sid, reply: DEMO_REPLY, choices: [] }); }],
   ];
+  /* THE PART AT EACH STAGE: the views the seed's build graphs name (their check's skin and findings, the repair's
+     surfaces, the delivered mesh's surface and section), answered from mock_data/views/ (made by
+     tests/ui/fixtures/stage_pictures.write_mock_views in the endpoints' own formats; url -> file in index.json). */
+  const viewsAt = new URL("./mock_data/views/", import.meta.url);
+  let viewIndex = null;
+  const views = () => viewIndex || (viewIndex = real(new URL("index.json", viewsAt)).then((r) => (r.ok ? r.json() : {}))
+    .catch(() => ({})));
+  const VIEW_PATH = /^\/api\/v1\/(geometry|parts|simulation)\//;
+  const serveView = (file) => real(new URL(file, viewsAt)).then((r) => (r.ok ? r.arrayBuffer() : null))
+    .then((buf) => (buf ? new Response(buf, { status: 200, headers: { "Content-Type": file.endsWith(".bin")
+      ? "application/octet-stream" : "application/json" } }) : missing()));
   globalThis.fetch = (u, o) => {
     let url;
     try { url = new URL(String(u && u.url ? u.url : u), globalThis.location.href); } catch { return real(u, o); }
+    if (VIEW_PATH.test(url.pathname)) {
+      return views().then((ix) => (ix[url.pathname] ? (part.calls.push(url.pathname), serveView(ix[url.pathname]))
+        : route(url, u, o)));
+    }
+    return route(url, u, o);
+  };
+  const route = (url, u, o) => {
     for (const [re, fn] of routes) {
       const m = url.pathname.match(re);
       if (!m) continue;

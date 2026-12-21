@@ -1274,7 +1274,9 @@ async def propose_family(session_id: str, *, base_build: int | None = None, rati
     if fine > most:
         warnings.append(f"the fine mesh is about {count_words(fine)} cells, above {count_words(most)}: it needs the "
                         "user's own words")
-    return {"study": study_id, "card": family_card_proposed(study_id, payload, await _names(session_id)), "warnings": warnings,
+    from meshpipeline.application.card_form import family_form
+    return {"study": study_id, "card": family_card_proposed(study_id, payload, await _names(session_id)),
+            "form": family_form(payload), "warnings": warnings,
             "budget_words": family_budget_words(payload), "spare": FAMILY_FIXES, "mode": mode,
             **({"count_test": probe_words} if count_fit else {})}
 

@@ -36,6 +36,14 @@ def test_every_number_needs_a_source_and_a_quote_must_be_the_users():
     assert quote_found("Plate 3 MM", ["make the plate 3 mm"])
 
 
+def test_a_max_aspect_ratio_under_one_is_no_limit_a_mesh_can_keep():
+    # (an aspect ratio is 1 at best, in gmsh and in checkMesh: the card says the same - application/card_form.LIMITS)
+    c = _checker()
+    assert "not a limit a mesh can keep" in c.review({"op": "quality_limits", "max_aspect_ratio": 0.5})[0][0]
+    assert c.review({"op": "quality_limits", "max_aspect_ratio": 1})[0] == []
+    assert c.review({"op": "quality_limits", "max_aspect_ratio": 10})[0] == []
+
+
 def test_physical_limits_warn_and_a_huge_count_needs_the_users_own_number():
     c = _checker()
     steep = {"op": "growth", "rate": 2.5, "sources": {"rate": {"from": "derived", "how": "the user wants it fast"}}}

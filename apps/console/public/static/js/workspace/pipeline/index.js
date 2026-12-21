@@ -1,11 +1,10 @@
 // Responsibility: Plug the Pipeline view into the workspace: register its window, load its stylesheet, and feed it the
-//                 chip, the study's pushes, the run on the page (the run box's own steps) and a build's repair record.
+//                 chip, the study's and the workers' pushes, and the run on the page (the run box's own steps), on which
+//                 a build being made reads its graph again.
 // Boundaries: wiring only, through the workspace registry and the api modules; the view is in its own module.
 import { css, currentPart, getContext, onContext, onPush, registerWindow, setContext } from "../registry.js";
 import * as api from "../../api/workspace.js";
-import { getJob, getRepairSurfaces, getReview } from "../../api/endpoints.js";
 import { get as getState } from "../../core/state.js";
-import { repairOf } from "../../realtime/stream.js";
 import { Stage } from "../../render/stage.js";
 import { readRun } from "./live_run.js";
 import { createPipelineView } from "./pipeline_view.js";
@@ -17,24 +16,9 @@ const ICON = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"
 
 css("/static/css/ws_pipeline.css");
 
-// a job the server knows by its id; the demo part's builds have none, and nothing is asked for them
-const isJob = (id) => /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(String(id || ""));
-
 const view = createPipelineView({
-  api: {
-    ...api,
-    job: async (id) => {
-      const j = isJob(id) ? await getJob(id, { throwOnError: false }) : null;
-      return j ? { repair: repairOf(j), file: j.geometry_filename || "" } : null;
-    },
-    review: (id) => (isJob(id) ? getReview(id) : null),
-    surfaces: (id) => (isJob(id) ? getRepairSurfaces(id) : null),
-  },
-  setContext, getContext, currentPart,
+  api, setContext, getContext, currentPart, picker,
   run: () => ({ job: getState.jobId(), run: readRun(Stage) }),
-  picker,
-  compare: async (host, job, repair, surfaces) =>
-    (await import("../../viewer/repair_view.js")).mountRepairView(host, job, repair, surfaces),
 });
 
 registerWindow({
@@ -50,4 +34,3 @@ onPush("worker", (m) => view.onWorker(m));
 onPush("card", (m) => {
   if (m && m.card && m.card.kind === "build") view.refreshSoon();
 });
-
