@@ -4,7 +4,7 @@
 
 #![forbid(unsafe_code)]
 
-mod tables;
+pub mod tables;
 
 use num_bigint::BigInt;
 use num_traits::FromPrimitive;
@@ -457,7 +457,7 @@ fn wall_patch_cause(sp: &Spec, ev: &Evidence, walls: &[Value]) -> Result<String,
 // the engine's facts
 
 /// `registry.get_spec(name)`.
-fn spec(name: &str) -> Result<&'static Spec, String> {
+pub fn spec(name: &str) -> Result<&'static Spec, String> {
     let key: String = name
         .trim_matches(space)
         .chars()
@@ -481,7 +481,7 @@ fn spec(name: &str) -> Result<&'static Spec, String> {
     ))
 }
 
-fn purpose_row(key: &str) -> Option<&'static Purpose> {
+pub fn purpose_row(key: &str) -> Option<&'static Purpose> {
     PURPOSES.iter().find(|p| p.0 == key)
 }
 
@@ -520,7 +520,7 @@ fn serving<'a>(
         .collect()
 }
 
-fn compatible(sp: &Spec, p: &Purpose, ik: Option<&str>, form: &str) -> Result<bool, String> {
+pub fn compatible(sp: &Spec, p: &Purpose, ik: Option<&str>, form: &str) -> Result<bool, String> {
     Ok(!serving(sp, p, ik, &admitted(ik, p, p.3, form)?).is_empty())
 }
 
