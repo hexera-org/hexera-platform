@@ -44,8 +44,8 @@ def _open(page, base_url, w: int, h: int, own: bool) -> str:
         q = quality_answers(json.loads(surf_json))
         # every demo build wears the bracket: whichever the Viewer opens on is the real FEA mesh
         page._send("Page.addScriptToEvaluateOnNewDocument", {"source":
-                   f"globalThis.__WS_SURFACE_FOR__ = new Proxy({{}}, {{get: (t, k) => /^\\d+$/.test(String(k)) ? __S : undefined}});"
-                   f"globalThis.__WS_QUALITY_FOR__ = new Proxy({{}}, {{get: (t, k) => /^\\d+$/.test(String(k)) ? __Q : undefined}});"
+                   "globalThis.__WS_SURFACE_FOR__ = new Proxy({}, {get: (t, k) => /^\\d+$/.test(String(k)) ? __S : undefined});"
+                   "globalThis.__WS_QUALITY_FOR__ = new Proxy({}, {get: (t, k) => /^\\d+$/.test(String(k)) ? __Q : undefined});"
                    .replace("__S", surf_json).replace("__Q", json.dumps(q))})
     _demo(page, base_url)
     page.evaluate("document.querySelector('.ws-win[data-w=viewer]') && document.querySelector('.ws-win[data-w=viewer]').click(); true")

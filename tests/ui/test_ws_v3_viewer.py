@@ -136,7 +136,7 @@ def test_a_pure_hex_mesh_offers_only_its_own_measures(live, tmp_path):
     # in the workspace a mesh without an element shape shows its first measure with a limit on the card
     keys = [r["key"] for r in _open_menu(live)]
     assert not {"scaled_jacobian", "min_dihedral", "max_dihedral", "min_face_angle"} & set(keys), keys
-    assert set(e["key"] for e in q[""]["metrics"]) <= set(keys), keys
+    assert {e["key"] for e in q[""]["metrics"]} <= set(keys), keys
     _click_row(live, keys[0])
     assert live.evaluate(f"!!document.querySelector('#viewer-{JOB} .v-key.kb')")
     assert_clean(live, "a pure-hex mesh's picker")

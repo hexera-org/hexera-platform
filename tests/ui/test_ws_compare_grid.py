@@ -23,6 +23,7 @@ def _shaped(payload: dict, shape: str | None) -> dict:
     if not shape:
         return payload
     import base64
+
     import numpy as np
     for p in payload["patches"]:
         pts = np.frombuffer(base64.b64decode(p["points_b64"]), dtype=np.float32).reshape(-1, 3).astype(np.float64)
