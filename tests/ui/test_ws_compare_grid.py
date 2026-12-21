@@ -190,6 +190,9 @@ def test_shape_ramp_is_one_ramp_shared_with_the_viewer():
     assert 'import { rampPoints, colourOn } from "../workspace/compare/shape_ramp.js";' in viewer
     assert "rampPoints(lo,lim,hi,open)" in viewer.replace(" ", "")
     assert not re.search(r"const STOPS=\[\[", viewer) and "const PAST=" not in viewer
+    # ...and the stop values live in viewer/shape_stops.js alone
+    ramp = (REPO / "apps/console/public/static/js/workspace/compare/shape_ramp.js").read_text()
+    assert 'from "../../viewer/shape_stops.js"' in ramp and not re.search(r"SHAPE_STOPS\s*=", ramp)
     # and the rule: 1.3 x the limit unless the mesh goes further, the bar from the floor
     assert "Math.max(lim*1.3,md.max||0)" in viewer.replace(" ", "")
 
