@@ -95,8 +95,16 @@ def test_each_step_has_the_stored_view_of_the_part_as_it_was_there():
     assert by["cad"]["views"] == [{"kind": "cad_skin", "url": R.VIEWS["cad_skin"]}]
     assert by["check"]["views"] == [{"kind": "findings", "url": R.VIEWS["findings"]}]
     # the stored mesh is the delivered build's: its views are the delivered fix round's, not the first build's
-    assert [v["kind"] for v in by["fix:b2"]["views"]] == ["surface_mesh", "section", "quality_colours"]
-    assert "views" not in by["surface"] and "views" not in by["volume"] and "views" not in by["quality"]
+    assert [v["kind"] for v in by["fix:b2"]["views"]][:3] == ["surface_mesh", "section", "quality_colours"]
+    # ...and every round's own light views (engineer/stage_views) its own steps: the first build's surface, cut and
+    # quality, Opus's review of it by its quality, the fix round by its own after the stored ones
+    assert by["surface"]["views"] == [{"kind": "round_surface", "url": R.VIEWS["round_surface@b1"]}]
+    assert by["volume"]["views"] == [{"kind": "volume_cut", "url": R.VIEWS["volume_cut@b1"]}]
+    assert by["quality"]["views"] == by["review"]["views"] == [{"kind": "round_quality",
+                                                               "url": R.VIEWS["round_quality@b1"]}]
+    assert [v["kind"] for v in by["fix:b2"]["views"]][3:] == ["round_quality", "volume_cut", "round_surface"]
+    assert all(v["url"].endswith(("b2/surface", "b2/volume_cut")) for v in by["fix:b2"]["views"][3:])
+    assert "views" not in by["repair"] and "views" not in by["export"]
 
 
 def test_while_the_build_runs_only_the_cads_views_are_served():

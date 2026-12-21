@@ -178,7 +178,8 @@ def _stored_check_views(sid: str) -> set[str]:
     return out
 
 
-def view_refs(sid: str, build: dict, *, check_views: set[str], job_keys: set[str], outputs: list[dict]) -> dict:
+def view_refs(sid: str, build: dict, *, check_views: set[str], job_keys: set[str], outputs: list[dict],
+              light: dict | None = None) -> dict:
     """The stored views of the part at each step, view kind -> url (application/build_graph_detail.VIEW_KINDS): the
     check's skin and its findings, the repair's before/after, and - once the build delivered a mesh - its surface,
     its section and its quality colours (the surface payload's per-face quality fields)."""
@@ -200,6 +201,15 @@ def view_refs(sid: str, build: dict, *, check_views: set[str], job_keys: set[str
         refs["quality_colours"] = f"/api/v1/parts/{sid}/builds/{n}/surface"
         if job and SECTION_LOGICAL_KEY in job_keys:
             refs["section"] = f"/api/v1/simulation/{job}/section.bin"
+    if build.get("status") != "building" and light:
+        # THE LIGHT VIEWS of every build of the run (engineer/stage_views; `light` its index {build: {file: bytes}}):
+        # "<kind>@<build id>" -> its file's route, for each kind whose file that build kept
+        from meshpipeline.application.build_graph_detail import LIGHT_KINDS
+        n = build.get("number")
+        for bid, files in light.items():
+            for kind, (name, _owners) in LIGHT_KINDS.items():
+                if name in files:
+                    refs[f"{kind}@{bid}"] = f"/api/v1/parts/{sid}/builds/{n}/stage-views/{bid}/{name}"
     return refs
 
 
@@ -225,7 +235,11 @@ async def build_graph_of(part: Part, build: dict, *, check: dict | None = None, 
         _job_records(part, build, links=links))
     if (check or {}).get("snapshots"):
         check_views = {*check_views, "cad_pictures"}
-    refs = view_refs(sid, build, check_views=check_views, job_keys=keys, outputs=outputs)
+    light = None
+    if job and build.get("status") != "building":
+        from meshpipeline.engineer.stage_views import read_index
+        light = await asyncio.to_thread(read_index, job)
+    refs = view_refs(sid, build, check_views=check_views, job_keys=keys, outputs=outputs, light=light)
     return BG.graph_of(build, trace=trace, events=events, check=check, repair=repair, outputs=outputs,
                        now=datetime.now(UTC), views=refs)
 
@@ -236,6 +250,31 @@ async def build_graph(n: int, part: Part = Depends(part_session)):
     times, inputs, checks, outputs, the mesher's own steps, log lines, pictures) and the wires between them. While it
     runs, its running stage follows the run's own events: read again on the run's pushes."""
     return await build_graph_of(part, await _build(part, n))
+
+
+@router.get("/parts/{sid}/builds/{n}/stage-views/{build_id}/{name}")
+async def build_stage_view(n: int, build_id: str, name: str, part: Part = Depends(part_session)):
+    """One step's light view of one round of this build (engineer/stage_views: its surface with quality, the mesh cut
+    open, the far field, the layers), gzipped JSON as stored. Caller: the build graph's node views, drawn by
+    js/workspace/pipeline/stage_views_light.js. Never while the build runs: no partial mesh on screen."""
+    from fastapi import Response
+
+    from meshpipeline.artifact_keys import stage_view_key
+    from meshpipeline.contracts.object_storage import get_object_store
+    from meshpipeline.engineer.stage_views import BUILD_ID_RE, FILES
+    if name not in FILES or not BUILD_ID_RE.match(build_id):
+        raise HTTPException(404, "There is no such view of this build.")
+    build = await _build(part, n)
+    if build.get("status") == "building":
+        raise HTTPException(404, f"Build #{int(n)} is still running: its views show once it is done.")
+    job = _job_id(build)
+    try:
+        data = await asyncio.to_thread(get_object_store().get_bytes,
+                                       object_key=stage_view_key(str(job), build_id, name))
+    except Exception as exc:  # noqa: BLE001 - not kept (an older run, a view that was not made)
+        raise HTTPException(404, f"Build #{int(n)} kept no {name.replace('_', ' ')} view of that round.") from exc
+    return Response(content=data, media_type="application/json",
+                    headers={"Content-Encoding": "gzip", "Cache-Control": "private, max-age=3600"})
 
 
 @router.get("/parts/{sid}/fields")

@@ -361,7 +361,13 @@
       "mesher_seconds": 38.2
      }
     ]
-   }
+   },
+   "views": [
+    {
+     "kind": "round_surface",
+     "url": "/api/v1/parts/7a1d2c3e-0000-4000-8000-0000000000aa/builds/3/stage-views/b1/surface"
+    }
+   ]
   },
   {
    "id": "volume",
@@ -554,7 +560,13 @@
       "status": "done"
      }
     ]
-   }
+   },
+   "views": [
+    {
+     "kind": "volume_cut",
+     "url": "/api/v1/parts/7a1d2c3e-0000-4000-8000-0000000000aa/builds/3/stage-views/b1/volume_cut"
+    }
+   ]
   },
   {
    "id": "quality",
@@ -669,7 +681,13 @@
       "of": 1
      }
     ]
-   }
+   },
+   "views": [
+    {
+     "kind": "round_quality",
+     "url": "/api/v1/parts/7a1d2c3e-0000-4000-8000-0000000000aa/builds/3/stage-views/b1/surface"
+    }
+   ]
   },
   {
    "id": "review",
@@ -831,7 +849,13 @@
       }
      }
     ]
-   }
+   },
+   "views": [
+    {
+     "kind": "round_quality",
+     "url": "/api/v1/parts/7a1d2c3e-0000-4000-8000-0000000000aa/builds/3/stage-views/b1/surface"
+    }
+   ]
   },
   {
    "id": "fix:b2",
@@ -1208,6 +1232,18 @@
     {
      "kind": "quality_colours",
      "url": "/api/v1/parts/7a1d2c3e-0000-4000-8000-0000000000aa/builds/3/surface"
+    },
+    {
+     "kind": "round_quality",
+     "url": "/api/v1/parts/7a1d2c3e-0000-4000-8000-0000000000aa/builds/3/stage-views/b2/surface"
+    },
+    {
+     "kind": "volume_cut",
+     "url": "/api/v1/parts/7a1d2c3e-0000-4000-8000-0000000000aa/builds/3/stage-views/b2/volume_cut"
+    },
+    {
+     "kind": "round_surface",
+     "url": "/api/v1/parts/7a1d2c3e-0000-4000-8000-0000000000aa/builds/3/stage-views/b2/surface"
     }
    ]
   },

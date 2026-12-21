@@ -259,6 +259,10 @@ def test_the_served_routes_are_exactly_the_supported_set():
         # the build as the pipeline view draws it: steps, their detail and per-step views (brief item 4); caller:
         # js/api/workspace.js buildGraph, read by the Pipeline tab (drawn once the mockups are approved)
         ("GET", "/api/v1/parts/{sid}/builds/{n}/graph"),
+        # one round's light stage view (its surface with quality, the cut volume, the far field, the layers) so no
+        # pipeline step is left without a picture; caller: the graph's node views, fetched by stage_pictures.js and
+        # drawn by js/workspace/pipeline/stage_views_light.js
+        ("GET", "/api/v1/parts/{sid}/builds/{n}/stage-views/{build_id}/{name}"),
         # a picture Opus drew and posted in the part's chat (brief item 6); caller: the chat's picture card <img>
         ("GET", "/api/v1/parts/{sid}/pictures/{name}.png"),
         # workspace studies (package 04): a part's studies, one study, its Stop, and a picture a worker chose
