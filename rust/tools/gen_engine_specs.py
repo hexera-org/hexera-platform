@@ -192,7 +192,7 @@ def admission_rules_rs() -> list[str]:
         "/// `registry.ENGINE_CATALOG`, in its order.",
         "#[rustfmt::skip]",
         "pub const CATALOG: &[Spec] = &["]
-    for name, sp in registry.ENGINE_CATALOG.items():
+    for sp in registry.ENGINE_CATALOG.values():
         caps = ", ".join(f"({s(c.input_kind)}, {s(c.output_kind)}, {strs(c.topologies)}, {strs(c.dimensionalities)})"
                          for c in sp.capabilities)
         flows = list(dict.fromkeys(a.flow for a in sp.accepts))
