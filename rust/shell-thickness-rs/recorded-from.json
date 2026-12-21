@@ -1,0 +1,64 @@
+{
+  "unit": "src/meshpipeline/contracts/shell_thickness.py",
+  "files": 3,
+  "fingerprint": "2213b8212eaa522b",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
+    "src/meshpipeline/contracts/shell_thickness.py": "0de49341dbaf91edcfbfe4a3f3080feb1a4881699f5c7c4f32c338127332fb9f"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 1388,
+  "cases_hash": "5ba329fac4a8ebad",
+  "coverage": {
+    "lines": 103,
+    "reached": 101,
+    "files": [
+      {
+        "file": "src/meshpipeline/contracts/shell_thickness.py",
+        "lines": 103,
+        "reached": 101,
+        "missed": "79-80"
+      }
+    ]
+  },
+  "generated": 1388,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/contracts/__init__.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "shell-thickness-rs",
+      "--messages",
+      "--inputs",
+      "shell-thickness-rs/inputs.jsonl"
+    ],
+    "cwd": ".."
+  }
+}

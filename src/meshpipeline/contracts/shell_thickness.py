@@ -146,4 +146,23 @@ def words(mm: float) -> str:
     return f"{float(mm):.4g} mm"
 
 
-__all__ = ["MAX_MM", "MIN_MM", "ThicknessReading", "read", "read_text", "texts_of", "words"]
+# ------------------------------------------------------------------ as plain data -----------
+# read_text and read for a caller that holds no dataclass (rust/shell-thickness-rs ports these): the
+# ThicknessReading as the dict of its fields, `others_mm` a list.
+
+def _reading_data(reading: ThicknessReading) -> dict[str, Any]:
+    return {"mm": reading.mm, "quote": reading.quote, "others_mm": list(reading.others_mm), "unread": reading.unread}
+
+
+def read_text_data(text: Any) -> dict[str, Any]:
+    """`read_text` as plain data: {"mm", "quote", "others_mm", "unread"}."""
+    return _reading_data(read_text(text))
+
+
+def read_data(texts: Iterable[Any]) -> dict[str, Any]:
+    """`read` as plain data: {"mm", "quote", "others_mm", "unread"}."""
+    return _reading_data(read(texts))
+
+
+__all__ = ["MAX_MM", "MIN_MM", "ThicknessReading", "read", "read_data", "read_text", "read_text_data", "texts_of",
+           "words"]

@@ -1,0 +1,1137 @@
+{"fn": "read_text_data", "args": ["1.2 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["1.2mm-thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 mm thk"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["0.8 thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["0.8 Thick sheet"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["the plate is 3mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness of 0.8"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 1.2 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["wall thickness: 2mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["Wall Thickness = 1.5 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thk = 2mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thk. 3"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["sheet thickness is about 0.9 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["plate thickness approx. 4 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["shell thickness ~ 1.1mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["material thickness roughly 2.5 millimetres"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness is around 1/8"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness: .5 in"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness .75\""], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge 2 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge 2"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["16 gauge"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["16-gauge steel"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["16 ga sheet"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gage of 1.2 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge is 14"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge: 0.9 mm wall"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["18 gauge, 1.2 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 mm gauge"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["0.8 mm sheet"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["1.5mm wall"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["3 mm plate"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["5 mm plate elements"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["5 mm plate mesh"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["5 mm plate size"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["4 mm sheet-metal"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2-3 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 to 3 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 – 3 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["between 2–3mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["t = 0.8"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["t=0.8mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["T = 300"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["t = 2 s"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["at=3"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["t=3K"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["t = 4 mm, thickness 2 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 0.8 s"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 300K"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 5 mmHg"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 kg"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 3 %"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 3°"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 20 elements"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 4 layers"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 x 3"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 Hz"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 12 kPa"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["boundary layer thickness 1 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["coating thickness 0.05 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["paint film thickness 30 um"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["plating 2 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["1,5 mm sheet"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 1,5"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["0.5\" plate"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["0.5 in plate"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["1/4 inch plate"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["3 inches thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["0.25 inch thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 cm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 0.2 centimetres"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 0.002 m"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 0.003 meters"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 30 thou"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 40 mil"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 40 mils"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 500 um"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 500 µm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 500 μm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 500 Μm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 500 µM"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["500 microns thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 5 micron"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 0.00001 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2000 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 1 m"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 1.0001 m"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 0"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 0.0001"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 0.00009"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["12 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["0.05 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["1.23456789 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["THICKNESS 2 MM"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 MM THICK"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 MILLIMETERS THICK"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 Inches Thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thicKness 3"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thicKneſs 3"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["THİCKNESS 3"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thıckness 3"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 milſ thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 İnch thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 ınch thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickneſſ 4 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["wall thicKneſs 4 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["4 mm walls"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["4 mm wall."], "kwargs": {}}
+{"fn": "read_text_data", "args": ["t=4mm."], "kwargs": {}}
+{"fn": "read_text_data", "args": ["t=4 MM"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["t = 4 µm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["t = 4 Μm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["t=4mm2"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness ٢ mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness ١٫٥ mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness ١.٥ mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["١٫٢ mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["١,٢ mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness ३ mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness ３ mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness\u001c2 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness\n2 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness\t2\tmm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2mm\nthick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 mm​thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2mm sheet"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["1 mm thick, also 2 mm thick, and 1 mm thick again"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["1 mm thick and 3 mm thick and 2 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 1.2 and 1.2000001 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 mm thick here; t = 3"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["a 2-3 mm thick wall with 16 gauge ribs"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["16 gauge and 2 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 mm thick and 16 gauge"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge 2 mm 16 gauge"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["the part is a 2 mm sheet metal bracket"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["mesh it at 2 mm, 1 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["element size 5 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["please mesh with 3 mm elements"], "kwargs": {}}
+{"fn": "read_text_data", "args": [""], "kwargs": {}}
+{"fn": "read_text_data", "args": ["   "], "kwargs": {}}
+{"fn": "read_text_data", "args": ["no thickness here"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["16gauge"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["16 - gauge"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge=16"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge 16mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge 16 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge 16.5"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge 16,5 cm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge 16 x"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["99999999999999999999999 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["1e3 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["1.5.3 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["..5 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": [".5mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["1. mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness:2mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness-2mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness=2"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness  is   about 2   mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness of of of 2 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness of of of of 2 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness to 3"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["1 2 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["x2 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["a2 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2mm thickness"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 mm-thickness"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 mm thicknesses"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 mm thickly"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 thk"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2thk"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thk 2\""], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thk 2\" plate"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2\" thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["3 mm plates"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["3 mm plate\n"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["1 mm thick\n"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 to 3 mm\n thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["multilayer 1 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["layer\n1 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["the coating: thickness 1 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["film 1 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["paint 2mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["Mm thick 2"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 mm thick 3 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 mm; 4 mm sheet"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 mm sheet, 2 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge 1 in"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge 0.06\""], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 0.08 in"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["t=1in"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["t=2in."], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 inthick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 in thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 in. thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 in."], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 inn"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 ins"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 min"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 ms"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 sec"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 seconds"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 deg"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 degrees"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 c"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 f"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 n"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 kn"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 pa"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 mpa"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 gpa"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 bar"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 g"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 khz"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 nodes"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 cells"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 parts"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 K"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 ſ"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 ſec"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 İ"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 mmſ"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 x"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 X"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 xs"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 µ"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 μ"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 Μ"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 ı"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 a"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 é"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2_"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 _"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2."], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2,"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2,0"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 ,5"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 %"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 °C"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2mm%"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["the wall thickness should be 1.2mm throughout"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["Sheet metal, 1.5 mm."], "kwargs": {}}
+{"fn": "read_text_data", "args": ["Use 0.8mm thickness for the shell"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["It is an aluminium sheet 2mm thick, 6061-T6"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["Thickness of the walls is 3/16\""], "kwargs": {}}
+{"fn": "read_text_data", "args": ["approx 1.2 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["~1 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["≈1 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["-2 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["+2 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 mm (0.08\") thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 0.5 mm (about 20 thou)"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["please use a uniform 1mm shell thickness"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["THICKNESS OF 1,2MM"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 1,2,3 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["1 mm thick or 2mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2.0 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2.00 mm sheet"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["0.1 um thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["0.09 um thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["1000 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["1000.0004 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["1000.001 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["123456.789 um thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["0.123456789 inch thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness ١٢٣ mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["𝟐 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 𝟐 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness ᠒ mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness ߂ mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": [null], "kwargs": {}}
+{"fn": "read_text_data", "args": [0], "kwargs": {}}
+{"fn": "read_text_data", "args": [1], "kwargs": {}}
+{"fn": "read_text_data", "args": [2.5], "kwargs": {}}
+{"fn": "read_text_data", "args": [true], "kwargs": {}}
+{"fn": "read_text_data", "args": [false], "kwargs": {}}
+{"fn": "read_text_data", "args": [[]], "kwargs": {}}
+{"fn": "read_text_data", "args": [["2 mm thick"]], "kwargs": {}}
+{"fn": "read_text_data", "args": [{"a": "2 mm thick"}], "kwargs": {}}
+{"fn": "read_text_data", "args": [{"$tuple": ["1 mm thick"]}], "kwargs": {}}
+{"fn": "read_text_data", "args": [["thickness", 2]], "kwargs": {}}
+{"fn": "read_text_data", "args": [1e+16], "kwargs": {}}
+{"fn": "read_text_data", "args": [-0.0], "kwargs": {}}
+{"fn": "read_text_data", "args": [3], "kwargs": {}}
+{"fn": "read_text_data", "args": ["t = 0.8 ; gauge 14"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2-3 mm thick , 4 mm thk thickness 0.8 thickness 2 s"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 0.8 16 gauge"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["the 16 gauge boundary layer thickness 1 mm 16 gauge"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["the thickness 0.8 4 mm thk 2-3 mm thick boundary layer thickness 1 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge 14 4 mm thk thickness 0.8 4 mm thk 4 mm thk ;"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["3mm wall"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["0.5\" plate the"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["3mm wall 2-3 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["0.5\" plate 3mm wall thk 1.5 T = 300 2-3 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["4 mm thk gauge 14 5 mm plate elements , 2-3 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 to 3 mm sheet 16 gauge 4 mm thk thickness 0.8 thickness of 2 cm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge 2 mm thk 1.5"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["the plus wall 4 mm thk wall"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["0.5\" plate boundary layer thickness 1 mm T = 300"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["boundary layer thickness 1 mm 16 gauge 4 mm thk 0.5\" plate thickness 2 s gauge 2 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["wall 0.5\" plate thickness of 2 cm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["the T = 300 plus t = 0.8 gauge 2 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 0.8 thk 1.5 16 gauge 3mm wall"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["plus plus 2 to 3 mm sheet , thickness of 2 cm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["4 mm thk wall 16 gauge 16 gauge"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge 2 mm 2 to 3 mm sheet thk 1.5"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 0.8"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 to 3 mm sheet 0.5\" plate gauge 14 4 mm thk thk 1.5 wall"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 to 3 mm sheet ; thk 1.5"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["1.2 mm thick wall ,"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness of 2 cm 2-3 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 0.8 5 mm plate elements 0.5\" plate t = 0.8"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["boundary layer thickness 1 mm ; ; gauge 2 mm 16 gauge T = 300"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["; 3mm wall 1,5 mm sheet t = 0.8"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["3mm wall 1,5 mm sheet 2 to 3 mm sheet the"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thk 1.5 ; boundary layer thickness 1 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["16 gauge T = 300"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["boundary layer thickness 1 mm thk 1.5"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["1.2 mm thick gauge 2 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["T = 300 1,5 mm sheet 0.5\" plate 1.2 mm thick t = 0.8"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["3mm wall , thickness of 2 cm 4 mm thk"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["t = 0.8 2 to 3 mm sheet thickness 2 s"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge 14 thk 1.5 thickness 0.8 wall thk 1.5"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["; ; ; ; 2-3 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge 14 ; thickness 0.8 5 mm plate elements"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["T = 300 2-3 mm thick plus thickness of 2 cm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["4 mm thk"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness of 2 cm 1.2 mm thick 16 gauge"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness of 2 cm ;"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge 14 1,5 mm sheet"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness of 2 cm , gauge 2 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["wall gauge 2 mm gauge 2 mm 0.5\" plate"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["plus"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["1,5 mm sheet gauge 2 mm 2 to 3 mm sheet T = 300 thickness 2 s 1.2 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 s ,"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 to 3 mm sheet 3mm wall"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 s"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge 14 16 gauge 2 to 3 mm sheet"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 s , T = 300"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["boundary layer thickness 1 mm 3mm wall 3mm wall"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["plus gauge 14 boundary layer thickness 1 mm thickness of 2 cm 5 mm plate elements"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["; boundary layer thickness 1 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 s gauge 2 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["1.2 mm thick 1.2 mm thick 1,5 mm sheet"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["1,5 mm sheet 5 mm plate elements 2 to 3 mm sheet thickness of 2 cm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["wall , ,"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["5 mm plate elements plus 5 mm plate elements gauge 2 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness of 2 cm 1.2 mm thick gauge 2 mm gauge 14 ,"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["16 gauge thk 1.5 2-3 mm thick ; 2 to 3 mm sheet 5 mm plate elements"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["T = 300 the gauge 14 plus"], "kwargs": {}}
+{"fn": "read_text_data", "args": [";"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["; 16 gauge T = 300 T = 300"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["1.2 mm thick t = 0.8"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["wall gauge 14 t = 0.8 thickness of 2 cm thickness of 2 cm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thk 1.5 , t = 0.8 3mm wall"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["t = 0.8 1.2 mm thick 1.2 mm thick gauge 14 2-3 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["t = 0.8 the 5 mm plate elements 5 mm plate elements 1.2 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["5 mm plate elements 0.5\" plate thickness 2 s"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["4 mm thk plus"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["3mm wall the t = 0.8"], "kwargs": {}}
+{"fn": "read_text_data", "args": [","], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thk 1.5 4 mm thk thickness 2 s the"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["t = 0.8 3mm wall t = 0.8 thickness 2 s thickness 2 s"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["wall"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness of 2 cm 1.2 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["T = 300 t = 0.8"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness of 2 cm 2-3 mm thick 3mm wall thickness 0.8"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thk 1.5 thickness 2 s thickness 2 s"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge 2 mm 2-3 mm thick 3mm wall thickness 0.8 boundary layer thickness 1 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["1,5 mm sheet thickness 0.8"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["3mm wall 1.2 mm thick 16 gauge wall"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness of 2 cm thickness 2 s thickness of 2 cm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["5 mm plate elements 2 to 3 mm sheet 1,5 mm sheet wall thickness 2 s"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge 2 mm thickness 2 s boundary layer thickness 1 mm 2 to 3 mm sheet thickness 2 s"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["3mm wall 5 mm plate elements wall"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["the 2-3 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["wall plus 16 gauge thk 1.5"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["the 16 gauge"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thk 1.5 0.5\" plate"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge 14 thk 1.5 , t = 0.8 1,5 mm sheet t = 0.8"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["boundary layer thickness 1 mm 2-3 mm thick ; gauge 2 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thk 1.5 boundary layer thickness 1 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 to 3 mm sheet the"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["; plus the 5 mm plate elements ,"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["16 gauge , 1.2 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["3mm wall wall wall"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["1.2 mm thick ; plus thickness 2 s thickness of 2 cm 0.5\" plate"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["16 gauge 2-3 mm thick boundary layer thickness 1 mm 2-3 mm thick 16 gauge"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["1,5 mm sheet thickness 0.8 T = 300"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["t = 0.8 the thk 1.5"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["; t = 0.8 3mm wall"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["4 mm thk gauge 2 mm 2 to 3 mm sheet plus 16 gauge"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 0.8 2 to 3 mm sheet T = 300"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["16 gauge 1,5 mm sheet 1.2 mm thick gauge 14"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness of 2 cm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["16 gauge 1,5 mm sheet"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["the 1,5 mm sheet thickness of 2 cm t = 0.8 thickness 0.8"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 to 3 mm sheet boundary layer thickness 1 mm 2-3 mm thick T = 300 1,5 mm sheet"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["0.5\" plate gauge 14"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 s 5 mm plate elements 0.5\" plate"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 s thk 1.5 T = 300 1,5 mm sheet"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["1.2 mm thick 1,5 mm sheet thickness 0.8"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 s 3mm wall 5 mm plate elements thickness 2 s gauge 2 mm boundary layer thickness 1 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2-3 mm thick thk 1.5 gauge 14 the"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge 2 mm 3mm wall ; thickness 2 s 0.5\" plate 2 to 3 mm sheet"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["boundary layer thickness 1 mm plus"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 to 3 mm sheet gauge 14"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["; ,"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["1,5 mm sheet the T = 300 thickness 0.8 16 gauge thk 1.5"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 s thk 1.5 0.5\" plate thickness of 2 cm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 to 3 mm sheet 0.5\" plate"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["T = 300 1,5 mm sheet"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["1.2 mm thick 1,5 mm sheet , plus"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["plus boundary layer thickness 1 mm thickness 0.8 0.5\" plate 5 mm plate elements"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["T = 300 1.2 mm thick plus"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["16 gauge gauge 2 mm 1,5 mm sheet thickness 2 s"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["5 mm plate elements boundary layer thickness 1 mm thickness 2 s 1.2 mm thick 16 gauge 1,5 mm sheet"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["4 mm thk thickness 0.8 ; 1.2 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["0.5\" plate gauge 14 boundary layer thickness 1 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["t = 0.8 thk 1.5 2 to 3 mm sheet thickness of 2 cm ;"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge 2 mm t = 0.8 0.5\" plate"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness of 2 cm gauge 14 t = 0.8 thickness 0.8 2 to 3 mm sheet thickness 2 s"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["the 2 to 3 mm sheet thickness 2 s t = 0.8 thickness 2 s thickness 2 s"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["1.2 mm thick thk 1.5 4 mm thk 2 to 3 mm sheet thk 1.5"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge 14 boundary layer thickness 1 mm 16 gauge 1.2 mm thick thickness 0.8 t = 0.8"], "kwargs": {}}
+{"fn": "read_text_data", "args": [", 2-3 mm thick ; wall 3mm wall thickness 0.8"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["1.2 mm thick gauge 14 3mm wall thk 1.5 boundary layer thickness 1 mm gauge 2 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["1.2 mm thick wall 16 gauge"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 s 3mm wall 16 gauge thk 1.5 thickness 2 s 16 gauge"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge 2 mm 1,5 mm sheet 16 gauge 1,5 mm sheet boundary layer thickness 1 mm 5 mm plate elements"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge 14 wall"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["; 16 gauge gauge 2 mm thk 1.5"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 0.8 thickness of 2 cm gauge 14"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["5 mm plate elements 16 gauge thickness of 2 cm t = 0.8 plus 1,5 mm sheet"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 to 3 mm sheet 0.5\" plate thickness of 2 cm 4 mm thk t = 0.8 1.2 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 0.8 gauge 2 mm 1,5 mm sheet thk 1.5"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 to 3 mm sheet"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thk 1.5 gauge 2 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 to 3 mm sheet thickness 2 s 0.5\" plate"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["wall wall 2-3 mm thick 3mm wall"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["0.5\" plate 16 gauge"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["1.2 mm thick 0.5\" plate wall 16 gauge"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["wall 1,5 mm sheet ; 5 mm plate elements 5 mm plate elements"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 s 1,5 mm sheet , t = 0.8 thickness of 2 cm gauge 14"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["1,5 mm sheet 2-3 mm thick 2 to 3 mm sheet , boundary layer thickness 1 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge 2 mm ; 1.2 mm thick T = 300"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["wall ; 0.5\" plate t = 0.8 the ,"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["plus 2-3 mm thick plus 1.2 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["plus ; 2-3 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 to 3 mm sheet 1.2 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["0.5\" plate 1,5 mm sheet , 16 gauge ; ;"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["16 gauge , the 1,5 mm sheet thickness 0.8"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2-3 mm thick thickness 0.8 thk 1.5"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge 14 t = 0.8 boundary layer thickness 1 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["the thickness 2 s plus"], "kwargs": {}}
+{"fn": "read_text_data", "args": [", the"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge 14"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["3mm wall 3mm wall 5 mm plate elements 16 gauge"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["the"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness of 2 cm t = 0.8 gauge 14 0.5\" plate"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 0.8 3mm wall t = 0.8 T = 300"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["the plus 0.5\" plate 0.5\" plate"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge 14 1,5 mm sheet ;"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["boundary layer thickness 1 mm 0.5\" plate gauge 2 mm 3mm wall thk 1.5 ;"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["T = 300 16 gauge 5 mm plate elements thickness 2 s gauge 2 mm 3mm wall"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["wall plus"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["the t = 0.8 3mm wall 5 mm plate elements"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["3mm wall 16 gauge plus"], "kwargs": {}}
+{"fn": "read_text_data", "args": [", 1,5 mm sheet"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["5 mm plate elements 1.2 mm thick the ; the"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 s 5 mm plate elements ; 1,5 mm sheet plus thickness 0.8"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["1,5 mm sheet 4 mm thk , t = 0.8"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 s thickness 2 s gauge 14 5 mm plate elements 16 gauge 1,5 mm sheet"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["; ;"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["wall the 0.5\" plate 1.2 mm thick t = 0.8 thickness 0.8"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 to 3 mm sheet gauge 2 mm 4 mm thk gauge 2 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 s wall wall boundary layer thickness 1 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["t = 0.8 thickness 2 s"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2-3 mm thick 2 to 3 mm sheet gauge 14 wall 16 gauge 3mm wall"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["boundary layer thickness 1 mm 4 mm thk"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["0.5\" plate t = 0.8 gauge 14 1,5 mm sheet thickness 2 s gauge 14"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 to 3 mm sheet 2-3 mm thick 2-3 mm thick 16 gauge"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 s 4 mm thk 5 mm plate elements"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["1,5 mm sheet boundary layer thickness 1 mm thickness of 2 cm 1.2 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["wall 1,5 mm sheet plus"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["boundary layer thickness 1 mm gauge 2 mm thickness 2 s boundary layer thickness 1 mm 3mm wall boundary layer thickness 1 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge 14 0.5\" plate thickness 0.8 1.2 mm thick 5 mm plate elements gauge 2 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge 14 the 16 gauge 1,5 mm sheet boundary layer thickness 1 mm thk 1.5"], "kwargs": {}}
+{"fn": "read_text_data", "args": [", boundary layer thickness 1 mm gauge 2 mm thickness 0.8"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["plus 2 to 3 mm sheet the , thk 1.5 ;"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["1.2 mm thick 0.5\" plate"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 s 16 gauge 5 mm plate elements gauge 2 mm 5 mm plate elements 0.5\" plate"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["boundary layer thickness 1 mm wall"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["1,5 mm sheet 0.5\" plate"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness of 2 cm T = 300 boundary layer thickness 1 mm gauge 2 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thk 1.5 thickness 0.8 thickness of 2 cm t = 0.8"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 0.8 5 mm plate elements 1.2 mm thick thickness of 2 cm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["the thickness 0.8"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 0.8 T = 300 ; wall 2 to 3 mm sheet plus"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2-3 mm thick 16 gauge T = 300 plus 5 mm plate elements T = 300"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 s wall thickness 0.8 0.5\" plate thk 1.5 ;"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["plus wall T = 300"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2-3 mm thick 3mm wall 5 mm plate elements ;"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["0.5\" plate the 16 gauge"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["5 mm plate elements , 3mm wall wall"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["plus ,"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge 2 mm 1.2 mm thick gauge 14 the boundary layer thickness 1 mm gauge 14"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 0.8 ; thickness 0.8 wall"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["5 mm plate elements 16 gauge thickness of 2 cm"], "kwargs": {}}
+{"fn": "read_text_data", "args": [", 1,5 mm sheet plus"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 0.8 1,5 mm sheet 2 to 3 mm sheet 2 to 3 mm sheet plus"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["0.5\" plate 1.2 mm thick thickness of 2 cm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["16 gauge 1.2 mm thick boundary layer thickness 1 mm 2-3 mm thick gauge 2 mm 2 to 3 mm sheet"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["; 1,5 mm sheet the gauge 2 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge 2 mm T = 300"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["t = 0.8 thickness of 2 cm boundary layer thickness 1 mm plus plus wall"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness of 2 cm 16 gauge thickness 2 s"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["; T = 300"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 0.8 gauge 2 mm 3mm wall 3mm wall plus T = 300"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2-3 mm thick 16 gauge 1,5 mm sheet thickness of 2 cm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 to 3 mm sheet wall T = 300 boundary layer thickness 1 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["the wall"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thk 1.5 boundary layer thickness 1 mm 3mm wall thk 1.5 2-3 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["0.5\" plate 1,5 mm sheet 4 mm thk"], "kwargs": {}}
+{"fn": "read_text_data", "args": [", 1,5 mm sheet 1,5 mm sheet"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["wall boundary layer thickness 1 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["boundary layer thickness 1 mm boundary layer thickness 1 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["0.5\" plate 4 mm thk"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["plus 16 gauge"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["1,5 mm sheet boundary layer thickness 1 mm thickness 2 s thickness 2 s"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge 14 2-3 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["wall thickness 0.8 2-3 mm thick 1.2 mm thick gauge 2 mm boundary layer thickness 1 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": [", thickness 0.8 0.5\" plate boundary layer thickness 1 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness of 2 cm 4 mm thk"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["16 gauge ,"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["T = 300 wall thickness of 2 cm 1,5 mm sheet thk 1.5"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness of 2 cm 2 to 3 mm sheet thickness of 2 cm , 5 mm plate elements thickness 0.8"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["plus t = 0.8 thickness 0.8"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge 14 5 mm plate elements 1.2 mm thick plus the"], "kwargs": {}}
+{"fn": "read_text_data", "args": [", T = 300 thickness of 2 cm 0.5\" plate 16 gauge 5 mm plate elements"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge 2 mm 16 gauge the 2-3 mm thick ;"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["3mm wall t = 0.8 gauge 14 3mm wall 16 gauge gauge 14"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["; 2 to 3 mm sheet"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["the 0.5\" plate thk 1.5"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["the thickness 0.8 0.5\" plate"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["4 mm thk , the the 1.2 mm thick ,"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["5 mm plate elements ; ; 5 mm plate elements 1.2 mm thick the"], "kwargs": {}}
+{"fn": "read_text_data", "args": [", wall T = 300 t = 0.8 1.2 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge 14 ;"], "kwargs": {}}
+{"fn": "read_text_data", "args": [", thickness 2 s T = 300 t = 0.8 ,"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["T = 300 thickness 2 s T = 300"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge 2 mm 5 mm plate elements 0.5\" plate t = 0.8"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["16 gauge 2 to 3 mm sheet thickness of 2 cm 2 to 3 mm sheet"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge 14 boundary layer thickness 1 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["; thickness of 2 cm 5 mm plate elements gauge 2 mm T = 300"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["5 mm plate elements thickness 0.8 ; thickness 2 s T = 300"], "kwargs": {}}
+{"fn": "read_text_data", "args": [", 2-3 mm thick t = 0.8 boundary layer thickness 1 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["5 mm plate elements thickness 0.8 3mm wall thk 1.5 thickness 0.8 thk 1.5"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2-3 mm thick ; thickness of 2 cm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["3mm wall gauge 14 0.5\" plate gauge 14"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["0.5\" plate 4 mm thk boundary layer thickness 1 mm the"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thk 1.5 , wall thickness 2 s"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["T = 300 1.2 mm thick 1.2 mm thick thickness of 2 cm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["wall boundary layer thickness 1 mm wall thickness of 2 cm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["T = 300 gauge 2 mm ; 2-3 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["the , 16 gauge"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 s thickness 2 s thk 1.5 thickness 0.8"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["16 gauge plus"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 s 16 gauge thickness 0.8 thickness 2 s ; gauge 14"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["1.2 mm thick 16 gauge"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 to 3 mm sheet 2-3 mm thick 5 mm plate elements t = 0.8 gauge 2 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["T = 300 thk 1.5 boundary layer thickness 1 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["1,5 mm sheet T = 300 plus thickness of 2 cm 1,5 mm sheet"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["t = 0.8 1,5 mm sheet thickness 2 s gauge 2 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["4 mm thk 1,5 mm sheet"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 s boundary layer thickness 1 mm plus , thickness 0.8"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["T = 300 ;"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["plus ; T = 300 1,5 mm sheet 2-3 mm thick thickness 2 s"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["wall 3mm wall thickness 2 s"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 to 3 mm sheet 2-3 mm thick 1,5 mm sheet 3mm wall gauge 14"], "kwargs": {}}
+{"fn": "read_text_data", "args": [", 1,5 mm sheet ; ,"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["t = 0.8 , plus 16 gauge wall"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["T = 300 thickness of 2 cm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 0.8 0.5\" plate thickness 2 s 1,5 mm sheet 0.5\" plate gauge 14"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thk 1.5 plus 1.2 mm thick thickness 0.8 boundary layer thickness 1 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["0.5\" plate thickness of 2 cm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["the the thickness 2 s , thickness 0.8 t = 0.8"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["boundary layer thickness 1 mm thickness of 2 cm gauge 14 thickness 0.8"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["0.5\" plate 2-3 mm thick thickness 2 s"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["3mm wall boundary layer thickness 1 mm the"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["0.5\" plate 4 mm thk t = 0.8 5 mm plate elements ,"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge 2 mm T = 300 t = 0.8 1.2 mm thick boundary layer thickness 1 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["t = 0.8 wall 2-3 mm thick 16 gauge gauge 14 t = 0.8"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["1,5 mm sheet ; 1,5 mm sheet 1.2 mm thick thickness 0.8 gauge 14"], "kwargs": {}}
+{"fn": "read_text_data", "args": [", thickness of 2 cm gauge 14 4 mm thk wall"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 s gauge 2 mm boundary layer thickness 1 mm T = 300 1.2 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["1.2 mm thick ; T = 300 boundary layer thickness 1 mm T = 300"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thk 1.5 5 mm plate elements t = 0.8 the 5 mm plate elements"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness of 2 cm gauge 14 thickness 2 s gauge 14 gauge 14"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness of 2 cm T = 300 thickness 2 s 0.5\" plate"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 0.8 gauge 2 mm 2 to 3 mm sheet 3mm wall 1.2 mm thick ;"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["wall 16 gauge gauge 14 wall"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["boundary layer thickness 1 mm 2-3 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["boundary layer thickness 1 mm gauge 14 thickness 0.8"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 to 3 mm sheet 1,5 mm sheet 2 to 3 mm sheet thickness 0.8 1,5 mm sheet gauge 14"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thk 1.5 the thk 1.5 thickness 2 s 1,5 mm sheet"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge 14 5 mm plate elements 16 gauge"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["1.2 mm thick T = 300 1,5 mm sheet boundary layer thickness 1 mm 5 mm plate elements"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["plus 5 mm plate elements"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["plus thickness of 2 cm boundary layer thickness 1 mm ;"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 to 3 mm sheet thk 1.5 3mm wall gauge 2 mm gauge 2 mm thickness 2 s"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["1.2 mm thick 1.2 mm thick the boundary layer thickness 1 mm 4 mm thk 0.5\" plate"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["; thickness of 2 cm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["16 gauge 4 mm thk T = 300 t = 0.8 thickness 0.8"], "kwargs": {}}
+{"fn": "read_text_data", "args": [", t = 0.8"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["1.2 mm thick 1.2 mm thick thickness 0.8 t = 0.8 2 to 3 mm sheet gauge 14"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["t = 2"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 mm plate"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 - 3 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["boundary layer 2 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["t = 2"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 mm plate"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["16 gauge"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 - 3 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge 2 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 s"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["boundary layer 2 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["t = 2"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 mm plate"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["16 gauge"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 - 3 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge 2 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 s"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["boundary layer 2 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness　2　mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2　mm　thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["t　=　2"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2　mm　plate"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["16　gauge"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2　-　3 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge　2　mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2　s"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["boundary layer　2 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness\u001f2\u001fmm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2\u001fmm\u001fthick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["t\u001f=\u001f2"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2\u001fmm\u001fplate"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["16\u001fgauge"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2\u001f-\u001f3 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge\u001f2\u001fmm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2\u001fs"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["boundary layer\u001f2 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2\tmm\tthick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["t\t=\t2"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2\tmm\tplate"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["16\tgauge"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2\t-\t3 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge\t2\tmm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2\ts"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["boundary layer\t2 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness\n2\nmm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2\nmm\nthick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["t\n=\n2"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2\nmm\nplate"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["16\ngauge"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2\n-\n3 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge\n2\nmm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2\ns"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["boundary layer\n2 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness2mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2mmthick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["t=2"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2mmplate"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["16gauge"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2-3 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge2mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2s"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["boundary layer2 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["t = 2"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 mm plate"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["16 gauge"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2 - 3 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge 2 mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2 s"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["boundary layer 2 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness​2​mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2​mm​thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["t​=​2"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2​mm​plate"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["16​gauge"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2​-​3 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge​2​mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2​s"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["boundary layer​2 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness᠎2᠎mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2᠎mm᠎thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["t᠎=᠎2"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2᠎mm᠎plate"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["16᠎gauge"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["2᠎-᠎3 mm thick"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["gauge᠎2᠎mm"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["thickness 2᠎s"], "kwargs": {}}
+{"fn": "read_text_data", "args": ["boundary layer᠎2 mm thick"], "kwargs": {}}
+{"fn": "read_data", "args": [["thickness 1 mm", "2 mm thick"]], "kwargs": {}}
+{"fn": "read_data", "args": [["2 mm thick", "16 gauge"]], "kwargs": {}}
+{"fn": "read_data", "args": [["16 gauge", "2 mm thick"]], "kwargs": {}}
+{"fn": "read_data", "args": [["2-3 mm thick", "nothing"]], "kwargs": {}}
+{"fn": "read_data", "args": [["1 mm thick", "2-3 mm thick"]], "kwargs": {}}
+{"fn": "read_data", "args": [["2-3 mm thick", "1 mm thick"]], "kwargs": {}}
+{"fn": "read_data", "args": [["1 mm thick, 16 gauge", "2 mm thick"]], "kwargs": {}}
+{"fn": "read_data", "args": [["16 gauge", "2 mm thick, 3 mm thick"]], "kwargs": {}}
+{"fn": "read_data", "args": [[]], "kwargs": {}}
+{"fn": "read_data", "args": [[""]], "kwargs": {}}
+{"fn": "read_data", "args": [["", "  ", null]], "kwargs": {}}
+{"fn": "read_data", "args": [[null, 0, false]], "kwargs": {}}
+{"fn": "read_data", "args": [["2 mm thick", null]], "kwargs": {}}
+{"fn": "read_data", "args": [["gauge 14", "3 mm sheet", ""]], "kwargs": {}}
+{"fn": "read_data", "args": [["3 mm sheet", "gauge 14"]], "kwargs": {}}
+{"fn": "read_data", "args": [["t = 2", "T = 300"]], "kwargs": {}}
+{"fn": "read_data", "args": [["thickness 2 s", "16 gauge"]], "kwargs": {}}
+{"fn": "read_data", "args": [["2 to 3 mm thick", "16 gauge", "nothing"]], "kwargs": {}}
+{"fn": "read_data", "args": [["1 mm thick", "16 gauge", "a 2-3 mm thick sheet"]], "kwargs": {}}
+{"fn": "read_data", "args": [["0.5\" plate"]], "kwargs": {}}
+{"fn": "read_data", "args": [[1, 2]], "kwargs": {}}
+{"fn": "read_data", "args": [["thickness 1 mm", ["2 mm thick"]]], "kwargs": {}}
+{"fn": "read_data", "args": [["5 mm plate elements", "1,5 mm sheet"]], "kwargs": {}}
+{"fn": "read_data", "args": [["16 gauge, 1 mm thick", "gauge 12"]], "kwargs": {}}
+{"fn": "read_data", "args": [["gauge 12", "16 gauge, 1 mm thick"]], "kwargs": {}}
+{"fn": "read_data", "args": [["1 mm thick 16 gauge"]], "kwargs": {}}
+{"fn": "read_data", "args": [["thickness 0.00001 mm", "16 ga"]], "kwargs": {}}
+{"fn": "read_data", "args": [["thickness 5000 mm"]], "kwargs": {}}
+{"fn": "read_data", "args": [{"$tuple": ["1 mm thick", "16 gauge"]}], "kwargs": {}}
+{"fn": "read_data", "args": ["2 mm thick"], "kwargs": {}}
+{"fn": "read_data", "args": [{"2 mm thick": 1, "16 gauge": 2}], "kwargs": {}}
+{"fn": "read_data", "args": [null], "kwargs": {}}
+{"fn": "read_data", "args": [3], "kwargs": {}}
+{"fn": "read_data", "args": [2.5], "kwargs": {}}
+{"fn": "read_data", "args": [true], "kwargs": {}}
+{"fn": "read_data", "args": [["5 mm plate elements 3mm wall", "", "2-3 mm thick boundary layer thickness 1 mm 5 mm plate elements", "2-3 mm thick"]], "kwargs": {}}
+{"fn": "read_data", "args": [["2-3 mm thick t = 0.8 2-3 mm thick", "0.5\" plate"]], "kwargs": {}}
+{"fn": "read_data", "args": [["the 1,5 mm sheet", ""]], "kwargs": {}}
+{"fn": "read_data", "args": [["0.5\" plate thickness 0.8", "plus thickness of 2 cm"]], "kwargs": {}}
+{"fn": "read_data", "args": [["0.5\" plate thickness of 2 cm 1.2 mm thick", "1.2 mm thick the thickness 2 s", "", "gauge 2 mm 2 to 3 mm sheet"]], "kwargs": {}}
+{"fn": "read_data", "args": [["5 mm plate elements 2 to 3 mm sheet 16 gauge 4 mm thk", "T = 300 the", "", "5 mm plate elements 0.5\" plate thickness 0.8 1.2 mm thick"]], "kwargs": {}}
+{"fn": "read_data", "args": [["2-3 mm thick gauge 2 mm 2 to 3 mm sheet", "gauge 2 mm"]], "kwargs": {}}
+{"fn": "read_data", "args": [["thickness 2 s 1,5 mm sheet", "T = 300 0.5\" plate 5 mm plate elements 2 to 3 mm sheet", "gauge 2 mm", "2-3 mm thick"]], "kwargs": {}}
+{"fn": "read_data", "args": [["2-3 mm thick gauge 14 plus ,", "", "; 16 gauge the"]], "kwargs": {}}
+{"fn": "read_data", "args": [["0.5\" plate", "the 3mm wall"]], "kwargs": {}}
+{"fn": "read_data", "args": [[";", "wall", "3mm wall", "2 to 3 mm sheet thickness of 2 cm gauge 14 thickness 0.8"]], "kwargs": {}}
+{"fn": "read_data", "args": [["plus thickness 2 s t = 0.8 wall", "plus T = 300 wall wall"]], "kwargs": {}}
+{"fn": "read_data", "args": [["boundary layer thickness 1 mm t = 0.8 plus wall", "thickness 2 s"]], "kwargs": {}}
+{"fn": "read_data", "args": [["0.5\" plate 2 to 3 mm sheet"]], "kwargs": {}}
+{"fn": "read_data", "args": [["t = 0.8", "plus", "thickness 2 s , T = 300 boundary layer thickness 1 mm", "5 mm plate elements 1,5 mm sheet"]], "kwargs": {}}
+{"fn": "read_data", "args": [["t = 0.8 t = 0.8 0.5\" plate"]], "kwargs": {}}
+{"fn": "read_data", "args": [["1,5 mm sheet 5 mm plate elements 2-3 mm thick", ""]], "kwargs": {}}
+{"fn": "read_data", "args": [[";", "thickness 0.8 1.2 mm thick ;"]], "kwargs": {}}
+{"fn": "read_data", "args": [["thickness 2 s", "wall 1.2 mm thick", "1,5 mm sheet"]], "kwargs": {}}
+{"fn": "read_data", "args": [["1.2 mm thick boundary layer thickness 1 mm the", "4 mm thk gauge 14 the boundary layer thickness 1 mm", "boundary layer thickness 1 mm thk 1.5 T = 300 gauge 14", ""]], "kwargs": {}}
+{"fn": "read_data", "args": [["plus 1,5 mm sheet gauge 14", "", "boundary layer thickness 1 mm ; 2 to 3 mm sheet"]], "kwargs": {}}
+{"fn": "read_data", "args": [["the gauge 2 mm"]], "kwargs": {}}
+{"fn": "read_data", "args": [["", "the thickness 2 s thk 1.5 thk 1.5", "gauge 14"]], "kwargs": {}}
+{"fn": "read_data", "args": [["", "gauge 2 mm 2-3 mm thick thickness 0.8"]], "kwargs": {}}
+{"fn": "read_data", "args": [["5 mm plate elements T = 300 2 to 3 mm sheet 5 mm plate elements", ", 2-3 mm thick 4 mm thk wall"]], "kwargs": {}}
+{"fn": "read_data", "args": [["2 to 3 mm sheet", "thickness 2 s 1.2 mm thick gauge 14", "thickness 2 s plus", "wall 5 mm plate elements thk 1.5"]], "kwargs": {}}
+{"fn": "read_data", "args": [["thickness 2 s 2-3 mm thick thickness of 2 cm"]], "kwargs": {}}
+{"fn": "read_data", "args": [["", "1,5 mm sheet ;"]], "kwargs": {}}
+{"fn": "read_data", "args": [["", "", ""]], "kwargs": {}}
+{"fn": "read_data", "args": [["gauge 14 2 to 3 mm sheet thk 1.5", "4 mm thk 1,5 mm sheet", ""]], "kwargs": {}}
+{"fn": "read_data", "args": [["; thickness 2 s"]], "kwargs": {}}
+{"fn": "read_data", "args": [["wall 5 mm plate elements T = 300"]], "kwargs": {}}
+{"fn": "read_data", "args": [["gauge 14 3mm wall boundary layer thickness 1 mm"]], "kwargs": {}}
+{"fn": "read_data", "args": [["thk 1.5 gauge 14"]], "kwargs": {}}
+{"fn": "read_data", "args": [["0.5\" plate 3mm wall gauge 14", "gauge 2 mm", "boundary layer thickness 1 mm 1,5 mm sheet"]], "kwargs": {}}
+{"fn": "read_data", "args": [["the thk 1.5", "gauge 2 mm", ""]], "kwargs": {}}
+{"fn": "read_data", "args": [["boundary layer thickness 1 mm gauge 14", "plus gauge 2 mm"]], "kwargs": {}}
+{"fn": "read_data", "args": [["thickness of 2 cm gauge 14 16 gauge", "t = 0.8 0.5\" plate", "thickness 0.8 16 gauge 4 mm thk"]], "kwargs": {}}
+{"fn": "read_data", "args": [["thickness 2 s", "gauge 14 4 mm thk"]], "kwargs": {}}
+{"fn": "read_data", "args": [["thickness of 2 cm 2-3 mm thick", "t = 0.8 boundary layer thickness 1 mm T = 300 wall"]], "kwargs": {}}
+{"fn": "read_data", "args": [["5 mm plate elements", "3mm wall T = 300 thickness of 2 cm"]], "kwargs": {}}
+{"fn": "read_data", "args": [["", "gauge 14 0.5\" plate 5 mm plate elements gauge 2 mm", "thickness 2 s", ""]], "kwargs": {}}
+{"fn": "read_data", "args": [["", "2-3 mm thick 1,5 mm sheet the boundary layer thickness 1 mm", "gauge 2 mm"]], "kwargs": {}}
+{"fn": "read_data", "args": [["thickness 0.8 gauge 2 mm wall t = 0.8", "boundary layer thickness 1 mm gauge 2 mm T = 300", "thickness of 2 cm 1.2 mm thick T = 300 plus"]], "kwargs": {}}
+{"fn": "read_data", "args": [["gauge 2 mm thk 1.5 0.5\" plate wall", "the the", ""]], "kwargs": {}}
+{"fn": "read_data", "args": [["gauge 14 gauge 14"]], "kwargs": {}}
+{"fn": "read_data", "args": [["", "2-3 mm thick thickness 2 s", "gauge 2 mm t = 0.8 thickness 0.8", "2 to 3 mm sheet"]], "kwargs": {}}
+{"fn": "read_data", "args": [["plus", "", "plus gauge 2 mm"]], "kwargs": {}}
+{"fn": "read_data", "args": [["5 mm plate elements 0.5\" plate the plus", "1,5 mm sheet 3mm wall thickness 0.8", "0.5\" plate ,", "; plus thickness 2 s"]], "kwargs": {}}
+{"fn": "read_data", "args": [[", 5 mm plate elements gauge 14 gauge 2 mm", ""]], "kwargs": {}}
+{"fn": "read_data", "args": [["plus", "t = 0.8 4 mm thk"]], "kwargs": {}}
+{"fn": "read_data", "args": [["; 3mm wall 4 mm thk thickness 0.8", "0.5\" plate 2-3 mm thick 1.2 mm thick", ""]], "kwargs": {}}
+{"fn": "read_data", "args": [["thickness of 2 cm thk 1.5 thickness 0.8"]], "kwargs": {}}
+{"fn": "read_data", "args": [["thickness of 2 cm ; thickness of 2 cm t = 0.8", "thk 1.5 16 gauge 5 mm plate elements thickness 0.8", "gauge 14 T = 300 2-3 mm thick", "thickness 0.8"]], "kwargs": {}}
+{"fn": "read_data", "args": [["", "", "t = 0.8 0.5\" plate"]], "kwargs": {}}
+{"fn": "read_data", "args": [["0.5\" plate T = 300", "thickness 0.8 plus 1.2 mm thick", "4 mm thk gauge 14 4 mm thk", ""]], "kwargs": {}}
+{"fn": "read_data", "args": [["thickness 2 s thickness 0.8 2-3 mm thick the", "2 to 3 mm sheet ; wall 16 gauge", ""]], "kwargs": {}}
+{"fn": "read_data", "args": [["4 mm thk thk 1.5 t = 0.8 gauge 2 mm", "3mm wall 2-3 mm thick 16 gauge", "5 mm plate elements t = 0.8 gauge 14"]], "kwargs": {}}
+{"fn": "read_data", "args": [["1.2 mm thick 1,5 mm sheet 4 mm thk"]], "kwargs": {}}
+{"fn": "read_data", "args": [["T = 300 thickness 0.8 ,"]], "kwargs": {}}
+{"fn": "read_data", "args": [["2 to 3 mm sheet gauge 2 mm wall thk 1.5", "thickness 0.8 2 to 3 mm sheet"]], "kwargs": {}}
+{"fn": "read_data", "args": [["", "0.5\" plate 0.5\" plate thickness of 2 cm", "gauge 2 mm", "thickness 0.8 plus , 4 mm thk"]], "kwargs": {}}
+{"fn": "read_data", "args": [["thk 1.5 T = 300 t = 0.8", "", "gauge 14 T = 300"]], "kwargs": {}}
+{"fn": "read_data", "args": [["; wall 1,5 mm sheet", "plus 0.5\" plate 1,5 mm sheet thickness 0.8", "gauge 14 2 to 3 mm sheet thickness of 2 cm plus"]], "kwargs": {}}
+{"fn": "read_data", "args": [["", "thickness of 2 cm", "4 mm thk the", ";"]], "kwargs": {}}
+{"fn": "read_data", "args": [["thickness of 2 cm boundary layer thickness 1 mm wall", "2 to 3 mm sheet 1.2 mm thick", "1,5 mm sheet 1,5 mm sheet"]], "kwargs": {}}
+{"fn": "read_data", "args": [["4 mm thk", "", "t = 0.8 4 mm thk"]], "kwargs": {}}
+{"fn": "read_data", "args": [["3mm wall thk 1.5"]], "kwargs": {}}
+{"fn": "read_data", "args": [["3mm wall 16 gauge", "3mm wall gauge 2 mm ; 5 mm plate elements", "0.5\" plate"]], "kwargs": {}}
+{"fn": "read_data", "args": [["", "wall 2 to 3 mm sheet 5 mm plate elements", "4 mm thk 1.2 mm thick", "wall 3mm wall 16 gauge"]], "kwargs": {}}
+{"fn": "read_data", "args": [["16 gauge boundary layer thickness 1 mm", "4 mm thk thickness 2 s 1,5 mm sheet", "plus gauge 2 mm thickness 2 s 4 mm thk", "5 mm plate elements"]], "kwargs": {}}
+{"fn": "read_data", "args": [["16 gauge"]], "kwargs": {}}
+{"fn": "read_data", "args": [[", 4 mm thk"]], "kwargs": {}}
+{"fn": "read_data", "args": [["; thickness 2 s", "boundary layer thickness 1 mm", "", ", 2-3 mm thick ,"]], "kwargs": {}}
+{"fn": "read_data", "args": [["", "plus", "1.2 mm thick , 1,5 mm sheet thickness 2 s"]], "kwargs": {}}
+{"fn": "read_data", "args": [["", "", "", "4 mm thk"]], "kwargs": {}}
+{"fn": "read_data", "args": [["4 mm thk 5 mm plate elements 1,5 mm sheet 1,5 mm sheet", "2-3 mm thick wall 4 mm thk", "t = 0.8 1,5 mm sheet thickness 0.8 plus"]], "kwargs": {}}
+{"fn": "read_data", "args": [[";"]], "kwargs": {}}
+{"fn": "read_data", "args": [["2 to 3 mm sheet wall", "16 gauge thickness of 2 cm gauge 14", "2-3 mm thick 2 to 3 mm sheet 16 gauge", "plus 4 mm thk"]], "kwargs": {}}
+{"fn": "read_data", "args": [["T = 300 wall T = 300", "boundary layer thickness 1 mm boundary layer thickness 1 mm", "thickness 0.8", ", thickness 0.8"]], "kwargs": {}}
+{"fn": "read_data", "args": [["", "", "thickness 2 s 2 to 3 mm sheet", "thickness 0.8 2-3 mm thick t = 0.8"]], "kwargs": {}}
+{"fn": "read_data", "args": [["", "thk 1.5"]], "kwargs": {}}
+{"fn": "read_data", "args": [["4 mm thk wall gauge 14 2-3 mm thick", "plus , 1,5 mm sheet"]], "kwargs": {}}
+{"fn": "read_data", "args": [["", "gauge 2 mm ;", "wall"]], "kwargs": {}}
+{"fn": "read_data", "args": [["thk 1.5"]], "kwargs": {}}
+{"fn": "read_data", "args": [["thickness 0.8", "boundary layer thickness 1 mm", ""]], "kwargs": {}}
+{"fn": "read_data", "args": [["t = 0.8 wall", "", "1.2 mm thick gauge 14 16 gauge", "plus plus boundary layer thickness 1 mm"]], "kwargs": {}}
+{"fn": "read_data", "args": [["", "t = 0.8 plus", "thickness 0.8"]], "kwargs": {}}
+{"fn": "read_data", "args": [["3mm wall t = 0.8 wall"]], "kwargs": {}}
+{"fn": "read_data", "args": [["the the"]], "kwargs": {}}
+{"fn": "read_data", "args": [["1.2 mm thick"]], "kwargs": {}}
+{"fn": "read_data", "args": [["0.5\" plate plus T = 300 1,5 mm sheet", "2-3 mm thick plus wall"]], "kwargs": {}}
+{"fn": "read_data", "args": [["", "thickness 2 s", ""]], "kwargs": {}}
+{"fn": "read_data", "args": [["gauge 2 mm 0.5\" plate 2-3 mm thick 1,5 mm sheet"]], "kwargs": {}}
+{"fn": "read_data", "args": [["the 1,5 mm sheet"]], "kwargs": {}}
+{"fn": "read_data", "args": [["2-3 mm thick"]], "kwargs": {}}
+{"fn": "read_data", "args": [["the T = 300", "", "t = 0.8 gauge 14"]], "kwargs": {}}
+{"fn": "read_data", "args": [["plus thickness 2 s t = 0.8 wall", "", "0.5\" plate T = 300 , the"]], "kwargs": {}}
+{"fn": "read_data", "args": [["1,5 mm sheet", "T = 300 t = 0.8 T = 300 thickness 2 s", "2 to 3 mm sheet"]], "kwargs": {}}
+{"fn": "read_data", "args": [["thickness of 2 cm"]], "kwargs": {}}
+{"fn": "read_data", "args": [["1,5 mm sheet T = 300 5 mm plate elements", "thickness of 2 cm", "4 mm thk", "5 mm plate elements 1.2 mm thick"]], "kwargs": {}}
+{"fn": "read_data", "args": [["thickness 0.8 thickness 2 s ,", "0.5\" plate gauge 14", "16 gauge 1.2 mm thick the", "t = 0.8 thk 1.5 1,5 mm sheet"]], "kwargs": {}}
+{"fn": "read_data", "args": [["4 mm thk"]], "kwargs": {}}
+{"fn": "read_data", "args": [["", "2 to 3 mm sheet"]], "kwargs": {}}
+{"fn": "read_data", "args": [["thickness of 2 cm 1.2 mm thick , thickness 2 s", "thickness 2 s 16 gauge 2-3 mm thick"]], "kwargs": {}}
+{"fn": "read_data", "args": [["plus", "4 mm thk thickness 0.8 0.5\" plate"]], "kwargs": {}}
+{"fn": "read_data", "args": [["thickness 2 s 1.2 mm thick thickness 2 s", "t = 0.8 1.2 mm thick boundary layer thickness 1 mm 16 gauge", "thickness of 2 cm"]], "kwargs": {}}
+{"fn": "read_data", "args": [["3mm wall 1.2 mm thick", ""]], "kwargs": {}}
+{"fn": "read_data", "args": [["1.2 mm thick thickness of 2 cm"]], "kwargs": {}}
+{"fn": "read_data", "args": [["thickness 2 s boundary layer thickness 1 mm 2 to 3 mm sheet", "2-3 mm thick , 2-3 mm thick", "thickness 0.8", "2-3 mm thick wall"]], "kwargs": {}}
+{"fn": "read_data", "args": [["thickness 2 s 1,5 mm sheet 2-3 mm thick 2-3 mm thick", "", "t = 0.8 3mm wall 4 mm thk"]], "kwargs": {}}
+{"fn": "read_data", "args": [["t = 0.8"]], "kwargs": {}}
+{"fn": "read_data", "args": [["; T = 300 1.2 mm thick", "2 to 3 mm sheet the thickness of 2 cm", "thickness 2 s thickness 0.8 ; thickness 0.8", "plus ;"]], "kwargs": {}}
+{"fn": "read_data", "args": [["2 to 3 mm sheet the"]], "kwargs": {}}
+{"fn": "read_data", "args": [["; 3mm wall", "", "thickness 2 s t = 0.8", "boundary layer thickness 1 mm the"]], "kwargs": {}}
+{"fn": "read_data", "args": [["", "T = 300 16 gauge plus the"]], "kwargs": {}}
+{"fn": "read_data", "args": [["thk 1.5 1.2 mm thick boundary layer thickness 1 mm t = 0.8"]], "kwargs": {}}
+{"fn": "read_data", "args": [["wall gauge 14 thickness 0.8", "", ""]], "kwargs": {}}
+{"fn": "read_data", "args": [["thk 1.5 thickness of 2 cm", "gauge 14 3mm wall", "", "2-3 mm thick 1,5 mm sheet 2-3 mm thick thickness 2 s"]], "kwargs": {}}
+{"fn": "read_data", "args": [["thickness 0.8", "2-3 mm thick 0.5\" plate", "gauge 14 T = 300"]], "kwargs": {}}
+{"fn": "read_data", "args": [["1,5 mm sheet 16 gauge wall 4 mm thk", "t = 0.8 wall 2-3 mm thick thickness 2 s", "0.5\" plate", "4 mm thk 0.5\" plate 1,5 mm sheet"]], "kwargs": {}}
+{"fn": "read_data", "args": [["wall thickness of 2 cm", "boundary layer thickness 1 mm gauge 14 ; 5 mm plate elements", "2 to 3 mm sheet , wall 3mm wall", "thickness of 2 cm gauge 2 mm"]], "kwargs": {}}
+{"fn": "read_data", "args": [["1.2 mm thick boundary layer thickness 1 mm", "boundary layer thickness 1 mm 5 mm plate elements", "3mm wall ; 4 mm thk ;"]], "kwargs": {}}
+{"fn": "read_data", "args": [["boundary layer thickness 1 mm", "3mm wall plus"]], "kwargs": {}}
+{"fn": "read_data", "args": [["0.5\" plate 5 mm plate elements", "thickness 0.8 1.2 mm thick", "3mm wall"]], "kwargs": {}}
+{"fn": "read_data", "args": [["wall thk 1.5", "", "; wall , 2-3 mm thick", "boundary layer thickness 1 mm thk 1.5 t = 0.8 the"]], "kwargs": {}}
+{"fn": "read_data", "args": [["t = 0.8 thk 1.5", "thickness of 2 cm"]], "kwargs": {}}
+{"fn": "read_data", "args": [["thickness 2 s 2-3 mm thick", "1,5 mm sheet gauge 14 2 to 3 mm sheet", "the", ""]], "kwargs": {}}
+{"fn": "read_data", "args": [["4 mm thk 2-3 mm thick gauge 2 mm ;", "t = 0.8 the 1,5 mm sheet thickness of 2 cm", "2-3 mm thick ; wall 2 to 3 mm sheet"]], "kwargs": {}}
+{"fn": "read_data", "args": [[", 0.5\" plate", "; thickness 2 s", "thickness of 2 cm ; gauge 14 plus"]], "kwargs": {}}
+{"fn": "read_data", "args": [["wall 0.5\" plate T = 300", "0.5\" plate t = 0.8 the 4 mm thk", "4 mm thk boundary layer thickness 1 mm 16 gauge"]], "kwargs": {}}
+{"fn": "read_data", "args": [["thickness of 2 cm boundary layer thickness 1 mm", "5 mm plate elements the"]], "kwargs": {}}
+{"fn": "read_data", "args": [["gauge 2 mm 0.5\" plate 3mm wall 0.5\" plate", "thickness of 2 cm the thickness 2 s thickness 2 s"]], "kwargs": {}}
+{"fn": "read_data", "args": [["wall , thickness 0.8", "thk 1.5 , wall 1.2 mm thick", ""]], "kwargs": {}}
+{"fn": "read_data", "args": [["2-3 mm thick", ", thickness 2 s ;", "4 mm thk t = 0.8 5 mm plate elements the", "; wall thickness of 2 cm"]], "kwargs": {}}
+{"fn": "read_data", "args": [["2 to 3 mm sheet thickness 2 s", "", ",", ", 16 gauge"]], "kwargs": {}}
+{"fn": "read_data", "args": [["T = 300 2-3 mm thick gauge 14 0.5\" plate", "thickness 2 s the"]], "kwargs": {}}
+{"fn": "read_data", "args": [["0.5\" plate thickness 2 s 5 mm plate elements thickness 2 s"]], "kwargs": {}}
+{"fn": "read_data", "args": [["T = 300 thickness 0.8 gauge 14"]], "kwargs": {}}
+{"fn": "read_data", "args": [["2-3 mm thick , 4 mm thk gauge 14", "", "1.2 mm thick 1.2 mm thick 0.5\" plate", "1.2 mm thick 0.5\" plate ; 2-3 mm thick"]], "kwargs": {}}
+{"fn": "read_data", "args": [["", "", "T = 300", "3mm wall 4 mm thk 1,5 mm sheet"]], "kwargs": {}}
+{"fn": "read_data", "args": [["t = 0.8 4 mm thk 5 mm plate elements the", "2-3 mm thick t = 0.8 T = 300 thickness 2 s", "2-3 mm thick 1.2 mm thick 2-3 mm thick 16 gauge", "thickness 2 s"]], "kwargs": {}}
+{"fn": "read_data", "args": [["thickness of 2 cm the thickness 0.8", "", "plus t = 0.8 2 to 3 mm sheet boundary layer thickness 1 mm"]], "kwargs": {}}
+{"fn": "read_data", "args": [["T = 300 thickness 0.8", "gauge 14 2-3 mm thick"]], "kwargs": {}}
+{"fn": "read_data", "args": [["", "5 mm plate elements wall", "; 1.2 mm thick thickness 0.8 boundary layer thickness 1 mm", "4 mm thk thickness 0.8 wall"]], "kwargs": {}}
+{"fn": "texts_of", "args": [null], "kwargs": {}}
+{"fn": "texts_of", "args": [{}], "kwargs": {}}
+{"fn": "texts_of", "args": [{"request_txt": "a 2 mm sheet"}], "kwargs": {}}
+{"fn": "texts_of", "args": [{"request_txt": "a 2 mm sheet", "user_notes": [{"text": "1 mm thick"}]}], "kwargs": {}}
+{"fn": "texts_of", "args": [{"user_notes": [{"text": "1 mm thick"}, {"text": ""}, {"text": null}, {"text": "  "}, {"no": "x"}, "a note", null, 3, {"text": 5}, {"text": ["x"]}, {"text": {"a": 1}}, {"$tuple": [1]}]}], "kwargs": {}}
+{"fn": "texts_of", "args": [{"request_txt": null, "user_notes": null}], "kwargs": {}}
+{"fn": "texts_of", "args": [{"request_txt": "", "user_notes": []}], "kwargs": {}}
+{"fn": "texts_of", "args": [{"request_txt": 0}], "kwargs": {}}
+{"fn": "texts_of", "args": [{"request_txt": 12.5}], "kwargs": {}}
+{"fn": "texts_of", "args": [{"request_txt": true}], "kwargs": {}}
+{"fn": "texts_of", "args": [{"request_txt": ["a"]}], "kwargs": {}}
+{"fn": "texts_of", "args": [{"request_txt": "  \n "}], "kwargs": {}}
+{"fn": "texts_of", "args": [{"user_notes": "notes as a str"}], "kwargs": {}}
+{"fn": "texts_of", "args": [{"user_notes": {"text": "x"}}], "kwargs": {}}
+{"fn": "texts_of", "args": [{"user_notes": {"$tuple": [{"text": "t = 1"}]}}], "kwargs": {}}
+{"fn": "texts_of", "args": [{"user_notes": 5}], "kwargs": {}}
+{"fn": "texts_of", "args": [{"user_notes": true}], "kwargs": {}}
+{"fn": "texts_of", "args": [{"user_notes": 0}], "kwargs": {}}
+{"fn": "texts_of", "args": [{"user_notes": 2.5}], "kwargs": {}}
+{"fn": "texts_of", "args": [{"request_txt": "x", "user_notes": ""}], "kwargs": {}}
+{"fn": "texts_of", "args": [""], "kwargs": {}}
+{"fn": "texts_of", "args": [0], "kwargs": {}}
+{"fn": "texts_of", "args": [[]], "kwargs": {}}
+{"fn": "texts_of", "args": [false], "kwargs": {}}
+{"fn": "texts_of", "args": ["a string state"], "kwargs": {}}
+{"fn": "texts_of", "args": [["a", "list"]], "kwargs": {}}
+{"fn": "texts_of", "args": [5], "kwargs": {}}
+{"fn": "texts_of", "args": [2.5], "kwargs": {}}
+{"fn": "texts_of", "args": [true], "kwargs": {}}
+{"fn": "texts_of", "args": [{"$tuple": ["x"]}], "kwargs": {}}
+{"fn": "texts_of", "args": [{"$tuple": []}], "kwargs": {}}
+{"fn": "texts_of", "args": [{"request_txt": " ", "user_notes": [{"text": " "}, {"text": "\u001c"}, {"text": "​"}]}], "kwargs": {}}
+{"fn": "texts_of", "args": [{"request_txt": "r", "user_notes": [{"text": "n1"}, {"text": "n2"}], "other": 1}], "kwargs": {}}
+{"fn": "words", "args": [1.2], "kwargs": {}}
+{"fn": "words", "args": [0.05], "kwargs": {}}
+{"fn": "words", "args": [12], "kwargs": {}}
+{"fn": "words", "args": [12.0], "kwargs": {}}
+{"fn": "words", "args": [0.0001], "kwargs": {}}
+{"fn": "words", "args": [1000], "kwargs": {}}
+{"fn": "words", "args": [1234.5], "kwargs": {}}
+{"fn": "words", "args": [12345.678], "kwargs": {}}
+{"fn": "words", "args": [1.234e-05], "kwargs": {}}
+{"fn": "words", "args": [1e-05], "kwargs": {}}
+{"fn": "words", "args": [1e+20], "kwargs": {}}
+{"fn": "words", "args": [-1.5], "kwargs": {}}
+{"fn": "words", "args": [0], "kwargs": {}}
+{"fn": "words", "args": [-0.0], "kwargs": {}}
+{"fn": "words", "args": [true], "kwargs": {}}
+{"fn": "words", "args": [false], "kwargs": {}}
+{"fn": "words", "args": ["1.2"], "kwargs": {}}
+{"fn": "words", "args": [" 2 "], "kwargs": {}}
+{"fn": "words", "args": ["x"], "kwargs": {}}
+{"fn": "words", "args": [""], "kwargs": {}}
+{"fn": "words", "args": ["1e3"], "kwargs": {}}
+{"fn": "words", "args": ["inf"], "kwargs": {}}
+{"fn": "words", "args": ["-inf"], "kwargs": {}}
+{"fn": "words", "args": ["nan"], "kwargs": {}}
+{"fn": "words", "args": ["Infinity"], "kwargs": {}}
+{"fn": "words", "args": ["1_000"], "kwargs": {}}
+{"fn": "words", "args": ["١٫٢"], "kwargs": {}}
+{"fn": "words", "args": ["١.٢"], "kwargs": {}}
+{"fn": "words", "args": [" 3 "], "kwargs": {}}
+{"fn": "words", "args": [null], "kwargs": {}}
+{"fn": "words", "args": [[]], "kwargs": {}}
+{"fn": "words", "args": [[1]], "kwargs": {}}
+{"fn": "words", "args": [{}], "kwargs": {}}
+{"fn": "words", "args": [{"a": 1}], "kwargs": {}}
+{"fn": "words", "args": [{"$tuple": [1]}], "kwargs": {}}
+{"fn": "words", "args": [2.675], "kwargs": {}}
+{"fn": "words", "args": [0.99995], "kwargs": {}}
+{"fn": "words", "args": [9.9995], "kwargs": {}}
+{"fn": "words", "args": [99995], "kwargs": {}}
+{"fn": "words", "args": [1.00005], "kwargs": {}}
+{"fn": "words", "args": [123456789], "kwargs": {}}
+{"fn": "words", "args": [0.30000000000000004], "kwargs": {}}
+{"fn": "words", "args": [0.3333333333333333], "kwargs": {}}
+{"fn": "words", "args": [0.6666666666666666], "kwargs": {}}
+{"fn": "words", "args": [{"$num": "NaN"}], "kwargs": {}}
+{"fn": "words", "args": [{"$num": "Infinity"}], "kwargs": {}}
+{"fn": "words", "args": [{"$num": "-Infinity"}], "kwargs": {}}
+{"fn": "words", "args": [{"$num": "-0"}], "kwargs": {}}
+{"fn": "words", "args": [{"$int": "1000000000000000000000000000000"}], "kwargs": {}}
+{"fn": "words", "args": [{"$int": "10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"}], "kwargs": {}}
+{"fn": "words", "args": ["0x10"], "kwargs": {}}
+{"fn": "words", "args": ["1e"], "kwargs": {}}
+{"fn": "words", "args": ["--1"], "kwargs": {}}
+{"fn": "words", "args": ["1\u001c"], "kwargs": {}}
+{"fn": "words", "args": ["\u001f2"], "kwargs": {}}
+{"fn": "words", "args": ["\u001d"], "kwargs": {}}
+{"fn": "words", "args": ["1\u001e5"], "kwargs": {}}
+{"fn": "words", "args": [" 1　"], "kwargs": {}}
+{"fn": "words", "args": ["\u000b1\f"], "kwargs": {}}
+{"fn": "words", "args": ["1"], "kwargs": {}}
+{"fn": "words", "args": ["+1.5"], "kwargs": {}}
+{"fn": "words", "args": ["1 2"], "kwargs": {}}
+{"fn": "words", "args": ["١٢"], "kwargs": {}}
+{"fn": "words", "args": [2.729], "kwargs": {}}
+{"fn": "words", "args": [7.97], "kwargs": {}}
+{"fn": "words", "args": [15.7396749], "kwargs": {}}
+{"fn": "words", "args": [15.1838], "kwargs": {}}
+{"fn": "words", "args": [48.0014495], "kwargs": {}}
+{"fn": "words", "args": [49.0], "kwargs": {}}
+{"fn": "words", "args": [12.146393], "kwargs": {}}
+{"fn": "words", "args": [33.746], "kwargs": {}}
+{"fn": "words", "args": [20.674748], "kwargs": {}}
+{"fn": "words", "args": [43.7653887], "kwargs": {}}
+{"fn": "words", "args": [1.121], "kwargs": {}}
+{"fn": "words", "args": [4.37], "kwargs": {}}
+{"fn": "words", "args": [17.92], "kwargs": {}}
+{"fn": "words", "args": [0.3816], "kwargs": {}}
+{"fn": "words", "args": [19.80134], "kwargs": {}}
+{"fn": "words", "args": [5.7443173], "kwargs": {}}
+{"fn": "words", "args": [43.57424], "kwargs": {}}
+{"fn": "words", "args": [20.2], "kwargs": {}}
+{"fn": "words", "args": [48.06143], "kwargs": {}}
+{"fn": "words", "args": [41.29126], "kwargs": {}}
+{"fn": "words", "args": [27.692051], "kwargs": {}}
+{"fn": "words", "args": [9.5598], "kwargs": {}}
+{"fn": "words", "args": [17.223952], "kwargs": {}}
+{"fn": "words", "args": [2.0], "kwargs": {}}
+{"fn": "words", "args": [17.07], "kwargs": {}}
+{"fn": "words", "args": [12.09], "kwargs": {}}
+{"fn": "words", "args": [4.6316], "kwargs": {}}
+{"fn": "words", "args": [27.24], "kwargs": {}}
+{"fn": "words", "args": [27.7487883], "kwargs": {}}
+{"fn": "words", "args": [41.816], "kwargs": {}}
+{"fn": "words", "args": [7.9611], "kwargs": {}}
+{"fn": "words", "args": [10.823808], "kwargs": {}}
+{"fn": "words", "args": [18.845], "kwargs": {}}
+{"fn": "words", "args": [14.8626815], "kwargs": {}}
+{"fn": "words", "args": [25.241], "kwargs": {}}
+{"fn": "words", "args": [42.92], "kwargs": {}}
+{"fn": "words", "args": [47.1044], "kwargs": {}}
+{"fn": "words", "args": [29.7976564], "kwargs": {}}
+{"fn": "words", "args": [29.37819], "kwargs": {}}
+{"fn": "words", "args": [26.733054], "kwargs": {}}
+{"fn": "words", "args": [30.41], "kwargs": {}}
+{"fn": "words", "args": [6.3], "kwargs": {}}
+{"fn": "words", "args": [33.9], "kwargs": {}}
+{"fn": "words", "args": [27.1296], "kwargs": {}}
+{"fn": "words", "args": [36.796916], "kwargs": {}}
+{"fn": "words", "args": [1.44], "kwargs": {}}
+{"fn": "words", "args": [15.539448], "kwargs": {}}
+{"fn": "words", "args": [35.54], "kwargs": {}}
+{"fn": "words", "args": [38.807], "kwargs": {}}
+{"fn": "words", "args": [16.1], "kwargs": {}}
+{"fn": "words", "args": [3.40404], "kwargs": {}}
+{"fn": "words", "args": [40.259], "kwargs": {}}
+{"fn": "words", "args": [9.6412], "kwargs": {}}
+{"fn": "words", "args": [4.397], "kwargs": {}}
+{"fn": "words", "args": [6.306629], "kwargs": {}}
+{"fn": "words", "args": [14.118203], "kwargs": {}}
+{"fn": "words", "args": [42.2181628], "kwargs": {}}
+{"fn": "words", "args": [38.75], "kwargs": {}}
+{"fn": "words", "args": [46.84], "kwargs": {}}
+{"fn": "words", "args": [1.4787], "kwargs": {}}
+{"fn": "words", "args": [45.0], "kwargs": {}}
+{"fn": "words", "args": [32.953178], "kwargs": {}}
+{"fn": "words", "args": [12.42105], "kwargs": {}}
+{"fn": "words", "args": [17.6], "kwargs": {}}
+{"fn": "words", "args": [9.1], "kwargs": {}}
+{"fn": "words", "args": [13.544], "kwargs": {}}
+{"fn": "words", "args": [36.0], "kwargs": {}}
+{"fn": "words", "args": [20.23], "kwargs": {}}
+{"fn": "words", "args": [21.5352], "kwargs": {}}
+{"fn": "words", "args": [8.0], "kwargs": {}}
+{"fn": "words", "args": [27.62], "kwargs": {}}
+{"fn": "words", "args": [28.227], "kwargs": {}}
+{"fn": "words", "args": [28.50826289], "kwargs": {}}
+{"fn": "words", "args": [12.735455], "kwargs": {}}
+{"fn": "words", "args": [33.50669], "kwargs": {}}
+{"fn": "words", "args": [46.8], "kwargs": {}}
+{"fn": "words", "args": [41.7137], "kwargs": {}}
+{"fn": "words", "args": [48.7], "kwargs": {}}
+{"fn": "words", "args": [1.85654], "kwargs": {}}
+{"fn": "words", "args": [10.50696], "kwargs": {}}
+{"fn": "words", "args": [37.5], "kwargs": {}}
+{"fn": "words", "args": [20.861816], "kwargs": {}}
+{"fn": "words", "args": [49.905], "kwargs": {}}
+{"fn": "words", "args": [14.1], "kwargs": {}}
+{"fn": "words", "args": [17.451829], "kwargs": {}}
+{"fn": "words", "args": [22.12786], "kwargs": {}}
+{"fn": "words", "args": [34.5810266], "kwargs": {}}
+{"fn": "words", "args": [25.433], "kwargs": {}}
+{"fn": "words", "args": [21.4175197], "kwargs": {}}
+{"fn": "words", "args": [42.33], "kwargs": {}}
+{"fn": "words", "args": [24.476], "kwargs": {}}
+{"fn": "words", "args": [2.18456311], "kwargs": {}}
+{"fn": "words", "args": [13.05987692], "kwargs": {}}
+{"fn": "words", "args": [8.185], "kwargs": {}}
+{"fn": "words", "args": [27.197], "kwargs": {}}
+{"fn": "words", "args": [48.18], "kwargs": {}}
+{"fn": "words", "args": [17.89129], "kwargs": {}}
+{"fn": "words", "args": [4.627], "kwargs": {}}
+{"fn": "words", "args": [6.8595209], "kwargs": {}}
+{"fn": "words", "args": [33.517], "kwargs": {}}
+{"fn": "words", "args": [35.0], "kwargs": {}}
+{"fn": "words", "args": [25.7690771], "kwargs": {}}
+{"fn": "words", "args": [6.65511], "kwargs": {}}
+{"fn": "words", "args": [34.9], "kwargs": {}}
+{"fn": "words", "args": [44.23], "kwargs": {}}
+{"fn": "words", "args": [29.378], "kwargs": {}}
+{"fn": "words", "args": [16.7], "kwargs": {}}
+{"fn": "words", "args": [27.41], "kwargs": {}}
+{"fn": "words", "args": [33.85], "kwargs": {}}
+{"fn": "words", "args": [29.9341641], "kwargs": {}}
+{"fn": "words", "args": [41.974297], "kwargs": {}}
+{"fn": "words", "args": [41.6], "kwargs": {}}
+{"fn": "words", "args": [18.024], "kwargs": {}}
+{"fn": "words", "args": [2.1698], "kwargs": {}}
+{"fn": "words", "args": [15.2], "kwargs": {}}
+{"fn": "words", "args": [35.0811922], "kwargs": {}}
+{"fn": "words", "args": [48.14], "kwargs": {}}
+{"fn": "words", "args": [16.2235344], "kwargs": {}}
+{"fn": "words", "args": [28.4593], "kwargs": {}}
+{"fn": "words", "args": [8.4], "kwargs": {}}
+{"fn": "words", "args": [2.2790089], "kwargs": {}}
+{"fn": "words", "args": [49.6063981], "kwargs": {}}
+{"fn": "words", "args": [4.19859], "kwargs": {}}
+{"fn": "words", "args": [49.0108], "kwargs": {}}
+{"fn": "words", "args": [5.4401244], "kwargs": {}}
+{"fn": "words", "args": [47.8366455], "kwargs": {}}
+{"fn": "words", "args": [9.49043065], "kwargs": {}}
+{"fn": "words", "args": [16.09065], "kwargs": {}}
+{"fn": "words", "args": [45.9778], "kwargs": {}}
+{"fn": "words", "args": [31.3872], "kwargs": {}}
+{"fn": "words", "args": [32.7], "kwargs": {}}
+{"fn": "words", "args": [7.0], "kwargs": {}}
+{"fn": "words", "args": [1.264652], "kwargs": {}}
+{"fn": "words", "args": [41.9789], "kwargs": {}}
+{"fn": "words", "args": [18.39438907], "kwargs": {}}
+{"fn": "words", "args": [42.29], "kwargs": {}}
+{"fn": "words", "args": [5.1089], "kwargs": {}}
+{"fn": "words", "args": [37.11616], "kwargs": {}}
+{"fn": "words", "args": [18.96878], "kwargs": {}}
+{"fn": "words", "args": [16.00778], "kwargs": {}}
+{"fn": "words", "args": [6.81714], "kwargs": {}}
+{"fn": "words", "args": [41.891], "kwargs": {}}
+{"fn": "words", "args": [5.361803], "kwargs": {}}
+{"fn": "words", "args": [45.26], "kwargs": {}}
+{"fn": "words", "args": [24.7189918], "kwargs": {}}
+{"fn": "words", "args": [36.538], "kwargs": {}}

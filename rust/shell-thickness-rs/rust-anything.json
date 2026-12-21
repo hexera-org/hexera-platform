@@ -1,0 +1,105 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/contracts/shell_thickness.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "shell-thickness-rs",
+  "exports": [
+    {
+      "name": "texts_of",
+      "file": "src/meshpipeline/contracts/shell_thickness.py",
+      "line": 135,
+      "params": [
+        {
+          "name": "state",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "words",
+      "file": "src/meshpipeline/contracts/shell_thickness.py",
+      "line": 144,
+      "params": [
+        {
+          "name": "mm",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "read_text_data",
+      "file": "src/meshpipeline/contracts/shell_thickness.py",
+      "line": 157,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "read_data",
+      "file": "src/meshpipeline/contracts/shell_thickness.py",
+      "line": 162,
+      "params": [
+        {
+          "name": "texts",
+          "ts_type": "unknown[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "ThicknessReading",
+      "file": "src/meshpipeline/contracts/shell_thickness.py",
+      "line": 62,
+      "reason": "class: `@property` method `given`, decorated with `@dataclass`, public class attribute `mm`, public class attribute `others_mm`, public class attribute `quote`, public class attribute `unread`"
+    },
+    {
+      "name": "read_text",
+      "file": "src/meshpipeline/contracts/shell_thickness.py",
+      "line": 85,
+      "reason": "returns an instance of `ThicknessReading`, which would cross as plain data, not as the class"
+    },
+    {
+      "name": "read",
+      "file": "src/meshpipeline/contracts/shell_thickness.py",
+      "line": 123,
+      "reason": "returns an instance of `ThicknessReading`, which would cross as plain data, not as the class"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold"
+}
