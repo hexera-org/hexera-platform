@@ -231,6 +231,15 @@ def save(fig, name: str | None = None) -> str:
         raise RuntimeError(f"at most {_MOST} pictures per run")
     safe = "".join(c for c in str(name or "") if c.isalnum() or c in "-_")[:40] or f"picture_{len(_SAVED) + 1}"
     path = os.path.join(_OUT, f"{safe}.png")
+    # THE CHAT'S OWN GROUND (mockups d_chat_plot / d_chat_render): the theme's background is saved as transparent, so
+    # the picture sits on whatever the reply sits on (the glass over the part, the page) without a darker box around
+    # it; a ground the code chose on purpose (another colour) is kept as drawn
+    import matplotlib.colors as mcolors
+    ground = mcolors.to_hex(THEME["background"])
+    plain = [p for p in [fig.patch, *(ax.patch for ax in fig.axes)]
+             if p.get_alpha() in (None, 1.0) and mcolors.to_hex(p.get_facecolor()) == ground]
+    for p in plain:
+        p.set_alpha(0.0)
     fig.savefig(path, facecolor=fig.get_facecolor())
     _SAVED.append(os.path.basename(path))
     import matplotlib.pyplot as plt

@@ -8,8 +8,9 @@
 #   waiting to be posted.
 # Boundaries: Opus decides WHETHER a picture helps and writes WHAT it draws; code never draws a number of its own, and
 #   the data the code sees is the record, copied - never a path into the store or the repository. OFF unless
-#   OPUS_PICTURES=1 (then the tools are offered); and even then nothing runs unless this machine applies the whole jail
-#   (picture_jail.available: Landlock and seccomp, probed once) - FAIL CLOSED.
+#   OPUS_PICTURES=1, and the tools are offered only when this machine also builds the whole jail and it holds
+#   (gate / startup_self_test: picture_jail.self_test, probed once per process, its outcome logged) - FAIL CLOSED; a
+#   run checks it again (draw_picture refuses when the jail is not available).
 # Collaborates with: engineer/ws_registry.py (tool, prompt, emit_card), sandbox/picture_jail.py (the run),
 #   application/chat_pictures.py (the kept PNG and its url), application/build_ledger.py, application/build_mesh.py,
 #   application/build_spreads.py, application/study_lead.py, application/geometry_check.py (the data).
@@ -19,17 +20,17 @@ import asyncio
 import hashlib
 import json
 import logging
-import os
 import time
 from collections import OrderedDict
 from typing import Any
 
 from meshpipeline.engineer import ws_registry as R
 from meshpipeline.engineer.tools import _tool
+from meshpipeline.settings.env import optional_env
 
 logger = logging.getLogger(__name__)
 
-#: the switch: the tools are offered only when OPUS_PICTURES=1 (a live check of the jail on Cloud Run comes first)
+#: the switch: the tools are offered only when OPUS_PICTURES=1 AND the jail's self-test passes on this machine (gate)
 FLAG = "OPUS_PICTURES"
 #: builds whose mesh surfaces one run may read
 MAX_BUILDS = 4
@@ -42,7 +43,42 @@ WITH_MESH = ("passed", "notes", "concerns", "not_reviewed")
 
 
 def enabled() -> bool:
-    return os.environ.get(FLAG, "").strip().lower() in ("1", "true", "yes", "on")
+    """The switch as set (OPUS_PICTURES): whether this environment asks for pictures. Whether they are ON is gate()."""
+    # (a value that is not one of these is off: fail closed, never an error that stops the chat)
+    return optional_env("OPUS_PICTURES", "off").strip().lower() in ("1", "true", "yes", "on")
+
+
+def gate() -> tuple[bool, str]:
+    """FAIL CLOSED: pictures are on only when the switch is on AND this machine's kernel builds the whole jail and it
+    holds (sandbox/picture_jail.self_test: Landlock, seccomp, limits; no network, no system files, no other process,
+    nothing inherited) - probed once per process. (on, why it is off)."""
+    if not enabled():
+        return False, f"{FLAG} is off"
+    try:
+        from meshpipeline.sandbox import picture_jail as J
+        return J.available()
+    except Exception as exc:  # noqa: BLE001 - no jail: no pictures
+        return False, f"the jail could not be checked: {type(exc).__name__}: {exc}"
+
+
+_said: bool = False
+
+
+def startup_self_test() -> bool:
+    """THE STARTUP SELF-TEST (the chat's worker, runtime/celery_worker._compose_thread_worker): decides gate() before the
+    first turn and says it once in the log - on, off by the switch, or OFF ALTHOUGH THE SWITCH IS ON, with why."""
+    global _said
+    on, why = gate()
+    if not _said:
+        _said = True
+        if on:
+            logger.info("pictures: on (%s is on and the picture jail holds on this kernel)", FLAG)
+        elif enabled():
+            logger.warning("pictures: OFF although %s is on - the picture jail cannot be built or does not hold on this "
+                           "kernel (%s); Opus is not offered draw_picture / post_picture here", FLAG, why)
+        else:
+            logger.info("pictures: off (%s is not set)", FLAG)
+    return on
 
 
 DRAW = _tool(
@@ -244,7 +280,7 @@ async def post_picture(session: Any, args: dict[str, Any]) -> dict[str, Any]:
     return {"posted": name, "url": url}
 
 
-if enabled():
+if startup_self_test():
     R.tool(DRAW, lists=("look", "talk", "running"), roles=("lead",))(draw_picture)
     R.tool(POST, lists=("look", "talk", "running"), roles=("lead",))(post_picture)
     R.prompt(
@@ -254,4 +290,4 @@ if enabled():
         "comes from the data.", roles=("lead",))
 
 
-__all__ = ["DRAW", "FLAG", "POST", "draw_picture", "enabled", "post_picture", "record"]
+__all__ = ["DRAW", "FLAG", "POST", "draw_picture", "enabled", "gate", "post_picture", "record", "startup_self_test"]

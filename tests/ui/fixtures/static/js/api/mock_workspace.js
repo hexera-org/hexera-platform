@@ -609,7 +609,10 @@ export function install({ seed = null, now = Date.now() } = {}) {
     [/^\/api\/v1\/simulation\/mockjob-(\d+)$/, (m) => { const b = byN(m[1]);
       return b ? json({ job_id: b.job_id, status: b.status === "building" ? "running" : "succeeded",
                         created_at: b.started_at, ended_at: b.ended_at }) : missing(); }],
-    [new RegExp(`^/api/v1/chat/history/${sid}$`), () => json(clone(history))],
+    // a test may add messages after these (window.__WS_HISTORY_MORE__, read at each request: set it before the page
+    // loads and they are the conversation a reload reads back)
+    [new RegExp(`^/api/v1/chat/history/${sid}$`), () => json({ ...clone(history),
+      messages: [...clone(history.messages), ...clone(globalThis.__WS_HISTORY_MORE__ || [])] })],
     [new RegExp(`^/api/v1/chat/engineer/${sid}/stop$`), () => json({ ok: true })],
     [/^\/api\/v1\/(ws\/ticket|chat\/ticket)/, () => json({ detail: "no stream in the demo" }, 404)],
     // a message to the demo part is kept (a test reads what it carried) and answered in one plain line

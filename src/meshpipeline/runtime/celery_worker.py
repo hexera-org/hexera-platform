@@ -93,6 +93,20 @@ def _load_chat() -> None:
         importlib.import_module(f"meshpipeline.{name}")
 
 
+def _pictures_self_test() -> None:
+    """OPUS'S PICTURES (engineer/ws_tools/pictures): with OPUS_PICTURES=1 the picture jail's self-test runs now, at the
+    chat worker's start, and its outcome is logged; a kernel that cannot build the jail keeps pictures off (FAIL CLOSED).
+    Never stops the worker. (Celery sends worker_init before it sets up logging: the app's own logging is set up first,
+    so the outcome is in the log whichever it is.)"""
+    try:
+        from meshpipeline.runtime.logging import setup_logging
+        setup_logging()
+        from meshpipeline.engineer.ws_tools.pictures import startup_self_test
+        startup_self_test()
+    except Exception:  # noqa: BLE001 - pictures stay off; the chat runs
+        logging.getLogger(__name__).warning("pictures: the self-test could not run; pictures stay off", exc_info=True)
+
+
 def _compose_thread_worker() -> None:
     """THE CHAT'S WORKER (18 Dec, Areen: a chat never waits for another): its turns are threads of this one process, a
     hundred and more at once, because a turn mostly waits on the model. There is no fork to compose, so the main process
@@ -104,6 +118,7 @@ def _compose_thread_worker() -> None:
     from meshpipeline.engineer.drawing import set_runner
     from meshpipeline.runtime.drawing_child import in_child
     _compose_process()
+    _pictures_self_test()
     _load_chat()
     set_runner(in_child)
     threading.Thread(target=load_sdks, name="model-sdk", daemon=True).start()

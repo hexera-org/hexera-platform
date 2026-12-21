@@ -16,6 +16,7 @@ import { plotFacts, renderViewCard } from "./view_card.js";
 import { aboutHtml, answeredHtml, drawSteps } from "./step_lines.js";
 import { mountControls } from "./controls.js";
 import { createLiveCard, drawRecord, recordOf } from "./live_card.js";
+import { renderPicture } from "./picture.js";
 
 css("ws_chat.css");
 
@@ -27,18 +28,8 @@ const factCard = {
 };
 registerCard("build", factCard);
 registerCard("step", factCard);
-/* A PICTURE OPUS DREW AND POSTED (engineer/ws_tools/pictures): the image in the reply, as in any chat - no rows, no
-   buttons; opening it shows it full size. Unstyled until the mockups are approved (data-picture is the hook). */
-const escAttr = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-registerCard("picture", {
-  render: (el, card) => {
-    const p = (Array.isArray(card.pictures) ? card.pictures : [])[0];
-    el.dataset.picture = "";
-    el.innerHTML = p ? `<a href="${escAttr(p.url)}" target="_blank" rel="noopener"><img src="${escAttr(p.url)}" `
-      + `alt="${escAttr(p.caption || card.title || "")}"></a>`
-      + `<div data-picture-caption>${escAttr(p.caption || card.title || "")}</div>` : "";
-  },
-});
+/* A PICTURE OPUS DREW AND POSTED (engineer/ws_tools/pictures): the image in the reply, as in any chat (picture.js) */
+registerCard("picture", { render: (el, card) => renderPicture(el, card) });
 
 /* ------------------------------------------------------------------ the one slot above the chat box */
 /* ONE THING AT A TIME right above the chat box (live_card.js): the part being read, the one thing missing, or the plan

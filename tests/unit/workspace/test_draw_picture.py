@@ -29,7 +29,10 @@ HAVE, WHY = J.available()
 jailed = pytest.mark.skipif(not HAVE, reason=f"the picture jail is not available here: {WHY}")
 
 
-def _load(monkeypatch, on: bool):
+def _load(monkeypatch, on: bool, jail: tuple[bool, str] = (True, "")):
+    """The module loaded afresh with the switch on or off; `jail` is what this machine's self-test says (the tools are
+    offered only when both agree: test_pictures_gate.py). The jailed tests below run only where it really holds."""
+    monkeypatch.setattr(J, "available", lambda: jail)
     if on:
         monkeypatch.setenv("OPUS_PICTURES", "1")
     else:

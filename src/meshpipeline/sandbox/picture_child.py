@@ -2,7 +2,8 @@
 #   sandbox/picture_jail.py as `python -I -B picture_child.py <spec.json>` with an empty environment; it locks ITSELF
 #   down before one line of Opus's code runs, then runs that code and saves the pictures it made.
 # Owns: the lock-down, in this order: resource limits (memory, CPU, file size, open files, no core), no new privileges,
-#   a Landlock ruleset (read only: the interpreter's own files and this run's data copy; read and write: this run's
+#   a Landlock ruleset (read only: the interpreter's own files - never the installed app's - and this run's data copy;
+#   list only: a granted folder the app sits in; read and write: this run's
 #   work folder; no TCP at all where the kernel has Landlock's network rights; no signals or abstract sockets outside
 #   the run where it has Landlock's scopes), and a seccomp filter (no socket, no io_uring, no exec, no fork - threads
 #   only -, no ptrace or reading other processes' memory, no kill outside itself, no mount / namespaces / bpf / keys /
@@ -116,9 +117,11 @@ def _fs_rights(abi: int) -> int:
     return (1 << (13 if abi == 1 else 14 if abi == 2 else 15 if abi in (3, 4) else 16)) - 1
 
 
-def _landlock(libc, ro: list[str], ro_must: list[str], rw: list[str], files_rw: list[str]) -> int:
-    """Restrict this process to read `ro` and `ro_must`, read and write `rw` (and the device files `files_rw`);
-    returns the ABI. A path of `ro` that is not there is passed over; one of `ro_must` or `rw` fails the jail."""
+def _landlock(libc, ro: list[str], ro_must: list[str], rw: list[str], files_rw: list[str],
+              ls: list[str] = ()) -> int:
+    """Restrict this process to read `ro` and `ro_must`, read and write `rw` (and the device files `files_rw`), and only
+    list the folders `ls` (names, never contents: where the app sits inside a granted folder); returns the ABI. A path
+    of `ro` or `ls` that is not there is passed over; one of `ro_must` or `rw` fails the jail."""
     sc = libc.syscall
     abi = sc(_LL_CREATE, None, ctypes.c_size_t(0), ctypes.c_uint32(1))
     if abi < 1:
@@ -134,7 +137,7 @@ def _landlock(libc, ro: list[str], ro_must: list[str], rw: list[str], files_rw: 
     ro_rights = _FS_READ_FILE | _FS_READ_DIR | _FS_EXECUTE
     file_rights = _FS_READ_FILE | _FS_WRITE_FILE | (_FS_TRUNCATE if abi >= 3 else 0)
     for paths, rights, need in ((ro, ro_rights, False), (ro_must, ro_rights, True), (rw, fs, True),
-                                (files_rw, file_rights, False)):
+                                (files_rw, file_rights, False), (list(ls), _FS_READ_DIR, False)):
         for p in paths:
             try:
                 fd = os.open(p, getattr(os, "O_PATH", os.O_RDONLY) | os.O_CLOEXEC)
@@ -143,6 +146,9 @@ def _landlock(libc, ro: list[str], ro_must: list[str], rw: list[str], files_rw: 
                     raise
                 continue
             is_dir = os.path.isdir(p)
+            if rights == _FS_READ_DIR and not is_dir:
+                os.close(fd)
+                continue
             rule = struct.pack("=Qi", rights if is_dir else rights & file_rights | (rights & _FS_EXECUTE), fd)
             rbuf = ctypes.create_string_buffer(rule, len(rule))
             got = sc(_LL_ADD, rs, _LL_PATH_BENEATH, rbuf, 0)
@@ -175,7 +181,7 @@ def jail(spec: dict) -> int:
         raise OSError("no_new_privs refused")
     libc.prctl(4, 0, 0, 0, 0)                             # PR_SET_DUMPABLE 0: nothing may read this one either
     abi = _landlock(libc, list(spec["read_only"]), [spec["data_dir"], spec["lib_dir"]], [spec["work_dir"]],
-                    ["/dev/null", "/dev/urandom", "/dev/zero"])
+                    ["/dev/null", "/dev/urandom", "/dev/zero"], list(spec.get("list_only") or ()))
     _seccomp(libc)
     return abi
 

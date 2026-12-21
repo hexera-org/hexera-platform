@@ -23,8 +23,9 @@ API = (SCRIPTS / "create-api-service.sh").read_text(encoding="utf-8")
 FLEET = (SCRIPTS / "create-worker-fleet.sh").read_text(encoding="utf-8")
 STARTUP = (ROOT / "deploy" / "gcp" / "worker" / "startup.sh").read_text(encoding="utf-8")
 
-#: flags the API never reads (grep under src/): the worker alone runs the shell AI fix loop
-WORKER_ONLY = {"SHELL_AI_FIX"}
+#: flags the API never reads (grep under src/): the worker alone runs the shell AI fix loop and the chat's turns
+#: (Opus's pictures)
+WORKER_ONLY = {"SHELL_AI_FIX", "OPUS_PICTURES"}
 
 
 def _flags() -> list[str]:
