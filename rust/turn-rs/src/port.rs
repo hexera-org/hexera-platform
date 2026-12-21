@@ -5,6 +5,7 @@
 #![forbid(unsafe_code)]
 
 use serde_json::{Map, Value, json};
+use vocabulary_rs::port::marker;
 
 const MAX_TURNS: usize = 12;
 const BUDGET_NUDGE: &str = concat!(
@@ -39,13 +40,13 @@ const DEFAULT_NUDGE: &str = concat!(
     "call propose_engine_selection with the one you would use), and the file's UNIT is asked, ",
     "never guessed.",
 );
-const ENGINE_SETTLED_NUDGE: &str = concat!(
+pub const ENGINE_SETTLED_NUDGE: &str = concat!(
     "[SYSTEM] The engine is already settled earlier in this conversation. ",
     "Do not mention it again: no restating it, no 'for the <engine> setup', no 'using <engine>', ",
     "no note that it is assumed. Rewrite your reply without any engine name and ask only the ",
     "next thing you need.",
 );
-const ENGINE_UNSETTLED_NUDGE: &str = concat!(
+pub const ENGINE_UNSETTLED_NUDGE: &str = concat!(
     "[SYSTEM] Do not write an engine into your reply: the user has not chosen one, and the engine ",
     "is never assumed or carried as 'unconfirmed'. If you know what the mesh is for, call ",
     "propose_engine_selection now with the engine you would use and a one-line `reason` - the ",
@@ -127,12 +128,7 @@ pub fn py_str(v: &Value) -> Result<String, String> {
     if truthy(v)? {
         return text(v);
     }
-    let marker = v
-        .as_object()
-        .filter(|m| m.len() == 1)
-        .and_then(|m| m.keys().next())
-        .map(String::as_str);
-    Ok(match (v, marker) {
+    Ok(match (v, v.as_object().and_then(marker).map(|(k, _)| k)) {
         (Value::Null, _) => "None",
         (Value::Bool(_), _) => "False",
         (Value::Number(n), _) if n.is_f64() => "0.0",
@@ -151,14 +147,10 @@ pub fn py_str(v: &Value) -> Result<String, String> {
 /// A dict's str-keyed items, when the value is a dict (`{"$object": ...}` and `{"$dict": pairs}` included).
 fn dict(v: &Value) -> Option<Map<String, Value>> {
     let m = v.as_object()?;
-    let marker = m
-        .keys()
-        .next()
-        .filter(|k| m.len() == 1 && k.starts_with('$'));
-    match (marker.map(String::as_str), m.values().next()) {
-        (None, _) => Some(m.clone()),
-        (Some("$object"), Some(Value::Object(inner))) => Some(inner.clone()),
-        (Some("$dict"), Some(Value::Array(pairs))) => Some(
+    match marker(m) {
+        None => Some(m.clone()),
+        Some(("$object", Value::Object(inner))) => Some(inner.clone()),
+        Some(("$dict", Value::Array(pairs))) => Some(
             pairs
                 .iter()
                 .filter_map(|p| match p.as_array().map(Vec::as_slice) {
@@ -175,28 +167,12 @@ fn get<'a>(m: &'a Map<String, Value>, key: &str) -> &'a Value {
     m.get(key).unwrap_or(&Value::Null)
 }
 
-/// `for m in value` (and `list(value)`), for the markers too.
-fn iterate(v: &Value) -> Result<Vec<Value>, String> {
-    let marker = v
-        .as_object()
-        .filter(|m| m.len() == 1)
-        .and_then(|m| m.iter().next());
-    match marker.map(|(k, x)| (k.as_str(), x)) {
-        Some(("$num", _)) => Err("TypeError: 'float' object is not iterable".into()),
-        Some(("$int", _)) => Err("TypeError: 'int' object is not iterable".into()),
-        Some(("$set" | "$bytes", Value::Array(items))) => Ok(items.clone()),
-        Some(("$dict", Value::Array(pairs))) => Ok(pairs
-            .iter()
-            .filter_map(|p| p.as_array().and_then(|p| p.first()).cloned())
-            .collect()),
-        Some(("$object", Value::Object(m))) => Ok(m.keys().map(|k| json!(k)).collect()),
-        _ => measured_setup_rs::port::iterate(v),
-    }
-}
-
 /// The dicts among the items `for m in value` visits.
 fn dicts(v: &Value) -> Result<Vec<Map<String, Value>>, String> {
-    Ok(iterate(v)?.iter().filter_map(dict).collect())
+    Ok(measured_setup_rs::port::iterate(v)?
+        .iter()
+        .filter_map(dict)
+        .collect())
 }
 
 fn tuple(items: Vec<String>) -> Value {
@@ -243,7 +219,10 @@ pub fn user_texts(state_messages: Value) -> Result<Value, String> {
 }
 
 fn nudged(llm: &Value, state: &Value, note: &str) -> Result<Value, String> {
-    let (mut llm, mut state) = (iterate(llm)?, iterate(state)?);
+    let (mut llm, mut state) = (
+        measured_setup_rs::port::iterate(llm)?,
+        measured_setup_rs::port::iterate(state)?,
+    );
     llm.push(json!({ "role": "user", "content": note }));
     state.push(json!({ "role": "user", "content": note, "_synthetic": true }));
     Ok(json!({ "$tuple": [llm, state] }))
@@ -290,7 +269,7 @@ pub fn serialise_transcript(
     llm_messages: Value,
     assistant_text: String,
 ) -> Result<Vec<Value>, String> {
-    let mut messages = iterate(&llm_messages)?;
+    let mut messages = measured_setup_rs::port::iterate(&llm_messages)?;
     if !assistant_text.is_empty() {
         messages.push(json!({ "role": "assistant", "content": assistant_text }));
     }

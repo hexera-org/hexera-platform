@@ -1,8 +1,9 @@
 {
   "unit": "src/meshpipeline/errors.py",
-  "files": 1,
-  "fingerprint": "f08ace1c79a07b9f",
+  "files": 2,
+  "fingerprint": "3d0f1b9aa2c3521d",
   "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/errors.py": "29bdcffa5d531481a95222e04e32aa2018b55f92a45666fcc292a7bd497cf7fb"
   },
   "closure": 2,
@@ -22,8 +23,8 @@
     "LC_MESSAGES": null,
     "LANG": "en_US.UTF-8"
   },
-  "cases": 390,
-  "cases_hash": "84db4b8ab55d44c6",
+  "cases": 400,
+  "cases_hash": "4826f5266d5b5849",
   "coverage": {
     "lines": 150,
     "reached": 90,
@@ -36,11 +37,14 @@
       }
     ]
   },
-  "generated": 390,
+  "generated": 400,
   "dropped": 0,
   "inapplicable": 0,
   "explored": [],
   "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py"
+  ],
   "runtime": {
     "program": "python3",
     "version": "Python 3.12.14"

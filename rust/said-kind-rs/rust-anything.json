@@ -1,0 +1,141 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/contracts/said_kind.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "said-kind-rs",
+  "exports": [
+    {
+      "name": "by_code",
+      "file": "src/meshpipeline/contracts/said_kind.py",
+      "line": 85,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "clause_kind",
+      "file": "src/meshpipeline/contracts/said_kind.py",
+      "line": 92,
+      "params": [
+        {
+          "name": "clause",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "asks",
+      "file": "src/meshpipeline/contracts/said_kind.py",
+      "line": 97,
+      "params": [
+        {
+          "name": "kind",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "messages_for",
+      "file": "src/meshpipeline/contracts/said_kind.py",
+      "line": 153,
+      "params": [
+        {
+          "name": "items",
+          "ts_type": "Mapping[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "parse",
+      "file": "src/meshpipeline/contracts/said_kind.py",
+      "line": 160,
+      "params": [
+        {
+          "name": "answer",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "n",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[] | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "remember",
+      "file": "src/meshpipeline/contracts/said_kind.py",
+      "line": 115,
+      "reason": "writes shared module state `_KNOWN`: a recording cannot reproduce that update for other callers"
+    },
+    {
+      "name": "known",
+      "file": "src/meshpipeline/contracts/said_kind.py",
+      "line": 123,
+      "reason": "reads the readings remembered in this process"
+    },
+    {
+      "name": "of",
+      "file": "src/meshpipeline/contracts/said_kind.py",
+      "line": 128,
+      "reason": "reads the readings remembered in this process"
+    },
+    {
+      "name": "read",
+      "file": "src/meshpipeline/contracts/said_kind.py",
+      "line": 183,
+      "reason": "takes or returns a function"
+    },
+    {
+      "name": "read_sync",
+      "file": "src/meshpipeline/contracts/said_kind.py",
+      "line": 207,
+      "reason": "takes `**kwargs`"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold"
+}

@@ -1,15 +1,13 @@
 //! The Rust port of `src/meshpipeline/contracts/element_words.py` (CHAT-N2).
 //!
-//! The pattern is the original's, compiled with Python `re` semantics rather than Rust's:
-//! `re.IGNORECASE` on a `str` pattern also matches `ı`/`İ` for `i`, `ſ` for `s` and the Kelvin
-//! sign for `k`; Python's `\w` is "alphanumeric or `_`" (letters and numbers, no combining marks)
-//! and its `\b` is the edge of that `\w`. Rust's `(?i)`, `\w` and `\b` differ on each, so the
-//! original pattern string is translated piece by piece instead.
+//! The pattern is the original's, given Python's `\w`, `\b` and IGNORECASE by engine-text-rs's `translate`.
 
 #![forbid(unsafe_code)]
 
-use fancy_regex::Regex;
 use std::sync::OnceLock;
+
+use engine_text_rs::port::{compile, translate};
+use fancy_regex::Regex;
 
 const PART_AFTER: &str = concat!(
     r"(?![- ]?(?:nuts?|bolts?|heads?|keys?|sockets?|screws?|bars?|stock|shafts?|standoffs?|spacers?|caps?|",
@@ -30,53 +28,10 @@ fn hex_words() -> String {
     .concat()
 }
 
-/// Python's `\w` for `str` patterns: `str.isalnum()` or `_`.
-const PY_WORD: &str = r"[\p{L}\p{N}_]";
-
-/// What one ASCII letter of the pattern matches under Python's `re.IGNORECASE`.
-fn py_ignorecase_class(c: char) -> String {
-    let lower = c.to_ascii_lowercase();
-    let extra = match lower {
-        'i' => "\u{131}\u{130}",
-        's' => "\u{17f}",
-        'k' => "\u{212a}",
-        _ => "",
-    };
-    format!("[{lower}{}{extra}]", lower.to_ascii_uppercase())
-}
-
-/// The original's pattern with Python semantics: letters become IGNORECASE classes, `\w` and `\b`
-/// Python's (the pattern has no letters inside `[...]`, so only escapes need care).
-fn to_python_semantics(pattern: &str) -> String {
-    let boundary = format!("(?:(?<={PY_WORD})(?!{PY_WORD})|(?<!{PY_WORD})(?={PY_WORD}))");
-    let mut out = String::new();
-    let mut chars = pattern.chars();
-    while let Some(c) = chars.next() {
-        if c == '\\' {
-            match chars.next() {
-                Some('w') => out.push_str(PY_WORD),
-                Some('b') => out.push_str(&boundary),
-                other => out.extend(std::iter::once('\\').chain(other)),
-            }
-        } else if c.is_ascii_alphabetic() {
-            out.push_str(&py_ignorecase_class(c));
-        } else {
-            out.push(c);
-        }
-    }
-    out
-}
-
-/// `HEX_RX`, compiled once (`None` only if the translation failed to compile; tested).
-fn hex_rx() -> Option<&'static Regex> {
-    static RX: OnceLock<Option<Regex>> = OnceLock::new();
-    RX.get_or_init(|| Regex::new(&to_python_semantics(&hex_words())).ok())
-        .as_ref()
-}
-
 /// Port of `says_hex` (`src/meshpipeline/contracts/element_words.py:28`).
 pub fn says_hex(text: String) -> Result<bool, String> {
-    let rx = hex_rx().ok_or_else(|| "re.error: HEX_RX did not compile".to_owned())?;
+    static RX: OnceLock<Regex> = OnceLock::new();
+    let rx = RX.get_or_init(|| compile(&translate(&hex_words(), true)));
     rx.is_match(&text).map_err(|e| format!("RuntimeError: {e}"))
 }
 
@@ -90,7 +45,7 @@ mod tests {
 
     #[test]
     fn the_pattern_compiles() {
-        assert!(hex_rx().is_some());
+        assert_eq!(says_hex("x ".repeat(200_000) + "hex"), Ok(true));
     }
 
     #[test]

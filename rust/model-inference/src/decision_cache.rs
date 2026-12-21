@@ -87,7 +87,10 @@ fn noise() -> Result<&'static Noise, String> {
     static N: OnceLock<Result<Noise, String>> = OnceLock::new();
     N.get_or_init(|| {
         let re = |p: &str| {
-            fancy_regex::Regex::new(&py_re::re_pattern(p, false)).map_err(|e| e.to_string())
+            fancy_regex::RegexBuilder::new(&py_re::re_pattern(p, false))
+                .backtrack_limit(usize::MAX)
+                .build()
+                .map_err(|e| e.to_string())
         };
         let h = "[0-9a-fA-F]";
         Ok(Noise {

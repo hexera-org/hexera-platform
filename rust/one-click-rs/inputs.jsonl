@@ -135,3 +135,36 @@
 {"fn": "way_of", "args": [{"words": "  Reply   \"mark the openings again\"  now ", "choices": [{"send": " mark  the openings again "}], "rule": "R"}], "kwargs": {}}
 {"fn": "offer_of", "args": [{"words": "  Reply   \"mark the openings again\"  now ", "choices": [{"send": " mark  the openings again "}], "rule": "R"}], "kwargs": {}}
 {"fn": "offer_of", "args": [{"words": "  Reply   \"mark the openings again\"  now ", "choices": [{"send": " mark  the openings again "}], "rule": "R"}], "kwargs": {"optional": true}}
+{"fn": "way_of", "args": [{"$x": 1}]}
+{"fn": "way_of", "args": [{"words": "Say it.", "choices": {"$x": 1}}]}
+{"fn": "way_of", "args": [{"way": {"$x": 1}}]}
+{"fn": "way_of", "args": [{"$ref": "a"}]}
+{"fn": "way_of", "args": [{"words": "Say it.", "choices": {"$ref": "a"}}]}
+{"fn": "way_of", "args": [{"way": {"$ref": "a"}}]}
+{"fn": "way_of", "args": [{"$set2": [1]}]}
+{"fn": "way_of", "args": [{"words": "Say it.", "choices": {"$set2": [1]}}]}
+{"fn": "way_of", "args": [{"way": {"$set2": [1]}}]}
+{"fn": "way_of", "args": [{"$object": {"$tuple": [1]}}]}
+{"fn": "way_of", "args": [{"words": "Say it.", "choices": {"$object": {"$tuple": [1]}}}]}
+{"fn": "way_of", "args": [{"way": {"$object": {"$tuple": [1]}}}]}
+{"fn": "way_of", "args": [{"$object": {"$num": "5"}}]}
+{"fn": "way_of", "args": [{"words": "Say it.", "choices": {"$object": {"$num": "5"}}}]}
+{"fn": "way_of", "args": [{"way": {"$object": {"$num": "5"}}}]}
+{"fn": "way_of", "args": [{"$object": {"$int": 1}}]}
+{"fn": "way_of", "args": [{"words": "Say it.", "choices": {"$object": {"$int": 1}}}]}
+{"fn": "way_of", "args": [{"way": {"$object": {"$int": 1}}}]}
+{"fn": "way_of", "args": [{"$tuple": [1], "b": 2}]}
+{"fn": "way_of", "args": [{"words": "Say it.", "choices": {"$tuple": [1], "b": 2}}]}
+{"fn": "way_of", "args": [{"way": {"$tuple": [1], "b": 2}}]}
+{"fn": "way_of", "args": [{"$object": {"$object": {"a": 1}}}]}
+{"fn": "way_of", "args": [{"words": "Say it.", "choices": {"$object": {"$object": {"a": 1}}}}]}
+{"fn": "way_of", "args": [{"way": {"$object": {"$object": {"a": 1}}}}]}
+{"fn": "way_of", "args": [{"$dict": [[1, "a"], ["b", {"$x": 1}]]}]}
+{"fn": "way_of", "args": [{"words": "Say it.", "choices": {"$dict": [[1, "a"], ["b", {"$x": 1}]]}}]}
+{"fn": "way_of", "args": [{"way": {"$dict": [[1, "a"], ["b", {"$x": 1}]]}}]}
+{"fn": "way_of", "args": [{"$tuple": []}]}
+{"fn": "way_of", "args": [{"words": "Say it.", "choices": {"$tuple": []}}]}
+{"fn": "way_of", "args": [{"way": {"$tuple": []}}]}
+{"fn": "way_of", "args": [{"$tuple": [{"$x": 1}]}]}
+{"fn": "way_of", "args": [{"words": "Say it.", "choices": {"$tuple": [{"$x": 1}]}}]}
+{"fn": "way_of", "args": [{"way": {"$tuple": [{"$x": 1}]}}]}

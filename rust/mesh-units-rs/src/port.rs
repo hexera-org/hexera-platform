@@ -5,7 +5,7 @@
 #![forbid(unsafe_code)]
 
 use serde_json::{Map, Value, json};
-use vocabulary_rs::port::str_or_empty;
+use vocabulary_rs::port::{marker, str_or_empty};
 
 const ERROR: &str = "meshpipeline.contracts.mesh_units.MeshUnitsError";
 
@@ -23,15 +23,25 @@ fn type_name(v: &Value) -> &'static str {
         Value::Number(_) => "int",
         Value::String(_) => "str",
         Value::Array(_) => "list",
-        Value::Object(m) if m.contains_key("$tuple") => "tuple",
-        Value::Object(_) => "dict",
+        Value::Object(m) => match marker(m).map(|(k, _)| k) {
+            Some("$num" | "$float") => "float",
+            Some("$int") => "int",
+            Some("$tuple") => "tuple",
+            Some("$set") => "set",
+            Some("$bytes") => "bytes",
+            _ => "dict",
+        },
     }
 }
 
 /// A `Mapping`: a plain dict as the bindings send one.
 fn mapping(v: &Value) -> Option<&Map<String, Value>> {
-    v.as_object()
-        .filter(|m| !m.keys().any(|k| k.starts_with('$')))
+    let m = v.as_object()?;
+    match marker(m) {
+        Some(("$object", inner)) => inner.as_object(),
+        Some(_) => None,
+        None => Some(m),
+    }
 }
 
 /// `(record or {}).get(key)`; Python's AttributeError for a truthy value that is no dict.

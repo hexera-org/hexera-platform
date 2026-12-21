@@ -58,34 +58,6 @@ fn py_float(v: &Value) -> Option<f64> {
     }
 }
 
-/// What `for x in v` yields for the value kinds a recording carries; `None` when `v` is not
-/// iterable (`TypeError`).
-fn py_iter(v: &Value) -> Option<Vec<Value>> {
-    let keys =
-        |m: &serde_json::Map<String, Value>| m.keys().map(|k| Value::String(k.clone())).collect();
-    match v {
-        Value::Array(items) => Some(items.clone()),
-        Value::String(s) => Some(s.chars().map(|c| Value::String(c.to_string())).collect()),
-        Value::Object(m) if m.len() == 1 && m.keys().all(|k| k.starts_with('$')) => {
-            match m.iter().next()? {
-                (k, Value::Array(items)) if k == "$tuple" || k == "$set" || k == "$bytes" => {
-                    Some(items.clone())
-                }
-                (k, Value::Array(pairs)) if k == "$dict" => Some(
-                    pairs
-                        .iter()
-                        .filter_map(|p| p.as_array()?.first().cloned())
-                        .collect(),
-                ),
-                (k, Value::Object(inner)) if k == "$object" => Some(keys(inner)),
-                _ => None,
-            }
-        }
-        Value::Object(m) => Some(keys(m)),
-        _ => None,
-    }
-}
-
 /// Python `max()` over floats: a later item replaces the current one only when it compares greater.
 fn py_max(s: &[f64]) -> f64 {
     s.iter()
@@ -95,7 +67,7 @@ fn py_max(s: &[f64]) -> f64 {
 
 /// Port of `_sides`.
 fn sides_of(v: &Value) -> Option<[f64; 3]> {
-    let items = py_iter(v)?;
+    let items = measured_setup_rs::port::iterate(v).ok()?;
     let s = items
         .iter()
         .map(|x| py_float(x).map(f64::abs))

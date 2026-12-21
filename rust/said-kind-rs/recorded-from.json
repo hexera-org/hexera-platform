@@ -1,0 +1,64 @@
+{
+  "unit": "src/meshpipeline/contracts/said_kind.py",
+  "files": 3,
+  "fingerprint": "eefa3f8e45650476",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
+    "src/meshpipeline/contracts/said_kind.py": "37d0035b729a6d0d2b53be31a99e7f9361f3620cbee58f70f25e6502b6e5bd6d"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 3612,
+  "cases_hash": "56869eab53d6d1b0",
+  "coverage": {
+    "lines": 106,
+    "reached": 72,
+    "files": [
+      {
+        "file": "src/meshpipeline/contracts/said_kind.py",
+        "lines": 106,
+        "reached": 72,
+        "missed": "112, 117-120, 125, 130, 176-180, 188-204, 209-213"
+      }
+    ]
+  },
+  "generated": 3612,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/contracts/__init__.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "said-kind-rs",
+      "--messages",
+      "--inputs",
+      "said-kind-rs/inputs.jsonl"
+    ],
+    "cwd": ".."
+  }
+}

@@ -34,3 +34,13 @@
 {"fn": "is_fea_mesh", "args": ["fea"], "ok": false, "post": true,"from":{"source":"inputs","line":18,"file":"rust/mesh-purpose-rs/inputs.jsonl"}}
 {"fn": "is_fea_mesh", "args": [[]], "ok": false, "post": true,"from":{"source":"inputs","line":19,"file":"rust/mesh-purpose-rs/inputs.jsonl"}}
 {"fn": "is_fea_mesh", "args": [1], "ok": false, "post": true,"from":{"source":"inputs","line":20,"file":"rust/mesh-purpose-rs/inputs.jsonl"}}
+{"fn": "is_fea_mesh", "args": [{"$x": 1}], "ok": false, "post": true,"from":{"source":"inputs","line":21,"file":"rust/mesh-purpose-rs/inputs.jsonl"}}
+{"fn": "is_fea_mesh", "args": [{"quality_bar": {"$x": 1}}], "ok": false, "post": true,"from":{"source":"inputs","line":22,"file":"rust/mesh-purpose-rs/inputs.jsonl"}}
+{"fn": "is_fea_mesh", "args": [{"$object": {"$tuple": [1]}}], "ok": false, "post": true,"from":{"source":"inputs","line":23,"file":"rust/mesh-purpose-rs/inputs.jsonl"}}
+{"fn": "is_fea_mesh", "args": [{"quality_bar": {"$object": {"$tuple": [1]}}}], "ok": false, "post": true,"from":{"source":"inputs","line":24,"file":"rust/mesh-purpose-rs/inputs.jsonl"}}
+{"fn": "is_fea_mesh", "args": [{"$object": {"$num": "5"}}], "ok": false, "post": true,"from":{"source":"inputs","line":25,"file":"rust/mesh-purpose-rs/inputs.jsonl"}}
+{"fn": "is_fea_mesh", "args": [{"quality_bar": {"$object": {"$num": "5"}}}], "ok": false, "post": true,"from":{"source":"inputs","line":26,"file":"rust/mesh-purpose-rs/inputs.jsonl"}}
+{"fn": "is_fea_mesh", "args": [{"$dict": [[1, "a"], ["b", 2]]}], "ok": false, "post": true,"from":{"source":"inputs","line":27,"file":"rust/mesh-purpose-rs/inputs.jsonl"}}
+{"fn": "is_fea_mesh", "args": [{"quality_bar": {"$dict": [[1, "a"], ["b", 2]]}}], "ok": false, "post": true,"from":{"source":"inputs","line":28,"file":"rust/mesh-purpose-rs/inputs.jsonl"}}
+{"fn": "is_fea_mesh", "args": [{"$tuple": [{"$x": 1}]}], "ok": false, "post": true,"from":{"source":"inputs","line":29,"file":"rust/mesh-purpose-rs/inputs.jsonl"}}
+{"fn": "is_fea_mesh", "args": [{"quality_bar": {"$tuple": [{"$x": 1}]}}], "ok": false, "post": true,"from":{"source":"inputs","line":30,"file":"rust/mesh-purpose-rs/inputs.jsonl"}}

@@ -62,7 +62,11 @@ fn script_of(t: &str, c: char) -> Option<char> {
 }
 
 fn compile(p: &str) -> Regex {
-    Regex::new(p).unwrap_or_else(|e| unreachable!("{e}"))
+    // no step limit: Python's `re` has none, and a long message must still be read whole
+    fancy_regex::RegexBuilder::new(p)
+        .backtrack_limit(usize::MAX)
+        .build()
+        .unwrap_or_else(|e| unreachable!("{e}"))
 }
 
 macro_rules! pattern {

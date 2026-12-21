@@ -1069,3 +1069,36 @@
 {"fn": "way_of", "args": [{"words": "  Reply   \"mark the openings again\"  now ", "choices": [{"send": " mark  the openings again "}], "rule": "R"}], "kwargs": {}, "ok": {"words": "Reply \"mark the openings again\" now", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "R"}, "post": true,"from":{"source":"inputs","line":135,"file":"rust/one-click-rs/inputs.jsonl"}}
 {"fn": "offer_of", "args": [{"words": "  Reply   \"mark the openings again\"  now ", "choices": [{"send": " mark  the openings again "}], "rule": "R"}], "kwargs": {}, "ok": {"kind": "way_forward", "engine": "", "same_contract": false, "changes": [], "reply": "mark the openings again", "text": "Reply \"mark the openings again\" now", "rule": "INT-tmp45"}, "post": true,"from":{"source":"inputs","line":136,"file":"rust/one-click-rs/inputs.jsonl"}}
 {"fn": "offer_of", "args": [{"words": "  Reply   \"mark the openings again\"  now ", "choices": [{"send": " mark  the openings again "}], "rule": "R"}], "kwargs": {"optional": true}, "ok": {"kind": "way_forward", "engine": "", "same_contract": false, "changes": [], "reply": "mark the openings again", "text": "Reply \"mark the openings again\" now", "rule": "INT-tmp45", "optional": true}, "post": true,"from":{"source":"inputs","line":137,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": [{"$x": 1}], "ok": null, "post": true,"from":{"source":"inputs","line":138,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": [{"words": "Say it.", "choices": {"$x": 1}}], "ok": null, "post": true,"from":{"source":"inputs","line":139,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": [{"way": {"$x": 1}}], "ok": null, "post": true,"from":{"source":"inputs","line":140,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": [{"$ref": "a"}], "ok": null, "post": true,"from":{"source":"inputs","line":141,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": [{"words": "Say it.", "choices": {"$ref": "a"}}], "ok": null, "post": true,"from":{"source":"inputs","line":142,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": [{"way": {"$ref": "a"}}], "ok": null, "post": true,"from":{"source":"inputs","line":143,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": [{"$set2": [1]}], "ok": null, "post": true,"from":{"source":"inputs","line":144,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": [{"words": "Say it.", "choices": {"$set2": [1]}}], "ok": null, "post": true,"from":{"source":"inputs","line":145,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": [{"way": {"$set2": [1]}}], "ok": null, "post": true,"from":{"source":"inputs","line":146,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": [{"$object": {"$tuple": [1]}}], "ok": null, "post": true,"from":{"source":"inputs","line":147,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": [{"words": "Say it.", "choices": {"$object": {"$tuple": [1]}}}], "ok": null, "post": true,"from":{"source":"inputs","line":148,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": [{"way": {"$object": {"$tuple": [1]}}}], "ok": null, "post": true,"from":{"source":"inputs","line":149,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": [{"$object": {"$num": "5"}}], "ok": null, "post": true,"from":{"source":"inputs","line":150,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": [{"words": "Say it.", "choices": {"$object": {"$num": "5"}}}], "ok": null, "post": true,"from":{"source":"inputs","line":151,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": [{"way": {"$object": {"$num": "5"}}}], "ok": null, "post": true,"from":{"source":"inputs","line":152,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": [{"$object": {"$int": 1}}], "ok": null, "post": true,"from":{"source":"inputs","line":153,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": [{"words": "Say it.", "choices": {"$object": {"$int": 1}}}], "ok": null, "post": true,"from":{"source":"inputs","line":154,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": [{"way": {"$object": {"$int": 1}}}], "ok": null, "post": true,"from":{"source":"inputs","line":155,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": [{"$tuple": [1], "b": 2}], "ok": null, "post": true,"from":{"source":"inputs","line":156,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": [{"words": "Say it.", "choices": {"$tuple": [1], "b": 2}}], "ok": null, "post": true,"from":{"source":"inputs","line":157,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": [{"way": {"$tuple": [1], "b": 2}}], "ok": null, "post": true,"from":{"source":"inputs","line":158,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": [{"$object": {"$object": {"a": 1}}}], "ok": null, "post": true,"from":{"source":"inputs","line":159,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": [{"words": "Say it.", "choices": {"$object": {"$object": {"a": 1}}}}], "ok": null, "post": true,"from":{"source":"inputs","line":160,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": [{"way": {"$object": {"$object": {"a": 1}}}}], "ok": null, "post": true,"from":{"source":"inputs","line":161,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": [{"$dict": [[1, "a"], ["b", {"$x": 1}]]}], "ok": null, "post": true,"from":{"source":"inputs","line":162,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": [{"words": "Say it.", "choices": {"$dict": [[1, "a"], ["b", {"$x": 1}]]}}], "ok": null, "post": true,"from":{"source":"inputs","line":163,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": [{"way": {"$dict": [[1, "a"], ["b", {"$x": 1}]]}}], "ok": null, "post": true,"from":{"source":"inputs","line":164,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": [{"$tuple": []}], "ok": null, "post": true,"from":{"source":"inputs","line":165,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": [{"words": "Say it.", "choices": {"$tuple": []}}], "ok": null, "post": true,"from":{"source":"inputs","line":166,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": [{"way": {"$tuple": []}}], "ok": null, "post": true,"from":{"source":"inputs","line":167,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": [{"$tuple": [{"$x": 1}]}], "ok": null, "post": true,"from":{"source":"inputs","line":168,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": [{"words": "Say it.", "choices": {"$tuple": [{"$x": 1}]}}], "ok": null, "post": true,"from":{"source":"inputs","line":169,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": [{"way": {"$tuple": [{"$x": 1}]}}], "ok": null, "post": true,"from":{"source":"inputs","line":170,"file":"rust/one-click-rs/inputs.jsonl"}}

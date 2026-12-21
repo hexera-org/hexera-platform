@@ -66,14 +66,12 @@ pub fn translate(pattern: &str, ignorecase: bool) -> String {
             '\\' => match chars.next() {
                 Some('d') => out.push_str(DIGIT),
                 Some('s') => out.push_str(SPACE),
+                Some('S') => out.push_str(&SPACE.replacen('[', "[^", 1)),
                 Some('w') => out.push_str(WORD),
                 Some('b') => {
                     out.push_str(&format!("(?:(?<={WORD})(?!{WORD})|(?<!{WORD})(?={WORD}))"))
                 }
-                Some(e) => {
-                    out.push('\\');
-                    out.push(e);
-                }
+                Some(e) => out.extend(['\\', e]),
                 None => out.push('\\'),
             },
             c if ignorecase && c.is_ascii_alphabetic() => {
@@ -93,7 +91,10 @@ pub fn translate(pattern: &str, ignorecase: bool) -> String {
 }
 
 pub fn compile(pattern: &str) -> Regex {
-    Regex::new(pattern).unwrap_or_else(|e| unreachable!("{e}"))
+    // no step limit: Python's `re` has none, and a long message must still be read whole
+    let mut regex = fancy_regex::RegexBuilder::new(pattern);
+    regex.backtrack_limit(usize::MAX);
+    regex.build().unwrap_or_else(|e| unreachable!("{e}"))
 }
 
 macro_rules! pattern {
@@ -415,6 +416,12 @@ pub fn plain_reason(text: Value) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_long_text_is_read_to_its_end() {
+        let engine = compile(&translate(r"\bengines?\b", true));
+        assert!(found(&engine, &("x ".repeat(200_000) + "Engine")));
+    }
     use serde_json::json;
 
     #[test]

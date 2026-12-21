@@ -7,6 +7,7 @@
 
 use std::sync::OnceLock;
 
+use engine_text_rs::port::{compile, translate};
 use fancy_regex::Regex;
 use ground_plane_rs::port::{dict, digit, type_name};
 use measured_setup_rs::port::{float, g, iterate};
@@ -30,50 +31,8 @@ const OLD_ACCEPTED_LEAD: &str = "Left to the application's proposal, which the u
 // ------------------------------------------------------------------------------------------------
 // Python's regex classes and case rules (CPython 3.12, Unicode 15.0)
 
-/// Python's `\d` (a decimal digit) and `\w` (a letter, a number or `_`) as Unicode 15.0 has them: the category
-/// classes kept to what that version had assigned.
-const DIGIT: &str = r"[\p{Nd}&&\p{age:15.0}]";
-const WORD: &str = r"[\p{L}\p{N}_&&\p{age:15.0}]";
-
-/// A Python pattern (the subset this module writes) as a fancy-regex one with Python's classes and case rules.
-fn translate(pattern: &str, ignorecase: bool) -> String {
-    let (digit, word) = (DIGIT, WORD);
-    let space = r"[\s\x{1C}-\x{1F}]";
-    let mut out = String::new();
-    let mut chars = pattern.chars().peekable();
-    while let Some(c) = chars.next() {
-        match c {
-            '\\' => match chars.next() {
-                Some('d') => out.push_str(digit),
-                Some('s') => out.push_str(space),
-                Some('S') => out.push_str(r"[^\s\x{1C}-\x{1F}]"),
-                Some('b') => {
-                    out.push_str(&format!("(?:(?<={word})(?!{word})|(?<!{word})(?={word}))"))
-                }
-                Some(e) => {
-                    out.push('\\');
-                    out.push(e);
-                }
-                None => out.push('\\'),
-            },
-            c if ignorecase && c.is_ascii_alphabetic() => {
-                let (lo, up) = (c.to_ascii_lowercase(), c.to_ascii_uppercase());
-                let extra = match lo {
-                    'k' => "\\x{212A}",
-                    's' => "\\x{17F}",
-                    'i' => "\\x{130}\\x{131}",
-                    _ => "",
-                };
-                out.push_str(&format!("[{lo}{up}{extra}]"));
-            }
-            c => out.push(c),
-        }
-    }
-    out
-}
-
 fn compiled(cell: &'static OnceLock<Regex>, pattern: impl FnOnce() -> String) -> &'static Regex {
-    cell.get_or_init(|| Regex::new(&pattern()).unwrap_or_else(|e| unreachable!("{e}")))
+    cell.get_or_init(|| compile(&pattern()))
 }
 
 fn fluids_re() -> &'static Regex {

@@ -49,13 +49,9 @@ fn strip(s: &str) -> &str {
 /// here, as nothing this module compares or reads holds a sigma.
 fn lower(s: &str) -> String {
     s.chars()
-        .flat_map(|c| {
-            let keep = category(c) == G::Unassigned;
-            if keep {
-                vec![c]
-            } else {
-                c.to_lowercase().collect()
-            }
+        .flat_map(|c| match category(c) {
+            G::Unassigned => vec![c],
+            _ => c.to_lowercase().collect(),
         })
         .collect()
 }
@@ -118,21 +114,28 @@ fn repr_float(x: f64) -> String {
     }
 }
 
-/// A `{"$num": ...}` marker's float, as the bindings send what JSON cannot spell.
-fn marker_float(m: &Map<String, Value>) -> Option<&'static str> {
-    match m.get("$num").and_then(Value::as_str)? {
-        "NaN" => Some("nan"),
-        "Infinity" => Some("inf"),
-        "-Infinity" => Some("-inf"),
-        "-0" => Some("-0.0"),
-        _ => None,
-    }
+/// The names of the bindings' one-key markers for what JSON cannot hold; any other `{"$x": ...}` is a plain dict, and a
+/// dict that reads like a marker crosses as `{"$object": {...}}`.
+const MARKERS: &str = "$bytes $codepoints $complex $cycle $date $datetime $decimal $dict $float $fraction $int $num \
+    $numpy $object $path $range $repr $set $time $timedelta $tuple $undefined $utf16 $uuid";
+
+/// The marker an object is, if it is one.
+pub fn marker(m: &Map<String, Value>) -> Option<(&str, &Value)> {
+    let (k, x) = m.iter().next().filter(|_| m.len() == 1)?;
+    let named = MARKERS.split(' ').any(|n| n == k);
+    named.then_some((k.as_str(), x))
 }
 
 /// `repr(value)` (or `str(value)` when `top` and it is a str).
 fn repr(v: &Value, top: bool) -> Result<String, String> {
-    let join = |items: &[Value]| -> Result<Vec<String>, String> {
-        items.iter().map(|i| repr(i, false)).collect()
+    let join = |items: &[Value], by: &str| -> Result<String, String> {
+        let all: Result<Vec<String>, String> = items.iter().map(|i| repr(i, false)).collect();
+        Ok(all?.join(by))
+    };
+    let dict = |pairs: Vec<Value>| -> Result<String, String> {
+        let pairs = pairs.iter().filter_map(Value::as_array);
+        let all: Result<Vec<String>, String> = pairs.map(|p| join(p, ": ")).collect();
+        Ok(format!("{{{}}}", all?.join(", ")))
     };
     Ok(match v {
         Value::Null => "None".into(),
@@ -141,28 +144,22 @@ fn repr(v: &Value, top: bool) -> Result<String, String> {
         Value::Number(n) => n.to_string(),
         Value::String(s) if top => s.clone(),
         Value::String(s) => repr_str(s),
-        Value::Array(a) => format!("[{}]", join(a)?.join(", ")),
-        Value::Object(m) => {
-            if let Some(f) = marker_float(m) {
-                return Ok(f.into());
+        Value::Array(a) => format!("[{}]", join(a, ", ")?),
+        Value::Object(m) => match marker(m) {
+            None => dict(m.iter().map(|(k, x)| json!([k, x])).collect())?,
+            Some(("$object", Value::Object(m))) => {
+                dict(m.iter().map(|(k, x)| json!([k, x])).collect())?
             }
-            if let Some(Value::Array(t)) = m.get("$tuple").filter(|_| m.len() == 1) {
-                let items = join(t)?;
-                return Ok(if items.len() == 1 {
-                    format!("({},)", items[0])
-                } else {
-                    format!("({})", items.join(", "))
-                });
-            }
-            if m.keys().any(|k| k.starts_with('$')) {
-                return Err(format!("TypeError: a value the port does not read: {v}"));
-            }
-            let pairs: Result<Vec<String>, String> = m
-                .iter()
-                .map(|(k, x)| Ok(format!("{}: {}", repr_str(k), repr(x, false)?)))
-                .collect();
-            format!("{{{}}}", pairs?.join(", "))
-        }
+            Some(("$dict", Value::Array(pairs))) => dict(pairs.clone())?,
+            Some(("$tuple", Value::Array(t))) if t.len() == 1 => format!("({},)", join(t, "")?),
+            Some(("$tuple", Value::Array(t))) => format!("({})", join(t, ", ")?),
+            Some(("$int", Value::String(n))) => n.clone(),
+            Some(("$num", Value::String(n))) => match n.as_str() {
+                "-0" => "-0.0".into(),
+                n => lower(n).replace("inity", ""),
+            },
+            _ => return Err(format!("TypeError: a value the port does not read: {v}")),
+        },
     })
 }
 
@@ -174,9 +171,10 @@ fn truthy(v: &Value) -> bool {
         Value::Number(n) => n.as_f64() != Some(0.0),
         Value::String(s) => !s.is_empty(),
         Value::Array(a) => !a.is_empty(),
-        Value::Object(m) => match m.get("$tuple") {
-            Some(Value::Array(t)) if m.len() == 1 => !t.is_empty(),
-            _ => marker_float(m).is_none_or(|f| f != "-0.0") && !m.is_empty(),
+        Value::Object(m) => match marker(m) {
+            Some(("$num", n)) => n != "-0",
+            Some((_, Value::Array(t))) => !t.is_empty(),
+            _ => !m.is_empty(),
         },
     }
 }
@@ -482,8 +480,10 @@ pub fn normalize_tool_args(args: Value) -> Result<Value, String> {
     let Value::Object(mut out) = args else {
         return Ok(args);
     };
-    if out.keys().any(|k| k.starts_with('$')) {
-        return Err("TypeError: a value the port does not read".into());
+    match marker(&out) {
+        Some(("$dict", _)) => return Err("TypeError: a value the port does not read".into()),
+        Some(_) => return Ok(Value::Object(out)),
+        None => {}
     }
     let names = [(PURPOSE, PURPOSE), (INPUT_KIND, INPUT_KIND)]
         .into_iter()

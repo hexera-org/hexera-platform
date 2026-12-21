@@ -109,3 +109,14 @@ step at a time through `rust/capped.sh`).
 - Number text and parsing: a float exactly between two shortest spellings prints the even one in Python (Rust rounds it
   up), `float()`/`int()` strip what `str::trim` strips but never U+001C-U+001F, and `x ** 2`/`x ** 0.5` are C's `pow`
   (`domain_extent_gate_rs::port::pow`), not `x * x` or a square root.
+
+- A dict as the bindings send it: only the names in vocabulary-rs's `marker` are markers (`{"$tuple": [...]}`); any other
+  `{"$x": ...}` is the user's own dict, and one that reads like a marker crosses as `{"$object": {...}}`. Read dicts with
+  `items_of`/`get_in` (unit-clarification-rs) or `dict`/`iterate` (ground-plane-rs), and give a dict built from the user's keys
+  back through `dict_value`. Never test for a `$` by hand: a reviewer found that dropping such a dict let a run differ from
+  what was approved.
+- fancy-regex stops after a million steps and answers an error; a port that takes it for "no match" is wrong without a word
+  on a long message. Compile through engine-text-rs's `compile` (no limit), and run `rust/tools/check_long_texts.sh`, which
+  makes recorded calls again with 400 KB around the sentence, for every crate that uses fancy-regex.
+- Compare numbers with `equal` (admission-token-rs) and a time with `compare` (engine-selection-rs): Python compares an int
+  with a float exactly, not through f64.

@@ -22,21 +22,7 @@ fn get<'a>(x: &'a Value, key: &str) -> Result<&'a Value, String> {
     Ok(m.get(key).unwrap_or(&Value::Null))
 }
 
-/// `for v in value`: a list or tuple by its items, a str by its characters, a dict by its keys.
-pub fn iterate(v: &Value) -> Result<Vec<Value>, String> {
-    match v {
-        Value::Array(a) => Ok(a.clone()),
-        Value::String(s) => Ok(s.chars().map(|c| json!(c.to_string())).collect()),
-        Value::Object(m) if type_name(v) == "tuple" => {
-            Ok(m["$tuple"].as_array().cloned().unwrap_or_default())
-        }
-        Value::Object(m) if dict(v).is_some() => Ok(m.keys().map(|k| json!(k)).collect()),
-        other => Err(format!(
-            "TypeError: '{}' object is not iterable",
-            type_name(other)
-        )),
-    }
-}
+pub use ground_plane_rs::port::iterate;
 
 /// `(x or "").strip()` where x must be a str when truthy.
 fn stripped(x: &Value, what: &str) -> Result<String, String> {

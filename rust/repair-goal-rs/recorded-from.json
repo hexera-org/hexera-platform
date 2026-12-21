@@ -1,9 +1,17 @@
 {
   "unit": "src/meshpipeline/pipeline/repair_goal.py",
-  "files": 1,
-  "fingerprint": "a56c83e8fceefbd1",
+  "files": 9,
+  "fingerprint": "7d61fdcc60584e26",
   "file_sha256": {
-    "src/meshpipeline/pipeline/repair_goal.py": "a93342a31ff30989a7cee9aadff866996aa8ef27cc614fc0730d0fcf777c7856"
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/cad/__init__.py": "22e4ababe6d0fe9a284fcc2d1af7f7a56bc98ba94536c73bed00625ad531b0b4",
+    "src/meshpipeline/cad/repair/__init__.py": "0f8189490aa52e202b21e675d5b1e8db15e1060489dc001aa25482f5dfda6c7a",
+    "src/meshpipeline/cad/repair/contracts.py": "5e941ebc3ffb700fc716bdddf90cb958cf39e5ecb19a002d6b239a2f9785ebf3",
+    "src/meshpipeline/pipeline/__init__.py": "81d13633fdcf3b1f208cf38a55136ea9c6fb1bb40da855ff65722f7a3d54280f",
+    "src/meshpipeline/pipeline/repair_goal.py": "a93342a31ff30989a7cee9aadff866996aa8ef27cc614fc0730d0fcf777c7856",
+    "src/meshpipeline/settings/__init__.py": "0976c40e07735e3c5005c3d35a36bc00379c957f3ecd97abf98beec3666a16ac",
+    "src/meshpipeline/settings/cad_repair.py": "e1dbb77539e1b04f4a51c270e9d5ecd86503adc90d858f446c11124a6349d7f7",
+    "src/meshpipeline/settings/env.py": "2b1a87c39e718506c23e8898a4ecf943af1d720d40a291c5d9ccaef81607dc0d"
   },
   "closure": 2,
   "loosened": {
@@ -22,8 +30,8 @@
     "LC_MESSAGES": null,
     "LANG": "en_US.UTF-8"
   },
-  "cases": 47,
-  "cases_hash": "fd3b35a245e91ba2",
+  "cases": 57,
+  "cases_hash": "8a009d4db9d2edb4",
   "coverage": {
     "lines": 96,
     "reached": 84,
@@ -36,11 +44,21 @@
       }
     ]
   },
-  "generated": 47,
+  "generated": 57,
   "dropped": 0,
   "inapplicable": 0,
   "explored": [],
   "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/cad/__init__.py",
+    "src/meshpipeline/cad/repair/__init__.py",
+    "src/meshpipeline/cad/repair/contracts.py",
+    "src/meshpipeline/pipeline/__init__.py",
+    "src/meshpipeline/settings/__init__.py",
+    "src/meshpipeline/settings/cad_repair.py",
+    "src/meshpipeline/settings/env.py"
+  ],
   "runtime": {
     "program": "python3",
     "version": "Python 3.12.14"

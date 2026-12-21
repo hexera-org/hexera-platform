@@ -4,7 +4,7 @@
 #![forbid(unsafe_code)]
 
 use serde_json::{Map, Value, json};
-use vocabulary_rs::port::str_or_empty;
+use vocabulary_rs::port::{marker, str_or_empty};
 
 /// Python's `str.strip()` whitespace.
 fn strip(s: &str) -> &str {
@@ -25,35 +25,53 @@ pub fn type_name(v: &Value) -> &'static str {
         Value::Number(_) => "int",
         Value::String(_) => "str",
         Value::Array(_) => "list",
-        Value::Object(m) if m.contains_key("$tuple") => "tuple",
-        Value::Object(_) => "dict",
+        Value::Object(m) => match marker(m).map(|(k, _)| k) {
+            Some("$num" | "$float") => "float",
+            Some("$int") => "int",
+            Some("$tuple") => "tuple",
+            Some("$set") => "set",
+            Some("$bytes") => "bytes",
+            _ => "dict",
+        },
     }
 }
 
-/// A plain dict, as the bindings send one (a tuple arrives as `{"$tuple": [...]}`).
+/// A dict with str keys, as the bindings send one (one that reads like a marker arrives as `{"$object": {...}}`).
 pub fn dict(v: &Value) -> Option<&Map<String, Value>> {
-    v.as_object()
-        .filter(|m| !m.keys().any(|k| k.starts_with('$')))
+    let m = v.as_object()?;
+    match marker(m) {
+        Some(("$object", inner)) => inner.as_object(),
+        Some(_) => None,
+        None => Some(m),
+    }
 }
 
-/// `for p in value or ()`: a list or tuple by its items, a str by its characters, a dict by its keys.
+/// `for x in value`: a list, tuple, set or bytes by its items, a str by its characters, a dict by its keys.
+pub fn iterate(v: &Value) -> Result<Vec<Value>, String> {
+    if let Some(m) = dict(v) {
+        return Ok(m.keys().map(|k| json!(k)).collect());
+    }
+    match (v, v.as_object().and_then(marker)) {
+        (Value::Array(a), _) | (_, Some(("$tuple" | "$set" | "$bytes", Value::Array(a)))) => {
+            Ok(a.clone())
+        }
+        (Value::String(s), _) => Ok(s.chars().map(|c| json!(c.to_string())).collect()),
+        (_, Some(("$dict", Value::Array(pairs)))) => {
+            Ok(pairs.iter().filter_map(|p| p.get(0).cloned()).collect())
+        }
+        _ => Err(format!(
+            "TypeError: '{}' object is not iterable",
+            type_name(v)
+        )),
+    }
+}
+
+/// `for p in value or ()`: a falsy value (whose str() is "") is nothing to iterate.
 fn items(v: &Value) -> Result<Vec<Value>, String> {
-    // `value or ()`: a falsy value (whose str() is "") is nothing to iterate
     if str_or_empty(v)?.is_empty() {
         return Ok(Vec::new());
     }
-    match v {
-        Value::Array(a) => Ok(a.clone()),
-        Value::String(s) => Ok(s.chars().map(|c| json!(c.to_string())).collect()),
-        Value::Object(m) if m.len() == 1 && m.get("$tuple").is_some_and(Value::is_array) => {
-            Ok(m["$tuple"].as_array().cloned().unwrap_or_default())
-        }
-        Value::Object(m) if dict(v).is_some() => Ok(m.keys().map(|k| json!(k)).collect()),
-        other => Err(format!(
-            "TypeError: '{}' object is not iterable",
-            type_name(other)
-        )),
-    }
+    iterate(v)
 }
 
 /// Port of `floor_of`: the far-field face under a body on the ground for the confirmed up axis.

@@ -1966,3 +1966,46 @@
 {"fn": "to_key", "args": ["nope", "\u0663"]}
 {"fn": "to_key", "args": ["mesh_engine", {"a": 1125899906842622.8}]}
 {"fn": "to_key", "args": ["mesh_engine", {"a": "\u0663"}]}
+{"fn": "normalize_tool_args", "args": [{"$x": 1}]}
+{"fn": "normalize_tool_args", "args": [{"engine": {"$x": 1}}]}
+{"fn": "to_key", "args": ["mesh_engine", {"$x": 1}]}
+{"fn": "to_key", "args": ["mesh_engine", {"a": {"$x": 1}}]}
+{"fn": "normalize_tool_args", "args": [{"$ref": "a"}]}
+{"fn": "normalize_tool_args", "args": [{"engine": {"$ref": "a"}}]}
+{"fn": "to_key", "args": ["mesh_engine", {"$ref": "a"}]}
+{"fn": "to_key", "args": ["mesh_engine", {"a": {"$ref": "a"}}]}
+{"fn": "normalize_tool_args", "args": [{"$set2": [1]}]}
+{"fn": "normalize_tool_args", "args": [{"engine": {"$set2": [1]}}]}
+{"fn": "to_key", "args": ["mesh_engine", {"$set2": [1]}]}
+{"fn": "to_key", "args": ["mesh_engine", {"a": {"$set2": [1]}}]}
+{"fn": "normalize_tool_args", "args": [{"$object": {"$tuple": [1]}}]}
+{"fn": "normalize_tool_args", "args": [{"engine": {"$object": {"$tuple": [1]}}}]}
+{"fn": "to_key", "args": ["mesh_engine", {"$object": {"$tuple": [1]}}]}
+{"fn": "to_key", "args": ["mesh_engine", {"a": {"$object": {"$tuple": [1]}}}]}
+{"fn": "normalize_tool_args", "args": [{"$object": {"$num": "5"}}]}
+{"fn": "normalize_tool_args", "args": [{"engine": {"$object": {"$num": "5"}}}]}
+{"fn": "to_key", "args": ["mesh_engine", {"$object": {"$num": "5"}}]}
+{"fn": "to_key", "args": ["mesh_engine", {"a": {"$object": {"$num": "5"}}}]}
+{"fn": "normalize_tool_args", "args": [{"$object": {"$int": 1}}]}
+{"fn": "normalize_tool_args", "args": [{"engine": {"$object": {"$int": 1}}}]}
+{"fn": "to_key", "args": ["mesh_engine", {"$object": {"$int": 1}}]}
+{"fn": "to_key", "args": ["mesh_engine", {"a": {"$object": {"$int": 1}}}]}
+{"fn": "normalize_tool_args", "args": [{"$tuple": [1], "b": 2}]}
+{"fn": "normalize_tool_args", "args": [{"engine": {"$tuple": [1], "b": 2}}]}
+{"fn": "to_key", "args": ["mesh_engine", {"$tuple": [1], "b": 2}]}
+{"fn": "to_key", "args": ["mesh_engine", {"a": {"$tuple": [1], "b": 2}}]}
+{"fn": "normalize_tool_args", "args": [{"$object": {"$object": {"a": 1}}}]}
+{"fn": "normalize_tool_args", "args": [{"engine": {"$object": {"$object": {"a": 1}}}}]}
+{"fn": "to_key", "args": ["mesh_engine", {"$object": {"$object": {"a": 1}}}]}
+{"fn": "to_key", "args": ["mesh_engine", {"a": {"$object": {"$object": {"a": 1}}}}]}
+{"fn": "normalize_tool_args", "args": [{"engine": {"$dict": [[1, "a"], ["b", {"$x": 1}]]}}]}
+{"fn": "to_key", "args": ["mesh_engine", {"$dict": [[1, "a"], ["b", {"$x": 1}]]}]}
+{"fn": "to_key", "args": ["mesh_engine", {"a": {"$dict": [[1, "a"], ["b", {"$x": 1}]]}}]}
+{"fn": "normalize_tool_args", "args": [{"$tuple": []}]}
+{"fn": "normalize_tool_args", "args": [{"engine": {"$tuple": []}}]}
+{"fn": "to_key", "args": ["mesh_engine", {"$tuple": []}]}
+{"fn": "to_key", "args": ["mesh_engine", {"a": {"$tuple": []}}]}
+{"fn": "normalize_tool_args", "args": [{"$tuple": [{"$x": 1}]}]}
+{"fn": "normalize_tool_args", "args": [{"engine": {"$tuple": [{"$x": 1}]}}]}
+{"fn": "to_key", "args": ["mesh_engine", {"$tuple": [{"$x": 1}]}]}
+{"fn": "to_key", "args": ["mesh_engine", {"a": {"$tuple": [{"$x": 1}]}}]}

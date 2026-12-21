@@ -4,13 +4,14 @@
 
 #![forbid(unsafe_code)]
 
+use std::cmp::Ordering;
 use std::sync::OnceLock;
 
 use admission_rules_rs::port::py_int;
 use admission_token_rs::port::{
-    approved_intent_canonical_data, canonical_payload, fingerprint, num, py_float, truthy,
+    approved_intent_canonical_data, canonical_payload, equal, fingerprint, num, py_float, truthy,
 };
-use engine_selection_rs::port::{expired, state};
+use engine_selection_rs::port::{compare, expired, state};
 use engine_text_rs::port::{compile, found, translate};
 use fancy_regex::Regex;
 use num_bigint::BigInt;
@@ -149,29 +150,6 @@ fn count(v: &Value, key: &str) -> Result<Value, String> {
     } + 1))
 }
 
-/// `a == b` of two values: numbers by value (a bool is one), dicts whatever their order.
-fn equal(a: &Value, b: &Value) -> bool {
-    let number = |v: &Value| matches!(py_type(v), "int" | "float" | "bool");
-    if number(a) && number(b) {
-        let whole = |v: &Value| py_int(v).ok().filter(|_| py_type(v) != "float");
-        let float = |v: &Value| measured_setup_rs::port::float(v).or_else(|| py_float(v).ok());
-        return match (whole(a), whole(b)) {
-            (Some(x), Some(y)) => x == y,
-            _ => float(a).is_some_and(|x| float(b) == Some(x)),
-        };
-    }
-    if let (Some(x), Some(y)) = (items_of(a), items_of(b)) {
-        let same = |(k, v): &(Value, Value)| y.iter().any(|(l, w)| equal(k, l) && equal(v, w));
-        return x.len() == y.len() && x.iter().all(same);
-    }
-    match (uc::iterate(a), uc::iterate(b)) {
-        (Some(x), Some(y)) if py_type(a) == py_type(b) && !a.is_string() => {
-            x.len() == y.len() && x.iter().zip(&y).all(|(p, q)| equal(p, q))
-        }
-        _ => a == b,
-    }
-}
-
 fn verdict(why: &str) -> Value {
     json!({ "$tuple": [why.is_empty(), why] })
 }
@@ -209,8 +187,8 @@ pub fn is_question(message: String, engine: String) -> Result<bool, String> {
     if asks_of_themselves(&low) {
         return Ok(true);
     }
-    let changes =
-        |w: &str| CHANGE_WORDS.split(' ').any(|c| c == w) && (w != "turn" || turns_something(&low));
+    let turns = turns_something(&low);
+    let changes = |w: &str| CHANGE_WORDS.split(' ').any(|c| c == w) && (w != "turn" || turns);
     Ok(!words.any(changes))
 }
 
@@ -341,7 +319,7 @@ pub fn is_live_at(approval: Option<Value>, now: f64) -> Result<bool, String> {
             "TypeError: '<=' not supported between instances of 'float' and '{kind}'"
         ));
     }
-    Ok(measured_setup_rs::port::float(&expires).is_some_and(|at| now <= at))
+    Ok(compare(now, &expires).is_some_and(Ordering::is_le))
 }
 
 /// Port of `verify_at`: (whether this answer may start the run, why not).
@@ -518,16 +496,15 @@ fn shown(v: &Value) -> Result<String, String> {
 }
 
 /// `_patch_roles`: each named patch and its role, a repeated name keeping its place and taking the later role.
-fn patch_roles(payload: &Value) -> Result<Vec<(String, String)>, String> {
-    let patches = get(payload, "patches")?;
-    let all = if truthy(&patches)? {
-        uc::iterate(&patches)
+fn patch_roles(patches: &Value) -> Result<Vec<(String, String)>, String> {
+    let all = if truthy(patches)? {
+        uc::iterate(patches)
     } else {
         Some(Vec::new())
     };
     let mut out: Vec<(String, String)> = Vec::new();
     for p in
-        all.ok_or_else(|| format!("TypeError: '{}' object is not iterable", py_type(&patches)))?
+        all.ok_or_else(|| format!("TypeError: '{}' object is not iterable", py_type(patches)))?
     {
         if items_of(&p).is_none() || word(&get(&p, "name")?)?.is_empty() {
             continue;
@@ -552,22 +529,16 @@ pub fn changes_between(
     after: Option<Value>,
     limit: i64,
 ) -> Result<Vec<String>, String> {
-    let dict =
-        |v: Option<Value>| -> Result<Value, String> { Ok(Value::Object(plain(uc::py_dict(&v)?)?)) };
+    let dict = |v: Option<Value>| plain(uc::py_dict(&v)?);
+    let of = |v: &Map<String, Value>, k: &str| v.get(k).cloned().unwrap_or_default();
     let (a, b) = (dict(before)?, dict(after)?);
     let (pa, pb) = (
-        dict(Some(get(&a, "engine_params")?))?,
-        dict(Some(get(&b, "engine_params")?))?,
+        dict(Some(of(&a, "engine_params")))?,
+        dict(Some(of(&b, "engine_params")))?,
     );
-    let of = |v: &Value, k: &str| v.get(k).cloned().unwrap_or_default();
     let mut out = Vec::new();
     let switched = !equal(&of(&a, "mesh_engine"), &of(&b, "mesh_engine"));
-    let keys: std::collections::BTreeSet<&String> = pa
-        .as_object()
-        .into_iter()
-        .chain(pb.as_object())
-        .flat_map(Map::keys)
-        .collect();
+    let keys: std::collections::BTreeSet<&String> = pa.keys().chain(pb.keys()).collect();
     for key in keys {
         let (x, y) = (of(&pa, key), of(&pb, key));
         if !(switched && pb.get(key).is_none() || equal(&x, &y)) {
@@ -585,7 +556,10 @@ pub fn changes_between(
             out.push(format!("{label}: {} -> {}", shown(&x)?, shown(&y)?));
         }
     }
-    let (ra, rb) = (patch_roles(&a)?, patch_roles(&b)?);
+    let (ra, rb) = (
+        patch_roles(&of(&a, "patches"))?,
+        patch_roles(&of(&b, "patches"))?,
+    );
     let role = |roles: &[(String, String)], n: &str| {
         roles.iter().find(|(m, _)| m == n).map(|(_, r)| r.clone())
     };
@@ -648,9 +622,8 @@ pub fn changed_line(changes: Vec<String>, since_run: bool) -> Result<String, Str
 
 /// Port of `builder_payload`.
 pub fn builder_payload(approval: Value) -> Result<Value, String> {
-    Ok(Value::Object(plain(uc::py_dict(&Some(get(
-        &approval, "payload",
-    )?))?)?))
+    let payload = Some(get(&approval, "payload")?);
+    Ok(uc::dict_value(uc::py_dict(&payload)?))
 }
 
 /// Port of `dispatched_card`: the plan card the session's last run was approved with.

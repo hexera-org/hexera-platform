@@ -5,6 +5,7 @@
 
 #![forbid(unsafe_code)]
 
+use admission_rules_rs::port::py_int;
 use engine_selection_rs::port::{expired, state};
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
@@ -62,6 +63,11 @@ fn items(v: &Value) -> Result<Vec<Value>, String> {
     uc::iterate(v).ok_or_else(|| format!("TypeError: '{}' object is not iterable", py_type(v)))
 }
 
+/// A dict of the user's own keys, as the bindings carry it back.
+fn dict_of(items: Vec<(String, Value)>) -> Value {
+    uc::dict_value(items.into_iter().map(|(k, x)| (json!(k), x)).collect())
+}
+
 /// A dict's items with their keys as str, sorted by key: what `sorted(d)` gives for the dicts JSON holds.
 fn sorted_items(v: &Value) -> Result<Vec<(String, Value)>, String> {
     let mut out = Vec::new();
@@ -99,6 +105,32 @@ pub fn py_float(v: &Value) -> Result<f64, String> {
             "TypeError: float() argument must be a string or a real number, not '{}'",
             py_type(v)
         )),
+    }
+}
+
+/// `a == b` of two values: numbers exactly by value (a bool is one, NaN equals nothing), dicts whatever their order.
+pub fn equal(a: &Value, b: &Value) -> bool {
+    let number = |v: &Value| matches!(py_type(v), "int" | "float" | "bool");
+    if number(a) && number(b) {
+        let float = measured_setup_rs::port::float;
+        let whole = |v: &Value| {
+            let is = py_type(v) != "float" || float(v).is_some_and(|x| x.fract() == 0.0);
+            py_int(v).ok().filter(|_| is)
+        };
+        return match (whole(a), whole(b)) {
+            (None, None) => float(a).is_some_and(|x| float(b) == Some(x)),
+            (x, y) => x == y,
+        };
+    }
+    if let (Some(x), Some(y)) = (items_of(a), items_of(b)) {
+        let same = |(k, v): &(Value, Value)| y.iter().any(|(l, w)| equal(k, l) && equal(v, w));
+        return x.len() == y.len() && x.iter().all(same);
+    }
+    match (uc::iterate(a), uc::iterate(b)) {
+        (Some(x), Some(y)) if py_type(a) == py_type(b) && !a.is_string() => {
+            x.len() == y.len() && x.iter().zip(&y).all(|(p, q)| equal(p, q))
+        }
+        _ => a == b,
     }
 }
 
@@ -249,14 +281,13 @@ pub fn canonical_payload(
         .into_iter()
         .map(|(name, role)| json!({ "name": name, "role": role }))
         .collect();
-    let params: Map<String, Value> = sorted_items(&engine_params)?.into_iter().collect();
     Ok(json!({
         "engine": lower(&stripped(&engine)?),
         "purpose": stripped(&purpose)?,
         "input_kind": stripped(&input_kind)?,
         "dimensionality": stripped(&dimensionality)?,
         "patches": pats,
-        "engine_params": params,
+        "engine_params": dict_of(sorted_items(&engine_params)?),
     }))
 }
 
@@ -341,11 +372,11 @@ fn extents(v: &Value) -> Result<Value, String> {
     if !items_of(v).is_some_and(|d| d.iter().any(|(_, x)| !x.is_null())) {
         return Ok(Value::Null);
     }
-    let mut out = Map::new();
+    let mut out = Vec::new();
     for (k, x) in sorted_items(v)?.into_iter().filter(|(_, x)| !x.is_null()) {
-        out.insert(k, num(py_float(&x)?));
+        out.push((k, num(py_float(&x)?)));
     }
-    Ok(Value::Object(out))
+    Ok(dict_of(out))
 }
 
 /// The internal-flow openings as declared: what binds each name to the opening it was approved for.
@@ -398,7 +429,7 @@ fn geometry_identity(
         "revision_id": revision_id.unwrap_or_default().trim_matches(space),
     });
     for identity in identities.into_iter().flatten() {
-        if matches!(identity, Value::Bool(_) | Value::Number(_)) {
+        if matches!(py_type(&identity), "bool" | "int" | "float") {
             return Err(format!(
                 "TypeError: '{}' object is not iterable",
                 py_type(&identity)
@@ -536,13 +567,14 @@ fn selection_binding(pending: &Value, selection: &Value, now: f64) -> Result<&'s
             "must select and confirm an engine again"
         ));
     }
-    if get_in(pending, "selection_id")? != get_in(selection, "id")? {
+    if !equal(&get_in(pending, "selection_id")?, &get_in(selection, "id")?) {
         return Ok(concat!(
             "the engine selection changed after that preview - re-run ",
             "preview_selected_admission for the confirmed engine"
         ));
     }
-    if get_in(&get_in(pending, "canonical")?, "engine")? != get_in(selection, "engine")? {
+    let previewed = get_in(&get_in(pending, "canonical")?, "engine")?;
+    if !equal(&previewed, &get_in(selection, "engine")?) {
         return Ok("that preview is for a different engine than the confirmed selection");
     }
     Ok("")

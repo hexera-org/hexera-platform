@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import re
+import time
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -93,6 +94,14 @@ def user_raised_the_engine(text: str) -> bool:
 
 def engine_nudge(reply: str, *, selection: dict | None, latest_user_msg: str,
                  revision: str | None = None, user_msg_count: int | None = None) -> str | None:
+    """`engine_nudge_at` now."""
+    return engine_nudge_at(reply, selection=selection, latest_user_msg=latest_user_msg, revision=revision,
+                           user_msg_count=user_msg_count, now=time.time())
+
+
+def engine_nudge_at(reply: str, *, selection: dict | None, latest_user_msg: str,
+                    revision: str | None = None, user_msg_count: int | None = None,
+                    now: float) -> str | None:
     """The note a finished reply earns for how it speaks of the engine, or None.
 
     The engine is settled by ONE question - the application's own, with the model's reason -
@@ -118,7 +127,7 @@ def engine_nudge(reply: str, *, selection: dict | None, latest_user_msg: str,
     named = _vocab.engines_named_in(str(reply or ""))
     if not named or user_raised_the_engine(latest_user_msg):
         return None
-    state = es.state_of(selection)
+    state = es.state_at(selection, now=now)
     if (state == es.PROPOSED and user_msg_count is not None
             and int((selection or {}).get("proposed_msg_count", -2)) + 1 == int(user_msg_count)
             and ("?" in str(latest_user_msg or "")
@@ -401,4 +410,4 @@ class IntakeLoopPolicy:
 
 
 __all__ = ["REPEAT_THRESHOLD", "TERMINAL_PRIORITY", "IntakeLoopPolicy", "engine_nudge",
-           "repeats_a_question", "user_raised_the_engine", "without_engine_sentences"]
+           "engine_nudge_at", "repeats_a_question", "user_raised_the_engine", "without_engine_sentences"]

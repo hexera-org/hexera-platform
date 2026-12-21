@@ -6,7 +6,7 @@
 
 use serde_json::{Map, Value, json};
 use unicode_general_category::{GeneralCategory, get_general_category};
-use vocabulary_rs::port::str_or_empty;
+use vocabulary_rs::port::{marker, str_or_empty};
 
 const RULE: &str = "INT-tmp45";
 const REMARK_SEND: &str = "mark the openings again";
@@ -88,15 +88,25 @@ fn type_name(v: &Value) -> &'static str {
         Value::Number(_) => "int",
         Value::String(_) => "str",
         Value::Array(_) => "list",
-        Value::Object(m) if m.contains_key("$tuple") => "tuple",
-        Value::Object(_) => "dict",
+        Value::Object(m) => match marker(m).map(|(k, _)| k) {
+            Some("$num" | "$float") => "float",
+            Some("$int") => "int",
+            Some("$tuple") => "tuple",
+            Some("$set") => "set",
+            Some("$bytes") => "bytes",
+            _ => "dict",
+        },
     }
 }
 
 /// A `Mapping`: a plain dict as the bindings send one.
 fn mapping(v: &Value) -> Option<&Map<String, Value>> {
-    v.as_object()
-        .filter(|m| !m.keys().any(|k| k.starts_with('$')))
+    let m = v.as_object()?;
+    match marker(m) {
+        Some(("$object", inner)) => inner.as_object(),
+        Some(_) => None,
+        None => Some(m),
+    }
 }
 
 /// Port of `way_of`: the way a record carries (under WAY_KEY, or the record itself), checked: one sentence and one
@@ -118,9 +128,9 @@ pub fn way_of(record: Value) -> Result<Option<Value>, String> {
             Value::Object(m) if type_name(&choices_v) == "tuple" => {
                 m["$tuple"].as_array().cloned().unwrap_or_default()
             }
-            Value::Object(m) if mapping(&choices_v).is_some() => {
-                m.keys().map(|k| json!(k)).collect()
-            }
+            _ if let Some(m) = mapping(&choices_v) => m.keys().map(|k| json!(k)).collect(),
+            // its keys, of which none is a dict
+            Value::Object(m) if m.contains_key("$dict") => Vec::new(),
             Value::String(s) => s.chars().map(|c| json!(c.to_string())).collect(),
             other => {
                 return Err(format!(

@@ -99,3 +99,13 @@
 {"fn": "mm_words", "args": [[null, 1, "1\u001c"]]}
 {"fn": "mm_words", "args": [1125899906842622.8]}
 {"fn": "mm_words", "args": ["1\u001c"]}
+{"fn": "mm_words", "args": [{"$x": 1}]}
+{"fn": "mm_words", "args": [[{"$x": 1}, 1, 2]]}
+{"fn": "mm_words", "args": [{"$object": {"$tuple": [1]}}]}
+{"fn": "mm_words", "args": [[{"$object": {"$tuple": [1]}}, 1, 2]]}
+{"fn": "mm_words", "args": [{"$object": {"$num": "5"}}]}
+{"fn": "mm_words", "args": [[{"$object": {"$num": "5"}}, 1, 2]]}
+{"fn": "mm_words", "args": [{"$dict": [[1, "a"], ["b", 2]]}]}
+{"fn": "mm_words", "args": [[{"$dict": [[1, "a"], ["b", 2]]}, 1, 2]]}
+{"fn": "mm_words", "args": [{"$tuple": [{"$x": 1}]}]}
+{"fn": "mm_words", "args": [[{"$tuple": [{"$x": 1}]}, 1, 2]]}

@@ -4,6 +4,7 @@
 
 #![forbid(unsafe_code)]
 
+use std::cmp::Ordering;
 use std::sync::OnceLock;
 
 use engine_text_rs::port::{compile, found, sub, translate};
@@ -556,6 +557,17 @@ pub fn state_at(sel: Option<Value>, now: f64) -> Result<String, String> {
     state(&sel.unwrap_or(Value::Null), now)
 }
 
+/// A time against a number, by value however large the int; None when either is NaN.
+pub fn compare(now: f64, at: &Value) -> Option<Ordering> {
+    let int = |v: &Value| admission_rules_rs::port::py_int(v).ok();
+    if uc::py_type(at) != "int" || !now.is_finite() {
+        let at = measured_setup_rs::port::float(at).or(now.is_infinite().then_some(0.0));
+        return now.partial_cmp(&at?);
+    }
+    let whole = int(&num(now.trunc()))?.cmp(&int(at)?);
+    Some(whole.then(now.fract().partial_cmp(&0.0)?))
+}
+
 /// `now > d.get("expires_at", 0)`, for the modules built on this one.
 pub fn expired(d: &Value, now: f64) -> Result<bool, String> {
     let expires = if holds(d, "expires_at") {
@@ -569,7 +581,7 @@ pub fn expired(d: &Value, now: f64) -> Result<bool, String> {
             "TypeError: '>' not supported between instances of 'float' and '{kind}'"
         ));
     }
-    Ok(measured_setup_rs::port::float(&expires).is_some_and(|at| now > at))
+    Ok(compare(now, &expires) == Some(Ordering::Greater))
 }
 
 /// `state_of` at `now`, for the modules built on this one.
@@ -594,10 +606,14 @@ fn holds(sel: &Value, key: &str) -> bool {
 
 /// `{**sel, ...}`: the selection with `fields` set, each new key after the old ones.
 fn with(sel: &Value, fields: &[(&str, Value)]) -> Result<Map<String, Value>, String> {
-    let plain = sel.as_object().filter(|_| uc::marker(sel).is_none());
-    let mut out = plain
-        .cloned()
-        .ok_or("NotImplementedError: a selection with keys other than str")?;
+    let mut out = Map::new();
+    for (k, v) in uc::items_of(sel).unwrap_or_default() {
+        let k = k.as_str().map(str::to_owned);
+        out.insert(
+            k.ok_or("NotImplementedError: a selection with keys other than str")?,
+            v,
+        );
+    }
     for (k, v) in fields {
         out.insert((*k).to_owned(), v.clone());
     }

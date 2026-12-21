@@ -3,123 +3,78 @@
 
 #![forbid(unsafe_code)]
 
+use ground_plane_rs::port::{dict, iterate, type_name};
 use serde_json::{Map, Value, json};
+use vocabulary_rs::port::str_or_empty;
 
 /// `DELIVERY_MANIFEST_VERSION`.
 const DELIVERY_MANIFEST_VERSION: i64 = 1;
 
-/// The one-key `$` marker the recording writes for what JSON cannot hold (`$tuple`, `$set`, ...).
-fn marker(v: &Value) -> Option<(&str, &Value)> {
-    match v {
-        Value::Object(m) if m.len() == 1 => m
-            .iter()
-            .next()
-            .filter(|(k, _)| k.starts_with('$'))
-            .map(|(k, x)| (k.as_str(), x)),
-        _ => None,
-    }
-}
-
-/// `type(v).__name__`.
-fn type_name(v: &Value) -> &'static str {
-    match (marker(v), v) {
-        (Some(("$tuple", _)), _) => "tuple",
-        (Some(("$set", _)), _) => "set",
-        (_, Value::Null) => "NoneType",
-        (_, Value::Bool(_)) => "bool",
-        (_, Value::Number(n)) if n.is_f64() => "float",
-        (_, Value::Number(_)) => "int",
-        (_, Value::String(_)) => "str",
-        (_, Value::Array(_)) => "list",
-        (_, Value::Object(_)) => "dict",
-    }
-}
-
-/// `bool(v)`.
+/// `bool(v)`; a value the shared text rule does not read is one that is always true.
 fn truthy(v: &Value) -> bool {
-    match (marker(v), v) {
-        (Some((_, Value::Array(a))), _) => !a.is_empty(),
-        (Some(_), _) => true,
-        (_, Value::Null) => false,
-        (_, Value::Bool(b)) => *b,
-        (_, Value::Number(n)) => n.as_f64().is_some_and(|f| f != 0.0),
-        (_, Value::String(s)) => !s.is_empty(),
-        (_, Value::Array(a)) => !a.is_empty(),
-        (_, Value::Object(m)) => !m.is_empty(),
+    str_or_empty(v).map_or(true, |t| !t.is_empty())
+}
+
+/// `hash(v)` raising for what cannot be in a set or a key.
+fn hashable(v: &Value) -> Result<(), String> {
+    match type_name(v) {
+        kind @ ("list" | "dict" | "set") => Err(format!("TypeError: unhashable type: '{kind}'")),
+        "tuple" => iterate(v)?.iter().try_for_each(hashable),
+        _ => Ok(()),
     }
 }
 
-/// `list(iter(v))` for an iterable: list and tuple items, set items, dict keys, a str's characters.
-fn iterate(v: &Value) -> Result<Vec<Value>, String> {
-    match (marker(v), v) {
-        (Some(("$tuple" | "$set", Value::Array(a))), _) | (None, Value::Array(a)) => Ok(a.clone()),
-        (None, Value::Object(m)) => Ok(m.keys().map(|k| Value::String(k.clone())).collect()),
-        (None, Value::String(s)) => Ok(s.chars().map(|c| Value::String(c.to_string())).collect()),
-        _ => Err(format!(
-            "TypeError: '{}' object is not iterable",
-            type_name(v)
-        )),
-    }
-}
-
-fn mapping(v: Option<&Value>) -> Option<&Map<String, Value>> {
-    match v {
-        Some(x @ Value::Object(m)) if marker(x).is_none() => Some(m),
-        _ => None,
+/// A `Mapping`'s items under its str keys.
+fn mapping(v: Option<&Value>) -> Option<Map<String, Value>> {
+    let v = v?;
+    let pairs = v.get("$dict").and_then(Value::as_array);
+    match pairs.filter(|_| dict(v).is_none()) {
+        Some(pairs) => Some(
+            pairs
+                .iter()
+                .filter_map(|p| Some((p.get(0)?.as_str()?.to_owned(), p.get(1)?.clone())))
+                .collect(),
+        ),
+        None => dict(v).cloned(),
     }
 }
 
 /// `dict(value)` for a `Mapping`, `{}` otherwise.
 fn as_dict(v: Option<&Value>) -> Map<String, Value> {
-    mapping(v).cloned().unwrap_or_default()
+    mapping(v).unwrap_or_default()
 }
 
 /// `list(x or [])`.
 fn list_of(v: Option<&Value>) -> Result<Vec<Value>, String> {
     match v.filter(|x| truthy(x)) {
-        Some(x) => items_of(x),
+        Some(x) => iterate(x),
         None => Ok(Vec::new()),
     }
 }
 
 /// `obj[key]` for a str key, with Python's error for each kind of `obj`.
 fn subscript<'a>(obj: &'a Value, key: &str) -> Result<&'a Value, String> {
-    match (obj, marker(obj)) {
-        (Value::Object(m), None) => m.get(key).ok_or_else(|| format!("KeyError: '{key}'")),
-        (Value::Array(_), _) => {
-            Err("TypeError: list indices must be integers or slices, not str".into())
-        }
-        (Value::String(_), _) => {
-            Err("TypeError: string indices must be integers, not 'str'".into())
-        }
-        _ => match type_name(obj) {
-            "tuple" => Err("TypeError: tuple indices must be integers or slices, not str".into()),
-            t => Err(format!("TypeError: '{t}' object is not subscriptable")),
-        },
+    if let Some(m) = dict(obj) {
+        return m.get(key).ok_or_else(|| format!("KeyError: '{key}'"));
     }
+    Err(match type_name(obj) {
+        "str" => "TypeError: string indices must be integers, not 'str'".into(),
+        t @ ("list" | "tuple") => {
+            format!("TypeError: {t} indices must be integers or slices, not str")
+        }
+        t => format!("TypeError: '{t}' object is not subscriptable"),
+    })
 }
 
 /// `dict(value)` for a truthy value: a mapping as it is; a sequence of pairs; Python's errors.
 fn to_dict(value: &Value) -> Result<Map<String, Value>, String> {
     if let Some(m) = mapping(Some(value)) {
-        return Ok(m.clone());
+        return Ok(m);
     }
-    let seq = match value {
-        Value::Null | Value::Bool(_) | Value::Number(_) => {
-            return Err(format!(
-                "TypeError: '{}' object is not iterable",
-                type_name(value)
-            ));
-        }
-        _ => iterate(value)?,
-    };
+    let seq = iterate(value)?;
     let mut out = Map::new();
     for (i, e) in seq.iter().enumerate() {
-        let pair = match e {
-            Value::Null | Value::Bool(_) | Value::Number(_) => None,
-            _ => iterate(e).ok(),
-        }
-        .ok_or_else(|| {
+        let pair = iterate(e).map_err(|_| {
             format!(
                 "TypeError: cannot convert dictionary update sequence element #{i} to a sequence"
             )
@@ -130,31 +85,12 @@ fn to_dict(value: &Value) -> Result<Map<String, Value>, String> {
                 pair.len()
             ));
         }
-        match type_name(&pair[0]) {
-            "list" | "dict" | "set" => {
-                return Err(format!(
-                    "TypeError: unhashable type: '{}'",
-                    type_name(&pair[0])
-                ));
-            }
-            _ => {}
-        }
+        hashable(&pair[0])?;
         if let Value::String(k) = &pair[0] {
             out.insert(k.clone(), pair[1].clone());
         }
     }
     Ok(out)
-}
-
-/// `list(iter(value))`, with Python's error for a value that is not iterable.
-fn items_of(value: &Value) -> Result<Vec<Value>, String> {
-    match value {
-        Value::Null | Value::Bool(_) | Value::Number(_) => Err(format!(
-            "TypeError: '{}' object is not iterable",
-            type_name(value)
-        )),
-        _ => iterate(value),
-    }
 }
 
 /// `a < b` for two sort-key values: str by code point; anything else only when equal values never
@@ -194,7 +130,7 @@ pub fn build_from_entries(
     // sorted(..., key=...): every key is read first (a missing one is a KeyError), then a stable
     // insertion sort compares the next item with the ones before it, as CPython does for short runs
     let mut keyed: Vec<((Value, Value), Value)> = Vec::new();
-    for e in items_of(&entries)? {
+    for e in iterate(&entries)? {
         let k = (
             subscript(&e, "class")?.clone(),
             subscript(&e, "logical_key")?.clone(),
@@ -281,6 +217,7 @@ pub fn evidence_gaps(parcel: Value) -> Result<Vec<String>, String> {
         )
     })?;
     let classes = list_of(p.get("delivered_classes"))?;
+    classes.iter().try_for_each(hashable)?;
     let has = |c: &str| classes.iter().any(|x| x.as_str() == Some(c));
     let mut gaps = Vec::new();
     if !p.get("required_ready").is_some_and(truthy) {

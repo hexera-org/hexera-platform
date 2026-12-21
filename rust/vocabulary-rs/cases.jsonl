@@ -3600,3 +3600,46 @@
 {"fn": "to_key", "args": ["nope", "٣"], "error": "KeyError: 'nope'", "post": true,"from":{"source":"inputs","line":1966,"file":"rust/vocabulary-rs/inputs.jsonl"}}
 {"fn": "to_key", "args": ["mesh_engine", {"a": 1125899906842622.8}], "ok": "{'a': 1125899906842622.8}", "post": true,"from":{"source":"inputs","line":1967,"file":"rust/vocabulary-rs/inputs.jsonl"}}
 {"fn": "to_key", "args": ["mesh_engine", {"a": "٣"}], "ok": "{'a': '٣'}", "post": true,"from":{"source":"inputs","line":1968,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "normalize_tool_args", "args": [{"$x": 1}], "ok": {"$x": 1}, "post": true,"from":{"source":"inputs","line":1969,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "normalize_tool_args", "args": [{"engine": {"$x": 1}}], "ok": {"engine": "{'$x': 1}"}, "post": true,"from":{"source":"inputs","line":1970,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["mesh_engine", {"$x": 1}], "ok": "{'$x': 1}", "post": true,"from":{"source":"inputs","line":1971,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["mesh_engine", {"a": {"$x": 1}}], "ok": "{'a': {'$x': 1}}", "post": true,"from":{"source":"inputs","line":1972,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "normalize_tool_args", "args": [{"$ref": "a"}], "ok": {"$ref": "a"}, "post": true,"from":{"source":"inputs","line":1973,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "normalize_tool_args", "args": [{"engine": {"$ref": "a"}}], "ok": {"engine": "{'$ref': 'a'}"}, "post": true,"from":{"source":"inputs","line":1974,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["mesh_engine", {"$ref": "a"}], "ok": "{'$ref': 'a'}", "post": true,"from":{"source":"inputs","line":1975,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["mesh_engine", {"a": {"$ref": "a"}}], "ok": "{'a': {'$ref': 'a'}}", "post": true,"from":{"source":"inputs","line":1976,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "normalize_tool_args", "args": [{"$set2": [1]}], "ok": {"$set2": [1]}, "post": true,"from":{"source":"inputs","line":1977,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "normalize_tool_args", "args": [{"engine": {"$set2": [1]}}], "ok": {"engine": "{'$set2': [1]}"}, "post": true,"from":{"source":"inputs","line":1978,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["mesh_engine", {"$set2": [1]}], "ok": "{'$set2': [1]}", "post": true,"from":{"source":"inputs","line":1979,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["mesh_engine", {"a": {"$set2": [1]}}], "ok": "{'a': {'$set2': [1]}}", "post": true,"from":{"source":"inputs","line":1980,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "normalize_tool_args", "args": [{"$object": {"$tuple": [1]}}], "ok": {"$object": {"$tuple": [1]}}, "post": true,"from":{"source":"inputs","line":1981,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "normalize_tool_args", "args": [{"engine": {"$object": {"$tuple": [1]}}}], "ok": {"engine": "{'$tuple': [1]}"}, "post": true,"from":{"source":"inputs","line":1982,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["mesh_engine", {"$object": {"$tuple": [1]}}], "ok": "{'$tuple': [1]}", "post": true,"from":{"source":"inputs","line":1983,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["mesh_engine", {"a": {"$object": {"$tuple": [1]}}}], "ok": "{'a': {'$tuple': [1]}}", "post": true,"from":{"source":"inputs","line":1984,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "normalize_tool_args", "args": [{"$object": {"$num": "5"}}], "ok": {"$object": {"$num": "5"}}, "post": true,"from":{"source":"inputs","line":1985,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "normalize_tool_args", "args": [{"engine": {"$object": {"$num": "5"}}}], "ok": {"engine": "{'$num': '5'}"}, "post": true,"from":{"source":"inputs","line":1986,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["mesh_engine", {"$object": {"$num": "5"}}], "ok": "{'$num': '5'}", "post": true,"from":{"source":"inputs","line":1987,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["mesh_engine", {"a": {"$object": {"$num": "5"}}}], "ok": "{'a': {'$num': '5'}}", "post": true,"from":{"source":"inputs","line":1988,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "normalize_tool_args", "args": [{"$object": {"$int": 1}}], "ok": {"$object": {"$int": 1}}, "post": true,"from":{"source":"inputs","line":1989,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "normalize_tool_args", "args": [{"engine": {"$object": {"$int": 1}}}], "ok": {"engine": "{'$int': 1}"}, "post": true,"from":{"source":"inputs","line":1990,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["mesh_engine", {"$object": {"$int": 1}}], "ok": "{'$int': 1}", "post": true,"from":{"source":"inputs","line":1991,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["mesh_engine", {"a": {"$object": {"$int": 1}}}], "ok": "{'a': {'$int': 1}}", "post": true,"from":{"source":"inputs","line":1992,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "normalize_tool_args", "args": [{"$tuple": [1], "b": 2}], "ok": {"$tuple": [1], "b": 2}, "post": true,"from":{"source":"inputs","line":1993,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "normalize_tool_args", "args": [{"engine": {"$tuple": [1], "b": 2}}], "ok": {"engine": "{'$tuple': [1], 'b': 2}"}, "post": true,"from":{"source":"inputs","line":1994,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["mesh_engine", {"$tuple": [1], "b": 2}], "ok": "{'$tuple': [1], 'b': 2}", "post": true,"from":{"source":"inputs","line":1995,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["mesh_engine", {"a": {"$tuple": [1], "b": 2}}], "ok": "{'a': {'$tuple': [1], 'b': 2}}", "post": true,"from":{"source":"inputs","line":1996,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "normalize_tool_args", "args": [{"$object": {"$object": {"a": 1}}}], "ok": {"$object": {"$object": {"a": 1}}}, "post": true,"from":{"source":"inputs","line":1997,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "normalize_tool_args", "args": [{"engine": {"$object": {"$object": {"a": 1}}}}], "ok": {"engine": "{'$object': {'a': 1}}"}, "post": true,"from":{"source":"inputs","line":1998,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["mesh_engine", {"$object": {"$object": {"a": 1}}}], "ok": "{'$object': {'a': 1}}", "post": true,"from":{"source":"inputs","line":1999,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["mesh_engine", {"a": {"$object": {"$object": {"a": 1}}}}], "ok": "{'a': {'$object': {'a': 1}}}", "post": true,"from":{"source":"inputs","line":2000,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "normalize_tool_args", "args": [{"engine": {"$dict": [[1, "a"], ["b", {"$x": 1}]]}}], "ok": {"engine": "{1: 'a', 'b': {'$x': 1}}"}, "post": true,"from":{"source":"inputs","line":2001,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["mesh_engine", {"$dict": [[1, "a"], ["b", {"$x": 1}]]}], "ok": "{1: 'a', 'b': {'$x': 1}}", "post": true,"from":{"source":"inputs","line":2002,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["mesh_engine", {"a": {"$dict": [[1, "a"], ["b", {"$x": 1}]]}}], "ok": "{'a': {1: 'a', 'b': {'$x': 1}}}", "post": true,"from":{"source":"inputs","line":2003,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "normalize_tool_args", "args": [{"$tuple": []}], "ok": {"$tuple": []}, "post": true,"from":{"source":"inputs","line":2004,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "normalize_tool_args", "args": [{"engine": {"$tuple": []}}], "ok": {"engine": {"$tuple": []}}, "post": true,"from":{"source":"inputs","line":2005,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["mesh_engine", {"$tuple": []}], "ok": "", "post": true,"from":{"source":"inputs","line":2006,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["mesh_engine", {"a": {"$tuple": []}}], "ok": "{'a': ()}", "post": true,"from":{"source":"inputs","line":2007,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "normalize_tool_args", "args": [{"$tuple": [{"$x": 1}]}], "ok": {"$tuple": [{"$x": 1}]}, "post": true,"from":{"source":"inputs","line":2008,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "normalize_tool_args", "args": [{"engine": {"$tuple": [{"$x": 1}]}}], "ok": {"engine": "({'$x': 1},)"}, "post": true,"from":{"source":"inputs","line":2009,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["mesh_engine", {"$tuple": [{"$x": 1}]}], "ok": "({'$x': 1},)", "post": true,"from":{"source":"inputs","line":2010,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["mesh_engine", {"a": {"$tuple": [{"$x": 1}]}}], "ok": "{'a': ({'$x': 1},)}", "post": true,"from":{"source":"inputs","line":2011,"file":"rust/vocabulary-rs/inputs.jsonl"}}

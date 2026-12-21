@@ -213,4 +213,5 @@ def read_sync(items: Iterable[Any], **kw) -> list[str]:
         return [by_code(w.get("text") if isinstance(w, Mapping) else w) for w in items]
 
 
-__all__ = ["ASK", "CHAT", "KINDS", "QUESTION", "RULE", "asks", "by_code", "clause_kind", "known", "of", "read", "read_sync", "remember"]
+__all__ = ["ASK", "CHAT", "KINDS", "QUESTION", "RULE", "asks", "by_code", "clause_kind", "known", "messages_for", "of",
+           "parse", "read", "read_sync", "remember"]

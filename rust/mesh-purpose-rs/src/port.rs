@@ -3,28 +3,25 @@
 #![forbid(unsafe_code)]
 
 use serde_json::Value;
+use vocabulary_rs::port::marker;
 
 /// The entry count of a Python `Mapping` as the recording encodes it: a plain object, or the
 /// `$object` (a dict whose keys look like a marker) and `$dict` (non-string keys) markers.
 /// Every other one-key `$` object is a marker for a value that is not a mapping: `None`.
 fn mapping_len(v: &Value) -> Option<usize> {
     let Value::Object(map) = v else { return None };
-    match map.iter().next() {
-        Some((k, inner)) if map.len() == 1 && k.starts_with('$') => match (k.as_str(), inner) {
-            ("$object", Value::Object(m)) => Some(m.len()),
-            ("$dict", Value::Array(items)) => Some(items.len()),
-            _ => None,
-        },
-        _ => Some(map.len()),
+    match marker(map) {
+        Some(("$object", Value::Object(m))) => Some(m.len()),
+        Some(("$dict", Value::Array(items))) => Some(items.len()),
+        Some(_) => None,
+        None => Some(map.len()),
     }
 }
 
 /// `mapping.get(name)`: the value under the string key `name`, if any.
 fn get<'a>(v: &'a Value, name: &str) -> Option<&'a Value> {
     match v {
-        Value::Object(map) if !(map.len() == 1 && map.keys().all(|k| k.starts_with('$'))) => {
-            map.get(name)
-        }
+        Value::Object(map) if marker(map).is_none() => map.get(name),
         Value::Object(map) => match map.iter().next() {
             Some((k, Value::Object(m))) if k == "$object" => m.get(name),
             Some((k, Value::Array(items))) if k == "$dict" => {

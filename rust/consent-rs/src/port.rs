@@ -8,7 +8,7 @@
 use std::collections::BTreeSet;
 use std::sync::OnceLock;
 
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 const APPROVE: &str = "approve";
 const HEDGE: &str = "ambiguous";
@@ -462,30 +462,35 @@ fn name_text(v: &Value) -> Result<String, String> {
     }
 }
 
+/// The other one-key markers the bindings write; any other `{"$x": ...}` is the dict it is.
+const MARKERS: &str = "$bytes $codepoints $complex $cycle $date $datetime $decimal $dict $float $fraction $int $num \
+    $numpy $object $path $range $repr $set $time $timedelta $tuple $undefined $utf16 $uuid";
+
 /// Port of `reading`: APPROVE, HEDGE or OTHER for a whole message; `named` are words the question itself
 /// already stands for (the engine the summary names), dropped or read as "it".
 pub fn reading(message: String, named: Option<Value>) -> Result<String, String> {
     // `for n in named`: a tuple or list by its items, a str by its characters, a dict by its keys
+    let keys = |m: &Map<String, Value>| m.keys().map(|k| Value::String(k.clone())).collect();
     let not_iterable = |kind: &str| Err(format!("TypeError: '{kind}' object is not iterable"));
     let items: Vec<Value> = match &named {
         None => Vec::new(),
         Some(Value::Array(a)) => a.clone(),
-        Some(Value::Object(m)) if m.len() == 1 && m.get("$tuple").is_some_and(Value::is_array) => {
-            m["$tuple"].as_array().cloned().unwrap_or_default()
-        }
-        Some(Value::Object(m)) if m.keys().all(|k| !k.starts_with('$')) => {
-            m.keys().map(|k| Value::String(k.clone())).collect()
-        }
+        Some(Value::Object(m)) => match m.iter().next().filter(|_| m.len() == 1) {
+            Some((k, Value::Array(a))) if k == "$tuple" || k == "$set" => a.clone(),
+            Some((k, Value::Array(pairs))) if k == "$dict" => {
+                pairs.iter().filter_map(|p| p.get(0).cloned()).collect()
+            }
+            Some((k, Value::Object(inner))) if k == "$object" => keys(inner),
+            Some((k, _)) if MARKERS.split(' ').any(|n| n == k) => {
+                return Err(format!("TypeError: a value the port does not read: {k}"));
+            }
+            _ => keys(m),
+        },
         Some(Value::String(s)) => s.chars().map(|c| Value::String(c.to_string())).collect(),
         Some(Value::Null) => return not_iterable("NoneType"),
         Some(Value::Bool(_)) => return not_iterable("bool"),
         Some(Value::Number(n)) if n.is_f64() => return not_iterable("float"),
         Some(Value::Number(_)) => return not_iterable("int"),
-        Some(other) => {
-            return Err(format!(
-                "TypeError: a value the port does not read: {other}"
-            ));
-        }
     };
     let mut names: Vec<String> = Vec::new();
     for v in &items {

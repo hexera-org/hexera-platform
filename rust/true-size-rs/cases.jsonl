@@ -140,3 +140,13 @@
 {"fn": "mm_words", "args": [[null, 1, "1\u001c"]], "ok": "0 x 0 x 0 mm", "post": true,"from":{"source":"inputs","line":99,"file":"rust/true-size-rs/inputs.jsonl"}}
 {"fn": "mm_words", "args": [1125899906842622.8], "ok": "0 x 0 x 0 mm", "post": true,"from":{"source":"inputs","line":100,"file":"rust/true-size-rs/inputs.jsonl"}}
 {"fn": "mm_words", "args": ["1\u001c"], "ok": "0 x 0 x 0 mm", "post": true,"from":{"source":"inputs","line":101,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [{"$x": 1}], "ok": "0 x 0 x 0 mm", "post": true,"from":{"source":"inputs","line":102,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[{"$x": 1}, 1, 2]], "ok": "0 x 0 x 0 mm", "post": true,"from":{"source":"inputs","line":103,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [{"$object": {"$tuple": [1]}}], "ok": "0 x 0 x 0 mm", "post": true,"from":{"source":"inputs","line":104,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[{"$object": {"$tuple": [1]}}, 1, 2]], "ok": "0 x 0 x 0 mm", "post": true,"from":{"source":"inputs","line":105,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [{"$object": {"$num": "5"}}], "ok": "0 x 0 x 0 mm", "post": true,"from":{"source":"inputs","line":106,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[{"$object": {"$num": "5"}}, 1, 2]], "ok": "0 x 0 x 0 mm", "post": true,"from":{"source":"inputs","line":107,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [{"$dict": [[1, "a"], ["b", 2]]}], "ok": "0 x 0 x 0 mm", "post": true,"from":{"source":"inputs","line":108,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[{"$dict": [[1, "a"], ["b", 2]]}, 1, 2]], "ok": "0 x 0 x 0 mm", "post": true,"from":{"source":"inputs","line":109,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [{"$tuple": [{"$x": 1}]}], "ok": "0 x 0 x 0 mm", "post": true,"from":{"source":"inputs","line":110,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[{"$tuple": [{"$x": 1}]}, 1, 2]], "ok": "0 x 0 x 0 mm", "post": true,"from":{"source":"inputs","line":111,"file":"rust/true-size-rs/inputs.jsonl"}}

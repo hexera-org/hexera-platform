@@ -11,7 +11,9 @@ const MAX_AUTO_ACCEPT_MM: f64 = 1.0;
 
 /// A one-key `$` marker (the recording's encoding of a value JSON cannot hold).
 fn marker(v: &Value) -> bool {
-    matches!(v, Value::Object(m) if m.len() == 1 && m.keys().all(|k| k.starts_with('$')))
+    v.as_object()
+        .and_then(vocabulary_rs::port::marker)
+        .is_some()
 }
 
 /// `bool(v)` for the values a stored request holds.

@@ -67,3 +67,13 @@
 {"fn": "evidence_gaps", "args": [{"built_from_repaired_geometry": true}]}
 {"fn": "evidence_gaps", "args": [{}]}
 {"fn": "evidence_gaps", "args": [{"delivered_classes": "repaired_cad", "built_from_repaired_geometry": 1}]}
+{"fn": "evidence_gaps", "args": [{"$x": 1}]}
+{"fn": "evidence_gaps", "args": [{"required_ready": {"$x": 1}, "delivered_classes": {"$x": 1}}]}
+{"fn": "evidence_gaps", "args": [{"$object": {"$tuple": [1]}}]}
+{"fn": "evidence_gaps", "args": [{"required_ready": {"$object": {"$tuple": [1]}}, "delivered_classes": {"$object": {"$tuple": [1]}}}]}
+{"fn": "evidence_gaps", "args": [{"$object": {"$num": "5"}}]}
+{"fn": "evidence_gaps", "args": [{"required_ready": {"$object": {"$num": "5"}}, "delivered_classes": {"$object": {"$num": "5"}}}]}
+{"fn": "evidence_gaps", "args": [{"$dict": [[1, "a"], ["b", 2]]}]}
+{"fn": "evidence_gaps", "args": [{"required_ready": {"$dict": [[1, "a"], ["b", 2]]}, "delivered_classes": {"$dict": [[1, "a"], ["b", 2]]}}]}
+{"fn": "evidence_gaps", "args": [{"$tuple": [{"$x": 1}]}]}
+{"fn": "evidence_gaps", "args": [{"required_ready": {"$tuple": [{"$x": 1}]}, "delivered_classes": {"$tuple": [{"$x": 1}]}}]}

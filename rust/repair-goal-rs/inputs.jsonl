@@ -29,3 +29,13 @@
 {"fn": "choice_of", "args": [[]]}
 {"fn": "choice_of", "args": [{"other": 1}]}
 {"fn": "choice_of", "args": [3]}
+{"fn": "choice_of", "args": [{"$x": 1}]}
+{"fn": "choice_of", "args": [{"repair_goal": {"$x": 1}}]}
+{"fn": "choice_of", "args": [{"$object": {"$tuple": [1]}}]}
+{"fn": "choice_of", "args": [{"repair_goal": {"$object": {"$tuple": [1]}}}]}
+{"fn": "choice_of", "args": [{"$object": {"$num": "5"}}]}
+{"fn": "choice_of", "args": [{"repair_goal": {"$object": {"$num": "5"}}}]}
+{"fn": "choice_of", "args": [{"$dict": [[1, "a"], ["b", 2]]}]}
+{"fn": "choice_of", "args": [{"repair_goal": {"$dict": [[1, "a"], ["b", 2]]}}]}
+{"fn": "choice_of", "args": [{"$tuple": [{"$x": 1}]}]}
+{"fn": "choice_of", "args": [{"repair_goal": {"$tuple": [{"$x": 1}]}}]}

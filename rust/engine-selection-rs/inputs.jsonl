@@ -18975,3 +18975,151 @@
 {"fn": "proposal_reason", "args": ["gmsh", "\u00c9\u00e9 fits"], "kwargs": {}}
 {"fn": "proposal_reason", "args": ["gmsh", "\u01c5a fits"], "kwargs": {}}
 {"fn": "proposal_reason", "args": ["gmsh", "\ud835\udc00a fits"], "kwargs": {}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$int": "-10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"}}], "kwargs": {"now": 100.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$int": "-10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"}}], "kwargs": {"now": 100.5}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$int": "-10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"}}], "kwargs": {"now": -100.5}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$int": "-10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"}}], "kwargs": {"now": 1.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$int": "-10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"}}], "kwargs": {"now": 9007199254740992.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$int": "-10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"}}], "kwargs": {"now": 9007199254740994.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$int": "-10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"}}], "kwargs": {"now": {"$num": "NaN"}}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$int": "-10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"}}], "kwargs": {"now": {"$num": "Infinity"}}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$int": "-10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"}}], "kwargs": {"now": {"$num": "-Infinity"}}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$int": "10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"}}], "kwargs": {"now": 100.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$int": "10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"}}], "kwargs": {"now": 100.5}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$int": "10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"}}], "kwargs": {"now": -100.5}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$int": "10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"}}], "kwargs": {"now": 1.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$int": "10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"}}], "kwargs": {"now": 9007199254740992.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$int": "10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"}}], "kwargs": {"now": 9007199254740994.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$int": "10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"}}], "kwargs": {"now": {"$num": "NaN"}}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$int": "10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"}}], "kwargs": {"now": {"$num": "Infinity"}}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$int": "10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"}}], "kwargs": {"now": {"$num": "-Infinity"}}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$int": "-1180591620717411303424"}}], "kwargs": {"now": 100.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$int": "-1180591620717411303424"}}], "kwargs": {"now": 100.5}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$int": "-1180591620717411303424"}}], "kwargs": {"now": -100.5}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$int": "-1180591620717411303424"}}], "kwargs": {"now": 1.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$int": "-1180591620717411303424"}}], "kwargs": {"now": 9007199254740992.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$int": "-1180591620717411303424"}}], "kwargs": {"now": 9007199254740994.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$int": "-1180591620717411303424"}}], "kwargs": {"now": {"$num": "NaN"}}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$int": "-1180591620717411303424"}}], "kwargs": {"now": {"$num": "Infinity"}}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$int": "-1180591620717411303424"}}], "kwargs": {"now": {"$num": "-Infinity"}}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 9007199254740993}], "kwargs": {"now": 100.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 9007199254740993}], "kwargs": {"now": 100.5}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 9007199254740993}], "kwargs": {"now": -100.5}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 9007199254740993}], "kwargs": {"now": 1.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 9007199254740993}], "kwargs": {"now": 9007199254740992.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 9007199254740993}], "kwargs": {"now": 9007199254740994.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 9007199254740993}], "kwargs": {"now": {"$num": "NaN"}}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 9007199254740993}], "kwargs": {"now": {"$num": "Infinity"}}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 9007199254740993}], "kwargs": {"now": {"$num": "-Infinity"}}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 9007199254740992}], "kwargs": {"now": 100.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 9007199254740992}], "kwargs": {"now": 100.5}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 9007199254740992}], "kwargs": {"now": -100.5}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 9007199254740992}], "kwargs": {"now": 1.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 9007199254740992}], "kwargs": {"now": 9007199254740992.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 9007199254740992}], "kwargs": {"now": 9007199254740994.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 9007199254740992}], "kwargs": {"now": {"$num": "NaN"}}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 9007199254740992}], "kwargs": {"now": {"$num": "Infinity"}}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 9007199254740992}], "kwargs": {"now": {"$num": "-Infinity"}}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": -9007199254740993}], "kwargs": {"now": 100.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": -9007199254740993}], "kwargs": {"now": 100.5}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": -9007199254740993}], "kwargs": {"now": -100.5}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": -9007199254740993}], "kwargs": {"now": 1.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": -9007199254740993}], "kwargs": {"now": 9007199254740992.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": -9007199254740993}], "kwargs": {"now": 9007199254740994.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": -9007199254740993}], "kwargs": {"now": {"$num": "NaN"}}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": -9007199254740993}], "kwargs": {"now": {"$num": "Infinity"}}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": -9007199254740993}], "kwargs": {"now": {"$num": "-Infinity"}}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 100}], "kwargs": {"now": 100.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 100}], "kwargs": {"now": 100.5}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 100}], "kwargs": {"now": -100.5}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 100}], "kwargs": {"now": 1.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 100}], "kwargs": {"now": 9007199254740992.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 100}], "kwargs": {"now": 9007199254740994.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 100}], "kwargs": {"now": {"$num": "NaN"}}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 100}], "kwargs": {"now": {"$num": "Infinity"}}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 100}], "kwargs": {"now": {"$num": "-Infinity"}}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 101}], "kwargs": {"now": 100.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 101}], "kwargs": {"now": 100.5}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 101}], "kwargs": {"now": -100.5}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 101}], "kwargs": {"now": 1.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 101}], "kwargs": {"now": 9007199254740992.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 101}], "kwargs": {"now": 9007199254740994.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 101}], "kwargs": {"now": {"$num": "NaN"}}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 101}], "kwargs": {"now": {"$num": "Infinity"}}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 101}], "kwargs": {"now": {"$num": "-Infinity"}}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 99}], "kwargs": {"now": 100.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 99}], "kwargs": {"now": 100.5}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 99}], "kwargs": {"now": -100.5}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 99}], "kwargs": {"now": 1.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 99}], "kwargs": {"now": 9007199254740992.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 99}], "kwargs": {"now": 9007199254740994.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 99}], "kwargs": {"now": {"$num": "NaN"}}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 99}], "kwargs": {"now": {"$num": "Infinity"}}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 99}], "kwargs": {"now": {"$num": "-Infinity"}}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": -100}], "kwargs": {"now": 100.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": -100}], "kwargs": {"now": 100.5}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": -100}], "kwargs": {"now": -100.5}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": -100}], "kwargs": {"now": 1.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": -100}], "kwargs": {"now": 9007199254740992.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": -100}], "kwargs": {"now": 9007199254740994.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": -100}], "kwargs": {"now": {"$num": "NaN"}}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": -100}], "kwargs": {"now": {"$num": "Infinity"}}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": -100}], "kwargs": {"now": {"$num": "-Infinity"}}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": true}], "kwargs": {"now": 100.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": true}], "kwargs": {"now": 100.5}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": true}], "kwargs": {"now": -100.5}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": true}], "kwargs": {"now": 1.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": true}], "kwargs": {"now": 9007199254740992.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": true}], "kwargs": {"now": 9007199254740994.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": true}], "kwargs": {"now": {"$num": "NaN"}}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": true}], "kwargs": {"now": {"$num": "Infinity"}}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": true}], "kwargs": {"now": {"$num": "-Infinity"}}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 0}], "kwargs": {"now": 100.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 0}], "kwargs": {"now": 100.5}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 0}], "kwargs": {"now": -100.5}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 0}], "kwargs": {"now": 1.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 0}], "kwargs": {"now": 9007199254740992.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 0}], "kwargs": {"now": 9007199254740994.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 0}], "kwargs": {"now": {"$num": "NaN"}}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 0}], "kwargs": {"now": {"$num": "Infinity"}}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 0}], "kwargs": {"now": {"$num": "-Infinity"}}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 100.0}], "kwargs": {"now": 100.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 100.0}], "kwargs": {"now": 100.5}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 100.0}], "kwargs": {"now": -100.5}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 100.0}], "kwargs": {"now": 1.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 100.0}], "kwargs": {"now": 9007199254740992.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 100.0}], "kwargs": {"now": 9007199254740994.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 100.0}], "kwargs": {"now": {"$num": "NaN"}}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 100.0}], "kwargs": {"now": {"$num": "Infinity"}}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 100.0}], "kwargs": {"now": {"$num": "-Infinity"}}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$num": "NaN"}}], "kwargs": {"now": 100.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$num": "NaN"}}], "kwargs": {"now": 100.5}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$num": "NaN"}}], "kwargs": {"now": -100.5}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$num": "NaN"}}], "kwargs": {"now": 1.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$num": "NaN"}}], "kwargs": {"now": 9007199254740992.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$num": "NaN"}}], "kwargs": {"now": 9007199254740994.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$num": "NaN"}}], "kwargs": {"now": {"$num": "NaN"}}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$num": "NaN"}}], "kwargs": {"now": {"$num": "Infinity"}}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$num": "NaN"}}], "kwargs": {"now": {"$num": "-Infinity"}}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$num": "Infinity"}}], "kwargs": {"now": 100.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$num": "Infinity"}}], "kwargs": {"now": 100.5}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$num": "Infinity"}}], "kwargs": {"now": -100.5}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$num": "Infinity"}}], "kwargs": {"now": 1.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$num": "Infinity"}}], "kwargs": {"now": 9007199254740992.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$num": "Infinity"}}], "kwargs": {"now": 9007199254740994.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$num": "Infinity"}}], "kwargs": {"now": {"$num": "NaN"}}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$num": "Infinity"}}], "kwargs": {"now": {"$num": "Infinity"}}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$num": "Infinity"}}], "kwargs": {"now": {"$num": "-Infinity"}}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$num": "-Infinity"}}], "kwargs": {"now": 100.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$num": "-Infinity"}}], "kwargs": {"now": 100.5}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$num": "-Infinity"}}], "kwargs": {"now": -100.5}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$num": "-Infinity"}}], "kwargs": {"now": 1.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$num": "-Infinity"}}], "kwargs": {"now": 9007199254740992.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$num": "-Infinity"}}], "kwargs": {"now": 9007199254740994.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$num": "-Infinity"}}], "kwargs": {"now": {"$num": "NaN"}}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$num": "-Infinity"}}], "kwargs": {"now": {"$num": "Infinity"}}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": {"$num": "-Infinity"}}], "kwargs": {"now": {"$num": "-Infinity"}}}
+{"fn": "state_at", "args": [{"$x": 1}], "kwargs": {"now": 1.0}}
+{"fn": "state_at", "args": [{"$object": {"$tuple": [1]}}], "kwargs": {"now": 1.0}}
+{"fn": "state_at", "args": [{"$dict": [[1, 2]]}], "kwargs": {"now": 1.0}}
+{"fn": "state_at", "args": [{"id": "e", "engine": "snappy", "state": "confirmed_selection", "expires_at": 900.0, "$x": 1}], "kwargs": {"now": 1.0}}

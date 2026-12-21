@@ -1760,3 +1760,7 @@
 {"fn": "one_slip", "args": ["yuo", "you"], "ok": true, "post": true,"from":{"source":"inputs","line":1054,"file":"rust/consent-rs/inputs.jsonl"}}
 {"fn": "one_slip", "args": ["plesae", "please"], "ok": true, "post": true,"from":{"source":"inputs","line":1055,"file":"rust/consent-rs/inputs.jsonl"}}
 {"fn": "one_slip", "args": ["abc", "abd"], "ok": false, "post": true,"from":{"source":"inputs","line":1056,"file":"rust/consent-rs/inputs.jsonl"}}
+{"fn": "reading", "args": ["yes"], "kwargs": {"named": {"$x": 1}}, "ok": "approve", "post": true,"from":{"source":"inputs","line":1057,"file":"rust/consent-rs/inputs.jsonl"}}
+{"fn": "reading", "args": ["yes"], "kwargs": {"named": {"$object": {"$tuple": [1]}}}, "ok": "approve", "post": true,"from":{"source":"inputs","line":1058,"file":"rust/consent-rs/inputs.jsonl"}}
+{"fn": "reading", "args": ["yes"], "kwargs": {"named": {"$object": {"$num": "5"}}}, "ok": "approve", "post": true,"from":{"source":"inputs","line":1059,"file":"rust/consent-rs/inputs.jsonl"}}
+{"fn": "reading", "args": ["yes"], "kwargs": {"named": {"$dict": [[1, "a"], ["b", 2]]}}, "ok": "approve", "post": true,"from":{"source":"inputs","line":1060,"file":"rust/consent-rs/inputs.jsonl"}}

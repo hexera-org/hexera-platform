@@ -19,6 +19,7 @@ turn-rs = { path = "../turn-rs", default-features = false }
 unit-clarification-rs = { path = "../unit-clarification-rs", default-features = false }
 measured-setup-rs = { path = "../measured-setup-rs", default-features = false }
 engine-selection-rs = { path = "../engine-selection-rs", default-features = false }
+admission-rules-rs = { path = "../admission-rules-rs", default-features = false }
 artifact-policy-rs = { path = "../artifact-policy-rs", default-features = false }
 sha2 = "0.10"
 # Unicode 15.0, the tables CPython 3.12 normalizes with

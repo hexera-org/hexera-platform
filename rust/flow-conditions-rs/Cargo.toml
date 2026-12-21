@@ -17,6 +17,7 @@ mimalloc = { version = "0.1", features = ["local_dynamic_tls"] }
 vocabulary-rs = { path = "../vocabulary-rs", default-features = false }
 measured-setup-rs = { path = "../measured-setup-rs", default-features = false }
 ground-plane-rs = { path = "../ground-plane-rs", default-features = false }
+engine-text-rs = { path = "../engine-text-rs", default-features = false }
 fancy-regex = "0.16"
 # Unicode 15.0, the tables CPython 3.12 was built with (`\d`, `\w`)
 unicode-general-category = "=0.6.0"

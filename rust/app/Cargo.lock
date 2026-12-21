@@ -370,10 +370,12 @@ dependencies = [
 name = "delivery-manifest-rs"
 version = "0.1.0"
 dependencies = [
+ "ground-plane-rs",
  "mimalloc",
  "pyo3",
  "serde",
  "serde_json",
+ "vocabulary-rs",
 ]
 
 [[package]]
@@ -397,6 +399,15 @@ dependencies = [
  "const-oid",
  "crypto-common",
  "subtle",
+]
+
+[[package]]
+name = "display-names-rs"
+version = "0.1.0"
+dependencies = [
+ "mimalloc",
+ "pyo3",
+ "serde_json",
 ]
 
 [[package]]
@@ -667,6 +678,18 @@ dependencies = [
  "r-efi 7.2.0",
  "rand_core 0.10.1",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "ground-plane-rs"
+version = "0.1.0"
+dependencies = [
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "unicode-general-category",
+ "vocabulary-rs",
 ]
 
 [[package]]
@@ -1359,6 +1382,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "purposes-rs"
+version = "0.1.0"
+dependencies = [
+ "display-names-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "unicode-general-category",
+]
+
+[[package]]
 name = "py-compat"
 version = "0.1.0"
 dependencies = [
@@ -1629,6 +1664,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
+name = "registry-rs"
+version = "0.1.0"
+dependencies = [
+ "display-names-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "unicode-general-category",
+]
+
+[[package]]
 name = "repair-goal-rs"
 version = "0.1.0"
 dependencies = [
@@ -1636,6 +1683,7 @@ dependencies = [
  "pyo3",
  "serde",
  "serde_json",
+ "vocabulary-rs",
 ]
 
 [[package]]
@@ -2593,6 +2641,20 @@ name = "version_check"
 version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
+
+[[package]]
+name = "vocabulary-rs"
+version = "0.1.0"
+dependencies = [
+ "display-names-rs",
+ "mimalloc",
+ "purposes-rs",
+ "pyo3",
+ "registry-rs",
+ "serde",
+ "serde_json",
+ "unicode-general-category",
+]
 
 [[package]]
 name = "vtk-export-rs"

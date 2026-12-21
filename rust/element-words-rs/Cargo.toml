@@ -13,7 +13,8 @@ crate-type = ["cdylib", "rlib"]
 pyo3 = { version = "0.30", features = ["extension-module", "abi3-py39"] }
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip", "unbounded_depth"] }
 mimalloc = { version = "0.1", features = ["local_dynamic_tls"] }
-fancy-regex = "0.14"
+engine-text-rs = { path = "../engine-text-rs", default-features = false }
+fancy-regex = "0.16"
 
 [features]
 python-module = ["global-allocator"]

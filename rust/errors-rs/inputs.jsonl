@@ -163,3 +163,13 @@
 {"fn": "user_message_for", "args": [""], "kwargs": {"reason": "line one\r\nline two"}}
 {"fn": "user_message_for", "args": [""], "kwargs": {"reason": "emoji \ud83d\ude00 reason."}}
 {"fn": "user_message_for", "args": [""]}
+{"fn": "failed_reason_for", "args": [{"$x": 1}]}
+{"fn": "user_message_for", "args": [{"$x": 1}], "kwargs": {"reason": ""}}
+{"fn": "failed_reason_for", "args": [{"$object": {"$tuple": [1]}}]}
+{"fn": "user_message_for", "args": [{"$object": {"$tuple": [1]}}], "kwargs": {"reason": ""}}
+{"fn": "failed_reason_for", "args": [{"$object": {"$num": "5"}}]}
+{"fn": "user_message_for", "args": [{"$object": {"$num": "5"}}], "kwargs": {"reason": ""}}
+{"fn": "failed_reason_for", "args": [{"$dict": [[1, "a"], ["b", 2]]}]}
+{"fn": "user_message_for", "args": [{"$dict": [[1, "a"], ["b", 2]]}], "kwargs": {"reason": ""}}
+{"fn": "failed_reason_for", "args": [{"$tuple": [{"$x": 1}]}]}
+{"fn": "user_message_for", "args": [{"$tuple": [{"$x": 1}]}], "kwargs": {"reason": ""}}

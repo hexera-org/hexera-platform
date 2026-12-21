@@ -45,3 +45,13 @@
 {"fn": "choice_of", "args": [[]], "ok": "meshing", "post": true,"from":{"source":"inputs","line":29,"file":"rust/repair-goal-rs/inputs.jsonl"}}
 {"fn": "choice_of", "args": [{"other": 1}], "ok": "meshing", "post": true,"from":{"source":"inputs","line":30,"file":"rust/repair-goal-rs/inputs.jsonl"}}
 {"fn": "choice_of", "args": [3], "ok": "meshing", "post": true,"from":{"source":"inputs","line":31,"file":"rust/repair-goal-rs/inputs.jsonl"}}
+{"fn": "choice_of", "args": [{"$x": 1}], "ok": "meshing", "post": true,"from":{"source":"inputs","line":32,"file":"rust/repair-goal-rs/inputs.jsonl"}}
+{"fn": "choice_of", "args": [{"repair_goal": {"$x": 1}}], "ok": "meshing", "post": true,"from":{"source":"inputs","line":33,"file":"rust/repair-goal-rs/inputs.jsonl"}}
+{"fn": "choice_of", "args": [{"$object": {"$tuple": [1]}}], "ok": "meshing", "post": true,"from":{"source":"inputs","line":34,"file":"rust/repair-goal-rs/inputs.jsonl"}}
+{"fn": "choice_of", "args": [{"repair_goal": {"$object": {"$tuple": [1]}}}], "ok": "meshing", "post": true,"from":{"source":"inputs","line":35,"file":"rust/repair-goal-rs/inputs.jsonl"}}
+{"fn": "choice_of", "args": [{"$object": {"$num": "5"}}], "ok": "meshing", "post": true,"from":{"source":"inputs","line":36,"file":"rust/repair-goal-rs/inputs.jsonl"}}
+{"fn": "choice_of", "args": [{"repair_goal": {"$object": {"$num": "5"}}}], "ok": "meshing", "post": true,"from":{"source":"inputs","line":37,"file":"rust/repair-goal-rs/inputs.jsonl"}}
+{"fn": "choice_of", "args": [{"$dict": [[1, "a"], ["b", 2]]}], "ok": "meshing", "post": true,"from":{"source":"inputs","line":38,"file":"rust/repair-goal-rs/inputs.jsonl"}}
+{"fn": "choice_of", "args": [{"repair_goal": {"$dict": [[1, "a"], ["b", 2]]}}], "ok": "meshing", "post": true,"from":{"source":"inputs","line":39,"file":"rust/repair-goal-rs/inputs.jsonl"}}
+{"fn": "choice_of", "args": [{"$tuple": [{"$x": 1}]}], "ok": "meshing", "post": true,"from":{"source":"inputs","line":40,"file":"rust/repair-goal-rs/inputs.jsonl"}}
+{"fn": "choice_of", "args": [{"repair_goal": {"$tuple": [{"$x": 1}]}}], "ok": "meshing", "post": true,"from":{"source":"inputs","line":41,"file":"rust/repair-goal-rs/inputs.jsonl"}}

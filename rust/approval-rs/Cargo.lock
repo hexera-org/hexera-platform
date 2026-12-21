@@ -28,6 +28,7 @@ dependencies = [
 name = "admission-token-rs"
 version = "0.1.0"
 dependencies = [
+ "admission-rules-rs",
  "artifact-policy-rs",
  "engine-selection-rs",
  "measured-setup-rs",

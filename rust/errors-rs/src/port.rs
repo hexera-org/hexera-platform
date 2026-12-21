@@ -50,9 +50,8 @@ impl FailureClass {
 fn unhashable_type(v: &Value) -> Option<&'static str> {
     match v {
         Value::Array(_) => Some("list"),
-        Value::Object(map) if map.len() == 1 && map.keys().all(|k| k.starts_with('$')) => {
-            let (key, inner) = map.iter().next()?;
-            match key.as_str() {
+        Value::Object(map) if let Some((key, inner)) = vocabulary_rs::port::marker(map) => {
+            match key {
                 "$tuple" => match inner {
                     Value::Array(items) => items.iter().find_map(unhashable_type),
                     _ => None,

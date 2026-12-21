@@ -1054,3 +1054,7 @@
 {"fn": "one_slip", "args": ["yuo", "you"]}
 {"fn": "one_slip", "args": ["plesae", "please"]}
 {"fn": "one_slip", "args": ["abc", "abd"]}
+{"fn": "reading", "args": ["yes"], "kwargs": {"named": {"$x": 1}}}
+{"fn": "reading", "args": ["yes"], "kwargs": {"named": {"$object": {"$tuple": [1]}}}}
+{"fn": "reading", "args": ["yes"], "kwargs": {"named": {"$object": {"$num": "5"}}}}
+{"fn": "reading", "args": ["yes"], "kwargs": {"named": {"$dict": [[1, "a"], ["b", 2]]}}}

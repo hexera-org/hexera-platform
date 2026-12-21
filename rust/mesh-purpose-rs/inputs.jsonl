@@ -18,3 +18,13 @@
 {"fn": "is_fea_mesh", "args": ["fea"]}
 {"fn": "is_fea_mesh", "args": [[]]}
 {"fn": "is_fea_mesh", "args": [1]}
+{"fn": "is_fea_mesh", "args": [{"$x": 1}]}
+{"fn": "is_fea_mesh", "args": [{"quality_bar": {"$x": 1}}]}
+{"fn": "is_fea_mesh", "args": [{"$object": {"$tuple": [1]}}]}
+{"fn": "is_fea_mesh", "args": [{"quality_bar": {"$object": {"$tuple": [1]}}}]}
+{"fn": "is_fea_mesh", "args": [{"$object": {"$num": "5"}}]}
+{"fn": "is_fea_mesh", "args": [{"quality_bar": {"$object": {"$num": "5"}}}]}
+{"fn": "is_fea_mesh", "args": [{"$dict": [[1, "a"], ["b", 2]]}]}
+{"fn": "is_fea_mesh", "args": [{"quality_bar": {"$dict": [[1, "a"], ["b", 2]]}}]}
+{"fn": "is_fea_mesh", "args": [{"$tuple": [{"$x": 1}]}]}
+{"fn": "is_fea_mesh", "args": [{"quality_bar": {"$tuple": [{"$x": 1}]}}]}

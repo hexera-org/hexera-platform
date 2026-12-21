@@ -100,7 +100,13 @@ fn translate(pattern: &str) -> String {
 }
 
 fn re(cell: &'static OnceLock<Regex>, pattern: impl FnOnce() -> String) -> &'static Regex {
-    cell.get_or_init(|| Regex::new(&translate(&pattern())).unwrap_or_else(|e| unreachable!("{e}")))
+    // no step limit: Python's `re` has none, and a long message must still be read whole
+    cell.get_or_init(|| {
+        fancy_regex::RegexBuilder::new(&translate(&pattern()))
+            .backtrack_limit(usize::MAX)
+            .build()
+            .unwrap_or_else(|e| unreachable!("{e}"))
+    })
 }
 
 macro_rules! pattern {
@@ -291,23 +297,12 @@ fn truthy(v: &Value) -> Result<bool, String> {
 
 /// The bindings' single-key marker an object is, if it is one (`{"$tuple": [...]}`, `{"$num": "NaN"}`, ...).
 pub fn marker(v: &Value) -> Option<(&str, &Value)> {
-    let Value::Object(m) = v else { return None };
-    m.iter()
-        .next()
-        .filter(|(k, _)| m.len() == 1 && k.starts_with('$'))
-        .map(|(k, x)| (k.as_str(), x))
+    v.as_object().and_then(vocabulary_rs::port::marker)
 }
 
 /// Python's type name for a value as the bindings send it.
 pub fn py_type(v: &Value) -> &'static str {
-    match marker(v) {
-        Some(("$num" | "$float", _)) => "float",
-        Some(("$int", _)) => "int",
-        Some(("$tuple", _)) => "tuple",
-        Some(("$set", _)) => "set",
-        Some(("$bytes", _)) => "bytes",
-        _ => ground_plane_rs::port::type_name(v),
-    }
+    ground_plane_rs::port::type_name(v)
 }
 
 /// A dict's items, in order, when the value is one (a dict with other keys than str crosses as `{"$dict": pairs}`).
@@ -437,8 +432,8 @@ pub fn py_dict(v: &Option<Value>) -> Result<Vec<(Value, Value)>, String> {
     Ok(out)
 }
 
-/// A dict as the bindings carry it back.
-fn dict_value(items: Vec<(Value, Value)>) -> Value {
+/// A dict as the bindings carry it back: one that reads like a marker goes as `{"$object": {...}}`.
+pub fn dict_value(items: Vec<(Value, Value)>) -> Value {
     if items.iter().any(|(k, _)| !k.is_string()) {
         return json!({ "$dict": items.into_iter().map(|(k, x)| json!([k, x])).collect::<Vec<_>>() });
     }
