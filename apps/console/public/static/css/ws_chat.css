@@ -194,3 +194,36 @@ button.wsx-more:hover{color:var(--text-muted)}
   #input-bar>#live-card{animation:none}
   .lc-chev,.lc-row,.lc-opt,.lc-go{transition:none}
 }
+
+/* ------------------------------------------------------------------ a picture Opus drew (chat/picture.js) */
+/* The image sits in the reply like any chat's (mockups d_chat_plot, d_chat_render): no frame, no fill, no padding,
+   the reply's width at most, never scaled up. Its place is held faintly while it loads; one that cannot be loaded is
+   one faint line. The frame's card box (.ws-card, workspace.css, and its glass lift) is taken off it. */
+#cc .im-card.ws-card[data-kind="picture"]{width:100%;max-width:none;box-sizing:border-box;padding:0;border-radius:0;
+  background:none!important;box-shadow:none!important;animation:wsx-in .18s ease-out both}
+.wsx-pic{display:block;max-width:100%;padding:0;border:0;margin:0;background:none;cursor:zoom-in;border-radius:6px;
+  line-height:0}
+.wsx-pic img{display:block;max-width:100%;height:auto;border-radius:6px}
+.wsx-pic:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+[data-picture-state="loading"] .wsx-pic{width:100%;aspect-ratio:2/1;
+  background:color-mix(in srgb,var(--text) 3%,transparent)}
+[data-picture-state="loading"] .wsx-pic img{opacity:0}
+[data-picture-state="shown"] .wsx-pic img{animation:wsx-pic-in .2s ease-out both}
+.wsx-pic-failed{margin:0;font-size:12.5px;line-height:1.45;color:var(--text-faint)}
+@keyframes wsx-pic-in{from{opacity:0}to{opacity:1}}
+/* full size, over the page: the picture at its own size (the window's at most) on the dialog scrim, Opus's caption
+   under it; a click anywhere, Esc or x closes it */
+.wsx-pic-full{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:40px;
+  box-sizing:border-box;background:var(--scrim);backdrop-filter:blur(6px);cursor:zoom-out;outline:none;
+  animation:wsx-pic-in .15s ease-out both}
+.wsx-pic-full figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:10px;max-width:100%;max-height:100%}
+.wsx-pic-full img{display:block;max-width:100%;max-height:calc(100vh - 120px);object-fit:contain;border-radius:8px;
+  box-shadow:var(--shadow-2)}
+.wsx-pic-full figcaption{max-width:72ch;text-align:center;font-size:12.5px;line-height:1.45;color:var(--text-muted)}
+.wsx-pic-close{position:absolute;top:14px;right:18px;width:32px;height:32px;padding:0;border:0;border-radius:6px;
+  background:none;color:var(--text-muted);font:300 22px/1 var(--sans);cursor:pointer}
+.wsx-pic-close:hover{color:var(--text-bright);background:var(--hover)}
+.wsx-pic-close:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){
+  #cc .im-card.ws-card[data-kind="picture"],[data-picture-state="shown"] .wsx-pic img,.wsx-pic-full{animation:none}
+}
