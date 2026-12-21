@@ -2,78 +2,52 @@
 
 #![forbid(unsafe_code)]
 
+use std::sync::LazyLock;
+
+use engine_text_rs::port::{compile, found, translate};
 use fancy_regex::Regex;
-use py_compat::{Mapping, collapse_ws, head, iterate, to_str, truthy, type_name};
-use py_re::re_pattern;
-use serde_json::{Map, Value};
-use std::sync::OnceLock;
+use ground_plane_rs::port::iterate;
+use serde_json::{Map, Value, json};
+use turn_rs::port::{at, is_mapping, joined, py_str};
+use unit_clarification_rs::port::py_dict;
+use vocabulary_rs::port::{str_or_empty, truthy};
 
-const JUNK_NAME: &str = concat!(
+macro_rules! rx {
+    ($name:ident, $case:expr, $($pattern:expr),+) => {
+        static $name: LazyLock<Regex> =
+            LazyLock::new(|| compile(&translate(concat!($($pattern),+), $case)));
+    };
+}
+rx!(
+    JUNK_NAME,
+    true,
     r"^(?:p|pt|part|body|solid|shape|component|comp|feature|brep|item|mesh|object|obj|unnamed|",
-    r"default|copy|instance|occurrence|occ)?[\s_\-.#:]*\d*(?:\s*[(\[<]\d+[)\]>])?$"
+    r"default|copy|instance|occurrence|occ)?[\s_\-.#:]*\d*(?:\s*[(\[<]\d+[)\]>])?(?:\n?\z)"
 );
-const PART_ID: &str = r"^(?:Part_)?(\d+)$";
-const ID_SAID: &str = r"^part[\s_]*\d+$";
-const ID_ONLY: &str = r"[A-Za-z]{0,2}[\d\W_]+";
-
-/// The four patterns, compiled once with Python `re` semantics.
-struct Patterns {
-    junk: Regex,
-    part_id: Regex,
-    id_said: Regex,
-    id_only: Regex,
-}
-
-fn patterns() -> Result<&'static Patterns, String> {
-    static P: OnceLock<Result<Patterns, String>> = OnceLock::new();
-    let compile =
-        |p: &str, ic: bool| Regex::new(&re_pattern(p, ic)).map_err(|e| format!("re.error: {e}"));
-    P.get_or_init(|| {
-        Ok(Patterns {
-            junk: compile(JUNK_NAME, true)?,
-            part_id: compile(PART_ID, false)?,
-            id_said: compile(ID_SAID, true)?,
-            id_only: compile(&format!("^(?:{ID_ONLY})\\z"), false)?,
-        })
-    })
-    .as_ref()
-    .map_err(Clone::clone)
-}
-
-fn found(rx: &Regex, s: &str) -> Result<bool, String> {
-    rx.is_match(s).map_err(|e| format!("RuntimeError: {e}"))
-}
+rx!(PART_ID, false, r"^(?:Part_)?(\d+)(?:\n?\z)");
+rx!(ID_SAID, true, r"^part[\s_]*\d+(?:\n?\z)");
+rx!(ID_ONLY, false, r"^[A-Za-z]{0,2}(?:[_]|\d|(?!\w)(?s:.))+\z");
 
 /// `" ".join(str(x or "").split())`.
-fn said_text(x: &Value) -> String {
-    if truthy(x) {
-        collapse_ws(&to_str(x))
-    } else {
-        String::new()
-    }
+fn said_text(x: &Value) -> Result<String, String> {
+    Ok(joined(&str_or_empty(x)?))
 }
 
 /// Port of `readable` (`src/meshpipeline/contracts/body_names.py:16`).
 pub fn readable(name: serde_json::Value) -> Result<String, String> {
-    let p = patterns()?;
-    let n = said_text(&name);
+    let n = said_text(&name)?;
     let letters = n.chars().filter(char::is_ascii_alphabetic).count();
-    if letters < 3 || found(&p.junk, &n)? || found(&p.id_only, &n)? {
+    if letters < 3 || found(&JUNK_NAME, &n) || found(&ID_ONLY, &n) {
         return Ok(String::new());
     }
-    Ok(head(&n, 40))
+    Ok(n.chars().take(40).collect())
 }
 
 /// Port of `number` (`src/meshpipeline/contracts/body_names.py:26`).
 pub fn number(bid: String) -> Result<String, String> {
-    let caps = patterns()?
-        .part_id
-        .captures(&bid)
-        .map_err(|e| format!("RuntimeError: {e}"))?;
-    Ok(caps
-        .and_then(|c| c.get(1))
-        .map(|m| m.as_str().to_owned())
-        .unwrap_or_default())
+    let caps = PART_ID.captures(&bid).ok().flatten();
+    let digits = caps.and_then(|c| c.get(1).map(|m| m.as_str().to_owned()));
+    Ok(digits.unwrap_or_default())
 }
 
 /// Port of `name_in` (`src/meshpipeline/contracts/body_names.py:32`).
@@ -89,15 +63,10 @@ pub fn name_in(bid: String, names: Option<serde_json::Value>) -> Result<serde_js
         if key.is_empty() {
             continue;
         }
-        let Some(n) = names.as_ref() else { continue };
-        let m = Mapping::of(n).ok_or_else(|| {
-            format!(
-                "AttributeError: '{}' object has no attribute 'get'",
-                type_name(n)
-            )
-        })?;
-        if let Some(v) = m.get(&key).filter(|v| truthy(v)) {
-            return Ok(v.clone());
+        let Some(names) = &names else { continue };
+        let name = at(names, &key)?;
+        if truthy(&name) {
+            return Ok(name);
         }
     }
     Ok(Value::Null)
@@ -139,31 +108,28 @@ pub fn listed(
 
 /// Port of `is_id_said` (`src/meshpipeline/contracts/body_names.py:63`).
 pub fn is_id_said(name: serde_json::Value) -> Result<bool, String> {
-    let n = said_text(&name);
-    Ok(n.is_empty() || found(&patterns()?.id_said, &n)?)
+    let n = said_text(&name)?;
+    Ok(n.is_empty() || found(&ID_SAID, &n))
 }
 
 /// Port of `of_spec` (`src/meshpipeline/contracts/body_names.py:69`).
 pub fn of_spec(spec: Option<serde_json::Value>) -> Result<serde_json::Value, String> {
-    let bodies = spec
-        .as_ref()
-        .and_then(Mapping::of)
-        .and_then(|m| m.get("bodies"))
-        .filter(|b| truthy(b));
+    let bodies = match spec.filter(is_mapping) {
+        Some(spec) => at(&spec, "bodies")?,
+        None => Value::Null,
+    };
     let mut out = Map::new();
-    if let Some(b) = bodies {
-        let m = Mapping::of(b).ok_or_else(|| {
-            format!(
-                "AttributeError: '{}' object has no attribute 'items'",
-                type_name(b)
-            )
-        })?;
-        for (k, v) in m.items() {
-            let name = Mapping::of(v).and_then(|vm| vm.get("name"));
-            if let Some(name) = name.filter(|n| truthy(n))
-                && !is_id_said(name.clone())?
-            {
-                out.insert(to_str(&k), Value::String(to_str(name)));
+    if truthy(&bodies) && !is_mapping(&bodies) {
+        let kind = ground_plane_rs::port::type_name(&bodies);
+        return Err(format!(
+            "AttributeError: '{kind}' object has no attribute 'items'"
+        ));
+    }
+    for (k, v) in py_dict(&Some(bodies))? {
+        if is_mapping(&v) {
+            let name = at(&v, "name")?;
+            if truthy(&name) && !is_id_said(name.clone())? {
+                out.insert(py_str(&k)?, json!(py_str(&name)?));
             }
         }
     }
@@ -177,13 +143,10 @@ pub fn of_rows(rows: Option<serde_json::Value>) -> Result<serde_json::Value, Str
         None => Vec::new(),
     };
     let mut out = Map::new();
-    for r in rows {
-        let Some(m) = Mapping::of(&r) else { continue };
-        if let (Some(id), Some(name)) = (
-            m.get("id").filter(|v| truthy(v)),
-            m.get("name").filter(|v| truthy(v)),
-        ) {
-            out.insert(to_str(id), Value::String(to_str(name)));
+    for r in rows.iter().filter(|r| is_mapping(r)) {
+        let (id, name) = (at(r, "id")?, at(r, "name")?);
+        if truthy(&id) && truthy(&name) {
+            out.insert(py_str(&id)?, json!(py_str(&name)?));
         }
     }
     Ok(Value::Object(out))
@@ -192,7 +155,6 @@ pub fn of_rows(rows: Option<serde_json::Value>) -> Result<serde_json::Value, Str
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
 
     #[test]
     fn readable_keeps_names_and_drops_ids() {
