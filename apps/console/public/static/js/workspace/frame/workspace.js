@@ -19,10 +19,11 @@ import { renderBuilds } from "../builds/list.js";
 import * as picker from "../builds/picker.js";
 import { openOutputs, renderOutputs } from "../builds/outputs.js";
 import { mountCrumbs, partName, setCrumbFile } from "./crumbs.js";
-import { statusWord } from "./format.js";
+import { WITH_MESH, statusWord } from "./format.js";
 import { iconWindows, mountWindows } from "./windows.js";
 
 const $ = (id) => document.getElementById(id);
+const OPEN_WORDS = "Open in Viewer";
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 
 const ws = {
@@ -193,6 +194,14 @@ function visibleViewer() {
   return wb ? wb.querySelector(":scope > .viewer:not([hidden])") : null;
 }
 const jobOf = (v) => (v && v.id ? v.id.replace(/^viewer-/, "") : "");
+const jobOfBuild = (b) => b.job_id || `build-${ws.sid}-${b.number}`;
+/* is viewer `v` build n's own? */
+function viewerIsBuild(v, n) {
+  if (!v) return false;
+  if (v.dataset.wsBuild) return v.dataset.wsBuild === String(n);
+  const b = allBuilds().find((x) => x.number === n);
+  return !!b && jobOf(v) === jobOfBuild(b);
+}
 const isResultViewer = (v) => !!v && !v.classList.contains("gc-stage") && !v.classList.contains("tm-stage")
   && !v.classList.contains("part-view") && !!v.querySelector(":scope > .v-bar");
 
@@ -342,7 +351,8 @@ function headerWithPicker(bh, b) {
   const host = bh.querySelector(".bh-pick");
   if (!host) return;
   if (kept && bh.__picker) { host.replaceWith(kept); bh.__picker.redraw(); return; }
-  bh.__picker = picker.mountPicker(host, { shown: () => ws.shown, onShow: (n) => showBuild(n) });
+  bh.__picker = picker.mountPicker(host, { shown: () => ws.shown, onShow: (n) => openBuild(n, { chip: true }),
+                                         nameTitle: OPEN_WORDS });
 }
 
 /* the registered side panels, under the outputs, each when it says it applies */
@@ -382,7 +392,8 @@ async function outputsOf(n) {
 }
 
 function drawList(host) {
-  renderBuilds(host, { builds: allBuilds(), studies: ws.studies, shown: ws.shown, open: ws.open, onShow: (n) => showBuild(n) });
+  renderBuilds(host, { builds: allBuilds(), studies: ws.studies, shown: ws.shown, open: ws.open,
+                       onShow: (n) => openBuild(n, { chip: true }), nameTitle: OPEN_WORDS });
 }
 
 /* ticks feed Compare and Plot: their windows hear the new list through show() when they are on screen */
@@ -485,14 +496,34 @@ async function open(id, args = {}) {
   const m = mountWindow(id, args);
   if (m && m.spec.show) { try { m.spec.show(args, m.ctx); } catch (e) { console.warn(`window ${id}`, e); } }
 }
-reg._bindFrame({ open, registered: () => { if (ws.wins) ws.wins.redraw(); } });
+reg._bindFrame({ open, openBuild, registered: () => { if (ws.wins) ws.wins.redraw(); } });
+
+/* OPEN BUILD n IN THE VIEWER (registry.openInViewer; brief item 1): every place a user opens one build's mesh - a
+   Compare tile, a build picker row, a card's picture - comes here. The Viewer tab is shown, n's own mesh is loaded in
+   it, and n is ticked in the one build picker. A build still building opens nothing: there is no mid-run mesh. A build
+   this part does not have opens nothing either. Before the part's builds are read (a deep link) it is asked for as
+   any `view` push is, and shown once they are. The camera is the Viewer's own: nothing here frames it. */
+async function openBuild(n, args = {}) {
+  const num = Number(n);
+  if (!Number.isInteger(num) || num <= 0) return false;
+  const { chip, ...rest } = args || {};
+  const b = ws.builds ? allBuilds().find((x) => x.number === num) : null;
+  if (ws.builds && (!b || b.status === "building")) return false;
+  if (chip) reg.setContext({ build: num });
+  // (the windows switch before the tick: a Compare still on screen would draw the new tick only to be hidden)
+  const shown = open("viewer", { ...rest, builds: [num] });
+  if (b && WITH_MESH.has(b.status) && !picker.ticked().includes(num)) picker.setTicks([num], true);
+  await shown;
+  return true;
+}
 
 /* the viewer's share of a `view` push: which build, what it is coloured by (over what range), the camera, the outputs */
 async function showInViewer(args) {
   const n = Array.isArray(args.builds) && args.builds.length ? Number(args.builds[0]) : null;
   // the part's builds are not read yet (a deep link, a package on load): kept, and shown once they are (load())
   if (n != null && !ws.builds) { ws.viewArgs = args; if (wantLoad()) load(); return; }
-  if (n != null && n !== ws.shown) await showBuild(n, { chip: false });
+  // (the shown build is not enough: the Viewer on screen must be n's own, never the one drawn before it)
+  if (n != null && (n !== ws.shown || !viewerIsBuild(visibleViewer(), n))) await showBuild(n, { chip: false });
   const v = visibleViewer();
   if (args.outputs) { await attachPanel(); openOutputs(v && v.querySelector(".ws-out")); }
   const wants = Object.prototype.hasOwnProperty.call(args, "colour_by") || args.camera;
@@ -550,7 +581,7 @@ export async function showBuild(n, { chip = true, bring = true } = {}) {
     ws.wins.set({ show: st.show.length > 1 ? ["viewer", st.show[1]] : ["viewer", st.show[0]].filter((x, i, a) => a.indexOf(x) === i) });
   }
   const wb = $("workbench");
-  const job = b.job_id || `build-${ws.sid}-${b.number}`;
+  const job = jobOfBuild(b);
   const had = $(`viewer-${job}`);
   if (had && wb && had.parentElement === wb) {
     wb.querySelectorAll(":scope > .viewer").forEach((x) => { x.hidden = x !== had; });
@@ -558,10 +589,15 @@ export async function showBuild(n, { chip = true, bring = true } = {}) {
   } else {
     const cur = visibleViewer();
     const replaces = cur && cur.dataset.wsBuild ? jobOf(cur) : undefined;
-    await openViewer(job, Stage.col(), { ...viewerOpts(b), replaces });
+    // (the viewer's box is on the page as openViewer starts: it is marked as n's at once, so a second open while this
+    // mesh still loads knows which build the Viewer on screen is)
+    const opening = openViewer(job, Stage.col(), { ...viewerOpts(b), replaces });
     const opened = $(`viewer-${job}`);
     if (opened) opened.dataset.wsBuild = String(b.number);
+    await opening;
   }
+  // a later open took the Viewer while this one loaded: it stays the shown one
+  if (ws.shown !== b.number) return true;
   frame();
   return true;
 }

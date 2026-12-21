@@ -30,6 +30,10 @@ STAGE_LINES: tuple[tuple[re.Pattern[str], str], ...] = (
 _TETS = re.compile(r"(\d[\d,]*)\s+(?:tetrahedra|elements)\s+created", re.I)
 _NODES = re.compile(r"It\.\s*\d+\s*-\s*(\d+)\s+nodes created", re.I)
 _PCT = re.compile(r"\[\s*(\d{1,3})%\]")
+#: gmsh's own closing line of a stage, with the wall time it measured for it: "Done meshing 2D (Wall 0.0017s, CPU ...)"
+#: -> (the stage key, its seconds). The pipeline canvas shows the mesher's own time beside the step's.
+_DONE = re.compile(r"Done (meshing 1D|meshing 2D|meshing 3D|optimizing mesh|meshing order \d)\s*\(Wall ([0-9.eE+-]+)s")
+_DONE_KEY = {"meshing 1D": "edges", "meshing 2D": "surface", "meshing 3D": "volume", "optimizing mesh": "optimising"}
 
 #: THE STALL FACT (Areen, 20 Dec: "Opus is told, and can act, when there has been no progress for a stretch measured
 #: against the part's own stage times. No fixed wall-clock limit"). A build is QUIET when its log has written nothing
@@ -72,6 +76,11 @@ def parse_line(line: str) -> dict[str, Any]:
         n = _int(m.group(1))
         if n is not None:
             out["nodes"] = n
+    if m := _DONE.search(line):
+        try:
+            out["done"] = (_DONE_KEY.get(m.group(1), "curving"), round(float(m.group(2)), 3))
+        except ValueError:
+            pass
     return out
 
 
@@ -199,10 +208,17 @@ class GmshLogReader:
         if "stage" in got and got["stage"] != self.pace.stage:
             self.pace.moved(now, got["stage"])
             self.pct = None
+            # (every stage the log shows is said, even one that began and ended between two polls: the build's
+            # timeline keeps each - contracts/mesh_progress.Timeline)
+            self._report()
         if "pct" in got:
             self.pct = got["pct"]
         if "elements" in got:
             self.elements = got["elements"]
+        if "done" in got:
+            from meshpipeline.contracts import mesh_progress
+            key, wall = got["done"]
+            mesh_progress.report({"key": key, "label": key, "mesher_s": wall})
 
     def _report(self, stall: dict[str, Any] | None = None) -> None:
         from meshpipeline.contracts import mesh_progress

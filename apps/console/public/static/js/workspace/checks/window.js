@@ -123,7 +123,8 @@ export function checksWindow(deps) {
         </div>`;
       }).join("")}</div>`;
     q(".ws-chk-body").querySelectorAll(".ws-chk-eye").forEach((b) => {
-      b.onclick = () => deps.openWindow && deps.openWindow("viewer", { builds: [n], colour_by: b.dataset.measure });
+      b.onclick = () => (deps.openInViewer ? deps.openInViewer(n, { colour_by: b.dataset.measure })
+        : deps.openWindow && deps.openWindow("viewer", { builds: [n], colour_by: b.dataset.measure }));
     });
   }
 

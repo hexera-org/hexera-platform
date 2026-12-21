@@ -1,8 +1,10 @@
 // Responsibility: The Compare window: every finished ticked mesh side by side (up to six), each new one added as it
 // finishes - one alone, with a quiet line, until the next one finishes - chosen with the one build picker's tick boxes
 // (builds/picker.js, the same ticks as the Builds list) in its own dropdown; Colour by, Lock cameras and Shared range
-// (both on by default), one key, and a click on a cell opens that build alone in the Viewer. The builds Opus named
-// (show({builds})) are shown until the user ticks.
+// (both on by default), one key. A click on a cell SELECTS that mesh (Areen, V2 21 Dec; one selected build, marked
+// data-selected / aria-selected, said to whoever listens: the "hexera:compare-select" event and onSelect); Enter or
+// "Open in Viewer" opens the selected one alone in the Viewer (registry.openInViewer; a build still building never
+// opens). The builds Opus named (show({builds})) are shown until the user ticks.
 // Boundaries: data comes only through the workspace API it is handed (gridSurface, listBuilds); the meshes are drawn
 // by grid.js in one WebGL context. Every state is drawn: nothing finished, one, loading, a build that will not
 // load (the others still show), and more than six ticked.
@@ -44,7 +46,14 @@ export const columnsFor = (n) => (n <= 3 ? Math.max(n, 1) : n === 4 ? 2 : 3);
  */
 export function compareWindow(deps) {
   let root = null, ctxNow = null, scene = null, run = 0, offBands = null, offPick = null, pick = null;
-  const state = { builds: [], lock: true, shared: true, measure: null, named: null, nums: "" };
+  // a tile or a picker row opens that one build in the Viewer: the registry's one way (openInViewer), else the window
+  const openOne = (n) => {
+    if (deps.openInViewer) return deps.openInViewer(n);
+    if (deps.openWindow) deps.openWindow("viewer", { builds: [n] });
+    return null;
+  };
+  const state = { builds: [], lock: true, shared: true, measure: null, named: null, nums: "", selected: null };
+  const selectFns = new Set();
   const label = (n) => picker.rowLabel(picker.groups(), n);
 
   function mount(el, ctx) {
@@ -55,6 +64,7 @@ export function compareWindow(deps) {
         <span class="ws-cmp-t">Compare</span>
         <span class="ws-cmp-pick"></span>
         <span class="ws-cmp-note" hidden></span>
+        <button type="button" class="ws-cmp-open wsx-btn" hidden>Open in Viewer</button>
         <span class="ws-cmp-sp"></span>
         <span class="ws-cmp-colour"></span>
         <button type="button" class="ws-cmp-tg" data-t="lock" aria-pressed="true"><i></i>Lock cameras</button>
@@ -75,9 +85,19 @@ export function compareWindow(deps) {
       };
     });
     offBands = onBands(() => paint());
+    // THE SELECTED MESH: a click on a cell picks it (bindSelect), Enter or the button opens it, Escape lets it go. The
+    // window takes focus on a pick (never scrolled), so Enter is heard while it has it
+    el.tabIndex = -1;
+    el.querySelector(".ws-cmp-open").onclick = () => openSelected();
+    el.addEventListener("keydown", (e) => {
+      if (e.target && e.target.closest && e.target.closest("button, input, select, textarea, [role=checkbox], .bp-pop")) return;
+      if (e.key === "Enter" && state.selected != null) { e.preventDefault(); openSelected(); }
+      else if (e.key === "Escape" && state.selected != null) { e.preventDefault(); select(null); }
+    });
+    bindSelect();
     // ONE DROPDOWN: the picker's list with its tick boxes; a name opens that build in the Viewer
-    pick = picker.mountPicker(el.querySelector(".ws-cmp-pick"), { label: () => "Builds",
-      onShow: (n) => { if (deps.openWindow) deps.openWindow("viewer", { builds: [n] }); } });
+    pick = picker.mountPicker(el.querySelector(".ws-cmp-pick"), { label: () => "Builds", nameTitle: "Open in Viewer",
+      onShow: (n) => openOne(n) });
     // a tick, or a mesh that has just finished: the cells follow (the builds Opus named give way to a tick)
     offPick = picker.subscribe((what) => {
       if (!root) return;
@@ -102,6 +122,45 @@ export function compareWindow(deps) {
     if (pick) pick.destroy();
     offPick = pick = null;
     root = null;
+    state.selected = null;
+  }
+
+  /* ---------------------------------------------------------------- the selected mesh */
+
+  /** Select build n (null: none). Only a mesh on screen can be selected. Marks its cell, shows the button and, when
+   *  the choice changed, says so: fn({build, builds, sid}) for each onSelect and the window event
+   *  "hexera:compare-select" with the same detail (a panel added later listens to either). */
+  function select(n, { focus = false } = {}) {
+    const on = state.builds.map((b) => b.n);
+    const next = n != null && on.includes(Number(n)) ? Number(n) : null;
+    const changed = next !== state.selected;
+    state.selected = next;
+    if (root) {
+      root.querySelectorAll(".ws-cmp-cell").forEach((c) => {
+        const me = next != null && Number(c.dataset.n) === next;
+        if (me) c.dataset.selected = "true"; else delete c.dataset.selected;
+        if (c.getAttribute("role") === "option") c.setAttribute("aria-selected", String(me));
+      });
+      const b = q(".ws-cmp-open");
+      if (b) { b.hidden = next == null; if (next != null) b.setAttribute("aria-label", `Open ${label(next)} in Viewer`); }
+      if (focus && next != null && document.activeElement !== root) { try { root.focus({ preventScroll: true }); } catch { /* none */ } }
+    }
+    if (changed) {
+      const part = (deps.currentPart && deps.currentPart()) || {};
+      const detail = { build: next, builds: on, sid: (ctxNow && ctxNow.sid) || part.sid || null };
+      for (const fn of [...selectFns]) { try { fn(detail); } catch (e) { console.warn("compare select", e); } }
+      try { window.dispatchEvent(new CustomEvent("hexera:compare-select", { detail })); } catch { /* no window */ }
+    }
+    return next;
+  }
+
+  /* the selected mesh alone in the Viewer: the registry's one way, which never opens a build still building */
+  function openSelected() {
+    const n = state.selected;
+    if (n == null) return null;
+    const row = picker.rows().find((r) => r.number === n);
+    if (row && row.status === "building") return null;
+    return openOne(n);
   }
 
   const q = (s) => root && root.querySelector(s);
@@ -113,6 +172,8 @@ export function compareWindow(deps) {
     q(".ws-cmp-colour").innerHTML = "";
     q(".ws-cmp-t").textContent = "Compare";
     q(".ws-cmp-note").hidden = true;
+    state.builds = [];
+    select(null);
     const p = q(".ws-cmp-empty"); p.hidden = false; p.textContent = text;
     root.classList.add("is-empty");
     root.querySelectorAll(".ws-cmp-tg").forEach((b) => (b.hidden = true));
@@ -155,8 +216,10 @@ export function compareWindow(deps) {
     const grid = q(".ws-cmp-grid");
     grid.style.setProperty("--cols", String(columnsFor(nums.length)));
     grid.style.setProperty("--rows", String(Math.ceil(nums.length / columnsFor(nums.length))));
+    grid.setAttribute("role", "listbox");
+    grid.setAttribute("aria-label", "Meshes compared");
     grid.innerHTML = nums.map((n) => `
-      <div class="ws-cmp-cell is-loading" data-n="${n}">
+      <div class="ws-cmp-cell is-loading" data-n="${n}" role="option" aria-selected="false">
         <div class="ws-cmp-view"></div>
         <div class="ws-cmp-cap"><b>${label(n)}</b><span class="ws-cmp-facts">Loading…</span></div>
         <div class="ws-cmp-ck"></div>
@@ -178,11 +241,12 @@ export function compareWindow(deps) {
       const cell = grid.querySelector(`.ws-cmp-cell[data-n="${b.n}"]`);
       cell.classList.remove("is-loading");
       const f = facts[b.n] || {};
-      cell.title = `Click to open ${label(b.n)} alone`;
+      cell.setAttribute("aria-label", label(b.n));
       if (!ok.includes(b)) {
         cell.classList.add("is-error");
         cell.querySelector(".ws-cmp-facts").textContent = b.error ? "Could not be loaded." : "No mesh to show.";
         cell.removeAttribute("title");
+        cell.setAttribute("aria-disabled", "true");
         if (b.error) {
           const again = document.createElement("button");
           again.type = "button"; again.className = "ws-cmp-again"; again.textContent = "Try again";
@@ -208,7 +272,8 @@ export function compareWindow(deps) {
     }
     colourMenu();
     paint();
-    bindOpen(cellEls);
+    // the selection stays on a mesh still shown; one gone from the cells is let go
+    select(state.selected);
     root.dataset.ms = String(Math.round(performance.now() - t0));
   }
 
@@ -312,32 +377,52 @@ export function compareWindow(deps) {
     // the ramp works on the flipped value (distance from a perfect element); the ticks read in the measure's own terms.
     // The ends are the field's own range (with the limit), the bar the faces' own colours over it
     const [lo, hi, limitEnd] = keyWindow(m, fm, rawRange);
+    if (m.low) {
+      // A LOWER-IS-WORSE MEASURE READS LOW TO HIGH, AS THE VIEWER'S BAR DOES (Areen, V2 21 Dec: "0 to 1"): the flipped
+      // window [lo, hi] is drawn mirrored - its hi end (the measure's lowest value) on the left - and the key is handed
+      // the measure's own numbers, so the ticks, the limit and the ends sit where the values are
+      const best = m.best ?? 1;
+      const k = mountKey(host, { label: m.label, unit: m.unit, horizontal: true, fixed: true,
+        cls: cell ? "ws-mkey--cell" : "", background: () => rp.cssRange("to left", lo, hi) });
+      // an end that is the limit itself is said once, by the limit's own words (here the low end)
+      k.update({ lo: best - hi, hi: best - lo, limit: m.limit, low: false, loText: limitEnd ? "" : null });
+      return k;
+    }
     const k = mountKey(host, { label: m.label, unit: m.unit, horizontal: true, fixed: true,
-      cls: cell ? "ws-mkey--cell" : "", background: () => rp.cssRange("to right", lo, hi),
-      display: m.low ? (x) => (m.best ?? 1) - x : null });
+      cls: cell ? "ws-mkey--cell" : "", background: () => rp.cssRange("to right", lo, hi) });
     // an end that is the limit itself is said once, by the limit's own words
     k.update({ lo, hi, limit: fm.limit, low: false, hiText: limitEnd ? "" : null });
     return k;
   }
 
-  /* A CLICK ON A CELL opens that build alone; a drag still turns the camera. */
-  function bindOpen(cellEls) {
+  /* A CLICK ON A CELL selects that mesh; a drag still turns the camera. Bound once: the cells are found at the click. */
+  function bindSelect() {
     const gl = q(".ws-cmp-gl");
     let down = null;
     gl.addEventListener("pointerdown", (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; }, true);
     gl.addEventListener("pointerup", (e) => {
-      if (!down || e.button !== 0) return;
+      if (!down || e.button !== 0 || !root) return;
       const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y), dt = performance.now() - down.t;
       down = null;
       if (moved > 4 || dt > 450) return;
-      const i = cellEls.findIndex((c) => { const r = c.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; });
-      if (i >= 0 && deps.openWindow) deps.openWindow("viewer", { builds: [state.builds[i].n] });
+      const hit = state.builds.find((b) => {
+        const c = root.querySelector(`.ws-cmp-cell[data-n="${b.n}"]`);
+        const r = c && c.getBoundingClientRect();
+        return r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+      });
+      if (hit) select(hit.n, { focus: true });
     }, true);
   }
 
   return {
     id: "compare", label: "Compare", icon: ICON, order: 30,
     mount, show, unmount,
+    /** The selected build's number, or null. */
+    selected: () => state.selected,
+    select: (n) => select(n),
+    open: () => openSelected(),
+    /** fn({build, builds, sid}) each time the selection changes. Returns the off. */
+    onSelect: (fn) => { selectFns.add(fn); return () => selectFns.delete(fn); },
     _state: state, _scene: () => scene,
   };
 }

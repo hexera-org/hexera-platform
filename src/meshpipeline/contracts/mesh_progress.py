@@ -114,6 +114,8 @@ def publishing_sink(publish: ExecutionEventPublisher, loop, *, op_prefix: str,
             return None
 
     def _sink(stage: dict) -> None:
+        if stage.get("mesher_s") is not None:
+            return          # (the mesher's own time for a stage it closed: kept by the timeline, never said)
         if stage.get("beat"):
             if said["key"] is None:
                 return
@@ -177,20 +179,84 @@ def settle(timeout_s: float = 5.0) -> None:
         logger.debug("mesh progress: not settled (%s)", type(exc).__name__)
 
 
+class Timeline:
+    """THE MESHER'S OWN STEPS WITH THEIR TIMES (UI brief item 4, the pipeline canvas): every new stage a mesher reports
+    in one run (`report`: gmsh's log read by engines/mesher_log, a CFD case's remote beacon), with the wall-clock second
+    it began and ended and the last count it said. Only what the mesher said: a stage it never reported is not here.
+    A heartbeat or a stall line is not a step. Never raises."""
+
+    def __init__(self, clock: Callable[[], float] | None = None) -> None:
+        import time
+        self._clock = clock or time.time
+        self.rows: list[dict] = []
+
+    def record(self, stage: dict | None) -> None:
+        try:
+            if not isinstance(stage, dict) or stage.get("beat") or not stage.get("key"):
+                return
+            key = str(stage["key"])[:40]
+            if isinstance(stage.get("mesher_s"), int | float) and not isinstance(stage.get("mesher_s"), bool):
+                # THE MESHER'S OWN TIME for a stage it closed (gmsh's "Done meshing 2D (Wall 1.2s ...)"): kept on that
+                # stage's newest row; never a new step
+                closed = next((r for r in reversed(self.rows) if r["key"] == key), None)
+                if closed is not None:
+                    closed["mesher_s"] = float(stage["mesher_s"])
+                return
+            now, n = round(float(self._clock()), 3), stage.get("n")
+            last = self.rows[-1] if self.rows else None
+            if last is not None and last["key"] == key and "end" not in last:
+                if isinstance(n, int) and not isinstance(n, bool):
+                    last["n"] = n
+                    if stage.get("unit"):
+                        last["unit"] = str(stage["unit"])[:24]
+                return
+            if last is not None and "end" not in last:
+                last["end"] = now
+            row: dict = {"key": key, "start": now}
+            if isinstance(n, int) and not isinstance(n, bool):
+                row["n"] = n
+                if stage.get("unit"):
+                    row["unit"] = str(stage["unit"])[:24]
+            self.rows.append(row)
+        except Exception as exc:  # noqa: BLE001 - the record is a courtesy
+            logger.debug("mesh progress: a step was not recorded (%s)", type(exc).__name__)
+
+    def close(self) -> list[dict]:
+        """The steps, the last one ended now (the mesher's run is over). Returns copies."""
+        try:
+            if self.rows and "end" not in self.rows[-1]:
+                self.rows[-1]["end"] = round(float(self._clock()), 3)
+        except Exception:  # noqa: BLE001
+            pass
+        return [dict(r) for r in self.rows]
+
+
 @contextmanager
-def relayed(publish, workspace, n: int, *, of: int | None = None, unit: str = "") -> Iterator[None]:
+def relayed(publish, workspace, n: int, *, of: int | None = None, unit: str = "",
+            timeline: Timeline | None = None) -> Iterator[None]:
     """ONE MESHER RUN WITH ITS STEPS LIVE: inside this block, what the mesher reports (`report`: the remote
     beacon the mesh client reads) is said on the run's stream (publishing_sink) as run `n` of `workspace`.
     Opened on the run's event loop, around the asyncio.to_thread that runs the mesher (the thread carries this
     context). A driver that starts a mesher without it says nothing while it meshes: the hex core sat on
     "Meshing on the cloud mesher..." for its whole build (dev-areen, 4 Dec) while its beacon held every step.
-    No publisher, or one that cannot say a stage: the block is only the block."""
+    No publisher, or one that cannot say a stage: the block is only the block. `timeline`: every stage reported is
+    also recorded there with its time (Timeline), whether or not anything is said."""
     import asyncio
 
     sink = None
     if publish is not None and getattr(publish, "amesh_stage", None) is not None:
         sink = publishing_sink(publish, asyncio.get_running_loop(), op_prefix=stage_op_prefix(workspace, n),
                                of=of, unit=unit)
+    if timeline is not None:
+        said = sink
+
+        def _both(stage: dict) -> None:
+            timeline.record(stage)
+            if said is not None:
+                said(stage)
+        if said is not None:
+            _both.settle = said.settle      # type: ignore[attr-defined]
+        sink = _both
     with relaying(sink):
         yield
 
@@ -205,4 +271,4 @@ def stage_op_prefix(workspace, n: int) -> str:
     return "mesh_stage:" + "/".join(parts) + f":{int(n)}"
 
 
-__all__ = ["StageSink", "beat", "publishing_sink", "relayed", "relaying", "report", "settle", "stage_op_prefix"]
+__all__ = ["StageSink", "Timeline", "beat", "publishing_sink", "relayed", "relaying", "report", "settle", "stage_op_prefix"]

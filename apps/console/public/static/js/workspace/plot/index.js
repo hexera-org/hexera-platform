@@ -2,7 +2,7 @@
 //                 stylesheet, and read the plots again when a build finishes.
 // Boundaries: wiring only, through the workspace registry and the workspace api module; the window and the card are
 //             in their own modules.
-import { css, currentPart, onPush, onViewer, openViewers, openWindow, registerCard, registerWindow, setContext }
+import { css, currentPart, onPush, onViewer, openInViewer, openViewers, openWindow, registerCard, registerWindow, setContext }
   from "../registry.js";
 import * as api from "../../api/workspace.js";
 import { createLighter } from "./light.js";
@@ -15,7 +15,7 @@ const ICON = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"
 
 css("/static/css/ws_plot.css");
 
-const win = createPlotWindow({ api, openWindow, setContext, currentPart,
+const win = createPlotWindow({ api, openWindow, openInViewer, setContext, currentPart,
                                 light: createLighter({ openViewers, onViewer }) });
 
 registerWindow({

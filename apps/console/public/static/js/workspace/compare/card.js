@@ -76,12 +76,13 @@ export function cardMeasure(card) {
 }
 
 /** What a button does: Open comparison opens the grid on the card's builds; a picture opens its build alone. */
-export function compareButton(openWindow) {
+export function compareButton(openWindow, openInViewer) {
   return (name, card, ctx) => {
     if (name === "open_comparison") openWindow("compare", { builds: cardBuilds(card), colour_by: cardMeasure(card) });
     if (name === "open_build") {
       const n = Number(ctx && ctx.button && ctx.button.dataset ? ctx.button.dataset.build : NaN);
-      if (Number.isInteger(n) && n > 0) openWindow("viewer", { builds: [n] });
+      if (!(Number.isInteger(n) && n > 0)) return;
+      if (openInViewer) openInViewer(n); else openWindow("viewer", { builds: [n] });
     }
   };
 }

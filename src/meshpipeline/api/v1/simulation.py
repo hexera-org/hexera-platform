@@ -550,7 +550,9 @@ async def get_surface(job_id: uuid.UUID, owner_id: str = Depends(owner_dep),
     if not surface:
         raise HTTPException(404, "No renderable surface was delivered for this job")
     # CHAT-llm13: the place index is the chat's (read server-side, application/mesh_lookup), never the browser's
-    out = {"job_id": str(job_id), **{k: v for k, v in surface.items() if k != "place_index"}}
+    from meshpipeline.render.quality_metrics import surface_without_more
+    # (the further colour-by measures are the workspace's /quality route's, one at a time - never loaded whole here)
+    out = {"job_id": str(job_id), **{k: v for k, v in surface_without_more(surface).items() if k != "place_index"}}
     up = await _up_axis_of(job_id, owner_id, organization_id)
     if up:
         out["up_axis"] = up

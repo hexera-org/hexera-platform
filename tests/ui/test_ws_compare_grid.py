@@ -127,13 +127,32 @@ def test_a_range_opus_set_lands_on_the_shared_key(live):
     assert got == ["0.01", "0.04"], got
 
 
-def test_click_a_cell_opens_that_build_alone(live):
+def test_click_a_cell_selects_it_and_enter_or_the_button_opens_it(live):
+    # Areen, V2 21 Dec: a click selects the mesh (a panel says what it is); Enter or "Open in Viewer" opens it
     _open(live, [3, 5, 7])
+    live.evaluate("window.__sel = []; window.addEventListener('hexera:compare-select', (e) => window.__sel.push(e.detail)); true")
     r = live.evaluate("""(() => { const r = document.querySelectorAll('.ws-cmp-cell')[1].getBoundingClientRect();
       return [r.left + r.width / 2, r.top + r.height / 2]; })()""")
     live.click(*r)
     live.settle(0.2)
+    got = live.evaluate("""(() => ({ opened: window.__reg.R.opened, sel: window.__sel, now: window.__cw.selected(),
+      marked: [...document.querySelectorAll('.ws-cmp-cell')].map((c) => [c.dataset.n, c.dataset.selected || '', c.getAttribute('aria-selected')]),
+      button: !document.querySelector('.ws-cmp-open').hidden, focus: document.activeElement === document.getElementById('ws07-win') }))()""")
+    assert got["opened"] == [], "a click on a cell never opens the Viewer now"
+    assert got["now"] == 5 and got["sel"] == [{"build": 5, "builds": [3, 5, 7], "sid": "s1"}], got
+    assert got["marked"] == [["3", "", "false"], ["5", "true", "true"], ["7", "", "false"]], got
+    assert got["button"] and got["focus"], got
+    live.click(*r)                                           # the same cell again: no new event
+    live.settle(0.2)
+    assert len(live.evaluate("window.__sel")) == 1
+    live.evaluate("document.getElementById('ws07-win').dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true})); true")
     assert live.evaluate("window.__reg.R.opened") == [["viewer", {"builds": [5]}]]
+    live.evaluate("document.querySelector('.ws-cmp-open').click(); true")
+    assert live.evaluate("window.__reg.R.opened") == [["viewer", {"builds": [5]}], ["viewer", {"builds": [5]}]]
+    live.evaluate("document.getElementById('ws07-win').dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true})); true")
+    assert live.evaluate("[window.__cw.selected(), document.querySelector('.ws-cmp-open').hidden, window.__sel.length]") == [None, True, 2]
+    live.evaluate("document.getElementById('ws07-win').dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true})); true")
+    assert len(live.evaluate("window.__reg.R.opened")) == 2, "Enter with nothing selected opens nothing"
 
 
 def test_empty_one_failed_and_more_than_six(live):
@@ -199,8 +218,18 @@ def test_the_shape_keys_ends_are_the_fields_own_range_never_a_padded_scale(live)
     _open(live, [1, 2], colour_by="scaled_jacobian")
     got = live.evaluate("""(() => { const k = document.querySelector('.ws-cmp-key');
       return [k.querySelector('.t-lo').textContent, k.querySelector('.t-hi').textContent, k.querySelector('.t-lim').textContent]; })()""")
-    # scaled Jacobian runs 0 to 1 (1 ideal), as the panel's spread draws it; the limit inside
-    assert got[0] == "1" and got[1] == "0" and got[2] == "limit 0.10", got
+    # scaled Jacobian runs 0 to 1 (1 ideal) from left to right, as the Viewer's bar and the panel's spread do (Areen,
+    # V2 21 Dec); the limit inside, near the left end
+    assert got[0] == "0" and got[1] == "1" and got[2] == "limit 0.10", got
+    where = live.evaluate("""(() => { const k = document.querySelector('.ws-cmp-key');
+      const x = (s) => k.querySelector(s).getBoundingClientRect().left;
+      const bar = k.querySelector('.ws-mkey-bar').getBoundingClientRect();
+      return {lo: x('.t-lo'), hi: x('.t-hi'), lim: (x('.ws-mkey-lim') - bar.left) / bar.width,
+              bg: getComputedStyle(k.querySelector('.ws-mkey-bar')).backgroundImage}; })()""")
+    assert where["lo"] < where["hi"], where
+    assert 0.05 < where["lim"] < 0.15, where
+    # the faces' colours are drawn mirrored (from the right): the worst values' colour sits at the left, by 0
+    assert "to left" in where["bg"], where
     # the rule for every shape measure, on the dev case and the others: ends from the field, widened only to the limit
     out = live.evaluate("""(async () => {
       const { flipFor, keyWindow } = await import('/static/js/workspace/compare/shape_ramp.js');

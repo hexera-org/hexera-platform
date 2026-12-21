@@ -1,7 +1,9 @@
 # Responsibility: A build's viewer payloads for the workspace (contract workspace-v1, 8.1): `GET /parts/{sid}/builds/{n}
-#   /surface` (today's payload plus 8.6: the size-type measures and `regions`) and `.../grid-surface` (the same shape
-#   thinned to about 300 k faces for the Compare grid, made once and cached).
-# Owns: those two routes and their plain-word failures.
+#   /surface` (today's payload plus 8.6: the size-type measures and `regions`), `.../grid-surface` (the same shape
+#   thinned to about 300 k faces for the Compare grid, made once and cached), `.../quality` (every measure the mesh
+#   can be coloured by, and one measure's per-face values: render/quality_metrics); a comparison's picture of a build;
+#   and the pictures Opus posted in the part's chat (.../pictures/{name}.png).
+# Owns: those routes and their plain-word failures.
 # Boundaries: it reads the build's stored viewer payload wherever its mesh is kept (application/build_mesh: under its
 #   job, or under its study for a family or study build, which has no job); it measures nothing (the measures were
 #   taken on the worker, render/surface_extras; the grid is render/grid_payload's). The caller's part is checked by
@@ -13,7 +15,7 @@ from __future__ import annotations
 import asyncio
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from meshpipeline.api.v1.workspace.deps import part_session
 
@@ -123,6 +125,27 @@ async def build_grid_surface(n: int, part=Depends(part_session)):
     return with_regions(out)
 
 
+NO_METRIC = "Build #{n} has no per-element {what} to colour its mesh by."
+
+
+@router.get("/parts/{sid}/builds/{n}/quality")
+async def build_quality(n: int, metric: str | None = Query(None, max_length=64), part=Depends(part_session)):
+    """Every measure build #n's mesh can be coloured by (`metrics`: key, label, unit, better, limit, range, ...), and
+    with `metric` that measure's per-face values in the heatmap's own layout (`field`: patches, hotspots, spread,
+    counts). A measure the build has no per-face array of is not listed; asked for, it is a 404 in words."""
+    from meshpipeline.render import quality_metrics as QM
+    sid = _sid_of(part)
+    m = await _mesh_of(sid, n)
+    surface = await _surface_of(m, n)
+    out: dict = {"job_id": m.job_id, "build": int(n), "metrics": await asyncio.to_thread(QM.available, surface)}
+    if metric:
+        got = await asyncio.to_thread(QM.field, surface, metric)
+        if got is None:
+            raise HTTPException(404, NO_METRIC.format(n=n, what=metric.replace("_", " ")))
+        out["field"] = got
+    return out
+
+
 NO_PICTURE = "That comparison picture of build #{n} is not there any more. Ask Opus to compare again."
 
 
@@ -141,6 +164,26 @@ async def build_compare_picture(n: int, name: str, part=Depends(part_session)):
         raise HTTPException(503, STORE_DOWN) from exc
     if not png:
         raise HTTPException(404, NO_PICTURE.format(n=n))
+    return Response(png, media_type="image/png", headers={"Cache-Control": "private, max-age=86400"})
+
+
+NO_PICTURE_OF_PART = "That picture is not there any more. Ask Opus to draw it again."
+
+
+@router.get("/parts/{sid}/pictures/{name}.png")
+async def part_picture(name: str, part=Depends(part_session)):
+    """A picture Opus drew and posted in this part's chat (engineer/ws_tools/pictures, application/chat_pictures)."""
+    from fastapi import Response
+
+    from meshpipeline.application import chat_pictures
+    sid = _sid_of(part)
+    try:
+        png = await asyncio.to_thread(chat_pictures.get, sid, name)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("chat picture unreadable for %s: %s", sid, type(exc).__name__)
+        raise HTTPException(503, STORE_DOWN) from exc
+    if not png:
+        raise HTTPException(404, NO_PICTURE_OF_PART)
     return Response(png, media_type="image/png", headers={"Cache-Control": "private, max-age=86400"})
 
 

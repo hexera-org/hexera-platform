@@ -41,6 +41,20 @@ export function openWindow(id, args = {}) {
   try { _frame.open(id, args || {}); } catch (e) { warn("openWindow", e); }
 }
 
+/** THE ONE WAY A USER OPENS ONE BUILD'S MESH (brief item 1: a Compare tile, a build picker row, a card's picture): the
+ *  Viewer tab shown, build `n`'s own mesh loaded in it and `n` ticked in the build picker. A build still building does
+ *  not open (no mid-run mesh). args: anything the Viewer's show takes (colour_by, outputs) and chip: true to put
+ *  "About #n" above the chat box. Resolves to whether it opened. */
+export function openInViewer(n, args = {}) {
+  if (_frame && _frame.openBuild) {
+    try { return Promise.resolve(_frame.openBuild(n, args || {})).catch((e) => { warn("openInViewer", e); return false; }); }
+    catch (e) { warn("openInViewer", e); return Promise.resolve(false); }
+  }
+  const { chip, ...rest } = args || {};
+  openWindow("viewer", { ...rest, builds: [Number(n)] });
+  return Promise.resolve(true);
+}
+
 /* ------------------------------------------------------------------ cards in the chat */
 
 const _cards = new Map();
@@ -288,7 +302,7 @@ export function _bindChat(impl) {
 
 // one object for tests and the browser console
 globalThis.__hexeraWorkspace = {
-  registerWindow, openWindow, windows, registerCard, drawCard, registerSidePanel, sidePanels, onPush, emitPush,
+  registerWindow, openWindow, openInViewer, windows, registerCard, drawCard, registerSidePanel, sidePanels, onPush, emitPush,
   onHistoryMessage, onChoice, setContext, getContext, onContext, chat, registerColourBy, colourByRows, onViewer,
   openViewers, css, currentPart,
 };

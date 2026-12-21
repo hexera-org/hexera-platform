@@ -1,5 +1,5 @@
-# Responsibility: Serve the part's one live card over HTTP: read it at any moment, set its repair choice, and press its
-#   Proceed.
+# Responsibility: Serve the part's one live card over HTTP: read it at any moment, set its repair choice, save its
+#   form (the user's edits, as the same card's next revision), and press its Proceed.
 # Boundaries: transport only; what the card says, what it lacks and what a press starts are application/card_press.py's.
 #   The press is the only request of the chat that starts a mesh, a study, a family or a version.
 from __future__ import annotations
@@ -49,6 +49,14 @@ class RepairIn(BaseModel):
     id: str = Field(min_length=1, max_length=64)
     revision: int = Field(ge=1)
     choice: Literal["direct", "repair"]
+
+
+class SaveIn(BaseModel):
+    """The card's Save: the user's edits as ops against the card and revision they saw (application/card_form: set,
+    add_limit, remove_limit, add_local_size, remove_local_size, tick_output)."""
+    id: str = Field(min_length=1, max_length=64)
+    revision: int = Field(ge=1)
+    ops: list[dict[str, Any]] = Field(min_length=1, max_length=40)
 
 
 class PressOut(BaseModel):
@@ -110,5 +118,26 @@ async def choose_repair(session_id: uuid.UUID, body: RepairIn, owner_id: str = D
     if not got.found:
         raise HTTPException(404, "Session not found")
     if not got.ok:
+        raise HTTPException(409, {"message": got.reply, "card": got.card})
+    return await _out(session_id, got.card)
+
+
+@router.post("/card/{session_id}/save", response_model=CardOut,
+             description="The card's Save: the user's edits on its form, on the card and revision they saw, written as "
+                         "the same card at its next revision. Adds nothing to the chat and starts nothing: Opus reads "
+                         "what changed on its next turn, and Proceed builds the latest saved revision. 422 with the "
+                         "rows whose values can't work (each with a few words) and the card as it is; 409 with the "
+                         "reason and the card as it is when it was not taken.")
+async def save_card(session_id: uuid.UUID, body: SaveIn, owner_id: str = Depends(owner_dep),
+                    organization_id: str = Depends(org_dep)) -> CardOut:
+    from meshpipeline.application import card_press as CP
+    from meshpipeline.persistence.repositories.session_repository import SessionRepository
+    got = await CP.save_card(session_id, owner_id, body.id, body.revision, body.ops, organization_id=organization_id,
+                             session_repo=SessionRepository(), db_factory=get_db)
+    if not got.found:
+        raise HTTPException(404, "Session not found")
+    if not got.ok:
+        if got.rows:
+            raise HTTPException(422, {"message": got.reply, "rows": got.rows, "card": got.card})
         raise HTTPException(409, {"message": got.reply, "card": got.card})
     return await _out(session_id, got.card)

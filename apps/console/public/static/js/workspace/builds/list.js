@@ -5,7 +5,8 @@
 //             out through onShow(ledger number).
 import { groupBuilds, renderList } from "./picker.js";
 
-/** Draw the list into `host`. `opts`: {builds, studies, shown, open: Set (folds opened, kept by the caller), onShow(n)}. */
+/** Draw the list into `host`. `opts`: {builds, studies, shown, open: Set (folds opened, kept by the caller), onShow(n),
+ *  nameTitle (listHtml's)}. */
 export function renderBuilds(host, opts = {}) {
   const builds = opts.builds || [];
   let head = host.querySelector(":scope > .bl > .bl-head"), body = host.querySelector(":scope > .bl > .bl-body");
@@ -15,5 +16,5 @@ export function renderBuilds(host, opts = {}) {
   }
   const groups = groupBuilds(builds, opts.studies || []);
   head.querySelector(".bl-title").textContent = "Builds";
-  renderList(body, { groups, shown: opts.shown, open: opts.open, onShow: opts.onShow });
+  renderList(body, { groups, shown: opts.shown, open: opts.open, onShow: opts.onShow, nameTitle: opts.nameTitle });
 }
