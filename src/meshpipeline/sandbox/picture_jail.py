@@ -157,21 +157,70 @@ def _signal_words(rc: int | None) -> str:
     return f"it was ended by signal {sig}"
 
 
+#: what the child's environment may hold (_env, and the locale Python sets for itself); anything else came from outside
+ALLOWED_ENV = frozenset(_env(Path("/")).keys()) | {"LC_CTYPE"}
+#: THE SELF-TEST (startup, and the probe behind available()): the jail must be ON, not merely start. Each check says
+#: "closed" when the jail stopped it; any "open" (or a missing answer) keeps pictures off.
+SELF_TEST = """
+import json, os, socket
+seen = {}
+try:
+    socket.socket(socket.AF_INET, socket.SOCK_STREAM).close(); seen['network'] = 'open'
+except OSError:
+    seen['network'] = 'closed'
+for name, path in (('system files', '/etc/hostname'), ('other processes', '/proc/1/environ')):
+    try:
+        open(path, 'rb').read(1); seen[name] = 'open'
+    except OSError:
+        seen[name] = 'closed'
+try:
+    os.fork(); seen['second process'] = 'open'
+except OSError:
+    seen['second process'] = 'closed'
+seen['environment'] = sorted(os.environ)
+import matplotlib.pyplot as plt
+hexera.save(plt.figure(figsize=(1, 1)))
+print(json.dumps(seen))
+"""
+#: the checks SELF_TEST must find closed
+CLOSED = ("network", "system files", "other processes", "second process")
+
+
+def self_test() -> tuple[bool, str]:
+    """Run SELF_TEST jailed: (True, "") when the whole jail applies here and holds, else (False, why in words).
+    Never raises."""
+    try:
+        got = run(SELF_TEST, {}, limits=Limits(wall_s=60))
+    except Exception as exc:  # noqa: BLE001 - no jail: no pictures
+        return False, f"the jail could not be started: {type(exc).__name__}: {exc}"
+    if not got.jailed:
+        return False, got.error or "the child could not lock itself down"
+    if not got.ok:
+        return False, f"the self-test did not finish: {got.error or 'no picture'}"
+    try:
+        seen = json.loads(got.printed.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        return False, "the self-test said nothing readable"
+    open_ = [k for k in CLOSED if seen.get(k) != "closed"]
+    if open_:
+        return False, "the jail did not hold: " + ", ".join(f"{k} {seen.get(k, 'not checked')}" for k in open_)
+    extra = sorted(set(seen.get("environment") or ()) - ALLOWED_ENV)
+    if extra:
+        return False, "the child's environment held " + ", ".join(extra)
+    return True, ""
+
+
 _PROBE: tuple[bool, str] | None = None
 
 
 def available() -> tuple[bool, str]:
-    """(True, "") when this machine applies the whole jail (Landlock + seccomp) - probed once by a run that must save
-    a picture; else (False, why)."""
+    """(True, "") when this machine applies the whole jail (Landlock + seccomp + limits) and it holds (self_test),
+    probed once; else (False, why)."""
     global _PROBE
     if _PROBE is None:
-        try:
-            got = run("import matplotlib.pyplot as plt\nfig = plt.figure(figsize=(1, 1))\nhexera.save(fig)\n", {},
-                      limits=Limits(wall_s=60))
-            _PROBE = (True, "") if got.ok and got.jailed else (False, got.error or "the probe drew nothing")
-        except Exception as exc:  # noqa: BLE001 - no jail: no pictures
-            _PROBE = (False, f"{type(exc).__name__}: {exc}")
+        _PROBE = self_test()
     return _PROBE
 
 
-__all__ = ["CHILD", "LIB_FILES", "Limits", "Run", "available", "run", "runtime_roots"]
+__all__ = ["ALLOWED_ENV", "CHILD", "CLOSED", "LIB_FILES", "Limits", "Run", "SELF_TEST", "available", "run",
+           "runtime_roots", "self_test"]
