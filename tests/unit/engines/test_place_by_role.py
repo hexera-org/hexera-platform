@@ -9,8 +9,6 @@ import json
 from meshpipeline.engines import cfd_requirements as CR
 from meshpipeline.engines import mesh_requirements as MR
 
-BASE_M = 0.032       # 32 mm background cells: 2 mm is level 4
-
 
 def _ask(where: str, mm: float = 2.0) -> CR.Ask:
     quote = f"refine around {where} to {mm:g} mm"
@@ -19,15 +17,10 @@ def _ask(where: str, mm: float = 2.0) -> CR.Ask:
                                                      "quote": quote}]}
     req, dropped, _na = MR.check(json.dumps(answer), quote, route="flow")
     assert not dropped, dropped
-    return CR.Ask(req, "snappy")
+    return CR.Ask(req, "cfmesh")
 
 
-def _levels(ask, names, roles):
-    return CR.snappy_port_levels(ask, {k: 1 for k in names if k != "wall"}, names, "wall", base_m=BASE_M,
-                                 roles=roles)
-
-
-NAMES = {"wall": "wall", "a": "p_1", "b": "p_2"}
+OPENINGS = ["p_1", "p_2"]
 
 
 def _row(ask) -> dict:
@@ -35,51 +28,25 @@ def _row(ask) -> dict:
 
 
 def test_the_outlet_is_the_opening_confirmed_as_the_outlet_whatever_the_cad_called_it():
-    ask = _ask("the outlet")
-    out = _levels(ask, NAMES, {"p_1": "inlet", "p_2": "outlet"})
-    assert out["b"] == 4 and out["a"] == 1
-    row = _row(ask)
-    assert row["status"] == "applied" and row["built"] == "cells of 2 mm on p_2 (the outlet you confirmed)"
+    assert CR.openings_named("the outlet", OPENINGS, {"p_1": "inlet", "p_2": "outlet"}) == (
+        ["p_2"], "the outlet you confirmed")
 
 
 def test_two_outlets_with_no_number_are_both_and_said_with_a_number_one():
-    names = {"wall": "wall", "a": "p_1", "b": "p_2", "c": "p_3"}
     roles = {"p_1": "inlet", "p_2": "outlet", "p_3": "outlet"}
-    ask = _ask("the outlet")
-    out = _levels(ask, names, roles)
-    assert out["b"] == out["c"] == 4 and out["a"] == 1
-    assert _row(ask)["built"] == "cells of 2 mm on p_2 and p_3 (all 2 openings you confirmed as outlets)"
-    ask = _ask("outlet 2")
-    out = _levels(ask, names, roles)
-    assert out["c"] == 4 and out["b"] == 1
-    assert _row(ask)["built"] == "cells of 2 mm on p_3 (the outlet you confirmed)"
+    assert CR.openings_named("the outlet", ["p_1", "p_2", "p_3"], roles) == (
+        ["p_2", "p_3"], "all 2 openings you confirmed as outlets")
+    assert CR.openings_named("outlet 2", ["p_1", "p_2", "p_3"], roles) == (["p_3"], "the outlet you confirmed")
 
 
 def test_the_role_the_user_confirmed_beats_a_name_that_is_another_openings():
-    names = {"wall": "wall", "a": "outlet", "b": "p_2"}
-    ask = _ask("the outlet")
-    out = _levels(ask, names, {"outlet": "inlet", "p_2": "outlet"})
-    assert out["b"] == 4 and out["a"] == 1
-    assert _row(ask)["built"] == ("cells of 2 mm on p_2 (the outlet you confirmed; the opening named 'outlet' is your "
-                                  "inlet, so it was not used)")
+    assert CR.openings_named("the outlet", ["outlet", "p_2"], {"outlet": "inlet", "p_2": "outlet"}) == (
+        ["p_2"], "the outlet you confirmed; the opening named 'outlet' is your inlet, so it was not used")
 
 
 def test_with_no_roles_confirmed_names_only_as_before():
-    ask = _ask("the outlet")
-    _levels(ask, NAMES, {})
-    row = _row(ask)
-    assert row["status"] == "not_applied" and "its openings: p_1, p_2" in row["built"]
-    ask = _ask("p_2")
-    assert _levels(ask, NAMES, {})["b"] == 4
-
-
-def test_not_found_lists_every_opening_with_its_role():
-    ask = _ask("the side port")
-    _levels(ask, NAMES, {"p_1": "inlet", "p_2": "outlet"})
-    row = _row(ask)
-    assert row["status"] == "not_applied"
-    # CFDREQ-35's wording (rulebook 108): the openings with their roles, and what to do
-    assert "I could not tell where 'the side port' is: no opening has that name (its openings: p_1 (inlet), "            "p_2 (outlet)); " + CR.CLICK_WORDS in row["built"]
+    assert CR.openings_named("the outlet", OPENINGS, {}) == ([], "")
+    assert CR.openings_named("p_2", OPENINGS, {}) == (["p_2"], "")
 
 
 def test_the_roles_are_read_from_the_port_declaration(tmp_path):

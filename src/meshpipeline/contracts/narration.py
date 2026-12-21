@@ -4,7 +4,7 @@
 # Boundaries: words only - it decides nothing and reads only its arguments. A line that fails the guard is
 # dropped, never published; a publisher that cannot narrate (an older double) is skipped.
 # Collaborates with: events (the NARRATE type), contracts/mesh_progress (the mesher's stages), engines/fea_driver
-# (machine, plan and retry lines), ui/js/render/run_progress.js (draws them).
+# (machine, plan and retry lines), apps/console/public/static/js/render/run_progress.js (draws them).
 from __future__ import annotations
 
 import re
@@ -20,7 +20,7 @@ KINDS = ("read", "measure", "plan", "refine", "layer", "fill", "check", "export"
 #: What the running mesher is doing, by the stage key engines/mesher_stage and runtime/mesh_runner report.
 #: The user reads THESE words, never the mesher's own label: those name tools and phases ("castellating").
 #: THE KIND IS THE STEP (owner, 6 Dec: one format on every route): "Creating the mesh" shows the same five steps for
-#: every mesher, and the kind says which one a stage is part of (ui/js/core/run_format.KIND_STEP): machine = getting
+#: every mesher, and the kind says which one a stage is part of (apps/console/public/static/js/core/run_format.KIND_STEP): machine = getting
 #: the machine ready, read/measure/refine = meshing the surface, fill = filling the volume, layer = boundary layers,
 #: check/export = improving the elements. A mesher that fills before it snaps (snappy) keeps its snap in the fill.
 STAGES: dict[str, tuple[str, str]] = {
@@ -49,7 +49,8 @@ STAGES: dict[str, tuple[str, str]] = {
     "patches":      ("export",  "Naming the boundaries"),
     "checking":     ("check",   "Checking the cells"),
     "returning":    ("export",  "Sending the finished mesh back"),
-    # the FEA ladder's last rung (engines/fea_tetwild): its fill, its improvement rounds, its face names
+    # fTetWild's stages (engines/fea_tetwild.mesh_into): its fill, its improvement rounds, its face names. No product
+    # route runs mesh_into since the FEA ladder's last rung (LAD-fea-9) went on 20 Dec; the CAD repair runs only its binary
     "ftetwild":           ("fill",   "Filling the volume a second way"),
     "ftetwild_improving": ("check",  "Improving the elements, round by round"),
     "ftetwild_sizing":    ("check",  "Refining the elements to the sizes asked for"),
@@ -231,46 +232,6 @@ def soften(text: str) -> str:
     return text
 
 
-def plan_lines(decisions: list[dict] | None, *, limit: int = 3) -> list[str]:
-    """Up to `limit` commentary lines from a plan's decision records: their own words, softened, and
-    only those that pass the guard. The records are the source of truth; nothing here is invented."""
-    out: list[str] = []
-    for d in decisions or []:
-        words = plain(soften(str((d or {}).get("words") or "")))
-        if words and words not in out:
-            out.append(words)
-        if len(out) >= limit:
-            break
-    return out
-
-
-def retry_line(n: int, lever: dict | None, reason: str = "") -> str:
-    """Why the next attempt runs, and what it does: "<why the last try was thrown away> · trying again: <the lever's own
-    sentence>" - the pass record's own reason (engines/fea_ladder.retry_reason) when it has one, else "The last try
-    missed a quality check". No attempt numbers: the run box numbers its attempts."""
-    why = reason_words(reason) or "The last try missed a quality check"
-    words = plain(soften(str((lever or {}).get("words") or "")))
-    if words:
-        return f"{why} · trying again: {words[:1].lower()}{words[1:].rstrip('.')}"
-    return f"{why} · trying again with smaller sizes where it fell short"
-
-
-def reason_words(reason: str | None) -> str:
-    """A pass record's `retry_reason` as the run box says it: one plain clause, capitalised - no exit code, no measure's
-    name ("its worst element (SICN -0.02) is not above 0" reads "An element came out flat or inside-out"). '' when
-    there is none, or it does not read plainly."""
-    r = " ".join(str(reason or "").split())
-    if not r:
-        return ""
-    r = re.sub(r"\s*\(exit [^)]*\)", "", r)
-    if re.match(r"^its worst element\b", r, re.I):
-        r = "an element came out flat or inside-out"
-    r = r.replace("element(s)", "elements").replace(" - too many", ", too many")
-    r = re.sub(r"^1 flat or inside-out elements\b", "1 flat or inside-out element", r)
-    line = plain(soften(r))
-    return f"{line[:1].upper()}{line[1:]}".rstrip(".") if line else ""
-
-
 #: a CAD face's OWN name, never said to the user: "Face_12", "Part_2_Face_14", "Region_3" (owner, 10 Dec: "next near
 #: face 12" named a face no screen shows; the face picker says "flat 143 x 112 mm face")
 _FACE_ID = re.compile(r"^(?:part_?\d+_)?(?:face|region)_?\d+$", re.I)
@@ -302,73 +263,6 @@ def where_words(places: Iterable[Any] | None, *, count: bool = True) -> str:
         return f" at {n} spots" if count and n > 1 else ""
     rest = n - 1
     return f" near {faces[0]}" + (f" and {rest} other place{'s' if rest > 1 else ''}" if rest > 0 else "")
-
-
-def mended_line(mended: dict | None) -> str:
-    """LAD-fea-19's mend in one line: "Mended 113 elements in place near the flat face, 40 × 25 mm". '' when nothing
-    was mended."""
-    m = mended if isinstance(mended, dict) else {}
-    k = int(_num(m.get("elements")) or 0)
-    if k <= 0:
-        return ""
-    return plain(f"Mended {k:,} element{'' if k == 1 else 's'} in place{where_words(m.get('places'))}") or ""
-
-
-#: A build line that says a pass was mended in place, not thrown away: the run box shows it under the attempt's steps.
-MENDED_UNIT = "mended"
-
-
-async def amended(publish: Any, mended: dict | None, *, op_id: str = "") -> bool:
-    """Say that a pass's few flat elements were mended where they were (one line under the attempt's steps)."""
-    line = mended_line(mended)
-    if not line:
-        return False
-    return await astep(publish, "say", line, n=int(_num((mended or {}).get("elements")) or 0), unit=MENDED_UNIT,
-                       op_id=op_id)
-
-
-#: THE NEW-ATTEMPT SIGNAL inside one build: a "plan" step counted in this unit. The run box reads it as "Attempt N",
-#: with its words as the one line saying why and what happens next (ui/js/core/run_format.isNewTry).
-ATTEMPTS_UNIT = "attempts"
-
-
-async def atry(publish: Any, why: str, *, n: int, of: int | None = None, op_id: str = "") -> bool:
-    """Say that a new attempt starts inside this build, why, and what it does next - one short plain line ("The first
-    way could not meet every check · trying again a different way"). `n` is the attempt starting (2 or more), `of` how
-    many the build may make when it knows."""
-    return await astep(publish, "plan", why, n=max(2, int(n)), of=int(of) if of else None, unit=ATTEMPTS_UNIT,
-                       op_id=op_id)
-
-
-def length_words(m: float) -> str:
-    """A cell size as an engineer reads it: "160 mm", "0.42 mm", "1.2 m"."""
-    return f"{m:.3g} m" if m >= 1 else f"{m * 1e3:.3g} mm"
-
-
-def cfd_plan_lines(*, internal: bool, cells: int | None = None, layers: int | None = None,
-                   wake: bool = False, boxes: int = 0, cells_across: int | None = None,
-                   base_m: float | None = None, wall_m: float | None = None) -> list[str]:
-    """What a CFD plan decided, in plain words, from its own numbers (engines/snappy/drivers):
-    the base cell and the finest wall cell when the case carries them."""
-    from meshpipeline.events import cells_words
-
-    out = ["The fluid fills the inside of your part, so I'm meshing the space within it." if internal
-           else "The flow goes around your part, so I'm meshing the space around it."]
-    if base_m and base_m > 0:
-        finer = (f", refined down to about {length_words(wall_m)} at the walls"
-                 if wall_m and 0 < wall_m < base_m else "")
-        out.append(f"Base cells about {length_words(base_m)} across{finer}.")
-    if internal and cells_across:
-        out.append(f"At least {int(cells_across)} cells go across the narrowest passage, so the flow there is resolved.")
-    if layers:
-        out.append(f"{int(layers)} thin wall layers follow every wall, where the flow changes fastest.")
-    if wake:
-        out.append("The wake behind the part gets finer cells.")
-    if boxes:
-        out.append(f"{int(boxes)} more {'area gets' if int(boxes) == 1 else 'areas get'} finer cells where the flow needs them.")
-    if cells:
-        out.append(f"I expect about {cells_words(cells)} cells.")
-    return [line for line in (plain(x) for x in out) if line]
 
 
 def grid_plan_lines(plan: dict | None) -> list[str]:
@@ -417,7 +311,7 @@ SKEWNESS_LIMIT = _QL.SKEWNESS_LIMIT
 
 
 def three_figures(v: float) -> str:
-    """A measured figure as the result panel says it (ui/js/viewer/result_panel.js `three`): three significant
+    """A measured figure as the result panel says it (apps/console/public/static/js/viewer/result_panel.js `three`): three significant
     figures, half up from the record's digits (live run 3, 15 Dec: the run box said 0.24 beside a panel saying 0.245)."""
     from decimal import ROUND_HALF_UP, Decimal
 
@@ -457,7 +351,7 @@ def layer_cover_words(q: Mapping[str, Any] | None) -> str | None:
 def wall_count(tw: float) -> str:
     """The elements through a wall as ONE figure on every screen - two significant figures: "0.86", "2.6", "12"
     (CHAT-N6, dev 12 Dec: the panel's "0.9" beside the note's and the chat's "0.86" for the same wall). The result
-    panel rounds the same way (ui/js/viewer/result_panel.js wallCount)."""
+    panel rounds the same way (apps/console/public/static/js/viewer/result_panel.js wallCount)."""
     x = float(tw)
     n = round(x, 2 if abs(x) < 1 else 1 if abs(x) < 10 else 0)
     return f"{n:g}"
@@ -585,7 +479,7 @@ def quality_facts(q: dict | None, *, worst_limit: float | None = None) -> list[d
                 + (f" (limit {three_figures(worst_limit)}; 1 is perfect)" if worst_limit else " (1 is perfect)"))
         if worst is not None and worst_limit and worst < worst_limit:
             # THE REASON, IN PLAIN WORDS (live on dev, 18 Dec: "Not delivered" said no why): how many elements are
-            # under the shape limit - the run box says it with "Not delivered" (ui/js/render/review_row.js)
+            # under the shape limit - the run box says it with "Not delivered" (apps/console/public/static/js/render/review_row.js)
             panel = (q.get("engineer") or {}).get("panel") or {}
             under = _num(panel.get("under_floor"))
             under = int(under if under is not None else (_num(q.get("elements_under_floor")) or 0))
@@ -712,14 +606,8 @@ def _points(keys) -> str:
     return "one point" if n == 1 else f"{n} points"
 
 
-def pass_words(n: int, most: int) -> str:
-    """A counted pass: "Pass 2 of up to 6"."""
-    return f"Pass {int(n)} of up to {int(most)}"
-
-
-__all__ = ["ATTEMPTS_UNIT", "KINDS", "MAX_CHARS", "MENDED_UNIT", "QUALITY_TITLE", "amended", "atry", "mended_line",
-           "reason_words", "review_notes", "where_words", "wrap_note", "quality_facts", "STAGES", "UNKNOWN_STAGE", "again_words", "asay", "astep", "count_noun", "leaks",
-           "machine_words",
-           "pass_words", "plain", "plan_lines", "quality_line", "retry_line", "review_line", "cfd_plan_lines",
-           "grid_plan_lines", "layer_cover_words", "length_words", "soften",
+__all__ = ["KINDS", "MAX_CHARS", "QUALITY_TITLE",
+           "review_notes", "where_words", "wrap_note", "quality_facts", "STAGES", "UNKNOWN_STAGE", "again_words", "asay", "astep", "count_noun", "leaks",
+           "machine_words", "plain", "quality_line", "review_line",
+           "grid_plan_lines", "layer_cover_words", "soften",
            "stage_words", "still_words"]

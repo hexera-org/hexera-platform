@@ -35,8 +35,8 @@ def test_the_revision_extends_the_chain_after_the_ledger():
 
 
 def test_the_revision_s_values_match_the_contract_and_the_store():
-    ws = pytest.importorskip("meshpipeline.contracts.workspace")
     from meshpipeline.application.study_store import STATUSES
+    from meshpipeline.contracts import workspace as ws
     c = _constants()
     assert tuple(c["KINDS"]) == get_args(ws.StudyKind) == cfg.STUDY_KINDS
     assert tuple(c["STATUSES"]) == get_args(ws.StudyStatus) == STATUSES

@@ -5,6 +5,8 @@
 # different things (SETUP-1).
 # Boundaries: pure text rules. No model, no file, no geometry. What it reads is the user's; the check
 # applies it and never overrides it with a guess. A question ("is it on the ground?") states nothing.
+# ON A PART OPUS OWNS (engineer_chat.owns) these rules never read the words: Opus reads them, and what it set for the
+# stage (engineer/ws_tools/stage_flow) is handed to the check in the same shape (`from_opus`).
 from __future__ import annotations
 
 import re
@@ -244,4 +246,24 @@ def _settle(ground, axes, lines, noses, ups, along, across, yaw) -> SetupWords:
                       conflicts=tuple(conflicts))
 
 
-__all__ = ["AXES", "SetupWords", "read_setup_words"]
+def from_opus(stage) -> SetupWords:
+    """SETUP-1 ON A PART OPUS OWNS: what Opus read in the user's words and set for the stage (engineer/ws_tools/
+    stage_flow: {"flow_axis", "up_axis", "grounded"}, each with the user's words it was set from - "flow_axis_said",
+    "up_axis_said", "grounded_said", else "said"), in the shape the check applies: the user's own words (checked to be
+    theirs when they were set) are what the stage says they said. Nothing set: nothing said (the measured rules
+    propose, SETUP-2..5). Pure; never raises."""
+    s = stage if isinstance(stage, dict) else {}
+
+    def quote(field: str) -> str:
+        return _quote(str(s.get(field + "_said") or s.get("said") or ""))
+    flow = str(s.get("flow_axis") or "").lower()
+    up = str(s.get("up_axis") or "").lower()
+    ground = s.get("grounded")
+    flow_axis = flow if flow in AXES else None
+    return SetupWords(grounded=ground if isinstance(ground, bool) else None,
+                      ground_said=quote("grounded") if isinstance(ground, bool) else "",
+                      flow_axis=flow_axis, flow_said=quote("flow_axis") if flow_axis else "",
+                      up_axis=up if up in AXES else None, up_said=quote("up_axis") if up in AXES else "")
+
+
+__all__ = ["AXES", "SetupWords", "from_opus", "read_setup_words"]

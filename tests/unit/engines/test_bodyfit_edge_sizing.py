@@ -81,12 +81,13 @@ def test_sharp_length_leaves_a_smooth_cylinder_side_out():
     assert got == pytest.approx(2 * n * 2 * r * math.sin(math.pi / n), rel=1e-6)
 
 
-def test_skin_edges_and_the_wrap_keeps_its_edges_finer_until_the_budget_needs_them():
+def test_the_wrap_keeps_its_edges_finer_until_the_budget_needs_them():
     from meshpipeline.cad.alpha_wrap.mesh_ops import weld
     from meshpipeline.cad.alpha_wrap.remesh import size_field
     t = _cube(n=12, side=12.0)
     V, F = weld(t, tol=1e-9)
-    E, _pairs, ang = ES.skin_edges(V, F)
+    E, _pairs, ang = ES._consistent_normals(np.asarray(V, float), F)    # PLAN-cfd-10's test on the skin
+    E, ang = E[ang > ES.SHARP_DEG], ang[ang > ES.SHARP_DEG]
     assert len(E) == 12 * 12 and np.allclose(ang, 90.0)
     # within its budget the edges keep at most hmax / 4 (a crisp skin edge's own curvature size asks finer still -
     # the edge size never makes it coarser)

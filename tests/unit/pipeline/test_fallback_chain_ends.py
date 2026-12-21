@@ -1,80 +1,25 @@
 """The fallback chain ends with the best mesh it built (ENG-tmp3..7, docs/RULES.md).
 
 A real run of 4 Dec on a defect-ridden external body: a sound 4.89 M-cell mesh refused for its wall-function layer was
-dropped, a wrap rung rebuilt the same refusal, a third engine's builder ran the mesher ten times into the same size stop
-and never ended, and its notes put tool and function names on screen. Each step of that is pinned here."""
+dropped, a third engine's builder ran the mesher ten times into the same size stop and never ended, and its notes put
+tool and function names on screen. Each step of that still standing is pinned here (the wrap rung is gone)."""
 from __future__ import annotations
 
 import asyncio
 import json
-import time
 from pathlib import Path
 
 import pytest
 
-import meshpipeline.agents.builder.settings as bcfg
 from meshpipeline.contracts import narration as N
 from meshpipeline.engines import size_brake as SB
 from meshpipeline.engines.gates import GateCtx, GateSpec, refuse
-from meshpipeline.pipeline import cfd_wrap as cw
-from meshpipeline.pipeline import engine_fallback as lad
 from meshpipeline.pipeline.executor import rest_deliverable
-
-
-def _refused(**kw) -> dict:
-    st = {"job_id": "j", "purpose": "external_cfd", "engine": "snappy", "engine_source": "suggested_confirmed",
-          "executor_success": False, "retry_count": bcfg.MAX_BUILDER_RETRIES + 1,
-          "executor_failed_gate": "wall_function_layer", "executor_failure_cause": "mesh_quality",
-          "executor_failure_facts": {"under_jump_pct": 58.0, "first_m": 0.002672},
-          "intake_patches": [{"name": "body", "type": "wall"}, {"name": "farfield", "type": "farfield"}],
-          "engine_ladder": {"approved": "bodyfit", "source": "suggested_confirmed",
-                            "attempts": [{"attempt": 1, "engine": "bodyfit", "kind": "engine"},
-                                         {"attempt": 2, "engine": "snappy", "kind": "engine"}]},
-          "pipeline_deadline_epoch": time.time() + 10 * 3600}
-    st.update(kw)
-    return st
 
 
 def test_the_purposes_read_as_their_flows():
     from meshpipeline.engines.capability import flow_of
     assert flow_of("external_cfd") == "external" and flow_of("internal_cfd") == "internal"
-
-
-# ENG-tmp3: a rung runs only when what it changes bears on the refusal
-
-def test_a_wall_layer_refusal_gets_no_wrap_on_any_flow():
-    for purpose in ("external_cfd", "internal_cfd"):
-        why = cw.why_not(_refused(purpose=purpose))
-        assert "wall-layer check" in why and "a wrap changes nothing" in why, why
-    # ...while a mesh that never came out still gets its wrap, as before
-    other = _refused(executor_failed_gate="finalize", executor_failure_cause="engine_crashed",
-                     executor_failure_facts={"fatal": ["open cells"], "meshers_started": 1})
-    assert "wall-layer" not in cw.why_not(other)
-
-
-def test_a_wall_layer_refusal_a_later_check_also_refused_still_gets_its_wrap():
-    """fb3 lab, 4 Dec: the mesh refused for its wall layer missed 10% of the CAD too, so nothing was held - the wrap
-    is the one way left to a mesh, and it runs."""
-    st = _refused(executor_failure_facts={"under_jump_pct": 56.7, "first_m": 0.00267,
-                                          "not_deliverable": {"gate": "cad_fidelity", "why": "10.4% not reached"}})
-    assert "wall-layer" not in cw.why_not(st)
-
-
-def test_on_the_wrap_an_external_wall_layer_refusal_moves_to_no_other_engine():
-    on_wrap = {"tried": True, "engine": "snappy", "steps": ["snappy", "cfmesh", "gmsh"], "step": 0}
-    assert not cw.next_step(_refused(cfd_wrap=on_wrap))
-    # an internal flow's refusal still goes on to the engine that splits its wall cell (CFDREQ-27)
-    assert cw.next_step(_refused(purpose="internal_cfd", cfd_wrap=on_wrap))
-
-
-def test_the_degraded_step_never_runs_over_a_sound_mesh_held(monkeypatch):
-    on_wrap = {"tried": True, "engine": "cfmesh", "steps": ["snappy", "cfmesh", "gmsh"], "step": 1}
-    st = _refused(engine="cfmesh", executor_failed_gate="finalize", executor_failure_cause="engine_crashed",
-                  executor_failure_facts={"meshers_started": 1}, cfd_wrap=on_wrap)
-    monkeypatch.setattr(cw, "_holds_sound", lambda s: True)
-    assert not cw.next_step(st)
-    monkeypatch.setattr(cw, "_holds_sound", lambda s: False)
-    assert cw.next_step(st)
 
 
 # ENG-tmp4: a sound mesh refused twice on deliverable refusals is kept, with both said
@@ -102,12 +47,6 @@ def test_a_later_refusal_that_is_not_deliverable_still_drops_it(tmp_path):
 def test_no_later_refusal_keeps_it_with_nothing_more(tmp_path):
     ok, key, _why, also = rest_deliverable((_gate("cad_fidelity", True),), GateCtx(workspace=tmp_path), {})
     assert ok and not key and also == []
-
-
-def test_the_wall_layer_refusal_is_one_a_sound_mesh_is_delivered_on():
-    c = lad.deliverable_refusal("wall_function_layer", {}, {"under_jump_pct": 58.0})
-    assert c is not None and "58% of the wall" in c["words"]
-    assert "wall_function_layer" in lad.EXTERNAL_STAYS
 
 
 # ENG-tmp5: the same failure, bounded
@@ -211,15 +150,6 @@ def test_the_plain_sentences_of_a_note_are_kept():
     assert "- Octree: 1,828,785 cells" in said
     assert N.model_note("Submitted.") == "Submitted."
     assert N.model_note("`submit_mesh()`") == ""
-
-
-def test_the_plan_line_names_no_mesher():
-    from meshpipeline.engines.snappy.drivers import _approach_words
-    assert _approach_words({"approach": "Body-fitted hex-dominant snappyHexMesh for external flow"}) == \
-        "the plan for your part"
-    assert _approach_words({"approach": "pass 2"}) == "the plan for your part"
-    assert _approach_words({"approach": "Finer cells round the nose and in the wake"}) == \
-        "Finer cells round the nose and in the wake"
 
 
 # ENG-tmp7: a case that comes out the same size again is built

@@ -34,7 +34,6 @@ def _executor(monkeypatch, conversation, *, engine="gmsh"):
                               conversation=tuple(conversation),
                               user_texts=tuple(m["content"] for m in conversation if m["role"] == "user"))
     monkeypatch.setattr(IntakeToolExecutor, "_geometry_form", lambda self: "cad")
-    monkeypatch.setattr(IntakeToolExecutor, "_geometry_facts", lambda self: {})
     monkeypatch.setattr(IntakeToolExecutor, "_source_patches", lambda self, eng: ())
     return st, IntakeToolExecutor(state=st, job_id="j", implemented_engines=["gmsh", "snappy", "cfmesh"],
                                   search_tool=lambda *a, **k: "")

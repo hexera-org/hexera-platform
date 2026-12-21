@@ -23,10 +23,6 @@ from meshpipeline.sandbox.render_adapter import (
 
 class BodyfitReviewRenderer:
 
-    def required_artifacts(self):
-        from meshpipeline.engines.bodyfit._shared import _RENDER_ARTIFACTS
-        return _RENDER_ARTIFACTS
-
     def open(self, context: RenderContext,
              artifacts: Mapping[str, ResolvedArtifact]) -> ReviewRenderSession:
         backend, inputs, regions = build_backend(context, artifacts)

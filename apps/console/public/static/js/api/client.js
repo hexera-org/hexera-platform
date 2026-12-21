@@ -31,14 +31,6 @@ function load() {
   setState.userId(userId);
 }
 
-/** Identity for this page load only - the `?user=` deep-link parameter. Not persisted: a
- *  shared link must not silently overwrite the reader's own saved identity. */
-export function useIdentity(id) {
-  load();
-  userId = id || userId;
-  setState.userId(userId);
-}
-
 export function headers() {
   load();
   const h = { "Content-Type": "application/json" };

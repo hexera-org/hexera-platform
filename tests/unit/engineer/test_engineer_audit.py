@@ -22,6 +22,7 @@ def test_a_hex_core_build_case_carries_no_reading_of_the_users_words(tmp_path):
     (ws / "request.txt").write_text("12 layers please, 30 lengths downstream, take your time")
     (ws / "mesh_requirements.json").write_text(json.dumps({"rows": [{"id": "R1", "field": "layers:count"}]}))
     (ws / "cfd_requirements_plan.json").write_text("{}")
+    (ws / "user_notes.txt").write_text("wait however long it takes")
     (ws / "far_field_request.json").write_text(json.dumps({"requested_extents": {"downstream": 30},
                                                            "reference_length_m": 1.0}))
     (ws / "input.step").write_text("cad")
@@ -45,13 +46,13 @@ def test_the_old_flow_notes_reader_does_not_run_under_the_engineer(monkeypatch, 
         called.append(k.get("engine"))
     monkeypatch.setattr(CR, "read_for_attempt", read)
     monkeypatch.setattr(CR, "flow_run", lambda ws, state: True)
-    attempt = SimpleNamespace(workspace=tmp_path, engine="bodyfit")
+    attempt = SimpleNamespace(workspace=tmp_path, engine="cfmesh")
     monkeypatch.setattr(CE, "applies", lambda state: True)
     asyncio.run(INV._read_flow_requirements(attempt, {}, job_id="j", publish=None))
     assert called == []                                   # the engineer reads the words itself
     monkeypatch.setattr(CE, "applies", lambda state: False)
     asyncio.run(INV._read_flow_requirements(attempt, {}, job_id="j", publish=None))
-    assert called == ["bodyfit"]                          # the platform's own route keeps its reader
+    assert called == ["cfmesh"]                           # the platform's own route keeps its reader
 
 
 def test_the_engineer_knows_each_meshers_defaults_before_it_decides():

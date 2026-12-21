@@ -14,8 +14,8 @@ from OCP.TopExp import TopExp  # noqa: E402
 from OCP.TopoDS import TopoDS  # noqa: E402
 from OCP.TopTools import TopTools_IndexedMapOfShape  # noqa: E402
 
-from meshpipeline.cad.repair_v4 import kernel_calls  # noqa: E402,F401  (import order: as a worker does)
-from meshpipeline.cad.repair_v4.ops.split import settle_same_parameter  # noqa: E402
+from meshpipeline.cad.repair import kernel_calls  # noqa: E402,F401  (import order: as a worker does)
+from meshpipeline.cad.repair.ops.split import settle_same_parameter  # noqa: E402
 
 
 def _edges(shape) -> list:

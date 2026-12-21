@@ -179,7 +179,7 @@ def test_a_gmsh_native_run_with_a_job_file_is_the_shell_run(tmp_path, monkeypatc
     _job(ws)
     (ws / "fea_plan.json").write_text("{}")          # an earlier solid plan in the same workspace
     monkeypatch.setattr(SM, "run_job", lambda w, *, timeout: {"rc": 0, "shell": True})
-    monkeypatch.setattr(gmsh_runner, "_run_fea_watched", lambda *a, **k: pytest.fail("the solid mesher ran"))
+    monkeypatch.setattr(gmsh_runner, "run_guarded", lambda *a, **k: pytest.fail("the gmsh driver ran"))
     assert gmsh_runner._run_gmsh_local(ws, timeout=60) == {"rc": 0, "shell": True}
 
 

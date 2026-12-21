@@ -80,12 +80,11 @@ def test_a_refused_v5_run_still_carries_the_contract(tmp_path, monkeypatch):
     assert record[RESULT_V5_KEY]["outcome"] == "unrepairable" and record["engine"] == "v5"
 
 
-def test_the_node_waits_v5s_wall_plus_v3s(monkeypatch):
+def test_the_node_waits_crs_file_wall(monkeypatch):
     from meshpipeline.cad.repair.conservative import repair_timeout_s
 
-    monkeypatch.setattr(rcfg, "CRS_V5_FILE_WALL_S", 100.0)
-    monkeypatch.setattr(rcfg, "CAD_REPAIR_TIMEOUT_S", 20.0)
-    assert repair_timeout_s() == 120.0
+    monkeypatch.setattr(rcfg, "CRS_FILE_WALL_S", 100.0)
+    assert repair_timeout_s() == 100.0
 
 
 def test_the_relay_publishes_plain_step_rows_in_order(monkeypatch):

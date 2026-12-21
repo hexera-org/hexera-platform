@@ -18,8 +18,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-
-from meshpipeline.engineer.ports import Recorded, reply
+from tests.unit.engineer.recorded import Recorded, reply
 
 gmsh_needed = pytest.mark.skipif(not __import__("importlib").util.find_spec("gmsh"), reason="gmsh")
 SID = "00000000-0000-0000-0000-0000000000c3"
@@ -146,9 +145,16 @@ def _job(status, owner="u1"):
                            dispatch_payload={"session_id": SID, "job_id": "jobA", "owner_id": owner})
 
 
-def _wired(monkeypatch, job, *, fails=None):
+def _wired(monkeypatch, job, *, fails=None, opus_row=None):
+    """The job's end wired to stand-ins. `opus_row`: the session row when the part is Opus's; None (the default here)
+    is a route with no Opus path, whose card holds the messages as sent (Opus's own path:
+    tests/unit/application/test_older_routes_followup_opus.py)."""
     from meshpipeline.application import engineer_followup as EF
     started, kept = [], []
+
+    async def opus_session(_db, _sid):
+        return opus_row
+    monkeypatch.setattr(EF, "_opus_session", opus_session)
 
     @asynccontextmanager
     async def db():

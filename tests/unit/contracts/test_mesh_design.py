@@ -109,15 +109,6 @@ def test_it_publishes_once_per_content_and_says_nothing_when_there_is_nothing():
         raise AssertionError("a lost claim was swallowed")
 
 
-def test_a_cfd_plan_says_its_base_and_wall_cells():
-    lines = N.cfd_plan_lines(internal=False, cells=7_800_000, layers=3, base_m=0.16, wall_m=0.005)
-    assert "Base cells about 160 mm across, refined down to about 5 mm at the walls." in lines
-    assert "Base cells about 1.2 m across." in N.cfd_plan_lines(internal=False, base_m=1.2)
-    assert not any(N.leaks(x) for x in lines)
-    # without the case's own numbers the plan is said without sizes, never with guessed ones
-    assert not any("Base cells" in x for x in N.cfd_plan_lines(internal=True, cells_across=3))
-
-
 def test_the_attempts_catch_all_says_nothing_once_the_engine_said_the_design():
     job = _job()
     dr.cite(job, stage="fea_plan", decided="base size", value=1, rule="PLAN-fea-14", words="Base size 20 mm.")

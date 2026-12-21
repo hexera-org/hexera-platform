@@ -12,7 +12,6 @@ import pytest
 from meshpipeline.contracts import display_names as DN
 from meshpipeline.contracts import engine_text as ET
 from meshpipeline.contracts import failure_cause as FC
-from meshpipeline.pipeline import cfd_wrap as cw
 from meshpipeline.pipeline import engine_fallback as lad
 
 _TOOL = re.compile(r"(?<![\w-])(?:" + "|".join(re.escape(t) for t in DN.TOOL_NAMES) + r"|hxt|tetwild)(?![\w-])", re.I)
@@ -67,18 +66,23 @@ def test_a_tool_name_in_a_sentence_becomes_what_it_builds():
 
 
 def _step_aside(reason: str) -> dict:
-    return {"job_id": "j", "engine": "bodyfit", "purpose": "external_cfd", "input_kind": "solid-body",
-            "dimensionality": "3D", "engine_params": {}, "request_txt": "External CFD mesh.", "retry_count": 1,
+    """A kept 2D flow run round a section (re-audit 3 tests R10: a 3D flow run is Opus's and never switches engine):
+    cfMesh stepped aside with the mesher's own words; the ladder's switch is to gmsh."""
+    return {"job_id": "j", "engine": "cfmesh", "purpose": "external_cfd", "input_kind": "solid-body",
+            "dimensionality": "2D", "engine_params": {}, "request_txt": "2D external CFD mesh.", "retry_count": 1,
             "executor_success": False, "executor_failed_gate": "finalize", "executor_failure_cause": "engine_crashed",
-            "executor_failure_facts": {"engine": "hex core", "stepped_aside": True, "reason": reason,
+            "executor_failure_facts": {"engine": "cfmesh", "stepped_aside": True, "reason": reason,
                                        "meshers_started": 1}}
 
 
 @pytest.mark.parametrize("raw,said", REAL[:4])
 def test_the_step_aside_reason_and_its_switch_note_are_plain(raw, said):
-    failure = lad.classify(_step_aside(raw))
+    from meshpipeline.pipeline import opus_run
+    state = _step_aside(raw)
+    assert not opus_run.owns(state)
+    failure = lad.classify(state)
     assert failure is not None and failure.reason == f"it stepped aside: {said}"
-    note = lad.switch_note("bodyfit", "snappy", failure)
+    note = lad.switch_note("cfmesh", "gmsh", failure)
     _plain(note)
     assert said in note
 
@@ -91,15 +95,12 @@ def test_a_refusal_the_result_says_is_plain():
     assert what.startswith("No mesh was built: the snapped cube mesh could not prepare its input") and REAL[0][1] in what
 
 
-def test_the_staging_note_and_the_wrap_note_are_plain():
+def test_the_staging_note_is_plain():
     from meshpipeline.agents.builder.agent import _staging_note
     note = _staging_note(SimpleNamespace(engine="vmtk"),
                          SimpleNamespace(facts={"reason": "[VMTK] stopped: RuntimeError: vtkPolyData::GetPoint"}))
     _plain(note)
     assert note.startswith("The tube mesh could not prepare its input") and ET.OWN_ERROR in note
-    note = cw.step_note("bodyfit", "snappy", REAL[0][0])
-    _plain(note)
-    assert REAL[0][1] in note
 
 
 # ---- the chat: the model's own words leave without a tool's name; the user's are kept ----------------------------

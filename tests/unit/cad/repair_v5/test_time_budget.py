@@ -10,12 +10,11 @@ from typing import Any
 from tests.unit.cad.repair_v4.test_b24_seq_arm import _local, _patched
 from tests.unit.cad.repair_v5.test_tournament import _WS, _apply, _defect, _volume
 
-from meshpipeline.cad.repair_v4 import seq
-from meshpipeline.cad.repair_v4.ops import OpFailed
-from meshpipeline.cad.repair_v5 import conformal as C
-from meshpipeline.cad.repair_v5 import diagnose as D
-from meshpipeline.cad.repair_v5 import loop
-from meshpipeline.cad.repair_v5 import tournament as T
+from meshpipeline.cad.repair import conformal as C
+from meshpipeline.cad.repair import diagnose as D
+from meshpipeline.cad.repair import loop, seq
+from meshpipeline.cad.repair import tournament as T
+from meshpipeline.cad.repair.ops import OpFailed
 
 
 class _Clock:
@@ -94,7 +93,7 @@ def test_a_sliced_defect_gets_one_second_turn_after_the_others_and_is_counted_on
 
     from tests.unit.cad.repair_v4.test_b24_seq_arm import _V, _Judge
 
-    from meshpipeline.cad.repair_v4.local_verify import Defect
+    from meshpipeline.cad.repair.local_verify import Defect
 
     a = Defect("a", "mesher", "overlapping_facets", ("F1",), cls="close_faces")
     b = Defect("b", "mesher", "overlapping_facets", ("F2",), cls="close_faces")
@@ -120,10 +119,10 @@ def test_the_diagnosis_pool_clips_timeouts_and_starts_nothing_past_its_share() -
     clock, seen, spent = _Clock(), [], {}
     pool = SimpleNamespace(call=lambda fn, payload, *, timeout_s: seen.append((fn, timeout_s)) or "ok")
     dp = loop.DeadlinePool(pool, 50.0, clock, spent)
-    assert dp.call("v5_pair_facts", {}, timeout_s=120.0) == "ok" and seen == [("v5_pair_facts", 50.0)]
+    assert dp.call("pair_facts", {}, timeout_s=120.0) == "ok" and seen == [("pair_facts", 50.0)]
     clock.t = 51.0
-    got = dp.call("v5_pair_facts", {}, timeout_s=120.0)
-    assert not got.ok and got.status == "timeout" and len(seen) == 1 and spent["skipped:v5_pair_facts"] == 1
+    got = dp.call("pair_facts", {}, timeout_s=120.0)
+    assert not got.ok and got.status == "timeout" and len(seen) == 1 and spent["skipped:pair_facts"] == 1
 
 
 def test_close_pair_facts_are_reused_only_where_no_op_touched_the_region() -> None:
@@ -138,7 +137,7 @@ def test_close_pair_facts_are_reused_only_where_no_op_touched_the_region() -> No
 
 
 def test_the_mesh_tier_runs_cheap_classes_first() -> None:
-    from meshpipeline.cad.repair_v4.local_verify import Defect
+    from meshpipeline.cad.repair.local_verify import Defect
 
     ds = [Defect(c, "mesher", "x", (), cls=c) for c in ("surface_crossing", "close_faces", "low_quality")]
     assert [d.cls for d in D.order(ds)] == ["low_quality", "close_faces", "surface_crossing"]

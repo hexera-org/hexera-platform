@@ -42,7 +42,7 @@ def test_without_vision_the_model_is_told_it_cannot_see_and_that_the_user_is_tol
     assert calls == [] and isinstance(out[1]["content"], str)
     assert "bore.png" in out[1]["content"] and "cannot see pictures" in out[1]["content"]
     assert A.NO_VISION_LINE not in out[1]["content"]          # said by the application, not asked of the model
-    assert A.NO_VISION_LINE == "I could not look at the picture here; it is kept with your notes."
+    assert A.NO_VISION_LINE == "The picture could not be looked at here; it is kept with your notes."
     assert A._shows_a_picture(out) is False
 
 
@@ -84,12 +84,15 @@ def _turn(messages, reply):
 
     async def _call(**_kw):
         return ModelRoundResult(tool_calls=(), assistant_text=reply, finish_reason="stop")
+    # (re-audit 6 tests R1: on a kept route's part - a 2D flow Opus handed on, with its upload - the only part an
+    # older-intake turn reads; every 3D flow is Opus's from the upload)
+    from tests.unit.agents.intake import kept_part as KP
     with patch.object(llm, "call_intake_model", _call):
-        return asyncio.run(A.node_intake({"job_id": "j", "session_id": "s", "user_id": "u", "messages": messages}))
+        return asyncio.run(A.node_intake(KP.turn_state(messages)))
 
 
 def test_the_intake_turn_ends_with_the_line_once_and_the_next_turn_does_not_repeat_it():
-    first = _turn([{**_PIC_TURN, "content": "external aero on a wing, snappy"}], "Noted.")
+    first = _turn([{**_PIC_TURN, "content": "2D air flow round this wing section, snappy"}], "Noted.")
     reply = first["messages"][-1]["content"]
     assert reply.count(A.NO_VISION_LINE) == 1 and reply.rstrip().endswith(A.NO_VISION_LINE)
     second = _turn([*first["messages"], {"role": "user", "content": "30 m/s"}], "Noted.")

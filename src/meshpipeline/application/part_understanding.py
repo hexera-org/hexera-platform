@@ -410,10 +410,10 @@ def _assign(out: list[dict], und: dict, facts: dict) -> None:
 
 
 # ------------------------------------------------------------------ what the check tells ----
-#: THE CHECK'S PLAIN LINES (placeholder rules, docs/RULES.md CHECK-n): a doubt about what the user
+#: THE CHECK'S PLAIN LINES (CHECK-1..3: doubt, roles_question, fitting_note): a doubt about what the user
 #: said the part is, the way the fluid goes when the roles are a guess, and what a fitting's flow
-#: region leaves out. Each is one line the card shows and the plan carries.
-RULE_DOUBT, RULE_ROLES_ASK, RULE_FITTING = "CHECK-1", "CHECK-2", "CHECK-3"
+#: region leaves out. Each is one line the card shows and the plan carries - off Opus's part only
+#: (application/geometry_check._proposal): there Opus reads the part and says what is open itself.
 #: Classes whose name says the two ends differ in size.
 _SIZE_CHANGES = ("reducer", "diffuser")
 #: Classes with exactly two openings, and with three or more.
@@ -465,7 +465,7 @@ def doubt(understanding: dict, openings) -> str:
 
 def roles_question(understanding: dict, openings) -> str:
     """CHECK-2: when the roles are a guess, the one question the card asks: which way the fluid goes, with
-    the guess said in names ("We guessed in at inlet, out at outlet_1 and outlet_2"). "" when nothing is
+    the guess said in names ("The roles are a guess: in at inlet, out at outlet_1 and outlet_2"). "" when nothing is
     guessed. For a tee or a wye the flow case decides the pressure drop, so it is named."""
     ps = [o for o in ports(openings) if not o.get("declared_by")]
     if len(ps) < 2 or not any((o.get("role_reason") or {}).get("guess") for o in ps):
@@ -478,7 +478,8 @@ def roles_question(understanding: dict, openings) -> str:
     def _list(names: list[str]) -> str:
         return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
 
-    guess = f"We guessed in at {_list(ins)}, out at {_list(outs)}" if ins and outs else "The roles are a guess"
+    guess = (f"The roles are a guess: in at {_list(ins)}, out at {_list(outs)}" if ins and outs
+             else "The roles are a guess")
     cls = str((understanding or {}).get("class") or "")
     case = ""
     if cls in ("tee", "wye") and len(ps) == 3:

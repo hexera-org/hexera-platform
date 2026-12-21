@@ -28,9 +28,11 @@ The application may not read the environment any other way. A direct `os.getenv`
 name built at runtime out of provider or model data, fails the configuration certification that
 `make check-fast` runs.
 
-Configuration that has been removed is **refused at startup**, before the process does anything,
-with the offending variable named and its replacement given. The retired list is generated from the
-same authority, see [Removed settings](#removed-settings).
+Configuration that has been removed is **refused at the API's startup**, before the process does
+anything, with the offending variable named and its replacement given; the Celery workers, the mesh
+job and the maintenance sweep name it in a warning and carry on (`runtime/retired_names`). A blank
+value configures nothing and is skipped. The retired list is generated from the same authority, see
+[Removed settings](#removed-settings).
 
 **Required** below means a real value must be supplied before a live job can run.
 **Secret** means a real credential: `.env.example` carries only a blank or a local-stack
@@ -44,7 +46,7 @@ without telling anyone.
 
 Which provider serves a role is a per-role setting: every role declares twelve of them,
 `<ROLE>_PROVIDER` and `<ROLE>_MODEL` among them, and they are listed in `.env.example` and in the
-roster at the end of this document. The shipped routes are:
+roster at the end of this document. The shipped routes (six roles) are:
 
 | Role | Prefix | Provider | Model |
 |---|---|---|---|
@@ -53,9 +55,27 @@ roster at the end of this document. The shipped routes are:
 | builder | `BUILDER` | `openai` | `gpt-5.6-terra` |
 | planner | `PLANNER` | `openai` | `gpt-5.6-terra` |
 | visual reviewer | `VISUAL_REVIEWER` | `openai` | `gpt-5.6-terra` |
+| shell fixer | `SHELL_FIXER` | `openai` | `gpt-5.6-terra` |
+
+**The `planner` route is the AI mesh engineer's (Opus).** From the upload on, the engineer reads
+every word the user says, plans, builds, reviews and delivers, and every one of its calls goes
+through this route: `PLANNER_PROVIDER` and `PLANNER_MODEL` pick its model, and the route's other
+settings are its own. `PLANNER_EFFORT` is how hard it thinks once it plans, builds or judges;
+`ENGINEER_TALK_EFFORT` is its effort at the start of a session, before the first such call raises it
+to `PLANNER_EFFORT` (never lowered again: an effort change empties the prompt cache);
+`PLANNER_CACHE_TTL` is how long its prompt cache is kept; `ENGINEER_THINKING_DISPLAY` says whether its
+thinking is shown in the chat as summaries (`summarized`) or not at all (`omitted`). The engineer's
+checker, which grades each of its meshes, runs on the `visual reviewer` route, so a mesh is never
+graded by the model that built it. The other roles serve what the engineer does not own yet:
+`intake` (and the chat writer, `CHAT_PROVIDER`, `CHAT_MODEL`, `CHAT_EFFORT`, blank = intake's)
+answers before a part is uploaded, `builder` and `visual reviewer` build and review on the kept
+routes the engineer has no driver for (2D: cfMesh / gmsh 2D, plane stress; the multi-region thermal
+route), while shell and shell+solid are meshed by their own deterministic driver, `shell fixer` runs
+the shell AI fix loop
+(`SHELL_FIXER_EFFORT`), and `search summarizer` condenses web searches.
 
 Each role also owns a circuit breaker, named for the role and never for its vendor: `intake`,
-`summarizer`, `builder`, `planner`, `reviewer`. Those names appear in the readiness probe's
+`summarizer`, `builder`, `planner`, `reviewer`, `shell_fixer`. Those names appear in the readiness probe's
 `circuits` map, and an open one there names the role whose model is unwell — not the provider.
 
 The tables below are the per-provider connection settings.
@@ -71,7 +91,7 @@ OpenAI is served over the **Responses** API, not chat completions — that is wh
 tool-calling roles reason and call tools in the same request. The API rejects `temperature`,
 `top_p`, `presence_penalty`, `min_p` and `top_k`, so the sampling settings below are accepted,
 recorded, and then dropped from the request with a warning. They are not deleted because a route
-pointed back at DeepSeek or DeepInfra still honours every one of them.
+pointed at DeepInfra still honours every one of them.
 
 ### Anthropic (Claude): supported, unused by the shipped routes
 
@@ -97,34 +117,28 @@ are how deep it goes (they are read only for a role served by Claude). A role th
 gets the tool offered with a plain instruction to call it, and the call is asked for again if it
 did not happen, because Claude does not accept a forced tool choice.
 
-### DeepSeek and DeepInfra: supported, unused by the shipped routes
+### DeepInfra: supported, unused by the shipped routes
 
-Both remain fully supported: point a role's `<ROLE>_PROVIDER` at either and its key becomes
-required. Neither is required to boot a default deployment.
+Point a role's `<ROLE>_PROVIDER` at `deepinfra` and its key becomes required. It is not required
+to boot a default deployment. (The DeepSeek provider was removed on 20 Dec: the owner's rule is
+never DeepSeek.)
 
 | Key | Default | Notes |
 |---|---|---|
-| `DEEPSEEK_API_KEY` | *(blank)* | **Secret.** Required only when a route resolves to `deepseek`. |
-| `DEEPSEEK_BASE_URL` | `https://api.deepseek.com/v1` | |
 | `DEEPINFRA_API_KEY` | *(blank)* | **Secret.** Required only when a route resolves to `deepinfra`. |
 | `DEEPINFRA_BASE_URL` | `https://api.deepinfra.com/v1/openai` | OpenAI-compatible wire protocol |
 
-Only the two keys and the two base URLs belong to those providers. `DEEPSEEK_MODEL` does not,
-despite its name — see below.
-
 ### Agent models and sampling
 
-Every setting here is **live**, whichever provider serves the role. Two of them carry a provider's
-name for historical reasons and are listed here rather than under that provider, because filing a
-live setting under a heading the shipped routes do not use is how it gets blanked.
+Every setting here is **live**, whichever provider serves the role. Capture provenance records each
+role's model from its route (`INTAKE_MODEL`, `VISUAL_REVIEWER_MODEL`); the old provider-named copies were removed on 20 Dec
+(see the removed settings below).
 
 | Key | Default | Notes |
 |---|---|---|
-| `DEEPSEEK_MODEL` | `gpt-5.6-luna` | **Not a DeepSeek setting.** It is *intake's* model, under a name from when intake could only be DeepSeek, and it is recorded as intake's capture provenance. Blanking it disables nothing — it writes an empty model into every job's record. Keep it equal to `INTAKE_MODEL`, which is what the route reads. Renaming it is a breaking configuration change and is pending. |
-| `REVIEWER_MODEL` | `gpt-5.6-terra` | the visual reviewer's model for capture provenance; the route reads `VISUAL_REVIEWER_MODEL`, so keep the two equal. Vision-capable: the reviewer looks at images |
 | `BUILDER_MAX_TOKENS` | `16384` | the builder's output ceiling — `max_output_tokens` on a Responses call, `max_tokens` on a chat one |
 | `REVIEWER_MAX_TOKENS` | `16384` | the same ceiling for one review round |
-| `REVIEWER_TEMPERATURE` | `0.7` | reviewer sampling; dropped by OpenAI, honoured by DeepSeek/DeepInfra |
+| `REVIEWER_TEMPERATURE` | `0.7` | reviewer sampling; dropped by OpenAI and Anthropic, honoured by DeepInfra |
 | `REVIEWER_TOP_P` | `0.8` | dropped by OpenAI |
 | `REVIEWER_PRESENCE_PENALTY` | `1.5` | dropped by OpenAI |
 
@@ -326,12 +340,12 @@ modes.
 
 ## Data collection
 
-One switch, default on. With it on, a run's captured operations are stored per tenant and the
+One switch, default off (opt-in). With it on, a run's captured operations are stored per tenant and the
 finished run is exported to the local corpus; with it off nothing optional is recorded.
 
 | Key | Default | Notes |
 |---|---|---|
-| `DATA_COLLECTION_ENABLED` | `true` | the only data-collection setting |
+| `DATA_COLLECTION_ENABLED` | `false` | the only data-collection setting; opt-in |
 | `DATA_ROOT` | `./data` | operational per-job files; the stack sets `/srv/data` in containers |
 | `CORPUS_DIR` | `./data/corpus` | written only while collection is on; **not swept**: see below |
 
@@ -360,15 +374,23 @@ A job is failed truthfully when nothing will finish it. Two rules, both in
 | the ceiling | it is `pending`/`queued` and was created, or is `running` without ever having held a lease and started, more than this many hours ago. A running job with a lease is judged by the lease alone: this ceiling (4 h) is shorter than the pipeline deadline (6 h), so it must never apply to a live job | `STALLED_JOB_TIMEOUT_HOURS` |
 
 The lease rule is the one that matters on a worker fleet. When the autoscaler replaces the
-instance running a job, the heartbeat stops and nothing takes the job over: a task is acknowledged
-on receipt, so it is never redelivered. Without the rule the job sat as `running` for four hours,
-and because a running job holds back its base credits (`JOB_BASE_CREDITS`), its organisation was
-refused every new job for that long.
+instance running a job, the heartbeat stops and no other worker picks the task up on its own: a
+task is acknowledged on receipt, so the broker never redelivers it. Without the rule the job sat as
+`running` for four hours, and because a running job holds back its base credits
+(`JOB_BASE_CREDITS`), its organisation was refused every new job for that long.
 
-A reaped job is marked `failed` and its live stream gets a closing line ("this job stopped
-unexpectedly... please resubmit"). A job that reached a real result in the meantime is never
-overwritten: the update is a compare-and-set on the stalled states, so the sweep is safe to run
-twice and safe to run beside a worker.
+A job whose worker was lost is **run again once, automatically** (`rerun_eligible`): it held a
+lease and lost it, it has not been re-run before, it has an approved dispatch payload, and enough of
+the pipeline deadline is left for a new run to do something. It goes back to `pending`, is
+launched again once that is committed, and the user is told the job was started again and nothing
+is needed from them. A deployment whose launcher only records a command for an operator (deferred)
+does not re-run; its jobs are failed as below.
+
+Every other reaped job is marked `failed` with a durable record of why: the worker running it was
+lost, or no worker ever picked it up. Its live stream gets that record's own sentence as a closing
+line, the same one a later job read shows. A job that reached a real result in the meantime is
+never overwritten: the update is a compare-and-set on the stalled states, so the sweep is safe to
+run twice and safe to run beside a worker.
 
 Where the schedule runs:
 
@@ -420,19 +442,35 @@ secrets.
 
 <!-- Regenerate: python -m meshpipeline.settings.inventory --removed -->
 
-Setting one of these makes the process refuse to start, naming the variable and its replacement. The configured value is never echoed, because it may be a credential.
+Setting one of these makes the API refuse to start, naming the variable and its replacement; the Celery workers, the mesh job and the maintenance sweep name it in a warning and carry on. A blank value configures nothing and is skipped. The configured value is never echoed, because it may be a credential.
 
 | Retired | Refused at startup | Replacement | Why |
 |---|---|---|---|
+| `BUILDER_NULL_CHOICES_SLEEP` | yes | see guidance | deleted. Nothing waited on it any more. |
+| `CFD_WRAP_ENABLED` | yes | see guidance | deleted with the CFD wrap rung (LAD-cfd-5). A flow part's wrapped wall is the hex core's own attempt (BODYFIT_WRAPPED_ATTEMPT_MAX_S). |
+| `CFD_WRAP_TIME_S` | yes | see guidance | deleted with the CFD wrap rung (LAD-cfd-5). |
 | `DEBUG_ENDPOINTS_ENABLED` | yes | see guidance | deleted with the /api/v1/debug routes it guarded. Nothing consumed them. |
+| `DEEPSEEK_API_KEY` | yes | see guidance | deleted with the DeepSeek provider. No route can resolve to it; set the key of the provider your routes use. |
+| `DEEPSEEK_BASE_URL` | yes | see guidance | deleted with the DeepSeek provider. |
+| `DEEPSEEK_MODEL` | yes | see guidance | deleted. It was intake's capture provenance under an old name; the job record takes intake's model from its route (INTAKE_MODEL). |
 | `EVENTS_LOG_TTL_HOURS` | yes | see guidance | deleted with the sweep it configured, which expired a file nothing wrote any more. |
 | `EXPORT_CONVERSATION_DATA` | yes | see guidance | deleted. It gated the whole corpus sample rather than the conversation, and only ever applied behind DATA_COLLECTION_ENABLED. |
+| `FEA_AI` | yes | see guidance | deleted. The user's notes on an FEA part are read by the model; no flag switches in a rules reading. |
+| `FEA_MMG` | yes | see guidance | deleted. The FEA quality post-pass (MESH-mmg-1) always runs where it applies; it had no off switch worth keeping. |
+| `FEA_SHAPE_MEND` | yes | see guidance | deleted. The FEA stretched-element mend (LAD-fea-20) always runs where it applies. |
+| `FEA_SHORT_ALONG` | yes | see guidance | deleted. A narrow CAD face is always held against the size planned along it (MESH-24). |
+| `GEOMETRY_CHECK_ENABLED` | yes | see guidance | deleted. Every upload is read; there is no switch to turn the part check off. |
+| `INTAKE_GREETING_ON_UPLOAD` | yes | see guidance | deleted. What is said after an upload is the AI mesh engineer's, not a fixed greeting. |
+| `LAYER_CAVEAT_FLOOR_PCT_EXTERNAL` | yes | see guidance | deleted with the external snappy caveated-delivery rule. The AI mesh engineer reviews an external flow mesh's layers itself. |
+| `LAYER_CAVEAT_PATCH_MIN_THICKNESS_PCT` | yes | see guidance | deleted with the external snappy caveated-delivery rule. |
 | `MESH_BACKEND` | yes | see guidance | deleted. The application always delegates meshing to the Cloud Run mesh job; it never meshes on the machine serving the UI. The native test tiers bind the local runner themselves and need no deployment setting. |
 | `MINIO_USE_SSL` | yes | see guidance | deleted. The object store is a service on the local stack, reached over plain HTTP. |
 | `OBJECT_STORE_BACKEND` | yes | see guidance | deleted. 'minio' was the only accepted value. The mesh-job exchange on GCS is addressed by the mesh adapter, not by this setting. |
 | `OUTPUTS_BASE` | yes | see guidance | retired. The data layout is DATA_ROOT (default ./data) with jobs/<job-id>/ (always) and corpus/<job-id>/ (DATA_COLLECTION_ENABLED only): set DATA_ROOT / JOBS_DIR / CORPUS_DIR. |
 | `PLANNER_TIMEOUT_SECONDS` | yes | see guidance | removed. The planner's per-attempt ceiling is PLANNER_TIMEOUT, one of the twelve declared settings of the planner model route. The old name briefly survived as the route's default and now controls nothing, so it is refused rather than read and discarded. |
+| `PLANNER_TOTAL_TIMEOUT_SECONDS` | yes | see guidance | deleted. Nothing read it; a run's whole time is PIPELINE_TOTAL_TIMEOUT_SECONDS. |
 | `REVIEWER_MAX_TOOL_CALLS` | yes | see guidance | renamed to REVIEWER_MAX_ROUNDS: it limits provider ROUNDS, not tool calls. The old name is not reused: a value set for a round budget must not silently become a tool-call budget. |
+| `REVIEWER_MODEL` | yes | see guidance | deleted. The job record takes the reviewer's model from its route (VISUAL_REVIEWER_MODEL). |
 | `RUNTIME_DATA_ROOT` | yes | see guidance | retired. The data layout is DATA_ROOT (default ./data) with jobs/<job-id>/ (always) and corpus/<job-id>/ (DATA_COLLECTION_ENABLED only): set DATA_ROOT / JOBS_DIR / CORPUS_DIR. |
 | `RUNTIME_SAMPLES_DIR` | yes | see guidance | retired. The data layout is DATA_ROOT (default ./data) with jobs/<job-id>/ (always) and corpus/<job-id>/ (DATA_COLLECTION_ENABLED only): set DATA_ROOT / JOBS_DIR / CORPUS_DIR. |
 | `TRACE_CAPTURE_ENABLED` | yes | see guidance | deleted. It gated a trace.jsonl file nothing read, and because it wrapped the durable write it silenced capture entirely: so a deployment that had collection on got no records. DATA_COLLECTION_ENABLED is the one switch. |
@@ -453,14 +491,14 @@ value carries the records.
 (US dollars per 1M tokens: input, output, cached input).
 
 ```
-MODEL_PRICE_OVERRIDES=deepinfra:zai-org/GLM-5.2=0.93,3.00,0.18;deepseek:deepseek-v4-pro=0.435,0.87,0.003625
+MODEL_PRICE_OVERRIDES=deepinfra:zai-org/GLM-5.2=0.93,3.00,0.18
 ```
 
 **Budgets.** `MODEL_DOMAIN_BUDGETS` takes records separated by `;`, each `provider:account:model=N`,
 where `N` is the number of concurrent calls allowed for that quota domain.
 
 ```
-MODEL_DOMAIN_BUDGETS=deepinfra:default:zai-org/GLM-5.2=8;deepseek:default:deepseek-v4-pro=16
+MODEL_DOMAIN_BUDGETS=deepinfra:default:zai-org/GLM-5.2=8
 ```
 
 For both settings:
@@ -649,15 +687,15 @@ your machine, and `WORKDIR /srv` inside the image.
 | `JOBS_DIR` | *derived* `<DATA_ROOT>/jobs` | follows `DATA_ROOT` |
 | `CORPUS_DIR` | *derived* `<DATA_ROOT>/corpus` | follows `DATA_ROOT` |
 | `WORKSPACE_BASE` | `./workspaces` | `<checkout>/workspaces`, `/srv/workspaces` |
-| `STATIC_DIR` | `./ui` | `<checkout>/ui`, `/srv/ui` |
+| `STATIC_DIR` | `./apps/console/public/static` | `<checkout>/apps/console/public/static`, `/srv/apps/console/public/static` |
 
 Overriding `DATA_ROOT` moves `JOBS_DIR` and `CORPUS_DIR` with it, because they are declared as
 derived from it rather than as their own literal paths. Setting either one explicitly overrides
 just that one.
 
 `STATIC_DIR` is the browser client the API serves at `/ui`. The relative default finds the
-repository's `ui/` on a host and the installed `/srv/ui` in the image; an explicit override wins
-over both. If the resolved directory does not exist the API still starts and still serves its
+repository's `apps/console/public/static` on a host and the installed `/srv/apps/console/public/static`
+in the image; an explicit override wins over both. If the resolved directory does not exist the API still starts and still serves its
 API: it logs that the directory is missing and leaves `/ui` and `/static` unmounted.
 
 ## Complete settings roster
@@ -666,7 +704,7 @@ API: it logs that the directory is missing and leaves `/ui` and `/static` unmoun
 
 <!-- Regenerate: python -m meshpipeline.settings.inventory --reference -->
 
-Every supported setting (399 entries). `template` settings are the ones `.env.example` carries; `internal` are advanced controls deliberately kept out of it; `external` are supplied by the platform or a library rather than by editing `.env`.
+Every supported setting (389 entries). `template` settings are the ones `.env.example` carries; `internal` are advanced controls deliberately kept out of it; `external` are supplied by the platform or a library rather than by editing `.env`.
 
 | Setting | Exposure | Read by | Secret |
 |---|---|---|---|
@@ -687,14 +725,12 @@ Every supported setting (399 entries). `template` settings are the ones `.env.ex
 | `SEARCH_SUMMARIZER_EFFORT` | template | app |  |
 | `SHELL_FIXER_EFFORT` | template | app |  |
 | `VISUAL_REVIEWER_EFFORT` | template | app |  |
-| `DEEPSEEK_API_KEY` | template | app | yes |
-| `DEEPSEEK_BASE_URL` | template | app |  |
 | `DEEPINFRA_API_KEY` | template | app | yes |
 | `DEEPINFRA_BASE_URL` | template | app |  |
 | `BUILDER_MAX_TOKENS` | template | app |  |
-| `DEEPSEEK_MODEL` | template | app |  |
+| `CHAT_MODEL` | template | app |  |
+| `CHAT_PROVIDER` | template | app |  |
 | `REVIEWER_MAX_TOKENS` | template | app |  |
-| `REVIEWER_MODEL` | template | app |  |
 | `REVIEWER_PRESENCE_PENALTY` | template | app |  |
 | `REVIEWER_TEMPERATURE` | template | app |  |
 | `REVIEWER_TOP_P` | template | app |  |
@@ -748,8 +784,9 @@ Every supported setting (399 entries). `template` settings are the ones `.env.ex
 | `LANGFUSE_HOST` | template | app |  |
 | `LANGFUSE_PUBLIC_KEY` | template | app |  |
 | `LANGFUSE_SECRET_KEY` | template | app | yes |
-| `GEOMETRY_CHECK_ENABLED` | template | app |  |
 | `GEOMETRY_CHECK_VISION_TIMEOUT_S` | internal | app |  |
+| `GEOMETRY_SERVICE_HOST` | internal | app |  |
+| `GEOMETRY_SERVICE_PORT` | internal | app |  |
 | `GEOMETRY_SERVICE_TOKEN` | internal | app | yes |
 | `GEOMETRY_SERVICE_URL` | internal | app |  |
 | `PART_UNDERSTANDING_ENABLED` | internal | app |  |
@@ -818,7 +855,16 @@ Every supported setting (399 entries). `template` settings are the ones `.env.ex
 | `CAD_REPAIR_V4_K_PROPOSE` | internal | app |  |
 | `CAD_REPAIR_V4_RECIPES` | internal | app |  |
 | `CAD_REPAIR_V4_RECIPES_URI` | internal | app |  |
+| `CRS_AGENT` | internal | app |  |
+| `CRS_EVENT_LOG` | internal | app |  |
+| `CRS_EVENT_STDOUT` | internal | app |  |
+| `CRS_FALLBACK` | internal | app |  |
+| `CRS_FILE_USD_CAP` | internal | app |  |
+| `CRS_FILE_WALL_S` | internal | app |  |
+| `CRS_FORCE_FAIL` | internal | app |  |
+| `CRS_HEARTBEAT_S` | internal | app |  |
 | `CRS_PANEL_DIAGNOSTICS` | internal | app |  |
+| `CRS_SEARCH_WALL_S` | internal | app |  |
 | `CRS_TARGET_MESHER` | internal | app |  |
 | `CRS_V4_EARLY_STOP` | internal | app |  |
 | `CRS_V4_PANEL_THREADS` | internal | app |  |
@@ -836,6 +882,7 @@ Every supported setting (399 entries). `template` settings are the ones `.env.ex
 | `CRS_V5_SEARCH_WALL_S` | internal | app |  |
 | `CRS_V5_SHARD` | internal | app |  |
 | `CRS_V5_VM` | internal | app |  |
+| `CRS_VERDICT_CACHE_URI` | internal | app |  |
 | `HEXERA_TEST_KERNEL_FNS` | internal | app |  |
 | `PYTEST_CURRENT_TEST` | external | app |  |
 | `CELERY_WORKER_CONCURRENCY` | template | compose |  |
@@ -895,12 +942,8 @@ Every supported setting (399 entries). `template` settings are the ones `.env.ex
 | `CELL_BUILD_WITHOUT_ASKING` | template | app |  |
 | `CELL_HARD_LIMIT` | template | app |  |
 | `CFD_RUN_TIME_CEILING_S` | internal | app |  |
-| `CFD_WRAP_ENABLED` | template | app |  |
-| `CFD_WRAP_TIME_S` | template | app |  |
 | `DOMAIN_EXTENT_GATE_ENABLED` | template | app |  |
 | `ENGINE_FALLBACK_ENABLED` | template | app |  |
-| `LAYER_CAVEAT_FLOOR_PCT_EXTERNAL` | template | app |  |
-| `LAYER_CAVEAT_PATCH_MIN_THICKNESS_PCT` | template | app |  |
 | `MESH_SCRIPT_SCAN_ENABLED` | template | app |  |
 | `RUN_PYTHON_REQUIRE_SANDBOX` | template | app |  |
 | `SOLVABILITY_GATE_ENABLED` | template | app |  |
@@ -929,7 +972,6 @@ Every supported setting (399 entries). `template` settings are the ones `.env.ex
 | `DEEPINFRA_READ_TIMEOUT` | template | app |  |
 | `DEEPINFRA_WRITE_TIMEOUT` | template | app |  |
 | `MAX_BUILDER_RETRIES` | template | app |  |
-| `MAX_SNAPPY_ATTEMPTS` | template | app |  |
 | `REVIEWER_RERUN_BACKOFF_S` | template | app |  |
 | `REVIEWER_RERUN_MAX` | template | app |  |
 | `TAVILY_API_KEY` | template | app | yes |
@@ -938,10 +980,6 @@ Every supported setting (399 entries). `template` settings are the ones `.env.ex
 | `BUILDER_AI` | internal | app |  |
 | `CCX_BIN` | internal | app |  |
 | `CCX_THREADS` | internal | app |  |
-| `FEA_AI` | internal | app |  |
-| `FEA_MMG` | internal | app |  |
-| `FEA_SHAPE_MEND` | internal | app |  |
-| `FEA_SHORT_ALONG` | internal | app |  |
 | `VMTK_BIN` | template | app |  |
 | `AI_DECISION_CACHE` | internal | app |  |
 | `MESH_CFMESH_THREADS` | internal | app |  |
@@ -954,8 +992,6 @@ Every supported setting (399 entries). `template` settings are the ones `.env.ex
 | `BUILDER_TEMPERATURE` | internal | app |  |
 | `BUILDER_TOP_P` | internal | app |  |
 | `CHAT_MAX_TOKENS` | internal | app |  |
-| `CHAT_MODEL` | template | app |  |
-| `CHAT_PROVIDER` | template | app |  |
 | `INTAKE_BRIEF_MAX_TOKENS` | internal | app |  |
 | `INTAKE_MAX_TOKENS` | internal | app |  |
 | `INTAKE_MIN_P` | internal | app |  |
@@ -968,18 +1004,10 @@ Every supported setting (399 entries). `template` settings are the ones `.env.ex
 | `SEARCH_SUMMARIZER_MAX_TOKENS` | internal | app |  |
 | `SEARCH_SUMMARIZER_TEMPERATURE` | internal | app |  |
 | `BUILDER_AUTO_SUBMIT_AFTER` | internal | app |  |
-| `BUILDER_NULL_CHOICES_SLEEP` | internal | app |  |
 | `BUILDER_TOTAL_TIMEOUT_SECONDS` | internal | app |  |
-| `INTAKE_GREETING_ON_UPLOAD` | internal | app |  |
 | `MAX_TOOL_OUTPUT_CHARS` | internal | app |  |
 | `MODEL_DEFAULT_CONCURRENCY_BUDGET` | internal | app |  |
-| `PLANNER_TOTAL_TIMEOUT_SECONDS` | internal | app |  |
 | `REVIEWER_TOTAL_TIMEOUT_SECONDS` | internal | app |  |
-| `SNAPPY_RAZOR_CELL_FACTOR` | internal | app |  |
-| `SNAPPY_SEAL_CAVITIES` | internal | app |  |
-| `SNAPPY_THIN_AREA_FLOOR` | internal | app |  |
-| `SNAPPY_THIN_LAYER_POLICY` | internal | app |  |
-| `SNAPPY_THIN_STACK_FACTOR` | internal | app |  |
 | `ALEMBIC_CONFIG` | external | app |  |
 | `CLOUD_RUN_EXECUTION` | external | app |  |
 | `GOOGLE_APPLICATION_CREDENTIALS` | external | app |  |

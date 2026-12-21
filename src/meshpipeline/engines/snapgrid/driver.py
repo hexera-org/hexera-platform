@@ -49,10 +49,6 @@ def _last_line(text: str) -> str:
 
 async def drive(workspace, state, *, job_id: str, publish: ExecutionEventPublisher,
                 run: BuilderDriverRun, source_path: str = ""):
-    from meshpipeline.agents.builder.driver_run import (
-        STOP_REVIEWED_CASE_REPEATS,
-        review_caused_retry,
-    )
     from meshpipeline.contracts.mesh_execution import note_native_pass, note_native_payload
     from meshpipeline.engines.runtime import get_engine
     from meshpipeline.engines.snapgrid import runner as R
@@ -65,15 +61,9 @@ async def drive(workspace, state, *, job_id: str, publish: ExecutionEventPublish
         outcome = run.outcome(produced_deliverable=False, failure_marker=NO_SOURCE)
         return False, NO_SOURCE, outcome
 
-    # A retry a review asked for is meshed one fidelity level finer: the build is deterministic,
-    # so the same plan would rebuild exactly the mesh the review just rejected.
-    step = 1 if review_caused_retry(state) else 0
-    plan = R.plan_for(str(state.get("effective_mesh_fidelity", "") or ""), step)
-    if plan is None:
-        await run.fence("deliver builder outcome")
-        outcome = run.outcome(produced_deliverable=False,
-                              failure_marker=STOP_REVIEWED_CASE_REPEATS)
-        return False, STOP_REVIEWED_CASE_REPEATS, outcome
+    # the fidelity's own level (wave 5 B, reviewer D1: no review sends a validated mesh back for a finer one since VER-5)
+    step = 0
+    plan = R.plan_for(str(state.get("effective_mesh_fidelity", "") or ""), step) or {}    # step 0: never None
 
     # CFDREQ-1: THE USER'S REQUIREMENTS from their notes (engines/cfd_requirements) - the one seam. None: the plan
     # is exactly the detail level's

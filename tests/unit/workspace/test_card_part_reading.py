@@ -8,13 +8,12 @@ from __future__ import annotations
 
 import pytest
 
-pytest.importorskip("meshpipeline.application.study_service")
+import meshpipeline.application.study_service  # noqa: F401 - the card and Opus suite needs it
+from meshpipeline.application import card_press as CP
+from meshpipeline.application import engineer_chat as EC
 
-from meshpipeline.application import card_press as CP  # noqa: E402
-from meshpipeline.application import engineer_chat as EC  # noqa: E402
-
-from .test_live_card_rule import _up, live  # noqa: E402,F401
-from .test_study_lead_proceed_route import route  # noqa: E402,F401
+from .test_live_card_rule import _up, live  # noqa: F401
+from .test_study_lead_proceed_route import route  # noqa: F401
 
 
 @pytest.fixture(autouse=True)
@@ -119,19 +118,12 @@ def test_the_woken_turn_keeps_its_key_and_tells_the_page(monkeypatch):
     from meshpipeline.contracts import object_storage
     monkeypatch.setattr(object_storage, "get_object_store", lambda: Store())
     monkeypatch.setattr(CR, "push_changed", lambda sid: pushed.append(sid))
-    from meshpipeline.application import engineer_part
-    monkeypatch.setattr(engineer_part, "_in_own_loop", lambda f: (type("R", (), {"owner_id": "alice"})(), False))
-    monkeypatch.setattr(EC, "applies", lambda row: True)
-    monkeypatch.setattr(EC, "ask", lambda row, **kw: "k-wake")
-    monkeypatch.setattr(EC, "_went_on", lambda row: "")          # (the check not confirmed by the server now)
+    # (the one continuation: engineer_chat._continue - its rules are tests/unit/workspace/test_chatflow_turns)
+    monkeypatch.setattr(EC, "_continue", lambda sid, state: "k-wake")
     assert EC.wake_reading("s1", "done") is True
     assert kept[-1][0].endswith(EC.WAKE) and kept[-1][1]["key"] == "k-wake" and pushed == ["s1"]
-    # the server confirmed the check: the turn that followed it is the woken one, and no second turn is asked
-    monkeypatch.setattr(EC, "_went_on", lambda row: "k-went-on")
-    monkeypatch.setattr(EC, "ask", lambda row, **kw: (_ for _ in ()).throw(AssertionError("asked twice")))
-    assert EC.wake_reading("s1", "done") is True
-    assert kept[-1][1]["key"] == "k-went-on"
-    # no turn (a run going): the mark says none, so the page stops waiting
-    monkeypatch.setattr(engineer_part, "_in_own_loop", lambda f: (type("R", (), {"owner_id": "alice"})(), True))
+    # no turn (nothing answered while the part was unread, a turn going, a run going): the mark says none, so the
+    # page stops waiting, and the card is read again
+    monkeypatch.setattr(EC, "_continue", lambda sid, state: "")
     assert EC.wake_reading("s1", "done") is False
-    assert kept[-1][1]["key"] is None
+    assert kept[-1][1]["key"] is None and pushed == ["s1", "s1"]

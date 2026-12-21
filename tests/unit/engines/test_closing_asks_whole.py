@@ -40,7 +40,7 @@ def test_the_count_line_is_counts_only_and_short():
     said = MR.summary(REP, kind="solid")
     # NOTE-33: three buckets only - each ask's own outcome is said on its line after the counts
     assert said == "Of the 10 things you asked for: 3 met, 4 met differently, 3 not met."
-    # short enough that the result shows it whole as its paragraph's lead (ui/js/render/outcome.js `lead`: 230)
+    # short enough that the result shows it whole as its paragraph's lead (apps/console/public/static/js/render/outcome.js `lead`: 230)
     assert "aspect ratio" not in said and len(led(SEC, said)) <= 230
 
 

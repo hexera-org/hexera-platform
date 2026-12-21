@@ -76,7 +76,7 @@ def test_the_neutral_vocabulary_is_product_owned():
 
     from meshpipeline.contracts import model_inference
     src = inspect.getsource(model_inference)
-    assert "Conversation" in src and "Message" in src and "Role" in src
+    assert "Conversation" in src and "Message" in src  # (the Role alias went in wave 4 J: nothing read it)
     # the port itself imports no SDK - the docstring may NAME the vendor it replaced
     for line in src.splitlines():
         stripped = line.strip()

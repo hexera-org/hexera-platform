@@ -74,7 +74,6 @@ def test_a_typed_limit_on_tetrahedra_goes_to_the_elements_past_it(live):
     assert on["active"] == "aspect_ratio" and on["sel"]["points"] == n_ar and on["limit"], on
     assert on["hint"] == f"{n_ar} elements past your limit · Esc to go back", on
     assert on["over"].replace(" under ", " past ").replace(" over ", " past ") == f"{n_ar} elements past your limit", on
-    total = surf["quality_fields"]["asks"]["r1"]["spread"]["n"]
     assert on["words"] == "" and on["axis"].count("limit") == 1, on
     _clear_of_card(live, job)
     _shot(live, "result4_typed_limit_tets.png")
@@ -122,7 +121,6 @@ def test_a_typed_limit_on_a_flow_mesh_draws_its_own_line_while_chosen(live, tmp_
     live.evaluate(f"document.querySelector('#viewer-{job} button.rp-past[data-row=\"ask:n1\"]').click()")
     live.wait_for(f"{heat}.selection() && !{heat}.flying()", timeout=10, what="the glide")
     on = _state(live, job)
-    sp = a["spread"]
     assert on["active"] == "non_ortho" and on["sel"]["points"] == n and on["limit"], on
     # the scale is graded at the user's limit while the row is chosen: one limit on the scale, the line and the red
     # (the key writes the limit as the spread under the card does: "5°", the axis's "limit 5°")

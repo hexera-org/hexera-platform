@@ -18,11 +18,19 @@ RULE = "WS-A1"
 
 #: the contract's status words (contracts/workspace.BuildStatus)
 STATUS_WORDS = {"building": "Building", "passed": "Passed", "notes": "Passed with notes",
+                "concerns": "Delivered with concerns", "not_reviewed": "Delivered, not reviewed",
                 "not_delivered": "Not delivered", "stopped": "Stopped"}
-#: the five steps of "Creating the mesh" (ui/js/core/run_format.BUILD_STEPS), in order; "Boundary layers" only on flow
+#: the review outcomes (final_result.review_outcome_of) of a mesh delivered that nobody reviewed, or whose review did not
+#: finish: never "passed", with notes or without (the console's core/run_format.notReviewed reads the same two)
+NOT_REVIEWED_OUTCOMES = ("delivered_not_reviewed", "review_inconclusive")
+#: the review outcomes of a mesh delivered with something open - a check refused it or the review said FAIL, or a typed
+#: ask was missed: never "passed", with notes or without (status "concerns", and its summary says which is open)
+CONCERN_OUTCOMES = {"delivered_with_concerns": "a check or the review left points open",
+                    "asks_not_met": "not everything asked for was met"}
+#: the five steps of "Creating the mesh" (apps/console/public/static/js/core/run_format.BUILD_STEPS), in order; "Boundary layers" only on flow
 STEP_NAMES = (("ready", "Getting the machine ready"), ("surface", "Meshing the surface"),
               ("volume", "Filling the volume"), ("layers", "Boundary layers"), ("improve", "Improving the elements"))
-#: which step a narration kind is part of (the same table as ui/js/core/run_format.KIND_STEP)
+#: which step a narration kind is part of (the same table as apps/console/public/static/js/core/run_format.KIND_STEP)
 KIND_STEP = {"machine": "ready", "read": "surface", "measure": "surface", "refine": "surface", "fill": "volume",
              "layer": "layers", "check": "improve", "export": "improve"}
 #: the FEA run's own step keys (engines/fea_times.NAMES) that narration.STAGES does not name, by their step
@@ -33,18 +41,54 @@ _FEA_STEP = {"measuring": "surface", "planning": "surface", "quality_pass": "imp
 # ------------------------------------------------------------------------------------------------------------ status
 def status_of(job_status: Any, final_result: Mapping | None) -> str:
     """The contract's status of a build from its job: building while it runs (or waits on a person), passed, passed
-    with notes (delivered with a measured caveat), not delivered, or stopped (the owner cancelled it)."""
+    with notes (reviewed, with non-deciding limits past their mark or held under the cells it needs), concerns (delivered with a check or the review left open, or a typed
+    ask missed - never "passed with notes"), not reviewed (delivered, but nobody reviewed it or the review did not
+    finish - nothing is shown as reviewed when it was not), not delivered, or stopped (the owner cancelled it)."""
     s = str(getattr(job_status, "value", job_status) or "")
     if s == "succeeded":
         fr = final_result if isinstance(final_result, Mapping) else {}
-        size = fr.get("mesh_size") if isinstance(fr.get("mesh_size"), Mapping) else {}
-        noted = bool(fr.get("requirement_caveats")) or bool(size.get("held")) or bool(fr.get("lead"))
-        return "notes" if noted else "passed"
+        from meshpipeline.application.final_result import review_outcome_of
+        outcome = review_outcome_of(fr)
+        if outcome in CONCERN_OUTCOMES:
+            return "concerns"
+        if outcome in NOT_REVIEWED_OUTCOMES or outcome not in ("passed", "passed_with_notes"):
+            # no review outcome on record is no review: never "passed" (wave 6 decision 1)
+            return "not_reviewed"
+        # "notes" ONLY for a reviewed mesh whose non-deciding limits went past their mark (review_outcome_of says
+        # passed_with_notes) or one held under the cells the part needs - never for a plain measured pass's caveat or a
+        # lead line from Opus (wave 7 decision 1); summary_of names what is open
+        return "notes" if outcome == "passed_with_notes" or _held(fr) else "passed"
     if s == "failed":
         return "not_delivered"
     if s == "cancelled":
         return "stopped"
     return "building"
+
+
+def _held(fr: Mapping) -> bool:
+    size = fr.get("mesh_size") if isinstance(fr.get("mesh_size"), Mapping) else {}
+    return bool(size.get("held"))
+
+
+def notes_of(final_result: Mapping | None) -> list[str]:
+    """What a "Passed with notes" build has open, plainly: each measured limit past its mark (the measured verdict's
+    missed rows, by label), a surface that was wrapped, a mesh held under the cells the part needs."""
+    fr = final_result if isinstance(final_result, Mapping) else {}
+    from meshpipeline.application.final_result import MEASURED_VERDICT, WRAPPED_SURFACE
+    out: list[str] = []
+    for c in fr.get("requirement_caveats") or []:
+        if not isinstance(c, Mapping):
+            continue
+        if c.get("kind") == MEASURED_VERDICT:
+            out += [str(r["label"]).strip() for r in c.get("missed") or []
+                    if isinstance(r, Mapping) and str(r.get("label") or "").strip()]
+        elif c.get("kind") == WRAPPED_SURFACE:
+            out.append("built on a wrapped surface")
+    if _held(fr):
+        size = fr["mesh_size"]
+        need = count_words(size.get("needs_cells"))
+        out.append(f"held under the {need} cells the part needs" if need else "held under the cells the part needs")
+    return list(dict.fromkeys(out))
 
 
 def parent_job_of(payload: Mapping | None, own_id: str = "") -> str | None:
@@ -76,12 +120,6 @@ def study_of(payload: Mapping | None) -> dict[str, Any]:
     if st.get("worker_mode") in ("as_set", "fix", "free"):
         out["worker_mode"] = str(st["worker_mode"])
     return out
-
-
-def number_new(existing: Iterable[int], count: int) -> list[int]:
-    """The numbers the next `count` builds of a part get: after the highest ever given."""
-    top = max([int(n) for n in existing] or [0])
-    return list(range(top + 1, top + 1 + max(0, int(count))))
 
 
 # ------------------------------------------------------------------------------------------------------------- facts
@@ -297,15 +335,22 @@ def summary_of(status: str, facts: Mapping, final_result: Mapping | None = None)
         return "Stopped before it finished."
     if status == "building":
         return ""
-    line = STATUS_WORDS.get(status, status)
+    line = "Delivered" if status in ("not_reviewed", "concerns") else STATUS_WORDS.get(status, status)
     cells = count_words(facts.get("cells"))
     if cells:
         line += f" at {cells} cells"
     if num(facts.get("worst_shape")) is not None:
         line += f"; worst shape {float(facts['worst_shape']):.2f}"
-    return line + "."
+    if status == "concerns":
+        from meshpipeline.application.final_result import review_outcome_of
+        open_ = CONCERN_OUTCOMES.get(str(review_outcome_of(fr) or ""), "")
+        return line + (f"; {open_}." if open_ else "; with concerns.")
+    if status == "notes":
+        open_ = notes_of(fr)
+        return line + (f"; open: {', '.join(open_)}." if open_ else ".")
+    return line + ("; not reviewed." if status == "not_reviewed" else ".")
 
 
-__all__ = ["ENGINEER_FILE", "RULE", "STATUS_WORDS", "STEP_NAMES", "clean_facts", "count_words", "facts_of",
-           "measured_of", "num", "number_new", "parent_job_of", "settings_of", "status_of", "steps_of", "study_of",
+__all__ = ["CONCERN_OUTCOMES", "ENGINEER_FILE", "NOT_REVIEWED_OUTCOMES", "RULE", "STATUS_WORDS", "STEP_NAMES", "clean_facts", "count_words", "facts_of",
+           "measured_of", "notes_of", "num", "parent_job_of", "settings_of", "status_of", "steps_of", "study_of",
            "summary_of", "tries_of"]

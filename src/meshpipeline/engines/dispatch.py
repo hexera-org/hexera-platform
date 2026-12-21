@@ -1,6 +1,6 @@
 # Responsibility: Map an engine name to the callable that runs it in-process.
 # Boundaries: dispatch only; every runner it names owns its own native lifecycle.
-# Collaborates with: the seven engine runners and adapters/mesh_execution/local.py.
+# Collaborates with: the seven engine runners; engineer/routes/hexcore calls run_engine_local.
 from __future__ import annotations
 
 from typing import Any

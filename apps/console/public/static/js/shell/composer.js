@@ -15,15 +15,13 @@ import { ASSEMBLY_UPLOAD_MAX_BYTES, approveCard, chatStreamUrl, chatTicket, conf
 import { acceptAttribute, isOfferable, loadIntakeFormats, refusalCopy, shortSupportedCopy, supportedCopy }
   from "./intake_formats.js";
 import { get as getState, isTerminal, set as setState, watch } from "../core/state.js";
-import { modelAfterWords, onModelChanged } from "../render/model_panel.js";
 import { goesOnLater } from "../render/geometry_form.js";
 import { flushIntake, intakeBox } from "../viewer/intake_view.js";
 import { startAsks, startFormats, startOn, startSays } from "../viewer/start_view.js";
 import * as chips from "./chips.js";
 import { busy } from "../core/press.js";
 import { idle, mountAttach, onPartFiles, onPickPart, say as sayUnder, sentRows } from "./attach.js";
-import { sayDoing } from "../render/thinking.js";
-import { hasLiveText, settleLive, showLive } from "../render/live_reply.js";
+import { RETRY_WORDS, createTurn } from "../render/thinking.js";
 import * as wsReg from "../workspace/registry.js";
 import { stopTurn as stopTalk } from "../api/workspace.js";
 
@@ -35,7 +33,7 @@ const $ = (id) => document.getElementById(id);
 let deps = {
   notice: { show() {}, },
   chat() {},
-  // a quiet "Reading…" where the reply will be, while a message is answered (returns what to remove)
+  // a reply's place at the foot of the conversation, with the one mark (render/stage.pending; returns its element)
   pending() { return null; },
   // NOTE-19: the reply comes later, with the card's poll of the reading - "Reading…" is handed over until then
   replyLater(el) { if (el && el.remove) el.remove(); },
@@ -45,8 +43,6 @@ let deps = {
   onChangeStarted() {},
   // the geometry check's labelled picture and proposal, with the confirm action to call
   geometryCheck() {},
-  // the check's live line in the conversation (render/check_progress.js), fed by the poll
-  checkProgress() {},
   // the buttons under an application question (what the mesh is for, an FEA part's analysis
   // type), and the function that sends the picked answer
   choices() {},
@@ -56,10 +52,22 @@ let deps = {
   sessionStarted() {},
 };
 export function configureComposer(d) { deps = { ...deps, ...d }; }
-// PLAN-fea-46: the stage's offer pressed (or taken back) moved the notes - the card as it now stands
-if (typeof window !== "undefined") {
-  window.addEventListener("hexera:brief", (e) => { if (e && e.detail && deps.brief) deps.brief(e.detail); });
+
+/* OPUS OWNS THE PART (application/engineer_chat.owns): the server says so in its own field `opus` (a boolean) on the
+   part check and on the conversation's history - a reloaded run page included - and on every card it sends
+   (`brief.mesh_plan.engineer`, api/v1/chat OPUS_BRIEF - any other card is an older route's). There the chat is the only
+   input: Opus asks in its own words, so no question buttons are drawn, no words are sent in the user's name, and
+   nothing but the card's Proceed starts a run. The `opus` field, when there, is the answer; a card says it only when
+   the field is not there; an answer with neither leaves the page's state as it was (state.js keeps it per
+   conversation), so a missing flag never brings the older inputs back. */
+export function noteOwner(d) {
+  if (!d) return;
+  if (typeof d.opus === "boolean") { setState.opus(d.opus); return; }
+  const b = d.brief;
+  if (b && typeof b === "object") setState.opus(!!(b.mesh_plan && b.mesh_plan.engineer));
 }
+/** The buttons under an application question - only on the routes with no Opus path (a shell, a thermal model). */
+function offerChoices(list) { deps.choices(getState.opus() ? [] : (list || []), sendText); }
 
 /* THE PART'S ONE LIVE CARD (application/card_rule): what its Proceed would start, as the server last sent it to this page.
    Every answer that can change it carries it (`card`), and the server's live_card push says to read it again. With it
@@ -91,16 +99,15 @@ export async function refreshCard(sessionId = getState.sessionId()) {
   } catch { /* the next answer carries it */ }
   return _card;
 }
-/* OPUS FROM THE UPLOAD ON (Areen, 18 Dec): the part's reading ending wakes Opus (05's wake_reading) - a turn nobody
-   typed. Its key comes on the reading's end (`reply_key`); a page that saw the reading run waits for that reply as for a
-   sent message: the working mark under the conversation, then Opus's words. A reading the page met already ended (a
-   reload) is left to the history, which keeps the reply. Nothing more is asked of the card for it. */
+/* OPUS FROM THE UPLOAD ON (Areen, 18 Dec): the part's reading ending may wake Opus (engineer_chat.wake_reading) - a
+   turn nobody typed. Its key comes on the reading's end (`reply_key`); a page that saw the reading run follows it as
+   any turn (its unasked push may have drawn it already). A reading the page met already ended (a reload) is left to
+   the history, which keeps the reply. */
 function wokeOpus(sessionId, was, now) {
   if (!was || was.state !== "running" || !now || (now.state !== "done" && now.state !== "failed")) return;
   const key = now.reply_key ? String(now.reply_key) : "";
-  if (!key || _keysSeen.has(key) || _awaited.has(key)) return;
-  _keysSeen.add(key);
-  engineerLater(sessionId, key, deps.pending());
+  if (!key || _keysSeen.has(key)) return;
+  keyTurn(newTurn(sessionId, { unasked: true }), key);
 }
 /** THE CARD'S REPAIR CHOICE, saved at once ("direct" | "repair"): one save after another, and a press waits for the
  *  last. Resolves to "" when saved, else the one plain line that says why not (the card as it is now is drawn). */
@@ -127,9 +134,10 @@ let _pressing = false;
 /** ONLY THE CARD'S PROCEED STARTS ANYTHING (Areen, 18 Dec): the press goes with the id and the revision of the card on
  *  screen, so one that changed meanwhile is refused and shown as it is now. `of`: the card the button stands on
  *  ({study} | {version} | {}), never another one's. `tell(line)`: where a press that started nothing says why (the
- *  slot's card itself), else the chat. A repair pick still being saved goes first. Resolves to whether it started. The
- *  approved card goes into the conversation as the record (it stands for the press: no "Proceed" line is said). */
-export async function pressCard(of = {}, tell = (line) => deps.chat("assistant", line)) {
+ *  slot's card itself), else the line under the chat box (the box's own notice, never drawn as Opus speaking). A
+ *  repair pick still being saved goes first. Resolves to whether it started. The approved card goes into the
+ *  conversation as the record (it stands for the press: no "Proceed" line is said). */
+export async function pressCard(of = {}, tell = (line) => sayUnder("chat", line)) {
   const sessionId = getState.sessionId();
   if (!sessionId || _pressing) return false;
   _pressing = true;
@@ -140,12 +148,13 @@ export async function pressCard(of = {}, tell = (line) => deps.chat("assistant",
     if (!card || (ref != null && String(card.ref) !== String(ref))) {
       await refreshCard(sessionId);
       tell(_card ? `That card is out of date. The one waiting now is "${_card.title}".`
-        : "Nothing is waiting for Proceed. Tell me what to mesh.");
+        : "Nothing is waiting for Proceed.");
       return false;
     }
     // a change on the part's panel still on its way goes first: what starts is what is on screen
     await flushIntake();
     const d = await approveCard(sessionId, card.id, card.revision);
+    sayUnder("chat", "");
     noteCard(d.card);
     if (d.change_of && d.job_id) {
       if (d.reply) deps.chat("assistant", d.reply);
@@ -383,6 +392,8 @@ async function uploadPart(file, many) {
 
 /* a part that has no drawing of its own here, said in the empty view */
 const NOT_DRAWN = "Your part is in. Its mesh will show here.";
+/** The notice when the geometry check could not read the file at all. */
+export const CHECK_UNREAD = "The geometry check could not read this file. The part carries on in the chat without its reading.";
 
 /* WORDS BEFORE THE PART (Areen, 18 Dec: never lock the box). They stand in the conversation where they were typed, one
    bubble however many lines, and go as one message the moment the part is in. A refused file keeps them waiting. */
@@ -437,82 +448,47 @@ export function browseForPart() { $("step-file-input").click(); }
    as its worker beats (the server's time box ends a dead one), and an idle check stops after
    forty-five minutes */
 const CHECK_POLL_MS = 3000, CHECK_POLL_MAX = 900;
-/* THE AI MESH ENGINEER'S ANSWER (an FEA solid, addendum 1): the send answered at once with a key; the waiting mark
-   stays, and the answer is asked for every few seconds until it comes - said where the conversation is then, and the
-   plan card drawn again with the engineer's plan. A newer message's answer takes the slot: this mark simply goes. */
+/* OPUS'S TURNS (DESIGN "Console", 20 Dec: copy Claude.ai). Each message is its own turn, and the server answers them in
+   the order sent (it queues each at once). A turn's place stands right under its message: nothing while it waits its
+   turn, the ONE mark once Opus is on it (at once on the send when nothing else is going), its steps in one group, its
+   words as they stream, then the checked reply in its place with the card it made. The pushes come over the chat's
+   socket (/ws/chat/{sid}/stream), kept open while the page holds the conversation: the reply route is asked when a
+   turn ends, once when the socket (re)opens, and every few seconds only while there is no socket. */
 let ENGINEER_POLL_MS = 3000;
-const ENGINEER_WAIT_MS = 12 * 60e3;
-/* A MESSAGE SENT WHILE A RUN GOES (review 4): once answered, the same poll keeps asking - more slowly - until the
-   server says what became of it at the run's end ("followup": "waiting" until then). A message the run did not build
-   then gets its line here - the mesh handed over and a change run started (its box follows, as for a change typed on
-   the result), or why it was not built - however long the run takes. A reload draws the line from the conversation. */
+/* A MESSAGE SENT WHILE A RUN GOES (review 4): once answered, the reply route is asked - slowly - until the server says
+   what became of it at the run's end ("followup": "waiting" until then) */
 let FOLLOW_UP_POLL_MS = 10000;
-/* support hook for the ui tier: a quicker pace for the engineer's reply poll and its follow-up wait */
+/* support hook for the ui tier: a quicker pace for the fallback poll and the follow-up wait */
 export function setEngineerPoll(ms) { ENGINEER_POLL_MS = ms || 3000; FOLLOW_UP_POLL_MS = ms || 10000; }
-/* THE CHAT'S PUSH (Areen, 15 Dec): one socket per conversation while a reply is owed - the engineer's status line
-   and "reply ready" the moment they happen. LIVE (17 Dec: the chat should feel like Claude): its own thinking lines
-   and the reply text as it is written come this way too (render/live_reply.js); the checked reply, always fetched
-   from its route, takes their place. Without a socket (none offered, or it dropped) the poll below carries the
-   states and the checked reply only. */
-let _push = null;   // {sessionId, ws, keys: Map(key -> handler)}
-const _keysSeen = new Set();   // every turn key this page asked about or drew: a late push for one draws nothing twice
-async function pushFor(sessionId, key, handler) {
-  _keysSeen.add(key);
-  if (typeof WebSocket === "undefined") return false;
-  if (_push && _push.sessionId !== sessionId) { try { _push.ws.close(); } catch { /* gone */ } _push = null; }
-  if (_push) { _push.keys.set(key, handler); return _push.open; }
-  const keys = new Map([[key, handler]]);
-  _push = { sessionId, ws: null, keys, open: false };
-  const mine = _push;
-  const ticket = await chatTicket(sessionId);
-  if (!ticket || _push !== mine) { if (_push === mine) _push = null; return false; }
-  return await new Promise((resolve) => {
-    let ws;
-    try { ws = new WebSocket(chatStreamUrl(sessionId, ticket)); } catch { _push = null; resolve(false); return; }
-    mine.ws = ws;
-    ws.onopen = () => { mine.open = true; resolve(true); };
-    ws.onmessage = (ev) => {
-      let d = null;
-      try { d = JSON.parse(ev.data); } catch { return; }
-      // THE WORKSPACE'S PUSHES (contract 8.7: view, card, study, worker) go to the packages that listen
-      // (workspace/registry.onPush), with or without the turn's key (a card Opus shows mid-turn carries it)
-      if (d && d.status === "live_card") { refreshCard(mine.sessionId); return; }
-      if (d && wsReg.emitPush(d)) return;
-      const h = d && mine.keys.get(d.key);
-      if (h) { h(d); return; }
-      // a turn nobody typed on this page (a study's round, say) has ended: its reply is drawn as Opus's message
-      if (d && d.key && d.status === "done" && !_keysSeen.has(d.key)) { _keysSeen.add(d.key); drawUnasked(mine.sessionId, d.key); }
-    };
-    ws.onclose = () => { mine.open = false; if (_push === mine) _push = null; resolve(false); };
-    ws.onerror = () => { /* onclose follows */ };
-  });
+/* the one plain line of a turn whose model call failed and left no words of its own (never silent) */
+const NO_ANSWER = "Opus couldn't answer that. Send it again.";
+const _turns = new Map();      // key -> its turn
+const _unkeyed = new Set();    // turns sent whose key the send has not answered yet
+const _keysSeen = new Set();   // every turn key this page asked about or drew: a late push draws nothing twice
+const _early = new Map();      // pushes for a key not known yet (the worker can start before the send answers)
+let _push = null;              // {sessionId, ws, open, ready}
+let _cardOwed = false;         // the card changed while a turn ran: it shows with that turn's reply
+let _stopping = null;          // the turn Stop was pressed for, until it ends
+let _seq = 0;
+
+const going = () => [..._unkeyed, ..._turns.values()].filter((t) => !t.ended);
+/** Whether Opus has a turn of this page's going or waiting (Send is Stop meanwhile). */
+export function turnGoing() { return going().length > 0; }
+const running = () => going().filter((t) => t.view.mode === "working").sort((a, b) => b.started - a.started)[0] || null;
+
+/* NEVER TWO MARKS: of the turns Opus is on that have written nothing yet, only the one it started last shows it */
+function markRule() {
+  const quiet = going().filter((t) => t.view.mode === "working" && !t.view.hasText());
+  const last = quiet.sort((a, b) => b.started - a.started)[0] || null;
+  for (const t of going()) t.view.mark(t === last);
 }
-function pushDone(sessionId, key) {
-  if (!_push || _push.sessionId !== sessionId) return;
-  _push.keys.delete(key);
-  if (!_push.keys.size) { try { _push.ws && _push.ws.close(); } catch { /* gone */ } _push = null; }
-}
-/* An Opus reply as the chat draws it: its words and the workspace's additions (steps, cards, answered, about), so
-   the packages see it live as they do after a reload (registry.onHistoryMessage) */
-function replyMsg(got) {
-  const m = { role: "assistant", content: got.reply || "" };
-  for (const k of ["steps", "cards", "answered", "about"]) if (got[k] != null) m[k] = got[k];
-  return m;
-}
-async function drawUnasked(sessionId, key) {
-  let got = null;
-  try { got = await getEngineerReply(sessionId, key); } catch { return; }
-  if (!got || got.status !== "done" || !got.reply || getState.sessionId() !== sessionId) return;
-  deps.chat("assistant", got.reply, { msg: replyMsg(got) });
-}
-/** The workspace keeps the chat's push open while a study runs (its study and worker pushes), and lets it go after. */
-export function holdPush(sessionId, on) {
-  if (!sessionId) return;
-  if (on) pushFor(sessionId, "__workspace__", () => {});
-  else pushDone(sessionId, "__workspace__");
+function startTurn(t) {
+  if (t.ended) return;
+  if (t.view.mode !== "working") { t.view.start(); t.started = ++_seq; }
+  markRule(); syncSend();
 }
 /* THE TALK TURN'S STATE for the workspace (registry.chat.turnRunning / onTurnState): running from a send until its
-   answer is in - the reply itself, or the engineer's reply it promised. Each open turn closes once. */
+   answer is in. Each open turn closes once. */
 let _turnsOpen = 0;
 function openTurn() {
   let open = true;
@@ -525,165 +501,224 @@ function openTurn() {
     if (!_turnsOpen) wsReg.setTurnState("idle");
   };
 }
-/* A RUN OPUS STARTED (pkg 05, 6ba088008): a typed yes to its plan makes Opus start the run, and the reply's poll names
-   it (job_id, done). It opens exactly as after Proceed (main.js attachJob) - once: a run already this page's, or one
-   opened before from this poll, a later poll of it or a reload's, is not opened again. */
-const _runsOpened = new Set();
-function openStartedRun(id) {
-  const k = String(id || "");
-  if (!k || _runsOpened.has(k) || k === String(getState.jobId() || "")) return false;
-  _runsOpened.add(k);
-  deps.onJobStarted(k);
-  return true;
+/** A turn's place at the foot of the conversation: started (the mark) or waiting its turn (nothing shows). */
+function newTurn(sessionId, { start = false, unasked = false } = {}) {
+  const el = deps.pending() || document.createElement("div");
+  const t = { key: "", sessionId, view: createTurn(el), started: 0, ended: false, unasked, close: openTurn(),
+    timer: null, asking: false, again: false, misses: 0 };
+  _unkeyed.add(t);
+  if (start) startTurn(t); else { t.view.queue(); syncSend(); }
+  return t;
+}
+function keyTurn(t, key) {
+  _unkeyed.delete(t);
+  if (t.ended) return;
+  t.key = key; _turns.set(key, t); _keysSeen.add(key);
+  for (const d of _early.get(key) || []) onTurnPush(t, d);
+  _early.delete(key);
+  // a turn nobody typed that ended while the send was on its way is drawn now
+  if (!_unkeyed.size) {
+    for (const [k, list] of _early) {
+      if (list.some((d) => d.status === "done")) { _early.delete(k); _keysSeen.add(k); drawUnasked(t.sessionId, k); }
+    }
+  }
+  ensurePush(t.sessionId);
+  ask(t);
+}
+function endTurn(t) {
+  if (t.ended) return;
+  t.ended = true;
+  clearTimeout(t.timer);
+  _unkeyed.delete(t);
+  if (t.key) _turns.delete(t.key);
+  if (_stopping === t) _stopping = null;
+  t.close();
+  markRule(); syncSend();
+  if (_cardOwed && !turnGoing()) { _cardOwed = false; refreshCard(t.sessionId); }
+}
+function dropTurn(t) { if (!t.ended) { t.view.end(); endTurn(t); } }
+
+function onTurnPush(t, d) {
+  if (t.ended || !d) return;
+  if (d.status === "thinking") { startTurn(t); if (d.doing) t.view.line(d.doing); }
+  else if (d.status === "live") { startTurn(t); t.view.live(d); markRule(); }
+  // A MODEL CALL FAILED AND IS TRIED AGAIN: one plain line in the group (said once however often it is pushed)
+  else if (d.status === "retrying") { startTurn(t); t.view.line(d.doing || RETRY_WORDS); }
+  else if (d.status === "done" || d.status === "failed" || d.status === "stopped") ask(t);
 }
 
-/* each reply is waited for once: a message that waited for an answer (pkg 05, 518ad6c4) is named again by that answer */
-const _awaited = new Set();
-function engineerLater(sessionId, key, waiting) {
-  _awaited.add(String(key));
-  const t0 = Date.now();
-  let said = false, timer = null, live = false, asking = false;
-  const drop = () => { if (waiting && waiting.remove) waiting.remove(); };
-  const closeTurn = openTurn();
-  const end = () => { clearTimeout(timer); pushDone(sessionId, key); closeTurn(); };
-  // with the push open the poll is only the fallback (10 s); without it, the quick poll carries the reply
-  const again = (ms) => { clearTimeout(timer); timer = setTimeout(ask, ms ?? (live ? FOLLOW_UP_POLL_MS : ENGINEER_POLL_MS)); };
-  const ask = async () => {
-    if (asking) return;
-    if (getState.sessionId() !== sessionId) { drop(); end(); return; }
-    asking = true;
-    let got = null;
-    try { got = await getEngineerReply(sessionId, key); } catch { /* asked again */ }
-    asking = false;
-    if (got && (got.status === "done" || got.status === "failed")) {
-      if (!said) {
-        said = true;
-        if (got.reply && hasLiveText(waiting)) {
-          // the answer already showed as it was written: the checked reply takes its place
-          settleLive(waiting, deps.chat("assistant", got.reply, { msg: replyMsg(got) }));
-        } else {
-          drop();
-          // the whole reply, checked on the server, typed out quickly now it is here
-          if (got.reply) deps.chat("assistant", got.reply, { typed: true, msg: replyMsg(got) });
-        }
-        noteCard(got.card);
-        if (got.brief) deps.brief(got.brief);
-      }
-      // WHAT THE REPLY SET GOING, in our own line under it (the part check's, or why it could not open)
-      if (got.then && got.then.reply) deps.chat("assistant", got.then.reply);
-      // A MESSAGE THAT WAITED FOR THIS ANSWER is with Opus now (after a reload nothing on the page waits for it yet)
-      if (got.next_reply && !_awaited.has(String(got.next_reply))) engineerLater(sessionId, got.next_reply, deps.pending());
-      // OPUS OPENED THE PART CHECK AGAIN (the analysis changed, or the openings are marked again): its stage opens
-      if (got.restage) { end(); reopenStage(sessionId); return; }
-      if (got.done && got.job_id) openStartedRun(got.job_id);
-      const f = got.followup;
-      if (f === "waiting") { again(FOLLOW_UP_POLL_MS); return; }
-      if (f && typeof f === "object") {
-        if (f.line) { deps.chat("assistant", f.line); refreshCard(sessionId); }
-        if (f.job_id && f.change_of) deps.onChangeStarted(f.change_of, f.job_id, { sessionId });
-        else if (f.job_id) openStartedRun(f.job_id);
-      }
-      end();
-      return;
-    }
-    if (got && got.status === "gone") { drop(); end(); return; }
-    if (said) { again(FOLLOW_UP_POLL_MS); return; }
-    if (got && got.doing && waiting) sayDoing(waiting, got.doing);
-    if (Date.now() - t0 > ENGINEER_WAIT_MS) { drop(); end(); return; }
-    again();
-  };
-  again();
-  pushFor(sessionId, key, (d) => {
-    if (d.status === "live") { if (!said && waiting) showLive(waiting, d); return; }
-    if (d.status === "thinking") { if (!said && d.doing && waiting) sayDoing(waiting, d.doing); return; }
-    if (d.status === "done" || d.status === "failed") again(0);   // ready: fetch it now
-  }).then((open) => { live = open; });
+/* the reply route, for one turn: what it says now, and the checked reply once it ended */
+async function ask(t) {
+  if (t.ended) return;
+  if (t.asking) { t.again = true; return; }
+  if (getState.sessionId() !== t.sessionId) { dropTurn(t); return; }
+  t.asking = true;
+  let got = null;
+  try { got = await getEngineerReply(t.sessionId, t.key); } catch { /* asked again */ }
+  t.asking = false;
+  if (t.ended) return;
+  const s = got && got.status;
+  if (s === "done" || s === "failed" || s === "stopped") { settle(t, got); return; }
+  if (s === "gone") { dropTurn(t); return; }
+  if (s === "thinking") { startTurn(t); if (got.doing) t.view.line(got.doing); }
+  if (t.again) { t.again = false; ask(t); return; }
+  // NO SOCKET: the route carries the turn, every few seconds (and the socket is tried again now and then)
+  if (!pushOpen(t.sessionId)) {
+    if (++t.misses % 5 === 0) ensurePush(t.sessionId);
+    clearTimeout(t.timer);
+    t.timer = setTimeout(() => ask(t), ENGINEER_POLL_MS);
+  }
 }
-/* polls in a row with no answer before the live line says it cannot reach the server - and stops
-   counting up: a line whose server is quiet must not look as if work were still going on */
-const CHECK_OFFLINE_AFTER = 5;
-/* AFTER THE CHECK IS CONFIRMED THE WAY ON IS NEVER SILENT (dev, 12 Dec: a yacht's screen went on by itself, the
-   confirmation landed, and nothing came after it - no plan, no question, no Proceed). The confirm carries the intake's
-   next turn; when that turn failed on the server (it keeps the confirmation and runs the turn on the next message) the
-   same words are sent again here, after these waits, with the working mark standing where the answer will be. */
-const CONTINUE_TEXT = "I confirmed the geometry check. Go on.";      // application/geometry_hold.CONTINUE_TEXT
-const PICKUP_WAITS_MS = [2000, 8000, 20000];
-/* ...and no try starts once this long has passed since Proceed: a turn that keeps running past the server's request
-   limit (a 20,000-face yacht, 12 Dec: 503 after 300 s) is asked for once more, not three times over a quarter hour */
-const PICKUP_BUDGET_MS = 6 * 60 * 1000;
-const PICKUP_FAILED = "Your part is confirmed, but the plan did not come back. Type go to carry on.";
-let _pickupWaits = PICKUP_WAITS_MS;
-/* support hook for the ui tier: shorter waits between the tries */
-export function setPickupWaits(ms) { _pickupWaits = ms || PICKUP_WAITS_MS; }
+
+/* An Opus reply as the chat draws it: its words and the workspace's additions (steps, cards, answered, about), so
+   the packages see it live as they do after a reload (registry.onHistoryMessage) */
+function replyMsg(got) {
+  const m = { role: "assistant", content: got.reply || "" };
+  for (const k of ["steps", "cards", "answered", "about", "thought_s", "stopped"]) if (got[k] != null) m[k] = got[k];
+  return m;
+}
+/* THE CHECKED REPLY takes the turn's place, with its steps folded above it and the card it made or changed */
+function settle(t, got) {
+  const stopped = got.status === "stopped" || !!got.stopped;
+  const text = got.reply || (got.status === "failed" ? NO_ANSWER : "");
+  const steps = Array.isArray(got.steps) && got.steps.length ? got.steps : t.view.lines();
+  const msg = replyMsg({ ...got, reply: text, steps, thought_s: got.thought_s ?? t.view.seconds(),
+    stopped: stopped || null });
+  const streamed = t.view.hasText();
+  const bubble = text || stopped
+    ? deps.chat("assistant", text, { typed: !streamed && !stopped, msg, at: t.view.el }) : null;
+  t.view.settleInto(bubble);
+  endTurn(t);
+  noteCard(got.card);
+  noteOwner(got);
+  if (got.brief) deps.brief(got.brief);
+  // OPUS OPENED THE PART CHECK AGAIN (the analysis changed, or the openings are marked again): its stage opens
+  if (got.restage) { reopenStage(t.sessionId); return; }
+  // WHAT OPUS SET ON THE PART CHECK in its turn (an opening, the flow, the leaks: engineer/ws_tools stage_flow,
+  // stage_inputs) reaches the open stage now, which sends it on as an amendment once the facts went on
+  followCheckAfterWords(t.sessionId);
+  // (Opus's reply never starts a run, a typed yes included: only the card's Proceed does - application/card_press)
+  followUp(t.sessionId, t.key, got.followup);
+}
+function followUp(sessionId, key, f) {
+  if (f === "waiting") {
+    setTimeout(async () => {
+      if (getState.sessionId() !== sessionId) return;
+      let got = null;
+      try { got = await getEngineerReply(sessionId, key); } catch { /* asked again */ }
+      followUp(sessionId, key, got ? got.followup : "waiting");
+    }, FOLLOW_UP_POLL_MS);
+    return;
+  }
+  // (what the run's end said about a message sent during it: a change it asked for is on the card)
+  if (f && typeof f === "object" && f.line) { deps.chat("assistant", f.line); refreshCard(sessionId); }
+  // (on Opus's part the run's end asked Opus about it: its reply and its plan's card come as a turn nobody typed)
+  if (f && typeof f === "object" && f.reply_key && !_keysSeen.has(String(f.reply_key))) {
+    keyTurn(newTurn(sessionId, { unasked: true }), String(f.reply_key));
+  }
+}
+async function drawUnasked(sessionId, key) {
+  let got = null;
+  try { got = await getEngineerReply(sessionId, key); } catch { return; }
+  if (!got || got.status !== "done" || !got.reply || getState.sessionId() !== sessionId) return;
+  deps.chat("assistant", got.reply, { typed: true, msg: replyMsg(got) });
+  noteCard(got.card);
+}
+
+/* THE CHAT'S SOCKET, one per conversation while the page holds it */
+function pushOpen(sessionId) { return !!(_push && _push.sessionId === sessionId && _push.open); }
+function ensurePush(sessionId) {
+  if (typeof WebSocket === "undefined" || !sessionId) return Promise.resolve(false);
+  if (_push && _push.sessionId !== sessionId) { try { _push.ws && _push.ws.close(); } catch { /* gone */ } _push = null; }
+  if (_push) return _push.ready;
+  const mine = { sessionId, ws: null, open: false, ready: null };
+  _push = mine;
+  const owed = () => [..._turns.values()].filter((t) => !t.ended && t.sessionId === sessionId);
+  mine.ready = (async () => {
+    const ticket = await chatTicket(sessionId);
+    if (!ticket || _push !== mine) { if (_push === mine) _push = null; return false; }
+    return new Promise((resolve) => {
+      let ws;
+      try { ws = new WebSocket(chatStreamUrl(sessionId, ticket)); } catch { _push = null; resolve(false); return; }
+      mine.ws = ws;
+      // (re)opened: each turn still owed is asked once, for whatever was said while there was no socket
+      ws.onopen = () => { mine.open = true; resolve(true); owed().forEach((t) => ask(t)); };
+      ws.onmessage = (ev) => {
+        let d = null;
+        try { d = JSON.parse(ev.data); } catch { return; }
+        // (a socket of a conversation this page has left says nothing here, and goes)
+        if (getState.sessionId() !== sessionId) { try { ws.close(); } catch { /* gone */ } return; }
+        if (d && _push === mine) onPush(sessionId, d);
+      };
+      ws.onclose = () => {
+        mine.open = false;
+        if (_push === mine) _push = null;
+        resolve(false);
+        if (getState.sessionId() === sessionId) owed().forEach((t) => ask(t));   // the poll takes over
+      };
+      ws.onerror = () => { /* onclose follows */ };
+    });
+  })();
+  return mine.ready;
+}
+function onPush(sessionId, d) {
+  // THE PART'S CARD CHANGED: read at once - or, while Opus answers, with its reply (the card comes with its words)
+  if (d.status === "live_card") { if (turnGoing()) _cardOwed = true; else refreshCard(sessionId); return; }
+  // THE WORKSPACE'S PUSHES (contract 8.7: view, card, study, worker) go to the packages that listen
+  if (wsReg.emitPush(d)) return;
+  const key = d.key ? String(d.key) : "";
+  if (!key) return;
+  const t = _turns.get(key);
+  if (t) { onTurnPush(t, d); return; }
+  if (_keysSeen.has(key)) return;
+  // A TURN NOBODY TYPED (the part's reading ended, a study's round): its place at the foot of the conversation, the
+  // mark there, then its reply the same way
+  if (d.status === "thinking" && d.unasked) { const u = newTurn(sessionId, { unasked: true }); keyTurn(u, key); onTurnPush(u, d); return; }
+  if (d.status === "done" && !_unkeyed.size) { _keysSeen.add(key); drawUnasked(sessionId, key); return; }
+  // (a push for a message whose send has not answered yet: kept for it)
+  _early.set(key, [...(_early.get(key) || []), d].slice(-40));
+}
+/** The workspace keeps the chat's socket open while a study runs (its study and worker pushes). It stays open for the
+ *  conversation after that. */
+export function holdPush(sessionId, on) { if (sessionId && on) ensurePush(sessionId); }
+
+/* STOP: the turn Opus is writing stops; what it wrote stays, marked "Stopped" (its stopped push and reply) */
+async function stopTurn() {
+  const sessionId = getState.sessionId();
+  if (!sessionId || _stopping || !turnGoing()) return;
+  _stopping = running() || going()[0];
+  syncSend();
+  try { await stopTalk(sessionId); } catch (e) {
+    _stopping = null;
+    if (!e || e.status !== 401) sayUnder("chat", (e && e.message) || "Opus could not be stopped just now. Press Stop again.");
+  }
+  if (_stopping && _stopping.view.mode !== "working") _stopping = null;   // nothing was running: the queue goes on
+  syncSend();
+}
+
+/* SAID WHEN THE CONFIRMATION BROUGHT NOTHING TO GO ON FROM - only on the routes with no Opus path (a shell, a thermal
+   model), whose older intake asks its next question from the confirm. Nothing is ever sent in the user's name, and
+   there is no magic word to type: on an older route any message runs the turn again (application/geometry_hold). */
+const PICKUP_FAILED = "Your part is confirmed, but the plan did not come back. Send any message to carry on.";
 /** Whether a turn said anything the user can go on from: words, buttons, a run, or a reply on its way. */
 function saysSomething(d) {
   return !!(d && (d.reply || startsRun(d) || (d.choices || []).length || d.reply_later || (d.then && d.then.reply)));
-}
-/** The confirmation the server holds for this session's check, or null: asked when the confirm request itself died. */
-async function landedConfirmation(sessionId) {
-  try { const d = await getGeometryCheck(sessionId); return d && d.confirmed ? d.confirmed : null; } catch { return null; }
-}
-async function pickUpAfterConfirm(sessionId, since) {
-  for (const wait of _pickupWaits) {
-    if (Date.now() - since > PICKUP_BUDGET_MS) return null;
-    await new Promise((r) => setTimeout(r, wait));
-    if (getState.sessionId() !== sessionId) return null;
-    try {
-      const d = await sendMessage(sessionId, CONTINUE_TEXT, {});
-      if (saysSomething(d)) return d;
-    } catch { /* tried again after the next wait */ }
-  }
-  return null;
 }
 
 /* THE CHAT STAYS OPEN (render first, Areen 10 Dec; it used to close from "drawing your part" until Proceed). The
    server keeps a message typed while the part is checked (application/geometry_hold) and the route's screen goes on
    by itself, so nothing typed can run the intake past it. INFO-ONLY (Areen, 17 Dec): no panel holds the box - a
    thermal model's included - since every panel is information only and the chat is the one place to type. */
-let _holdTimer = null, _held = false;
-// what the poll last saw of the check, so a chat reply that arrives late installs the hold that
-// matches: none once the check gave up or was confirmed, the stage's once the stage is open
-let _checkState = null;
-// what the stage waits on: the openings of a part, or the detail level of a thermal model
-let _checkMode = "";
-let _stageOpen = false;
 // the last refusal of the confirm said in the chat, so a stage trying again says it once
 let _refusalSaid = "";
 // the open stage, so a flow the user says in the chat (the flow-kind question's buttons) reaches its form
 let _stage = null;
-let _holdMs = 0;
 /* D1: how long a words-opened flow screen waits on the naming before it goes on by itself with the measured part
    (the model's names are an improvement, not a gate) */
 export const NAMING_GRACE_MS = 45 * 1000;
 let _namingGraceMs = NAMING_GRACE_MS;
 /* support hook for the ui tier: a short grace (null: back to NAMING_GRACE_MS) */
 export function setNamingGrace(ms) { _namingGraceMs = ms == null ? NAMING_GRACE_MS : ms; }
-/* a hold whose check is still at work (its worker beating) is not let go on the clock: each live
-   poll starts its wait again, so a big file is not released into the chat mid-drawing */
-function keepHolding() {
-  if (!_held || !_holdMs) return;
-  clearTimeout(_holdTimer); _holdTimer = setTimeout(releaseHold, _holdMs);
-}
-export function holdForDrawing() {
-  if (_checkState === "done" || _checkState === "over") return enableInput();
-  // RENDER FIRST (Areen, 10 Dec): the chat stays open the whole time - while the part is drawn and while the route's
-  // screen is up (INFO-ONLY: no panel holds it)
-  if (_held) return releaseHold();
-  return enableInput();
-}
-export function releaseHold() {
-  if (!_held) return;
-  _held = false; clearTimeout(_holdTimer); _holdTimer = null;
-  setPlaceholder("Message Opus"); enableInput();
-}
-export function isHeld() { return _held; }
-/* support hook for the ui tier: what the poll has seen and whether the box is held */
-export function holdState() { return { held: _held, check: _checkState, stage: _stageOpen }; }
-/** The stage opened (true) or went (false). The box stays open either way (INFO-ONLY). */
-export function noteStageOpen(open) {
-  _stageOpen = !!open;
-}
-export function noteCheckState(s) { _checkState = s; }
 
 /** The stage told what the check now says - and a stage that cannot redraw a line never ends the
  *  watch: the next poll tries again (an exception here used to end the loop, leaving the stage as it
@@ -706,7 +741,7 @@ function followCheckAfterWords(sessionId) {
 /** THE STAGE OPENS AGAIN (the analysis changed after it, or the openings are marked again): the part is checked on the
  *  new route's stage. Also after a reload of a finished run's page (chat history's `restage`). */
 export function reopenStage(sessionId) {
-  _checkState = null; _stageOpen = false; holdForDrawing();
+  enableInput();
   return watchGeometryCheck(sessionId);
 }
 
@@ -725,7 +760,6 @@ export async function watchGeometryCheck(sessionId) {
   // CFD, a thermal model) is the part and one read-only panel - the same screen however the timing fell; it goes on
   // by itself with what the check measured (viewer/geometry_stage autoGo) and the chat stays open; the chat's words
   // change anything, and its plan bar is the one Proceed
-  const holds = () => false;
   // a flow screen goes on once the part is named and the chat has nothing waiting on the user (through or around)
   // D1 (the yacht, 11 Dec: "Naming what it sees" for 9 min): past NAMING_GRACE_MS of naming it goes on by itself
   // with the measured part; the model's names, when they land later, reach it as an amendment
@@ -745,12 +779,16 @@ export async function watchGeometryCheck(sessionId) {
   const retryFn = async (step) => { const d = await retryGeometryCheck(sessionId, step); told = ""; return d; };
   // THE LIVE LINE'S OWN "Try again": the step the check last reported, run again, and the line
   // follows the fresh check at once rather than at the next poll
-  let retryAs = null, misses = 0, readySeen = false, confirmedSeen = false, fullDone = false, askedOnce = "";
+  let readySeen = false, confirmedSeen = false, fullDone = false, askedOnce = "";
   // SHSTAGE-2: THE SHELL CHECK runs on its own and lands after the check: the stage is told each time its view moves
   // (and the choice settled at Proceed), and only then
   // (WORD-tmp2: the size line too - "Sizing the mesh..." lands as sizes after the check is ready)
+  // (and the measurement, with the reading status: a confirm taken before the walls and hot spots landed leaves the
+  // panel on "Measuring…" until the watch tells the stage they are in)
   const shellSigOf = (d) => JSON.stringify((d && d.fea && d.fea.shell) || null) + "|"
     + JSON.stringify((d && d.fea && d.fea.plan) || null) + "|"
+    + JSON.stringify((d && d.fea && d.fea.measure) || null) + "|"
+    + JSON.stringify((d && d.progress) || null) + "|"
     + ((d && d.confirmed && d.confirmed.fea_mesh_as) || "");
   let shellSig = "";
   // after Proceed the watch goes on, quietly, only for what the open stage still waits on: its mid-surface, or its plan
@@ -760,74 +798,44 @@ export async function watchGeometryCheck(sessionId) {
     const sig = shellSigOf(d);
     if (sig !== shellSig) { shellSig = sig; safeUpdate(stage, d); }
   };
-  const rowRetry = async () => {
-    deps.notice.clear?.();
-    let d;
-    try { d = await retryFn(retryAs); } catch (e) {
-      deps.notice.show("Could not run the geometry check again: " + e.message, "error");
-      throw e;
-    }
-    if (d && d.progress) deps.checkProgress(d.progress, { retry: rowRetry });
-    return d;
-  };
   // `edits` is the stage's (or the card's) one line saying what the user changed on the form. It
   // is said once the server holds the answers, before the declaration that carries them all.
+  // THE STAGE SENDS THE FACTS ON BY ITSELF (viewer/geometry_stage autoGo). ON OPUS'S PARTS that is silent bookkeeping
+  // (DESIGN "Chat content"): nothing is said in the chat, no mark stands, no turn is started - Opus reads the check as a
+  // fact when it answers. On the routes with no Opus path (a shell, a thermal model) the confirm carries the older
+  // intake's next question, said here under the working mark. `edits` is not said: the facts already stand.
   const confirmFn = async (body, edits) => {
-    // the confirm runs the intake's next turn on the server and can take a while on a big part: the working mark
-    // stands in the chat meanwhile (a change sent after the confirmation moves nothing on, and shows nothing)
-    let waiting = body && body.amend ? null : deps.pending();
+    void edits;
+    const quiet = getState.opus() || !!(body && body.amend);
+    let waiting = quiet ? null : deps.pending();
     const clear = () => { if (waiting && waiting.remove) waiting.remove(); waiting = null; };
-    const since = Date.now();
     let reply;
     try { reply = await confirmGeometryCheck(sessionId, body); } catch (e) {
-      // THE REQUEST DIED BUT THE CONFIRMATION LANDED (dev, 12 Dec: the turn it carries ran past the server's request
-      // limit, 503 after 300 s, with the confirmation already kept): the check says so, and the way on is that of a
-      // turn that came back empty - never an error on a panel that has already gone
-      const held = body && body.amend ? null : await landedConfirmation(sessionId);
-      if (!held) {
-        clear();
-        // INFO-ONLY: a refusal that does not clear by itself is a question for the user, and the chat is where it is
-        // asked - said once per wording (the stage sends the same facts again only after the chat's words moved them)
-        const why = (e && e.message) || "";
-        if (!(body && body.amend) && why && !goesOnLater(why) && why !== _refusalSaid) {
-          _refusalSaid = why; deps.chat("assistant", why);
-        }
-        throw e;
+      clear();
+      // a refusal that does not clear by itself is a question for the user, asked once per wording - on the older
+      // routes only (on Opus's parts Opus says what is missing)
+      const why = (e && e.message) || "";
+      if (!quiet && !getState.opus() && why && !goesOnLater(why) && why !== _refusalSaid) {
+        _refusalSaid = why; deps.chat("assistant", why);
       }
-      reply = { ok: true, message: held.message || "", next: null };
+      throw e;
     }
     clear();
-    // the confirmation's short card says what stands; a second line listing the edits only repeated it
-    void edits;
-    if (reply.message) deps.chat("assistant", reply.message);
-    // THE INTAKE PICKS UP: the confirm ran one chat turn for the user, and its reply is the next
-    // question - or the dispatch, when nothing was left to ask. The turn's own words are the
-    // application's ("continued_with"), never the user's: the Confirmed card above already says it.
-    _checkState = "done"; _stageOpen = false;
-    releaseHold();
-    let next = reply.next;
-    if (!reply.amended && !saysSomething(next)) {
-      // NOTHING CAME WITH THE CONFIRMATION: the turn is asked for again, and if it still does not come the chat says
-      // so with the way on - the screen never sits with no plan, no question and nothing to press
-      waiting = deps.pending();
-      const again = await pickUpAfterConfirm(sessionId, since);
-      clear();
-      if (getState.sessionId() !== sessionId) return reply;
-      if (again) next = again;
-      else if (!next || !next.brief) deps.chat("assistant", PICKUP_FAILED);
-    }
+    const next = reply.next;
+    noteOwner(next);
+    if (quiet || getState.opus()) return reply;
+    if (!reply.amended && !saysSomething(next) && !(next && next.brief)) deps.chat("assistant", PICKUP_FAILED);
     if (next) {
-      if (next.reply && !startsRun(next)) deps.chat("assistant", next.reply);
-      deps.choices(next.choices || [], sendText);
+      if (next.reply) deps.chat("assistant", next.reply);
+      offerChoices(next.choices);
       if (next.card !== undefined) noteCard(next.card); else refreshCard(sessionId);
       deps.brief(next.brief);
       // ONE MORE MESSAGE AFTER THE PLAN (CFDREQ-37): the flow conditions the plan assumed, asked under the card
       if (next.then && next.then.reply) {
-        deps.chat("assistant", next.then.reply); deps.choices(next.then.choices || [], sendText); }
+        deps.chat("assistant", next.then.reply); offerChoices(next.then.choices); }
       // NOTE-19: the reply comes later, with the card's poll of the reading - the mark waits where it will be
-      if (next.engineer_reply) engineerLater(sessionId, next.engineer_reply, deps.pending());
-      else if (next.reply_later && !next.reply) deps.replyLater(deps.pending());
-      if (next.done && next.job_id) { disableInput(); deps.onJobStarted(next.job_id); }
+      if (next.reply_later && !next.reply) deps.replyLater(deps.pending());
+      // (nothing is started from here: the card's Proceed is the one start, on every route)
     }
     return reply;
   };
@@ -836,20 +844,14 @@ export async function watchGeometryCheck(sessionId) {
     let d = null;
     try { d = await getGeometryCheck(sessionId); } catch { /* transient; try again */ }
     const status = d && d.status;
-    if (d) _checkMode = d.check_mode || (d.route === "fea" ? "fea" : "");
-    if (d && d.progress && d.progress.live) { n = 0; keepHolding(); }   // at work: not idle
+    if (d) noteOwner(d);
+    if (d && d.progress && d.progress.live) n = 0;   // at work: not idle
     if (confirmedSeen) {
       // AFTER PROCEED THE WATCH IS QUIET: no live line, only the mid-surface the stage still waits on
       followShell(d);
       if (!awaitsAfter()) return;
       await new Promise((r) => setTimeout(r, CHECK_POLL_MS));
       continue;
-    }
-    if (d) {
-      misses = 0; retryAs = d.retry || null;
-      deps.checkProgress(d.progress || null, { retry: rowRetry });
-    } else if (++misses >= CHECK_OFFLINE_AFTER) {
-      deps.checkProgress(null, { offline: true, retry: rowRetry });
     }
     if (d && d.confirmed) {
       // A RELOAD AT THE PLAN STEP: the check was answered before this page was opened - the part is drawn again,
@@ -862,7 +864,7 @@ export async function watchGeometryCheck(sessionId) {
       }
       // answered, on the stage or the card, whatever the naming did afterwards
       // the part stays on the stage, settled, beside the rest of the intake (viewer/intake_view.js)
-      _checkState = "done"; _stageOpen = false; releaseHold(); if (stage) (stage.settle || stage.release)();
+      if (stage) (stage.settle || stage.release)();
       // THE SHELL CHECK TAKES MINUTES and the user may answer in seconds: an FEA stage whose settled choice is a
       // shell is told the check as it lands, until its mid-surface is drawn (or the run starts)
       // VIEW-2: so is one whose plan is still sizing - it goes on by itself, and the plan lands after Proceed: told it,
@@ -883,7 +885,7 @@ export async function watchGeometryCheck(sessionId) {
       stageKind = kindOf(d);
       stage = _stage = await deps.geometryCheck(sessionId, d, confirmFn, retryFn);
       if (stage === null) stageFailed = true;
-      noteStageOpen(!!stage && holds()); pace(d);
+      pace(d);
     }
     // RENDER FIRST (Areen, 10 Dec): THE PART IS DRAWN THE MOMENT IT IS MEASURED, before anything is said - no
     // question first. The chat stays open and a click on the part picks a face; the words then open the stage for
@@ -896,12 +898,11 @@ export async function watchGeometryCheck(sessionId) {
     }
     if (status === "off" || status === "unsupported" || (status === "failed" && !stage && !d.retry)) {
       if (status === "failed" && d.reason) {
-        deps.notice.show("The geometry check could not read this file; the questions will "
-          + "cover it instead.", "warn");
+        // a plain notice with the real way on (the chat), never a promise of questions that may not come (on
+        // Opus's part none do)
+        deps.notice.show(CHECK_UNREAD, "warn");
       }
-      _checkState = "over"; _stageOpen = false;
       startSays(NOT_DRAWN);
-      releaseHold();                               // nothing to wait for any more
       return;
     }
     if (status === "failed" && !stage) {
@@ -919,14 +920,11 @@ export async function watchGeometryCheck(sessionId) {
             retryFn(d.retry).catch((e) => deps.notice.show("Could not run the geometry check again: " + e.message, "error"));
           } });
       }
-      _checkState = "over"; _stageOpen = false;
       startSays(NOT_DRAWN);
-      releaseHold();
     } else if (status === "failed" && stage) {
       // the naming gave up after the stage opened: the code's labels stand, the user proceeds -
       // or runs the naming again from the stage, so the watch goes on
-      safeUpdate(stage, d); _checkState = "ready";
-      noteStageOpen(holds());
+      safeUpdate(stage, d);
       if (!d.retry) return;
     } else if (status === "scouted") {
       // THE STAGE OPENS ONCE THE PURPOSE IS KNOWN (`route`: what the user said the mesh is for):
@@ -936,8 +934,8 @@ export async function watchGeometryCheck(sessionId) {
         stageKind = kindOf(d);
         stage = _stage = await deps.geometryCheck(sessionId, d, confirmFn, retryFn);   // null: cannot draw
         if (stage === null) stageFailed = true;
-        // the part is on the stage (a preview while a big file is still measured): a thermal panel holds the box
-        else { noteStageOpen(holds()); pace(d); }
+        // the part is on the stage (a preview while a big file is still measured); the box stays open (INFO-ONLY)
+        else pace(d);
       }
       if (stage) { safeUpdate(stage, d); pace(d); }   // the banner: waiting on the chat, the unit, or the naming
     } else if (status === "ready" && d.named !== false && (!stage || stageKind === "view") && !stageFailed
@@ -946,6 +944,8 @@ export async function watchGeometryCheck(sessionId) {
       // used to open here anyway - as the flow form, whatever the user then said ("fea" in the chat, 5 Dec: the
       // chat said "an FEA mesh" beside the fluid, far field and flow rows) - and the watch then stopped, so no
       // later poll could turn it into the FEA stage
+      // (the part view's panel follows the check meanwhile: its size and reading status)
+      if (stage && stageKind === "view") safeUpdate(stage, d);
     } else if (status === "ready" && d.named !== false) {
       // NAMED ON THE PREVIEW (a big file whose full reading is still running): the watch goes on
       // until that reading lands, and the stage is handed the check once more when it does - not
@@ -956,18 +956,17 @@ export async function watchGeometryCheck(sessionId) {
         // only when the shell view moves, never the whole check on every poll
         followShell(d);
       } else if (!readySeen || !waitingFull) {
-        _checkState = "ready";
         if (stage) safeUpdate(stage, d);
         else if (!readySeen) {
           stageKind = kindOf(d); stage = _stage = await deps.geometryCheck(sessionId, d, confirmFn, retryFn); }
-        if (stage) { noteStageOpen(holds()); pace(d); }
-        else if (isHeld()) releaseHold();
+        if (stage) pace(d);
       }
       // THROUGH OR AROUND, still undecided once the part is named (FLOW-4): the server asked its one question,
       // drawn here with its two buttons beside the stage; a press sets the stage's form (sendText)
       // (asked once: the watch goes on below, and the same question is never said twice)
-      if (d.ask && d.ask.reply && d.ask.reply !== askedOnce) {
-        askedOnce = d.ask.reply; deps.chat("assistant", d.ask.reply); deps.choices(d.ask.choices || [], sendText);
+      // (on Opus's parts Opus asks, in its own words: nothing is said here)
+      if (!getState.opus() && d.ask && d.ask.reply && d.ask.reply !== askedOnce) {
+        askedOnce = d.ask.reply; deps.chat("assistant", d.ask.reply); offerChoices(d.ask.choices);
       }
       readySeen = true; pace(d);
       if (!waitingFull && !fullDone) { fullDone = true; shellSig = shellSigOf(d); }
@@ -979,9 +978,6 @@ export async function watchGeometryCheck(sessionId) {
     if (stageFailed || viewFailed) startSays(NOT_DRAWN);
     await new Promise((r) => setTimeout(r, CHECK_POLL_MS));
   }
-  // the watch gave up: the line says so and stops, instead of counting up for good - unless the check was done and
-  // the watch was only keeping the open stage on the analysis the user said
-  if (getState.sessionId() === sessionId && !fullDone) deps.checkProgress(null, { ended: true });
 }
 
 /* AFTER A RUN ENDS THE CONVERSATION GOES ON. The next message starts another run on the same
@@ -995,7 +991,8 @@ let _offerEl = null;
 export function offerNewRun() {
   clearNewRunOffer();
   const inner = $("input-inner");
-  if (!getState.sessionId() || !inner) return;
+  // ON OPUS'S PART NO WORDS ARE SENT IN THE USER'S NAME: Opus offers the next step on its card
+  if (!getState.sessionId() || !inner || getState.opus()) return;
   const row = document.createElement("div");
   row.className = "rerun"; row.id = "rerun";
   const lead = document.createElement("span");
@@ -1017,8 +1014,10 @@ export function clearNewRunOffer() {
 /* A REPLY THAT STARTS A RUN is answered by the run's box, drawn next. Its words ("accepted and queued … Job ID: …")
    are not kept in the conversation, so a reload could never draw them again: live and reloaded read the same. */
 function startsRun(d) {
-  // (a reply that names the run already going - a message sent during it - starts nothing: its words are said)
-  return !!(d && d.done && d.job_id && !(String(d.job_id) === String(getState.jobId() || "") && !isTerminal()));
+  // (a reply that names the run already going - a message sent during it - starts nothing: its words are said; on
+  // Opus's part no reply starts one - the card's Proceed does - so its words are always said)
+  return !!(d && d.done && d.job_id && !getState.opus()
+    && !(String(d.job_id) === String(getState.jobId() || "") && !isTerminal()));
 }
 
 async function send() {
@@ -1034,10 +1033,16 @@ async function send() {
 
 /* THE ONE SEND is ready when there are words, a picked face or an attached picture - a picture still going up too:
    Send pressed then waits for it (send), as Enter does, so a picture sent on its own is never a click that does
-   nothing. */
+   nothing. WHILE OPUS ANSWERS the same button is Stop (Claude.ai's); Enter still sends, and the message waits its turn. */
 export function syncSend() {
   const btn = $("send-btn"), inp = $("chat-input");
-  if (!btn || !inp || inp.disabled) return;
+  if (!btn || !inp) return;
+  const stop = turnGoing();
+  btn.classList.toggle("is-stop", stop);
+  btn.textContent = stop ? (_stopping ? "Stopping…" : "Stop") : "Send";
+  if (stop) { btn.setAttribute("aria-label", "Stop Opus"); btn.disabled = !!_stopping; return; }
+  btn.removeAttribute("aria-label");
+  if (inp.disabled) { btn.disabled = true; return; }
   const p = chips.payload("chat");
   btn.disabled = !(inp.value.trim() || p.attachments.length || p.faces.length || chips.busy("chat"));
 }
@@ -1066,39 +1071,39 @@ async function sendTurn(txt, sessionId, extra, carries, drawn = null) {
   const carried = carries ? chips.items("chat").filter((i) => !i.pending && i.value != null).map((i) => i.key) : [];
   clearNewRunOffer();
   if (!drawn) { inp.value = ""; autoResize(inp); }
-  // the user's bubble shows what they attached, as the conversation will show it after a reload
+  // the user's bubble shows at once, with what they attached, as the conversation will show it after a reload
   const shown = carries ? { attachments: sentRows("chat"), faces: extra.faces, sid: sessionId } : null;
   const bubble = drawn || deps.chat("user", txt, shown);
-  disableInput();
-  // THE REPLY IS ON ITS WAY (NOTE-18): a requirement at the plan step is read before it is answered - a quiet
-  // "Reading…" stands where the reply will be, and goes whatever comes back
-  const waiting = deps.pending();
+  // ON OPUS'S PARTS THE BOX STAYS OPEN: the next message waits its turn (on an older route the box waits for the reply)
+  const opus = getState.opus();
+  if (!opus) disableInput();
+  // ITS TURN'S PLACE, right under it: the mark at once when nothing else is going (and no run is building: its own block
+  // says what it does); else nothing until Opus starts on it
+  const building = !!(getState.jobId() && !isTerminal());
+  const turn = newTurn(sessionId, { start: !building && !turnGoing() });
+  ensurePush(sessionId);
   try {
-    // NOTE-19: a reading that takes longer than the send waits: the send answers at once, "Reading…" stays, and
-    // the reply comes with the card's poll of the reading (no request is held open for it)
     // a change on the part's panel still on its way goes first: "Proceed" then runs with it
     await flushIntake();
-    const d = await sendMessage(sessionId, txt, extra || {}).then(
-      (r) => { if (waiting && waiting.remove && !(r && r.reply_later)) waiting.remove(); return r; },
-      (err) => { if (waiting && waiting.remove) waiting.remove(); throw err; });
-    // the chips go only once the message is in: a refused send keeps the pictures, files and faces - and a face
-    // picked while "Reading…" stood stays under the box for the next message
+    const d = await sendMessage(sessionId, txt, extra || {});
+    // the chips go only once the message is in: a refused send keeps the pictures, files and faces
     if (carries) { chips.clear("chat", { keys: carried }); sayUnder("chat", ""); }
-    if (!startsRun(d) && (!d.reply_later || (d.engineer_reply && d.reply))) deps.chat("assistant", d.reply);
-    deps.choices(d.choices || [], sendText);
-    noteCard(d.card);
+    noteOwner(d);
+    if (d.engineer_reply) {
+      // OPUS ANSWERS IT: its turn follows (a line said now goes above the turn's place)
+      if (d.reply && !startsRun(d)) { const g = deps.chat("assistant", d.reply); if (g) turn.view.el.before(g); }
+      keyTurn(turn, String(d.engineer_reply));
+    } else {
+      dropTurn(turn);
+      if (!startsRun(d) && !d.reply_later) deps.chat("assistant", d.reply);
+      offerChoices(d.choices);
+      noteCard(d.card);
+      // ONE MORE MESSAGE AFTER THE PLAN (CFDREQ-37, an older route): the flow conditions the plan assumed
+      if (d.then && d.then.reply) { deps.chat("assistant", d.then.reply); offerChoices(d.then.choices); }
+      if (d.reply_later) deps.replyLater(deps.pending());
+    }
     deps.brief(d.brief);
     followCheckAfterWords(sessionId);
-    // NOTE-spec1: the words go into "Your model" on the part; its one question, when it has one, is asked here once
-    if (!d.done) modelAfterWords(sessionId).then((ask) => { if (ask && getState.sessionId() === sessionId) deps.chat("assistant", ask); });
-    // ONE MORE MESSAGE AFTER THE PLAN (CFDREQ-37): the flow conditions the plan assumed, asked under the card
-    if (d.then && d.then.reply) { deps.chat("assistant", d.then.reply); deps.choices(d.then.choices || [], sendText); }
-    if (d.engineer_reply) {
-      // (a reply said now - the plan step's first line - goes above the mark: the engineer's answer comes under it)
-      let w = waiting;
-      if (d.reply && !startsRun(d)) { if (w && w.remove) w.remove(); w = deps.pending(); }
-      engineerLater(sessionId, d.engineer_reply, w);
-    } else if (d.reply_later) deps.replyLater(waiting);
     // THE FLOW THE USER SAID (the flow-kind question's buttons): the open stage's form takes it before Proceed
     if (d.stage_flow && _stage && _stage.preset) _stage.preset(d.stage_flow);
     if (d.restage) {
@@ -1108,24 +1113,30 @@ async function sendTurn(txt, sessionId, extra, carries, drawn = null) {
     // (a message answered while ITS run goes names that run: its box is drawn already - never a second one; the box
     // stays open and says again that the run is going)
     const ofThisRun = !!(d.done && d.job_id && String(d.job_id) === String(getState.jobId() || ""));
+    // ON OPUS'S PART A CHAT REPLY STARTS OR ATTACHES NO RUN (the card's Proceed is the one start, application/card_press;
+    // its press attaches the run it started): the client keeps the rule even if a reply carried a run
+    const older = !getState.opus();
     if (ofThisRun && !isTerminal()) holdForRun();
-    else if (d.done && d.job_id && !ofThisRun) deps.onJobStarted(d.job_id);
+    else if (older && d.done && d.job_id && !ofThisRun) deps.onJobStarted(d.job_id);
     // A CHANGE ASKED HERE ON THE DELIVERED MESH (CHAT-llm13): its reply is said above; the run is a change - that mesh
     // held as "being changed", its faces ringed on the new one
-    else if (d.change_of && d.job_id) deps.onChangeStarted(d.change_of, d.job_id, { faces: d.change_faces || [], sessionId });
-    else if (_stageOpen) holdForDrawing();
-    else enableInput();
+    else if (older && d.change_of && d.job_id) deps.onChangeStarted(d.change_of, d.job_id, { faces: d.change_faces || [], sessionId });
+    else if (!opus) enableInput();
+    else syncSend();
   } catch (e) {
-    if (carries) {
-      // A SEND THAT CARRIED SOMETHING, REFUSED: the words go back in the box, the chips stay, the server's one line
-      // under the box - the user fixes it and sends again (no bubble left for a message that was not taken)
+    dropTurn(turn);
+    // A SEND REFUSED: the words go back in the box, the chips stay, the server's one line under the box - the user
+    // fixes it and sends again (no bubble left for a message that was not taken; words typed before the part keep
+    // theirs). The line is the box's own notice, never drawn as Opus speaking.
+    if (!drawn) {
       if (bubble && bubble.remove) bubble.remove();
-      inp.value = txt; autoResize(inp);
-      if (e.status !== 401) sayUnder("chat", (e && e.message) || "That was not sent. Try again.");
-    } else if (e.status !== 401) {
-      deps.chat("assistant", "Could not send that: " + e.message + ". Try again.");
+      if (!inp.value.trim()) { inp.value = txt; autoResize(inp); }
     }
-    if (_stageOpen) holdForDrawing(); else enableInput();
+    if (e.status !== 401) {
+      sayUnder("chat", carries ? ((e && e.message) || "That was not sent. Try again.")
+        : `Could not send that: ${(e && e.message) || "no answer"}. Try again.`);
+    }
+    enableInput();
   }
 }
 
@@ -1137,10 +1148,10 @@ export async function planAfterModel(sessionId) {
   try { h = await getChatHistory(sessionId); } catch (e) { h = null; }
   if (!h || !h.brief || h.job_id || getState.sessionId() !== sessionId) return false;
   noteCard(h.card);
+  noteOwner(h);
   deps.brief(h.brief);
   return true;
 }
-onModelChanged(planAfterModel);
 
 /** AN UNFINISHED CONVERSATION, REOPENED (a reload mid-intake): the session is this page's again, the upload is
  *  done, the open step's buttons and the plan card are drawn as the history serves them, and the box is open on
@@ -1152,7 +1163,8 @@ export function resumeSession(sessionId, history, { watch = true } = {}) {
   const inp = $("step-file-input"); if (inp) inp.disabled = true;
   startSays("");
   clipSays();
-  deps.choices((history && history.choices) || [], sendText);
+  noteOwner(history);
+  offerChoices(history && history.choices);
   _reading = null;
   noteCard(history && history.card);
   refreshCard(sessionId);              // (how the part's reading goes is the card read's, not the history's)
@@ -1165,8 +1177,8 @@ export function resumeSession(sessionId, history, { watch = true } = {}) {
  *  page waits for it again exactly as after a send - the mark under the last message, then the reply in its place
  *  (session 4605dd21: the poll stopped at a reload and Areen's message looked unanswered). */
 export function resumeEngineerReply(sessionId, key) {
-  if (!sessionId || !key || getState.sessionId() !== sessionId) return;
-  engineerLater(sessionId, key, deps.pending());
+  if (!sessionId || !key || getState.sessionId() !== sessionId || _keysSeen.has(String(key))) return;
+  keyTurn(newTurn(sessionId), String(key));
 }
 
 /** A FINISHED RUN'S CONVERSATION, REOPENED BY LINK (R-01): the session is this page's again, so a question or a change
@@ -1176,7 +1188,7 @@ export function continueSession(sessionId) {
   const inp = $("step-file-input"); if (inp) inp.disabled = true;
 }
 
-/* Where the chat's own controls sit (Stop / Send now / Send, package 02): a box right before Send, laid out as if its
+/* Where the chat's own controls sit (a study's Stop, package 02): a box right before Send, laid out as if its
    children were the row's own (display: contents), so an empty one changes nothing. */
 function controlsHost() {
   let host = $("chat-controls");
@@ -1190,8 +1202,18 @@ function controlsHost() {
   return host || null;
 }
 
-/** Say something in the chat for the user, as if typed (a note that chooses the engine). */
-export function say(text) { return sendText(String(text || "").trim()); }
+/** WORDS FOR THE USER TO FINISH IN THE CHAT BOX (on a part Opus owns, a screen's own question goes there - Opus reads
+ *  what the user then sends, and any run it leads to waits on the card's Proceed). Nothing is sent: the box gets
+ *  `text` (unless the user already typed something) and the caret, at its end. False when the box is not open. */
+export function draft(text) {
+  const inp = $("chat-input");
+  if (!inp || inp.disabled) return false;
+  if (!inp.value.trim()) inp.value = String(text || "");
+  inp.focus();
+  try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch { /* not a text box */ }
+  inp.dispatchEvent(new Event("input", { bubbles: true }));
+  return true;
+}
 
 export function mountComposer() {
   // Fill the picker's advisory accept list from the backend, so what the browser OFFERS and what
@@ -1222,7 +1244,8 @@ export function mountComposer() {
     uploadFiles(e.dataTransfer.files);
   });
 
-  $("send-btn").addEventListener("click", send);
+  // the one button: Send, or Stop while Opus answers
+  $("send-btn").addEventListener("click", () => ($("send-btn").classList.contains("is-stop") ? stopTurn() : send()));
   // THE CHIP ROW under the chat box: files attached and faces picked, empty and hidden until there is one
   chips.mount("chat", $("input-inner"), { input: $("chat-input") });
   // the "About #7" chip sits above the box (empty and hidden until a build, a point or an input is clicked)
@@ -1233,13 +1256,13 @@ export function mountComposer() {
     press: (of, tell) => pressCard(of || {}, tell || undefined),
     repair: (choice) => chooseRepair(choice),
     card: () => ({ card: _card, part_reading: _reading }),
-    stopTurn: () => { const sid = getState.sessionId(); return sid ? stopTalk(sid) : Promise.resolve(null); },
+    stopTurn: () => stopTurn(),
     controlsHost,
   });
   // the one Send follows the words and the chips
   $("chat-input").addEventListener("input", syncSend);
   chips.listen((name) => { if (name === "chat") syncSend(); });
-  // the paper-clip, Ctrl+V of a picture and a drop on the box (shell/attach.js), for the chat box and the notes box
+  // the paper-clip, Ctrl+V of a picture and a drop on the box (shell/attach.js), for the chat box
   mountAttach();
   // a part file in the chat box after the run ended is the next part (newPartFrom); and a fresh page takes one over
   // (and before there is a part, it is the part: whatever kind it is, the server's list says if it opens)

@@ -1,7 +1,7 @@
 # Responsibility: Verify the external-flow set-up the geometry check proposes (SETUP-1..5): the
 # user's words first (ground, direction, nose, up), then the measured shape by rule (a slender body
-# flows along its length; the pictures' nose only gives the sign), one short question when unsure,
-# the two plain card lines - and that the confirmed set-up reaches the plan: the declaration, the
+# flows along its length; the pictures' nose only gives the sign), marked for checking when unsure -
+# and that the confirmed set-up reaches the plan: the declaration, the
 # ground patch, the flow axis and the reference length the far field is sized on.
 # Boundaries: pure functions over stored-facts dicts; no CAD, no model, no store.
 from __future__ import annotations
@@ -43,10 +43,6 @@ def _nose(axis: str, words: str = "") -> dict:
     return gc._flow_from_nose(v, (), words)
 
 
-def _lines(p: dict) -> dict:
-    return {line["key"]: line for line in p["setup_lines"]}
-
-
 # ------------------------------------------------------------------ the Windsor run, fixed ----
 def test_the_windsor_message_puts_it_on_the_ground_and_the_flow_along_its_length():
     p = gc._proposal(_facts(), _nose("-y", WINDSOR_WORDS), words=WINDSOR_WORDS)
@@ -55,25 +51,21 @@ def test_the_windsor_message_puts_it_on_the_ground_and_the_flow_along_its_length
     assert p["flow_axis"] == "+x"
     assert p["reference_length_mm"] == pytest.approx(1054.6)
     assert not p["flow_axis_check"] and not p["setup_question"]
-    lines = _lines(p)
-    assert lines["flow_axis"]["text"] == "Air flows along the 1.05 m length (+x)"
-    assert lines["grounded"]["text"] == "On the ground" and lines["grounded"]["source"] == "from your words"
 
 
-def test_with_nothing_said_the_length_is_proposed_and_asked_not_asserted():
+def test_with_nothing_said_the_length_is_proposed_and_marked_to_check_not_asserted():
     p = gc._proposal(_facts(), None, words="")
     assert p["flow_axis"] == "+x" and p["grounded"] is False
     assert p["flow_axis_check"] and p["flow_axis_guessed"]
-    assert p["setup_question"].startswith("Which way does the air flow: along the 1.05 m length (x)")
-    assert p["flow_axis_choices"] == ["+x", "+y"]
-    assert _lines(p)["flow_axis"]["source"] == "a guess - please check"
-    assert _lines(p)["grounded"]["text"] == "In free air"
+    # the stage marks the guess; no fixed question, no dead card lines (application D1/D2)
+    assert p["setup_question"] == ""
+    assert not {"setup_lines", "flow_axis_question", "flow_axis_choices"} & set(p)
 
 
 def test_a_squat_body_keeps_the_pictures_nose_but_only_as_a_guess():
     p = gc._proposal(_facts(size_mm=[500.0, 480.0, 300.0]), _nose("-y"), words="")
     assert p["flow_axis"] == "+y" and p["flow_axis_by"] == "pictures"
-    assert p["flow_axis_check"] and p["setup_question"]
+    assert p["flow_axis_check"] and p["flow_axis_guessed"]
 
 
 # --------------------------------------------------------------------- the words win ----
@@ -90,12 +82,11 @@ def test_a_stated_direction_is_applied_as_said(words, axis, ref):
     assert p["flow_axis"] == axis and p["flow_axis_by"] == "words"
     assert p["reference_length_mm"] == pytest.approx(ref)
     assert not p["flow_axis_check"]
-    assert _lines(p)["flow_axis"]["source"] == "from your words"
 
 
 def test_the_nose_in_the_words_reads_front_to_back():
     p = gc._proposal(_facts(), None, words="nose towards -x")
-    assert _lines(p)["flow_axis"]["text"] == "Air flows front to back, along the 1.05 m length (+x)"
+    assert p["flow_axis"] == "+x" and p["flow_axis_front_to_back"] is True
 
 
 def test_free_air_in_the_words_takes_a_measured_ground_away():
@@ -122,16 +113,15 @@ def test_up_from_the_words_turns_the_part():
     assert p["up_axis"] == "+z" and p["up_axis_from"] == "you said \"z up\""
 
 
-def test_a_flow_into_the_ground_is_asked_about():
+def test_a_flow_into_the_ground_is_marked_to_check():
     p = gc._proposal(_facts(), None, words="flow along -z, on the ground")
     assert p["flow_axis"] == "-z" and p["flow_axis_check"]
-    assert "into the ground" in p["setup_question"]
+    assert p["setup_question"] == "" and "flow_axis_question" not in p
 
 
-def test_a_yaw_angle_is_said_with_what_it_does():
+def test_a_yaw_angle_is_read_from_the_words():
     p = gc._proposal(_facts(), None, words="yawed 10 degrees, on the ground")
     assert p["yaw_deg"] == 10.0
-    assert "turn the inflow 10°" in _lines(p)["yaw_deg"]["source"]
 
 
 # ------------------------------------------------------------- the chain to the plan ----
@@ -166,15 +156,6 @@ def test_the_default_reference_length_is_never_called_the_users():
     assert "The user typed that reference length." in typed and "our default" not in typed
 
 
-def test_the_far_field_is_said_with_its_numbers_as_our_default():
-    p = gc._proposal(_facts(), None, words=WINDSOR_WORDS)
-    far = _lines(p)["extents"]
-    assert far["text"] == "Far field: 5 lengths ahead, 10 behind, 5 to each side, 5 above"
-    assert far["source"].startswith("our default")
-    free = _lines(gc._proposal(_facts(), None, words="in free air"))["extents"]
-    assert free["text"].endswith("5 above and below")
-
-
 class _Shot:
     def __init__(self, name, direction, up=(0.0, 0.0, 1.0)):
         self.name, self.direction, self.up = name, direction, up
@@ -202,14 +183,3 @@ def test_a_ground_the_user_unticked_is_not_said_to_be_theirs():
                      grounded=False, unit="mm")
     assert setup_said(body, p) == ""
     assert "free in the flow" in confirmation_message(body)
-
-
-def test_a_part_drawn_in_metres_is_said_at_its_real_length():
-    # the 0.182 x 0.182 x 0.0254 m plate of 5 Dec: size_mm is already real millimetres under the file unit, and
-    # the words said "the 182 m length" and "the 182 m width" by scaling it a second time
-    from meshpipeline.application.external_setup import direction_line, direction_question
-
-    p = {"size_mm": [182.1, 182.0, 25.4], "scale_to_m": 1.0, "unit": "m", "flow_axis": "+x", "up_axis": "+z"}
-    assert direction_line(p) == "Air flows along the 18.2 cm length (+x)"
-    q = direction_question(p["size_mm"], "+z", "+x")
-    assert "18.2 cm length" in q and "18.2 cm width" in q and " m length" not in q

@@ -163,13 +163,6 @@ def test_a_tally_is_a_reading_not_the_live_counter():
     assert first.rounds == 0 and a.tally().rounds == 1
 
 
-def test_terminal_action_completion_is_recorded():
-    a = _acct()
-    assert a.terminal_action_done is False
-    a.record_terminal_action()
-    assert a.terminal_action_done is True
-
-
 # no schema was touched
 def test_the_state_carries_append_only_agent_run_history():
     import typing

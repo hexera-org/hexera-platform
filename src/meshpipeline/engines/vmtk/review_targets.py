@@ -114,32 +114,6 @@ def discover_branch_targets(polylines) -> tuple[VmtkBranchTarget, ...]:
     return tuple(out)
 
 
-@dataclass(frozen=True)
-class VmtkSceneAudit:
-
-    delivered_openings: int
-    submitted_open_loops: int          # boundary loops of the submitted lumen; -1 = unknown
-    branch_count: int
-    mismatches: tuple[str, ...]
-
-
-def audit_cross_artifacts(
-    openings: tuple[VmtkOpeningTarget, ...],
-    submitted_open_loops: int,
-    branches: tuple[VmtkBranchTarget, ...],
-) -> VmtkSceneAudit:
-    mismatches: list[str] = []
-    n_open = len(openings)
-    if submitted_open_loops >= 0 and submitted_open_loops != n_open:
-        mismatches.append(
-            f"the submitted lumen has {submitted_open_loops} open profile(s) but the delivered "
-            f"mesh exposes {n_open} inlet/outlet cap(s) - an opening was lost, merged or "
-            f"spuriously added")
-    return VmtkSceneAudit(
-        delivered_openings=n_open, submitted_open_loops=submitted_open_loops,
-        branch_count=len(branches), mismatches=tuple(mismatches))
-
-
 def resolve_target(targets: tuple[VmtkTarget, ...], token: str):
     tok = (token or "").strip()
     by_id = {t.target_id: t for t in targets}

@@ -161,7 +161,7 @@ def world(staging):
             patch("meshpipeline.persistence.repositories.session_repository.SessionRepository",
                   _fake_session_repo(w)),
             patch.object(upload_mod, "_JOBS_DIR", staging),
-            patch.object(upload_mod.icfg, "INTAKE_GREETING_ON_UPLOAD", True),
+            patch.object(upload_mod, "upload_greeting", lambda sid, **k: upload_mod.UPLOAD_ACKNOWLEDGEMENT),
             patch.object(upload_mod, "_enqueue_geometry_check",
                          lambda sid, owner, **kw: w.checks.append({"session": sid, **kw})),
         ):
@@ -302,7 +302,7 @@ async def test_finish_checks_the_stored_bytes_and_answers_what_step_file_answers
     resp = await _finish(upload_id)
     assert resp.status_code == 200, resp.text
     out = resp.json()
-    assert set(out) == {"session_id", "step_filename", "intake_greeting", "trace"}
+    assert set(out) == {"session_id", "step_filename", "intake_greeting"}
     assert out["step_filename"] == "wing.step"
     assert out["intake_greeting"] == upload_mod.UPLOAD_ACKNOWLEDGEMENT
 
@@ -556,7 +556,7 @@ def test_the_multipart_route_and_the_direct_route_share_one_set_of_checks():
 
     src = inspect.getsource(direct_mod)
     for shared in ("sanitised_upload_name", "name_gate", "checked_upload", "named_as_read",
-                   "_declared_unit_evidence", "_MAX_FILE_BYTES", "UPLOAD_ACKNOWLEDGEMENT"):
+                   "_declared_unit_evidence", "_MAX_FILE_BYTES", "upload_greeting"):
         assert f"_multipart.{shared}" in src, f"the direct upload has its own {shared}"
 
 
@@ -564,7 +564,7 @@ def test_the_multipart_route_and_the_direct_route_share_one_set_of_checks():
 
 def _ui(rel: str) -> str:
     from pathlib import Path
-    return (Path(__file__).resolve().parents[3] / "ui" / "js" / rel).read_text(encoding="utf-8")
+    return (Path(__file__).resolve().parents[3] / "apps" / "console" / "public" / "static" / "js" / rel).read_text(encoding="utf-8")
 
 
 def test_the_console_sends_a_large_file_straight_to_storage_with_progress():

@@ -7,7 +7,6 @@ from pathlib import Path
 import pytest
 from tests._geometry_support import geometry_state, stale_geometry_state
 
-import meshpipeline.agents.builder.settings as bcfg
 from meshpipeline.engines import registry as ec  # noqa: E402
 from meshpipeline.pipeline.geometry_admission import node_geometry_admission  # noqa: E402
 
@@ -24,12 +23,15 @@ _SCALES = {"diag": 1.0, "extent": [1.0, 1.0, 1.0], "min_feature": 0.01,
 # A COMPLETE, valid declared context for vmtk - so the node (which now blocks on ALL admit
 # rejections, declared or measured) sees no spurious declared rejection and the test isolates
 # the measured phase. Mirrors what intake threads into state.
+# The REAL state (clean-out wave 3, lead decision 10): a 3D internal flow is Opus's run, and VMTK through a part is
+# Opus's passage route since 20 Dec - so a refusal is Opus's to read before it builds (opus_run.REFUSAL_KEY), never the
+# kept route's end. No kept route's engine measures its input (only VMTK declares a measured contract).
 _VMTK_STATE = {
     "job_id": "t", "engine": "vmtk", "purpose": "internal_cfd",
     "input_kind": "body-surface", "dimensionality": "3D",
     "intake_patches": [{"name": "wall", "type": "wall"}, {"name": "inlet", "type": "inlet"},
                        {"name": "outlet", "type": "outlet"}],
-    "engine_params": {"wall_layers": "on"},
+    "engine_params": {},
 }
 
 
@@ -47,12 +49,13 @@ def test_rejects_a_self_intersecting_input_before_the_builder(tmp_path, monkeypa
     monkeypatch.setattr("meshpipeline.cad.surface_checks.self_intersection_report",
                         lambda *_a, **_k: {"pairs": 1})
 
+    from meshpipeline.pipeline import opus_run
     out = _run({**_VMTK_STATE, "geometry": geometry_state(tmp_path, filename="lumen.step")})
-    assert out["executor_success"] is False
-    assert out["geometry_unsuitable_reason"].startswith("[GEOMETRY_UNSUITABLE]")
-    assert "self-intersect" in out["geometry_unsuitable_reason"]
-    # unfixable by any retry → exhaust the budget so the graph ends and the app reports it
-    assert out["retry_count"] == bcfg.MAX_BUILDER_RETRIES + 1
+    # the measured refusal goes to Opus, as measured, before it builds - never a rule's end with fixed words
+    assert "geometry_unsuitable_reason" not in out
+    rec = out[opus_run.REFUSAL_KEY]
+    assert rec["before_build"] and rec["gate"] == "geometry_admission"
+    assert "self-intersect" in rec["proves"] and rec["facts"]["phases"] == ["measured"]
 
 
 def test_admits_a_clean_input(tmp_path, monkeypatch):
@@ -77,11 +80,10 @@ def test_a_declared_rejection_from_post_intake_drift_blocks_the_builder(tmp_path
     monkeypatch.setattr("meshpipeline.cad.surface_checks.self_intersection_report",
                         lambda *_a, **_k: None)  # geometry FINE
     drifted = {**_VMTK_STATE, "geometry": geometry_state(tmp_path, filename="lumen.step"),
-               "engine_params": {"wall_layers": "on", "topology": "internal"}}  # unknown param injected
+               "engine_params": {"topology": "internal"}}  # unknown param injected
+    from meshpipeline.pipeline import opus_run
     out = _run(drifted)
-    assert out["executor_success"] is False
-    assert "topology" in out["geometry_unsuitable_reason"]   # the injected unknown param blocked it
-    assert out["retry_count"] == bcfg.MAX_BUILDER_RETRIES + 1
+    assert "topology" in out[opus_run.REFUSAL_KEY]["proves"]   # the injected unknown param blocked it, told to Opus
 
 
 def test_is_a_free_no_op_for_engines_without_a_measured_contract(tmp_path, monkeypatch):
@@ -149,7 +151,9 @@ def test_a_file_no_engine_takes_is_refused_by_design_before_anything_is_built(
     # nothing staged, nothing built - with the facts the message is told from
     _cad_only_fea(monkeypatch)
     tripped = _tripwired(monkeypatch)
-    out = _run({"job_id": "t", "engine": "gmsh", "purpose": "structural",
+    # (a kept route's run: the shell the geometry stage settled - an FEA solid is Opus's, and on Opus's run the refusal
+    # goes to Opus before it builds, test_older_routes_pipeline_runtime)
+    out = _run({"job_id": "t", "engine": "gmsh", "purpose": "structural", "fea_mesh_as": "shell",
                 "input_kind": "solid-body", "dimensionality": "3D", "intake_patches": [],
                 "engine_params": ec.resolve_engine_params("gmsh", {}),
                 "geometry": geometry_state(tmp_path, filename="bracket.stl")})

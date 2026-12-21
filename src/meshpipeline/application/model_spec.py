@@ -258,12 +258,10 @@ def _facts(session_id: str) -> dict | None:
     return facts_of(check, model)
 
 
-#: NOTE-spec9: a flow job's brief is read too (sizes, boundary layers, cells across a passage); before, only the FEA
-#: route's words reached the reader and a CFD brief typed in the console was never read into the run
-RULE_FLOW_BRIEF = "NOTE-spec9"
-#: NOTE-spec10: the words said up to "go" are read at the run's start, waited for there with no clock, and a reading
-#: that fails is said on the run - the approval only marks them (it once waited 90 s and went on without them, unsaid)
-RULE_READ_AT_RUN = "NOTE-spec10"
+# NOTE-spec9: a flow job's brief is read too (sizes, boundary layers, cells across a passage); before, only the FEA
+# route's words reached the reader and a CFD brief typed in the console was never read into the run
+# NOTE-spec10: the words said up to "go" are read at the run's start, waited for there with no clock, and a reading
+# that fails is said on the run - the approval only marks them (it once waited 90 s and went on without them, unsaid)
 ROUTE_FEA, ROUTE_FLOW = "fea", "flow"
 #: what the run says while it reads the words, and when it could not (the console's own words for the reading)
 READING_WORDS = "Reading your notes…"
@@ -371,32 +369,6 @@ def _view(record: Mapping, facts: Mapping | None, *, status: str) -> dict:
     return out
 
 
-#: the word reader's verdicts on a row (contracts/model_spec STATUS): not said on the AI mesh engineer's FEA solid
-_RULE_VERDICTS = ("next_best", "not_possible")
-
-
-#: contracts/model_spec's heading for a place named in words that no face or body was found for
-_UNPLACED = "Not found yet:"
-
-
-def without_verdicts(panel: Any) -> Any:
-    """The panel with every "Next best" / "Not possible yet" verdict (and its why) taken off its rows and said-lines:
-    on the AI mesh engineer's FEA solid the engineer decides what is applied and says so itself. Pure."""
-    if isinstance(panel, Mapping):
-        out = {k: without_verdicts(v) for k, v in panel.items()}
-        if out.get("status") in _RULE_VERDICTS:
-            out["status"], out["why"] = "", ""
-        # ...nor a place the word reader could not find: the engineer finds it on the part itself ("NOT FOUND YET:
-        # BLADE EDGES AND TIPS" on a propeller whose engineer then sized the blade edges and tips, live run 3)
-        name = out.get("name")
-        if isinstance(name, str) and name.startswith(_UNPLACED):
-            out["name"] = name[len(_UNPLACED):].strip()[:1].upper() + name[len(_UNPLACED):].strip()[1:]
-        return out
-    if isinstance(panel, list):
-        return [without_verdicts(x) for x in panel]
-    return panel
-
-
 def view(session: Any) -> dict:
     """The "Your model" panel as it stands (no model call): {"status": "none"} off the FEA route; "waiting" until the
     parts are measured; else "ready" with the rows. Never raises."""
@@ -435,12 +407,17 @@ def proceeded(session: Any, record: Mapping | None = None) -> bool:
         return False
 
 
-def read_now(session: Any, *, owner_id: str = "", use_model: bool | None = None) -> dict:
+def read_now(session: Any, *, owner_id: str = "") -> dict:
     """Read the user's words as they stand into the spec (the model once per change of the words or the facts), drop
     the edits the newer words overtook (NOTE-spec3), keep it, and answer the panel - with `ask`: the one question, the
-    first time it comes up. Blocking (call it off the event loop). Never raises."""
+    first time it comes up. Blocking (call it off the event loop). Never raises. Nothing is read on a part Opus owns
+    (engineer_chat.owns): Opus reads every word itself, so the reader (brief_reader, its bolt-hole binding included)
+    never runs there, whichever caller asks."""
+    from meshpipeline.application import engineer_chat as EC
     from meshpipeline.application.geometry_check import read_check
     sid = str(getattr(session, "id", "") or "")
+    if EC.owns(session):
+        return {"status": "none"}
     try:
         check = read_check(sid)
         route = _route(session, check)
@@ -456,7 +433,7 @@ def read_now(session: Any, *, owner_id: str = "", use_model: bool | None = None)
             return _view(record, facts, status="ready")
         went = proceeded(session, record)
         record, ask = _read_into(sid, record, words, facts, key, route=route,
-                                 owner_id=owner_id or str(getattr(session, "owner_id", "")), use_model=use_model)
+                                 owner_id=owner_id or str(getattr(session, "owner_id", "")))
         out = _view(record, facts, status="ready")
         if ask and went:
             # NOTE-spec16: nothing asks a question once Proceed was pressed - the run goes on what it has
@@ -470,14 +447,12 @@ def read_now(session: Any, *, owner_id: str = "", use_model: bool | None = None)
 
 
 def _read_into(sid: str, record: Mapping, words: list[dict], facts: Mapping, key: str, *, route: str,
-               owner_id: str, use_model: bool | None) -> tuple[dict, str]:
+               owner_id: str) -> tuple[dict, str]:
     """Read `words` into the spec and keep it (the edits the newer words overtook dropped, NOTE-spec3): (the record
     kept, the one question when it is new). Blocking; raises what the store raises."""
     from meshpipeline.agents.intake import model_spec_reader as R
-    if use_model is None:
-        from meshpipeline.engines.fea_ai import FEA_AI
-        use_model = bool(FEA_AI)
-    got = R.read_sync(words, facts, session_id=sid, owner_id=owner_id, use_model=use_model)
+    # (the model reads the words: no rules reading is switched in by a flag - FEA_AI went on 20 Dec)
+    got = R.read_sync(words, facts, session_id=sid, owner_id=owner_id)
     edits = MS.edits_overtaken(record.get("edits") or [], record.get("read"), got)
     asked = list(record.get("asked") or [])
     question = str(got.get("question") or "")
@@ -525,10 +500,20 @@ def mark_for_run(session: Any, *, owner_id: str = "") -> str:
         return ""
 
 
-def read_for_run(session_id: str, *, use_model: bool | None = None) -> str:
+def _opus_run(state: Mapping | None) -> bool:
+    """A run Opus owns (pipeline/opus_run.owns on the run's state as the stage settled it, part_matches.opus_run)."""
+    from meshpipeline.application.part_matches import opus_run
+    return opus_run(state)
+
+
+def read_for_run(session_id: str, *, state: Mapping | None = None) -> str:
     """NOTE-spec10, AT THE RUN'S START: read the words kept at "go" when no reading of them landed since - waited for
     with no clock (a big part's brief takes minutes). "" when there was nothing to read, "read" when read now, "failed"
-    when the reading could not be made (the run goes with the reading before, and says so). Blocking. Never raises."""
+    when the reading could not be made (the run goes with the reading before, and says so). "" with nothing read on a
+    run Opus owns (`state`): Opus read every word itself, and no word reader runs at its start (clean-out, 20 Dec).
+    Blocking. Never raises."""
+    if _opus_run(state):
+        return ""
     try:
         record = load(session_id)
         pend = record.get("for_run")
@@ -544,7 +529,7 @@ def read_for_run(session_id: str, *, use_model: bool | None = None) -> str:
             save(session_id, record)
             return ""
         _read_into(session_id, record, words, facts, key_of(words, facts), route=str(pend.get("route") or ROUTE_FEA),
-                   owner_id=str(pend.get("owner_id") or ""), use_model=use_model)
+                   owner_id=str(pend.get("owner_id") or ""))
         return "read"
     except Exception as exc:  # noqa: BLE001 - said on the run by the caller
         logger.warning("model spec: the words kept for the run were not read (%s: %s) - session=%s",
@@ -569,26 +554,6 @@ def for_flow_run(spec: Mapping | None) -> dict | None:
         bodies = spec.get("bodies") or {}
         out["bodies"] = {pid: {"name": (bodies.get(pid) or {}).get("name"), "treatment": "leave_out"} for pid in left}
     return out
-
-
-def _edit_ok(path: str, value: Any) -> bool:
-    """The fields the panel may set, and what each takes (one definition: contracts/model_spec.edit_ok)."""
-    return MS.edit_ok(path, value)
-
-
-def edit(session: Any, edits: list[Mapping]) -> dict | None:
-    """The user's edits on the panel, kept on top of the reading (NOTE-spec3); None when one names nothing the panel
-    may set. Answers the panel."""
-    sid = str(getattr(session, "id", "") or "")
-    rows = [{"path": str(e.get("path") or ""), "value": e.get("value"), "at": time.time()} for e in edits or ()
-            if isinstance(e, Mapping)]
-    if not rows or not all(r["path"] and _edit_ok(str(r["path"]), r["value"]) for r in rows):
-        return None
-    record = load(sid)
-    record["edits"] = [*(record.get("edits") or []), *rows][-MAX_EDITS:]
-    record.setdefault("read", MS.empty())
-    save(sid, record)
-    return view(session)
 
 
 def treatments_edited(session_id: str) -> bool:
@@ -646,7 +611,6 @@ def for_shell_run(spec: Mapping | None, bodies: Sequence[str] | None = None) -> 
 
 #: NOTE-spec17 (11 Dec): THE PLAN SAYS A MIX THE USER ASKED FOR. "This one solid, everything else a shell" showed on
 #: the "Your model" card only; the plan card beside it said "Shell" on one run and "solid mesh" on the next.
-RULE_PLAN_SAYS_THE_MIX = "NOTE-spec17"
 _MIX_WORDS = {"shell": "shell", "solid": "solid", "solid_hex": "solid (hex)", "leave_out": "left out"}
 
 
@@ -699,7 +663,6 @@ def plan_engine_words(kinds: Sequence[str] | None) -> str:
 #: "Tetrahedral or shell mesh - it meshes any solid or thin-walled part", then "Engine: Swept hex mesh (bricks)")
 RUN_HEX_WHY = "you asked for hexahedra; a part that cannot be hexahedra is meshed with tetrahedra"
 RUN_MIX_WHY = "each part is meshed the way your model sets it"
-RULE_RUN_ENGINE = "NOTE-spec28"
 
 
 def run_engine_line(spec: Mapping | None) -> str:
@@ -721,7 +684,6 @@ def run_engine_line(spec: Mapping | None) -> str:
 #: words are read (the card changes when the new reading lands, never back to our default in between); (2) before any
 #: reading is held, the card's engine and element rows say the notes are being read (application/card_read.
 #: first_read_pending, intake_brief) - never a plan the words did not ask for.
-RULE_CARD_WAITS = "NOTE-spec30"
 
 
 def _held(record: Mapping | None) -> bool:
@@ -749,7 +711,6 @@ def plan_kinds(session: Any) -> list[str]:
 #: NOTE-spec23 (dev, 11 Dec, job 0207a014, "make the mesh hexahedral, 2 mm elements"): THE PLAN CARD SHOWS THE SIZE THE
 #: MODEL SETS. The card said "Base size: 18.4 mm: our default" beside "Use 2 mm elements" on the model card - the
 #: tetrahedral plan's default, while the bricks were built at the 2 mm typed.
-RULE_PLAN_SIZE = "NOTE-spec23"
 
 
 def plan_sizes(session: Any) -> dict[str, float]:
@@ -806,8 +767,12 @@ def body_ids(session_id: str) -> list[str]:
         return []
 
 
-def for_run(session_id: str) -> dict | None:
-    """The spec the run obeys: the reading with the edits on top, or None when it says nothing (NOTE-9). Never raises."""
+def for_run(session_id: str, *, state: Mapping | None = None) -> dict | None:
+    """The spec the run obeys: the reading with the edits on top, or None when it says nothing (NOTE-9), and on a run
+    Opus owns (`state`): a spec kept while the part was on an older route (a shell later settled as a solid) never
+    steers Opus's run - its shell or solid, its sizes (application R17). Never raises."""
+    if _opus_run(state):
+        return None
     try:
         record = load(session_id)
         if not record:
@@ -821,6 +786,6 @@ def for_run(session_id: str) -> dict | None:
         return None
 
 
-__all__ = ["READING_WORDS", "RULE", "RULE_FLOW_BRIEF", "RULE_READ_AT_RUN", "SPEC_FILE", "UNREAD_WORDS", "edit",
+__all__ = ["READING_WORDS", "RULE", "SPEC_FILE", "UNREAD_WORDS",
            "facts_of", "for_flow_run", "for_run", "for_shell_run", "key_of", "load", "mark_for_run", "mix_words",
            "neighbours", "only_starts_the_run", "plan_mix", "body_ids", "read_for_run", "read_now", "run_mesh_as", "save", "spec_of", "treatments_edited", "view", "words_of"]

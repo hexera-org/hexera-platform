@@ -64,27 +64,24 @@ def classify(message: str, engine: str = "") -> str:
 #: question about it, a hedge, a turn that settled nothing - says exactly this, so the step reads the
 #: same every time. Only the card's Proceed button starts it; a typed yes never does. No "above" or
 #: "below": a plan redone in place is drawn above the line, a new one under it.
-PROCEED_ASK = "Here's the plan. Tell me any mesh requirements here, then press Proceed on the card."
+PROCEED_ASK = "Here's the plan. Press Proceed on the card to start it."
+#: ...as it was said before 20 Dec (it asked for requirements in the first person, wave-6 G / intake D2): kept so a
+#: conversation stored with it still reads as ending on the plan line. Never said now.
+EARLIER_PROCEED_ASK = "Here's the plan. Tell me any mesh requirements here, then press Proceed on the card."
 #: ...and for "Repair CAD only", which makes no mesh: the same step, never asking for mesh requirements.
 #: Which one a conversation gets is flow.plan_line's call (flow.repair_only).
 REPAIR_PROCEED_ASK = "Here's the repair plan. Press Proceed on the card to start it."
-#: (the last two are how the line read before 18 Dec: conversations kept with it still show their plan under it)
-PROCEED_ASKS = (PROCEED_ASK, REPAIR_PROCEED_ASK,
-                "Here's the plan. Tell me any mesh requirements here, then say go or press Proceed.",
-                "Here's the repair plan. Say go or press Proceed.")
+PROCEED_ASKS = (PROCEED_ASK, REPAIR_PROCEED_ASK)
 
 
 def ends_with_proceed_ask(text: object) -> bool:
     """Whether a message ends with either plan line."""
     t = str(text or "").rstrip()
-    return any(t.endswith(line) for line in PROCEED_ASKS)
+    return any(t.endswith(line) for line in (*PROCEED_ASKS, EARLIER_PROCEED_ASK))
 #: Said above the line when the user's last message was read as a change and changed nothing -
 #: a chatty yes ("ha, we're going in circles - yes, go ahead!") is not a bare yes, and without this
 #: the user saw the same plan again with no idea why.
 NOTHING_CHANGED = "Nothing in the setup changed with your last message."
-
-#: A hedge to the plan ("maybe?"): the plan's own line again - one step, one wording.
-CLARIFICATION = PROCEED_ASK
 
 
 def create(*, owner_id: str, session_id: str, selection_id: str, token_id: str,
@@ -140,7 +137,11 @@ def engineer_payload(route: str, *, domain: str = "", patches: list | None = Non
                      input_kind: str = "") -> dict:
     """THE PAYLOAD OF A PLAN MADE BEFORE THE INTAKE'S PLAN STEP: the FEA solid ("fea") or CFD ("cfd": round a body,
     or `through` a part with the openings and the input kind the part check confirmed - never assumed: a through
-    payload without them raises) - the engineer's route, with the platform's defaults."""
+    payload without them raises). Routing only (clean-out R8, 20 Dec): it sends the run to the engineer's route
+    (engines/fea_engineer, engines/cfd_engineer), which builds the plan from Opus's own record of the conversation -
+    the mesher Opus settled with the user (cfd_engineer.asked_in_record), its sizes and its element order. No mesh
+    choice of Opus's is made here: `mesh_engine` names the route's entry engine (pipeline/opus_run.owns reads the
+    purpose), and no engine parameter is set."""
     base = {"domain": str(domain or "the uploaded part")[:120], "request_txt": ENGINEER_REQUEST,
             "review_brief_txt": ENGINEER_BRIEF, "dimensionality": "3D", "mesh_fidelity": "standard",
             "engine_source": "suggested_confirmed"}
@@ -154,7 +155,7 @@ def engineer_payload(route: str, *, domain: str = "", patches: list | None = Non
         return {**base, "purpose": "external_cfd", "input_kind": "body-surface", "mesh_engine": "bodyfit",
                 "engine_params": {}, "patches": list(patches or []), "requirements_strict": False}
     return {**base, "purpose": "structural", "input_kind": "solid-body", "mesh_engine": "gmsh",
-            "engine_params": {"element_order": "2"}, "patches": []}
+            "engine_params": {}, "patches": []}
 
 
 def create_for_engineer(*, owner_id: str, session_id: str, payload: dict, source_ref, revision: str,
@@ -176,7 +177,7 @@ def create_for_engineer(*, owner_id: str, session_id: str, payload: dict, source
         request_txt=payload["request_txt"], source_ref=source_ref)
     snap = create(owner_id=str(owner_id), session_id=str(session_id), selection_id=sel["id"], token_id="engineer",  # noqa: S106 - a label, not a secret
                   canonical=canon, fingerprint=at.fingerprint(canon), intent_canonical=intent,
-                  intent_fingerprint=at.fingerprint(intent), payload=dict(payload), summary=at.CONFIRM_REQUIREMENTS_ASK,
+                  intent_fingerprint=at.fingerprint(intent), payload=dict(payload), summary="",  # Opus's card shows the plan
                   proposal_revision=str(revision), proposal_msg_count=int(proposal_msg_count))
     return snap, sel
 
@@ -191,14 +192,12 @@ def is_live_at(approval: dict | None, *, now: float) -> bool:
     return approval.get("status") == AWAITING and float(now) <= approval.get("expires_at", 0)
 
 
-def verify(approval: dict | None, *, owner_id: str, session_id: str, selection: dict | None,
-           user_msg_count: int) -> tuple[bool, str]:
-    return verify_at(approval, owner_id=owner_id, session_id=session_id, selection=selection,
-                     user_msg_count=user_msg_count, now=time.time())
+def verify(approval: dict | None, *, owner_id: str, session_id: str, selection: dict | None) -> tuple[bool, str]:
+    return verify_at(approval, owner_id=owner_id, session_id=session_id, selection=selection, now=time.time())
 
 
 def verify_at(approval: dict | None, *, owner_id: str, session_id: str, selection: dict | None,
-              user_msg_count: int, now: float) -> tuple[bool, str]:
+              now: float) -> tuple[bool, str]:
     from meshpipeline.agents.intake import engine_selection as es
 
     if not approval:
@@ -210,15 +209,13 @@ def verify_at(approval: dict | None, *, owner_id: str, session_id: str, selectio
     if approval.get("owner") != owner_id or approval.get("session") != session_id:
         return False, "that configuration belongs to a different session or owner"
     if float(now) > approval.get("expires_at", 0):
-        return False, "that summary has expired - I will re-check and show you a fresh one"
+        return False, "the plan's approval expired"
     if es.state_at(selection, now=now) != es.CONFIRMED or not selection:
-        return False, "the engine selection behind that summary is no longer confirmed"
+        return False, "the engine behind the plan is no longer confirmed"
     if approval.get("selection_id") != selection.get("id"):
-        return False, "the engine changed after that summary was shown"
-    # The approval survives EXACTLY the expected confirmation message and nothing later.
-    if int(user_msg_count) != int(approval.get("expected_confirmation_msg_count", -1)):
-        return False, ("that summary is stale - you have said something else since, so I will "
-                       "re-check and show you a fresh one")
+        return False, "the engine changed after the plan was shown"
+    # (no typed-yes message count: the card's Proceed is the only consent - application/card_press - and the press
+    # re-arms the plan for itself, message.arm_for_press)
     return True, ""
 
 
@@ -427,10 +424,10 @@ class ApprovalTransactionError(RuntimeError):
 
 
 def _already_running(job_id) -> ConfirmOutcome:
-    return ConfirmOutcome(
-        ConfirmStatus.already_running,
-        f"Mesh generation is already running for this session. Job ID: {job_id}",
-        job_id=job_id)
+    """A run already linked under the lock (a race between the press's arm and this confirm): the card's own plain line,
+    no id - the run's id rides `job_id` (clean-out wave 4 intake D8)."""
+    from meshpipeline.application.card_press import RUN_GOING
+    return ConfirmOutcome(ConfirmStatus.already_running, RUN_GOING, job_id=job_id)
 
 
 #: the dispatched approval's key for the plan card as approved
@@ -443,8 +440,12 @@ def approved_card(session) -> dict | None:
     """THE PLAN CARD AS IT WAS APPROVED, kept with the dispatched approval: the session's own card cannot be built once
     the run starts (request_txt is cleared below), and a reopened run still shows it in the conversation, under the plan
     line, where it stood (owner, 2026-12-01: "everything that was in the chat must stay in the chat"). None when no card
-    can be built; never fails an approval."""
+    can be built; never fails an approval. None on a part Opus owns (engineer_chat.owns; re-audit #2 application R7):
+    its card is Opus's plan, and the older routes' rule card is neither built nor kept for its run."""
     try:
+        from meshpipeline.application import engineer_chat as EC
+        if EC.owns(session):
+            return None
         from meshpipeline.application.intake_brief import build_brief
         brief = build_brief(session)
     except Exception:  # noqa: BLE001 - a card is a picture of the plan; the run never waits on it
@@ -492,15 +493,11 @@ async def _open_transaction(db, *, session, session_repo, owner_id: str, session
             ConfirmStatus.already_dispatched, "That configuration has already been dispatched.",
             job_id=(snapshot_in or {}).get("job_id")))
 
-    user_msgs = len([m for m in (getattr(locked, "messages", None) or [])
-                     if isinstance(m, dict) and m.get("role") == "user"])
-    ok, why = verify(snapshot_in, owner_id=owner_id, session_id=str(session_id),
-                     selection=selection, user_msg_count=user_msgs)
+    ok, why = verify(snapshot_in, owner_id=owner_id, session_id=str(session_id), selection=selection)
     if not ok:
         gate["approval"] = invalidate(snapshot_in, why)
         await session_repo.set_intake_gate(db, session_id, gate)
-        refusal = (f"I did not start anything: {why}. Tell me what you would like to do and I "
-                   "will re-check it and show you a fresh summary.")
+        refusal = f"Nothing started: {why}. Press Proceed on the card to try again."
         # The refusal is a turn of the conversation. Only the response carried it before, so the
         # history read served the user's "yes" with nothing after it, and the next turn's model
         # saw a "yes" it had never answered.
@@ -825,11 +822,7 @@ async def confirm_pending_approval(session, session_repo, owner_id: str, session
     source_repo = source_repo or GeometrySourceRepository()
     dispatch = dispatch or dispatch_pipeline
 
-    # Fast path only; the AUTHORITATIVE check is under the row lock.
-    if session.job_id:
-        logger.info("approval: session %s already linked to job %s - no re-dispatch",
-                    session_id, session.job_id)
-        return _already_running(session.job_id)
+    # (a run already linked is refused under the row lock: _open_transaction; the press lets an ended run go first)
     if not getattr(session, "geometry_source_id", None):
         return ConfirmOutcome(ConfirmStatus.no_geometry,
                               "No geometry is associated with this session. Upload a file first.")
@@ -882,8 +875,7 @@ async def confirm_pending_approval(session, session_repo, owner_id: str, session
         raise ApprovalTransactionError(ConfirmOutcome(
             ConfirmStatus.dispatch_failed,
             "Could not start mesh generation - the run was not launched and nothing is running. "
-            "Your approved configuration was kept: say \"run it again\" in this chat and I will "
-            "set it up for a fresh approval.", job_id=job_id)) from exc
+            "The plan is kept: press Proceed on the card to try again.", job_id=job_id)) from exc
 
     # ACCEPTED FOR ASYNCHRONOUS LAUNCH - not "started by the worker", which this request cannot
     # know. The distinction matters: the old wording claimed execution had begun even when the

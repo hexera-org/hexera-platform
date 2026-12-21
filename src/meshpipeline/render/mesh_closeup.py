@@ -27,7 +27,6 @@ import numpy as np
 
 logger = logging.getLogger(__name__)
 
-RULE = "CHAT-llm13"
 PANEL_PX = 560
 #: the most faces drawn in one panel (the nearest kept)
 MAX_FACES = 9000
@@ -282,4 +281,4 @@ def _mm(x: float) -> str:
     return f"{x:,.0f}" if x >= 100 else f"{x:.3g}"
 
 
-__all__ = ["CONTEXT_FACTOR", "MAX_FACES", "RULE", "faces_mm", "picture", "view_normal"]
+__all__ = ["CONTEXT_FACTOR", "MAX_FACES", "faces_mm", "picture", "view_normal"]

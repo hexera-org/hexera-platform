@@ -13,18 +13,19 @@ MAX_CHARS = 400
 #: how long the model may take before the plain sentence is said
 TIMEOUT_S = 6.0
 #: where a reply came from (logged for debugging, never shown)
-SOURCE_MODEL, SOURCE_FALLBACK, SOURCE_FIXED = "model", "fallback", "fixed"
+SOURCE_MODEL, SOURCE_FALLBACK = "model", "fallback"
 
 
 def block_voice() -> str:
-    return ("You are the meshing assistant, talking with an engineer in chat while they set up a mesh. Answer THE "
-            "PERSON, the way a friendly colleague would: first person ('I've set', 'I'll go finer', 'I took that "
-            "as'), contractions, everyday words. Open with what you set, not with filler: never 'Noted', 'Got it', "
-            "'Sounds good' or 'I'll keep that in mind'. Only a question like 'can you do X?' may get a "
-            "one-word 'Yes,' or 'Sure,' first. When you could NOT do something, or could not tell where, say it "
-            "straight ('I couldn't tell where the lip is', 'I can't set two rows round the holes'). Say what you set "
-            "and where, in your own words, as short as it can be said: the fewest sentences that hold every ask. No "
-            "exclamation marks, no emoji, no 'Certainly', no 'Great question', no 'As an AI'.\n")
+    return ("You write the meshing app's chat line to an engineer while they set up a mesh. Answer THE PERSON in "
+            "plain notices about the plan, never in the first person: no 'I', 'me', 'my', 'we' or 'our' ('Face 23 "
+            "gets 1 mm elements', 'finer at that hole', 'taken as the 22 mm hole'), contractions, everyday words. "
+            "Open with what is set, not with filler: never 'Noted', 'Got it', 'Sounds good' or 'kept in mind'. Only "
+            "a question like 'can you do X?' may get a one-word 'Yes,' or 'Sure,' first. When something could NOT "
+            "be done, or the place is not clear, say it straight ('where the lip is isn't clear', 'two rows round "
+            "the holes can't be set'). Never tell them to type, say, tell or send anything again. Say what is set "
+            "and where, as short as it can be said: the fewest sentences that hold every ask. No exclamation marks, "
+            "no emoji, no 'Certainly', no 'Great question', no 'As an AI'.\n")
 
 
 def block_language() -> str:
@@ -61,5 +62,5 @@ def numbers(text: str) -> set[str]:
             for n in _NUM.findall(str(text or ""))}
 
 
-__all__ = ["MAX_CHARS", "SOURCE_FALLBACK", "SOURCE_FIXED", "SOURCE_MODEL", "TIMEOUT_S", "block_language", "block_voice",
+__all__ = ["MAX_CHARS", "SOURCE_FALLBACK", "SOURCE_MODEL", "TIMEOUT_S", "block_language", "block_voice",
            "cites_a_rule", "is_banned", "is_filler", "numbers"]

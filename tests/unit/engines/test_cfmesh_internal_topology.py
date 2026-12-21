@@ -8,11 +8,9 @@ import pytest
 
 APP = Path(__file__).parent.parent.parent.parent / "src" / "meshpipeline"
 
-from meshpipeline.agents.builder.workspace import (  # noqa: E402
-    _write_workspace_context_files,
-    read_engine_params,
-)
+from meshpipeline.agents.builder.workspace import _write_workspace_context_files  # noqa: E402
 from meshpipeline.engines.registry import get_spec  # noqa: E402
+from meshpipeline.engines.workspace_facts import read_engine_params  # noqa: E402
 
 
 def _surface(workspace, name="input.stl", **kw):
@@ -33,7 +31,7 @@ def test_engine_params_are_written_to_the_workspace(tmp_path):
 
 
 def test_flow_topology_is_written_to_its_own_neutral_file_not_engine_params(tmp_path):
-    from meshpipeline.agents.builder.workspace import read_flow_topology
+    from meshpipeline.engines.workspace_facts import read_flow_topology
     _write_workspace_context_files(tmp_path, "/x/input.step", request_txt="r",
                                    engine_params={"wall_layers": "on"}, flow_topology="internal")
     assert read_flow_topology(tmp_path) == "internal"
@@ -79,26 +77,20 @@ def test_no_engine_gates_a_capability_on_our_validation_status():
 # configure_mesh routes on the DECLARED topology
 
 def test_configure_mesh_reads_topology_it_does_not_infer_it(tmp_path, monkeypatch):
+    # a declared internal flow is never configured as an external case: 3D cfMesh through a part is the engineer's
+    # route (engineer/routes/foam_cfd.CfMeshInside -> configure_staged), so this call says so and builds nothing
     from meshpipeline.engines.cfmesh import cfmesh_runner as R
-    seen = {}
-
-    def _fake_internal(ws, **kw):
-        seen["internal"] = True
-        return {"success": True}
-
-    monkeypatch.setattr(R, "_configure_internal", _fake_internal)
+    monkeypatch.setattr(R, "_configure_external_3d", lambda ws, **kw: pytest.fail("must not take the external path"))
     (tmp_path / "flow_topology").write_text("internal")   # neutral fact, not an engine_param
     out = R.configure_mesh(tmp_path, geometry_file="input.stl", surface=_surface(tmp_path), strategy={},
                            wall_patch="wall",
                            contract_patches=[{"name": "wall", "type": "wall"}],
                            args={}, cell_budget=1_000_000)
-    assert out["success"] and seen.get("internal")
+    assert out["success"] is False and "configure_staged" in out["error"]
 
 
 def test_configure_mesh_defaults_to_external_when_nothing_declared(tmp_path, monkeypatch):
     from meshpipeline.engines.cfmesh import cfmesh_runner as R
-    monkeypatch.setattr(R, "_configure_internal",
-                        lambda ws, **kw: pytest.fail("must not take the internal path"))
     monkeypatch.setattr(R, "prepare_surface",
                         lambda ws, **kw: {"surface_file": "geom.stl",
                                           "body_bbox": [[0, 0, 0], [1, 1, 1]]})
@@ -106,59 +98,9 @@ def test_configure_mesh_defaults_to_external_when_nothing_declared(tmp_path, mon
     monkeypatch.setattr("meshpipeline.cad.analysis.analyze_surface",
                         lambda p: {"bbox_min": [0, 0, 0], "bbox_max": [1, 1, 1], "L": 1.0})
     out = R.configure_mesh(tmp_path, geometry_file="input.stl", surface=_surface(tmp_path), strategy={},
-                           wall_patch="body", contract_patches=[], args={},
-                           cell_budget=1_000_000)
+                           wall_patch="body", contract_patches=[],
+                           args={"domain_min": [-5, -5, -5], "domain_max": [10, 5, 5]}, cell_budget=1_000_000)
     assert out["topology"] == "external"
-
-
-def test_internal_with_no_staged_geometry_says_what_is_missing(tmp_path):
-    from meshpipeline.engines.cfmesh import cfmesh_runner as R
-    (tmp_path / "flow_topology").write_text("internal")   # neutral fact, not an engine_param
-    out = R.configure_mesh(tmp_path, geometry_file="input.stl", surface=_surface(tmp_path), strategy={},
-                           wall_patch="wall", contract_patches=[], args={},
-                           cell_budget=1_000_000)
-    assert out["success"] is False
-    assert "input.stl" in out["error"] and "missing" in out["error"]
-
-
-def _open_tube_stl(path: Path, r=0.05, length=0.3, sides=32, rows=4):
-    """A thin pipe wall open at both ends, as a surface upload arrives (metres)."""
-    import math
-
-    from meshpipeline.cad.stl_io import write_stl_binary
-
-    def at(t, k):
-        a = 2 * math.pi * k / sides
-        return [t * length, r * math.cos(a), r * math.sin(a)]
-    tris = []
-    for k in range(sides):
-        for j in range(rows):
-            a0, a1 = at(j / rows, k), at(j / rows, k + 1)
-            b0, b1 = at((j + 1) / rows, k), at((j + 1) / rows, k + 1)
-            tris += [(a0, b1, b0), (a0, a1, b1)]
-    write_stl_binary(path, tris)
-    return path
-
-
-def test_internal_from_a_surface_closes_its_open_ends_into_the_declared_ports(tmp_path, monkeypatch):
-    """No CAD solid: the staged surface and the confirmed openings are enough. The meshDict is
-    written for a boundary whose ports carry the declared names."""
-    from meshpipeline.engines.cfmesh import cfmesh_runner as R
-    monkeypatch.setattr(R, "_to_fms", lambda ws, fa, br: "geom.stl")
-    (tmp_path / "flow_topology").write_text("internal")
-    patches = [{"name": "feed", "type": "inlet", "near_mm": [0, 0, 0], "diameter_mm": 100},
-               {"name": "exit", "type": "outlet", "near_mm": [300, 0, 0], "diameter_mm": 100},
-               {"name": "pipe", "type": "wall"}]
-    (tmp_path / "port_declaration.json").write_text(json.dumps(patches))
-    _open_tube_stl(tmp_path / "input.stl")
-    out = R.configure_mesh(tmp_path, geometry_file="input.stl", surface=_surface(tmp_path), strategy={},
-                           wall_patch="pipe", contract_patches=patches, args={},
-                           cell_budget=1_000_000)
-    assert out["success"], out
-    text = (tmp_path / "geom.stl").read_text()
-    for name in ("pipe", "feed", "exit"):
-        assert f"solid {name}" in text
-    assert set(out["openings"]) == {"feed", "exit"}
 
 
 # the internal surface: named solids, and NO bounding box

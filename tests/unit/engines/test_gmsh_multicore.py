@@ -10,7 +10,6 @@ from pathlib import Path
 import pytest
 
 from meshpipeline.engines import determinism as det
-from meshpipeline.engines import fea_ladder as L
 from meshpipeline.engines.gmsh import fea_adapter as FA
 
 
@@ -45,12 +44,6 @@ def test_every_other_gmsh_path_stays_on_one_thread(monkeypatch):
             assert gmsh.option.getNumber("Mesh.RandomSeed") == det.GMSH_RANDOM_SEED
     finally:
         gmsh.finalize()
-
-
-def test_hxt_fills_first_and_lad_fea_2_puts_delaunay_first():
-    assert FA.DEFAULT_ALGORITHM_3D == "hxt" and FA.algorithm_3d({}) == "hxt"
-    assert L.mesh_settings([])["algorithm3d"] == "hxt"
-    assert L.mesh_settings([{"lever": "LAD-fea-2"}])["algorithm3d"] == "delaunay"
 
 
 def _plan(ws: Path, algorithm: str | None = None) -> None:

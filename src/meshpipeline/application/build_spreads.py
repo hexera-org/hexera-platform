@@ -9,7 +9,7 @@ from collections.abc import Mapping
 from typing import Any
 
 #: the builds that delivered a mesh
-WITH_MESH = ("passed", "notes")
+WITH_MESH = ("passed", "notes", "concerns", "not_reviewed")
 
 
 async def spreads_for(build: Mapping[str, Any]) -> dict:

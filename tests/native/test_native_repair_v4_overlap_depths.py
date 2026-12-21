@@ -11,7 +11,7 @@ import pytest
 
 pytest.importorskip("OCP.BRepAlgoAPI", reason="the CAD kernel is a native-tier dependency")
 
-from meshpipeline.cad.repair_v4.worker_pool import WorkerPool  # noqa: E402
+from meshpipeline.cad.repair.worker_pool import WorkerPool  # noqa: E402
 
 
 @pytest.fixture
@@ -45,7 +45,7 @@ def _two_boxes(path: Path, overlap: float) -> str:
 def test_both_cuts_of_a_slab_overlap_read_its_thickness_against_the_bound(pool: WorkerPool, tmp_path: Path,
                                                                           overlap: float) -> None:
     brep = _two_boxes(tmp_path / "two.brep", overlap)
-    r = pool.call("v4_overlap_depths", {"brep_path": brep, "pairs": [[1, 2]]}, timeout_s=180)
+    r = pool.call("overlap_depths", {"brep_path": brep, "pairs": [[1, 2]]}, timeout_s=180)
     assert r.ok and r.value is not None, r.error
     (pair,) = r.value["pairs"]
     assert pair["bodies"] == ["S1", "S2"]

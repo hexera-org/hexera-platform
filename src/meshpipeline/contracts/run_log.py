@@ -33,7 +33,6 @@ from typing import Any, Protocol, runtime_checkable
 
 logger = logging.getLogger("meshpipeline.run_log")
 
-SOURCES = ("job", "node", "mesh", "crs")
 #: a string field is kept to this many characters (head and tail: an error's end is the useful part)
 MAX_STR = 4000
 #: a whole record is kept under this many characters; the largest fields are replaced by a marker until it fits
@@ -369,6 +368,6 @@ def summary(records: Iterable[dict[str, Any]]) -> dict[str, Any]:
     return {"by_source": by_source, "errors": errors, "files": [{"sha256": k, "name": v} for k, v in files.items()]}
 
 
-__all__ = ["CRS_SKIP", "SOURCES", "CrsRelay", "RunLogStore", "bound", "current_job", "entry", "exception_fields", "flush",
+__all__ = ["CRS_SKIP", "CrsRelay", "RunLogStore", "bound", "current_job", "entry", "exception_fields", "flush",
            "mesh_ended", "mesh_launched", "read", "record", "record_many", "set_run_log_store",
            "summary"]

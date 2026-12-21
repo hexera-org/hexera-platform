@@ -10,8 +10,8 @@ import time
 
 import pytest
 
-import meshpipeline.cad.repair_v5.engine as engine
-from meshpipeline.cad.repair_v5.result import RepairResultV5
+import meshpipeline.cad.repair.engine as engine
+from meshpipeline.cad.repair.result import RepairResultV5
 
 CONTRACT = RepairResultV5(engine="v5", choice="meshing", outcome="repaired", meshers_passing=4, meshers_total=4)
 
@@ -46,7 +46,7 @@ def fake_child(monkeypatch, tmp_path):
 
     def popen(cmd, **kw):
         seen["cmd"] = cmd
-        assert cmd[1:3] == ["-m", "meshpipeline.runtime.crs_v5_child"]
+        assert cmd[1:3] == ["-m", "meshpipeline.runtime.crs_child"]
         return real([sys.executable, str(script), *cmd[3:]], **kw)
 
     monkeypatch.setattr(subprocess, "Popen", popen)
@@ -81,7 +81,7 @@ def test_a_failed_child_is_v5_unavailable(fake_child, tmp_path, monkeypatch, mod
 
 
 def test_the_contract_round_trips_through_json():
-    from meshpipeline.cad.repair_v5.result import Location, Problem
+    from meshpipeline.cad.repair.result import Location, Problem
 
     full = RepairResultV5(engine="v5", choice="standalone", outcome="partly_repaired", problems=(
         Problem(id="p1", type="thin_gap", location=Location(faces=("F1",), bodies=("B1",), points=((1.0, 2.0, 3.0),)),
@@ -90,7 +90,7 @@ def test_the_contract_round_trips_through_json():
 
 
 def test_the_child_entry_reports_a_failure_in_its_result_file(tmp_path, monkeypatch):
-    from meshpipeline.runtime import crs_v5_child
+    from meshpipeline.runtime import crs_child
 
     monkeypatch.setattr("meshpipeline.runtime.composition.install_adapters", lambda: None)
 
@@ -99,5 +99,5 @@ def test_the_child_entry_reports_a_failure_in_its_result_file(tmp_path, monkeypa
 
     monkeypatch.setattr(engine, "repair_in_process", boom)
     out = tmp_path / "r.json"
-    assert crs_v5_child.main(["a", "b", str(out), "10", "meshing"]) == 3
-    assert json.loads(out.read_text()) == {"error": "V5Unavailable: pool", "unavailable": True}
+    assert crs_child.main(["a", "b", str(out), "10", "meshing"]) == 3
+    assert json.loads(out.read_text()) == {"error": "CrsUnavailable: pool", "unavailable": True}

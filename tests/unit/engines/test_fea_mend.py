@@ -7,7 +7,6 @@ import pytest
 
 gmsh = pytest.importorskip("gmsh")
 
-from meshpipeline.engines import fea_ladder as L  # noqa: E402
 from meshpipeline.engines import fea_mend as M  # noqa: E402
 
 
@@ -81,15 +80,6 @@ def test_a_few_flat_elements_are_mended_in_place_and_the_surface_is_untouched(mo
     assert np.array_equal(t2, t3) and np.array_equal(x2, x3)
 
 
-def test_flat_elements_everywhere_are_left_for_a_new_pass(model, monkeypatch):
-    xyz, tets, _ = _arrays(model)
-    bad_xyz, _ = _flatten(xyz, tets, 12)
-    monkeypatch.setattr(M, "MEND_MAX_SHARE", 1e-5)
-    x2, t2, rec = M.mend(bad_xyz, tets, gmsh=model)
-    assert rec["widespread"] and rec["mended"] == 0 and np.array_equal(t2, tets)
-    assert "too many to mend" in L.retry_reason(0, {"cells": 1}, [rec])
-
-
 def test_gmshs_own_volume_is_mended_and_written_back(model):
     xyz, tets, _ = _arrays(model)
     bad_xyz, bnd = _flatten(xyz, tets, 6, seed=3)
@@ -106,13 +96,3 @@ def test_gmshs_own_volume_is_mended_and_written_back(model):
     inner, _c, _p = model.model.mesh.getNodes(3, vol, includeBoundary=False)
     assert set(np.asarray(inner).tolist()) <= used
 
-
-def test_the_pass_record_says_what_was_mended_and_why_a_pass_was_retried():
-    q = {"cells": 1000, "min_sicn": 0.2, "fatal": [],
-         "fea_mended": [{"mended": 3, "left": 0, "places": [{"at_mm": [1, 2, 3], "elements": 3, "face": "Face_4"}]}]}
-    facts = L.pass_facts(1, 0, q, {"estimate": {"elements": 1000}})
-    assert facts["valid"] and facts["mended"]["elements"] == 3 and facts["mended"]["places"][0]["face"] == "Face_4"
-    assert "retry_reason" not in facts
-    bad = L.pass_facts(2, 0, {"cells": 1000, "min_sicn": 0.0, "fatal": ["degenerate elements (SICN <= 0)"]}, {})
-    assert not bad["valid"] and bad["retry_reason"] == "degenerate elements (SICN <= 0)"
-    assert L.pass_facts(3, 1, {}, {})["retry_reason"].startswith("no mesh came back")

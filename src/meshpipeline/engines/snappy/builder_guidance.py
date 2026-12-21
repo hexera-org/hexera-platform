@@ -1,5 +1,5 @@
-# Responsibility: Brief the snappyHexMesh builder - the staged surface, the tool sequence and the patch mapping.
-# Boundaries: briefing prose; the driver, not this text, decides what a tool actually does.
+# Responsibility: Brief a snappyHexMesh attempt - the staged geometry, who plans it and who names the patches.
+# Boundaries: briefing prose; the AI mesh engineer's snappyHexMesh routes (engineer/routes/foam_cfd), not this text, decide what runs.
 from __future__ import annotations
 
 from meshpipeline.engines.base import Briefing
@@ -7,12 +7,10 @@ from meshpipeline.engines.base import Briefing
 BRIEFING = Briefing(
     geometry_line=("A surface STL of the body has been placed in the workspace "
                    "as input.stl."),
-    workflow=("Build the mesh per your system prompt: geometry_report -> measure_scales "
-              "-> configure_mesh (choose a STRATEGY) -> run_mesh (iterate on feedback) -> "
-              "submit_mesh. You do NOT write dicts by hand - configure_mesh writes them."),
-    contract_title="Patch contract (user-confirmed) - use these EXACT names",
-    contract_guidance=("Map the body surface to the wall patch; map the external boundary to "
-                       "the farfield patch. Pass these names to prepare_surface and set them "
-                       "in the meshDict's renameBoundary."),
+    workflow=("snappyHexMesh is planned by the AI mesh engineer's route (engineer/routes/foam_cfd) from its "
+              "commands and the runner's own defaults; this builder authors nothing here."),
+    contract_title="Patch contract (user-confirmed) - the mesh will expose these",
+    contract_guidance=("The body surface is the wall patch and the external boundary the farfield patch, under "
+                       "the contract's names; you do not name patches yourself."),
     domain_default="external CFD",
 )

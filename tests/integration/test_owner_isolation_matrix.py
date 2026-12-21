@@ -410,7 +410,7 @@ async def _approvable_session(base, db, owner: str, organization_id) -> uuid.UUI
         owner_id=owner, session_id=str(session_id), selection_id=selection["id"], token_id="tok",
         canonical=canonical, fingerprint=at.fingerprint(canonical), intent_canonical=intent,
         intent_fingerprint=at.fingerprint(intent), payload=_APPROVED_PAYLOAD,
-        summary=at.CONFIRM_REQUIREMENTS_ASK, proposal_revision="r1",
+        summary="", proposal_revision="r1",
         proposal_msg_count=user_msgs)
     await sessions.set_intake_gate(db, session_id,
                                    {"selection": selection, "admission": None,

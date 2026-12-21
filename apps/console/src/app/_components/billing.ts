@@ -67,22 +67,6 @@ export const MORE_CREDITS = {
   title: "Need more credits?",
 } as const;
 
-/** One line under the plan name: what state it is in, in words a customer would use. */
-export function subscriptionSummary(subscription: Subscription | null, now = new Date()): string {
-  if (!subscription || !isPaying(subscription)) {
-    return "You are running on your signup credits. When they run out, new runs need a plan.";
-  }
-  const end = subscription.current_period_end ? new Date(subscription.current_period_end) : null;
-  const date = end && end > now ? end.toLocaleDateString() : null;
-  if (subscription.status === "past_due") {
-    return "Your last payment did not go through. Update your card under Manage billing - runs keep working while Stripe retries.";
-  }
-  if (subscription.status === "trialing") {
-    return date ? `Trial - the first charge is on ${date}.` : "Trial.";
-  }
-  return date ? `Renews on ${date}.` : "Active.";
-}
-
 /** The banner Stripe's redirect asks for, via ?checkout=success|cancelled; null for anything else. */
 export function checkoutBanner(param: string | undefined): { tone: "ok" | "info"; text: string } | null {
   if (param === "success") {

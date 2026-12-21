@@ -1,7 +1,7 @@
 # Responsibility: Draw the USER'S COPY of a review picture in the 3D viewport's look - a copper part (one muted colour
 #       per part on an assembly), dark mesh lines and a soft sheen on a SEE-THROUGH background, so the page puts the
 #       user's own viewport background behind it - and say where that copy is kept beside the reviewer's own picture.
-# Owns: the viewport look's numbers (from ui/css/tokens.css and ui/js/viewer/viewer.js), which part a patch belongs to,
+# Owns: the viewport look's numbers (from ui/css/tokens.css and apps/console/public/static/js/viewer/viewer.js), which part a patch belongs to,
 #       dressing a scene in that look for one picture and putting it back exactly, reading the picture back with clean
 #       see-through edges, the label plates, and the default charcoal a page with no setting (the report) puts behind it.
 # Boundaries: the AI reviewer's pictures are NEVER drawn here: they stay render/review_palette's white background and
@@ -93,10 +93,6 @@ def user_path(path: str | Path) -> Path:
     """Where the user's copy of the picture at `path` is kept: beside it, `<stem>.user.png`."""
     p = Path(path)
     return p.with_name(p.stem + SUFFIX)
-
-
-def is_user_copy(path: str | Path) -> bool:
-    return str(path).endswith(SUFFIX)
 
 
 def part_key(name: str) -> str:
@@ -387,5 +383,5 @@ def png_bytes(array) -> bytes:
 __all__ = ["AMBIENT", "BACKGROUND_FOOT", "BACKGROUND_TOP", "BAR", "CONTEXT_COLOUR", "CONTEXT_ROLES", "DIFFUSE",
            "EDGE", "ENABLED", "LABEL_PLATE", "LABEL_TEXT", "LINE_WIDTH", "LOOK", "PART_COLOURS", "RULE",
            "SLICE_COLOUR", "SPECULAR", "SPECULAR_POWER", "SUFFIX", "assign", "clear_background", "dressed", "gradient",
-           "headlight", "is_user_copy", "label", "on_background", "part_key", "png_bytes", "report_png", "see_through",
+           "headlight", "label", "on_background", "part_key", "png_bytes", "report_png", "see_through",
            "style", "unit", "unpremultiply", "use_headlight", "user_path"]

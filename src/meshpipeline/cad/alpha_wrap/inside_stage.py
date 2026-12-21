@@ -1,5 +1,5 @@
 # Responsibility: INS-54 - WHERE THE INSIDE WRAP SITS: an internal flow whose fluid the shared staging cannot close from
-# the part (or whose staged wall does not match the fluid built from the CAD, VER-25) gets its fluid wall from the
+# the part gets its fluid wall from the
 # inside wrap (WRAP-7), written as the one staging record every internal mesher reads, and said on delivery (WRAP-8).
 # Owns: when the wrap is tried, the record it writes (patch STLs in metres, the one-file boundary, the openings, a
 # point inside the fluid), the report the delivery reads, and which refusal stands (the wrap's when it is the user's
@@ -7,7 +7,7 @@
 # Boundaries: reads the run's metre surface (input.stl, the part's own tessellation) and the confirmed openings; never
 # changes the customer's file; meshes nothing and picks no engine - the meshers' normal internal ranking runs on it.
 # Collaborates with: cad/alpha_wrap/inside.py (the wrap), cad/internal_surface.py and cad/cad_tessellate.py (the
-# staging that calls it), engines/cad_fluid_check.py (VER-25 before meshing), engines/manifest.py (the delivered words).
+# staging that calls it), engines/manifest.py (the delivered words).
 """INS-54, IN ONE PARAGRAPH.
 
 The internal staging builds the fluid's closed wall from the part: its B-rep's faces closed at the confirmed openings,
@@ -18,8 +18,7 @@ becomes the staging record (wall, one patch per opening, a point inside), so sna
 VMTK mesh it as they mesh any closed fluid wall, ranked as they always are; a typed engine still wins. When the wrap
 refuses for a reason the user has to settle (a leak through an unmarked hole, an inlet that reaches no outlet), its
 words replace the staging's, because they name the place; when it fails for reasons of ours, the staging's own stop
-stands. The same happens when the fluid built from the CAD's own faces (VER-25, run before meshing for a CAD upload)
-says the staged wall is not the part's fluid. Every delivery built on it says so, with the part's own numbers.
+stands. Every delivery built on it says so, with the part's own numbers.
 """
 from __future__ import annotations
 
@@ -41,7 +40,6 @@ RULE_LEFT_OUT = "INT-tmp19"
 #: and its wall gate runs to its end while it makes progress and is stopped only on a stall or a crawl - never cut to a
 #: staging deadline or a share of the job's time (a wrap started late was once given a minute and timed out)
 RULE_CLOCK = "INT-tmp21"
-RULE_LATE_WRAP = "INT-tmp33"
 
 
 def _report_path(ws: Path) -> Path:
@@ -58,7 +56,7 @@ def read_report(workspace) -> dict | None:
 
 
 #: INS-54: the inside wrap's refusals that are facts about the PART - no way from the inlet to an outlet, separate
-#: spaces - hold for every engine: the run ends on them (pipeline/graph.route_after_executor, cfd_wrap.why_not)
+#: spaces - hold for every engine: the run ends on them (pipeline/graph.route_after_executor)
 PART_CLOSED_CODES: tuple[str, ...] = ()       # held: today's rules (INS-39/40) stand until the founder rules
 PART_CLOSED_RULE = "INS-54"
 
@@ -215,7 +213,7 @@ def bind_or_wrap(t: dict, intake_patches: list, *, bore: bool = True) -> tuple[d
     except BindError as exc:
         def one_out(err: BindError = exc) -> tuple[dict, str, str]:
             # INT-tmp28, when no wrap settles it: ONE declared opening that no measured opening answers is left as
-            # wall, said as a problem to fix, when an inlet and an outlet are left and the rest binds as declared
+            # wall, said on the verdict, when an inlet and an outlet are left and the rest binds as declared
             if isinstance(err, NoOpeningError) and ws_ is not None and t.get("source") != "inside_wrap":
                 got = _bind_leaving_one_out(t, intake_patches, ws_, bore=bore)
                 if got is not None:
@@ -268,7 +266,7 @@ RULE_ONE_LEFT_AT_BINDING = "INT-tmp28"
 def _bind_leaving_one_out(t: dict, patches: list, ws: Path, *, bore: bool):
     """INT-tmp28: the binding with each declared port left out in turn (by name): the first whose leaving out lets the
     rest bind, an inlet and an outlet among them, is left as wall the INT-tmp9 way (internal_surface.leave_as_wall:
-    told, a problem to fix, every later reading leaves it out) and that binding returned; None when no single port
+    told on the verdict, every later reading leaves it out) and that binding returned; None when no single port
     does it (the refusal stands)."""
     from meshpipeline.cad.internal_surface import leave_as_wall, left_as_wall_words
     from meshpipeline.engines.port_binding import BindError, bind_intake

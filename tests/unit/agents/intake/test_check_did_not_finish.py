@@ -1,6 +1,10 @@
 # Responsibility: Verify a part check that did not finish is never passed over: a worker that went away reruns it once with a calm line, a second stop is said with Check again, and an engine is ranked on what is known when the user goes on without it.
 # Boundaries: the message authority's settle step, the check's own store records (in memory) and the queue seam
 # (contracts/geometry_check) - the real geometry_check / geometry_hold / geometry_progress code in between.
+# The chat's turns stand on a kept route's part by the real ownership check (re-audit 3 tests ROUTE 3; wave 3 decision
+# 10): a STEP upload of a 2D section whose flow is 2D, purpose written (cfd_engineer.applies is False on 2D). On a 3D
+# part the same turns are Opus's: message._opus_early runs the part check's bookkeeping only - a lost worker's check is
+# run again by itself, once, and nothing is said (test_older_routes_intake_opus_bookkeeping.py).
 from __future__ import annotations
 
 import json
@@ -10,6 +14,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from tests.unit.agents.intake import kept_part as KP
 
 import meshpipeline.agents.intake.message as msg
 from meshpipeline.application import geometry_check as gc
@@ -17,7 +22,7 @@ from meshpipeline.application import geometry_hold as gh
 from meshpipeline.application import geometry_progress as gp
 
 SID = uuid.UUID("c620e59a-a63a-46e2-8f1c-bb8342e7d6ce")
-WORDS = "CFD mesh for external flow around this tail plane, air at 50 m/s"
+WORDS = "2D CFD mesh for external flow around this tail plane section, air at 50 m/s"
 
 
 class _Store:
@@ -47,16 +52,18 @@ class _Store:
 def world(monkeypatch):
     """The tail plane at 05:56:41: measured (scouted, proposal kept), its naming picked up and its worker gone -
     the last heartbeat more than BEAT_STALE_S ago."""
-    import meshpipeline.settings.geometry_check as gcfg
     from meshpipeline.contracts import geometry_check as contract
     from meshpipeline.contracts import object_storage
 
     store = _Store()
     monkeypatch.setattr(object_storage, "get_object_store", lambda: store)
-    monkeypatch.setattr(gcfg, "GEOMETRY_CHECK_ENABLED", True)
     queued: list[dict] = []
     contract.set_naming_enqueuer(lambda **kw: queued.append(kw))
     contract.set_scout_enqueuer(lambda **kw: queued.append({"scout": True, **kw}))
+
+    async def interpretation(*a):
+        return {"unit": "mm", "basis": "file_declared"}
+    monkeypatch.setattr(gh, "interpretation_payload", interpretation)
     now = time.time()
     asked = now - 330.0
     store.put("scout.json", {"status": gc.STATUS_SCOUTED, "session_id": str(SID), "written_at": asked + 14,
@@ -71,8 +78,9 @@ def world(monkeypatch):
 
 
 def _locked(messages):
-    return SimpleNamespace(id=SID, owner_id="alice", job_id=None, geometry_source_id=None,
-                           geometry_interpretation_id=None, intake_gate={}, messages=messages)
+    row = KP.session(sid=SID, messages=messages, purpose="external_cfd", dimensionality="2D")
+    KP.assert_kept(row)
+    return row
 
 
 async def _say(text: str, history: list[dict]):
@@ -80,7 +88,7 @@ async def _say(text: str, history: list[dict]):
     repo = MagicMock(); repo.append_message = AsyncMock(); repo.set_intake_gate = AsyncMock()
     inbound = msg.InboundMessage(session_id=SID, owner_id="alice", content=text, organization_id="org-1")
     outcome = await msg._settle(inbound, AsyncMock(), gate={}, locked=_locked(messages), messages=messages,
-                                revision="r1", session_repo=repo, logger=MagicMock())
+                                session_repo=repo, logger=MagicMock())
     return outcome, [*messages, *([{"role": "assistant", "content": outcome.reply}] if outcome.reply else [])]
 
 

@@ -6,9 +6,9 @@ location names the worst ELEMENT, not necessarily the bad geometry (263d5e2d5bab
 """
 from __future__ import annotations
 
-from meshpipeline.cad.repair_v4.search import DetGenerator, SearchState
-from meshpipeline.cad.repair_v4.types import Site
-from meshpipeline.cad.repair_v4.workspace import Workspace
+from meshpipeline.cad.repair.search import DetGenerator, SearchState
+from meshpipeline.cad.repair.types import Site
+from meshpipeline.cad.repair.workspace import Workspace
 
 
 def _node(fid: str, hop: int, area: float, width: float) -> dict:
@@ -90,7 +90,7 @@ def test_the_aimed_rows_come_before_the_sites_own_sweep() -> None:
         _state([_site("proximity", ["F5"], A11, EDGES, "low_quality")]), 999)
     # B19: a proximity site's PREFERRED families (near_faces, face_split, ...) come first, so "before the sweep" now
     # holds within the small-face family: its four aimed rows lead every other small-face row the site gets
-    from meshpipeline.cad.repair_v4.search import _family_of
+    from meshpipeline.cad.repair.search import _family_of
 
     small = [c for c in cands if _family_of(c.op) == "small"]
     assert len(_aimed(small[:4])) == 4, [(c.op, c.rationale) for c in small[:6]]

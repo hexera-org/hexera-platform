@@ -239,7 +239,6 @@ THIN_LINK = 2.0
 #: One ball round a whole group was a 357 mm ball round a blade's 700 mm trailing edge: its 1.1 mm reading set
 #: 0.56 mm elements over most of the blade (14M elements where 1-2M do)
 THIN_PIECE = 0.5
-THIN_PIECE_RULE = "PLAN-fea-37"
 THIN_PAD = 0.5
 #: at most this many thin spots on one face, and on the whole part (the thinnest kept)
 MAX_THIN_SPOTS = 96
@@ -256,7 +255,6 @@ MAX_THIN_SPOTS_PART = 400
 #: distance or farther (so no reading in a band is thinner than the band's wall), a new band where that wall has grown
 #: by TAPER_BAND_RATIO, at most TAPER_MAX_BANDS (the nearest two in wall joined). Every reading of the run is in a
 #: band: none is dropped. Thin readings that follow no edge stay thin spots (a counterbore near a bore).
-TAPER_RULE = "PLAN-fea-42"
 TAPER_MIN_READINGS = 8
 TAPER_START = 1.5
 TAPER_EDGE_SHARE = 0.5
@@ -524,15 +522,6 @@ def _to_segments(p: np.ndarray, a: np.ndarray, b: np.ndarray) -> tuple[np.ndarra
     return dist, foot, seg
 
 
-def _span(p: np.ndarray) -> float:
-    """How far apart the farthest of the points are (from the one farthest from their middle: only distances decide,
-    so a part turned any way reads the same)."""
-    if len(p) < 2:
-        return 0.0
-    far = p[int(np.argmax(np.linalg.norm(p - p.mean(axis=0), axis=1)))]
-    return float(np.linalg.norm(p - far, axis=1).max())
-
-
 def _along(feet: np.ndarray, a: np.ndarray, b: np.ndarray, link: float) -> float:
     """How much of the edge a-b (its segments) lies beside the points `feet` on it: the length of the edge's pieces
     (each no longer than `link`) whose middle is within `link` of a foot. Measured ALONG the edge, so a run round a
@@ -685,7 +674,6 @@ def taper_runs(pts: np.ndarray, vals: np.ndarray, edges: tuple[np.ndarray, np.nd
 #: follow the lines of equal wall whatever the shape, never a ball per piece with a size of its own (a strip between
 #: two holes came as 27 balls, 10 Dec). Each band is held inside balls round the core's points, RUN_PITCH of them to
 #: a radius, so their edge reads as one line; a run of more than MAX_RUN_BALLS spaces them wider, never drops one
-RUN_RULE = "PLAN-fea-43"
 RUN_PITCH = 3.0
 MAX_RUN_BALLS = 120
 

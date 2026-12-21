@@ -29,7 +29,7 @@ def test_a_part_of_the_mesh_a_typical_size_or_a_plan_is_not_held_to_the_whole():
 
 def test_build_ids_are_named():
     assert B.build_ids("It looks like b6, not b9 (b6 again)") == ["b6", "b9"]
-    assert B.without_build_ids("like b6") == "like mesh 6" and not B.build_ids("a b-spline face, 6 bolts")
+    assert not B.build_ids("a b-spline face, 6 bolts")
 
 
 def _session(tmp_path):
@@ -49,13 +49,17 @@ def test_the_reply_is_sent_back_until_its_bound_is_true(tmp_path):
     assert got[0] == {"said": True} and s.t["reply"] == "The largest element is 2.32 mm."
 
 
-def test_a_build_id_is_sent_back_then_said_as_a_mesh(tmp_path):
+def test_a_build_id_is_sent_back_then_never_rewritten(tmp_path):
     s = _session(tmp_path)
     got = s._t_reply({"message": "It looks like b6."}, S.TurnOutcome())
     assert "build ids (b6)" in got["refused"]
     s.t["number_refusals"] = S.NUMBER_REFUSALS
-    s._t_reply({"message": "It looks like b6."}, S.TurnOutcome())
-    assert s.t["reply"] == "It looks like mesh 1."           # the 1st mesh the user was given (live run 3)
+    # out of refusals none of it goes out and code never edits it (end_to_end R9): Opus is asked again from the facts
+    # (not reachable here), then the record's own words go
+    got = s._t_reply({"message": "It looks like b6."}, S.TurnOutcome())
+    assert asyncio.iscoroutine(got)
+    asyncio.run(got)
+    assert s.t["reply"] == s._record_reply() and "b6" not in s.t["reply"]
 
 
 def test_the_report_is_held_to_the_delivered_meshs_sizes(tmp_path):

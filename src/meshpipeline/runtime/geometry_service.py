@@ -15,7 +15,6 @@ import asyncio
 import hmac
 import json
 import logging
-import os
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
@@ -98,23 +97,6 @@ async def _finished_face(args: dict):
         return None
     if got.get("label"):
         got = {**got, "plain": plain_label(str(got["label"]))}
-    return got
-
-
-async def _model_panel(args: dict):
-    """`api/v1/geometry.get_check_model` after the backend checked the session is the caller's: the "Your model" panel
-    (`model_spec.view`), without the word reader's verdicts on the AI mesh engineer's FEA solid (`_panel_for`)."""
-    import uuid
-
-    from meshpipeline.application import engineer_chat as EC
-    from meshpipeline.application import model_spec as SPEC
-    from meshpipeline.persistence.repositories.session_repository import SessionRepository
-    from meshpipeline.persistence.session import get_db
-    async with get_db() as db:
-        session = await SessionRepository().get_internal(db, uuid.UUID(str(args["session_id"])))
-    got = await asyncio.to_thread(SPEC.view, session)
-    if isinstance(got, dict) and await asyncio.to_thread(EC.solid_path, session):
-        return SPEC.without_verdicts(got)
     return got
 
 
@@ -263,7 +245,7 @@ RAW_FUNCTIONS = {"upload_check": _upload_check}
 #: The functions served, by name: each takes the decoded arguments and returns a JSON-able value (None included).
 #: An async one is awaited; a plain one runs in a thread, as the API route runs it.
 FUNCTIONS = {"face_at": _face_at, "face_among": _face_among, "wall_map": _wall_map, "plan_sizes": _plan_sizes,
-             "finished_face": _finished_face, "model_panel": _model_panel,
+             "finished_face": _finished_face,
              "stage_check": _stage_check, "standard_reading": _standard_reading, "standard_lines": _standard_lines,
              "upload_evidence": _upload_evidence, "start_scout": _start_scout}
 
@@ -388,8 +370,9 @@ def main() -> None:
     from meshpipeline.runtime.composition import install_adapters
     install_adapters()
     import uvicorn
-    uvicorn.run(app, host=os.environ.get("GEOMETRY_SERVICE_HOST", "127.0.0.1"),
-                port=int(os.environ.get("GEOMETRY_SERVICE_PORT", "8090")), workers=1, log_level="info")
+
+    from meshpipeline.settings.geometry_check import GEOMETRY_SERVICE_HOST, GEOMETRY_SERVICE_PORT
+    uvicorn.run(app, host=GEOMETRY_SERVICE_HOST, port=GEOMETRY_SERVICE_PORT, workers=1, log_level="info")
 
 
 if __name__ == "__main__":

@@ -2,7 +2,8 @@
 # size - a "117 mm" wind turbine blade once the user has said what it is, a triangle file whose
 # numbers read as a 1 mm car - and nothing once the user has named the unit; and that a unit
 # changed on the stage is stated in the declaration and withdraws a live run proposal with it.
-# Boundaries: the routes with the session, the store and the interpretation stood in for.
+# Boundaries: the routes with the session (a real upload: tests/unit/agents/intake/kept_part), the store and the
+#   interpretation stood in for. The cases the user's words decide run on a kept route's part (the real owns False).
 from __future__ import annotations
 
 import json
@@ -13,8 +14,8 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
+from tests.unit.agents.intake import kept_part
 
-import meshpipeline.settings.geometry_check as gcfg
 from meshpipeline.agents.intake import approval as ap
 from meshpipeline.api.v1 import geometry as route
 from meshpipeline.application import geometry_check as gc
@@ -55,9 +56,8 @@ def _scouted(size, scale=0.001) -> dict:
 
 @pytest.fixture
 def served(monkeypatch):
-    monkeypatch.setattr(gcfg, "GEOMETRY_CHECK_ENABLED", True)
-    session = SimpleNamespace(id=SID, job_id=None, geometry_source_id=uuid.uuid4(),
-                              geometry_interpretation_id=uuid.uuid4(), messages=[], intake_gate={})
+    # a real upload (kept_part.session): the words decide nothing unless the part is a kept route's (kept_part.opus_off)
+    session = kept_part.session(sid=SID, geometry_interpretation_id=uuid.uuid4())
 
     async def _owned(session_id, owner_id, organization_id):
         return session
@@ -83,8 +83,12 @@ def served(monkeypatch):
 
 
 async def test_a_117_mm_blade_is_served_with_the_117_m_reading_once_the_user_has_said_what_it_is(served):
-    served(_scouted([6.836, 6.595, 117.0]), DECLARED_MM,
-           messages=[{"role": "user", "content": "External flow around the IEA 15 MW wind turbine blade"}])
+    # the kept 2D flow (a section of the blade Opus handed to the kept 2D route): its words name the part. On Opus's
+    # part no word is read for the unit (test_older_routes_part_check: the unit box)
+    session, _ = served(_scouted([6.836, 6.595, 117.0]), DECLARED_MM, messages=kept_part.opus_off_2d(
+        [{"role": "user", "content": "External flow around a 2D section of the IEA 15 MW wind turbine blade"}],
+        "external_cfd"))
+    kept_part.assert_kept(session)
     d = await route.get_check(SID, "alice", "org-1")
     s = d["proposal"]["unit_suggestion"]
     assert d["proposal"]["unit"] == "mm" and d["proposal"]["unit_basis"] == "file_declared"
@@ -102,7 +106,9 @@ async def test_the_naming_models_estimate_is_enough_on_its_own(served):
 
 
 async def test_nothing_is_suggested_for_a_believable_part_or_once_the_user_named_the_unit(served):
-    served(_scouted([6.836, 6.595, 117.0]), DECLARED_MM, messages=[{"role": "user", "content": "a small pin"}])
+    session, _ = served(_scouted([6.836, 6.595, 117.0]), DECLARED_MM,           # a kept 2D plane-stress case
+                        messages=kept_part.opus_off_2d([{"role": "user", "content": "a small pin, plane stress"}], "fea"))
+    kept_part.assert_kept(session)
     assert "unit_suggestion" not in (await route.get_check(SID, "alice", "org-1"))["proposal"]
     confirmed = {**DECLARED_MM, "basis": "user_confirmed"}
     served(_scouted([6.836, 6.595, 117.0]), confirmed,
@@ -114,7 +120,7 @@ async def test_a_triangle_file_that_reads_as_a_1_mm_car_is_served_the_metre_read
     """The Ahmed body STL is 1.044 units long: no unit, read as millimetres until the user says -
     and a 1 mm car is not a car. The stage offers 1.04 m beside it."""
     served(_scouted([1.044, 0.389, 0.338]), None, geometry_interpretation_id=None,
-           messages=[{"role": "user", "content": "flow around this"}])
+           geometry_source=kept_part.step_upload("ahmed.stl"), messages=[{"role": "user", "content": "flow around this"}])
     d = await route.get_check(SID, "alice", "org-1")
     s = d["proposal"]["unit_suggestion"]
     assert d["unit_needed"] is True and d["proposal"]["unit"] == "mm" and d["proposal"]["unit_basis"] == "assumed"
@@ -197,8 +203,8 @@ async def test_a_unit_changed_on_the_stage_withdraws_a_live_proposal_in_the_same
     body = route.ConfirmIn(input_kind="solid-body", flow="external", size_mm=[6.836, 6.595, 117.0], flow_axis="+z",
                            reference_length_mm=117.0, scale_to_m=0.001, unit="m")
     out = await route.confirm_check(SID, body, "alice", "org-1")
-    assert "Reference length: 117000 mm along the flow." in out["message"]
-    assert "The file is in metres: the part is 117 m long." in out["message"]
+    assert "Reference length: 117000 mm along the flow." in json.loads(store.objects[f"sessions/{SID}/geometry_check/confirmed.json"])["message"]
+    assert "The file is in metres: the part is 117 m long." in json.loads(store.objects[f"sessions/{SID}/geometry_check/confirmed.json"])["message"]
     assert [w[0] for w in written] == ["bind", "gate"]
     assert session.intake_gate["approval"]["status"] == ap.INVALIDATED
     assert out["next"] is None                                  # the turn failed; the withdrawal stands

@@ -44,8 +44,8 @@ from OCP.TopTools import TopTools_IndexedMapOfShape
 from OCP.XCAFApp import XCAFApp_Application
 from OCP.XCAFDoc import XCAFDoc_ColorSurf, XCAFDoc_DocumentTool
 
-from meshpipeline.cad.repair_v4.verdict.valid import check_valid
-from meshpipeline.cad.repair_v4.worker_pool import WorkerPool
+from meshpipeline.cad.repair.verdict.valid import check_valid
+from meshpipeline.cad.repair.worker_pool import WorkerPool
 
 CALL_TIMEOUT_S = 180
 
@@ -447,7 +447,7 @@ def test_interpenetration_below_the_tolerance_is_contact(pool: WorkerPool, tmp_p
 
 def test_a_boolean_that_does_not_complete_is_reported_with_boolean_failed(monkeypatch: pytest.MonkeyPatch) -> None:
     """The fail-closed branch, driven in-process: the Boolean is the one thing replaced."""
-    from meshpipeline.cad.repair_v4.verdict import valid_kernel
+    from meshpipeline.cad.repair.verdict import valid_kernel
 
     monkeypatch.setattr(valid_kernel, "_common", lambda a, b, fuzzy: None)
     found = valid_kernel._overlapping_pairs([_box(0), _box(5)], [1000.0, 1000.0])
@@ -459,7 +459,7 @@ def test_the_fuzzy_retry_completes_a_boolean(monkeypatch: pytest.MonkeyPatch) ->
     """When the plain Common does not complete, the fuzzy one decides instead of failing the file."""
     from OCP import BRepAlgoAPI
 
-    from meshpipeline.cad.repair_v4.verdict import valid_kernel
+    from meshpipeline.cad.repair.verdict import valid_kernel
 
     real = BRepAlgoAPI.BRepAlgoAPI_Common
 
@@ -605,7 +605,7 @@ def test_a_legitimate_large_or_small_part_is_not_unbounded(pool: WorkerPool, tmp
 
 
 def test_the_verdict_on_an_unbounded_file_is_out_of_scope_and_nothing_meshes_it(pool: WorkerPool, tmp_path: Path) -> None:
-    from meshpipeline.cad.repair_v4.verdict import verdict
+    from meshpipeline.cad.repair.verdict import verdict
 
     def panel_must_not_run(*args, **kwargs):
         raise AssertionError("an unbounded input was handed to the panel")
@@ -618,7 +618,7 @@ def test_the_verdict_on_an_unbounded_file_is_out_of_scope_and_nothing_meshes_it(
 
 def test_check_shape_without_booleans_skips_exactly_the_two_boolean_rules(tmp_path: Path) -> None:
     """C16 lever b': the round-trip re-check of an already-invalid file runs without its Booleans."""
-    from meshpipeline.cad.repair_v4.verdict.valid_kernel import check_shape
+    from meshpipeline.cad.repair.verdict.valid_kernel import check_shape
 
     brep = str(tmp_path / "two.brep")
     BRepTools.Write_s(_compound(_box(), _box(x=5.0)), brep)  # two boxes overlapping by half

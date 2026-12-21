@@ -17,11 +17,11 @@ from typing import Any
 
 import pytest
 
-from meshpipeline.cad.repair_v4 import render, search, stages
-from meshpipeline.cad.repair_v4.model_ledger import WaveLedger
-from meshpipeline.cad.repair_v4.ops import REGISTRY
-from meshpipeline.cad.repair_v4.proposer import AIProposer, Outcome, UnfixableRegistry
-from meshpipeline.cad.repair_v4.search import (
+from meshpipeline.cad.repair import render, search, stages
+from meshpipeline.cad.repair.model_ledger import WaveLedger
+from meshpipeline.cad.repair.ops import REGISTRY
+from meshpipeline.cad.repair.proposer import AIProposer, Outcome, UnfixableRegistry
+from meshpipeline.cad.repair.search import (
     Budget,
     Candidate,
     DetGenerator,
@@ -29,14 +29,14 @@ from meshpipeline.cad.repair_v4.search import (
     SearchResult,
     default_judge,
 )
-from meshpipeline.cad.repair_v4.sites import LineageMismatch, SiteRegistry
-from meshpipeline.cad.repair_v4.types import Site
-from meshpipeline.cad.repair_v4.verdict import assemble
-from meshpipeline.cad.repair_v4.verdict.assemble import InconclusiveVerdict, Verdict, score
-from meshpipeline.cad.repair_v4.verdict.faithful import FaithfulReport
-from meshpipeline.cad.repair_v4.verdict.valid import ValidReport
-from meshpipeline.cad.repair_v4.worker_pool import CallResult
-from meshpipeline.cad.repair_v4.workspace import Diff, Workspace
+from meshpipeline.cad.repair.sites import LineageMismatch, SiteRegistry
+from meshpipeline.cad.repair.types import Site
+from meshpipeline.cad.repair.verdict import assemble
+from meshpipeline.cad.repair.verdict.assemble import InconclusiveVerdict, Verdict, score
+from meshpipeline.cad.repair.verdict.faithful import FaithfulReport
+from meshpipeline.cad.repair.verdict.valid import ValidReport
+from meshpipeline.cad.repair.worker_pool import CallResult
+from meshpipeline.cad.repair.workspace import Diff, Workspace
 from meshpipeline.contracts.model_inference import ModelRoundResult, ProposeReply, ToolCallRequest
 
 ROUTE = "openai:gpt-6-astra"
@@ -586,7 +586,7 @@ def fake_panel_module(run_panel: Any) -> SimpleNamespace:
     `panel` is on the fake without anyone remembering to. Callables are never copied (a real `run_panel`
     would mesh); the one the test supplies is the only behaviour. Completeness against what `assemble`
     reads is pinned by `test_the_fake_panel_module_covers_everything_assemble_reads`."""
-    from meshpipeline.cad.repair_v4.verdict import panel as real_panel
+    from meshpipeline.cad.repair.verdict import panel as real_panel
 
     constants = {n: v for n, v in vars(real_panel).items()
                  if not n.startswith("_") and not callable(v) and not inspect.ismodule(v)}
@@ -731,7 +731,7 @@ def test_clean_of_pins_every_term_of_the_rule_including_inconclusive() -> None:
 
 
 def test_default_judge_sites_and_checker_signatures_are_the_real_ones() -> None:
-    from meshpipeline.cad.repair_v4.sites import find_sites
+    from meshpipeline.cad.repair.sites import find_sites
 
     params = inspect.signature(find_sites).parameters
     assert list(params)[:3] == ["pool", "ws", "verdict"] and params["h_mm"].kind is inspect.Parameter.KEYWORD_ONLY
@@ -841,7 +841,7 @@ class FailingOp:
         return True
 
     def apply(self, pool: Any, ws: Workspace, targets: list[str], params: dict, *, timeout_s: float) -> Any:
-        from meshpipeline.cad.repair_v4.ops import OpFailed
+        from meshpipeline.cad.repair.ops import OpFailed
 
         raise OpFailed("error", "the kernel said no")
 
@@ -854,7 +854,7 @@ class DeadChecker(World):
         self.dead_q, self.left = dead_q, times
 
     def cheap(self, pool: Any, ws: Workspace, original: str) -> Verdict:
-        from meshpipeline.cad.repair_v4.verdict.valid import CheckerUnavailable
+        from meshpipeline.cad.repair.verdict.valid import CheckerUnavailable
 
         if _q(ws) == self.dead_q and (self.left is None or self.left > 0):
             if self.left is not None:
@@ -902,7 +902,7 @@ def test_an_inconclusive_verdict_does_not_count_on_the_scoreboard() -> None:
 @pytest.mark.parametrize("dies", ["step_for", "original_facts", "check_faithful"])
 def test_every_checker_call_on_the_driver_path_is_infrastructure_not_a_candidate_failure(
         dies: str, monkeypatch: pytest.MonkeyPatch) -> None:
-    from meshpipeline.cad.repair_v4.verdict.valid import CheckerUnavailable
+    from meshpipeline.cad.repair.verdict.valid import CheckerUnavailable
 
     start = make_ws(0)
     armed = {"on": False}
@@ -1136,7 +1136,7 @@ def test_a_site_with_no_picture_is_still_proposed_and_nothing_reads_as_a_failure
     pool = pool_factory()
     model = FakeModel([reply(call_of("propose", {"candidates": [ai_cand(1)]})), reply()])
     r = run([proposer(model)], World(sites_fn=_open_site), pool=pool, patience=50)
-    assert [fn for fn, _ in pool.calls if fn != "v4_volume_loss"] == ["render_view"]
+    assert [fn for fn, _ in pool.calls if fn != "volume_loss"] == ["render_view"]
     assert "image_url" not in json.dumps(model.calls[0])           # no picture, and the proposer was still asked
     assert [e["outcome"] for e in r.trace.of_kind("candidate")] != [] and _q(r.best) == 1
     assert not r.trace.of_kind("judge_error")
@@ -1279,7 +1279,7 @@ def test_after_a_declined_round_the_model_is_asked_again_with_the_coded_reason(m
     Before D9 the search reported `exhausted` after that one turn; now the model is re-prompted on the best state,
     and the turn carries A6's structured `reason` (status + code, not message text to parse) and the observation's
     failing members and sites."""
-    from meshpipeline.cad.repair_v4.ops import OpDeclined
+    from meshpipeline.cad.repair.ops import OpDeclined
 
     def declines(self: Any, pool: Any, ws: Workspace, targets: list[str], params: dict, *, timeout_s: float):
         raise OpDeclined("no_change: nothing to change on this part")

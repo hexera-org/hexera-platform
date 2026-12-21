@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).parent.parent.parent.parent
 APP = ROOT / "src" / "meshpipeline"
-STATIC = ROOT / "ui"
+STATIC = ROOT / "apps" / "console" / "public" / "static"
 
 from meshpipeline.engines.registry import engine_names, get_spec  # noqa: E402
 

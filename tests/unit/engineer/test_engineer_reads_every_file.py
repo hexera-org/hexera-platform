@@ -14,10 +14,13 @@ import pytest
 pytest.importorskip("gmsh")
 
 from tests.unit.engineer import format_parts as FP  # noqa: E402
-from tests.unit.engineer.recorded import checker_passes  # noqa: E402
+from tests.unit.engineer.recorded import (  # noqa: E402
+    Recorded,
+    checker_passes,  # noqa: E402
+    reply,
+)
 
 from meshpipeline.engineer import part_input as PI  # noqa: E402
-from meshpipeline.engineer.ports import Recorded, reply  # noqa: E402
 from meshpipeline.engineer.routes.gmsh_fea import GmshFea  # noqa: E402
 
 ANSWER = "I have read the part. For stress I would use quadratic tetrahedra, finer round the hole."
@@ -446,16 +449,28 @@ def test_a_size_nobody_has_measured_is_never_said(upload_read, tmp_path, monkeyp
 
 
 def test_the_wake_gives_opus_the_part_unless_a_run_is_going(monkeypatch):
-    """The turn nobody typed: none while a run is going, none once the chat is not the engineer's."""
+    """The turn nobody typed, after a message answered while the part was unread: none while a run is going, none
+    once the chat is not the engineer's (a kept route's part: Opus said it does not mesh it), decided by the real
+    ownership check on the session with its upload. (Its other rules: tests/unit/workspace/test_chatflow_turns.)"""
+    from tests.unit.agents.intake import kept_part
+
     from meshpipeline.application import engineer_chat as EC
-    from meshpipeline.application import engineer_part as EP
-    row, asked = SimpleNamespace(id="s1", owner_id="u1"), []
+    said = [{"role": "user", "content": "mesh this bracket as a shell"}]
+    opus_row = kept_part.session(sid="s1", owner_id="u1", messages=said)
+    kept_row = kept_part.session(sid="s1", owner_id="u1", messages=kept_part.opus_off(said))
+    assert EC.owns(opus_row)
+    kept_part.assert_kept(kept_row)
+    asked: list = []
     monkeypatch.setattr(EC, "ask", lambda session, **kw: asked.append(kw) or "k1")
-    for going, applies in ((True, True), (False, False)):
-        monkeypatch.setattr(EP, "_in_own_loop", lambda load, going=going: (row, going))
-        monkeypatch.setattr(EC, "applies", lambda session, applies=applies: applies)
+    monkeypatch.setattr(EC, "keep_wake", lambda sid, key: None)
+    monkeypatch.setattr(EC, "_last_answered", lambda sid: {"key": "u1", "ended": 1.0, "unread": True})
+    monkeypatch.setattr(EC, "busy", lambda sid: False)
+    monkeypatch.setattr(EC, "running_key", lambda sid: "")
+    monkeypatch.setattr(EC, "_claim_continuation", lambda sid, key: True)
+    for row, going in ((opus_row, True), (kept_row, False)):
+        monkeypatch.setattr(EC, "_load_row", lambda sid, row=row, going=going: (row, going))
         assert not EC.wake_reading("s1", "done") and asked == []
-    monkeypatch.setattr(EC, "applies", lambda session: True)
+    monkeypatch.setattr(EC, "_load_row", lambda sid: (opus_row, False))
     assert EC.wake_reading("s1", "done") and EC.wake_reading("s1", "failed")
     assert [a["text"] for a in asked] == [EC.PART_READ_TEXT, EC.PART_NOT_READ_TEXT]
     assert {a["kind"] for a in asked} == {EC.PART_READ_KIND}
@@ -732,8 +747,9 @@ def test_an_older_route_stages_the_inch_part_at_25_4_times_its_millimetre_size(t
 
 def test_the_engineers_unit_change_is_made_by_the_intake_authority_under_the_lock(monkeypatch):
     """set_unit records through agents/intake/message.engineer_unit_change: the session's row lock, change_unit, the
-    run proposed in the old unit withdrawn (the gate written by this authority), committed; a change that cannot be
-    made safely rolls back and says nothing changed."""
+    run proposed in the old unit withdrawn (the gate written by this authority), and - before anything was confirmed on
+    the picture (the change re-read nothing) - the part check's naming that waited for the unit queued under the same
+    lock, then committed; a change that cannot be made safely rolls back and says nothing changed."""
     from contextlib import asynccontextmanager
     from unittest.mock import AsyncMock
 
@@ -748,8 +764,14 @@ def test_the_engineers_unit_change_is_made_by_the_intake_authority_under_the_loc
         yield db
     row = SimpleNamespace(id="s1", owner_id="u1", organization_id=None)
     repo = SimpleNamespace(get_for_update=AsyncMock(return_value=row), set_intake_gate=AsyncMock())
-    change = SimpleNamespace(gate={"approval": {"status": "invalidated"}}, old_unit="mm", new_unit="in")
+    change = SimpleNamespace(gate={"approval": {"status": "invalidated"}}, old_unit="mm", new_unit="in", reread=False)
     asked: list = []
+    booked: list = []
+
+    async def bookkeeping(db_, locked, **kw):
+        booked.append((db_, locked, kw["unit_known"]))
+        return False
+    monkeypatch.setattr(msg, "_part_check_bookkeeping", bookkeeping)
 
     async def made(db_, session, **kw):
         asked.append((session, kw["unit"], kw["owner_id"], kw["organization_id"]))
@@ -760,6 +782,7 @@ def test_the_engineers_unit_change_is_made_by_the_intake_authority_under_the_loc
     repo.get_for_update.assert_awaited_once()
     repo.set_intake_gate.assert_awaited_once_with(db, "s1", change.gate)
     db.commit.assert_awaited_once()
+    assert booked == [(db, row, True)]
 
     async def unsafe(db_, session, **kw):
         raise uch.UnitChangeError("the confirmed geometry check could not be read")

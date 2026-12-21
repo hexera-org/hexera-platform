@@ -32,8 +32,6 @@ logger = logging.getLogger(__name__)
 
 #: SHMESH-21k: on (False: every step runs on the whole mesh in this process, as before)
 PER_PART = True
-#: the environment variable that sets the children (0 or 1: none - every piece made here, one after another)
-WORKERS_ENV = "HEXERA_SHELL_WORKERS"
 #: the most children at once
 MAX_WORKERS = 16
 #: a mesh under this many elements runs its pieces here (a fork and its files cost more than they save)
@@ -240,5 +238,5 @@ def summed(extras: list) -> Any:
     return sum(vals)
 
 
-__all__ = ["PER_PART", "WORKERS_ENV", "MAX_WORKERS", "MIN_ELEMENTS", "node_parts", "workers", "fork_map", "run",
+__all__ = ["PER_PART", "MAX_WORKERS", "MIN_ELEMENTS", "node_parts", "workers", "fork_map", "run",
            "summed"]

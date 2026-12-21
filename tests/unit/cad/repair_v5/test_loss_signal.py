@@ -6,10 +6,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from meshpipeline.cad.repair_v4 import loss as LS
-from meshpipeline.cad.repair_v4.verdict.same_part import same_part
-from meshpipeline.cad.repair_v5 import result as R
-from meshpipeline.cad.repair_v5 import tournament as T
+from meshpipeline.cad.repair import loss as LS
+from meshpipeline.cad.repair import result as R
+from meshpipeline.cad.repair import tournament as T
+from meshpipeline.cad.repair.verdict.same_part import same_part
 
 
 def _ws() -> SimpleNamespace:

@@ -56,7 +56,7 @@ def test_a_tee_with_two_openings_is_doubted():
 def test_a_tee_asks_which_way_the_fluid_goes_with_the_guess_in_names():
     und, ops, _ = _read(TEE, "Water through this tee, I need the pressure drop")
     q = pu.roles_question(und, ops)
-    assert q.startswith("Which way does the fluid go? We guessed in at inlet, out at outlet_1 and outlet_2")
+    assert q.startswith("Which way does the fluid go? The roles are a guess: in at inlet, out at outlet_1 and outlet_2")
     assert "(the flow splitting)" in q and q.endswith("Change the roles below if it runs another way.")
 
 

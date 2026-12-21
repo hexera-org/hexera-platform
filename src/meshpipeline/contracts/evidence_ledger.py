@@ -1,5 +1,5 @@
 # Responsibility: Accumulate what a review observed, so a verdict traces to evidence rather than assertion.
-# Owns: the evidence record types, per-target obligations, and conflict detection between observations.
+# Owns: the evidence record types and per-target obligations.
 # Boundaries: it stores and reconciles observations; it does not decide the verdict and does not render anything.
 # Collaborates with: contracts/review_evidence.py for the requirement types and agents/reviewer/ which fills the ledger.
 from __future__ import annotations
@@ -120,24 +120,12 @@ LedgerRecord = (HardGateEvidence | MetricEvidence | RenderViewEvidence
                 | TargetInspectionEvidence | ValidationRecord)
 
 
-@dataclass(frozen=True)
-class EvidenceConflict:
-
-    conflict_id: str
-    summary: str
-    left_id: str
-    right_id: str
-    resolved: bool = False
-    resolved_by: str = ""
-
-
 class EvidenceLedger:
 
     def __init__(self) -> None:
         self._records: list[LedgerRecord] = []
         self._by_id: dict[str, LedgerRecord] = {}
         self._counters: dict[str, int] = {}
-        self._conflicts: list[EvidenceConflict] = []
 
  # id minting
     def _mint(self, prefix: str) -> str:
@@ -183,28 +171,6 @@ class EvidenceLedger:
     def add_validation(self, detail: str, operation: str = "") -> str:
         return self._append(ValidationRecord(self._mint("x"), detail, operation))
 
- # conflicts
-    def add_conflict(self, summary: str, left_id: str, right_id: str) -> str:
-        cid = self._mint("c")
-        self._conflicts.append(EvidenceConflict(cid, summary, left_id, right_id))
-        return cid
-
-    def resolve_conflict(self, conflict_id: str, resolved_by: str) -> None:
-        for i, c in enumerate(self._conflicts):
-            if c.conflict_id == conflict_id:
-                self._conflicts[i] = EvidenceConflict(
-                    c.conflict_id, c.summary, c.left_id, c.right_id, resolved=True,
-                    resolved_by=resolved_by)
-                return
-        raise KeyError(conflict_id)
-
-    @property
-    def conflicts(self) -> tuple[EvidenceConflict, ...]:
-        return tuple(self._conflicts)
-
-    def unresolved_conflicts(self) -> tuple[EvidenceConflict, ...]:
-        return tuple(c for c in self._conflicts if not c.resolved)
-
  # lookup + queries
     def get(self, evidence_id: str) -> LedgerRecord | None:
         return self._by_id.get(evidence_id)
@@ -248,9 +214,6 @@ class EvidenceLedger:
                 return v
         return None
 
-    def covered_targets(self) -> set[InspectionTargetRef]:
-        return {t.target for t in self.target_inspections() if t.usable}
-
     def usable_inspections_of_kind(self, kind: TargetKind) -> list[TargetInspectionEvidence]:
         return [t for t in self.target_inspections() if t.usable and t.target.kind is kind]
 
@@ -270,7 +233,6 @@ __all__ = [
     "RenderViewEvidence",
     "TargetInspectionEvidence",
     "ValidationRecord",
-    "EvidenceConflict",
     "LedgerRecord",
     "EvidenceLedger",
 ]

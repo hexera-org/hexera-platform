@@ -259,13 +259,6 @@ def engines_covering(engines: Iterable[str], flow: str, passages: int | None,
     return [n for n in engines if n not in cat or covers_passages(cat[n], flow, passages)]
 
 
-def capability_table(specs: Mapping | None = None) -> dict[tuple[str, str, str], bool]:
-    """(engine, flow, form) -> can it - the whole declared matrix, for tests and reports."""
-    cat = _catalog(specs)
-    return {(n, flow, form): bool(accepts(s, flow, form))
-            for n, s in sorted(cat.items()) for flow in FLOW_KINDS for form in GEOMETRY_FORMS}
-
-
 # #
 # the words
 # #
@@ -339,12 +332,13 @@ def who_can(flow: str, form: str, *, able: Iterable[str] | None = None,
 def way_on(flow: str, form: str, *, able: Iterable[str] | None = None,
            takers: Mapping[str, Iterable[str]] | None = None, exclude: Iterable[str] = (),
            specs: Mapping | None = None) -> str:
-    """The next step a user can take: name an engine that can, or the file to upload instead."""
+    """The next step a user can take: name an engine that can, or the file to upload instead - never a typed command
+    (lead decision 1, wave 5): the way on is contracts/failure_cause.GO_AGAIN."""
+    from meshpipeline.contracts.failure_cause import GO_AGAIN
     can, other = _able_and_takers(flow, form, able, takers, exclude, specs)
     if can:
         first = engine_words(can[0])
-        return (f"Say \"use {first}\" to mesh it with {first}, or tell me what to change in "
-                "this chat.")
+        return f"{first} can mesh it. {GO_AGAIN}"
     if FORM_CAD in other:
         what = ("the fluid region itself" if flow == FLOW_INTERNAL else "the part")
         return (f"Export {what} as a STEP or IGES solid from your CAD tool and upload it in "
@@ -352,7 +346,7 @@ def way_on(flow: str, form: str, *, able: Iterable[str] | None = None,
     if other:
         alt = next(f for f in GEOMETRY_FORMS if f in other)
         return f"Upload {form_words(alt)} of the part in this chat - that file can be meshed."
-    return "Tell me what to change in this chat."
+    return GO_AGAIN
 
 
 def takes_line(spec) -> str:
@@ -378,8 +372,7 @@ def delivers_line(spec) -> str:
 
 
 __all__ = ["FLOW_EXTERNAL", "FLOW_INTERNAL", "FLOW_KINDS", "FLOW_MULTI_REGION",
-           "FLOW_STRUCTURAL", "FORM_CAD", "FORM_SURFACE", "GEOMETRY_FORMS", "accepts",
-           "capability_table", "covers_passages", "delivers_line", "designed_for", "engine_words",
+           "FLOW_STRUCTURAL", "FORM_CAD", "FORM_SURFACE", "GEOMETRY_FORMS", "accepts", "covers_passages", "delivers_line", "designed_for", "engine_words",
            "engines_covering", "engines_for", "flow_of", "flow_words", "form_words",
            "geometry_form", "geometry_form_of_state", "ladder_order", "refusal",
            "takes_line", "way_on", "who_can"]

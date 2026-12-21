@@ -5,7 +5,7 @@
 # Boundaries: pure over the stored plan fact and a session stand-in; the stored reading is faked.
 from __future__ import annotations
 
-from types import SimpleNamespace
+from tests.unit.agents.intake import kept_part
 
 from meshpipeline.application import fea_check as FC
 from meshpipeline.application import part_matches as PM
@@ -40,7 +40,11 @@ def test_the_count_now_is_the_cost_else_the_typed_count(monkeypatch):
     from meshpipeline.application import geometry_check
 
     notes = [U.make("400k cells", source="chat", turn=2)]
-    session = SimpleNamespace(id="s1", user_notes=notes, request_txt="")
+    # a real upload on a kept route (Opus's set_route said a shell): the count is read from the notes only off Opus's
+    # parts (re-audit 5 tests R9)
+    said = kept_part.opus_off([{"role": "user", "content": "Static stress on the shell hull."}], "fea")
+    session = kept_part.session(sid="s1", messages=said, user_notes=notes)
+    kept_part.assert_kept(session)
     monkeypatch.setattr(geometry_check, "read_check", lambda sid: {})
     monkeypatch.setattr(PM, "parts_seen", lambda check: {"table": []})
     stored: dict = {}
@@ -53,4 +57,17 @@ def test_the_count_now_is_the_cost_else_the_typed_count(monkeypatch):
     # a cost of other notes is not this count; no notes, no count
     stored["key"] = "other"
     assert PM.count_now(session)["source"] == "asked"
-    assert PM.count_now(SimpleNamespace(id="s1", user_notes=[], request_txt="")) is None
+    assert PM.count_now(kept_part.session(sid="s1", messages=said, user_notes=[])) is None
+
+
+def test_on_a_part_opus_owns_no_count_is_read_from_the_notes(monkeypatch):
+    # an FEA solid from CAD: Opus reads "400k cells"; no word rule reads a count from it (part_matches.opus_reads)
+    from meshpipeline.application import engineer_chat as EC
+    from meshpipeline.application import geometry_check
+    monkeypatch.setattr(geometry_check, "read_check", lambda sid: {})
+    monkeypatch.setattr(PM, "parts_seen", lambda check: {"table": []})
+    monkeypatch.setattr(PM, "_read", lambda sid, name: None)
+    owned = kept_part.session(sid="s1", purpose="structural", dimensionality="3D",
+                              user_notes=[U.make("400k cells", source="chat", turn=2)])
+    assert EC.owns(owned)
+    assert PM.count_now(owned) is None

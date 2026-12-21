@@ -14,7 +14,6 @@ from meshpipeline.engines.base import (
     FlowSupport,
     InputContract,
     MeshCapability,
-    ParamSpec,
     RunPolicy,
     TurfRow,
 )
@@ -40,9 +39,11 @@ def _gates() -> tuple:
     return NETGEN_GATES
 
 
-def _build_driver():
-    from meshpipeline.engines.netgen.driver import drive
-    return drive
+def _run_driver():
+    # A TYPED Netgen IS THE AI MESH ENGINEER'S (engines/cfd_engineer: Opus builds with it through a part, looks and
+    # fixes, engineer/routes/netgen_cfd); its old rules driver is gone
+    from meshpipeline.engines.cfd_engineer import driver_for
+    return driver_for
 
 
 def _review_rubric():
@@ -137,14 +138,6 @@ SPEC = EngineSpec(
             "Tetrahedra need about twice the cells hexahedra do for the same resolution, so a long, "
             "thin passage costs more cells than on a hex-dominant mesher.",
         ),
-        intake_params=(
-            ParamSpec(
-                key="wall_layers", values=("on", "off"), default="on",
-                ask="Should the mesh grow NEAR-WALL prism layers on the wall (needed whenever wall "
-                    "shear stress or the near-wall gradient matters), or is a plain tetrahedral "
-                    "fill enough?",
-            ),
-        ),
         capabilities=(MeshCapability("body-surface", "fluid-volume", topologies=("internal",)),
                       MeshCapability("fluid-domain", "fluid-volume", topologies=("internal",))),
         # SEVERAL PASSAGES IN ONE FILL: Netgen meshes every closed piece of the staged boundary in one
@@ -188,7 +181,7 @@ SPEC = EngineSpec(
             "follows the part and each patch landed on its opening."
         ),
         _load_gates=_gates,
-        _load_build_driver=_build_driver,
+        _load_run_driver=_run_driver,
         _load_review_rubric=_review_rubric,
         _load_criteria=_criteria,
         _load_workspace_scaffold=_workspace_scaffold,
@@ -221,13 +214,11 @@ SPEC = EngineSpec(
             required_files=("netgen_spec.json",),
             run_timeout=lambda: min(3000, rtcfg.OPENFOAM_COMMAND_TIMEOUT * 3),
             watched=True,
-            timeout_hint=("A fill that makes no progress for the stall window is stuck, not slow; "
-                          "the ladder's thinner and layer-free rungs come next."),
             ok_guidance="Valid mesh (no fatal defects) - call submit_mesh.",
             fail_label="Netgen failed",
             fail_hint="No rung of the Netgen ladder produced a valid polyMesh.",
             submit_marker="constant/polyMesh/owner",
             submit_ok_key="polymesh",
-            submit_hint="No mesh built yet: the Netgen driver runs the plan before submitting.",
+            submit_hint="No mesh built yet: the AI mesh engineer's Netgen route runs the plan before submitting.",
         ),
 )

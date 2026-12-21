@@ -60,13 +60,6 @@ def test_the_feature_band_is_the_feature_level_tube_and_the_buffer_between(tmp_p
     assert plain / 484_000 < 0.25 and 1.0 < new / 484_000 < 1.25
 
 
-def test_an_emesh_reads_back_its_edge_length(tmp_path):
-    (tmp_path / "e.eMesh").write_text(
-        "FoamFile\n{\n    version 2.0;\n    class featureEdgeMesh;\n}\n\n3\n(\n(0 0 0)\n(1 0 0)\n(1 2 0)\n)\n\n"
-        "2\n(\n(0 1)\n(1 2)\n)\n")
-    assert wp.emesh_length(tmp_path / "e.eMesh") == pytest.approx(3.0)
-
-
 REC = {"base_cell": 0.041666666666666664, "surface_level": (2, 2), "afford_level": 3,
        "feature_level": 3, "feature_level_true": 3, "budget_capped": False,
        "distance_bands": [(0.0625, 2), (0.25, 1)], "resolve_feature_angle": 35.0,
@@ -127,8 +120,6 @@ def test_the_brake_stops_a_pass_at_castellations_end_on_its_castellated_wall(tmp
     t = brake.tripped
     assert t["stage"] == "with layers" and t["source"] == sb.CASTELLATED_WALL
     assert t["wall_faces"] == 501_357 and t["cells"] == 3_124_294 + 17 * 501_357
-    # the re-plan learns the wall from it as from snappy's own with-layers count (RUN-8)
-    assert sb.learned_face_factor(t, {"wall_faces_est": 42_000, "layers_est": 17}) == pytest.approx(501_357 / 42_000)
 
 
 def test_a_pass_whose_castellated_wall_fits_runs_on(tmp_path):

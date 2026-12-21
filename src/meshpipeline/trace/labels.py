@@ -40,29 +40,11 @@ SAFE_LABELS: Final[dict[str, str]] = {
     "web_search":                  "Checked reference material",
 }
 
-#: Deterministic (no model call) operations that still produce public activity.
-#: They are application actions, so they are labelled the same way.
-DETERMINISTIC_LABELS: Final[dict[str, str]] = {
-    "author_configuration":  "Prepared mesh plan",
-    "update_configuration":  "Updated configuration",
-    "validate_configuration": "Generated mesh configuration",
-    "deliver_mesh_result":   "Delivered mesh result",
-    "run_native_mesher":     "Started mesh generation",
-    "inspect_native_output": "Checked mesh output",
-    "validate_mesh_output":  "Validated mesh output",
-    "package_artifacts":     "Packaged mesh artifacts",
-    "produce_inspection_image": "Produced inspection image",
-    "inspect_image":         "Inspected image",
-    "read_mesh_quality":     "Checked mesh quality",
-}
-
-_ALL: Final[dict[str, str]] = {**SAFE_LABELS, **DETERMINISTIC_LABELS}
-
 
 def public_label(tool_name: str) -> str:
     if not tool_name:
         return GENERIC
-    hit = _ALL.get(str(tool_name).strip())
+    hit = SAFE_LABELS.get(str(tool_name).strip())
     if hit:
         return hit
     # A tool the catalog does not know is an operator problem, not a user's.
@@ -74,7 +56,3 @@ def public_label(tool_name: str) -> str:
     except Exception:
         pass
     return GENERIC
-
-
-def known_tools() -> frozenset[str]:
-    return frozenset(_ALL)

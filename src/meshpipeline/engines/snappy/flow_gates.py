@@ -9,7 +9,7 @@ from pathlib import Path
 import meshpipeline.settings.policy as polcfg
 from meshpipeline.contracts.failure_cause import FailureCause
 from meshpipeline.engines.cad_fidelity import gate_cad_fidelity
-from meshpipeline.engines.gates import GateCtx, GateFeedback, GateSpec, refuse
+from meshpipeline.engines.gates import GateCtx, GateFeedback, GateSpec, not_judged, refuse
 from meshpipeline.engines.passage import PASSAGE_FLOOR_CELLS
 from meshpipeline.engines.region_check import gate_port_areas
 from meshpipeline.engines.resolution_policy import CELL_LIMIT_PROVES, gate_cell_limit
@@ -31,11 +31,11 @@ def _polymesh_is_complete(pm: Path, engine_label: str) -> tuple[bool, str]:
         return False, (
             f"constant/polyMesh is incomplete - missing {missing}. An OpenFOAM mesh is the whole "
             f"set {list(_POLYMESH_REQUIRED)}; no solver or reader can open it without them. "
-            f"{engine_label} did not finish writing the mesh - run_mesh again.")
+            f"{engine_label} did not finish writing the mesh.")
     empty = [f for f in _POLYMESH_REQUIRED if (pm / f).stat().st_size == 0]
     if empty:
         return False, (f"constant/polyMesh is incomplete - {empty} are present but EMPTY; "
-                       f"{engine_label} was interrupted mid-write. Run run_mesh again.")
+                       f"{engine_label} was interrupted mid-write.")
     return True, ""
 
 
@@ -111,7 +111,7 @@ def _gate_manifest_valid(ctx: GateCtx) -> tuple[bool, str]:
 def _gate_patch_contract(ctx: GateCtx) -> tuple[bool, str]:
     manifest = ctx.manifest_or_load()
     if not (manifest and ctx.intake_patches):
-        return True, ""
+        return True, not_judged("no boundary named at intake to compare the mesh against")
     from meshpipeline.engines.contract import check_contract
     ok, diag = check_contract(
         intake_patches=ctx.intake_patches,
@@ -122,9 +122,9 @@ def _gate_patch_contract(ctx: GateCtx) -> tuple[bool, str]:
 
 
 def _gate_boundary_types(ctx: GateCtx) -> tuple[bool, str]:
-    from meshpipeline.engines.snappy.finalize import reconcile_boundary_types
-    reason = reconcile_boundary_types(ctx.workspace, ctx.intake_patches or [])
-    return (False, reason) if reason else (True, "")
+    # the one boundary_types gate of every OpenFOAM flow engine: nothing read or compared is not judged
+    from meshpipeline.engines.boundary_types import gate_boundary_types
+    return gate_boundary_types(ctx)
 
 
 def _gate_resolution_floor(ctx: GateCtx) -> tuple[bool, str]:
@@ -141,15 +141,12 @@ def _gate_resolution_floor(ctx: GateCtx) -> tuple[bool, str]:
     verdict = judge_resolution(manifest.get("quality") or {},
                                accepted_floor(ctx.workspace, ctx.engine_params)
                                or PASSAGE_FLOOR_CELLS)
+    if verdict.scope == "unmeasured":
+        return True, not_judged("no cells-across measure of the passage on this mesh")
     if verdict.ok:
         return True, ""
     x = float(verdict.cells_across or 0.0)
-    # THE LEVER THAT MOVES IT. The internal wall cell is bore / cells_across_diameter whatever the
-    # surface level (drivers.py: base = wall cell x 2^level). The old advice - "refine the wall
-    # surface level" - sent job 02ed0d14's re-plan to raise the level expecting twice the cells
-    # across, and only its 24 -> 28 across moved anything: 8.3 -> 9.8, a 27-minute attempt spent.
-    factor = (PASSAGE_FLOOR_CELLS + 1) / x if x > 0 else 2.0
-    # WHAT THAT REBUILD COSTS, at the least: every cell near the wall shrinks by the factor, so the
+    # WHAT A REBUILD TO THE FLOOR COSTS, at the least: every cell near the wall shrinks by the factor, so the
     # count grows by at least its square. Over the job's cell limit, no rebuild can reach the floor
     # and the retry policy does not start one (failure_cause.retry_can_help).
     cells = manifest.get("cell_count")
@@ -157,57 +154,9 @@ def _gate_resolution_floor(ctx: GateCtx) -> tuple[bool, str]:
     if isinstance(cells, (int, float)) and not isinstance(cells, bool) and cells > 0 and x > 0:
         facts = {"cells": int(cells), "cell_limit": int(polcfg.CELL_HARD_LIMIT),
                  "rebuild_cells": int(cells * (PASSAGE_FLOOR_CELLS / x) ** 2)}
-    return False, refuse_under_resolved(
-        verdict,
-        f"Raise cells_across_diameter by at least x{factor:.2g} so {PASSAGE_FLOOR_CELLS + 1} "
-        "cells span it: the internal wall cell is the bore over cells_across_diameter, and "
-        "surface_level alone does not change it. Then run_mesh again.",
-        **facts)
-
-
-def _gate_wall_function_layer(ctx: GateCtx) -> tuple[bool, str]:
-    """CFDREQ-27: a planned wall-function layer that sits under a cell more than twice thinner on more of the wall
-    than the y+ row can leave out is refused here, with no lever on this engine (engine_fallback.GATE_LEVERS): the
-    ladder moves the run to the next engine, and this sound mesh is kept as the fallback (DELIVERABLE_GATES). A plan
-    with no wall-function layer, or a wall that cannot be measured, is not judged."""
-    from meshpipeline.engines.cfd_requirements import WALL_FUNCTION_JUMP_SWITCH_PCT, wall_function_jump
-    got = wall_function_jump(ctx.workspace, ctx.manifest_or_load().get("quality") or {})
-    if not got:
-        return True, ""
-    ratio = got.get("next_over_first")
-    above = f" (the cell above it is {ratio:.2f} of its height)" if isinstance(ratio, float) else ""
-    return False, refuse(
-        f"The wall-function first layer ({got['first_m'] * 1e3:.2f} mm) sits under a cell more than twice thinner "
-        f"on {got['under_jump_pct']:.1f}% of the wall{above}, more than the {WALL_FUNCTION_JUMP_SWITCH_PCT:.0f}% "
-        "the y+ row can leave out: snappyHexMesh lays the layer on its snapped wall cells and has no setting that "
-        "lifts them; an engine that splits the wall cell builds this layer instead.",
-        FailureCause.MESH_QUALITY.value, **got)
-
-
-def _gate_layer_stack(ctx: GateCtx) -> tuple[bool, str]:
-    """CFDREQ-28: a planned layer stack snappyHexMesh kept on less of the wall than the layer row needs is refused
-    here, with no lever on this engine (engine_fallback.GATE_LEVERS): the ladder moves the run to an engine that
-    splits its wall cell into the layers, and this sound mesh is kept as the fallback (DELIVERABLE_GATES), chosen
-    over the other engine's mesh when its wall is the nearer the bar (gate_distance). A plan with no stack, or a
-    wall that was not measured, is not judged."""
-    from meshpipeline.engines.cfd_requirements import STACK_KEPT_PCT, relative_on_retry, stack_lost
-    got = stack_lost(ctx.workspace, ctx.manifest_or_load().get("quality") or {})
-    if not got:
-        return True, ""
-    if relative_on_retry(ctx.workspace):
-        # CFDREQ-33 amended (rulebook 113): a stack written in metres that may be written on each face's own cells is
-        # answered on this engine first - the next attempt writes it so (engine_fallback.lever_bears)
-        return False, refuse(
-            f"The {got['layers']}-layer stack was kept on {got['coverage_pct']:.1f}% of the wall, under the "
-            f"{STACK_KEPT_PCT:.0f}% the layer row needs: snappyHexMesh dropped the stack on wall faces finer than the "
-            "wall cell; the next attempt sizes the same stack on each face's own cells.",
-            FailureCause.MESH_QUALITY.value, **got, relative_next=True)
-    return False, refuse(
-        f"The {got['layers']}-layer stack was kept on {got['coverage_pct']:.1f}% of the wall, under the "
-        f"{STACK_KEPT_PCT:.0f}% the layer row needs: snappyHexMesh drops layers wherever one would fold a cell, and "
-        "no setting of its layer stage kept this stack; an engine that splits the wall cell into the layers builds it "
-        "instead.",
-        FailureCause.MESH_QUALITY.value, **got)
+    # every 3D snappyHexMesh run is Opus's (engineer/routes/foam_cfd): the facts go back to it, never a builder
+    # knob's name
+    return False, refuse_under_resolved(verdict, "", **facts)
 
 
 def _gate_quality_floor(ctx: GateCtx) -> tuple[bool, str]:
@@ -249,16 +198,6 @@ FLOW_GATES: tuple[GateSpec, ...] = (
     GateSpec(key="boundary_types", check=_gate_boundary_types, section="GROUPS",
              proves="Each boundary is typed as the solver needs it (wall / symmetry / empty)",
              cause=FailureCause.BOUNDARY_TYPE),
-    # CFDREQ-27: a wall-function layer under a jump on more of the wall than the y+ row can leave out - no lever
-    # on this engine, so the ladder's next engine builds it and this mesh is the fallback
-    GateSpec(key="wall_function_layer", check=_gate_wall_function_layer, section="MESH",
-             proves="The wall-function first layer sits on cells that suit it - no cell more than twice thinner above it over the wall the y+ row counts",
-             cause=FailureCause.MESH_QUALITY),
-    # CFDREQ-28: the planned stack kept on under the layer row's share of the wall - no lever on this engine, so the
-    # ladder's next engine builds it and this mesh is the fallback
-    GateSpec(key="layer_stack", check=_gate_layer_stack, section="MESH",
-             proves="The planned boundary-layer stack stands on the share of the wall the layer row needs (80%)",
-             cause=FailureCause.MESH_QUALITY),
     # SHARED with every flow engine (engines/cad_fidelity.py), and LAST: a sound, correctly named mesh
     # is held to the CAD it was built from - its boundary on the surface, none of the surface
     # missing, the fluid volume the CAD's. The numbers are recorded either way; only a mesh that is

@@ -173,12 +173,10 @@ class PipelineState(TypedDict):
     leak_closing:       dict | None    # INS-8: {"close_up_to_m", "rule"} as confirmed on the stage; None = the surface as drawn
     check_said:         list           # CHECK-1/3: what the check told the user about the part, kept for the result; [] = nothing
     loose_surface:      dict | None    # LOOSE-1: faces in no solid beside the solids, from the check; None = none
-    cfd_wrap:           dict           # LAD-cfd-5: the wrap rung's record (tried, engine, attempt, after); {} = never on it
     fea_connection:     str            # an FEA assembly: "bonded" | "contact", as confirmed on the stage ("" otherwise)
     fea_gap_joins:      bool           # an FEA assembly: parts across a small gap joined there (PLAN-fea-18); True unless switched off
     fea_pairs:          dict           # an FEA assembly: the single pairs set on the stage, by pair key (PLAN-fea-19/20); {} = the rule
-    fea_plan_choice:    str            # PLAN-fea-22: "full" | "quicker", the size the user picked on the stage ("" when none: the run takes the recommended one)
-    fea_plans_object:   str            # PLAN-fea-22: the object key of the plans the stage kept for the run ("" when none)
+    fea_plans_object:   str            # NOTE-26: the object key of the plans the stage kept; the AI answer for the shell count is read beside it ("" when none)
     part_matches:       dict | None    # NOTE-4: the notes tied to parts before approval, as the user left it; None = read at run time
     fea_mesh_as:        str            # an FEA part: "shell" only when the user's words asked for one, else "solid" (SHSTAGE-5); "mixed" from older confirmations
     fea_mesh_as_why:    str            # a shell asked for that is meshed as a solid: the one sentence the result says ("" = none)
@@ -276,6 +274,16 @@ class PipelineState(TypedDict):
     # retry that wrote exactly the case the review rejected. The graph ends the run on the verdict
     # already reached instead of validating and reviewing the same mesh again.
     builder_stop:           str
+    # the check that refused the mesh Opus delivered, as measured (pipeline/opus_run): Opus's next turn reads it
+    engineer_refusal:       dict
+    # whose run this is, recorded once at its start (pipeline/opus_run.RUN_OWNER): "opus" | "kept" ("" = not recorded)
+    run_owner:              str
+    # a mid-run hand-off between the shell route and Opus's solid (pipeline/opus_run.HANDOFF_KEY); {} = none
+    route_handoff:          dict
+    # a shell run already handed to Opus as a solid (engines/fea_driver.SOLID_INSTEAD): why; "" = not handed
+    fea_solid_instead:      str
+    # a delivered mesh no reviewer looked at (agents/reviewer/visual): the plain line said; "" = reviewed or none
+    review_not_done:        str
     # This run's CONCLUDED reviews, one per reviewed mesh (reviewer-owned, append-only): the
     # attempt, its workspace, the identity of the evidence it was shown, the verdict and the judged
     # findings. An identical mesh keeps its review instead of being judged twice, and the run

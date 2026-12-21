@@ -10,6 +10,7 @@ import uuid
 from types import SimpleNamespace
 
 import pytest
+from tests.unit.agents.intake import kept_part
 from tests.unit.engineer.test_engineer_chat_feel import _Store, _talking
 from tests.unit.engineer.test_engineer_review_3 import SID
 
@@ -120,8 +121,14 @@ def test_the_history_route_serves_steps_cards_answers_and_contexts(monkeypatch):
     CX.keep_card(SID, {"kind": "build", "ref": 6, "title": "Build #6 · Notes", "rows": [["Cells", "8.1 M"]]})
     CX.end_turn(SID, "k1")
     CX.keep_context(SID, 1, {"build": 6})
-    repo = _Repo([{"role": "user", "content": "show me the worst build"},
-                  {"role": "assistant", "content": "#6 is the worst.", "reply_key": "k1", "by": "mesh_engineer"}])
+    repo = _Repo([])
+    # wave 6 I (re-audit 5 tests R13): the history of Opus's turn on a part with its upload (kept_part.session) - Opus's
+    # part by the real engineer_chat.owns, as every session is from its upload on
+    repo.row = kept_part.session(sid=uuid.UUID(SID), owner_id="u1", messages=[
+        {"role": "user", "content": "show me the worst build"},
+        {"role": "assistant", "content": "#6 is the worst.", "reply_key": "k1", "by": "mesh_engineer"}])
+    from meshpipeline.application import engineer_chat as EC
+    assert EC.owns(repo.row)
     C = _route(monkeypatch, repo)
     got = asyncio.run(C.get_chat_history(uuid.UUID(SID), owner_id="u1", organization_id=None))
     user, opus = got["messages"]
@@ -188,10 +195,11 @@ def test_a_turn_nobody_typed_keeps_its_own_slot_and_its_reply_goes_into_the_hist
     assert got["status"] == "done" and got["reply"] == "Round 2: #9 is the best so far."
 
 
-@pytest.mark.parametrize("status, plan", [("done", "2 mm"), ("thinking", "4 mm")])
-def test_the_plan_made_once_the_part_was_read_is_the_chats_plan(tmp_path, monkeypatch, status, plan):
-    """The card comes by itself: the turn the landed reading woke leaves its plan, with Proceed, where the last
-    message's was - unless a newer message is still being answered, whose turn gives its own."""
+@pytest.mark.parametrize("status", ["done", "thinking"])
+def test_the_plan_made_once_the_part_was_read_is_the_chats_plan(tmp_path, monkeypatch, status):
+    """The card comes by itself: the turn the landed reading woke leaves its plan, with Proceed, as the chat's latest
+    plan - also while a newer message is still being answered (an older turn's plan is never dropped, 20 Dec); that
+    turn's own plan, when it gives one, is newer still."""
     store = _Store()
     EC, _queued, session = _asking(monkeypatch, store)
     EC._write_owed(SID, {"key": "u1", "status": status, "reply": "Still reading it.", "since": 0, "plan": "4 mm"})
@@ -205,7 +213,7 @@ def test_the_plan_made_once_the_part_was_read_is_the_chats_plan(tmp_path, monkey
     now = EC.owed(SID)
     assert now["key"] == "u1" and now["status"] == status and now["reply"] == "Still reading it."
     # (the card itself is put up by the turn's own end, engineer_chat._plan_card; the slot keeps the plan beside it)
-    assert now["plan"] == plan and bool(now.get("proceed")) is (status == "done")
+    assert now["plan"] == "2 mm" and now.get("proceed") is True
 
 
 def test_the_walls_of_a_part_are_measured_on_the_geometry_worker_not_in_the_chat(tmp_path, monkeypatch):

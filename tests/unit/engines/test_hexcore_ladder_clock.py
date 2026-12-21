@@ -17,7 +17,7 @@ def test_the_ladder_module_holds_no_clock():
     for gone in ("job_clock_s", "whole", "marks", "later_until", "FIRST_ROUTE_MARGIN", "EXTERNAL_WEIGHTS"):
         assert not hasattr(LC, gone), gone
     assert not hasattr(IP, "cells_for_time")
-    assert LC.RULE_PLAN_CLOCK == "INT-tmp42" and LC.RULE_SLICES == "INT-tmp43" and LC.RULE_WATCH == "INT-tmp48"
+    assert LC.RULE_SLICES == "INT-tmp43" and LC.RULE_WATCH == "INT-tmp48"
 
 
 def test_the_counted_time_is_said_from_the_cells_alone():

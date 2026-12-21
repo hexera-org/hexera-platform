@@ -56,7 +56,7 @@ def test_supported_gmsh_external_cfd_fluid_domain():
 def test_insufficient_information_asks_for_the_missing_field():
     r = check_engine_compatibility("snappy", "structural", "")
     assert r["result"] == "insufficient_information"
-    assert "input_kind" in r["explanation"] and "not guess" in r["explanation"]
+    assert "input_kind" in r["explanation"] and "No value is guessed" in r["explanation"]
 
 
 def test_malformed_value_is_reported_not_guessed():
@@ -117,8 +117,11 @@ def test_a_tool_call_the_agent_does_not_offer_writes_no_structured_state():
     # advertises. A model that invents it must change nothing.
     advertised = {f["function"]["name"] for f in intake.INTAKE_TOOLS}
     assert "check_engine_compatibility" not in advertised
-    state = {"job_id": "j", "messages": [
-        {"role": "user", "content": "structural mesh from a body surface with snappy"}]}
+    # (re-audit 6 tests R3: a kept route's part - a shell Opus handed on, with its upload - the only part an
+    # older-intake turn reads; an FEA solid is Opus's from the upload)
+    from tests.unit.agents.intake import kept_part as KP
+    state = KP.turn_state([{"role": "user", "content": "structural shell mesh from a body surface with snappy"}],
+                          analysis="fea", two_d=False, filename="plate.step")
     out = _run(state, [
         _resp([_tool_call("check_engine_compatibility",
                           '{"engine":"snappy","purpose":"structural","input_kind":"body-surface"}')]),

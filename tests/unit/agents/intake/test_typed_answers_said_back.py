@@ -1,31 +1,26 @@
 """CFDREQ-37 (amended): what the user typed is said back with the values the application stored.
 
-- flow conditions typed at the plan card ("make it 50 m/s") redo the plan: the card's conditions sentence carries
-  the new value and the reply says it;
-- a typed through/around answer, a typed answer to "What are you meshing this for?" and a typed FEA analysis are
-  each said back in one short sentence before the step's own line;
+- a typed FEA analysis is said back in one short sentence before the plan's line, on the kept FEA shell route (the
+  intake's rules answer only there: on a CAD upload Opus reads every word of an FEA solid or a flow, lead decision 10);
 - the model writes the sentence under a guard; a wrong one is refused and the code's sentence said; a click on one
-  of our buttons adds nothing."""
+  of our buttons adds nothing.
+(The flow conditions, through-or-around and purpose said back on a CAD upload were the intake's on 3D flow parts and
+before any route - Opus's from the upload on; their sentence pieces keep the unit tests below.)"""
 from __future__ import annotations
 
 import pytest
+from tests.unit.agents.intake import flow_steps as FS
 from tests.unit.agents.intake.test_standard_questionnaire import (
-    BAR,
     EXTERNAL_DECL,
-    FEA_DECL,
-    INTERNAL_DECL,
+    SHELL,
+    SHELL_DECL,
     _run,
 )
 
 import meshpipeline.agents.intake.approval as ap
 from meshpipeline.agents.intake import flow, plan_submission
 from meshpipeline.agents.intake import step_ack as SA
-from meshpipeline.application import geometry_hold as gh
 from meshpipeline.contracts import flow_conditions as FC
-from meshpipeline.contracts import user_notes as un
-
-CAR = [("say", "external aero over this car"), ("stage", EXTERNAL_DECL)]
-THROUGH, AROUND = (send for _label, send in flow.FLOW_KIND_CHOICES)
 
 
 def _last(world) -> str:
@@ -44,36 +39,6 @@ def _model_says(monkeypatch, text: str) -> list:
 
 
 # ------------------------------------------------------------------ 1. conditions at the plan card ----
-
-@pytest.mark.asyncio
-async def test_a_speed_typed_at_the_plan_card_redoes_the_plan_and_is_said_back(monkeypatch):
-    world = await _run(monkeypatch, CAR + [("say", "OK"), ("say", "make it 50 m/s")])
-    got = FC.read(world.session.request_txt, world.session.intake_patches)
-    # the plan the card shows carries the new speed, once - the old sentence is gone
-    assert got["speed_words"] == "50 m/s" and world.session.request_txt.count("Fluid: ") == 1
-    assert ap.is_live(world.session.intake_gate.get("approval"))
-    text = _last(world)
-    assert text.endswith("I'm using air at 20 °C, 50 m/s, with wall functions.\n\n" + ap.PROCEED_ASK), text
-    assert "Kept." not in text
-    # read in code: no model picked the step
-    assert world.model.calls == 0
-
-
-@pytest.mark.asyncio
-async def test_a_wall_treatment_typed_at_the_plan_card_is_the_new_plans(monkeypatch):
-    world = await _run(monkeypatch, CAR + [("say", "OK"), ("say", "resolve the wall please")])
-    got = FC.read(world.session.request_txt, world.session.intake_patches)
-    assert got["wall"] == "resolved" and got["speed_words"] == "10 m/s"
-    assert "with a resolved wall (y⁺ ≈ 1).\n\n" + ap.PROCEED_ASK in _last(world)
-
-
-@pytest.mark.asyncio
-async def test_a_note_that_is_more_than_conditions_stays_a_note(monkeypatch):
-    world = await _run(monkeypatch, CAR + [("say", "OK"), ("say", "finer around the air intake")])
-    # no fluid was named: the plan's conditions are what they were
-    assert FC.read(world.session.request_txt, world.session.intake_patches)["fluid"] == "air"
-    assert "Got it:" not in _last(world)
-
 
 def test_a_summary_redone_with_the_old_sentence_takes_the_typed_value():
     msgs = [{"role": "user", "content": "external aero over this car"}, {"role": "assistant", "content": EXTERNAL_DECL},
@@ -94,113 +59,38 @@ def test_the_conditions_sentence_is_taken_out_whole():
     assert FC.without(text) == "Internal flow. Openings: a, b."
 
 
-# ------------------------------------------------------------------------- 3. through or around ----
-
-@pytest.mark.asyncio
-async def test_a_typed_flow_kind_answer_is_said_back_before_the_stage_line(monkeypatch):
-    world = await _run(monkeypatch, [("say", "CFD please"), ("named", BAR), ("say", "the water flows through it")])
-    out = world.answers[-1]
-    assert out.stage_flow["flow"] == "internal"
-    assert out.reply == "Okay, flow through the part. Checking your part. It goes on by itself once the check " \
-                        "is done; anything I need from you, I'll ask here."
-    assert flow.steps(world.session.messages)[-1] == flow.STAGE
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("button", [THROUGH, AROUND])
-async def test_a_flow_kind_button_stays_the_stage_line(monkeypatch, button):
-    calls = _model_says(monkeypatch, "Okay, flow through the part.")
-    world = await _run(monkeypatch, [("say", "CFD please"), ("named", BAR), ("say", button)])
-    assert world.answers[-1].reply == un.without_lead(gh.HOLD_REPLY)
-    # (the typed first answer was said back once; the click asked nothing more)
-    assert len(calls) == 1
-
-
-@pytest.mark.asyncio
-async def test_the_models_sentence_is_said_when_it_holds_the_stored_flow(monkeypatch):
-    calls = _model_says(monkeypatch, "Right, the flow goes through the part.")
-    world = await _run(monkeypatch, [("say", "CFD please"), ("named", BAR), ("say", "the water flows through it")])
-    assert world.answers[-1].reply.startswith("Right, the flow goes through the part. Checking")
-    assert calls
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("wrong", ["Okay, flow around the part.", "Okay, flow through the part. Press Proceed.",
-                                   "Okay, flow through the part?", "Okay, flow through the part!",
-                                   "Okay, water at 20 °C through the part.",
-                                   "Got it, the flow goes through the part."])           # CHAT-new2: filler
-async def test_a_wrong_flow_sentence_is_refused_and_the_plain_one_said(monkeypatch, wrong):
-    _model_says(monkeypatch, wrong)
-    world = await _run(monkeypatch, [("say", "CFD please"), ("named", BAR), ("say", "the water flows through it")])
-    assert world.answers[-1].reply.startswith("Okay, flow through the part. Checking")
-
-
-# --------------------------------------------------------------------------- 4. the purpose ----
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("said,ack", [
-    ("CFD, external aero over this car", "Okay, a CFD mesh with the flow around the part."),
-    ("water flowing through this elbow", "Okay, a CFD mesh with the flow through the part."),
-    ("static stress analysis of this bracket", "Okay, an FEA mesh for a static stress analysis."),
-    ("FEA", "Okay, an FEA mesh."),
-    # CHAT-new7: the shell asked for is said back
-    ("FEA shell mesh for static stress", "Okay, an FEA shell mesh for a static stress analysis."),
-])
-async def test_a_typed_purpose_is_said_back_before_the_stage_line(monkeypatch, said, ack):
-    world = await _run(monkeypatch, [("say", said)])
-    reply = world.answers[-1].reply
-    # an FEA solid is the AI mesh engineer's: the sentence is the whole line, no stage words after it (live run 1)
-    solid = "FEA" in ack and "shell" not in ack
-    assert (reply == f"{ack}") if solid else reply.startswith(f"{ack} "), reply
-    assert flow.steps(world.session.messages)[-1] == flow.STAGE
-
-
-@pytest.mark.asyncio
-async def test_a_purpose_button_stays_the_stage_line(monkeypatch):
-    from meshpipeline.application import purpose_map as pm
-    world = await _run(monkeypatch, [("say", "mesh this please"), ("say", pm.DOMAIN_CHOICES[1][1])])
-    # the vague words got the one question (nothing taken: nothing said back); the click got the stage line alone
-    assert world.answers[0].reply == pm.DOMAIN_QUESTION
-    assert world.answers[-1].reply == un.without_lead(f"{gh.DRAWING_MARK} {pm.FEA_SOLID_HOLD}")      # the engineer's FEA solid
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("wrong", ["Okay, an FEA mesh for the car.", "Okay, a CFD mesh with the flow through the part.",
-                                   "Okay, a CFD mesh for 4 m of car.", "Okay, a CFD shell mesh around the part."])
-async def test_a_wrong_purpose_sentence_is_refused(monkeypatch, wrong):
-    _model_says(monkeypatch, wrong)
-    world = await _run(monkeypatch, [("say", "CFD, external aero over this car")])
-    assert world.answers[-1].reply.startswith("Okay, a CFD mesh with the flow around the part. ")
-
-
-# ------------------------------------------------------------------------------ 5. the analysis ----
+# ------------------------------------------------------------------------------ the analysis ----
 
 @pytest.mark.asyncio
 async def test_a_typed_analysis_is_said_back_before_the_plan_line(monkeypatch):
-    world = await _run(monkeypatch, [("say", "FEA"), ("stage", FEA_DECL), ("say", "a modal one please")])
+    world = await _run(monkeypatch, [("say", SHELL), ("stage", SHELL_DECL),
+                                     ("say", "a modal one please")], kept="shell")
     assert "vibration (modal) analysis" in world.session.request_txt
     # RENDER FIRST: the analysis is typed at the plan (nothing asked it) - the plan changes and says so
     assert _last(world).endswith("\n\nOkay, a vibration (modal) analysis.\n\n" + ap.PROCEED_ASK)
-    assert flow.steps(world.session.messages)[-1] == flow.PLAN
+    assert FS.steps(world.session.messages)[-1] == FS.PLAN
 
 
 @pytest.mark.asyncio
 async def test_an_analysis_buttons_words_stay_the_plan_line(monkeypatch):
-    world = await _run(monkeypatch, [("say", "FEA"), ("stage", FEA_DECL), ("say", "Vibration (modal)")])
+    world = await _run(monkeypatch, [("say", SHELL), ("stage", SHELL_DECL),
+                                     ("say", "Vibration (modal)")], kept="shell")
     assert _last(world).endswith(ap.PROCEED_ASK) and "Okay" not in _last(world)
 
 
 @pytest.mark.asyncio
 async def test_a_wrong_analysis_sentence_is_refused(monkeypatch):
     _model_says(monkeypatch, "Sure, a buckling analysis.")
-    world = await _run(monkeypatch, [("say", "FEA"), ("stage", FEA_DECL), ("say", "a modal one please")])
+    world = await _run(monkeypatch, [("say", SHELL), ("stage", SHELL_DECL),
+                                     ("say", "a modal one please")], kept="shell")
     assert _last(world).endswith("\n\nOkay, a vibration (modal) analysis.\n\n" + ap.PROCEED_ASK)
 
 
 @pytest.mark.asyncio
 async def test_a_good_analysis_sentence_is_said(monkeypatch):
     _model_says(monkeypatch, "Sure, a modal analysis then.")
-    world = await _run(monkeypatch, [("say", "FEA"), ("stage", FEA_DECL), ("say", "a modal one please")])
+    world = await _run(monkeypatch, [("say", SHELL), ("stage", SHELL_DECL),
+                                     ("say", "a modal one please")], kept="shell")
     assert _last(world).endswith("\n\nSure, a modal analysis then.\n\n" + ap.PROCEED_ASK)
 
 
@@ -236,11 +126,3 @@ def test_the_prompt_blocks_are_the_plan_steps_voice_and_language():
     names = [b[0] for b in SA.STEP_ACK_PROMPT_BLOCKS]
     assert names[0] == "voice" and names[-1] == "language" and "taken" in SA.compose_system()
 
-
-@pytest.mark.asyncio
-async def test_conditions_said_at_the_internal_plan_card_say_the_inlet(monkeypatch):
-    world = await _run(monkeypatch, [("say", "water flowing through this elbow"), ("stage", INTERNAL_DECL),
-                                     ("say", "OK"), ("say", "make it 3 m/s")])
-    assert FC.read(world.session.request_txt, world.session.intake_patches)["speed_words"] == "3 m/s"
-    assert _last(world).endswith("I'm using water at 20 °C, 3 m/s at the inlet, with wall functions.\n\n"
-                                 + ap.PROCEED_ASK)

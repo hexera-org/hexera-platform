@@ -133,7 +133,7 @@ def test_a_shell_is_read_from_the_declaration_and_shell_plus_solid_is_not_one():
     assert not sc.declared_shell([]) and not sc.declared_shell([{"role": "user", "content": sc.SHELL_HEAD}])
     assert sc.TET_WORDS.findall(SUMMARY) == ["quadratic", "tetrahedral"]
     assert sc.TET_WORDS.findall(sc.SHELL_SUMMARY) == []
-    # the card parser's lead is unchanged: the console still reads the declaration (ui/js/render/geometry_form.js)
+    # the card parser's lead is unchanged: the console still reads the declaration (apps/console/public/static/js/render/geometry_form.js)
     assert gcf.FEA_LEAD == "a solid part for structural analysis (FEA)"
 
 

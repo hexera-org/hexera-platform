@@ -54,30 +54,26 @@ def test_each_attempt_gets_a_share_and_the_last_keeps_what_is_left():
 
 def test_the_hex_core_can_never_spend_4830_s_before_it_steps_aside(job):
     from meshpipeline.contracts.native_time import CLOUD_RUN_WALL_S, held_short_of_the_wall, wall_for
-    from meshpipeline.pipeline.engine_fallback import remaining_seconds
     ws = job(1)
     RC.open_attempt(ws, engine="bodyfit")
     RC.plan(ws, cells=4_000_000)
     cap = wall_for(ws)
     assert cap <= RC.ceiling_s() * RC.FIRST_SHARE + 1 < CLOUD_RUN_WALL_S
     assert held_short_of_the_wall(ws)                                 # stopped there, never re-run on a VM
-    # the hex core's deadline is its share's end (TIME-tmp1 amended: told before it plans)
-    left = remaining_seconds({"job_id": "job-1"}, now=time.time())
-    assert left <= RC.ceiling_s() * RC.FIRST_SHARE + 1
-    assert left < 4830 and cap < 4830
+    assert cap < 4830
 
 
 def test_a_run_past_its_share_is_cut_over_while_the_next_engine_has_time(job):
     from meshpipeline.pipeline.engine_fallback import run_clock_spent
     t0 = time.time()
     ws1 = job(1)
-    RC.open_attempt(ws1, engine="bodyfit", now=t0 - 1700)            # started 1,700 s ago
+    RC.open_attempt(ws1, engine="bodyfit", now=t0 - 2200)            # started 2,200 s ago
     RC.plan(ws1, cells=4_000_000)
-    assert RC.past_share(ws1)                                         # its 1,600 s share of the ladder is over
-    assert not run_clock_spent({"job_id": "job-1"})                   # 2,300 s of the ladder left: the next starts
+    assert RC.past_share(ws1)                                         # its 2,133 s share of the bound is over
+    assert not run_clock_spent({"job_id": "job-1"})                   # 3,133 s of the bound left: the next starts
     ws2 = job(2)
     RC.open_attempt(ws2, engine="snappy")
-    assert RC.share_by(ws2) - t0 == pytest.approx(RC.share_s(2300), abs=2)          # most of what is left
+    assert RC.share_by(ws2) - t0 == pytest.approx(RC.share_s(3133), abs=2)          # most of what is left
     assert "share of this run's time" in RC.share_words(ws1)
     # ...and with less than one engine's least time left, nothing else starts
     rec = json.loads((RC.job_root(ws2) / RC.CLOCK_FILE).read_text())
@@ -110,7 +106,7 @@ def test_the_user_hears_the_bound_once_before_the_mesher_starts(job):
     assert asyncio.run(RC.asay_plan(Pub(), ws)) is False
     n = RC.minutes(RC.clock(RC.job_root(ws))["bound_s"])
     assert said == [f"This run takes up to about {n} min. Each engine it tries gets a share of that time and plans "
-                    "its mesh to fit it. A last try always runs, even if that takes longer."]
+                    "its mesh to fit it."]
 
 
 def test_no_clock_outside_a_flow_run(job):
@@ -139,25 +135,6 @@ def test_a_run_its_share_stopped_steps_aside_with_its_reason(job):
     ws2 = job(1, name="job-2")
     RC.open_attempt(ws2, engine="snappy")
     assert M._past_its_share(ws2, {"timed_out": True}) is None        # not the share: the guard trip as before
-
-
-def test_a_snapped_pass_its_share_stopped_hands_over_and_says_so(job):
-    """fb5 lab, 4 Dec: the hull's snapped cube mesh was stopped at its share and recorded as a guard trip - "this
-    attempt is run again as it was" - into a spent clock; the run ended with no mesh."""
-    from meshpipeline.contracts.work_limits import guard_for
-    from meshpipeline.engines.determinism import guard_trips
-    from meshpipeline.engines.preflight import read_refusal
-    from meshpipeline.engines.snappy import drivers as D
-    from meshpipeline.pipeline.executor import refusal_stands_over_mesh
-    ws = job(1)
-    RC.open_attempt(ws, engine="snappy", now=time.time() - 4000)
-    RC.plan(ws, cells=4_000_000)
-    D._trip_pass(ws, guard_for("snappy", cells=4_000_000), 1)
-    assert guard_trips(ws) == []                                      # no replay
-    r = read_refusal(ws)
-    assert r is not None and r.facts["stepped_aside"] and refusal_stands_over_mesh(r)
-    words = D._shortfall("x", "", timed_out=True, minutes=17, repeat=False, by_clock=D._by_clock(ws))
-    assert "share of this run's time" in words and "run again" not in words
 
 
 def test_the_rate_is_the_one_the_cell_need_says():

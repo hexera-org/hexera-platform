@@ -49,8 +49,8 @@ def test_the_dispute_round_trips_through_the_dispatch_payload():
 
     payload = build_dispatch(job_id="j-1", owner_id="o", geometry_source=None,
                              geometry_interpretation=None, session_id="", request_txt="",
-                             review_brief_txt="", intake_patches=[], dimensionality="",
-                             purpose="", input_kind="", user_dispute=_DISPUTE)
+                             review_brief_txt="", intake_patches=[], dimensionality="2D",
+                             purpose="external_cfd", input_kind="", user_dispute=_DISPUTE)
     # JSONB is a JSON round trip, and a hosted run reconstructs from exactly that.
     revived = to_run_kwargs(json.loads(json.dumps(payload)), where="test")
     assert revived["user_dispute"] == _DISPUTE
@@ -348,9 +348,15 @@ def test_accept_mode_never_enters_the_rebuild_loop():
     from meshpipeline.pipeline.graph import route_after_reviewer
 
     accept = {**_DISPUTE, "mode": "accept"}
+    # a kept route's run (re-audit 3 tests R13): a 2D flow round a section on gmsh - on Opus's run nothing is
+    # rebuilt after its review whatever the mode, so only a kept run shows the accept mode's own rule
     state = {"user_dispute": accept, "retry_count": 0, "reviewer_verdict": Verdict.PASS,
-             "executor_success": True}
+             "executor_success": True, "purpose": "external_cfd", "dimensionality": "2D", "engine": "gmsh"}
+    from meshpipeline.pipeline import opus_run
+    assert not opus_run.owns(state)
     assert route_after_reviewer(state) != "node_classifier"
+    assert route_after_reviewer({**state, "user_dispute": _DISPUTE, "reviewer_verdict": Verdict.FAIL}) == \
+        "node_classifier"
 
 
 def test_a_dispute_of_a_dispute_does_not_inherit_the_older_revisions_flags():

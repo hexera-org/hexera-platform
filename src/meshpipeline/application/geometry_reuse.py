@@ -35,8 +35,6 @@ logger = logging.getLogger(__name__)
 SCOUT_REUSE_VERSION = 2
 #: 2 (6 Nov): checks now keep the parts and the areas inside them for the parts checklist (NOTE-5/6); every
 #: check stored before is measured again rather than reused without them.
-#: docs/RULES.md: a stored check is reused only under the rulebook it was made by (unit_key)
-REUSE_RULE = "INS-45"
 #: Where a landed scout keeps its own record (beside the check, so it lives and goes with the session).
 SCOUTED_COPY = "scouted.json"
 FEA_COPY = "fea_measure.json"

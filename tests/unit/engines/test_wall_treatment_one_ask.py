@@ -76,14 +76,14 @@ def test_the_other_treatment_than_the_one_built_is_still_told():
     notes = "wall functions are fine, y+ of 1"
     sec = NA.apply(_read(notes, y_plus=(1, "y+ of 1"), other=("wall functions are fine",)), notes,
                    {"engine": "snappy", "topology": "internal"})
-    assert _told(sec) == ['Not applied: "wall functions are fine" - no mesh setting of ours matches it yet.']
+    assert _told(sec) == ['Not applied: "wall functions are fine" - no mesh setting matches it.']
 
 
 def test_a_true_extra_ask_beside_them_is_still_listed():
     notes = "resolve the wall, y+ around 1, and keep the cells cubic at the outlet"
     sec = NA.apply(_read(notes, y_plus=(1, "y+ around 1"), other=("resolve the wall", "keep the cells cubic at the outlet")),
                    notes, {"engine": "snappy", "topology": "internal", "conditions": RESOLVED})
-    assert _told(sec) == ['Not applied: "keep the cells cubic at the outlet" - no mesh setting of ours matches it yet.']
+    assert _told(sec) == ['Not applied: "keep the cells cubic at the outlet" - no mesh setting matches it.']
     assert _others(sec) == 1
 
 

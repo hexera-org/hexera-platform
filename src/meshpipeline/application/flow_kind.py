@@ -2,7 +2,9 @@
 # inside: a pipe, a manifold, a valve, a duct, the fluid body itself) or EXTERNAL (the fluid flows
 # around its outside: a car, a wing, a building) - with how sure that is, the measured reasons, and a
 # clean "undecided" when nothing settles it, so the intake can ask one fixed question instead of a
-# silent guess (rules FLOW-1..5, docs/RULES.md).
+# silent guess (rules FLOW-1..5, docs/RULES.md). ON A PART OPUS OWNS (engineer_chat.owns) no word rule reads the
+# user's words: the measured shape and the pictures propose, Opus reads the words and its set_stage_flow decides
+# (FLOW-10: `decide(opus=...)`), and Opus asks what is still open in its own words (no fixed question).
 # Boundaries: pure - the check's facts dict (cad/scout, cad/scout_mesh, cad/inside_space,
 # cad/flow_reading, cad/fluid_volume_check), the user's own words and the picture model's sanitized
 # answer in; a plain dict out. No file, no model call, no storage. Never raises.
@@ -11,7 +13,8 @@ from __future__ import annotations
 import re
 from dataclasses import asdict, dataclass
 
-#: The one fixed question for an undecided part (FLOW-4). The intake asks it, word for word.
+#: The one fixed question for an undecided part (FLOW-4), on a part no Opus path owns. The intake asks it, word for
+#: word. On Opus's part the record carries no question: Opus asks in its own words.
 QUESTION = "Is the flow through it or around it?"
 #: RENDER FIRST (Areen, 10 Dec): asked as one plain sentence, answered in the user's own words; the words it was asked
 #: in before, so an earlier conversation still reads as asked
@@ -19,13 +22,20 @@ EARLIER_QUESTIONS = ("Is the flow through the inside or around the outside?",)
 #: The intake owns the buttons; whatever they send is read back here as the user's said words (FLOW-1).
 
 INTERNAL, EXTERNAL, UNDECIDED = "internal", "external", "undecided"
-#: FLOW-2: the geometry decides only at this sureness or more; below it the kind is undecided.
+#: FLOW-2: the geometry decides only at this sureness or more; below it the kind is undecided. Set by the corpus
+#: measurement in SURE (below): every situation that decides was right at least 0.65 of the time on the labelled
+#: development corpus, and every situation that cannot tell is scored 0.5 or less - DECIDE_AT sits between the two
+#: bands (tests/unit/application/test_older_routes_geometry_words.py holds it there when SURE changes).
 DECIDE_AT = 0.6
 #: FLOW-3: the pictures may decide an undecided part (or overrule a measured kind) only when the model
-#: is surer than the measured reading by this much and nothing measured contradicts it.
+#: is surer than the measured reading by this much and nothing measured contradicts it. NOT MEASURED: an owner-set
+#: rule margin (FLOW-3, docs/RULES.md) - the picture model's stated sureness was never scored against the corpus the
+#: way SURE was. On a part Opus owns it only shapes the stage's first proposal (Opus's set_stage_flow decides).
 PICTURE_MARGIN = 0.15
 
 RULE_WORDS, RULE_GEOMETRY, RULE_PICTURES, RULE_UNDECIDED, RULE_FILE = "FLOW-1", "FLOW-2", "FLOW-3", "FLOW-4", "FLOW-5"
+#: FLOW-10: on a part Opus owns, the flow kind Opus read in the user's words (engineer/ws_tools/stage_flow)
+RULE_OPUS = "FLOW-10"
 #: FLOW-9: the undecided case whose best guess is flow through the part - its faces read a body, its inside-space map
 #: finds a way through it with two mouths or more
 RULE_THROUGH_GUESS, THROUGH_CASE = "FLOW-9", "map_disagrees"
@@ -361,10 +371,11 @@ def input_kind_for(flow: str, facts: dict, said_kind: str = "") -> str:
 
 # ----------------------------------------------------------------------------- the record ----
 def _record(kind: str, best: str, confidence: float, by: str, rule: str, reasons: list[str],
-            geometry: Reading | None, facts: dict, said_kind: str = "") -> dict:
+            geometry: Reading | None, facts: dict, said_kind: str = "", ask: bool = True) -> dict:
     flow = kind if kind in (INTERNAL, EXTERNAL) else best
     out = {"kind": kind, "flow": flow, "best_guess": best, "confidence": round(float(confidence), 2), "by": by,
-           "rule": rule, "reasons": [r for r in reasons if r], "question": QUESTION if kind == UNDECIDED else "",
+           "rule": rule, "reasons": [r for r in reasons if r],
+           "question": QUESTION if kind == UNDECIDED and ask else "",
            "input_kind": input_kind_for(flow, facts, said_kind)}
     if geometry is not None:
         out["geometry"] = {"kind": geometry.kind, "confidence": round(geometry.confidence, 2), "case": geometry.case}
@@ -387,27 +398,45 @@ def _quote(words: tuple[str, ...]) -> str:
     return ", ".join(f'"{w}"' for w in dict.fromkeys(words))
 
 
-def decide(facts: dict, *, words: str = "", vision: dict | None = None) -> dict:
+def decide(facts: dict, *, words: str = "", vision: dict | None = None, opus: dict | None = None) -> dict:
     """THE FLOW KIND: internal, external or undecided, with the flow to draw meanwhile (the best
     guess), how sure, who decided and the reasons. In order: what the file declares (FLOW-5), the
     user's stated words (FLOW-1), the measured shape (FLOW-2) with the object the words name and the
-    pictures weighed against it (FLOW-3), else undecided with the one question (FLOW-4). Never raises."""
+    pictures weighed against it (FLOW-3), else undecided with the one question (FLOW-4).
+    `opus`: ON A PART OPUS OWNS (not None, engineer_chat.owns) the words are never read by rule here - `words` is
+    ignored - and what Opus set from them (engineer/ws_tools/stage_flow: {"flow", "flow_said", "flow_why"}) decides
+    (FLOW-10);
+    with nothing set, the shape and the pictures propose and an undecided record carries no fixed question (Opus asks).
+    Never raises."""
     try:
-        return _decide(facts if isinstance(facts, dict) else {}, words, vision)
+        return _decide(facts if isinstance(facts, dict) else {}, "" if opus is not None else words, vision, opus)
     except Exception:  # noqa: BLE001 - a reading that breaks is no reading: ask
         return _record(UNDECIDED, str((facts or {}).get("flow") or INTERNAL), 0.0, "guess", RULE_UNDECIDED,
-                       ["the part could not be read"], None, facts if isinstance(facts, dict) else {})
+                       ["the part could not be read"], None, facts if isinstance(facts, dict) else {},
+                       ask=opus is None)
 
 
-def _decide(facts: dict, words: str, vision: dict | None) -> dict:
+def _decide(facts: dict, words: str, vision: dict | None, opus: dict | None = None) -> dict:
     # FLOW-5: A FILE THAT DECLARES ITS REGIONS (a thermal model names its air): nothing to weigh
     if facts.get("check_mode") == "thermal" or facts.get("input_kind") == "solid-assembly":
         return _record(INTERNAL, INTERNAL, 0.95, "file", RULE_FILE,
                        ["the file itself declares its parts and the air among them"], None, facts)
     geo = geometry_reading(facts)
-    said = words_reading(words)
     geo_line = (f"the shape reads as {'flow through it' if geo.kind == INTERNAL else 'flow around it'}: {geo.reason}"
                 if geo.kind in (INTERNAL, EXTERNAL) else f"the shape alone cannot tell: {geo.reason}")
+    # FLOW-10: OPUS READ THE USER'S WORDS AND SET THE FLOW (its set_stage_flow): it wins, as the user's words did on
+    # the older route, and the shape's disagreement is kept as a reason
+    set_flow = str((opus or {}).get("flow") or "")
+    if set_flow in (INTERNAL, EXTERNAL):
+        quote = " ".join(str((opus or {}).get("flow_said") or (opus or {}).get("said") or "").split())[:120]
+        why = str((opus or {}).get("flow_why") or (opus or {}).get("why") or "").strip()
+        reasons = [("you said " + _quote((quote,)) if quote else "the AI mesh engineer read it in your words")
+                   + (f" ({why})" if why else "")]
+        if geo.kind in (INTERNAL, EXTERNAL) and geo.kind != set_flow:
+            reasons.append(geo_line + "; your words win")
+        return _record(set_flow, set_flow, 0.95, "opus", RULE_OPUS, reasons, geo, facts)
+    # FLOW-1 (a part no Opus path owns): the user's words, read by rule. On Opus's part nothing reads them here
+    said = words_reading(words) if opus is None else words_reading("")
     best = geo.kind if geo.kind in (INTERNAL, EXTERNAL) else (str(facts.get("flow_scout") or facts.get("flow") or "")
                                                               or INTERNAL)
     if geo.case == THROUGH_CASE:
@@ -454,7 +483,8 @@ def _decide(facts: dict, words: str, vision: dict | None) -> dict:
     if kind == UNDECIDED:
         rule = RULE_UNDECIDED
         by = "guess"
-    out = _record(kind, best if kind == UNDECIDED else kind, conf, by, rule, reasons, geo, facts, said_kind)
+    out = _record(kind, best if kind == UNDECIDED else kind, conf, by, rule, reasons, geo, facts, said_kind,
+                  ask=opus is None)
     if kind == UNDECIDED and geo.case == THROUGH_CASE and best == INTERNAL:
         out["guess_rule"] = RULE_THROUGH_GUESS
     return out

@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 
 import pytest
+from tests import shell_readback as SRB
 
 from meshpipeline.application import shell_elements as SE
 from meshpipeline.engines import mesh_requirements as MR
@@ -279,7 +280,7 @@ def test_an_all_triangle_calculix_deck_is_s6_with_the_corner_numbers_kept(tmp_pa
     from meshpipeline.engines import shell_writers as sw
 
     sw.write_all(tmp_path, _square(True))
-    back = sw.read_inp(tmp_path / "shell.inp")
+    back = SRB.read_inp(tmp_path / "shell.inp")
     assert sorted(len(c) for c in back.elements.values()) == [6, 6]
     assert len(back.nodes) == 4 + 5                       # four corners, five edges
     assert back.nodes[1] == (0.0, 0.0, 0.0) and back.nodes[3] == (0.01, 0.01, 0.0)

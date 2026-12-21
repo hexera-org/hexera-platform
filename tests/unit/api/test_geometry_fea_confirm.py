@@ -1,7 +1,8 @@
-# Responsibility: Verify the geometry check's FEA path at the route: a part the user's words sent to
-# FEA is served its own stage (`route` "fea" and the `fea` view, never before the purpose is known),
-# is confirmed as a structural solid with no fluid, openings or flow, and a file of several bodies
-# is refused with the plain single-part message.
+# Responsibility: Verify the geometry check's FEA path at the route ON THE KEPT ROUTE (a part Opus said it does not
+# mesh: its set_route with opus_meshes false, so the real engineer_chat.owns is False and the older stage reads the
+# words): the part is served its own stage (`route` "fea" and the `fea` view), is confirmed as a structural solid
+# with no fluid, openings or flow, a said shell or a surface file is a shell, and a gap is refused until a shell is
+# said. Opus's part is test_older_routes_fea_stage_words / test_older_routes_part_check (this fixture, kept=None).
 # Boundaries: the route with the session, the store and the chat turn stood in for; no database.
 from __future__ import annotations
 
@@ -12,10 +13,12 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
+from tests.unit.agents.intake import kept_part
 
-import meshpipeline.settings.geometry_check as gcfg
 from meshpipeline.api.v1 import geometry as route
+from meshpipeline.application import engineer_chat as EC
 from meshpipeline.application import geometry_hold as gh
+from meshpipeline.application import purpose_map as pm
 from meshpipeline.application.geometry_confirmation import declared_case
 from meshpipeline.contracts import object_storage
 
@@ -44,17 +47,21 @@ class _Store:
 @pytest.fixture
 def stage(monkeypatch):
     """The routes with a session whose user said `words`, a file declared in millimetres, and the
-    stored scout of `solids` bodies; returns (session, store)."""
+    stored scout of `solids` bodies; returns (session, store). The session is a real upload (kept_part.session), and
+    with `kept` (a purpose_map.SET_ANALYSES key, "fea" by default) Opus's set_route with opus_meshes false is kept on the
+    user's latest message (kept_part.opus_off; `two_d` for a 2D case), so the real engineer_chat.owns is False: the
+    kept route's (a shell, 2D plane stress, a 2D flow) and its word readers answer. `kept=None` leaves the words as
+    typed: the part is Opus's (nothing set yet, or what the test sets)."""
     from meshpipeline.api.v1 import chat as chatmod
     from meshpipeline.persistence import session as dbmod
     from meshpipeline.persistence.repositories import session_repository as srmod
 
-    monkeypatch.setattr(gcfg, "GEOMETRY_CHECK_ENABLED", True)
 
-    def _with(words, solids=1):
-        session = SimpleNamespace(id=SID, job_id=None, geometry_source_id=uuid.uuid4(),
-                                  geometry_interpretation_id=uuid.uuid4(), intake_gate={},
-                                  messages=[{"role": "user", "content": w} for w in words])
+    def _with(words, solids=1, *, kept="fea", two_d=False):
+        said = [{"role": "user", "content": w} for w in words]
+        if kept and said:
+            said = pm.with_route_set(said, kept, opus=False, dimensionality="2D" if two_d else "")
+        session = kept_part.session(sid=SID, messages=said, geometry_interpretation_id=uuid.uuid4())
 
         async def _owned(session_id, owner_id, organization_id):
             return session
@@ -90,22 +97,24 @@ def stage(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_the_stage_waits_for_the_purpose_and_an_fea_part_gets_its_own_view(stage):
-    stage([])
-    served = await route.get_check(SID, "alice", "org-1")
-    assert served["route"] == "" and "fea" not in served
-    stage(["stress testing"])
+async def test_a_kept_fea_part_gets_its_own_view(stage):
+    # (clean-out wave 5: the route chosen from the words before any set_route went - with the upload and nothing set,
+    # the part is Opus's and its stage is Opus's route: test_older_routes_part_check / test_older_routes_fea_stage_words)
+    session, _ = stage(["stress testing"])
+    assert not EC.owns(session)                                   # Opus said it does not mesh it: the kept route
     served = await route.get_check(SID, "alice", "org-1")
     assert served["route"] == "fea"
     assert served["fea"]["bodies"] == 1 and served["fea"]["clean"] is True and "assembly" not in served["fea"]
     assert served["proposal"]["unit"] == "mm"
-    stage(["airflow over it"])
+    session, _ = stage(["airflow over it, a 2D section"], kept="cfd", two_d=True)
+    assert not EC.owns(session)                                   # a 2D flow: the kept 2D route
     assert (await route.get_check(SID, "alice", "org-1"))["route"] == "flow"
 
 
 @pytest.mark.asyncio
 async def test_an_fea_part_is_confirmed_as_a_structural_solid_with_no_flow(stage):
     session, store = stage(["stress testing"])
+    kept_part.assert_kept(session)
     out = await route.confirm_check(SID, route.ConfirmIn(unit="mm", size_mm=[200.0, 100.0, 5.0],
                                                          scale_to_m=0.001), "alice", "org-1")
     assert out["patches"] == []
@@ -117,24 +126,24 @@ async def test_an_fea_part_is_confirmed_as_a_structural_solid_with_no_flow(stage
 
 
 @pytest.mark.asyncio
-async def test_a_file_of_several_bodies_is_confirmed_as_an_assembly_joined_as_asked(stage):
+async def test_a_file_of_several_bodies_is_confirmed_as_an_assembly_whose_joins_are_opus_s(stage):
+    # (clean-out, 20 Dec: the form sends no join, pair or size, and no rule default is written for the run - on Opus's
+    # solid the joins are its set_joints; the older shell route's rule joins are its own: fea_driver.connection_of)
     from meshpipeline.application import fea_check
 
     session, store = stage(["static stress"], solids=3)
+    kept_part.assert_kept(session)
     out = await route.confirm_check(SID, route.ConfirmIn(unit="mm"), "alice", "org-1")
     assert "3 bodies." in out["message"] and "An assembly of several parts, meshed together as solids." in out["message"]
-    assert "Parts connected: bonded (welded or glued)" in out["message"]
+    assert "Parts connected" not in out["message"]
     record = json.loads(store.objects[f"sessions/{SID}/geometry_check/confirmed.json"])
-    assert record["fea_connection"] == "bonded"
-    out = await route.confirm_check(SID, route.ConfirmIn(unit="mm", fea_connection="contact"), "alice", "org-1")
-    assert "Parts connected: contact (they can slide or separate)" in out["message"]
-    record = json.loads(store.objects[f"sessions/{SID}/geometry_check/confirmed.json"])
-    assert record["fea_connection"] == "contact"
-    # the run reads the stored answer
-    from meshpipeline.contracts import object_storage
-    assert object_storage.get_object_store() is store
-    assert fea_check.confirmed_connection(SID) == "contact"
-    assert fea_check.confirmed_connection("") == ""
+    for rule_default in ("fea_connection", "fea_gap_joins", "fea_pairs", "fea_plan", "fea_shell_elements"):
+        assert rule_default not in record
+    # (the stage's old join readers are gone: the run leaves fea_connection / fea_gap_joins / fea_pairs unset and
+    # engines/fea_driver reads its own defaults)
+    from meshpipeline.engines import fea_driver as FD
+    assert FD.connection_of({}) == fea_check.DEFAULT_CONNECTION and FD.gap_joins_of({}) is fea_check.DEFAULT_GAP_JOINS
+    assert FD.pairs_of({}) == {}
 
 
 def _cad(store, status=None):
@@ -169,6 +178,7 @@ async def test_plain_fea_serves_no_shell_and_confirms_a_solid_as_before(stage):
     from meshpipeline.contracts import geometry_check as seam
 
     session, store = stage(["FEA of this bracket"])
+    kept_part.assert_kept(session)
     _cad(store, None)
     _named(store)
     got = []
@@ -184,7 +194,7 @@ async def test_plain_fea_serves_no_shell_and_confirms_a_solid_as_before(stage):
     assert "Meshed as" not in out["message"] and "shell" not in out["message"].lower()
     record = json.loads(store.objects[f"sessions/{SID}/geometry_check/confirmed.json"])
     assert record["fea_mesh_as"] == "solid" and record["fea_mesh_as_picked"] == ""
-    assert shell_check.confirmed_mesh_as(str(SID)) == "solid"
+    assert shell_check.confirmed_choice(str(SID))[0] == "solid"
 
 
 @pytest.mark.asyncio
@@ -193,6 +203,7 @@ async def test_a_said_shell_serves_the_shell_and_confirms_it(stage):
     from meshpipeline.application import shell_check
 
     session, store = stage(["FEA, shell meshing"])
+    kept_part.assert_kept(session)
     _cad(store, _SHELL_PART)
     served = await route.get_check(SID, "alice", "org-1")
     shell = served["fea"]["shell"]
@@ -202,7 +213,7 @@ async def test_a_said_shell_serves_the_shell_and_confirms_it(stage):
     assert "Meshed as: a shell" in out["message"]
     record = json.loads(store.objects[f"sessions/{SID}/geometry_check/confirmed.json"])
     assert record["fea_mesh_as"] == "shell" and record["fea_mesh_as_picked"] == "shell (words)"
-    assert shell_check.confirmed_mesh_as(str(SID)) == "shell"
+    assert shell_check.confirmed_choice(str(SID))[0] == "shell"
 
 
 @pytest.mark.asyncio
@@ -212,6 +223,7 @@ async def test_a_shell_asked_for_after_the_naming_starts_the_check_and_proceed_n
     from meshpipeline.contracts import geometry_check as seam
 
     session, store = stage(["stress testing", "and mesh it as a mid-surface shell"])
+    kept_part.assert_kept(session)
     _cad(store, None)
     _named(store)
     got = []
@@ -233,6 +245,7 @@ async def test_a_shell_asked_for_after_the_naming_starts_the_check_and_proceed_n
 async def test_a_shell_asked_on_a_chunky_part_confirms_a_solid_with_the_reason(stage):
     """(d) No wall thin enough: a solid, said in one sentence; never a refusal."""
     session, store = stage(["FEA, shell meshing"])
+    kept_part.assert_kept(session)
     _cad(store, {"status": "ready", "scale_to_m": 0.001, "summary": {
         "bodies": [{"body": "Part_1", "verdict": "solid"}], "share": 0.0, "solid_regions": [
             {"body": "Part_1", "whole": True, "why": "no wall is thin against its size"}],
@@ -251,6 +264,7 @@ async def test_the_mid_surface_drawing_is_served_once_stored(stage):
     from fastapi import HTTPException
 
     session, store = stage(["stress testing"])
+    kept_part.assert_kept(session)
     with pytest.raises(HTTPException) as no:
         await route.get_check_shell_surface(SID, "alice", "org-1")
     assert no.value.status_code == 404
@@ -287,6 +301,7 @@ async def test_a_surface_file_is_served_as_a_shell_and_confirmed_at_the_thicknes
 
     assert FACT_KEY == "fea_measure"
     session, store = stage(["FEA of this stamped bracket, 1.2 mm thick"], solids=0)
+    kept_part.assert_kept(session)
     _surface_file(store, _SHEET)
     got = []
     seam.set_shell_check_enqueuer(lambda **kw: got.append(kw) or True)
@@ -307,7 +322,7 @@ async def test_a_surface_file_is_served_as_a_shell_and_confirmed_at_the_thicknes
     record = json.loads(store.objects[f"sessions/{SID}/geometry_check/confirmed.json"])
     assert record["fea_mesh_as"] == "shell" and record["fea_mesh_as_picked"] == "shell (surface file)"
     assert record["fea_shell_thickness_mm"] == 1.2          # the server's reading, never the client's 9.0
-    assert shell_check.confirmed_mesh_as(str(SID)) == "shell"
+    assert shell_check.confirmed_choice(str(SID))[0] == "shell"
     assert surface_check.confirmed_thickness(str(SID)) == 1.2
 
 
@@ -316,6 +331,7 @@ async def test_a_surface_file_with_no_thickness_said_still_proceeds(stage):
     from meshpipeline.application import surface_check
 
     session, store = stage(["stress testing"], solids=0)
+    kept_part.assert_kept(session)
     _surface_file(store, _SHEET)
     served = await route.get_check(SID, "alice", "org-1")
     assert served["fea"]["shell"]["label"] == "This file is a surface, not a solid. It is meshed as a shell."
@@ -332,6 +348,7 @@ async def test_a_closed_skin_with_a_gap_is_refused_with_both_ways_on_until_a_she
     from fastapi import HTTPException
 
     session, store = stage(["stress testing"], solids=0)
+    kept_part.assert_kept(session)
     _surface_file(store, {**_SHEET, "kind": "gap", "open_share": 0.002})
     served = await route.get_check(SID, "alice", "org-1")
     assert served["fea"]["can_proceed"] is False and served["fea"]["blocked_kind"] == "gap"
@@ -339,7 +356,7 @@ async def test_a_closed_skin_with_a_gap_is_refused_with_both_ways_on_until_a_she
     with pytest.raises(HTTPException) as err:
         await route.confirm_check(SID, route.ConfirmIn(unit="mm"), "alice", "org-1")
     assert err.value.status_code == 409 and "close the gaps in your CAD" in err.value.detail
-    assert 'say so (for example "shell, 1.2 mm thick")' in err.value.detail
+    assert "meshed as a shell" in err.value.detail and "say so" not in err.value.detail
     session.messages.append({"role": "user", "content": "it is a sheet: shell, 0.8 mm thick"})
     out = await route.confirm_check(SID, route.ConfirmIn(unit="mm"), "alice", "org-1")
     record = json.loads(store.objects[f"sessions/{SID}/geometry_check/confirmed.json"])

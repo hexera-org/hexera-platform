@@ -50,6 +50,7 @@ class Redis:
 def main() -> dict:
     from celery.contrib.testing.worker import start_worker
     from tests.object_store_double import InMemoryObjectStore
+    from tests.unit.engineer.recorded import Recorded, reply
 
     import meshpipeline.settings.runtime as rtcfg
     from meshpipeline.adapters.pipeline_execution import celery as tasks
@@ -59,7 +60,6 @@ def main() -> dict:
     from meshpipeline.application import engineer_part as EP
     from meshpipeline.contracts import object_storage
     from meshpipeline.engineer import ports
-    from meshpipeline.engineer.ports import Recorded, reply
     from meshpipeline.runtime import celery_worker
 
     client, store = Redis(), InMemoryObjectStore()

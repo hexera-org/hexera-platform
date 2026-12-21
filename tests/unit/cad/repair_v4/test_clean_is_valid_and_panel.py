@@ -7,9 +7,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from meshpipeline.cad.repair_v4.verdict import assemble
-from meshpipeline.cad.repair_v4.verdict.assemble import clean_of, score
-from meshpipeline.cad.repair_v4.verdict.cache import VERDICT_CODE_VERSION
+from meshpipeline.cad.repair.verdict import assemble
+from meshpipeline.cad.repair.verdict.assemble import clean_of, score
+from meshpipeline.cad.repair.verdict.cache import VERDICT_CODE_VERSION
 
 
 def _m(status: str = "pass", sicn: float = 0.3):
@@ -139,7 +139,7 @@ def _result(changed: bool, best_verdict, best="ws"):
 
 
 def test_the_delivery_gate_refuses_an_output_that_lost_validity() -> None:
-    from meshpipeline.cad.repair_v4.search import deliverable
+    from meshpipeline.cad.repair.search import deliverable
 
     # same panel passes, but layer 1 regressed: not deliverable, however good the mesh looks
     assert deliverable(_result(True, _verdict(False, 3)), _verdict(True, 3)) is None
@@ -148,14 +148,14 @@ def test_the_delivery_gate_refuses_an_output_that_lost_validity() -> None:
 
 
 def test_the_delivery_gate_still_refuses_fewer_panel_passes() -> None:
-    from meshpipeline.cad.repair_v4.search import deliverable
+    from meshpipeline.cad.repair.search import deliverable
 
     assert deliverable(_result(True, _verdict(True, 2)), _verdict(True, 3)) is None
     assert deliverable(_result(True, _verdict(True, 3)), _verdict(True, 3)) == "ws"
 
 
 def test_the_delivery_gate_ignores_fidelity() -> None:
-    from meshpipeline.cad.repair_v4.search import deliverable
+    from meshpipeline.cad.repair.search import deliverable
 
     moved = _verdict(True, 3)
     moved.faithful = _faith(False, volume_ratio=4.0, bbox_ratio=0.1, max_dev_mm=99.0)
@@ -163,7 +163,7 @@ def test_the_delivery_gate_ignores_fidelity() -> None:
 
 
 def test_a_clean_input_is_never_replaced_and_an_unchanged_search_ships_nothing() -> None:
-    from meshpipeline.cad.repair_v4.search import deliverable
+    from meshpipeline.cad.repair.search import deliverable
 
     assert deliverable(_result(True, _verdict(True, 4)), _verdict(True, 4, clean=True)) is None
     assert deliverable(_result(False, _verdict(True, 4)), _verdict(True, 2)) is None
@@ -173,13 +173,13 @@ def test_a_clean_input_is_never_replaced_and_an_unchanged_search_ships_nothing()
 
 def test_the_faithful_kernel_reports_the_bbox_it_measured() -> None:
     """The gaming flag needs the repaired shape's extent, so the kernel returns it beside the ratios."""
-    from meshpipeline.cad.repair_v4.verdict import faithful_kernel as fk
+    from meshpipeline.cad.repair.verdict import faithful_kernel as fk
 
     assert "bbox_ratio" in fk.REPORTED and "diag_after_mm" in fk.REPORTED
 
 
 def test_faithful_report_carries_the_bbox_ratio() -> None:
-    from meshpipeline.cad.repair_v4.verdict.faithful import FaithfulReport
+    from meshpipeline.cad.repair.verdict.faithful import FaithfulReport
 
     r = FaithfulReport(True, 0.0, 0.1, 1.0, 1.0, 1, 1)
     assert r.bbox_ratio is None            # not measured: None, never a fabricated 1.0
@@ -195,8 +195,8 @@ def test_clean_with_cannot_change_the_answer_under_the_current_definition() -> N
     to the definition flows through `clean_of` alone, and this pins that it is inert today."""
     from dataclasses import replace as dc_replace
 
-    from meshpipeline.cad.repair_v4 import search
-    from meshpipeline.cad.repair_v4.verdict.assemble import Verdict
+    from meshpipeline.cad.repair import search
+    from meshpipeline.cad.repair.verdict.assemble import Verdict
 
     for valid in (True, False):
         for passes, fails in ((2, 0), (1, 1), (0, 0)):
@@ -215,7 +215,7 @@ def test_clean_with_no_longer_cites_the_decision_it_used_to_escalate() -> None:
     no longer exists. The decision is made; a stale comment is the next reader's bug."""
     from pathlib import Path
 
-    from meshpipeline.cad.repair_v4 import search
+    from meshpipeline.cad.repair import search
 
     doc = search._clean_with.__doc__ or ""
     assert "OPEN OWNER DECISION" not in doc and "_SOLIDLESS_OK_REASONS" not in doc

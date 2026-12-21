@@ -53,7 +53,6 @@ logger = logging.getLogger(__name__)
 
 # the rule IDs (docs/RULES.md); cited where each decision is made
 PLAN_GAP_LOCAL = "PLAN-cfd-1"
-PLAN_PORTS = "PLAN-cfd-2"
 PLAN_ROUTE_BIG = "PLAN-cfd-3"
 LAD_RUNG = "LAD-cfd-1"
 LAD_AFTER_SWITCH = "LAD-cfd-2"
@@ -178,13 +177,31 @@ CELL_LIMIT_PROVES = ("The mesh fits the cells one job is built to (a bigger soun
                      "delivered, with a note)")
 
 
+def _count_asked(workspace) -> float | None:
+    """The count the mesh was asked to: on Opus's build, its own count_target on the delivered build
+    (engines/cfd_engineer.count_target_of: Opus reads the user's words, so the kept notes file is never read there);
+    on a kept route, the user's count read from the notes (cfd_requirements.requirements_for). None when none."""
+    if not workspace:
+        return None
+    try:
+        from meshpipeline.engines.cfd_engineer import count_target_of, is_engineer_cfd
+        if is_engineer_cfd(workspace):
+            return count_target_of(workspace)
+        from meshpipeline.engines.cfd_requirements import requirements_for
+        cells = (requirements_for(workspace) or {}).get("cells") or {}
+        return _num(cells.get("ceiling")) or _num(cells.get("target"))
+    except Exception:  # noqa: BLE001 - an unread record is no count asked
+        logger.warning("cell limit: the count asked could not be read", exc_info=True)
+        return None
+
+
 def gate_cell_limit(ctx) -> tuple[bool, str]:
     """LAD-cfd-4: the delivered mesh against one job's cell limit. Declared blocking=False on every
     flow engine: over the limit, a sound mesh is delivered with the note - the size is what the
     geometry needed, and a retry could only shrink it. It used to sit inside each engine's manifest
     check and fail the run ("the mesh is TOO FINE. COARSEN it"; 7 dev files of the census)."""
     from meshpipeline.contracts.failure_cause import FailureCause
-    from meshpipeline.engines.gates import refuse
+    from meshpipeline.engines.gates import not_judged, refuse
     mf = ctx.manifest_or_load() or {}
     n = _num(mf.get("cell_count"))
     q = mf.get("quality") if isinstance(mf.get("quality"), Mapping) else {}
@@ -192,21 +209,19 @@ def gate_cell_limit(ctx) -> tuple[bool, str]:
     if is_fea_mesh(q):
         # AN FEA MESH (NODE-4: by purpose, whichever route built it) has its own element limit, planned and machine-sized before meshing (PLAN-fea-8, RUN-19):
         # the flow route's one-job cell limit is not its rule (a 14 M-element FEA mesh was told "14.1 M cells" and
-        # the flow route's 8 M note)
-        return True, ""
+        # the flow route's 8 M note); nothing is measured against it, so it is never listed as passed
+        return True, not_judged("an FEA mesh: the flow route's cell limit is not its rule")
+    if n is None:
+        # no cell count on the mesh's record: nothing was measured (wave 7 decision 2)
+        return True, not_judged("no cell count on this mesh's record")
     # RUN-18: on snappyHexMesh and cfMesh the limit is the size built without asking, or the user's own count; the
     # other flow engines keep the standard machine's
     from meshpipeline.engines.cell_need import engine_limit
     limit = int(engine_limit(str(mf.get("engine") or getattr(ctx, "engine", "") or "")))
-    try:
-        from meshpipeline.engines.cfd_requirements import requirements_for
-        cells = (requirements_for(ctx.workspace) or {}).get("cells") or {}
-        theirs = _num(cells.get("ceiling")) or _num(cells.get("target"))
-        if theirs:
-            limit = max(limit, int(theirs))
-    except Exception:  # noqa: BLE001 - an unread request is no count of the user's
-        pass
-    if n is None or n <= limit:
+    theirs = _count_asked(ctx.workspace)
+    if theirs:
+        limit = max(limit, int(theirs))
+    if n <= limit:
         return True, ""
     # RUN-9: the machine it was meshed on, when that was a bigger one sized for the count asked for
     # (the note then only says the size); still a note, so the worker never runs its trial solve
@@ -862,7 +877,9 @@ def note_lines(c: Mapping) -> list[str]:
                 "  - The mesh has more cells than one job is built to.",
                 "    It is sound, so it is delivered as it is. Make sure your solver machine has "
                 "the memory for it."]
-    x, floor = _num(c.get("cells_across")), _num(c.get("floor")) or 12.0
+    from meshpipeline.engines.passage import PASSAGE_FLOOR_CELLS
+    # (a note with no floor recorded: the rule's own floor, never a literal of its own - wave 6 J)
+    x, floor = _num(c.get("cells_across")), _num(c.get("floor")) or float(PASSAGE_FLOOR_CELLS)
     near = c.get("narrowest") if isinstance(c.get("narrowest"), Mapping) else {}
     at = near.get("at_m") if isinstance(near, Mapping) else None
     width = _mm(_num(near.get("width_m"))) if isinstance(near, Mapping) else None
@@ -872,9 +889,9 @@ def note_lines(c: Mapping) -> list[str]:
         if at:
             head += ", at (" + ", ".join(f"{float(v) * 1000:.0f}" for v in at) + ") mm"
         head += ")"
-    lines = [head + (f" has about {x:.1f} cells across it. Our floor is {floor:g}, and 20 to 40 "
+    lines = [head + (f" has about {x:.1f} cells across it. The floor is {floor:g}, and 20 to 40 "
                      "is common practice." if x is not None else
-                     f" has fewer cells across it than our floor of {floor:g}.")]
+                     f" has fewer cells across it than the floor of {floor:g}.")]
     if x is not None and x > 0:
         lines.append(f"    That is {max(0.0, floor - x):.1f} cells short ({x / floor * 100:.0f}% "
                      "of the floor) at the narrowest 5% of the wall; the rest of the mesh is "
@@ -887,23 +904,23 @@ def note_lines(c: Mapping) -> list[str]:
         from meshpipeline.contracts.mesh_machine import normal_cells
         if int(limit) != normal_cells():
             # the plan was held to the user's own count (CFDREQ-3): theirs, not a limit of ours
-            lines.append(f"    Our full rule for every gap would need about {needed / 1e6:.0f} M cells, "
+            lines.append(f"    The full rule for every gap would need about {needed / 1e6:.0f} M cells, "
                          f"more than the {limit / 1e6:.3g} M you asked for, so this mesh puts as many "
                          "cells in the gaps as that allows.")
         else:
-            lines.append(f"    Our full rule for every gap would need about {needed / 1e6:.0f} M cells, "
+            lines.append(f"    The full rule for every gap would need about {needed / 1e6:.0f} M cells, "
                          f"more than the {limit / 1e6:.0f} M one job can build, so this mesh puts "
-                         "as many cells in the gaps as that limit allows. Ask for about "
-                         f"{needed / 1e6:.0f} M cells in your notes and it is meshed on a bigger machine.")
+                         "as many cells in the gaps as that limit allows. A mesh of about "
+                         f"{needed / 1e6:.0f} M cells is meshed on a bigger machine.")
     lines.append("    The mesh is sound - no broken cells - so it is delivered. If the flow in "
-                 "that gap matters to you, ask for a finer mesh there.")
+                 "that gap matters to you, a finer mesh there resolves it.")
     return lines
 
 
 __all__ = ["CELL_LIMIT_PROVES", "ROOM_SHARE", "cite_plan", "ENGINE_BETTER_OF_TWO", "GATES_THAT_ARE_ROWS", "MISS_TIE",
            "attempt_choice", "choice_line", "engine_choice", "near_misses", "standing_order", "verdict_context", "verdict_standing",
            "gate_cell_limit", "LADDER_FILE", "LAD_AFTER_SWITCH", "LAD_CELL_LIMIT", "LAD_DELIVER_SOUND", "LAD_RUNG",
-           "NOTE_GATES", "NOTE_KINDS", "OVER_CELL_LIMIT", "PLAN_GAP_LOCAL", "PLAN_PORTS",
+           "NOTE_GATES", "NOTE_KINDS", "OVER_CELL_LIMIT", "PLAN_GAP_LOCAL",
            "PLAN_ROUTE_BIG", "PORT_CELLS_ACROSS", "RESOLUTION_SHORT", "RUNG_CAP", "RUNG_FACTORS",
            "HELD_PLANS", "SOUND_KEY", "STATE_KEY", "better_earlier_sound", "caveat", "current_rung", "deliverable_sound", "fact_for",
            "factor_of", "is_note_gate", "ladder_of", "next_ladder", "note_caveats", "note_lines",

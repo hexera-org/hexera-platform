@@ -1,8 +1,8 @@
 // Responsibility: Wire the study screens into the workspace: the "study" card kind, the swarm card per round, the end
 //                 card, the study panel in the facts column and the Study window, all kept in step with `study` and
 //                 `worker` pushes.
-// Boundaries: everything it needs comes in `reg` (the registry, ui/js/workspace/registry.js) and `api`
-//             (ui/js/api/workspace.js), so a test can hand it fakes. A round or end that begins now is pushed as a
+// Boundaries: everything it needs comes in `reg` (the registry, apps/console/public/static/js/workspace/registry.js) and `api`
+//             (apps/console/public/static/js/api/workspace.js), so a test can hand it fakes. A round or end that begins now is pushed as a
 //             card (registry.emitPush), so the frame puts it in time order; it never appends to the chat itself and
 //             never moves a card. A card the history serves for a round (kind "study" with a `round`) is drawn where
 //             the history puts it.

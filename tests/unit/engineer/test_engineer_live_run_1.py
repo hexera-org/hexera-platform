@@ -17,42 +17,53 @@ import pytest
 SID = "00000000-0000-0000-0000-000000000001"
 
 
+#: the session's upload, as the upload route makes it (sessions are created only by an upload)
+STEP = SimpleNamespace(id="g-1", owner_id="u1", object_key="uploads/bracket.step", sha256="0" * 64, size_bytes=1000,
+                       original_filename="bracket.step", suffix_hint=".step")
+
+
 def _session(**kw):
     from meshpipeline.agents.intake import approval as ap
     gate = {"approval": {"payload": {"x": 1}, "status": ap.AWAITING, "expires_at": time.time() + 600}}
     base = {"id": SID, "purpose": "structural", "dimensionality": "3D", "intake_patches": [], "intake_gate": gate,
-            "user_notes": [], "job_id": "job-1", "messages": [], "request_txt": "", "geometry_source": None}
+            "user_notes": [], "job_id": "job-1", "messages": [], "request_txt": "", "geometry_source": STEP}
     return SimpleNamespace(**{**base, **kw})
+
+
+def _stage(monkeypatch, choice: str) -> None:
+    """What the part check's stage settled: "solid" is Opus's FEA solid, "shell" the kept shell route (the real
+    ownership check, engineer_chat.owns, reads it - nothing patched over it)."""
+    from meshpipeline.application import shell_check
+    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: choice)
 
 
 def _brief_of(monkeypatch, session, *, offered: bool):
     from meshpipeline.api.v1 import chat
-    from meshpipeline.application import engineer_chat as EC
     from meshpipeline.application import fea_check, part_matches, plan_cost
     monkeypatch.setattr(part_matches, "view", lambda s, owner_id="": None)
     monkeypatch.setattr(fea_check, "planned_sizes", lambda sid: {})
     monkeypatch.setattr(plan_cost, "shell_planned", lambda sid: None)
     # (as the real one: no card once a dispatch cleared the request text)
     monkeypatch.setattr(chat, "build_brief", lambda s, **k: {"purpose": "structural"} if s.request_txt else None)
-    monkeypatch.setattr(EC, "applies", lambda s: True)
-    monkeypatch.setattr(EC, "plan_of", lambda sid: "Holes 0.6 -> 1.2 mm, plate 2 -> 4 mm")
+    _stage(monkeypatch, "solid")
     # (the part's live card: what offers Proceed since 18 Dec, put up by Opus's turn and started by its button)
     card = {"kind": "plan", "state": "waiting", "can_approve": True} if offered else None
     return asyncio.run(chat._brief(session, "u1", card))
 
 
 # ---------------------------------------------------------------------------------------- 2. Proceed after a change
+# (since the clean-out the Proceed is the live plan card's alone; the brief on Opus's part says only "the engineer
+# plans", whatever the run or the request text did - so a change plan is never left without its Proceed)
 def test_a_change_plan_on_a_delivered_mesh_offers_proceed(monkeypatch):
-    got = _brief_of(monkeypatch, _session(), offered=True)
-    assert got["proceed_ask"] and got["mesh_plan"] == {"engineer": True, "plan": "Holes 0.6 -> 1.2 mm, plate 2 -> 4 mm"}
+    from meshpipeline.api.v1 import chat
+    assert _brief_of(monkeypatch, _session(), offered=True) == chat.opus_brief()
 
 
 def test_a_change_plan_offers_proceed_once_the_run_cleared_the_request(monkeypatch):
     # live run 2: after the first run request_txt is "" and build_brief has no card - Proceed never came back
-    got = _brief_of(monkeypatch, _session(job_id=None), offered=True)
-    assert got["proceed_ask"] and got["mesh_plan"]["engineer"]
-    first = _brief_of(monkeypatch, _session(job_id=None, request_txt="mesh it"), offered=True)
-    assert first["proceed_ask"]                                       # the first plan, before any run
+    from meshpipeline.api.v1 import chat
+    assert _brief_of(monkeypatch, _session(job_id=None), offered=True) == chat.opus_brief()
+    assert _brief_of(monkeypatch, _session(job_id=None, request_txt="mesh it"), offered=True) == chat.opus_brief()
 
 
 def test_the_history_never_serves_the_old_card_on_the_engineers_session(monkeypatch):
@@ -61,9 +72,11 @@ def test_the_history_never_serves_the_old_card_on_the_engineers_session(monkeypa
     from meshpipeline.application import engineer_chat as EC
     card = {"engine": "tetrahedral or shell mesh", "label": "UNIDENTIFIED_PRODUCT", "plan_line": "Plan"}
     gate = {"approval": {"payload": {"x": 1}, "status": ap.DISPATCHED, "card": card, "job_id": "job-1"}}
-    monkeypatch.setattr(EC, "applies", lambda s: True)
+    _stage(monkeypatch, "solid")                                       # Opus's FEA solid
+    assert EC.owns(_session(intake_gate=gate))
     assert asyncio.run(chat._history_brief(_session(intake_gate=gate), "u1")) is None
-    monkeypatch.setattr(EC, "applies", lambda s: False)
+    _stage(monkeypatch, "shell")                                       # the kept shell route
+    assert not EC.owns(_session(intake_gate=gate))
     assert asyncio.run(chat._history_brief(_session(intake_gate=gate), "u1"))["label"] == "UNIDENTIFIED_PRODUCT"
 
 
@@ -114,35 +127,15 @@ def test_a_change_set_after_a_run_offers_proceed_without_the_plan_field(tmp_path
 
 
 # --------------------------------------------------------------------------------- 4. no rule text on the FEA solid
-def test_the_model_panel_says_no_rule_verdict_on_the_engineers_path():
-    from meshpipeline.application.model_spec import without_verdicts
-    panel = {"status": "ready", "rows": [
-        {"what": "Hole edges 0.8 mm", "status": "next_best", "why": "Hole edge faces can't be picked from the facts"},
-        {"what": "Body", "status": "applied", "why": ""}],
-        "said": [{"text": "a slot", "status": "not_possible", "why": "not a body or face of this model"}]}
-    got = without_verdicts(panel)
-    assert got["status"] == "ready"
-    assert [r["status"] for r in got["rows"]] == ["", "applied"] and got["rows"][0]["why"] == ""
-    assert got["said"][0]["status"] == "" and "picked" not in json.dumps(got)
-
-
-def test_the_panel_route_strips_verdicts_only_on_the_solid_path(monkeypatch):
-    from meshpipeline.api.v1 import geometry
-    from meshpipeline.application import engineer_chat as EC
-    panel = {"rows": [{"status": "next_best", "why": "x"}]}
-    monkeypatch.setattr(EC, "solid_path", lambda s: True)
-    assert asyncio.run(geometry._panel_for(_session(), panel))["rows"][0]["status"] == ""
-    monkeypatch.setattr(EC, "solid_path", lambda s: False)
-    assert asyncio.run(geometry._panel_for(_session(), panel))["rows"][0]["status"] == "next_best"
 
 
 def test_the_solid_path_is_known_before_the_plan(monkeypatch):
     from meshpipeline.application import engineer_chat as EC
     from meshpipeline.application import shell_check
-    monkeypatch.setattr(shell_check, "confirmed_choice", lambda sid, notes=None: ("solid", ""))
+    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "solid")
     before = _session(intake_gate={}, job_id=None)
     assert EC.solid_path(before) and not EC.applies(before)
-    monkeypatch.setattr(shell_check, "confirmed_choice", lambda sid, notes=None: ("shell", ""))
+    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "shell")
     assert not EC.solid_path(before)
 
 
@@ -286,9 +279,7 @@ def test_the_prompt_asks_for_the_judgement_live_run_1_missed():
 def test_every_build_is_looked_at_before_it_is_decided(tmp_path):
     """A (16 Dec): the build asks the engineer to look; the pictures come back from the close-ups it chooses."""
     from tests.unit.engineer import synthetic_parts as SP
-    from tests.unit.engineer.recorded import QUALITY, checker_passes, decide, session
-
-    from meshpipeline.engineer.ports import Recorded, reply
+    from tests.unit.engineer.recorded import QUALITY, Recorded, checker_passes, decide, reply, session
     cad = SP.two_blocks(tmp_path)
     eng = Recorded([
         reply(("state_plan", {"message": "Default sizes.", "acceptance": QUALITY})),
@@ -367,12 +358,22 @@ def _png() -> bytes:
 def _attach(monkeypatch, *, job_id, status=None, engineer=False):
     import contextlib
 
+    from tests.unit.agents.intake import kept_part
+
     from meshpipeline.application import chat_attachments as ca
     from meshpipeline.application import engineer_chat as EC
     monkeypatch.setattr(ca, "_put", lambda *a, **k: None)
     monkeypatch.setattr(ca, "_drop", lambda *a, **k: None)
-    monkeypatch.setattr(EC, "applies", lambda s: engineer)
-    session = SimpleNamespace(id=SID, job_id=job_id, attachments={})
+    # the session with its upload; the one check chat_attachments reads (EC.owns) decides it for real: an FEA solid is
+    # Opus's, the same bracket Opus said it does not mesh (a shell, set_route opus_meshes false) is a kept route's
+    said = [{"role": "user", "content": "mesh this bracket for stress"}]
+    session = (kept_part.session(sid=SID, job_id=job_id, attachments={}, purpose="structural", dimensionality="3D",
+                                 messages=said) if engineer
+               else kept_part.session(sid=SID, job_id=job_id, attachments={}, messages=kept_part.opus_off(said)))
+    if engineer:
+        assert EC.owns(session)
+    else:
+        kept_part.assert_kept(session)
 
     class Repo:
         async def get_for_owner(self, db, sid, owner, organization_id=""):
@@ -424,6 +425,11 @@ def test_the_run_box_hears_each_step_and_why_a_mesh_is_built_again(tmp_path):
            "rebuilds": 0, "best": None}
     asyncio.run(s._call("look_parts", {}, S.TurnOutcome()))
     assert heard == [S.DOING["look_parts"]]
-    s.t.update(builds=["b1"], rebuild_why=S._short_why("The grading is 1.82 at the tip of b1, against 1.7. Then more."))
-    n = s.s.get("next_build", 1)
-    assert s.doing_words("build") == f"Building mesh {n} again: the grading is 1.82 at the tip of mesh 1, against 1.7"
+    # (the run box's line is Opus's own decide `status`, shown as written - clean-out wave 3, end_to_end R9)
+    s.t.update(builds=["b1"], decisions=[], stuck={})
+    s.s["builds"]["b1"] = {"ok": False}
+    got, _, _ = asyncio.run(s._call("decide", {"action": "rebuild", "status": "the grading is 1.82 at the tip, "
+                                               "against 1.7"}, S.TurnOutcome()))
+    assert got == {"ok": True, "next": "change the commands, then build"}, got
+    n = len(s._user_meshes()) + 1
+    assert s.doing_words("build") == f"Building mesh {n} again: the grading is 1.82 at the tip, against 1.7"

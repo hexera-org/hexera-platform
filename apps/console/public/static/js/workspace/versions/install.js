@@ -1,6 +1,6 @@
 // Responsibility: Wire the version screens into the workspace: the Versions window (in the window bar, last). The
 //                 version and family cards are the one live card and its record (chat/live_card.js).
-// Boundaries: everything comes in `reg` (ui/js/workspace/registry.js) and `api` (ui/js/api/workspace.js), so a test
+// Boundaries: everything comes in `reg` (apps/console/public/static/js/workspace/registry.js) and `api` (apps/console/public/static/js/api/workspace.js), so a test
 //             can hand it fakes.
 import { mountVersionsWindow } from "./window.js";
 import { fieldMap } from "../studies/words.js";

@@ -42,11 +42,6 @@ def running_key(prefix: str, task_id: str, template: str = RUNNING_CHECK_KEY_TEM
     return prefix + template.format(task_id=task_id)
 
 
-def running_pattern(prefix: str, template: str = RUNNING_CHECK_KEY_TEMPLATE) -> str:
-    escaped = "".join("\\" + ch if ch in "*?[]\\" else ch for ch in prefix)
-    return escaped + template.format(task_id="*")
-
-
 def _default_client() -> Any:
     from meshpipeline.adapters._shared.redis_client import sync_client
     return sync_client(socket_timeout=5, socket_connect_timeout=5)
@@ -97,11 +92,6 @@ def running(task_id: str, *, client_factory: Callable[[], Any] | None = None,
                 pass
 
 
-def count_running(client: Any, prefix: str = "") -> int:
-    """How many geometry checks are running now (SCAN, never KEYS)."""
-    return len(set(client.scan_iter(match=running_pattern(prefix), count=500)))
-
-
 #: The geometry-check queue's Redis list (celery_app.py task_routes), and how far down it the console's line
 #: looks for a check (a longer queue says "behind N" from its length).
 QUEUE = "geometry_checks"
@@ -145,5 +135,5 @@ def waiting(*, client_factory: Callable[[], Any] | None = None, prefix: str | No
         return 0
 
 
-__all__ = ["QUEUE", "waiting", "RUNNING_CHECK_KEY_TEMPLATE", "RUNNING_TALK_KEY_TEMPLATE", "queue_state", "RUNNING_REFRESH_S", "RUNNING_TTL_S", "count_running", "running",
-           "running_key", "running_pattern"]
+__all__ = ["QUEUE", "waiting", "RUNNING_CHECK_KEY_TEMPLATE", "RUNNING_TALK_KEY_TEMPLATE", "queue_state", "RUNNING_REFRESH_S", "RUNNING_TTL_S", "running",
+           "running_key"]

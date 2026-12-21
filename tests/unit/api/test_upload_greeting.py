@@ -1,15 +1,15 @@
 # Responsibility: Verify the upload acknowledgement is one canonical message, tenant-scoped and never duplicated.
 import uuid
 from contextlib import ExitStack, asynccontextmanager
-from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
+from tests.unit.agents.intake import kept_part
 
 import meshpipeline.api.v1.upload as upload_mod
-from meshpipeline.api.v1.upload import UPLOAD_ACKNOWLEDGEMENT
+from meshpipeline.api.v1.upload import PART_RECEIVED, UPLOAD_ACKNOWLEDGEMENT
 from meshpipeline.api.v1.upload import router as upload_router
 
 _app = FastAPI()
@@ -45,7 +45,10 @@ async def _upload(tmp_path, *, greeting_enabled: bool, spy=None):
             patch("meshpipeline.application.job_service.JobService", return_value=svc),
             patch("meshpipeline.contracts.object_storage.get_object_store", return_value=store),
             patch.object(upload_mod, "_JOBS_DIR", tmp_path),
-            patch.object(upload_mod.icfg, "INTAKE_GREETING_ON_UPLOAD", greeting_enabled),
+            # (greeting_enabled: the upload is one no Opus path owns - an ECXML thermal model - so the fixed sentence
+            # is said; else a STEP part, Opus's from the upload on, and only "Got your part." is said: upload_greeting)
+            *((patch.object(upload_mod, "upload_greeting", lambda sid, **k: UPLOAD_ACKNOWLEDGEMENT),)
+              if greeting_enabled else ()),
         ):
             stack.enter_context(p)
         if spy is not None:
@@ -56,21 +59,21 @@ async def _upload(tmp_path, *, greeting_enabled: bool, spy=None):
                 files={"file": ("wing.step", _VALID_STEP, "application/octet-stream")})
 
 
-# the flag's two behaviours
+# who is greeted (chat flow, 20 Dec: "Got your part." on Opus's part; the longer sentence only where no Opus path owns)
 
 @pytest.mark.asyncio
-async def test_enabled_returns_the_one_canonical_acknowledgement(tmp_path):
+async def test_an_upload_no_opus_path_owns_gets_the_one_canonical_acknowledgement(tmp_path):
     resp = await _upload(tmp_path, greeting_enabled=True)
     assert resp.status_code == 200, resp.text
     assert resp.json()["intake_greeting"] == UPLOAD_ACKNOWLEDGEMENT
 
 
 @pytest.mark.asyncio
-async def test_disabled_returns_no_greeting_and_still_accepts_the_upload(tmp_path):
+async def test_an_opus_part_gets_only_got_your_part_and_the_upload_still_stands(tmp_path):
     resp = await _upload(tmp_path, greeting_enabled=False)
     assert resp.status_code == 200, resp.text
     body = resp.json()
-    assert body["intake_greeting"] == ""       # the flag is off; nothing is invented in its place
+    assert body["intake_greeting"] == PART_RECEIVED == "Got your part."   # Opus's part: the one fixed line
     assert body["session_id"] == str(_SESSION_ID)   # the upload itself is unaffected
 
 
@@ -135,8 +138,11 @@ async def test_the_acknowledgement_claims_nothing_that_has_not_happened(tmp_path
 class _SessionStore:
 
     def __init__(self, owner_id="owner-1"):
-        self.row = SimpleNamespace(id=_SESSION_ID, owner_id=owner_id, messages=[],
-                                   request_txt="", job_id=None)
+        # wave 6 I (re-audit 5 tests R2): the session has its upload, and the greeting is said only for an upload no
+        # Opus path owns - an ECXML thermal model (engineer_chat._generic_upload rejects it), so the real owns is False
+        self.row = kept_part.session(sid=_SESSION_ID, owner_id=owner_id, messages=[],
+                                     geometry_source=kept_part.step_upload("board.ecxml", owner_id=owner_id))
+        kept_part.assert_kept(self.row)
         self.intake_events: list = []
 
     def repo(store):
@@ -218,11 +224,11 @@ async def test_no_agent_or_training_record_is_fabricated(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_disabled_persists_nothing_and_replays_nothing(tmp_path):
+async def test_an_opus_part_persists_only_got_your_part(tmp_path):
     store = _SessionStore()
     resp = await _upload_into(store, tmp_path, greeting_enabled=False)
-    assert resp.json()["intake_greeting"] == ""
-    assert store.row.messages == []
+    assert resp.json()["intake_greeting"] == PART_RECEIVED
+    assert store.row.messages == [{"role": "assistant", "content": PART_RECEIVED}]
     assert _greetings(await _history(store)) == []
     assert store.intake_events == []
 
@@ -265,3 +271,10 @@ async def test_a_run_s_history_serves_the_plan_card_it_was_approved_with():
     assert history["brief"] == {**card, "job_id": str(run)} and history["job_id"] == str(run)
     store.row.intake_gate = {}
     assert (await _history(store))["brief"] is None
+
+
+def test_the_longer_greeting_is_said_only_where_no_opus_path_owns_the_upload():
+    # before the plan step, nothing said yet: CAD and triangle files are Opus's; an ECXML thermal model keeps its own
+    for name in ("bracket.step", "car.stl", "pipe.igs", "plan.dxf"):
+        assert upload_mod.upload_greeting(_SESSION_ID, suffix=name[name.rindex("."):], filename=name) == PART_RECEIVED, name
+    assert upload_mod.upload_greeting(_SESSION_ID, suffix=".ecxml", filename="box.ecxml") == UPLOAD_ACKNOWLEDGEMENT

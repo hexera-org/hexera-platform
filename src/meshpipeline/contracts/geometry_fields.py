@@ -65,9 +65,6 @@ FIELDS: tuple[GeometryField, ...] = (
     GeometryField("size_mm", "Overall size", "size", editable=False),
 )
 
-FIELD_KEYS = tuple(f.key for f in FIELDS)
-EXTERNAL_KEYS = tuple(f.key for f in FIELDS if f.applies == "external")
-
 
 def form_spec() -> list[dict]:
     """The registry as the console reads it: one entry per field, in display order."""
@@ -95,7 +92,6 @@ def up_or_default(up_axis: str | None) -> str:
 #: long side is that up axis; a part on the ground never flows along its up axis. Said as a guess, with how
 #: to change it; what the user types always wins (application/external_setup). LONG_AXIS_ON = [False]: the
 #: old reading (the longest side across +z) exactly.
-RULE_LONG_AXIS = "SETUP-tmp8"
 LONG_AXIS_ON = [True]
 LONG_RATIO = 2.0
 FLAT_RATIO = 0.25
@@ -104,7 +100,7 @@ FLAT_LONG = 1.3
 
 def long_axis(size_mm: list[float]) -> tuple[str, str] | None:
     """SETUP-tmp8: (the axis letter of the body's length, "slender" or "flat") when the sides say the body has a
-    length (see RULE_LONG_AXIS), else None. Ties: the first axis."""
+    length (the rule above), else None. Ties: the first axis."""
     try:
         sz = [float(v) for v in size_mm]
     except (TypeError, ValueError):
@@ -304,10 +300,10 @@ def external_declaration(body) -> list[str]:
     return lines
 
 
-__all__ = ["AXES", "DEFAULT_EXTENTS", "LONGEST_SIDE_CONFIDENCE", "axis_from_reading", "DEFAULT_UP", "EXTERNAL_KEYS", "FIELD_KEYS", "FIELDS",
+__all__ = ["AXES", "DEFAULT_EXTENTS", "LONGEST_SIDE_CONFIDENCE", "axis_from_reading", "DEFAULT_UP", "FIELDS",
            "INPUT_KIND_OPTIONS", "GeometryField", "UP_AXES", "axis_of_longest_side",
            "external_declaration", "external_defaults", "form_spec", "length_along",
-           "length_of_another_axis", "LONG_AXIS_ON", "long_axis", "long_up_axis", "RULE_LONG_AXIS",
+           "length_of_another_axis", "LONG_AXIS_ON", "long_axis", "long_up_axis",
            "same_length", "up_or_default", "up_settled_of", "external_declaration_data"]
 
 

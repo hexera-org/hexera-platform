@@ -64,10 +64,10 @@ def main(argv: list[str] | None = None) -> int:
     a.out.mkdir(parents=True, exist_ok=True)
 
     from meshpipeline.adapters.model_inference.crs_wave import wave_router_parts
-    from meshpipeline.cad.repair_v4 import model_route
-    from meshpipeline.cad.repair_v4.model_ledger import WaveLedger
-    from meshpipeline.cad.repair_v4.model_route import ModelImage
-    from meshpipeline.cad.repair_v4.site_renders import RepairedSite, render_sites
+    from meshpipeline.cad.repair import model_route
+    from meshpipeline.cad.repair.model_ledger import WaveLedger
+    from meshpipeline.cad.repair.model_route import ModelImage
+    from meshpipeline.cad.repair.site_renders import RepairedSite, render_sites
 
     model_route.require_model_key()                     # NoModelKey, never the key itself
     before, after = build_pair(a.out)

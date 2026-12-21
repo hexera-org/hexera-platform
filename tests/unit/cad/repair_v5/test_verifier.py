@@ -14,8 +14,8 @@ from typing import Any
 
 import pytest
 
-from meshpipeline.cad.repair_v4.site_renders import Camera, RepairedSite, SitePair, SiteRenders, WholeView
-from meshpipeline.cad.repair_v5 import verifier as V
+from meshpipeline.cad.repair import verifier as V
+from meshpipeline.cad.repair.site_renders import Camera, RepairedSite, SitePair, SiteRenders, WholeView
 
 
 def _png(w: int = 64, h: int = 64) -> bytes:
@@ -148,8 +148,8 @@ def test_the_budget_scales_from_two_to_five_dollars_by_complexity() -> None:
 
 
 def test_the_reserve_keeps_the_verifier_running_after_the_search_spent_its_budget() -> None:
-    from meshpipeline.cad.repair_v4 import model_route
-    from meshpipeline.cad.repair_v4.model_ledger import WaveLedger
+    from meshpipeline.cad.repair import model_route
+    from meshpipeline.cad.repair.model_ledger import WaveLedger
     from meshpipeline.contracts import model_inference as MI
 
     budget = V.file_budget_usd(bodies=1, faces=10, defects=1)
@@ -240,7 +240,7 @@ def test_metric_rows_read_the_same_part_result_row() -> None:
 
 
 def test_judge_delivery_logs_the_internal_verdict(tmp_path: Path) -> None:
-    from meshpipeline.cad.repair_v5 import events as EV
+    from meshpipeline.cad.repair import events as EV
 
     out = tmp_path / "out.step"
     out.write_bytes(b"ISO-10303-21;\nHEADER;\nFILE_NAME('x','t');\nENDSEC;\nDATA;\nENDSEC;\n")
@@ -316,7 +316,7 @@ def test_the_verifier_keeps_to_the_files_wall(tmp_path: Path) -> None:
 
 
 def test_the_result_carries_the_summary_and_the_flag_without_holding_the_part_for_review() -> None:
-    from meshpipeline.cad.repair_v5.result import CHANGES_SIGNIFICANT, RepairResultV5, from_v5
+    from meshpipeline.cad.repair.result import CHANGES_SIGNIFICANT, RepairResultV5, from_v5
 
     verdict = SimpleNamespace(clean=True, panel=[], faithful=None)
     said = "We removed a tiny rounded edge so your part can be meshed. Its shape and size are unchanged."
@@ -345,9 +345,9 @@ def test_the_api_section_and_the_report_show_the_paragraph() -> None:
 
 
 def test_one_worst_case_verifier_call_fits_in_the_reserve_on_the_dearest_route() -> None:
-    from meshpipeline.cad.repair_v4 import site_renders as SR
-    from meshpipeline.cad.repair_v4.model_route import images_in, with_images
-    from meshpipeline.cad.repair_v4.proposer import IMAGE_TOKENS, estimate_call_usd
+    from meshpipeline.cad.repair import site_renders as SR
+    from meshpipeline.cad.repair.model_route import images_in, with_images
+    from meshpipeline.cad.repair.proposer import IMAGE_TOKENS, estimate_call_usd
 
     sites = tuple(V.Site(id=f"S{i}", defect_class="low_quality", op="defeature", params=({"faces": ["F1"] * 30},),
                          points=((1.0, 2.0, 3.0),) * 3, entities=("F1",) * 12) for i in range(1, V.MAX_SITES + 1))
@@ -369,7 +369,7 @@ def test_one_worst_case_verifier_call_fits_in_the_reserve_on_the_dearest_route()
 
 
 def test_when_the_verifier_decides_the_metric_flags_give_way() -> None:
-    from meshpipeline.cad.repair_v5.result import CHANGES_SIGNIFICANT, PART_DESTROYED, SAME_PART_FAIL, from_v5
+    from meshpipeline.cad.repair.result import CHANGES_SIGNIFICANT, PART_DESTROYED, SAME_PART_FAIL, from_v5
 
     verdict = SimpleNamespace(clean=True, panel=[], faithful=None)
     failed = SimpleNamespace(verdict="fail", destroyed=True)

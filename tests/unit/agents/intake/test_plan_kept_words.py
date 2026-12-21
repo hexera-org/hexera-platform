@@ -11,11 +11,13 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from tests.unit.agents.intake import kept_part
 
 from meshpipeline.agents.intake import approval as ap
 from meshpipeline.agents.intake import message as M
 from meshpipeline.agents.intake import plan_reply as PR
 from meshpipeline.agents.intake import plan_talk as PT
+from meshpipeline.agents.intake import reply_writer as RW
 from meshpipeline.contracts import user_notes as UN
 
 STATEMENTS = ["make it look nice", "it's for a stress analysis of the bracket", "the part is cast aluminium"]
@@ -23,10 +25,6 @@ STATEMENTS = ["make it look nice", "it's for a stress analysis of the bracket", 
 
 def _done(rows=(), unsure=()):
     return {"status": "done", "rows": list(rows), "unsure": list(unsure)}
-
-
-def test_the_rule_id_is_cited():
-    assert PT.KEPT_RULE == "NOTE-25"
 
 
 def test_a_statement_kept_at_the_plan_step_is_in_the_users_notes_and_in_the_runs_notes_file(tmp_path):
@@ -57,16 +55,14 @@ def test_words_that_set_nothing_are_said_to_set_nothing_never_kept_in_mind(text)
     assert "nothing on the plan changes" in f["sets_nothing"]["what_happens"]
     assert f["sets_nothing"]["they_asked_something_of_the_mesh"] is False
     assert "applied" not in f or not f["applied"]
-    assert PR.check(PT.NOT_READ, f) == ""
 
 
 def test_words_that_ask_something_of_the_mesh_are_told_no_setting_matches():
     note = {"text": "make it a good quality mesh please"}
     plain = PT.reply_for(note, _done())
-    assert plain == PT.NOT_READ_MESH and "No mesh setting of ours matches" in plain and "result" not in plain
+    assert plain == PT.NOT_READ_MESH and "No mesh setting matches" in plain and "result" not in plain
     f = PR.facts(note, _done())
     assert f["sets_nothing"]["they_asked_something_of_the_mesh"] is True
-    assert PR.check(PT.NOT_READ_MESH, f) == ""
 
 
 def test_a_change_to_the_cad_itself_is_told_meshing_cannot_make_it():
@@ -74,53 +70,6 @@ def test_a_change_to_the_cad_itself_is_told_meshing_cannot_make_it():
     plain = PT.reply_for(note, _done())
     assert plain == PT.NOT_BY_MESHING and "can't" in plain and "in mind" not in plain
     assert "not_by_meshing" in PR.facts(note, _done()) and "sets_nothing" not in PR.facts(note, _done())
-    assert PR.check(PT.NOT_BY_MESHING, PR.facts(note, _done())) == ""
-
-
-GOOD = "That's useful to know, but it doesn't change anything on the mesh."
-
-
-@pytest.mark.parametrize("reply,why", [
-    ("Okay, I've set that for you.", "claims something was applied when nothing was"),
-    ("Sure, that's applied across the whole mesh.", "claims something was applied when nothing was"),
-    ("That's guaranteed in the planning step.", "claims something was applied when nothing was"),
-    ("Okay, the planner will look at that.", "words that set nothing, not said as setting nothing"),
-    # CHAT-new2: the empty promise and the filler around it
-    ("Noted. I'll keep that in mind when the mesh is planned.", "filler or an empty promise"),
-    ("Got it, nothing changes on the plan.", "filler or an empty promise"),
-    ("Nothing changes, but I'll bear it in mind.", "filler or an empty promise"),
-    # NOTE-25 as the owner wants it: no form words, no menu, short, their words not quoted back
-    ("That isn't something I can lock in on the checklist, so nothing changes.", "our form words"),
-    ("Nothing changes for that. You can set a size, refinement, quality limit, element count, or click a face.",
-     "a list of what can be set"),
-    ("That doesn't set anything. Nothing on the plan changes. The mesh is the same.", "words that set nothing said in more"),
-    ("\"make it look nice\" doesn't set anything on the mesh.", "their sentence quoted back"),
-    ("That doesn't set anything, and the result will say what came of it.", "a promise about the result"),
-])
-def test_the_guard_refuses_words_that_set_nothing_said_as_set_or_kept_in_mind(reply, why):
-    f = PR.facts({"text": "make it look nice"}, _done())
-    assert PR.check(GOOD, f) == ""
-    assert PR.check(reply, f).startswith(why)
-
-
-def test_the_guard_takes_a_negated_applied_for_a_cad_change():
-    f = PR.facts({"text": "remove the small holes"}, _done())
-    assert PR.check("Removing holes is a change to the CAD itself, which meshing can't do, so it isn't applied and "
-                    "the mesh follows the part as it is.", f) == ""
-
-
-def test_the_reply_is_the_models_under_the_guard_with_the_plain_line_as_its_fallback(monkeypatch):
-    note = {"text": "make it look nice"}
-
-    def run(reply):
-        async def model(messages, *, job_id, user_id):
-            assert "sets_nothing" in messages[1]["content"] and "keep it in mind" in messages[0]["content"]
-            return reply
-        monkeypatch.setattr(PR, "_ask", model)
-        return asyncio.run(PR.written(note, _done()))
-    assert run(GOOD)["source"] == PR.SOURCE_MODEL
-    bad = run("Noted. I'll keep that in mind.")
-    assert bad["source"] == PR.SOURCE_FALLBACK and bad["text"] == PT.NOT_READ
 
 
 def test_a_question_that_takes_nothing_is_still_answered_as_a_question():
@@ -142,10 +91,13 @@ def test_the_one_place_asks_keep_their_exact_lines():
 def test_the_route_keeps_a_statement_and_answers_it_as_kept(monkeypatch):
     sid = uuid.uuid4()
     note = UN.make("make it look nice", source=UN.SOURCE_CHAT, turn=2)
-    session = SimpleNamespace(id=sid, job_id=None, intake_gate={"approval": {"state": "live"}},
-                              messages=[{"role": "user", "content": "x"}, {"role": "assistant", "content": "plan"},
-                                        {"role": "user", "content": "make it look nice"}],
-                              user_notes=[note])
+    # a real upload on a kept route (Opus's set_route said a shell): the plan step's reply reads words only off Opus's
+    # parts (re-audit 5 tests R10)
+    session = kept_part.session(sid=sid, intake_gate={"approval": {"state": "live"}}, user_notes=[note],
+                                messages=kept_part.opus_off([{"role": "user", "content": "x"},
+                                                             {"role": "assistant", "content": "plan"},
+                                                             {"role": "user", "content": "make it look nice"}]))
+    kept_part.assert_kept(session)
     monkeypatch.setattr(ap, "is_live", lambda _a: True)
     repo = MagicMock()
     repo.get_for_owner = AsyncMock(return_value=session)
@@ -157,31 +109,7 @@ def test_the_route_keeps_a_statement_and_answers_it_as_kept(monkeypatch):
 
     async def model(messages, *, job_id, user_id):
         raise TimeoutError
-    monkeypatch.setattr(PR, "_ask", model)
+    monkeypatch.setattr(RW, "_ask", model)                                  # the model down: the plain line
     said = asyncio.run(PR.answer_owed(session, _done(), owner_id="u", session_repo=repo, db_factory=db_factory))
     assert said == PT.NOT_READ and "couldn't find a mesh setting" not in said
     assert repo.append_message.await_args.args[-1] == PT.NOT_READ
-
-
-# the guard: any true way of saying it sets nothing passes; a claim that it IS or WAS set never does
-
-QUALITY = {"text": "make it a good quality mesh please"}
-#: kept for a flow run's reader (no checklist row before the run), and kept for the planning (a parts checklist)
-FLOW, PARTS = {**_done(), "flow": True}, _done()
-
-
-@pytest.mark.parametrize("view,reply", [
-    # a flow model with no checklist before the run: its reader reads the words when the mesh is built - kept
-    (FLOW, "I've kept a good quality mesh for the run. The result will show whether this mesher could apply it."),
-    (FLOW, "I've kept that, and the result will say if it was applied."),
-    (PARTS, "A good quality mesh isn't a setting I can change, so nothing on the plan changes."),
-    (PARTS, "Nothing on the plan changes for that: no setting of ours matches it."),
-])
-def test_the_guard_passes_any_true_way_of_saying_what_happens_to_it(view, reply):
-    assert PR.check(reply, PR.facts(QUALITY, view)) == ""
-
-
-@pytest.mark.parametrize("view", [FLOW, PARTS])
-@pytest.mark.parametrize("reply", ["I've applied that.", "Done, set on the whole part.", "That's guaranteed."])
-def test_the_guard_still_refuses_a_claim_that_it_was_set(view, reply):
-    assert PR.check(reply, PR.facts(QUALITY, view)).startswith("claims something was applied when nothing was")

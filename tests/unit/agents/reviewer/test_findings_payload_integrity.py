@@ -251,7 +251,6 @@ def test_normalize_verdict_has_only_serialized_boundary_call_sites():
                          cwd=REPO, capture_output=True, text=True).stdout.strip().splitlines()
     call_sites = [ln for ln in out if "def normalize_verdict" not in ln]
     assert {ln.split(":")[0] for ln in call_sites} == {
-        "src/meshpipeline/pipeline/outcome.py",
         "src/meshpipeline/capture/source.py",
         "src/meshpipeline/application/maintenance/export.py",
     }, call_sites

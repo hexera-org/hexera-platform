@@ -5,27 +5,34 @@ import asyncio
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from tests.unit.agents.intake import kept_part as KP
+
 import meshpipeline.agents.intake.agent as intake
 import meshpipeline.api.v1.chat as chat
 
-_REQ = ("External aerodynamics on a NACA 0012 section. The geometry is a body surface needing a "
+_REQ = ("2D external aerodynamics on a NACA 0012 section. The geometry is a body surface needing a "
         "surrounding far-field. Mach 0.15, Reynolds 6 million, k-omega SST with wall functions, "
         "target y+ 30-300 with prism layers on the airfoil. Far-field ~20 chords. Patches: a wall "
-        "named airfoil and a single farfield.")
+        "named airfoil, a single farfield and the front and back faces.")
 _BRIEF = ("Capture the airfoil profile without staircasing. The wall patch airfoil must be present. "
           "A single farfield encloses the domain at ~20 chords. Prism layers support y+ 30-300.")
 
 
 def _session(**over):
+    # (re-audit 6 tests R12: the kept 2D flow route - the section's upload, and Opus's set_route two_d with
+    # opus_meshes false on the user's first message - the only part whose confirmation turn the older intake answers;
+    # every 3D flow is Opus's from the upload)
     base = {
         "id": "00000000-0000-4000-8000-000000000000",
-        "messages": [{"role": "user", "content": "external aero NACA0012 snappy 20 chords"},
+        "messages": [*KP.opus_off_2d([{"role": "user", "content": "2D external aero NACA0012 section, cfMesh, 20 chords"}],
+                                     "external_cfd"),
                      {"role": "assistant", "content": "Shall I proceed with mesh generation?"},
                      {"role": "user", "content": "yes, proceed"}],
-        "geometry_source": None, "request_txt": _REQ, "review_brief_txt": _BRIEF,
-        "domain": "naca external aero", "mesh_engine": "snappy", "engine_params": {},
-        "intake_patches": [{"name": "airfoil", "type": "wall"}, {"name": "farfield", "type": "farfield"}],
-        "dimensionality": "3D", "purpose": "external_cfd", "input_kind": "body-surface",
+        "geometry_source": KP.step_upload("naca0012.step"), "request_txt": _REQ, "review_brief_txt": _BRIEF,
+        "domain": "naca external aero", "mesh_engine": "cfmesh", "engine_params": {},
+        "intake_patches": [{"name": "airfoil", "type": "wall"}, {"name": "farfield", "type": "farfield"},
+                           {"name": "frontAndBack", "type": "empty"}],
+        "dimensionality": "2D", "purpose": "external_cfd", "input_kind": "body-surface",
     }
     base.update(over)
     return SimpleNamespace(**base)
@@ -49,6 +56,7 @@ def _run_confirm(session, quote="yes, proceed"):
     import meshpipeline.agents.intake.admission_token as at
     import meshpipeline.agents.intake.engine_selection as es
     state = chat._build_intake_state(session, "owner-A")
+    KP.assert_kept_turn(state)
     state["awaiting_confirmation"] = True
     # a confirmed engine selection + the supported preview token it backs authorize the confirmation
     sel = es.select_from_structured_input(session.mesh_engine, session_id=str(state.get("session_id", "")),
@@ -79,10 +87,11 @@ def _run_confirm(session, quote="yes, proceed"):
 def test_realpath_reconstructs_all_standing_fields():
     session = _session()
     state = chat._build_intake_state(session, "owner-A")
-    assert state["engine"] == "snappy"                 # canonical field, from session.mesh_engine
+    assert state["engine"] == "cfmesh"                 # canonical field, from session.mesh_engine
     assert state["purpose"] == "external_cfd"
     assert state["input_kind"] == "body-surface"
-    assert state["dimensionality"] == "3D"
+    assert state["dimensionality"] == "2D"
+    assert state["geometry"]["ref"]["source_id"] == KP.UPLOAD_ID
     assert state["intake_patches"] == session.intake_patches
     assert state["engine_params"] == {}
     assert state["request_txt"] == _REQ
@@ -93,17 +102,17 @@ def test_realpath_confirmation_block_reflects_exact_values():
     state, out, system = _run_confirm(session)
     # the block the model actually saw reflects the real standing submission (no "(unset)")
     header = system.split("request_txt")[0]
-    assert "engine:         snappy" in system
+    assert "engine:         cfmesh" in system
     assert "purpose:        external_cfd" in system
     assert "input_kind:     body-surface" in system
-    assert "dimensionality: 3D" in system
-    assert "airfoil(wall)" in system and "farfield(farfield)" in system
+    assert "dimensionality: 2D" in system
+    assert "airfoil(wall)" in system and "farfield(farfield)" in system and "frontAndBack(empty)" in system
     assert "(unset)" not in header and "(none)" not in header
     # the model cannot dispatch - a plain approval never reaches it (see the approval lifecycle
     # suite); the reconstructed session fields still equal the approved/displayed values.
     assert out.get("dispatch_confirmed") is False
     assert (session.mesh_engine, session.purpose, session.input_kind, session.dimensionality) \
-        == ("snappy", "external_cfd", "body-surface", "3D")
+        == ("cfmesh", "external_cfd", "body-surface", "2D")
 
 
 def test_realpath_reconstruction_is_complete_enough_to_show_the_standing_run():
@@ -120,7 +129,7 @@ def test_engine_change_reconstructs_the_new_engine_no_stale_leak():
     session = _session(mesh_engine="gmsh", engine_params={"element_order": "2"})
     state = chat._build_intake_state(session, "o")
     assert state["engine"] == "gmsh"
-    assert state["engine_params"] == {"element_order": "2"}     # snappy params gone
+    assert state["engine_params"] == {"element_order": "2"}     # the old engine's params gone
     assert "cfmesh" not in intake._confirmation_block(state) and "snappy" not in intake._confirmation_block(state)
 
 
@@ -158,12 +167,12 @@ def test_purpose_change_to_cfd_drops_structural_roles():
     assert "fixed" not in pl and "load" not in pl
 
 
-def test_dimensionality_and_patch_replacement_show_current_snapshot():
-    session = _session(dimensionality="2D",
-                       intake_patches=[{"name": "airfoil", "type": "wall"}, {"name": "ff", "type": "farfield"},
+def test_patch_replacement_shows_current_snapshot():
+    session = _session(intake_patches=[{"name": "airfoil", "type": "wall"}, {"name": "ff", "type": "farfield"},
                                        {"name": "front", "type": "empty"}])
     block = intake._confirmation_block(chat._build_intake_state(session, "o"))
-    assert "dimensionality: 2D" in block and "front(empty)" in block
+    assert "dimensionality: 2D" in block and "front(empty)" in block and "ff(farfield)" in block
+    assert "frontAndBack" not in block
 
 
 def test_a_confirmation_turn_never_dispatches_from_the_model():

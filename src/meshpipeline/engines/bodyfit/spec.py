@@ -7,6 +7,7 @@ import meshpipeline.settings.runtime as rtcfg
 from meshpipeline.cad.fluid_passages import MAX_PASSAGES
 from meshpipeline.contracts.review_evidence import TargetKind
 from meshpipeline.engines.base import (
+    Briefing,
     Deliverable,
     DeliveredMesh,
     DownstreamTarget,
@@ -21,20 +22,6 @@ from meshpipeline.engines.base import DeliverableMember as M
 from meshpipeline.engines.base import ValidationAxis as _VA
 from meshpipeline.engines.base import ValidationCoverage as _VC
 from meshpipeline.engines.bodyfit._shared import _INSPECTION_TARGETS, _RENDER_ARTIFACTS
-from meshpipeline.engines.bodyfit.builder_guidance import BRIEFING
-
-#: ENG-11: the rule that places this route on the external ladder (its turf rows below)
-RULE_LADDER = "ENG-11"
-
-
-def _prompt() -> str:
-    from meshpipeline.engines.bodyfit.pack import BODYFIT_SYSTEM
-    return BODYFIT_SYSTEM
-
-
-def _tools() -> set[str]:
-    from meshpipeline.engines.bodyfit.pack import BODYFIT_TOOL_NAMES
-    return BODYFIT_TOOL_NAMES
 
 
 def _gates() -> tuple:
@@ -107,7 +94,7 @@ HOME_TURF = (
             "It builds the fluid between an inlet and an outlet; with fewer there is no way through.",
             flow="internal"),
     # LAD-cfd-30: a file that is not one closed solid is wrapped into one clean wall first (cad/alpha_wrap), its layers
-    # and cube fill grown on the wrap; the hex-dominant meshers follow on the file as drawn when the wrap is refused
+    # and cube fill grown on the wrap; when the wrap is refused the AI mesh engineer is told why and decides
     TurfRow("closed", "is", False, "home",
             "The file is not one closed solid (loose faces, open edges): it is wrapped into one clean closed wall first, "
             "and the layers and the cube fill are grown on the wrap.", flow="external"),
@@ -116,17 +103,16 @@ HOME_TURF = (
             "thin parts keep their shape instead of being stair-stepped by cubes.", flow="external"),
 )
 
+#: (the rule ids are cited as engines/fitness.RULE_FIRST_PICK, RULE_FIRST_PICK_INTERNAL, RULE_FIRST_PICK_WRAP)
 #: ENG-12: THE SYSTEM'S FIRST PICK for a clean external CAD solid - a CAD file whose surface is one closed skin, air
 #: round it (on the ground too: it lays the ground as the box's floor, LAD-cfd-20). Where it cannot mesh it, it steps
-#: aside in seconds and the hex-dominant meshers follow on the CAD as drawn (SW-16).
-RULE_FIRST_PICK = "ENG-12"
+#: aside in seconds with its reason, which goes to the AI mesh engineer with the build (engineer/routes/hexcore).
 #: ENG-16: ...AND FOR FLOW THROUGH A CAD PART - a CAD upload of the part's body (input kind body-surface) with its
 #: openings confirmed (an inlet and an outlet at least). It builds the fluid from the CAD (INS-50) - or, where that
 #: cannot be built, from the inside wrap (INS-54) - and grows its layers on the fluid's wall; where it cannot mesh it,
-#: it steps aside and today's meshers follow in their measured order. The founder's call (1 Dec 2026): on the hard
+#: it steps aside with its reason, told to the AI mesh engineer. The founder's call (1 Dec 2026): on the hard
 #: internal set its record is level with today's meshers, not ahead. A fluid-domain upload stays with today's
 #: meshers (this mesher does not take one yet); a user's typed engine still wins (ENG-6).
-RULE_FIRST_PICK_INTERNAL = "ENG-16"
 FIRST_PICK = (
     TurfRow("form", "==", "cad", "home", "The file is CAD, so the wall is meshed on its own faces.", flow="external"),
     TurfRow("closed", "is", True, "home", "The part is one closed solid, which is what this mesher wraps.",
@@ -141,9 +127,8 @@ FIRST_PICK = (
 #: ENG-13: ...AND FOR A MESSY EXTERNAL FILE - one that is not a clean closed solid: open edges or loose faces (CAD or
 #: triangles), or a triangle file of several overlapping shells. The file is wrapped into one clean closed wall
 #: (cad/alpha_wrap, WRAP-1..6) and meshed with route P's layers and the cube fill (LAD-cfd-30); when the wrap is
-#: refused or its mesh is not sound the hex-dominant meshers follow on the file as drawn (LAD-cfd-31). A user's typed
+#: refused or its mesh is not sound the AI mesh engineer is told why and decides (LAD-cfd-31). A user's typed
 #: engine still wins (ENG-6). Internal flow: ENG-16 above.
-RULE_FIRST_PICK_WRAP = "ENG-13"
 FIRST_PICK_WRAP = (
     (TurfRow("closed", "is", False, "home", "The file is not one closed solid, so it is wrapped into one clean wall "
              "first and meshed on the wrap.", flow="external"),),
@@ -173,16 +158,19 @@ SPEC = EngineSpec(
             "For flow THROUGH a CAD part it builds the fluid as one closed CAD solid between the confirmed "
             "openings (caps on the part's own rims, every other hole sealed as wall), sizes each CAD face from its "
             "own passage, grows the layers on the wall only and names each opening as declared; where that solid "
-            "cannot be built it steps aside and the standard meshers run."
+            "cannot be built it says why, and the AI mesh engineer decides what to do next."
         ),
-        _load_prompt=_prompt,
-        _load_tools=_tools,
+        # no model loop: every attempt is the AI mesh engineer's (engines/cfd_engineer.drive), so there is no builder
+        # prompt and no builder tool on this engine
+        _load_prompt=str,
+        _load_tools=set,
         implemented=True,
         export_formats=("openfoam_polymesh",),
+        # no fixed intake question: every hex core part is the AI mesh engineer's, which reads the user's words and
+        # asks what it needs itself - this only says what the engine thinks in
         intake_guidance=(
-            "Hex core users think in wall cells and layers: ask whether near-wall prism layers are needed "
-            "(and how many) and the flow direction. The cell size follows the body itself; there is no size "
-            "factor to ask."
+            "Hex core thinks in wall cells and prism layers; the AI mesh engineer plans both from what the user "
+            "says. The cell size follows the body itself; there is no size factor."
         ),
         intake_advisories=(
             "Tetrahedra need about twice the cells hexahedra do for the same resolution, so the far field costs "
@@ -272,7 +260,13 @@ SPEC = EngineSpec(
         render_artifacts=_RENDER_ARTIFACTS,
         inspection_targets=_INSPECTION_TARGETS,
         _load_target_obligations=lambda: _target_obligations,
-        briefing=BRIEFING,
+        # the first message every attempt composes (agents/builder/messages); the engineer's run does not read it
+        briefing=Briefing(
+            geometry_line="The part has been staged beside the case for the AI mesh engineer.",
+            workflow="The AI mesh engineer (engines/cfd_engineer) plans, builds, looks at and fixes this mesh.",
+            contract_title="Patch contract (user-confirmed) - the mesh will expose these",
+            contract_guidance="The engineer names the patches as approved.",
+            domain_default="CFD"),
         deliverable=Deliverable(
             marker="constant/polyMesh/owner",
             bundle="bodyfit_case.tar.gz", prefix="bodyfit_case",
@@ -295,8 +289,6 @@ SPEC = EngineSpec(
             required_files=("bodyfit_spec.json",),
             run_timeout=lambda: min(3600, rtcfg.OPENFOAM_COMMAND_TIMEOUT * 3),
             watched=True,
-            timeout_hint=("A mesh that makes no progress for the stall window is stuck, not slow; the next engine "
-                          "on the ladder comes next."),
             ok_guidance="Valid mesh (no fatal defects) - call submit_mesh.",
             fail_label="Hex core meshing failed",
             fail_hint="Neither route produced a valid polyMesh.",

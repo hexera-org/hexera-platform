@@ -1,8 +1,10 @@
-# Responsibility: Verify wall-patch arity is refused from the engine's own declaration and the geometry, never a hardcoded rule.
+# Responsibility: Verify wall-patch arity is refused from the engine's own declaration (capability and per-topology wall limit), never a hardcoded rule.
 from __future__ import annotations
 
 import dataclasses
 from pathlib import Path
+
+import pytest
 
 APP = Path(__file__).parent.parent.parent.parent / "src" / "meshpipeline"
 
@@ -59,24 +61,20 @@ def test_a_single_wall_patch_is_never_an_arity_problem():
     assert not _refused(get_spec("snappy"), [("aircraft", "wall"), ("farfield", "farfield")])
 
 
-# the geometry, which the engine's capability cannot substitute for
+# the geometry: nothing measures the regions a file names before admission (wave 6 J removed the region rules nothing
+# fed), so a fact handed in is not read - the engine's declaration alone decides
 
-def test_a_geometry_with_too_few_regions_is_refused_however_capable_the_engine():
+@pytest.mark.parametrize("facts", [None, {"region_count": 1, "region_names": ["body"]}])
+def test_an_engine_that_can_is_admitted_whatever_facts_are_passed(facts):
+    assert not _refused(get_spec("snappy"), _TWO_WALLS, facts)
+
+
+def test_the_wall_limit_of_a_topology_is_refused_with_the_engine_s_words():
     spec = get_spec("snappy")
-    assert spec.supports_multiple_wall_patches is True
-    assert _refused(spec, _TWO_WALLS, {"region_count": 1, "region_names": ["body"]})
-
-
-def test_a_geometry_with_enough_regions_is_admitted():
-    spec = get_spec("snappy")
-    assert not _refused(spec, _TWO_WALLS,
-                        {"region_count": 2, "region_names": ["wing", "fuselage"]})
-
-
-def test_unknown_geometry_is_not_treated_as_an_absence():
-    # A caller that supplied no facts is not asserting there are no regions. Refusing on silence
-    # would block a request that may be perfectly deliverable.
-    assert not _refused(get_spec("snappy"), _TWO_WALLS, None)
+    duct = [("pipe", "wall"), ("flange", "wall"), ("in", "inlet"), ("out", "outlet")]
+    ev = dataclasses.replace(_ev("snappy", duct), purpose="internal_cfd", input_kind="solid-body")
+    rejection = next(r for r in spec.admit(ev) if r.code == "multiple_wall_patches_unsupported")
+    assert "delivers 1 wall patch in internal flow" in rejection.message, rejection.message
 
 
 def test_the_rule_branches_on_declarations_not_engine_names():
@@ -86,31 +84,4 @@ def test_the_rule_branches_on_declarations_not_engine_names():
                 base.index("STRUCTURAL patch requirements")]
     code = re.sub(r"#.*", "", rule)          # a comment may name snappy as the example; code may not
     assert "snappy" not in code, "the shared admission rule branches on an engine name"
-    assert "_supplies_fewer_regions" in code
-
-
-# the names, which a count cannot stand in for
-
-def test_regions_that_do_not_carry_the_declared_names_are_refused():
-    # Six regions called a..f cannot become "wing" and "fuselage". The patch is written under its
-    # region's name, so a count that fits proves nothing - and admitting this costs a full build
-    # before the patch contract rejects it.
-    spec = get_spec("snappy")
-    assert _refused(spec, _TWO_WALLS,
-                    {"region_count": 6, "region_names": list("abcdef")})
-
-
-def test_matching_names_are_admitted_whatever_their_capitalisation():
-    # A CAD exporter's capitalisation is not a difference the user meant.
-    spec = get_spec("snappy")
-    assert not _refused(spec, _TWO_WALLS,
-                        {"region_count": 2, "region_names": ["WING", "Fuselage"]})
-
-
-def test_the_refusal_names_what_the_file_actually_offers():
-    spec = get_spec("snappy")
-    rejection = next(r for r in spec.admit(
-        _ev("snappy", _TWO_WALLS, {"region_count": 3, "region_names": ["hub", "shroud", "blade"]}))
-        if r.code == "multiple_wall_patches_unsupported")
-    assert "hub, shroud, blade" in rejection.message, rejection.message
-    assert "wing" in rejection.message and "fuselage" in rejection.message
+    assert "_more_walls_than_it_delivers" in code

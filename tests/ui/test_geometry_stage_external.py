@@ -25,7 +25,9 @@ def _skin() -> dict:
 
 
 def _check() -> dict:
-    return {"status": "ready", "named": True, "skin": True, "pictures": [], "go": True, "proposal": {
+    # `opus` false: the kept 2D flow route's stage (a route Opus does not mesh), whose panel still sends the far field
+    # it shows - on Opus's part no far field is sent from the panel (set_domain owns it: test_older_routes_console)
+    return {"status": "ready", "named": True, "skin": True, "pictures": [], "go": True, "opus": False, "proposal": {
         "part": "a car body", "input_kind": "solid-body", "flow": "external", "openings": [],
         "size_mm": [4200.0, 1800.0, 1400.0], "seed_point_mm": None, "notes": [],
         # a fraction on purpose: an untouched reference length is confirmed exactly as served
@@ -170,18 +172,12 @@ def test_the_camera_frames_the_part_and_the_whole_arrow(live, axis):
 
 
 def _unsure_check() -> dict:
-    """The Windsor body with nothing typed (SETUP-5): the length is proposed, not asserted - one
-    question with two picks, the far field said with its numbers."""
+    """The Windsor body with nothing typed (SETUP-5): the length is proposed, not asserted - marked to check. The
+    question stands in for a stale record's: the console shows one only beside setup_conflicts."""
     check = _check()
     check["proposal"].update(
         flow_axis="+x", flow_axis_check=True, grounded=False, reference_length_mm=4200.0,
-        setup_question="Which way does the air flow: along the 4.2 m length (x) or across it, along the 1.8 m width (y)?",
-        flow_axis_choices=["+x", "+y"],
-        setup_lines=[
-            {"key": "flow_axis", "text": "Air flows along the 4.2 m length (+x)", "source": "a guess - please check", "check": True},
-            {"key": "grounded", "text": "In free air", "source": "measured: nothing under it", "check": False},
-            {"key": "extents", "text": "Far field: 5 lengths ahead, 10 behind, 5 to each side, 5 above and below",
-             "source": "our default: room for the wake behind", "check": False}])
+        setup_question="Which way does the air flow: along the 4.2 m length (x) or across it, along the 1.8 m width (y)?")
     return check
 
 
@@ -208,7 +204,8 @@ def test_the_plan_card_says_each_boundary_once_in_plain_words(live):
     rows = live.evaluate("""(async () => {
       const { Stage } = await import('/static/js/render/stage.js');
       Stage.mount();
-      Stage.brief({purpose: 'cfd', engine: 'bodyfit', boundary_assignments: [
+      // the older plan card is a kept route's (a 2D flow part); Opus's own plan carries mesh_plan.engineer
+      Stage.brief({purpose: 'cfd', dimensionality: '2D', engine: 'bodyfit', boundary_assignments: [
         {name: 'wall', role: 'wall'}, {name: 'ground', role: 'wall'}, {name: 'farfield', role: 'farfield'}]}, async () => {});
       return [...document.querySelectorAll('.rc-row')].map(r => [r.querySelector('.rc-k').textContent, r.querySelector('.rc-v').textContent]);
     })()""", timeout=60)
@@ -228,7 +225,7 @@ def test_the_internal_panel_says_its_doubt_its_question_and_what_the_region_leav
     fitting's missing pipe are each one line on the one panel - read-only: the answer is the chat's."""
     check = _check()
     check["proposal"].update(flow="internal", input_kind="fluid-domain", part_doubt=DOUBT, fitting_note=FITTING,
-                             roles_question="Which way does the fluid go? We guessed in at inlet, out at outlet. "
+                             roles_question="Which way does the fluid go? The roles are a guess: in at inlet, out at outlet. "
                                             "Change the roles below if it runs another way.",
                              openings=[{"id": 1, "name": "inlet", "role": "inlet", "shape": "circle", "diameter_mm": 96,
                                         "centroid_mm": [0, 0, 0], "confidence": 0.85,
@@ -252,7 +249,8 @@ def test_the_plan_card_carries_what_the_check_told(live):
     rows = live.evaluate("""(async () => {
       const { Stage } = await import('/static/js/render/stage.js');
       Stage.mount();
-      Stage.brief({purpose: 'internal_cfd', engine: 'snappy', check_said: [__DOUBT__],
+      // (a kept route's card, as above: a 2D flow part)
+      Stage.brief({purpose: 'internal_cfd', dimensionality: '2D', engine: 'snappy', check_said: [__DOUBT__],
                    boundary_assignments: [{name: 'inlet', role: 'inlet'}, {name: 'outlet_1', role: 'outlet'}]}, async () => {});
       return [...document.querySelectorAll('.rc-row')].map(r => [r.querySelector('.rc-k').textContent, r.querySelector('.rc-v').textContent]);
     })()""".replace("__DOUBT__", json.dumps(DOUBT)), timeout=60)

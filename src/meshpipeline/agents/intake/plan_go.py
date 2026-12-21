@@ -57,7 +57,7 @@ _CONTROL_WORDS = 4
 #: may answer something else)
 _PLAIN_GO = re.compile(r"^(?:go|go go|go ahead|go on|lets go|let s go|proceed|start|start it|start the mesh|"
                        r"start meshing|mesh it|run it|do it)(?: now| please)?$")
-#: how a reading was reached (logged, and printed by devtools/try_plan_talk.py; never shown)
+#: how a reading was reached (logged; never shown)
 BY_CODE, BY_MODEL, BY_FALLBACK = "code", "model", "fallback"
 
 

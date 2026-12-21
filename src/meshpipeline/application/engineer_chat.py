@@ -2,8 +2,9 @@
 #   the plan step and after a run is answered by the engineer itself, from the job record, in a talk turn on the
 #   geometry worker - the plan as targets, questions from the record, a change's before -> target numbers. The
 #   plan stays offered after each answer; only the card's Proceed builds it - words never start a mesh.
-# Owns: which sessions the engineer answers (applies), the reply owed to one message (owed.json under the session),
-#   and the talk turn itself (run_talk, the worker's step).
+# Owns: which sessions the engineer answers (applies), each message's own reply slot (reply/<key>.json) and the
+#   conversation's latest pointer (owed.json) under the session, the worker's line of turns (turns.json), the one
+#   continuation once the part is read, and the talk turn itself (run_talk, the worker's step).
 # Boundaries: no word reading here - the words go to the engineer verbatim; the record is engineer/record.py's. The
 #   API only queues the turn and hands the reply back (api/v1/chat.py); the worker never touches the database.
 # Collaborates with: engineer/session.py (talk), engineer/record.py, engines/fea_engineer.py (the run's side),
@@ -23,34 +24,82 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 OWED = "owed.json"
-#: how long the console waits for a talk turn before it says so (the engineer looks and plans with tools)
-TALK_LIMIT_S = 600
 #: A TURN'S OWN CLOCK: the chat's worker runs its turns as threads (runtime/celery_worker), which a task's time limit
 #: cannot stop. Past it the user is told, as for any turn that fails.
 TURN_STOP_S = 900
-#: THE PART HAS BEEN READ (18 Dec, Areen: the card is made by itself, without him having to type again): the kind and the
-#: words of the turn nobody typed that gives Opus the part, when a message was answered before it was read
+#: THE PART HAS BEEN READ (18 Dec; 20 Dec, Areen: Opus goes on by itself with ONE message): the kind and the words of
+#: the turn nobody typed that gives Opus the part, when a message was answered while it was still being read
+#: (_continue). Opus has the whole record, so it answers whatever was sent meanwhile in the same message.
 PART_READ_KIND = "part read"
-PART_READ_TEXT = ("[Nobody typed this. The part has now been read; the user was answered without it. If they asked for a "
-                  "mesh, make the plan now, or bring the one you gave up to date, and show it. If something they asked "
-                  "about the part is still open, answer it. One or two short sentences; repeat nothing they were told.]")
-PART_NOT_READ_TEXT = ("[Nobody typed this. The part could not be read; the user was told it was being read. Tell them in one "
-                      "plain sentence, and say what you can still do from the geometry check's facts, or what file would "
-                      "work.]")
-#: said when a talk turn could not be answered (the plan still stands; the user may send again or Proceed)
-NO_ANSWER = "I couldn't answer that just now. Please send it again, or press Proceed to build the plan as it stands."
+PART_READ_TEXT = ("[Nobody typed this, and the user does not see it. The part has now been read. Write ONE message: "
+                  "the plan, with its card put up (or the plan you gave brought up to date on the card), that also "
+                  "answers anything the user said meanwhile that is still open. Repeat nothing they were already "
+                  "told, and never mention this note or any message they did not write.]")
+PART_NOT_READ_TEXT = ("[Nobody typed this, and the user does not see it. The part could not be read; they were told it "
+                      "was being read. Tell them in one plain sentence, say what you can still do from the geometry "
+                      "check's facts or what file would work, and answer anything they sent since that is still "
+                      "open. Never mention this note or any message they did not write.]")
+#: said when a talk turn could not be answered (the plan still stands; the user may send again or Proceed). A plain
+#: notice of the code's, never in Opus's first person (wave 4 decision 2)
+NO_ANSWER = ("Opus could not answer that just now. Send the message again, or press Proceed to build the plan as it "
+             "stands.")
 #: the same before any plan was given: there is nothing to press Proceed on
-NO_PLAN_YET = "I couldn't finish that just now, so there is no plan yet. Send me any message and I'll try again."
+NO_PLAN_YET = "Opus could not finish that just now, so there is no plan yet. The next message asks Opus again."
 #: the engineer's first turn at the plan step, when the conversation has no talk yet (its words are the user's own)
 FIRST_ASK = "[The user just set up this job. Their words so far are above. Reply with your plan, as targets.]"
 
 
 # --------------------------------------------------------------------------------------------------- which session
+def owns(session) -> bool:
+    """OPUS OWNS THIS PART (19 Dec): THE ONE CHECK every call site that chooses between Opus and an older route reads.
+    True from the upload on: at the plan step or after it (applies), before it (early_route), and on an Opus kind - an
+    FEA solid, or a flow round or through a part from CAD or a triangle file - whose part check was opened again after
+    a run. False only on the routes with no Opus path, and only when Opus or the file says so - never a word table over
+    the user's words (decision 3, 20 Dec): Opus's set_route with opus_meshes false (a shell or shell + solid, 2D plane
+    stress, a 2D flow, a drawing - a 2D case keeps dimensionality 2D on the part through the part check's
+    confirmation, so the 3D checks below stay False: wave 4 decision 4; and a structural / 3D or CFD purpose the kept
+    route wrote afterwards does not take it back either: handed_off, wave 6 J), a shell or shell + solid the stage settled
+    (shell_check.stage_choice), an ECXML thermal model or a drawing file, or no upload yet. ONE WORD READER sits in this check, and only off Opus's parts: on a part Opus said
+    is not its (OPUS_OFF), the kept route's own word table hands a later ask for a flow or a solid back to Opus
+    (purpose_map._route_back_to_opus) - the kept route has no other way back, and Opus then reads that message and
+    sets the route itself. No word is read while the part is Opus's. The runs' twin is pipeline/opus_run.owns (the same answer from the payload).
+    (Two checks, each call site reading one, let the older routes' card sync take Opus's card back before the plan
+    step, 19 Dec.) Never raises: UNKNOWN IS OPUS'S PART once there is an upload (wave 5 decision 2, re-audit 4
+    end_to_end R2 - as geometry_check.read_opus_stage, upload.upload_greeting and final_result already decide it), so no
+    word rule reads the user's words on a part whose owner could not be read; before any upload the older intake
+    still answers (_unknown_owner)."""
+    try:
+        if applies(session) or early_route(session) is not None:
+            return True
+        ref = getattr(session, "geometry_source", None)
+        return ref is not None and _generic_upload(ref) and (solid_path(session) or cfd_path(session)) \
+            and not handed_off(session)
+    except Exception:  # noqa: BLE001
+        mine = _unknown_owner(session)
+        logger.warning("engineer chat: whether Opus owns the part was not read - taken as %s - session=%s",
+                       "Opus's" if mine else "no part yet", getattr(session, "id", ""), exc_info=True)
+        return mine
+
+
+def _unknown_owner(session) -> bool:
+    """WHO OWNS A PART WHOSE OWNERSHIP COULD NOT BE READ (wave 5 decision 2): Opus, once the session has an upload -
+    unless the file itself is one Opus has no path for (a whole thermal model). No upload yet: the older intake (False).
+    Never raises."""
+    try:
+        ref = getattr(session, "geometry_source", None)
+        if ref is None:
+            return session is not None and bool(getattr(session, "geometry_source_id", None))
+        return _generic_upload(ref)
+    except Exception:  # noqa: BLE001 - an upload whose row cannot be read: Opus's
+        return True
+
+
 def applies(session) -> bool:
-    """An FEA solid session at the plan step or after a run: structural, a 3D solid (the stage's settled choice, not a
+    """THE PLAN-STEP HALF OF owns: whether Opus answers a message as the plan step's (or a run's) - read only where
+    the step matters (who answers a turn), never to choose between Opus and an older route. An FEA solid session at the plan step or after a run: structural, a 3D solid (the stage's settled choice, not a
     shell or shell + solid), faces named with a role or not - the sessions engines/fea_engineer meshes. And every CFD
     session at the same steps - round a body or through a part, CAD or a triangle file (engines/cfd_engineer)."""
-    if not (solid_path(session) or cfd_path(session)):
+    if not (solid_path(session) or cfd_path(session)) or handed_off(session):
         return False
     approval = (getattr(session, "intake_gate", None) or {}).get("approval") or {}
     # no plan yet: the intake's questions still run. The same once the part check was opened again after the plan (the
@@ -58,26 +107,33 @@ def applies(session) -> bool:
     return bool(approval.get("payload")) and not approval.get("part_reopened")
 
 
+def handed_off(session) -> bool:
+    """OPUS SAID THE PART IS NOT ITS (wave 6 J): the latest route Opus set is opus_meshes false (purpose_map.opus_route
+    OPUS_NOT: a shell, shell + solid, 2D plane stress, a 2D flow, a drawing) - so a structural / 3D or CFD purpose the
+    kept route wrote afterwards never makes the part Opus's again through solid_path / cfd_path. Not handed off once the
+    stage settled a solid (the shell could not be made: the part is meshed as a solid, by Opus), nor once a later
+    message took the route back (purpose_map._opus_set). Unknown raises: owns reads that as its unknown owner."""
+    from meshpipeline.application import purpose_map as pm
+    if pm.opus_route(list(getattr(session, "messages", None) or []))[0] != pm.OPUS_NOT:
+        return False
+    from meshpipeline.application import shell_check
+    mesh_as, settled = shell_check.stage_settled(str(getattr(session, "id", "") or ""))
+    return not (settled and mesh_as == pm.MESH_SOLID)
+
+
 def solid_path(session) -> bool:
     """The AI mesh engineer's FEA solid from the part check on, the plan step not yet reached included: structural, a
     3D solid as things stand (not a shell or shell + solid), with the faces the user named with a role or without
     (Opus places them: engines/fea_engineer.named_said). What the panel and the stage
-    say on this path is the engineer's to say - no rule estimate or rule verdict beside it (live run 1, 15 Dec)."""
+    say on this path is the engineer's to say - no rule estimate or rule verdict beside it (live run 1, 15 Dec).
+    Shell or solid is the stage's settled choice only (shell_check.stage_choice): no note is read by rule."""
     if session is None or not getattr(session, "id", None):
         return False
     from meshpipeline.engines import fea_driver as FD
     state = {"purpose": getattr(session, "purpose", None) or "",
              "dimensionality": getattr(session, "dimensionality", None) or "",
              "intake_patches": list(getattr(session, "intake_patches", None) or [])}
-    if not FD.applies(state):
-        return False
-    try:
-        from meshpipeline.application import shell_check
-        mesh_as, _ = shell_check.confirmed_choice(str(session.id), notes=list(getattr(session, "user_notes", None)
-                                                                              or []))
-    except Exception:  # noqa: BLE001 - unknown is the solid path, as the run reads it
-        mesh_as = "solid"
-    return mesh_as not in ("shell", "mixed")
+    return FD.applies(state) and _stage_says_solid(session)
 
 
 def cfd_path(session) -> bool:
@@ -86,7 +142,8 @@ def cfd_path(session) -> bool:
     if session is None or not getattr(session, "id", None):
         return False
     from meshpipeline.engines import cfd_engineer as CE
-    return CE.applies({"purpose": getattr(session, "purpose", None) or ""}) \
+    return CE.applies({"purpose": getattr(session, "purpose", None) or "",
+                       "dimensionality": getattr(session, "dimensionality", None) or ""}) \
         and CE.engineer_upload(getattr(session, "geometry_source", None))
 
 
@@ -102,13 +159,13 @@ def flow_of(session) -> dict:
 
 
 def early_through(session) -> bool:
-    """Before the plan step, with no purpose written yet: the words say the flow goes through the part (the early
-    route's internal CFD). Never raises."""
+    """Before the plan step, with no purpose written yet: the flow goes through the part (the early route's internal
+    CFD) - as Opus set it (its set_route, purpose_map.opus_route); no word pattern reads it. Never raises."""
     if session is None or str(getattr(session, "purpose", "") or "").strip():
         return False
     try:
         from meshpipeline.application import purpose_map as pm
-        reading = pm.reading_for(list(getattr(session, "messages", None) or []))
+        _kind, reading = pm.opus_route(list(getattr(session, "messages", None) or []))
         return reading.route == pm.ROUTE_FLOW and reading.topology == "internal"
     except Exception:  # noqa: BLE001 - unknown: round a body, as before
         return False
@@ -122,8 +179,8 @@ def through_confirmed(session) -> bool:
 
 
 def purpose_of(session) -> str:
-    """The engineer's job on this session: "cfd" on a CFD session (or, before the plan step, when the words say
-    a flow), else "fea"."""
+    """The engineer's job on this session: "cfd" on a CFD session (or, before the plan step, when Opus set a flow),
+    else "fea"."""
     try:
         early = early_route(session)
     except Exception:  # noqa: BLE001 - unknown: the session's own route, as before
@@ -134,15 +191,17 @@ def purpose_of(session) -> str:
 
 
 # --------------------------------------------------------------------------------- Opus from the upload on (18 Dec)
-#: what the words of a session before its plan step say the mesh is for: an FEA solid, flow round a CAD body, or
-#: nothing yet (Opus then says what the part is and asks what the mesh is for)
+#: what the mesh is for on a session before its plan step, as Opus set it (set_route): an FEA solid, a flow round or
+#: through the part, or nothing set yet (Opus reads the words, sets the route, or asks what the mesh is for)
 EARLY_FEA, EARLY_CFD, EARLY_UNSAID = "fea", "cfd", ""
 #: beside the record: the route the last turn was asked on, read by the turn itself (engineer/ws_tools/early_turn)
 EARLY = "early.json"
 #: what Opus is told while the user has not said what the mesh is for
-UNSAID_LINE = ("\nTHE USER HAS NOT SAID WHAT THE MESH IS FOR YET. Answer what they said; say in a line or two what the "
-               "part is, from what is known; and ask what the mesh is for: structural FEA, or a flow (through the part "
-               "or around it). Make no plan and put nothing on the card until they say.")
+UNSAID_LINE = ("\nWHAT THE MESH IS FOR IS NOT SET YET: no code reads it from the user's words - you do. If their "
+               "words say it (structural FEA of the solid, a flow through the part, a flow around it, or a mesh you do "
+               "not make - a shell, a 2D flow or 2D plane-stress case, a drawing), call set_route with their words now. "
+               "If they do not, answer what they said; say in a line or two what the part is, from what is known; "
+               "and ask what the mesh is for: structural FEA, or a flow (through the part or around it). Make no plan and put nothing on the card until the route is set.")
 
 
 def _generic_upload(ref: Any) -> bool:
@@ -159,11 +218,11 @@ def _generic_upload(ref: Any) -> bool:
 
 
 def _stage_says_solid(session) -> bool:
-    """The part check's stage left the part a solid (not a shell, nor shell + solid); unknown is a solid."""
+    """The part check's stage left the part a solid (not a shell, nor shell + solid): its settled choice only
+    (shell_check.stage_choice), never the user's notes read by rule; unknown is a solid."""
     try:
         from meshpipeline.application import shell_check
-        mesh_as, _ = shell_check.confirmed_choice(str(session.id), notes=list(getattr(session, "user_notes", None)
-                                                                              or []))
+        mesh_as = shell_check.stage_choice(str(session.id))
     except Exception:  # noqa: BLE001 - unknown is the solid, as the run reads it
         return True
     return mesh_as not in ("shell", "mixed")
@@ -172,10 +231,13 @@ def _stage_says_solid(session) -> bool:
 def early_route(session) -> str | None:
     """OPUS FROM THE UPLOAD ON (Areen, 18 Dec): a session before its plan step whose every message Opus answers at once
     - EARLY_FEA (an FEA solid), EARLY_CFD (flow round a body or through a part, from CAD or a triangle file - 19 Dec)
-    or EARLY_UNSAID (nothing said yet). None when it is not Opus's this way: the plan step reached (applies), a run
-    going, no upload yet, a whole thermal model or a drawing, a shell, electronics cooling. (Through a part the intake
-    still asks for the openings on the part check - its stage turns are its own - and Proceed waits for them:
-    card_press.OPENINGS_FIRST.)"""
+    or EARLY_UNSAID (nothing set yet). None when it is not Opus's this way: the plan step reached (applies), a run
+    going, no upload yet, a whole thermal model or a drawing file, a shell or shell + solid the stage settled, or a
+    route Opus itself said it does not mesh (set_route with opus_meshes false: a shell, shell + solid, 2D plane stress,
+    a 2D flow).
+    The route is purpose_map.opus_route's: what Opus set with its set_route (engineer/ws_tools/route_set); no word
+    table reads the user's words here (decision 3, 20 Dec). (Through a part the intake still asks for the openings on
+    the part check - its stage turns are its own - and Proceed waits for them: card_press.OPENINGS_FIRST.)"""
     if session is None or not getattr(session, "id", None) or getattr(session, "job_id", None):
         return None
     ref = getattr(session, "geometry_source", None)
@@ -184,22 +246,34 @@ def early_route(session) -> str | None:
     from meshpipeline.application import purpose_map as pm
     from meshpipeline.engines import cfd_engineer as CE
     messages = list(getattr(session, "messages", None) or [])
-    # (THE LATEST WORD ON THE ANALYSIS WINS, as the part check reads it: a session whose analysis changed after its
-    # check carries the old one in its purpose until the new plan is pressed)
-    reading = pm.reading_for(messages)
+    # (THE LATEST ROUTE OPUS SET WINS: a session whose analysis changed after its check carries the old one in its
+    # purpose until the new plan is pressed)
+    kind, reading = pm.opus_route(messages)
+    if kind == pm.OPUS_NOT:
+        return None
     if not reading.route and str(getattr(session, "purpose", "") or ""):
         return EARLY_CFD if cfd_path(session) else EARLY_FEA if solid_path(session) else None
-    if reading.route == pm.ROUTE_FEA:
-        return EARLY_FEA if pm.solid_fea(reading, messages) and _stage_says_solid(session) else None
-    if reading.route == pm.ROUTE_FLOW:
-        if not CE.engineer_upload(ref):
-            return None
-        return EARLY_CFD if reading.topology in ("external", "internal") else EARLY_UNSAID
-    return None if reading.route else EARLY_UNSAID
+    if kind == pm.OPUS_FEA:
+        return EARLY_FEA if _stage_says_solid(session) else None
+    if reading.route == pm.ROUTE_FLOW and not CE.engineer_upload(ref):
+        return None
+    return EARLY_CFD if kind == pm.OPUS_CFD else EARLY_UNSAID
+
+
+def turn_route(session) -> str | None:
+    """The route a turn asked now is on: early_route before the plan step, None at it and after (and when it cannot be
+    read). Never raises."""
+    try:
+        return early_route(session)
+    except Exception:  # noqa: BLE001 - unknown: the turn plans as before
+        logger.warning("engineer chat: the early route was not read - session=%s", getattr(session, "id", ""),
+                       exc_info=True)
+        return None
 
 
 def mark_early(session_id: str, route: str | None) -> None:
-    """The route this turn is asked on, kept for the turn (None: the plan step or after it). Never raises."""
+    """The route this turn is asked on, kept for the turn (None: the plan step or after it). Never raises. Every turn
+    marks it as it is asked (ask): a turn never reads the route an earlier turn was asked on."""
     from meshpipeline.artifact_keys import engineer_chat_key
     from meshpipeline.contracts.object_storage import get_object_store
     try:
@@ -211,6 +285,35 @@ def mark_early(session_id: str, route: str | None) -> None:
                                            content_type="application/json")
     except Exception:  # noqa: BLE001 - the turn then plans as before
         logger.warning("engineer chat: the early route was not kept - session=%s", session_id, exc_info=True)
+
+
+def _route_now(session_id: str, purpose: str, flow: dict | None) -> tuple[str, dict | None]:
+    """THE ROUTE IN FORCE AS A TURN STARTS (dev-areen, 20 Dec, session 0ce4b579: a message queued behind the one whose
+    turn set the route was asked "what is it for?" again): the early marker (mark_early) is written as each message is
+    queued - before an earlier turn's set_route is applied, or even made. So before the plan step a turn starting now
+    reads it again: the route Opus set that the API has not applied yet (route_set.pending), else - on a marker that
+    says nothing is set - the session's row as it stands (the route applied since the message was queued). The marker
+    is written again and the turn's purpose and flow follow it. (the turn's purpose, its flow); as given when nothing
+    changed. Never raises."""
+    from meshpipeline.engineer.ws_tools import route_set as RS
+    try:
+        early = RS._early(session_id)
+        if early is None or early == "plan":
+            return purpose, flow
+        purpose_now, flow_now, route = RS.carry(session_id, RS.pending(session_id), purpose, flow)
+        if not route and early == EARLY_UNSAID:
+            row, run_going = _load_row(session_id)
+            route = (turn_route(row) or "") if row is not None and not run_going else ""
+            if route:
+                purpose_now, flow_now = purpose_of(row), flow_of(row) or None
+        if not route or (route == early and purpose_now == purpose):
+            return purpose, flow
+        mark_early(session_id, route)
+        logger.info("engineer chat: the turn starts on the route set before it (%s) - session=%s", route, session_id)
+        return purpose_now, flow_now
+    except Exception:  # noqa: BLE001 - the turn goes on the route it was asked on
+        logger.warning("engineer chat: the route in force was not read again - session=%s", session_id, exc_info=True)
+        return purpose, flow
 
 
 def purpose_unsaid(session_id: str) -> bool:
@@ -225,18 +328,109 @@ def purpose_unsaid(session_id: str) -> bool:
 
 
 # ------------------------------------------------------------------------------------------------------- the owed
+#: ONE TURN PER MESSAGE, IN ORDER (20 Dec, Areen: "copy any LLM"): every message on Opus's part is queued at once and
+#: answered in its own turn, one after the other (the worker keeps the order: talk_order.in_order). Each turn writes its
+#: own reply slot (SLOT, under its key) - an answer is never dropped for a newer message. The conversation's LATEST
+#: pointer (OWED: the newest message's key and when it was sent) is what card_state and the card read; the plan
+#: any turn gave is kept beside it (PLAN), so an older turn's plan or card still reaches the latest view.
+SLOT = "reply/{key}.json"
+PLAN = "plan.json"
+#: the turns the worker began, in order (one writer: a conversation's turns run one after the other) - which one is
+#: running now, and whether the last answered one began while the part was still being read
+TURNS = "turns.json"
+#: how many turns the line remembers
+MAX_TURNS = 60
+#: a slot's statuses: asked, the worker not on it yet -> the worker on it -> its end
+QUEUED, RUNNING, DONE, STOPPED = "queued", "thinking", "done", "stopped"
+GOING = (QUEUED, RUNNING)
+ENDED = (DONE, "failed", STOPPED)
+
+
 def _key(session_id: str) -> str:
     from meshpipeline.artifact_keys import engineer_chat_key
     return engineer_chat_key(str(session_id), OWED)
 
 
+def _read_json(session_id: str, name: str) -> dict | None:
+    from meshpipeline.artifact_keys import engineer_chat_key
+    from meshpipeline.contracts.object_storage import get_object_store
+    try:
+        got = json.loads(get_object_store().get_bytes(object_key=engineer_chat_key(str(session_id), name)))
+    except Exception:  # noqa: BLE001 - nothing kept
+        return None
+    return got if isinstance(got, dict) else None
+
+
+def _write_json(session_id: str, name: str, row: dict) -> None:
+    from meshpipeline.artifact_keys import engineer_chat_key
+    from meshpipeline.contracts.object_storage import get_object_store
+    with tempfile.TemporaryDirectory() as tmp:
+        p = Path(tmp) / "row.json"
+        p.write_text(json.dumps(row, default=str), encoding="utf-8")
+        get_object_store().upload_file(local_path=p, object_key=engineer_chat_key(str(session_id), name),
+                                       content_type="application/json")
+
+
+def slot(session_id: str, key: str) -> dict | None:
+    """Message `key`'s own reply slot ({key, status, since, reply, plan, ...}); None when it has none. A conversation
+    from before the per-key slots kept its last message's slot in the pointer: read there for that key."""
+    if not key:
+        return None
+    got = _read_json(session_id, SLOT.format(key=key))
+    if got is None:
+        old = _read_json(session_id, OWED) or {}
+        got = old if old.get("key") == key and old.get("status") else None
+    return got
+
+
+def _write_slot(session_id: str, key: str, row: dict) -> None:
+    _write_json(session_id, SLOT.format(key=key), {**row, "key": key})
+
+
+def _plan_row(session_id: str) -> dict:
+    return _read_json(session_id, PLAN) or {}
+
+
+def _keep_plan(session_id: str, key: str, row: dict) -> None:
+    """A turn's plan or card, kept for the conversation's latest view whichever turn is latest now."""
+    if not _has_card(row):
+        return
+    _write_json(session_id, PLAN, {"key": key, "plan": str(row.get("plan") or ""), "card": True,
+                                   "proceed": bool(row.get("proceed")), "at": time.time()})
+
+
+def _settle(session_id: str, key: str, row: dict) -> None:
+    """A turn's end: its own slot written, its plan kept for the latest view (never dropped for a newer message)."""
+    _write_slot(session_id, key, {**row, "ended": time.time()})
+    _keep_plan(session_id, key, row)
+
+
 def owed(session_id: str) -> dict | None:
+    """THE CONVERSATION'S LATEST VIEW: the newest message's pointer with its slot read in, and the plan the
+    conversation holds (from whichever turn gave it) when that slot has none. None before any message to Opus."""
     from meshpipeline.contracts.object_storage import get_object_store
     try:
         got = json.loads(get_object_store().get_bytes(object_key=_key(session_id)))
     except Exception:  # noqa: BLE001 - nothing owed
         return None
-    return got if isinstance(got, dict) else None
+    return _latest(session_id, got) if isinstance(got, dict) else None
+
+
+def _latest(session_id: str, pointer: dict) -> dict:
+    key = str(pointer.get("key") or "")
+    own = _read_json(session_id, SLOT.format(key=key)) if key else None
+    out = {**pointer, **(own or {})}
+    plan = _plan_row(session_id)
+    if plan:
+        # (a plan another turn gave after this one's own - or this one has given none yet - is the chat's plan now)
+        newer = plan.get("key") != key and float(plan.get("at") or 0.0) > float(out.get("ended") or 0.0)
+        if plan.get("plan") and (not str(out.get("plan") or "") or newer):
+            out["plan"] = str(plan["plan"])
+            if newer:
+                out["proceed"] = bool(plan.get("proceed"))
+        if plan.get("card"):
+            out["card"] = True
+    return out
 
 
 #: what the engineer is doing now, beside the reply slot (never in it: a status line can never overwrite a newer
@@ -269,6 +463,7 @@ def _write_doing(session_id: str, key: str, words: str) -> None:
 
 
 def _write_owed(session_id: str, row: dict) -> None:
+    """The latest pointer (the API's, as a message is asked)."""
     from meshpipeline.contracts.object_storage import get_object_store
     store = get_object_store()
     with tempfile.TemporaryDirectory() as tmp:
@@ -277,16 +472,10 @@ def _write_owed(session_id: str, row: dict) -> None:
         store.upload_file(local_path=p, object_key=_key(session_id), content_type="application/json")
 
 
-def plan_of(session_id: str) -> str:
-    """The engineer's own plan for the card (its last reply's plan), '' when it has given none."""
-    got = owed(session_id) or {}
-    return str(got.get("plan") or "")
-
-
 #: WHETHER THE USER HAS SEEN A PLAN OF OPUS'S (dev, 18 Dec, session 518ad6c4: "Proceed" typed while Opus was still on
 #: its first answer started a plain mesh nobody had been shown). card_state's values:
 UP = "up"                  # a plan was given: Proceed has something to build
-THINKING = "thinking"      # Opus is working and no plan has been given yet
+THINKING = "thinking"      # Opus is working (or the message is queued for it) and no plan has been given yet
 FAILED = "failed"          # its turn failed (or is stuck past its limit) and no plan has been given yet
 ANSWERED = "answered"      # it answered without a plan (a question of its own, or another kind of card)
 NOT_ASKED = "not_asked"    # it was never asked in this conversation
@@ -297,15 +486,48 @@ def _has_card(row: dict) -> bool:
     return bool(row.get("card") or row.get("plan") or (row.get("status") == "done" and row.get("proceed")))
 
 
+#: how long after it was asked a thinking turn counts as lost: the turn's own clock (TURN_STOP_S) and some slack for its
+#: queue and its write. Before (TALK_LIMIT_S + 120 = 720 s) a turn still inside its 900 s clock was read as lost, its
+#: NO_ANSWER kept once, and a real late reply dropped (re-audit #2 side note). (TALK_LIMIT_S itself is gone.)
+OVERDUE_S = TURN_STOP_S + 120
+
+
 def overdue(row: dict) -> bool:
-    return time.time() - float(row.get("since") or 0.0) > TALK_LIMIT_S + 120
+    """A turn past its limit: from when the worker began it, or (still queued) from when it was sent."""
+    return time.time() - float(row.get("began") or row.get("since") or 0.0) > OVERDUE_S
+
+
+def going(row: dict | None) -> bool:
+    """A slot (or the latest view) still queued or being answered, not past its limit."""
+    return row is not None and bool(row) and str(row.get("status") or "") in GOING and not overdue(row)
+
+
+def busy(session_id: str) -> bool:
+    """Whether a message of the user's is queued for Opus or being answered now. Turns run in order, so the newest
+    message's slot says it: while any is going, the newest is too. Never raises."""
+    try:
+        return going(owed(str(session_id)))
+    except Exception:  # noqa: BLE001 - unknown: nothing going
+        return False
+
+
+def superseded(session_id: str, key: str) -> bool:
+    """Whether a newer message of the user's than `key` has already been answered: what turn `key` asked the app to do
+    (open the part check again, set the route) was not in that answer, so it is dropped. A newer message still queued
+    or being answered does not drop it - it is answered after it, in order. Never raises."""
+    try:
+        now = owed(str(session_id)) or {}
+        return bool(now.get("key")) and str(now["key"]) != str(key) and str(now.get("status") or "") in ENDED
+    except Exception:  # noqa: BLE001 - unknown: applied
+        return False
 
 
 def card_state(session_id: str) -> str:
     """Where Opus's first plan stands in this conversation (the values above). Never raises."""
     from meshpipeline.contracts.object_storage import ObjectNotFound, get_object_store
     try:
-        row = json.loads(get_object_store().get_bytes(object_key=_key(session_id)))
+        pointer = json.loads(get_object_store().get_bytes(object_key=_key(session_id)))
+        row = _latest(session_id, pointer) if isinstance(pointer, dict) else None
     except ObjectNotFound:
         return NOT_ASKED
     except Exception:  # noqa: BLE001 - unreadable
@@ -315,20 +537,9 @@ def card_state(session_id: str) -> str:
     if _has_card(row):
         return UP
     status = str(row.get("status") or "")
-    if status == "thinking":
+    if status in GOING:
         return FAILED if overdue(row) else THINKING
     return FAILED if status == "failed" else ANSWERED
-
-
-def answering(session_id: str) -> bool:
-    """Whether Opus is on a turn's answer now (its reply slot thinking, not overdue). A message sent meanwhile waits for
-    it (hold): asked at once it took the slot, and the answer before it was lost - its poll said "gone" (live walk, 19
-    Dec: three messages in 11 s on a delivered mesh). Never raises."""
-    try:
-        now = owed(str(session_id)) or {}
-        return now.get("status") == "thinking" and not overdue(now)
-    except Exception:  # noqa: BLE001 - unknown: the message is asked at once, as before
-        return False
 
 
 def no_card_yet(session_id: str) -> bool:
@@ -336,34 +547,51 @@ def no_card_yet(session_id: str) -> bool:
     return card_state(session_id) not in (UP, UNKNOWN)
 
 
-# ------------------------------------------------------------------------------ a message sent before the first answer
-#: THE MESSAGE THAT WAITS (one object beside the reply slot): sent while Opus was still on its first answer. It goes to
-#: Opus once that answer is in the conversation, with whatever card it put up; the first answer is never dropped for it.
-WAITING = "waiting.json"
-#: the status line of a message that waits
-WAITING_WORDS = "Finishing my answer to your last message, then I'll read this…"
-#: how long a message taken out of the wait may be on its way to the queue before it counts as lost
-HANDED_S = 60.0
+# ------------------------------------------------------------------------------------- the worker's line of turns
+def _turns(session_id: str) -> dict:
+    got = _read_json(session_id, TURNS) or {}
+    return {"turns": [t for t in got.get("turns") or [] if isinstance(t, dict) and t.get("key")],
+            "running": got.get("running") or None}
 
 
-def waiting(session_id: str) -> dict | None:
-    from meshpipeline.artifact_keys import engineer_chat_key
-    from meshpipeline.contracts.object_storage import get_object_store
-    try:
-        got = json.loads(get_object_store().get_bytes(object_key=engineer_chat_key(str(session_id), WAITING)))
-    except Exception:  # noqa: BLE001 - nothing waits
-        return None
-    return got if isinstance(got, dict) and got.get("key") else None
+def _turn_began(session_id: str, key: str, kind: str = "") -> None:
+    line = _turns(session_id)
+    line["turns"] = [t for t in line["turns"] if t["key"] != key][-(MAX_TURNS - 1):] + [
+        {"key": key, "began": time.time(), **({"kind": kind} if kind else {})}]
+    line["running"] = {"key": key, "at": time.time()}
+    _write_json(session_id, TURNS, line)
 
 
-def _write_waiting(session_id: str, row: dict) -> None:
-    from meshpipeline.artifact_keys import engineer_chat_key
-    from meshpipeline.contracts.object_storage import get_object_store
-    with tempfile.TemporaryDirectory() as tmp:
-        p = Path(tmp) / WAITING
-        p.write_text(json.dumps(row), encoding="utf-8")
-        get_object_store().upload_file(local_path=p, object_key=engineer_chat_key(str(session_id), WAITING),
-                                       content_type="application/json")
+def _turn_ended(session_id: str, key: str, *, status: str, unread: bool) -> None:
+    line = _turns(session_id)
+    for t in line["turns"]:
+        if t["key"] == key:
+            t.update(ended=time.time(), status=status, **({"unread": True} if unread else {}))
+    if (line.get("running") or {}).get("key") == key:
+        line["running"] = None
+    _write_json(session_id, TURNS, line)
+
+
+def running_key(session_id: str) -> str:
+    """The key of the turn the worker is on now ('' when none, or it was lost past its own clock)."""
+    run = _turns(session_id).get("running") or {}
+    if not run.get("key") or time.time() - float(run.get("at") or 0.0) > TURN_STOP_S + 120:
+        return ""
+    return str(run["key"])
+
+
+def turn_keys(session_id: str) -> list[str]:
+    """The user's turns, oldest first: those the worker began, and those asked lately (the latest pointer's list) - the
+    history keeps each ended one's reply and hands back the one being answered."""
+    began = [str(t["key"]) for t in _turns(session_id)["turns"] if not t.get("kind")]
+    pointer = _read_json(session_id, OWED) or {}
+    asked = [str(k) for k in pointer.get("asked") or [] if k]
+    return list(dict.fromkeys([*began, *asked]))
+
+
+def _last_answered(session_id: str) -> dict | None:
+    ended = [t for t in _turns(session_id)["turns"] if t.get("ended")]
+    return ended[-1] if ended else None
 
 
 def _image_rows(images) -> list[dict]:
@@ -371,101 +599,55 @@ def _image_rows(images) -> list[dict]:
             if isinstance(r, dict) and r.get("kind") == "image"]
 
 
-def hold(session_id: str, *, text: str, faces=(), images=(), context: dict | None = None) -> str:
-    """Keep this message until Opus's answer in progress is in; the key the console polls. More than one goes to Opus
-    together, in order. '' when it could not be kept."""
-    from meshpipeline.application import chat_extras as CX
-    sid = str(session_id)
-    row = {"text": str(text or ""), "faces": [dict(f) for f in faces or ()], "images": _image_rows(images),
-           "context": CX.clean_context(context)}
-    before = waiting(sid)
-    going = str((owed(sid) or {}).get("key") or "")
-    rows = [*(before["rows"] if before and not before.get("sent") and before.get("after") == going else []), row]
-    key = uuid.uuid4().hex
-    try:
-        _write_waiting(sid, {"key": key, "after": going, "rows": rows, "at": time.time()})
-    except Exception:  # noqa: BLE001 - the caller answers plainly
-        logger.warning("engineer chat: a message sent before the first answer was not kept - session=%s", sid,
-                       exc_info=True)
-        return ""
-    logger.info("engineer chat: the message waits for Opus's first answer - session=%s", sid)
-    return key
-
-
-def waiting_ready(session_id: str) -> dict | None:
-    """The waiting message whose turn it is: the answer it waited for has ended. None otherwise."""
-    got = waiting(session_id)
-    if got is None or got.get("sent"):
-        return None
-    now = owed(session_id) or {}
-    if now.get("key") == got.get("after") and now.get("status") == "thinking" and not overdue(now):
-        return None
-    return got
-
-
-def take_waiting(session_id: str) -> dict | None:
-    """The waiting message, handed over once (the caller holds the session's lock). The answer it waited for is kept
-    beside it, so a page that has not fetched that answer yet still gets it."""
-    got = waiting_ready(session_id)
-    if got is None:
-        return None
-    before = owed(session_id) or {}
-    _write_waiting(session_id, {**got, "sent": time.time(), "answer": before})
-    return got
-
-
-def waited_for_answer(session_id: str, key: str) -> bool:
-    """Whether message `key` was sent while Opus was still on the answer before it."""
-    got = waiting(session_id) or {}
-    return bool(key) and got.get("key") == key and bool(got.get("sent"))
-
-
-def drop_waiting(session_id: str) -> None:
-    """The waiting message is not sent to Opus (the part check was opened again by the answer it waited for)."""
-    got = waiting(session_id)
-    if got is not None:
-        _write_waiting(session_id, {**got, "dropped": True})
-
-
 # --------------------------------------------------------------------------------------------------- the API side
 def ask(session, *, owner_id: str, text: str, faces: list | tuple = (), images: list | tuple = (),
         running: bool = False, job_id: str = "", context: dict | None = None, kind: str | None = None,
-        first: bool = False, key: str = "") -> str:
-    """Queue one talk turn for this message; the key the console polls. '' when it could not be queued. `faces`:
-    the faces picked with it (the face map's id, label and signature); `images`: the pictures pasted or attached
-    with it (the session's attachment rows - the worker reads their bytes); `running`: a run is going - the engineer
-    answers from the record as it stands and the record is not written (the run owns it). `context`: what the
-    workspace's chip said the message is about (contract 8.3); the turn reads it through the turn_context hook.
-    `kind`: a turn nobody typed (package 05's "study round": the lead Opus woken after a round). Its words are never
-    shown as the user's, it never touches the reply slot of the user's own messages, and its reply is kept in the
-    conversation by itself (keep_unasked), with its steps and cards, whether or not a page is watching.
-    `first`: the plan's first turn - nothing of an earlier plan is carried. `key`: the key the console polls already (a
-    message that waited)."""
+        first: bool = False, told: str = "") -> str:
+    """Queue one talk turn for this message AT ONCE, always (one turn per message, answered in order); the key the
+    console polls. '' when it could not be queued. `faces`: the faces picked with it (the face map's id, label and
+    signature); `images`: the pictures pasted or attached with it (the session's attachment rows - the worker reads
+    their bytes); `running`: a run is going - the engineer answers from the record as it stands and the record is not
+    written (the run owns it). `context`: what the workspace's chip said the message is about (contract 8.3); the turn
+    reads it through the turn_context hook. `kind`: a turn nobody typed (package 05's "study round", the part read).
+    Its words are never shown as the user's, it never touches the reply slot of the user's own messages, and its reply
+    is kept in the conversation by itself (keep_unasked), with its steps and cards, whether or not a page is watching.
+    `first`: the plan's first turn - nothing of an earlier plan is carried. `told`: what the app did for this message
+    (the part check opened again, the stage's flow set), said to Opus after the user's words - never kept as their
+    answer. Every turn marks the route it is asked on (mark_early), so the turn reads this one's - and reads it again as
+    it starts (_route_now: a route an earlier turn set since)."""
     from meshpipeline.application import chat_extras as CX
     from meshpipeline.contracts.geometry_check import enqueue_engineer_talk
     from meshpipeline.contracts.geometry_source import GeometrySourceRef
 
     row = getattr(session, "geometry_source", None)
     source = GeometrySourceRef.from_row(row).to_payload() if row is not None else None
-    waited, key = bool(key), key or uuid.uuid4().hex
-    before = {} if first else owed(str(session.id)) or {}
+    sid, key = str(session.id), uuid.uuid4().hex
+    before = owed(sid) or {}
     ctx = CX.clean_context(context)
+    mark_early(sid, turn_route(session))
     if kind:
         return _ask_unasked(session, owner_id=owner_id, text=text, kind=str(kind), key=key, ctx=ctx)
-    if before.get("key") and before.get("status") in ("done", "failed") and not waited:
+    if before.get("key") and before.get("status") in ENDED:
         # THE ANSWER KEEPS ITS QUESTION (8.8): when the last turn ended on a question, these words answer it
         try:
-            CX.keep_answer(str(session.id), str(before["key"]), str(text or ""))
+            CX.keep_answer(sid, str(before["key"]), str(text or ""))
         except Exception:  # noqa: BLE001 - the message still goes
             logger.info("engineer chat: the answer was not kept - session=%s", session.id, exc_info=True)
     try:
-        _write_owed(str(session.id), {"key": key, "status": "thinking", "since": time.time(),
-                                      "plan": before.get("plan") or "", **({"card": True} if _has_card(before) else {}),
-                                      **({"context": ctx} if ctx else {}),
-                                      **({"job_id": str(job_id)} if running and job_id else {})})
+        now = time.time()
+        mine = {"since": now, **({"context": ctx} if ctx else {}),
+                **({"job_id": str(job_id)} if running and job_id else {})}
+        # (sent while Opus was still on an answer the user had not seen: a fact the turn may give - study_lead)
+        _write_slot(sid, key, {**mine, "status": QUEUED, **({"behind": True} if going(before) else {})})
+        if first:
+            _write_json(sid, PLAN, {})            # (the plan's first turn: nothing of an earlier plan is carried)
+        # (with the keys asked lately, in order: a reload collects each turn's reply, a queued one's too)
+        asked = [str(k) for k in (before.get("asked") or []) if k][-(MAX_TURNS - 1):] + [key]
+        _write_owed(sid, {"key": key, **mine, "asked": asked})
         purpose, flow = purpose_of(session), flow_of(session)
         named = _named_of(session)
-        ok = enqueue_engineer_talk(session_id=str(session.id), owner_id=str(owner_id), key=key, text=str(text or ""),
+        said = "\n\n".join(t for t in (str(text or ""), str(told or "")) if t.strip())
+        ok = enqueue_engineer_talk(session_id=sid, owner_id=str(owner_id), key=key, text=said,
                                    faces=[dict(f) for f in faces or ()], source=source,
                                    **({"purpose": purpose} if purpose != "fea" else {}),
                                    **({"named": named} if named else {}),
@@ -476,7 +658,7 @@ def ask(session, *, owner_id: str, text: str, faces: list | tuple = (), images: 
         logger.warning("engineer chat: the talk turn was not queued - session=%s", session.id, exc_info=True)
         ok = False
     if not ok:
-        _not_queued(str(session.id), key)
+        _not_queued(sid, key)
         return ""
     return key
 
@@ -491,11 +673,11 @@ def _named_of(session) -> list[dict]:
 
 
 def _not_queued(session_id: str, key: str) -> None:
-    """No worker has this turn: its slot says failed now, never "thinking" until the limit."""
+    """No worker has this turn: its slot says failed now, never "queued" until the limit."""
     try:
-        got = owed(session_id) or {}
-        if got.get("key") == key and got.get("status") == "thinking":
-            _write_owed(session_id, {**got, "status": "failed", "reply": NO_ANSWER})
+        got = _read_json(session_id, SLOT.format(key=key))
+        if got is not None and got.get("status") in GOING:
+            _write_slot(session_id, key, {**got, "status": "failed", "reply": NO_ANSWER})
     except Exception:  # noqa: BLE001 - the caller has answered plainly
         logger.warning("engineer chat: the turn not queued was not marked - session=%s", session_id, exc_info=True)
 
@@ -528,48 +710,52 @@ WAKE = "wake.json"
 
 
 def keep_wake(session_id: str, key: str) -> None:
-    """The wake turn's key (None when none was started), kept for the page, and the page told. Never raises."""
+    """The wake turn's key (None when none was started), kept for the page, and the page told (live_card). Never
+    raises."""
     try:
-        import tempfile as _tf
-
         from meshpipeline.application import card_rule as CR
-        from meshpipeline.artifact_keys import engineer_chat_key
-        from meshpipeline.contracts.object_storage import get_object_store
-        with _tf.TemporaryDirectory() as tmp:
-            p = Path(tmp) / WAKE
-            p.write_text(json.dumps({"key": key or None, "at": time.time()}), encoding="utf-8")
-            get_object_store().upload_file(local_path=p, object_key=engineer_chat_key(str(session_id), WAKE),
-                                           content_type="application/json")
+        _write_json(session_id, WAKE, {"key": key or None, "at": time.time()})
         CR.push_changed(str(session_id))
     except Exception:  # noqa: BLE001 - the page shows the reply after a reload
         logger.warning("engineer chat: the wake turn's key was not kept - session=%s", session_id, exc_info=True)
 
 
-def _went_on(row) -> str:
-    """The check confirmed by the server once the part was read (application/check_by_itself), when nothing holds it;
-    the key of the turn that followed it ("" when it was not confirmed now, or its turn gave no key)."""
-    from meshpipeline.application import check_by_itself as CB
-    from meshpipeline.application.engineer_part import _in_own_loop
-    org = getattr(row, "organization_id", None)
+# --------------------------------------------------------------------------------------- the part read (20 Dec)
+#: the claim that the continuation after turn `key` (answered while the part was being read) was started - once
+CONTINUED = "continued-{key}.json"
+
+
+def _reading_now(session_id: str) -> str:
+    """Where the part's one reading stands: "done", "failed", "running", or "" when none was begun."""
+    from meshpipeline.application import card_press as CP
     try:
-        got = _in_own_loop(lambda: CB.confirm_if_free(row.id, str(row.owner_id), str(org) if org else "",
-                                                      go_on=True), timeout=CONFIRM_WAIT_S)
-        nxt = got.get("next") if isinstance(got, dict) else None
-        return str(nxt.get("engineer_reply") or "") if isinstance(nxt, dict) else ""
-    except Exception:  # noqa: BLE001 - not confirmed now: Opus is told the part, as before
-        logger.warning("engineer chat: the check did not go on by itself - session=%s", getattr(row, "id", ""),
-                       exc_info=True)
-        return ""
+        m = CP._reading_marker(str(session_id)) or {}
+    except Exception:  # noqa: BLE001 - not known: not ended
+        return "running"
+    return CP._READING_STATE.get(str(m.get("state") or ""), "")
 
 
-#: the most a confirmation by the server waits (the route waits up to ten seconds for a full reading, then its turn)
-CONFIRM_WAIT_S = 120.0
+def _claim_continuation(session_id: str, key: str) -> bool:
+    """True for the one caller that claims the continuation after turn `key` (an atomic create where the store has
+    one; else a look then a write)."""
+    from meshpipeline.artifact_keys import engineer_chat_key
+    from meshpipeline.contracts.object_storage import get_object_store
+    store, name = get_object_store(), CONTINUED.format(key=key)
+    object_key = engineer_chat_key(str(session_id), name)
+    create = getattr(store, "create_object_if_absent", None)
+    if callable(create):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "claim.json"
+            p.write_text(json.dumps({"at": time.time()}), encoding="utf-8")
+            return bool(create(local_path=p, object_key=object_key, content_type="application/json"))
+    if _read_json(session_id, name) is not None:
+        return False
+    _write_json(session_id, name, {"at": time.time()})
+    return True
 
 
-def wake_reading(session_id: str, state: str) -> bool:
-    """One turn nobody typed, now the part's reading has ended (application/engineer_part._wake_if_asked): Opus makes or
-    updates the plan, or says the part could not be read. Not while a run is going (the run owns the record, and read
-    the part itself) nor once the conversation is no longer the engineer's. False when not started."""
+def _load_row(session_id: str):
+    """(the chat session's row, whether a run of it is going) - read on a loop of its own."""
     from meshpipeline.application.engineer_part import _in_own_loop
 
     async def load():
@@ -580,18 +766,39 @@ def wake_reading(session_id: str, state: str) -> bool:
             row = await SessionRepository().get_internal(db, uuid.UUID(str(session_id)))
             job = await _job(db, str(row.job_id)) if row is not None and getattr(row, "job_id", None) else None
             return row, job is not None and job.status not in TERMINAL_STATES
+    return _in_own_loop(load)
+
+
+def _continue(session_id: str, state: str) -> str:
+    """THE ONE CONTINUATION once the part is read: when the last answered turn began while the part was still being
+    read and nothing of the user's is queued or running, Opus goes on by itself - once - with the plan and the card,
+    answering whatever was sent meanwhile (PART_READ_TEXT). The key of the turn started, '' when none."""
+    last = _last_answered(session_id)
+    if not last or not last.get("unread") or state not in ("done", "failed") or busy(session_id) \
+            or running_key(session_id):
+        return ""
+    row, run_going = _load_row(session_id)
+    if row is None or run_going or not owns(row) or not _claim_continuation(session_id, str(last["key"])):
+        return ""
+    logger.info("engineer chat: the part is read - Opus goes on from turn %s - session=%s", last["key"], session_id)
+    return str(ask(row, owner_id=str(row.owner_id), kind=PART_READ_KIND,
+                   text=PART_READ_TEXT if state == "done" else PART_NOT_READ_TEXT) or "")
+
+
+def wake_reading(session_id: str, state: str) -> bool:
+    """THE PART'S READING HAS ENDED (application/engineer_part._wake_if_asked): no turn while a message of the user's
+    is queued or being answered - that turn reads the part when it gets there, and one that began while the part was
+    unread goes on by itself at its end (run_talk -> _continue). Nothing going: ONE continuation when the last answered
+    turn began while the part was unread (_continue); else no turn at all - the card is updated silently (keep_wake's
+    live_card push). Never while a run is going (the run owns the record), nor once the part is no longer Opus's. False
+    when no turn was started."""
     key = ""
     try:
-        row, going = _in_own_loop(load)
-        # (before the plan step too: Opus answers from the upload on, and the part read is its to tell - 18 Dec)
-        if row is not None and not going and (applies(row) or early_route(row) is not None):
-            # THE PART CHECK GOES ON BY ITSELF (19 Dec): read, and nothing holding it, the check is confirmed as the
-            # page would - its own turn is Opus's answer now (application/check_by_itself), else Opus is told the part
-            key = _went_on(row) if state == "done" else ""
-            key = key or str(ask(row, owner_id=str(row.owner_id), kind=PART_READ_KIND,
-                                 text=PART_READ_TEXT if state == "done" else PART_NOT_READ_TEXT) or "")
+        key = _continue(session_id, state)
+    except Exception:  # noqa: BLE001 - the next message finds the part read
+        logger.warning("engineer chat: the part read did not go on - session=%s", session_id, exc_info=True)
     finally:
-        keep_wake(session_id, key)          # (with no turn too: the page stops waiting for one)
+        keep_wake(session_id, key)          # (with no turn too: the page stops waiting for one, the card is read again)
     return bool(key)
 
 
@@ -609,7 +816,8 @@ async def keep_unasked(session_id, *, session_repo, db_factory, messages=None) -
         if row["key"] in have or not row.get("reply"):
             continue
         if await msg.keep_reply_once(session_id, str(row["reply"]), key=row["key"], by="mesh_engineer",
-                                     session_repo=session_repo, db_factory=db_factory):
+                                     session_repo=session_repo, db_factory=db_factory,
+                                     **({"extra": {"stopped": True}} if row.get("status") == STOPPED else {})):
             kept += 1
     return kept
 
@@ -625,13 +833,14 @@ FOLLOWUP_GIVE_UP_S = 15 * 60
 async def followup(session_id, key: str, *, messages, db_factory) -> dict | str | None:
     """What became of the run a message was sent during (review 4: the console asks on the reply's own poll until it
     is settled, never a separate timer): "waiting" while the run goes, is parked on a question, or its end has not
-    dealt with the message yet; the line the end said about it ({"line", "job_id", "change_of"}) once it has; None
+    dealt with the message yet; the line the end said about it ({"line", "job_id", "change_of"}) once it has, or the
+    key of the turn Opus was asked at the end ({"reply_key"}: engineer_followup.after_run); None
     when there is nothing to wait for (not a mid-run message, nothing kept, or the message went into the run's own
     mesh)."""
-    got = await asyncio.to_thread(owed, str(session_id)) or {}
-    if got.get("key") != key or not got.get("job_id"):
+    got = await asyncio.to_thread(slot, str(session_id), str(key)) or {}
+    if not got.get("job_id"):
         return None
-    if str(got.get("status") or "") == "thinking":
+    if str(got.get("status") or "") in GOING:
         return "waiting"
     note, job = str(got.get("note") or ""), str(got.get("job_id"))
     if not note:
@@ -641,6 +850,11 @@ async def followup(session_id, key: str, *, messages, db_factory) -> dict | str 
                 and note in [str(i) for i in m.get("followup") or []]):
             return {"line": str(m.get("content") or ""), "job_id": m.get("job_id") or None,
                     "change_of": m.get("change_of") or None}
+    from meshpipeline.application import engineer_followup as FU
+    opus = await asyncio.to_thread(FU.asked, str(session_id), job)
+    if opus and note in [str(i) for i in opus.get("notes") or []]:
+        # (Opus was asked about it at the run's end, R5: the page waits for that turn's reply - its words and its card)
+        return {"line": "", "reply_key": str(opus["key"]), "job_id": None, "change_of": None}
     from meshpipeline.engineer import record as REC
     if await asyncio.to_thread(REC.settled, str(session_id), job):
         return None
@@ -657,45 +871,48 @@ async def followup(session_id, key: str, *, messages, db_factory) -> dict | str 
     return "waiting"
 
 
+#: the kept message of a turn stopped before it wrote anything
+STOPPED_WORD = "Stopped."
+
+
 async def collect(session_id, key: str, *, session_repo, db_factory) -> dict:
-    """The reply owed to message `key`: {"status": "thinking"} while the engineer works; once done, the reply is kept
-    in the conversation (once) and handed back with the plan."""
-    got = await asyncio.to_thread(owed, str(session_id)) or {}
-    if got.get("key") != key:
-        from meshpipeline.application import chat_extras as CX
-        held = await asyncio.to_thread(waiting, str(session_id)) or {}
-        if held.get("key") == key and (not held.get("sent") or time.time() - float(held["sent"]) < HANDED_S) \
-                and not held.get("dropped"):
-            return {"status": "thinking", "doing": WAITING_WORDS}
-        answered = held.get("answer") or {}
-        mine = bool(held.get("sent")) and answered.get("key") == key
-        un = answered if mine else await asyncio.to_thread(CX.unasked, str(session_id), key)
+    """The reply owed to message `key`, from its own slot: {"status": "queued"} until the worker takes it,
+    {"status": "thinking", "doing"?} while the engineer works; once it ended (done, failed or stopped) the reply is
+    kept in the conversation (once) and handed back with the plan. A stopped turn keeps what it had written, marked
+    stopped. {"status": "gone"} for a key this conversation never had."""
+    from meshpipeline.application import chat_extras as CX
+    sid = str(session_id)
+    got = await asyncio.to_thread(slot, sid, str(key))
+    if got is None:
+        un = await asyncio.to_thread(CX.unasked, sid, key)
         if un is None:
             return {"status": "gone"}
         if not un.get("reply"):
             # (a turn nobody typed, still working: its status line as for any other)
-            words = await asyncio.to_thread(doing_now, str(session_id), key)
-            return {"status": "thinking", **({"doing": words} if words else {})}
-        got = {**un, "key": key, "plan": "", "card": _has_card(un) or not mine}
+            words = await asyncio.to_thread(doing_now, sid, key)
+            return {"status": RUNNING, **({"doing": words} if words else {})}
+        got = {**un, "key": key, "plan": "", "card": True}
     status = str(got.get("status") or "")
-    if status == "thinking":
+    if status in GOING:
         if overdue(got):
             status, got = "failed", {**got, "reply": NO_ANSWER}
         else:
             # (with what it is doing now, in the tool's own plain words: the page's status line)
-            words = await asyncio.to_thread(doing_now, str(session_id), key)
-            return {"status": "thinking", **({"doing": words} if words else {})}
-    reply = str(got.get("reply") or "") or NO_ANSWER
-    if reply == NO_ANSWER and not _has_card(got):
+            words = await asyncio.to_thread(doing_now, sid, key) if status == RUNNING else ""
+            return {"status": status, **({"doing": words} if words else {})}
+    stopped = status == STOPPED
+    reply = str(got.get("reply") or "") or (STOPPED_WORD if stopped else NO_ANSWER)
+    if reply == NO_ANSWER and not _has_card(got) and not _has_card(await asyncio.to_thread(_plan_row, sid)):
         reply = NO_PLAN_YET
     from meshpipeline.agents.intake import message as msg
     await msg.keep_reply_once(session_id, reply, key=key, by="mesh_engineer", session_repo=session_repo,
-                              db_factory=db_factory)
-    from meshpipeline.application import chat_extras as CX
-    extras = await asyncio.to_thread(CX.for_reply, str(session_id), key)
-    return {"status": "done" if status == "done" else "failed", "reply": reply, "plan": str(got.get("plan") or ""),
+                              db_factory=db_factory, **({"extra": {"stopped": True}} if stopped else {}))
+    extras = await asyncio.to_thread(CX.for_reply, sid, key)
+    return {"status": status if status in (DONE, STOPPED) else "failed", "reply": reply,
+            "plan": str(got.get("plan") or ""),
             # (the turn's steps, cards and answered question: the page draws them now, as a reload would)
             **extras,
+            **({"stopped": True} if stopped else {}),
             # (the words that streamed were not the words kept: the page replaces the bubble and says so)
             **({"corrected": True} if got.get("corrected") else {})}
 
@@ -786,159 +1003,208 @@ def _where_it_goes(session_id: str, note_id: str, job_id: str) -> str:
         return ""
 
 
+#: what the page shows while a turn whose model call failed is asked once more (by itself, once)
+RETRY_WORDS = "Opus couldn't answer, trying again…"
+#: why engineer/session ends a talk turn whose model could not be reached (its _fallback_end): asked once more
+MODEL_DOWN = "the engineer could not be reached"
+
+
 def run_talk(*, session_id: str, owner_id: str, key: str, text: str, faces: list | None = None,
              source: dict | None = None, images: list | None = None, running: bool = False,
              job_id: str = "", purpose: str = "fea", behind_own_s: float = 0.0, named: list | None = None,
              flow: dict | None = None) -> dict:
-    """THE WORKER'S STEP: the record brought back, the part read (once per conversation), one talk turn, the record
-    stored again and the reply owed written. `behind_own_s`: how long it waited for this chat's own earlier message
-    (kept with the timings). Never raises: a turn that fails owes the plain NO_ANSWER line."""
+    """THE WORKER'S STEP for one message (its turn, in its conversation's order): the page told at once that Opus is on
+    it, the record brought back, the part read (once per conversation), one talk turn, the record stored again and the
+    turn's own reply slot written. A turn whose model could not be reached (or that failed before any reply) is asked
+    once more by itself, the page told ("retrying"); a second failure is one plain line. A stopped turn keeps what it
+    had written. `behind_own_s`: how long it waited for this chat's own earlier message (kept with the timings). Never
+    raises."""
+    from meshpipeline.application import chat_extras as CX
+    from meshpipeline.contracts import chat_push
+    sid = str(session_id)
+    # A TURN NOBODY TYPED (package 05's study round, the part read): kept in its own slot, never the user's reply slot
+    unasked = CX.unasked(sid, key)
+    # THE FIRST SIGN (20 Dec: under 3 s): the page moves its one thinking mark under this message now
+    chat_push.publish(sid, key, chat_push.THINKING, unasked=unasked is not None)
     import meshpipeline.settings.runtime as rtcfg
     from meshpipeline.engineer import record as REC
 
-    root = Path(rtcfg.JOBS_DIR) / str(session_id)
+    root = Path(rtcfg.JOBS_DIR) / sid
     root.mkdir(parents=True, exist_ok=True)
-    here = Path(tempfile.mkdtemp(prefix="engineer-talk-", dir=root))
-    row = {"key": key, "status": "failed", "reply": NO_ANSWER, "since": time.time(),
-           **({"job_id": str(job_id)} if running and job_id else {})}
-    from meshpipeline.contracts import chat_push
+    # HOW LONG THE MESSAGE WAITED before this worker took it (live run 3, 15 Dec): kept as a timing line with the
+    # record's restore, beside the model calls
+    started = time.time()
+    # (the route an earlier turn set, applied or not yet: this turn is on it - never asked for again)
+    purpose, flow = _route_now(sid, purpose, flow)
+    queued = (slot(sid, key) or {}) if unasked is None else {}
+    waited = started - float(queued["since"]) if queued.get("since") else None
+    context = (unasked or {}).get("context") if unasked is not None else queued.get("context")
+    row = {**queued, "key": key, "status": "failed", "reply": NO_ANSWER, "since": queued.get("since") or started,
+           "began": started, **({"job_id": str(job_id)} if running and job_id else {})}
+    try:
+        if unasked is None:
+            _write_slot(sid, key, {**queued, "status": RUNNING, "began": started})
+        _turn_began(sid, key, str((unasked or {}).get("kind") or ""))
+    except Exception:  # noqa: BLE001 - the turn goes on; its end writes the slot
+        logger.warning("engineer chat: the turn's start was not kept - session=%s", sid, exc_info=True)
     said = {"doing": "", "at": 0.0}
-
-    from meshpipeline.application import chat_extras as CX
 
     def doing(words: str) -> None:
         # THE STATUS LINE while it works (Areen, 15 Dec): the tool's own plain words, pushed at once and kept beside
         # the reply slot (never in it) for a page that polls - at most one write a second
         if words:
             # (and kept as the turn's step line, said done: the history shows it after the turn, spec F2)
-            CX.add_step(str(session_id), key, words)
+            CX.add_step(sid, key, words)
         if not words or words == said["doing"]:
             return
         said["doing"] = words
-        chat_push.publish(str(session_id), key, chat_push.THINKING, words)
+        chat_push.publish(sid, key, chat_push.THINKING, words)
         if time.time() - said["at"] < 1.0:
             return
         said["at"] = time.time()
         try:
-            _write_doing(str(session_id), key, words)
+            _write_doing(sid, key, words)
         except Exception:  # noqa: BLE001 - a status line never stops the turn
             logger.info("engineer chat: a status line was not kept - session=%s", session_id, exc_info=True)
 
-    # HOW LONG THE MESSAGE WAITED before this worker took it (live run 3, 15 Dec: the engineer's first call came 38.9 s
-    # after Send - the intake's own turn and the queue, none of it in the record): kept as a timing line with the
-    # record's restore, beside the model calls
-    started = time.time()
-    queued = owed(str(session_id)) or {}
-    waited = started - float(queued["since"]) if queued.get("key") == key and queued.get("since") else None
-    # A TURN NOBODY TYPED (package 05's study round): kept in its own slot, never the user's reply slot
-    unasked = CX.unasked(str(session_id), key)
-    context = (unasked or {}).get("context") if unasked is not None else (
-        queued.get("context") if queued.get("key") == key else None)
-    # THIS TURN'S EXTRAS (spec F2): its steps and cards kept beside the reply, the message's context read into the turn
-    CX.begin_turn(str(session_id), key, context)
-    try:
-        REC.restore(str(session_id), here)
-        pictures = _pictures(str(session_id), list(images or []))
-        kept, into = None, ""
-        if running:
-            # STORED THE MOMENT IT IS SENT (live run 4, 16 Dec: kept only after the 13-20 s answer, a message sent 6 s
-            # after Proceed missed a first build that had not started): the words, picks and pasted pictures go into
-            # their slot now, where the run reads them before its first build; the answer is kept beside it after
-            kept = _early_note(here, text, list(faces or []), pictures)
-            why: list[str] = []
-            if not REC.add_midrun(here, str(session_id), kept, why=why):
-                # NOT KEPT (the store refused it): said now and alone, with no answer that would promise it a build
-                row.update(status="done", reply=NOT_KEPT, not_kept_why="; ".join(why) or "unknown")
-                raise _Said
-            into = _where_it_goes(str(session_id), str(kept["id"]), str(job_id or ""))
-            # (the console waits on this message's run: engineer_chat.followup)
-            row["note"] = str(kept["id"])
+    def shown(reply: str, plan: str, proceed: bool, corrected: bool = False) -> None:
+        # THE CHECKED REPLY AT ONCE (live run 4, 16 Dec): written and pushed the moment the engineer's reply passed
+        # its checks - the record is stored after, and the turn's end writes the same row again
+        if not reply:
+            return
+        row.update(status=DONE, reply=reply, plan=plan if not running else "", proceed=bool(proceed) and not running)
+        if corrected:
+            row["corrected"] = True
+        if unasked is not None:
+            return             # (its own slot is written once, at the turn's end)
+        _settle(sid, key, row)
+        chat_push.publish(sid, key, chat_push.DONE)
 
-        def shown(reply: str, plan: str, proceed: bool, corrected: bool = False) -> None:
-            # THE CHECKED REPLY AT ONCE (live run 4, 16 Dec): written and pushed the moment the engineer's reply passed
-            # its checks - the record is stored after, and the turn's end writes the same row again
-            if not reply:
-                return
-            row.update(status="done", reply=reply, plan=plan if not running else "",
-                       proceed=bool(proceed) and not running)
-            if corrected:
-                row["corrected"] = True
-            if unasked is not None:
-                return             # (its own slot is written once, at the turn's end)
-            current = owed(str(session_id)) or {}
-            if current.get("key") in (None, key):
-                _write_owed(str(session_id), {**row, "plan": row.get("plan") or current.get("plan") or "",
-                                              **({"card": True} if current.get("card") else {})})
-                chat_push.publish(str(session_id), key, chat_push.DONE)
-        # (pushed only: the first tool's own line is the one a polling page keeps)
-        chat_push.publish(str(session_id), key, chat_push.THINKING, "Reading your message…")
+    # THIS TURN'S EXTRAS (spec F2): its steps and cards kept beside the reply, the message's context read into the turn
+    turn = CX.begin_turn(sid, key, context)
+    seen: dict[str, Any] = {}
+
+    def once(first: bool) -> bool:
+        """One go at the turn; True when it got no answer from the model and may be asked once more."""
+        here = Path(tempfile.mkdtemp(prefix="engineer-talk-", dir=root))
         try:
-            from meshpipeline.engineer.ports import TIMINGS, keep_row
-            keep_row({"role": "before_engineer", "key": key,
-                      "queue_wait_s": round(waited - behind_own_s, 2) if waited is not None else None,
-                      "behind_own_message_s": behind_own_s,
-                      "restore_s": round(time.time() - started, 2)}, here / TIMINGS)
-        except Exception:  # noqa: BLE001 - a timing line never stops the turn
-            logger.info("engineer chat: the wait was not kept - session=%s", session_id, exc_info=True)
-        turn = _talk(here, session_id=str(session_id), owner_id=owner_id, text=text,
-                     faces=list(faces or []), source=source, images=pictures,
-                     running=running, on_tool=doing, into=into, on_reply=shown,
-                     on_live=lambda p: chat_push.publish_live(str(session_id), key, p),
-                     purpose=purpose, context=context, named=list(named or []), flow=flow)
-        reply, plan, note, proceed = asyncio.run(asyncio.wait_for(turn, timeout=TURN_STOP_S))
-        if reply:
-            row.update(status="done", reply=reply, plan=plan if not running else "",
-                       proceed=bool(proceed) and not running)
-        if running and kept is not None:
-            # while a run is going the run owns the record: the message was kept beside it before the answer; the
-            # answer (and the picked faces' picture) now joins it, and the record takes both in when the run ends
-            if note:
-                REC.add_answer(here, str(session_id), str(kept["id"]), str(note.get("answer") or ""),
-                               list(note.get("chat") or []), list(note.get("pictures") or []),
-                               about=str(note.get("about") or ""))
-            note = kept
-            # the run's engineer was already done when this was kept (the job was saving or uploading): its end has
-            # looked for messages already, so this message's change is put on the card here (claimed once)
-            if note and job_id and REC.run_over(str(session_id), str(job_id)):
-                from meshpipeline.application.engineer_followup import after_run
-                asyncio.run(after_run(str(job_id)))
-        elif not running:
-            REC.save(here, str(session_id))
-        if not running and purpose == "fea":
-            # (a part checked before it was FEA gets its walls measured for the panel: CAD work, for the geometry worker)
-            from meshpipeline.application import geometry_check as GC
-            from meshpipeline.contracts.geometry_check import enqueue_wall_measure
-            if GC.walls_missing(str(session_id)):
-                enqueue_wall_measure(session_id=str(session_id), owner_id=owner_id)
-    except _Said:
-        pass
-    except Exception:  # noqa: BLE001 - said plainly; the plan stands
-        logger.warning("engineer chat: the talk turn failed - session=%s", session_id, exc_info=True)
+            REC.restore(sid, here)
+            pictures = _pictures(sid, list(images or []))
+            kept, into = None, ""
+            if running:
+                # STORED THE MOMENT IT IS SENT (live run 4, 16 Dec: kept only after the 13-20 s answer, a message sent
+                # 6 s after Proceed missed a first build that had not started): the words, picks and pasted pictures
+                # go into their slot now, where the run reads them before its first build; the answer is kept beside
+                # it after
+                kept = _early_note(here, text, list(faces or []), pictures)
+                why: list[str] = []
+                if not REC.add_midrun(here, sid, kept, why=why):
+                    # NOT KEPT (the store refused it): said now and alone, with no answer that would promise a build
+                    row.update(status=DONE, reply=NOT_KEPT, not_kept_why="; ".join(why) or "unknown")
+                    raise _Said
+                into = _where_it_goes(sid, str(kept["id"]), str(job_id or ""))
+                # (the console waits on this message's run: engineer_chat.followup)
+                row["note"] = str(kept["id"])
+            if first:
+                try:
+                    from meshpipeline.engineer.ports import TIMINGS, keep_row
+                    keep_row({"role": "before_engineer", "key": key,
+                              "queue_wait_s": round(waited - behind_own_s, 2) if waited is not None else None,
+                              "behind_own_message_s": behind_own_s,
+                              "restore_s": round(time.time() - started, 2)}, here / TIMINGS)
+                except Exception:  # noqa: BLE001 - a timing line never stops the turn
+                    logger.info("engineer chat: the wait was not kept - session=%s", session_id, exc_info=True)
+            seen.clear()
+            talk = _talk(here, session_id=sid, owner_id=owner_id, text=text,
+                         faces=list(faces or []), source=source, images=pictures,
+                         running=running, on_tool=doing, into=into, on_reply=shown,
+                         on_live=lambda p: chat_push.publish_live(sid, key, p),
+                         purpose=purpose, context=context, named=list(named or []), flow=flow, seen=seen)
+            reply, plan, note, proceed = asyncio.run(asyncio.wait_for(talk, timeout=TURN_STOP_S))
+            if seen.get("stopped_by") == MODEL_DOWN and row["status"] != DONE and not running:
+                # (no answer from the model: the record of this go is not kept, and the turn is asked once more)
+                return True
+            if seen.get("stopped_by") == "stop":
+                row.update(status=STOPPED, reply=reply, stopped=True, plan=plan if not running else "",
+                           proceed=bool(proceed) and not running)
+            elif reply:
+                row.update(status=DONE, reply=reply, plan=plan if not running else "",
+                           proceed=bool(proceed) and not running)
+            if running and kept is not None:
+                # while a run is going the run owns the record: the message was kept beside it before the answer; the
+                # answer (and the picked faces' picture) now joins it, and the record takes both in when the run ends
+                if note:
+                    REC.add_answer(here, sid, str(kept["id"]), str(note.get("answer") or ""),
+                                   list(note.get("chat") or []), list(note.get("pictures") or []),
+                                   about=str(note.get("about") or ""))
+                note = kept
+                # the run's engineer was already done when this was kept (the job was saving or uploading): its end
+                # has looked for messages already, so this message's change is put on the card here (claimed once)
+                if note and job_id and REC.run_over(sid, str(job_id)):
+                    from meshpipeline.application.engineer_followup import after_run
+                    asyncio.run(after_run(str(job_id)))
+            elif not running:
+                REC.save(here, sid)
+            if not running and purpose == "fea":
+                # (a part checked before it was FEA gets its walls measured for the panel: CAD work, for the geometry
+                # worker)
+                from meshpipeline.application import geometry_check as GC
+                from meshpipeline.contracts.geometry_check import enqueue_wall_measure
+                if GC.walls_missing(sid):
+                    enqueue_wall_measure(session_id=sid, owner_id=owner_id)
+            return False
+        except _Said:
+            return False
+        except TimeoutError:
+            logger.warning("engineer chat: the talk turn ran past its clock - session=%s", session_id)
+            return False
+        except Exception:  # noqa: BLE001 - asked once more when nothing was answered yet; then said plainly
+            logger.warning("engineer chat: the talk turn failed - session=%s", session_id, exc_info=True)
+            return row["status"] != DONE and not running and not turn.stopped
+        finally:
+            shutil.rmtree(here, ignore_errors=True)
+
+    try:
+        if once(True):
+            # ASKED ONCE MORE, BY ITSELF (20 Dec: never silent, never a dead end): the page is told in one plain line
+            row.update(status="failed", reply=NO_ANSWER)
+            chat_push.publish(sid, key, chat_push.RETRYING, RETRY_WORDS)
+            try:
+                _write_doing(sid, key, RETRY_WORDS)
+            except Exception:  # noqa: BLE001 - a status line never stops the turn
+                logger.info("engineer chat: the retry line was not kept - session=%s", session_id, exc_info=True)
+            logger.info("engineer chat: no answer from the model - the turn is asked once more - session=%s", sid)
+            if once(False):
+                row.update(status="failed", reply=NO_ANSWER)
     finally:
-        shutil.rmtree(here, ignore_errors=True)
-        CX.end_turn(str(session_id), key)
-    if unasked is not None:
-        # its reply in its own slot, then the push: a page watching fetches it; one that is not finds it in the history
+        CX.end_turn(sid, key)
+    # A TURN THAT BEGAN WHILE THE PART WAS BEING READ (and was not stopped): once the reading has ended and nothing
+    # else of the user's is queued, Opus goes on by itself, once (_continue)
+    unread = bool(seen.get("unread")) and row["status"] != STOPPED
+    if unread and unasked is None:
+        row["answered_unread"] = True
+    try:
+        if unasked is not None:
+            # its reply in its own slot, then the push: a page watching fetches it; one that is not finds it in the
+            # history
+            CX.unasked_said(sid, key, {k: row[k] for k in ("status", "reply") if k in row})
+            if not running:
+                _keep_plan(sid, key, row)
+        else:
+            _settle(sid, key, row)
+    except Exception:  # noqa: BLE001 - said in the log; the history then lacks this reply
+        logger.warning("engineer chat: a turn's reply was not kept - session=%s", session_id, exc_info=True)
+    try:
+        _turn_ended(sid, key, status=row["status"], unread=unread)
+    except Exception:  # noqa: BLE001 - the line is read again by the next turn
+        logger.warning("engineer chat: the turn's end was not kept - session=%s", session_id, exc_info=True)
+    # the checked reply is ready: the page fetches it now
+    chat_push.publish(sid, key, row["status"])
+    if unread:
         try:
-            CX.unasked_said(str(session_id), key, {k: row[k] for k in ("status", "reply") if k in row})
-        except Exception:  # noqa: BLE001 - said in the log; the history then lacks this reply
-            logger.warning("engineer chat: an unasked reply was not kept - session=%s", session_id, exc_info=True)
-        last = owed(str(session_id)) or {}
-        if unasked.get("kind") == PART_READ_KIND and row.get("plan") and last.get("status") == "done":
-            # (the plan made once the part was read is the plan the chat holds, as if the last message had got it; a
-            # newer message still being answered gives its own)
-            _write_owed(str(session_id), {**last, "plan": row["plan"], "proceed": bool(row.get("proceed"))})
-        chat_push.publish(str(session_id), key, row["status"])
-        return {"status": row["status"]}
-    current = owed(str(session_id)) or {}
-    if current.get("key") in (None, key):
-        # (a newer message's turn owns the slot: this answer is dropped, as the user has moved on)
-        row.setdefault("plan", current.get("plan") or "")
-        if current.get("card"):
-            row["card"] = True
-        _write_owed(str(session_id), row)
-        # the checked reply is ready: the page fetches it now rather than at its next poll
-        chat_push.publish(str(session_id), key, row["status"])
+            _continue(sid, _reading_now(sid))
+        except Exception:  # noqa: BLE001 - the reading's end goes on instead (wake_reading)
+            logger.warning("engineer chat: the part read did not go on - session=%s", session_id, exc_info=True)
     return {"status": row["status"]}
 
 
@@ -1009,7 +1275,8 @@ def _plan_card(session_id: str, session, began: float) -> None:
             return
         plan = str(s.get("card_plan") or "").strip()
         what = CR.finger(plan, sorted(_effective(s.get("controls") or [])), s.get("engine"), s.get("delivered"))
-        if row is not None and row.get("kind") != "plan":
+        # (a card taken back - CR.front still returns it, WITHDRAWN - is in front of nothing: the plan goes up)
+        if row is not None and row.get("kind") != "plan" and row.get("state") != CR.WITHDRAWN:
             if float(row.get("at") or 0.0) >= began:
                 return
             if not session.t.get("plan_given") and row.get("last_plan") == what:
@@ -1033,7 +1300,11 @@ async def _talk(here: Path, *, session_id: str, owner_id: str, text: str, faces:
                 running: bool = False, on_tool=None, into: str = "",
                 on_reply=None, purpose: str = "fea", on_live=None,
                 context: dict | None = None, named: list | None = None,
-                flow: dict | None = None) -> tuple[str, str, dict | None, bool]:
+                flow: dict | None = None, seen: dict | None = None) -> tuple[str, str, dict | None, bool]:
+    """One talk turn on the record in `here`: (the reply, the plan, the mid-run note, whether a plan waits to be
+    built). `seen` (run_talk's) gets how the turn went: "unread" (it began while the part was still being read) and
+    "stopped_by" (engineer/session's rail: "stop" for the chat's Stop, MODEL_DOWN when the model could not be
+    reached). A stopped turn's reply is what it had written, without the session's own "Stopped." word."""
     from meshpipeline.application.build_ledger import read_builds
     from meshpipeline.application.engineer_part import chat_part
     from meshpipeline.engineer.ports import TIMINGS, keep_row, router_checker, router_engineer
@@ -1046,6 +1317,8 @@ async def _talk(here: Path, *, session_id: str, owner_id: str, text: str, faces:
     part = await asyncio.to_thread(chat_part, here, session_id, owner_id, source, purpose, on_tool,
                                    **({"flow": flow} if flow else {}))
     keep_row({"role": "part", "seconds": round(time.time() - began, 2), **part.reading}, here / TIMINGS)
+    seen = seen if seen is not None else {}
+    seen["unread"] = str(part.reading.get("state") or "done") == "running"
     route, name, check, step = part.route, part.name, part.check, part.upload
     session = EngineerSession(here, purpose=purpose, routes={name: route},
                               engineer=router_engineer(session_id, owner_id),
@@ -1060,16 +1333,19 @@ async def _talk(here: Path, *, session_id: str, owner_id: str, text: str, faces:
     # ...and its looks read any build of the part by its number, a family's or a study's too (19 Dec)
     from meshpipeline.application.study_workers import ledger_entry
     session.ledger_build = lambda n: ledger_entry(session_id, n, here / "part_builds")
-    # (nothing said yet of what the mesh is for: no plan, so no card - 18 Dec)
-    unsaid = await asyncio.to_thread(purpose_unsaid, session_id)
+    # (nothing said yet of what the mesh is for: no plan, so no card - 18 Dec; until Opus's set_route puts the FEA
+    # solid in force in this very turn - route_set.IN_TURN: its plan goes on the card in this reply, 20 Dec)
+    from meshpipeline.engineer.ws_tools.route_set import IN_TURN
+    unsaid_at_start = await asyncio.to_thread(purpose_unsaid, session_id)
+
+    def unsaid() -> bool:
+        return unsaid_at_start and not (getattr(session, "t", None) or {}).get(IN_TURN)
     if on_reply is not None:
         # (the reply with what the plan card shows, as the turn's end would write it - the card first, so a page that
         # fetches the reply finds the card it speaks of)
         def said(text: str) -> None:
-            if not running and not unsaid:
+            if not running and not unsaid():
                 _plan_card(session_id, session, began)
-                from meshpipeline.application.started_claims import held_to_the_card
-                text = held_to_the_card(text)
             from meshpipeline.contracts.user_notes import without_lead
             on_reply(without_lead(text), str(session.s.get("card_plan") or ""), bool(session.s.get("plan_to_build")),
                      bool(session.t.get("corrected")))
@@ -1087,7 +1363,7 @@ async def _talk(here: Path, *, session_id: str, owner_id: str, text: str, faces:
     ctx = {"context": context} if context else {}
     out = await session.talk(words, picks=_picks(faces, text), images=images, running=running, into=into, **ctx)
     session.save()
-    if not running and not unsaid:
+    if not running and not unsaid():
         _plan_card(session_id, session, began)       # (a turn that ended on a question has changed the plan too)
     if str(part.reading.get("state") or "done") != read_before:
         # (the reading moved on since the last turn: the page reads the card and the reading again - GET /chat/card)
@@ -1095,14 +1371,20 @@ async def _talk(here: Path, *, session_id: str, owner_id: str, text: str, faces:
         CR.push_changed(session_id)
     if session.part_reading.get("state") != "done":
         shutil.rmtree(here / "scene", ignore_errors=True)      # (a stand-in is never kept as the conversation's part)
-    reply = without_lead("\n\n".join(m for m in out.messages if m.strip()))
-    if not running:
-        from meshpipeline.application.started_claims import held_to_the_card
-        reply = held_to_the_card(reply)
+    said_now = [m for m in out.messages if m.strip()]
+    seen["stopped_by"] = str(session.t.get("stopped_by") or "")
+    if seen["stopped_by"] == "stop":
+        # STOP KEEPS WHAT WAS WRITTEN (20 Dec): the replies said before the stop, else the text that had streamed
+        said_now = [m for m in said_now if m.strip() != STOPPED_WORD]
+        live = getattr(session, "_live", None)
+        if not said_now and live is not None and str(getattr(live, "text", "") or "").strip():
+            said_now = [str(live.text)]
+    reply = without_lead("\n\n".join(said_now))
     return (reply, str(session.s.get("card_plan") or ""), (session.midrun_note() if running else None),
             bool(session.s.get("plan_to_build")))
 
 
 __all__ = ["EARLY_CFD", "EARLY_FEA", "EARLY_UNSAID", "FIRST_ASK", "NO_ANSWER", "OWED", "PART_READ_KIND",
-           "TALK_LIMIT_S", "UNSAID_LINE", "WAKE", "applies", "ask", "collect", "early_route", "keep_unasked", "mark_early", "owed",
-           "plan_of", "purpose_unsaid", "requirement_rows", "run_talk", "solid_path", "wake_reading"]
+           "OVERDUE_S", "RETRY_WORDS", "STOPPED", "UNSAID_LINE", "WAKE", "applies", "ask", "busy", "collect",
+           "early_route", "handed_off", "keep_unasked", "mark_early", "owed", "owns", "purpose_unsaid", "requirement_rows",
+           "run_talk", "running_key", "slot", "solid_path", "superseded", "turn_keys", "turn_route", "wake_reading"]

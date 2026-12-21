@@ -1208,8 +1208,8 @@ class NativeSubmissionClaim(Base):
     )
 
 
-#: Must equal alembic 0028_part_builds.STATUSES and contracts/workspace.BuildStatus.
-PART_BUILD_STATUSES = ("building", "passed", "notes", "not_delivered", "stopped")
+#: Must equal alembic 0033_build_concerns.STATUSES and contracts/workspace.BuildStatus.
+PART_BUILD_STATUSES = ("building", "passed", "notes", "concerns", "not_reviewed", "not_delivered", "stopped")
 
 
 class PartBuild(Base):
@@ -1260,7 +1260,8 @@ class PartBuild(Base):
     __table_args__: tuple = (
         UniqueConstraint("session_id", "number", name="uq_part_builds_session_number"),
         UniqueConstraint("job_id", name="uq_part_builds_job"),
-        CheckConstraint("status IN ('building', 'passed', 'notes', 'not_delivered', 'stopped')",
+        CheckConstraint("status IN ('building', 'passed', 'notes', 'concerns', 'not_reviewed', 'not_delivered', "
+                        "'stopped')",
                         name="ck_part_builds_status"),
         CheckConstraint("number >= 1", name="ck_part_builds_number"),
         Index("ix_part_builds_owner", "owner_id"),

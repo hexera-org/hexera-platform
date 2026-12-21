@@ -645,14 +645,10 @@ def test_mutating_commands_do_return_the_generic_view(engine, fake_backend, tmp_
     assert _img(r) == PNG
 
 
-def test_every_rendering_command_has_a_pinned_image_source():
+def test_the_image_producing_backend_operations_are_pinned():
     import ast
 
     import meshpipeline.sandbox.render_inputs as _ri
-    from meshpipeline.contracts.review_evidence import RENDERING_COMMANDS
-    from meshpipeline.sandbox.render_adapter import IMAGE_SOURCE, OWN_IMAGE, THEN_SHOT
-
-    assert set(IMAGE_SOURCE) == set(RENDERING_COMMANDS), "an operation has no declared source"
 
     src = (Path(inspect.getsourcefile(_ri)).parent / "backend.py").read_text()
     cls = next(n for n in ast.walk(ast.parse(src))
@@ -677,9 +673,6 @@ def test_every_rendering_command_has_a_pinned_image_source():
     produces = {n for n in reaches if not n.startswith("_")}
     assert produces == {"take_screenshot", "inspect_region", "zoom_to_region"}, (
         f"the image-producing operations changed: {sorted(produces)}")
-    assert IMAGE_SOURCE[CommandKind.APPLY_CLIP] is OWN_IMAGE
-    assert IMAGE_SOURCE[CommandKind.INSPECT_TARGET] is OWN_IMAGE
-    assert IMAGE_SOURCE[CommandKind.SELECT_VIEW] is THEN_SHOT
 
 
 # go_to_coordinates forwards all six inputs

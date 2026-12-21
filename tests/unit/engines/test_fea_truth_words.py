@@ -55,7 +55,9 @@ def test_an_fea_mesh_gets_no_flow_cell_limit_note():
     ctx = SimpleNamespace(manifest_or_load=lambda: {"cell_count": 14_070_761, "engine": "gmsh",
                                                     "quality": {"fea": {"plan": {"base_size_m": 0.19}}}},
                           engine="gmsh", workspace=None)
-    assert gate_cell_limit(ctx) == (True, "")
+    ok, fb = gate_cell_limit(ctx)
+    from meshpipeline.engines.gates import was_judged
+    assert ok is True and not was_judged(fb)      # no note, and never listed as a passed check
 
 
 def test_a_big_surface_is_thinned_for_the_view(monkeypatch):

@@ -107,22 +107,24 @@ def test_the_worker_pushes_each_status_line_and_keeps_it_beside_the_slot(tmp_pat
     EC._write_owed(SID, {"key": "k1", "status": "thinking", "since": 0})
     EC.run_talk(session_id=SID, owner_id="u1", key="k1", text="finer holes please")
     lines = [p for _, p in pushed if p["status"] == "thinking"]
-    # (a first line the moment the worker takes the message - live run 4 - then each tool's own)
-    assert [p["doing"] for p in lines] == ["Reading your message…", "Looking at the part…", "Building mesh 1…"]
+    # (the first sign the moment the worker takes the message, with no made-up words - 20 Dec - then each tool's own)
+    assert lines[0] == {"key": "k1", "status": "thinking"}
+    assert [p["doing"] for p in lines[1:]] == ["Looking at the part…", "Building mesh 1…"]
     assert seen["during"][0] == "Looking at the part…"              # kept for a page that polls
-    slot = EC.owed(SID)
+    slot = EC.slot(SID, "k1")
     assert slot["key"] == "k1" and "doing" not in slot               # never written into the reply slot
     assert pushed[-1] == (SID, {"key": "k1", "status": "done"})      # then: ready, with no reply text
 
 
-def test_a_newer_messages_slot_is_never_touched_by_a_status_line(tmp_path, monkeypatch, pushed):
+def test_a_newer_messages_slot_is_never_touched_by_an_older_turn(tmp_path, monkeypatch, pushed):
     store = _Store()
     EC, _ = _talking(monkeypatch, tmp_path, store, ["Looking at the part…"])
     EC._write_owed(SID, {"key": "k2", "status": "thinking", "since": 0})   # the user has sent again
     EC.run_talk(session_id=SID, owner_id="u1", key="k1", text="finer holes please")
     assert EC.owed(SID) == {"key": "k2", "status": "thinking", "since": 0}
     assert EC.doing_now(SID, "k2") == ""                            # k1's line is not k2's
-    assert not [p for _, p in pushed if p["status"] == "done"]       # the dropped answer is not announced
+    # (20 Dec: the older answer is never dropped - it is in its own slot, and announced)
+    assert EC.slot(SID, "k1")["status"] == "done" and {"key": "k1", "status": "done"} in [p for _, p in pushed]
 
 
 def test_the_push_never_carries_reply_text(tmp_path, monkeypatch, pushed):
@@ -131,7 +133,7 @@ def test_the_push_never_carries_reply_text(tmp_path, monkeypatch, pushed):
     EC._write_owed(SID, {"key": "k1", "status": "thinking", "since": 0})
     EC.run_talk(session_id=SID, owner_id="u1", key="k1", text="hi")
     assert pushed and all("SECRET" not in json.dumps(p) for _, p in pushed)
-    assert all(set(p) <= {"key", "status", "doing"} for _, p in pushed)
+    assert all(set(p) <= {"key", "status", "doing", "unasked"} for _, p in pushed)
 
 
 def test_the_reply_route_hands_a_polling_page_the_status_line(tmp_path, monkeypatch):
@@ -194,8 +196,9 @@ def _app():
 
 @pytest.fixture
 def tickets(monkeypatch):
+    from tests.ws_ticket_double import MemoryWsTicketStore
+
     import meshpipeline.contracts.ws_ticket as WT
-    from meshpipeline.adapters.ws_ticket.memory import MemoryWsTicketStore
     prev = WT._store
     WT.set_ws_ticket_store(MemoryWsTicketStore())
     yield WT

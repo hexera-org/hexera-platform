@@ -15,7 +15,9 @@ import sys
 from pathlib import Path
 
 import pytest
+from tests import _press as press
 
+from meshpipeline.application import lead_promises as RR
 from meshpipeline.application import study_lead as LEAD
 from meshpipeline.application import study_service as SS
 from meshpipeline.application import study_workers as SW
@@ -107,7 +109,7 @@ def test_the_workers_words_say_look_and_fix_and_untouched_says_the_spots_stay():
     "I'll look at the coarse mesh again after that.",
 ])
 def test_a_later_action_of_the_leads_own_is_a_promise(words):
-    assert LP.promises(words)
+    assert RR.promises(words)
 
 
 @pytest.mark.parametrize("words", [
@@ -117,16 +119,19 @@ def test_a_later_action_of_the_leads_own_is_a_promise(words):
     "The fine mesh has 3 elements under the floor at the slot end.",
 ])
 def test_plain_facts_and_offers_are_no_promise(words):
-    assert LP.promises(words) == []
+    assert RR.promises(words) == []
 
 
-def test_a_promise_with_nothing_building_is_sent_back_once_then_taken_out(lead):
+def test_a_promise_with_nothing_building_is_sent_back_for_opus_to_rewrite_and_never_cut(lead):
     s = says(lead.s, "how did the family go?")
     msg = "Every level has 0 under the floor except the fine one, 3 at the slot. I'll come back to those."
-    got = LP.reply_check(s, msg)
-    assert "nothing wakes you later" in got["refused"] and "one more build per level" in got["refused"]
-    again = LP.reply_check(s, msg)
-    assert again == {"message": "Every level has 0 under the floor except the fine one, 3 at the slot."}
+    for _ in range(LP.PROMISE_SEND_BACKS):
+        got = LP.reply_check(s, msg)
+        assert "nothing wakes you later" in got["refused"] and "one more build per level" in got["refused"]
+    # CODE NEVER CUTS OPUS'S WORDS (clean-out, 20 Dec): past its send-backs the reply goes as Opus wrote it, and the
+    # record keeps it
+    assert LP.reply_check(s, msg) is None
+    assert s.t["unchecked_promises"][-1]["message"] == msg
 
 
 def test_a_promise_while_a_round_is_building_with_builds_left_goes_as_it_is(lead):
@@ -156,11 +161,10 @@ def test_the_reply_must_say_the_builds_past_the_first_round(lead):
 
 def test_the_engineers_reply_tool_runs_the_check(tmp_path, fake_ledger, monkeypatch):
     from tests.unit.engineer import synthetic_parts as SP
-    from tests.unit.engineer.recorded import checker_passes, session
+    from tests.unit.engineer.recorded import Recorded, checker_passes, reply, session
 
     import meshpipeline.settings.providers as provcfg
     from meshpipeline.engineer import ws_registry as WS
-    from meshpipeline.engineer.ports import Recorded, reply
     monkeypatch.setattr(provcfg, "ENGINEER_TALK_EFFORT", "medium")
     assert "reply_check" in WS.HOOKS
     lead = Lead(fake_ledger, _Bare(), monkeypatch)       # (the engine port: no study of the part is building)
@@ -217,7 +221,8 @@ async def test_every_level_is_fixed_and_then_gets_the_same_fix(env):
     rows = dict(got["card"]["rows"])
     assert rows["Bad spots"] == "Each mesh looked at and fixed, the same fix on every level"
     assert got["spare"] == 3 and "plus up to 3 more builds (one per level)" in got["budget_words"]
-    started = await VS.start_family(SID, got["study"])
+    with press.study(got["study"]):
+        started = await VS.start_family(SID, got["study"])
     workers = env.study_store.rounds(got["study"])[0]["workers"]
     assert {w["brief"]["mode"] for w in workers} == {"fix"}
     assert all("every level gets the SAME fix" in w["brief"]["note"] for w in workers)
@@ -255,7 +260,8 @@ async def test_every_level_is_fixed_and_then_gets_the_same_fix(env):
 
 async def test_with_too_few_builds_left_the_lead_says_what_it_would_take(env):
     got = await VS.propose_family(SID, ratio=1.4, commands=PLAN, name="Bracket", cells=1_000_000)
-    started = await VS.start_family(SID, got["study"])
+    with press.study(got["study"]):
+        started = await VS.start_family(SID, got["study"])
     b = started["builds"]
     _deliver(env, got["study"], b["coarse"], [OPTIMISE], cells=380_000, under=0, worst=0.21)
     _deliver(env, got["study"], b["medium"], [], cells=1_040_000, under=1, worst=0.08)
@@ -274,7 +280,8 @@ async def test_a_family_the_user_asked_to_be_untouched_says_its_bad_spots_stay(e
     got = await VS.propose_family(SID, ratio=1.4, commands=PLAN, name="Bracket", cells=1_000_000, mode="as_set")
     assert dict(got["card"]["rows"])["Bad spots"] == ("As you asked: each mesh built once, bad spots stay as they "
                                                      "are")
-    await VS.start_family(SID, got["study"])
+    with press.study(got["study"]):
+        await VS.start_family(SID, got["study"])
     workers = env.study_store.rounds(got["study"])[0]["workers"]
     assert {w["brief"]["mode"] for w in workers} == {"as_set"} and SS.get_study(got["study"]).worker_mode == "as_set"
     assert all("Change nothing else" in w["brief"]["note"] for w in workers)
@@ -296,7 +303,8 @@ async def test_a_delivered_base_level_is_rebuilt_only_to_take_the_shared_fix(env
     env.build(14, facts=S.CAR_FACTS, files=S.CAR_FILES)
     base = [{"op": "size", "mm": 4.0}, {"op": "count_target", "elements": 3_000_000}]
     got = await VS.propose_family(SID, base_build=14, ratio=1.3, commands=base, name="Wing")
-    started = await VS.start_family(SID, got["study"])
+    with press.study(got["study"]):
+        started = await VS.start_family(SID, got["study"])
     b = started["builds"]
     _deliver(env, got["study"], b["coarse"], cells=1_550_000, under=0, worst=0.2)
     _deliver(env, got["study"], b["fine"], cells=7_470_000, under=0, worst=0.2)
@@ -504,7 +512,8 @@ async def test_bad_spots_no_worker_cleared_are_fixed_by_the_lead_never_ended_wit
     """Lab plate 19 Dec: the sliver merge crashed gmsh on every level, no worker found a fix, and the family was told
     to end - it ended with 31-49 elements under the floor on each level and 3 approved builds unused."""
     got = await VS.propose_family(SID, ratio=1.3, commands=PLAN, name="Plate", cells=3_000)
-    b = (await VS.start_family(SID, got["study"]))["builds"]
+    with press.study(got["study"]):
+        b = (await VS.start_family(SID, got["study"]))["builds"]
     for role, cells, under in (("coarse", 1_400, 31), ("medium", 3_000, 37), ("fine", 6_600, 49)):
         _deliver(env, got["study"], b[role], [], cells=cells, under=under, worst=0.006)
     said = await VS.family_facts(got["study"])
@@ -528,7 +537,8 @@ async def test_the_lead_takes_a_fix_out_of_the_shared_fix_and_no_level_brings_it
     """Lab shaft 19 Dec: the coarse level's worker set a finer size on the end chamfers; it joined the shared fix, went on
     every level, and the lead had no way to take it off."""
     got = await VS.propose_family(SID, ratio=1.3, commands=PLAN, name="Shaft", cells=8_000)
-    b = (await VS.start_family(SID, got["study"]))["builds"]
+    with press.study(got["study"]):
+        b = (await VS.start_family(SID, got["study"]))["builds"]
     chamfer = {"op": "size", "where": ["F3"], "size_mm": 0.4}
     _deliver(env, got["study"], b["coarse"], [chamfer, OPTIMISE], cells=3_680, under=0, worst=0.2)
     _deliver(env, got["study"], b["medium"], [], cells=8_000, under=0, worst=0.2)

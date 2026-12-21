@@ -71,8 +71,8 @@ DEFAULT_NUDGE = (
     "do not tell them a value cannot be defaulted - every value can. Choose the sensible default "
     "yourself: for a choice between named candidates, the first one you listed unless the "
     "geometry says otherwise; for a number, the engine's own default or the value you already "
-    "proposed. Say which in ONE short plain line ('I'll use the left opening as the second "
-    "inlet.') - never call it an assumption in the reply - carry it into request_txt as "
+    "proposed. Say which in ONE short plain line ('The left opening is the second inlet.'), "
+    "with no 'I' or 'we' - never call it an assumption in the reply - carry it into request_txt as "
     "'assumed, not stated by the user', and continue with the next thing you genuinely need - or "
     "call submit_requirements if nothing required is missing. The two standing exceptions hold: "
     "the ENGINE is settled by the application, never defaulted by you (if the open question was the engine, "
@@ -294,8 +294,8 @@ def unsettled_reply(state, exit_reason=None) -> str:
     Round exhaustion, a deadline and a no-progress stop all return no payload, and a completed
     round can carry empty content; each used to persist a blank assistant message that the
     console drew as an empty bubble and the next turn handed the model as conversation. The
-    turn owes the user one honest sentence instead: it did not settle the request, and here is
-    the one thing they can say to move it on - named from the gate state, never guessed."""
+    turn owes the user one honest sentence instead: it did not settle the request, and what is
+    still open - named from the gate state, never guessed, and never an ask to type something."""
     # Read through the gates' OWN readers: a selection records its confirmation in `state`
     # (engine_selection.CONFIRMED), not in a field of its own, and a summary awaits the user only
     # while its approval is live - an expired one is not a question anyone is waiting on.
@@ -311,18 +311,16 @@ def unsettled_reply(state, exit_reason=None) -> str:
         # second way of asking for the same yes
         from meshpipeline.agents.intake import flow as _flow
         return _flow.plan_line(getattr(state, "conversation", None) or (), (state.approval or {}).get("payload"))
+    # a plain notice of what is still open - never "say yes", "tell me" or "I will continue" (wave-6 G, intake D9)
     if chosen == es.PROPOSED:
-        ask = (f"say yes to use {engine}, or name another engine," if engine
-               else "tell me which engine you want")
+        left = f"{engine} is proposed and not yet confirmed" if engine else "no engine is chosen yet"
     elif chosen == es.CONFIRMED:
-        # "use defaults" is one of the phrases the intake reads as handing the open question
-        # back (turn.defers_to_default), so the suggestion is one the next turn acts on.
-        ask = "answer the question above, or say 'use defaults' for anything you have no value for,"
+        left = "the question above is still open"
     else:
-        ask = "tell me what you need meshed and for which simulation"
+        left = "what is meshed, and for which simulation, is still open"
     _why = getattr(exit_reason, "value", exit_reason) or "no reply"
     logger.info("Intake: turn ended with nothing to say (%s) - storing the unsettled reply", _why)
-    return f"I could not settle this in one go - {ask} and I will continue."
+    return f"This turn settled nothing: {left}."
 
 
 def _words_of(content) -> str:

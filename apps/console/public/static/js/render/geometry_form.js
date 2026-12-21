@@ -2,120 +2,24 @@
 // one editable row per numbered opening - and read the answer back out of it.
 // Boundaries: markup and a reading of it. It fetches nothing, draws no scene, and decides nothing
 // about what is right. Areen, 17 Dec: the panel has NO Proceed or confirm - the stage sends the facts
-// on its own and every later change as an amendment; the chat's plan bar is the only Proceed. The CFD
-// set-up stays the user's to change here: opening names, roles, add/remove, the flow direction, the
-// far field and the ground. The unit is a fact; the chat changes it.
-import { esc, realName } from "../core/format.js";
+// on its own and every later change as an amendment; the chat's plan bar is the only Proceed. The unit
+// is a fact; the chat changes it. On a part Opus owns, what Opus has a tool for is shown and never
+// taken here (chatOnly); on the routes with no Opus path the CFD set-up stays the user's to change.
+import { esc } from "../core/format.js";
 
 /* the two prefixes the conversation carries for the intake's sake; people see the words after them */
 export const DRAWING_MARK = "GEOMETRY CHECK (drawing your part):";
 export const CONFIRMED_MARK = "GEOMETRY CHECK (confirmed by the user):";
-/* how a whole thermal model's declaration begins after the mark (application/geometry_confirmation
-   THERMAL_LEAD): it was confirmed on the thermal model panel, not on a picture */
-export const THERMAL_LEAD = "the thermal model";
-/* how an FEA part's declaration begins after the mark (application/geometry_confirmation FEA_LEAD):
-   it was confirmed on the FEA stage, with no fluid, openings or flow */
-export const FEA_LEAD = "a solid part for structural analysis (FEA)";
 
-/** A stored message as a person should read it: the marks the intake reads are taken off - and,
-    for a thermal model, the intake's own enum words (input_kind, mesh_fidelity) too. `mark`: the mark the server
-    already took off the text (the history's `check_mark`, contracts/user_notes.for_browser) - a confirmed check's
-    declaration is read as one all the same, its first letter as the declaration has it. */
+/** A stored message as a person should read it: the marks the intake reads are taken off. A CONFIRMED CHECK reads as
+    nothing (DESIGN "Chat content", 20 Dec: no "✓ Confirmed" block - the part's facts are on its panel and its card,
+    and Opus says them in its own words when they matter): "". `mark`: the mark the server already took off the text
+    (the history's `check_mark`, contracts/user_notes.for_browser). */
 export function displayText(text, mark = "") {
-  let t = String(text == null ? "" : text);
-  if (mark === "confirmed" && !t.startsWith(CONFIRMED_MARK)) t = `${CONFIRMED_MARK} ${t.charAt(0).toLowerCase()}${t.slice(1)}`;
+  const t = String(text == null ? "" : text);
+  if (mark === "confirmed" || t.startsWith(CONFIRMED_MARK)) return "";
   if (t.startsWith(DRAWING_MARK)) { const r = t.slice(DRAWING_MARK.length).trim(); return r.charAt(0).toUpperCase() + r.slice(1); }
-  if (t.startsWith(CONFIRMED_MARK)) {
-    const r = t.slice(CONFIRMED_MARK.length).trim();
-    if (r.startsWith(THERMAL_LEAD + " ") || r === THERMAL_LEAD)
-      return "Confirmed on the thermal model panel: " + r.slice(THERMAL_LEAD.length).trim()
-        .replace(/, input_kind [a-z-]+/g, "").replace(/ \(mesh_fidelity [a-z]+\)/g, "");
-    if (r.startsWith(FEA_LEAD))
-      return feaConfirmedCard(r) || "Confirmed on the stage: " + r.replace(/, input_kind solid-body:/, ":");
-    return flowConfirmedCard(r);
-  }
   return t;
-}
-
-/** A FLOW PART CONFIRMED ON THE PICTURE, as a person reads it: a title and a few short lines (its size, how
- *  the fluid goes, the ground or the openings), never the declaration the intake reads (application/
- *  geometry_confirmation.confirmation_message) with its input_kind and far-field margins. */
-export function flowConfirmedCard(r) {
-  const head = r.match(/^the file is (.+?), input_kind [a-z-]+; the fluid flows (around|through) it\./);
-  let name = "";
-  // VER-mark24: the file's part name only when it is a real name - never "Confirmed: ID_1"
-  if (head) { const m = head[1].match(/\(([^()]*)\)$/); if (m) name = realName(m[1]); }
-  const lines = [];
-  const size = r.match(/Part size: (\d+) x (\d+) x (\d+) mm/);
-  const unit = (r.match(/The file is in ([a-z]+)/) || [])[1];
-  if (size) lines.push(`- ${size[1]} × ${size[2]} × ${size[3]} mm${unit && unit !== "millimetres" ? ` (file in ${unit})` : ""}`);
-  const around = head ? head[2] === "around" : /No openings: the fluid flows around/.test(r);
-  if (around) {
-    const axis = (r.match(/The fluid travels along ([+-][xyz])/) || [])[1];
-    lines.push(`- Flow around it${axis ? `, along ${axis}` : ""}`);
-    if (/The part stands on the ground/.test(r)) lines.push("- On the ground");
-    else if (/free in the flow/.test(r)) lines.push("- Free in the air, no ground");
-  } else {
-    lines.push("- Flow through it");
-    const ports = (r.match(/Openings: (.*?)\.(?: [A-Z]|$)/) || [])[1];
-    if (ports) {
-      const by = { inlet: [], outlet: [] };
-      ports.split("; ").forEach((row) => {
-        const m = row.match(/^(.+?) \((inlet|outlet)\)/);
-        if (m) by[m[2]].push(m[1]);
-      });
-      const bits = [];
-      if (by.inlet.length) bits.push(`In: ${by.inlet.join(", ")}`);
-      if (by.outlet.length) bits.push(`Out: ${by.outlet.join(", ")}`);
-      if (bits.length) lines.push(`- ${bits.join(" · ")}`);
-    } else if (/No openings were confirmed/.test(r)) {
-      lines.push("- No openings marked yet");
-    }
-    const regions = (r.match(/Its (\d+) regions/) || [])[1];
-    if (regions) lines.push(`- ${regions} regions, each its own`);
-  }
-  const renamed = (r.match(/so (opening \d+ is called [^;]+(?:, opening \d+ is called [^;]+)*);/) || [])[1];
-  if (renamed) lines.push(`- Renamed to keep names apart: ${renamed}`);
-  return `**✓ Confirmed${name ? `: ${name}` : ""}**${lines.length ? "\n" + lines.join("\n") : ""}`;
-}
-
-/** AN FEA PART CONFIRMED ON THE STAGE, as a person reads it: a title and a few short lines (what it is meshed
- *  as, its size, its parts and joins, the clean check), never the paragraph the intake reads. The words come
- *  from the declaration itself (application/geometry_confirmation.fea_confirmation_message); "" when its size
- *  cannot be found, so the caller shows the declaration whole. */
-export function feaConfirmedCard(r) {
-  const size = r.match(/Part size: (\d+) x (\d+) x (\d+) mm/);
-  if (!size) return "";
-  const afterLead = r.slice(FEA_LEAD.length);
-  const cut = afterLead.indexOf(", input_kind");
-  const nameRaw = (cut > 0 ? afterLead.slice(0, cut) : "").trim();
-  const name = nameRaw.startsWith("(") && nameRaw.endsWith(")") ? realName(nameRaw.slice(1, -1)) : "";
-  const as = /Meshed as: shell where thin/.test(r) ? "shell where thin, solid where thick"
-    : /Meshed as: a shell/.test(r) ? "shell (mid-surface, plate elements)" : "solid";
-  const unit = (r.match(/The file is in ([a-z]+)/) || [])[1];
-  const lines = [`- **FEA** · ${as} mesh`,
-    `- ${size[1]} × ${size[2]} × ${size[3]} mm${unit && unit !== "millimetres" ? ` (file in ${unit})` : ""}`];
-  const bodies = Number((r.match(/(\d+) bodies\./) || [])[1]) || 0;
-  const apart = /Parts connected: not joined/.test(r);
-  const conn = apart ? "not touching - not joined"
-    : { bonded: "bonded where they touch", contact: "contact where they touch" }[
-      (r.match(/Parts connected: (bonded|contact)/) || [])[1]];
-  const joints = (r.match(/Where the parts meet: (\d+) joints?/) || [])[1];
-  if (bodies > 1 || conn) {
-    const bits = [`${bodies || "Several"} parts`];
-    if (conn) bits.push(conn);
-    if (joints) bits.push(`${joints} joint${joints === "1" ? "" : "s"}`);
-    lines.push(`- ${bits.join(" · ")}`);
-  }
-  const clean = (r.match(/Clean check: ([^.]*)/) || [])[1] || "";
-  // THE STAGE'S OWN VERDICT, never a guess: clean, not checked (a check that did not run is no "not clean"),
-  // a surface (its open edges are what make it one), else not clean - the server leads with the stage's line
-  if (clean) lines.push(/^the geometry is clean/i.test(clean) ? "- ✓ Geometry clean"
-    : /^(not checked|the clean check did not run|the geometry was not checked)/i.test(clean) ? "- Not checked"
-    : /^the file is a surface/i.test(clean) ? "- A surface, meshed as a shell"
-    : "- ⚠ Not clean - we'll still try");
-  lines.push("- Every face kept as a named group: set loads and supports in your solver");
-  return `**✓ Confirmed${name ? `: ${name}` : ""}**\n${lines.join("\n")}`;
 }
 
 /** A reason the check gives in lower case ("the file declares ...") as a sentence on the stage. */
@@ -141,6 +45,8 @@ export const AXES = [["+x", "+x"], ["-x", "-x"], ["+y", "+y"], ["-y", "-y"], ["+
 const EXTENTS = [["upstream", "upstream"], ["downstream", "downstream"], ["lateral", "to each side"],
                  ["vertical", "above"]];
 // the far-field boxes' own labels, one word each
+/** Said on an external flow while no far field is known (the stage then draws no box round the part). */
+export const NO_FAR_FIELD = "No far-field box is drawn: its size is not set yet. It is set when the mesh is planned.";
 const SHORT_EXTENT = { upstream: "ahead", downstream: "behind", lateral: "sides", vertical: "above" };
 /* how the check's direction note begins (application/geometry_check.direction_note): the form's
    "Flow along" row says the same with its "check" tag, so the panel leaves the note out */
@@ -304,7 +210,7 @@ export function leaksHtml(p) {
   const more = Number(lk.found) > shown.length ? `; and ${Number(lk.found) - shown.length} more` : "";
   const n = Number(lk.found);
   return `<div class="rc-row gc-leaks"><div class="rc-k">Leaks</div><div class="rc-v">
-      <label><input class="gc-leak-on" type="checkbox" checked> close every leak up to</label>
+      <label><input class="gc-leak-on" type="checkbox"${lk.off ? "" : " checked"}> close every leak up to</label>
       <input class="gc-num gc-leak-size" type="number" min="0" step="any" value="${exact(raw(num(lk.close_up_to_mm, 0), p))}" aria-label="the widest leak to close"> ${sym(p)}
       <div class="gc-note">${esc(`${n} leak${n === 1 ? "" : "s"} in the surface: ${rows}${more}. They are closed for the mesh only; your file is not changed.`)}</div>
     </div></div>`;
@@ -335,10 +241,51 @@ export function perforatedHtml(p) {
 export function airRegionHtml(p) {
   const a = p && p.air_region;
   if (!a || !a.line) return "";
+  const k = Number(a.answer || 0);
   const opts = (a.answers || []).map((t, i) =>
-    `<label><input class="gc-air-a" type="radio" name="gc-air" value="${i}"${i === 0 ? " checked" : ""}> ${esc(t)}</label>`).join(" ");
+    `<label><input class="gc-air-a" type="radio" name="gc-air" value="${i}"${i === k ? " checked" : ""}> ${esc(t)}</label>`).join(" ");
   const ask = a.question ? `<div class="gc-ask">${esc(a.question)}</div>` : "";
   return `<div class="rc-row gc-air"><div class="rc-k">Air region</div><div class="rc-v">${ask}<div class="gc-note">${esc(a.line)}</div>${opts}</div></div>`;
+}
+
+/** OPUS OWNS THE PART (the check's `opus`, application/engineer_chat.owns): chat is the only input, so the panel shows
+ *  what is set and takes nothing - every control on it is said in the chat and set by Opus's own tools: the flow,
+ *  which way is up, its direction and the ground (engineer/ws_tools/stage_flow set_stage_flow; at the plan set_flow,
+ *  set_ground), the far field (set_domain), the openings - names, roles, added, removed, a diameter - (ws_tools/
+ *  stage_inputs set_stage_openings) and what the file is, the reference length, the leaks, the holes' and the air
+ *  region's answers (set_stage_inputs); reopen_part_check for through or around once confirmed. */
+export const SAID_IN_CHAT = "input, select, button, textarea";
+export const SET_BY_OPUS = "Set by Opus from the chat.";
+export const PLAN_ON_CARD = "What the part check read. Opus's plan on the card is what the run uses.";
+export function chatOnly(root, on) {
+  if (!root) return;
+  // readForm reads it: on Opus's part the far field is Opus's (set_domain), never sent from here
+  if (on) root.dataset.opus = "1"; else delete root.dataset.opus;
+  root.querySelectorAll(SAID_IN_CHAT).forEach((el) => {
+    el.disabled = !!on;
+    if (on) {
+      if (el.title !== SET_BY_OPUS) el.dataset.ownTitle = el.title || "";
+      el.title = SET_BY_OPUS;
+    } else if (el.title === SET_BY_OPUS) {
+      if (el.dataset.ownTitle) el.title = el.dataset.ownTitle; else el.removeAttribute("title");
+      delete el.dataset.ownTitle;
+    }
+  });
+  // nothing on the panel says "click" or "type" on Opus's part: the add hint goes with the button
+  root.querySelectorAll(".gc-tools").forEach((el) => { el.hidden = !!on; });
+  // NO FIXED ANSWERS ON OPUS'S PART (console R1): the older route's answers to the holes (INS-23) and the air region
+  // (AIR-tmp4) are not drawn under Opus's statement - the server sends none there, and any served are hidden here
+  root.querySelectorAll(".gc-perf-a, .gc-air-a").forEach((el) => {
+    const label = el.closest("label");
+    if (label) label.hidden = !!on;
+  });
+  // THE PANEL IS THE PART CHECK, NOT THE PLAN (wave 2 known 10): Opus's plan may set the flow's direction, the ground
+  // and the far field again (set_flow, set_ground, set_domain) - the card says what the run uses
+  let note = root.querySelector(".gc-opus-note");
+  if (on && !note) {
+    note = document.createElement("div"); note.className = "gc-note gc-opus-note"; note.textContent = PLAN_ON_CARD;
+    root.appendChild(note);
+  } else if (!on && note) note.remove();
 }
 
 /** The form for one proposal: the kind and flow selects, the openings table, the notes, and the
@@ -361,7 +308,8 @@ export function formHtml(p) {
       ${row("Flow along", `${sel("gc-sel gc-axis", AXES, p.flow_axis || "unknown")}${p.flow_axis_guessed || p.flow_axis_check ? tag("check") : ""}`)}
       ${row("Ref. length", `<input class="gc-num gc-ref" type="number" min="0" step="any" value="${p.reference_length_mm == null ? 0 : exact(raw(num(p.reference_length_mm, 0), p))}" aria-label="reference length along the flow"> ${sym(p)}`)}
       <div class="rc-row"><div class="rc-k" title="in part lengths">Far field</div><div class="rc-v gc-extents">${EXTENTS.map(([k, l]) =>
-        `<label>${esc(SHORT_EXTENT[k])}<input class="gc-num gc-ext-${k}" data-k="${k}" type="number" min="0.5" step="0.5" value="${num(ext[k], 5)}" aria-label="${attr(l)}, in part lengths"></label>`).join("")}</div></div>
+        `<label>${esc(SHORT_EXTENT[k])}<input class="gc-num gc-ext-${k}" data-k="${k}" type="number" min="0" step="any" value="${ext[k] == null || isNaN(ext[k]) ? "" : Number(ext[k])}" aria-label="${attr(l)}, in part lengths"></label>`).join("")}</div></div>
+      <div class="gc-note gc-ext-none" hidden>${esc(NO_FAR_FIELD)}</div>
       ${row("On the ground", `<input class="gc-ground" type="checkbox"${p.grounded ? " checked" : ""} aria-label="the part stands on the ground">`)}
       ${p.yaw_deg != null && !isNaN(p.yaw_deg) ? row("Yaw", `${esc(String(Number(p.yaw_deg)))}° ${tag("set in your solver", "gc-muted")}`) : ""}
     </div>`;
@@ -508,9 +456,9 @@ export function bindAxis(root, p) {
 /** The external-flow answers as the form holds them now; the reference length typed in the
  *  file's units, read back in the reading's millimetres. */
 export function readExternal(root, p) {
-  const ext = {};
-  // a margin below half a body length is no far field at all; a blank box keeps the default
-  root.querySelectorAll(".gc-extents input[data-k]").forEach((el) => { ext[el.dataset.k] = Math.max(0.5, num(el.value, 5)); });
+  // THE FAR FIELD IS MEASURED OR OPUS'S, never a number written here: a box left blank (or not above zero) is not
+  // sent, and the server's own reading stands; on Opus's part none is sent at all (its set_domain owns them)
+  const ext = farField(root);
   const axisEl = root.querySelector(".gc-axis"), refEl = root.querySelector(".gc-ref"), gEl = root.querySelector(".gc-ground");
   const axis = axisEl ? axisEl.value : "unknown", ref = refEl ? num(refEl.value, 0) : 0;
   // AIR-tmp4: the answer to "the air around a part?" - the first answer keeps the reading, the second meshes the file as is
@@ -520,7 +468,33 @@ export function readExternal(root, p) {
            reference_length_mm: ref > 0 ? typed(ref, p) : extentAlong(p, axis),
            // the server corrects a length left behind by a turned axis, never one the user typed
            reference_length_typed: !!(p && p.reference_length_typed),
-           extents: ext, grounded: !!(gEl && gEl.checked) };
+           ...(ext ? { extents: ext } : {}), grounded: !!(gEl && gEl.checked) };
+}
+
+/* the margins the far-field boxes hold, each a number above zero (a blank box, or one not above zero, is left out) */
+function boxMargins(root) {
+  const ext = {};
+  root.querySelectorAll(".gc-extents input[data-k]").forEach((el) => {
+    const v = Number(el.value);
+    if (el.value !== "" && Number.isFinite(v) && v > 0) ext[el.dataset.k] = v;
+  });
+  return ext;
+}
+
+/** The far-field margins the boxes hold, each a number above zero, or null when none is to be sent (Opus's part, or
+ *  every box blank). Never a default and never a clamp. */
+function farField(root) {
+  if (root.dataset && root.dataset.opus) return null;
+  const ext = boxMargins(root);
+  return Object.keys(ext).length ? ext : null;
+}
+
+/** The far-field box to DRAW, in part lengths: the margins the boxes hold - what the server sent (on Opus's part too,
+ *  where they are shown and never sent back) or what the user typed on a kept route. Null while any side has no
+ *  number: then no box is drawn, never one of a length the page picked (wave 5, console R1). */
+export function drawnFarField(root) {
+  const ext = boxMargins(root);
+  return EXTENTS.every(([k]) => ext[k] > 0) ? ext : null;
 }
 
 export function readForm(root, p) {
@@ -553,10 +527,8 @@ export function readForm(root, p) {
                  scale_to_m: p.scale_to_m == null ? null : Number(p.scale_to_m), unit: unitOf(p) };
   if (flow === "external") Object.assign(body, readExternal(root, p));
   else { const leaks = readLeaks(root, p); if (leaks !== undefined) body.close_leaks_mm = leaks; }
-  // WHICH WAY IS UP: the stage's Up control where it has one, else what the check proposed
-  const upSel = root.closest ? root.closest(".gc-stage")?.querySelector(".v-up select") : null;
-  const up = (upSel && upSel.value) || p.up_axis;
-  if (up) body.up_axis = up;
+  // WHICH WAY IS UP: what the check proposed (the stage's Up select turns the view only, it is no answer sent)
+  if (p.up_axis) body.up_axis = p.up_axis;
   return body;
 }
 
@@ -581,7 +553,8 @@ export function changedAnswers(root) {
   if (now.input_kind !== was.input_kind) out.input_kind = now.input_kind;
   if (now.flow !== was.flow) out.flow = now.flow;
   if (Object.keys(now.extents).some((k) => now.extents[k] !== was.extents[k])) {
-    out.extents = Object.fromEntries(Object.entries(now.extents).map(([k, x]) => [k, Math.max(0.5, num(x, 5))]));
+    out.extents = Object.fromEntries(Object.entries(now.extents).map(([k, x]) => [k, x === "" ? null : Number(x)])
+      .filter(([, x]) => Number.isFinite(x) && x > 0));
   }
   if (now.grounded !== was.grounded) out.grounded = now.grounded;
   return out;

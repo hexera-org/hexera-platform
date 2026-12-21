@@ -1,5 +1,5 @@
-# Responsibility: Verify the few words the FEA stage's sleek panel shows in one line: the CAD check ("Clean", "2 problems
-# - we'll still try", "Not a closed solid") - the CAD repair's own inspection (application/intake_cad_check) - with its
+# Responsibility: Verify the few words the FEA stage's sleek panel shows in one line: the CAD check ("Clean", "2 problems:
+# meshing goes ahead", "Not a closed solid") - the CAD repair's own inspection (application/intake_cad_check) - with its
 # full words kept for the fold under it, the panel's title (an assembly is named after its file, never after its
 # first body), and what a shell leaves out in a few words (the full sentence kept for the tooltip).
 # Boundaries: pure over facts and summaries built here; nothing is stored, no CAD is read.
@@ -30,9 +30,9 @@ def test_the_repairs_problems_are_counted_in_one_line_and_their_words_open_under
     found = ICC.view({"status": "repairable", "defects": [
         {"code": "self_intersection", "severity": "error", "count": 2, "entities": ["face:4", "face:9"]}]})
     v = F.fea_view({**_asm(3), ICC.FACT_KEY: found})
-    assert v["clean_short"] == "2 problems - we'll still try"
+    assert v["clean_short"] == "2 problems: meshing goes ahead"
     assert any("faces 4 and 9" in d for d in v["clean_details"])
-    assert F.TRY_ANYWAY not in v["clean_details"]           # the line already says we'll still try
+    assert F.TRY_ANYWAY not in v["clean_details"]           # the line already says meshing goes ahead
     assert v["clean_summary"]                                # the long words are still served whole
 
 

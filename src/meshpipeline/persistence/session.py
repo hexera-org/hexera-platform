@@ -44,7 +44,7 @@ def _make_engine() -> AsyncEngine:
     # URL param (config strips libpq's sslmode). Local POSTGRES_* connections leave
     # DB_SSL_REQUIRED False and pass no ssl arg - unchanged.
     connect_args = {"ssl": True} if provcfg.DB_SSL_REQUIRED else {}
-    # Pool sizing is a ROLE decision, not a constant - see persistence/connection_budget.py.
+    # Pool sizing is a ROLE decision, not a constant (settings/providers DB_POOL_*).
     # The API service keeps a modest pool; the pipeline JOB overrides these to a tiny pool in
     # its manifest so a one-job process cannot pin a large slice of the provider's budget.
     return create_async_engine(

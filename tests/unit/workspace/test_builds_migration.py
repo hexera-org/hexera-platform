@@ -30,11 +30,24 @@ def test_it_extends_the_chain():
 
 
 def test_statuses_match_the_model_and_the_contract():
+    """0028 made the list; 0032 added 'not_reviewed' (a mesh delivered that nobody reviewed); 0033 added 'concerns' (a
+    mesh delivered with a check or an ask left open) and is the list in force."""
     from typing import get_args
 
     from meshpipeline.contracts.workspace import BuildStatus
     from meshpipeline.persistence.models import PART_BUILD_STATUSES, PartBuild
-    assert tuple(_constants()["STATUSES"]) == PART_BUILD_STATUSES == get_args(BuildStatus)
+
+    def statuses(text: str) -> tuple:
+        return next(ast.literal_eval(n.value) for n in ast.parse(text).body
+                    if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "STATUSES")
+    mid = (REPO / "alembic" / "versions" / "0032_build_not_reviewed.py").read_text()
+    later = (REPO / "alembic" / "versions" / "0033_build_concerns.py").read_text()
+    now = statuses(later)
+    assert tuple(now) == PART_BUILD_STATUSES == get_args(BuildStatus)
+    assert set(statuses(mid)) == set(now) - {"concerns"}
+    assert set(_constants()["STATUSES"]) == set(now) - {"not_reviewed", "concerns"}
+    assert "0031_project_name" in mid and "0032_build_not_reviewed" in later and "ck_part_builds_status" in later
+    assert "UPDATE part_builds SET status = 'notes' WHERE status = 'concerns'" in later
     assert PartBuild.__tablename__ == _constants()["TABLE"]
 
 

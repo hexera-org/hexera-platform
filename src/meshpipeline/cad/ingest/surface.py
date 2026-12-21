@@ -358,16 +358,6 @@ def read_stl(path: Path) -> SurfaceMesh:
     return _read_ascii_stl(data.decode("latin-1"))
 
 
-def _looks_ascii(data: bytes) -> bool:
-    """Text - not a binary STL whose 80-byte header merely says "solid ... facet": a binary file's
-    records hold zero bytes (attribute words, small floats) within the first few hundred."""
-    head = data[:4096]
-    if b"\x00" in head[80:]:
-        return False
-    head = head.lstrip(b"\xef\xbb\xbf \t\r\n")
-    return head[:5].lower() == b"solid" and re.search(rb"(?i)\bfacet\b", head) is not None
-
-
 _ASCII_TOKEN = re.compile(r"(?im)^\s*(solid|endsolid|vertex)\b[ \t]*(.*)$")
 
 

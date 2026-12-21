@@ -52,7 +52,7 @@ _ports: dict[str, Any] = {}
 
 
 def set_ports(**ports: Any) -> None:
-    """Tests (and nothing else) swap a port: engine, ledger, registry, store, waker, busy, notifier. None restores."""
+    """Tests (and nothing else) swap a port: engine, ledger, registry, store, waker, busy. None restores."""
     for k, v in ports.items():
         if v is None:
             _ports.pop(k, None)
@@ -567,7 +567,7 @@ def start_first_round(session_id: str, study_id: str) -> dict[str, Any]:
     study = get_study(study_id)
     meta = study_meta(study["id"])
     if study.get("status") != "waiting_proceed" or str(meta.get("session_id") or session_id) != str(session_id):
-        raise Refused(f"the study is {str(study.get('status') or 'gone').replace('_', ' ')}; ask for it again")
+        raise Refused(f"the study is {str(study.get('status') or 'gone').replace('_', ' ')}")
     if study.get("kind") == "region_swarm":
         from meshpipeline.engineer.ws_tools import region_swarm as SW
         got = _round(str(session_id), study, SW.trial_briefs(study), str(study.get("plan") or ""))
@@ -774,8 +774,8 @@ def _busy(session_id: str) -> bool:
     if "busy" in _ports:
         return bool(_ports["busy"](session_id))
     try:
-        from meshpipeline.application.engineer_chat import owed
-        return str((owed(str(session_id)) or {}).get("status") or "") == "thinking"
+        from meshpipeline.application import engineer_chat as EC
+        return EC.busy(str(session_id)) or bool(EC.running_key(str(session_id)))
     except Exception:  # noqa: BLE001 - not known: wake now
         return False
 
@@ -855,7 +855,7 @@ def on_round_done(study_id: str, round_n: int) -> None:
 
 def retire(study_id: str) -> None:
     """A STUDY REPLACED BY A NEWER CARD before it started (application/card_rule): stopped through the engine, marked
-    so its end wakes nobody and sends no notice."""
+    so its end wakes nobody."""
     meta = study_meta(study_id)
     _save_meta(study_id, {**meta, "closed": True, "replaced": True})
     with engine_says():
@@ -864,25 +864,23 @@ def retire(study_id: str) -> None:
 
 def on_study_ended(study_id: str) -> None:
     """Hook study_ended (package 04): a study the lead did not end itself (the user's Stop) wakes the lead once for
-    its closing; every end sends the phone notice. A study replaced before it started (retire) does neither."""
+    its closing. A study the lead closed, or one replaced before it started (retire), wakes nobody."""
     meta = study_meta(study_id)
     sid = meta.get("session_id")
-    if not sid or meta.get("replaced"):
+    if not sid or meta.get("replaced") or meta.get("closed"):
         return
     try:
         study = get_study(study_id)
     except Refused:
         study = {"id": study_id, "name": ""}
-    if not meta.get("closed"):
-        meta["closed"] = True
-        meta["stopped_by_user"] = True
-        _save_meta(study_id, meta)
-        state = session_state(sid)
-        state["pending"].append({"study": study_id, "round": None, "ended": True, "name": study.get("name"),
-                                 "at": time.time()})
-        _save_session(sid, state)
-        _wake_now(sid)
-    notice(sid, study)
+    meta["closed"] = True
+    meta["stopped_by_user"] = True
+    _save_meta(study_id, meta)
+    state = session_state(sid)
+    state["pending"].append({"study": study_id, "round": None, "ended": True, "name": study.get("name"),
+                             "at": time.time()})
+    _save_session(sid, state)
+    _wake_now(sid)
 
 
 def on_turn_end(session: Any, outcome: Any = None) -> None:
@@ -896,14 +894,16 @@ def _this_message(sid: str, session: Any) -> list[str]:
     """The true facts of this message for Opus: how long it has waited, and whether it was sent before
     the last answer was seen."""
     from meshpipeline.application import card_rule as CR
+    from meshpipeline.application import chat_extras as CX
     from meshpipeline.application import engineer_chat as EC
     try:
-        row = EC.owed(sid) or {}
+        turn = CX.current(sid)
+        row = (EC.slot(sid, turn.key) if turn is not None else None) or {}
         if row.get("status") != "thinking" or CR.NOT_TYPED in turn_words(session)[0]:
             return []
-        waited = EC.waited_for_answer(sid, str(row.get("key") or ""))
-        # (one that waited for your answer before it was sent when it was kept, not when it was handed over)
-        sent = (EC.waiting(sid) or {}).get("at") if waited else row.get("since")
+        # (queued behind an answer the user had not seen yet when they sent it: engineer_chat.ask's "behind")
+        waited = bool(row.get("behind"))
+        sent = row.get("since")
         out = [f"This message reached you {max(0, round(time.time() - float(sent)))} s after the user sent it."] if sent else []
         if waited:
             out.append("They sent it while you were still writing your last answer, before they had seen it.")
@@ -1080,28 +1080,6 @@ def sample_points(n: int, vary: list[dict[str, Any]], *, tries: int = 200) -> li
     return out
 
 
-# ------------------------------------------------------------------------------------------------- the notice
-def notice_words(study: dict[str, Any]) -> str:
-    best = _dict(study.get("best")) if study.get("best") else {}
-    if best.get("build") is not None:
-        return f"Study “{study.get('name')}” has ended. Best: #{best['build']}."
-    return f"Study “{study.get('name')}” has ended."
-
-
-def notice(session_id: str, study: dict[str, Any]) -> None:
-    """The phone notice when a study ends (spec F10). Sent through the bound notifier; with none bound it is logged,
-    and the page still gets the study's end through the chat push."""
-    fn = _ports.get("notifier")
-    words = notice_words(study)
-    if fn is None:
-        logger.info("study lead: no phone route bound; notice not sent - session=%s: %s", session_id, words)
-        return
-    try:
-        fn(str(session_id), words)
-    except Exception:  # noqa: BLE001 - a notice never stops anything
-        logger.warning("study lead: the phone notice failed - session=%s", session_id, exc_info=True)
-
-
-__all__ = ["DEFAULT_MODE", "MODES", "Refused", "as_set_refused", "budget_said", "say_words", "same_mesh_words", "WAKE_KIND", "current_study", "retire", "end", "get_study", "notice", "on_round_done",
+__all__ = ["DEFAULT_MODE", "MODES", "Refused", "as_set_refused", "budget_said", "say_words", "same_mesh_words", "WAKE_KIND", "current_study", "retire", "end", "get_study", "on_round_done",
            "on_study_ended", "on_turn_end", "adopt", "propose", "start_first_round", "round_facts", "start_round", "study_card",
            "study_meta", "turn_context"]

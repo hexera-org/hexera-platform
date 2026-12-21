@@ -668,15 +668,6 @@ def _sized_levels(placement, *, budget_s: float, clock=time.monotonic):
         yield level, row
 
 
-def detail_levels(placement, *, budget_s: float = DETAIL_TIME_BUDGET_S, clock=time.monotonic) -> dict:
-    """The three detail levels, sized in this process (_sized_levels). The check itself sizes them
-    in a child it can stop (detail_levels_bounded): laying out a 2,000-part board takes minutes."""
-    out: dict = {"default": DEFAULT_LEVEL}
-    for level, row in _sized_levels(placement, budget_s=budget_s, clock=clock):
-        out[level] = row
-    return out
-
-
 def limits_only() -> dict:
     """The three detail levels with their limits alone, each sized when the mesh runs."""
     out: dict = {"default": DEFAULT_LEVEL}
@@ -741,7 +732,7 @@ def thermal_view(sidecar: dict, placement=None, *, detail: dict | None = None) -
     """The `thermal` block for an ECXML upload: from the physics sidecar cad/ingest wrote and the
     placement the snap-grid mesher meshes (`placement`; without it the parts come from the
     sidecar's regions, with no thinnest layer or colour). `detail`: the detail levels, when the
-    caller sized them (detail_levels); without them each level shows its limits only."""
+    caller sized them (detail_levels_bounded); without them each level shows its limits only."""
     tree = _tree(placement) if placement is not None else _tree_from_sidecar(sidecar)
     if detail is None:
         detail = limits_only()
@@ -782,7 +773,7 @@ def headline(view: dict) -> str:
             f"{_watts(t.get('power_W'))} in total{room}.")
 
 
-__all__ = ["DEFAULT_LEVEL", "DETAIL_TIME_BUDGET_S", "LEVELS", "SIZED_AT_RUN", "detail_levels",
+__all__ = ["DEFAULT_LEVEL", "DETAIL_TIME_BUDGET_S", "LEVELS", "SIZED_AT_RUN",
            "detail_levels_bounded", "estimate_seconds", "headline", "limits_only", "thermal_view"]
 
 

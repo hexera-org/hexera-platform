@@ -8,13 +8,13 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from meshpipeline.cad.repair_v4.sites import OBSERVATION_MAX_BYTES, find_sites, observation
-from meshpipeline.cad.repair_v4.types import Site
-from meshpipeline.cad.repair_v4.verdict.assemble import Verdict
-from meshpipeline.cad.repair_v4.verdict.panel import Located, MemberResult
-from meshpipeline.cad.repair_v4.verdict.valid import Finding, ValidReport
-from meshpipeline.cad.repair_v4.worker_pool import CallResult
-from meshpipeline.cad.repair_v4.workspace import Workspace
+from meshpipeline.cad.repair.sites import OBSERVATION_MAX_BYTES, find_sites, observation
+from meshpipeline.cad.repair.types import Site
+from meshpipeline.cad.repair.verdict.assemble import Verdict
+from meshpipeline.cad.repair.verdict.panel import Located, MemberResult
+from meshpipeline.cad.repair.verdict.valid import Finding, ValidReport
+from meshpipeline.cad.repair.worker_pool import CallResult
+from meshpipeline.cad.repair.workspace import Workspace
 
 H = 1.0
 
@@ -179,8 +179,8 @@ def test_an_unplaced_mesher_failure_becomes_a_defect_and_is_classed() -> None:
     """v5 step 7: the coarse site carried no `failures`, so `seq.defects_of` made no defect of a failure nothing
     placed - 5e9f31e673fd's periodic_surface (located only by a face fingerprint that did not resolve) was never
     diagnosed. Now it is a mesher defect on the whole part, and v5's rule classes it."""
-    from meshpipeline.cad.repair_v4 import seq
-    from meshpipeline.cad.repair_v5.diagnose import classify_site
+    from meshpipeline.cad.repair import seq
+    from meshpipeline.cad.repair.diagnose import classify_site
 
     ws = _ws()
     verdict = _verdict(_fail("gmsh_default", "periodic_surface", Located("face:not-on-this-grid", None, "surface 93")))
@@ -431,7 +431,7 @@ def _all_overlapping(ws: Workspace) -> dict[str, list[float]]:
 def test_dense_region_does_not_form_a_mega_site() -> None:
     """300 failing faces whose boxes all overlap (big planes) but whose faces are 40 mm apart: the
     box gap alone would chain them into one 300-entity site, the v3 314-fingerprint region."""
-    from meshpipeline.cad.repair_v4 import sites as sites_module
+    from meshpipeline.cad.repair import sites as sites_module
 
     ws = _ws(300)
     pool = ScriptedPool(ws, _all_overlapping(ws), distance=lambda a, b: 40.0)
@@ -462,7 +462,7 @@ def test_unmeasured_pairs_are_not_merged_when_the_kernel_does_not_answer() -> No
 
 
 def test_nearest_pairs_are_measured_first_when_the_cap_bites(monkeypatch) -> None:
-    from meshpipeline.cad.repair_v4 import sites as sites_module
+    from meshpipeline.cad.repair import sites as sites_module
 
     monkeypatch.setattr(sites_module, "MAX_CLUSTER_PAIRS", 5)
     monkeypatch.setattr(sites_module, "CLUSTER_CHUNK", 5)
@@ -487,8 +487,8 @@ def test_site_id_ignores_proximity_context_faces() -> None:
 
 
 def test_registry_carries_an_id_across_an_op_that_replaces_its_anchor() -> None:
-    from meshpipeline.cad.repair_v4.sites import SiteRegistry
-    from meshpipeline.cad.repair_v4.workspace import Diff
+    from meshpipeline.cad.repair.sites import SiteRegistry
+    from meshpipeline.cad.repair.workspace import Diff
 
     registry = SiteRegistry()
     ws1 = _ws()
@@ -532,7 +532,7 @@ def _round(registry, ws, failing: dict[str, list[str]], boxes=None):
 
 
 def test_registry_merge_keeps_one_id_and_reports_the_other() -> None:
-    from meshpipeline.cad.repair_v4.sites import SiteRegistry
+    from meshpipeline.cad.repair.sites import SiteRegistry
 
     registry, ws = SiteRegistry(), _ws(30)
     first = _round(registry, ws, {"x": ["F9", "F10"], "y": ["F20", "F21"]})
@@ -550,7 +550,7 @@ def test_registry_merge_keeps_one_id_and_reports_the_other() -> None:
 
 
 def test_registry_split_gives_the_splinter_a_fresh_id_that_names_its_origin() -> None:
-    from meshpipeline.cad.repair_v4.sites import SiteRegistry
+    from meshpipeline.cad.repair.sites import SiteRegistry
 
     registry, ws = SiteRegistry(), _ws(30)
     boxes = _boxes(ws)
@@ -567,7 +567,7 @@ def test_registry_split_gives_the_splinter_a_fresh_id_that_names_its_origin() ->
 
 
 def test_registry_partial_overlap_on_a_shared_big_face_is_a_new_site() -> None:
-    from meshpipeline.cad.repair_v4.sites import SiteRegistry
+    from meshpipeline.cad.repair.sites import SiteRegistry
 
     registry, ws = SiteRegistry(), _ws(30)
     boxes = _boxes(ws)
@@ -592,8 +592,8 @@ def test_registry_partial_overlap_on_a_shared_big_face_is_a_new_site() -> None:
 def test_registry_refuses_a_diverging_or_rolled_back_history() -> None:
     import pytest
 
-    from meshpipeline.cad.repair_v4.sites import LineageMismatch, SiteRegistry
-    from meshpipeline.cad.repair_v4.workspace import Diff
+    from meshpipeline.cad.repair.sites import LineageMismatch, SiteRegistry
+    from meshpipeline.cad.repair.workspace import Diff
 
     registry, ws = SiteRegistry(), _ws()
     _round(registry, ws, {"x": ["F5"]})
@@ -611,7 +611,7 @@ def test_registry_refuses_a_diverging_or_rolled_back_history() -> None:
 def test_registry_refuses_a_workspace_with_another_original() -> None:
     import pytest
 
-    from meshpipeline.cad.repair_v4.sites import LineageMismatch, SiteRegistry
+    from meshpipeline.cad.repair.sites import LineageMismatch, SiteRegistry
 
     registry = SiteRegistry()
     _round(registry, _ws(), {"x": ["F5"]})  # empty history on both sides: only `original` differs
@@ -622,7 +622,7 @@ def test_registry_refuses_a_workspace_with_another_original() -> None:
 
 
 def test_entityless_sites_keep_their_ids_across_three_rounds() -> None:
-    from meshpipeline.cad.repair_v4.sites import SiteRegistry
+    from meshpipeline.cad.repair.sites import SiteRegistry
 
     registry, ws = SiteRegistry(), _ws()
     pool = ScriptedPool(ws, _boxes(ws))
@@ -638,7 +638,7 @@ def test_entityless_sites_keep_their_ids_across_three_rounds() -> None:
 
 
 def test_split_tie_between_equal_halves_is_deterministic() -> None:
-    from meshpipeline.cad.repair_v4.sites import SiteRegistry
+    from meshpipeline.cad.repair.sites import SiteRegistry
 
     outcomes = set()
     for _ in range(4):
@@ -705,7 +705,7 @@ def test_two_mesher_points_close_together_are_one_site() -> None:
 
 
 def test_registry_does_not_hand_a_carried_id_to_an_unrelated_new_site() -> None:
-    from meshpipeline.cad.repair_v4.sites import SiteRegistry
+    from meshpipeline.cad.repair.sites import SiteRegistry
 
     registry = SiteRegistry()
     ws = _ws()
@@ -886,7 +886,7 @@ BODY_OPS = {"conformalise", "fuse", "remove_duplicate_faces"}
 
 
 def _propose_for(ws: Workspace, sites: list) -> list:
-    from meshpipeline.cad.repair_v4.search import DetGenerator, SearchState
+    from meshpipeline.cad.repair.search import DetGenerator, SearchState
 
     state = SearchState(id="S0", ws=ws, verdict=None, score=(0, 0, 0.0, 0.0, 0), sites=sites, depth=0, parent=None,
                         via=None)

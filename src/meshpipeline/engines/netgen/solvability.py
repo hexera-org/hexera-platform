@@ -46,7 +46,7 @@ def passages_of(owner: np.ndarray, neigh: np.ndarray, n_cells: int, pm: Path) ->
     return int(n), int((~opened).sum())
 
 
-def check_solvability(workspace, metrics_out: dict | None = None) -> tuple[bool, str]:
+def check_solvability(workspace, metrics_out: dict | None = None) -> tuple[bool, str] | None:
     from meshpipeline.engines.netgen import fv_solve as S
     from meshpipeline.engines.netgen.foam_exec import check_mesh
     if metrics_out is None:
@@ -63,8 +63,9 @@ def check_solvability(workspace, metrics_out: dict | None = None) -> tuple[bool,
     owner = S._read_foam_labels(pm / "owner")
     neigh = S._read_foam_labels(pm / "neighbour")
     if owner is None or neigh is None or owner.size == 0 or neigh.size == 0:
-        logger.warning("netgen solvability: owner/neighbour unparseable - checkMesh-only PASS")
-        return True, ""
+        # no solve ran, so none is claimed: None is "no solvability stage" to the executor
+        logger.warning("netgen solvability: owner/neighbour unparseable - solve SKIPPED, no solvability verdict")
+        return None
     owner = np.asarray(owner, dtype=np.int64)
     neigh = np.asarray(neigh, dtype=np.int64)
     n_cells = int(max(int(owner.max()), int(neigh.max())) + 1)

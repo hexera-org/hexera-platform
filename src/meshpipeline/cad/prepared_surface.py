@@ -17,10 +17,6 @@ class SurfaceRepresentation(str, Enum):
     stl = "stl"
 
 
-class SurfaceAlreadyPrepared(RuntimeError):
-    pass
-
-
 @dataclass(frozen=True, slots=True)
 class PreparedSurface:
 
@@ -49,19 +45,6 @@ class PreparedSurface:
     @property
     def origin(self) -> CoordinateOrigin:
         return self.consumed.origin
-
-    @property
-    def scale_applied(self) -> float:
-        return self.consumed.to_metres
-
-    def require_metres(self) -> PreparedSurface:
-        return self
-
-    def refuse_second_normalisation(self) -> None:
-        raise SurfaceAlreadyPrepared(
-            f"{self.path.name} is already metres (converted from "
-            f"{self.consumed.current_unit.value} at the {self.origin.value} boundary); "
-            "normalising it again would scale it twice")
 
 
 def require_metre_surface(surface, workspace, geometry_file: str):

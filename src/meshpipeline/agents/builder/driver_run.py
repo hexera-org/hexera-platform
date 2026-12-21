@@ -65,14 +65,6 @@ class BuilderDriverRun:
         await _fence.assert_current_owner(f"builder driver {phase}")
 
     # accounting
-    @property
-    def plan_call_index(self) -> int:
-        """1-based index of the NEXT planner call, derived purely from this run's control
-        flow. BuilderDriverRun is rebuilt per node execution, so a crash-resume re-execution
-        replays the same sequence and regenerates byte-identical planner op_ids - replays
-        dedupe, genuine disagreements still quarantine."""
-        return self._plan_calls + 1
-
     def note_plan_round(self, round_result: Any) -> None:
         if round_result is None:
             return
@@ -138,21 +130,5 @@ class BuilderDriverRun:
 # The Builder's terminal contract, shared with the canonical path (executor.BuilderToolResult).
 TERMINAL_SUCCESS = "submit_mesh:success"
 
-#: A driver's STOP, not a failure: the retry a review rejection caused authored, byte for byte,
-#: the case whose mesh that review just rejected, so it built nothing. Rebuilding it would repeat
-#: the rejected mesh for another full mesher run (job e0fa8ad0 built 1,219,085 cells twice and
-#: was rejected twice). node_builder ends the run on the review already reached and spends no
-#: attempt on it.
-STOP_REVIEWED_CASE_REPEATS = "reviewed_case_repeats"
-
-
-def review_caused_retry(state) -> bool:
-    """This attempt is the retry a concluded review asked for - not a gate failure's, not an
-    engine switch's, and not a dispute rebuild (the engineer asked for a new mesh there)."""
-    st = state or {}
-    return ((st.get("classifier_result") or {}).get("error_source") == "reviewer_fail"
-            and not st.get("user_dispute"))
-
-
-__all__ = ["STOP_REVIEWED_CASE_REPEATS", "STRATEGY_CANONICAL_LOOP", "STRATEGY_ENGINE_DRIVER",
-           "TERMINAL_SUCCESS", "BuildDriverOutcome", "BuilderDriverRun", "review_caused_retry"]
+__all__ = ["STRATEGY_CANONICAL_LOOP", "STRATEGY_ENGINE_DRIVER",
+           "TERMINAL_SUCCESS", "BuildDriverOutcome", "BuilderDriverRun"]

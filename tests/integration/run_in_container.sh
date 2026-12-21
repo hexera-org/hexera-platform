@@ -261,7 +261,7 @@ for pass in $(seq 1 "$PASSES"); do
     -e POSTGRES_HOST="$PG" -e POSTGRES_USER="$PGUSER" -e POSTGRES_PASSWORD="$PGPASSWORD" -e POSTGRES_DB="$PGDATABASE" \
     -e MINIO_ENDPOINT="$MN:9000" -e MINIO_ACCESS_KEY=minioadmin -e MINIO_SECRET_KEY=minioadmin \
     -e MINIO_BUCKET=ci-test-jobs \
-    -e DEEPSEEK_API_KEY=x -e DEEPINFRA_API_KEY=x \
+    -e DEEPINFRA_API_KEY=x \
     -e HEXERA_CONTAINER_TIER=1 \
     -v "$PWD/tests:/srv/tests:ro" \
     -v "$PWD/devtools/quality:/srv/devtools/quality:ro" \

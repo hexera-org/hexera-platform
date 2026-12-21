@@ -9,10 +9,10 @@ from typing import Any
 
 import pytest
 
-from meshpipeline.cad.repair_v4 import sites as sites_mod
-from meshpipeline.cad.repair_v4.types import Site
-from meshpipeline.cad.repair_v5 import close_faces as CF
-from meshpipeline.cad.repair_v5 import diagnose as D
+from meshpipeline.cad.repair import close_faces as CF
+from meshpipeline.cad.repair import diagnose as D
+from meshpipeline.cad.repair import sites as sites_mod
+from meshpipeline.cad.repair.types import Site
 
 T = ((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0))
 
@@ -88,9 +88,9 @@ def kernel(monkeypatch: pytest.MonkeyPatch) -> list:
 
     def call(pool: Any, fn: str, payload: dict) -> dict | None:
         calls.append((fn, payload))
-        if fn == "v5_close_scan":
+        if fn == "close_scan":
             return {"pairs": [PAIR], "truncated": False, "examined": 3}
-        if fn == "v5_facet_cross":
+        if fn == "facet_cross":
             return {"pairs": [{"by_member": {"gmsh_default": 12, "gmsh_prod": 0}} for _ in payload["pairs"]]}
         return None
     monkeypatch.setattr(sites_mod, "_call", call)
@@ -100,12 +100,12 @@ def kernel(monkeypatch: pytest.MonkeyPatch) -> list:
 
 
 def test_an_unlocated_netgen_failure_is_classed_from_one_whole_part_scan_per_file(kernel: list) -> None:
-    from meshpipeline.cad.repair_v4.local_verify import Defect
+    from meshpipeline.cad.repair.local_verify import Defect
 
     ws = _WS()
     pairs, info = D.whole_part_pairs(None, ws, h_mm=10.0, file_key="part.step")
     again, _ = D.whole_part_pairs(None, ws, h_mm=10.0, file_key="part.step")
-    assert [fn for fn, _ in kernel] == ["v5_close_scan"] and pairs == again
+    assert [fn for fn, _ in kernel] == ["close_scan"] and pairs == again
     scan = kernel[0][1]
     assert scan["budget_s"] == D.SCAN_BUDGET_S and scan["max_pairs"] == D.SCAN_MAX_PAIRS
     assert scan["max_gap_mm"] == min(D.GAP_REACH_H * 10.0, D.SCAN_GAP_OF_DIAG * 100.0)
@@ -119,8 +119,7 @@ def test_an_unlocated_netgen_failure_is_classed_from_one_whole_part_scan_per_fil
     assert cause["aim"] == ["F1", "F2"] and cause["face_pairs"] == [["F1", "F2"]] and cause["coaxial"]
     assert cause["aligned_faces"] == ["F1", "F2"] and cause["predicted_before"]["gmsh_default"] == 12
     d = Defect("S@u", "mesher", "netgen_meshing_failed", (), member="netgen_occ", cls=cls, cause=cause)
-    from meshpipeline.cad.repair_v4 import seq
-    from meshpipeline.cad.repair_v5 import loop
+    from meshpipeline.cad.repair import loop, seq
     assert loop.table_key(d) == "close_faces:gap_two_coaxial_slip_sag"
     assert seq.params_for("split_aligned", d) == (["F1", "F2"], {"segments": 16, "scope": "targets"})
     assert seq.params_for("split_by_proximity", d)[1] == {"face_pairs": [["F1", "F2"]], "target_ratio": 0.25}
@@ -137,8 +136,8 @@ def test_a_close_pair_the_predictor_finds_no_crossing_on_is_not_close_faces() ->
 
 def test_the_fast_local_check_reports_still_there_without_meshing_while_facets_cross(kernel: list) -> None:
     """The predictor on what the pair became (each face carried through the split's history to its pieces)."""
-    from meshpipeline.cad.repair_v4.local_verify import Defect, LocalResult
-    from meshpipeline.cad.repair_v5 import loop
+    from meshpipeline.cad.repair import loop
+    from meshpipeline.cad.repair.local_verify import Defect, LocalResult
 
     before, after = _WS(), _WS()
     before.history, after.history = [], [type("Diff", (), {"modified": {"F1": ["F3"]}, "generated": {},

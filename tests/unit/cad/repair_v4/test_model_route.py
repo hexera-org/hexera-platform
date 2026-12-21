@@ -13,10 +13,10 @@ import pytest
 
 from meshpipeline.adapters._shared.resilience import reset_breakers
 from meshpipeline.adapters.model_inference import providers
-from meshpipeline.cad.repair_v4 import model_route
-from meshpipeline.cad.repair_v4 import proposer as proposer_mod
-from meshpipeline.cad.repair_v4.model_ledger import WaveLedger
-from meshpipeline.cad.repair_v4.proposer import AIProposer, NoUsableRoute
+from meshpipeline.cad.repair import model_route
+from meshpipeline.cad.repair import proposer as proposer_mod
+from meshpipeline.cad.repair.model_ledger import WaveLedger
+from meshpipeline.cad.repair.proposer import AIProposer, NoUsableRoute
 from meshpipeline.contracts import inference_telemetry, model_capacity
 from meshpipeline.contracts import model_inference as mi
 

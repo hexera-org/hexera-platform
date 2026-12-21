@@ -527,176 +527,10 @@ def run_cartesian_mesh(workspace, *, timeout: int, context=None) -> dict:
 #: or memory changing - sandbox/liveness) before it is stopped as stuck - never a guess at how long
 #: the mesh should take (Areen, 24 Oct).
 FEA_STALL_WINDOW_S = 900
-#: The FEA mesher's own log, streamed as it runs: what the watchdog and the live stage line read.
-FEA_LOG = "gmshfea.log"
 
 
 def stall_window() -> float:
     return float(FEA_STALL_WINDOW_S)
-
-
-def _note_fea_threads(ws: Path) -> None:
-    """The threads the FEA mesher runs with, in the run's reproducibility stamp (engines/determinism)."""
-    try:
-        from meshpipeline.engines import determinism as det
-        from meshpipeline.engines.gmsh.fea_adapter import mesh_threads
-        n = mesh_threads((json.loads((ws / "fea_plan.json").read_text()) or {}).get("mesh") or {})
-        det.note_setting("fea_gmsh_threads", {"general": n, "1D": 1, "2D": 1, "3D": n},
-                         "the job's cores; curve and surface meshing on one thread; the HXT fill on the job's "
-                         "cores, which may differ slightly run to run unless on one (MESH-25)")
-    except Exception:  # noqa: BLE001 - the stamp is a record, never the run's
-        logger.debug("fea threads not noted")
-
-
-#: LAD-fea-14: gmsh's 3D refinement is SPINNING - inserting points and throwing nearly all of them
-#: away - when, past REFINE_SPIN_MIN_ITERATIONS, the points it rejected outnumber the nodes it kept
-#: REFINE_SPIN_RATIO times over, at two looks REFINE_SPIN_HOLD_S apart. A refinement that gets there
-#: keeps printing and burning CPU, so the stall watch never stops it: g_c0103 (a 9-part Inventor
-#: gripper mount, 1.4M elements planned) refined for 3.8 hours to the lab's limit, 9.3M iterations
-#: for 211k nodes kept and 8.9M rejected after 8 minutes; a healthy refinement rejects none
-#: (g_c0007: "It. 35000 - 35000 nodes created ... (nodes removed 0 0)"; lab, 27 Oct).
-REFINE_SPIN_MIN_ITERATIONS = 1_000_000
-REFINE_SPIN_RATIO = 10.0
-REFINE_SPIN_HOLD_S = 300.0
-#: how much of the log's end is read at each look
-_REFINE_TAIL_BYTES = 4096
-
-
-def refine_counts(text: str) -> tuple[int, int, int] | None:
-    """(iterations, nodes kept, points rejected) from the last line of gmsh's 3D refinement in
-    `text` ("It. N - M nodes created - worst tet radius R (nodes removed a b)"), else None."""
-    import re
-    found = re.findall(r"It\. (\d+) - (\d+) nodes created - worst tet radius [^(]*\(nodes removed (\d+) (\d+)\)",
-                       text or "")
-    if not found:
-        return None
-    it, kept, _a, rejected = (int(x) for x in found[-1])
-    return it, kept, rejected
-
-
-def spinning_now(counts: tuple[int, int, int] | None) -> bool:
-    """One look: past the iteration floor, with rejected points over REFINE_SPIN_RATIO x the kept ones."""
-    if counts is None:
-        return False
-    it, kept, rejected = counts
-    return it >= REFINE_SPIN_MIN_ITERATIONS and rejected > REFINE_SPIN_RATIO * max(kept, 1)
-
-
-class RefineSpin:
-    """LAD-fea-14: asked at every watchdog look (sandbox/safe_exec.run_watched `spinning`): True once
-    gmsh's 3D refinement has been spinning (spinning_now) for REFINE_SPIN_HOLD_S."""
-
-    def __init__(self, log_path: Path, *, hold_s: float = REFINE_SPIN_HOLD_S, clock=None) -> None:
-        import time
-        self.log_path = Path(log_path)
-        self.hold_s = float(hold_s)
-        self._clock = clock or time.monotonic
-        self._since: float | None = None
-        self.counts: tuple[int, int, int] | None = None
-
-    def _tail(self) -> str:
-        try:
-            with open(self.log_path, "rb") as fh:
-                size = fh.seek(0, 2)
-                fh.seek(max(0, size - _REFINE_TAIL_BYTES))
-                return fh.read().decode("utf-8", errors="replace")
-        except OSError:
-            return ""
-
-    def __call__(self) -> bool:
-        counts = refine_counts(self._tail())
-        now = self._clock()
-        if counts is not None and self.counts is not None and counts[0] < self.counts[0]:
-            self._since = None          # a new refinement (the next volume, the next pass) starts afresh
-        if counts is not None:
-            self.counts = counts
-        if not spinning_now(counts):
-            self._since = None
-            return False
-        if self._since is None:
-            self._since = now
-        return now - self._since >= self.hold_s
-
-
-def spin_words(counts) -> str:
-    """The spin in plain words, for the why record."""
-    it, kept, rejected = (int(x or 0) for x in (counts or (0, 0, 0)))
-    return (f"gmsh's 3D refinement was spinning: after {it:,} iterations it had kept {kept:,} nodes and "
-            f"rejected {rejected:,} points")
-
-
-#: LAD-fea-15's budget for the pass, written by the driver (fea_driver.note_budget) and read here, on the
-#: machine the mesher runs on.
-BUDGET_FILE = "fea_budget.json"
-#: The mesher's steps up to and including the fill (engines/gmsh/fea_adapter.note_stage keys): the
-#: only steps the budget may stop. Past them the solid is filled - improving, curving, checking and
-#: writing a mesh that exists - and only the stall watch or the machine's wall stops it (dev-areen
-#: 9 Nov: a 2.4M-element helmet filled in 3 hours and its clean-up was due to be cut at 320 minutes,
-#: with nothing delivered).
-FILL_STEPS = frozenset({"", "sizing", "surface", "volume"})
-
-
-class FillBudget:
-    """LAD-fea-15 on the mesher's machine: over budget only while the mesher is still filling."""
-
-    def __init__(self, ws: Path, budget_s: float):
-        self.ws, self.budget_s = Path(ws), float(budget_s)
-
-    def step(self) -> str:
-        try:
-            return str(json.loads((self.ws / "fea_stage.json").read_text()).get("key") or "")
-        except (OSError, ValueError, AttributeError):
-            return ""
-
-    def __call__(self, elapsed_s: float) -> bool:
-        return float(elapsed_s) >= self.budget_s and self.step() in FILL_STEPS
-
-
-def fill_budget(ws: Path) -> FillBudget | None:
-    try:
-        s = float(json.loads((Path(ws) / BUDGET_FILE).read_text()).get("budget_s") or 0)
-    except (OSError, ValueError, AttributeError, TypeError):
-        return None
-    return FillBudget(ws, s) if s > 0 else None
-
-
-def _run_fea_watched(ws: Path, *, timeout: int) -> dict:
-    """AN FEA MESH, WATCHED: stopped only after FEA_STALL_WINDOW_S with no progress, or at `timeout`
-    (the hard ceiling), or - while it is still filling - past LAD-fea-15's budget (BUDGET_FILE). What
-    the watchdog saw is returned (`watchdog`) for the why-record."""
-    from meshpipeline.sandbox.safe_exec import run_watched
-    _note_fea_threads(ws)
-    spin = RefineSpin(ws / FEA_LOG)
-    budget = fill_budget(ws)
-    # -u: its output reaches the log as it is written (the watchdog reads the log growing)
-    w = run_watched([sys.executable, "-u", "-m", "meshpipeline.engines.gmsh.driver", str(ws)],
-                    log_path=ws / FEA_LOG, hard_timeout=float(timeout), stall_s=stall_window(),
-                    progress_paths=(ws / "fea_stage.json",), spinning=spin, over_budget=budget)
-    seen = {"stopped": w.stopped, "seconds": w.seconds, "longest_silence_s": w.longest_silence_s,
-            "silence_at_stop_s": w.silence_at_stop_s, "stall_window_s": stall_window(),
-            "ceiling_s": float(timeout), "cpu_s": w.cpu_s,
-            "budget_s": budget.budget_s if budget else None}
-    if w.stopped == "spinning" and spin.counts:
-        it, kept, rejected = spin.counts
-        seen["refine"] = {"iterations": it, "kept": kept, "rejected": rejected}
-    if w.stopped == "memory":
-        # THE MEMORY GUARD stopped it (sandbox/safe_exec.run_watched) before the kernel's OOM killer:
-        # the same outcome RUN-3 answers (fea_driver._out_of_memory), one machine up
-        out = describe_native_result(returncode=-9, args=None, stage="gmsh driver",
-                                     output=w.tail + "\n[MEMORY] stopped before the machine ran out of memory")
-        out["out_of_memory"] = True
-    elif w.stopped == "ok":
-        out = describe_native_result(returncode=w.returncode, args=None, stage="gmsh driver", output=w.tail)
-    else:
-        out = describe_native_result(returncode=-1, args=None, stage="gmsh driver", output=w.tail,
-                                     outcome=NativeOutcome.timed_out)
-        # a refinement that spins is stopped as the stall watch stops a silent one: the part's,
-        # never a reason to move the same plan to another machine (fea_driver RUN-5)
-        out["stalled"] = w.stopped in ("stalled", "spinning")
-        out["spinning"] = w.stopped == "spinning"
-        out["budget_spent"] = w.stopped == "budget"
-    out["watchdog"] = seen
-    return out
 
 
 def _run_gmsh_local(workspace, *, timeout: int, **_ignored) -> dict:
@@ -705,8 +539,6 @@ def _run_gmsh_local(workspace, *, timeout: int, **_ignored) -> dict:
     if shell_machine.is_job(ws):
         # A SHELL, SURFACE OR MIXED RUN sent by the worker (engines/shell_machine): its own process, here
         return shell_machine.run_job(ws, timeout=timeout)
-    if (ws / "fea_plan.json").exists():
-        return _run_fea_watched(ws, timeout=timeout)
     # Invoked by FULL module path, as a module of the installed distribution. A shorter path
     # would only resolve with cwd inside the package, which puts its subpackages on sys.path as
     # top-level modules - the bare-namespace bypass the src layout exists to prevent.
@@ -829,24 +661,20 @@ def finalize(workspace_dir: str, intake_patches: list, engine: str, domain: str 
 
 
 def _stamp_fea_plan(ws: Path) -> None:
-    """A mesh built from the deterministic FEA plan (engines/fea_driver) says so in its manifest:
-    the plan file, its level and estimate, and the ladder's passes - so nobody has to infer from
-    the logs whether the driver or the builder loop made it."""
+    """A mesh built from an FEA plan file (the kept shell / mixed routes' fea_plan.json) says so in its manifest:
+    the plan file, its level and estimate - so nobody has to infer from the logs which route made it."""
     import json
 
-    plan_p, passes_p, man_p = ws / "fea_plan.json", ws / "fea_passes.json", ws / "mesh_manifest.json"
+    plan_p, man_p = ws / "fea_plan.json", ws / "mesh_manifest.json"
     if not (plan_p.exists() and man_p.exists()):
         return
     try:
         plan = json.loads(plan_p.read_text())
-        ladder = json.loads(passes_p.read_text()) if passes_p.exists() else {}
         man = json.loads(man_p.read_text())
         man["fea_plan"] = {
-            "file": "fea_plan.json", "driver": "deterministic FEA driver (engines/fea_driver.py)",
+            "file": "fea_plan.json", "driver": "FEA driver (engines/fea_driver.py)",
             "level": (plan.get("detail") or {}).get("key"), "estimate": (plan.get("estimate") or {}).get("elements"),
-            "base_size_m": plan.get("base_size_m"), "zones": len(plan.get("zones") or []),
-            "passes": len(ladder.get("passes") or []), "delivered_pass": ladder.get("delivered"),
-            "levers": [lv.get("lever") for lv in ladder.get("levers") or []]}
+            "base_size_m": plan.get("base_size_m"), "zones": len(plan.get("zones") or [])}
         man_p.write_text(json.dumps(man, indent=2))
     except (OSError, ValueError) as exc:
         logger.info("gmsh finalize: the FEA plan was not stamped on the manifest (%s)", exc)

@@ -1,4 +1,6 @@
 # Responsibility: Verify a confirmation turn dispatches only on the user's own words, and never from a model tool call.
+# The intake turn runs only on a kept route's session: every case is a 2D airfoil section on cfMesh (the 2D flow route;
+# a 3D flow is Opus's from the upload on, re-audit 2 tests R7), so no case pins the older intake on an Opus kind.
 from __future__ import annotations
 
 import asyncio
@@ -55,16 +57,27 @@ def _run(state, responses):
 _SUBMITTED = {
     "job_id": "j", "session_id": "s", "user_id": "u",
     "messages": [
-        {"role": "user", "content": "external aero on a NACA 0012, snappy, 20 chords"},
+        {"role": "user", "content": "external aero on a NACA 0012 section in 2D, cfMesh, 20 chords"},
         {"role": "assistant", "content": "Shall I proceed with mesh generation?"},
         {"role": "user", "content": "yes, but make the far-field 50 chords instead of 20"},
     ],
     "request_txt": "NACA 0012 external aero. Far-field 20 chords.",
     "review_brief_txt": "check it",
-    "engine": "snappy", "purpose": "external_cfd", "input_kind": "body-surface",
+    "engine": "cfmesh", "purpose": "external_cfd", "input_kind": "body-surface",
     "dimensionality": "2D", "engine_params": {"topology": "external"},
-    "intake_patches": [{"name": "airfoil", "type": "wall"}, {"name": "farfield", "type": "farfield"}],
+    "intake_patches": [{"name": "airfoil", "type": "wall"}, {"name": "farfield", "type": "farfield"},
+                       {"name": "frontAndBack", "type": "empty"}],
 }
+
+
+def _kept_2d(said: str) -> dict:
+    """A turn with nothing submitted yet on the kept 2D flow route: Opus read the user's first message as a 2D case and
+    handed it on (set_route two_d, opus_meshes false), with the part's upload, so the real check the turn reads says the
+    older intake's (a bare message with no upload and no route is a state the chat never builds)."""
+    from tests.unit.agents.intake import kept_part as KP
+    return KP.turn_state([{"role": "user", "content": "2D air flow round this NACA 0012 section"},
+                          {"role": "assistant", "content": "Noted: a 2D flow round the section."},
+                          {"role": "user", "content": said}], analysis="external_cfd")
 
 
 # intake actually runs on the confirmation turn
@@ -107,7 +120,7 @@ def test_a_question_does_not_dispatch():
 # confirm_dispatch guards: it spends money and cannot be undone
 
 def test_confirm_dispatch_without_requirements_is_refused():
-    out = _run({"job_id": "j", "messages": [{"role": "user", "content": "go"}]}, [
+    out = _run(_kept_2d("go"), [
         _resp([_tool_call("confirm_dispatch", '{"user_agreed_verbatim": "go"}')]),
         _resp(content="I still need your requirements."),
     ])
@@ -134,7 +147,7 @@ def test_confirm_dispatch_with_a_blank_quote_is_refused():
 
 def test_confirmation_block_shows_the_standing_requirements():
     block = intake._confirmation_block(_SUBMITTED)
-    assert "snappy" in block and "external_cfd" in block and "2D" in block
+    assert "cfmesh" in block and "external_cfd" in block and "2D" in block
     assert "airfoil(wall)" in block
     assert "Far-field 20 chords" in block
     assert "submit_requirements" in block and "propose_engine_selection" in block
@@ -156,7 +169,7 @@ def test_unknown_tool_is_not_executed_as_a_web_search():
     calls = []
     with patch.object(intake, "_execute_intake_tool",
                       lambda *a, **k: calls.append(a) or "searched"):
-        out = _run({"job_id": "j", "messages": [{"role": "user", "content": "hi"}]}, [
+        out = _run(_kept_2d("hi"), [
             _resp([_tool_call("delete_everything", "{}")]),
             _resp(content="I don't have that tool."),
         ])
@@ -187,9 +200,10 @@ _SUBMIT_ARGS = {
     "domain": "NACA 0012 external aero",
     "request_txt": _REQ,
     "review_brief_txt": _BRIEF,
-    "patches": [{"name": "airfoil", "type": "wall"}, {"name": "farfield", "type": "farfield"}],
-    "dimensionality": "3D", "purpose": "external_cfd", "input_kind": "body-surface",
-    "mesh_engine": "snappy", "mesh_fidelity": "standard", "engine_source": "user_direct",
+    "patches": [{"name": "airfoil", "type": "wall"}, {"name": "farfield", "type": "farfield"},
+                {"name": "frontAndBack", "type": "empty"}],
+    "dimensionality": "2D", "purpose": "external_cfd", "input_kind": "body-surface",
+    "mesh_engine": "cfmesh", "mesh_fidelity": "standard", "engine_source": "user_direct",
     "engine_params": {},
 }
 
@@ -197,15 +211,16 @@ _SUBMIT_ARGS = {
 _STANDING = {
     "job_id": "j", "session_id": "s", "user_id": "u",
     "messages": [
-        {"role": "user", "content": "external aero on a NACA 0012, snappy, 20 chords"},
+        {"role": "user", "content": "external aero on a NACA 0012 section in 2D, cfMesh, 20 chords"},
         {"role": "assistant", "content": "Shall I proceed with mesh generation?"},
         {"role": "user", "content": "yes"},
     ],
     "request_txt": _REQ, "review_brief_txt": _BRIEF,
-    "engine": "snappy", "purpose": "external_cfd", "input_kind": "body-surface",
-    "dimensionality": "3D", "engine_params": {},
+    "engine": "cfmesh", "purpose": "external_cfd", "input_kind": "body-surface",
+    "dimensionality": "2D", "engine_params": {},
     "intake_patches": [{"name": "airfoil", "type": "wall"},
-                       {"name": "farfield", "type": "farfield"}],
+                       {"name": "farfield", "type": "farfield"},
+                       {"name": "frontAndBack", "type": "empty"}],
 }
 
 

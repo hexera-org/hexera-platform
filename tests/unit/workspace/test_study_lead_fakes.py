@@ -108,7 +108,7 @@ def says(session, words, context=None):
 
 
 class Lead:
-    """Everything a test drives: package 05's ports bound to the fakes, the cards pushed, the wakes and notices seen."""
+    """Everything a test drives: package 05's ports bound to the fakes, the cards pushed, the wakes seen."""
 
     def __init__(self, ledger, session, monkeypatch):
         from meshpipeline.application import study_lead as LEAD
@@ -121,13 +121,12 @@ class Lead:
         self.store = FakeStore()
         self.pushed: list[tuple[str, str, dict]] = []
         self.woken: list[tuple[str, str]] = []
-        self.notices: list[tuple[str, str]] = []
         self.busy = False
         monkeypatch.setattr(chat_push, "publish_event",
                             lambda sid, status, body: self.pushed.append((sid, status, body)))
         LEAD.set_ports(engine=self.engine, store=self.store,
                        waker=lambda sid, text: self.woken.append((sid, text)) or True,
-                       busy=lambda sid: self.busy, notifier=lambda sid, words: self.notices.append((sid, words)))
+                       busy=lambda sid: self.busy)
 
     @property
     def cards(self) -> list[dict]:
@@ -163,4 +162,4 @@ class Lead:
         return dict(self.ledger.get_build(self.sid, number).facts)
 
     def close(self):
-        self.LEAD.set_ports(engine=None, store=None, waker=None, busy=None, notifier=None)
+        self.LEAD.set_ports(engine=None, store=None, waker=None, busy=None)

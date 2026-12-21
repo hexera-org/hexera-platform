@@ -13,16 +13,24 @@ import numpy as np
 import pytest
 
 from meshpipeline.engines.gmsh.abaqus_deck import (
+    TET10_FACE_NODES,
+    TET_FACE_CORNERS,
     SolidMesh,
     deck_label,
     element_faces,
-    face_nodes,
     face_sets,
     readable_face_name,
     write_inp,
 )
 
 SRC = Path(__file__).parents[3] / "src"
+
+
+def face_nodes(element: np.ndarray, label: int) -> np.ndarray:
+    """The node numbers of face ``label`` (1..4) of one element in solver order."""
+    el = np.asarray(element)
+    idx = TET10_FACE_NODES[label - 1] if len(el) == 10 else TET_FACE_CORNERS[label - 1]
+    return el[list(idx)]
 CCX = os.environ.get("HEXERA_CCX") or shutil.which("ccx") or ""
 
 

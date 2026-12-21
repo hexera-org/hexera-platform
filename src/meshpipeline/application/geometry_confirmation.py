@@ -198,24 +198,6 @@ def confirmed_check_said(session_id: str) -> list[str]:
     return re.findall(r"\"([^\"]+)\"", found.group(1)) if found else []
 
 
-def confirmed_regions(session_id: str) -> list[str] | None:
-    """ENG-tmp1: the model's part names as the stored confirmation keeps them ([] for a model of one body), or None
-    when there is no confirmation to read (the engine pick then sets aside only what it knows it cannot locate)."""
-    import json
-
-    if not session_id:
-        return None
-    from meshpipeline.application.geometry_check import check_object_key
-    from meshpipeline.contracts.object_storage import get_object_store
-    try:
-        record = json.loads(get_object_store().get_bytes(object_key=check_object_key(session_id, "confirmed.json")))
-    except Exception:  # noqa: BLE001 - not known
-        return None
-    if not isinstance(record, dict):
-        return None
-    return [str(r) for r in record.get("regions") or [] if str(r).strip()]
-
-
 def confirmed_air_region(session_id: str) -> bool:
     """AIR-tmp4: whether the run meshes the PART inside a file the check read as the air round it - the user's answer
     on the stage (the confirmation's `air_region`), else the check's own reading. False when the check read no air
@@ -394,13 +376,10 @@ def thermal_confirmation_message(body) -> str:
     return " ".join(parts)
 
 
-#: How an assembly's parts are joined, said in its declaration (the stage's one question).
-FEA_CONNECTION_WORDS = {
-    "bonded": ("Parts connected: bonded (welded or glued) - one mesh, the parts share their nodes where they "
-               "touch."),
-    "contact": ("Parts connected: contact (they can slide or separate) - each part meshed on its own, with "
-                "named contact pairs where they touch."),
-}
+#: How the older route (a shell or shell + solid: engines/fea_driver) joins an assembly's parts by its rule, said in
+#: its declaration. On Opus's solid the joins are Opus's call (its set_joints) and the declaration says none.
+FEA_RULE_JOIN_WORDS = ("Parts connected: bonded (welded or glued) - one mesh, the parts share their nodes where they "
+                       "touch.")
 
 
 #: PLAN-fea-17: the stage measured the parts and none touches another
@@ -423,22 +402,21 @@ def fea_confirmation_message(body) -> str:
     bodies = getattr(body, "bodies", None)
     if isinstance(bodies, int) and bodies > 0:
         parts.append("One body." if bodies == 1 else f"{bodies} bodies.")
-    # AN ASSEMBLY: its parts, meshed together, joined as the user said on the stage
+    # AN ASSEMBLY: its parts, meshed together, and where they meet as measured
     said_parts = str(getattr(body, "parts_summary", "") or "").strip().rstrip(".")
-    connection = str(getattr(body, "fea_connection", "") or "").strip()
-    if connection:
+    if said_parts:
         # SHSTAGE-5: said as settled at Proceed - a shell stage's assembly is never "meshed together as solids"
         how = ASSEMBLY_HOW.get(str(getattr(body, "fea_mesh_as", "") or "").strip().lower(), ASSEMBLY_HOW["solid"])
         mix = str(getattr(body, "fea_mix_summary", "") or "").strip().rstrip(".")
         if mix:
             # CHAT-llm11: the user's own mix of parts, said part by part (application/model_spec.mix_words)
             how = f"meshed together in one model, each part as the user set it ({mix})"
-        parts.append(f"An assembly of {said_parts}, {how}." if said_parts else f"An assembly of several parts, {how}.")
+        parts.append(f"An assembly of {said_parts}, {how}.")
         if getattr(body, "parts_apart", False):
             # PLAN-fea-17: measured - no part touches another, so whatever was asked nothing is joined
             parts.append(FEA_APART_WORDS)
-        else:
-            parts.append(FEA_CONNECTION_WORDS.get(connection, FEA_CONNECTION_WORDS["bonded"]))
+        elif getattr(body, "joined_by_rule", False):
+            parts.append(FEA_RULE_JOIN_WORDS)
         # where they meet, counted as the stage counts them (application/fea_check.joints_words)
         joints_said = str(getattr(body, "joints_summary", "") or "").strip().rstrip(".")
         if joints_said:
@@ -446,13 +424,6 @@ def fea_confirmation_message(body) -> str:
         gap_said = str(getattr(body, "gap_summary", "") or "").strip()
         if gap_said:
             parts.append(gap_said)
-        # PLAN-fea-19/20: the single pairs set on the stage, said so the chat and the brief know
-        pairs_said = str(getattr(body, "pairs_summary", "") or "").strip()
-        if pairs_said:
-            parts.append(pairs_said)
-    plan_said = str(getattr(body, "plan_summary", "") or "").strip()
-    if plan_said:
-        parts.append(plan_said)       # PLAN-fea-22: the size the user picked
     # SHSTAGE-5: shell or solid, as settled at Proceed, and why
     mesh_as = str(getattr(body, "mesh_as_summary", "") or "").strip()
     if mesh_as:
@@ -669,9 +640,8 @@ def confirmed_reference_length_typed(session_id: str) -> bool | None:
     return True if isinstance(record, dict) and record.get("reference_length_typed") is True else None
 
 
-#: WRAP-7 / INS-54: the holes the user marked "not an opening" on the stage reach the run, so a run that builds the
-#: fluid by the inside wrap closes the ones that open into it (the staging seals every opening not declared already)
-CLOSED_HOLES_RULE = "INS-54"
+# WRAP-7 / INS-54: the holes the user marked "not an opening" on the stage reach the run, so a run that builds the
+# fluid by the inside wrap closes the ones that open into it (the staging seals every opening not declared already)
 
 
 def closed_holes_of(record) -> list[dict]:
@@ -778,10 +748,6 @@ def confirmed_port_locations(session_id) -> list[dict]:
     return out
 
 
-#: An opening the stage measured is never asked for again (docs/RULES.md)
-LOCATIONS_RULE = "INS-10"
-
-
 def with_locations(patches: list, located: list[dict]) -> list:
     """INS-10: each inlet / outlet sent with no near_mm takes the measured location of the confirmed opening it is -
     the one of its name, else the only confirmed opening of its role when it is the only port of that role. A port
@@ -815,7 +781,6 @@ BUILT_IN_WALL = "wall"
 #: (cad/inside_space) finds no passage with two mouths, and fewer than two openings are confirmed
 #: on it, the stage asks one plain question - with the one-click way out of flowing around it -
 #: instead of a job that can only fail.
-FLOW_KIND_RULE = "INS-3"
 NO_INSIDE_QUESTION = "This part has no openings or inside for fluid. Did you mean flow around it?"
 ONE_MOUTH_QUESTION = ("The space inside this part has only one opening, so the fluid has no way through it. "
                       "Did you mean flow around it?")
@@ -827,14 +792,13 @@ ONE_MOUTH_QUESTION = ("The space inside this part has only one opening, so the f
 #: preview's "around" is nobody's answer: while the part is still measured, a stated inside flow holds Proceed with one
 #: plain line; once measured, the check's proposal follows the words (FLOW-1) and a flip the user makes is theirs.
 #: VER-hold: Proceed on the stage's unmeasured preview is held this long from the preview's writing (the stage's
-#: own wait, ui/js/viewer/geometry_stage.HOLD_MS); past it the user was told what is not known yet and goes on
+#: own wait, apps/console/public/static/js/viewer/geometry_stage.HOLD_MS); past it the user was told what is not known yet and goes on
 PREVIEW_HOLD_S = 60.0
 #: CHAT-N8 (dev, 12 Dec, the first case after a deploy, exercise_jion for FEA): "Could not confirm: Still measuring
 #: your part - a few seconds. Proceed again when its openings show." - on an FEA part, which has no openings, and for
 #: about 4 minutes, not a few seconds. The words name what is still measured ON THIS ROUTE and how long Proceed can be
 #: held at most; the hold is counted from when the preview was first stored (`preview_at`), never from the check's
 #: latest write (a naming landed on the preview, the size choice stored on it: each rewrite restarted the minute)
-RULE_HOLD_WORDS = "CHAT-N8"
 STILL_MEASURING = ("Still measuring your part: its openings and the clean check are not in yet. It goes on by itself "
                    "in {s} s at most, with or without them.")
 STILL_MEASURING_FEA = ("Still measuring your part: its walls and the clean check are not in yet. It goes on by itself "
@@ -861,12 +825,12 @@ def preview_hold(stored_check: dict | None, now: float, *, fea: bool = False) ->
     return (STILL_MEASURING_FEA if fea else STILL_MEASURING).format(s=max(1, math.ceil(left)))
 
 
-FLOW_SAID_RULE = "FLOW-said"
 SAID_INSIDE_STILL_MEASURING = ("You said the fluid flows inside the part, and its open ends are still being found. "
-                               "It goes on by itself once they show - say \"around the part\" if you meant the "
-                               "flow outside it.")
-SAID_INSIDE_NO_ENDS = ("You said the fluid flows inside the part, but its open ends were not found. Tell me where "
-                       "the fluid goes in and out, or say \"around the part\" to mesh the flow outside it instead.")
+                               "It goes on by itself once they show; the panel beside this chat switches it to flow "
+                               "around the part if the flow outside it was meant.")
+SAID_INSIDE_NO_ENDS = ("You said the fluid flows inside the part, but its open ends were not found. Marking where the "
+                       "fluid goes in and out on the panel beside this chat lets it go on; the panel also switches it "
+                       "to flow around the part, to mesh the flow outside it instead.")
 
 
 def _user_words(messages) -> str:

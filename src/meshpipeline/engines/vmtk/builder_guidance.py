@@ -1,21 +1,17 @@
-# Responsibility: Brief the VMTK builder - the staged lumen surface, the tool sequence and the capped openings.
-# Boundaries: briefing prose; the driver, not this text, decides what a tool actually does.
+# Responsibility: Brief a VMTK attempt - the staged lumen, who plans it and who names the patches.
+# Boundaries: briefing prose; the AI mesh engineer's VMTK route (engineer/routes/vmtk_cfd), not this text, decides what runs.
 from __future__ import annotations
 
 from meshpipeline.engines.base import Briefing
 
 BRIEFING = Briefing(
-    geometry_line=("The lumen SURFACE is staged as lumen.vtp (mesh the volume INSIDE it); "
-                   "input.stl is a tessellated preview of the same surface."),
-    workflow=("Build the mesh per your system prompt: geometry_report (surface bounds + the "
-              "open profiles at the lumen ends) -> measure_scales -> configure_mesh (choose a "
-              "STRATEGY: edge length relative to the local radius, boundary layers, capping) -> "
-              "run_mesh (centerlines -> radius-adaptive remesh -> tet volume mesh) -> "
-              "submit_mesh. You do NOT write vmtk pypes by hand - configure_mesh writes the spec."),
-    contract_title="Patch contract (user-confirmed) - use these EXACT names",
-    contract_guidance=("Map the lumen wall onto the wall patch; map each CAPPED open profile at "
-                       "the ends of the lumen onto the contracted inlet/outlet patch names "
-                       "(geometry_report lists the open profiles with their centroids and areas "
-                       "so you can tell which is which)."),
+    geometry_line=("The lumen surface has been staged in the workspace as lumen.vtp (the fluid wall, opened at "
+                   "the declared openings); input.stl is a tessellated preview of the same surface."),
+    workflow=("VMTK is planned by the AI mesh engineer's VMTK route from its commands: the edge length relative to "
+              "the local radius, prism layers on the wall, then the native repair ladder. This builder authors "
+              "nothing here."),
+    contract_title="Patch contract (user-confirmed) - the mesh will expose these",
+    contract_guidance=("The lumen wall becomes the wall patch and each capped opening the inlet / outlet patch of "
+                       "its declared name. You do not name patches yourself."),
     domain_default="internal flow through a lumen",
 )

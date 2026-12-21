@@ -61,7 +61,6 @@ def api_server(tmp_path):
         "MESH_API_KEY": _API_KEY,
         "USER_TOKEN_SECRET": _USER_SECRET,
         "JOBS_DIR": str(staging),
-        "INTAKE_GREETING_ON_UPLOAD": "true",
         "PYTHONPATH": os.environ.get("PYTHONPATH", ""),
         # MAX_CONCURRENT_JOBS is a WHOLE-SYSTEM quota and this tier shares one database, so jobs
         # left active by unrelated suites refuse this suite's uploads for capacity before the
@@ -155,7 +154,9 @@ async def test_a_real_http_upload_becomes_durable_state(api_server, tmp_path):
                    if k not in ("object_key",)), row
 
 
-async def test_the_greeting_is_returned_once_and_replays_once(api_server):
+async def test_a_step_upload_is_opus_s_and_no_fixed_greeting_is_said_or_replayed(api_server):
+    # (clean-out, 20 Dec: Opus owns a CAD part from the upload on and speaks after the read; the fixed sentence is kept
+    # only for an upload no Opus path owns - api/v1/upload.upload_greeting)
     import httpx
 
     from meshpipeline.api.v1.upload import UPLOAD_ACKNOWLEDGEMENT
@@ -163,7 +164,7 @@ async def test_the_greeting_is_returned_once_and_replays_once(api_server):
     resp = await _upload(api_server, _payload("greeting"))
     assert resp.status_code == 200, resp.text
     body = resp.json()
-    assert body["intake_greeting"] == UPLOAD_ACKNOWLEDGEMENT
+    assert body["intake_greeting"] == ""
 
     async with httpx.AsyncClient(base_url=api_server["base"], timeout=30.0) as c:
         for _ in range(3):                       # a reconnecting client re-reads history
@@ -171,8 +172,7 @@ async def test_the_greeting_is_returned_once_and_replays_once(api_server):
             assert hist.status_code == 200, hist.text
             greetings = [m for m in hist.json()["messages"]
                          if m["content"] == UPLOAD_ACKNOWLEDGEMENT]
-            assert len(greetings) == 1, greetings
-            assert greetings[0]["role"] == "assistant"
+            assert greetings == []
 
 
 async def test_public_http_text_leaks_no_storage_detail(api_server):

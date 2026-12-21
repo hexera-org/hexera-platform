@@ -151,8 +151,8 @@ export function mountStudyWindow(el, deps) {
     id = nextId;
     if (off) off();
     if (!id) {
-      el.innerHTML = `<div class="ws-studywin"><p class="ws-quiet ws-empty">No study yet. Tell Opus a goal and the `
-        + `limits, for example "best worst shape under 20 M cells, base 2 to 8 mm".</p></div>`;
+      el.innerHTML = `<div class="ws-studywin"><p class="ws-quiet ws-empty">No study yet. Opus sets one up from a goal `
+        + `and limits, for example "best worst shape under 20 M cells, base 2 to 8 mm".</p></div>`;
       return;
     }
     draw();

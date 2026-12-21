@@ -60,6 +60,7 @@ def test_no_staged_solid_keeps_the_stop(FD, monkeypatch, tmp_path):
     assert "state" not in seen
 
 
-def test_the_words_say_why_and_the_way_back(FD):
+def test_the_words_say_why_and_what_happens_next(FD):
+    # a plain notice (wave 4, fea D4): no "tell me what to change first" - the run is Opus's from here
     w = FD.solid_instead_words("the assembly could not be staged (OSError)")
-    assert "the assembly could not be staged" in w and "solid instead" in w and "tell me what to change" in w
+    assert "the assembly could not be staged" in w and "solid instead" in w and "tell me" not in w

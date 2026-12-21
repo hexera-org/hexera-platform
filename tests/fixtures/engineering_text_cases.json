@@ -1,5 +1,5 @@
 {
-  "about": "Model-written text and what a person must read. The server (src/meshpipeline/contracts/engineering_text.py) and the console (ui/js/core/engineering_text.js) are both held to every case here, so the two cannot drift. The 'real' group is copied verbatim from harness transcripts (~/geosweep); 'conservative' cases must come back untouched.",
+  "about": "Model-written text and what a person must read. The server (src/meshpipeline/contracts/engineering_text.py) and the console (apps/console/public/static/js/core/engineering_text.js) are both held to every case here, so the two cannot drift. The 'real' group is copied verbatim from harness transcripts (~/geosweep); 'conservative' cases must come back untouched.",
   "cases": [
     {"group": "real", "why": "the demo message Areen saw", "in": "\\(y^+=30\\text{-}300\\)", "out": "y⁺ = 30–300"},
     {"group": "real", "why": "most common form, inside bold", "in": "targeting **\\(y^+=30\\text{–}300\\)**, and 5 prism layers.", "out": "targeting **y⁺ = 30–300**, and 5 prism layers."},

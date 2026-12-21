@@ -2,7 +2,7 @@
 as not applied - the engine the notes name above all, whatever the model's reading made of that sentence.
 
 m483 round 12, 5a: "use snappyHexMesh" + "surface refinement level 3" meshed with snappyHexMesh, and the result said
-'Not applied: "use snappyHexMesh" - no mesh setting of ours matches it yet.' and counted it as "1 other thing your
+'Not applied: "use snappyHexMesh" - no mesh setting matches it.' and counted it as "1 other thing your
 notes say about the mesh could not be applied"."""
 from __future__ import annotations
 
@@ -137,13 +137,13 @@ def test_a_sentence_whose_other_words_a_row_holds_is_the_engine_ask_only():
 def test_the_lines_of_a_reading_merged_with_the_meshing_standard_are_corrected_too():
     sec = _section("not_applied", "use cfMesh")
     sec["lines"] = ["From your notes: refinement level 3 at the walls.",
-                    'Not applied: "use cfMesh" - no mesh setting of ours matches it yet.',
-                    'Not applied: "a smooth outlet" - no mesh setting of ours matches it yet.']
+                    'Not applied: "use cfMesh" - no mesh setting matches it.',
+                    'Not applied: "a smooth outlet" - no mesh setting matches it.']
     sec["not_applied"] = ["use cfMesh", "a smooth outlet"]
     sec = NA.apply(sec, "use cfMesh. a smooth outlet", {"engine": "cfmesh", "topology": "internal"})
     assert MR.words(sec) == ["From your notes: refinement level 3 at the walls.",
                              "From your notes: meshed with an even-layer cube mesh, as you asked.",
-                             'Not applied: "a smooth outlet" - no mesh setting of ours matches it yet.']
+                             'Not applied: "a smooth outlet" - no mesh setting matches it.']
     assert len(MR.not_applied_words(sec)) == 1
 
 
@@ -165,7 +165,7 @@ def test_what_the_product_acted_on_is_said_so_never_not_applied(quote, said):
 def test_what_the_product_did_not_act_on_stays_not_applied(quote):
     facts = {"engine": "snappy", "topology": "internal", "conditions": {"fluid_words": "water", "speed_words": "2 m/s"}}
     sec = NA.apply(_section("not_applied", quote), quote, facts)
-    assert MR.not_applied_words(sec) == [f'Not applied: "{quote}" - no mesh setting of ours matches it yet.']
+    assert MR.not_applied_words(sec) == [f'Not applied: "{quote}" - no mesh setting matches it.']
 
 
 def test_the_closing_line_counts_the_engine_as_met_and_says_the_tally_once(tmp_path):
@@ -189,3 +189,15 @@ def test_the_closing_line_counts_the_engine_as_met_and_says_the_tally_once(tmp_p
     assert msg.count("Of the 1 thing you asked for") == 1
     assert "From your notes: Of the 1 thing you asked for: 1 met." in msg
     assert "could not be applied" not in msg
+
+
+def test_words_no_setting_matches_are_told_plainly_and_an_old_stored_line_still_reads():
+    # wave 6 J (decision 3): no product "ours" and no "yet" promise; the readers match the quoted head only, so a line
+    # stored in the older wording is still read as the same ask
+    new = MR.not_applied_line("use cfMesh")
+    assert new == 'Not applied: "use cfMesh" - no mesh setting matches it.'
+    assert "ours" not in new and "yet" not in new
+    old = 'Not applied: "use cfMesh" - no mesh setting of ours matches it yet.'
+    from meshpipeline.engines import model_route
+    spec = {"brief": [{"status": "applied", "set": True, "quote": "use cfMesh"}]}
+    assert model_route.not_taken([new, old], spec) == []

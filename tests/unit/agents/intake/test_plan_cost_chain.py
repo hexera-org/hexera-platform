@@ -19,7 +19,7 @@ gmsh = pytest.importorskip("gmsh")
 
 from tests import fea_fixtures as fx  # noqa: E402
 from tests.unit.engines.test_fea_driver import _stage  # noqa: E402
-from tests.unit.engines.test_fea_requirements import _drive, _Router  # noqa: E402
+from tests.unit.engines.test_fea_requirements import _Router  # noqa: E402
 
 from meshpipeline.agents.intake import plan_talk as PT  # noqa: E402
 from meshpipeline.application import part_matches as PM  # noqa: E402
@@ -164,11 +164,9 @@ def _wire(monkeypatch, part):
     """The check and the stage's answers, faked: the stage sized the part, nothing picked, no plans kept."""
     from meshpipeline.application import fea_check as FC
     from meshpipeline.application import geometry_check as GC
-    monkeypatch.setattr(FA, "FEA_AI", True)
     monkeypatch.setattr(PC, "stage_sized", lambda sid: True)
     monkeypatch.setattr(GC, "read_check", lambda sid: {"source": {"x": 1}, "facts": {}})
     monkeypatch.setattr(PC, "_measured", lambda sid, stored, work: (part["record"], part["surface"], part["diag"], ""))
-    monkeypatch.setattr(FC, "confirmed_plan_choice", lambda sid: "")
     monkeypatch.setattr(FC, "_kept_plans", lambda sid: {})
 
 
@@ -233,36 +231,6 @@ def test_the_old_costing_left_the_holes_out(monkeypatch, part):
     assert new["estimate"]["elements"] > 1.25 * old["estimate"]["elements"]
 
 
-def test_the_count_said_is_the_runs_estimate_before_meshing(monkeypatch, part, tmp_path):
-    """After the three messages the count line's number is the run's own "Estimated before meshing" - the run asked
-    its AI step nothing: the decision made when the words were costed rode with the reading (the model would have
-    answered differently in the run)."""
-    costs = _conversation(monkeypatch, part)
-    notes = _notes(part["face"], 3)
-    ws = _stage(knuckle_like(), tmp_path / "run")
-    reading = {**_reading(part["table"], 3), "ai_args": costs[-1]["ai_args"]}
-    state = {"purpose": "structural", "user_id": "u1", "user_notes": notes, MS.STATE_KEY: _standard(),
-             "part_matches": reading}
-    planned: list[dict] = []
-    real = FD.size_choice
-
-    def first(*a, **k):
-        plan, said = real(*a, **k)
-        planned.append(plan)
-        return plan, said
-    monkeypatch.setattr(FD, "size_choice", first)
-    ok, marker, _cited, _said = _drive(ws, monkeypatch, state, _ModelRouter(refine=False))
-    assert planned, marker
-    words = [w for w in json.loads((ws / "fea_plan.json").read_text()).get("words") or []
-             if w.startswith("Estimated before meshing")]
-    said = int(planned[0]["estimate"]["elements"])
-    assert said == costs[-1]["after"]["elements"]
-    assert words and f"about {said:,} elements" in words[0], words
-    # the plan step's decision (the fillet refined), not the one the model would have given the run (nothing)
-    ai = planned[0].get("ai") or {}
-    assert ai.get("source") == "plan step" and "H1" in ((ai.get("decision") or {}).get("zones") or {})
-
-
 def test_the_replies_and_count_lines_read_right():
     """The three replies as the code's own sentences say them (no count in them), each count line after it."""
     def view(rows, cost):
@@ -271,7 +239,7 @@ def test_the_replies_and_count_lines_read_right():
                                "parts_text": PM.REST_OF_PART}])
     c1 = {"before": {"elements": 900_000}, "after": {"elements": 400_000}, "bigger_machine": False}
     v1 = view(whole, c1)
-    assert PT.reply_for({"text": GLOBAL}, v1, note_id="n1") == "I've set 3 mm elements on the whole part."
+    assert PT.reply_for({"text": GLOBAL}, v1, note_id="n1") == "Done: set 3 mm elements on the whole part."
     assert PT.cost_line(c1) == "That takes it from about 0.9 million to about 0.4 million elements."
     face = {"note": "n2", "quote": FACE, "size": "2 mm", "parts": [], "picked": True,
             "faces": [{"id": "f", "label": "Face 67 · round 92 mm"}], "parts_text": "the face you picked"}
@@ -279,7 +247,7 @@ def test_the_replies_and_count_lines_read_right():
     c2 = {"before": {"elements": 400_000}, "after": {"elements": 420_000}, "bigger_machine": False}
     v2 = view(both, c2)
     assert PT.reply_for({"text": FACE, "faces": face["faces"]}, v2, note_id="n2") == (
-        "I've set 2 mm elements on Face 67 (round 92 mm).")
+        "Done: set 2 mm elements on Face 67 (round 92 mm).")
     assert PT.cost_mine(v2, [face]) is None                 # under a quarter: no count line
     holes = {"note": "n3", "quote": HOLES, "size": "finer", "parts": ["Feature_1"], "parts_text": "4 areas"}
     c3 = {"before": {"elements": 420_000}, "after": {"elements": 857_000}, "bigger_machine": False}
@@ -341,7 +309,7 @@ def test_the_first_requirement_has_its_count_line(monkeypatch, part, earlier):
                           ai_state=ai_state)
     assert cost and cost["before"], cost
     alone = PC.planned(part["record"], part["surface"], part["diag"], section=None, asked=base, user_notes=[],
-                       ai_state=ai_state, state={"fea_plan_choice": ""}, kept={}, key="")["side"]
+                       ai_state=ai_state, state={}, kept={}, key="")["side"]
     assert cost["before"]["elements"] == alone["elements"]
     view = PM.with_cost({"status": "done", "rows": [{"note": "n1", "quote": GLOBAL, "size": "3 mm",
                                                      "parts": ["Part_1"], "parts_text": PM.WHOLE_PART}],
@@ -400,56 +368,6 @@ def _sized_facts(part) -> dict:
     return {FC.PLAN_FACT_KEY: {"sized": True, **card}}
 
 
-def test_the_card_the_first_line_and_a_run_started_now_say_one_count(monkeypatch, part, tmp_path):
-    """The C5 knuckle, 27 Nov: the card said "about 883,835 elements" and the first count line "from about 1.1
-    million". The card's count was the stage's sizing without the team's standard and the AI step's decision; a run
-    started with nothing typed plans with both. Now the card shows the count planned with them (plan_cost.stand), the
-    first line's "from" is that count, and a run started now prints it as "Estimated before meshing"."""
-    from meshpipeline.application import fea_check as FC
-    from meshpipeline.contracts import object_storage
-    _wire(monkeypatch, part)
-    _router(monkeypatch, _ModelRouter(refine=True))
-    store = _Store()
-    monkeypatch.setattr(object_storage, "get_object_store", lambda: store)
-    facts = _sized_facts(part)
-    from meshpipeline.application import geometry_check as GC
-    monkeypatch.setattr(GC, "read_check", lambda sid: {"source": {"x": 1}, "facts": facts})
-    sizing_only = int(facts[FC.PLAN_FACT_KEY]["full"]["elements"])
-    got = PC.stand("s1", standard=_standard(), owner_id="u1")
-    assert got and got["ai_args"]
-    held = PC.stand_for("s1", facts, _standard())
-    assert held["side"]["elements"] == got["side"]["elements"] != sizing_only
-    # the card shows it
-    view = FC.plan_view({FC.PLAN_FACT_KEY: {**facts[FC.PLAN_FACT_KEY], "stand": held["row"]}})
-    count = f"{held['side']['elements']:,}"
-    assert count in view["options"][0]["words"] or count in view.get("words", ""), view
-    # the first message's line starts from it
-    notes = _notes(part["face"], 1)
-    asked, base = PM.read_fea_notes(_state(notes), "s1")
-    cost = PC.for_reading("s1", _reading(part["table"], 1), notes, asked=asked, base_asked=base, previous=None,
-                          ai_state={"user_id": "u1", MS.STATE_KEY: _standard()})
-    assert cost["before"]["elements"] == held["side"]["elements"]
-    # a run started now, nothing typed: the AI step's decision the card was planned with is the run's, and the run's
-    # "Estimated before meshing" is the card's count (the model would have answered differently in the run)
-    ws = _stage(knuckle_like(), tmp_path / "now")
-    planned: list[dict] = []
-    real = FD.size_choice
-
-    def first(*a, **k):
-        plan, said = real(*a, **k)
-        planned.append(plan)
-        return plan, said
-    monkeypatch.setattr(FD, "size_choice", first)
-    state = {"purpose": "structural", "user_id": "u1", "user_notes": [], MS.STATE_KEY: _standard(),
-             "fea_plans_object": GC.check_object_key("s1", PO.PLANS_FILE)}
-    _ok, marker, _cited, _said = _drive(ws, monkeypatch, state, _ModelRouter(refine=False))
-    assert planned, marker
-    assert int(planned[0]["estimate"]["elements"]) == held["side"]["elements"]
-    words = [w for w in json.loads((ws / "fea_plan.json").read_text()).get("words") or []
-             if w.startswith("Estimated before meshing")]
-    assert words and f"about {count} elements" in words[0], words
-
-
 def test_the_card_count_is_asked_for_once_and_follows_its_sizing_and_standard(monkeypatch, part):
     from meshpipeline.contracts import object_storage
     store = _Store()
@@ -464,11 +382,8 @@ def test_the_card_count_is_asked_for_once_and_follows_its_sizing_and_standard(mo
 
 
 def test_the_part_is_measured_once_for_the_costings_of_one_upload(monkeypatch, tmp_path):
-    from meshpipeline.application import fea_check as FC
     calls: list = []
     monkeypatch.setattr(PC, "_measure", lambda sid, stored, work: calls.append(1) or ({"faces": {}}, "S", 0.2, "k"))
-    monkeypatch.setattr(FC, "confirmed_connection", lambda sid: "")
-    monkeypatch.setattr(FC, "confirmed_gap_joins", lambda sid: True)
     monkeypatch.setattr(PC, "_MEASURED", {})
     stored = {"source": {"x": 1}, "facts": {"scale_to_m": 0.001}}
     first = PC._measured("s1", stored, tmp_path)
@@ -479,107 +394,9 @@ def test_the_part_is_measured_once_for_the_costings_of_one_upload(monkeypatch, t
     assert calls == [1, 1]
 
 
-class _RequestRouter(_ModelRouter):
-    """As _ModelRouter, but the AI step refines the fillet only when the request it is shown holds the typed words -
-    as on the site, where the intake's request grows with the conversation, so the same "nothing typed" question
-    asked again later is not the same question."""
-
-    async def call_builder_model(self, messages, tools=None, tool_choice="auto", job_id="", user_id="",
-                                 parallel_tool_calls=None, on_reasoning=None):
-        if tools and tools[0]["function"]["name"] == FA.TOOL_DECISION:
-            self.refine = GLOBAL in json.dumps(messages)
-        return await super().call_builder_model(messages, tools, tool_choice, job_id, user_id, parallel_tool_calls,
-                                                on_reasoning)
-
-
-def test_the_site_path_card_poll_then_first_message_says_one_count(monkeypatch, part, tmp_path):
-    """THE SITE'S OWN ENTRY POINTS, in the site's order (the knuckle, 27 Nov): a reading made before the stage had
-    sized the part; the check's poll (api/v1/geometry._with_stand) asking for the card's count on the worker; the
-    card drawn (fea_check.fea_view); then the first chat message (part_matches.finalize -> the worker's reading and
-    cost), with the intake's request by then holding the typed words. The card, the first line's "from" and a run
-    started with nothing typed say one count."""
-    import asyncio
-    from types import SimpleNamespace
-
-    from meshpipeline.api.v1 import geometry as G
-    from meshpipeline.application import fea_check as FC
-    from meshpipeline.application import geometry_check as GC
-    from meshpipeline.cad.fea_measure import FACT_KEY
-    from meshpipeline.contracts import geometry_check as CGC
-    from meshpipeline.contracts import object_storage
-    _wire(monkeypatch, part)
-    _router(monkeypatch, _RequestRouter())
-    store = _Store()
-    monkeypatch.setattr(object_storage, "get_object_store", lambda: store)
-    sid = "s1"
-    sized = _sized_facts(part)
-    facts = {"scale_to_m": 0.001, FACT_KEY: {PM.PARTS_KEY: {"route": "fea", "table": part["table"], "pictures": []}}}
-    check = {"status": "ready", "session_id": sid, "source": {"x": 1}, "facts": facts}
-    monkeypatch.setattr(GC, "read_check", lambda s: check)
-    monkeypatch.setattr(PC, "stage_sized", lambda s: bool((check["facts"].get(FC.PLAN_FACT_KEY) or {}).get("sized")))
-    # the worker runs what is queued at once
-    monkeypatch.setattr(CGC, "_part_words_enqueuer", lambda **kw: PM.run_reading(**kw))
-
-    async def reader(ws, table, pictures, state, **kw):
-        n = len([x for x in state.get("user_notes") or [] if x.get("source") == "chat"])
-        return _reading(part["table"], n) if n else PW.section("used")
-    monkeypatch.setattr(PW, "ask", reader)
-
-    async def standard_of(org):
-        return _standard()
-    monkeypatch.setattr(G, "_meshing_standard_of", standard_of)
-    session = SimpleNamespace(id=sid, user_notes=[{"id": "n0", "text": "it is a steering knuckle", "source": "console"}],
-                              request_txt="FEA mesh of a steering knuckle", owner_id="u1", messages=[],
-                              intake_gate={})
-    # 1. a reading before the stage sized the part
-    PM.finalize(session, owner_id="u1", standard=_standard())
-    # 2. sized; the check's poll asks for the card's count, then draws the card
-    check["facts"] = {**facts, **sized}
-    first_poll = asyncio.run(G._with_stand(sid, check["facts"], session, "u1", "org"))
-    assert "stand" not in first_poll[FC.PLAN_FACT_KEY]          # asked for; the next poll shows it
-    shown = asyncio.run(G._with_stand(sid, check["facts"], session, "u1", "org"))
-    card = FC.plan_view(shown)
-    held = PC.stand_for(sid, check["facts"], _standard())
-    assert held, "the card's count was not planned"
-    count = held["side"]["elements"]
-    words = card.get("words") or card["options"][0]["words"]
-    assert f"about {count:,} elements" in words.lower(), words
-    # one plain line: no "nothing to choose" note, no retry said twice (s06, 3 Dec)
-    assert card["why"] == "" and "retry" not in words.lower()
-    # 3. the first message: the intake's request now holds the typed words
-    session.user_notes = [*session.user_notes, {"id": "n1", "text": GLOBAL, "source": "chat", "turn": 1}]
-    session.request_txt = f"FEA mesh of a steering knuckle; {GLOBAL}"
-    PM.finalize(session, owner_id="u1", standard=_standard())
-    cost = PM.view(session, owner_id="u1")["cost"]
-    assert cost["before"]["elements"] == count, (cost["before"], count)
-    assert PT.cost_line(cost).startswith(f"That takes it from {PT.count_words(count)} to ")
-    # 4. a run started with nothing typed prints the card's count
-    ws = _stage(knuckle_like(), tmp_path / "now")
-    planned: list[dict] = []
-    real = FD.size_choice
-
-    def first(*a, **k):
-        plan, said = real(*a, **k)
-        planned.append(plan)
-        return plan, said
-    monkeypatch.setattr(FD, "size_choice", first)
-    state = {"purpose": "structural", "user_id": "u1", "user_notes": [], MS.STATE_KEY: _standard(),
-             "request_txt": "FEA mesh of a steering knuckle; anything",
-             "fea_plans_object": GC.check_object_key(sid, PO.PLANS_FILE)}
-    _ok, marker, _cited, _said = _drive(ws, monkeypatch, state, _RequestRouter())
-    assert planned and int(planned[0]["estimate"]["elements"]) == count, marker
-
-
 def test_nothing_typed_before_is_the_card_count():
     assert PC.nothing_typed(("base", None))
     kept = PC.inputs({"status": "used", "entries": []}, None, [{"id": "n0", "text": "it is cast", "source": "console"}])
     assert PC.nothing_typed(("planned", kept))
     typed = PC.inputs({"status": "used", "entries": [{"ask": "size"}]}, None, [])
     assert not PC.nothing_typed(("planned", typed)) and not PC.nothing_typed(("chained", {"elements": 5}))
-
-
-def test_the_why_follows_the_machine_the_count_names():
-    assert PO.nothing_to_choose({"standard": True}) == "The full-accuracy mesh fits the standard machine: there is nothing to choose."
-    said = PO.nothing_to_choose({"standard": False, "cores": 16, "where": "gce", "machine": "c2d-standard-32"})
-    assert said.startswith("The full-accuracy mesh fits in the standard machine's memory, so there is nothing to choose; "
-                           "it runs on ") and said.endswith(" to finish sooner.")

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import hashlib
 import json
 
 import pytest
@@ -11,110 +10,20 @@ import pytest
 pytest.importorskip("OCP.BRepPrimAPI")
 pytest.importorskip("gmsh")
 
-from tests import fea_fixtures as fx  # noqa: E402
 from tests import shell_fixtures as sf  # noqa: E402
 from tests import surface_fixtures as sx  # noqa: E402
 from tests.unit.engines import test_shell_requirements as TSR  # noqa: E402
 from tests.unit.engines import test_surface_requirements as TSU  # noqa: E402
-from tests.unit.engines.test_fea_requirements import _drive, _ToolRouter  # noqa: E402
 from tests.unit.engines.test_mesh_requirements import CRITERIA, criteria_answer  # noqa: E402
 
-from meshpipeline.contracts.model_inference import ModelRoundResult, ToolCallRequest  # noqa: E402
 from meshpipeline.contracts.user_notes import read_remarks  # noqa: E402
 from meshpipeline.engines import mesh_requirements as MR  # noqa: E402
 from meshpipeline.engines import meshing_standard as MS  # noqa: E402
 from meshpipeline.engines.fea_requirements import SET_PER_BUILT  # noqa: E402
 
-SOLID = "Global mesh size = 7 mm\nAspect ratio < 3"
-
-
-def _solid_answer(g: float = 7.0, quote: str = "Global mesh size = 7 mm", aspect: bool = True) -> dict:
-    return {"stated_unit": "none", "element_kind": [], "other": [],
-            "sizes": [{"what": "global", "value": g, "unit": "mm", "quote": quote}],
-            "limits": [{"measure": "aspect_ratio", "shape": "any", "direction": "max", "target": 3,
-                        "allowed_percent": 0, "outer": 0, "has_outer": False, "quote": "Aspect ratio < 3"}]
-            if aspect else []}
-
 
 def _kept(text: str, answer: dict) -> dict:
     return {"text": text, "reading": {"key": MS.key_of(text), "arguments": json.dumps(answer)}}
-
-
-def _answer(args: dict) -> ModelRoundResult:
-    return ModelRoundResult(tool_calls=(ToolCallRequest(id="call_abcdef123", name=MR.TOOL,
-                                                        arguments=json.dumps(args)),))
-
-
-def _stage_solid(tmp_path, name):
-    from tests.unit.engines.test_fea_driver import _stage
-
-    return _stage(fx.plate_with_hole(), tmp_path / name)
-
-
-def _sha(path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-# ------------------------------------------------------------------ the solid route ------------------------------
-def test_a_solid_run_applies_the_standard_alone_and_says_it_came_from_settings(tmp_path, monkeypatch):
-    from meshpipeline.engines.fea_results import results
-
-    router = _ToolRouter()                                     # the kept reading: no model is asked for it
-    ws = _stage_solid(tmp_path, "settings")
-    state = {"purpose": "structural", "user_id": "u1", MS.STATE_KEY: _kept(SOLID, _solid_answer())}
-    ok, marker, cited, said = _drive(ws, monkeypatch, state, router)
-    assert ok, marker
-    assert router.calls == 0
-    assert [line for _k, line, _o in said if line.startswith("From your")] == [
-        "From your settings: global element size 7 mm.", "From your settings: aspect ratio under 3."]
-    plan = json.loads((ws / "fea_plan.json").read_text())
-    # FEAREQ-new2: a typed size is handed to the mesher times SET_PER_BUILT so its elements build at the size typed
-    assert plan["base_size_m"] == pytest.approx(0.007 * SET_PER_BUILT)
-    rows = json.loads((ws / "quality.json").read_text())["requirements"]["rows"]
-    assert [(r["field"], r["from"]) for r in rows] == [("global", "settings"), ("limit:aspect_ratio", "settings")]
-    asked = [r for r in results(ws)["check"]["rows"] if r["key"].startswith("asked_")]
-    assert sorted(r["key"] for r in asked) == ["asked_s1", "asked_s2"]
-    remark = [r["text"] for r in read_remarks(ws, raw=True) if r["by"] == "mesh_requirements"]
-    assert remark and remark[0].startswith("From your settings: ")
-    sized = [r["text"] for r in read_remarks(ws, raw=True) if r["by"] == "fea_part_sizes"]
-    assert sized and sized[0].startswith("From your settings: You asked for") and "the whole mesh" in sized[0]
-    assert any(e["rule"] == "STD-2" for e in cited)
-
-
-def test_a_solid_run_with_both_takes_the_notes_size_and_keeps_the_standards_limit(tmp_path, monkeypatch):
-    router = _ToolRouter(_answer(_solid_answer(9.0, "Global mesh size = 9 mm", aspect=False)))
-    ws = _stage_solid(tmp_path, "both")
-    state = {"purpose": "structural", "user_id": "u1", MS.STATE_KEY: _kept(SOLID, _solid_answer()),
-             "user_notes": [{"text": "Global mesh size = 9 mm", "source": "console"}]}
-    ok, marker, _cited, said = _drive(ws, monkeypatch, state, router)
-    assert ok, marker
-    assert router.calls == 1                                   # the notes only
-    assert [line for _k, line, _o in said if line.startswith("From your")] == [
-        "From your settings: aspect ratio under 3.", "From your notes: global element size 9 mm."]
-    # FEAREQ-new2: the notes' 9 mm, handed to the mesher times SET_PER_BUILT so it builds at 9 mm
-    assert json.loads((ws / "fea_plan.json").read_text())["base_size_m"] == pytest.approx(0.009 * SET_PER_BUILT)
-    rows = json.loads((ws / "quality.json").read_text())["requirements"]["rows"]
-    assert [(r["field"], r["from"]) for r in rows] == [("limit:aspect_ratio", "settings"), ("global", "notes")]
-    remark = [r["text"] for r in read_remarks(ws, raw=True) if r["by"] == "mesh_requirements"]
-    assert remark and remark[0].startswith("From your settings and notes: ")
-
-
-def test_a_solid_run_with_neither_is_the_run_it_was(tmp_path, monkeypatch):
-    router = _ToolRouter()
-    # each run measures its part itself: the two stagings are one solid, so the second would read the first's
-    # measurement back (cad/fea_measure_cache) and skip its "Checking for defects" step - not what is compared here
-    from meshpipeline.cad import fea_measure_cache as MC
-    monkeypatch.setattr(MC, "load", lambda _key: None)
-    a, b = _stage_solid(tmp_path, "a"), _stage_solid(tmp_path, "b")
-    ok_a, _m, _c, said_a = _drive(a, monkeypatch, {"purpose": "structural"}, router)
-    ok_b, _m, _c, said_b = _drive(b, monkeypatch, {"purpose": "structural", MS.STATE_KEY: None}, router)
-    assert ok_a and ok_b and router.calls == 0 and said_a == said_b
-    for name in ("fea_plan.json", "mesh.inp"):
-        assert _sha(a / name) == _sha(b / name), name
-    # the quality record, but for the process's own memory peak (the same mesh, measured in another process)
-    qa, qb = (json.loads((w / "quality.json").read_text()) for w in (a, b))
-    assert {k: v for k, v in qa.items() if k != "peak_rss_mb"} == {k: v for k, v in qb.items() if k != "peak_rss_mb"}
-    assert not (b / MR.FILE).exists()
 
 
 # ------------------------------------------------------------------ the shell route ------------------------------

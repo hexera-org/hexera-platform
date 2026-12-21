@@ -264,7 +264,9 @@ SPEC = EngineSpec(
             "Closed-volume tetrahedralization. Gmsh: the canonical open-source "
             "volume mesher (the mesher inside FreeCAD FEM; .msh is the interchange "
             "for Elmer/SU2/dolfinx). Meshes a closed CAD volume into quality "
-            "second-order tetrahedra; artifact = re-runnable gmsh_spec.json. The "
+            "second-order tetrahedra; artifact = re-runnable gmsh_spec.json on the "
+            "builder routes (2D, kept), while an Opus FEA build ships Opus's own "
+            "commands record instead. The "
             "meshed volume depends on the workflow: for STRUCTURAL it is the solid "
             "body; for CFD it must be an already-prepared closed fluid domain - this "
             "system does not generate the surrounding fluid domain from a bare body, "
@@ -449,10 +451,6 @@ SPEC = EngineSpec(
             # 25 minutes. (An FEA mesh is the FEA driver's, watched the same way, PLAN-fea-13.)
             run_timeout=lambda: min(1500, rtcfg.OPENFOAM_COMMAND_TIMEOUT),
             watched=True,
-            timeout_hint=("The passage field holds ~13 cells across every passage; a fill that "
-                          "makes no progress for the stall window is stuck, not slow: raise "
-                          "size.value only if the brief allows a coarser mesh, otherwise report "
-                          "the limit; then run_mesh again."),
             ok_guidance="Valid mesh (no fatal defects) - call submit_mesh.",
             fail_label="gmsh driver failed",
             fail_hint=("Adjust gmsh_spec.json (raise size.value to coarsen; keep "

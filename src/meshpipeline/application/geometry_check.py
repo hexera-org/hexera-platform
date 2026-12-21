@@ -385,6 +385,7 @@ def restart_naming(session_id: str, owner_id: str, *, purpose_text: str,
     stored = read_check(session_id)
     if stored is None or not stored.get("facts"):
         return False
+    purpose_text = naming_words(session_id, purpose_text)
     was_failed = stored.get("status") != STATUS_SCOUTED
     if was_failed:
         # back to scouted BEFORE the task is published: a worker that starts at once must find
@@ -460,6 +461,128 @@ def clear_naming_request(session_id: str) -> None:
         pass
     except Exception as exc:  # noqa: BLE001 - said, not raised: the naming's own outcome matters more
         logger.warning("geometry naming: could not clear the request marker for %s (%s)", session_id, exc)
+
+
+# ------------------------------------------------------------------------------ Opus's part: what Opus set (19 Dec)
+#: BESIDE THE CHECK, ON A PART OPUS OWNS (engineer_chat.owns): what Opus read in the user's words and set for the stage
+#: - the flow through or around it, which way is up, the flow's direction, on the ground or not
+#: (engineer/ws_tools/stage_flow) - {} while it set nothing. Its presence is what tells the naming (a worker, no
+#: session) that the part is Opus's, so the naming reads no user word by rule (flow_kind FLOW-10, setup_words.from_opus):
+#: kept at the upload and by every read of the check (sync_opus_stage), removed when the part is an older route's.
+OPUS_STAGE = "opus_stage.json"
+
+
+def read_opus_stage(session_id: str) -> dict | None:
+    """What Opus set for the stage ({} while nothing), or None on a part no Opus path owns. An unreadable store is {}:
+    unknown is Opus's part with nothing set, so no word rule reads the user's words (the next read of the check puts
+    the marker in step: sync_opus_stage). Never raises."""
+    from meshpipeline.contracts.object_storage import ObjectNotFound, get_object_store
+
+    try:
+        got = json.loads(get_object_store().get_bytes(object_key=check_object_key(session_id, OPUS_STAGE)))
+        return got if isinstance(got, dict) else {}
+    except ObjectNotFound:
+        return None
+    except Exception as exc:  # noqa: BLE001 - unknown: no word rule (Opus's part, nothing set)
+        logger.warning("geometry check: Opus's stage settings unreadable for %s (%s)", session_id, type(exc).__name__)
+        return {}
+
+
+def keep_opus_stage(session_id: str, stage: dict | None) -> bool:
+    """Store what Opus set for the stage (a dict, {} for "Opus's part, nothing set"), or remove it (None: no Opus path
+    owns the part). True when stored as asked. Never raises."""
+    from meshpipeline.contracts.object_storage import ObjectNotFound, get_object_store
+
+    key = check_object_key(session_id, OPUS_STAGE)
+    try:
+        if stage is None:
+            try:
+                get_object_store().delete_object(object_key=key)
+            except ObjectNotFound:
+                pass
+        else:
+            _store_json(key, dict(stage))
+        return True
+    except Exception as exc:  # noqa: BLE001 - said, not raised: the next read of the check keeps it again
+        logger.warning("geometry check: Opus's stage settings not kept for %s (%s)", session_id, type(exc).__name__)
+        return False
+
+
+def restage(session_id: str) -> dict | None:
+    """THE STAGE DRAWN AGAIN from the named check with what is in force now: Opus's settings on Opus's part
+    (read_opus_stage), else the user's words by the older route's rules - the flow kind, which way is up, the flow's
+    direction. No model, no measuring: the stored facts and the picture model's stored answer. Only a named flow
+    check (not thermal, not FEA); returns the record written, or None when there was nothing to draw again."""
+    stored = read_check(session_id)
+    if not stored or stored.get("status") != STATUS_READY or not stored.get("named") or not stored.get("facts"):
+        return None
+    facts = dict(stored["facts"])
+    if _is_thermal(facts) or not isinstance(stored.get("vision"), dict) or not stored.get("vision"):
+        return None
+    opus = read_opus_stage(session_id)
+    proposal = _proposal(facts, stored.get("vision"), words="" if opus is not None else
+                         str(stored.get("purpose_text") or ""), opus=opus)
+    stamp_flow_kind(facts, proposal["flow_kind"])
+    if proposal.get("understanding"):
+        facts["understanding"] = proposal["understanding"]
+    record = {k: v for k, v in stored.items() if k not in _STAMPED_KEYS}
+    record.update(facts=facts, proposal=proposal, opus_stage=opus)
+    write_status(session_id, STATUS_READY, **record)
+    return record
+
+
+def sync_opus_stage(session_id: str, owned: bool, stored: dict | None = None) -> bool:
+    """Every read of the check (api/v1/geometry GET /check, which knows the session): the marker follows whether Opus
+    owns the part now, and a named stage drawn under the other reading is drawn again (restage). `stored`: the check
+    as just read (read again when not given). True when the stage was drawn again. Never raises."""
+    try:
+        current = read_opus_stage(session_id)
+        if owned and current is None:
+            keep_opus_stage(session_id, {})
+            current = {}
+        elif not owned and current is not None:
+            keep_opus_stage(session_id, None)
+            current = None
+        stored = (read_check(session_id) if stored is None else stored) or {}
+        if stored.get("status") == STATUS_READY and stored.get("named") and stored.get("opus_stage") != current \
+                and isinstance(stored.get("vision"), dict) and stored.get("vision"):
+            return restage(session_id) is not None
+    except Exception as exc:  # noqa: BLE001 - the stage as it stands is shown
+        logger.warning("geometry check: Opus's stage settings not synced for %s (%s)", session_id, type(exc).__name__)
+    return False
+
+
+def naming_words(session_id: str, purpose_text: str) -> str:
+    """THE WORDS THE NAMING IS HANDED (every queue of it: geometry_hold.queue_naming, restart_naming). On Opus's part
+    (the OPUS_STAGE marker; unknown is Opus's) only the analysis line Opus set - the last line purpose_from puts there,
+    which _opus_route_said reads the route from - never the user's own words: Opus reads those, the naming models see
+    the geometry alone. Off Opus's part the words as given. Never raises."""
+    if read_opus_stage(session_id) is None:
+        return str(purpose_text or "")
+    from meshpipeline.application.purpose_map import SET_ANALYSES
+    lines = [ln.strip() for ln in str(purpose_text or "").splitlines() if ln.strip()]
+    said = {line for _route, _topology, line in SET_ANALYSES.values()}
+    return lines[-1] if lines and lines[-1] in said else ""
+
+
+def served_for_opus(session_id: str, record: dict) -> dict:
+    """A check not named yet (the scout's preview, a scout's record, a naming that failed and kept it) as the stage is
+    served it on Opus's part: the proposal drawn again from its facts with what Opus set (read_opus_stage; unknown is
+    {}), so none of the older route's fixed lines - the roles question, the fitting note, the part doubt, the flow
+    question, the perforated plate's and the air region's questions - stands on Opus's stage (application R1). The
+    scout drew it with no ownership known. Nothing is stored: the naming writes the record next. A named record is
+    restage's (sync_opus_stage). Never raises."""
+    try:
+        facts = record.get("facts")
+        if record.get("named") or not isinstance(facts, dict) or not isinstance(record.get("proposal"), dict) \
+                or _is_thermal(facts) or record.get("opus_stage") is not None:
+            return record
+        opus = read_opus_stage(session_id)
+        return {**record, "proposal": _proposal(facts, None, opus=opus if opus is not None else {})}
+    except Exception as exc:  # noqa: BLE001 - served as stored
+        logger.warning("geometry check: the preview not drawn for Opus's part for %s (%s)", session_id,
+                       type(exc).__name__)
+        return record
 
 
 def skin_payload(skin_stl: Path) -> dict:
@@ -674,7 +797,7 @@ def kept_preview(record: dict, reason: str) -> dict:
     check said to run again at the mesh. Pure: a copy, the record given is not touched."""
     out = json.loads(json.dumps(jsonable(record)))
     said = (f"The full check did not finish ({_plain(reason)}): the part is shown from its quick "
-            "drawing and goes on with it - tell me here if its size or unit is wrong. It is measured again when "
+            "drawing and goes on with it - say in the chat if its size or unit is wrong. It is measured again when "
             "it is meshed.")
     for holder in (out.setdefault("facts", {}), out.setdefault("proposal", {})):
         notes = holder.setdefault("notes", [])
@@ -2924,7 +3047,10 @@ def _name_after_wait(*, session_id: str, owner_id: str, purpose_text: str, inter
         landed = _land_named(session_id, result, stored)
         logger.info("geometry naming %s - session=%s (a thermal model names itself)", landed["status"], session_id)
         return landed
-    if _is_fea(purpose_text):
+    # ON A PART OPUS OWNS (the OPUS_STAGE marker) the route is the one ownership stands on (naming_is_fea), never a
+    # second word reading of the naming's own; off it, the user's words (application/purpose_map)
+    opus = read_opus_stage(session_id)
+    if naming_is_fea(session_id, purpose_text, opus):
         # AN FEA PART has no openings, no flow and no far field to name: the stage shows the part,
         # its size and unit, its bodies and the clean check, all measured. No model names anything.
         # What the FEA plan sizes from is measured here, in the unit just settled: the walls and
@@ -2938,36 +3064,40 @@ def _name_after_wait(*, session_id: str, owner_id: str, purpose_text: str, inter
             gp.note_work(sheet=False)           # faces that close: measured as a solid's are
         # NOTE-17: the faces a click on the settled stage can pick
         keep_face_map(session_id, stored, facts, interpretation)
-        # PLAN-fea-22: A CAD PART'S MESH IS SIZED once the stage is shown (the size choice lands on it after)
+        # SHSTAGE-1: SHELL OR SOLID, when the user's words say it: the word table, the model only for a
+        # paraphrase (checked against the allowed values); the stage opens on it and never overrides it. NOT ON OPUS'S
+        # PART: Opus reads the words, and a shell it does not mesh is its set_route (opus_meshes false) - the record
+        # says nothing was read, so the older route's shell check can still start once the part is that route's
+        from meshpipeline.application import mesh_as
+
+        facts[MESH_AS_KEY] = dict(OPUS_MESH_AS) if opus is not None else mesh_as.as_record(
+            mesh_as.read_mesh_as_sync(purpose_text, session_id=session_id, owner_id=owner_id))
+        # PLAN-fea-22: A CAD PART'S MESH IS SIZED once the stage is shown (the size choice lands on it after) - only
+        # for the older FEA route that reads it (rule_sizing_due): never on Opus's solid
         from meshpipeline.application.fea_check import PLAN_FACT_KEY
         sizing = ""
         if (facts[FACT_KEY].get("measured") and facts[FACT_KEY].get("basis") == "cad"
-                and not fea_blocker(facts)):
+                and not fea_blocker(facts) and rule_sizing_due(session_id, facts)):
             sizing = uuid.uuid4().hex
             # TIME-11: the marker carries its own end - every reader settles it past that (fea_check.sizing_now)
             facts[PLAN_FACT_KEY] = {"sizing": True, "token": sizing, "since": round(time.time(), 1),
                                     "until": round(time.time() + sizing_deadline_s(), 1)}
-        # SHSTAGE-1: SHELL OR SOLID, when the user's words say it: the word table, the model only for a
-        # paraphrase (checked against the allowed values); the stage opens on it and never overrides it
-        from meshpipeline.application import mesh_as
-
-        facts[MESH_AS_KEY] = mesh_as.as_record(mesh_as.read_mesh_as_sync(purpose_text, session_id=session_id,
-                                                                          owner_id=owner_id))
         # SHSTAGE-2: THE SHELL CHECK, ONLY WHEN THE USER'S WORDS ASKED FOR A SHELL (plain FEA is a solid, and costs
         # the worker nothing): its status says "measuring" before the stage opens, and the stage never waits on it.
         # A shell asked for later is started by the stage's read (application/shell_check.start_if_asked)
         try:
             from meshpipeline.application import shell_check
 
-            # BACKGROUND MID-SURFACE: started for every FEA part (shell_check.BACKGROUND_ON_FEA), unseen unless
-            # a shell is said; stopped quietly if the part goes solid
-            if shell_check.wants_shell(facts) or shell_check.BACKGROUND_ON_FEA:
+            # BACKGROUND MID-SURFACE: started for every FEA part of the older route, unseen unless a shell is said;
+            # stopped quietly if the part goes solid. Never on Opus's solid: Opus never reads it
+            if opus is None:
                 shell_check.start(session_id, owner_id, facts=facts, interpretation=interpretation)
         except Exception as exc:  # noqa: BLE001 - no shell check: the run still makes a said shell
             logger.warning("geometry naming: the shell check was not started (%s)", type(exc).__name__)
-        proposal = _proposal(facts, {})
+        # (Opus's marker goes on the record, as the flow branch's does: merged_onto_full then reads no word rule on it)
+        proposal = _proposal(facts, {}, opus=opus)
         result = {k: v for k, v in stored.items() if k not in _STAMPED_KEYS + _FAILURE_KEYS}
-        result.update(named=True, facts=facts, vision={}, proposal=proposal,
+        result.update(named=True, facts=facts, vision={}, proposal=proposal, opus_stage=opus,
                       purpose_text=purpose_text[:2000], naming_seconds=round(time.time() - started, 1))
         landed = _land_named(session_id, result, stored)
         logger.info("geometry naming %s - session=%s (an FEA part: nothing to name)", landed["status"], session_id)
@@ -2982,6 +3112,10 @@ def _name_after_wait(*, session_id: str, owner_id: str, purpose_text: str, inter
     except Exception as exc:  # noqa: BLE001 - not stopped: it ends by itself, unseen
         logger.info("geometry naming: the background mid-surface was not stopped (%s)", type(exc).__name__)
 
+    # ON A PART OPUS OWNS nothing but Opus reads the user's words (flow_kind FLOW-10, setup_words.from_opus; wave 4,
+    # decision 3): the shape and the pictures propose, the picture models (naming, up axis) see the geometry only, and
+    # what Opus set from the words (engineer/ws_tools/stage_flow; its own rename and up-axis tools) is applied
+    rule_words = "" if opus is not None else purpose_text
     with tempfile.TemporaryDirectory(prefix=f"geometry_naming_{session_id[:8]}_") as tmp:
         store = get_object_store()
         shots: list[_Shot] = []
@@ -2994,13 +3128,13 @@ def _name_after_wait(*, session_id: str, owner_id: str, purpose_text: str, inter
                 continue
             shots.append(_shot_of(s, dest))
         gp.note_work(doing=gp.NAMING_ASKS_MODEL)     # Y2: what the naming is doing now, for the slow line
-        vision = _name_with_vision(facts, shots, purpose_text=purpose_text, session_id=session_id,
-                                   owner_id=owner_id)
+        vision = _name_with_vision(facts, shots, purpose_text=rule_words, session_id=session_id,
+                                   owner_id=owner_id, rule_words=rule_words)
         # WHICH WAY IS UP, by the pictures: asked only of a body the fluid flows around, once the
         # model has said what it is - the name is what lets it place a car it cannot place cold
-        if "error" not in vision and _proposal(facts, vision, words=purpose_text)["flow"] == "external":
+        if "error" not in vision and _proposal(facts, vision, words=rule_words, opus=opus)["flow"] == "external":
             seen = _upright_by_pictures(stored, tmp, part=str(vision.get("part") or ""),
-                                        purpose_text=purpose_text, session_id=session_id, owner_id=owner_id)
+                                        purpose_text=rule_words, session_id=session_id, owner_id=owner_id)
             # a question that failed is its own failure, never the naming's: under "error" it
             # would make the whole answer read as unavailable
             if "error" in seen:
@@ -3012,19 +3146,21 @@ def _name_after_wait(*, session_id: str, owner_id: str, purpose_text: str, inter
     _keep_flow_parts(session_id, stored, facts, interpretation)
     # NOTE-17: the faces a click on the settled stage can pick
     keep_face_map(session_id, stored, facts, interpretation)
-    proposal =_proposal(facts, vision, words=purpose_text)
+    proposal = _proposal(facts, vision, words=rule_words, opus=opus)
     # THE FLOW KIND THE INTAKE READS (facts["flow_kind"]): now with the user's words and the pictures - and
     # what the part is (facts["understanding"]), the same the stage shows
     stamp_flow_kind(facts, proposal["flow_kind"])
     if proposal.get("understanding"):
         facts["understanding"] = proposal["understanding"]
     # API-NO-CAD: the shape's traits for the engine ranking, measured HERE on the worker and kept beside the check -
-    # a chat turn reads them and never measures (the yacht's confirm died at the request's 300 s doing it)
-    _keep_shape_traits(session_id, stored, facts, proposal)
+    # a chat turn reads them and never measures (the yacht's confirm died at the request's 300 s doing it). Only the
+    # older intake's ranking reads them (measured_choice.kept_traits): never measured on Opus's part (intake R1)
+    if opus is None:
+        _keep_shape_traits(session_id, stored, facts, proposal)
     # what the scout stored, minus the fields write_status writes itself: the status, the clock,
     # and the session id - which it also takes as its first argument
     result = {k: v for k, v in stored.items() if k not in _STAMPED_KEYS + _FAILURE_KEYS}
-    result.update(named=True, facts=facts, vision=vision, proposal=proposal,
+    result.update(named=True, facts=facts, vision=vision, proposal=proposal, opus_stage=opus,
                   purpose_text=purpose_text[:2000], naming_seconds=round(time.time() - started, 1))
     # the write is part of the step: a result the store refuses is stored as a failure over the
     # scout's record, so the stage stops waiting and keeps the part
@@ -3040,10 +3176,33 @@ def fea_blocker(facts: dict) -> bool:
     return bool(blocker(facts)[0])
 
 
+def rule_sizing_due(session_id: str, facts: dict | None) -> bool:
+    """WHETHER THE STAGE'S RULE SIZING RUNS (cleanout, 19 Dec): only for a part the older FEA route meshes
+    (engines/fea_driver.drive; its kept plans feed the plan card's cost, fea_driver.run_plan) - a shell the user's words asked
+    for (shell_check.wants_shell: the naming's reading), or a shell / shell + solid already confirmed on the stage (a
+    naming run again after a unit change) - on a part Opus does not own (the OPUS_STAGE marker, which follows
+    engineer_chat.owns). Anything else is Opus's FEA solid: Opus plans its own mesh and never reads these plans, so the
+    sizing (up to fea_plan_options.BUDGET_S, or a VM of its own: application/big_sizing) is not started. A shell said
+    only after the naming gets no stage sizing: its card counts from the shell check (shell_check.with_shell_card) and
+    its run sizes the mesh itself, as every run that starts before the sizing lands does. Never raises: unknown is
+    Opus's solid (nothing started)."""
+    try:
+        if read_opus_stage(session_id) is not None:
+            return False                # (Opus's part, the marker kept in step with engineer_chat.owns: never sized)
+        from meshpipeline.application import shell_check
+        if shell_check.wants_shell(facts):
+            return True
+        return shell_check.stage_choice(session_id) in ("shell", "mixed")
+    except Exception:  # noqa: BLE001 - unknown: no sizing; a run sizes its own mesh
+        logger.warning("geometry naming: whether the part is sized was not read - session=%s", session_id,
+                       exc_info=True)
+        return False
+
+
 #: PLAN-fea-22: THE SIZING'S OWN TIME. It runs after the stage is shown (the naming has landed), for up to
 #: fea_plan_options.BUDGET_S whatever the naming itself took - the naming task is given that much more
-#: (naming_task_limits) - and stores what it made; a run started before it is done sizes the part itself and takes
-#: the recommended mesh (engines/fea_driver.size_choice). This is what the task keeps back for storing the result.
+#: (naming_task_limits) - and stores what it made; a run started before it is done sizes its own mesh. This is what
+#: the task keeps back for storing the result.
 SIZING_MARGIN_S = 120.0
 
 
@@ -3197,8 +3356,11 @@ def merged_onto_full(named: dict, named_from: dict, full: dict) -> dict:
     facts.update({key: v for key, v in named_facts.items() if key not in base_facts})
     vision = named.get("vision")
     out = {key: v for key, v in full.items() if key not in _STAMPED_KEYS + _FAILURE_KEYS + ("preview",)}
-    out.update({key: named[key] for key in ("named", "vision", "purpose_text", "naming_seconds") if key in named})
-    proposal = _proposal(facts, vision, words=str(named.get("purpose_text") or ""))
+    out.update({key: named[key] for key in ("named", "vision", "purpose_text", "naming_seconds", "opus_stage")
+                if key in named})
+    opus = named.get("opus_stage")
+    proposal = _proposal(facts, vision, words="" if opus is not None else str(named.get("purpose_text") or ""),
+                         opus=opus)
     if not _is_thermal(facts):
         stamp_flow_kind(facts, proposal["flow_kind"])
         if proposal.get("understanding"):
@@ -3697,7 +3859,8 @@ def _start_early_fea(session_id: str, stored: dict | None, purpose_text: str,
     upload (the preview carries its source) and the user's words send the part to stress analysis, and
     only for an exact CAD upload (STEP, IGES)."""
     try:
-        if not stored or not isinstance(stored.get("source"), dict) or not _is_fea(purpose_text):
+        if not stored or not isinstance(stored.get("source"), dict) \
+                or not naming_is_fea(session_id, purpose_text, read_opus_stage(session_id)):
             return None
         suffix = str(stored["source"].get("suffix_hint") or "").lower()
         if suffix not in (".step", ".stp", ".iges", ".igs", ".3dm"):
@@ -4142,9 +4305,13 @@ def decide_up(flow: str, code: dict | None, vision: dict | None) -> dict:
     return said(DEFAULT_UP, 0.0, "as drawn: nothing says otherwise")
 
 
-def _name_with_vision(facts: dict, shots, *, purpose_text: str, session_id: str, owner_id: str) -> dict:
+def _name_with_vision(facts: dict, shots, *, purpose_text: str, session_id: str, owner_id: str,
+                      rule_words: str | None = None) -> dict:
     """The vision model's naming, or an empty dict with a note when it could not be had. The
-    check never fails on this step: the code's own names are always there underneath."""
+    check never fails on this step: the code's own names are always there underneath. `rule_words`: the words the
+    rules may read for a stated direction (_flow_from_nose); the model sees `purpose_text` - both "" on a part Opus
+    owns (the caller's: Opus reads the words)."""
+    rule_words = purpose_text if rule_words is None else rule_words
     from meshpipeline.settings.geometry_check import GEOMETRY_CHECK_VISION_TIMEOUT_S
 
     async def _ask():
@@ -4165,7 +4332,7 @@ def _name_with_vision(facts: dict, shots, *, purpose_text: str, session_id: str,
                     answer = _sanitize_vision(json.loads(call.arguments), facts)
                 except Exception:  # noqa: BLE001 - not even JSON: no answer
                     answer = {"error": "malformed answer"}
-                return answer if "error" in answer else _flow_from_nose(answer, shots, purpose_text)
+                return answer if "error" in answer else _flow_from_nose(answer, shots, rule_words)
         return {"error": "the model answered without naming the stickers"}
 
     try:
@@ -4188,11 +4355,7 @@ def _note_vision_timeout(exc: BaseException, what: str) -> None:
 
 
 # ------------------------------------------------------- the model's answer, guarded ----
-#: How much surer than the measuring step the model must say it is before its kind and flow
-#: replace the measured ones: a model names a kind with confidence where the shape hesitates.
-MODEL_KIND_MARGIN = 0.15
 _KINDS = ("body-surface", "fluid-domain", "solid-body")
-_FLOW_OF_KIND = {"body-surface": "internal", "fluid-domain": "internal", "solid-body": "external"}
 _ROLES = ("inlet", "outlet", "not_an_opening")
 _NOSE_VIEWS = ("overview", "iso", "top", "front", "side", "end", "unknown")
 _NOSE_SIDES = ("left", "right", "top", "bottom", "unknown")
@@ -4362,21 +4525,24 @@ def _apply_vision(proposal: dict, facts: dict, vision: dict, declared_kind: bool
                                  "so the measured roles stand.")
 
 
-def _proposal(facts: dict, vision: dict | None, words: str = "") -> dict:
+def _proposal(facts: dict, vision: dict | None, words: str = "", opus: dict | None = None) -> dict:
     """What the user is shown: the code's positions and sizes, the model's names and roles where
     it gave them for a sticker that exists and is surer of, and the kind and flow from the one
     flow-kind authority (application/flow_kind: the user's `words` first, then the measured shape,
     the pictures only where clearly surer and contradicting nothing measured, else undecided with
     the one question). With no vision answer yet (the scout alone) the names are the code's and
     nothing says otherwise. Nothing the model sent can make this raise: an answer it cannot read
-    leaves the code's own proposal."""
+    leaves the code's own proposal. `opus` (not None on a part Opus owns, read_opus_stage): no rule reads `words`;
+    what Opus set decides the kind (FLOW-10) and the set-up (setup_words.from_opus)."""
+    if opus is not None:
+        words = ""
     from meshpipeline.application.flow_kind import decide
 
     if _is_thermal(facts):
         return _thermal_proposal(facts, vision)
     if vision is not None:
         vision = _sanitize_vision(vision, facts, derived=True)
-    flow_kind = decide(facts, words=words, vision=vision)
+    flow_kind = decide(facts, words=words, vision=vision, opus=opus)
     proposal = {
         "part": (vision or {}).get("part") or str(facts.get("part_name") or ""),
         "input_kind": flow_kind["input_kind"], "flow": flow_kind["flow"], "flow_kind": flow_kind,
@@ -4407,13 +4573,20 @@ def _proposal(facts: dict, vision: dict | None, words: str = "") -> dict:
         if flow_kind["flow"] == "internal":
             from meshpipeline.application.part_understanding import doubt, fitting_note, roles_question
 
+            # the roles proposed from the measured openings, each a guess marked as one where nothing measured says
+            # the way (the stage's row says "a guess - check it"): the user confirms or flips them on the stage, on
+            # Opus's part too (no Opus tool sets an opening's role yet)
             proposal["openings"] = assign(proposal["openings"], proposal["understanding"], facts)
             # CHECK-1..3: the doubt about what the user called it, the one question when the way the fluid goes
             # is a guess that matters, and what a fitting's flow region leaves out - each one plain line, the
-            # first and the last carried to the plan (geometry_confirmation.check_said)
-            proposal["part_doubt"] = doubt(proposal["understanding"], proposal["openings"])
-            proposal["roles_question"] = roles_question(proposal["understanding"], proposal["openings"])
-            proposal["fitting_note"] = fitting_note(proposal["understanding"], facts, proposal["openings"])
+            # first and the last carried to the plan (geometry_confirmation.check_said). NOT ON OPUS'S PART: these
+            # are fixed lines written by code; Opus reads the part and its openings and says what is open itself
+            _rule_lines = opus is None
+            proposal["part_doubt"] = doubt(proposal["understanding"], proposal["openings"]) if _rule_lines else ""
+            proposal["roles_question"] = (roles_question(proposal["understanding"], proposal["openings"])
+                                          if _rule_lines else "")
+            proposal["fitting_note"] = (fitting_note(proposal["understanding"], facts, proposal["openings"])
+                                        if _rule_lines else "")
     # THE PART'S INSIDE (INS-1) and the stage's question when "through it" cannot be meshed as
     # proposed (INS-3): asked only if the user says the fluid flows through it
     if isinstance(facts.get("inside"), dict):
@@ -4421,27 +4594,35 @@ def _proposal(facts: dict, vision: dict | None, words: str = "") -> dict:
         proposal["inside"] = dict(facts["inside"])
         if isinstance(facts.get("surface"), dict):
             proposal["surface"] = dict(facts["surface"])
-        proposal["flow_question"] = flow_question(facts["inside"], proposal["openings"], facts.get("surface"))
+        # (not on Opus's part: the measured inside is in its part facts, and it asks in its own words - no fixed line)
+        proposal["flow_question"] = (flow_question(facts["inside"], proposal["openings"], facts.get("surface"))
+                                     if opus is None else "")
     # A PERFORATED PLATE OR A GRILLE (INS-23): its sides (or one lid over it) are proposed as its openings, and the
     # stage asks the user to confirm it - "No, each hole is its own passage" brings back the openings as read before
     # AIR-tmp4: a file read as the air round a part - the line said, and the question when the reading is not sure
+    # (NOT ON OPUS'S PART, application R11: no fixed question is put to the user - the air region keeps its line, the
+    # holes the plain statement of what was read; Opus reads both in its stage facts and asks in its own words)
     air = air_region_proposal(facts)
     if air is not None:
-        proposal["air_region"] = air
+        # (console R1: no fixed answers either - the stage draws none under Opus's statement)
+        proposal["air_region"] = air if opus is None else {**air, "question": "", "answers": []}
     perf: dict = facts["perforated"] if isinstance(facts.get("perforated"), dict) else {}
     if perf.get("proposed"):
         proposal["perforated"] = {"rule": PERFORATED_RULE, "kind": perf.get("kind"),
-                                  "question": perforated_question(perf), "answers": list(PERFORATED_ANSWERS),
+                                  "question": perforated_question(perf) if opus is None else perforated_statement(perf),
+                                  "answers": list(PERFORATED_ANSWERS) if opus is None else [],
                                   "holes_openings": [dict(o) for o in perf.get("holes_openings") or []]}
     # THE LEAKS (INS-8): the openings above assume them closed; the stage proposes closing every one
     # up to the size proposed here, a switch the user can turn off or a size they can change
     if isinstance(facts.get("leaks"), dict) and facts["leaks"].get("found"):
         proposal["leaks"] = dict(facts["leaks"])
+    # (Opus's settings - its flow axis, which way is up, on the ground or not - stand with no picture answer too: a
+    # picture model that failed never hands the stage back to the shape rules alone)
     if vision is None:
-        return _upright(proposal, facts, None, None, words)
+        return _upright(proposal, facts, None, None, words, opus)
     if "error" in vision:
         proposal["notes"].append("the picture-naming step was unavailable; names are the measuring step's own")
-        return _upright(proposal, facts, None, None, words)
+        return _upright(proposal, facts, None, None, words, opus)
     # WHAT THE FILE ITSELF DECLARES IS NOT THE PICTURES' TO OVERRULE. A thermal model (ECXML) names
     # its parts and says which one is the air, and which sides of its domain are open, fans or
     # vents: the scout read that as an assembly of regions with its openings. The model, shown a
@@ -4458,16 +4639,17 @@ def _proposal(facts: dict, vision: dict | None, words: str = "") -> dict:
         if vision.get("notes") and not declared_kind:
             proposal["notes"].append(vision["notes"])
         # the stage's flow question reads the roles and the flow as now proposed
-        if isinstance(facts.get("inside"), dict):
+        if isinstance(facts.get("inside"), dict) and opus is None:
             from meshpipeline.application.geometry_confirmation import flow_question
             proposal["flow_question"] = flow_question(facts["inside"], proposal["openings"], facts.get("surface"))
-        return _upright(proposal, facts, vision, vision.get("flow_axis"), words)
+        return _upright(proposal, facts, vision, vision.get("flow_axis"), words, opus)
     except Exception as exc:  # noqa: BLE001 - the model's answer never fails the check: the rules stand
         logger.warning("geometry check: the naming answer was set aside (%s: %s)", type(exc).__name__, str(exc)[:200])
-        return _proposal(facts, {"error": MALFORMED}, words=words)
+        return _proposal(facts, {"error": MALFORMED}, words=words, opus=opus)
 
 
-def _upright(proposal: dict, facts: dict, vision: dict | None, flow_axis, words: str = "") -> dict:
+def _upright(proposal: dict, facts: dict, vision: dict | None, flow_axis, words: str = "",
+             opus: dict | None = None) -> dict:
     """The proposal with which way is up decided (decide_up), and the external-flow facts read
     across it: the flow's direction - the user's words, else the shape's own reading or the nose
     the pictures show (weigh_flow_axis), else the longest horizontal side - and the ground only
@@ -4477,11 +4659,12 @@ def _upright(proposal: dict, facts: dict, vision: dict | None, flow_axis, words:
     THE USER'S WORDS COME FIRST (SETUP-1, application/setup_words): what they typed before the
     check - "on the ground", "in free air", "flow along +x", "nose towards -x", "z up" - is applied
     as said and shown as theirs; the measured rules fill only what they left open (SETUP-2..5,
-    application/external_setup)."""
-    from meshpipeline.application.setup_words import read_setup_words
+    application/external_setup). ON A PART OPUS OWNS (`opus` not None) no rule reads the words: what Opus set from
+    them (engineer/ws_tools/stage_flow) is what the user said (setup_words.from_opus)."""
+    from meshpipeline.application.setup_words import from_opus, read_setup_words
     from meshpipeline.contracts.geometry_fields import DEFAULT_UP, external_defaults, up_settled_of
 
-    said = read_setup_words(words)
+    said = from_opus(opus) if opus is not None else read_setup_words(words)
     up = decide_up(proposal["flow"], facts.get("up_evidence"), vision)
     if said.up_axis and proposal["flow"] == "external":
         up = {"up_axis": said.up_axis, "up_axis_confidence": 1.0, "up_axis_from": f"you said \"{said.up_said}\""}
@@ -4503,7 +4686,7 @@ def _upright(proposal: dict, facts: dict, vision: dict | None, flow_axis, words:
         proposal["notes"].append(f"Up is {up['up_axis'].upper()}: {up['up_axis_from']}.")
     from meshpipeline.application.external_setup import settle
 
-    proposal.update(settle(proposal, facts, said))
+    proposal.update(settle(proposal, facts, said, opus=opus is not None))
     if proposal["flow"] == "external" and proposal.get("flow_axis_by") != "words" \
             and (proposal.get("flow_axis_guessed") or from_nose):
         proposal["notes"].append(direction_note(proposal, overruled))
@@ -4514,6 +4697,11 @@ def _upright(proposal: dict, facts: dict, vision: dict | None, flow_axis, words:
         inferred = unit_inference(proposal, facts)
         if inferred is not None:
             proposal["unit_inference"] = inferred
+    if opus:
+        # ON OPUS'S PART the panel takes no input: the openings, the file's kind, the reference length, the leaks, the
+        # holes' and the air region's answers are what Opus set from the user's words (engineer/ws_tools/stage_inputs)
+        from meshpipeline.engineer.ws_tools.stage_inputs import apply as opus_inputs
+        opus_inputs(proposal, opus)
     return proposal
 
 
@@ -4538,7 +4726,8 @@ def nose_sureness(facts: dict, axis: str, up_axis: str) -> dict:
 #: pictures show (a rotor's axis, a body of revolution's, a mirror plane are; a cut face, a
 #: straight bar's span and the longest side are not - there the nose speaks).
 SHAPE_OUTRANKS_NOSE = 0.7
-#: Below this, the direction is said to be a guess the user should check on the picture.
+#: Below this, the direction is said to be a guess the user should check on the picture. (Not measured: the owner-set
+#: SETUP-5 threshold, external_setup.DIRECTION_SURE.)
 DIRECTION_SURE = 0.6
 
 
@@ -4620,8 +4809,55 @@ def unit_inference(proposal: dict, facts: dict | None = None, words: str = "") -
     return inferred.as_dict() if inferred is not None else None
 
 
-def is_fea_purpose(purpose_text: str) -> bool:
-    """Whether the user's words send the part down the FEA path (the progress line's words follow)."""
+#: the shell-or-solid record the naming keeps on Opus's part: nothing read from the words (Opus reads them)
+OPUS_MESH_AS = {"value": "", "by": "", "why": "Opus's part: Opus reads the words"}
+
+
+def _opus_route_said(session_id: str, purpose_text: str) -> str | None:
+    """THE ROUTE OF A PART OPUS OWNS, for the naming (a worker: no session): the analysis Opus set in the user's words
+    (its set_route / reopen_part_check, the last line of the naming's text: geometry_hold.purpose_from), else the route
+    the last turn was asked on (engineer_chat.mark_early: the one ownership check's own early route). "fea", "cfd" or
+    "" (not said yet). A turn asked at the plan step or after it ("plan") is the route the part check was confirmed on
+    (_confirmed_route); nothing kept yet is "" - unsaid: no word pattern decides on Opus's part (application R2), and
+    a part named before it turned FEA gets its walls measured late (measure_if_missing). Never raises."""
+    from meshpipeline.application.purpose_map import ROUTE_FEA, SET_ANALYSES
+    lines = [ln.strip() for ln in str(purpose_text or "").splitlines() if ln.strip()]
+    for route, _topology, line in SET_ANALYSES.values():
+        if lines and lines[-1] == line:
+            return "fea" if route == ROUTE_FEA else "cfd"
+    try:
+        from meshpipeline.application import engineer_chat as EC
+        from meshpipeline.artifact_keys import engineer_chat_key
+        from meshpipeline.contracts.object_storage import get_object_store
+        row = json.loads(get_object_store().get_bytes(object_key=engineer_chat_key(str(session_id), EC.EARLY)))
+        got = str((row or {}).get("route") or "") if isinstance(row, dict) else ""
+    except Exception:  # noqa: BLE001 - no turn asked yet: unsaid
+        return ""
+    if got == "plan":
+        return _confirmed_route(session_id)
+    return got if got in ("fea", "cfd") else ""
+
+
+def _confirmed_route(session_id: str) -> str:
+    """The route the part check was confirmed on (confirmed.json check_mode): "fea" for the FEA stage, "cfd" for any
+    other confirmation, "" when there is none (or it cannot be read). Never raises."""
+    from meshpipeline.application.fea_check import STAGE_FEA
+    from meshpipeline.contracts.object_storage import get_object_store
+    try:
+        record = json.loads(get_object_store().get_bytes(object_key=check_object_key(session_id, "confirmed.json")))
+    except Exception:  # noqa: BLE001 - no confirmation: unsaid
+        return ""
+    if not isinstance(record, dict):
+        return ""
+    return "fea" if record.get("check_mode") == STAGE_FEA else "cfd"
+
+
+def naming_is_fea(session_id: str, purpose_text: str, opus: dict | None) -> bool:
+    """Whether the naming measures the part as an FEA part. On Opus's part (`opus`, read_opus_stage, not None) the
+    route ownership stands on (_opus_route_said: what Opus set, the turn's early route, the confirmed stage), never a
+    word pattern - unsaid is not FEA. Off Opus's part the words (application/purpose_map)."""
+    if opus is not None:
+        return _opus_route_said(session_id, purpose_text) == "fea"
     return _is_fea(purpose_text)
 
 
@@ -4660,10 +4896,6 @@ def _thermal_proposal(facts: dict, vision: dict | None) -> dict:
     }
     proposal.update(external_defaults(facts, None, DEFAULT_UP))
     return proposal
-
-
-# kept for callers and tests that knew the check by its first name
-_merge = _proposal
 
 
 def stored_up_axis(session_id: str, *, confirmed: bool = True) -> str | None:

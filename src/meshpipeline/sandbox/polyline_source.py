@@ -36,22 +36,3 @@ def load_polylines(path: str | Path) -> tuple[Polyline, ...]:
         out.append(tuple(pts[j] for j in idxs if 0 <= j < len(pts)))
         i += 1 + count
     return tuple(pl for pl in out if pl)
-
-
-def count_boundary_loops(path: str | Path) -> int:
-    p = Path(path)
-    if not p.exists() or p.stat().st_size == 0:
-        return -1
-    try:
-        import pyvista as pv
-
-        surf = pv.read(str(p)).extract_surface()
-        edges = surf.extract_feature_edges(
-            boundary_edges=True, feature_edges=False,
-            manifold_edges=False, non_manifold_edges=False,
-        )
-        if not edges.n_cells:
-            return 0
-        return int(edges.connectivity().split_bodies().n_blocks)
-    except Exception:  # noqa: BLE001 - an unreadable auxiliary artifact is an unknown, not a crash
-        return -1

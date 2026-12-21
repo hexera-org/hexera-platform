@@ -21,16 +21,6 @@ CLOSURE = {
     "agents/builder/executor.py": {"ameshed": 1, "awarn": 1, "afile": 1, "asearch": 1,
                                   "ameshing": 1},
     "agents/loop/tracing.py": {"atool_call": 1, "atool_result": 1, "areasoning": 2},
-    # 13th note: the internal driver discloses a plate thinner than the wall cell (fix #4)
-    # 14th note + 4th error: the pre-flight - a box re-planned before it was meshed, and a case
-    # that cannot produce the approved boundaries stopped before the mesher ran
-    # 16th note: a case the size brake stopped, which no re-plan can make smaller, is meshed with
-    # the brake released (RUN-8) - said once, instead of the run ending with no mesh
-    # 1 warning: the leak writer's fault on a body patch named wall, and the rerun that cured it (RUN-14)
-    # 18th note: a thin gap in the fluid left unresolved is named on the internal pass (CFDREQ-58)
-    "engines/snappy/drivers.py": {"ameshing": 1, "aerror": 5, "anote": 18, "ameshed": 2, "aplan": 2,
-                                  "atool_call": 1, "atool_result": 1, "awarn": 1},
-    "engines/snappy/planner.py": {"areasoning": 2},
     "contracts/rationale.py": {"arationale": 1},
 }
 
@@ -146,14 +136,9 @@ def test_each_closure_module_publishes_exactly_its_gated_sites(rel):
 
 def test_the_closure_is_the_size_the_migration_landed():
     total = sum(sum(m.values()) for m in CLOSURE.values())
-    assert total == 50, (
-        f"the closure is {total} sites, not the 50 it holds since the no-progress\n"
-        "stop, the port-binding refusal, the thin-feature disclosure, the two pre-flight "
-        "sites (a box re-planned before meshing, a case stopped before meshing), the "
-        "narrow-passage disclosure, the two snappy drivers' mesh plans and the size brake's "
-        "release (RUN-8), the per-part sizes said from the user's notes (PLAN-cfd-4), and the mesher "
-        "that could not start on its machine (RUN-13), the leak writer's fault (RUN-14) and a thin fluid gap left "
-        "unresolved (CFDREQ-58) and the run's spent clock (TIME-tmp1) joined the user-facing narration")
+    # 17 since the clean-out (20 Dec): the snappy rules driver and planner (33 sites) left with their files
+    assert total == 17, (
+        f"the closure is {total} sites, not the 17 it holds since the snappy rules driver and planner left")
 
 
 @pytest.mark.parametrize("rel", sorted(CLOSURE))

@@ -339,14 +339,15 @@ def test_the_physics_is_kept_beside_the_geometry(stb):
 
 def test_the_step_names_every_region_in_millimetres(stb):
     from meshpipeline.cad.ingest.cad import read_step, shape_stats
-    from meshpipeline.cad.regions import regions_of
+    from meshpipeline.cad.regions import components_of
     from meshpipeline.cad.unit_evidence import parser_applied_unit, read_declared_unit
 
     path = stb["canonical"].path
-    names = regions_of(path)
-    assert names.names == stb["canonical"].regions and names.source == "roots"
+    _doc, _tool, found, roots = components_of(path)
+    names = tuple(name for _label, name in found)
+    assert names == stb["canonical"].regions and roots == len(names)     # each region a named top-level shape
     st = shape_stats(read_step(path))
-    assert st["solids"] == len(names.names)
+    assert st["solids"] == len(names)
     assert st["bounds_min"] == pytest.approx([-30.0, -30.0, -20.0], abs=1e-6)
     assert st["bounds_max"] == pytest.approx([150.0, 120.0, 60.0], abs=1e-6)
     # the file's metres, built in millimetres (OpenCASCADE's fixed tolerances are then 0.1 nm)

@@ -34,18 +34,25 @@ def _digest(value: Any) -> str:
     return hashlib.sha256(json.dumps(value, sort_keys=True, default=str).encode()).hexdigest()
 
 
-def ai_provenance() -> dict[str, dict[str, Any]]:
+def ai_provenance(*, opus: bool = False) -> dict[str, dict[str, Any]]:
     """The model each AI step's ROUTE actually asks, and the sampling it actually sends. The
     shipped OpenAI Responses routes refuse temperature and top_p (they are dropped), and none
-    takes a seed, so their record says so instead of listing a temperature nobody used."""
-    from meshpipeline.agents.builder.settings import BUILDER_ROUTE
-    from meshpipeline.agents.intake.settings import INTAKE_ROUTE
+    takes a seed, so their record says so instead of listing a temperature nobody used.
+    On OPUS'S RUN (pipeline/opus_run.owns, application R12) the steps are Opus's own: the mesh engineer
+    (engineer/ports.router_engineer: the planner's route) and its checker (router_checker: the visual
+    reviewer's route) - never the older intake, builder and reviewer steps it never asks."""
     from meshpipeline.agents.reviewer.settings import VISUAL_REVIEWER_ROUTE
     from meshpipeline.engines.snappy.settings import PLANNER_ROUTE
 
+    if opus:
+        steps: tuple = (("mesh_engineer", PLANNER_ROUTE), ("mesh_checker", VISUAL_REVIEWER_ROUTE))
+    else:
+        from meshpipeline.agents.builder.settings import BUILDER_ROUTE
+        from meshpipeline.agents.intake.settings import INTAKE_ROUTE
+        steps = (("intake", INTAKE_ROUTE), ("builder", BUILDER_ROUTE),
+                 ("planner", PLANNER_ROUTE), ("reviewer", VISUAL_REVIEWER_ROUTE))
     out: dict[str, dict[str, Any]] = {}
-    for step, route in (("intake", INTAKE_ROUTE), ("builder", BUILDER_ROUTE),
-                        ("planner", PLANNER_ROUTE), ("reviewer", VISUAL_REVIEWER_ROUTE)):
+    for step, route in steps:
         provider, model = route.primary.provider, route.primary.model
         responses = provider == "openai"
         out[step] = {"provider": provider, "model": model,
@@ -53,6 +60,14 @@ def ai_provenance() -> dict[str, dict[str, Any]]:
                                   "top_p or seed" if responses else "temperature/top_p from settings"),
                      "standby": bool(getattr(route, "standby", None))}
     return out
+
+
+def _opus_run(state: Mapping[str, Any]) -> bool:
+    try:
+        from meshpipeline.pipeline.opus_run import owns
+        return owns(state)
+    except Exception:  # noqa: BLE001 - a record never touches a verdict
+        return False
 
 
 def build(job_id: str, state: Mapping[str, Any]) -> dict[str, Any]:
@@ -70,7 +85,7 @@ def build(job_id: str, state: Mapping[str, Any]) -> dict[str, Any]:
                        "patches_sha256": _digest(state.get("intake_patches") or []),
                        "engine": state.get("engine"),
                        "fidelity": state.get("effective_mesh_fidelity")}
-        rec["ai"] = {"cache_mode": AI_DECISION_CACHE, "routes": ai_provenance(),
+        rec["ai"] = {"cache_mode": AI_DECISION_CACHE, "routes": ai_provenance(opus=_opus_run(state)),
                      "decisions": decisions_for(job_id)}
         ws = str(state.get("openfoam_workspace") or "")
         # THE USER'S OWN NOTES the run was given (contracts/user_notes): how many, a digest of

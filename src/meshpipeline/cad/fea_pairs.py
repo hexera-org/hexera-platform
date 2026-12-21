@@ -42,8 +42,7 @@ MAX_REACH_MM = 1000.0
 #: The rules.
 TYPE_RULE = "PLAN-fea-19"
 OWNER_RULE = "PLAN-fea-20"
-#: The open bonded pair (engines/fea_assembly_deck.open_joints): said, never a clean pass.
-OPEN_RULE = "PLAN-fea-21"
+# The open bonded pair (engines/fea_assembly_deck.open_joints): said, never a clean pass. (PLAN-fea-21)
 #: The why record cites each pair one by one up to this many; the rest in one summary entry.
 CITE_EACH = 200
 
@@ -174,25 +173,6 @@ def choose(interfaces: Sequence[Mapping], *, connection: str, gap_joins: bool = 
     return out
 
 
-def changes_only(overrides: Mapping[str, Mapping], defaults: Sequence[Mapping]) -> dict[str, dict]:
-    """The overrides that differ from the rule's choice (`defaults`: choose() with no overrides):
-    a pair the user left as the rule had it follows the rule when the run stages it."""
-    by_key = {str(d["key"]): d for d in defaults}
-    out: dict[str, dict] = {}
-    for k, r in clean_overrides(overrides, by_key).items():
-        d = by_key[k]
-        row = {}
-        if r.get("type") and r["type"] != d["type"]:
-            row["type"] = r["type"]
-        if r.get("keep") and d.get("kind") == OVERLAP and r["keep"] != d.get("keep"):
-            row["keep"] = r["keep"]
-        if r.get("reach_mm") and (r.get("type") or d["type"]) != OFF:
-            row["reach_mm"] = r["reach_mm"]
-        if row:
-            out[k] = row
-    return out
-
-
 def pair_words(choice: Mapping, label: Mapping[str, str] | None = None) -> str:
     """One pair as the card says it: "Bolt (Part_6) and Boss (Part_2): Bonded - they face each other
     across 0.1 mm ...", and for an overlap who keeps it."""
@@ -278,6 +258,6 @@ def counts(choices: Sequence[Mapping]) -> dict:
                           or c.get("reach_mm"))}
 
 
-__all__ = ["BONDED", "CITE_EACH", "CONTACT", "MAX_REACH_MM", "OFF", "OPEN_BESIDE_WAY_OUT", "OPEN_OVERLAP_WAY_OUT", "OPEN_RULE", "OPEN_WAY_OUT", "OWNER_RULE", "SAME_SIZE",
-           "TYPES", "TYPE_LABELS", "TYPE_RULE", "TYPE_WORDS", "changes_only", "choose", "clean_overrides", "counts",
+__all__ = ["BONDED", "CITE_EACH", "CONTACT", "MAX_REACH_MM", "OFF", "OPEN_BESIDE_WAY_OUT", "OPEN_OVERLAP_WAY_OUT", "OPEN_WAY_OUT", "OWNER_RULE", "SAME_SIZE",
+           "TYPES", "TYPE_LABELS", "TYPE_RULE", "TYPE_WORDS", "choose", "clean_overrides", "counts",
            "decisions", "default_keep", "default_type", "open_words", "pair_key", "pair_words", "part_no"]

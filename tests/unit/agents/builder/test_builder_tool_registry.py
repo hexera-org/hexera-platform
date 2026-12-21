@@ -45,12 +45,6 @@ def test_every_registered_tool_is_routed_and_every_route_is_reachable():
     assert routed - registered == {"configure_mesh"}, sorted(routed - registered)
 
 
-def test_every_tool_has_a_word_for_the_person_watching():
-    missing = [n for n in T._ROUTES if n not in T.ACTIONS]
-    assert not missing, f"tools with no user-facing action word: {missing}"
-    assert T.action_for("nonexistent") == "Working"
-
-
 def test_each_schema_is_well_formed_and_declares_its_required_arguments():
     for spec in T.TOOLS:
         fn = spec["function"]
@@ -149,19 +143,10 @@ def test_every_schema_is_owned_by_exactly_one_family():
     assert set(owners) == set(EXPECTED_ORDER)
 
 
-def test_every_action_word_is_owned_by_exactly_one_family():
-    seen: dict[str, list[str]] = {}
-    for fam_name, mod in FAMILIES.items():
-        for name in getattr(mod, "ACTIONS", {}):
-            seen.setdefault(name, []).append(fam_name)
-    for name, fams in seen.items():
-        assert len(fams) == 1, f"the action word for {name} is declared by {fams}"
-
-
 def test_no_implementation_survives_in_a_second_place():
     tree = ast.parse((PKG / "__init__.py").read_text())
     defined = {n.name for n in tree.body if isinstance(n, ast.FunctionDef)}
-    assert defined <= {"action_for", "_dispatch_tool", "_active_tools",
+    assert defined <= {"_dispatch_tool", "_active_tools",
                    # result serialization and the already-announced mesh route are
                    # dispatch concerns, not tool implementations
                    "_serialized", "dispatch_prepared_mesh"}, (
@@ -244,10 +229,17 @@ def test_the_package_is_shaped_so_the_wheel_build_will_find_it():
 
 def test_every_builder_prompt_names_only_registered_tools():
     import importlib
+    import importlib.util
     import re
+
+    from meshpipeline.engines.registry import get_spec
 
     registered = set(T._ROUTES)
     for engine in engine_names():
+        if not get_spec(engine).system_prompt.strip():
+            # no builder model drives this engine (bodyfit: the AI mesh engineer's), so it ships no pack
+            assert importlib.util.find_spec(f"meshpipeline.engines.{engine}.pack") is None, engine
+            continue
         pack = importlib.import_module(f"meshpipeline.engines.{engine}.pack")
         text = next(v for k, v in vars(pack).items() if k.endswith("_SYSTEM"))
         tools_line = [ln for ln in text.splitlines() if ln.startswith("TOOLS:")]
@@ -301,11 +293,6 @@ def test_each_tool_individually_matches_the_pre_split_contract(expected):
     assert got["position"] == expected["position"], "registration order changed"
     assert got["description_sha"] == expected["description_sha"], "the description changed"
     assert got["schema"] == expected["schema"], "the JSON schema changed"
-
-
-def test_the_user_facing_action_words_are_unchanged():
-    live = {name: {"async": False, "qualname": word} for name, word in T.ACTIONS.items()}
-    assert live == BASELINE["actions"]
 
 
 @pytest.mark.parametrize("engine", sorted(BASELINE["engine_scope"]))

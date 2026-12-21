@@ -31,8 +31,6 @@ from meshpipeline.engines.size_smoothness import WALL_FRONT_LIMIT as _SIZE_FRONT
 #: holds the two equal)
 _CORE_JUMP_WARN = 5.0
 
-#: the OpenFOAM-family engines that report checkMesh's non-orthogonality and skew on a hex mesh
-_OPENFOAM_HEX = ("snappy", "cfmesh", "snappy_multiregion")
 #: the engines that build one connected fluid region (a second region is a disconnected one)
 _ONE_REGION = ("snappy", "cfmesh", "gmsh", "vmtk", "bodyfit")
 #: the engines whose internal meshes the resolution floor measures (engines/passage_flow)
@@ -229,7 +227,7 @@ def coverage_words(quality: Mapping, measured: Any, limit: Any) -> str:
         said = treated_words(quality)
         if said:
             return (f"Wall functions need the first cell at the height asked: the wall is treated on {got:.0f}% "
-                    f"(we aim for at least {lim:.0f}%) - " + said)
+                    f"(the target is at least {lim:.0f}%) - " + said)
     if got >= lim:
         return ""
     tall = _by_height(quality, got, lim)
@@ -247,9 +245,9 @@ def coverage_words(quality: Mapping, measured: Any, limit: Any) -> str:
              if cell else "; elsewhere the first cell is the wall's own cell")
     if kind == "resolved":
         return (f"The resolved wall (y+ estimate of about 1) has its layers on {got:.0f}% of the wall{where}, so y+ "
-                f"there is well above 1 (we aim for layers on at least {lim:.0f}%)")
+                f"there is well above 1 (the target is layers on at least {lim:.0f}%)")
     return (f"The wall-function layers are on {got:.0f}% of the wall{where}, where y+ is set by that cell "
-            f"instead (we aim for layers on at least {lim:.0f}%)")
+            f"instead (the target is layers on at least {lim:.0f}%)")
 
 
 def _by_height(quality: Mapping, got: float, lim: float) -> str:
@@ -272,7 +270,7 @@ def _by_height(quality: Mapping, got: float, lim: float) -> str:
         said += f", and the wall's first cell is {first * 1e3:.3g} mm (median)"
         if first > 1.5 * plan:
             said += f", {first / plan:.3g} times the plan, so y+ there is that many times higher"
-    return said + f" (we aim for layers on at least {lim:.0f}%)"
+    return said + f" (the target is layers on at least {lim:.0f}%)"
 
 
 #: Faces that kept an extrusion this many points past the layer cells kept read as stacks cut short, not as walls
@@ -354,7 +352,7 @@ REGION_INSIDE_RULE = "INT-tmp41"
 
 def region_inside_row(quality: Mapping) -> dict | None:
     """INT-tmp41: the row holding the fluid meshed to the part's inside (engines/bodyfit/region_sanity), present only
-    when the region's check found a problem: it misses, said in the check's own words, with its one-click way back."""
+    when the region's check found a problem: it misses, said in the check's own words."""
     codes = quality.get("region_not_inside")
     if not isinstance(codes, (list, tuple)) or not codes:
         return None
@@ -364,9 +362,6 @@ def region_inside_row(quality: Mapping) -> dict | None:
            "rule": REGION_INSIDE_RULE}
     if said:
         row["said"] = " ".join(said)
-    choices = [c for c in quality.get("region_choices") or () if isinstance(c, Mapping)]
-    if choices:
-        row["choices"] = [dict(c) for c in choices]
     return row
 
 
@@ -503,8 +498,6 @@ VALIDITY_ROWS = frozenset({"fatal", "inverted", "fea_inverted", "wall_faces", "r
                            "cells"})
 #: Shape rows that gate only at 0 (an inverted or zero-volume element); their floors above 0 are notes.
 SIGNED_ROWS = frozenset({"min_sicn", "sicn", "min_quality", "min_scaled_jacobian"})
-#: Gating rows an FEA mesh does not gate on (NODE-4). Since NODE-1 no mesh gates on them, FEA or flow.
-FEA_NOTE_ONLY = ("elements_under_floor", "max_non_ortho")
 
 
 def inputs_for(*, engine: str, topology: str, manifest: Mapping | None, valid: bool,
@@ -555,15 +548,13 @@ def inputs_for(*, engine: str, topology: str, manifest: Mapping | None, valid: b
                            f"meshed, side by side, one cell region per volume ({side} regions)")
         limits.append(row)
     told = quality.get("openings_not_meshed")
-    # INT-tmp9: openings the problems-to-fix record carries are said there, not here (still told for VER-24 below)
-    carried = set(quality.get("openings_as_problems") or ())
-    if isinstance(told, (list, tuple)) and [n for n in told if n not in carried]:
+    if isinstance(told, (list, tuple)) and told:
         # VER-13: the openings the staging left unmeshed (INS-40: a cavity no inlet opens into) are told on the
         # verdict, never silently met - a concern in the words the user was told before meshing
         said = " ".join(str(w)[0].upper() + str(w)[1:] + "." for w in quality.get("openings_not_meshed_words") or ()
-                        if str(w) and not any(f"'{n}' you placed" in str(w) for n in carried))
+                        if str(w))
         limits.append({"key": "openings_not_meshed", "op": "empty", "limit": [],
-                       "measured": _plain([n for n in told if n not in carried]),
+                       "measured": _plain(list(told)),
                        # INT-tmp9: also an opening that matches no opening of the part, left as wall
                        "label": "Openings you placed that were not meshed (each told why)",
                        "source": "docs/RULES.md INS-40 (cad/fluid_passages.plan_passages)",
@@ -671,7 +662,7 @@ def through_wall_built(fea: Mapping | None) -> dict:
 
 
 def limit_num(v: Any) -> str:
-    """A limit as every screen writes it (ui/js/workspace/plot/format.num): under 1 at least two decimals ("0.10",
+    """A limit as every screen writes it (apps/console/public/static/js/workspace/plot/format.num): under 1 at least two decimals ("0.10",
     "0.05"), never rounded ("0.707" stays); "20 M" and "30 k" for big ones, never "20000000"."""
     if not isinstance(v, (int, float)) or isinstance(v, bool) or not math.isfinite(v):
         return str(v)
@@ -791,8 +782,8 @@ def fea_limits(quality: Mapping) -> list[dict]:
                      "source": "docs/RULES.md PLAN-fea-21 (engines/fea_assembly_deck.open_joints)"})
     walls = [w for w in ((_m_(fea_m.get("rules")).get("through_wall") or {}).get("short") or []) if isinstance(w, Mapping)]
     if walls:
-        # LAD-fea-13: every wall short of its elements through, named - its face, how thick, how many elements
-        # through it against the rule's (a refinement after the last rung that could not bring it up says so here)
+        # PLAN-fea-3: every wall short of its elements through, named - its face, how thick, how many elements
+        # through it against the rule's
         named = [f"{w.get('face')} ({w.get('zone')}): {float(w.get('elements') or 0.0):.3g} element(s) through a "
                  f"{float(w.get('thickness_mm') or 0.0):.3g} mm wall, {float(w.get('needed') or 2.0):g} needed"
                  for w in walls]
@@ -800,23 +791,7 @@ def fea_limits(quality: Mapping) -> list[dict]:
                      "label": (f"{len(walls)} wall(s) with fewer elements through them than the plan's rule - stress "
                                "through those walls is less exact; a finer mesh there, or a thicker wall in CAD, "
                                "meets it"),
-                     "source": "docs/RULES.md PLAN-fea-3 / LAD-fea-13 (engines/fea_checks.py)"})
-    slivers = aside.get("ftetwild_slivers")
-    if isinstance(slivers, Mapping) and slivers.get("elements"):
-        # LAD-fea-12: the last rung's slivers on the surface, each named - part, face, SICN, place - and NEVER a
-        # clean pass: the row is always missed (one entry per sliver, never empty), so the verdict is "with
-        # concerns" (VER-2). A bad element hidden from the user is worse than a failure (coordinator, 27 Oct)
-        named = [f"{x.get('part')} {x.get('face')}, SICN {float(x.get('sicn') or 0.0):.2g}, at "
-                 f"({', '.join(f'{float(v):g}' for v in x.get('at_mm') or [])}) mm"
-                 for x in slivers.get("slivers") or [] if isinstance(x, Mapping)]
-        named += ["(unnamed)"] * max(0, int(slivers["elements"]) - len(named))
-        rows.append({"key": "fea_ftetwild_slivers", "op": "empty", "limit": [], "measured": named,
-                     "label": (f"{int(slivers['elements'])} near-flat element(s) left by the last-resort mesher "
-                               f"(fTetWild) on the surface, SICN under {5e-5:g}, set aside from the quality floor - "
-                               "a solver accepts them (none is inverted), but stress right at them is not resolved; "
-                               "they sit at CAD details far smaller than the mesh - remove or enlarge those details "
-                               "in CAD for a clean mesh"),
-                     "source": "docs/RULES.md LAD-fea-12 (engines/fea_tetwild.mesh_into)"})
+                     "source": "docs/RULES.md PLAN-fea-3 (engines/fea_checks.py)"})
     # PLAN-fea-34: the user's own requirements (read from their notes), each measured as the elements outside what
     # was asked - notes like every other row here, never a blocker; none with no requirement
     rows.extend(asked_rows(quality, source="your notes (engines/fea_requirements.py)"))

@@ -8,11 +8,11 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from tests import _press as press
 
-pytest.importorskip("meshpipeline.contracts.workspace")
-
-from meshpipeline.application import study_service as SS  # noqa: E402
-from meshpipeline.application import study_workers as SW  # noqa: E402
+import meshpipeline.contracts.workspace  # noqa: F401
+from meshpipeline.application import study_service as SS
+from meshpipeline.application import study_workers as SW
 
 SID = "44444444-4444-4444-8444-444444444444"
 
@@ -127,8 +127,9 @@ def test_a_layer_cover_check_passes_when_measured_and_reads_not_measured_with_no
     st = SS.create_study(SID, kind="study", name="Layers", aim={"field": "layer_cover_pct", "better": "high"},
                          limits=[], vary=[{"field": "first_layer_mm", "from": 0.01, "to": 0.05}],
                          worker_mode="as_set", plan="Two.", budget_builds=2, card_numbers=["layer_cover_pct"])
-    SS.start_round(st.id, why="Two.", briefs=[{"commands": [{"op": "layers", "count": 8, "first_mm": 0.02}]},
-                                              {"commands": [{"op": "layers", "count": 8, "first_mm": 0.04}]}])
+    with press.study(st.id):
+        SS.start_round(st.id, why="Two.", briefs=[{"commands": [{"op": "layers", "count": 8, "first_mm": 0.02}]},
+                                                  {"commands": [{"op": "layers", "count": 8, "first_mm": 0.04}]}])
     (_, b1), (_, b2) = started
     # b1: the hex core case was measured (measure_delivered's facts are in the runner's facts); b2: no mesh
     outcomes[b1] = {"status": "passed", "engine": "bodyfit",

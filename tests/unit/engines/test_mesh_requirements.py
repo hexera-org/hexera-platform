@@ -241,8 +241,8 @@ def test_what_fits_no_field_is_kept_as_not_applied():
     sec = MR.section("used", requirements=req, dropped=dropped, not_applied=not_applied)
     said = MR.words(sec)
     # NOTE-12: the load is no mesh setting - told with what to do instead, never silently dropped
-    assert said == ['Not applied: "3 elements through the thickness." - no mesh setting of ours matches it yet.',
-                    'Not applied: "Chordal deviation < 0.1 mm." - no mesh setting of ours matches it yet.',
+    assert said == ['Not applied: "3 elements through the thickness." - no mesh setting matches it.',
+                    'Not applied: "Chordal deviation < 0.1 mm." - no mesh setting matches it.',
                     'Not a mesh setting: "Load 900 daN on the lug." - it is a setting of your solver, not of the mesh: '
                     'set it there (every face is a named group in the files).']
     assert MR.requirements_of(sec) is None        # nothing a route applies: the run is the rules' own
@@ -462,4 +462,4 @@ def test_flow_limits_are_read_into_the_same_set_and_every_flow_engine_reads_it()
                                                    "elements (1) are over 65°; the worst is 71°.")
     assert "mesh_requirements" in un.ROUTE_CONSUMERS["fea"] and "mesh_requirements" in un.ENGINE_CONSUMERS["gmsh"]
     assert "mesh_requirements" in un.ROUTE_CONSUMERS["flow"]
-    assert all("mesh_requirements" in v for v in un.ENGINE_CONSUMERS.values())
+    assert all("mesh_requirements" in v for v in un.ENGINE_CONSUMERS.values() if v)

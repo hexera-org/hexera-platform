@@ -1,17 +1,13 @@
 # Responsibility: Stop calling a dependency that is failing, and let it recover before trying again.
-# Owns: the circuit-breaker state machine, the per-dependency registry, and the retry wrapper callers go through.
+# Owns: the circuit-breaker state machine and the per-dependency registry.
 # Boundaries: it decides whether a call is attempted.
-# Collaborates with: errors.py for classification and the model-inference routing layer.
+# Collaborates with: the model-inference routing layer.
 from __future__ import annotations
 
-import asyncio
 import logging
-import random
 import threading
 import time
 from enum import Enum
-
-from meshpipeline.errors import FailureClass, SystemFailure, classify_exception
 
 logger = logging.getLogger(__name__)
 
@@ -136,84 +132,3 @@ def breaker_states() -> dict[str, str]:
 def reset_breakers() -> None:  # test helper
     with _REGISTRY_LOCK:
         _BREAKERS.clear()
-
-
-def _backoff(attempt: int, base: float, cap: float) -> float:
-    return min(base * (2 ** attempt), cap) + random.uniform(0, base)
-
-
-async def call_with_resilience(
-    *, name: str, dependency: str, fn,
-    timeout: float, max_retries: int = 3,
-    base_delay: float = 1.0, max_delay: float = 30.0,
-    fallback=None,
-):
-    breaker = get_breaker(name)
-    _metric("circuit_state", name, breaker.state.value)
-
-    if not breaker.allow():
-        _metric_inc("resilience_short_circuit", name)
-        logger.warning("resilience[%s]: circuit OPEN - short-circuiting", name)
-        if fallback is not None:
-            return await _run(fallback)
-        raise SystemFailure(dependency, FailureClass.PROVIDER_DOWN,
-                            f"circuit '{name}' is open")
-
-    last: SystemFailure | None = None
-    try:
-        for attempt in range(max_retries + 1):
-            try:
-                result = await asyncio.wait_for(_run(fn), timeout)
-                breaker.record_success()
-                return result
-            except TimeoutError as exc:
-                last = SystemFailure(dependency, FailureClass.PROVIDER_TRANSIENT,
-                                     f"timed out after {timeout}s", cause=exc)
-            except SystemFailure as exc:
-                last = exc
-            except Exception as exc:
-                last = classify_exception(exc, dependency)
-
-            breaker.record_failure()
-            _metric_inc("resilience_failure", name)
-            logger.warning("resilience[%s]: attempt %d/%d failed - %s",
-                           name, attempt + 1, max_retries + 1, last.operator_detail[:160])
-
-            if (not last.failure_class.is_retryable
-                    or attempt == max_retries
-                    or not breaker.allow()):
-                break
-            await asyncio.sleep(_backoff(attempt, base_delay, max_delay))
-    finally:
-        # a cancelled call must not keep a half-open probe slot
-        breaker.release_probe()
-
-    if fallback is not None:
-        logger.warning("resilience[%s]: exhausted - running fallback", name)
-        _metric_inc("resilience_fallback", name)
-        return await _run(fallback)
-    raise last or SystemFailure(dependency, FailureClass.PROVIDER_DOWN, "exhausted")
-
-
-async def _run(fn):
-    res = fn()
-    if asyncio.iscoroutine(res):
-        return await res
-    return res
-
-
-# metrics (no-op safe if prometheus_client absent)  #
-def _metric_inc(metric: str, label: str) -> None:
-    try:
-        from meshpipeline.metrics import inc
-        inc(metric, label)
-    except Exception:
-        pass
-
-
-def _metric(metric: str, label: str, value: str) -> None:
-    try:
-        from meshpipeline.metrics import set_state
-        set_state(metric, label, value)
-    except Exception:
-        pass

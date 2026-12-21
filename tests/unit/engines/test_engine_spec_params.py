@@ -23,11 +23,11 @@ def test_capabilities_declare_their_flow_topologies():
 
 def test_validate_rejects_topology_now_that_it_is_not_a_param():
     assert any("unknown param 'topology'" in p for p in
-               ec.validate_engine_params("cfmesh", {"topology": "internal"}))
+               ec.get_spec("cfmesh").param_problems({"topology": "internal"}))
     assert any("unknown param 'topology'" in p for p in
-               ec.validate_engine_params("snappy", {"topology": "external"}))
+               ec.get_spec("snappy").param_problems({"topology": "external"}))
     # an engine with no declared params validates an empty dict cleanly
-    assert ec.validate_engine_params("cfmesh", {}) == []
+    assert ec.get_spec("cfmesh").param_problems({}) == []
 
 
 def test_resolve_engine_params_returns_engine_native_only_never_topology():
@@ -46,9 +46,11 @@ def test_topology_of_derives_the_flow_regime_from_the_purpose():
 
 
 def test_topology_never_enters_vmtk_engine_params():
-    resolved = ec.resolve_engine_params("vmtk", {"wall_layers": "on"})
+    # VMTK asks nothing since its runs are Opus's (its wall_layers question went, clean-out wave 4 C): a topology
+    # handed in is still never one of its parameters
+    resolved = ec.resolve_engine_params("vmtk", {"topology": "internal"})
     assert "topology" not in resolved
-    assert resolved == {"wall_layers": "on"}
+    assert resolved == {}
 
 
 def test_engines_producing_topology_reads_capabilities_not_params():

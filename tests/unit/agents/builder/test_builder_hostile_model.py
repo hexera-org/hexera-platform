@@ -71,7 +71,7 @@ def test_restore_protected_reverts_overwrite_and_delete(tmp_path):
     (tmp_path / "request.txt").write_bytes(b"TAMPERED")
     (tmp_path / "purpose").unlink()
     (tmp_path / "engine_params.json").write_bytes(b"{}")
-    reverted = tools._restore_protected(tmp_path, snap)
+    reverted = tools.workspace._restore_protected(tmp_path, snap)
     assert reverted == {"request.txt", "purpose", "engine_params.json"}
     assert (tmp_path / "request.txt").read_bytes() == b"ORIG"
     assert (tmp_path / "purpose").read_bytes() == b"external_aero"
@@ -81,7 +81,7 @@ def test_restore_protected_reverts_overwrite_and_delete(tmp_path):
 def test_restore_protected_leaves_untouched_files_alone(tmp_path):
     (tmp_path / "request.txt").write_bytes(b"ORIG")
     snap = {"request.txt": b"ORIG"}
-    assert tools._restore_protected(tmp_path, snap) == set()
+    assert tools.workspace._restore_protected(tmp_path, snap) == set()
     assert (tmp_path / "request.txt").read_bytes() == b"ORIG"
 
 
@@ -93,7 +93,7 @@ def test_restore_protected_reverts_symlink_planted_over_a_file(tmp_path):
     snap = {"patches_contract.txt": b"CONTRACT"}
     (tmp_path / "patches_contract.txt").unlink()
     os.symlink(secret, tmp_path / "patches_contract.txt")
-    reverted = tools._restore_protected(tmp_path, snap)
+    reverted = tools.workspace._restore_protected(tmp_path, snap)
     assert reverted == {"patches_contract.txt"}
     p = tmp_path / "patches_contract.txt"
     assert not p.is_symlink() and p.read_bytes() == b"CONTRACT"

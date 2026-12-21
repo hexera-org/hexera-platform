@@ -2,13 +2,13 @@
 # and no lab numbers, the user's own words (in the chat or a note) still choose another, the chat stays open beside
 # the stage, a doubtful unit is said on it (never asked there: INFO-ONLY, 17 Dec) while it goes on with the unit it
 # read, and the confirmation reads as a short card.
-# Boundaries: the page's own wiring (ui/js/main.js); only the network is stood in for.
+# Boundaries: the page's own wiring (apps/console/public/static/js/main.js); only the network is stood in for.
 from __future__ import annotations
 
 import json
 
 import pytest
-from conftest import assert_clean
+from conftest import TYPED, assert_clean
 
 pytestmark = pytest.mark.ui
 
@@ -37,7 +37,9 @@ def _declaration_internal() -> str:
 
 
 def _brief() -> dict:
-    return {"purpose": "external_cfd", "purpose_label": "External CFD", "engine": "snappy",
+    # an external CFD car is Opus's part (engineer_chat.owns): its brief says so (mesh_plan.engineer), so the page
+    # draws no rule-written plan card and Opus's own words are the plan
+    return {"mesh_plan": {"engineer": True}, "purpose": "external_cfd", "purpose_label": "External CFD", "engine": "snappy",
             "engine_label": "snappyHexMesh", "input_kind": "solid-body", "input_kind_label": "Solid body",
             "label": "Camaro external aero", "submitted": False, "user_notes": [],
             "mesh_fidelity_label": "Standard (default)", "checks": []}
@@ -62,26 +64,25 @@ def test_the_engine_is_chosen_with_no_card_and_the_plan_names_it_in_one_line(liv
       };
       const st = await import('/static/js/core/state.js');
       st.set.sessionId('__S__');
-      const c = await import('/static/js/shell/composer.js');
-      await c.say('air over this car, external aero');
-    })()""".replace("__JSON__", _json_fetch()).replace("__BRIEF__", json.dumps(_brief()))
+      await (__TYPED__)('air over this car, external aero');
+    })()""".replace("__TYPED__", TYPED).replace("__JSON__", _json_fetch()).replace("__BRIEF__", json.dumps(_brief()))
        .replace("__S__", session), timeout=60)
-    live.wait_for("document.querySelector('.req-card')", timeout=30, what="the plan card")
+    live.wait_for("document.getElementById('cc').innerText.includes('What speed is the car going?')", timeout=30,
+                  what="Opus's reply")
     seen = live.evaluate("""(() => ({
       card: document.querySelectorAll('.eng-choice, .ec-row, .ec-pick').length,
-      engine: [...document.querySelectorAll('.req-card .rc-row')].filter(r => r.querySelector('.rc-k').textContent === 'Engine')
-        .map(r => r.querySelector('.rc-v').textContent),
+      oldCard: document.querySelectorAll('.req-card').length,
       text: document.getElementById('cc').innerText}))()""")
-    assert seen["card"] == 0, seen
-    assert seen["engine"] == ["snappyHexMesh"], seen
+    # no engine card from the choice payload, and no rule-written plan card on Opus's part
+    assert seen["card"] == 0 and seen["oldCard"] == 0, seen
     for word in ("passed", "% ", "95% sure", "Heads-up", "Pick the mesh engine", "Why this engine"):
         assert word not in seen["text"], (word, seen["text"])
     assert_clean(live, "the plan with its engine line")
 
 
 def test_an_engine_named_at_the_plan_step_is_typed_in_the_chat_as_said(live):
-    """NOTE-18: there is no notes box; "use cfMesh please" at the plan step is the user's own message in the chat (the
-    server's intake takes the engine from it)."""
+    """NOTE-18: there is no notes box; "use cfMesh please" at the plan step is the user's own message in the chat (Opus
+    reads it on Opus's part)."""
     session = "clean-note"
     live.evaluate("""(async () => {
       __JSON__
@@ -99,11 +100,11 @@ def test_an_engine_named_at_the_plan_step_is_typed_in_the_chat_as_said(live):
       };
       const st = await import('/static/js/core/state.js');
       st.set.sessionId('__S__');
-      const c = await import('/static/js/shell/composer.js');
-      await c.say('external aero of this car');
-    })()""".replace("__JSON__", _json_fetch()).replace("__BRIEF__", json.dumps({**_brief(), "proceed_ask": "x"}))
+      await (__TYPED__)('external aero of this car');
+    })()""".replace("__TYPED__", TYPED).replace("__JSON__", _json_fetch()).replace("__BRIEF__", json.dumps({**_brief(), "proceed_ask": "x"}))
        .replace("__S__", session), timeout=60)
-    live.wait_for("document.querySelector('.req-card')", timeout=30, what="the plan card")
+    live.wait_for("document.getElementById('cc').innerText.includes('Here is the plan.')", timeout=30,
+                  what="Opus's plan")
     assert live.evaluate("document.querySelectorAll('#plan-bar, .req-card .rc-go').length") == 0
     assert live.evaluate("document.querySelectorAll('.req-card .rc-notes-in, .req-card textarea').length") == 0
     live.evaluate("""(() => {
@@ -125,8 +126,8 @@ def _skin() -> dict:
 
 
 def _camaro_check() -> dict:
-    # a triangle file with no unit, read as millimetres, and a size that makes the server doubt it
-    return {"status": "ready", "skin": True, "pictures": [], "route": "cfd", "unit_needed": True,
+    # a triangle file with no unit, read as millimetres, and a size that makes the server doubt it - Opus's part
+    return {"status": "ready", "skin": True, "pictures": [], "route": "cfd", "unit_needed": True, "opus": True,
             "proposal": {"part": "Camaro", "input_kind": "solid-body", "flow": "external",
                          "size_mm": [4836.0, 1920.0, 1350.0], "notes": [], "openings": [],
                          "flow_axis": "+x", "reference_length_mm": 4836.0, "grounded": True,
@@ -175,7 +176,7 @@ def test_the_chat_stays_open_beside_the_stage_and_a_doubtful_unit_is_said_not_as
       return {disabled: i.disabled, send: document.getElementById('send-btn').disabled, hint: i.placeholder};})()""")
     # RENDER FIRST (Areen, 10 Dec): the chat stays open beside the route's screen
     assert box["disabled"] is False and box["hint"] != "Finish on the panel →", box
-    live.evaluate("(async () => { const c = await import('/static/js/shell/composer.js'); await c.say('hello'); })()")
+    live.evaluate("(async () => { await (" + TYPED + ")('hello'); })()")
     live.wait_for("window.__bodies.length === 1", timeout=20, what="the message to be answered")
     assert live.evaluate("document.getElementById('chat-input').disabled") is False
     # INFO-ONLY (17 Dec): a doubtful unit no longer stops the screen for a pick on the panel - it goes on by itself
@@ -192,21 +193,21 @@ def test_the_chat_stays_open_beside_the_stage_and_a_doubtful_unit_is_said_not_as
     assert live.evaluate("window.__confirmed.unit") == "mm"
     live.wait_for("!document.getElementById('chat-input').disabled", timeout=30, what="the chat to open again")
 
-    # NO RAW DECLARATION: a short card, then the next question
+    # NO DECLARATION AT ALL (DESIGN "Chat content", 20 Dec: no "✓ Confirmed" block)
     text = live.evaluate("document.getElementById('cc').innerText").replace("\xa0", " ")
-    assert "✓ Confirmed: Camaro" in text and "4836 × 1920 × 1350 mm (file in metres)" in text, text
-    assert "Flow around it, along +x" in text and "On the ground" in text, text
+    assert "Confirmed" not in text and "4836 × 1920 × 1350 mm" not in text, text
     for raw in ("input_kind", "solid-body", "reference lengths", "Far-field", "GEOMETRY CHECK",
                 "wall patch named ground", "already converted", "Changed on the picture"):
         assert raw not in text, (raw, text)
-    assert "What speed is the car going?" in text
+    # (the Camaro is Opus's part: the check goes on in silence and the confirm's turn is not drawn - Opus speaks in its
+    # own turns, test_older_routes_console)
+    assert "What speed is the car going?" not in text, text
     assert_clean(live, "the stage going on by itself beside the open chat")
 
 
-def test_a_declaration_reads_as_a_short_card_for_internal_flow_too(live):
+def test_a_declaration_for_internal_flow_is_not_drawn_either(live):
     out = live.evaluate("""(async () => {
       const { displayText } = await import('/static/js/render/geometry_form.js');
       return displayText(__DECL__);
     })()""".replace("__DECL__", json.dumps(_declaration_internal())))
-    assert out.splitlines() == ["**✓ Confirmed: duct**", "- 100 × 50 × 50 mm", "- Flow through it",
-                                "- In: inlet · Out: outlet"], out
+    assert out == "", out

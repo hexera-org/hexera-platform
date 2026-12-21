@@ -13,23 +13,23 @@ from typing import Any
 
 import pytest
 
-from meshpipeline.cad.repair_v4 import search, stages
-from meshpipeline.cad.repair_v4.search import Budget, default_judge
-from meshpipeline.cad.repair_v4.stages import staged_start
-from meshpipeline.cad.repair_v4.verdict import assemble
-from meshpipeline.cad.repair_v4.verdict import cache as cache_mod
-from meshpipeline.cad.repair_v4.verdict.assemble import InconclusiveVerdict, default_members, score
-from meshpipeline.cad.repair_v4.verdict.cache import (
+from meshpipeline.cad.repair import search, stages
+from meshpipeline.cad.repair.search import Budget, default_judge
+from meshpipeline.cad.repair.stages import staged_start
+from meshpipeline.cad.repair.verdict import assemble
+from meshpipeline.cad.repair.verdict import cache as cache_mod
+from meshpipeline.cad.repair.verdict.assemble import InconclusiveVerdict, default_members, score
+from meshpipeline.cad.repair.verdict.cache import (
     DirStore,
     MemoryStore,
     VerdictCache,
     panel_config_hash,
 )
-from meshpipeline.cad.repair_v4.verdict.faithful import FaithfulReport
-from meshpipeline.cad.repair_v4.verdict.panel import INFRASTRUCTURE_KIND, MemberResult
-from meshpipeline.cad.repair_v4.verdict.valid import CheckerUnavailable, ValidReport
-from meshpipeline.cad.repair_v4.worker_pool import CallResult
-from meshpipeline.cad.repair_v4.workspace import Workspace
+from meshpipeline.cad.repair.verdict.faithful import FaithfulReport
+from meshpipeline.cad.repair.verdict.panel import INFRASTRUCTURE_KIND, MemberResult
+from meshpipeline.cad.repair.verdict.valid import CheckerUnavailable, ValidReport
+from meshpipeline.cad.repair.worker_pool import CallResult
+from meshpipeline.cad.repair.workspace import Workspace
 
 
 @pytest.fixture(autouse=True)
@@ -238,11 +238,11 @@ def test_a_durable_cache_survives_a_new_process_view_of_the_store(checker: Check
 
 
 def test_every_default_member_of_both_tiers_is_keyable_and_the_tiers_key_differently() -> None:
-    """`panel_config_hash` fails closed on a member without `config`. The real panel must never hit that. No
-    member count is asserted: adding a member (Netgen) must change the key, not break this test."""
+    """`panel_config_hash` fails closed on a member without `config`. The real panel must never hit that."""
     versions = {"gmsh": "4.15.2", "netgen": "6.2"}
-    hashes = {t: panel_config_hash(default_members(t), assemble.MEMBER_TIMEOUT_S, versions) for t in ("cheap", "full")}
-    assert hashes["cheap"] != hashes["full"]
+    cheap_h = panel_config_hash(default_members("cheap"), assemble.MEMBER_TIMEOUT_S, versions)
+    final_h = panel_config_hash(assemble.final_members(), assemble.MEMBER_TIMEOUT_S, versions)
+    assert cheap_h != final_h
 
 
 def test_adding_a_panel_member_changes_the_key_so_old_entries_are_misses_not_stale_hits() -> None:
@@ -445,7 +445,7 @@ def test_a_missing_or_blank_cache_uri_is_a_per_process_memory_cache_and_says_so(
 
 
 def _member(name: str = "gmsh_default", status: str = "pass"):
-    from meshpipeline.cad.repair_v4.verdict.panel import MemberResult
+    from meshpipeline.cad.repair.verdict.panel import MemberResult
 
     return MemberResult(name=name, status=status, min_sicn=0.3, seconds=1.0)
 
@@ -453,7 +453,7 @@ def _member(name: str = "gmsh_default", status: str = "pass"):
 def test_the_cache_counts_hits_misses_stores_and_what_it_refused_to_store() -> None:
     """B15: a wave cannot tell whether its arms shared one verdict without a counter. A miss, then a store, then a
     hit on the same key; an unstable panel is counted apart from a store because it is deliberately not kept."""
-    from meshpipeline.cad.repair_v4.verdict.cache import MemoryStore, VerdictCache
+    from meshpipeline.cad.repair.verdict.cache import MemoryStore, VerdictCache
 
     cache = VerdictCache(MemoryStore())
     assert cache.stats() == {"hits": 0, "misses": 0, "stored": 0, "unstable": 0, "errors": 0, "leased": 0, "waited": 0}
@@ -472,8 +472,8 @@ def test_the_cache_counts_hits_misses_stores_and_what_it_refused_to_store() -> N
 def test_a_store_that_raises_is_counted_as_an_error_not_a_verdict() -> None:
     """`assemble._cache_get` turns any store failure into a miss; it must also be VISIBLE, or a wave whose cache
     was unreachable would look exactly like a wave whose files never repeated."""
-    from meshpipeline.cad.repair_v4.verdict import assemble
-    from meshpipeline.cad.repair_v4.verdict.cache import MemoryStore, VerdictCache
+    from meshpipeline.cad.repair.verdict import assemble
+    from meshpipeline.cad.repair.verdict.cache import MemoryStore, VerdictCache
 
     class Broken(MemoryStore):
         def get(self, key: str):

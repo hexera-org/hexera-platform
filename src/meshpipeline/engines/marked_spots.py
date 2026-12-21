@@ -184,7 +184,8 @@ def result_lines(state: Mapping | None, said: list[str]) -> list[str]:
         if any(str(s).startswith(lead + ",") or str(s).startswith(lead + " ") for s in said):
             continue
         m = tied.get(n)
-        where = ", ".join(str(f.get("label") or f.get("id")) for f in (m or {}).get("faces", [])[:2])
+        # a face is named by the label the user sees; one with no label is not named (never its raw id)
+        where = ", ".join(str(f["label"]) for f in (m or {}).get("faces", [])[:2] if f.get("label"))
         why = "" if m else " (the mark is not on a face of the part)"
         out.append(f"{LEAD} {spot_words(n, where)} - {finding_words(state, n)}; nothing was made finer there{why}.")
     return out

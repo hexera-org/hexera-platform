@@ -128,11 +128,10 @@ def test_the_declared_flows_agree_with_the_capabilities():
 
 
 def test_the_matrix_is_the_true_one_on_main():
-    table = cap.capability_table()
     for engine, flow, form in _cells():
         want = form in EXPECTED.get((engine, flow), set())
-        assert table[(engine, flow, form)] is want, (
-            f"{engine} x {flow} x {form}: declared {table[(engine, flow, form)]}, true {want}")
+        got = bool(cap.accepts(get_spec(engine), flow, form))
+        assert got is want, f"{engine} x {flow} x {form}: declared {got}, true {want}"
 
 
 def test_a_purpose_names_its_flow():
@@ -270,7 +269,7 @@ def test_a_cad_file_keeps_every_internal_engine_on_the_ladder():
     assert rungs[0] == "snappy" and {"cfmesh", "vmtk", "gmsh"} & set(rungs[1:])
 
 
-@pytest.mark.parametrize("form,engine", [("surface", "cfmesh"), ("cad", "cfmesh")])
+@pytest.mark.parametrize("form,engine", [("surface", "bodyfit"), ("cad", "bodyfit")])
 def test_the_start_of_run_choice_reads_the_declarations(monkeypatch, tmp_path, form, engine):
     from tests.execution_publisher_double import install
 
@@ -281,9 +280,9 @@ def test_the_start_of_run_choice_reads_the_declarations(monkeypatch, tmp_path, f
     monkeypatch.setattr(rtcfg, "CORPUS_DIR", str(tmp_path))
     st = _state("", "internal", form)
     st.pop("engine")
-    # with no engine taking an STL for internal flow, the default stays the candidate and
-    # admission refuses it honestly; with a STEP the declared first choice is taken
-    assert asyncio.run(node_engine_select(st)) == {"engine": engine}
+    # a run nobody chose an engine for starts on the catalog default for its purpose (the engineer's hex core),
+    # whatever the file's form; the engineer reads the file from there
+    assert asyncio.run(node_engine_select(st))["engine"] == engine
 
 
 # surface internal flow (the shared staging, cad/internal_surface): only the declarations changed
@@ -363,7 +362,7 @@ def test_a_future_engine_is_offered_from_its_spec_alone():
     specs = {**{n: get_spec(n) for n in engine_names()}, "tubemesh": fake}
     assert cap.ladder_order("internal", specs)[0] == "tubemesh"
     assert cap.engines_for("internal", "surface", specs)[0] == "tubemesh"
-    assert cap.capability_table(specs)[("tubemesh", "internal", "surface")] is True
+    assert cap.accepts(fake, "internal", "surface") is True
     assert "tubemesh" in cap.who_can("internal", "surface", specs=specs)
 
 
@@ -539,13 +538,19 @@ def test_a_refused_by_design_run_says_why_builds_nothing_and_gives_the_way_on(
     ga, ex = run_nodes
     if (engine, flow, form) == _OLD_REFUSAL:
         _cad_only_fea(monkeypatch)
-    st, text, rec = _refused_run(ga, ex, tmp_path, engine, flow, form)
+    # the refusal machinery serves a kept route's run; on Opus's run an admission refusal goes to Opus before it builds
+    # (tests/unit/pipeline/test_older_routes_pipeline_runtime.py). A REAL kept run, read by the real gate: the shell the
+    # geometry stage settled for a structural part, a 2D flow otherwise - never a forged owner
+    kept = {"fea_mesh_as": "shell"} if flow == "structural" else {"dimensionality": "2D"}
+    from meshpipeline.pipeline import opus_run
+    assert opus_run.owner_of(_state(engine, flow, form, **kept)) == opus_run.OWNER_KEPT
+    st, text, rec = _refused_run(ga, ex, tmp_path, engine, flow, form, **kept)
     label = engine_label(engine, start=True)
     assert st["executor_failed_gate"] == "geometry"
     assert st["executor_failure_cause"] == "geometry_rejected"
     assert f"{label} cannot mesh {cap.flow_words(flow)} from a surface mesh" in text
     assert "Nothing was built" in text
-    assert "We did not try again" in text
+    assert "Not tried again" in text
     for lie in ("crash", "stopped before", "on our side", "Mesh built"):
         assert lie not in text, f"{lie!r} in the message for a refusal by design:\n{text}"
     # the attempt that never built is recorded as attempt 0, refused before building

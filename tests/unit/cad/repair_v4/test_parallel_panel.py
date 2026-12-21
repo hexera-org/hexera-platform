@@ -5,8 +5,8 @@ from __future__ import annotations
 
 import time
 
-from meshpipeline.cad.repair_v4.verdict.panel import CAPPED_KIND, MemberResult, run_panel
-from meshpipeline.cad.repair_v4.worker_pool import CALL_DEADLINE, Deadline, _poll_until
+from meshpipeline.cad.repair.verdict.panel import CAPPED_KIND, MemberResult, run_panel
+from meshpipeline.cad.repair.worker_pool import CALL_DEADLINE, Deadline, _poll_until
 
 
 class Fake:

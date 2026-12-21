@@ -28,7 +28,6 @@ process's memory is not measured (the row says the worst figures are the measure
 from __future__ import annotations
 
 import logging
-import math
 import re
 from pathlib import Path
 
@@ -434,7 +433,6 @@ def volumes_and_centres(m: dict) -> tuple[np.ndarray, np.ndarray]:
 #: cells and its cubes few large ones: by count alone the cubes read 16% of a mesh where they fill most of the air (lab,
 #: 4 Dec). A cell's kind by its faces (checkMesh's shapes): 6 quadrilaterals a hexahedron, 2 triangles + 3
 #: quadrilaterals a prism, 4 triangles + 1 quadrilateral a pyramid, 4 triangles a tetrahedron, anything else a polyhedron
-RULE_KIND_VOLUME = "LAD-cfd-tmp11"
 
 
 def kind_of_cells(m: dict) -> np.ndarray:
@@ -574,20 +572,5 @@ def measure_read(m: dict) -> dict | None:
         return None
 
 
-def worst_of(fig: dict | None) -> dict:
-    """The worst of each figure (the checkMesh line it matches): max non-orthogonality, max skewness, max aspect
-    ratio, min determinant, min volume, min orthogonal quality."""
-    if not fig:
-        return {}
-    out = {}
-    for k, low in (("non_orthogonality", False), ("skewness", False), ("aspect_ratio", False),
-                   ("determinant", True), ("min_volume", True), ("orthogonal_quality", True)):
-        v = fig.get(k)
-        if v is not None and len(v):
-            x = float(v.min() if low else v.max())
-            out[k] = float(f"{x:.6g}") if math.isfinite(x) else None
-    return out
-
-
 __all__ = ["FACE_BLOCK", "MAX_CELLS", "MEMORY_SHARE", "RULE_MEMORY", "counts", "fits", "measure", "measure_read", "read",
-           "volumes_and_centres", "worst_of", "working_set"]
+           "volumes_and_centres", "working_set"]

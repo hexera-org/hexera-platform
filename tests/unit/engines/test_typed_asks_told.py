@@ -39,7 +39,7 @@ def test_what_the_plan_cannot_hold_is_said_before_proceed_never_kept_in_mind():
     # CHAT-new1: said ONCE, in the reply to the message itself, never as a later line after the count
     asks = PM.reader_asks(asked, route="fea")
     reply = PT.reply_for({"text": words}, {"status": "done", "rows": [], "unsure": [], "lines": [], "asks": asks})
-    assert ("I can't set “two rows of elements around every hole”: no mesh setting of ours matches it, so the mesh is "
+    assert ("“two rows of elements around every hole” can't be set: no mesh setting matches it, so the mesh is "
             "built without it.") in reply and "in mind" not in reply
     f = PC.plan_facts(_plan(), asked)
     assert "two rows" not in PT.plan_facts_line(f)
@@ -130,7 +130,7 @@ _OURS = [{"id": "d1", "field": "flow:inlet", "asked": "inlet velocity 2 m/s", "m
 def test_nothing_typed_says_no_you_asked_for_count_at_all():
     said = MR.summary({"rows": _OURS}, kind="flow")
     assert "you asked for" not in said and "Of the" not in said
-    assert said == "Our defaults, not typed by you: inlet velocity 2 m/s; outlet pressure 0 Pa."
+    assert said == "Defaults, not typed by you: inlet velocity 2 m/s; outlet pressure 0 Pa."
     assert MR.asks_said({"rows": _OURS}) == ""
     assert MR.summary({"rows": []}) == ""
 
@@ -138,7 +138,7 @@ def test_nothing_typed_says_no_you_asked_for_count_at_all():
 def test_our_defaults_are_listed_apart_from_what_was_typed():
     typed = {"id": "r1", "field": "max_edge", "asked": "elements under 4 mm", "met": True, "from": "notes"}
     said = MR.summary({"rows": [typed, *_OURS[:1]]}, kind="flow")
-    assert said == "Of the 1 thing you asked for: 1 met. Our default, not typed by you: inlet velocity 2 m/s."
+    assert said == "Of the 1 thing you asked for: 1 met. Default, not typed by you: inlet velocity 2 m/s."
     # the same rows without the flag (a build whose readers do not set it) are counted as before
     plain = [{k: v for k, v in r.items() if k != "proposed"} for r in [typed, *_OURS[:1]]]
     assert MR.summary({"rows": plain}, kind="flow").startswith("Of the 2 things you asked for: 1 met")
@@ -147,10 +147,13 @@ def test_our_defaults_are_listed_apart_from_what_was_typed():
 def test_our_defaults_are_never_labelled_you_asked_nor_counted_by_the_review():
     q = {"requirements": {"rows": [*_OURS, {"id": "r1", "asked": "elements under 4 mm", "met": False}]}}
     labels = [r["label"] for r in MR.asked_rows(q, told=True)]
-    assert labels[:2] == ["Our default: inlet velocity 2 m/s", "Our default: outlet pressure 0 Pa"]
+    assert labels[:2] == ["Default: inlet velocity 2 m/s", "Default: outlet pressure 0 Pa"]
     m = measurements_from({"quality": q}, {})
     assert m["asks_total"] == 1 and m["asks_missed"] == 1
     assert "asks_total" not in measurements_from({"quality": {"requirements": {"rows": _OURS}}}, {})
     from meshpipeline.contracts.user_notes import result_lines
+    assert result_lines(["Defaults, not typed by you: inlet velocity 2 m/s."]) == [
+        "Defaults, not typed by you: inlet velocity 2 m/s."]
+    # a record from before 20 Dec led them "Our defaults": still nobody's notes
     assert result_lines(["Our defaults, not typed by you: inlet velocity 2 m/s."]) == [
         "Our defaults, not typed by you: inlet velocity 2 m/s."]

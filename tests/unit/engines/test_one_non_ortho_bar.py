@@ -1,9 +1,9 @@
 # Responsibility: Verify one non-orthogonality bar is told everywhere (VER-2): the verdict's row, the reviewer's
-# advisory, the engine choice's record, the live quality line and the heatmap all read contracts/mesh_limits.
+# advisory, the engine choice's record, the live quality line and the heatmap all read contracts/quality_limits.
 # Boundaries: constants only.
 from __future__ import annotations
 
-from meshpipeline.contracts import mesh_limits, narration
+from meshpipeline.contracts import narration, quality_limits
 from meshpipeline.engines import fitness, openfoam_criteria, verdict_limits
 from meshpipeline.render import volume_quality
 
@@ -11,7 +11,7 @@ from meshpipeline.render import volume_quality
 def test_every_reader_holds_the_mesh_to_the_one_non_orthogonality_limit():
     # dev-areen, 3 Dec: the message said "limit at most 70", the result panel "65.9° limit 65° / Past a limit" beside
     # "Quality looks good ... 66°"
-    bar = mesh_limits.NON_ORTHO_LIMIT
+    bar = quality_limits.NON_ORTHO_LIMIT
     assert bar == 70.0, "OpenFOAM checkMesh's own severe non-orthogonality threshold"
     assert verdict_limits.NON_ORTHO_LIMIT == bar
     assert openfoam_criteria.MAX_NON_ORTHO.threshold == bar

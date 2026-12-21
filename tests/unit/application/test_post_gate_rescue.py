@@ -10,9 +10,16 @@ from types import SimpleNamespace
 import pytest
 
 from meshpipeline.application import post_gate_rescue as R
+from meshpipeline.pipeline import opus_run
 
-PASSED = {"executor_success": True, "executor_failed_gate": "", "reviewer_verdict": "",
-          "engine": "gmsh", "purpose": "structural", "retry_count": 0}
+#: a kept-route run - an FEA shell on gmsh - its owner recorded as the start records it (opus_run.owner_of,
+#: pipeline/engine_select; re-audit 6 tests R14): the older reviewer's marker applies
+_KEPT_RUN = {"executor_success": True, "executor_failed_gate": "", "reviewer_verdict": "",
+             "engine": "gmsh", "purpose": "structural", "fea_mesh_as": "shell", "retry_count": 0}
+assert opus_run.owner_of(_KEPT_RUN) == opus_run.OWNER_KEPT, "the fixture is Opus's run, not a kept one"
+PASSED = {**_KEPT_RUN, opus_run.RUN_OWNER: opus_run.owner_of(_KEPT_RUN)}
+#: the same run, Opus's (application R4): never the older reviewer's marker
+OPUS = {**PASSED, "run_owner": "opus"}
 
 
 def _reviewer_crash() -> Exception:
@@ -131,3 +138,59 @@ def test_a_rescued_run_is_delivered_for_every_purpose(purpose):
     out = R.rescue({**PASSED, "purpose": purpose}, _reviewer_crash())
     decision = derive_terminal_status(RunOutcome.from_graph_state(out), job_id="j", jlog=logging.getLogger("t"))
     assert decision.status == JobStatus.succeeded
+
+
+# ------------------------------------------------------------------------------- Opus's run (application R4)
+def test_on_opus_run_a_mesh_opus_did_not_build_is_rescued_as_not_reviewed_never_the_older_reviewers_words():
+    import logging
+
+    from meshpipeline.agents.reviewer.visual import not_built_by_opus_words
+    from meshpipeline.application.final_result import (
+        RunOutcome,
+        derive_terminal_status,
+        review_inconclusive_caveat,
+    )
+
+    out = R.rescue(dict(OPUS), _reviewer_crash())
+    assert out is not None and not out.get("api_failure")
+    assert out["reviewer_verdict"] == "" and out["review_not_done"] == not_built_by_opus_words("gmsh")
+    outcome = RunOutcome.from_graph_state(out)
+    assert review_inconclusive_caveat(outcome) is None
+    assert outcome.not_reviewed == out["review_not_done"]
+    derive_terminal_status(outcome, job_id="j", jlog=logging.getLogger("t"))   # (never raises on it)
+
+
+def test_on_opus_run_a_mesh_opus_built_and_reviewed_keeps_opus_own_review(monkeypatch):
+    from meshpipeline.engines import fea_engineer
+    from meshpipeline.pipeline import opus_run
+
+    monkeypatch.setattr(opus_run, "builds", lambda state: True)
+    monkeypatch.setattr(fea_engineer, "unreviewed_said", lambda ws: "")
+    out = R.rescue(dict(OPUS), _reviewer_crash())
+    assert out["reviewer_verdict"] == "PASS" and not out.get("api_failure") and not out.get("review_not_done")
+
+    monkeypatch.setattr(fea_engineer, "unreviewed_said", lambda ws: "This safety mesh was not reviewed.")
+    out = R.rescue(dict(OPUS), _reviewer_crash())
+    assert out["reviewer_verdict"] == "" and out["review_not_done"] == "This safety mesh was not reviewed."
+    assert not out.get("api_failure")
+
+
+def test_on_opus_run_a_not_reviewed_line_already_recorded_stays():
+    out = R.rescue({**OPUS, "review_not_done": "Not reviewed: the safety mesh."}, _reviewer_crash())
+    assert out["review_not_done"] == "Not reviewed: the safety mesh." and not out.get("api_failure")
+
+
+def test_on_opus_run_a_rescued_mesh_a_check_refused_never_reads_as_the_checks_passed():
+    """reviewer_render R1 (wave 7): a typed gmsh CFD mesh a check refused but the executor kept (a GATE_CONCERN caveat,
+    wave 6 decision 7) and the reviewer step then raised: the rescued line names the refusing check, the same words the
+    reviewer step itself would have recorded, never "The automatic checks passed"."""
+    from meshpipeline.agents.reviewer.visual import _refused_check, not_built_by_opus_words
+    from meshpipeline.pipeline.engine_fallback import GATE_CONCERN
+
+    state = {**OPUS, "purpose": "cfd",
+             "requirement_caveats": [{"kind": GATE_CONCERN, "gate": "layer_stack", "text": "too few layers"}]}
+    out = R.rescue(state, _reviewer_crash())
+    refused = _refused_check(state)
+    assert refused
+    assert out["review_not_done"] == not_built_by_opus_words("gmsh", refused=refused)
+    assert "The automatic checks passed" not in out["review_not_done"]

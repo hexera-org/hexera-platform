@@ -41,17 +41,7 @@ logger = logging.getLogger(__name__)
 #                          shipped as the mesh_bundle artifact.
 # Enforcement points, in code: (1) pipeline.executor + run_gates; (2) agents.
 # reviewer / reviewer_metric via llm_router.call_reviewer_with_tools; (3) the
-# delivery gate guarded by executor_success. This constant is the WRITTEN source
-# of truth those points implement; it is not a second implementation.
-VALIDATED_STANDARD = (
-    "A mesh is validated & ready iff: (1) executor_success - every applicable "
-    "validation axis (integrity, quality, solvability, conformance) passed; AND "
-    "(2) the reviewer's accepted findings derived PASS (same submit_findings "
-    "protocol for every engine; modality is engine-declared and justified); AND "
-    "(3) the engine's declared deliverable was produced and shipped. The bar is "
-    "identical across engines; only the CONCRETE check per axis, the applicable "
-    "quality metrics, and the review modality vary by mesh type."
-)
+# delivery gate guarded by executor_success.
 
 
 class ValidationAxis(str, Enum):
@@ -140,7 +130,6 @@ class DownstreamTarget:
 #: How closely a mesh's wall follows the body, weakest first. A body-fitted wall delivers
 #: everything a staircased one does and more, never the other way round.
 WALL_FITS: tuple[str, ...] = ("staircased", "body-fitted")
-CELL_KINDS: tuple[str, ...] = ("hex-dominant", "tetrahedral")
 
 
 @dataclass(frozen=True)
@@ -154,7 +143,7 @@ class DeliveredMesh:
     .plan_requirements). Anything less is offered to the user, never delivered silently. Declared
     here with the rest of the engine's capability, never inferred from its name."""
 
-    cells: str            # one of CELL_KINDS - what fills the volume
+    cells: str            # "hex-dominant" or "tetrahedral" - what fills the volume
     walls: str            # one of WALL_FITS - how the cells meet the body
     prism_layers: bool    # can deliver the near-wall prism layers a brief asks for, reliably
     #: THE WORD A USER HEARS FOR ONE OF THEM, on the live line and nowhere else ("1.22M of about
@@ -284,7 +273,6 @@ class Diagnostic:
 class RunPolicy:
     required_files: tuple[str, ...]   # authored before run_mesh may run
     run_timeout: Callable[[], int]    # cap in seconds (callable: may read cfg)
-    timeout_hint: str                 # coaching when the run exceeds the cap
     ok_guidance: str                  # next step after a valid run
     fail_label: str                   # what a bare failure is called
     fail_hint: str                    # coaching after an invalid run
@@ -306,8 +294,8 @@ class RunPolicy:
     watched: bool = False
 
 
-# The admission rules and their helpers live in engines/admission_rules.py; these names stay importable here.
-from meshpipeline.engines.admission_rules import _label, _unassigned_regions, _unmatched_walls  # noqa: E402,F401
+# The admission rules and their helpers live in engines/admission_rules.py; this name stays importable here.
+from meshpipeline.engines.admission_rules import _label  # noqa: E402,F401
 
 
 @dataclass(frozen=True)
@@ -352,7 +340,7 @@ class EngineSpec:
     # actual request - the retired RAG/playbook system is not coming back).
     intake_advisories: tuple[str, ...] = ()
     # Declared intake parameters (consumers: intake mechanical validation,
-    # worker resolve_engine_params, engine resolution via engines_allowing).
+    # worker resolve_engine_params).
     intake_params: tuple = ()
     # (Region-contract vocabulary moved OFF the engine - it is owned by the
     #  user-declared Purpose now; see engines.purposes. Engines are physical tools.)
@@ -543,10 +531,6 @@ class EngineSpec:
     # implementation - the gate chain, the solvability solve, the extent gate.
     validation_coverage: tuple = ()
 
-    @property
-    def validation_axes(self) -> set:
-        return {c.axis for c in self.validation_coverage}
-
     # INPUT CONTRACT - the geometry this engine can CONSUME (the mirror of
     # validation_coverage). Enforced up front: the dimensionality axis at intake
     # (agents.intake.validation), the measured thinness axis at the builder's first
@@ -589,27 +573,17 @@ class EngineSpec:
     #: path to it cannot supply named regions, and naming the wrong one sends a user to revise a
     #: requirement that was fine.
     single_wall_patch_reason: str = ""
-    #: Whether this bundle's staging writes EVERY named part of the input surface as a wall patch
-    #: (declared_boundary.stage_regions: snappy, cfMesh). With several walls declared, a part none
-    #: of them matches would become a patch nobody approved, so admission asks about it. An engine
-    #: that assigns surfaces to groups itself (gmsh) leaves such parts to its default group.
-    parts_become_walls: bool = False
     #: Whether this engine writes the input file's OWN boundary patches, under the names the file
     #: gives them (snapgrid: an ECXML model's domain sides). Each one's ROLE may be set; renaming
     #: one, merging several or dropping one cannot be delivered, so admission refuses it before
     #: anything is built (dev-areen set_top_box job 4b173bf0 merged four sides into
     #: "closed_walls", was approved, and failed the patch contract after meshing).
     patch_names_from_source: bool = False
-    #: Which kinds of region structure this bundle's STAGING keeps apart (cad/regions.py's
-    #: region_source: "assembly" and "roots" for a CAD file's named parts, "stl-solids" for an STL's
-    #: named solids). A region the staged surface no longer carries is one the mesher never sees, so
-    #: the wall-arity rule counts it as merged. Every source by default.
-    keeps_regions_from: tuple[str, ...] = ("assembly", "roots", "stl-solids")
     #: The UPLOADED FORMATS this engine reads itself (contracts/intake_formats keys), not through
     #: the canonical STEP/STL every other engine reads. Empty = any accepted format (the canonical
     #: form is what it meshes). Non-empty = only these: the snap-grid mesher reads the ECXML
     #: thermal model's own boxes and cylinders, so a STEP or an STL gives it nothing to place.
-    #: Admission refuses another format from the upload's facts (cad/regions.py source_format).
+    #: Admission refuses another format from the upload's facts (their source_format).
     reads_source_formats: tuple[str, ...] = ()
     #: THE BOUNDARIES THIS BUNDLE'S CASE WRITER CAN BUILD, per flow topology: role -> the most
     #: patches of that role it delivers (0 = none). A role the purpose allows but this engine's path

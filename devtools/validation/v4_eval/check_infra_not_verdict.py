@@ -108,8 +108,8 @@ def build_files(work: Path, ev: Any, healthy_boxes: int) -> list[tuple[str, byte
 def input_only_runner(pool_fn: Any, errors: list[dict]) -> Any:
     """input_only on a real file: the full-tier verdict of the input against itself. A checker that could not judge is an
     INCONCLUSIVE row (no verdict fields), never a conclusive one."""
-    from meshpipeline.cad.repair_v4.verdict import verdict
-    from meshpipeline.cad.repair_v4.verdict.valid import CheckerUnavailable
+    from meshpipeline.cad.repair.verdict import verdict
+    from meshpipeline.cad.repair.verdict.valid import CheckerUnavailable
 
     def run(entry: Any, arm: str, source: str) -> tuple[dict | None, str | None]:
         base = {"name": entry.name, "sha256": entry.sha256, "source": entry.source, "arm": arm}
@@ -151,8 +151,8 @@ def main(argv: list[str] | None = None) -> int:
     import report
     import run_arm as ra
 
-    from meshpipeline.cad.repair_v4.model_ledger import FileMarkerStore
-    from meshpipeline.cad.repair_v4.worker_pool import WorkerPool
+    from meshpipeline.cad.repair.model_ledger import FileMarkerStore
+    from meshpipeline.cad.repair.worker_pool import WorkerPool
 
     ev, rp = ra.evalspec, ra.reprobe_mod
     print(f"work dir {work}")

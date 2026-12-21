@@ -1,5 +1,5 @@
 # Responsibility: Define what a complete body-fitted delivery contains, and detect an incomplete one.
-# Boundaries: membership and boundary reconciliation; an owner file alone is not a delivered polyMesh.
+# Boundaries: membership (boundary types are judged in engines/boundary_types); an owner file alone is not a delivered polyMesh.
 # ENGINE-LOCAL copy of engines/netgen/deliverable.py (each OpenFOAM-family bundle owns its stack; divergence allowed).
 # The body-fitted route hands over a finished polyMesh (gmshToFoam), so the delivery, quality and solvability
 # machinery is the OpenFOAM family's; comments that tell another engine's history are kept as they were.
@@ -11,18 +11,9 @@ from pathlib import Path
 #: Every file `checkMesh` and a solver need before the mesh is readable at all.
 POLYMESH_COMPONENTS: tuple[str, ...] = ("boundary", "faces", "neighbour", "owner", "points")
 
-#: Declared roles whose OpenFOAM patch TYPE is semantically load-bearing: a 2D case with a
-#: front/back patch of type `patch` (a failed empty-retype) or a symmetry patch of type `patch`
-#: SOLVES WRONG, yet has the right name and nonzero faces - name/face reconciliation alone cannot
-#: catch it. Case-keyed (which roles the user declared), never engine-keyed.
-ROLE_REQUIRED_FOAM_TYPE: dict[str, str] = {"empty": "empty", "symmetry": "symmetryPlane",
-                                           "wall": "wall"}
-
 #: OpenFOAM boundary entries are `<name>` on its own line, then `{` on the next. `\s*` not `\s+`:
 #: cfMesh writes patch names at column 0 where snappy indents them.
 _ENTRY = re.compile(r"^\s*([A-Za-z_]\w*)\s*\n\s*\{", re.M)
-_ENTRY_BODY = re.compile(r"^\s*([A-Za-z_]\w*)\s*\n\s*\{([^}]*)\}", re.M)
-_TYPE = re.compile(r"\btype\s+(\w+)\s*;")
 
 
 def polymesh_dir(workspace) -> Path:
@@ -43,10 +34,6 @@ def polymesh_problems(workspace) -> tuple[str, ...]:
     return tuple(problems)
 
 
-def is_delivered(workspace) -> bool:
-    return not polymesh_problems(workspace)
-
-
 def delivery_problem(workspace) -> str:
     """LAD-cfd-tmp74: with no complete mesh, the plain reason first, in one sentence, then what was tried next - never
     the mesh folder's name, a tool's name or raw error text (why_no_mesh)."""
@@ -61,7 +48,6 @@ RULE_NO_MESH_WHY = "LAD-cfd-tmp70"
 #: incomplete"; with tmp70's why 40 still named the tetrahedra program, 40 carried raw "Exception:" text, 7 a negative
 #: number of seconds, and 28 gave the wrong reason): the reason leads, every tool name and raw error is put in plain
 #: words, and the step-aside, the triangle file on the ground and the fill test give their own reasons.
-RULE_PLAIN = "LAD-cfd-tmp74"
 
 #: the ways a hex core run tries, as the user is told them (internal flow's "i" ways the same)
 WAY_WORDS = {"A": "layers grown with the fill", "A2": "layers grown with the fill, thinned where it broke",
@@ -203,45 +189,4 @@ def boundary_patch_names(workspace) -> list[str]:
     return [n for n in _ENTRY.findall(b.read_text(errors="replace")) if n != "FoamFile"]
 
 
-def boundary_foam_types(workspace) -> dict[str, str]:
-    b = polymesh_dir(workspace) / "boundary"
-    if not b.exists():
-        return {}
-    out: dict[str, str] = {}
-    for m in _ENTRY_BODY.finditer(b.read_text(errors="replace")):
-        name, body = m.group(1), m.group(2)
-        if name == "FoamFile":
-            continue
-        t = _TYPE.search(body)
-        if t:
-            out[name] = t.group(1)
-    return out
-
-
-def reconcile_boundary_types(workspace, intake_patches: list) -> str:
-    actual = boundary_foam_types(workspace)
-    if not actual:
-        return ""
-    bad: list[str] = []
-    mistyped: list[dict] = []
-    for p in intake_patches or []:
-        role = str(p.get("type", "")).strip()
-        name = str(p.get("name", "")).strip()
-        want = ROLE_REQUIRED_FOAM_TYPE.get(role)
-        if want and name in actual and actual[name] != want:
-            bad.append(f"{name}: declared role {role!r} requires OpenFOAM type {want!r}, "
-                       f"actual boundary has {actual[name]!r}")
-            mistyped.append({"name": name, "declared": role, "want": want, "got": actual[name]})
-    if bad:
-        from meshpipeline.contracts.failure_cause import FailureCause
-        from meshpipeline.engines.gates import refuse
-        return refuse("[BOUNDARY_TYPE_MISMATCH] the generated polyMesh boundary contradicts the "
-                      "declared contract - " + "; ".join(bad) + ". The mesh would solve wrong; "
-                      "re-run the mesh (the type retype/emission step failed).",
-                      FailureCause.BOUNDARY_TYPE, mistyped=mistyped)
-    return ""
-
-
-__all__ = ["POLYMESH_COMPONENTS", "ROLE_REQUIRED_FOAM_TYPE", "boundary_foam_types",
-           "boundary_patch_names", "delivery_problem", "no_mesh_why", "why_no_mesh", "is_delivered", "polymesh_dir",
-           "polymesh_problems", "reconcile_boundary_types"]
+__all__ = ["POLYMESH_COMPONENTS", "boundary_patch_names", "delivery_problem", "no_mesh_why", "why_no_mesh", "polymesh_dir", "polymesh_problems"]

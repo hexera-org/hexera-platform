@@ -61,7 +61,7 @@ def _words(text: str) -> frozenset[str]:
 def repeats_a_question(candidate: str, prior: tuple[str, ...] | list[str]) -> bool:
     # A reply repeats a question when it asks what an earlier assistant message asked, in whatever
     # wording: the same content words, allowing for a rephrase. Compared whole, because a proposal
-    # follows its question ("Fluid? I would go with air - ok?") and the two together are the ask.
+    # follows its question ("Fluid? Proposed: air. Is that right?") and the two together are the ask.
     if "?" not in str(candidate or ""):
         return False
     mine = _words(candidate)

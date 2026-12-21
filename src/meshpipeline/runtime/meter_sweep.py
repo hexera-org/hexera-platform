@@ -8,8 +8,6 @@ import json
 import logging
 import sys
 
-_CLI_DOC = "One-shot meter sweep: report unmetered overage to the billing provider, then exit."
-
 #: HOW MANY BATCHES one execution may drain. A backlog built up over an outage is worked off in
 #: bounded transactions, and this caps the whole run so a provider that keeps accepting slowly
 #: cannot hold the job past its task timeout. Whatever is left is the next tick's.

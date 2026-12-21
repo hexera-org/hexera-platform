@@ -118,7 +118,7 @@ def run_child(cmd: Sequence[str], kind: str, *, log_path: Path, cwd: str | os.Pa
               cap: tuple[str, float, str] | None = None,
               popen: Callable[..., subprocess.Popen] = subprocess.Popen,
               sleep: Callable[[float], None] = time.sleep) -> Any:
-    """progress_watch.run_watched's loop, the longest quiet kept (QUIET): runs `cmd` (stdout and stderr to `log_path`)
+    """progress_watch.ChildWatch's loop, the longest quiet kept (QUIET): runs `cmd` (stdout and stderr to `log_path`)
     until it ends or is stalled / crawling (then its whole group is stopped). Returns progress_watch.ChildOutcome.
     `cap` (WALL-tmp29) = (a pattern whose first group is a count the child prints, the count it may reach, the plain
     sentence): past it the child is stopped as heading far past its plan - a count, never a clock - and a Beyond is

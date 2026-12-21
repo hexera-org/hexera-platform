@@ -9,8 +9,7 @@ import importlib.util
 import json
 
 import pytest
-
-from meshpipeline.engineer.ports import Recorded, reply
+from tests.unit.engineer.recorded import Recorded, reply
 
 pytestmark = pytest.mark.skipif(not importlib.util.find_spec("gmsh"), reason="gmsh")
 

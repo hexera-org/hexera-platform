@@ -41,14 +41,6 @@ def need_a_build(sentences: list[str]) -> bool:
     return any(_NEEDS_A_BUILD.search(s) for s in sentences)
 
 
-def without(reply: str, sentences: list[str]) -> str:
-    """The reply with those sentences taken out."""
-    out = str(reply or "")
-    for s in sentences:
-        out = out.replace(s, "")
-    return re.sub(r"[ \t]{2,}", " ", re.sub(r"\n{3,}", "\n\n", out)).strip()
-
-
 def says_number(reply: str, n: int) -> bool:
     """Whether the reply says the number n, in figures or as a word."""
     text = str(reply or "").casefold()
@@ -58,4 +50,4 @@ def says_number(reply: str, n: int) -> bool:
     return bool(word and re.search(rf"\b{word}\b", text))
 
 
-__all__ = ["need_a_build", "promises", "says_number", "without"]
+__all__ = ["need_a_build", "promises", "says_number"]

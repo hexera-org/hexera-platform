@@ -294,7 +294,7 @@ def test_a_repair_that_outlives_its_welcome_leaves_the_run_on_the_original(tmp_p
 
     import meshpipeline.settings.cad_repair as cfg
 
-    monkeypatch.setattr(cfg, "CAD_REPAIR_TIMEOUT_S", 0.05)
+    monkeypatch.setattr(cfg, "CRS_FILE_WALL_S", 0.05)
     monkeypatch.setattr("meshpipeline.cad.repair.conservative.repair_step_file",
                         lambda *a, **k: time.sleep(5))
 

@@ -1,7 +1,9 @@
 # Responsibility: The review pass: the same model in a separate call with a fresh context built from the job record, that marks each locked checklist line pass or fail with its measured number, and names anything clearly broken the list missed (with where and a number).
 # Boundaries: it judges only the locked lines and clearly broken things; it may not add wishes. A broken item without a
-#             place and a number is dropped. When the model cannot be reached, the measured numbers against their bars
-#             stand in, and the run says so.
+#             place and a number is dropped. When the model cannot be reached, or gives no verdict, the measured numbers
+#             against their bars stand in ("by": "numbers"), and the run says so; lines its verdict left out are filled
+#             from the numbers and the verdict says so ("by": "checker_part", "not_judged"). Only "by": "checker" is a
+#             review (engineer/session._decided).
 # Collaborates with: engineer/session.py (builds the review's input from the record and calls it on the mesh about to be delivered), engineer/prompts.py, engineer/ports.py.
 from __future__ import annotations
 
@@ -70,7 +72,7 @@ async def honest(port, *, report: str, delivering: dict[str, Any]) -> dict[str, 
 async def judge(port, *, review: dict[str, Any], lines: list[dict[str, Any]], measured: dict[str, Any],
                 look=None, pictures: list[str] | None = None) -> dict[str, Any]:
     """{'verdicts': {line id: bool}, 'notes': {id: str}, 'broken': [...], 'measured': {...}, 'summary': str,
-    'by': 'checker'|'numbers'}. `review` is the record's facts for this build (the user's words, the plan said, the
+    'by': 'checker'|'checker_part'|'numbers', 'not_judged': [ids]}. `review` is the record's facts for this build (the user's words, the plan said, the
     mesh's numbers, the worst elements, the bad spots measured on it); `lines` the locked checklist. THE REVIEW
     CHOOSES ITS OWN PICTURES (Areen, 16 Dec): `look(show)` draws the views it asks for ([data URL], {views...}) -
     it looks at least once before its verdict when it can."""
@@ -151,7 +153,8 @@ async def judge(port, *, review: dict[str, Any], lines: list[dict[str, Any]], me
             verdicts[lid] = bool(row.get("pass"))
             notes[lid] = str(row.get("note") or "")
             said_measured[lid] = row.get("measured")
-        for lid in ids - set(verdicts):
+        unjudged = sorted(ids - set(verdicts))
+        for lid in unjudged:
             ln = next(x for x in lines if x["id"] == lid)
             verdicts[lid] = bool(ACC.within(ln, measured.get(lid)) is not False)
             notes[lid] = "not judged by the review; the measured number against its bar stands in"
@@ -161,5 +164,9 @@ async def judge(port, *, review: dict[str, Any], lines: list[dict[str, Any]], me
                 verdicts[ln["id"]] = False
                 notes[ln["id"]] = (notes.get(ln["id"]) or "") + " (the measured number is outside its bar)"
         return {"verdicts": verdicts, "notes": notes, "broken": _broken(args.get("broken")), "measured": measured,
-                "checker_said": said_measured, "summary": str(args.get("summary") or ""), "by": "checker"}
+                "checker_said": said_measured, "summary": str(args.get("summary") or ""),
+                # (a verdict that left lines out is the checker's on the rest only: never the whole review)
+                "by": "checker_part" if unjudged else "checker", **({"not_judged": unjudged} if unjudged else {})}
+    # (reached, but no verdict came in all its tries: said as that, not as "could not be reached")
+    fallback["summary"] = "The review gave no verdict; the measured numbers against their bars stand in."
     return fallback

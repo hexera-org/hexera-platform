@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import ast
 import dataclasses
-import inspect
 from pathlib import Path
 
 import pytest
@@ -87,18 +86,10 @@ def test_tool_call_record_cannot_be_given_a_payload():
 
 
 # Protocol conventions
-@pytest.mark.parametrize("proto", [al.RunExtension, al.AgentLoopPolicy])
+@pytest.mark.parametrize("proto", [al.RunExtension])
 def test_protocols_follow_the_repository_pattern(proto):
     assert getattr(proto, "_is_protocol", False)
     assert getattr(proto, "_is_runtime_protocol", False), "repo Protocols are @runtime_checkable"
-
-
-def test_the_policy_protocol_asks_the_agent_and_decides_nothing_itself():
-    methods = {n for n, _ in inspect.getmembers(al.AgentLoopPolicy, inspect.isfunction)
-               if not n.startswith("_")}
-    assert {"limits", "category_of", "observe", "extension"} <= methods
-    for banned in ("is_valid", "passes_review", "covers_axis", "is_authorized", "is_complete"):
-        assert banned not in methods
 
 
 # unset limits enforce nothing
@@ -128,5 +119,4 @@ def test_stage_escalates_only_against_configured_thresholds():
 def test_category_counts_are_an_ordered_hashable_pair_list():
     counts = (al.CategoryCount("navigation", 12), al.CategoryCount("verdict", 9))
     assert hash(counts)
-    assert al.count_for(counts, "navigation") == 12
-    assert al.count_for(counts, "absent") is None
+    assert [c.count for c in counts if c.category == "navigation"] == [12]

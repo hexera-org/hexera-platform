@@ -8,12 +8,12 @@ from typing import Any
 
 import pytest
 
-from meshpipeline.cad.repair_v4 import seq
-from meshpipeline.cad.repair_v4.local_verify import Defect
-from meshpipeline.cad.repair_v4.ops import REGISTRY
-from meshpipeline.cad.repair_v4.workspace import Diff, Workspace
-from meshpipeline.cad.repair_v5 import conformal as C
-from meshpipeline.cad.repair_v5.tournament import Guarded
+from meshpipeline.cad.repair import conformal as C
+from meshpipeline.cad.repair import seq
+from meshpipeline.cad.repair.local_verify import Defect
+from meshpipeline.cad.repair.ops import REGISTRY
+from meshpipeline.cad.repair.tournament import Guarded
+from meshpipeline.cad.repair.workspace import Diff, Workspace
 
 
 def test_fuzzy_steps_start_at_the_kernel_precision_climb_the_measured_gaps_and_stay_under_the_cap() -> None:
@@ -116,7 +116,7 @@ class _Op:
 
 class _Pool:
     def call(self, fn: str, payload: dict, *, timeout_s: float) -> Any:
-        assert fn == "v5_body_gaps"
+        assert fn == "body_gaps"
         # B1-B2 misaligned 0.02 mm apart (parallel faces), B2-B3 touching, B1-B3 0.5 mm apart (a real gap)
         value = {"pairs": [{"a": 1, "b": 2, "gap_mm": 0.02, "parallel": True},
                            {"a": 2, "b": 3, "gap_mm": 0.0, "parallel": False, "overlap_mm3": 0.0},

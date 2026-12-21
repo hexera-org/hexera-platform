@@ -32,13 +32,6 @@ INTAKE_CATEGORIES = {
     "send_back_change": "change",
 }
 
-# Tools that can change authorization-relevant state. A call from this set AFTER an approval has
-# been established may invalidate it; anything else is read-only for authorization purposes.
-MUTATING_TOOLS = frozenset({
-    "propose_engine_selection", "confirm_engine_selection",
-    "preview_selected_admission", "submit_requirements",
-})
-
 MAX_SEARCH_CALLS = 2   # web_search budget per intake turn (RAG was removed)
 MAX_LOOKUPS = 4        # look_up_mesh calls per intake turn (CHAT-llm13)
 
@@ -59,13 +52,6 @@ REFUSAL_GUIDANCE = (
     "what_would_pass) and ask whether to apply it, so that 'ok' is a complete answer. If another "
     "engine meshes the setup as the user declared it, name it as the other way on."
 )
-
-
-#: Said under the summary when the user's own notes were captured with it, before the plan step had
-#: one line (agents/intake/flow PLAN). Kept so a conversation stored then still reads; never said now -
-#: the plan card lists the notes themselves.
-NOTES_KEPT = ("Your notes are kept word for word, and every step that builds the mesh reads them "
-              "as guidance.")
 
 
 #: The cell-limit question's opening, as conversations from before its removal carry it (Areen, 14 Nov: the cell
@@ -539,20 +525,6 @@ class IntakeToolExecutor:
             user_texts=tuple(str(m.get("content") or "") for m in then_conv if m.get("role") == "user")))
         return then != current_purpose(self.state)
 
-
-    def _geometry_facts(self) -> dict:
-        # What the uploaded CAD actually distinguishes, read from the staged file beside the
-        # session. Without it a refusal can only describe the engine, so a user whose export named
-        # nothing is told the system cannot do what they asked - when the missing part is theirs.
-        # Never fatal and never blocking: no file, or a file this cannot describe, simply says
-        # nothing and the verdict is what it always was.
-        try:
-            from meshpipeline.cad.regions import regions_for_file
-
-            return regions_for_file(self._staged_upload()).as_facts()
-        except Exception as exc:
-            logger.debug("Intake: geometry regions unavailable (%s)", exc)
-            return {}
 
     def _measured_setup_errors(self, args: dict) -> list[str]:
         # WHAT THE MEASURED PART CANNOT CARRY, said before the summary is put to the user: a
@@ -1113,7 +1085,8 @@ class IntakeToolExecutor:
                                  dimensionality=args.get("dimensionality"),
                                  patches=args.get("patches"),
                                  engine_params=args.get("engine_params"),
-                                 geometry_facts=self._geometry_facts(),
+                                 # (no measured facts: a chat turn never reads the upload, API-NO-CAD - None
+                                 # is "not measured", never "measured: no regions", re-audit PROGRESS L)
                                  geometry_form=self._geometry_form(),
                                  source_patches=self._source_patches(eng))
         logger.info("Intake: preview_selected_admission(%s,%s,%s,patches=%d) -> %s(%s) - job_id=%s",
@@ -1341,5 +1314,5 @@ class IntakeToolExecutor:
             "do not paraphrase it. Await their explicit approval." + _not_kept))
 
 
-__all__ = ["INTAKE_CATEGORIES", "MAX_LOOKUPS", "MAX_SEARCH_CALLS", "MUTATING_TOOLS", "REFUSAL_GUIDANCE",
+__all__ = ["INTAKE_CATEGORIES", "MAX_LOOKUPS", "MAX_SEARCH_CALLS", "REFUSAL_GUIDANCE",
            "IntakeExecutionState", "IntakeToolExecutor", "IntakeToolResult", "category_of"]

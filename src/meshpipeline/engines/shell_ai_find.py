@@ -39,9 +39,6 @@ SIZE_JUMP = 1.8
 MAX_REGIONS = 12
 #: the rings counted round a hole at most
 MAX_RINGS = 3
-#: the region handed to a tool is the flagged cluster plus this many layers round it
-REGION_PAD = 1
-
 
 # ------------------------------------------------------------------------------------------------ objects
 @dataclass

@@ -12,13 +12,13 @@ from typing import Any
 
 import pytest
 
-import meshpipeline.cad.repair_v4 as v4
-from meshpipeline.cad.repair_v4 import search as S
-from meshpipeline.cad.repair_v4.search import DetGenerator, SearchState
-from meshpipeline.cad.repair_v4.types import Site
-from meshpipeline.cad.repair_v4.verdict.assemble import cheap_verdict, score, verdict
-from meshpipeline.cad.repair_v4.worker_pool import CallResult
-from meshpipeline.cad.repair_v4.workspace import Diff, Workspace
+import meshpipeline.cad.repair.search_entry as v4
+from meshpipeline.cad.repair import search as S
+from meshpipeline.cad.repair.search import DetGenerator, SearchState
+from meshpipeline.cad.repair.types import Site
+from meshpipeline.cad.repair.verdict.assemble import cheap_verdict, score, verdict
+from meshpipeline.cad.repair.worker_pool import CallResult
+from meshpipeline.cad.repair.workspace import Diff, Workspace
 
 from .test_engine_entry_exit import FakePool, FakeVerdict, World, _run, files, world  # noqa: F401  - shared fixtures
 
@@ -79,7 +79,7 @@ def test_an_unbounded_input_starts_the_search_from_the_input_not_the_staged_heal
     monkeypatch.setattr(v4, "ARM", "search_det")
     monkeypatch.setattr(v4, "_find_best", _REAL_FIND_BEST)
     world.input_verdict = _OutOfScope(q=0)  # the input judged on its original: layer 1 says unbounded_geometry
-    monkeypatch.setattr("meshpipeline.cad.repair_v4.stages.run_staged",
+    monkeypatch.setattr("meshpipeline.cad.repair.stages.run_staged",
                         lambda *a, **k: pytest.fail("the staged healer re-exports: on an unbounded input it hangs"))
     started: list[str] = []
 

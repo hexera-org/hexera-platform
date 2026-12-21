@@ -7,10 +7,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from meshpipeline.cad.repair_v4.local_verify import Defect
-from meshpipeline.cad.repair_v4.seq import SeqCounters
-from meshpipeline.cad.repair_v5 import events as EV
-from meshpipeline.cad.repair_v5 import result as R
+from meshpipeline.cad.repair import events as EV
+from meshpipeline.cad.repair import result as R
+from meshpipeline.cad.repair.local_verify import Defect
+from meshpipeline.cad.repair.seq import SeqCounters
 
 CONTRACT_FIELDS = {"engine", "choice", "outcome", "problems", "meshers_passing", "meshers_total", "max_change_mm",
                    "allowed_change_mm", "volume_ratio", "size_ratio", "flags", "seconds", "spend_usd",
@@ -67,7 +67,7 @@ def test_a_partly_repaired_run_maps_statuses_and_carries_every_field():
     d = out.to_dict()
     assert set(d) == CONTRACT_FIELDS
     assert all(set(p) == PROBLEM_FIELDS for p in d["problems"])
-    assert d["engine"] == "v5" and d["outcome"] == "partly_repaired"
+    assert d["engine"] == "crs" and d["outcome"] == "partly_repaired"
     assert [(p["type"], p["status"]) for p in d["problems"]] == [
         ("thin_gap", "fixed"), ("tiny_feature", "left_as_is"), ("intersecting_surfaces", "not_fixed")]
     assert d["problems"][0]["change_mm"] == 0.02
@@ -102,7 +102,7 @@ def test_a_clean_delivery_fixes_everything_and_no_delivery_fixes_nothing():
 
 
 def test_a_second_turn_does_not_leave_a_stale_skip():
-    from meshpipeline.cad.repair_v4.seq import _untally_skip
+    from meshpipeline.cad.repair.seq import _untally_skip
 
     c = SeqCounters()
     a = _d("s1", "close_faces")

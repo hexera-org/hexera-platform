@@ -3,7 +3,6 @@ program and mmgs are native (tests/native); here the program is a stub that retu
 for these shapes (the space the seeds reach, `offset` inside its walls), and the remesh hands the skin on unchanged."""
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import numpy as np
@@ -261,25 +260,6 @@ def test_the_surface_staging_hands_a_stop_to_the_inside_wrap(tmp_path, monkeypat
         ISF.stage_internal_surface(tmp_path / "input.stl", tmp_path / "_internal_stls", intake_patches=PORTS)
 
 
-def test_ver25_before_meshing_swaps_a_staged_wall_that_is_not_the_parts_fluid(tmp_path, monkeypatch):
-    from meshpipeline.engines import cad_fluid_check as C
-    from meshpipeline.engines.workspace_facts import CAD_FLUID_RECORD
-    t = {"source": "surface", "stls": {}}
-    rec = {"ok": True, "volume_m3": 5.88e-7, "staged_volume_m3": 7.57e-7}
-    (tmp_path / CAD_FLUID_RECORD).write_text(json.dumps(rec))
-    monkeypatch.setattr(C, "check_now", lambda *a, **k: dict(rec))
-    (tmp_path / IS.REPORT_FILE).write_text(json.dumps({"built": True, "volume_mm3": 590.0}))
-    monkeypatch.setattr(IS, "stage_by_inside_wrap", lambda ws, out, **k: {"source": "inside_wrap", "why": k["why"]})
-    out = C.hold(tmp_path, t, cad_path="x.step", to_metres=1e-3, intake_patches=PORTS)
-    assert out["source"] == "inside_wrap" and "29% larger" in out["why"]
-    assert json.loads((tmp_path / CAD_FLUID_RECORD).read_text())["staged_volume_m3"] == pytest.approx(5.9e-7)
-    # within VER-25's band, or no CAD fluid in time: the staged wall stands
-    monkeypatch.setattr(C, "check_now", lambda *a, **k: {"ok": True, "volume_m3": 1.0, "staged_volume_m3": 1.02})
-    assert C.hold(tmp_path, t, cad_path="x.step", to_metres=1e-3) is t
-    monkeypatch.setattr(C, "check_now", lambda *a, **k: None)
-    assert C.hold(tmp_path, t, cad_path="x.step", to_metres=1e-3) is t
-
-
 def test_a_wrapped_walls_passages_are_read_on_the_parts_own_faces(tmp_path):
     """CFDREQ-57: the bore's own faces (wound out of the fluid) read the bore's radius at every wall point, whatever
     the wrap's skin would read at its rounded corners."""
@@ -505,4 +485,4 @@ def test_a_gap_small_against_the_openings_is_closed_by_a_coarser_wrap_and_said(t
     assert alphas[0] < 1.0 <= r["alpha_mm"] <= IW.ESCALATE_PER_OPENING * 10.0
     assert O.open_and_shared(w.F) == (0, 0)
     words = WD.inside_delivered_words(r)
-    assert "narrow against your openings" in words and "If it is an opening, mark it" in words
+    assert "narrow against your openings" in words and "If it is an opening, it can be marked as one" in words

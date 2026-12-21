@@ -572,7 +572,7 @@ def confirm_by_assent_at(sel: dict | None, *, session_id: str, owner_id: str, re
 def choose_listed(sel: dict | None, *, session_id: str, owner_id: str, revision: str,
                   latest_user_message: str, user_msg_count: int) -> dict | None:
     """THE USER PICKS ANOTHER ENGINE FROM THE LIST. The engine question lists every engine that can
-    take the file, with its fit (agents/intake/measured_choice.statement), and the console draws
+    take the file, with its fit (agents/intake/measured_choice ranking_rows), and the console draws
     one button per engine. An answer that plainly chooses ONE of the listed engines - "use cfMesh",
     "cfMesh", "go with Gmsh" - is the user's selection, read here before the model runs, exactly
     as a plain yes to the proposed one is. Anything else (a question, a hedge, two engines, an
@@ -659,15 +659,6 @@ def engine_chosen_in(text: str, *, with_words: bool = False) -> str:
     return ""
 
 
-def note_chooses_engine(note: str, current: str) -> str:
-    """A note that plainly chooses ONE engine other than `current` ("use cfMesh"): the chat line that
-    chooses it ("Use cfMesh"); "" otherwise."""
-    engine = engine_chosen_in(note)
-    if not engine or engine == (current or "").strip().lower():
-        return ""
-    return f"Use {engine_label(engine)}"
-
-
 def verify_confirmed(sel: dict | None, engine: str, *, session_id: str,
                      owner_id: str) -> tuple[bool, str]:
     return verify_confirmed_at(sel, engine, session_id=session_id, owner_id=owner_id, now=time.time())
@@ -691,37 +682,3 @@ def verify_confirmed_at(sel: dict | None, engine: str, *, session_id: str,
     return True, ""
 
 
-#: Past this a "reason" is no longer one line a person reads in passing.
-REASON_MAX_CHARS = 160
-
-
-def proposal_reason(engine: str, reason) -> str:
-    """The model's one-line reason for proposing `engine`, as the question will print it - or ""
-    when it cannot go in front of the user as written: empty, too long, a question of its own, or
-    naming another engine (the question offers ONE engine; alternatives are for when the user
-    asks)."""
-    from meshpipeline.contracts.engineering_text import plain
-
-    text = re.sub(r"\s+", " ", plain(str(reason or ""))).strip().strip(" .;:,-–—")
-    text = re.sub(r"^(?:because|since|as)\s+", "", text, flags=re.IGNORECASE)
-    if not text or len(text) > REASON_MAX_CHARS or "?" in text:
-        return ""
-    if _vocab.engines_named_in(text, (engine or "").strip().lower()):
-        return ""
-    if len(text) > 1 and text[0].isupper() and text[1].islower():
-        text = text[0].lower() + text[1:]     # "It fits ..." reads on after the colon; "CFD" stays
-    return text
-
-
-def render_selection_statement(engine: str, reason: str = "") -> str:
-    """The ONE engine question: the engine, why it suits this part, and a plain way to say no.
-
-    It used to read "Selected engine: X. This is a proposal, not a selection - nothing has been
-    selected yet and nothing will be meshed. Do you want to select X?" - three sentences of
-    bookkeeping around a yes/no, and no reason at all. A plain yes (or "your call") to it is read
-    by the application before the model runs (`confirm_by_assent`); naming another engine is a
-    new choice."""
-    shown = engine_label(engine, article='a')
-    why = proposal_reason(engine, reason)
-    opening = f"I'd mesh this with {shown}: {why}." if why else f"I'd mesh this with {shown}."
-    return f"{opening} OK, or do you use a different mesher?"

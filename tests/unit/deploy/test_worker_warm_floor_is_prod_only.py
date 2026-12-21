@@ -23,7 +23,6 @@ SCRIPTS = REPO / "deploy" / "gcp" / "scripts"
 BOOTSTRAP = SCRIPTS / "bootstrap-env.sh"
 PUBLISHER = SCRIPTS / "create-queue-depth-publisher.sh"
 FLEET = SCRIPTS / "create-worker-fleet.sh"
-PROD_ENV = REPO / "deploy" / "gcp" / "generated.prod.env"
 
 
 def _emit_env_body() -> str:
@@ -138,13 +137,3 @@ def test_no_consumer_falls_back_to_a_warm_floor():
             f"{script.name} defaults the warm floor to something other than 0: {bad}. An unstated "
             f"floor is no floor; a warm pool is stated by the deployment that wants it.")
 
-
-def test_production_state_still_records_its_floor():
-    """prod's committed state file is the record of what prod actually runs. The default moved, so
-    this is the file that has to keep saying 1 out loud rather than relying on it."""
-    recorded = dict(
-        ln.split("=", 1) for ln in PROD_ENV.read_text(encoding="utf-8").splitlines()
-        if "=" in ln and not ln.startswith("#"))
-    assert recorded.get("WORKER_MIG_MIN_REPLICAS") == "1", (
-        "generated.prod.env no longer records prod's warm floor, so prod's standing worker is "
-        "carried only by a default that dev deliberately differs from")

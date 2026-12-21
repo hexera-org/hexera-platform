@@ -109,7 +109,7 @@ def test_a_size_far_larger_than_the_part_says_asked_built_and_why():
 
 
 def test_a_shells_global_row_built_far_finer_never_says_coarser_than_our_rules():
-    """Val4 under a saved 10 mm size: "elements are about 2.74 mm; this is coarser than our accuracy rules ask for on
+    """Val4 under a saved 10 mm size: "elements are about 2.74 mm; this is coarser than the accuracy rules ask for on
     some faces" - built finer than asked, it said coarser. Now asked, built and why, as information."""
     import numpy as np
 
@@ -123,6 +123,6 @@ def test_a_shells_global_row_built_far_finer_never_says_coarser_than_our_rules()
                      mid=["Mid_1"] * len(quads), part=["Part_1"] * len(quads))
     row = {"id": "s1", "field": "global", "asked": "global element size 10 mm", "quote": "Global Mesh Size = 10 mm"}
     got = SR._size_row(row, "global", mesh, {"coarser": True}, {"sizes": {"global_mm": 10.0}})
-    assert "our accuracy rules would pick smaller elements" not in got["delivered"] and got["met"] is None
+    assert "the accuracy rules would pick smaller elements" not in got["delivered"] and got["met"] is None
     assert got["delivered"] == ("elements are about 3 mm, finer than the 10 mm asked: your part is 12 mm across, so its "
                                 "walls, holes and curves need smaller elements to keep their shape")

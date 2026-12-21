@@ -107,9 +107,13 @@ SEAM_CAUSES: dict[str, FailureCause] = {
 
 #: Said when the retry policy skipped the remaining attempts, so the user knows the stop was a
 #: decision and not a budget that ran out.
-RETRY_SKIPPED_NOTE = "We did not try again: another attempt would hit the same problem."
+RETRY_SKIPPED_NOTE = "Not tried again: another attempt would hit the same problem."
 
-_RUN_AGAIN = 'say "run it again" in this chat'
+#: THE ONE NEXT STEP for another run (lead decision 2, wave 4): a typed "run it again" starts nothing - another run
+#: starts on its card's Proceed. Every cause's next step below ends on it; application/final_result re-exports it
+#: (contracts sits below application, so the sentence lives here).
+GO_AGAIN = ("To go again, say so in this chat, with anything to change first; the new run starts when you press "
+            "Proceed on its card.")
 
 
 def as_cause(value: object) -> FailureCause | None:
@@ -191,16 +195,6 @@ _STOP_CLASS: dict[FailureCause, StopClass] = {
     FailureCause.TRUE_SIZE: StopClass.CHECK_FAILED,
     FailureCause.RUN_INFRASTRUCTURE: StopClass.INFRASTRUCTURE,
     FailureCause.REVIEW_INCOMPLETE: StopClass.INFRASTRUCTURE,
-}
-
-#: The words a user reads for each class - the half-sentence the attempt record carries.
-STOP_CLASS_WORDS: dict[StopClass, str] = {
-    StopClass.REFUSED_BY_DESIGN: "refused before building",
-    StopClass.MESHER_CRASHED: "the mesher stopped without a mesh",
-    StopClass.OUT_OF_BUDGET: "ran out of time or cells",
-    StopClass.CHECK_FAILED: "the mesh failed a check",
-    StopClass.REVIEW_REBUILD: "the review asked for a rebuild",
-    StopClass.INFRASTRUCTURE: "a failure on our side",
 }
 
 
@@ -337,14 +331,13 @@ def _contract(f: Mapping) -> tuple[str, str]:
             "and type.")
     what += " This is our mistake, not your geometry's."
     if before:
-        what += " We caught it before meshing, so no time was spent on a mesh."
+        what += " It was caught before meshing, so no time was spent on a mesh."
     if renamed:
         typed, written = next(iter(renamed.items()))
-        nxt = (f"We will fix this on our side. To go ahead now, rename '{typed}' to '{written}' "
-               f"in this chat and say \"run it again\".")
+        nxt = (f"We will fix this on our side. Renaming '{typed}' to '{written}' gets past it now. "
+               f"{GO_AGAIN}")
     else:
-        nxt = ("We will fix this on our side. Once it is fixed, say \"run it again\" in this "
-               "chat - or tell me a different boundary setup to try now.")
+        nxt = f"We will fix this on our side. A different boundary setup can be tried meanwhile. {GO_AGAIN}"
     return what, nxt
 
 
@@ -378,10 +371,10 @@ def _fea_quality(f: Mapping) -> tuple[str, str]:
         size = f" (about {est:,} elements)" if est else ""
         return (f"The FEA mesh this part needs{size} is more than the mesh job's memory can hold, so the "
                 "mesher was stopped before it finished. The plan is fixed by the part, so another run would "
-                "stop the same way, and I stopped rather than spend the time.",
+                "stop the same way, and the run was stopped rather than spend the time.",
                 "This comes from walls or gaps far thinner than the part is long: every one needs elements "
                 "through it. Thicken or remove the thinnest walls in your CAD, or split the part, and upload "
-                "it again - then say \"run it again\".")
+                "it again.")
     defect = f.get("cad_defect") if isinstance(f.get("cad_defect"), Mapping) else None
     if defect:
         # MESH-2: the mesh failed exactly where the geometry check had flagged the CAD
@@ -391,18 +384,18 @@ def _fea_quality(f: Mapping) -> tuple[str, str]:
         what = ("a paper-thin fold (two faces lying on each other)" if kinds == {"fold"}
                 else "faces crossing each other" if kinds == {"self_overlap"} else "a possible CAD defect")
         return (f"The part needs CAD repair: the mesh could not be built at {named}, where the geometry check "
-                f"found {what}. The plan is fixed by the part, so another run would fail the same way, and I "
-                "stopped rather than spend the time.",
-                f"Fix {named} in your CAD and upload the part again - then say \"run it again\".")
+                f"found {what}. The plan is fixed by the part, so another run would fail the same way, and the "
+                "run was stopped rather than spend the time.",
+                f"Fix {named} in your CAD and upload the part again.")
     if f.get("built_none"):
         # NO PASS BUILT A MESH: the fill refused the surface meshes - most often two faces lying on
         # top of each other (a paper-thin sliver or fold) that no element size can separate
         return (f"The FEA mesher could not fill this part: in every pass the plan allows "
                 f"({int(_as_number(f.get('passes')) or 1)}) it stopped before making any element, because the "
                 "surface meshes of two faces lie on top of each other. The plan is fixed by the part, so another "
-                "run would stop the same way, and I stopped rather than spend the time.",
+                "run would stop the same way, and the run was stopped rather than spend the time.",
                 "This comes from a paper-thin sliver or fold in the CAD: two faces almost touching along an edge. "
-                "Remove or thicken that detail in your CAD and upload the part again - then say \"run it again\".")
+                "Remove or thicken that detail in your CAD and upload the part again.")
     n = int(_as_number(f.get("under_floor")) or 0)
     where = f.get("worst_at_mm")
     at = (f" near ({', '.join(f'{float(v):g}' for v in where)}) mm" if isinstance(where, list) and len(where) == 3
@@ -410,10 +403,9 @@ def _fea_quality(f: Mapping) -> tuple[str, str]:
     count = f"{n} element{'s' if n != 1 else ''}" if n else "a few elements"
     what = (f"The FEA mesh was built, but {count}{at} came out degenerate or inverted, which no solver can use, "
             f"in every pass the plan allows ({int(_as_number(f.get('passes')) or 1)}). The plan is fixed "
-            "by the part, so another run would build the same mesh, and I stopped rather than spend the time.")
+            "by the part, so another run would build the same mesh, and the run was stopped rather than spend the time.")
     nxt = ("This usually comes from one small CAD detail there: a face that meets its neighbour almost "
-           "tangentially, or a sliver face. Simplify that detail in your CAD and upload the part again - "
-           "then say \"run it again\".")
+           "tangentially, or a sliver face. Simplify that detail in your CAD and upload the part again.")
     return what, nxt
 
 
@@ -422,9 +414,9 @@ def _quality(f: Mapping) -> tuple[str, str]:
         return _fea_quality(f)
     unmeasured = [str(u) for u in (f.get("unmeasured") or [])]
     if unmeasured:
-        return (f"We could not measure {_names(unmeasured)} on the mesh, so we could not accept "
-                "it. That is on our side, not your geometry's.",
-                f"You can run it again: {_RUN_AGAIN}.")
+        return (f"{_names(unmeasured)} could not be measured on the mesh, so the mesh could not be "
+                "accepted. That is on our side, not your geometry's.",
+                GO_AGAIN)
     phrases: list[str] = []
     fatal = [str(x) for x in (f.get("fatal") or [])]
     if fatal:
@@ -434,8 +426,7 @@ def _quality(f: Mapping) -> tuple[str, str]:
         phrases.append("its cells failed a quality bar this engine requires")
     return ("The mesh was built, but its cells are too badly shaped to trust: "
             + "; ".join(phrases) + ".",
-            f"You can run it again ({_RUN_AGAIN}), or tell me what to change first - for "
-            "example a finer mesh near sharp edges, or fewer boundary layers.")
+            f"A finer mesh near sharp edges, or fewer boundary layers, may help. {GO_AGAIN}")
 
 
 def _touch_phrase(m: Mapping, d: object) -> tuple[str, bool]:
@@ -472,13 +463,12 @@ def _domain(f: Mapping) -> tuple[str, str]:
     what = ("The space around the body is not the size you asked for"
             + (": " + "; ".join(bits) if bits else "") + ".")
     if f.get("before_meshing"):
-        what += " We caught it before meshing, so no time was spent on a mesh."
+        what += " It was caught before meshing, so no time was spent on a mesh."
     if misplaced:
         # running it again rebuilds the same box: the out is where the plane goes
-        return what, ("Tell me which face the model was cut on, so the symmetry plane goes "
-                      "there, or mesh the whole model without a symmetry plane.")
-    return what, (f"You can run it again ({_RUN_AGAIN}), or change the far-field sizes you "
-                  "asked for.")
+        return what, ("The symmetry plane belongs on the face the model was cut on; the whole model can also be "
+                      f"meshed without one. {GO_AGAIN}")
+    return what, f"Other far-field sizes may help. {GO_AGAIN}"
 
 
 #: Why a review stopped, by the marker it ended with (agents/reviewer/loop_policy), in words.
@@ -505,16 +495,15 @@ def _review(f: Mapping) -> tuple[str, str]:
     reruns = f.get("reruns")
     n = int(reruns) if isinstance(reruns, int) and not isinstance(reruns, bool) else 0
     if f.get("validated"):
-        what = ("Your mesh was built and passed every automatic check, but our final review of "
+        what = ("Your mesh was built and passed every automatic check, but the final review of "
                 f"it did not finish: {why}.")
     else:
-        what = f"Our review of the mesh could not run: {why}."
+        what = f"The review of the mesh could not run: {why}."
     if n:
         times = {1: "once", 2: "twice"}.get(n, f"{n} times")
-        what += f" We started the review again on the same mesh {times}, and it stopped again."
+        what += f" The review was started again on the same mesh {times}, and it stopped again."
     what += " That is on our side, not a problem with your geometry or your request."
-    return what, (f"You can run it again ({_RUN_AGAIN}) with the same request - nothing needs to "
-                  "change.")
+    return what, f"Nothing in the request needs to change. {GO_AGAIN}"
 
 
 #: Said after a verdict the builder carried from its last attempt when it stopped without building
@@ -561,15 +550,13 @@ def _describe(cause: object, facts: Mapping | None = None, *,
             # THE CAD CHECK REFUSED THE MESH (cad_fidelity shares this cause): said as that check's own finding, never
             # as "a boundary did not come out of the mesher"
             return (f"The mesh was not delivered: {detail[0].lower() + detail[1:]}.",
-                    "Ask for finer cells at the walls in your notes (a size in mm), or mesh the part with its thin "
-                    "details removed.")
+                    f"Finer cells at the walls, or the part meshed with its thin details removed, may help. {GO_AGAIN}")
         what = (f"The mesher lost the boundary {_names(patches)}: it came out with no faces, "
                 "usually because it is smaller than the cells around it."
                 if patches else
                 (f"A boundary did not come out of the mesher: {detail}." if detail else
                  "A boundary you declared came out of the mesher with no faces."))
-        return what, (f"You can run it again ({_RUN_AGAIN}), or ask for finer cells near that "
-                      "boundary.")
+        return what, f"Finer cells near that boundary may help. {GO_AGAIN}"
     if c is FailureCause.BOUNDARY_TYPE:
         bits = [f"'{m.get('name')}' came out as type '{m.get('got')}', but a {m.get('declared')} "
                 f"boundary must be type '{m.get('want')}'"
@@ -577,8 +564,7 @@ def _describe(cause: object, facts: Mapping | None = None, *,
         what = (_cap("; ".join(bits)) if bits else
                 "A boundary came out with the wrong type for the solver")
         return (what + ". This is our mistake, not your geometry's.",
-                f"You can run it again ({_RUN_AGAIN}); if it happens again, we will fix it on "
-                "our side.")
+                f"{GO_AGAIN} If it happens again, we will fix it on our side.")
     if c is FailureCause.MESH_QUALITY:
         return _quality(f)
     if c is FailureCause.UNDER_RESOLVED:
@@ -600,34 +586,32 @@ def _describe(cause: object, facts: Mapping | None = None, *,
                      f"cells, more than the {allowed / 1e6:.2g} million one job may build.")
             return what, ("You can try another mesher, or mesh a smaller part of the geometry "
                           "where the passage is narrowest.")
-        return what, f"You can run it again ({_RUN_AGAIN}), or ask for a finer mesh."
+        return what, f"A finer mesh may help. {GO_AGAIN}"
     if c is FailureCause.CELL_BUDGET:
         cells, limit = f.get("cells"), f.get("limit")
         what = ("The mesh came out too big for one job"
                 + (f": {_num(int(cells))} cells, over the {_num(int(limit))}-cell limit"
                    if isinstance(cells, (int, float)) and isinstance(limit, (int, float))
                    else "") + ".")
-        return what, (f"You can run it again ({_RUN_AGAIN}), or ask for less detail - for "
-                      "example 'standard' instead of 'max'.")
+        return what, f"Less detail may help - for example 'standard' instead of 'max'. {GO_AGAIN}"
     if c is FailureCause.DOMAIN_EXTENT:
         return _domain(f)
     if c is FailureCause.TRUE_SIZE:
         # UNIT-7: both sizes, in one sentence (the executor's), and what to do
         what = str(f.get("reason") or "The mesh came out a different size from your part.").strip()
-        return (what if what.endswith(".") else what + "."), f"To run it again, {_RUN_AGAIN}."
+        return (what if what.endswith(".") else what + "."), GO_AGAIN
     if c is FailureCause.NOT_SOLVABLE:
         return ("A trial solve on the mesh did not converge, so a flow solver would not run on "
-                "it.", f"You can run it again: {_RUN_AGAIN}.")
+                "it.", GO_AGAIN)
     if c is FailureCause.REGION_SPLIT:
         return ("The parts of the assembly did not come out as separate meshes that meet "
                 "cleanly.",
-                f"You can run it again ({_RUN_AGAIN}); if it repeats, check that the solids in "
-                "the file actually touch where they should.")
+                f"{GO_AGAIN} If it repeats, check that the solids in the file actually touch where they should.")
     if c is FailureCause.ENGINE_CRASHED:
         who = f" ({engine_who(f, engine)})" if (f.get("engine") or engine) else ""
         return (f"The mesher{who} stopped before it finished writing the mesh, so there was no "
                 "complete mesh to check. This is usually on our side, not your geometry's.",
-                f"You can run it again: {_RUN_AGAIN}.")
+                GO_AGAIN)
     if c is FailureCause.NOT_BUILT:
         if isinstance(f.get("ask"), str) and f.get("ask"):
             # RUN-18: a plan past the size built without asking - a question, not a fault (engines/fea_driver.ask_words)
@@ -639,16 +623,16 @@ def _describe(cause: object, facts: Mapping | None = None, *,
             # face to sit on, a floor along the flow) - never "your file", which is sound
             return (f"No mesh was built: {who} cannot build the setup you approved. {reason}. "
                     "No mesher was started, and your geometry was not the problem.",
-                    "Running it again would stop the same way. Tell me what to change in this "
-                    "chat - the boundaries or the engine.")
+                    "Running it again unchanged would stop the same way: the boundaries or the engine need to "
+                    f"change first. {GO_AGAIN}")
         what = (f"No mesh was built: {who} could not prepare its input from your file ({reason}), "
                 "so no mesher was started." if reason else
                 f"No mesh was built: {who} stopped while preparing the mesh, before the mesher "
                 "started, so there was nothing to check. The notes above say what it stopped on.")
         if f.get("deterministic"):
-            return (what, "Running it again would stop the same way. Tell me what to change in "
-                          "this chat - the file, the boundaries or the engine.")
-        return what, f"You can run it again ({_RUN_AGAIN}), or tell me what to change first."
+            return (what, "Running it again unchanged would stop the same way: the file, the boundaries or the "
+                          f"engine need to change first. {GO_AGAIN}")
+        return what, GO_AGAIN
     if c is FailureCause.ENGINE_TIMED_OUT:
         who = f" ({engine_who(f, engine)})" if (f.get("engine") or engine) else ""
         trip = f.get("guard")
@@ -663,19 +647,18 @@ def _describe(cause: object, facts: Mapping | None = None, *,
                     "not a result about your part or your settings - the same attempt was run "
                     "again once, unchanged, and stopped the same way, so no complete mesh came "
                     "back.",
-                    f"You can run it again with nothing changed: {_RUN_AGAIN}. If it stops the "
-                    "same way, tell us - that guard clock is ours to fix.")
+                    f"Nothing needs to change. {GO_AGAIN} If it stops the same way, tell us - that guard clock "
+                    "is ours to fix.")
         return (f"The mesher{who} ran out of time: its run did not finish within the time one "
                 "run may take, so no complete mesh came back.",
-                f"Ask for less detail (for example 'standard' instead of 'max') and {_RUN_AGAIN}.")
+                f"Less detail (for example 'standard' instead of 'max') may let it finish. {GO_AGAIN}")
     if c is FailureCause.RUN_INFRASTRUCTURE:
         if f.get("launch_failed"):
             # THE MESHER NEVER STARTED on the machine it was sent to (job c06bb745: told as "the mesher lost the
             # boundary 'wall'" after nine passes of an unstarted run)
             return (f"The mesh machine could not start the mesher ({f.get('launch_failed')}), so nothing was meshed. "
                     "Nothing about your part caused it.",
-                    f"You can run it again ({_RUN_AGAIN}). If it stops the same way, tell us - the mesh machine's "
-                    "setup is ours to fix.")
+                    f"{GO_AGAIN} If it stops the same way, tell us - the mesh machine's setup is ours to fix.")
         big = f.get("too_big_for_worker")
         if isinstance(big, Mapping):
             need = _as_number(big.get("need_bytes")) or 0.0
@@ -683,8 +666,8 @@ def _describe(cause: object, facts: Mapping | None = None, *,
             return (f"The mesh was built and is valid, but it is too big for the computer that collects it: "
                     f"bringing it back needs about {need / 1e9:.0f} GB of disk and that worker had "
                     f"{free / 1e9:.0f} GB free. Nothing about your part was wrong, and the mesh is kept.",
-                    f"You can run it again ({_RUN_AGAIN}) to collect it on a worker with room. If it happens "
-                    "again, tell us: the workers need a bigger disk for meshes this size.")
+                    f"Another run collects it on a worker with room. {GO_AGAIN} If it happens again, tell us: the "
+                    "workers need a bigger disk for meshes this size.")
         trip = f.get("guard_trip")
         if isinstance(trip, Mapping):
             # THE MESHER'S TIME GUARD, said as what it is (dev-areen 24 Oct: a 114-part boiler read
@@ -704,7 +687,7 @@ def _describe(cause: object, facts: Mapping | None = None, *,
                 return (f"The mesher stopped making progress while building the mesh{size}: no new output "
                         f"and no CPU work for {quiet / 60:.0f} minutes after {ran / 60:.0f} minutes of work, so it was stopped and "
                         "no mesh came back. Nothing about your part was found wrong. That is ours to look into.",
-                        f"You can run it again ({_RUN_AGAIN}); if it stops the same way, tell us.")
+                        f"{GO_AGAIN} If it stops the same way, tell us.")
             # THE HARD LIMIT: the trip record carries it as ceiling_s (engines/fea_driver.planned_work, #295);
             # guard_s is the name records written before #295 used. Read both - a missing one is not 0
             guard = _as_number(trip.get("ceiling_s")) or _as_number(trip.get("guard_s"))
@@ -712,8 +695,8 @@ def _describe(cause: object, facts: Mapping | None = None, *,
             return (f"The mesher was still building the mesh{size} when {limit} ran out, so no mesh came "
                     "back. It was not stuck and nothing is wrong with your part: it takes longer to mesh than "
                     "we planned for. That is ours to fix.",
-                    f"You can run it again ({_RUN_AGAIN}); if it stops the same way, tell us - meshes like this "
-                    "need a longer time limit on our side.")
+                    f"{GO_AGAIN} If it stops the same way, tell us - meshes like this need a longer time limit on "
+                    "our side.")
         unrun = f.get("not_run")
         if isinstance(unrun, Mapping):
             # RUN-4: OUR SIDE NEVER RAN THE MESHER (engines/fea_driver.not_run): its machine could not be
@@ -726,37 +709,36 @@ def _describe(cause: object, facts: Mapping | None = None, *,
             if kind == "uncollected":
                 return ("The mesher ran, but its result could not be brought back from the machine that ran it, "
                         "so there was no mesh to check. That is our failure, not your geometry's.",
-                        f"You can run it again with nothing changed: {_RUN_AGAIN}.")
+                        f"Nothing needs to change. {GO_AGAIN}")
             if kind == "out_of_memory":
                 # RUN-4: it RAN, and its machine ran out of memory part way - after the step up (RUN-3) found none
                 return ("The mesher was building your mesh when its machine ran out of memory part way through, so "
                         "no mesh came back. Nothing about your part was found wrong: the mesh needed more memory than "
                         "the machine had. That is our failure, not your geometry's.",
-                        f"You can run it again ({_RUN_AGAIN}); if it stops the same way, tell us.")
+                        f"{GO_AGAIN} If it stops the same way, tell us.")
             if kind == "gone":
                 # RUN-4: it RAN, then its machine stopped part way - never told as a run that was not started
                 return ("The mesher was building your mesh when its machine stopped part way through, so no mesh "
                         "came back. Nothing about your part was found wrong. That is our failure, not your "
                         "geometry's.",
-                        f"You can run it again with nothing changed: {_RUN_AGAIN}; if it stops the same way, tell "
-                        "us.")
+                        f"Nothing needs to change. {GO_AGAIN} If it stops the same way, tell us.")
             why = {"permission": " (it was refused permission)",
                    "capacity": " (no machine of that size was free, or our quota for them was used up)",
                    "never_heard": " (it was started but never began: it did not boot, or could not load the mesher)",
                    }.get(kind, "")
             return (f"No mesh was built: {where} could not be started on our side{why}, so the mesher never ran. "
                     "Nothing about your part was found wrong. That is our failure, not your geometry's.",
-                    (f"You can run it again with nothing changed once we have fixed it: {_RUN_AGAIN}."
+                    (f"Nothing needs to change once we have fixed it. {GO_AGAIN}"
                      if kind == "permission" else
-                     f"You can run it again with nothing changed: {_RUN_AGAIN}; if it stops the same way, tell us."))
+                     f"Nothing needs to change. {GO_AGAIN} If it stops the same way, tell us."))
         if f.get("result_uncollected"):
             # the mesher RAN: the return trip failed. A result too large to bring back fails the
             # same way, so the second remedy is said too
             return ("The mesher ran, but its result could not be brought back from the service "
                     "that runs it, so there was no mesh to check. That is our failure, not your "
                     "geometry's.",
-                    f"You can run it again ({_RUN_AGAIN}). If it happens again, ask for less "
-                    "detail - a very large mesh can be too big to bring back.")
+                    f"{GO_AGAIN} If it happens again, less detail may help - a very large mesh can be too big to "
+                    "bring back.")
         if f.get("run_record_unknown"):
             # pipeline/executor._no_mesh_cause: no record of a mesher run in this attempt (it was
             # resumed on another worker) - so no crash is claimed
@@ -764,14 +746,14 @@ def _describe(cause: object, facts: Mapping | None = None, *,
                     "has no record of its mesher run (the run moved to another worker part way), so "
                     "nothing is known to have gone wrong with the mesher or your geometry. That is "
                     "on our side.",
-                    f"You can run it again with nothing changed: {_RUN_AGAIN}.")
+                    f"Nothing needs to change. {GO_AGAIN}")
         if f.get("time_spent_before_meshing"):
             # agents/builder/attempt.carry_last_verdict with nothing to carry: the run's time ran out
             # before this attempt started a mesher - never a mesher that crashed
             return ("No mesh was built: the run used up its time before a mesher could start, so "
                     "there was nothing to check. Nothing about your part was found wrong - that is "
                     "ours to look into.",
-                    f"You can run it again with nothing changed: {_RUN_AGAIN}.")
+                    f"Nothing needs to change. {GO_AGAIN}")
         if f.get("stage") == "staging":
             # agents/builder/attempt._record_staging_failure(ours=True): no mesher was started
             who = str(f.get("engine") or engine or "The engine")
@@ -779,11 +761,11 @@ def _describe(cause: object, facts: Mapping | None = None, *,
             return (f"No mesh was built: preparing {who}'s input failed on our side"
                     f"{f' ({reason})' if reason else ''}, so no mesher was started. That is our "
                     "failure, not your geometry's.",
-                    f"You can run it again with nothing changed: {_RUN_AGAIN}.")
+                    f"Nothing needs to change. {GO_AGAIN}")
         return ("The mesh run did not complete on our side: the service that runs the mesher "
                 "failed to take the job or to return its result. That is our failure, not your "
                 "geometry's or your settings'.",
-                f"You can run it again with nothing changed: {_RUN_AGAIN}.")
+                f"Nothing needs to change. {GO_AGAIN}")
     if c is FailureCause.REVIEW_INCOMPLETE:
         return _review(f)
     if c is FailureCause.GEOMETRY_REJECTED:
@@ -795,6 +777,6 @@ def _describe(cause: object, facts: Mapping | None = None, *,
     return "", ""
 
 
-__all__ = ["not_run_kind", "RETRY_SKIPPED_NOTE", "SEAM_CAUSES", "STOP_CLASS_WORDS", "FailureCause", "StopClass",
+__all__ = ["GO_AGAIN", "not_run_kind", "RETRY_SKIPPED_NOTE", "SEAM_CAUSES", "FailureCause", "StopClass",
            "as_cause", "clean_reason", "describe", "engine_who", "rebuild_over_limit", "retry_can_help",
            "review_stopped_reason", "stop_class_of"]

@@ -1,20 +1,27 @@
-# Responsibility: A message the user sent while a run was going that the run did not build (it changes the plan they approved, or it came after the first build started) goes on the part's card when the job ends, the finished mesh handed over first; the user is told so in one line. Only the card's Proceed builds it (application/card_press.py, which calls start_change).
+# Responsibility: A message the user sent while a run was going that the run did not build (it changes the plan they approved, or it came after the first build started) is handed to Opus when the job ends, the finished mesh handed over first: Opus reads it, plans the change and puts its plan on the part's one card (application/engineer_chat._plan_card). Only the card's Proceed builds it.
 # Boundaries: the job's row and the session's chat (its own database engine: it runs inside a worker's event loop); the engineer's record and its mid-run slots (engineer/record). Never raises: a step that fails is logged, and the message stays in the record for the next conversation turn.
-# Collaborates with: application/pipeline_run.py (the job's end), application/engineer_chat.py (a talk that keeps a message after the run's end), application/change_request.py (the change run's payload), engines/fea_engineer.py (the change run takes the messages up).
+# Collaborates with: application/pipeline_run.py (the job's end), application/engineer_chat.py (ask: the turn nobody typed; followup: the console's wait; a talk that keeps a message after the run's end), application/card_press.py (the older card's Proceed calls start_change), application/change_request.py (that change run's payload), engines/fea_engineer.py (a change run takes up messages it was claimed for).
 """NOTHING SENT DURING A RUN IS THROWN AWAY, AND NOTHING STARTS BY ITSELF (Areen, 18 Dec: "The chat will never go on to
 mesh unless u click the approve/proceed button").
 
 A message that fits the approved plan goes into that mesh before its first build (engineer.session._take_inbox). Any
-other change waits for the run's end: the mesh is handed over as it is, and the change is put on the part's one card.
-The press of its Proceed starts a change run with it, whose mesh is the next version. This module is that second step, run
-once the job has ended: by the worker whose final write went through, by the owner's cancel, and by a talk worker that
-keeps a message after the run's end (the run's "over" mark says so). Each message is claimed once
-(engineer/record.claim_midrun), so it is said once. A question asks for nothing and is left out. A run parked on a
-repair question has not ended: its messages wait.
+other change waits for the run's end: the mesh is handed over as it is, and the message goes to Opus. This module is
+that second step, run once the job has ended: by the worker whose final write went through, by the owner's cancel, and
+by a talk worker that keeps a message after the run's end (the run's "over" mark says so). Each message is claimed once
+(engineer/record.claim_midrun), so Opus is asked about it once. A question asks for nothing and asks nobody. A run
+parked on a repair question has not ended: its messages wait.
+
+ON OPUS'S PART (engineer_chat.owns; re-audit end_to_end R5, 20 Dec): Opus is asked a turn nobody typed (RUN_ENDED_KIND).
+That turn takes the messages up from the record (engineer.session._midrun_taken_up), and Opus writes the reply and the
+plan; its plan is the card (engineer_chat._plan_card), so the card is Opus's plan, never the user's raw words under a
+title code chose. When Opus cannot be queued, even asked twice, the user is told plainly and the messages stay in the
+record for their next message. ON A ROUTE WITH NO OPUS PATH (a shell, say: engineer_chat.owns is False) the messages go
+on the card as they were sent (_on_the_card), and that card's Proceed starts a change run with them (start_change).
 """
 from __future__ import annotations
 
 import logging
+import time
 import uuid
 from collections.abc import Awaitable, Callable
 from contextlib import asynccontextmanager
@@ -22,6 +29,21 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
+#: THE TURN NOBODY TYPED at a run's end, on Opus's part: its kind (chat_extras.mark_unasked) and its words. The messages
+#: themselves follow in the turn (engineer.session._midrun_taken_up), with their answers and pictures.
+RUN_ENDED_KIND = "run ended"
+RUN_ENDED_TEXT = ("[Nobody typed this. The run has ended: {how}. The user sent the messages below while it was building, "
+                  "and that run did not build them. Read them now. Where they ask for a change, plan it on {base}, set "
+                  "it and state the plan: your plan is the part's card, and only its Proceed builds it - never say it "
+                  "has started. Answer anything still open. One or two short sentences; repeat nothing they were told.]")
+#: how the run ended, as Opus is told it (by the job's status)
+ENDED_HOW = {"succeeded": "it delivered its mesh", "cancelled": "the user stopped it, so it delivered no new mesh"}
+ENDED_OTHER = "it delivered no mesh"
+#: when Opus could not be asked, even twice: said to the user, plainly (the messages stay in the record)
+OPUS_NOT_ASKED = ("Opus isn't answering right now, so it has not read what you sent while the run was building. Your "
+                  "message is kept: Opus reads it with your next message.")
+
+# ---- the older card, on a route with no Opus path (a shell, a thermal model): the messages as they were sent
 #: what the user reads when their message waits on the card (their words follow, then PRESS)
 HANDED_OVER = "Here's the mesh. The change you sent while it was building is on the card: "
 #: ... when the run delivered no mesh
@@ -114,7 +136,8 @@ async def keep_in_chat(db, session_id: str, owner_id: str, text: str, extra: dic
 
 
 def _on_the_card(session_id: str, job_id: str, notes: list[dict[str, Any]], delivered: bool) -> None:
-    """These messages are what the part's card says now: one change run of the same part, started by its Proceed."""
+    """ON A ROUTE WITH NO OPUS PATH ONLY: these messages are what the part's card says now - one change run of the same
+    part, started by its Proceed."""
     from meshpipeline.application import card_rule as CR
     CR.put_up(session_id, "change", job_id,
               CR.title("change", "the delivered mesh" if delivered else "the last run, again"),
@@ -123,13 +146,63 @@ def _on_the_card(session_id: str, job_id: str, notes: list[dict[str, Any]], deli
               data={"of_job": job_id, "notes": [{"id": n.get("id"), "words": n.get("words")} for n in notes]})
 
 
+def _asked_key(session_id: str, job_id: str) -> str:
+    from meshpipeline.artifact_keys import engineer_midrun_key
+    return engineer_midrun_key(str(session_id), f"asked/{job_id}.json")
+
+
+def _keep_asked(session_id: str, job_id: str, key: str, note_ids: list[str], *, store: Any = None) -> None:
+    """The turn Opus was asked at this run's end, and the messages it was asked about (the console waits for its
+    reply: engineer_chat.followup reads asked)."""
+    from meshpipeline.engineer import record as REC
+    REC._put_json(REC._store(store), _asked_key(session_id, job_id), {"key": key, "notes": note_ids, "at": time.time()})
+
+
+def asked(session_id: str, job_id: str, *, store: Any = None) -> dict[str, Any] | None:
+    """{"key": the turn's key, "notes": the message ids} when Opus was asked about run `job_id`'s messages at its end;
+    None otherwise. Never raises."""
+    from meshpipeline.engineer import record as REC
+    try:
+        st = REC._store(store)
+        key = _asked_key(session_id, job_id)
+        got = REC._get_json(st, key) if st.exists(object_key=key) else None
+    except Exception:  # noqa: BLE001 - unread: the console's wait ends on the settled mark
+        logger.info("engineer followup: the turn asked at job %s's end was not read", job_id, exc_info=True)
+        return None
+    return got if isinstance(got, dict) and got.get("key") else None
+
+
+async def _opus_session(db, session_id: str) -> Any:
+    """The session row when the part is Opus's (engineer_chat.owns), else None."""
+    from meshpipeline.application.engineer_chat import owns
+    from meshpipeline.persistence.repositories.session_repository import SessionRepository
+    row = await SessionRepository().get_internal(db, uuid.UUID(str(session_id)))
+    return row if row is not None and owns(row) else None
+
+
+def _ask_opus(row: Any, status: str) -> str:
+    """The turn nobody typed that hands the run's leftover messages to Opus: its key, asked twice when it could not be
+    queued; "" when it still could not be."""
+    from meshpipeline.application import engineer_chat as EC
+    from meshpipeline.persistence.models import JobStatus
+    how = ENDED_HOW.get(str(status), ENDED_OTHER)
+    base = ("the mesh just delivered" if status == JobStatus.succeeded.value
+            else "the last mesh delivered, or from scratch when none was")
+    text = RUN_ENDED_TEXT.format(how=how, base=base)
+    for _ in range(2):
+        key = EC.ask(row, owner_id=str(row.owner_id), kind=RUN_ENDED_KIND, text=text)
+        if key:
+            return str(key)
+    return ""
+
+
 async def after_run(job_id: str, *, db_factory: Callable[[], Any] | None = None, store: Any = None,
                     keep: Callable[..., Awaitable[None]] | None = None) -> dict[str, Any]:
     """The job has ENDED (succeeded, failed or stopped: never one still going, or parked on a repair question that
-    waits for the user - its messages stay queued for when it goes on or ends): its messages that no build took up go on
-    the part's card as one change. NOTHING IS STARTED HERE. Called by the worker whose final write went through, by the
-    cancel, and by a talk that keeps a message after the end. Returns what was done ({"said": line, "card": True} /
-    {}). Never raises."""
+    waits for the user - its messages stay queued for when it goes on or ends): its messages that no build took up go
+    to Opus, whose plan is the card (or, on a route with no Opus path, on the card as sent). NOTHING IS STARTED HERE.
+    Called by the worker whose final write went through, by the cancel, and by a talk that keeps a message after the
+    end. Returns what was done ({"asked": key} / {"said": line} / {"said": line, "card": True} / {}). Never raises."""
     import asyncio
 
     from meshpipeline.engineer import record as REC
@@ -155,14 +228,26 @@ async def after_run(job_id: str, *, db_factory: Callable[[], Any] | None = None,
                                                delivered=delivered, store=store)]
             if not mine:
                 return {}
-            # (the card holds every message of this run still to be built, one put there a moment ago included)
+            ids = [str(n.get("id")) for n in mine]
+            row = await _opus_session(db, sid)
+            if row is not None:
+                # OPUS READS THEM AND WRITES THE CARD (R5): a turn nobody typed; its reply and its plan are Opus's
+                key = await asyncio.to_thread(_ask_opus, row, str(status))
+                if key:
+                    await asyncio.to_thread(_keep_asked, sid, str(job_id), key, ids, store=store)
+                    return {"asked": key}
+                logger.warning("engineer followup: Opus could not be asked about job %s's messages - session=%s",
+                               job_id, sid)
+                await keep(db, sid, str(job.owner_id), OPUS_NOT_ASKED, {"followup_of": str(job_id), "followup": ids})
+                return {"said": OPUS_NOT_ASKED}
+            # A ROUTE WITH NO OPUS PATH: the card holds every message of this run still to be built, one put there a
+            # moment ago included
             ours = [n for n in left if n in mine or str(((await asyncio.to_thread(
                 REC.claimer, sid, str(n.get("id")), store=store)) or {}).get("by") or "") == str(job_id)]
             await asyncio.to_thread(_on_the_card, sid, str(job_id), ours, delivered)
             line = (STOPPED if status == JobStatus.cancelled.value else HANDED_OVER if delivered else NO_MESH) \
                 + quoted(mine) + "." + PRESS
-            await keep(db, sid, str(job.owner_id), line,
-                       {"followup_of": str(job_id), "followup": [str(n.get("id")) for n in mine]})
+            await keep(db, sid, str(job.owner_id), line, {"followup_of": str(job_id), "followup": ids})
             return {"said": line, "card": True}
     except Exception:  # noqa: BLE001 - the messages stay in the record: the next run takes them in
         logger.warning("engineer followup: the messages sent during job %s were not taken up", job_id, exc_info=True)

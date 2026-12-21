@@ -270,9 +270,8 @@ NARROW_ALONG = False
 #: SHMESH-51o65: with NARROW_ALONG, a face keeps its stretched size only where it and the faces sharing an edge with it
 #: are no worse on any line than with today's sizing (elements past an outer line, past a target beyond the line's
 #: allowance, triangles, past the solver's limits): one mesh with today's sizing to compare, the faces that are worse
-#: sent back together, NARROW_ROUNDS at most
+#: sent back together, once
 NARROW_KEEP = True
-NARROW_ROUNDS = 1
 #: (the mid-faces, by name, whose stretched size went back: set by _narrow_kept_path for one mesh)
 NARROW_SKIP: frozenset[str] = frozenset()
 #: (faces: measured on the 80 lab parts, free-meshed narrow faces gave 4,300 more triangles and 3 parts past Nastran's
@@ -559,15 +558,6 @@ class _UnderLow(Exception):
                  why: str = "") -> None:
         super().__init__(why or "rings under the shortest edge compared")
         self.add, self.remove, self.sent, self.why = set(add or ()), set(remove or ()), list(sent or ()), why
-
-
-class _UnderLowKeep(Exception):
-    """SHMESH-51o59: no face is worse with its rings under the shortest edge: the mesh kept before the one-ring mesh
-    is delivered (`keys`: the one-ring keys to take back)."""
-
-    def __init__(self, keys: set[int]) -> None:
-        super().__init__("rings under the shortest edge kept")
-        self.keys = set(keys)
 
 
 class _NoCut(Exception):
@@ -7277,9 +7267,6 @@ def _as_meshed(record: dict):
 
 #: SHSTAGE-n (card size): what the part check keeps of a mid-surface to count its shell plan with (plan_inputs), its version
 PLAN_INPUTS_VERSION = 1
-#: (the facts of a face the count reads: _plan_sizes and the steps it calls)
-_PLAN_FACT_KEYS = ("area", "width", "box_width", "bend", "radii")
-
 
 def plan_inputs(brep: Path | str, record: dict, *, mm_per_unit: float = 1.0) -> dict:
     """SHSTAGE-n (card size): WHAT THE SHELL PLAN COUNTS FROM, measured once on the part check's mid-surface (`brep`, `record`:

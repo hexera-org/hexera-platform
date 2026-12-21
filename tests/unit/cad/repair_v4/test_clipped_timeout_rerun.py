@@ -14,9 +14,9 @@ from typing import Any
 
 import pytest
 
-from meshpipeline.cad.repair_v4 import seq
-from meshpipeline.cad.repair_v4.verdict import assemble, panel, wall
-from meshpipeline.cad.repair_v4.verdict.assemble import Verdict, better_on_finished, bound_score
+from meshpipeline.cad.repair import seq
+from meshpipeline.cad.repair.verdict import assemble, panel, wall
+from meshpipeline.cad.repair.verdict.assemble import Verdict, better_on_finished, bound_score
 
 
 @pytest.fixture(autouse=True)
@@ -247,7 +247,7 @@ def test_an_inconclusive_round_that_newly_fails_a_member_is_NOT_kept() -> None:
 
 
 def test_a_round_panel_the_checker_could_not_run_stops_the_loop_without_losing_the_file() -> None:
-    from meshpipeline.cad.repair_v4.verdict.valid import CheckerUnavailable
+    from meshpipeline.cad.repair.verdict.valid import CheckerUnavailable
 
     def boom() -> None:
         raise CheckerUnavailable("pool died")

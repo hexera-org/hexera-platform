@@ -103,12 +103,7 @@ def test_the_checklist_does_not_show_it_set_and_the_reply_asks_for_one_click():
     assert line["which_one"] == 11 and "11 holes" in line["text"] and "areas" not in line["text"]
     note = {"text": SAID, "attachments": PIC, "source": "chat", "turn": 2}
     plain = PT.reply_for(note, {**card, "status": "done"}, note_id="n1")
-    assert "11 holes" in plain and "Click it on the model" in plain
-    assert "I've set" not in plain and "areas" not in plain
+    assert "11 holes" in plain and "A click on the one meant on the model places it" in plain
+    assert "Done: set" not in plain and "areas" not in plain
     f = PR.facts(note, {**card, "status": "done"}, note_id="n1")
     assert f["applied"] == [] and f["which_one"][0]["how_many_there_are"] == 11
-    assert PR.check(plain, f) == ""
-    assert PR.check("I've set a finer mesh at 11 areas.", f) != ""                 # what was said on d9d6183b
-    assert PR.check("There are 11 holes and I can't tell which one you mean.", f) != ""   # no click asked for
-    assert PR.check("There are 11 holes on this part and I can't tell which one you mean from the picture. Click it "
-                    "on the model and send that again.", f) == ""

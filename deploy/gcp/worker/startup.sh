@@ -58,14 +58,11 @@ chmod 600 /etc/hexera/worker.env
 {
   echo "DATABASE_URL=${DATABASE_URL}"
   echo "REDIS_URL=${REDIS_URL}"
-  echo "CELERY_BROKER_URL=${REDIS_URL}"
-  echo "CELERY_RESULT_BACKEND=${REDIS_URL}"
   echo "REDIS_KEY_PREFIX=${REDIS_KEY_PREFIX}"
 } >> /etc/hexera/worker.env
 # ...and so are the database endpoint, the object store and the deployment's own names
-# (create-worker-fleet.sh), because the env object is .env.example in a personal environment:
-# published once, never refreshed, and pointing the database at localhost:5432 and the store at
-# localhost:9000. Each is appended only when the template states it, so an
+# (create-worker-fleet.sh), because the env object is .env.example, written afresh on every fleet
+# deploy, and pointing the database at localhost:5432 and the store at localhost:9000. Each is appended only when the template states it, so an
 # empty value leaves the env object's own line in force. `|| true`: a template made before these
 # keys existed has no such attribute, and the metadata server answers 404.
 for pair in "deployment-id:DEPLOYMENT_ID" \
@@ -141,8 +138,6 @@ for pair in "deployment-id:DEPLOYMENT_ID" \
             "shell-fixer-provider:SHELL_FIXER_PROVIDER" \
             "shell-fixer-model:SHELL_FIXER_MODEL" \
             "shell-fixer-effort:SHELL_FIXER_EFFORT" \
-            "deepseek-model:DEEPSEEK_MODEL" \
-            "reviewer-model:REVIEWER_MODEL" \
             "public-trace-mode:PUBLIC_TRACE_MODE" \
             "allow-public-raw-trace:ALLOW_PUBLIC_RAW_TRACE" \
             "mesh-snappy-ranks:MESH_SNAPPY_RANKS"; do
@@ -191,7 +186,6 @@ set +x
 for pair in "POSTGRES_PASSWORD:postgres-password-secret" \
             "MINIO_SECRET_KEY:minio-secret-key-secret" \
             "DEEPINFRA_API_KEY:deepinfra-api-key-secret" \
-            "DEEPSEEK_API_KEY:deepseek-api-key-secret" \
             "OPENAI_API_KEY:openai-api-key-secret" \
             "ANTHROPIC_API_KEY:anthropic-api-key-secret"; do
   var="${pair%%:*}"; key="${pair##*:}"

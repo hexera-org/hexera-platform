@@ -22,7 +22,6 @@ def rig(monkeypatch):
     monkeypatch.setattr(ex_mod.es, "verify_confirmed", lambda *a, **k: (True, ""))
     monkeypatch.setattr(ex_mod, "preview_admission",
                         lambda *a, **k: {"verdict": "supported", "selected_engine": "snappy"})
-    monkeypatch.setattr(ex_mod.at, "CONFIRM_REQUIREMENTS_ASK", "SUMMARY")
     ex = IntakeToolExecutor(state=st, job_id="j", implemented_engines=["snappy", "cfmesh"],
                             search_tool=lambda *a, **k: "")
     return st, IntakeLoopPolicy(exec_state=st, executor=ex)
@@ -91,7 +90,6 @@ def test_a_changed_selection_is_progress(rig, monkeypatch):
     assert _preview(p, 0).made_progress is True
     monkeypatch.setattr(ex_mod.es, "propose",
                         lambda e, **k: {"id": "sel2", "engine": e})
-    monkeypatch.setattr(ex_mod.es, "render_selection_statement", lambda e, reason="": f"Selected: {e}")
     monkeypatch.setattr(ex_mod.ap, "invalidate", lambda a, why: a)
     p.before_round(LoopTally(rounds=1), [])
     asyncio.run(p.execute(type("I", (), {"tool": "propose_engine_selection",

@@ -28,6 +28,8 @@ OP_REPORT = "fea:engineer:report"
 OP_STOPPED = "fea:engineer:stopped"
 #: the line saying how a triangle file was made to close (cad/triangle_solid)
 OP_TRIANGLES = "fea:engineer:triangles"
+#: the line saying Opus handed the part to the kept shell route (lead decision 5, re-audit #3 fea R1)
+OP_HANDOFF = "fea:engineer:handoff"
 #: the engineer's thread restored for a change is looked for under the parent job's workspace on this machine
 _ATTEMPT_GLOB = "generation_*/attempt_*"
 
@@ -370,12 +372,13 @@ def write_delivery(ws: Path, mesh_mm: Path, *, controls: list[dict], report: str
         logger.warning("engineer: the solver shape measures were not taken (%s)", type(exc).__name__)
         shape = {"error": f"the solver shape measures could not be taken ({type(exc).__name__}: {exc}); the "
                           f"counts read gmsh minSICN instead"[:300]}
+    # fea.md R1: the size jumps are judged against the growth this build set, not the rules plan's
+    growth = build_growth(controls)
     if mixed:
-        jump, edges = _mixed_sizes(mesh, FG)
+        jump, _edges = _mixed_sizes(mesh, FG, growth)
     else:
         ix = RT._Ix(mesh)
-        jump = FG.size_jumps(ix.X, ix.C)
-        edges = RT._edge_len(ix.X, ix.C)
+        jump = FG.size_jumps(ix.X, ix.C, limit=growth)
     # elements past the shape limit: the corner scaled Jacobian under it (fea_quality.measure's count)
     over = (shape.get("over_limit") or {}).get("fea_min_scaled_jacobian")
     n_el, low = int(len(mesh.elements)), int(over) if over is not None else int((q < floor).sum())
@@ -404,10 +407,12 @@ def write_delivery(ws: Path, mesh_mm: Path, *, controls: list[dict], report: str
         **({"gap_to_cad": dict((panel or {}).get("gap_to_cad") or {})} if (panel or {}).get("gap_to_cad") else {}),
     }
     (ws / "quality.json").write_text(json.dumps(figures, indent=1, default=float))
-    median = float(np.median(edges)) if len(edges) else 0.0
+    # THE BUNDLE'S gmsh_spec.json IS OPUS'S OWN RECORD (clean-out fea R2, 20 Dec): the commands it built this mesh
+    # with, as it set them - not a made-up driver spec (one size and "optimize") that would not remake this mesh
     (ws / "gmsh_spec.json").write_text(json.dumps({
-        "element_order": order, "size": {"mode": "absolute", "value": round(median, 9)}, "optimize": True,
-        "made_by": "Opus", "controls": controls}, indent=1, default=str))
+        "made_by": "Opus", "element_order": order, "controls": controls,
+        "what": "the commands Opus built this mesh with on Hexera's gmsh route; not an engines/gmsh/driver spec"},
+        indent=1, default=str))
     return figures
 
 
@@ -614,7 +619,19 @@ def named_groups(controls: list[dict], mesh) -> tuple[dict[str, dict], dict[str,
     return groups, part_sets
 
 
-def _mixed_sizes(mesh, FG) -> tuple[dict, Any]:
+def build_growth(controls: list[dict]) -> float:
+    """The growth per element layer the engineer's build set (its last `growth` op), else the sizes' default
+    (engineer/gmsh_sizes.DEFAULT_GROWTH) - as engineer/gmsh_sizes reads it."""
+    from meshpipeline.engineer.gmsh_sizes import DEFAULT_GROWTH
+
+    rates = [c.get("rate") for c in controls if c.get("op") == "growth"]
+    try:
+        return float(rates[-1]) if rates else DEFAULT_GROWTH
+    except (TypeError, ValueError):
+        return DEFAULT_GROWTH
+
+
+def _mixed_sizes(mesh, FG, growth: float | None = None) -> tuple[dict, Any]:
     """(the size-jump figures over the tetrahedra, the corner edge lengths of every element) of a mesh holding
     hexahedra, prisms or pyramids (the region tools' rows are for tetrahedra only)."""
     import numpy as np
@@ -637,7 +654,7 @@ def _mixed_sizes(mesh, FG) -> tuple[dict, Any]:
         if kind.family == "tet":
             tets.append(c)
     t = np.concatenate(tets)
-    return (FG.size_jumps(X, t) if len(t) else {}), np.concatenate(lengths)
+    return (FG.size_jumps(X, t, limit=growth) if len(t) else {}), np.concatenate(lengths)
 
 
 #: what the engineer's build makes, by the element kind it set (op "elements"), for the run box's engine row
@@ -667,6 +684,47 @@ def is_engineer_workspace(ws: str | Path) -> bool:
     except Exception:  # noqa: BLE001
         return False
     return (q.get("fea") or {}).get("made_by") == "engineer"
+
+
+def _delivery_floor(ws: str | Path) -> dict:
+    """The delivered engineer mesh's floor record (engines/fea_engineer.drive_with: `floor`), read from the delivery's
+    own files - FEA's quality.json or CFD's mesh_quality.json; {} on a run that is not the engineer's."""
+    from meshpipeline.engines.cfd_engineer import MARK_KEY
+    if str(ws or "") in ("", "."):
+        return {}
+    for name, key in (("quality.json", "fea"), ("mesh_quality.json", MARK_KEY)):
+        path = Path(ws) / name
+        if not path.is_file():
+            continue
+        try:
+            q = json.loads(path.read_text(encoding="utf-8"))
+        except Exception:  # noqa: BLE001 - a file that cannot be read says nothing of a review
+            logger.info("engineer: %s was not read for its review mark", path, exc_info=True)
+            continue
+        mark = (q.get(key) or {}) if isinstance(q, dict) else {}
+        if mark.get("made_by") != "engineer":
+            continue
+        floor = mark.get("floor")
+        return dict(floor) if isinstance(floor, dict) else {}
+    return {}
+
+
+def unreviewed_said(ws: str | Path) -> str:
+    """The plain line of a delivered engineer mesh that went out NOT reviewed (any mesh Opus did not look at and decide
+    on with the checker's verdict: engineer/session.reviewed / _unreviewed), read from the delivery's own files - FEA's
+    quality.json or CFD's mesh_quality.json; "" for a reviewed mesh or a run that is not the engineer's."""
+    floor = _delivery_floor(ws)
+    if floor.get("reviewed") is False:
+        return str((floor.get("unreviewed") or {}).get("said") or "This mesh was not reviewed.")
+    return ""
+
+
+def unmet_said(ws: str | Path) -> dict:
+    """What Opus's own checker found not met on the mesh it delivered anyway (engineer/session.unmet_of: {"asks":
+    {"total", "missed"}, "lines": [plain sentence]}), read from the delivery's own files; {} when nothing is open or
+    the run is not the engineer's (wave 7 end_to_end R1)."""
+    unmet = _delivery_floor(ws).get("unmet")
+    return dict(unmet) if isinstance(unmet, dict) and unmet.get("lines") else {}
 
 
 def engineer_results(ws: str | Path) -> dict | None:
@@ -704,6 +762,9 @@ def engineer_results(ws: str | Path) -> dict | None:
         ok = limit_met(r.get("measured"), str(r["op"]), r.get("limit")) if r.get("limit") is not None else None
         rows.append({**r, "ok": ok, "gating": r["key"] == "fea_inverted", "words": words(r)})
     met = (fea.get("floor") or {}).get("met", True)
+    not_reviewed = unreviewed_said(ws)
+    # an ask or a line Opus's own checker found not met is never a "pass" on the panel (wave 7 end_to_end R1)
+    unmet = [str(x) for x in (unmet_said(ws).get("lines") or [])]
     return {
         "title": "FEA mesh", "made_by": "engineer", "elements": cells, "element_words": element_words,
         "summary": f"{cells:,} {element_words}, a solid mesh.",
@@ -713,8 +774,11 @@ def engineer_results(ws: str | Path) -> dict | None:
                   "under_floor": panel.get("under_floor"), "worst_where": panel.get("worst_where") or {},
                   "size_min_mm": panel.get("size_min_mm"), "size_median_mm": panel.get("size_median_mm"),
                   "size_max_mm": panel.get("size_max_mm"), "growth_max": panel.get("growth_max")},
-        "check": {"outcome": "pass" if met and not q.get("fatal") else "note", "rows": rows,
-                  "words": "" if met else (fea.get("floor") or {}).get("note") or ""},
+        "check": {"outcome": "pass" if met and not q.get("fatal") and not not_reviewed and not unmet else "note",
+                  "rows": rows,
+                  "words": " ".join(w for w in ("" if met else (fea.get("floor") or {}).get("note") or "",
+                                                not_reviewed, *unmet) if w)},
+        "reviewed": not not_reviewed,
         "exports": fea.get("exports") or {},
         "units": {"mesh": COMPLETED_MESH_UNIT.value, "words": export_units_words()},
     }
@@ -732,7 +796,9 @@ async def _say(publish: Any, text: str, op_id: str, quoted: list[str]) -> None:
 class EngineerJob:
     """What one kind of job gives the engineer's run (engines/fea_engineer.drive_with): its purpose, the staged part
     it reads, the route that builds it, the final code check, the first words when nothing was said, how the chosen
-    mesh is delivered, and the plain sentences when no mesh can be made. FEA's below; CFD's in engines/cfd_engineer."""
+    mesh is delivered, and the plain sentences when the part cannot reach the mesher. A run that built no mesh is said
+    as facts (engineer/session.no_mesh_words), never a cause guessed per kind. FEA's below; CFD's in
+    engines/cfd_engineer."""
 
     purpose = "fea"
     route_name = "gmsh"
@@ -745,11 +811,9 @@ class EngineerJob:
     no_part = ("The part's solid did not reach the mesher, so no mesh was made. Please upload the file again.")
     unreadable = ("gmsh could not read this part, so no mesh was made. Re-exporting it from your CAD tool as STEP "
                   "usually fixes this.")
-    no_mesh = ("gmsh could not mesh this part, not even with one plain size everywhere. That usually means the CAD has "
-               "a defect, such as faces that overlap or do not close. Repairing or re-exporting it should fix it.")
     #: a triangle file that could be neither closed nor wrapped (cad/triangle_solid): the reason follows
-    triangles_open = ("Your triangle file does not close into a solid, and I could not close it here: {why}. Export it "
-                      "again as a closed (watertight) STL, or as a STEP, and upload it in this chat.")
+    triangles_open = ("Your triangle file does not close into a solid, and it could not be closed here: {why}. Export "
+                      "it again as a closed (watertight) STL, or as a STEP, and upload it in this chat.")
 
     def stage(self, ws: Path) -> dict | None:
         """FEA FROM A TRIANGLE FILE (cad/triangle_solid, 18 Dec): with no CAD solid staged, the staged triangle surface
@@ -804,8 +868,20 @@ class EngineerJob:
                 delivered: str) -> None:
         write_delivery(ws, mesh_path, controls=list(build.get("controls") or []), report=report, floor_check=floor,
                        panel={**panel_numbers(build), "build": delivered}, named=self.named)
-        (ws / "fea_passes.json").write_text(json.dumps({"passes": [], "delivered": "engineer",
-                                                        "build": delivered}, indent=1))
+
+
+#: WHAT THE USER DOES NEXT after a run that delivered nothing, said as it really happens (clean-out end_to_end R5-R7,
+#: 20 Dec): typed words go to Opus, Opus puts its plan on the part's card, and only the card's Proceed builds - never
+#: "say build it" / "say deliver it", which nothing acts on
+NEXT_STEP = "Opus reads your next message here and puts its plan on the part's card; the card's Proceed builds it."
+FAULT_BEFORE_BUILD = ("Opus stopped because of a fault on our side before any mesh was built, so nothing was "
+                      "delivered. " + NEXT_STEP)
+#: OPUS HANDED THE PART TO THE SHELL ROUTE (lead decision 5, re-audit #3 fea R1): which mesher builds it and why, and
+#: that Opus neither builds nor reviews it - its result is never read as Opus's work
+SHELL_HANDOFF = ("This part goes to the shell route: a shell mesh was asked for, and Opus has no shell route yet. The "
+                 "shell route builds the mesh with gmsh's shell mesher; Opus does not build or review it.")
+WRITE_FAILED = ("The mesh was built but writing its files failed on our side, so nothing was delivered. "
+                + NEXT_STEP)
 
 
 async def drive(workspace, state, *, job_id: str, publish, run, source_path: str = ""):
@@ -816,14 +892,15 @@ async def drive(workspace, state, *, job_id: str, publish, run, source_path: str
 
 
 def asked_words(session) -> str:
-    """What a run says when Opus asked the user instead of building: its question, the readings it offered, whether
-    the last mesh is kept, and that an answer here builds it."""
+    """What a run says when Opus asked the user instead of building: its question (session._t_ask_user refuses an
+    empty one), the readings it offered, whether the last mesh is kept, and what an answer leads to (NEXT_STEP: never
+    "I will build it" - an answer reaches Opus, and only the card's Proceed builds)."""
     t = getattr(session, "t", None) or {}
-    q = str(t.get("question") or "").strip() or "Could you say a little more about what you want from the mesh?"
+    q = str(t.get("question") or "").strip()
     readings = [str(r).strip() for r in t.get("readings") or [] if str(r).strip()]
-    lines = [q, *(f"- {r}" for r in readings)]
+    lines = [*([q] if q else []), *(f"- {r}" for r in readings)]
     kept = (session.s.get("builds") or {}).get(str(session.s.get("delivered") or ""))
-    lines.append(("Your last mesh is unchanged. " if kept else "") + "Answer here and I will build it.")
+    lines.append(("Your last mesh is unchanged. " if kept else "") + NEXT_STEP)
     return "\n".join(lines)
 
 
@@ -838,12 +915,31 @@ def salvage_turn(session) -> TurnOutcome | None:
         return None
     out = TurnOutcome()
     session._mark_delivered(out)
+    # A SALVAGED MESH IS NEVER RECORDED AS REVIEWED (clean-out R1, 20 Dec): unless Opus had looked at it and decided to
+    # deliver it with the checker's verdict (session.reviewed), the files, the check and the words say it was not
+    # (no build id: the user never sees those - clean-out end_to_end R4)
+    said = "Opus stopped partway because of a fault on our side. The best mesh it had built is delivered as it " \
+           "stands. Ask Opus for a change and it carries on from it."
+    try:
+        if not session.t.get("stopped_by"):
+            session.t["stopped_by"] = "a fault"
+        unreviewed = session._unreviewed(best)
+    except Exception:  # noqa: BLE001 - not known: said as not reviewed (the stricter answer)
+        logger.warning("fea engineer: the salvaged mesh's review was not read", exc_info=True)
+        unreviewed = {"build": best, "said": "This mesh was not reviewed."}
+    if unreviewed:
+        session.t["unreviewed"] = unreviewed
+        said += " " + unreviewed["said"]
+        try:
+            if session.s.get("turns"):
+                session.s["turns"][-1]["unreviewed"] = unreviewed
+        except Exception:  # noqa: BLE001
+            logger.info("fea engineer: the salvaged turn's record was not marked", exc_info=True)
     try:
         session.save()  # the turn saved before this delivery was marked
     except Exception:  # noqa: BLE001 - the delivery stands; the record catches up on the next turn
         logger.warning("fea engineer: the salvaged delivery was not saved to the record", exc_info=True)
-    out.messages = [f"Opus stopped partway because of a fault on our side. The best mesh it had built (build {best}) "
-                    "is delivered as it stands. Ask for a change and Opus carries on from it."]
+    out.messages = [said]
     return out
 
 
@@ -858,17 +954,19 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
     async def _tell(words: str, op_id: str) -> None:
         await _say(publish, words, op_id, [])
 
-    async def _stop(words: str, why: str):
+    async def _stop(words: str, why: str, marker: str = "", *, shown: bool = False):
+        # (`shown`: the words are already in the chat - Opus's own ending, flushed live - and are not said twice)
         logger.warning("%s engineer: no mesh (%s) - job_id=%s", kind.purpose, why, job_id)
-        await _say(publish, words, OP_STOPPED, [])
+        if not shown:
+            await _say(publish, words, OP_STOPPED, [])
         try:
             from meshpipeline.contracts.user_notes import record_remark
             record_remark(workspace, words, by="mesh_engineer", whole=True, lines=True)
         except Exception:  # noqa: BLE001
             logger.info("fea engineer: the reason was not kept as a remark", exc_info=True)
         await run.fence("deliver builder outcome")
-        outcome = run.outcome(produced_deliverable=False, exhausted=True, failure_marker=kind.failure_marker)
-        return False, (outcome.terminal_value or kind.failure_marker), outcome
+        outcome = run.outcome(produced_deliverable=False, exhausted=True, failure_marker=marker or kind.failure_marker)
+        return False, (outcome.terminal_value or marker or kind.failure_marker), outcome
 
     ws = Path(workspace)
     # FEA FROM A TRIANGLE FILE (18 Dec): an STL, OBJ, GLB or mesh 3DM is closed and made a solid here, never refused
@@ -960,9 +1058,18 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
                               final_check=with_named_check(kind.final_check, named), session_id=sid)
     # (the job this run's builds belong to: the workspace's after_build hook reads it)
     session.job_id = str(job_id or "")
+    if not kind.picks_engine and session.s.get("engine") != kind.route_name:
+        # A CFD RUN'S ENGINE IS SETTLED BEFORE IT STARTS (engines/cfd_engineer: the hex core, or the engine the user
+        # asked for): the record builds on that route
+        session.s["engine"], session.s["engine_as_asked"] = kind.route_name, kind.route_name != "bodyfit"
     if read_again:
         session.s["scene_from"] = read_again
     words, picks = turn_input(state, list(session.s.get("said") or []))
+    # A CHECK AFTER THE BUILD REFUSED OPUS'S LAST MESH (pipeline/graph.node_engineer_refused): Opus reads what it
+    # measured and decides - fix and deliver, deliver its best and say why, or ask the user
+    from meshpipeline.pipeline.opus_run import handback_words
+    if back := handback_words(state):
+        words = f"{words}\n{back}" if words else back
     if not words:
         words = ("[The user pressed Proceed: build the plan you told them.]" if session.s.get("chat")
                  else kind.first_words)
@@ -1058,9 +1165,7 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
         # turn that built nothing stops, and then its plan and commands are kept for the next message to build from
         out = salvage_turn(session)
         if out is None:
-            return await _stop("Opus stopped because of a fault on our side before any mesh was built. Your plan and "
-                               "settings are kept: say \"build it\" and it builds from them, or tell me what to "
-                               "change first.", f"the engineer stopped: {type(exc).__name__}")
+            return await _stop(FAULT_BEFORE_BUILD, f"the engineer stopped: {type(exc).__name__}")
     keep_for_ledger(workspace, session, out, flow=kind.purpose == "cfd")
     # (a part the shell route already handed here as a solid, NODE-2, is never handed back: no ping-pong)
     if out.handoff and kind.hands_off and not s.get("fea_solid_instead"):
@@ -1068,23 +1173,32 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
         logger.info("fea engineer: the user's words ask for a shell - the shell route meshes it - job_id=%s",
                     job_id)
         await say_engine()
+        # decision 3 (20 Dec): the hand-off is recorded on the run, so the shell route owns it from here (opus_run.owns)
+        from meshpipeline.pipeline.opus_run import note_handoff
+        note_handoff(workspace, mesh_as="shell", by="engineer_handoff", why="the user's words ask for a shell")
+        # SAID PLAINLY (wave 4 decision 5): the user is told which route builds it and that Opus does not review it -
+        # in the chat now and in the delivery's remarks
+        await _tell(SHELL_HANDOFF, OP_HANDOFF)
+        from meshpipeline.contracts.user_notes import record_remark
+        record_remark(workspace, SHELL_HANDOFF, by="engineer_handoff")
         return await FD.drive(workspace, {**s, "fea_mesh_as": "shell"}, job_id=job_id, publish=publish, run=run,
                               source_path=source_path)
     if not out.mesh_path or not Path(out.mesh_path).exists():
         if out.asked:
             # OPUS ASKED BEFORE IT BUILT (a mark it could not place, words it could not read): its question is what
             # the run says - never "the CAD has a defect" over a part nobody tried to mesh - and the last mesh stays
-            return await _stop(asked_words(session), "the engineer asked the user")
-        return await _stop(kind.no_mesh, "the engineer delivered no mesh")
+            from meshpipeline.agents.builder.invoke import STOP_ASKED_USER
+            return await _stop(asked_words(session), "the engineer asked the user", STOP_ASKED_USER)
+        if session.t.get("ending_by") in ("engineer", "code") and out.messages:
+            # THE ENDING IS IN THE CHAT ALREADY - Opus's own (session._fallback_end -> _ending_words), or, when Opus's
+            # could not go out, the code's facts (session.no_mesh_words): it is the run's reason, never a guessed cause
+            # in code words said over it (clean-out end_to_end R14; re-audit 4 end_to_end R1)
+            return await _stop(str(out.messages[-1]), "the engineer delivered no mesh", shown=True)
+        from meshpipeline.engineer.session import no_mesh_words
+        return await _stop(no_mesh_words(session.s, session.t), "the engineer delivered no mesh")
     build = session.s["builds"].get(str(out.delivered), {})
     report = "\n".join(out.messages[1:]) if len(out.messages) > 1 else (out.messages[0] if out.messages else "")
-    misses = list(build.get("final_check") or [])
-    floor = {"checked_in_loop": True, "met": not misses, "misses": misses,
-             # a floor the engineer could not reach is let out only with its tries spent and the note said
-             "note": report if misses else "",
-             # why it may go out under the floor ("" = it may not): a fix tried, a cap or the stop rule hit
-             "spent": session.floor_spent() if misses else "",
-             "tries": len(session.t.get("builds") or []), "review_sendbacks": session.t.get("sendbacks", 0)}
+    floor = delivery_floor(session, str(out.delivered), report)
     # NODE-2: a valid mesh is never dropped for a failed write - the write is tried twice (a full disk or a lost
     # mount can clear), and a write that still fails keeps the build, so the next message delivers it unbuilt
     for attempt in (1, 2):
@@ -1095,9 +1209,7 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
         except Exception as exc:  # noqa: BLE001
             logger.warning("fea engineer: the delivered mesh could not be written (try %d)", attempt, exc_info=True)
             if attempt == 2:
-                return await _stop(f"The mesh was built (build {out.delivered}) but writing its files failed on our "
-                                   "side. The build is kept: say \"deliver it\" and its files are written again "
-                                   "without rebuilding.", f"the mesh could not be written: {type(exc).__name__}")
+                return await _stop(WRITE_FAILED, f"the mesh could not be written: {type(exc).__name__}")
     from meshpipeline.contracts.user_notes import record_remark
     record_remark(ws, report, by="mesh_engineer", whole=True, lines=True)
     if parent:
@@ -1111,6 +1223,31 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
     await run.fence("deliver builder outcome")
     outcome = run.outcome(produced_deliverable=True, exhausted=False, failure_marker="")
     return outcome.produced_deliverable, (outcome.terminal_value or kind.failure_marker), outcome
+
+
+def delivery_floor(session: Any, delivered: str, report: str) -> dict:
+    """The delivery's own record of how the delivered mesh stands (`floor`, written with the mesh by every engineer
+    route's deliver: FEA's quality.json, CFD's mesh_quality.json): the product's final check, whether Opus reviewed it,
+    and what Opus's own checker found not met on it."""
+    build = session.s["builds"].get(str(delivered), {})
+    misses = list(build.get("final_check") or [])
+    # A MESH OPUS DID NOT REVIEW (engineer/session.reviewed: looked at and decided on, with the checker's own verdict)
+    # is never written down as reviewed: the files, the result's check and the run's verdict say it went out
+    # unreviewed, which mesher it ended on, and why
+    unreviewed = dict(session.t.get("unreviewed") or {})
+    floor = {"checked_in_loop": not unreviewed, "reviewed": not unreviewed,
+             **({"unreviewed": unreviewed} if unreviewed else {}), "met": not misses, "misses": misses,
+             # a floor the engineer could not reach is let out only with its tries spent and the note said
+             "note": report if misses else "",
+             # why it may go out under the floor ("" = it may not): a fix tried, a cap or the stop rule hit
+             "spent": session.floor_spent() if misses else "",
+             "tries": len(session.t.get("builds") or []), "review_sendbacks": session.t.get("sendbacks", 0)}
+    # WHAT OPUS'S OWN CHECKER FOUND NOT MET on this mesh, delivered anyway (wave 7 end_to_end R1): written with the
+    # delivery, so the run's status reads concerns (final_result.review_outcome_of), never "passed" (unmet_said)
+    unmet = session.unmet_of(str(delivered)) if hasattr(session, "unmet_of") else {}
+    if unmet:
+        floor["unmet"] = unmet
+    return floor
 
 
 def keep_for_ledger(workspace, session: Any, out: Any, *, flow: bool = False) -> None:
@@ -1145,7 +1282,10 @@ def keep_for_ledger(workspace, session: Any, out: Any, *, flow: bool = False) ->
                "numbers": {k: v for k, v in (b.get("numbers") or {}).items() if k != "worst_elements"},
                "summary": {k: summary[k] for k in ("elements", "nodes", "quality", "size_everywhere_mm", "layers",
                                                    "cfd", "through_wall") if k in summary},
-               "seconds": b.get("seconds"), "tries": tries}
+               "seconds": b.get("seconds"), "tries": tries,
+               # (a safety mesh is said as one, and whether Opus reviewed it: engineer/session.reviewed)
+               **({"safety": dict(b["safety"])} if isinstance(b.get("safety"), dict) else {}),
+               "reviewed": not session.t.get("unreviewed")}
         (Path(workspace) / ENGINEER_FILE).write_text(json.dumps(rec, default=str), encoding="utf-8")
     except Exception:  # noqa: BLE001 - the ledger never costs a run its mesh
         logger.info("engineer: the build's ledger file was not written", exc_info=True)
@@ -1228,4 +1368,4 @@ def tell_change(ws: Path, state: Mapping | None, turn: Mapping, build: Mapping) 
 
 __all__ = ["ENGINEER_DIR", "ROLE_WORDS", "WORDS_FILE", "carry_over", "deck_name", "drive", "engineer_results",
            "final_check", "is_engineer_workspace", "mm_factor", "named_misses", "named_roles", "named_said", "with_named_check",
-           "panel_numbers", "tell_change", "turn_input", "write_delivery"]
+           "panel_numbers", "tell_change", "turn_input", "unreviewed_said", "write_delivery", "build_growth"]

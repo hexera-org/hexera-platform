@@ -97,7 +97,7 @@ def test_a_spent_run_after_a_guard_trip_says_the_guard_trip(tmp_path, quiet_exec
     assert "stopped making progress" in what and "15 minutes" in what
     assert "not tried again" in what and "time was used up" in what
     assert "stopped before it finished writing" not in what
-    assert "run it again" in nxt
+    assert "Proceed on its card" in nxt
     # and the run ends there: no attempt is left
     assert route_after_executor(st) == "__end__"
 

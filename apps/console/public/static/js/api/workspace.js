@@ -5,10 +5,8 @@
 //             exactly as the contract's "Returns" column says (listBuilds -> {builds: [...]}, getBuild -> a Build ...).
 //             A read the server cannot answer (not there yet, not this account's, offline) resolves to null, never an
 //             error the page has to catch: a screen then shows its empty or error state, not a broken frame.
-//             With ?mock=1 in the page address the same calls are answered by api/mock_workspace.js from the
-//             contract's own examples (api/mock_data/, kept equal to tests/fixtures/workspace/), so a screen built on
-//             the mock goes live the moment its endpoint lands. No other module calls fetch for workspace data.
-import { ready as mockReady } from "./mock_workspace.js";
+//             No other module calls fetch for workspace data. (The browser tests' demo part answers these same calls
+//             from tests/ui/fixtures; nothing of it ships.)
 import { apiFetch, headers } from "./client.js";
 import { getChatHistory, sendMessage as postMessage } from "./endpoints.js";
 
@@ -16,7 +14,6 @@ const enc = encodeURIComponent;
 const part = (sid) => `/api/v1/parts/${enc(sid)}`;
 
 async function call(url, opts = {}) {
-  await mockReady;
   try {
     const r = await apiFetch(url, { headers: headers(), ...opts });
     if (!r.ok) return null;
@@ -74,13 +71,11 @@ export const deleteVersion = (id) => call(`/api/v1/versions/${enc(id)}`, { metho
 /** POST /chat/message with `context` (Context, 8.3) -> the chat's reply body; null when it was not taken. Screens send
  *  through registry.chat.send, which also draws the message in the chat; this is the bare call under it. */
 export async function sendMessage(sid, text, context = null) {
-  await mockReady;
   try { return await postMessage(sid, text, context ? { context } : {}); } catch { return null; }
 }
 /** POST /chat/engineer/{sid}/stop -> {ok: true}: stops the running talk turn between Opus calls. */
 export const stopTurn = (sid) => post(`/api/v1/chat/engineer/${enc(sid)}/stop`);
 /** GET /chat/history/{sid} -> the conversation; each Opus message may carry steps, cards and answered (8.8). */
 export async function history(sid) {
-  await mockReady;
   try { return await getChatHistory(sid); } catch { return null; }
 }

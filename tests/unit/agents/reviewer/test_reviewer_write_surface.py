@@ -23,6 +23,8 @@ EXPECTED_ALLOW_LIST = frozenset({
     # this run's concluded reviews (one per reviewed mesh): an identical mesh keeps its review, and
     # the run delivers its best gate-passing mesh - the Reviewer's own record of what it judged
     "review_history",
+    # a delivered mesh no reviewer looked at: the plain line the result says (never a PASS verdict)
+    "review_not_done",
 })
 
 # truth owned by other stages - the Reviewer must never be able to return any of these.

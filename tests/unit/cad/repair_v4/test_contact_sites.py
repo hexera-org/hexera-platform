@@ -3,8 +3,8 @@
 # Boundaries: hermetic; the kernel half is proved natively in test_native_repair_v4_contact.py.
 from __future__ import annotations
 
-from meshpipeline.cad.repair_v4 import search
-from meshpipeline.cad.repair_v4.types import Site
+from meshpipeline.cad.repair import search
+from meshpipeline.cad.repair.types import Site
 
 
 def _site(**kw) -> Site:
@@ -90,8 +90,8 @@ def test_the_sliver_family_still_gets_its_own_ops() -> None:
 def test_every_contact_proposal_is_inside_its_op_schema() -> None:
     """A proposal the op's own schema refuses costs a candidate and buys nothing. This caught
     `remove_duplicate_faces` being proposed with no params at all: the op acts on PAIRS and requires them."""
-    from meshpipeline.cad.repair_v4.ops import validate_call
-    from meshpipeline.cad.repair_v4.workspace import Workspace
+    from meshpipeline.cad.repair.ops import validate_call
+    from meshpipeline.cad.repair.workspace import Workspace
 
     faces = ["F1", "F2", "F7"]
     ws = Workspace(brep_path="/fake/a.brep", ids={f: f"fp{f}" for f in faces}, labels={}, history=[],

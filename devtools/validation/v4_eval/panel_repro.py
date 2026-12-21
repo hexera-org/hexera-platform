@@ -26,7 +26,7 @@ sys.path.insert(0, str(HERE))
 
 
 def _members() -> list:
-    from meshpipeline.cad.repair_v4.verdict.assemble import default_members
+    from meshpipeline.cad.repair.verdict.assemble import default_members
 
     return default_members("full")
 
@@ -44,8 +44,8 @@ def _judge_form(pool, step: str, timeout_s: float) -> list[dict]:
 def cmd_run(args: argparse.Namespace) -> int:
     import arms
 
-    from meshpipeline.cad.repair_v4.stages import step_for
-    from meshpipeline.cad.repair_v4.worker_pool import WorkerPool
+    from meshpipeline.cad.repair.stages import step_for
+    from meshpipeline.cad.repair.worker_pool import WorkerPool
 
     files = json.loads(Path(args.files).read_text())
     # a loaded host can take >30 s to start a kernel worker (Task 44's flake); start-up time is not a verdict
@@ -76,8 +76,8 @@ def cmd_agree(args: argparse.Namespace) -> int:
     import arms
     import reprobe as rp
 
-    from meshpipeline.cad.repair_v4.search import default_judge
-    from meshpipeline.cad.repair_v4.worker_pool import WorkerPool
+    from meshpipeline.cad.repair.search import default_judge
+    from meshpipeline.cad.repair.worker_pool import WorkerPool
 
     files = json.loads(Path(args.files).read_text())
     pool = WorkerPool(1, start_timeout_s=args.start_timeout_s)

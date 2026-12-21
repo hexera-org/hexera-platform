@@ -96,7 +96,7 @@ def settle(materialized, *, session_id: str, request_txt: str = "", inside: bool
     from meshpipeline.contracts.unit_plausibility import UNIT_WORDS
     fixed = dataclasses.replace(interp, unit=unit.value, scale_to_metres=float(scale), evidence=CORRECTED)
     said = (f"Your part was confirmed at {mm_words(confirmed)}, but its file read in {interp.unit} makes it "
-            f"{mm_words(run)}; I read the file in {UNIT_WORDS.get(unit, unit.value)} so the mesh is built at the "
+            f"{mm_words(run)}; the file is read in {UNIT_WORDS.get(unit, unit.value)} so the mesh is built at the "
             f"confirmed size.")
     logger.warning("true size (%s): %s", RULE, said)
     return dataclasses.replace(materialized, interpretation=fixed), said, v

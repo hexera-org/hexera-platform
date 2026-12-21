@@ -152,13 +152,14 @@ through `cad/staging.py` - CAD preparation is engine-owned, like the spec and th
 
 ### What the file itself carries
 
-Before any engine is involved, `cad/regions.py` reads what the CAD **distinguishes**: the named
-components of an assembly. It uses OpenCASCADE's XDE reader, because the plain `STEPControl_Reader`
-returns `OneShape()` with the assembly and its names already dropped - which is why a file that names
-its parts and one that does not are otherwise indistinguishable downstream.
+`cad/regions.components_of` reads what the CAD **distinguishes**: the named components of an
+assembly. It uses OpenCASCADE's XDE reader, because the plain `STEPControl_Reader` returns
+`OneShape()` with the assembly and its names already dropped - which is why a file that names its
+parts and one that does not are otherwise indistinguishable downstream.
 
-This is a fact about the **file**, not about any engine, so it lives in `cad/` and is read once per
-upload (cached; a 25 MB STEP costs seconds).
+This is a fact about the **file**, not about any engine, so it lives in `cad/`. It is read on the
+worker, where the file is (the canonical conversion and the multi-region staging), never inside a
+chat turn.
 
 | the file says | consequence |
 |---|---|

@@ -4,8 +4,6 @@
 # Boundaries: hermetic - the telemetry sink is a list; no provider, no network.
 from __future__ import annotations
 
-import asyncio
-
 import pytest
 
 from meshpipeline.contracts import inference_telemetry as tel
@@ -60,29 +58,3 @@ def test_the_routers_emit_records_the_caller_and_purpose(sink):
     assert (call.caller, call.purpose) == ("RepairInvestigator", "investigator")
     assert call.as_record()["purpose"] == "investigator"
 
-
-def test_the_label_crosses_the_model_authors_worker_thread():
-    from meshpipeline.cad.repair import model_author as ma
-
-    async def start():
-        return tel.current()
-
-    with tel.scope("tournament:author"), tel.calling("RepairReview"):
-        got = ma._bounded_in_thread(start, timeout_s=5.0, failure=None)
-    assert got == ("RepairReview", "tournament:author")
-
-
-def test_the_package_reviewer_asks_under_its_own_label(monkeypatch):
-    from meshpipeline.cad.repair import package_review as pr
-    from meshpipeline.contracts import model_inference as mi
-
-    seen = {}
-
-    async def fake(messages, job_id="", name="RepairReview", **kw):
-        seen["name"] = name
-        return mi.ModelReply(ok=False, assistant_text="", tool_calls=()) \
-            if hasattr(mi, "ModelReply") else None
-
-    monkeypatch.setattr(mi, "call_repair_review_model", fake)
-    asyncio.run(pr._ask("s", "u", job_id="j", timeout_s=5.0))
-    assert seen["name"] == "RepairPackageReview"

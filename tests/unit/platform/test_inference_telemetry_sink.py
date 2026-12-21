@@ -93,16 +93,18 @@ def test_the_feed_is_newest_first_and_stays_capped(fake):
     assert len(fake.lists["inference:calls"]) == sink_mod._FEED_KEEP, "the feed cap changed"
 
 
-def test_a_jobs_calls_are_readable_on_their_own_key_and_expire(fake):
+def test_a_jobs_calls_are_kept_on_their_own_key_and_expire(fake):
     sink = sink_mod.RedisInferenceTelemetrySink()
     sink.record(_call(job_id="job-1", role="intake"))
     sink.record(_call(job_id="job-2", role="builder"))
     sink.record(_call(job_id="job-1", role="visual_reviewer"))
 
-    # Cost is billed per job, so a job's calls have to be readable without scanning the feed.
-    assert [r["role"] for r in sink.for_job("job-1")] == ["visual_reviewer", "intake"]
-    assert [r["role"] for r in sink.for_job("job-2")] == ["builder"]
-    assert sink.for_job("nobody") == []
+    # Cost is billed per job, so a job's calls are kept on their own key (an operator reads it; no code does).
+    def of(job):
+        return [json.loads(x)["role"] for x in fake.lists.get(f"job:{job}:inference", [])]
+    assert of("job-1") == ["visual_reviewer", "intake"]
+    assert of("job-2") == ["builder"]
+    assert of("nobody") == []
     assert fake.expires["job:job-1:inference"] == sink_mod._JOB_TTL_S, "the per-job TTL changed"
 
 

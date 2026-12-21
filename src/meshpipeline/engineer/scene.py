@@ -5,7 +5,6 @@
 from __future__ import annotations
 
 import json
-import math
 from pathlib import Path
 from typing import Any
 
@@ -250,7 +249,3 @@ class Scene:
                                        "made from the faces that close, as the run reads it")
         return out
 
-
-def angle_deg(a: list[float], b: list[float]) -> float:
-    return math.degrees(math.acos(max(-1.0, min(1.0, float(np.dot(_unit(np.asarray(a, float)),
-                                                                     _unit(np.asarray(b, float))))))))

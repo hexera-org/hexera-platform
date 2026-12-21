@@ -18,7 +18,6 @@ from meshpipeline.engines.fea_writers import NOT_TESTED, solvers
 
 _ANSYS = "Ansys MAPDL element shape checks (Theory Reference 12.1)"
 _ABAQUS = "Abaqus/CAE Verify Mesh defaults for tetrahedra"
-_NASTRAN = "MSC Nastran GEOMCHECK defaults for CTETRA"
 #: THE ONE NASTRAN TABLE (contracts/solver_limits): TET_AR is longest edge over shortest EDGE, the guide's own words;
 #: read here until 13 Dec as over the shortest height (PARAM TETRAAR's quantity, not GEOMCHECK's)
 _GC = {name: (lim, src) for _el, _fig, _op, lim, name, src in nastran_geomcheck()}

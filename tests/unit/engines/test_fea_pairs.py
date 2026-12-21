@@ -2,14 +2,6 @@
 # Boundaries: parts are built in the test (tests/fea_fixtures.py) and meshed in-process by the REAL FEA driver where a mesh is needed; no solver runs here (tests/unit/engines/test_fea_textbook.py solves the Off-and-bonded case in CalculiX).
 from __future__ import annotations
 
-import asyncio
-import json
-import math
-import re
-from pathlib import Path
-from types import SimpleNamespace
-
-import numpy as np
 import pytest
 
 from meshpipeline.cad import fea_pairs as P
@@ -54,17 +46,11 @@ def test_the_smaller_body_keeps_its_shape_and_the_same_size_leaves_it_with_the_f
     assert rows[0]["keep"] == "Part_1" and rows[0]["keep_default"] == "Part_4" and rows[0]["keep_source"] == "user"
 
 
-def test_what_the_stage_sends_is_checked_and_only_changes_are_kept():
+def test_what_the_stage_sends_is_checked():
     raw = {"Part_2|Part_1": {"type": "OFF", "keep": "Part_9", "reach_mm": "0.4"}, "nonsense": {"type": "bonded"},
            "Part_1|Part_4": {"type": "glued"}, "Part_5|Part_6": {"reach_mm": -1}}
     assert P.clean_overrides(raw) == {"Part_1|Part_2": {"type": "off", "reach_mm": 0.4}}
-    rows = [{"key": "Part_1|Part_2", "parts": ["Part_1", "Part_2"], "type": "bonded"}]
     assert P.clean_overrides([{"parts": ["Part_2", "Part_1"], "type": "contact"}]) == {"Part_1|Part_2": {"type": "contact"}}
-    # a pair left as the rule has it is not stored: it follows the rule when the run stages it
-    assert P.changes_only({"Part_1|Part_2": {"type": "bonded"}}, rows) == {}
-    assert P.changes_only({"Part_1|Part_2": {"type": "contact"}}, rows) == {"Part_1|Part_2": {"type": "contact"}}
-    # a pair the assembly does not have is dropped
-    assert P.changes_only({"Part_7|Part_8": {"type": "off"}}, rows) == {}
 
 
 def test_every_pair_and_every_owner_is_a_decision_with_its_reason():
@@ -245,37 +231,11 @@ def test_the_stage_lists_every_pair_with_what_was_measured_and_its_defaults():
     r = rows["Part_1|Part_2"]
     assert r["kind"] == "touching" and r["area_mm2"] == pytest.approx(400.0, rel=1e-3) and r["type"] == "bonded"
     assert r["defaults"] == {"bonded|on": "bonded", "bonded|off": "bonded", "contact|on": "contact", "contact|off": "contact"}
-    assert [t["key"] for t in asm["pair_types"]] == ["bonded", "contact", "off"] and asm["pair_note"]
+    assert [t["key"] for t in asm["pair_types"]] == ["bonded", "contact", "off"] and "pair_note" not in asm
     over = {r["key"]: r for r in fea_check.assembly_view(_facts(fx.pin_in_bracket()))["pairs"]}["Part_1|Part_2"]
     assert over["keep"] == "Part_2" and "smaller body" in over["keep_why"] and over["depth_mm"] > 0
     gap = fea_check.assembly_view(_facts(fx.gapped_blocks(10.0, 0.2)))["pairs"][0]
     assert gap["defaults"]["bonded|off"] == "off" and gap["gap_mm"] == pytest.approx(0.2, abs=1e-3)
-
-
-def test_the_stage_keeps_only_the_pairs_the_user_changed_and_says_them():
-    from meshpipeline.application import fea_check
-
-    asm = fea_check.assembly_view(_facts(fx.welded_and_bolted()))
-    sent = {"Part_1|Part_2": {"type": "bonded"}, "Part_1|Part_3": {"type": "contact"}}
-    got = fea_check.pairs_answer(sent, asm, connection="bonded", gap_joins=True)
-    assert got == {"Part_1|Part_3": {"type": "contact"}}
-    # under Contact for the whole assembly the same choice is the rule, so nothing is kept
-    assert fea_check.pairs_answer(sent, asm, connection="contact", gap_joins=True) == {"Part_1|Part_2": {"type": "bonded"}}
-    assert fea_check.pairs_summary(got, asm) == "Set for single pairs: Part_1 and Part_3: Contact."
-
-
-def test_the_run_reads_the_pairs_off_the_stored_confirmation(monkeypatch):
-    from meshpipeline.application import fea_check
-
-    stored = {"fea_pairs": {"Part_1|Part_3": {"type": "off"}, "bad": {"type": "x"}}}
-
-    class _Store:
-        def get_bytes(self, object_key):
-            return json.dumps(stored).encode()
-
-    monkeypatch.setattr("meshpipeline.contracts.object_storage.get_object_store", lambda: _Store())
-    assert fea_check.confirmed_pairs("sid") == {"Part_1|Part_3": {"type": "off"}}
-    assert fea_check.confirmed_pairs("") == {}
 
 
 # #
@@ -285,138 +245,6 @@ def test_the_run_reads_the_pairs_off_the_stored_confirmation(monkeypatch):
 gmsh = pytest.importorskip("gmsh")
 pytest.importorskip("vtkmodules.vtkFiltersCore")
 
-from meshpipeline.engines import fea_driver as FD  # noqa: E402
-from meshpipeline.engines.gmsh import fea_adapter  # noqa: E402
-
-
-def _stage_ws(shape, ws: Path) -> Path:
-    ws.mkdir(parents=True, exist_ok=True)
-    src = fx.write_step(shape, ws / "upload.step")
-    gmsh.initialize()
-    try:
-        gmsh.option.setNumber("General.Terminal", 0)
-        gmsh.option.setNumber("Geometry.OCCScaling", 0.001)
-        gmsh.model.occ.importShapes(str(src))
-        gmsh.option.setNumber("Geometry.OCCScaling", 1.0)
-        gmsh.model.occ.synchronize()
-        gmsh.write(str(ws / "geometry.step"))
-        gmsh.write(str(ws / "geometry.brep"))
-    finally:
-        gmsh.finalize()
-    return ws
-
-
-class _Run:
-    async def fence(self, _why):
-        return None
-
-    def note_authoring(self):
-        pass
-
-    def note_native_run(self, produced_usable_mesh):
-        pass
-
-    def outcome(self, produced_deliverable, failure_marker="", exhausted=False):
-        return SimpleNamespace(produced_deliverable=produced_deliverable, terminal_value=failure_marker)
-
-
-def _drive(ws: Path, monkeypatch, **state):
-    from meshpipeline.engines import runtime
-
-    monkeypatch.setattr(runtime, "get_engine", lambda _n: SimpleNamespace(
-        run_cartesian_mesh=lambda w, timeout: {"rc": fea_adapter.mesh(w)}))
-    ok, marker, _o = asyncio.run(FD.drive(ws, {"purpose": "structural", **state}, job_id=f"p-{ws.name}", publish=None,
-                                          run=_Run(), source_path=str(ws / "upload.step")))
-    assert ok, marker
-    return json.loads((ws / "quality.json").read_text())
-
-
-def test_each_pairs_type_reaches_every_solver_file(tmp_path, monkeypatch):
-    from meshpipeline.contracts import decision_record as dr
-
-    ws = _stage_ws(fx.welded_and_bolted(), tmp_path / "wb")
-    q = _drive(ws, monkeypatch, fea_connection="bonded", fea_pairs={"Part_1|Part_3": {"type": "contact"}})
-    inp = (ws / "mesh.inp").read_text()
-    # the tie as settled (PLAN-fea-18): tolerance and ADJUST=NO on the card, the tied slave nodes as <slave>_Tied
-    ties = [(n, s.removesuffix("_Tied"), m)
-            for n, s, m in re.findall(r"^\*TIE, NAME=(\w+)[^\n]*ADJUST=NO\n(\w+), (\w+)", inp, flags=re.M)]
-    contacts = re.findall(r"\*CONTACT PAIR, INTERACTION=\w+, TYPE=SURFACE TO SURFACE\n(\w+), (\w+)", inp)
-    assert len(ties) == 1 and len(contacts) == 1
-    assert {"Part_1", "Part_2"} == {re.search(r"_(Part_\d+)$", s).group(1) for s in ties[0][1:]}
-    assert {"Part_1", "Part_3"} == {re.search(r"_(Part_\d+)$", s).group(1) for s in contacts[0]}
-    # Nastran: one glued (IGLUE 1) and one touching (IGLUE 0) pair; Ansys: one bonded and one standard CONTA174
-    bdf = (ws / "mesh.bdf").read_text()
-    iglue = [int(ln[56:64]) for ln in bdf.splitlines() if ln.startswith(" " * 8 + "SLAVE")]
-    assert sorted(iglue) == [0, 1]
-    cdb = (ws / "mesh.cdb").read_text()
-    assert "KEYOPT,5,12,5" in cdb and "KEYOPT,3,12,0" in cdb
-    asm = q["fea"]["assembly"]
-    assert {(p["key"], p["type"], p["source"]) for p in asm["pairs"]} == {("Part_1|Part_2", "bonded", "rule"),
-                                                                          ("Part_1|Part_3", "contact", "user")}
-    # a touching tie: closed, so no open pair and no concern from it
-    assert asm["open_bonded"] == [] and asm["bonded_check"]["checked"] == 1
-    cited = [e for e in dr.cited_for(f"p-{ws.name}") if e.get("rule") in ("PLAN-fea-19", "PLAN-fea-21")]
-    assert {e["rule"] for e in cited} == {"PLAN-fea-19", "PLAN-fea-21"}
-    assert any(e["source"] == "user" and e["value"] == "contact" for e in cited)
-
-
-def test_the_smaller_body_keeps_its_whole_volume_in_the_mesh(tmp_path, monkeypatch):
-    ws = _stage_ws(fx.pin_in_bracket(), tmp_path / "pin")
-    q = _drive(ws, monkeypatch, fea_connection="bonded")
-    assert q["fea"]["assembly"]["mode"] == "bonded"
-    inp = (ws / "mesh.inp").read_text()
-    nodes = {int(p[0]): np.array([float(v) for v in p[1:4]]) for p in
-             (ln.split(",") for ln in inp.split("*NODE\n", 1)[1].split("*", 1)[0].strip().splitlines())}
-
-    def volume(elset: str) -> float:
-        m = re.search(rf"\*ELEMENT, TYPE=C3D10, ELSET={elset}\n((?:[^*][^\n]*\n)*)", inp)
-        total = 0.0
-        for ln in m.group(1).splitlines():
-            ids = [int(v) for v in ln.split(",")[1:5]]
-            a, b, c, d = (nodes[i] for i in ids)
-            total += abs(float(np.dot(np.cross(b - a, c - a), d - a))) / 6.0
-        return total * 1e9                                     # m^3 -> mm^3
-
-    pin = math.pi * fx.PIN["r_pin"] ** 2 * fx.PIN["length"]
-    ring = math.pi * (fx.PIN["r_pin"] ** 2 - fx.PIN["r_hole"] ** 2) * fx.PIN["plate"][2]
-    got = volume("Part_2")
-    # THE PIN KEEPS ITS WHOLE SECTION: its elements fill the full pin, ring and all (the file's order
-    # would have left it short by the ring, 18% of it); straight-sided tets read a little under
-    assert abs(got - pin) < 0.25 * ring, (got, pin, ring)
-    assert abs(volume("Part_1") + got - (np.prod(fx.PIN["plate"]) - math.pi * fx.PIN["r_hole"] ** 2
-                                          * fx.PIN["plate"][2] + pin - ring)) < 0.25 * ring
-
-
-def test_a_bonded_pair_the_mesh_leaves_open_is_named_in_red_never_a_clean_pass(tmp_path, monkeypatch):
-    from meshpipeline.engines import fea_results
-
-    ws = _stage_ws(fx.gapped_blocks(10.0, 0.2), tmp_path / "open")
-    # a reach far short of the 0.2 mm gap: the solver could tie no node of this pair
-    q = _drive(ws, monkeypatch, fea_connection="bonded", fea_pairs={"Part_1|Part_2": {"reach_mm": 0.05}})
-    (opened,) = q["fea"]["assembly"]["open_bonded"]
-    assert opened["parts"] == ["Part_1", "Part_2"] or opened["parts"] == ["Part_2", "Part_1"]
-    assert opened["reach_from"] == "set" and opened["needed_m"] == pytest.approx(2e-4, rel=0.05)
-    assert opened["tied_share"] == 0.0 and opened["faces"]
-    # the tie writer (settle_ties, PLAN-fea-18) writes no *TIE for a tie with no node in reach: it says so
-    deck = (ws / "mesh.inp").read_text()
-    assert not re.search(r"^\*TIE,", deck, flags=re.M) and "nothing to tie" in deck
-    out = fea_results.results(ws)
-    assert out["check"]["outcome"] != "pass"
-    row = next(r for r in out["check"]["rows"] if r["key"] == "fea_open_bonded_pairs")
-    assert row["ok"] is False and "Contact or Off" in row["measured"][0]
-    (red,) = out["assembly"]["open_bonded"]
-    assert "Part_1 and Part_2" in red["words"] or "Part_2 and Part_1" in red["words"]
-
-
-def test_a_bonded_pair_across_its_measured_gap_is_closed(tmp_path, monkeypatch):
-    from meshpipeline.engines import fea_results
-
-    ws = _stage_ws(fx.gapped_blocks(10.0, 0.2), tmp_path / "closed")
-    q = _drive(ws, monkeypatch, fea_connection="bonded")
-    asm = q["fea"]["assembly"]
-    assert asm["open_bonded"] == [] and asm["bonded_check"] == {"checked": 1, "closed": 1}
-    row = next(r for r in fea_results.results(ws)["check"]["rows"] if r["key"] == "fea_open_bonded_pairs")
-    assert row["ok"] is True
 
 
 def test_an_open_pair_whose_nodes_lie_beside_the_face_is_not_told_to_widen_the_reach():
@@ -424,27 +252,3 @@ def test_an_open_pair_whose_nodes_lie_beside_the_face_is_not_told_to_widen_the_r
                           "reach_from": "tie tolerance", "faces": [], "beside": True})
     assert "over the other part's surface" in words and "Contact or Off" in words and "reach to at least" not in words
 
-
-def test_a_settled_tie_that_ties_no_node_is_open_however_near_its_nodes(tmp_path, monkeypatch):
-    # the measured 0.2 mm gap, tied: closed; then the same deck with the settled tie emptied (as settle_ties
-    # leaves a tie whose near nodes all lie beside the master) - the check must read it OPEN, never closed
-    from meshpipeline.engines import fea_assembly_deck as AD
-
-    ws = _stage_ws(fx.gapped_blocks(10.0, 0.2), tmp_path / "beside")
-    captured = {}
-    real = AD.open_joints
-
-    def spy(prep):
-        captured["prep"] = prep
-        return real(prep)
-
-    monkeypatch.setattr(AD, "open_joints", spy)
-    _drive(ws, monkeypatch, fea_connection="bonded")
-    prep = captured["prep"]
-    (tie,) = [j for j in prep.joints if j.kind == "tie"]
-    assert tie.tied is not None and len(tie.tied)
-    assert real(prep)["closed"] == 1
-    tie.tied = np.zeros(0, dtype=np.int64)
-    got = real(prep)
-    (row,) = got["open"]
-    assert got["closed"] == 0 and row["tied_share"] == 0.0 and row.get("beside") is True

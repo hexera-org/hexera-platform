@@ -160,7 +160,7 @@ def test_the_cfd_final_check_gates_only_a_fatal_checkmesh_fault():
 
 
 def test_the_delivered_case_is_laid_in_the_run_as_the_hex_cores_and_read_as_the_engineers(tmp_path):
-    from meshpipeline.pipeline.graph import engineer_delivered
+    from meshpipeline.pipeline.opus_run import builds as engineer_delivered
 
     out = tmp_path / "run" / "builds" / "b2"
     case = out / "case"
@@ -231,16 +231,60 @@ def test_the_talk_turn_is_queued_with_the_cfd_job(monkeypatch):
     assert sent["purpose"] == "cfd" and sent["text"] == "air at 30 m/s"
 
 
-def test_the_intake_asks_no_flow_conditions_under_the_engineers_cfd_plan():
-    from meshpipeline.agents.intake.agent import _engineer_cfd
+def test_the_intake_asks_no_flow_conditions_under_the_engineers_cfd_plan(monkeypatch):
+    """The intake turn's older lines (conditions asked or said back, the analysis said back, the plan's lead) are
+    written only off Opus's parts, and whose part it is is engineer_chat.owns - the one check - read on the turn's
+    state, before the plan step and at it."""
+    from meshpipeline.agents.intake.agent import _opus_part
+    from meshpipeline.application import shell_check
 
-    def st(purpose, name):
-        return SimpleNamespace(declared_case=(purpose, "solid-body"),
-                               source_ref=SimpleNamespace(suffix_hint="", original_filename=name))
-    assert _engineer_cfd(st("external_cfd", "car.step"))
-    assert _engineer_cfd(st("external_cfd", "car.stl"))
-    assert _engineer_cfd(st("internal_cfd", "duct.step"))
-    assert not _engineer_cfd(st("structural", "bracket.step"))
+    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "solid")
+
+    def st(purpose, *, plan=False):
+        return {"session_id": "s1", "purpose": purpose, "dimensionality": "3D", "messages": [],
+                "intake_gate": {"approval": {"payload": {"plan": 1}}} if plan else {}}
+
+    def ref(name):
+        return SimpleNamespace(suffix_hint="", original_filename=name)
+    for plan in (False, True):
+        assert _opus_part(st("external_cfd", plan=plan), ref("car.step"))
+        assert _opus_part(st("external_cfd", plan=plan), ref("car.stl"))
+        assert _opus_part(st("internal_cfd", plan=plan), ref("duct.step"))
+        assert _opus_part(st("structural", plan=plan), ref("bracket.step"))      # an FEA solid is Opus's too
+    assert not _opus_part(st("external_cfd"), ref("board.ecxml"))                # a whole thermal model is not
+    assert not _opus_part(st("external_cfd"), None)                              # nor anything before an upload
+
+    # the whole turn (re-audit 5 tests R11): the stage's own turn on an external flow part with its real upload, where
+    # the words alone would ask the conditions after the plan (flow.conditions_ask_after_plan). The real check says the
+    # part is Opus's, the application submits the plan, and no conditions question follows it
+    from tests.unit.agents.intake import kept_part
+
+    import meshpipeline.contracts.model_inference as llm
+    from meshpipeline.agents.intake import agent as intake
+    from meshpipeline.agents.intake import approval as ap
+    from meshpipeline.agents.intake import flow
+    from meshpipeline.application.geometry_confirmation import CONFIRMED_MARK
+    from meshpipeline.application.geometry_hold import CONTINUE_TEXT
+    from meshpipeline.pipeline.geometry_state import geometry_ref
+    decl = (f"{CONFIRMED_MARK} the file is a solid body (Car), input_kind solid-body; the fluid flows around it. "
+            "No openings: the fluid flows around the whole body. The fluid travels along +x. Reference length: "
+            "4000 mm along the flow. Far-field margins in reference lengths: 5 upstream, 10 downstream, 5 to each "
+            "side, 5 above. The part is free in the flow; every far-field face is open. Part size: 4000 x 1800 x "
+            "1400 mm. The file is in millimetres.")
+    words = [{"role": "assistant", "content": decl}, {"role": "user", "content": CONTINUE_TEXT}]
+    turn = {"job_id": "j", "session_id": "s1", "user_id": "u", "messages": words,
+            "geometry": {"ref": kept_part.upload_ref("car.step")}}
+    assert _opus_part(turn, geometry_ref(turn)) and flow.conditions_ask_after_plan(words)
+
+    async def no_model(**_kw):
+        raise AssertionError("the application submits the stage's plan; no model is asked")
+    monkeypatch.setattr(llm, "call_intake_model", no_model)
+    out = asyncio.run(intake.node_intake(turn))
+    assert out.get("request_txt") and out["messages"][-1]["content"] == ap.PROCEED_ASK
+    assert not out.get("then_ask"), out.get("then_ask")
+
+    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "shell")
+    assert not _opus_part(st("structural"), ref("panel.step"))                   # nor a shell
 
 
 def test_the_staged_cad_keeps_its_own_unit_and_the_run_reads_it(tmp_path):
@@ -253,9 +297,8 @@ def test_the_staged_cad_keeps_its_own_unit_and_the_run_reads_it(tmp_path):
 
 
 def test_an_engineer_that_cannot_be_reached_still_hands_over_a_plain_mesh_and_says_so(tmp_path):
-    from tests.unit.engineer.recorded import checker_passes
+    from tests.unit.engineer.recorded import Recorded, checker_passes
 
-    from meshpipeline.engineer.ports import Recorded
     from meshpipeline.engineer.routes.gmsh_fea import GmshFea
     from meshpipeline.engineer.session import EngineerSession
 

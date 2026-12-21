@@ -1,14 +1,15 @@
 """PLAN-fea-6 MEASURED: HOW SMOOTHLY THE ELEMENT SIZE CHANGES between neighbours on the delivered mesh.
 
 Fine at the features is right; a BAND where the size jumps (fine elements beside coarse ones, no fade between) is
-not - stress there reads the mesh, not the part. The plan grows sizes by at most GROWTH per element layer away from
-every zone (fea_plan.GROWTH); this measures what the mesh holds:
+not - stress there reads the mesh, not the part. A mesh's sizes grow by at most its growth per element layer away
+from every finer place: the growth its build set (the AI mesh engineer's `growth` op, passed in as `limit`), else
+the rules plan's own (fea_plan.GROWTH); this measures what the mesh holds:
 
 * each node's size is the mean length of its edges, then averaged once with its neighbours' (one ring), so the
   ordinary spread of a tetrahedral mesh of one size does not read as a jump;
 * each edge's JUMP is the larger of its two nodes' sizes over the smaller - one element layer;
-* the figure is the jump that 99.9% of edges stay under (`p999`) and the largest; past NOTE_AT the result
-  carries a note, never a refusal.
+* the figure is the jump that 99.9% of edges stay under (`p999`) and the largest; past the limit with the measure's
+  noise on it (NOTE_AT for the rules growth) the result carries a note, never a refusal.
 
 Calibrated on gmsh meshes of a 1 x 1 x 0.2 box (lab, 6 Dec): one size everywhere reads p999 1.15 (the noise);
 sizes growing by 1.3 per layer read p999 1.49; an 8x step with no fade reads p999 1.99, largest 2.9.
@@ -20,14 +21,22 @@ import numpy as np
 from meshpipeline.engines.fea_plan import GROWTH
 
 RULE = "PLAN-fea-6"
-#: NEIGHBOURING ELEMENT SIZES GROW BY AT MOST THIS PER ELEMENT LAYER: the plan's own growth (fea_plan.GROWTH, the
-#: one setting both the size fields and this check read)
+#: NEIGHBOURING ELEMENT SIZES GROW BY AT MOST THIS PER ELEMENT LAYER when the build passes no growth of its own: the
+#: rules plan's growth (fea_plan.GROWTH, the one setting both its size fields and this check read). A build that set
+#: its own growth (the AI mesh engineer's) passes it as size_jumps(limit=)
 GRADE_LIMIT = GROWTH
 #: a mesh of one size everywhere reads this p99.9 jump (the measure's own noise, lab 6 Dec)
 NOISE = 1.15
 #: the p99.9 jump past which the result notes a band: the growth limit with the measure's noise on it
 NOTE_AT = round(GRADE_LIMIT * NOISE, 3)
-#: at most this many places past NOTE_AT are named
+
+
+def note_at(limit: float) -> float:
+    """The p99.9 jump past which a mesh grown by `limit` per layer is noted (NOTE_AT for GRADE_LIMIT)."""
+    return round(float(limit) * NOISE, 3)
+
+
+#: at most this many places past the note line are named
 PLACES = 8
 _EDGES = np.array([[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]])
 
@@ -44,15 +53,17 @@ def node_sizes(xyz: np.ndarray, tets: np.ndarray) -> tuple[np.ndarray, np.ndarra
 
 
 def size_jumps(xyz: np.ndarray, tets: np.ndarray, *, unit_mm: float = 1000.0, names_of=None,
-               scale: float = 1.0) -> dict:
+               scale: float = 1.0, limit: float | None = None) -> dict:
     """The size-jump figures of a tetrahedral mesh (corner nodes, 0-based into `xyz`; `unit_mm`: mm per metre-unit
     of `xyz`). `scale`: a model built `scale` times its metres (MESH-4, as engines/fea_mend.mend_model takes it) - its
     places and sizes are divided back to millimetres. `names_of(points) -> list[str]`, when given: the CAD face
-    nearest each place (points in `xyz`'s own units), so the note says where in the CAD's words. {} for no
-    element."""
+    nearest each place (points in `xyz`'s own units), so the note says where in the CAD's words. `limit`: the growth
+    per layer the build set (None: GRADE_LIMIT, the rules plan's). {} for no element."""
     tets = np.asarray(tets, dtype=np.int64)
     if not len(tets):
         return {}
+    grow = float(limit) if limit else GRADE_LIMIT
+    at = NOTE_AT if grow == GRADE_LIMIT else note_at(grow)
     used = np.unique(tets)
     local = np.zeros(int(used.max()) + 1, dtype=np.int64)
     local[used] = np.arange(len(used))
@@ -60,13 +71,13 @@ def size_jumps(xyz: np.ndarray, tets: np.ndarray, *, unit_mm: float = 1000.0, na
     h, e = node_sizes(p, local[tets])
     a, b = h[e[:, 0]], h[e[:, 1]]
     jump = np.maximum(a, b) / np.maximum(np.minimum(a, b), 1e-300)
-    over = np.flatnonzero(jump > NOTE_AT)
+    over = np.flatnonzero(jump > at)
     p999 = float(np.percentile(jump, 99.9))
-    out = {"rule": RULE, "limit": GRADE_LIMIT, "note_at": NOTE_AT,
+    out = {"rule": RULE, "limit": grow, "note_at": at,
            "p99": round(float(np.percentile(jump, 99.0)), 3), "p999": round(p999, 3),
            "max": round(float(jump.max()), 3), "over": int(len(over)),
            "over_share": round(float(len(over) / len(jump)), 6), "edges": int(len(jump)),
-           "smooth": bool(p999 <= NOTE_AT)}
+           "smooth": bool(p999 <= at)}
     # mm per unit of `xyz`: a model built `scale` times its metres reads back in millimetres (MESH-4)
     mm = float(unit_mm) / float(scale or 1.0)
     if len(over):
@@ -112,4 +123,4 @@ def words(fig: dict) -> str:
             + ". The mesh is valid; results right at such a band are less smooth than elsewhere.")
 
 
-__all__ = ["GRADE_LIMIT", "NOISE", "NOTE_AT", "RULE", "node_sizes", "size_jumps", "words"]
+__all__ = ["GRADE_LIMIT", "NOISE", "NOTE_AT", "RULE", "node_sizes", "note_at", "size_jumps", "words"]

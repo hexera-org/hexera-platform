@@ -1,4 +1,7 @@
-# Responsibility: Verify the surface-capture axis judges from the measured deviation reached through a declared hook.
+# Responsibility: Verify the surface-capture deviation reaches the older reviewer through a declared hook.
+# The older reviewer reviews kept routes' runs only (re-audit 3 tests R15): its prompt is shown on a 2D flow round a
+# section on cfMesh (cfmesh/finalize writes surface_deviation). snappy's reviewer axis guidance reached no review (a
+# snappy run is 3D, Opus's) and its pin went; snappy's hook stays (its runs measure through it).
 from __future__ import annotations
 
 from pathlib import Path
@@ -15,20 +18,11 @@ def test_context_surfaces_the_surface_deviation_number():
     _sys, ctx = build_review_prompt(
         manifest=manifest, nav_context={}, workspace=Path("/tmp"), step_basename="g.stl",
         patch_names=["aircraft"], patch_colour_legend="", mesh_units="m", request="r",
-        review_brief="b", job_id="j", engine="snappy", purpose="external_cfd")
+        review_brief="b", job_id="j", engine="cfmesh", purpose="external_cfd")
     assert "mean=0.009" in ctx and "p95=0.035" in ctx
     # VER-21: a measure in the mesh's own cells - snap quality, never the proof that a coarse mesh follows the part
     assert "SNAP quality in units of the mesh's own cells" in ctx
     assert "CAD FIDELITY AGAINST THE BODY" in ctx
-
-
-def test_surface_capture_axis_judges_from_the_measured_deviation():
-    from meshpipeline.engines.snappy.criteria import REVIEW_AXES
-    ax = next(a for a in REVIEW_AXES if a.name == "surface_capture")
-    g = ax.guidance.lower()
-    assert "measured" in g and "deviation" in g
-    assert "render cannot" in g or "a render cannot" in g   # don't eyeball snap quality
-    assert "surface_deviation" in ax.evidence
 
 
 def test_finalize_consumes_a_DECLARED_engine_hook_not_an_engine_name_list():

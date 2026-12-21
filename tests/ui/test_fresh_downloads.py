@@ -119,11 +119,11 @@ def test_the_result_panels_buttons_ask_for_a_fresh_link_when_clicked(live):
 def test_the_viewer_lists_each_deliverable_with_its_id():
     # The viewer's download row is built from terminalResult's files; both must carry the id.
     import pathlib
-    stream = pathlib.Path("ui/js/realtime/stream.js").read_text()
+    stream = pathlib.Path("apps/console/public/static/js/realtime/stream.js").read_text()
     assert "id: a.id" in stream, "terminalResult drops the artifact id the click needs"
-    viewer = pathlib.Path("ui/js/viewer/viewer.js").read_text()
+    viewer = pathlib.Path("apps/console/public/static/js/viewer/viewer.js").read_text()
     # the rows are drawn by the result screen (revamp 5/5); the viewer binds the fresh links on them
-    rows = pathlib.Path("ui/js/viewer/result_panel.js").read_text()
+    rows = pathlib.Path("apps/console/public/static/js/viewer/result_panel.js").read_text()
     assert "downloadAttrs(job, f)" in rows and "downloadsHtml(job," in viewer and "bindFreshDownloads(box)" in viewer
 
 

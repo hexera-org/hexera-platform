@@ -137,10 +137,6 @@ def surface_patches_of(mesh: dict | None) -> dict[str, list]:
     return out
 
 
-def surface_patches(workspace) -> dict[str, list]:
-    return surface_patches_of(read_msh(workspace))
-
-
 #: The most triangles the stand-in view of a big mesh draws: past it each face is thinned on its own
 #: (its border kept exactly, so faces still meet), for a view a browser opens and a worker holds.
 #: RUN-7: 600k (10 Dec; it was 1.5M): the view's payload is about 80 bytes a triangle (positions and the heatmap, base64)

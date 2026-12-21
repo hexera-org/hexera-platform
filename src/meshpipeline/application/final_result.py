@@ -499,6 +499,12 @@ def _bare_marker(api_failure: str) -> str:
 #: The first line of every cancelled verdict. The owner asked; nothing broke.
 CANCELLED_MESSAGE = "Cancelled by you."
 
+#: HOW TO GO AGAIN, said the same way on every route (lead decision 3, api R3): a typed "run it again" starts nothing -
+#: the chat takes what to change, and the new run starts only from Proceed on its card. A plain notice, never in the
+#: assistant's first person. The sentence lives in contracts/failure_cause (every cause's next step ends on it, and
+#: contracts sits below application); this is the same object.
+from meshpipeline.contracts.failure_cause import GO_AGAIN  # noqa: E402
+
 
 def build_cancelled_result(*, job_id: str, owner_id: str, engine: str = "", purpose: str = "",
                            dimensionality: str = "", approved_snapshot_id: str = "",
@@ -622,9 +628,7 @@ def _admission_account(failure_facts: Mapping | None,
         what = (f"The requested setup cannot be meshed{f' by {label}' if label else ''} as "
                 "specified" + (f": {reason}." if reason else ".") + " Your geometry was not "
                 "the problem.")
-        return (FailureCategory.incompatible_requirements, "", what,
-                "Tell me what to change in this chat - the setting, or the engine - and I "
-                "will set up a new run.")
+        return (FailureCategory.incompatible_requirements, "", what, GO_AGAIN)
     if not reason:
         return FailureCategory.input_rejected, "", "", ""
     # the CAD's own reason when the record separates the kinds, else the joined one
@@ -634,8 +638,7 @@ def _admission_account(failure_facts: Mapping | None,
     if "declared" in phases and declared_reason:
         # BOTH refused: fixing the file alone would meet the setup refusal on the next run, so
         # the second change is named too
-        what += (f" The setup also needs a change before this can run: {declared_reason}. "
-                 "Tell me what to change in this chat when you upload the fixed file.")
+        what += f" The setup also needs a change before this can run: {declared_reason}. {GO_AGAIN}"
     return FailureCategory.input_rejected, FailureCause.GEOMETRY_REJECTED.value, what, ""
 
 
@@ -1183,21 +1186,20 @@ def _render_outcome(fr: FinalResult) -> str:
                 elif kind == PHYSICAL_SCALE:
                     lines.extend(_physical_scale_lines(c))
                 elif kind == WRAPPED_SURFACE:
-                    from meshpipeline.pipeline.cfd_wrap import caveat_lines
-                    lines.extend(caveat_lines(c))
+                    lines.extend(_mesh_wrap_lines(c))
                 elif kind in (_RESOLUTION_SHORT, _OVER_CELL_LIMIT):
                     # a sound mesh short of one of our own bars: the note says it all
                     from meshpipeline.engines.resolution_policy import note_lines
                     lines.extend(note_lines(c))
                 elif kind in (PART_NEEDS_MORE, FLUID_GAP_NAMED):
-                    # RUN-18 / CFDREQ-58: the next best, and told - what the part needs and what to type
+                    # RUN-18 / CFDREQ-58: the next best, and told - what the part needs and what a full run takes
                     lines.append(f"  - {str(c.get('words') or '').strip()}")
                 elif kind == CAD_FIDELITY:
                     lines.extend(_cad_fidelity_lines(c))
                 elif kind == GATE_CONCERN:
                     # LAD-cfd-8: a sound mesh a check refused, delivered because no retry could
                     # change the refusal - the finding first, then the way on
-                    lines.append(f"  - {str(c.get('words') or 'one of our checks refused this mesh')}.")
+                    lines.append(f"  - {str(c.get('words') or 'a check refused this mesh')}.")
                     if c.get("more"):
                         lines.append(f"    {c.get('more')}.")
                     if c.get("way_on"):
@@ -1211,7 +1213,6 @@ def _render_outcome(fr: FinalResult) -> str:
                             WRAPPED_SURFACE, CAD_FIDELITY, GATE_CONCERN, PART_NEEDS_MORE,
                             FLUID_GAP_NAMED}
             if WRAPPED_SURFACE in kinds and not core:
-                from meshpipeline.pipeline.cfd_wrap import WRAPPED_SURFACE_CLOSING
                 lines.append(WRAPPED_SURFACE_CLOSING)
             if GATE_CONCERN in kinds:
                 # RESULT-1: a check did not pass - never "every automatic check passed" under it
@@ -1285,6 +1286,12 @@ def _render_outcome(fr: FinalResult) -> str:
             # VER-mark24: a change's mark not made never stands under a bare "passed" (case 7, 10 Dec: the only ask
             # not done, "Verdict: passed") - said once, beside it
             verdict = (marks_not_made_words(fr.mark_results) or verdict) if verdict == "passed" else verdict
+            unreviewed = str((measured or {}).get(NOT_REVIEWED) or "")
+            if unreviewed and unreviewed not in "\n".join(fr.lead or []):
+                # which mesher built it and that nobody reviewed it, said once (the engineer's own line already
+                # says it for a safety mesh) - ON EVERY OUTCOME (application R4): a check concern or a missed ask
+                # leads the verdict, and the mesh nobody reviewed is still said as not reviewed beside it
+                verdict = f"{verdict}. {unreviewed}"
             lines.append("Verdict: " + verdict)
         elif fr.reviewer_verdict is ReviewVerdict.passed:
             lines.append("Review: passed")
@@ -1301,8 +1308,7 @@ def _render_outcome(fr: FinalResult) -> str:
         # THE OWNER STOPPED IT. No failure headline, no "try again" - they know why, and the
         # reason they gave (if any) sits on the job row, not in this record.
         lines.append(CANCELLED_MESSAGE)
-        lines.append("No mesh was delivered. When you are ready, say \"run it again\" in this "
-                     "chat, or tell me what to change first.")
+        lines.append(f"No mesh was delivered. {GO_AGAIN}")
         return "\n".join(lines)
 
     cat = FailureCategory(fr.failure_category) if fr.failure_category else \
@@ -1334,18 +1340,17 @@ def _render_outcome(fr: FinalResult) -> str:
     lines.append(headline)
     lines.append("No downloadable mesh deliverable is available.")
     if cat == FailureCategory.delivery_failed:
-        lines[-1] = ("The mesh was built and reviewed, but the required output could not be stored, "
+        # (never "and reviewed": whether anybody reviewed it is the record's own line - lead decision 2)
+        lines[-1] = ("The mesh was built, but the required output could not be stored, "
                      "so no download is available. This is our fault, not your geometry's.")
     if cat == FailureCategory.attempts_exhausted and fr.attempts_max:
         lines.append(f"Attempts used: {fr.attempts}/{fr.attempts_max}.")
     # WHAT THE USER CAN DO NEXT names something that exists: the same chat takes the next run
     # on this geometry, with the last requirements as the proposal (agents/intake/message.py).
     if user_change:
-        lines.append("A change to the request is needed before this can be meshed. Tell me "
-                     "what to change in this chat and I will set up a new run.")
+        lines.append(f"A change to the request is needed before this can be meshed. {GO_AGAIN}")
     elif retry_ok:
-        lines.append("You can run it again from this chat: say \"run it again\", or tell me "
-                     "what to change first.")
+        lines.append(GO_AGAIN)
     return "\n".join(lines)
 
 
@@ -1412,9 +1417,7 @@ class RunOutcome:
     reviewer_verdict: str = ""
     executor_success: bool = False
     retry_count: int = 0
-    # Durable facts the layer-coverage caveat eligibility re-verifies at terminal time.
-    # Defaults FAIL CLOSED: an absent strictness flag reads strict, absent findings/quality
-    # make the predicate refuse - a state that never carried these fields cannot caveat.
+    # Durable facts read at terminal time. Defaults fail closed: an absent strictness flag reads strict.
     failed_gate: str = ""
     reviewer_rebuild_required: bool = False
     requirements_strict: bool = True
@@ -1440,13 +1443,17 @@ class RunOutcome:
     manifest: Any = None
     requirement_caveats: tuple = ()
     layers_planned: bool = False
-    #: the wrap the delivered mesh was built on (pipeline/cfd_wrap.delivered), None for any other
-    cfd_wrap: Any = None
     #: LOOSE-1: the check's measure of faces in no solid beside the solids (application/loose_surface), None for none
     loose_surface: Any = None
     #: A STANDALONE repair job's ending (pipeline/repair_deliver.py), None on every other run. That
     #: branch never reaches the builder, executor or reviewer, so its status is read from here.
     standalone_delivery: Any = None
+    #: R9 / application R16: a delivered mesh no reviewer looked at (agents/reviewer/visual: a safety mesh Opus never
+    #: looked at, a mesh on Opus's run another mesher built) - the plain line said; "" when it was reviewed
+    not_reviewed: str = ""
+    #: wave 7 end_to_end R1: what Opus's own checker found not met on the mesh Opus delivered anyway, read off the
+    #: delivery's record (engines/fea_engineer.unmet_said: {"asks": {"total", "missed"}, "lines": [...]}); {} for none
+    opus_unmet: Any = None
 
     @classmethod
     def from_graph_state(cls, state: Mapping) -> RunOutcome:
@@ -1457,7 +1464,7 @@ class RunOutcome:
         geometry = state.get("geometry") if isinstance(state.get("geometry"), Mapping) else {}
         interp = (geometry or {}).get("interpretation") if isinstance(geometry, Mapping) else None
         return cls(body_size_m=delivered_size_m(manifest, str(state.get("flow_topology", "") or "")),
-                   words=" ".join(str(state.get(k, "") or "") for k in ("domain", "request_txt"))[:4000],
+                   words=_size_words(state),
                    unit=str((interp or {}).get("unit") or "") if isinstance(interp, Mapping) else "",
                    grounded=_grounded(manifest, state.get("intake_patches")),
                    api_failure=raw,
@@ -1480,10 +1487,22 @@ class RunOutcome:
                    requirement_caveats=tuple(c for c in (state.get("requirement_caveats") or ())
                                              if isinstance(c, Mapping)),
                    layers_planned=_layers_planned(state),
-                   cfd_wrap=_delivered_wrap(state),
                    loose_surface=(dict(state["loose_surface"]) if isinstance(state.get("loose_surface"), Mapping)
                                   else None),
-                   standalone_delivery=_standalone_delivery(state))
+                   standalone_delivery=_standalone_delivery(state),
+                   not_reviewed=str(state.get("review_not_done") or ""),
+                   opus_unmet=_opus_unmet(state))
+
+
+def _opus_unmet(state: Mapping) -> dict:
+    """What Opus's checker found not met on the mesh Opus delivered (the delivery's own record), {} when nothing is
+    open or the run is not Opus's build. Never raises: a record that cannot be read says nothing."""
+    try:
+        from meshpipeline.engines.fea_engineer import unmet_said
+        return unmet_said(str(state.get("openfoam_workspace") or ""))
+    except Exception:  # noqa: BLE001 - logged; a terminal record never breaks on it
+        logging.getLogger(__name__).info("the delivery's unmet record was not read", exc_info=True)
+        return {}
 
 
 def _standalone_delivery(state: Mapping) -> dict | None:
@@ -1506,17 +1525,9 @@ def _standalone_delivery(state: Mapping) -> dict | None:
         return None
 
 
-def _delivered_wrap(state: Mapping) -> dict | None:
-    try:
-        from meshpipeline.pipeline.cfd_wrap import delivered
-        return delivered(state)
-    except Exception:  # noqa: BLE001 - an unreadable record says nothing about the mesh
-        return None
-
-
 def _layers_planned(state: Mapping) -> bool:
     """Whether the approved plan builds prism layers (pipeline/engine_fallback.plan_requirements:
-    declared and approved facts only, never a review)."""
+    declared and approved facts only, never a review; on Opus's run, Opus's own delivered commands)."""
     try:
         from meshpipeline.pipeline.engine_fallback import REQ_PRISM_LAYERS, plan_requirements
         return REQ_PRISM_LAYERS in plan_requirements(state)
@@ -1524,91 +1535,8 @@ def _layers_planned(state: Mapping) -> bool:
         return False
 
 
-def layer_coverage_caveat(outcome: RunOutcome) -> dict | None:
-    """THE one predicate for caveated layer delivery - used by derive_terminal_status to
-    grant `succeeded` and by terminal assembly to author the caveat, so the two can never
-    disagree. Every conjunct re-verifies a DURABLE fact; any missing fact refuses
-    (adversarially reviewed 2026-08-26 - see the review record for why each clause exists):
-    the final attempt passed every machine gate and solvability; its OWN concluded review
-    (all findings graded, attempt-stamped to this retry) failed prism_layer_coverage and
-    nothing else; no rebuild order; non-strict request; snappy external only; not a dispute;
-    AREAL coverage provenance at or above the policy floor; no effectively-bare wall patch;
-    surface deviation measured and within the one-cell band. Exhaustion needs no counter:
-    a fresh concluded FAIL only reaches terminal derivation after every retry (including
-    the reviewer-feedback bonus) was consumed - FAIL-at-terminal IS the exhaustion proof."""
-    from meshpipeline.settings import policy as polcfg
-    floor = polcfg.LAYER_CAVEAT_FLOOR_PCT.get(outcome.flow_topology)
-    if floor is None:
-        return None
-    if outcome.api_failure or not outcome.executor_success or outcome.failed_gate:
-        return None
-    if outcome.reviewer_verdict != "FAIL" or outcome.reviewer_rebuild_required:
-        return None
-    if outcome.requirements_strict or outcome.is_dispute:
-        return None
-    # Engine capability THROUGH the registry, never a name conditional: eligibility requires
-    # the engine to DECLARE the areal layer-coverage criterion this predicate reads. Snappy
-    # declares it; engines that do not measure it (cfmesh, vmtk's thickness-keyed row,
-    # multiregion's unwired row) can never caveat here.
-    from meshpipeline.engines.quality_criteria import criteria_for
-    if not any(c.key == "layer_coverage_pct" for c in criteria_for(outcome.engine)):
-        return None
-    findings = [f for f in outcome.axis_findings if isinstance(f, Mapping)]
-    if not findings or len(findings) != len(outcome.axis_findings):
-        return None
-    if any("passed" not in f for f in findings):
-        return None
-    try:
-        if any(int(f.get("attempt", -1)) != outcome.retry_count for f in findings):
-            return None                     # a retained earlier-attempt verdict never caveats
-    except (TypeError, ValueError):
-        return None
-    failed = [f for f in findings if f.get("passed") is False]
-    if len(failed) != 1 or failed[0].get("axis_key") != "prism_layer_coverage":
-        return None
-    q = outcome.quality if isinstance(outcome.quality, Mapping) else {}
-    if q.get("layer_coverage_source") != "overall":
-        return None                         # areal headline only; thickness fallback refuses
-    cov = q.get("layer_coverage_pct")
-    if isinstance(cov, bool) or not isinstance(cov, (int, float)) or cov < floor:
-        return None
-    per = q.get("per_patch_layers") or {}
-    walls = {n: v for n, v in per.items()
-             if isinstance(v, Mapping) and (v.get("target") or 0) > 0}
-    if not walls:
-        return None
-    pmin = polcfg.LAYER_CAVEAT_PATCH_MIN_THICKNESS_PCT
-    for v in walls.values():
-        t = v.get("coverage_pct")
-        if isinstance(t, bool) or not isinstance(t, (int, float)) or t < pmin:
-            return None                     # one effectively-bare wall patch stays a failure
-    sd = q.get("surface_deviation")
-    p95 = sd.get("p95") if isinstance(sd, Mapping) else None
-    if isinstance(p95, bool) or not isinstance(p95, (int, float)) or p95 > 1.0:
-        return None
-    return {
-        "kind": "layer_coverage",
-        "coverage_pct": float(cov),
-        "cells_with": q.get("layer_cells_with"),
-        "cells_targeted": q.get("layer_cells_targeted"),
-        "per_patch": {n: {"layers": v.get("layers"), "target": v.get("target"),
-                          "coverage_pct": v.get("coverage_pct")}
-                      for n, v in walls.items()},
-        "finding": str(failed[0].get("finding", ""))[:600],
-    }
-
-
 #: The caveat kind a delivery carries when its review did not finish.
 REVIEW_INCONCLUSIVE = "review_inconclusive"
-
-#: What a review-inconclusive delivery closes with - true by construction, because the caveat is
-#: granted only on a mesh the executor validated with no gate failed. VER-new3: it claims the validity
-#: checks only, never every limit - a measured limit missed is listed apart
-SOUND_WORDS = ("Every validity check on the mesh passed - it is sound and every boundary you named "
-               "is there with the right type - so it is delivered.")
-REVIEW_INCONCLUSIVE_CLOSING = (
-    f"{SOUND_WORDS} Look it over yourself before you rely on it, or say \"run it again\" for a "
-    "new run.")
 
 
 def _review_caveat_line(c: Mapping) -> str:
@@ -1652,12 +1580,6 @@ def review_inconclusive_caveat(outcome: RunOutcome) -> dict | None:
 #: that did not pass but do not make the mesh the wrong problem. The mesh is delivered with them
 #: listed; it is never reported as having passed.
 REVIEW_CONCERNS = "review_concerns"
-
-#: What a delivered-with-concerns message closes with - true by construction: the caveat is granted
-#: only on a mesh the executor validated with no gate failed.
-REVIEW_CONCERNS_CLOSING = (
-    f"{SOUND_WORDS} The reviewer's points above are listed for you to weigh; look at those areas "
-    "before you rely on the results, or tell me what to change for a new run.")
 
 
 def _axis_concerns(engine: str, purpose: str) -> dict:
@@ -1792,8 +1714,21 @@ def measured_verdict_caveat(outcome: RunOutcome) -> dict | None:
     # WORD-tmp1: THE TYPED ASKS, COUNTED ONCE (engines/mesh_requirements.asks_tally) - the headline, the verdict line and
     # the API's review_asks read this, so the result screen, the run box and the chat say the same count
     tally = _asks_of_manifest(outcome.manifest)
+    unmet = outcome.opus_unmet if isinstance(outcome.opus_unmet, Mapping) else {}
+    opus_asks = unmet.get("asks") if isinstance(unmet.get("asks"), Mapping) else {}
+    if not tally["total"] and int(opus_asks.get("total") or 0):
+        # ON OPUS'S DELIVERY the asks are its checklist's lines the user asked for, as its own checker judged them on
+        # the delivered mesh (wave 7 end_to_end R1): an ask it found not met makes the outcome "asks_not_met"
+        tally = {"total": int(opus_asks["total"]), "missed": int(opus_asks.get("missed") or 0)}
     if tally["total"]:
         out["asks"] = tally
+    if unmet.get("lines"):
+        # ... and every line or broken thing it left open is listed, so the outcome reads concerns, never "passed"
+        out[OPUS_UNMET] = [str(x) for x in unmet["lines"]]
+    if outcome.not_reviewed:
+        # R9 / application R16: the measured limits decided, and nobody reviewed the mesh - the record says so, so the
+        # result never reads "passed" for it (review_outcome_of: "delivered_not_reviewed")
+        out[NOT_REVIEWED] = outcome.not_reviewed
     return out
 
 
@@ -1806,8 +1741,9 @@ def _asks_of_manifest(manifest: Mapping | None) -> dict:
 
 def asks_of(fr: Mapping | None) -> dict | None:
     """WORD-tmp1: {"missed", "total"} of the typed asks a delivered run's record carries, or None with none typed. A
-    record from before the tally counts its missed rows the user typed (a row labelled "Our default" is ours), total
-    unknown (0)."""
+    record from before the tally counts its missed rows the user typed (a row labelled "Default" or, older, "Our
+    default" is nobody's ask: mesh_requirements.DEFAULT_LEADS), total unknown (0)."""
+    from meshpipeline.engines.mesh_requirements import DEFAULT_LEADS
     if not isinstance(fr, Mapping):
         return None
     measured = next((c for c in fr.get("requirement_caveats") or []
@@ -1820,7 +1756,7 @@ def asks_of(fr: Mapping | None) -> dict | None:
                 # NOTE-33: asks the run could not check, said so (asks_missed_words)
                 **({"unchecked": int(got["unchecked"])} if int(got.get("unchecked") or 0) else {})}
     typed = [r for r in measured.get("missed") or [] if isinstance(r, Mapping)
-             and str(r.get("key") or "").startswith("asked_") and not str(r.get("label") or "").startswith("Our default")]
+             and str(r.get("key") or "").startswith("asked_") and not str(r.get("label") or "").startswith(DEFAULT_LEADS)]
     return {"missed": len(typed), "total": 0} if typed else None
 
 
@@ -2017,8 +1953,24 @@ def _cad_fidelity_lines(c: Mapping) -> list[str]:
     lines = [f"  - {str(i).strip()}" for i in (c.get("items") or []) if str(i).strip()]
     if lines:
         lines.append("    The mesh is sound and every boundary you named is there. If these spots "
-                     "matter for your analysis, ask for a finer mesh there.")
+                     "matter for your analysis, a finer mesh there follows the CAD more closely.")
     return lines
+
+
+def _size_words(state: Mapping) -> str:
+    """What the request calls the part, for the size note (contracts/unit_plausibility.expected_from_words, a word
+    list). "" ON OPUS'S RUN (application R3): code never reads the user's words by rule on a part Opus owns, so there
+    the note judges the delivered size by its shape and flow only. Never raises: an owner that cannot be read keeps
+    the words out."""
+    try:
+        from meshpipeline.pipeline import opus_run
+        if opus_run.owns(state):
+            return ""
+    except Exception:  # noqa: BLE001 - unknown owner: no word reading
+        logging.getLogger(__name__).info("final_result: the run's owner was not read - the size note reads no words",
+                                         exc_info=True)
+        return ""
+    return " ".join(str(state.get(k, "") or "") for k in ("domain", "request_txt"))[:4000]
 
 
 def _size_was_judged(outcome: RunOutcome) -> bool:
@@ -2110,7 +2062,8 @@ _OVER_CELL_LIMIT = "over_cell_limit"
 
 
 #: RUN-18: the caveat kind a sound mesh carries when the part needs more cells than were built - past the size we
-#: build without asking, or the user's own count: what it needs, roughly how long, what was left short, what to type
+#: build without asking, or the user's own count: what it needs, roughly how long, what was left short, the cells a
+#: run that builds it fully takes
 PART_NEEDS_MORE = "part_needs_more"
 
 
@@ -2129,28 +2082,50 @@ def part_needs_more_caveat(outcome: RunOutcome) -> dict | None:
             "built_to_cells": need.get("limit"), "words": str(need["words"]).strip()}
 
 
-#: CFDREQ-58: the caveat kind a sound mesh carries when a real gap of its fluid was left unresolved - named, with what
-#: resolving it would need (engines/gap_sizing.write_named)
+#: CFDREQ-58: the caveat kind a sound mesh carried when a real gap of its fluid was left unresolved - named, with what
+#: resolving it would need. No run names a gap any more (the snappy rules driver that wrote it is gone, 20 Dec); the kind
+#: is kept only so a record stored before then still renders its line (render_message re-reads stored records).
 FLUID_GAP_NAMED = "fluid_gap_named"
 
 
-def fluid_gap_named_caveat(outcome: RunOutcome) -> dict | None:
-    """CFDREQ-58, the one predicate for the named-gap note: the delivered mesh's quality record carries the plan's
-    named gap (engines/gap_sizing.named_quality). None unless the executor validated the mesh with no gate failed."""
-    if not outcome.executor_success or outcome.failed_gate:
-        return None
-    q = outcome.quality if isinstance(outcome.quality, Mapping) else {}
-    rec = q.get("fluid_gap_named") if isinstance(q.get("fluid_gap_named"), Mapping) else None
-    if not rec or not str(rec.get("words") or "").strip():
-        return None
-    return {"kind": FLUID_GAP_NAMED, "rule": "CFDREQ-58", "needs_cells": rec.get("needed"),
-            "narrowest_m": rec.get("narrowest_m"), "words": str(rec["words"]).strip()}
-
-
-#: The caveat kind a delivery carries when its mesh was built on the WRAPPED surface: every engine
-#: failed on the surface as drawn, and the CFD ladder's last rung (pipeline/cfd_wrap, LAD-cfd-5)
-#: meshed a wrapped copy of it. The delivery says how far the wrap lies from the CAD.
+#: The caveat kind a delivery carries when its mesh was built on a WRAPPED wall the engine laid over the CAD (the hex
+#: core's wrapped wall, engines/bodyfit/wrapped_run, WRAP-6; the inside wrap's fluid wall, cad/alpha_wrap/inside_stage,
+#: WRAP-8). Both write {"wrap": {"wrapped": True, ...}} into the delivered mesh's quality record. A wall re-meshed from
+#: a clean triangle file (wrap.direct, LAD-cfd-tmp15) is no wrap and carries no note.
 WRAPPED_SURFACE = "wrapped_surface"
+MESH_WRAP_KEYS = ("rule", "reason", "inside", "sealed_gap_mm", "wall_to_file_p95_mm", "wall_to_file_max_mm",
+                  "file_to_wall_max_mm", "sharp_edges_max_mm", "bare_spots", "words")
+WRAPPED_SURFACE_CLOSING = (
+    "The mesh passed every automatic check. It follows the wrap, not your exact CAD: for a mesh on "
+    "your exact surface, close the gaps and remove the crossing faces in the CAD, then upload the fixed file.")
+
+
+def _wrap_mm(m: Any) -> str:
+    from meshpipeline.cad.surface_wrap import _mm as mm
+    try:
+        return mm(float(m))
+    except (TypeError, ValueError):
+        return "an unmeasured distance"
+
+
+def _mesh_wrap_lines(c: Mapping) -> list[str]:
+    """The short note for an engine's own wrap: that it was wrapped, then the engine's own sentence (why, what changed
+    in mm, which spots); only when the engine said none, what changed from its numbers."""
+    lines = ["  - The mesh was built on a wrapped surface laid over your CAD, not on your exact faces."]
+    words = str(c.get("words") or "").strip()
+    if words:
+        return [*lines, f"    {words}"]
+    changed = []
+    if c.get("sealed_gap_mm"):
+        changed.append(f"gaps narrower than about {_wrap_mm(float(c['sealed_gap_mm']) / 1000.0)} were closed")
+    if c.get("sharp_edges_max_mm"):
+        changed.append(f"sharp edges were rounded by up to {_wrap_mm(float(c['sharp_edges_max_mm']) / 1000.0)}")
+    if c.get("wall_to_file_max_mm"):
+        changed.append(f"the wall sits up to {_wrap_mm(float(c['wall_to_file_max_mm']) / 1000.0)} from your CAD at "
+                       "the worst point")
+    if changed:
+        lines.append(f"    What changed: {'; '.join(changed)}.")
+    return lines
 
 
 def loose_surface_caveat(outcome: RunOutcome) -> dict | None:
@@ -2163,16 +2138,18 @@ def loose_surface_caveat(outcome: RunOutcome) -> dict | None:
 
 
 def wrapped_surface_caveat(outcome: RunOutcome) -> dict | None:
-    """THE one predicate for the wrapped-surface note (pipeline/cfd_wrap.caveat_of), read at
-    terminal assembly: None unless the executor validated a mesh built on the wrap. Like the size
-    note it never enters the graph state, so it can never start a retry. WRAP-told: a mesh an engine built on its
-    own wrapped wall (the hex core's, the inside wrap's) carries the same note, read off the delivered mesh's
-    quality record - before, it was said only inside the size line and the delivery read as a clean pass."""
-    from meshpipeline.pipeline.cfd_wrap import caveat_of, mesh_wrap_caveat
-    wrap = outcome.cfd_wrap if isinstance(outcome.cfd_wrap, Mapping) else None
-    return (caveat_of(wrap, executor_success=outcome.executor_success, failed_gate=outcome.failed_gate)
-            or mesh_wrap_caveat(outcome.quality, executor_success=outcome.executor_success,
-                                failed_gate=outcome.failed_gate))
+    """THE one predicate for the wrapped-surface note, read at terminal assembly (WRAP-told): None unless the executor
+    validated a mesh an engine built on its own wrapped wall (the hex core's, the inside wrap's), read off the
+    delivered mesh's quality record. Like the size note it never enters the graph state, so it can never start a
+    retry."""
+    q = outcome.quality
+    if not outcome.executor_success or outcome.failed_gate or not isinstance(q, Mapping):
+        return None
+    w = q.get("wrap")
+    if not isinstance(w, Mapping) or not w.get("wrapped"):
+        return None
+    return {"kind": WRAPPED_SURFACE, "source": "mesh",
+            **{k: w.get(k) for k in MESH_WRAP_KEYS if w.get(k) not in (None, "")}}
 
 
 #: The caveat kind a delivery carries when the mesh is not a believable size for what it is: the
@@ -2218,7 +2195,8 @@ def physical_scale_caveat(outcome: RunOutcome) -> dict | None:
     """THE one predicate for the size note, read at terminal assembly from the delivered mesh's own
     box (delivered_size_m): None unless the executor validated the mesh with no gate failed and
     the mesh is far outside the believable size of what it is - by the request's words for it
-    (a car, an aircraft, an artery), else by its shape and flow (contracts/unit_plausibility).
+    (a car, an aircraft, an artery) on a kept route, else (and always on Opus's run: _size_words) by its shape and
+    flow (contracts/unit_plausibility).
     Like the narrow-gap note it never enters the graph state, so it can never start a retry: a
     rebuild cannot fix a unit."""
     if not outcome.executor_success or outcome.failed_gate:
@@ -2247,7 +2225,7 @@ def _physical_scale_lines(c: Mapping) -> list[str]:
         return ["  - The mesh is not a believable size for what it is. Check the unit of the file."]
     return [f"  - {words}",
             "    Every check on the mesh itself passed, but a mesh at the wrong scale gives wrong "
-            "results. If the unit is wrong, say which one the file is in and run it again."]
+            f"results. If the unit is wrong, that is the thing to change. {GO_AGAIN}"]
 
 
 def _mm_text(metres: object) -> str | None:
@@ -2259,12 +2237,16 @@ def _mm_text(metres: object) -> str | None:
 
 def _narrow_passage_lines(c: Mapping) -> list[str]:
     """The narrow-gap note in plain words: how wide the gaps are, how much of the wall they line,
-    how many cells cross them against the floor, and the way round them that holds it."""
+    how many cells cross them against the floor, and the way round them that holds it. The floor and the
+    cells aimed at are the record's own (the resolution gate's floor, the gap plan's rule), else the rules
+    themselves (engines/gap_sizing); the user is told facts and the one way on, GO_AGAIN."""
+    from meshpipeline.engines.gap_sizing import GAP_CELLS_ACROSS, GAP_FLOOR_CELLS
+
     def n(v: object) -> float | None:
         return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
 
     width, share, x = _mm_text(c.get("width_m")), n(c.get("share")), n(c.get("cells_across"))
-    floor = n(c.get("floor")) or 12.0
+    floor = n(c.get("floor")) or GAP_FLOOR_CELLS
     main_w, main_x = _mm_text(c.get("main_way_width_m")), n(c.get("main_cells_across"))
     first = "  - The narrowest gaps" + (f" are about {width} across" if width else "")
     if share is not None:
@@ -2272,7 +2254,7 @@ def _narrow_passage_lines(c: Mapping) -> list[str]:
     lines = [first + "."]
     lines.append("    They have about "
                  + (f"{x:.1f}" if x is not None else "too few")
-                 + f" cells across them. Our floor is {floor:g}, and 20 to 40 is common practice.")
+                 + f" cells across them. The floor is {floor:g}, and 20 to 40 is common practice.")
     way = "    The flow can go round these gaps"
     if main_w:
         way += f": its main way through is at least {main_w} across"
@@ -2280,8 +2262,8 @@ def _narrow_passage_lines(c: Mapping) -> list[str]:
             way += f", with about {main_x:.1f} or more cells across it"
     lines.append(way + ". So the mesh is delivered.")
     # THE PLACES AND THE WAY TO RESOLVE THEM, from the pass's own gap plan (rulebook 75): never a
-    # set-aside without how many, the narrowest, what we aim for and the count that gets it
-    spots, aim = n(c.get("spots")), n(c.get("aim")) or 13.0
+    # set-aside without how many, the narrowest, the cells aimed at and the count that gets it
+    spots, aim = n(c.get("spots")), n(c.get("aim")) or GAP_CELLS_ACROSS
     need, limit = n(c.get("cells_needed")), n(c.get("cell_limit"))
     narrow = _mm_text(c.get("spot_narrowest_m"))
     where = c.get("spot_where_m")
@@ -2290,14 +2272,15 @@ def _narrow_passage_lines(c: Mapping) -> list[str]:
               if isinstance(where, (list, tuple)) and len(where) == 3 else "")
         lines.append(f"    The mesh plan found {spots:.0f} narrow place(s)"
                      + (f", the narrowest {narrow} across{at}" if narrow else "")
-                     + f". We aim for {aim:g} cells across every gap.")
+                     + f". The rule is {aim:g} cells across every gap.")
     if need and (limit is None or need > limit):
         from meshpipeline.contracts.mesh_machine import normal_cells
-        lines.append(f"    To get {aim:g} cells across all of them, ask for about "
-                     f"{need / 1e6:.3g} million cells in your notes"
+        lines.append(f"    {aim:g} cells across all of them takes about "
+                     f"{need / 1e6:.3g} million cells"
                      + (" - that mesh runs on a bigger machine." if need > normal_cells() else "."))
     else:
-        lines.append("    If the flow in these gaps matters to you, ask for a finer mesh.")
+        lines.append("    A finer mesh resolves these gaps.")
+    lines.append(f"    {GO_AGAIN}")
     return lines
 
 
@@ -2322,7 +2305,8 @@ PAST_A_LIMIT_HEADING = "Past a limit:"
 #: The run's verdict, in the words of its one outcome (review_outcome_of).
 _VERDICT_WORDS = {"passed": "passed", "passed_with_notes": "passed, with notes",
                   "asks_not_met": "delivered, but not everything you asked for was met",
-                  "delivered_with_concerns": "delivered with concerns"}
+                  "delivered_with_concerns": "delivered with concerns",
+                  "delivered_not_reviewed": "delivered, not reviewed"}
 
 
 def count_noun_of(fr: FinalResult) -> str:
@@ -2360,16 +2344,6 @@ def _quality_noun(q: Mapping, purpose: str) -> str:
     return "cells"
 
 
-def count_words(n: float) -> str:
-    """A count as a person reads it, rounded as the result panel rounds it: '685', '9,412', '190k', '1.55 million'."""
-    v = float(n)
-    if v >= 999_500:  # (from here '1000k' would read)
-        return f"{v / 1e6:.3g} million"
-    if v >= 1e4:
-        return f"{v / 1e3:.3g}k"
-    return f"{int(round(v)):,}"
-
-
 def _boundaries_said(fr: FinalResult) -> bool:
     """Whether 'every boundary you named is there' is true AND means something: a flow mesh whose boundaries were
     checked against the ones the user confirmed."""
@@ -2392,33 +2366,27 @@ def measured_concerns_closing(fr: FinalResult) -> str:
     if asks and asks["missed"]:
         from meshpipeline.engines.mesh_requirements import asks_missed_words
         w = asks_missed_words(asks["missed"], asks["total"], asks.get("unchecked", 0))
-        return (f"{_valid_words(fr)}, but {w}: each is listed above. Weigh them before you rely on the results, or "
-                "tell me what to change for a new run.")
-    return (f"{_valid_words(fr)}. The figures above are past the limits we aim for: weigh them before you rely on the "
-            "results, or tell me what to change for a new run.")
+        return f"{_valid_words(fr)}, but {w}: each is listed above. Weigh them before you rely on the results. {GO_AGAIN}"
+    return (f"{_valid_words(fr)}. The figures above are past the mesh's limits: weigh them before you rely on the "
+            f"results. {GO_AGAIN}")
 
 
 def gate_concern_closing(fr: FinalResult) -> str:
-    """What a sound mesh a check refused closes with (LAD-cfd-8): it is valid, the check did not pass, and another try
-    with the same settings would not have changed that - so it is delivered as it is."""
-    return ("The mesh is valid, but the check above did not pass, and another try with the same settings would not have "
-            "changed that, so it is delivered as it is. Weigh it before you rely on the results, or tell me what to "
-            "change for a new run.")
+    """What a sound mesh a check refused closes with (LAD-cfd-8): it is valid and the check did not pass, so it is
+    delivered as it is. True on every route: nothing here says another try would not change it (on Opus's run Opus
+    changes its own settings; a loose-surface concern is no retry's at all - wave 4)."""
+    return ("The mesh is valid, but the check above did not pass, so it is delivered as it is. Weigh it before you rely "
+            f"on the results. {GO_AGAIN}")
 
 
 def review_concerns_closing(fr: FinalResult) -> str:
     return (f"{_valid_words(fr)}. The reviewer's points above are for you to weigh: look at those areas before you rely "
-            "on the results, or tell me what to change for a new run.")
+            f"on the results. {GO_AGAIN}")
 
 
 def review_inconclusive_closing(fr: FinalResult) -> str:
-    return (f"{_valid_words(fr)}, but the review did not finish. Look it over yourself before you rely on it, or say "
-            "\"run it again\" for a new run.")
+    return f"{_valid_words(fr)}, but the review did not finish. Look it over yourself before you rely on it. {GO_AGAIN}"
 
-
-#: kept for readers of the old constant; the closing is worded per run now (measured_concerns_closing)
-MEASURED_CONCERNS_CLOSING = ("The mesh is valid. The figures above are past the limits we aim for: weigh them before "
-                             "you rely on the results, or tell me what to change for a new run.")
 
 #: rule ids and internal names never reach a sentence the user reads (RESULT-2): "(LAD-cfd-8)", "(rule VER-2)"
 _RULE_ID = re.compile(r"\s*\((?:rule |see )?(?:LAD|VER|RUN|CFDREQ|NOTE|SW|STD|INS|WRAP|PLAN|SHMESH|SURF|MESH|ENG|"
@@ -2437,11 +2405,11 @@ def _plan_said(text: str) -> str:
     """RESULT-3: a row the flow conditions set is the plan the user accepted, not something they asked: its words say
     'as planned', never 'as asked' (the car of 3 Dec typed no notes)."""
     t = str(text)
-    # a row nobody chose says "our default" (contracts/flow_conditions.DEFAULT_WORDS); older records said
-    # "the proposal you accepted"
-    from meshpipeline.contracts.flow_conditions import DEFAULT_WORDS
+    # a row nobody chose says "the default" (contracts/flow_conditions.DEFAULT_WORDS); older records said
+    # "our default" or "the proposal you accepted"
+    from meshpipeline.contracts.flow_conditions import DEFAULT_WORDS, OLD_DEFAULT_WORDS
     if ("(from your flow conditions)" not in t and "the proposal you accepted" not in t
-            and f", {DEFAULT_WORDS})" not in t):
+            and f", {DEFAULT_WORDS})" not in t and f", {OLD_DEFAULT_WORDS})" not in t):
         return t
     t = t.replace(", as asked", ", as planned").replace("than asked", "than planned")
     # an older record's notes line led its plan rows with "From your notes:" - the plan's own lead, as new runs say it
@@ -2501,15 +2469,21 @@ def _unrepeated(line: str, said: str) -> str:
     return no_empty_leads(s)
 
 
+def without_fixed_way_on(caveats: list, *, opus: bool) -> list:
+    """ON OPUS'S RUN NO FIXED WAY-ON LINES (pipeline R1, final_result half): a check's refusal delivered on the last
+    attempt (pipeline/executor._engineer_kept, GATE_CONCERN) keeps its measured finding, and loses the rule ladder's
+    `way_on` ("in your notes", "on the geometry stage ... run again"): on Opus's run the user's next words go to Opus,
+    and the closing's own way on (GO_AGAIN) says how to go again. A kept route keeps its way on."""
+    if not opus:
+        return list(caveats)
+    return [{k: v for k, v in c.items() if k != "way_on"}
+            if isinstance(c, Mapping) and c.get("kind") == GATE_CONCERN else c for c in caveats]
+
+
 def _way_on_words(text: str) -> str:
     """The way to a better mesh, without an engine to name (the engine is chosen for the user): the old records'
     ', or name cfMesh as the engine' is dropped."""
     return re.sub(r",? or name \w+ as the engine", "", str(text)).strip()
-
-
-#: The heading the AI reviewer's notes are shown under: notes, never a verdict.
-REVIEWER_NOTES_HEADING = ("Reviewer notes (Opus looked at the mesh; its notes are for "
-                          "you to weigh and do not decide the result):")
 
 
 def _measured_rows(c: Mapping, kinds: set) -> list[Mapping]:
@@ -2641,14 +2615,20 @@ def derive_terminal_status(outcome: RunOutcome, *, job_id: str, jlog) -> StatusD
     return StatusDecision(JobStatus.failed, FailedReason.mesh_generation)
 
 
-#: What the API says about a finished run's review, in one word the console can show. A delivered
-#: mesh whose review left points open is never "passed".
+#: What the API says about a finished run's review, in one word the console can show (review_outcome_of): "passed",
+#: "passed_with_notes", "asks_not_met", "delivered_with_concerns", "delivered_not_reviewed", "review_inconclusive",
+#: "wrong_problem". A delivered mesh whose review left points open is never "passed".
 #: "passed_with_notes": the measured limits decided and the mesh is valid with some figures past a
 #: limit - said "Passed, with notes" on the job and on the result screen alike
 #: "asks_not_met" (WORD-tmp1): a valid mesh delivered with something the user typed not met - never a pass; the
 #: count is the job's `review_asks` (asks_of)
-REVIEW_OUTCOMES = ("passed", "passed_with_notes", "asks_not_met", "delivered_with_concerns", "review_inconclusive",
-                   "wrong_problem")
+#: "delivered_not_reviewed" (R9 / application R16): a valid mesh nobody reviewed (a safety mesh Opus never looked at,
+#: a mesh on Opus's run another mesher built) - never "passed"
+#: the measured verdict's key that carries the plain line of a mesh nobody reviewed
+NOT_REVIEWED = "not_reviewed"
+#: the measured verdict's key that carries what Opus's own checker found not met on the mesh it delivered anyway
+#: (wave 7 end_to_end R1) - a delivery with concerns, never "passed"
+OPUS_UNMET = "opus_unmet"
 
 
 def review_outcome_of(fr: Mapping | None) -> str | None:
@@ -2673,6 +2653,12 @@ def review_outcome_of(fr: Mapping | None) -> str | None:
         asks = asks_of(fr)
         if asks and asks["missed"]:
             return "asks_not_met"
+        if measured.get(NOT_REVIEWED):
+            # R9 / application R16: nobody reviewed this mesh - never "passed", with notes or without
+            return "delivered_not_reviewed"
+        if measured.get(OPUS_UNMET):
+            # wave 7 end_to_end R1: Opus's own checker left a line open and Opus delivered anyway - concerns
+            return "delivered_with_concerns"
         # WRAP-told: a mesh built on a wrapped surface is never a plain pass - it passes with its wrap note
         return ("passed_with_notes" if measured.get("outcome") == "concerns" or WRAPPED_SURFACE in kinds
                 else "passed")
@@ -2683,7 +2669,12 @@ def review_outcome_of(fr: Mapping | None) -> str | None:
             return "delivered_with_concerns"
         if verdict == ReviewVerdict.passed.value:
             return "passed_with_notes" if WRAPPED_SURFACE in kinds else "passed"
-        return None
+        repair = fr.get("repair") if isinstance(fr.get("repair"), Mapping) else {}
+        if repair.get("choice") == "standalone":
+            return None                 # a repaired CAD file, no mesh: no mesh review applies
+        # A DELIVERED MESH WITH NO VERDICT AND NO MEASURED DECISION (console R2, server half): nobody's review is on
+        # record, so it is "delivered, not reviewed" - never empty, which a page could read as a pass
+        return "delivered_not_reviewed"
     if fr.get("failure_category") == FailureCategory.review_rejected.value:
         return "wrong_problem"
     return None
@@ -2709,6 +2700,8 @@ def review_concerns_of(fr: Mapping | None) -> list[str]:
             # the measured limits the mesh missed, each as measured vs limit
             out.extend(_plan_said(_row_words(r))
                        for r in c.get("missed") or [] if isinstance(r, Mapping))
+            # what Opus's own checker found not met on the mesh it delivered (wave 7 end_to_end R1)
+            out.extend(str(x) for x in c.get(OPUS_UNMET) or [])
     return [s for s in out if s]
 
 
@@ -2730,7 +2723,7 @@ _PROCESS_WORDS = re.compile(r"adjudicat|wrong[- ]problem finding|rubric", re.IGN
 
 
 #: the evidence tags and cite ids a finding carries ("[evidence: c-002]", "(c-001, c-004)") - the same rule as the run
-#: box's review row (ui/js/render/review_row.findingWords), so the two places read the same
+#: box's review row (apps/console/public/static/js/render/review_row.findingWords), so the two places read the same
 _EVIDENCE = re.compile(r"\[(?:evidence|cites?)[^\]]*\]|\(\s*[a-z]-\d{3}(?:\s*,\s*[a-z]-\d{3})*\s*\)", re.IGNORECASE)
 _SNAKE = re.compile(r"\b([a-z]+(?:_[a-z0-9]+)+)\b")
 

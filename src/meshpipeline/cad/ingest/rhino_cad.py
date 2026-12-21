@@ -293,19 +293,6 @@ def _check_indices(t: BrepTopology) -> None:
         raise RhinoCadError("the Brep's topology points outside itself")
 
 
-def oriented_loop(topo: BrepTopology, loop_index: int) -> list[tuple[int, bool]]:
-    """(edge, reversed) in the order the loop runs: each trim uses its edge against the edge's own
-    direction when rev3d is set. Singular trims (a pole of a sphere or cone) have no edge and are
-    left out - OpenCASCADE adds the degenerate edge there itself."""
-    out = []
-    for ti in topo.loops[loop_index].trims:
-        tr = topo.trims[ti]
-        if tr.edge < 0 or tr.kind in (TRIM_SINGULAR, TRIM_CRVONSRF, TRIM_PTONSRF):
-            continue
-        out.append((tr.edge, tr.rev3d))
-    return out
-
-
 def pcurve_runs_backwards(trim: Trim) -> bool:
     """Whether a trim's 2d curve, taken as stored, runs against its edge: the trim reads its curve
     backwards when proxy_reversed, and runs against the edge when rev3d - two reversals cancel.
@@ -1394,22 +1381,6 @@ def unique_names(names: list[str]) -> list[str]:
         seen[name] = n
         out.append(name if n == 1 else f"{name} {n}")
     return out
-
-
-def planned_body_names(path) -> list[str]:
-    """The names read_3dm_cad + write_bodies_step give the file's bodies, without converting any
-    (an object later left out would still be listed)."""
-    import rhino3dm
-
-    model = rhino3dm.File3dm.Read(str(path))
-    if model is None:
-        raise RhinoCadError("the Rhino file could not be read")
-    layers = {i: model.Layers[i].Name for i in range(len(model.Layers))}
-    names = []
-    for k, (obj, geom) in enumerate(_placed_objects(model, rhino3dm)):
-        if isinstance(geom, (rhino3dm.Mesh, rhino3dm.Brep, rhino3dm.Extrusion, rhino3dm.Surface)):
-            names.append(_object_name(obj, layers, k))
-    return [n for n in unique_names(names) if n]
 
 
 def write_bodies_step(bodies: list[Body], dest: Path) -> list[str]:

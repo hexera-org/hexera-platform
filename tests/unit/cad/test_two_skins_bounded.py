@@ -266,11 +266,11 @@ def test_surf22_a_corner_knot_of_small_faces_round_a_notch_patch_is_made_one_pat
 
     frame = _holed(BRepPrimAPI_MakeBox(gp_Pnt(12.0, 12.0, -1.0), 6.0, 6.0, 2.0).Shape())    # a 6 x 6 hole; wall 4
     quads = [_plate(x, x + 3.0, y0=y, y1=y + 3.0) for x in (12.0, 15.0) for y in (12.0, 15.0)]
-    taken, patches, why = TS._corner_patches([frame, *quads], [1], 4.0)
+    taken, patches, why, _kinds = TS._knot_patches([frame, *quads], [1], 4.0)
     assert taken == {1, 2, 3, 4} and len(patches) == 1, why          # the big frame is not taken
     assert abs(ms._area(patches[0])) == pytest.approx(36.0, rel=0.02)
     halves = [_plate(12.0, 15.0, y0=12.0, y1=18.0), _plate(15.0, 18.0, y0=12.0, y1=18.0)]
-    taken, patches, _why = TS._corner_patches([frame, *halves], [1], 4.0)
+    taken, patches, _why, _kinds = TS._knot_patches([frame, *halves], [1], 4.0)
     assert taken == set() and patches == []                           # a patch and one neighbour: left
 
 

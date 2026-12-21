@@ -26,16 +26,15 @@ pytestmark = pytest.mark.ui
 SHOTS = os.environ.get("INFOTAB_SHOTS", "")
 
 
-def _open(live, sid: str, skin: dict, check: dict, view: dict | None = None, overlay: dict | None = None) -> None:
+def _open(live, sid: str, skin: dict, check: dict, overlay: dict | None = None) -> None:
     """The route's screen as the watch opens it once the words said the route (`go`), the chat open beside it."""
     live.evaluate("""(async () => {
-      const SKIN = __SKIN__, CHECK = __CHECK__, VIEW = __VIEW__, OVERLAY = __OVERLAY__;
+      const SKIN = __SKIN__, CHECK = __CHECK__, OVERLAY = __OVERLAY__;
       const real = window.fetch.bind(window);
       const json = (x) => Promise.resolve(new Response(JSON.stringify(x), {status: 200, headers: {'Content-Type': 'application/json'}}));
       window.fetch = (u, o) => {
         const url = String(u);
         if (url.includes('/geometry/__S__/check/skin')) return json(SKIN);
-        if (VIEW && url.includes('/geometry/__S__/check/model')) return json(VIEW);
         if (OVERLAY && url.includes('/geometry/__S__/check/shell-surface')) return json(OVERLAY);
         if (url.includes('/geometry/__S__/check/confirm')) {
           if (window.__ran && window.__ran['__S__'])
@@ -54,7 +53,7 @@ def _open(live, sid: str, skin: dict, check: dict, view: dict | None = None, ove
         async (body) => { window.__confirmed['__S__'] = body; return {message: 'ok'}; },
         {anchorEl: document.getElementById('stage')});
     })()""".replace("__SKIN__", json.dumps(skin)).replace("__CHECK__", json.dumps(check))
-                  .replace("__VIEW__", json.dumps(view)).replace("__OVERLAY__", json.dumps(overlay))
+                  .replace("__OVERLAY__", json.dumps(overlay))
                   .replace("__S__", sid), timeout=60)
     live.wait_for(f"window._vdbg && window._vdbg['gstage:{sid}']", timeout=90, what="the stage to open")
     # it goes on by itself, as before: nothing to press
@@ -71,10 +70,8 @@ def _tab(live, sid: str) -> dict:
         && getComputedStyle(el).opacity !== '0';
       const r = panel.getBoundingClientRect(), c = root.querySelector('.v-canvas').getBoundingClientRect();
       const answers = [...panel.querySelectorAll('input, select, textarea, button.gc-proceed, .rc-choice')]
-        .filter((el) => !el.closest('.ms-card') && seen(el)).map((el) => el.className || el.tagName);
-      return {{shown: seen(panel), width: r.width, beside: r.left >= c.right - 1, text: panel.innerText,
-               answers, chatOpen: !document.getElementById('chat-input').disabled,
-               canvasCard: !!root.querySelector('.v-canvas .ms-card')}};
+        .filter((el) => seen(el)).map((el) => el.className || el.tagName);
+      return {{shown: seen(panel), width: r.width, beside: r.left >= c.right - 1, text: panel.innerText, answers, chatOpen: !document.getElementById('chat-input').disabled}};
     }})()""")
 
 
@@ -99,29 +96,19 @@ NO_QUESTION = ("Proceed", "Right part, right unit?", "What should we do with you
                "Which mesh?", "Click a sticker", "fix them", "Confirmed")
 
 
-def test_an_fea_part_keeps_its_hot_spots_and_your_model_in_one_tab_with_no_question(live):
-    from test_model_card import _view
-
+def test_an_fea_part_keeps_its_features_in_one_tab_with_no_question(live):
     sid = "infotab-fea"
     _size(live, 1440, 900)
     spots = _spots((("sharp_corner", "inside corner", 6), ("fillet", "fillet", 4), ("hole", "hole", 3)))
-    _open(live, sid, _skin(_tube(R_OUT, R_IN)), _fea_check(spots), _view())
-    live.wait_for(f"!document.querySelector('#gstage-{sid} .ms-card').hidden", timeout=20, what="the model card")
+    _open(live, sid, _skin(_tube(R_OUT, R_IN)), _fea_check(spots))
     t = _tab(live, sid)
     assert t["shown"] and t["width"] > 300 and t["beside"], t
     assert t["answers"] == [] and t["chatOpen"], t
     for q in NO_QUESTION:
         assert q not in t["text"], (q, t["text"])
-    assert "Thinnest wall" in t["text"] and "Hot spots" in t["text"] and "Sharp inside corners" in t["text"], t
-    # "Your model" sits in the same column, under what we found (short, so the hot spots are in sight at once), never
-    # over the part beside it
-    lay = live.evaluate(f"""(() => {{
-      const root = document.getElementById('gstage-{sid}'), panel = root.querySelector('.gc-panel');
-      const card = root.querySelector('.ms-card'), spots = panel.querySelector('.fea-sec-spots').getBoundingClientRect();
-      return {{inPanel: card.parentElement === panel, under: card.getBoundingClientRect().top >= spots.bottom - 1,
-               spotsInSight: spots.top < panel.getBoundingClientRect().bottom - 60}};
-    }})()""")
-    assert lay == {"inPanel": True, "under": True, "spotsInSight": True} and not t["canvasCard"], lay
+    assert "Thinnest wall" in t["text"] and "Features" in t["text"] and "Sharp inside corners" in t["text"], t
+    # no "Your model" section any more (chat flow, 20 Dec): the features are the panel's last section, in sight
+    assert "Your model" not in t["text"] and not live.evaluate(f"!!document.querySelector('#gstage-{sid} .ms-card')")
     # a type opened in the tab shows its marks on the part; a line clicked lights its mark
     live.evaluate(f"""(() => {{ const root = document.getElementById('gstage-{sid}');
       root.querySelector('.fea-spot-group[data-type="fillet"] .fea-grp-btn').click();
@@ -285,8 +272,7 @@ def test_an_internal_flow_tab_is_editable_and_marks_no_hole_that_is_not_an_openi
       i.value = 'feed'; i.dispatchEvent(new Event('change', {{bubbles: true}})); }})()""")
     live.wait_for(f"document.querySelector('#gstage-{sid} .gc-amend').textContent.includes('already started')",
                   timeout=10, what="the refused change to be said")
-    assert _flow_state(live, sid)["saved"] == ("The run has already started, so this change was not used. "
-                                               "Say it in the chat to change the next run.")
+    assert _flow_state(live, sid)["saved"] == "The run has already started, so this change was not used."
     live.evaluate("window.__ran = {}")
     # a narrow window: the tab stacks under the part, nothing cut off, the chat below it
     _size(live, 820, 1000)

@@ -31,7 +31,6 @@ from __future__ import annotations
 import logging
 import math
 import time
-from pathlib import Path
 
 import numpy as np
 
@@ -101,13 +100,6 @@ def _pt(p) -> list[float]:
 
 
 # ------------------------------------------------------------------------------------ CAD ----
-def measure_cad_file(path: Path | str, *, mm_per_unit: float) -> dict:
-    """Read a STEP or IGES file and measure it (see measure_cad)."""
-    from meshpipeline.cad.scout import read_cad
-
-    return measure_cad(read_cad(Path(path)), mm_per_unit=mm_per_unit)
-
-
 def measure_cad(shape, *, mm_per_unit: float) -> dict:
     """Measure an OpenCASCADE shape whose coordinates are `mm_per_unit` millimetres each. The
     shape is tessellated in place (it is the caller's read; nothing else is changed)."""
@@ -1090,5 +1082,5 @@ def _record(s: ff.Surface, arcs: list[ff.Arc], *, bodies: int, basis: str, kinds
     return out
 
 
-__all__ = ["FACT_KEY", "VERSION", "measure_cad", "measure_cad_file", "measure_cad_surface",
+__all__ = ["FACT_KEY", "VERSION", "measure_cad", "measure_cad_surface",
            "measure_triangles"]

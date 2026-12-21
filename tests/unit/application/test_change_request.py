@@ -105,8 +105,11 @@ def test_the_words_decide_change_or_review():
 
 
 def _parent_payload():
+    """A KEPT ROUTE'S RUN (2D plane stress: pipeline/opus_run.owns is False on it). The send-back's session row is not
+    found here, and a run whose row is gone is read by its payload - a 3D solid's would be Opus's (wave 6 decision 4),
+    which never reaches the older change path these tests cover."""
     from meshpipeline.application.dispatch_contract import build
-    return build(job_id=str(_PARENT), owner_id="owner", session_id=_SESSION, purpose="structural",
+    return build(job_id=str(_PARENT), owner_id="owner", session_id=_SESSION, purpose="structural", dimensionality="2D",
                  mesh_engine="gmsh", review_brief_txt="BRIEF", meshing_standard={"text": "team standard"},
                  user_notes=[{"text": "3 mm elements on the flange", "source": "chat", "at": ""}])
 
@@ -197,7 +200,9 @@ async def _post(body, *, no_model=True, chat=None, refuse=False, parent=None, fa
                   new=AsyncMock(return_value=child)), \
             patch("meshpipeline.persistence.repositories.session_repository.SessionRepository.get_by_job_id",
                   new=sessions.get_by_job_id), \
-            patch("meshpipeline.agents.intake.plan_reply._ask", new=AsyncMock(side_effect=RuntimeError("no model"))):
+            patch("meshpipeline.persistence.repositories.session_repository.SessionRepository.get_for_owner",
+                  new=AsyncMock(return_value=None)), \
+            patch("meshpipeline.agents.intake.reply_writer._ask", new=AsyncMock(side_effect=RuntimeError("no model"))):
         async with _app() as c:
             resp = await c.post(f"/api/v1/simulation/{_PARENT}/dispute", json=body)
         assert not sent, "sending a change started a run"
@@ -220,11 +225,11 @@ async def test_a_change_request_starts_a_new_run_without_asking_the_reviewer():
     assert payload["user_notes"][-1]["text"] == _OWNER_WORDS
     assert [f["id"] for f in payload["user_notes"][-1]["faces"]] == ["Face_1", "Face_2"]
     # the model is down: the code sentence, which says where, the size step ("finer": half what the last mesh had
-    # there, PLAN-fea-36 on a change request), that only the marked area is re-meshed (FEA_LOCAL_REWORK is on by
-    # default, D20), the new run and its time
+    # there, PLAN-fea-36 on a change request), the rest promised nothing before the run (the result measures it),
+    # the new run and its time
     assert got["reply"] == ("Finer on the flat face, 100 × 100 mm, the flat face, 10 × 10 mm only, about half "
-                            "the size the last mesh had there. Only the marked area is re-meshed; the rest stays as "
-                            "it is. It's on the card: press Proceed to start it; the last run took 29 min.")
+                            "the size the last mesh had there. " + CR.REST_SAID + " It's on the card: press Proceed "
+                            "to start it; the last run took 29 min.")
     # VER-9: the note carries the run it was asked on, so "finer" is against that mesh
     assert payload["user_notes"][-1]["change_of"] == str(_PARENT)
     assert "meets your brief" not in got["reply"]
@@ -234,7 +239,7 @@ async def test_marks_off_the_part_start_nothing_and_ask_for_the_spot():
     resp, payload = await _post({"comment": "finer here", "flags": [_mark(0.5, 0.5, 0.5, 0.005)]})
     got = resp.json()
     assert got["kind"] == "ask" and got["job_id"] is None and payload is None
-    assert "nothing has started" in got["reply"] and "Mark the spot" in got["reply"]
+    assert "nothing has started" in got["reply"] and "A mark placed on the part" in got["reply"]
 
 
 async def test_a_doubt_still_goes_to_the_reviewer_as_before():
@@ -243,8 +248,8 @@ async def test_a_doubt_still_goes_to_the_reviewer_as_before():
     assert resp.status_code == 202, resp.text
     got = resp.json()
     # VER-18: never an empty reply - where the second look goes, what the rebuild does, the rest kept
-    assert got["kind"] == "review" and got["reply"].startswith("I'll take a second look at the spot you marked on")
-    assert "finer mesh at that spot" in got["reply"] and "keep everything else you asked for" in got["reply"]
+    assert got["kind"] == "review" and got["reply"].startswith("A second look goes to the spot you marked on")
+    assert "rebuilt finer at that spot" in got["reply"] and "everything else you asked for kept" in got["reply"]
     assert [f["id"] for f in got["faces"]] == ["Face_1", "Face_2"] and got["last_run_minutes"] == 29
     assert payload["user_dispute"]["comment"] == "I think this region is bad, look again"
     from meshpipeline.pipeline.graph import route_after_engine_select
@@ -297,7 +302,8 @@ async def test_a_change_on_an_upload_no_longer_kept_is_told_before_anything_star
     resp, payload = await _post({"comment": _OWNER_WORDS, "flags": _TWO_MARKS},
                                 parent=_purged_parent(geometry_source=gone))
     assert resp.status_code == 409 and payload is None
-    assert resp.json()["detail"] == CR.UPLOAD_GONE and "Upload the file again" in CR.UPLOAD_GONE
+    assert resp.json()["detail"] == CR.UPLOAD_GONE and "no longer kept" in CR.UPLOAD_GONE
+    assert "ask for" not in CR.UPLOAD_GONE and "I can't" not in CR.UPLOAD_GONE
 
 
 async def test_marks_that_cannot_be_tied_because_the_face_list_is_gone_still_start_the_change_and_say_so():
@@ -308,8 +314,9 @@ async def test_marks_that_cannot_be_tied_because_the_face_list_is_gone_still_sta
     assert payload["user_notes"][-1]["text"] == "make it finer here"
     assert "Your marks were not used" in got["reply"] and "press Proceed" in got["reply"]
     facts = CR.ChangeFacts(kind=CR.KIND_CHANGE, words="finer here", marks=2, marks_lost=True)
-    assert change_reply.check(CR.plain_reply(facts), facts.as_dict()) == ""
-    assert change_reply.check("Finer there. Press Proceed on the card.", facts.as_dict()) != ""
+    assert change_reply.own_check(CR.plain_reply(facts), facts.as_dict()) == ""
+    assert change_reply.own_check("Finer there and nothing else changes. Press Proceed on the card.",
+                                  facts.as_dict()) != ""
 
 
 async def test_a_second_look_at_a_mesh_kept_nowhere_is_told_in_plain_words():
@@ -381,7 +388,7 @@ async def test_a_doubt_keeps_its_turn_and_a_repeat_of_a_kept_change_keeps_nothin
     await _post({"comment": "I think this region is bad, look again", "flags": _TWO_MARKS[:1]}, chat=chat, press=False)
     # VER-18: a second look says what it will do, so its turn is kept like a change's
     assert [m["role"] for m in chat.messages] == ["user", "assistant"]
-    assert chat.messages[-1]["content"].startswith("I'll take a second look")
+    assert chat.messages[-1]["content"].startswith("A second look goes to")
     other = _chat()
     await _post({"comment": _OWNER_WORDS, "flags": _TWO_MARKS}, chat=other, press=False)
     await _post({"comment": _OWNER_WORDS, "flags": _TWO_MARKS}, chat=other, press=False)
@@ -408,27 +415,44 @@ def _facts(**kw):
                           last_run_minutes=29, **kw).as_dict()
 
 
-async def test_a_truthful_model_reply_is_said():
+class _Model:
+    """The reply writer's model (reply_writer._ask): answers from a list, recording what it was sent."""
+
+    def __init__(self, *answers):
+        self.answers, self.sent = list(answers), []
+
+    async def __call__(self, messages, *, job_id="", user_id=""):
+        self.sent.append(messages)
+        got = self.answers.pop(0)
+        if isinstance(got, BaseException):
+            raise got
+        return got
+
+
+async def test_a_truthful_model_reply_is_said(monkeypatch):
+    from meshpipeline.agents.intake import reply_writer as RW
     # VER-mark24: the whole part is meshed again, so "nothing else changes" is no longer truthful - the rest is hedged
     ok = ("Finer mesh on the edges of that hole only (the round face, Ø15 mm); the rest should stay as it is. "
           "It's on the card: press Proceed to start it; the last run took 29 min.")
-    got = await change_reply.written(_facts(), ask_fn=AsyncMock(return_value=ok))
+    monkeypatch.setattr(RW, "_ask", _Model(ok))
+    got = await change_reply.written(_facts())
     assert got == {"text": ok, "source": change_reply.SOURCE_MODEL, "why": ""}
+    # a promise that the rest stays as it is is named to the model once; its corrected reply is said
     promise = ok.replace("; the rest should stay as it is.", ", nothing else changes.")
-    got = await change_reply.written(_facts(), ask_fn=AsyncMock(return_value=promise))
-    assert got["source"] == change_reply.SOURCE_FALLBACK and got["why"].startswith("promises the rest stays")
+    model = _Model(promise, ok)
+    monkeypatch.setattr(RW, "_ask", model)
+    got = await change_reply.written(_facts())
+    assert got["text"] == ok and got["source"] == change_reply.SOURCE_MODEL
+    assert "the whole part is meshed again" in model.sent[1][-1]["content"]
 
 
-async def test_the_guard_refuses_an_untruthful_reply():
+async def test_the_own_check_names_only_false_claims_and_a_failed_model_says_the_plain_sentence(monkeypatch):
+    from meshpipeline.agents.intake import reply_writer as RW
     f = _facts()
-    assert change_reply.check("The mesh meets your brief. Finer on the round face; press Proceed on the card to start it.", f) == \
-        "a verdict on the old mesh"
-    assert change_reply.check("Finer on the round face and nothing else changes.", f) == "the card's Proceed not said"
-    # NOTHING STARTS BEFORE THE PRESS (Areen, 18 Dec): a reply that claims a run starts is never said
+    assert change_reply.own_check("Finer on the round face and nothing else changes.", f) != ""
+    # NOTHING STARTS BEFORE THE PRESS (Areen, 18 Dec): a reply that claims a run starts is never said as true
     assert change_reply.own_check("Finer on the round face; starting a new run now.", f) != ""
-    assert change_reply.check("Got it, finer on the round face; press Proceed on the card to start it.", f).startswith("filler")
-    assert change_reply.check("Finer on the round face; press Proceed on the card, about 45 min.", f).startswith("a number")
-    off = _facts(untied=[2])
-    assert change_reply.check("Finer on the round face; press Proceed on the card to start it.", off) == "a mark not on the part, not said"
-    got = await change_reply.written(f, ask_fn=AsyncMock(return_value="Great! The mesh meets your brief!"))
+    assert change_reply.own_check("Finer on the round face; press Proceed on the card to start it.", f) == ""
+    monkeypatch.setattr(RW, "_ask", _Model(RuntimeError("down")))
+    got = await change_reply.written(f)
     assert got["source"] == change_reply.SOURCE_FALLBACK and got["text"] == f["plain_version_that_is_exactly_right"]

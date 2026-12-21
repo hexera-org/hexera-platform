@@ -8,7 +8,7 @@ from meshpipeline.contracts.model_inference import UnpricedModel
 
 logger = logging.getLogger(__name__)
 
-# (input, output, cached_input) USD per 1M tokens. DeepInfra and DeepSeek verified 2026-07-16
+# (input, output, cached_input) USD per 1M tokens. DeepInfra verified 2026-07-16
 # against each provider's own model page - see the Gate-1 provider audit for the retrieval
 # record. OpenAI fetched 2026-09-14 from developers.openai.com/api/docs/pricing. DeepInfra's
 # Qwen3-VL-235B-A22B-Thinking row confirmed 2026-09-15 against api.deepinfra.com/models/list.
@@ -22,10 +22,6 @@ _PRICES: dict[str, tuple[float, float, float]] = {
     "deepinfra:deepseek-ai/DeepSeek-V4-Flash":         (0.09, 0.18, 0.018),
     "deepinfra:deepseek-ai/DeepSeek-V3.2":             (0.26, 0.38, 0.13),
     "deepinfra:zai-org/GLM-4.7-Flash":                 (0.06, 0.40, 0.01),
-    # Direct DeepSeek meters cache HITS separately and very cheaply; that is why intake is
-    # materially cheaper here than the same family via a reseller.
-    "deepseek:deepseek-v4-pro":                        (0.435, 0.87, 0.003625),
-    "deepseek:deepseek-v4-flash":                      (0.14, 0.28, 0.0028),
     # Fetched from developers.openai.com/api/docs/pricing on 2026-09-14.
     "openai:gpt-6-astra":                              (10.00, 50.00, 1.00),
     "openai:gpt-5.6-sol":                              (4.00,  20.00, 0.40),
@@ -40,7 +36,7 @@ _PRICES: dict[str, tuple[float, float, float]] = {
 # prompt cache, above the fresh-input rate. Read 2026-11-23 from the standard-tier table of
 # developers.openai.com/api/docs/pricing (columns "30m write" / "12h write"): gpt-6-astra $12.50 / $25.00
 # against $10.00 input, i.e. 1.25x and 2.5x. A model that reports cache writes but has no row here is
-# UNPRICED FOR WRITES (see `cache_write_unpriced`): the current page no longer lists gpt-5.6-sol/terra/luna
+# UNPRICED FOR WRITES (`_CACHE_WRITE_UNPRICED`): the current page no longer lists gpt-5.6-sol/terra/luna
 # at all, so their write rates are not discoverable and are deliberately NOT inferred from the astra ratio.
 #
 # The two columns are (SHORT-TTL write, LONG-TTL write), whatever the provider calls them: Anthropic's are the
@@ -119,11 +115,6 @@ def price_for(provider: str, model: str) -> tuple[float, float, float]:
 def cache_write_prices(provider: str, model: str) -> tuple[float, float] | None:
     """(30-minute, 12-hour) cache-write USD per 1M tokens, or None when none is confirmed."""
     return _CACHE_WRITE_PRICES.get(f"{provider}:{model}")
-
-
-def cache_write_unpriced() -> list[str]:
-    """Models that report cache writes and have no confirmed write rate: their spend is under-counted."""
-    return sorted(_CACHE_WRITE_UNPRICED - set(_CACHE_WRITE_PRICES))
 
 
 def estimate_cost(provider: str, model: str, *, input_tokens: int, output_tokens: int,

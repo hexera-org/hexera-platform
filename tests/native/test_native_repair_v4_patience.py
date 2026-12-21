@@ -16,7 +16,7 @@ pytest.importorskip("OCP.STEPControl", reason="the CAD kernel is a native-tier d
 
 from tests.native._v4_flush_patch_part import write_flush_patch_box, write_three_hole_box  # noqa: E402
 
-import meshpipeline.cad.repair_v4 as v4  # noqa: E402
+import meshpipeline.cad.repair.search_entry as v4  # noqa: E402
 
 #: ops the three-hole repair needs. Measured: 70 under Task 46's breadth-first order of tied states; 14 once the search
 #: goes deep on ties and stops proposing what the state rules out (Task 47); 15 once B20's lineage prune stopped

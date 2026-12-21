@@ -1,15 +1,51 @@
-# Responsibility: Helpers for the engineer's recorded-reply tests: replies that read numbers back from tool results, a checker that passes or always complains, and a session on a synthetic part.
+# Responsibility: Helpers for the engineer's recorded-reply tests: the recorded-reply fake model (Recorded, reply; moved here from engineer/ports, re-audit #3 dead_modules D1), replies that read numbers back from tool results, a checker that passes or always complains, and a session on a synthetic part.
 # Boundaries: test helpers only.
-# Collaborates with: meshpipeline.engineer.ports (Recorded, reply), tests/unit/engineer/test_*.py.
+# Collaborates with: meshpipeline.contracts.model_inference (ModelRoundResult), tests/unit/engineer/test_*.py.
 from __future__ import annotations
 
 import json
 from pathlib import Path
 from typing import Any
 
-from meshpipeline.engineer.ports import Recorded, last_tool_result, reply
+from meshpipeline.contracts.model_inference import ModelRoundResult, ToolCallRequest
 from meshpipeline.engineer.routes.gmsh_fea import GmshFea
 from meshpipeline.engineer.session import Caps, EngineerSession
+
+
+def reply(*calls: tuple[str, dict[str, Any]], text: str = "") -> ModelRoundResult:
+    """A model round made by hand (recorded replies)."""
+    return ModelRoundResult(
+        tool_calls=tuple(ToolCallRequest(id=f"call_{i}_{name}", name=name, arguments=json.dumps(args))
+                         for i, (name, args) in enumerate(calls)),
+        assistant_text=text)
+
+
+class Recorded:
+    """Plays back recorded model replies in order. An entry is a ModelRoundResult, or a function of the
+    conversation so far that returns one (for replies that use numbers the tools returned). Every request is kept
+    for the test to read."""
+
+    def __init__(self, replies: list[Any], *, when_empty: ModelRoundResult | None = None):
+        self.replies = list(replies)
+        self.requests: list[tuple[list[dict[str, Any]], list[str]]] = []
+        #: the effort each request was asked at ("" = the route's own), in order
+        self.efforts: list[str] = []
+        #: each request's whole conversation as the provider would get it, serialized (the prefix tests read it)
+        self.sent: list[str] = []
+        self.when_empty = when_empty
+
+    async def __call__(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]],
+                       effort: str = "") -> ModelRoundResult:
+        self.requests.append(([dict(m) for m in messages], [t["function"]["name"] for t in tools]))
+        self.efforts.append(effort)
+        self.sent.append(json.dumps({"tools": tools, "messages": messages}, sort_keys=True, default=str))
+        if not self.replies:
+            if self.when_empty is not None:
+                return self.when_empty
+            return ModelRoundResult(failure_marker="no more recorded replies")
+        nxt = self.replies.pop(0)
+        return nxt(messages) if callable(nxt) else nxt
+
 
 QUALITY = [{"id": "Q1", "says": "no inverted elements", "kind": "quality", "measure": {"what": "inverted"},
             "at_most": 0},
@@ -36,9 +72,15 @@ def decide(action: str = "deliver", why: str = "every line is inside its bar") -
 
 
 def locked_ids(messages: list[dict[str, Any]]) -> list[str]:
-    text = messages[-1]["content"][0]["text"]
-    rows = json.loads(text.split("measured numbers:\n", 1)[1].split("\n\nPictures", 1)[0])
-    return [r["id"] for r in rows]
+    """The locked line ids of the review's first message (wherever the conversation is now: after a look, the last
+    message is the look's, so the checklist is read from the message that carries it)."""
+    for m in messages:
+        c = m.get("content")
+        text = c[0].get("text", "") if isinstance(c, list) and c and isinstance(c[0], dict) else str(c or "")
+        if "measured numbers:\n" in text:
+            rows, _end = json.JSONDecoder().raw_decode(text.split("measured numbers:\n", 1)[1])
+            return [r["id"] for r in rows]
+    return []
 
 
 def checker_passes() -> Recorded:
@@ -73,4 +115,11 @@ def session(folder: Path, cad: Path, engineer: Recorded, checker: Recorded, **ca
 
 
 def result(messages: list[dict[str, Any]], tool: str) -> dict[str, Any]:
-    return last_tool_result(messages, tool)
+    """The newest result of a tool in the conversation, parsed (recorded replies read numbers from it)."""
+    for m in reversed(messages):
+        if m.get("role") == "tool" and m.get("name") == tool:
+            try:
+                return json.loads(m.get("content") or "{}")
+            except json.JSONDecodeError:
+                return {}
+    return {}

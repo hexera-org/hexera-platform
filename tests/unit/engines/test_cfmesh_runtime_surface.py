@@ -32,6 +32,7 @@ DECLARED_RUNTIME_SURFACE: dict[str, str] = {
     "export_volume_vtk":           "cfmesh/finalize.py - the sliceable volume",
     "review_surface_is_body_only": "cfmesh/finalize.py - declares the manifest completion rule",
     "name":                        "builder tools + manifest mesh_mode",
+    "external_defaults":           "engineer/routes/foam_cfd.py - the defaults Opus is shown before the plan",
 }
 
 #: Capability BY DECLARATION: `finalize.py` asks `hasattr`/`getattr` and changes behaviour on the
@@ -98,8 +99,6 @@ OWNERS = {
     "run_cartesian_mesh":       "cfmesh/native.py",
     "_run_cartesian_mesh_local": "cfmesh/native.py",
     "polymesh_problems":        "cfmesh/deliverable.py",
-    "reconcile_boundary_types": "cfmesh/deliverable.py",
-    "boundary_foam_types":      "cfmesh/deliverable.py",
     "boundary_patch_names":     "cfmesh/deliverable.py",
     "configure_mesh":           "cfmesh/cfmesh_runner.py",
     "render_cfmesh_case":       "cfmesh/cfmesh_runner.py",

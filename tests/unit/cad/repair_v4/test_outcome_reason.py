@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 
-from meshpipeline.cad.repair_v4.proposer import Outcome, ProposedCandidate, _outcome_json, reason_of
+from meshpipeline.cad.repair.proposer import Outcome, ProposedCandidate, _outcome_json, reason_of
 
 CASES = [
     # (status, message) -> (code, stage, op, detail startswith)
@@ -14,8 +14,8 @@ CASES = [
     ("declined", "invalidated: the result is not BRepCheck-valid", ("invalidated", None, None, "the result")),
     ("declined", "stage 'condition' changed nothing: split_angle: declined: invalidated: the result is not "
                  "BRepCheck-valid", ("invalidated", "condition", "split_angle", "the result")),
-    ("declined", "stage 'edges' changed nothing: fix_poles: failed: error: v4_fix_poles: RuntimeError: boom",
-     ("error", "edges", "fix_poles", "v4_fix_poles")),
+    ("declined", "stage 'edges' changed nothing: fix_poles: failed: error: fix_poles: RuntimeError: boom",
+     ("error", "edges", "fix_poles", "fix_poles")),
     ("declined", "stage 'simplify' was rolled back: it lowered the cheap score",
      ("rolled_back", "simplify", None, "it lowered")),
     ("declined", "stage 'faces' changed nothing", ("no_change", "faces", None, "")),
@@ -59,7 +59,7 @@ def test_a_prebuilt_reason_is_what_the_model_is_told_and_the_message_is_unchange
 def test_the_search_hands_the_rollback_numbers_to_the_proposer() -> None:
     """End of the wiring: stages records WHY, the search carries it as `detail`, the proposer sends it as the
     reason's `detail`, and the message the tables group on is untouched."""
-    from meshpipeline.cad.repair_v4 import search
+    from meshpipeline.cad.repair import search
 
     c = search.Candidate(search.RUN_STAGE, [], {"stage": "simplify"}, source="ai", rationale="r")
     out = search._Outcome(c, 0, "declined", ["stage 'simplify' was rolled back: it lowered the cheap score"],
@@ -73,7 +73,7 @@ def test_the_search_hands_the_rollback_numbers_to_the_proposer() -> None:
 
 
 def test_an_outcome_with_no_extra_detail_still_explains_itself() -> None:
-    from meshpipeline.cad.repair_v4 import search
+    from meshpipeline.cad.repair import search
 
     c = search.Candidate("fix_poles", ["F1"], {}, source="ai", rationale="r")
     out = search._Outcome(c, 0, "declined", ["no_change: ShapeFix_Face.Perform changed nothing on face(s) [2]"])

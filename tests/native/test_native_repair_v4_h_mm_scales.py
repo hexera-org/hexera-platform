@@ -12,10 +12,10 @@ pytest.importorskip("OCP.STEPControl", reason="the CAD kernel is a native-tier d
 from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox  # noqa: E402
 from OCP.STEPControl import STEPControl_AsIs, STEPControl_Writer  # noqa: E402
 
-import meshpipeline.cad.repair_v4 as v4  # noqa: E402
-from meshpipeline.cad.repair_v4 import search as search_mod  # noqa: E402
-from meshpipeline.cad.repair_v4.worker_pool import WorkerPool  # noqa: E402
-from meshpipeline.cad.repair_v4.workspace import Workspace  # noqa: E402
+import meshpipeline.cad.repair.search_entry as v4  # noqa: E402
+from meshpipeline.cad.repair import search as search_mod  # noqa: E402
+from meshpipeline.cad.repair.worker_pool import WorkerPool  # noqa: E402
+from meshpipeline.cad.repair.workspace import Workspace  # noqa: E402
 from meshpipeline.engines.fea_plan import base_size  # noqa: E402
 
 

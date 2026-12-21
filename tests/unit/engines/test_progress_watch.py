@@ -141,15 +141,15 @@ def test_user_limit_stops_only_at_the_users_own_limit():
         "The volume fill was stopped at the 60-minute limit you set, so the mesh made so far was kept.")
 
 
-def test_step_stuck_carries_the_record_and_plain_words():
+def test_a_stuck_step_is_said_in_plain_words():
     clk = FakeClock()
     w = pw.Watch("wrap", clock=clk)
     clk.advance(w.window_s)
     assert w.stuck() is pw.Verdict.stalled
-    err = pw.StepStuck(w.record())
-    assert err.record.verdict == "stalled"
+    rec = w.record()
+    assert rec.verdict == "stalled"
     for word in ("snappy", "gmsh", "Netgen", "HXT", "OpenCASCADE", "Traceback", "Error"):
-        assert word not in str(err)
+        assert word not in rec.sentence()
 
 
 # ------------------------------------------------------------------------------------ child processes (ChildWatch)
@@ -253,32 +253,6 @@ def _alive(pid: int) -> bool:
 
 
 @posix_only
-def test_hung_child_is_stopped_with_its_whole_process_group(tmp_path):
-    clk = FakeClock()
-    pidfile = tmp_path / "grandchild.pid"
-    script = f"sleep 300 & echo $! > {pidfile}; echo started; wait"
-
-    def fake_sleep(s):
-        clk.advance(s if s < 5 else 120.0)                   # each look moves the fake clock 2 minutes
-        time.sleep(0.01)
-
-    started = time.monotonic()
-    res = pw.run_watched(["sh", "-c", script], "check", log_path=tmp_path / "log", poll_s=5, clock=clk,
-                         sleep=fake_sleep, cpu_reader=lambda pid: None)
-    assert time.monotonic() - started < 30
-    assert res.stopped and res.record.verdict == "stalled"
-    assert res.record.stopped == "process group"
-    assert res.record.seconds_quiet >= pw.STAGE_KINDS["check"].window_s
-    deadline = time.monotonic() + 5
-    gpid = int(pidfile.read_text().strip())
-    while _alive(gpid) and time.monotonic() < deadline:
-        time.sleep(0.05)
-    assert not _alive(gpid), "the child's own child was left running"
-    facts = res.record.facts("so a coarser mesh was made")
-    assert facts["words"] == "The mesh check made no progress for 16 minutes, so a coarser mesh was made."
-
-
-@posix_only
 def test_a_helper_the_child_started_in_its_own_session_is_stopped_too(tmp_path):
     pidfile = tmp_path / "helper.pid"
     code = ("import subprocess,sys,time\n"
@@ -310,35 +284,3 @@ def test_kill_group_never_signals_the_callers_own_group():
     finally:
         if proc.poll() is None:
             proc.kill()
-
-
-# ------------------------------------------------------------ a healthy run's outputs do not depend on the watch
-
-def _writer(out_dir):
-    code = ("import sys,hashlib\n"
-            "p=sys.argv[1]\n"
-            "h=hashlib.sha256()\n"
-            "with open(p+'/mesh.txt','w') as f:\n"
-            "    for i in range(2000):\n"
-            "        line=f'cell {i} {i*i%97}\\n'; f.write(line); h.update(line.encode())\n"
-            "        print('Iteration', i, flush=True) if i % 200 == 0 else None\n"
-            "open(p+'/digest','w').write(h.hexdigest())\n")
-    return [sys.executable, "-c", code, str(out_dir)]
-
-
-@posix_only
-def test_healthy_outputs_are_the_same_with_and_without_the_watch(tmp_path):
-    plain = tmp_path / "plain"
-    plain.mkdir()
-    subprocess.run(_writer(plain), check=True, stdout=subprocess.DEVNULL)
-    outs = []
-    for speed in (0.001, 100.0):                             # two very different (fake) machine speeds
-        d = tmp_path / f"watched_{speed}"
-        d.mkdir()
-        clk = FakeClock()
-        res = pw.run_watched(_writer(d), "volume_mesh", log_path=tmp_path / f"log_{speed}", outputs=[d],
-                             poll_s=0.01, clock=clk, sleep=lambda s, c=clk, k=speed: (c.advance(k), time.sleep(s)))
-        assert res.returncode == 0 and not res.stopped
-        assert res.record.facts() is None and res.record.sentence() == ""
-        outs.append(((d / "mesh.txt").read_bytes(), (d / "digest").read_text()))
-    assert outs[0] == outs[1] == ((plain / "mesh.txt").read_bytes(), (plain / "digest").read_text())

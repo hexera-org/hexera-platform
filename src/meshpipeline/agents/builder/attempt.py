@@ -32,9 +32,6 @@ CARRY_FILES = (
     # vmtk: the engine-opened lumen and its staging facts (engines/vmtk/lumen_staging.py)
     "lumen_open.vtp", "lumen.vtp", "vmtk_staging.json",
     ".last_plan.json",    # planner memory across an across-node retry
-    # the CFD wrap rung (pipeline/cfd_wrap, cad/surface_wrap): the surface as drawn beside its
-    # wrap, so a later attempt on the rung wraps the drawn surface again, never the wrap
-    "input.unwrapped.stl", "cfd_wrap_report.json",
     # LAD-cfd-8: the levers a refused attempt leaves its successor - the ports castellation sealed
     # (engines/snappy/drivers) and the refused gate's facts (pipeline/engine_fallback.GATE_FACTS_FILE)
     ".sealed_ports.json", "gate_facts.json",
@@ -283,25 +280,6 @@ def _stage_mesh_hints(workspace: Path, geometry, state) -> None:
         logger.warning("Builder: mesh hints not staged (%s)", type(exc).__name__)
 
 
-def _stage_wrap(workspace: Path, state, engine: str) -> None:
-    """ON THE CFD WRAP RUNG (pipeline/cfd_wrap, LAD-cfd-5): the request beside the run's surface,
-    which every internal staging route reads, and - for flow round a body - the body wrapped now
-    (cad/surface_wrap.wrap_body_if_asked). A wrap that cannot be made is the attempt's recorded
-    staging failure, said in its own words. Off the rung: nothing, and no request left behind."""
-    from meshpipeline.pipeline.cfd_wrap import write_request
-    if not write_request(workspace, state):
-        return
-    from meshpipeline.cad.surface_wrap import WrapError, wrap_body_if_asked
-    try:
-        wrap_body_if_asked(workspace)
-    except _SYSTEM_ERRORS as exc:
-        logger.exception("Builder: the wrap hit a system error - the attempt stops")
-        _record_staging_failure(workspace, engine, exc, ours=True)
-    except (WrapError, ValueError) as exc:
-        logger.warning("Builder: the surface could not be wrapped: %s", exc)
-        _record_staging_failure(workspace, engine, WrapError(f"the surface could not be wrapped: {exc}"))
-
-
 def _stage_declared(workspace: Path, geometry, state, engine: str) -> None:
     """Engine-owned preparation that needs the INTAKE, not just the file: an engine exposing
     `stage_declared` (vmtk opens a CAD body at the declared inlet/outlet faces) gets the
@@ -396,7 +374,7 @@ def stop_without_building(workspace: Path, state, *, stopped: str) -> dict:
     mesher ran at all.
 
     * the last attempt's mesh passed its checks: the run ends on that mesh and its review (its
-      attempt count and workspace), exactly as a review-repeat stop does;
+      attempt count and workspace);
     * otherwise its verdict becomes this attempt's refusal (carry_last_verdict), and the attempt
       counter is spent, so the run goes to the executor once more and ends there."""
     if state.get("executor_success"):
@@ -488,6 +466,21 @@ def _ensure_surface(workspace: Path, geometry, source_path: str, engine: str, jo
                      "at geometry_report - job_id=%s", job_id)
 
 
+def takes_model_loop(state, engine: str) -> bool:
+    """Whether a builder model may author this attempt: never on a run Opus owns (pipeline/opus_run.owns: its engine
+    driver or the engine's rules plan builds it), nor where the engine's deterministic driver takes the attempt. An
+    engine that cannot be resolved answers True - the prompt is written, as before."""
+    from meshpipeline.pipeline import opus_run
+    if opus_run.owns(state):
+        return False
+    try:
+        from meshpipeline.agents.builder.invoke import _driver_for
+        from meshpipeline.engines.registry import get_spec
+        return _driver_for(get_spec(engine), state) is None
+    except Exception:  # noqa: BLE001 - a question about the prompt never stops an attempt
+        return True
+
+
 def prepare(state, *, job_id: str, mode: str) -> BuilderAttempt:
     from meshpipeline.agents.builder.tools import _active_tools
     from meshpipeline.engines.registry import default_engine
@@ -498,13 +491,17 @@ def prepare(state, *, job_id: str, mode: str) -> BuilderAttempt:
     # about which file this run is meshing.
     geometry = _materialized(state)
     source_path = geometry.path if geometry else ""
-    engine = state.get("engine") or default_engine()
+    engine = state.get("engine") or default_engine(str(state.get("purpose") or ""))
     # every attempt directory is namespaced by the durable execution generation, so a
     # superseded generation's files can never be read or clobbered by the current one.
     generation = int(state.get("execution_generation", 0) or 0)
     retry_count = state.get("retry_count", 0) + 1
     workspace = _setup_workspace(job_id=job_id, attempt_num=retry_count, engine=engine,
                                  generation=generation)
+    # THE OLD BUILDER MODEL'S PROMPT is written only for an attempt a builder model may read it on (reviewer_render R3):
+    # an engine driver (Opus's FEA solid and 3D CFD, the shell driver, snapgrid) and Opus's rules-plan run read no
+    # prompt, so the user's notes and a dispute's words are never put into one there
+    model_loop = takes_model_loop(state, engine)
 
     if mode in ("initial", "rebuild"):
         if source_path and Path(source_path).exists():
@@ -516,10 +513,9 @@ def prepare(state, *, job_id: str, mode: str) -> BuilderAttempt:
             # the holes the user marked not an opening (INS-54), for the inside wrap
             from meshpipeline.agents.builder.workspace import write_closed_holes
             write_closed_holes(workspace, state.get("closed_holes") or None)
-            _stage_wrap(workspace, state, engine)
             _stage_declared(workspace, geometry, state, engine)
-        messages = _opening(workspace, state, engine=engine, source_path=source_path)
-        if mode == "rebuild":
+        messages = _opening(workspace, state, engine=engine, source_path=source_path) if model_loop else []
+        if mode == "rebuild" and model_loop:
             _append_to_opening(messages, _rebuild_note(state))
             logger.info("Builder rebuild mode: injected topology reset context - job_id=%s", job_id)
         request_txt, review_brief_txt = _context_files(workspace, state, source_path)
@@ -540,16 +536,16 @@ def prepare(state, *, job_id: str, mode: str) -> BuilderAttempt:
         _ensure_surface(workspace, geometry, source_path, engine, job_id)
         _stage_mesh_hints(workspace, geometry, state)
         if source_path and Path(source_path).exists():
-            _stage_wrap(workspace, state, engine)
             _stage_declared(workspace, geometry, state, engine)
-        messages = _opening(workspace, state, engine=engine, source_path=source_path)
-        _append_to_opening(messages, _retry_note(state, retry_count))
+        messages = _opening(workspace, state, engine=engine, source_path=source_path) if model_loop else []
+        if model_loop:
+            _append_to_opening(messages, _retry_note(state, retry_count))
         max_rounds = bcfg.BUILDER_RETRY_MAX_ROUNDS
 
     return BuilderAttempt(
         mode=mode, engine=engine, generation=generation, retry_count=retry_count,
         workspace=workspace, geometry=geometry, source_path=source_path,
-        messages=messages, tools=_active_tools(engine),
+        messages=messages, tools=_active_tools(engine) if model_loop else [],
         request_txt=request_txt, review_brief_txt=review_brief_txt, max_rounds=max_rounds,
         system_snapshot=messages[0]["content"] if messages else "")
 

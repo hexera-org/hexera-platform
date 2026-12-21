@@ -23,13 +23,6 @@ def no_room(monkeypatch):
     monkeypatch.setattr(HB, "PINCH_GIVE_UP_SHARE", -1.0)
 
 
-def test_the_old_way_a_pinch_left_after_the_rounds_is_the_stop(monkeypatch, no_room):
-    monkeypatch.setattr(HB, "LOCAL_FALLBACK", [False])
-    m, removed, body = _slanted_plate()
-    _out, rec = HB.cut_and_repair(m, removed, body, rounds=0)
-    assert rec["pinch_rounds"][-1] > 0 and "fallback" not in rec
-
-
 def test_a_pinch_left_after_the_rounds_gives_way_round_it_only(no_room):
     m, removed, body = _slanted_plate()
     out, rec = HB.cut_and_repair(m, removed, body, rounds=0)
@@ -109,13 +102,6 @@ def _band(n: int = 6, slid: dict | None = None, seed: int = 3):
         moved[inv[p]] += shift
     faces = [inv[t] for t in tri]
     return moved, truth, tri, faces, perm
-
-
-def test_a_point_slid_far_was_the_stop_for_the_whole_join(monkeypatch):
-    monkeypatch.setattr(HB, "PIN_BY_FACES", [False])
-    moved, truth, tri, faces, _perm = _band(slid={14: np.array([0.45, 0.4, 0.0])})
-    with pytest.raises(ValueError, match="a join point slid"):
-        HB.pin_targets(moved, truth, 0.1, {}, moved_faces=faces, truth_tris=tri)
 
 
 def test_a_point_slid_far_is_placed_by_its_neighbours():

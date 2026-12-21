@@ -17,10 +17,10 @@ import pytest
 
 pytest.importorskip("OCP.BRepAlgoAPI", reason="the CAD kernel is a native-tier dependency")
 
-from meshpipeline.cad.repair_v4.ops import REGISTRY  # noqa: E402
-from meshpipeline.cad.repair_v4.verdict.faithful import check_faithful  # noqa: E402
-from meshpipeline.cad.repair_v4.worker_pool import WorkerPool  # noqa: E402
-from meshpipeline.cad.repair_v4.workspace import Workspace  # noqa: E402
+from meshpipeline.cad.repair.ops import REGISTRY  # noqa: E402
+from meshpipeline.cad.repair.verdict.faithful import check_faithful  # noqa: E402
+from meshpipeline.cad.repair.worker_pool import WorkerPool  # noqa: E402
+from meshpipeline.cad.repair.workspace import Workspace  # noqa: E402
 
 TIMEOUT = 300
 
@@ -112,7 +112,7 @@ def _solid_volumes(path: str) -> list[float]:
 
 
 def test_the_fixture_face_inflates_the_plain_box_and_not_the_optimal_one() -> None:
-    from meshpipeline.cad.repair_v4.ws_kernel import diagonal_of
+    from meshpipeline.cad.repair.ws_kernel import diagonal_of
 
     face = _far_pole_face(-5.0)
     assert diagonal_of(face) > 20000.0  # plain Add: the poles

@@ -201,8 +201,6 @@ def test_open_returns_a_real_gmsh_session_not_a_placeholder(monkeypatch, tmp_pat
         from meshpipeline.sandbox.render_inputs import ResolvedRenderInputs
         return be, ResolvedRenderInputs(surface=artifacts["mesh_paths.surface"], volume=None), {}
     monkeypatch.setattr(RA, "build_backend", _build)
-    import meshpipeline.engines.gmsh.review_renderer as GR
-    monkeypatch.setattr(GR, "build_backend", _build, raising=False)
 
     ctx = RenderContext(workspace=str(tmp_path), save_dir=str(tmp_path),
                         manifest={"mesh_paths": {"surface": str(tmp_path / "m.msh")}})

@@ -11,19 +11,19 @@ import pytest
 pytest.importorskip("gmsh")
 
 from tests.unit.engineer import synthetic_parts as SP  # noqa: E402
-from tests.unit.engineer.recorded import (  # noqa: E402
+from tests.unit.engineer.recorded import (  # noqa: E402  # noqa: E402
     QUALITY,
+    Recorded,
     checker_always_fails,
     checker_passes,
     decide,
     derived,
     measured,
+    reply,
     result,
     session,
     user,
 )
-
-from meshpipeline.engineer.ports import Recorded, reply  # noqa: E402
 
 
 def _first_mesh(plate_mm: float, boxes_mm: float):

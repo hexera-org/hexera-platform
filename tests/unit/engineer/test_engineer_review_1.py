@@ -14,9 +14,9 @@ import time
 from types import SimpleNamespace
 
 import pytest
+from tests.unit.engineer.recorded import Recorded, reply
 
 from meshpipeline.engineer import numbers as NUM
-from meshpipeline.engineer.ports import Recorded, reply
 
 JOB = "00000000-0000-0000-0000-0000000000aa"
 gmsh_needed = pytest.mark.skipif(not __import__("importlib").util.find_spec("gmsh"), reason="gmsh")
@@ -30,7 +30,7 @@ def _engineer_ws(tmp_path):
 # ------------------------------------------------------------------------------- 1. no second reviewer
 def test_an_engineer_mesh_never_meets_the_old_reviewer(tmp_path, monkeypatch):
     from meshpipeline.agents.reviewer import visual
-    from meshpipeline.pipeline import graph
+    from meshpipeline.pipeline import graph, opus_run
     state = {"executor_success": True, "openfoam_workspace": _engineer_ws(tmp_path), "retry_count": 0,
              "job_id": "j1", "requirement_caveats": [{"what": "a near miss"}]}
     # no ladder retry, no other engine, no better-earlier swap: straight to the step that records its verdict
@@ -47,7 +47,7 @@ def test_an_engineer_mesh_never_meets_the_old_reviewer(tmp_path, monkeypatch):
     after = {**state, **got, "reviewer_verdict": "FAIL", "user_dispute": {"mode": "rebuild"}}
     assert graph.route_after_reviewer(after) == "__end__"
     # a mesh the engineer did not make is untouched by this
-    assert not graph.engineer_delivered({**state, "openfoam_workspace": str(tmp_path / "other")})
+    assert not opus_run.builds({**state, "openfoam_workspace": str(tmp_path / "other")})
 
 
 # ----------------------------------------------------------------- 2. the delivered mesh's settings stay set
@@ -183,7 +183,9 @@ def test_an_under_floor_mesh_goes_out_when_opus_decides_with_a_note_to_weigh_and
     assert {d["action"] for d in t["decisions"]} == {"deliver"} and t["rebuilds"] == 0
     assert not t.get("stopped_by")
     report = out.messages[-1]
-    assert report.startswith("Done: 5 mm everywhere.") and "0.0003" in report and "F3" in report
+    # (the code's own line says the spot in words, never its id: end_to_end R1)
+    assert report.startswith("Done: 5 mm everywhere.") and "0.0003" in report and "on a flat face" in report
+    assert "F3" not in report
 
 
 # ------------------------------------------------------------------------------------------ 5. one voice
@@ -262,8 +264,11 @@ def test_a_message_while_the_run_is_going_is_the_engineers_and_writes_no_record(
         seen.update(k)
         return "It is still going: 2 of 4 steps done.", "a plan", {"id": "m1", "words": "how is it going?"}, False
     monkeypatch.setattr(EC, "_talk", _talk)
-    monkeypatch.setattr(EC, "_write_owed", lambda sid, row: seen.setdefault("owed", row))
-    monkeypatch.setattr(EC, "owed", lambda sid: {"key": "key9"})
+    # (the turn's own reply slot, as its end writes it)
+    monkeypatch.setattr(EC, "_write_slot", lambda sid, key, row: seen.update(owed=row) if row["status"] != "thinking"
+                        else None)
+    monkeypatch.setattr(EC, "_write_json", lambda sid, name, row: None)
+    monkeypatch.setattr(EC, "slot", lambda sid, key: {"key": "key9"})
     assert EC.run_talk(session_id="s1", owner_id="u1", key="key9", text="how is it going?", running=True) == \
         {"status": "done"}
     assert seen["running"] is True and saved == [] and seen["owed"]["plan"] == ""
@@ -281,23 +286,29 @@ def test_running_talk_offers_only_looks_and_a_reply():
 
 @pytest.mark.parametrize("words", ["wait", "maybe", "can we proceed?"])
 def test_at_the_plan_step_the_engineer_answers_what_had_fixed_lines(monkeypatch, words):
+    # (re-audit tests R5, 20 Dec: the words go through opus_reads as in production - Opus's part at the plan step -
+    # never straight into the word rules)
     import logging
 
     from meshpipeline.agents.intake import message as msg
     from meshpipeline.agents.intake import plan_talk as PT
     from meshpipeline.application import engineer_chat as EC
-    monkeypatch.setattr(EC, "applies", lambda s: True)
+    monkeypatch.setattr(EC, "owns", lambda s: True)
+    monkeypatch.setattr(msg, "_engineer_session", lambda s: True)
 
     async def no_model(*a, **k):
-        return None
+        raise AssertionError("a word rule read the message on Opus's part")
     from meshpipeline.agents.intake import plan_go as PG
     monkeypatch.setattr(PG, "_ask", no_model)
     held = _session()
     held.messages = [{"role": "assistant", "content": "Here is the plan."}, {"role": "user", "content": words}]
     inbound = msg.InboundMessage(session_id=held.id, owner_id="u1", content=words, organization_id="o1")
+    opus = asyncio.run(msg.opus_reads(inbound, held, gate=dict(held.intake_gate), messages=list(held.messages)))
+    assert opus and opus != msg.OPUS_EARLY
     got = asyncio.run(msg._settle(inbound, None, gate=dict(held.intake_gate), locked=held,
-                                  messages=list(held.messages), revision="r1", session_repo=_Repo(held),
-                                  logger=logging.getLogger("t")))
+                                  messages=list(held.messages), session_repo=_Repo(held),
+                                  logger=logging.getLogger("t"), opus=opus))
+    assert got.awaiting_confirmation
     lines = [m["content"] for m in held.messages if m["role"] == "assistant"][1:]
     assert got.status is msg.MessageStatus.plan_question and not got.reply, (words, got)
     assert not lines and PT.ASK_LINE not in lines and PT.HOLD_LINE not in lines

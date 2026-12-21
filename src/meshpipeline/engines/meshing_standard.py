@@ -981,8 +981,7 @@ def lines(settings: Mapping, notes: Mapping, merged: Mapping, *, told_s=(), told
             out.append(str(sec["note"]))
     if n_used:
         out += [f"Not applied: {d}." for d in notes.get("dropped") or []]
-        out += [f'Not applied: "{MR._short(q)}" - no mesh setting of ours matches it yet.'
-                for q in notes.get("not_applied") or []]
+        out += [MR.not_applied_line(q) for q in notes.get("not_applied") or []]
         out += MR.not_mesh_words((notes.get("requirements") or {}).get("not_mesh"))
     out += [f"Not applied: {d}." for d in told_n]
     if s_used:
@@ -1041,7 +1040,7 @@ def told_not_applied(workspace, words: str) -> None:
 def remark(sec: Mapping | None, line: str) -> str:
     """The result's one closing line ("all 5 things you asked for are met"), led by where the things asked came
     from: unchanged with no standard (the result says "From your notes: ..." as it always has)."""
-    if not line or not isinstance(sec, Mapping) or not sec.get("standard") or line.startswith("Our default"):
+    if not line or not isinstance(sec, Mapping) or not sec.get("standard") or line.startswith(MR.DEFAULT_LEADS):
         return line                     # (NOTE-xx: our own defaults alone are nobody's notes or settings)
     got = set(((sec.get("standard") or {}).get("from") or {}).values())
     # STD-5: the standard (or its lines) written for another kind of mesh, said with the result too
@@ -1052,18 +1051,6 @@ def remark(sec: Mapping | None, line: str) -> str:
     if "settings" in got:
         return f"From your settings and notes: {line}{tail}"
     return f"From your notes: {line}{tail}" if off else line
-
-
-def size_remark(sec: Mapping | None, line: str) -> str:
-    """The plan's line about a size for the whole mesh ("You asked for 4-12 mm elements on the whole mesh: ..."), led
-    by where the sizes came from; unchanged with no standard, for any other line, or when the notes set them all."""
-    if not line or "the whole mesh" not in line or not isinstance(sec, Mapping) or not sec.get("standard"):
-        return line
-    rows = ((sec.get("requirements") or {}).get("rows") or []) if isinstance(sec.get("requirements"), Mapping) else []
-    got = {str(r.get("from")) for r in rows if r.get("field") in ("global", "min_edge", "max_edge")}
-    if got == {"settings"}:
-        return f"From your settings: {line}"
-    return f"From your settings and notes: {line}" if "settings" in got else line
 
 
 def decisions(sec: Mapping | None, stage: str = "notes") -> list[dict]:
@@ -1224,5 +1211,5 @@ __all__ = ["ELSEWHERE_WORDS", "MAX_CHARS", "OFF_WORDS", "PICKS", "QUADS", "RULE_
            "RULE_STAGE", "SAVE_WAIT_S", "SOURCE", "STAGE_KEY", "STATE_KEY", "TRIANGLES", "UNREAD_WORDS", "checked",
            "switch_chosen", "switch_of",
            "decide", "decide_and_base", "decisions", "elements_of", "kept_reading", "key_of", "lines", "merge", "messages", "pick_of",
-           "read", "read_at_save", "remark", "size_remark", "snapshot", "snapshot_key", "stage", "stage_decisions", "standard_of",
+           "read", "read_at_save", "remark", "snapshot", "snapshot_key", "stage", "stage_decisions", "standard_of",
            "understood", "words_read"]

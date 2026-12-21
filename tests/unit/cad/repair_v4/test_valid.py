@@ -5,8 +5,8 @@ from __future__ import annotations
 
 import pytest
 
-from meshpipeline.cad.repair_v4.verdict.valid import HARD_CODES, SOFT_CODES, CheckerUnavailable, check_valid
-from meshpipeline.cad.repair_v4.worker_pool import CallResult
+from meshpipeline.cad.repair.verdict.valid import HARD_CODES, SOFT_CODES, CheckerUnavailable, check_valid
+from meshpipeline.cad.repair.worker_pool import CallResult
 
 
 def _ok(value: dict) -> CallResult:
@@ -189,8 +189,8 @@ def test_the_one_call_wall_has_exactly_one_definition_and_every_reader_reads_it(
     import inspect
     import re
 
-    from meshpipeline.cad.repair_v4 import limits
-    from meshpipeline.cad.repair_v4.verdict import faithful, memo, valid
+    from meshpipeline.cad.repair import limits
+    from meshpipeline.cad.repair.verdict import faithful, memo, valid
 
     wall = limits.CHECKER_CALL_TIMEOUT_S
     assert wall > 0
@@ -212,7 +212,7 @@ def test_the_per_file_wall_is_larger_than_one_call_may_take() -> None:
     import sys
     from pathlib import Path
 
-    from meshpipeline.cad.repair_v4 import limits
+    from meshpipeline.cad.repair import limits
 
     # By PATH, under a unique name: v3_eval's modules claim the bare name `evalspec` in sys.modules.
     path = Path(__file__).resolve().parents[4] / "devtools/validation/v4_eval/evalspec.py"

@@ -1,7 +1,7 @@
 # Responsibility: Verify NOTE-35 / NOTE-36, PROMISES KEPT: one promise list from what the user was told was set (the
 # model spec, the checklist, the requirements reading, the sizes typed with a pick), the readers' disagreements settled
-# in favour of the user's own pick and number; each promise checked against what the solid planner is handed - mended
-# where exact, else said and counted not met; the chat's short way says only what the run will do; a route that cannot
+# in favour of the user's own pick and number; each size promise checked against what the solid planner is handed and
+# mended where exact (no result rows: nothing showed them, clean-out wave 5 E); the chat's short way says only what the run will do; a route that cannot
 # be probed records each promise "not checked". Tonight's chain (dev, 11 Dec, exercise_jion.igs) is replayed from the
 # run's own readings, with and without the readers' own fixes: either way the plan gets 0.5 mm on the 5 faces and 5 mm
 # on the rest.
@@ -61,9 +61,8 @@ def test_the_list_holds_both_asks_once_and_the_pick_wins_over_the_parts_reader()
 def test_tonights_raw_chain_is_mended_before_meshing():
     # what the planner was handed tonight: the only part at 0.5 mm, from the pick's words, and no area for the faces
     sizes = {"Part_1": {"min_m": 0.0005, "max_m": 0.0005, "quote": SAID, "rest": False}}
-    results, mended = PK.check_solid(_list()["promises"], sizes, req=READ, part_ids=["Part_1"])
-    assert all(r["outcome"] == PK.MET for r in results), results
-    assert next(r for r in results if r.get("mended"))["taken_off"] == 1
+    mended, changed = PK.check_solid(_list()["promises"], sizes, part_ids=["Part_1"])
+    assert changed
     area = next(v for v in mended.values() if v.get("faces"))
     assert area["faces"] == FACE_IDS and area["min_m"] == area["max_m"] == 0.0005
     assert "Part_1" not in mended
@@ -77,64 +76,9 @@ def test_tonights_chain_with_the_readers_fixed_needs_no_mending():
     ps = PS.without_picked_words({**CHECKLIST, "words": []}, NOTES, req)
     assert ps["entries"] == []
     sizes = {"Pick_1": {"min_m": 0.0005, "max_m": 0.0005, "faces": FACE_IDS}, "Part_1": dict(WHOLE_5)}
-    results, mended = PK.check_solid(PK.build(req=req, spec=SPEC, checklist=CHECKLIST, notes=NOTES)["promises"],
-                                     sizes, req=req, part_ids=["Part_1"])
-    assert [r["outcome"] for r in results] == [PK.MET, PK.MET] and not any(r.get("mended") for r in results)
-    assert mended == sizes
-
-
-def test_a_whole_mesh_size_replaced_on_every_part_is_not_met_and_said_before_meshing():
-    promises = PK.build(req={"sizes": {"global_mm": 5.0}, "rows": [
-        {"id": "r1", "field": "global", "asked": "global element size 5 mm", "quote": "5 mm everywhere"}]})["promises"]
-    sizes = {"Part_1": {"min_m": 0.001, "max_m": 0.001, "quote": "1 mm on the bracket"}}
-    (r,), _ = PK.check_solid(promises, sizes, req={}, part_ids=["Part_1"])
-    assert r["outcome"] == PK.NOT_MET and "given 1 mm instead" in r["said"] and "1 mm on the bracket" in r["said"]
-    assert PK.lines([r]) == [r["said"]]
-
-
-def test_a_shell_asked_for_one_part_on_a_solid_run_is_said_and_counted_not_met():
-    # "make this part a shell" with a face of the only part picked: the reader set the body a shell; the run is solid
-    spec = {"bodies": {"Part_1": {"treatment": "shell"}},
-            "brief": [{"quote": "make this part a shell", "status": "applied",
-                       "set": [{"path": "bodies.Part_1.treatment", "value": "shell"}]}]}
-    got = PK.build(spec=spec, notes=[{"text": "make this part a shell", "faces": FACES[:1]}])
-    (r,), _ = PK.check_solid(got["promises"], {}, req={}, part_ids=["Part_1"])
-    assert r["outcome"] == PK.NOT_MET and "every part as a solid" in r["said"]
-    rows = PK.settle([], {"results": [r]})
-    assert MR.asks_tally({"rows": rows}) == {"total": 1, "missed": 1}
-
-
-def test_an_element_order_the_solid_does_not_build_is_met_differently_with_why():
-    spec = {"bodies": {"Part_1": {"element_order": 1, "name": "bracket"}},
-            "brief": [{"quote": "first order elements", "status": "next_best",
-                       "set": [{"path": "bodies.Part_1.element_order", "value": 1}]}]}
-    (r,), _ = PK.check_solid(PK.build(spec=spec)["promises"], {}, req={}, part_ids=["Part_1"])
-    assert r["outcome"] == PK.DIFFERENTLY and "10-node" in r["said"]
-    # ...and with the notes' own reading asking linear too, the run builds what was asked: met
-    (r,), _ = PK.check_solid(PK.build(spec=spec)["promises"], {}, req={"kind": {"order": "linear"}},
-                             part_ids=["Part_1"])
-    assert r["outcome"] == PK.MET
-
-
-def test_a_count_through_the_wall_and_a_growth_rate_are_held_by_the_planners_controls():
-    req = {"sizes": {"growth": 1.2}, "controls": {"wall_elements": {"value": 4, "id": "r2"}},
-           "rows": [{"id": "r1", "field": "growth", "asked": "growth rate 1.2", "quote": "growth 1.2"},
-                    {"id": "r2", "field": "control:wall_elements", "asked": "at least 4 elements through the wall",
-                     "quote": "4 elements through the walls"}]}
-    results, _ = PK.check_solid(PK.build(req=req)["promises"], {}, req=req, part_ids=["Part_1"])
-    assert [r["outcome"] for r in results] == [PK.MET, PK.MET]
-    lost = {**req, "controls": {}}
-    results, _ = PK.check_solid(PK.build(req=req)["promises"], {}, req=lost, part_ids=["Part_1"])
-    assert results[1]["outcome"] == PK.NOT_MET
-
-
-def test_a_report_row_the_check_found_not_met_reads_not_met_whatever_the_mesh_said():
-    rows = [{"id": "r1", "field": "local", "asked": "elements of 0.5 mm at the faces", "met": None, "applied": True,
-             "delivered": "sizes in a named place are set part by part"}]
-    kept = {"results": [{"id": "P1", "kind": "size", "outcome": PK.NOT_MET, "row": "r1", "quote": SAID,
-                         "said": "You asked 0.5 mm on the 5 faces you picked: not done - ..."}]}
-    (row,) = PK.settle(rows, kept)
-    assert row["met"] is False and MR.bucket(row) == MR.NOT_MET and row["promise"] == "P1"
+    mended, changed = PK.check_solid(PK.build(req=req, spec=SPEC, checklist=CHECKLIST, notes=NOTES)["promises"],
+                                     sizes, part_ids=["Part_1"])
+    assert not changed and mended == sizes
 
 
 def test_the_chats_short_way_says_only_what_the_run_will_do():
@@ -161,25 +105,12 @@ def test_a_spec_face_whose_signature_does_not_match_the_part_as_meshed_is_never_
     (p,) = got["promises"]
     assert p["sigs"] == {"Face_31": FACES[0]["sig"]}
     sizes = {"Spec_Face_1": {"min_m": 0.0005, "max_m": 0.0005, "faces": ["Face_31"]}, "Part_1": dict(WHOLE_5)}
-    (r,), mended = PK.check_solid(got["promises"], sizes, req={}, part_ids=["Part_1"], fm=object())
-    assert r["outcome"] == PK.NOT_MET and "could not be found on the part as meshed" in r["said"]
-    assert "Spec_Face_1" not in mended and mended["Part_1"] == WHOLE_5
+    mended, changed = PK.check_solid(got["promises"], sizes, part_ids=["Part_1"], fm=object())
+    assert changed and "Spec_Face_1" not in mended and mended["Part_1"] == WHOLE_5
     # the same face matching: held as asked
     monkeypatch.setattr(FM, "same_face", lambda fm, name, sig, scale=1.0: True)
-    (r,), mended = PK.check_solid(got["promises"], sizes, req={}, part_ids=["Part_1"], fm=object())
-    assert r["outcome"] == PK.MET and "Spec_Face_1" in mended
-
-
-def test_a_rules_zone_brought_finer_by_the_size_asked_holds_it_only_a_few_elements_deep(tmp_path):
-    from meshpipeline.engines import fea_plan as P
-    wall = {"id": "Z1", "kind": "wall", "faces": ["Face_31"], "size_m": 0.0005, "reach_m": 0.018,
-            "user": "Pick_1", "rule_size_m": 0.004}
-    own = {"id": "Z2", "kind": "wall", "faces": ["Face_7"], "size_m": 0.0005, "reach_m": 0.004,
-           "user": "Part_1", "rule_size_m": 0.0005}
-    plan = PK.held_reach(tmp_path, {"zones": [wall, own]})
-    assert plan["zones"][0]["reach_m"] == P.AREA_REACH * 0.0005           # the pick's size, a few elements deep
-    assert plan["zones"][1]["reach_m"] == 0.004                         # its own rule set its size: its reach kept
-    assert PK.read(tmp_path)["reach_capped"][0]["zone"] == "Z1"
+    mended, changed = PK.check_solid(got["promises"], sizes, part_ids=["Part_1"], fm=object())
+    assert not changed and "Spec_Face_1" in mended
 
 
 def test_the_whole_mesh_size_is_judged_away_from_the_users_own_finer_places(monkeypatch):
@@ -210,33 +141,6 @@ def test_an_opened_parts_faces_are_named_for_the_cad_faces_they_came_from(tmp_pa
     assert MM.by_origin(rows, MM.skin_origin(tmp_path / "none")) is rows
 
 
-def test_the_solid_drives_guard_mends_tonights_sizes_and_keeps_the_check_for_the_report(tmp_path, monkeypatch):
-    import asyncio
-
-    from meshpipeline.engines import fea_plan as P
-    monkeypatch.setattr(P, "zones", lambda record, **k: [])
-    monkeypatch.setattr(FR, "part_ids", lambda zones: ["Part_1"])
-    state = {"user_notes": NOTES, "part_matches": CHECKLIST, "model_spec": SPEC}
-    raw = {"Part_1": {"min_m": 0.0005, "max_m": 0.0005, "quote": SAID}}
-    got = asyncio.run(PK.keep_solid(tmp_path, state, {"status": "used", "requirements": READ}, {"dropped": []},
-                                    raw, {}, None, 0.05))
-    assert next(v for v in got.values() if v.get("faces"))["faces"] == FACE_IDS
-    assert got["Part_1"] == FR.whole_sizes({}, READ, ["Part_1"], base_m=P.base_size(0.05))["Part_1"]
-    kept = PK.read(tmp_path)
-    assert kept["route"] == "solid" and len(kept["results"]) == 2 and kept["disagreements"]
-    # nothing promised: the sizes as given, untouched
-    assert asyncio.run(PK.keep_solid(tmp_path / "x", {}, None, None, raw, {}, None, 0.05)) is raw
-
-
-def test_the_report_settles_a_promise_the_check_found_not_met():
-    from tests.unit.engines.test_promise_verdict import TONIGHT_PLACES, TONIGHT_PLAN, TONIGHT_REQ, _tets
-    kept = {"route": "solid", "results": [{"id": "P1", "kind": "treatment", "outcome": PK.NOT_MET,
-                                           "told_as": "shell on bracket", "said": "You asked shell on bracket: not done"}]}
-    rep = FR.report(_tets(0.68), TONIGHT_REQ, places=TONIGHT_PLACES, plan=TONIGHT_PLAN, promises=kept)
-    assert MR.asks_tally(rep) == {"total": 3, "missed": 2}
-    assert MR.summary(rep).startswith("Of the 3 things you asked for: 0 met, 1 met differently, 2 not met")
-
-
 def test_the_plan_cards_cost_plans_with_the_notes_and_the_same_check_as_the_run(monkeypatch):
     # the card said "about 360k, finest 0.442 mm" for the 104k built: its cost planned the pick's words on the part
     from meshpipeline.engines import fea_driver as FD
@@ -249,12 +153,12 @@ def test_the_plan_cards_cost_plans_with_the_notes_and_the_same_check_as_the_run(
         seen["state"] = kw.get("state")
         return {"part_sizes": {"dropped": []}, "sizes": raw, "record": dict(record), "finer": []}
 
-    def choice(state, record, surface, diag_m, **kw):
+    def choice(record, surface, diag_m, **kw):
         seen["sizes"] = kw.get("sizes")
-        return {"zones": []}, None
+        return {"zones": []}
 
     monkeypatch.setattr(FD, "requirement_inputs", inputs)
-    monkeypatch.setattr(FD, "size_choice", choice)
+    monkeypatch.setattr(FD, "run_plan", choice)
     monkeypatch.setattr(P, "zones", lambda record, **k: [])
     monkeypatch.setattr(FR, "part_ids", lambda zones: ["Part_1"])
     state = {"user_notes": NOTES}

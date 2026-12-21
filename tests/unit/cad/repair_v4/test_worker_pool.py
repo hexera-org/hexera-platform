@@ -11,7 +11,7 @@ from collections.abc import Iterator
 
 import pytest
 
-from meshpipeline.cad.repair_v4.worker_pool import WorkerPool
+from meshpipeline.cad.repair.worker_pool import WorkerPool
 
 
 def _wait_gone(pid: int, limit_s: float = 5.0) -> bool:

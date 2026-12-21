@@ -54,11 +54,11 @@ def test_the_approval_keeps_the_words_and_reads_nothing(kept):
 
 def test_the_run_reads_the_kept_words_once(kept):
     SPEC.mark_for_run(_session("shell every panel"))
-    assert SPEC.read_for_run(SID, use_model=False) == "read"
+    assert SPEC.read_for_run(SID) == "read"
     assert kept["reads"] == [["shell every panel"]]
     assert "for_run" not in kept["record"] and kept["record"]["route"] == SPEC.ROUTE_FEA
     # nothing kept: nothing to read
-    assert SPEC.read_for_run(SID, use_model=False) == ""
+    assert SPEC.read_for_run(SID) == ""
     # the same words again: already read, nothing marked
     assert SPEC.mark_for_run(_session("shell every panel")) == "current"
     assert kept["reads"] == [["shell every panel"]]
@@ -82,7 +82,7 @@ def test_nothing_to_read_off_a_route_or_before_the_parts_are_measured(kept, monk
 def test_a_flow_brief_is_read_and_the_run_takes_only_its_mesh_asks(kept):
     kept["route"] = SPEC.ROUTE_FLOW
     assert SPEC.mark_for_run(_session("5 boundary layers, 6 mm cells")) == "marked"
-    assert SPEC.read_for_run(SID, use_model=False) == "read"
+    assert SPEC.read_for_run(SID) == "read"
     spec = SPEC.for_run(SID)
     assert spec["options"] == {"global_size_mm": 6.0, "layers": 5}
     assert MS.treatments(spec) == {} and not spec["constraints"] and not spec["loads"]
@@ -92,7 +92,7 @@ def test_a_flow_brief_is_read_and_the_run_takes_only_its_mesh_asks(kept):
 def test_the_flow_card_stays_an_fea_card(kept):
     kept["route"] = SPEC.ROUTE_FLOW
     assert SPEC.view(_session("5 boundary layers")) == {"status": "none"}
-    assert SPEC.read_now(_session("5 boundary layers"), use_model=False)["status"] == "ready"
+    assert SPEC.read_now(_session("5 boundary layers"))["status"] == "ready"
 
 
 def test_the_cards_press_marks_the_words_and_never_waits_on_a_reading(monkeypatch):

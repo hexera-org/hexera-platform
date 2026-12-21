@@ -181,9 +181,9 @@ def test_the_solid_report_measures_each_requirement_on_the_tetrahedra():
     assert MR.line(rows["max_edge"]) == ("Longest element edge under 15 mm: not fully met - 1 of 10 elements have an "
                                          "edge over 15 mm; the longest is 60 mm.")
     assert FR.report(_tets([REGULAR]), None) is None and FR.report(_tets([REGULAR]), MR.empty()) is None
-    assert FR.summary(rep) == "Of the 6 things you asked for: 3 met, 3 not met."      # NOTE-33: three buckets
+    assert MR.summary(rep, kind="solid") == "Of the 6 things you asked for: 3 met, 3 not met."      # NOTE-33: three buckets
     # each ask is said after the counts, whole, with its outcome
-    assert MR.line(rows["limit:aspect_ratio"]) in MR.closing(FR.summary(rep), rep)
+    assert MR.line(rows["limit:aspect_ratio"]) in MR.closing(MR.summary(rep, kind="solid"), rep)
 
 
 def test_the_verdict_and_the_result_read_the_users_rows_from_the_quality_record():
@@ -320,83 +320,3 @@ def _drive(ws, monkeypatch, state, router):
     ok, marker, _o = asyncio.run(FD.drive(ws, state, job_id=f"t-{ws.name}", publish=publish, run=_DriveRun()))
     return ok, marker, cited, publish.said
 
-
-def test_a_solid_run_applies_the_global_size_and_tells_asked_against_delivered(tmp_path, monkeypatch):
-    pytest.importorskip("OCP.BRepPrimAPI")
-    pytest.importorskip("gmsh")
-    from tests import fea_fixtures as fx
-    from tests.unit.engines.test_fea_driver import _stage
-
-    from meshpipeline.contracts.user_notes import read_remarks
-    from meshpipeline.engines.fea_results import results
-
-    notes = "Global mesh size = 7 mm\nAspect ratio < 3\nWarpage < 15 deg"
-    lines = notes.split("\n")
-    answer = {"stated_unit": "none", "element_kind": [], "other": [],
-              "sizes": [{"what": "global", "value": 7, "unit": "mm", "quote": lines[0]}],
-              "limits": [{"measure": "aspect_ratio", "shape": "any", "direction": "max", "target": 3,
-                          "allowed_percent": 0, "outer": 0, "has_outer": False, "quote": lines[1]},
-                         {"measure": "warpage", "shape": "any", "direction": "max", "target": 15,
-                          "allowed_percent": 0, "outer": 0, "has_outer": False, "quote": lines[2]}]}
-    router = _ToolRouter(ModelRoundResult(tool_calls=(ToolCallRequest(
-        id="call_abcdef123", name=MR.TOOL, arguments=json.dumps(answer)),)))
-    ws = _stage(fx.plate_with_hole(), tmp_path / "plate")
-    state = {"purpose": "structural", "user_notes": [{"text": notes, "source": "console"}], "user_id": "u1"}
-    ok, marker, cited, said = _drive(ws, monkeypatch, state, router)
-    assert ok, marker
-    assert router.calls == 1
-    # before meshing: what was read, one short line each
-    assert [line for _k, line, _o in said if line.startswith("From your notes")] == [
-        "From your notes: global element size 7 mm.", "From your notes: aspect ratio under 3."]
-    # NOTE-new1: warpage is no measure of a solid's tetrahedra - said so before meshing, never as applied
-    assert any(line.startswith("Not for this mesh: warpage under 15°") for _k, line, _o in said)
-    plan = json.loads((ws / "fea_plan.json").read_text())
-    assert plan["base_size_m"] == pytest.approx(0.007 * FR.SET_PER_BUILT)       # FEAREQ-new2: set to build at 7 mm
-    assert any("You asked for 7 mm elements on the whole mesh" in w for w in plan["words"])
-    assert "From your notes: global element size 7 mm." in plan["words"]
-    # after: asked against delivered, measured on the built mesh
-    rows = {r["field"]: r for r in json.loads((ws / "quality.json").read_text())["requirements"]["rows"]}
-    # FEAREQ-new2: met within 10% either way, away from the refined zones; finer is told finer than asked, with why
-    g = rows["global"]
-    assert (g["met"] is True and 7 * 0.9 <= g["measured"] <= 7 * 1.1) or (g["met"] is None and g["finer_than_asked"])
-    # the panel's size is the number the row is judged on
-    assert json.loads((ws / "quality.json").read_text())["fea"]["typical_size_mm"] == pytest.approx(g["measured"],
-                                                                                                    rel=1e-3)
-    assert rows["limit:aspect_ratio"]["met"] in (True, False) and rows["limit:aspect_ratio"]["worst"] >= 1.0
-    assert rows["limit:warpage"]["met"] is None                       # no such figure on a tetrahedron: said
-    block = results(ws)
-    asked = [r for r in block["check"]["rows"] if r["key"].startswith("asked_")]
-    # (m485w round 15: every typed ask has its row - the warpage, no figure on a tetrahedron, is told, not judged)
-    assert sorted(r["key"] for r in asked) == ["asked_r1", "asked_r2", "asked_r3"]
-    assert not any(r["gating"] for r in asked)
-    # the size row is told "finer" when the small plate is all holes and walls (finer than asked, with why)
-    told = [r.get("told") for r in asked]
-    assert told.count("finer") == (1 if g.get("finer_than_asked") else 0) and told.count("not_applied") == 1
-    assert all(t in (None, "finer", "not_applied") for t in told)
-    assert next(r for r in asked if r.get("told") == "not_applied")["ok"] is None
-    assert block["check"]["outcome"] != "fail"
-    assert any(w.startswith("Global element size 7 mm: " + ("met" if g["met"] else "elements are about"))
-               for w in block["plan_words"])
-    assert any(w.startswith("Warpage under 15°: not applied") for w in block["plan_words"])
-    remark = [r for r in read_remarks(ws, raw=True) if r["by"] == "mesh_requirements"]
-    assert remark and "you asked for" in remark[0]["text"]
-    assert any(e["rule"] == "NOTE-7" for e in cited)
-
-
-def test_a_solid_run_with_no_notes_asks_nothing_and_leaves_no_trace(tmp_path, monkeypatch):
-    pytest.importorskip("OCP.BRepPrimAPI")
-    pytest.importorskip("gmsh")
-    from tests import fea_fixtures as fx
-    from tests.unit.engines.test_fea_driver import _stage
-
-    router = _ToolRouter()
-    ws = _stage(fx.plate_with_hole(), tmp_path / "plate")
-    ok, marker, cited, said = _drive(ws, monkeypatch, {"purpose": "structural"}, router)
-    assert ok, marker
-    assert router.calls == 0 and not (ws / MR.FILE).exists()
-    plan = json.loads((ws / "fea_plan.json").read_text())
-    assert "requirements" not in plan and "user_sizes" not in plan
-    assert not any("From your notes" in w for w in plan["words"])
-    assert "requirements" not in json.loads((ws / "quality.json").read_text())
-    assert not any(str(e.get("rule")).startswith("NOTE-") for e in cited)
-    assert not any("notes" in line.lower() for _k, line, _o in said)

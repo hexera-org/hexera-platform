@@ -41,11 +41,6 @@ def test_another_engine_reads_its_shares():
     assert CC.line({}) == ""
 
 
-def test_cubes_are_a_real_share_from_ten_percent():
-    assert CC.CUBES_SHARE_MIN == 10.0
-    assert not CC.has_cubes(CC.census(CAR)) and CC.has_cubes(CC.census(SAENOTCH))
-
-
 def test_cubes_far_from_the_body_are_not_said_to_fill_the_air():
     words = HX.filler_words({"why": HX.WHY_CUBES, "cells": 2_577_621,
                              "cell_types": {"hexahedra": 123_726, "prisms": 1_961_570, "tetrahedra": 471_705}})

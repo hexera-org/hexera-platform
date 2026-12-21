@@ -1,5 +1,5 @@
 # Responsibility: Verify the workspace UI seam (spec Part 5.2) in a real browser: the registry's names, a package
-#                 dropped in ui/js/workspace/ registering a window, a card and a Colour by row that each show, the
+#                 dropped in apps/console/public/static/js/workspace/ registering a window, a card and a Colour by row that each show, the
 #                 api/workspace.js functions answering from the contract's examples on ?mock=1, mock_push reaching
 #                 onPush, history cards and answers, the "About" context going with a message, and the shape heatmap
 #                 unchanged by a registered row.
@@ -15,9 +15,9 @@ from conftest import REPO, assert_clean
 
 pytestmark = pytest.mark.ui
 
-MOCK_DATA = REPO / "ui" / "js" / "api" / "mock_data"
+MOCK_DATA = REPO / "tests" / "ui" / "fixtures" / "static" / "js" / "api" / "mock_data"
 FIXTURES = REPO / "tests" / "fixtures" / "workspace"
-WORKSPACE_JS = REPO / "ui" / "js" / "workspace"
+WORKSPACE_JS = REPO / "apps" / "console" / "public" / "static" / "js" / "workspace"
 DUMMY = "_seam_dummy"
 
 REGISTRY_NAMES = ["registerWindow", "openWindow", "registerCard", "registerSidePanel", "onPush", "onHistoryMessage",
@@ -56,9 +56,7 @@ def _session(page):
 
 def test_mock_data_is_the_contracts_examples():
     names = sorted(p.stem for p in MOCK_DATA.glob("*.json"))
-    assert names, "ui/js/api/mock_data is empty"
-    if not FIXTURES.is_dir():
-        pytest.skip("tests/fixtures/workspace has not landed in this branch yet (A1's seam)")
+    assert names, "tests/ui/fixtures/static/js/api/mock_data is empty"
     want = sorted(p.stem for p in FIXTURES.glob("*.json"))
     assert names == want, f"mock_data files {names} differ from the fixtures {want}"
     for n in names:
@@ -449,7 +447,7 @@ _SLOW_CHAT = """(() => { let cur = window.fetch;
 _DRAWN = """(() => {
   const card = document.querySelector('.im-card[data-card-kind="build"][data-card-ref="14"]');
   return { card: !!card, theirs: !!(card && card.querySelector('.wsx-card')), standIn: !!(card && card.querySelector('.wsc-title')),
-           steps: [...document.querySelectorAll('#cc .wsx-step')].map((s) => s.textContent.trim()) };
+           steps: [...document.querySelectorAll('#cc .ag-line')].map((s) => s.textContent.trim()) };
 })()"""
 
 

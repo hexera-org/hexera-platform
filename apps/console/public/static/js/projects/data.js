@@ -4,7 +4,6 @@
 // Boundaries: HTTP through api/client.js. A read waits for an API that is still waking (it can take 20 s from cold)
 //             instead of failing at the first slow answer; it reports "failed" only after PATIENCE_MS. Never throws.
 import { apiFetch, headers } from "../api/client.js";
-import { ready as mockReady } from "../api/mock_workspace.js";
 
 const PATH = "/api/v1/projects";
 /** How long a read keeps trying before the list says it could not load: a cold API answers in about 20 s. */
@@ -47,7 +46,6 @@ async function once(url, opts = {}) {
 export function read({ patience = PATIENCE_MS } = {}) {
   if (pending) return pending;
   pending = (async () => {
-    await mockReady;
     const t0 = Date.now();
     for (let i = 0; ; i++) {
       const got = await once(PATH);
@@ -67,7 +65,6 @@ export function read({ patience = PATIENCE_MS } = {}) {
 /** One project's title for the top bar ({id, title, name, file}), or null. */
 export async function project(sid) {
   if (!sid) return null;
-  await mockReady;
   const got = await once(`${PATH}/${encodeURIComponent(sid)}`);
   return got.ok ? got.body : null;
 }
@@ -75,7 +72,6 @@ export async function project(sid) {
 /** Rename a project (empty = its file's name again). Resolves with the project as it reads now, or null when the
  *  server did not take it. Every list on the page hears of it at once. */
 export async function rename(sid, name) {
-  await mockReady;
   const got = await once(`${PATH}/${encodeURIComponent(sid)}`, { method: "PATCH", body: JSON.stringify({ name }) });
   if (!got.ok || !got.body) return null;
   const p = got.body;

@@ -24,8 +24,3 @@ _PART_AFTER = (r"(?![- ]?(?:nuts?|bolts?|heads?|keys?|sockets?|screws?|bars?|sto
 HEX_WORDS = (r"\b(?:hex(?:a|es)?" + _PART_AFTER + r"|hexahedr\w*|bricks?" + _PART_AFTER +
              r"|chexa|c3d(?:8|20|27)\w*)\b")
 HEX_RX = re.compile(HEX_WORDS, re.IGNORECASE)
-
-
-def says_hex(text: str) -> bool:
-    """Whether the words name the hexahedral (brick) element."""
-    return bool(HEX_RX.search(str(text or "")))

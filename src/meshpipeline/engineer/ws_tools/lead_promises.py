@@ -4,9 +4,10 @@
 #   family put on the card this turn.
 # Owns: the "is anything of mine building, with builds left" fact, the budget words a propose tool
 #   asked this turn's reply to say (must_say), and the hook's refusals.
-# Boundaries: words only; nothing here starts, stops or changes a build. Opus writes every reply; this code only sends a
-#   reply back once with the plain reason, and on the second miss lets the budget words go and takes the promise out.
-#   Lead replies only (role "lead"); a worker never talks to the user.
+# Boundaries: words only; nothing here starts, stops or changes a build. Opus writes every reply and code never edits
+#   it: a reply is sent back with the plain reason for Opus to rewrite (the budget once, a promise PROMISE_SEND_BACKS
+#   times); past that it goes as Opus wrote it and the record keeps it (t["unchecked_promises"]), as
+#   words_start_nothing does. Lead replies only (role "lead"); a worker never talks to the user.
 # Collaborates with: engineer/session.py (_t_reply runs the reply_check hook point), engineer/ws_registry.py,
 #   application/lead_promises.py (the promise patterns and the number check, on the reply only),
 #   application/study_lead.py (the part's studies, their rounds and budgets), engineer/ws_tools/study_lead.py and
@@ -21,6 +22,10 @@ from meshpipeline.application import study_lead as LEAD
 from meshpipeline.engineer import ws_registry as REG
 
 logger = logging.getLogger(__name__)
+
+#: how many times a reply that promises a later action with no room for it is sent back for Opus to rewrite; then it
+#: goes as Opus wrote it, kept in the record (CODE NEVER CUTS OPUS'S WORDS, clean-out 20 Dec: it took the sentence out)
+PROMISE_SEND_BACKS = 2
 
 def building_now(session_id: str) -> dict[str, Any] | None:
     """{"name", "left"} of a study or family of this part with a build waiting or building now (its round will wake
@@ -52,8 +57,8 @@ def must_say(session: Any, words: str, *, spare: int) -> None:
 
 @REG.hook("reply_check")
 def reply_check(session: Any, message: str) -> dict[str, Any] | None:
-    """THE LEAD'S REPLY, CHECKED BEFORE IT GOES OUT: {"refused": why} to send it back (once per kind and turn), or
-    {"message": new} with a promise taken out on the second miss; None when it goes as it is."""
+    """THE LEAD'S REPLY, CHECKED BEFORE IT GOES OUT: {"refused": why} to send it back for Opus to rewrite; None when
+    it goes as it is (never a reply with words taken out)."""
     if getattr(session, "role", "lead") != "lead":
         return None
     t = getattr(session, "t", None)
@@ -70,9 +75,11 @@ def reply_check(session: Any, message: str) -> dict[str, Any] | None:
     now = building_now(str(getattr(session, "session_id", "") or ""))
     if now is not None and (now["left"] > 0 or not RR.need_a_build(found)):
         return None         # a round of yours is building: it wakes you, and the builds the promise needs are there
-    if "promise" in sent_back:
-        logger.info("lead promises: a promise with no room was taken out of the reply: %s", found)
-        return {"message": RR.without(message, found) or message}
+    if sent_back.count("promise") >= PROMISE_SEND_BACKS:
+        logger.info("lead promises: the reply still promises a later action with no room after %d send-backs; it goes "
+                    "as Opus wrote it: %s", PROMISE_SEND_BACKS, found)
+        t.setdefault("unchecked_promises", []).append({"message": message, "promises": found})
+        return None
     sent_back.append("promise")
     if now is None:
         why = ("nothing of this part is building, so nothing wakes you later: you act only when the user writes or a "
@@ -84,7 +91,4 @@ def reply_check(session: Any, message: str) -> dict[str, Any] | None:
                        "for the user (\"one more build per level would fix them; say if you want it\")."}
 
 
-#: (the reply readers, as the tests and tools know them here)
-promises, without = RR.promises, RR.without
-
-__all__ = ["building_now", "must_say", "promises", "reply_check", "without"]
+__all__ = ["PROMISE_SEND_BACKS", "building_now", "must_say", "reply_check"]

@@ -27,8 +27,7 @@ def _circle(r: float, z: float, n: int = 200) -> np.ndarray:
 
 # ------------------------------------------------------------------------------------------- the pure tests ----
 def test_a_lid_round_the_mouth_with_the_same_centre_is_not_the_opening():
-    from meshpipeline.engines.bodyfit.internal_mesh import MM, RULE_ON_CAP, cap_of_face
-    assert RULE_ON_CAP == "INT-tmp49"
+    from meshpipeline.engines.bodyfit.internal_mesh import MM, cap_of_face
     c = [0.0, 0.0, 0.3048]
     disc = 0.00203                                                   # m2: the 51 mm mouth
     caps = [{"name": "outlet_1", "face_centroids": [c], "face_areas": [disc]}]
@@ -59,8 +58,7 @@ def test_a_face_whose_rim_reaches_off_the_caps_face_is_not_the_opening():
 
 
 def test_a_fluid_domains_face_is_the_openings_only_on_its_staged_lid():
-    from meshpipeline.engines.bodyfit.fluid_solid import RULE_ON_LID, on_lid, rim_of
-    assert RULE_ON_LID == "INT-tmp49"
+    from meshpipeline.engines.bodyfit.fluid_solid import on_lid, rim_of
     lid = _disc(0.0254, 0.3048)
     port = {"name": "outlet_1", "centroid": [0.0, 0.0, 0.3048], "normal": [0.0, 0.0, 1.0],
             "area": float(math.pi * 0.0254 ** 2), "rim": rim_of(lid).tolist(), "lid": lid.tolist()}

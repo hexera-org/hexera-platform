@@ -37,7 +37,7 @@ PROBE_CEILING_USD = 1.50
 
 
 def lane_ledger(out: Path) -> Any:
-    from meshpipeline.cad.repair_v4.model_ledger import FileMarkerStore, WaveLedger
+    from meshpipeline.cad.repair.model_ledger import FileMarkerStore, WaveLedger
     return WaveLedger.for_shard("normal", wave_id=WAVE_ID, n_shards=1, shard_index=0, path=out / "ledger.jsonl",
                                 markers=FileMarkerStore(out / "markers"), n_files=1)
 
@@ -84,7 +84,7 @@ def install_tap(tap_path: Path) -> None:
 
 def metered(ledger: Any, file_id: str, ceiling: float, log: list[dict]) -> Any:
     """A `call_repair_v4_propose` that asks the ledger first and settles the router's priced reply after."""
-    from meshpipeline.cad.repair_v4.proposer import estimate_call_usd
+    from meshpipeline.cad.repair.proposer import estimate_call_usd
     from meshpipeline.contracts.model_inference import (
         REPAIR_V4_PROPOSE_MAX_OUTPUT_TOKENS,
         call_repair_v4_propose,
@@ -122,7 +122,7 @@ def metered(ledger: Any, file_id: str, ceiling: float, log: list[dict]) -> Any:
 
 
 def _setup(out: Path) -> Any:
-    from meshpipeline.cad.repair_v4 import model_route
+    from meshpipeline.cad.repair import model_route
     from meshpipeline.contracts import inference_telemetry
 
     model_route.require_model_key()
@@ -143,14 +143,14 @@ def _setup(out: Path) -> Any:
 
 
 async def _probe(route: str, out: Path) -> dict:
-    from meshpipeline.cad.repair_v4.proposer import (
+    from meshpipeline.cad.repair.proposer import (
         DECLARE_UNFIXABLE,
         cache_key_for,
         probe_route,
         system_prompt,
         tool_schemas,
     )
-    from meshpipeline.cad.repair_v4.stages import STAGES
+    from meshpipeline.cad.repair.stages import STAGES
 
     ledger = _setup(out)
     log: list[dict] = []
@@ -186,8 +186,8 @@ def _search(route: str, out: Path, usd: float, *, max_turns: int, ops: int, wall
     import inject as inj  # devtools/validation/v4_eval/inject.py
     from tests.native._v4_flush_patch_part import write_flush_patch_box
 
-    import meshpipeline.cad.repair_v4 as v4
-    from meshpipeline.cad.repair_v4 import search as search_mod
+    from meshpipeline.cad.repair import search as search_mod
+    from meshpipeline.cad.repair import search_entry as v4
 
     ledger = _setup(out)
     before = ledger.file_spent_usd("search")

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import meshpipeline.settings.policy as polcfg
 from meshpipeline.contracts.failure_cause import FailureCause
-from meshpipeline.engines.gates import GateCtx, GateSpec, refuse
+from meshpipeline.engines.gates import GateCtx, GateSpec, not_judged, refuse
 from meshpipeline.engines.snapgrid.runner import meshed_regions
 
 # `regions ( fluid ( air ) solid ( a b ) );` - the OpenFOAM multi-region declaration.
@@ -77,7 +77,8 @@ def _gate_quality_floor(ctx: GateCtx) -> tuple[bool, str]:
 def _gate_patch_contract(ctx: GateCtx) -> tuple[bool, str]:
     from meshpipeline.engines.contract import check_contract, contract_applicable
     if not contract_applicable(ctx.intake_patches):
-        return True, ""   # the file names its own openings; no user contract to hold them to
+        # the file names its own openings; no user contract to hold them to, so nothing was compared
+        return True, not_judged("no boundaries approved at intake to compare the mesh against")
     manifest = ctx.manifest_or_load()
     delivered = manifest.get("patch_types", {}) if isinstance(manifest, dict) else {}
     delivered = {k: v for k, v in delivered.items() if isinstance(k, str) and isinstance(v, str)}

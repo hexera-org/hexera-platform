@@ -517,11 +517,8 @@ STATE_FIELDS: dict[str, str] = {
     "fea_pairs":             "an FEA assembly's single pairs as the user set them on the stage, by pair key "
                              "(Part_1|Part_3): each pair's type (bonded / contact / off) and an overlap's owner "
                              "(PLAN-fea-19/20); {} when every pair follows the rule",
-    "fea_plan_choice":       "PLAN-fea-22's size choice as confirmed on the stage: 'quicker' (sized to the standard "
-                             "mesh job) or 'full' (the full-rules mesh); '' when none was picked - the run takes the "
-                             "recommended one itself, and says so",
-    "fea_plans_object":      "PLAN-fea-22: where the stage kept the plans it made (engines/fea_plan_options.PLANS_FILE); "
-                             "the run reuses them when made for its staged solid and code",
+    "fea_plans_object":      "NOTE-26: where the stage kept the plans it made (engines/fea_plan_options.PLANS_FILE); "
+                             "the shell count's AI answer is read beside them (engines/fea_driver.plan_step_ai)",
     "part_matches":          "the user's words about particular parts tied to the parts before approval (NOTE-4, the "
                              "request card's checklist), with the parts the user picked; None when there was none "
                              "for the notes as they stand - the route then reads the notes itself",
@@ -562,9 +559,6 @@ STATE_FIELDS: dict[str, str] = {
     "check_said":            "what the check told the user about the part and they went on with (CHECK-1, "
                              "CHECK-3), from the stored confirmation; said on the result as 'Checked before "
                              "meshing: ...'; [] = nothing",
-    "cfd_wrap":              "the CFD wrap rung (LAD-cfd-5, pipeline/cfd_wrap): whether the run meshes a "
-                             "wrapped copy of the surface after every engine failed on it as drawn, on "
-                             "which engine, from which attempt; {} = never on it",
     "requested_extents":     "typed per-direction far-field multiples the user stated (contract)",
     "reference_length_m":    "the metre ruler the extents multiply, pinned at approval (contract)",
     "requirements_strict":   "whether near-misses block (true) or deliver with the miss stated",
@@ -611,6 +605,14 @@ STATE_FIELDS: dict[str, str] = {
     "effective_mesh_fidelity": "the deterministic operational tier actually used (draft/standard/max); soft engine-owned authoring input only, never a gate or a cell target",
     "mesh_fidelity_source":    "user | default - which of the two produced the effective tier, so a system default is never presented as a user choice",
     "builder_noop_count":    "no-op builder rounds counter (retry-storm guard)",
+    "engineer_refusal":      "the check that refused the mesh Opus delivered, as measured (pipeline/opus_run.refusal_of): "
+                             "Opus's next turn reads it (graph.node_engineer_refused); {} = none",
+    "run_owner":             "whose run this is, recorded once at its start (pipeline/opus_run.RUN_OWNER): opus | kept",
+    "route_handoff":         "a mid-run hand-off between the shell route and Opus's solid (pipeline/opus_run.HANDOFF_KEY): "
+                             "mesh_as, by, why; opus_run.owns reads it first",
+    "fea_solid_instead":     "a shell run already handed to Opus as a solid (engines/fea_driver.SOLID_INSTEAD): why",
+    "review_not_done":       "a delivered mesh no reviewer looked at (agents/reviewer/visual): the plain line said, "
+                             "read by the result as 'delivered, not reviewed'",
     "builder_stop":          "the Builder's declared stop (driver_run.STOP_*): it built nothing because "
                              "another attempt cannot change the outcome (a review retry that wrote the "
                              "rejected case again); the graph ends on the verdict already reached",

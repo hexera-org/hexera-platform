@@ -2,11 +2,7 @@
 # Boundaries: declaration only.
 from __future__ import annotations
 
-from meshpipeline.settings.env import optional_env
 from meshpipeline.settings.routes import route_from_catalogue
-
-SUMMARIZER_TEMPERATURE: float = float(optional_env("SEARCH_SUMMARIZER_TEMPERATURE", "0.2"))
-SUMMARIZER_MAX_TOKENS: int    = int(optional_env("SEARCH_SUMMARIZER_MAX_TOKENS", "700"))
 
 # the summarizer ROUTE
 # It distils raw web-search snippets into a short answer: bounded output, low temperature, no

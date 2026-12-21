@@ -205,7 +205,7 @@ def probe_usd_ceiling(code: Path) -> float | None:
     if str(code / "src") not in sys.path:
         sys.path.insert(0, str(code / "src"))
     try:
-        from meshpipeline.cad.repair_v4.model_route import ROUTE_PROBE_USD_CEILING
+        from meshpipeline.cad.repair.model_route import ROUTE_PROBE_USD_CEILING
 
         return float(ROUTE_PROBE_USD_CEILING)
     except Exception:  # noqa: BLE001 - refused by the caller, never guessed at
@@ -218,7 +218,7 @@ def throttle_ceiling(route: str, code: Path) -> int | None:
     refused by the caller rather than guessed at."""
     sys.path.insert(0, str(code / "src"))
     try:
-        from meshpipeline.cad.repair_v4.model_throttle import wave_max_in_flight
+        from meshpipeline.cad.repair.model_throttle import wave_max_in_flight
 
         return int(wave_max_in_flight(route))
     except Exception:  # noqa: BLE001 - an unimportable throttle is the caller's refusal, not a default
@@ -353,7 +353,7 @@ def main() -> int:  # noqa: PLR0915 - one linear script: read, plan, refuse, wri
         VM_PREFIX = a.vm_prefix
     code = Path(a.code)
     # BOTH, and before evalspec: every WaveDef checks its cap at import time, which reads
-    # meshpipeline.cad.repair_v4.model_ledger, so `src` has to be importable first (prep runs under python3 -I,
+    # meshpipeline.cad.repair.model_ledger, so `src` has to be importable first (prep runs under python3 -I,
     # so PYTHONPATH is not consulted).
     sys.path.insert(0, str(code / "src"))
     sys.path.insert(0, str(code / "devtools/validation/v4_eval"))

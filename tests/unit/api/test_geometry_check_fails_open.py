@@ -16,8 +16,8 @@ from unittest.mock import AsyncMock
 
 import pytest
 from fastapi import HTTPException
+from tests.unit.agents.intake import kept_part
 
-import meshpipeline.settings.geometry_check as gcfg
 from meshpipeline.api.v1 import geometry as route
 from meshpipeline.application import geometry_check as gc
 from meshpipeline.application import geometry_hold as gh
@@ -61,6 +61,11 @@ def _key(name: str) -> str:
     return f"sessions/{SID}/geometry_check/{name}"
 
 
+def _said(store) -> str:
+    """The declaration as stored with the confirmation (on Opus's part the reply says nothing: chat flow, 20 Dec)."""
+    return json.loads(store.objects[_key("confirmed.json")])["message"]
+
+
 def _scouted() -> dict:
     return {"status": "scouted", "named": False, "written_at": 1.0, "facts": {"size_mm": [1, 2, 3], "scale_to_m": 0.001},
             "proposal": {"openings": []}, "snapshots": [], "skin_key": _key("skin.json")}
@@ -68,9 +73,10 @@ def _scouted() -> dict:
 
 @pytest.fixture
 def served(monkeypatch):
-    monkeypatch.setattr(gcfg, "GEOMETRY_CHECK_ENABLED", True)
-    session = SimpleNamespace(id=SID, job_id=None, geometry_source_id=uuid.uuid4(),
-                              geometry_interpretation_id=None, messages=[{"role": "user", "content": "a pipe"}])
+    # the session's real upload (kept_part.session, the triangle file SOURCE names): a part Opus owns, nothing set yet -
+    # the time box does not depend on the owner; the cases that do say which owner they are on
+    session = kept_part.session(sid=SID, geometry_interpretation_id=None, geometry_source=kept_part.step_upload("part.stl"),
+                                messages=[{"role": "user", "content": "a pipe"}])
 
     async def _owned(session_id, owner_id, organization_id):
         return session
@@ -209,17 +215,24 @@ async def test_the_retry_of_a_dead_scout_queues_the_scout_again_and_forgets_the_
     assert json.loads(store.objects[_key("scout.json")])["written_at"] > time.time() - 60   # the box starts again
 
 
-async def test_the_retry_of_a_naming_that_never_answered_runs_it_again_over_the_scouts_facts(served):
+@pytest.mark.parametrize("owned", [True, False])
+async def test_the_retry_of_a_naming_that_never_answered_runs_it_again_over_the_scouts_facts(served, owned):
+    # on Opus's part the retried naming gets no user words; on the kept 2D flow (Opus handed "a pipe, a 2D section" to
+    # the kept 2D route) they still reach it
+    words = [{"role": "user", "content": "a pipe, a 2D section"}]
     store = served({"scout.json": _scouted(),
                     "naming.json": {"requested_at": time.time() - 5000, "purpose_text": "a pipe"}},
-                   geometry_interpretation_id=uuid.uuid4())
+                   geometry_interpretation_id=uuid.uuid4(),
+                   messages=words if owned else kept_part.opus_off_2d(words, "internal_cfd"))
+    from meshpipeline.application import engineer_chat as EC
+    assert EC.owns(await route._owned_session(SID, "alice", "org-1")) is owned
     queued: list = []
     seam.set_naming_enqueuer(lambda **kw: queued.append(kw))
     try:
         d = await route.retry_check(SID, None, "alice", "org-1")
     finally:
         seam.set_naming_enqueuer(None)
-    assert queued and queued[0]["purpose_text"] == "a pipe"
+    assert queued and ("a pipe" in queued[0]["purpose_text"]) is (not owned)
     assert d["status"] == "scouted" and d["naming_requested"] is True and d["skin"] is True
     assert json.loads(store.objects[_key("naming.json")])["requested_at"] > time.time() - 60
 
@@ -316,7 +329,7 @@ async def test_a_unit_corrected_on_the_stage_is_recorded_and_the_sizes_re_read(s
                            scale_to_m=0.001, unit="m")
     out = await route.confirm_check(SID, body, "alice", "org-1")
     assert recorded == ["m"]
-    assert "Part size: 7000 x 7000 x 117000 mm" in out["message"] and "4200 mm across" in out["message"]
+    assert "Part size: 7000 x 7000 x 117000 mm" in _said(store) and "4200 mm across" in _said(store)
     assert out["patches"][0]["diameter_mm"] == 4200.0
     assert json.loads(store.objects[_key("confirmed.json")])["unit"] == "m"
     assert session.input_kind == "body-surface"
@@ -325,7 +338,7 @@ async def test_a_unit_corrected_on_the_stage_is_recorded_and_the_sizes_re_read(s
     same = route.ConfirmIn(input_kind="body-surface", flow="internal", size_mm=[7.0, 7.0, 117.0], openings=[],
                            scale_to_m=0.001, unit="mm")
     out = await route.confirm_check(SID, same, "alice", "org-1")
-    assert recorded == [] and "Part size: 7 x 7 x 117 mm" in out["message"]
+    assert recorded == [] and "Part size: 7 x 7 x 117 mm" in _said(store)
 
 
 async def test_an_opening_added_on_an_open_end_confirms_with_its_centre_size_and_direction(served, monkeypatch):
@@ -358,7 +371,7 @@ async def test_openings_that_share_a_name_are_named_apart_not_refused(served, mo
     """The intake soak: the check named five discarded stickers "not_an_opening", and Proceed was
     refused ("Every opening needs its own name") until the user renamed stickers they were throwing
     away. Discarded stickers are not compared; real openings that collide are numbered."""
-    served({"scout.json": _scouted()}, geometry_interpretation_id=uuid.uuid4(), messages=[])
+    store = served({"scout.json": _scouted()}, geometry_interpretation_id=uuid.uuid4(), messages=[])
     session = (await route._owned_session(SID, "alice", "org-1"))
     _confirming(monkeypatch, session, {"interpretation_id": "i1", "geometry_source_id": "s1", "unit": "mm",
                                        "scale_to_metres": 0.001, "basis": "file_declared", "evidence": "SI_UNIT"}, [])
@@ -368,7 +381,7 @@ async def test_openings_that_share_a_name_are_named_apart_not_refused(served, mo
     out = await route.confirm_check(SID, route.ConfirmIn(input_kind="fluid-domain", flow="internal", openings=ops,
                                                          scale_to_m=0.001, unit="mm"), "alice", "org-1")
     assert [p["name"] for p in out["patches"]] == ["outlet", "Outlet_2", "wall"]
-    assert "opening 7 is called Outlet_2" in out["message"]            # said, not silent
+    assert "opening 7 is called Outlet_2" in _said(store)            # said, not silent
     assert [p["type"] for p in out["patches"]] == ["inlet", "outlet", "wall"]
 
 
@@ -385,11 +398,11 @@ async def test_a_form_that_does_not_say_which_way_is_up_confirms_what_the_check_
                            reference_length_mm=840.0, scale_to_m=0.001, unit="mm")
     out = await route.confirm_check(SID, body, "alice", "org-1")
     assert json.loads(store.objects[_key("confirmed.json")])["up_axis"] == "-z"
-    assert "Up in this file is -z" in out["message"] and "wall patch named ground" in out["message"]   # INS-9
+    assert "Up in this file is -z" in _said(store) and "wall patch named ground" in _said(store)   # INS-9
     # the user's own answer is what counts once they give one
     out = await route.confirm_check(SID, body.model_copy(update={"up_axis": "+z"}), "alice", "org-1")
     assert json.loads(store.objects[_key("confirmed.json")])["up_axis"] == "+z"
-    assert "wall patch named ground" in out["message"]
+    assert "wall patch named ground" in _said(store)
 
 
 async def test_a_confirmation_whose_transaction_fails_takes_its_stored_copy_back(served, monkeypatch):
@@ -497,12 +510,15 @@ async def test_through_a_part_with_no_inside_is_asked_about_not_meshed(served, m
     """INS-3: the check mapped no inside to flow through (a baffle plate, a solid magnet) and the
     user says the fluid flows through it with no openings on it. The stage asks the one plain
     question - flowing around it is the way out - instead of starting a job that can only fail.
-    The same part said to be flowed around confirms."""
+    The same part said to be flowed around confirms. ON THE KEPT ROUTE (the 2D flow Opus handed on: the real owns is
+    False); on Opus's part no fixed question refuses Proceed (test_older_routes_part_check)."""
     from meshpipeline.application.geometry_confirmation import NO_INSIDE_QUESTION
     scouted = _scouted()
     scouted["facts"]["inside"] = {"rule": "INS-1", "has_inside": False, "passages": 0, "mouths_per_passage": []}
-    served({"scout.json": scouted}, geometry_interpretation_id=uuid.uuid4(), messages=[])
+    served({"scout.json": scouted}, geometry_interpretation_id=uuid.uuid4(), messages=kept_part.opus_off_2d(
+        [{"role": "user", "content": "the fluid flows through it, a 2D section"}], "internal_cfd"))
     session = (await route._owned_session(SID, "alice", "org-1"))
+    kept_part.assert_kept(session)
     _confirming(monkeypatch, session, {"interpretation_id": "i1", "geometry_source_id": "s1", "unit": "mm",
                                        "scale_to_metres": 0.001, "basis": "file_declared", "evidence": "SI_UNIT"}, [])
     with pytest.raises(HTTPException) as err:

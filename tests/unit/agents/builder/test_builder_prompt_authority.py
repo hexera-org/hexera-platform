@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import importlib
+import importlib.util
 
 import pytest
 
@@ -16,8 +17,11 @@ PACKS = {
     "snappy_multiregion": "SNAPPY_MULTIREGION_SYSTEM",
     "snapgrid": "SNAPGRID_SYSTEM",
     "netgen": "NETGEN_SYSTEM",
-    "bodyfit": "BODYFIT_SYSTEM",
 }
+
+#: Engines no builder model drives: every attempt on them is the AI mesh engineer's (engines/cfd_engineer.drive),
+#: so they carry no builder pack, no builder prompt and no builder tool
+ENGINEER_ONLY = {"bodyfit"}
 
 #: Cross-engine Builder rules. Each must appear in the packaged role prompt, and none may be
 #: re-stated by every engine - that duplication is the defect.
@@ -95,7 +99,7 @@ def test_the_five_engines_remain_distinguishable():
         assert packs[a] != packs[b], f"{a} and {b} now carry identical engine text"
 
 
-@pytest.mark.parametrize("engine", sorted(PACKS))
+@pytest.mark.parametrize("engine", sorted(PACKS | dict.fromkeys(ENGINEER_ONLY)))
 def test_engine_specific_instructions_were_not_centralized(engine):
     general = polcfg.prompts.builder_system
     engine_only = {
@@ -130,5 +134,14 @@ def test_the_assembled_message_carries_the_role_contract_exactly_once(engine):
 
 
 def test_every_registered_engine_is_covered_by_this_contract():
-    assert set(engine_names()) == set(PACKS), (
+    assert set(engine_names()) == set(PACKS) | ENGINEER_ONLY, (
         "an engine was added or removed without updating the Builder prompt contract")
+    assert not set(PACKS) & ENGINEER_ONLY
+
+
+@pytest.mark.parametrize("engine", sorted(ENGINEER_ONLY))
+def test_an_engineer_only_engine_carries_no_builder_prompt_or_tool(engine):
+    spec = get_spec(engine)
+    assert not spec.system_prompt.strip(), f"{engine} still carries a builder prompt"
+    assert not spec.tool_names, f"{engine} still offers builder tools"
+    assert importlib.util.find_spec(f"meshpipeline.engines.{engine}.pack") is None

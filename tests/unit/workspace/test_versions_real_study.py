@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from tests import _press as press
 
 from meshpipeline.application import study_service as SS
 from meshpipeline.application import version_service as VS
@@ -54,7 +55,8 @@ async def test_a_family_runs_on_the_real_study_engine(env):
     assert st.kind == "family" and st.status == "waiting_proceed"
     assert SS.study_record(got["study"])["session_id"] == SID
 
-    started = await VS.start_family(SID, got["study"])
+    with press.study(got["study"]):
+        started = await VS.start_family(SID, got["study"])
     workers = env.study_store.rounds(got["study"])[0]["workers"]
     assert len(workers) == 2 and {w["brief"]["mode"] for w in workers} == {"fix"}
     assert all(w["brief"]["held"] == [] for w in workers)
@@ -86,7 +88,8 @@ async def test_a_family_on_a_fresh_part_builds_three_at_once_and_is_put_right_in
     assert rows["Bad spots"] == "Each mesh looked at and fixed, the same fix on every level"
     assert SS.get_study(got["study"]).budget.builds == 6
 
-    started = await VS.start_family(SID, got["study"])
+    with press.study(got["study"]):
+        started = await VS.start_family(SID, got["study"])
     workers = env.study_store.rounds(got["study"])[0]["workers"]
     assert len(workers) == 3 and len(env.study_store.rounds(got["study"])) == 1
     sizes = [next(c["size_mm"] for c in w["brief"]["commands"] if c["op"] == "size") for w in workers]

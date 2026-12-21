@@ -8,12 +8,11 @@ from typing import Any
 import pytest
 from tests.unit.cad.repair_v5.test_tournament import _defect
 
-from meshpipeline.cad.repair_v4 import seq
-from meshpipeline.cad.repair_v5 import loop
-from meshpipeline.cad.repair_v5 import open_shell as S
-from meshpipeline.cad.repair_v5 import overlap as O
-from meshpipeline.cad.repair_v5 import overlap_kernel as K
-from meshpipeline.cad.repair_v5 import tournament as T
+from meshpipeline.cad.repair import loop, seq
+from meshpipeline.cad.repair import open_shell as S
+from meshpipeline.cad.repair import overlap as O
+from meshpipeline.cad.repair import overlap_kernel as K
+from meshpipeline.cad.repair import tournament as T
 
 
 def test_a_failed_boolean_is_retried_healed_then_at_fuzzy_steps_from_the_overlap_thickness() -> None:
@@ -74,7 +73,7 @@ def test_a_stray_sheet_beside_closed_solids_is_dropped_and_otherwise_stays_unrep
 
 
 def test_the_sheet_kind_is_remeasured_as_the_stray_sheets_left() -> None:
-    from meshpipeline.cad.repair_v4.local_verify import LocalResult
+    from meshpipeline.cad.repair.local_verify import LocalResult
 
     before = _sheet_facts()
     after = {**before, "free_edges": 0, "loops": [], "units": before["units"][:1]}
@@ -114,7 +113,7 @@ def _open_box(at: Any) -> Any:
     from OCP.TopAbs import TopAbs_FACE
     from OCP.TopoDS import TopoDS_Shell
 
-    from meshpipeline.cad.repair_v4.ops.sheets import _keys, _map
+    from meshpipeline.cad.repair.ops.sheets import _keys, _map
 
     sh, b = TopoDS_Shell(), BRep_Builder()
     b.MakeShell(sh)
@@ -129,8 +128,8 @@ def test_drop_sheet_removes_a_stray_face_and_declines_beside_an_open_solid(tmp_p
     from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
     from OCP.gp import gp_Dir, gp_Pln, gp_Pnt
 
-    from meshpipeline.cad.repair_v4.ops.sheets import _drop_sheet
-    from meshpipeline.cad.repair_v4.verdict.valid_kernel import check_shape
+    from meshpipeline.cad.repair.ops.sheets import _drop_sheet
+    from meshpipeline.cad.repair.verdict.valid_kernel import check_shape
 
     box = BRepPrimAPI_MakeBox(10, 10, 10).Shape()
     sheet = BRepBuilderAPI_MakeFace(gp_Pln(gp_Pnt(0, 0, 50), gp_Dir(0, 0, 1)), 0, 5, 0, 5).Face()
@@ -152,7 +151,7 @@ def test_an_untouched_invalid_body_no_longer_vetoes_a_valid_boolean(tmp_path: An
     from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
     from OCP.gp import gp_Pnt
 
-    from meshpipeline.cad.repair_v4 import body_kernel as BK
+    from meshpipeline.cad.repair import body_kernel as BK
 
     a = BRepPrimAPI_MakeBox(gp_Pnt(0, 0, 0), 10, 10, 10).Shape()
     b = BRepPrimAPI_MakeBox(gp_Pnt(5, 0, 0), 10, 10, 10).Shape()

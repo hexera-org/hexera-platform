@@ -1,4 +1,6 @@
 # Responsibility: Verify an engine is proposed, confirmed, invalidated and expired on its own; only confirmed admits.
+# Boundaries: the intake turn end to end on the kept 2D flow route (gmsh / cfMesh): every 3D flow is Opus's from the
+#   upload, so the intake turn never runs on one.
 from __future__ import annotations
 
 import asyncio
@@ -6,6 +8,8 @@ import json
 import time
 from types import SimpleNamespace
 from unittest.mock import patch
+
+from tests.unit.agents.intake import kept_part
 
 import meshpipeline.agents.intake.admission_token as at
 import meshpipeline.agents.intake.agent as intake
@@ -15,8 +19,8 @@ from meshpipeline.contracts import user_notes as un
 
 _PATCHES = [{"name": "inlet", "type": "inlet", "diameter_mm": 40},
             {"name": "outlet", "type": "outlet", "diameter_mm": 60},
-            {"name": "wall", "type": "wall"}]
-_DECL = {"purpose": "internal_cfd", "input_kind": "fluid-domain", "dimensionality": "3D",
+            {"name": "wall", "type": "wall"}, {"name": "frontAndBack", "type": "empty"}]
+_DECL = {"purpose": "internal_cfd", "input_kind": "fluid-domain", "dimensionality": "2D",
          "patches": _PATCHES, "engine_params": {"element_order": "2"}}
 _R = ("A complete requirements summary covering the geometry, the simulation type, every confirmed "
       "parameter and the mesh requirements for this case. " * 2)
@@ -55,10 +59,15 @@ def _run(state, responses):
 
 
 def _state(msg, gate=None):
+    """The turn's state on the kept 2D flow route: the part's upload as a run's state carries it and Opus's set_route
+    (two_d, opus off) on the user's message, so the real ownership check (agent._opus_part) says not Opus's."""
+    from meshpipeline.pipeline.geometry_state import geometry_ref
     s = {"job_id": "j", "session_id": "s", "user_id": "u",
-         "messages": [{"role": "user", "content": msg}]}
+         "geometry": {"ref": kept_part.upload_ref()},
+         "messages": kept_part.opus_off_2d([{"role": "user", "content": msg}], "internal_cfd")}
     if gate is not None:
         s["intake_gate"] = gate
+    assert not intake._opus_part(s, geometry_ref(s)), "the fixture is a part Opus owns"
     return s
 
 
@@ -103,7 +112,7 @@ def test_only_a_confirmed_selection_authorizes_admission():
 
 def test_an_engine_the_model_proposes_on_its_own_is_selected_with_no_question():
     # the engine is chosen, not asked (Areen, 2026-11-13): no "I'd mesh this with ... OK?" turn
-    state = _state("Internal flow through this pipe - which engine would you suggest for this?")
+    state = _state("2D internal flow through this pipe section - which engine would you suggest for this?")
     out = _run(state, [_resp([_tc("propose_engine_selection", json.dumps({"engine": "gmsh"}))]),
                        _resp(content="What is the flow speed?")])
     reply = out["messages"][-1]["content"]
@@ -153,7 +162,7 @@ def test_requirements_still_need_canonical_approval_after_a_confirmed_selection(
         tok = json.loads(_SEEN[-1]["content"])["preview_token"]
         return _resp([_tc("submit_requirements", json.dumps({
             "domain": "duct internal", "request_txt": _R, "review_brief_txt": _B,
-            "dimensionality": "3D", "purpose": "internal_cfd", "input_kind": "fluid-domain",
+            "dimensionality": "2D", "purpose": "internal_cfd", "input_kind": "fluid-domain",
             "mesh_engine": "gmsh", "mesh_fidelity": "standard", "engine_source": "user_direct",
             "engine_params": {"element_order": "2"}, "patches": _PATCHES, "preview_token": tok}))])
 
@@ -205,7 +214,7 @@ def test_admission_is_refused_for_an_engine_other_than_the_confirmed_one():
 def test_an_engine_correction_invalidates_the_previous_selection_and_its_admission():
     old_sel = es.select_from_structured_input("gmsh", session_id="s", owner_id="u", revision="r1")
     old_tok = at.issue(session_id="s", owner_id="u", revision="r1",
-                       canonical=at.canonical_payload("gmsh", "internal_cfd", "fluid-domain", "3D",
+                       canonical=at.canonical_payload("gmsh", "internal_cfd", "fluid-domain", "2D",
                                                       _PATCHES, {"element_order": "2"}),
                        verdict="supported", mode=at.SELECTED, selection_id=old_sel["id"])
     state = _state("Actually, switch the engine to cfmesh.",
@@ -220,12 +229,3 @@ def test_an_engine_correction_invalidates_the_previous_selection_and_its_admissi
     assert out.get("dispatch_confirmed") is False
 
 
-def test_a_stale_token_from_the_previous_selection_cannot_dispatch():
-    old_sel = es.select_from_structured_input("gmsh", session_id="s", owner_id="u", revision="r1")
-    tok = at.issue(session_id="s", owner_id="u", revision="r1",
-                   canonical=at.canonical_payload("gmsh", "internal_cfd", "fluid-domain", "3D",
-                                                  _PATCHES, {"element_order": "2"}),
-                   verdict="supported", mode=at.SELECTED, selection_id=old_sel["id"])
-    new_sel = es.select_from_structured_input("cfmesh", session_id="s", owner_id="u", revision="r2")
-    ok, why = at.verify_for_confirm(tok, tok["token"], selection=new_sel)
-    assert ok is False and "selection changed" in why

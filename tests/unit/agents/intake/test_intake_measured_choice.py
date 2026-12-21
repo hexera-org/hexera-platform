@@ -2,7 +2,8 @@
 # best-ranked engine with its evidence and lists the others with their fit - and that the user's pick wins:
 # a yes takes the recommendation, naming any listed engine takes that one, before the model runs.
 # Boundaries: agents/intake/measured_choice.py, the executor's proposal and engine_selection.choose_listed, plus
-# whole intake turns with the model's rounds scripted (as test_engine_asked_once does).
+# whole intake turns with the model's rounds scripted (as test_engine_asked_once does) - ranked over the kept 2D flow
+# route's engines (cfMesh, Gmsh): every 3D flow is Opus's from the upload, so no intake turn ranks one.
 from __future__ import annotations
 
 import asyncio
@@ -23,13 +24,11 @@ GAP = {"flow": "internal", "form": "cad", "input_kind": "fluid-domain", "n_trian
        "closed": True, "genus": 1, "ports": 2, "gap_vs_port": 0.5, "slenderness": 900.0}
 
 
-def _rec(engines=("cfmesh", "snappy", "gmsh")) -> F.Recommendation:
+def _rec(engines=("cfmesh", "gmsh")) -> F.Recommendation:
     rows = []
     for i in range(5):
-        rows += [{"shape": f"g{i}", "case": f"g{i}", "engine": "snappy", "format": "step", "status": "pass",
+        rows += [{"shape": f"g{i}", "case": f"g{i}", "engine": "cfmesh", "format": "step", "status": "pass",
                   "layers_pct": 96.0, "seconds": 300.0, "traits": GAP},
-                 {"shape": f"g{i}", "case": f"g{i}", "engine": "cfmesh", "format": "step",
-                  "status": "pass" if i == 0 else "fail", "traits": GAP},
                  {"shape": f"g{i}", "case": f"g{i}", "engine": "gmsh", "format": "step",
                   "status": "pass" if i < 3 else "fail", "traits": GAP}]
     table = F.table_from({"version": "t", "traits_version": TRAITS_VERSION, "rows": rows})
@@ -37,34 +36,21 @@ def _rec(engines=("cfmesh", "snappy", "gmsh")) -> F.Recommendation:
 
 
 # ------------------------------------------------------------------- the words ----
-def test_the_question_names_the_best_engine_with_its_evidence_and_lists_the_others():
-    text = mc.statement(_rec(), "snappy")
-    assert text.startswith("This looks like a thin gap or annulus. I'd mesh it with a snapped cube mesh - in our "
-                           "lab it passed 5 of 5 similar shapes (thin gaps or annuli, from CAD)")
-    assert "near-wall layers on 96% of the wall" in text
-    assert "Also able to mesh it: tetrahedral or shell mesh (" in text and "passed 3 of 5, no reliable near-wall layers)" in text
-    assert "even-layer cube mesh (little evidence, passed 1 of 5" in text
-    assert text.endswith("OK, or pick another engine?")
-    assert text.count("?") == 1
-
-
 def test_an_engines_own_declared_weak_spot_is_said_as_a_heads_up():
     rec = _rec()
-    fit = rec.fit_of("snappy")
+    fit = rec.fit_of("cfmesh")
     import dataclasses
     rec = dataclasses.replace(rec, fits=tuple(
         dataclasses.replace(f, heads_up="The narrowest passage gets fewer than 12 cells across.")
         if f is fit else f for f in rec.fits))
-    text = mc.statement(rec, "snappy")
-    assert "Heads-up: The narrowest passage gets fewer than 12 cells across." in text
     assert "Heads-up: The narrowest" in mc.prompt_block(rec, settled=False)
 
 
 def test_the_prompt_note_ranks_every_engine_and_tells_the_model_to_propose_the_recommendation():
     note = mc.prompt_block(_rec(), settled=False)
     assert "MEASURED ENGINE RECOMMENDATION" in note
-    assert "1. snapped cube mesh - best fit" in note and "[RECOMMENDED]" in note
-    assert "call propose_engine_selection with snapped cube mesh" in note
+    assert "1. even-layer cube mesh - best fit" in note and "[RECOMMENDED]" in note
+    assert "call propose_engine_selection with even-layer cube mesh" in note
     assert mc.prompt_block(None, settled=False) == ""
 
 
@@ -80,8 +66,6 @@ def test_a_gap_rule_over_the_cell_limit_asks_nothing():
     over = dataclasses.replace(rec, traits={**rec.traits, "gap_cells": 5.0e7, "narrowest_gap": 0.0004})
     for name in ("gap_question", "gap_choices", "gap_answer_block"):
         assert not hasattr(mc, name), name
-    text = mc.statement(over, "snappy")
-    assert "Full detail" not in text and "Keep" not in text and "pick one" not in text and text.count("?") == 1
     # the founder's own question, as it was asked: no buttons under it any more
     assert choices_for("Full detail needs about 21.0 M cells, over the 8.0 M limit. Keep 8.0 M (about 9 cells "
                        "across the narrowest gaps), or try full detail?") == []
@@ -91,25 +75,9 @@ def test_a_gap_rule_over_the_cell_limit_asks_nothing():
     assert "never offer a choice of cell counts" in mc.prompt_block(within, settled=False)
 
 
-def test_the_console_payload_exists_only_while_the_question_is_open():
-    sel = es.propose("snappy", session_id="s", owner_id="u", revision="r1", user_msg_count=1)
-    sel["recommendation"] = mc.compact(_rec())
-    payload = mc.choice_payload({"selection": sel})
-    assert payload["proposed"] == "snappy" and payload["recommended"] == "snappy"
-    assert [e["engine"] for e in payload["engines"]] == ["snappy", "gmsh", "cfmesh"]
-    assert [e["reply"] for e in payload["engines"]] == ["Use snapped cube mesh", "Use tetrahedral or shell mesh", "Use even-layer cube mesh"]
-    assert payload["engines"][0]["recommended"] and not payload["engines"][1]["recommended"]
-    assert payload["shape"] == "a thin gap or annulus"
-    confirmed = {**sel, "state": es.CONFIRMED}
-    assert mc.choice_payload({"selection": confirmed}) is None
-    assert mc.choice_payload({"selection": es.propose("snappy", session_id="s", owner_id="u",
-                                                      revision="r", user_msg_count=1)}) is None
-    assert mc.choice_payload(None) is None
-
-
 # ------------------------------------------------------------------- the user picks ----
 def _proposed():
-    sel = es.propose("snappy", session_id="s", owner_id="u", revision="r1", user_msg_count=1)
+    sel = es.propose("cfmesh", session_id="s", owner_id="u", revision="r1", user_msg_count=1)
     sel["recommendation"] = mc.compact(_rec())
     return sel
 
@@ -120,18 +88,18 @@ def _pick(message):
 
 
 @pytest.mark.parametrize("said,engine", [
-    ("Use cfMesh", "cfmesh"), ("cfMesh", "cfmesh"), ("go with Gmsh", "gmsh"), ("Use Gmsh.", "gmsh"),
-    ("I'll take cfMesh", "cfmesh"),
+    ("Use Gmsh", "gmsh"), ("Gmsh", "gmsh"), ("go with Gmsh", "gmsh"), ("Use Gmsh.", "gmsh"),
+    ("I'll take Gmsh", "gmsh"),
 ])
 def test_naming_a_listed_engine_selects_it_before_the_model_runs(said, engine):
     got = _pick(said)
     assert got is not None and got["state"] == es.CONFIRMED and got["engine"] == engine, said
-    assert got["recommendation"]["engine"] == "snappy"           # the evidence stays on the record
+    assert got["recommendation"]["engine"] == "cfmesh"           # the evidence stays on the record
 
 
 @pytest.mark.parametrize("said", [
-    "what about cfMesh?", "not cfMesh", "cfMesh or Gmsh", "use VMTK", "I don't want Gmsh",
-    "ok", "Use snappyHexMesh",                                     # the proposed one is a plain yes
+    "what about Gmsh?", "not Gmsh", "cfMesh or Gmsh", "use VMTK", "I don't want Gmsh",
+    "ok", "Use cfMesh",                                            # the proposed one is a plain yes
 ])
 def test_anything_but_a_plain_pick_of_another_listed_engine_is_left_to_the_yes_reader_or_the_model(said):
     assert _pick(said) is None
@@ -139,29 +107,29 @@ def test_anything_but_a_plain_pick_of_another_listed_engine_is_left_to_the_yes_r
 
 def test_the_recommended_engines_button_is_a_plain_yes():
     got = es.confirm_by_assent(_proposed(), session_id="s", owner_id="u", revision="r2",
-                               latest_user_message="Use snappyHexMesh", user_msg_count=2)
-    assert got is not None and got["state"] == es.CONFIRMED and got["engine"] == "snappy"
+                               latest_user_message="Use cfMesh", user_msg_count=2)
+    assert got is not None and got["state"] == es.CONFIRMED and got["engine"] == "cfmesh"
 
 
 # ------------------------------------------------------------------- the proposal ----
-def _executor(recommendation, *, user_texts=(), latest="internal flow, air"):
+def _executor(recommendation, *, user_texts=(), latest="2D internal flow, air"):
     st = IntakeExecutionState(session_id="s", owner_id="u", revision="r1", user_msg_count=1,
                               latest_user_msg=latest, user_texts=tuple(user_texts),
                               recommendation=recommendation)
-    ex = IntakeToolExecutor(state=st, job_id="j", implemented_engines=["cfmesh", "snappy", "gmsh", "vmtk"],
+    ex = IntakeToolExecutor(state=st, job_id="j", implemented_engines=["cfmesh", "gmsh"],
                             search_tool=lambda *a, **k: "")
     return st, ex
 
 
 def test_the_measured_recommendation_is_selected_with_no_question():
-    # the engine is chosen, not asked (Areen, 2026-11-13): the model's cfMesh gives way to the
+    # the engine is chosen, not asked (Areen, 2026-11-13): the model's Gmsh gives way to the
     # measured best, which is selected at once - no question, no lab numbers in the chat
     st, ex = _executor(_rec())
-    res = asyncio.run(ex.run("propose_engine_selection", {"engine": "cfMesh", "reason": "it is fast"}))
+    res = asyncio.run(ex.run("propose_engine_selection", {"engine": "Gmsh", "reason": "it is fast"}))
     assert res.accepted
-    assert st.selection["engine"] == "snappy" and st.selection["state"] == es.CONFIRMED
+    assert st.selection["engine"] == "cfmesh" and st.selection["state"] == es.CONFIRMED
     assert st.selection["via"] == es.VIA_AUTO
-    assert st.selection["recommendation"]["engine"] == "snappy"
+    assert st.selection["recommendation"]["engine"] == "cfmesh"
     assert st.selection_prompt is None
     assert "is SELECTED" in res.content and "do not mention" in res.content
 
@@ -172,37 +140,33 @@ def test_a_gap_rule_over_the_cell_limit_selects_the_engine_with_no_question():
     import dataclasses
     over = dataclasses.replace(_rec(), traits={**_rec().traits, "gap_cells": 5.0e7, "narrowest_gap": 0.0004})
     st, ex = _executor(over)
-    res = asyncio.run(ex.run("propose_engine_selection", {"engine": "snappyHexMesh"}))
+    res = asyncio.run(ex.run("propose_engine_selection", {"engine": "cfMesh"}))
     assert st.selection["state"] == es.CONFIRMED and st.selection_prompt is None
     assert "gap_question" not in st.selection and "cell-limit" not in res.content
 
 
 def test_the_users_words_switch_the_engine_the_application_chose():
     st, ex = _executor(_rec())
-    asyncio.run(ex.run("propose_engine_selection", {"engine": "snappyHexMesh"}))
+    asyncio.run(ex.run("propose_engine_selection", {"engine": "cfMesh"}))
     switched = es.switch_by_words(st.selection, session_id="s", owner_id="u", revision="r2",
-                                  latest_user_message="use cfMesh")
-    assert switched["engine"] == "cfmesh" and switched["state"] == es.CONFIRMED
+                                  latest_user_message="use Gmsh")
+    assert switched["engine"] == "gmsh" and switched["state"] == es.CONFIRMED
     assert switched["via"] == es.VIA_CONVERSATION
-    for said in ("is cfMesh better?", "don't use cfMesh", "ok", "use snappyHexMesh"):
+    for said in ("is Gmsh better?", "don't use Gmsh", "ok", "use cfMesh"):
         assert es.switch_by_words(st.selection, session_id="s", owner_id="u", revision="r2",
                                   latest_user_message=said) is None, said
-    # a note says it too: the console sends the chat line for the user
-    assert es.note_chooses_engine("Please use cfMesh for this one.", "snappy") == "Use even-layer cube mesh"
-    assert es.note_chooses_engine("refine the mirrors to 2 mm", "snappy") == ""
-    assert es.note_chooses_engine("use snappyHexMesh", "snappy") == ""
 
 
 def test_an_engine_the_user_named_is_theirs_whatever_the_recommendation():
-    st, ex = _executor(_rec(), user_texts=("use cfMesh",), latest="use cfMesh")
-    asyncio.run(ex.run("propose_engine_selection", {"engine": "cfMesh", "user_named_verbatim": "use cfMesh"}))
-    assert st.selection["engine"] == "cfmesh" and st.selection["state"] == es.CONFIRMED
+    st, ex = _executor(_rec(), user_texts=("use Gmsh",), latest="use Gmsh")
+    asyncio.run(ex.run("propose_engine_selection", {"engine": "Gmsh", "user_named_verbatim": "use Gmsh"}))
+    assert st.selection["engine"] == "gmsh" and st.selection["state"] == es.CONFIRMED
 
 
 def test_without_a_measurement_the_models_capable_pick_is_selected():
     st, ex = _executor(None)
-    asyncio.run(ex.run("propose_engine_selection", {"engine": "snappyHexMesh", "reason": "it fits the walls"}))
-    assert st.selection["engine"] == "snappy" and "recommendation" not in st.selection
+    asyncio.run(ex.run("propose_engine_selection", {"engine": "cfMesh", "reason": "it fits the walls"}))
+    assert st.selection["engine"] == "cfmesh" and "recommendation" not in st.selection
     assert st.selection["state"] == es.CONFIRMED and st.selection_prompt is None
 
 
@@ -237,7 +201,10 @@ def _turn(messages, gate, model, rec):
     async def measured(state, msgs):
         return rec
 
-    state = {"job_id": "j", "session_id": "s", "user_id": "u", "messages": list(messages)}
+    # (re-audit 6 tests R6: Opus read the 2D case and handed it to the kept 2D route - set_route two_d, opus_meshes
+    # false - with the part's upload; the "2D" in the user's words alone hands nothing on)
+    from tests.unit.agents.intake import kept_part as KP
+    state = KP.turn_state(messages, analysis="internal_cfd")
     if gate is not None:
         state["intake_gate"] = gate
     with patch.object(llm_router, "call_intake_model", model), \
@@ -247,15 +214,15 @@ def _turn(messages, gate, model, rec):
 
 def test_a_conversation_where_the_engine_is_chosen_and_the_user_switches_it():
     msgs = [{"role": "assistant", "content": "Got your file. What will you use the mesh for?"},
-            {"role": "user", "content": "internal flow of water through this annulus"}]
-    model = _Model(_resp([_tc("propose_engine_selection", {"engine": "cfMesh", "reason": "fast"})]))
+            {"role": "user", "content": "2D internal flow of water through this annulus section"}]
+    model = _Model(_resp([_tc("propose_engine_selection", {"engine": "Gmsh", "reason": "fast"})]))
     out = _turn(msgs, None, model, _rec())
     reply = out["messages"][-1]["content"]
     # no engine question: the model goes straight on to what it still needs
     assert reply == "Which fluid is it?"
     assert "MEASURED ENGINE RECOMMENDATION" in model.systems[0]
     gate = out["intake_gate"]
-    assert gate["selection"]["state"] == es.CONFIRMED and gate["selection"]["engine"] == "snappy"
+    assert gate["selection"]["state"] == es.CONFIRMED and gate["selection"]["engine"] == "cfmesh"
 
     # the user types "Use Gmsh": selected before the model runs, and the model goes on
     msgs += [{"role": "assistant", "content": reply}, {"role": "user", "content": "Use Gmsh"}]
@@ -271,7 +238,7 @@ def test_a_comparison_the_user_asked_for_carries_the_measured_ranking():
     res = asyncio.run(ex.run("recommend_compatible_engines",
                              {"purpose": "internal_cfd", "input_kind": "fluid-domain"}))
     rows = json.loads(res.content)["measured_ranking"]
-    assert [r["engine"] for r in rows] == ["snapped cube mesh", "tetrahedral or shell mesh", "even-layer cube mesh"]
+    assert [r["engine"] for r in rows] == ["even-layer cube mesh", "tetrahedral or shell mesh"]
     assert rows[0]["recommended"] and rows[0]["reason"].startswith("passed 5 of 5")
 
 
@@ -304,5 +271,5 @@ def test_the_worker_measures_the_upload_and_a_turn_ranks_on_what_it_kept(tmp_pat
     assert rec2 is not None and not mc.measured(rec2) and not rec2.shape
     assert "NOT measured" in mc.prompt_block(rec2, settled=False)
     # a settled engine, or no flow yet, ranks nothing
-    assert asyncio.run(intake._measured_recommendation({**state, "engine": "snappy"}, [])) is None
+    assert asyncio.run(intake._measured_recommendation({**state, "engine": "cfmesh"}, [])) is None
     assert asyncio.run(intake._measured_recommendation({**state, "purpose": ""}, [])) is None

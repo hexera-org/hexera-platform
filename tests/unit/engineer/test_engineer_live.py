@@ -13,9 +13,15 @@ import pytest
 pytest.importorskip("gmsh")
 
 from tests.unit.engineer import synthetic_parts as SP  # noqa: E402
-from tests.unit.engineer.recorded import QUALITY, checker_passes, decide, result, user  # noqa: E402
-
-from meshpipeline.engineer.ports import Recorded, reply  # noqa: E402
+from tests.unit.engineer.recorded import (  # noqa: E402  # noqa: E402
+    QUALITY,
+    Recorded,
+    checker_passes,
+    decide,
+    reply,
+    result,
+    user,
+)
 
 FIRST = "Mesh it at 4 mm everywhere."
 CHANGE = "Make it 2 mm instead."
@@ -222,8 +228,10 @@ def test_a_live_fea_job_is_meshed_by_the_engineer(tmp_path, wired, monkeypatch):
     assert told["elements"] == q["cells"] and told["element_order"] == 2   # quadratic unless asked (16 Dec)
     xyz = _nodes(ws / "mesh.msh")
     assert (xyz.max(0) - xyz.min(0)) == pytest.approx([0.08, 0.04, 0.01], rel=1e-3)
+    # the bundle's gmsh_spec.json is Opus's own commands, not a made-up driver spec (clean-out fea R2)
     spec = json.loads((ws / "gmsh_spec.json").read_text())
-    assert spec["size"]["value"] == pytest.approx(0.004, rel=0.45)
+    assert spec["made_by"] == "Opus" and spec["element_order"] == 2 and "size" not in spec
+    assert spec["controls"] == q["engineer"]["controls"]
     from meshpipeline.contracts.user_notes import read_remarks
     assert any(r.get("by") == "mesh_engineer" for r in read_remarks(ws, raw=True))
     # the product takes it as its own: gmsh's finalize writes the manifest, and every gmsh gate passes

@@ -204,23 +204,7 @@ th,td{border-color:var(--border)}
 .req-card .rc-ck.bad .ic{background:var(--danger-soft);color:var(--danger)}
 .req-card .rc-ck.bad{color:var(--text)}
 .req-card .rc-d{color:var(--text-faint);font-size:var(--fs-sm)}
-/* the parts the notes mean: one picture, a quiet row per phrase that opens the part list */
-.rc-pm:empty{display:none}
-.rc-pm{padding:6px 16px 2px}
-/* a flow mesh's notes as they were read (NOTES-CFD-1): the reader's own lines, quiet */
-.rc-pm-lines{margin:2px 0 6px;padding:0;list-style:none}
-.rc-pm-lines li{padding:2px 0;color:var(--text-muted);font-size:var(--fs-md);line-height:1.5;overflow-wrap:anywhere}
-.rc-pm-h{margin:2px 0 6px;color:var(--text-faint);font-size:var(--fs-sm)}
-.rc-pm-wait{padding:2px 0 4px;color:var(--text-faint);font-size:var(--fs-md);
-  animation:rc-pm-pulse 1.6s ease-in-out infinite}
-@keyframes rc-pm-pulse{50%{opacity:.45}}
-@media (prefers-reduced-motion:reduce){.rc-pm-wait{animation:none}}
-.rc-pm-fig{position:relative;margin:4px 0 10px;text-align:center}
-.rc-pm-pic{display:inline-block;max-width:100%;max-height:250px;vertical-align:top}
-/* the model in 3D: drag turns it, the wheel zooms; the tags ride on it */
-.rc-pm-fig.rc-pm-3d{height:300px;overflow:hidden;cursor:grab;touch-action:none}
-.rc-pm-fig.rc-pm-3d:active{cursor:grabbing}
-.rc-pm-3d canvas{display:block}
+/* the parts the notes mean, on the model (viewer/parts_view.js): their numbers, rings and names */
 .pv-tags{position:absolute;inset:0;pointer-events:none;z-index:1}
 .pv-tag{position:absolute;left:0;top:0;margin:-9px 0 0 0;translate:-50% 0;height:18px;min-width:18px;
   padding:0 5px;box-sizing:border-box;border:1.5px solid var(--c);border-radius:9px;background:rgba(255,255,255,.94);
@@ -234,36 +218,6 @@ th,td{border-color:var(--border)}
   white-space:nowrap;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 /* a reply on its way: quiet, the way a status line is */
 .im.im-pending .txt{color:var(--text-faint);font-size:var(--fs-sm)}
-/* an older reading's rows wait, quiet, while the notes changed since */
-.rc-pm-body.stale .rc-pm-rows{opacity:.55}
-/* a row per size request: its colour, its words and its size, its parts as small chips under it. Hovered it lights
-   its parts on the model; the active one (clicked) carries its colour on the edge and takes clicks on the model. */
-.rc-pm-item{margin:0 -8px;padding:1px 8px 3px;border-radius:var(--r-md);transition:background .12s,box-shadow .12s}
-.rc-pm-item:hover,.rc-pm-item.hot{background:var(--surface-2)}
-.rc-pm-item.active{background:var(--surface-2);box-shadow:inset 2px 0 0 var(--pm-c)}
-.rc-pm-row{display:grid;grid-template-columns:8px minmax(0,1fr) auto;align-items:center;gap:10px;
-  padding:5px 0;color:var(--text);font:var(--fs-md)/1.45 var(--sans);cursor:pointer;outline:none}
-.rc-pm-item.face .rc-pm-row{cursor:default}
-.rc-pm-item.face .att-list{margin:0}
-.rc-pm-row:focus-visible{outline:2px solid var(--accent-line);outline-offset:1px;border-radius:var(--r-sm)}
-.rc-pm-dot{width:8px;height:8px;border-radius:50%;background:var(--pm-c)}
-.rc-pm-dot.none{box-sizing:border-box;background:transparent;border:1.5px dashed var(--warn)}
-.rc-pm-q{min-width:0;overflow-wrap:anywhere;color:var(--text)}
-.rc-pm-s{white-space:nowrap;color:var(--text-muted);font-variant-numeric:tabular-nums}
-.rc-pm-est{margin:2px 0 0 18px;color:var(--text-muted);font-size:var(--fs-sm);font-variant-numeric:tabular-nums}
-.rc-pm-item.unk .rc-pm-q{color:var(--warn)}
-.rc-pm-chips{display:flex;flex-wrap:wrap;gap:4px;padding:0 0 4px 18px;max-height:84px;overflow-y:auto}
-.rc-pm-chip{display:inline-flex;align-items:center;gap:1px;height:22px;padding:0 1px 0 8px;box-sizing:border-box;
-  border:1px solid var(--border);border-radius:11px;background:var(--surface-1);color:var(--text-muted);
-  font:500 var(--fs-xs)/1 var(--sans);white-space:nowrap;font-variant-numeric:tabular-nums}
-.rc-pm-item.active .rc-pm-chip{border-color:color-mix(in srgb,var(--pm-c) 45%,var(--border))}
-.rc-pm-x{display:inline-grid;place-items:center;width:18px;height:18px;padding:0;border:0;border-radius:50%;
-  background:transparent;color:var(--text-faint);font:9px/1 var(--sans);cursor:pointer;transition:background .12s,color .12s}
-.rc-pm-x:hover{background:var(--surface-raised);color:var(--text)}
-.rc-pm-x:focus-visible{outline:2px solid var(--accent-line);outline-offset:0}
-.rc-pm-hint{padding:0 0 4px 18px;color:var(--text-faint);font-size:var(--fs-sm)}
-.rc-pm-msg{display:block;color:var(--danger);font-size:var(--fs-sm)}
-.rc-pm-msg:empty{display:none}
 .req-card .rc-ck code{font-family:var(--mono);font-size:.9em;color:var(--stone-bright)}
 
 /* ----------------------------------------------------------------- run ---- */
@@ -650,15 +604,6 @@ th,td{border-color:var(--border)}
 /* ON THE CANVAS: view tools top left, the probe top right, the scale bottom right, the hint and
    the cell count along the bottom - small, translucent, never in the way of the mesh */
 .v-tools{position:absolute;left:12px;top:12px;z-index:6;display:flex;align-items:center;gap:6px}
-.v-up{display:inline-flex;align-items:center;gap:4px;height:30px;padding:0 2px 0 10px;
-  border:1px solid var(--border);border-radius:var(--r-md);background:rgba(var(--glass-rgb),.74);
-  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:var(--text-faint);
-  font:500 var(--fs-sm)/1 var(--sans)}
-.v-up select{height:28px;padding:0 22px 0 4px;border:0;border-radius:var(--r-sm);
-  -webkit-appearance:none;appearance:none;cursor:pointer;color:var(--text);font:600 var(--fs-sm)/1 var(--sans);
-  background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2386857c' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 7px center/9px 6px}
-.v-up select option{background:var(--surface-2);color:var(--text)}
-.v-up:hover{border-color:var(--border-strong)}
 .v-btn.v-tool{height:30px;background:rgba(var(--glass-rgb),.74);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
   font-size:var(--fs-sm)}
 /* a near-solid backing: over a light mesh the faint text on a see-through pill could not be read (10 Dec) */
@@ -1088,10 +1033,12 @@ body:has(#settings-btn) .fea-head{padding-right:34px}
 .fea-tag{flex:none;margin-left:auto;padding:2px 8px;border:1px solid var(--border);border-radius:var(--r-sm);
   color:var(--text-muted);font:500 var(--fs-xs)/1.4 var(--sans);letter-spacing:.02em;white-space:nowrap}
 .fea-form{display:flex;flex-direction:column;gap:10px;flex:1 0 auto}
+/* the reading status (chat flow, 20 Dec): what the check is doing on the part now, on the panel - never in the chat */
+.fea-reading{display:flex;align-items:center;gap:8px;color:var(--text-faint);font-size:var(--fs-sm);line-height:1.4}
+.fea-reading[hidden]{display:none}
 .fea-form .rc-row{align-items:center;min-height:30px}
 .fea-facts{display:flex;flex-direction:column}
 .gc-stage .fea-facts .rc-k{width:96px}
-.fea-unit-row .gc-sel{width:auto;min-width:120px;height:28px}
 .fea-form .gc-unit-hint[data-sure="1"]{display:none}
 .fea-form .gc-unit-hint{margin-top:3px;font-size:var(--fs-xs)}
 .fea-line{display:block;font-size:var(--fs-sm);line-height:1.5}
@@ -1215,19 +1162,6 @@ body:has(#settings-btn) .fea-head{padding-right:34px}
 .fe-pairs{margin:4px 0}
 .fe-pairs summary{cursor:pointer;color:var(--text-faint)}
 .fe-pair.off{color:var(--text-faint)}
-/* PLAN-fea-22: the size choice - the full-rules mesh or a quicker one, each with its size, machine and time */
-.fea-plan-opts{display:flex;flex-direction:column;gap:6px;margin:0 0 6px}
-.fea-plan-opt{display:block;font-size:var(--fs-sm);line-height:1.45;cursor:pointer}
-.fea-plan-words{color:var(--text-faint)}
-.fea-plan-rec{font-size:var(--fs-xs,11px);color:var(--text-muted);border:1px solid var(--border,currentColor);border-radius:3px;padding:0 4px;margin-left:2px}
-.fea-plan-short{margin:2px 0 0 22px;padding:0;color:var(--text-faint);font-size:var(--fs-xs,11px)}
-/* PLAN-fea-46: an offer to mesh over small features - one quiet line under Mesh size, its one small button */
-.fea-offers{margin:2px 0 8px;font-size:var(--fs-sm);line-height:1.5;color:var(--text-faint)}
-.fea-offer{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}
-.fea-offer:hover .fea-offer-line{color:var(--text-muted)}
-.fea-offer .fea-offer-use{font-size:var(--fs-xs,11px);padding:1px 8px}
-.fea-offer-undo,.fea-offer-more{padding:0;border:0;background:none;font:inherit;color:var(--text-muted);text-decoration:underline;cursor:pointer}
-.fea-offer-undo:hover,.fea-offer-more:hover{color:var(--text)}
 /* many hot spots: each a small mark without its number, until it is pointed at or chosen */
 .fea-spot.mark{min-width:0;width:9px;height:9px;padding:0;font-size:0;line-height:0;border-width:1.5px}
 .fea-spot.mark:hover,.fea-spot.mark.sel{width:auto;min-width:26px;height:22px;padding:0 4px;font-size:11px;line-height:22px;z-index:8}
@@ -1327,7 +1261,6 @@ body:has(#settings-btn) .fea-head{padding-right:34px}
 /* a narrow screen: the live line keeps its mark, words, time and toggle on one row (the grid in
    css/chat.css already does that), and the words wrap against the top of the row */
 @media(max-width:560px){
-  .gp-head{align-items:start}
   .proc-head{flex-wrap:wrap}
 }
 
@@ -1514,8 +1447,6 @@ button.rp-kind:focus-visible{outline:2px solid var(--accent-line,var(--accent));
 /* "and N more" opens the row: a quiet text button */
 .rr-open{padding:0;border:0;background:none;font:inherit;color:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
 .rr-open:hover{color:var(--text)}
-/* the way back to the runs list under "I could not open that run" */
-.back-link{display:inline-block;margin-top:6px;color:var(--text);text-underline-offset:2px}
 
 /* ------------------------------------------------------------ CAD repair ---- */
 /* THE CHOICE in the geometry check (render/repair_choice.js): the form's own rows and hint type, three options */
@@ -1724,17 +1655,11 @@ button.rp-kind:focus-visible{outline:2px solid var(--accent-line,var(--accent));
 .gc-unit-other{display:block;margin-top:2px;color:var(--text-faint);font-size:var(--fs-sm);line-height:1.45}
 .gc-hint:empty{display:none}
 .gc-hint{margin-top:8px;color:var(--text-faint);font-size:var(--fs-sm)}
-.ms-val{color:var(--text)}
-.ms-said{color:var(--text-muted);font-size:var(--fs-sm)}
 /* one quiet line under the tab: a change made after the screen went on is kept (or why it was not) */
 .gc-amend{color:var(--text-faint);font-size:var(--fs-sm)}
 .gc-amend[data-state="ok"]{color:var(--ok)}
 .gc-amend[data-state="warn"]{color:var(--warn)}
-/* "Your model" under what we found, in the same column rather than floating over the part */
 .gc-stage.info-tab .fea-form{flex:none}
-.gc-panel>.ms-card{position:static;z-index:auto;flex:none;width:auto;max-height:none;overflow:visible;padding:14px 0 20px;
-  border:0;border-top:1px solid var(--divider);border-radius:0;background:none;-webkit-backdrop-filter:none;backdrop-filter:none}
-.gc-panel>.ms-card .ms-ctrls{flex-wrap:wrap}
 
 /* ======================================================================== the calm pass, 14 Dec ====
    Areen: "cluttered and kiddish". One place to type, one accent, no boxes inside boxes. The theme's own colours

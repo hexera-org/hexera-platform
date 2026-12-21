@@ -189,17 +189,17 @@ async def test_the_snapshot_is_marked_dispatched_and_consent_is_disarmed(wired, 
 # idempotency / races
 
 async def test_a_session_already_linked_never_re_dispatches(wired):
-    out = await _confirm(wired, session=_Session(job_id=uuid.uuid4(), source_id=wired.source_id))
-    assert out.status is ap.ConfirmStatus.already_running and out.ok
-    assert wired.jobs == 0 and wired.dispatches == 0
-
-
-async def test_the_locked_check_is_authoritative_when_the_fast_path_missed_it(wired):
+    """The one check, under the session's row lock (no unlocked fast path: the card's press lets an ended run go
+    before it confirms - message.arm_for_press)."""
     linked = _Session(job_id=uuid.uuid4(), gate={"approval": _snapshot()}, source_id=wired.source_id)
     with pytest.raises(ap.ApprovalTransactionError) as ei:
         await _confirm(wired, locked=linked)
     assert ei.value.outcome.status is ap.ConfirmStatus.already_running
     assert wired.jobs == 0 and wired.dispatches == 0, "the race loser created a second paid job"
+    # (clean-out wave 4 intake D8: the card's plain line, no run id in the words - the id rides job_id)
+    from meshpipeline.application.card_press import RUN_GOING
+    assert ei.value.outcome.message == RUN_GOING and str(linked.job_id) not in ei.value.outcome.message
+    assert ei.value.outcome.job_id == linked.job_id
 
 
 async def test_an_already_dispatched_snapshot_makes_no_second_job(wired):
@@ -294,10 +294,10 @@ async def test_a_quota_refusal_creates_no_job(wired, monkeypatch):
     assert written["status"] == ap.AWAITING and written["deferred_count"] == 1
 
 
-async def test_after_a_quota_refusal_the_users_next_yes_lands_on_the_summary(wired):
-    """The real verify, no patching: the first yes is the 6th user message and the quota gate
-    refuses it; the gate written back must expect the 7th, so a second yes - after credits are
-    added - is accepted, and the same 6th message alone is not."""
+async def test_after_a_quota_refusal_the_plan_still_stands_for_the_next_press(wired):
+    """The real verify, no patching: the quota gate refuses the press; the plan written back still verifies, whatever
+    was typed since - the card's Proceed is the only consent, and it re-arms the plan for itself
+    (message.arm_for_press), so no typed-yes message count binds it (wave-2 known 2)."""
     import meshpipeline.agents.intake.engine_selection as es
 
     selection = {"id": "sel", "state": es.CONFIRMED, "expires_at": time.time() + 600}
@@ -311,12 +311,8 @@ async def test_after_a_quota_refusal_the_users_next_yes_lands_on_the_summary(wir
         await _confirm(wired, locked=locked, quota_error="monthly job limit reached")
     assert ei.value.outcome.status is ap.ConfirmStatus.quota_exceeded
     deferred = wired.gate_writes[-1]["approval"]
-    ok, why = ap.verify(deferred, owner_id=OWNER, session_id=str(SESSION_ID),
-                        selection=selection, user_msg_count=7)
+    ok, why = ap.verify(deferred, owner_id=OWNER, session_id=str(SESSION_ID), selection=selection)
     assert ok, why
-    again, _ = ap.verify(deferred, owner_id=OWNER, session_id=str(SESSION_ID),
-                         selection=selection, user_msg_count=6)
-    assert not again, "the refused yes itself must not count twice"
 
 
 async def test_an_exhausted_balance_is_refused_in_the_conversation_and_creates_no_job(

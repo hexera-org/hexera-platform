@@ -13,7 +13,6 @@ from meshpipeline.contracts import model_inference as llm
 from meshpipeline.contracts.model_capacity import CapacityError
 from meshpipeline.contracts.model_inference import ModelRoundResult, ToolCallRequest
 from meshpipeline.engines import fea_ai as A
-from meshpipeline.engines import fea_ladder as L
 from meshpipeline.engines import fea_plan as P
 
 Q = math.pi / 2.0
@@ -189,7 +188,7 @@ def router(monkeypatch):
 
 def _decide(**kw):
     return asyncio.run(A.decide(RECORD, {"request_txt": "care about the bolt holes", "user_id": "u1"}, ZONES,
-                                diag_m=DIAG, limit=5_000_000, job_id="j1", enabled=True, **kw))
+                                diag_m=DIAG, limit=5_000_000, job_id="j1", **kw))
 
 
 def test_a_good_answer_is_used(router):
@@ -218,12 +217,6 @@ def test_no_usable_answer_is_the_rules_own_plan_with_a_note(router, make, status
 def test_no_router_at_all_is_the_rules_own_plan(router):
     router(None)
     assert _decide()["status"] == "failed"
-
-
-def test_fea_ai_off_asks_nobody(router):
-    r = router(_Router(_answer(GOOD)))
-    ai = asyncio.run(A.decide(RECORD, {}, ZONES, diag_m=DIAG, limit=5_000_000, enabled=False))
-    assert ai["status"] == "off" and r.calls == 0 and A.words(ai) == []
 
 
 def test_the_same_part_replays_the_same_decision_from_the_cache(router):
@@ -298,7 +291,7 @@ def test_a_saved_decision_is_never_shared_across_owners(router):
     router(CachingModelRouter(_Router(exc=CapacityError("busy")), model_of=lambda _s: "gpt-test", store=store,
                               mode="record"))
     other = asyncio.run(A.decide(RECORD, {"request_txt": "care about the bolt holes", "user_id": "u2"}, ZONES,
-                                 diag_m=DIAG, limit=5_000_000, job_id="j2", enabled=True))
+                                 diag_m=DIAG, limit=5_000_000, job_id="j2"))
     assert other["status"] == "failed" and other["decision"] == {}
 
 
@@ -310,47 +303,6 @@ def test_no_time_to_spare_still_uses_the_saved_decision(router):
     first = _decide()
     late = _decide(wait_s=5)
     assert inner.calls == 1 and late["status"] == "used" and late["decision"] == first["decision"]
-
-
-def test_a_busy_lever_pick_reuses_the_saved_pick(router):
-    from meshpipeline.contracts.decision_cache import CachingModelRouter, MemoryDecisions
-
-    opts = [{"lever": "a", "words": "first"}, {"lever": "b", "words": "second"}]
-    pick = ModelRoundResult(tool_calls=(ToolCallRequest(id="call_abcdef123", name=A.TOOL_LEVER,
-                                                        arguments=json.dumps({"lever": "b", "reason": "r"})),))
-    inner = _Busy(pick, CapacityError("busy"))
-    router(CachingModelRouter(inner, model_of=lambda _s: "gpt-test", store=MemoryDecisions(), mode="record"))
-    used = {"status": "used", "decision": {"analysis": "static"}}
-    state = {"user_id": "u1"}
-    a, _ = asyncio.run(A.choose_lever(opts, FAILED_FILL, ai=used, state=state, job_id="j"))
-    b, rec = asyncio.run(A.choose_lever(opts, FAILED_FILL, ai=used, state=state, job_id="j"))
-    assert a["lever"] == b["lever"] == "b" and rec["status"] == "used"
-
-
-# ------------------------------------------------------------------ AI-fea-8: levers ---------------------
-FAILED_FILL = {"pass": 1, "rc": 3, "built": False, "valid": False, "min_sicn": None, "cells": 0, "limit": 100,
-               "over": False, "short": [], "bad_surfaces": [4, 9], "out_of_memory": False}
-
-
-def test_the_ladders_own_lever_leads_the_options():
-    opts = L.lever_options(FAILED_FILL, [], {})
-    assert [o["lever"] for o in opts] == ["LAD-fea-2", "LAD-fea-1", "LAD-fea-6"]
-    assert L.next_lever(FAILED_FILL, [], {}) == opts[0]
-    pulled = [opts[0]]
-    assert [o["lever"] for o in L.lever_options(FAILED_FILL, pulled, {})] == []     # its surfaces were re-meshed already: the ladder stops
-
-
-def test_a_lever_is_only_ever_one_of_the_options(router):
-    opts = L.lever_options(FAILED_FILL, [], {})
-    used = {"status": "used", "decision": {"analysis": "static"}}
-    router(_Router(_answer({"lever": "LAD-fea-1", "reason": "gentler"}, A.TOOL_LEVER)))
-    lever, picked = asyncio.run(A.choose_lever(opts, FAILED_FILL, ai=used, state={}))
-    assert lever["lever"] == "LAD-fea-1" and picked["status"] == "used"
-    router(_Router(_answer({"lever": "LAD-fea-4", "reason": "x"}, A.TOOL_LEVER)))
-    lever, picked = asyncio.run(A.choose_lever(opts, FAILED_FILL, ai=used, state={}))
-    assert lever["lever"] == "LAD-fea-2" and picked["status"] == "invalid"
-    lever, picked = asyncio.run(A.choose_lever(opts, FAILED_FILL, ai={"status": "off"}, state={}))
-    assert lever["lever"] == "LAD-fea-2" and picked == {}
 
 
 # ------------------------------------------------------------------ the plan, on a real part --------------

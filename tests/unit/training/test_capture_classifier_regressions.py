@@ -12,10 +12,10 @@ from tests.unit.training._capture_corpus import (
 from tests.unit.training._capture_corpus import (
     ts as _ts,
 )
+from tests.unit.training._jsonl_projection import of_type
 
 from meshpipeline.capture.events import (
     EventLog,
-    format_report,
 )
 
 CAPTURE_OWNER = "owner-training-tests"
@@ -103,28 +103,28 @@ def _successful_no_retry_job(job_id: str) -> list[dict]:
 
 def test_executor_path_captures_the_declared_gate(capture_authority, tmp_path):
     seed_events(capture_authority, CAPTURE_OWNER, "job-a", _retry_job_full("job-a"))
-    p = EventLog("job-a", owner_id=CAPTURE_OWNER).events_of_type("classifier_run")[0].payload
+    p = of_type(EventLog("job-a", owner_id=CAPTURE_OWNER), "classifier_run")[0].payload
     assert p["failed_gate"] == "sicn_floor"
     assert p["failed_axes"] == []
 
 
 def test_summary_is_the_verbatim_gate_feedback_not_a_resummary(capture_authority, tmp_path):
     seed_events(capture_authority, CAPTURE_OWNER, "job-b", _retry_job_full("job-b"))
-    p = EventLog("job-b", owner_id=CAPTURE_OWNER).events_of_type("classifier_run")[0].payload
+    p = of_type(EventLog("job-b", owner_id=CAPTURE_OWNER), "classifier_run")[0].payload
     assert p["summary"].startswith("[QUALITY] min SICN 0.03")
     assert "reduce size.value" in p["summary"]
 
 
 def test_routing_decision_is_captured(capture_authority, tmp_path):
     seed_events(capture_authority, CAPTURE_OWNER, "job-c", _retry_job_full("job-c"))
-    p = EventLog("job-c", owner_id=CAPTURE_OWNER).events_of_type("classifier_run")[0].payload
+    p = of_type(EventLog("job-c", owner_id=CAPTURE_OWNER), "classifier_run")[0].payload
     assert p["builder_mode"] == "retry"
     assert p["deterministic"] is True
 
 
 def test_no_llm_artifacts_are_captured(capture_authority, tmp_path):
     seed_events(capture_authority, CAPTURE_OWNER, "job-d", _retry_job_full("job-d"))
-    p = EventLog("job-d", owner_id=CAPTURE_OWNER).events_of_type("classifier_run")[0].payload
+    p = of_type(EventLog("job-d", owner_id=CAPTURE_OWNER), "classifier_run")[0].payload
     for dead in ("classifier_input_messages", "classifier_system_snapshots",
                  "classifier_full_responses", "classifier_usages", "finish_reason"):
         assert dead not in p
@@ -132,7 +132,7 @@ def test_no_llm_artifacts_are_captured(capture_authority, tmp_path):
 
 def test_full_payload_contains_section_and_error_source(capture_authority, tmp_path):
     seed_events(capture_authority, CAPTURE_OWNER, "job-f", _retry_job_full("job-f"))
-    p = EventLog("job-f", owner_id=CAPTURE_OWNER).events_of_type("classifier_run")[0].payload
+    p = of_type(EventLog("job-f", owner_id=CAPTURE_OWNER), "classifier_run")[0].payload
     assert "section"      in p
     assert "error_source" in p
 
@@ -149,7 +149,7 @@ def test_reviewer_fail_path_has_all_content_fields(capture_authority, tmp_path):
              "attempt": 2, "payload": {"verdict": "PASS", "tool_calls": 5}},
             {"timestamp": _ts(50), "job_id": "job-rv", "event_type": "final_result_built",
              "payload": {"closing_len": 100, "api_failure": False}}])
-    p = EventLog("job-rv", owner_id=CAPTURE_OWNER).events_of_type("classifier_run")[0].payload
+    p = of_type(EventLog("job-rv", owner_id=CAPTURE_OWNER), "classifier_run")[0].payload
     for field in _CLASSIFIER_CONTENT_FIELDS:
         assert field in p, f"Missing field: {field}"
     assert p["failed_axes"] == ["prism_layer_coverage"]
@@ -218,25 +218,3 @@ def test_is_export_ready_false_even_with_four_phases_complete(capture_authority,
     report = EventLog("job-nf", owner_id=CAPTURE_OWNER).validate_completeness()
     assert report.is_export_ready is False
     assert len(report.gaps) > 0
-
-
-def test_format_report_shows_classifier_complete(capture_authority, tmp_path):
-    seed_events(capture_authority, CAPTURE_OWNER, "job-fr", _retry_job_full("job-fr"))
-    report = EventLog("job-fr", owner_id=CAPTURE_OWNER).validate_completeness()
-    text = format_report(report)
-    assert "classifier" in text
-    assert "complete" in text
-
-
-def test_format_report_shows_correct_remaining_gap_count(capture_authority, tmp_path):
-    seed_events(capture_authority, CAPTURE_OWNER, "job-fc", _retry_job_full("job-fc"))
-    report = EventLog("job-fc", owner_id=CAPTURE_OWNER).validate_completeness()
-    text = format_report(report)
-    assert str(len(report.gaps)) in text
-
-
-def test_format_report_shows_na_for_no_retry_job(capture_authority, tmp_path):
-    seed_events(capture_authority, CAPTURE_OWNER, "job-fna", _successful_no_retry_job("job-fna"))
-    report = EventLog("job-fna", owner_id=CAPTURE_OWNER).validate_completeness()
-    text = format_report(report)
-    assert "n/a" in text

@@ -21,7 +21,7 @@ def test_a_region_is_counted_at_the_cube_it_really_gets_not_at_its_ask():
     p = _plan(regions=[{"box": [0, 0, 0, 0.2, 0.2, 0.2], "m": 0.010}])
     assert abs(H.region_cube_mm(p, 10.0) - 6.0) < 1e-9
     assert abs(H.region_cubes(p) - 0.008 / 0.006 ** 3) < 2
-    assert H.region_cubes(p) > 4 * H.region_cells(p["regions"])
+    assert H.region_cubes(p) > 4 * 0.008 / 0.010 ** 3          # the box at the 10 mm asked
 
 
 def test_nested_boxes_are_not_counted_twice():

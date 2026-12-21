@@ -304,12 +304,12 @@ def _known_path(path: str, bodies: set[str], faces_ok: Callable[[str], bool]) ->
 
 
 #: NOTE-31: why a row whose every setting pointed at something the part does not have set nothing
-NOT_PLACED_WHY = "that place could not be matched on your part, so nothing was set there - pick it on the part and say it again"
+NOT_PLACED_WHY = "that place could not be matched on your part, so nothing was set there - a pick on the part places it"
 
 
 #: NOTE-37: why a row only some of whose places were matched is the next best
-PART_PLACED_WHY = ("some of the places it names could not be matched on your part, so it was set on the rest - pick the "
-                   "others on the part and say it again")
+PART_PLACED_WHY = ("some of the places it names could not be matched on your part, so it was set on the rest - a pick "
+                   "on the part places the others")
 
 
 def checked_rows(raw_rows: Any, items: Sequence[Mapping], facts: Mapping) -> tuple[list[dict], dict]:
@@ -688,7 +688,6 @@ async def read(items: Sequence[Mapping], facts: Mapping, *, ask: Ask | None = No
 #: a click are placed by it, so a question never asks to click (or size) a face the user picked (dev, 10 Dec: "make
 #: this face finer" with Face 44 picked, then "idk u decide, js make it finer" - asked twice, and again after
 #: Proceed, "Please click Face 44 and specify its target element size")
-RULE_QUESTION = "NOTE-spec16"
 _ASKS_NUMBER = re.compile(r"\b(?:sizes?|mm|millimet\w*|counts?|how (?:fine|coarse|small|big|large|many)|numbers?|"
                           r"values?|targets?|spacing|resolution|thickness|dimensions?|cells?|elements?|nodes?)\b", re.I)
 _QUOTED_BIT = re.compile(r"[\"“”][^\"“”]*[\"“”]")
@@ -728,8 +727,8 @@ ACROSS_WHY = ("kept in your model's settings; the mesher has no count for one fe
               "from your other sizes")
 
 
-#: NOTE-48: the settings that size the whole mesh - never the next best for a place that was not found
-RULE_PLACE_NOT_WHOLE = "NOTE-48"
+#: NOTE-48 (cad/part_words.RULE_PLACE_NOT_WHOLE): the settings that size the whole mesh - never the next best for a
+#: place that was not found
 WHOLE_MODEL_SIZES = ("options.global_size_mm",)
 
 
@@ -771,7 +770,8 @@ def bound_places(rows: list[dict], facts: Mapping) -> list[dict]:
     groups do not say "bolt circle" were left "Not found yet: bolt holes" and asked about (dev, 11 Dec, exercise_jion:
     six hole groups). The next best is the natural reading - the holes a bolt would use (cad/bolt_places: a flange's
     through holes, else the small repeated ones), every hole when the part has none of those - applied and said
-    ("the two 4.5 mm holes and the two 11 mm holes; say if you meant other holes"); "the flanges" are the part's
+    ("at the two 4.5 mm holes and the two 11 mm holes, the holes a bolt would use - other holes can be clicked on
+    the model"); "the flanges" are the part's
     flanges. The size there is the notes reading's (cad/part_words ties the same words to the same holes on the run),
     so the row carries no setting of the spec's own. A part with no such place keeps the row as it was (a click).
     In place; returns `rows`."""
@@ -792,7 +792,7 @@ def bound_places(rows: list[dict], facts: Mapping) -> list[dict]:
             bolts = [h for h in holes if h.get("bolt")] if bolt_words else []
             got = bolts or holes
             words = BP.holes_words(got)
-            told = (f"at {words}, the holes a bolt would use - say if you meant other holes" if bolts
+            told = (f"at {words}, the holes a bolt would use - other holes can be clicked on the model" if bolts
                     else f"at {words}" + (" - no hole here is marked as a bolt's, so every hole" if bolt_words else ""))
         elif flanges and BP.FLANGE_WORDS.search(text):
             got = flanges

@@ -18,12 +18,11 @@ def test_both_flow_engines_declare_the_same_gate_chain():
     for name in ("cfmesh", "snappy"):
         # Soundness sits ahead of naming: run_gates stops at the first blocking failure, so with
         # the floor last a patch-name mismatch refused a run while leaving its quality unmeasured.
-        # CFDREQ-27's wall-function layer is answered by both: snappy refuses a layer under a jump (no lever
-        # lifts it), cfMesh - the engine that splits its wall cell, where the ladder sends that layer - never does.
-        # CFDREQ-28's layer stack is judged by both the same way, so the nearer wall of two refused meshes is delivered
+        # CFDREQ-28's layer stack is cfMesh's alone (the kept 2D plan); snappy's builds are Opus's, with no plan to judge
+        stack = ["layer_stack"] if name == "cfmesh" else []
         assert [g.key for g in get_spec(name).gates] == [
             "manifest_valid", "quality_floor", "cell_limit", "resolution_floor",
-            "patch_contract", "port_areas", "boundary_types", "wall_function_layer", "layer_stack", "cad_fidelity"]
+            "patch_contract", "port_areas", "boundary_types", *stack, "cad_fidelity"]
         # our own bars are notes on a sound mesh, never failures (LAD-cfd-3/4)
         assert {g.key for g in get_spec(name).gates if not g.blocking} == {
             "cell_limit", "resolution_floor"}
@@ -101,7 +100,7 @@ def test_executor_iterates_declarations_no_inline_gates():
 # cross-engine reconciliation audit (2026-07-12): foam TYPES are artifact-checked
 
 def test_boundary_types_gate_catches_a_failed_empty_retype(tmp_path):
-    from meshpipeline.engines.cfmesh.deliverable import reconcile_boundary_types
+    from meshpipeline.engines.boundary_types import reconcile_boundary_types
     b = tmp_path / "constant" / "polyMesh"; b.mkdir(parents=True)
     (b / "boundary").write_text("""
 3

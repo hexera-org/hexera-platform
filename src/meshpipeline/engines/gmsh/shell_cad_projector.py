@@ -15,7 +15,6 @@ from typing import Any
 
 import numpy as np
 
-RULE = "SHMESH-100"
 #: a face's nodes are tried on a CAD surface at up to this many of them, spread over the face (SHMESH-100: each node
 #: is checked again by itself only when it is a candidate to move: a big B-spline face costs no check of every node)
 SAMPLE = 32

@@ -1,5 +1,5 @@
 // Responsibility: Face picking on the settled intake model - a plain click on the part asks the server which face is
-// there, lights that face and puts one chip under the box the user used last; a second click on it, or its ✕, drops it.
+// there, lights that face and puts one chip under the chat box; a second click on it, or its ✕, drops it.
 // Owns: the faces picked and their highlight in every view the part is drawn in (the stage, the parts model over it).
 // Boundaries: which face a point is on is the server's (application/face_pick through endpoints.faceAt); the chip
 // row is shell/chips.js; when a click is a pick is the caller's (geometry_stage.js, parts_view.js). NOTE-17.
@@ -12,8 +12,8 @@ import { b64f32, b64u32 } from "./scene/vtk_load.js";
 import { themeRgb } from "./toolbar.js";
 
 /* WHAT THE USER SEES. Nothing new until a face is clicked; then the face in the product's one accent and one chip,
- * "Face 12 · round Ø15 mm ✕", under the chat box (or the notes box when that was the last one used). Up to 20 faces.
- * A click that lands on no face does nothing. The chips go when the message or note is sent; the face stays marked
+ * "Face 12 · round Ø15 mm ✕", under the chat box. Up to 20 faces.
+ * A click that lands on no face does nothing. The chips go when the message is sent; the face stays marked
  * in a quieter colour (it has a requirement now) until its requirement is gone or the run starts, and the next
  * faces picked are lit in the accent beside it. Only once the stage is settled (after Proceed): before that a click
  * on the part means what it always did. */
@@ -129,11 +129,8 @@ export function hitOn(index, ray) {
 }
 
 function chipOf(id) {
-  for (const box of ["chat", "notes"]) {
-    const it = chips.items(box).find((i) => i.kind === "face" && i.value && i.value.id === id);
-    if (it) return { box, key: it.key };
-  }
-  return null;
+  const it = chips.items("chat").find((i) => i.kind === "face" && i.value && i.value.id === id);
+  return it ? { box: "chat", key: it.key } : null;
 }
 
 /** A click at `hit` (the point on the drawn part, metres): the face there is picked, or dropped when it already was.
@@ -162,8 +159,6 @@ export async function pickAt(hit) {
   const label = String(f.label || f.id).slice(0, 80);
   const key = chips.add(box, { kind: "face", label, title: label, value: { id: f.id, label }, onRemove: (it) => unlight(it.key) });
   light(key, box, f);
-  // NOTE-spec1: the "Your model" card lights the body this face is of
-  try { window.dispatchEvent(new CustomEvent("hexera:face-picked", { detail: { id: f.id } })); } catch { /* no window */ }
   return { picked: f.id };
 }
 
@@ -438,7 +433,7 @@ export function picked() { return [...lit.values()].map((e) => e.id); }
 /** The intake is over (the run started, or another part was drawn): every picked face and its chip goes, and every
  *  mark of a sent one. */
 export function resetFacePick() {
-  for (const box of ["chat", "notes"]) chips.items(box).filter((i) => i.kind === "face").forEach((i) => chips.remove(box, i.key));
+  chips.items("chat").filter((i) => i.kind === "face").forEach((i) => chips.remove("chat", i.key));
   for (const key of [...lit.keys()]) unlight(key);
   keepMarks([]);
   stage = null; views.clear();

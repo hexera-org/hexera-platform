@@ -144,11 +144,11 @@ def test_a_dispatched_mesh_reaches_the_remote_transport(monkeypatch, tmp_path):
 
 def test_missing_remote_configuration_fails_before_any_mesh_process_starts(monkeypatch, tmp_path):
     _set(monkeypatch, CLOUDRUN_JOB="")
-    import meshpipeline.adapters.mesh_execution.local as local_mod
+    import meshpipeline.engines.dispatch as dispatch_mod
     from meshpipeline.runtime.composition import build_mesh_executor
     from meshpipeline.settings.env import ConfigurationError
 
-    monkeypatch.setattr(local_mod, "run_engine_local",
+    monkeypatch.setattr(dispatch_mod, "run_engine_local",
                         lambda *a, **k: pytest.fail("a local mesh process was started"))
     provider = build_mesh_executor()._inner
     with pytest.raises(ConfigurationError, match="CLOUDRUN_JOB"):
@@ -158,10 +158,10 @@ def test_missing_remote_configuration_fails_before_any_mesh_process_starts(monke
 def test_a_remote_failure_stays_a_remote_failure(monkeypatch, tmp_path):
     _set(monkeypatch)
     import meshpipeline.adapters.mesh_execution.cloud_run_client as crc
-    import meshpipeline.adapters.mesh_execution.local as local_mod
+    import meshpipeline.engines.dispatch as dispatch_mod
     from meshpipeline.runtime.composition import build_mesh_executor
 
-    monkeypatch.setattr(local_mod, "run_engine_local",
+    monkeypatch.setattr(dispatch_mod, "run_engine_local",
                         lambda *a, **k: pytest.fail("fell back to a local mesh"))
     monkeypatch.setattr(crc, "run_mesh_remote",
                         lambda *a, **k: (_ for _ in ()).throw(RuntimeError("cloud run refused")))

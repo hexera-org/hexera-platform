@@ -144,24 +144,6 @@ def test_the_digest_never_carries_a_fidelity_tier():
     assert canon["effective_mesh_fidelity"] == "max"     # the tier lives in its own typed field
 
 
-# legacy compatibility
-
-
-
-
-def test_a_v3_record_verifies_and_reports_its_effective_tier():
-    v3 = at.approved_intent_canonical(
-        engine="gmsh", purpose="internal_cfd", input_kind="fluid-domain", dimensionality="3D",
-        patches=[], engine_params={}, requested_mesh_fidelity=None, request_txt="x",
-        source_ref=None)
-    assert at.verify_approved_intent(v3, at.fingerprint(v3)) is True
-    assert at.execution_fidelity_for(v3) == "standard"       # defaulted
-
-
-def test_verify_rejects_an_unknown_schema_version():
-    assert at.verify_approved_intent({"schema_version": 99}, "x") is False
-
-
 # the approval summary shows the operational mesh-detail decision
 def test_the_brief_shows_the_effective_tier_with_provenance():
     from types import SimpleNamespace

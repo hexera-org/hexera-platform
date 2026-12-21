@@ -17,7 +17,6 @@ INT-tmp43  THE LADDER IS PLANNED ONCE, FROM COUNTS. The routes and their order a
 """
 from __future__ import annotations
 
-RULE_PLAN_CLOCK = "INT-tmp42"
 RULE_SLICES = "INT-tmp43"
 #: INT-tmp48: a step stops on its progress watch only (engines/watched_step.RULE)
 RULE_WATCH = "INT-tmp48"
@@ -57,5 +56,5 @@ def planned_seconds(cells: float, rate: float) -> dict:
     return {"first_mesh": round(first, 1), "iB": round(wb * first, 1), "iA": round(wa * first, 1)}
 
 
-__all__ = ["A_OF_P", "B_OF_FIRST", "EXTERNAL_ORDER", "INTERNAL_ORDER", "P_OF_FIRST", "RULE_PLAN_CLOCK", "RULE_SLICES",
+__all__ = ["A_OF_P", "B_OF_FIRST", "EXTERNAL_ORDER", "INTERNAL_ORDER", "P_OF_FIRST", "RULE_SLICES",
            "RULE_WATCH", "internal_order", "internal_weights", "planned_seconds"]

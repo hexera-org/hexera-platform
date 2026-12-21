@@ -5,10 +5,9 @@ from __future__ import annotations
 import asyncio
 import json
 import math
-import re
 
 import pytest
-from tests.unit.engines.test_cfd_requirements import _read, _snappy, re_num
+from tests.unit.engines.test_cfd_requirements import _read
 
 from meshpipeline.contracts import flow_conditions as FC
 from meshpipeline.engines import cfd_requirements as CR
@@ -43,8 +42,8 @@ def test_speeds_are_turned_into_metres_per_second_or_the_reason_is_said():
     assert v is None and "inlet" in why
     # a fluid we have no viscosity for: the plan says the first layer keeps the mesher's sizing, and why
     said = FC.sentence("oil", "3 m/s", "functions", internal=True)
-    assert "keeps the mesher's own sizing, because we have no viscosity for oil" in said
-    assert FC.read(said)["why"] == "we have no viscosity for oil"
+    assert "keeps the mesher's own sizing, because no viscosity is known for oil" in said
+    assert FC.read(said)["why"] == "no viscosity is known for oil"
 
 
 def test_no_conditions_sentence_leaves_the_reading_untouched():
@@ -64,35 +63,13 @@ def test_the_conditions_alone_ask_for_the_first_layer(tmp_path):
     assert "(from your flow conditions)" in MR.line({**row, "met": None, "delivered": "x"})
 
 
-def test_snappy_sizes_the_first_layer_from_the_conditions(tmp_path):
-    sec = CR.with_conditions(MR.section("none"), {"request_txt": INT_RESOLVED})
-    ask = CR.Ask(MR.requirements_of(sec), "snappy")
-    ask.length_m, ask.length_from = 0.05, "the bore"
-    text, _s = _snappy(tmp_path / "c", ask)
-    # CFDREQ-33: a relative stack carries its plain wall cell; the height is the share times it
-    h = re_num(text, "firstLayerThickness") * (float(re.search(r"plainWallCell\s+([-+0-9.eE]+)", text).group(1)) if "relativeSizes true" in text else 1.0)
-    expected, missing, _how = CR.y_plus_height(1.0, {"velocity_ms": 1.0, "fluid": "water", "flow": "internal"},
-                                               length_m=0.05)
-    assert missing == [] and math.isclose(h, expected, rel_tol=1e-4)
-    assert ask.rows["c1"]["status"] == "applied" and "first layer" in ask.rows["c1"]["built"]
-
-
-def test_cfmesh_and_netgen_take_it_and_the_engines_without_layers_say_so():
+def test_cfmesh_takes_it_and_the_engines_without_layers_say_so():
     req = MR.requirements_of(CR.with_conditions(MR.section("none"), {"request_txt": EXT}))
     a = CR.Ask(req, "cfmesh")
     out = CR.cfmesh_strategy(a, {"n_layers": 3}, length_m=4.0)
     assert out["first_layer_thickness"] > 0 and a.rows["c1"]["status"] == "applied"
-    a = CR.Ask(req, "netgen")
-    out = CR.netgen_inputs(a, layers=3, port_diameters=[0.05], soft_budget=1_000_000, cell_limit=8_000_000)
-    # CFDREQ-17: Netgen's length here is the 50 mm port - Re 3.3e4 round a body is laminar: wall functions do not suit
-    # it, so the wall is resolved instead, said on the row; CFDREQ-22: sized on its boundary layer (BL_CELLS layers
-    # filling it until the wall cells are known), not from y+ 1
-    assert out["first_layer"] == pytest.approx(
-        CR.laminar_bl_m(a.how) / CR.stack_height(1.0, CR.LAMINAR_GROWTH, CR.BL_CELLS)) and a.fallback["why"] == "laminar"
-    assert "the wall is resolved instead" in a.rows["c1"]["built"]
     for engine, fn in (("gmsh", lambda x: CR.gmsh_sizes(x, 0.01, external=True)),
-                       ("snapgrid", lambda x: CR.snapgrid_plan(x, {"max_cells": 1_000_000})),
-                       ("vmtk", lambda x: CR.vmtk_spec(x, {"boundary_layers": 5}))):
+                       ("snapgrid", lambda x: CR.snapgrid_plan(x, {"max_cells": 1_000_000}))):
         a = CR.Ask(req, engine)
         fn(a)
         assert a.rows["c1"]["status"] == "not_applied", engine
@@ -289,33 +266,6 @@ def test_the_walls_level_is_checked_on_the_dictionary(tmp_path):
     row = CR.report(ws, {"cells": 1000}, "snappy")["rows"][0]
     assert row["met"] is False and row["delivered"].startswith("level 3 at the walls (cells of 6.25 mm at the walls), "
                                                                 "not 4")
-
-
-def test_an_engine_that_can_set_the_ask_is_chosen_and_said():
-    """ENG-asks: a y+ 1 on an internal flow whose ladder starts with VMTK (which has no absolute first layer) goes to
-    snappyHexMesh, said in one line; no ask - the engine as it was; an ask VMTK can set keeps VMTK."""
-    req, _d, _na = _read("y+ of 1 at the wall",
-                         layers=[{"what": "y_plus", "value": 1, "unit": "none", "quote": "y+ of 1 at the wall"}])
-    sec = MR.section("used", requirements=req)
-    ladder = ["vmtk", "snappy", "cfmesh", "netgen"]
-    engine, why = CR.engine_that_can(sec, "vmtk", ladder)
-    assert engine == "snappy" and why.startswith("Meshed with ") and "because it can set the first layer for the " \
-                                                                         "y+ you asked for" in why
-    assert CR.engine_that_can(None, "vmtk", ladder) == ("vmtk", "")                  # no notes: unchanged
-    assert CR.engine_that_can(MR.section("none"), "vmtk", ladder) == ("vmtk", "")
-    # a resolved wall the user chose in the conditions is the same ask
-    assert CR.engine_that_can(None, "vmtk", ladder, conditions_y_plus=True)[0] == "snappy"
-    # a count of layers VMTK sets itself: VMTK stays
-    req, _d, _na = _read("8 prism layers", layers=[{"what": "count", "value": 8, "unit": "none",
-                                                    "quote": "8 prism layers"}])
-    assert CR.engine_that_can(MR.section("used", requirements=req), "vmtk", ladder) == ("vmtk", "")
-    # no engine of the ladder can: the engine as it was (its row says not applied, as before)
-    assert CR.engine_that_can(sec, "vmtk", ["vmtk", "gmsh"]) == ("vmtk", "")
-    # the real internal ladder puts cfMesh before snappyHexMesh: a layer height goes to the engine that delivers it
-    # over the whole wall (s_duct_004 y+ 1: cfMesh 78% of the wall, snappy 100%; m483 round 9, 2e), never one the
-    # ladder lacks
-    assert CR.engine_that_can(sec, "vmtk", ["vmtk", "cfmesh", "snappy"])[0] == "snappy"
-    assert CR.engine_that_can(sec, "vmtk", ["vmtk", "cfmesh"])[0] == "cfmesh"
 
 
 def test_the_run_reads_the_conditions_with_no_notes(tmp_path):

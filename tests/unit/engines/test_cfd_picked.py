@@ -3,7 +3,6 @@ applied only when the built mesh measures it there."""
 from __future__ import annotations
 
 import json
-import re
 from types import SimpleNamespace
 
 import numpy as np
@@ -123,16 +122,6 @@ def _ask(tmp_path, mm=0.5):
     return CR.Ask(req, "snappy")
 
 
-def test_snappy_builds_the_picked_face_at_or_under_the_size_asked(tmp_path):
-    ask = _ask(tmp_path)
-    regions = CR.snappy_picked(ask, tmp_path, base_m=0.01, wall_level=2, box=([0, 0, 0], [0.004, 0.004, 0.001]))
-    # 10 mm halves to 0.625 mm (over 0.5) and 0.3125 mm: the cell at or under the maximum typed
-    assert regions == [{"name": "picked_1", "file": "picked_1.stl", "level": 5, "distance_m": pytest.approx(3 * 0.0003125)}]
-    row = ask.rows["r1"]
-    assert row["status"] == "applied" and row["picked"] == "picked_1" and row["built_m"] == pytest.approx(0.0003125)
-    assert "0.625 mm, is over your size" in row["built"]
-
-
 def test_cfmesh_builds_the_picked_face_as_a_surface_refinement(tmp_path):
     ask = _ask(tmp_path)
     text = CR.cfmesh_picked(ask, tmp_path, max_cell=0.008, wall_cell=0.002, floor=0.0,
@@ -245,34 +234,6 @@ def limit_8m(monkeypatch):
     monkeypatch.setattr(pol, "CELL_HARD_LIMIT", 8_000_000)
 
 
-def test_a_picked_size_that_cannot_fit_the_limit_is_built_at_the_finest_that_fits_and_said(tmp_path, limit_8m):
-    # CFDREQ-36, the elbow's shape: the picked face is 0.58 m2 of a 3.12 m2 model, walls at 6.15 mm, 16 layers,
-    # 0.5 mm asked. 0.384 mm there is ~77 M cells, 0.77 mm ~20 M: past the 8 M limit; 1.54 mm (~6 M) fits.
-    ask, box = _priced_ask(tmp_path, 583_561.0, 2_536_387.0, 0.5)
-    regions = CR.snappy_picked(ask, tmp_path, base_m=0.0492, wall_level=3, box=box, layers=16)
-    assert [r["level"] for r in regions] == [5]
-    row = ask.rows["r1"]
-    assert row["status"] == "nearest" and row["rule"] == CR.RULE_PICKED_PRICE
-    assert row["built_m"] == pytest.approx(0.0492 / 32)
-    assert row["cell_limit"] == 8_000_000 and row["needs_cells"] > 50_000_000
-    assert "0.5 mm on that face needs about" in row["built"] and "this run's limit is 8 million" in row["built"]
-    assert "Give a higher cell count to get 0.5 mm" in row["built"]
-
-
-def test_a_picked_size_is_built_as_asked_when_the_count_typed_holds_it(tmp_path, limit_8m):
-    ask, box = _priced_ask(tmp_path, 583_561.0, 2_536_387.0, 0.5, cells={"ceiling": 100_000_000})
-    regions = CR.snappy_picked(ask, tmp_path, base_m=0.0492, wall_level=3, box=box, layers=16)
-    assert [r["level"] for r in regions] == [7]                      # 0.384 mm: at or under the 0.5 mm asked
-    assert ask.rows["r1"]["status"] == "applied" and "needs_cells" not in ask.rows["r1"]
-
-
-def test_a_count_typed_too_small_is_named_as_theirs(tmp_path, limit_8m):
-    ask, box = _priced_ask(tmp_path, 583_561.0, 2_536_387.0, 0.5, cells={"ceiling": 25_000_000})
-    regions = CR.snappy_picked(ask, tmp_path, base_m=0.0492, wall_level=3, box=box, layers=16)
-    assert [r["level"] for r in regions] == [6]                      # 0.77 mm (~20 M) fits 25 M; 0.384 mm does not
-    assert "the count you gave is 25 million" in ask.rows["r1"]["built"]
-
-
 def test_cfmesh_builds_the_finest_picked_size_inside_the_limit(tmp_path, limit_8m):
     ask, box = _priced_ask(tmp_path, 583_561.0, 2_536_387.0, 0.5)
     text = CR.cfmesh_picked(ask, tmp_path, max_cell=0.03966, wall_cell=0.0049575, floor=0.0, box=box, layers=4)
@@ -283,14 +244,6 @@ def test_cfmesh_builds_the_finest_picked_size_inside_the_limit(tmp_path, limit_8
                              band_cells=CR.CFMESH_PICKED_BAND_CELLS)
     assert ask.picked_cells == pytest.approx(est["cells_added"], rel=1e-3)
     assert ask.rows["r1"]["rule"] == "CFDREQ-36" and ask.rows["r1"]["status"] == "nearest"
-
-
-def test_a_small_picked_face_still_gets_the_size_asked(tmp_path, limit_8m):
-    # 00165872's shape: 1510 mm2 of a 4378 mm2 part, walls at 1.49 mm, 0.3 mm asked -> 0.186 mm
-    ask, box = _priced_ask(tmp_path, 1510.0, 2868.0, 0.3)
-    regions = CR.snappy_picked(ask, tmp_path, base_m=0.005961, wall_level=2, box=box, layers=16)
-    assert [r["level"] for r in regions] == [5]
-    assert ask.rows["r1"]["status"] == "applied" and ask.rows["r1"]["rule"] == "CFDREQ-34"
 
 
 def test_picked_estimate_is_the_added_faces_with_their_layers_and_band():
@@ -347,6 +300,8 @@ def test_cfmesh_internal_place_it_cannot_tell_is_told_even_with_the_fluid_box(wh
                     domain=BOX, internal=True)
     row = ask.rows["r1"]
     assert row["status"] == "not_applied" and CR.CLICK_WORDS in row["built"]
+    # a plain notice: the fact, no first person
+    assert row["built"].startswith("'the bend' is not a place on this model") and "I could" not in row["built"]
     by_physics = CR.Ask(_local_req(what, mm, physics={"flow": "internal"}), "cfmesh")
     CR.cfmesh_local(by_physics, ELBOW, "wall", max_cell=0.008, wall_cell=0.002, floor=0.0, body_bbox=BOX, domain=BOX)
     assert by_physics.rows["r1"]["status"] == "not_applied"
@@ -359,23 +314,6 @@ def test_cfmesh_external_body_still_takes_around_the_wing_and_keeps_the_cell_bef
     row = ask.rows["r1"]
     assert row["status"] == "applied" and row["patches"] == ["wing"] and wall == pytest.approx(0.001)
     assert row["before_m"] == pytest.approx(0.002)
-
-
-def test_snappy_internal_place_it_cannot_tell_is_told():
-    for what, mm in (("finer", None), ("coarser", None), ("size", 2.0)):
-        ask = CR.Ask(_local_req(what, mm), "snappy")
-        CR.snappy_port_levels(ask, {"inlet": 2, "outlet": 2}, {"wall": "wall", "inlet": "inlet", "outlet": "outlet"},
-                              "wall", base_m=0.01)
-        assert ask.rows["r1"]["status"] == "not_applied" and CR.CLICK_WORDS in ask.rows["r1"]["built"]
-
-
-def test_snappy_body_walls_read_from_a_relative_ask_are_measured_on_every_wall():
-    """A "finer around the car" on a one-body snappy case was told applied on the plan alone (no place to measure)."""
-    ask = CR.Ask(_local_req("finer", where="around the car"), "snappy")
-    CR.snappy_levels(ask, 0.016, floor=1, level=3, flevel=3, regions=["body"], part_levels=False)
-    row = ask.rows["r1"]
-    assert row["status"] == "applied" and row["patches"] == [CP.WALL_PATCHES]
-    assert row["built_m"] == pytest.approx(0.001) and row["before_m"] == pytest.approx(0.002)
 
 
 def test_measure_reads_every_wall_patch_for_the_body_walls(tmp_path):
@@ -404,32 +342,3 @@ def test_a_relative_ask_is_judged_against_the_cell_before_it(tmp_path):
     assert good["applied"] is True
 
 
-def test_the_stack_a_picked_face_is_priced_with_is_the_one_the_dict_writes():
-    """CFDREQ-36: the elbow's row priced its face with the plan's layers while snappy_dict wrote the y+ stack (16):
-    "needs about 32 M" where ~77 M was right. The count priced is snappy_dict's own, and no row is touched."""
-    from meshpipeline.engines import mesh_requirements as MR
-    base = {"stated_unit": "none", "sizes": [], "counts": [], "physics": [], "element_kind": [], "limits": [],
-            "other": [], "local": [],
-            "layers": [{"what": "first_height", "value": 0.0224, "unit": "mm", "quote": "first layer 0.0224 mm"}]}
-    req, _d, _na = MR.check(json.dumps(base), "first layer 0.0224 mm", route="flow")
-    ask = CR.Ask(req, "snappy")
-    bridge = {"faces": 110_000, "room": 3_000_000}
-    dict_text = ("addLayersControls { relativeSizes true; layers { wall { nSurfaceLayers 5; } }\n"
-                 "  expansionRatio 1.2; finalLayerThickness 0.3; minThickness 0.05; nGrow 0; featureAngle 130; }\n")
-    before = json.dumps(ask.rows, sort_keys=True, default=str)
-    n = CR.snappy_layers_written(ask, 5, wall_cell_m=0.00436, bridge=bridge, last_rel=0.3)
-    assert json.dumps(ask.rows, sort_keys=True, default=str) == before
-    written = CR.snappy_dict(ask, dict_text, wall_cell_m=0.00436, bridge=bridge)
-    assert n == int(re.search(r"nSurfaceLayers (\d+);", written).group(1)) and n > 5
-    assert CR.snappy_layers_written(CR.Ask({"rows": [], "local": []}, "snappy"), 3, wall_cell_m=0.004) == 3
-    assert CR.snappy_layers_written(None, 3) == 3
-
-
-def test_a_picked_face_priced_with_the_written_stack_says_the_right_count(tmp_path, limit_8m):
-    # the elbow: priced with 3 layers the row said ~32 M; with the 16 the dict writes ~77 M - the size built the same
-    ask3, box = _priced_ask(tmp_path, 583_561.0, 2_536_387.0, 0.5)
-    CR.snappy_picked(ask3, tmp_path, base_m=0.0492, wall_level=3, box=box, layers=3)
-    ask16, box = _priced_ask(tmp_path, 583_561.0, 2_536_387.0, 0.5)
-    CR.snappy_picked(ask16, tmp_path, base_m=0.0492, wall_level=3, box=box, layers=16)
-    assert ask16.rows["r1"]["built_m"] == pytest.approx(0.0492 / 32)
-    assert ask16.rows["r1"]["needs_cells"] > 2 * ask3.rows["r1"]["needs_cells"]

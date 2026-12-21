@@ -54,30 +54,25 @@ def test_the_strategy_overrides_the_request_which_overrides_the_defaults():
     assert m["up"] == 2 and m["down"] == 9 and m["side"] == 10.0 and m["vert"] == 10.0
 
 
-def test_cfmesh_sizes_its_box_from_the_approved_request(tmp_path, monkeypatch):
+def test_cfmesh_round_a_body_takes_its_box_from_the_engineers_route(tmp_path, monkeypatch):
+    # the 3D cfMesh box round a body is laid by engineer/routes/foam_cfd.far_box; configure_mesh no longer plans its
+    # own from the request's words, so a call without one builds nothing and says why
     import pyvista as pv
     from tests.native._native_geometry import prepared_surface_for
 
     from meshpipeline.engines.cfmesh import cfmesh_runner as R
     monkeypatch.setattr(R, "_to_fms", lambda ws, angle, bashrc: "geom.fms")
-    body = pv.Cube(center=(0.25, 0.0, 0.15), x_length=0.5, y_length=3.0, z_length=0.3).triangulate()
-    body.save(str(tmp_path / "input.stl"))
+    pv.Cube(center=(0.25, 0.0, 0.15), x_length=0.5, y_length=3.0, z_length=0.3).triangulate().save(
+        str(tmp_path / "input.stl"))
     (tmp_path / "flow_topology").write_text("external\n")
     (tmp_path / "far_field_request.json").write_text(json.dumps({
-        "requested_extents": {"upstream": 5, "downstream": 8, "lateral": 5, "vertical": 4},
-        "flow_axis": "+x"}))
+        "requested_extents": {"upstream": 5, "downstream": 8, "lateral": 5, "vertical": 4}, "flow_axis": "+x"}))
     out = R.configure_mesh(tmp_path, geometry_file="input.stl",
-                           surface=prepared_surface_for(tmp_path / "input.stl"), strategy={},
-                           wall_patch="body",
-                           contract_patches=[{"name": "body", "type": "wall"},
-                                             {"name": "farfield", "type": "farfield"}],
+                           surface=prepared_surface_for(tmp_path / "input.stl"), strategy={}, wall_patch="body",
+                           contract_patches=[{"name": "body", "type": "wall"}, {"name": "farfield", "type": "farfield"}],
                            args={}, cell_budget=2_000_000)
-    assert out.get("success"), out
-    box = json.loads((tmp_path / "geom_box.json").read_text())
-    # 5 and 8 streamwise extents (0.5 m) up- and downstream, not 5 and 8 spans (3 m)
-    assert box["domain_min"][0] == pytest.approx(-2.5, abs=1e-6)
-    assert box["domain_max"][0] == pytest.approx(0.5 + 4.0, abs=1e-6)
-    assert box["domain_min"][2] == pytest.approx(0.0 - 4 * 0.5, abs=1e-6)
+    assert out["success"] is False and "far-field box" in out["error"]
+    assert not (tmp_path / "system" / "meshDict").exists() and not (tmp_path / "geom_box.json").exists()
 
 
 # LAD-cfd-913: the side margin goes across the flow and level, the vertical one on the confirmed up axis
@@ -132,4 +127,4 @@ def test_a_length_typed_on_the_stage_reaches_the_far_field_request(tmp_path, mon
     assert ff.get("reference_length_typed") is got
     # the body is 0.5 m along the flow, the length 0.5 m: only the flag can call it the user's
     words = reference_length_words(ff, [0, 0, 0], [0.5, 1, 1], 0)
-    assert words == ("your reference length" if got else "the body's length along the flow (our default)")
+    assert words == ("your reference length" if got else "the body's length along the flow (the default)")

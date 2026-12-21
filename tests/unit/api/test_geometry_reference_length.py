@@ -12,9 +12,10 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
+from tests.unit.agents.intake import kept_part
 
-import meshpipeline.settings.geometry_check as gcfg
 from meshpipeline.api.v1 import geometry as route
+from meshpipeline.application import engineer_chat as EC
 from meshpipeline.application import geometry_hold as gh
 from meshpipeline.application.geometry_confirmation import reference_length_along_the_flow, stored_lengths
 from meshpipeline.contracts import object_storage
@@ -131,9 +132,11 @@ def confirming(monkeypatch):
     from meshpipeline.persistence import session as dbmod
     from meshpipeline.persistence.repositories import session_repository as srmod
 
-    monkeypatch.setattr(gcfg, "GEOMETRY_CHECK_ENABLED", True)
-    session = SimpleNamespace(id=SID, job_id=None, geometry_source_id=uuid.uuid4(),
-                              geometry_interpretation_id=uuid.uuid4(), messages=[], intake_gate={})
+    # the CRM's STEP upload (kept_part.session): a flow round a 3D body is Opus's part, so the confirm is told to Opus as
+    # a turn nobody typed (engineer_chat.ask, stood in for here) and no chat turn runs in the user's name
+    asked: list = []
+    session = kept_part.session(sid=SID, geometry_interpretation_id=uuid.uuid4())
+    monkeypatch.setattr(EC, "ask", lambda sess, **kw: asked.append(kw) or "k-confirmed")
 
     async def _owned(session_id, owner_id, organization_id):
         return session
@@ -181,9 +184,9 @@ async def test_the_crm_turned_to_x_is_confirmed_on_its_length_not_its_span(confi
     Proceed with the span still in the box. The far field is sized on the length along the flow."""
     store = confirming(_scout())
     out = await route.confirm_check(SID, _external(scale_to_m=0.0254, unit="in"), "alice", "org-1")
-    assert "Reference length: 64593 mm along the flow." in out["message"]
-    assert "was the part's length along y" in out["message"]            # said, never silent
-    assert "tell the user" not in out["message"].lower()                 # to the user, not the model
+    assert "Reference length: 64593 mm along the flow." in _recorded(store)["message"]
+    assert "was the part's length along y" in _recorded(store)["message"]            # said, never silent
+    assert "tell the user" not in _recorded(store)["message"].lower()                 # to the user, not the model
     assert _recorded(store)["reference_length_mm"] == 64593.0
 
 
@@ -192,15 +195,15 @@ async def test_a_length_the_user_typed_or_along_the_flow_is_confirmed_as_given(c
     store = confirming(_scout())
     out = await route.confirm_check(SID, _external(scale_to_m=0.0254, unit="in", reference_length_typed=True),
                                     "alice", "org-1")
-    assert "Reference length: 30386 mm along the flow." in out["message"] and "was the part's length" not in out["message"]
+    assert "Reference length: 30386 mm along the flow." in _recorded(store)["message"] and "was the part's length" not in _recorded(store)["message"]
     assert _recorded(store)["reference_length_mm"] == 30386.0 and _recorded(store)["reference_length_typed"] is True
     out = await route.confirm_check(SID, _external(scale_to_m=0.0254, unit="in", reference_length_mm=64593.0),
                                     "alice", "org-1")
-    assert "Reference length: 64593 mm" in out["message"] and "was the part's length" not in out["message"]
+    assert "Reference length: 64593 mm" in _recorded(store)["message"] and "was the part's length" not in _recorded(store)["message"]
     # another axis's extent the check never proposed (the height): a caller's choice, kept
     out = await route.confirm_check(SID, _external(scale_to_m=0.0254, unit="in", reference_length_mm=18621.0),
                                     "alice", "org-1")
-    assert "Reference length: 18621 mm" in out["message"] and "was the part's length" not in out["message"]
+    assert "Reference length: 18621 mm" in _recorded(store)["message"] and "was the part's length" not in _recorded(store)["message"]
 
 
 @pytest.mark.asyncio
@@ -220,19 +223,30 @@ async def test_a_body_confirmed_around_stores_no_openings_even_when_the_rows_cam
     kept = [{"id": 1, "name": "inlet", "role": "inlet", "diameter_mm": 50.0, "centroid_mm": [0.0, 0.0, 0.0]},
             {"id": 2, "name": "outlet", "role": "outlet", "diameter_mm": 50.0, "centroid_mm": [900.0, 0.0, 0.0]}]
     out = await route.confirm_check(SID, _external(scale_to_m=0.0254, unit="in", openings=kept), "alice", "org-1")
-    assert "No openings" in out["message"]
+    assert "No openings" in _recorded(store)["message"]
     assert _recorded(store)["openings"] == [] and _recorded(store)["patches"] == []
 
 
 @pytest.mark.asyncio
 async def test_an_amendment_replaces_the_answer_in_place_and_runs_no_chat_turn(confirming, monkeypatch):
     """The stage's information tab sends a change made after the confirmation again, with `amend`: the stored
-    copy and the declaration are replaced where they stand, and the intake is not moved on a second time."""
+    copy is replaced, and nothing is moved on a second time. On Opus's part both are silent bookkeeping (chat flow,
+    20 Dec): no declaration joins the conversation, no turn runs, nothing is asked of Opus."""
     from meshpipeline.api.v1 import chat as chatmod
     store = confirming(_scout())
-    first = await route.confirm_check(SID, _external(scale_to_m=0.0254, unit="in"), "alice", "org-1")
-    assert first["next"] == {"reply": "next"} and "amended" not in first
     session = await route._owned_session(SID, "alice", "org-1")
+    assert EC.owns(session) and not session.intake_gate               # Opus's part, before the plan step
+    sent = []
+
+    async def _no_user_turn(body, owner_id, organization_id):
+        sent.append(body)
+        return SimpleNamespace(model_dump=lambda mode="json": {"reply": "next"})
+    monkeypatch.setattr(chatmod, "chat_message", _no_user_turn)
+    before = list(session.messages)
+    first = await route.confirm_check(SID, _external(scale_to_m=0.0254, unit="in"), "alice", "org-1")
+    # silent: nothing said, no turn asked, nothing sent in the user's name
+    assert first["next"] is None and first["message"] == "" and sent == [] and "amended" not in first
+    assert session.messages == before
     session.messages = [*session.messages, {"role": "user", "content": "and later words"}]
     turns = []
 
@@ -244,7 +258,7 @@ async def test_an_amendment_replaces_the_answer_in_place_and_runs_no_chat_turn(c
                                                    amend=True), "alice", "org-1")
     assert out["amended"] is True and out["next"] is None and turns == []
     assert _recorded(store)["reference_length_mm"] == 18621.0
-    # the declaration re-worded where it stood, before the words that came after it - not moved to the end
+    assert "Reference length: 18621 mm" in _recorded(store)["message"]
+    # no declaration in the conversation, before or after the amend
     assert session.messages[-1] == {"role": "user", "content": "and later words"}
-    assert "Reference length: 18621 mm" in session.messages[-2]["content"]
-    assert sum("Reference length" in m["content"] for m in session.messages) == 1
+    assert sum("Reference length" in m["content"] for m in session.messages) == 0

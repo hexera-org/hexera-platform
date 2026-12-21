@@ -107,7 +107,7 @@ def chosen_ruler(bbox_min, bbox_max, flow_axis: str | None, ff: Mapping | None) 
     if is_flat_across(bbox_min, bbox_max, flow_axis):
         return across, True, (f"the body's largest extent across the flow ({across * 1000:,.0f} mm), not its "
                               f"{along * 1000:,.0f} mm along it ({RULE_FLAT})")
-    return ref, False, "the body's length along the flow (our default)"
+    return ref, False, "the body's length along the flow (the default)"
 
 
 def margins_from(strategy_margin: Mapping | None, requested_extents: Mapping | None,
@@ -154,8 +154,8 @@ def ruler_of(bbox_min, bbox_max, flow_axis: str | None, reference_length_m: floa
     return max(float(bbox_max[k]) - float(bbox_min[k]) for k in range(3)) or 1.0
 
 
-#: the rule the side and vertical margins' axes are set by (side_and_vertical)
 RULE_AXES = "LAD-cfd-913"
+#: LAD-cfd-913: the rule the side and vertical margins' axes are set by (side_and_vertical)
 
 
 def up_index(up_axis) -> int | None:
@@ -223,17 +223,6 @@ def projected_areas(triangles) -> list[float]:
     return [float(v) for v in 0.5 * np.abs(n).sum(axis=0)]
 
 
-def projected_areas_of(stl_path) -> list[float] | None:
-    """projected_areas of a staged surface file (metres), or None when it cannot be read."""
-    try:
-        from pathlib import Path
-
-        from meshpipeline.cad.stl_io import read_stl_triangles
-        return projected_areas(read_stl_triangles(Path(stl_path)))
-    except Exception:  # noqa: BLE001 - no reading, no growth: the box stays as planned
-        return None
-
-
 def grow_for_blockage(dmin: list, dmax: list, axis: int, frontal_m2: float | None, *,
                       fixed: frozenset | set | tuple = (), most: float = BLOCKAGE_MAX,
                       ruler_m: float | None = None) -> dict | None:
@@ -277,14 +266,5 @@ def grow_for_blockage(dmin: list, dmax: list, axis: int, frontal_m2: float | Non
             **({"grown_rulers": d / r} if r else {})}
 
 
-def blockage_words(rec: Mapping) -> str:
-    """PLAN-cfd-6's plain line for the run note."""
-    by = (f"{float(rec['grown_rulers']):.3g} body lengths" if rec.get("grown_rulers") is not None
-          else f"{float(rec['grown_m']):.3g} m")
-    return (f"the far field was widened by {by} on each open side so the body blocks "
-            f"{100 * float(rec['blockage']):.2g}% of its cross-section (it was {100 * float(rec['blockage_before']):.2g}%; "
-            f"at most {100 * BLOCKAGE_MAX:.0f}%)")
-
-
-__all__ = ["BLOCKAGE_MAX", "DEFAULT_MARGINS", "blockage_words", "extents_in_text", "far_field_box", "flow_axis_of",
-           "grow_for_blockage", "margins_from", "projected_areas", "projected_areas_of", "ruler_of"]
+__all__ = ["BLOCKAGE_MAX", "DEFAULT_MARGINS", "extents_in_text", "far_field_box", "flow_axis_of",
+           "grow_for_blockage", "margins_from", "projected_areas", "ruler_of"]

@@ -8,7 +8,9 @@ import pytest
 from meshpipeline.engines.registry import get_spec
 
 SRC = Path(__file__).parents[3] / "src" / "meshpipeline"
-_ENGINES = ["cfmesh", "snappy", "snappy_multiregion", "vmtk", "gmsh"]
+#: vmtk and snappy are left out: their builder recommenders went with the builder loop (every VMTK and
+#: snappyHexMesh attempt is Opus's route)
+_ENGINES = ["cfmesh", "snappy_multiregion", "gmsh"]
 
 # A minimal analyze_surface()-shaped dict the recommenders consume.
 _ANALYSIS = {"L": 1.0, "diag": 1.0, "min_feature": 0.01, "thin_gap": 0.02,
@@ -36,8 +38,6 @@ def test_tiers_are_ordered_finer(engine):
         moved = d["cell_sizes_m"]["base"] > m["cell_sizes_m"]["base"]
     elif "surface_level" in d:                    # snappy family: higher level = finer
         moved = max(d["surface_level"]) < max(m["surface_level"])
-    elif "edge_length_factor" in d:               # vmtk: lower factor = finer
-        moved = d["edge_length_factor"] > m["edge_length_factor"]
     elif "target_element_size_m" in d:            # gmsh: larger size = coarser
         moved = d["target_element_size_m"] > m["target_element_size_m"]
     assert moved, f"{engine}: draft and max produced the same detail"

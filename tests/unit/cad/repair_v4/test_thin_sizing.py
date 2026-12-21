@@ -7,7 +7,7 @@ import math
 
 import pytest
 
-from meshpipeline.cad.repair_v4.verdict import thin_sizing as TS
+from meshpipeline.cad.repair.verdict import thin_sizing as TS
 
 DIAG = 200.0
 
@@ -160,7 +160,7 @@ def test_an_unreadable_file_is_unmeasured_not_an_error(tmp_path) -> None:
 
 
 def test_every_member_keys_its_cache_on_the_sizing_and_a_change_moves_the_key(monkeypatch) -> None:
-    from meshpipeline.cad.repair_v4.verdict import cache, gmsh_members, mesh_child, netgen_member
+    from meshpipeline.cad.repair.verdict import cache, gmsh_members, mesh_child, netgen_member
 
     members = [gmsh_members.GmshProd(), gmsh_members.GmshDefault(), gmsh_members.GmshAlt(), netgen_member.NetgenOCC()]
     for m in members:
@@ -175,7 +175,7 @@ def test_every_member_keys_its_cache_on_the_sizing_and_a_change_moves_the_key(mo
 
 @pytest.mark.parametrize("profile", ["prod", "default", "alt"])
 def test_each_gmsh_profile_keeps_its_algorithms_and_gets_the_floor_only_where_walls_are_sized(profile: str) -> None:
-    from meshpipeline.cad.repair_v4.verdict import mesh_child
+    from meshpipeline.cad.repair.verdict import mesh_child
     from meshpipeline.engines import fea_mesh_config
 
     diag = 0.2 if profile == "prod" else 200.0
@@ -194,7 +194,7 @@ def test_each_gmsh_profile_keeps_its_algorithms_and_gets_the_floor_only_where_wa
 
 def test_the_check_and_the_product_mesher_size_from_curvature_alike() -> None:
     """Owner 2026-11-27: the clean check's meshers and the product mesher stay matched."""
-    from meshpipeline.cad.repair_v4.verdict import mesh_child
+    from meshpipeline.cad.repair.verdict import mesh_child
     from meshpipeline.engines import fea_mesh_config
 
     assert TS.CURVATURE_POINTS == fea_mesh_config.CURVATURE_POINTS

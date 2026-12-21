@@ -591,7 +591,6 @@ def merge_same_surface(src: Path | str, owners: list, out: Path | str) -> tuple[
 #: customer files come) a 2 mm sliver and a 1 mm band down a smooth flank were meshed as strips 0.5 mm across,
 #: and their spacing spread round them (915 of 1735 elements with an edge under 0.5 G on the look-alike)
 SLIVER = True
-SLIVER_ENV = "HEXERA_SHELL_SLIVERS"         # (lab and support: "0" turns the absorb off for a run)
 SLIVER_SHARE = 0.5
 SLIVER_WALLS = 1.0
 SLIVER_TURN = 15.0

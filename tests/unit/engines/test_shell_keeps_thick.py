@@ -55,8 +55,8 @@ def test_the_junction_has_no_free_shell_edge_left_untied(tmp_path):
     # partial, so a test process holding other threads starts it clean as a run does (MIXED-28)
     import functools
 
-    joined = shell_run._guarded(functools.partial(mixed_run.build, step, out, mm_per_unit=1.0, rec=sub, record=record),
-                                600.0, tmp_path)
+    joined = shell_run._wait(shell_run._fork(functools.partial(mixed_run.build, step, out, mm_per_unit=1.0, rec=sub,
+                                                               record=record)), 600.0, tmp_path)
     tied = {t.node - 1 for t in joined.ties}
     xyz = joined.shell.xyz
     loose = []

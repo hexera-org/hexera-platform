@@ -128,9 +128,13 @@ def test_a_count_the_user_typed_is_the_count_driven_to_and_told_against(tmp_path
     drive = B.read_record(ws)["count_drive"]
     assert drive["planned"] == 2_000_000 and drive["factor"] == pytest.approx((781_832 / 2_000_000) ** 0.5, abs=1e-4)
     q = N._with_told(ws, {"cells": 3_813_513}, 4_774_098)
-    assert q["told"] == ["This mesh has 3.8 million cells; you asked for about 2 million (91% more)."]
+    # the rescale itself is told too (never silent inside a build), then the count against the typed one
+    assert q["told"] == [CD.driven_line(drive, typed=True),
+                         "This mesh has 3.8 million cells; you asked for about 2 million (91% more)."]
+    assert q["told"][0].startswith("The mesher's first count read about 782,000 cells against the 2,000,000 asked for")
     assert q["count_vs_plan"]["planned"] == 2_000_000 and q["count_vs_plan"]["typed"] is True
-    assert "told" not in N._with_told(ws, {"cells": 2_100_000}, 4_774_098)   # near the typed count: nothing said
+    # near the typed count: only the rescale is said
+    assert N._with_told(ws, {"cells": 2_100_000}, 4_774_098)["told"] == [CD.driven_line(drive, typed=True)]
 
 
 def test_an_internal_flow_is_never_driven_only_told(tmp_path, monkeypatch):

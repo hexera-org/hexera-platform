@@ -64,9 +64,6 @@ MAX_PLACES = 12
 OVERLAP_DEG = 10.0
 #: points tried along an edge to find the one nearest a place
 INTO_SAMPLES = 32
-#: SURF-8: gaps wider than the limit are looked for, and said, up to this many sew tolerances (1/100 of the part's
-#: size; at 50 a face pulled 50 tolerances off sat on the edge of the reach and 11 of 74 such files went unsaid)
-REPORT_REACH = 100.0
 #: SURF-9: a face is another face written twice when its outline, its area and points inside it lie on that face
 #: within the sew tolerance
 DUP_POINTS = ((0.5, 0.5), (0.3, 0.3), (0.7, 0.3), (0.3, 0.7), (0.7, 0.7))
@@ -520,41 +517,6 @@ def _one_at_a_time(sewn, tol: float, good: list[dict], rec: dict, length_before:
     return sm.Sewn(again, list(sewn.names), sm._sheets(again), sewn.tol, sewn.diag), rec
 
 
-def wider(sewn, reach: float, above: float = 0.0) -> dict:
-    """SURF-8: THE GAPS A WIDER TOLERANCE WOULD CLOSE, found and not closed: one trial sewing at `reach`, and the
-    pairs it would join that are gaps by the same judgement (different faces, not lying on each other).
-    {"count", "widest", "places"} in the shape's own units - what is said to the user as left open."""
-    out: dict[str, Any] = {"count": 0, "widest": 0.0, "places": []}
-    if not _free(sewn.faces)[0] or len(_free(sewn.faces)[0]) > MAX_FREE_EDGES:
-        return out
-    try:
-        _sewing, pairs = _couples(sewn, reach)
-    except Exception as exc:  # noqa: BLE001 - nothing more is said
-        logger.info("surface clean: the wider gaps were not looked for (%s)", type(exc).__name__)
-        return out
-    # only gaps WIDER than what was closed: one within it that was left open is said with why, not here
-    good = sorted(((r["gap"], r["at"]) for r in pairs if not r["bad"] and r["at"] is not None and r["gap"] > above),
-                  key=lambda x: (-x[0], x[1]))
-    if good:
-        out.update(count=len(good), widest=float(good[0][0]), places=good)
-        return out
-    # the sewing pairs nothing it may join (a pair it would refuse hides the rest): free edges lying along another
-    # face within the reach are found one by one, as SURF-2 finds them within its own
-    try:
-        from meshpipeline.cad import surface_model as sm
-
-        sheets = sm.measure(sewn, mm_per_unit=1.0, reach=reach)
-    except Exception as exc:  # noqa: BLE001 - nothing more is said
-        logger.info("surface clean: the wider gaps were not measured (%s)", type(exc).__name__)
-        return out
-    n = sum(int(s["unmet_edges"]) for s in sheets)
-    widest = max([float(s.get("unmet_widest_mm") or 0.0) for s in sheets] + [0.0])
-    if n and widest > above:
-        places = [(0.0, list(p)) for s in sheets for p in s["unmet_at_mm"]]
-        out.update(count=n, widest=widest, places=places)
-    return out
-
-
 def ladder(sewn, limit: float, *, stated: bool = False) -> tuple[Any, dict]:
     """SURF-8: climb the ladder from the sewn faces: each rung of RUNGS (times the sew tolerance) up to `limit` (the
     shape's own units), and the limit itself as the last rung. A rung that joins nothing is passed over; the joins
@@ -759,5 +721,5 @@ def clean(sewn, *, mm_per_unit: float, limit_mm: float | None = None,
     return out, cleaned
 
 
-__all__ = ["GAP_FACE", "GAP_RULE", "REPORT_REACH", "RUNGS", "clean", "fill_pinholes", "ladder", "try_rung", "wider",
+__all__ = ["GAP_FACE", "GAP_RULE", "RUNGS", "clean", "fill_pinholes", "ladder", "try_rung",
            "without_duplicates"]

@@ -1,6 +1,7 @@
 # Responsibility: Verify a half model's symmetry plane is detected, clamped, and rendered under the user's patch name.
 from __future__ import annotations
 
+from meshpipeline.engines import far_field as FF
 from meshpipeline.engines.snappy import snappy_runner as R  # noqa: E402
 
 # a half-model: body flat on y=0, extending to +y (like the clipped half-CRM)
@@ -15,8 +16,15 @@ def test_box_face_map_is_consistent_with_the_farfield_list():
     assert len(R._BOX_FACES) == 6 == len(set(R._ALL_BOX_FACES))
 
 
-def test_domain_clamps_the_symmetry_face_to_the_plane_keeps_other_margins():
-    dmin, dmax = R.domain_from_strategy(_ANALYSIS, {}, _SYM)
+def _domain(symmetry):
+    """The far-field box the engineer's route lays (engines/far_field), fitted as configure_mesh fits it."""
+    dmin, dmax = FF.far_field_box(_ANALYSIS["bbox_min"], _ANALYSIS["bbox_max"], FF.DEFAULT_MARGINS, flow_axis="+x")
+    R.fit_box(dmin, dmax, _ANALYSIS["bbox_min"], ground=False, symmetry=symmetry)
+    return dmin, dmax
+
+
+def test_the_box_fit_clamps_the_symmetry_face_to_the_plane_keeps_other_margins():
+    dmin, dmax = _domain(_SYM)
     assert dmin[1] == 0.0, "the y-min face must sit ON the symmetry plane (no margin)"
     # every other face keeps its far-field margin
     assert dmin[0] < _ANALYSIS["bbox_min"][0] and dmax[0] > _ANALYSIS["bbox_max"][0]
@@ -24,14 +32,14 @@ def test_domain_clamps_the_symmetry_face_to_the_plane_keeps_other_margins():
     assert dmin[2] < _ANALYSIS["bbox_min"][2] and dmax[2] > _ANALYSIS["bbox_max"][2]
 
 
-def test_domain_without_symmetry_is_unchanged():
-    a, b = R.domain_from_strategy(_ANALYSIS, {})
+def test_the_box_fit_without_symmetry_is_unchanged():
+    a, b = _domain(None)
     assert a[1] < 0.0   # full far-field margin on the y-min face, no clamp
 
 
 def _render(tmp_path, symmetry):
     (tmp_path / "system").mkdir(parents=True, exist_ok=True)
-    dmin, dmax = R.domain_from_strategy(_ANALYSIS, {}, symmetry)
+    dmin, dmax = _domain(symmetry)
     return R.render_snappy_case(
         tmp_path, surface_name="aircraft", feature_file="aircraft.eMesh", analysis=_ANALYSIS,
         recommendation=_REC, domain_min=dmin, domain_max=dmax, strategy={},

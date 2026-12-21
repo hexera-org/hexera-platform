@@ -185,8 +185,14 @@ def _run(state, responses):
         return asyncio.run(intake.node_intake(state)), calls
 
 
-_STATE = {"job_id": "j", "session_id": "s", "user_id": "u",
-          "messages": [{"role": "user", "content": "internal flow in a pipe, snappy"},
+#: the kept 2D flow route (re-audit 3 tests ROUTE 6; wave 3 decision 10): a STEP upload of a 2D section, its flow
+#: written, so the real ownership check (engineer_chat.owns) says the older intake's - on a 3D flow every message is
+#: Opus's turn (api/v1/chat._opus_turn) and this node never runs
+_STATE = {"job_id": "j", "session_id": "s", "user_id": "u", "dimensionality": "2D", "purpose": "internal_cfd",
+          "geometry": {"ref": {"source_id": "aaaa1111-2222-4333-8444-555555555555", "owner_id": "u",
+                               "object_key": "uploads/pipe_section.step", "sha256": "0" * 64, "size_bytes": 1000,
+                               "original_filename": "pipe_section.step", "suffix_hint": ".step"}},
+          "messages": [{"role": "user", "content": "2D internal flow in a pipe section, gmsh"},
                        {"role": "assistant", "content": _Q},
                        {"role": "user", "content": "the pipe is steel, does that matter?"}]}
 

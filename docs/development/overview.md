@@ -77,7 +77,7 @@ One command prepares a fresh clone; it is idempotent and safe to rerun:
 
 ```bash
 make setup              # host tools, .venv, dependencies, local dirs, images; creates .env if absent
-$EDITOR .env            # set DEEPSEEK_API_KEY + DEEPINFRA_API_KEY, and the Cloud Run mesh config
+$EDITOR .env            # set the model-provider keys, and the Cloud Run mesh config
 make dev-doctor         # preflight the hybrid config (no services started)
 make dev-up             # start the hybrid dev stack (local control plane + Cloud Run mesh)
 ```

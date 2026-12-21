@@ -2,7 +2,8 @@
 //                 words-only menu on the name: Rename, CAD revisions, New part.
 // Boundaries: DOM for the crumbs only. The menu sits in the top layer (popover), so no pane is ever drawn over it.
 //             Rename edits the name in place and saves it through projects/data.js (the server keeps it; every list
-//             on the page hears of it); CAD revisions asks Opus (onSend); New part goes to a fresh page (onNewPart).
+//             on the page hears of it); CAD revisions puts a question to Opus in the chat box for the user to send (onDraft:
+//             nothing is sent in the user's name); New part goes to a fresh page (onNewPart).
 import { esc } from "../../core/format.js";
 import { busy } from "../../core/press.js";
 import { project, rename as saveName } from "../../projects/data.js";
@@ -28,7 +29,7 @@ const NAME_MAX = 120;
 
 /** `menu`: false for a page with no part yet - its name is plain words, with nothing to press. `sid()` names the
  *  project (the part's conversation); `onRenamed(title)` hears the saved name. */
-export function mountCrumbs(host, { part, sid = () => "", projectsHref = "", onSend, onNewPart, onRenamed,
+export function mountCrumbs(host, { part, sid = () => "", projectsHref = "", onDraft, onNewPart, onRenamed,
                                     menu: withMenu = true } = {}) {
   const name = part || "This part";
   host.innerHTML = `<nav class="ws-crumbs" aria-label="Where you are">`
@@ -62,7 +63,7 @@ export function mountCrumbs(host, { part, sid = () => "", projectsHref = "", onS
     menu.hidePopover();
     const a = b.dataset.a;
     if (a === "rename") startRename();
-    else if (a === "revisions" && onSend) onSend("Show the CAD revisions of this part");
+    else if (a === "revisions" && onDraft) onDraft("Show the CAD revisions of this part");
     else if (a === "new" && onNewPart) onNewPart();
   }));
 

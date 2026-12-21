@@ -127,15 +127,15 @@ def test_the_stages_plans_are_not_reused_when_the_notes_set_a_control(monkeypatc
     seam never ran and "5 elements through the thickness" was meshed at the rules' 2."""
     from meshpipeline.engines import fea_driver as FD
     from meshpipeline.engines import fea_plan_options as PO
-    monkeypatch.setattr(PO, "kept_plan", lambda kept, key, pick: {"from": "stage"} if kept else None)
+    monkeypatch.setattr(PO, "kept_plan", lambda kept, key: {"from": "stage"} if kept else None)
     monkeypatch.setattr(FD, "_restate", lambda record, plan: plan)
     monkeypatch.setattr(FD, "choose_plan", lambda *a, **k: {"from": "run"})
-    state = {"fea_plan_choice": PO.FULL}
-    kw = {"levers": [], "ceiling_s": None, "ai": None, "kept": {"key": "k"}, "key": "k"}
-    assert FD.size_choice(state, {}, None, 0.02, **kw)[0] == {"from": "stage"}       # nothing asked: reused
+    kw = {"ceiling_s": None, "ai": None, "kept": {"key": "k"}, "key": "k"}
+    monkeypatch.setattr(FD, "ask_above", lambda: 10**12)
+    assert FD.run_plan({}, None, 0.02, **kw) == {"from": "stage"}       # nothing asked: reused
     req, _d, _na = _read("5 elements through the thickness",
                          controls=[_ctl("wall_elements", "5 elements through the thickness", 5)])
-    assert FD.size_choice(state, {CA.RECORD_KEY: req}, None, 0.02, **kw)[0] == {"from": "run"}
+    assert FD.run_plan({CA.RECORD_KEY: req}, None, 0.02, **kw) == {"from": "run"}
 
 
 def test_a_count_through_the_walls_is_met_when_the_mesh_measures_it():
@@ -259,27 +259,18 @@ def test_the_registry_declares_each_controls_own_subject_and_the_reader_is_told(
     assert '"through each wall", "across the pipe"' in MR.SYSTEM
 
 
-def test_cells_across_reaches_vmtk_and_cfmesh_through_the_registry():
-    """4d (VMTK, "30 cells across the pipe"): edge_length_factor 0.0667 was set outside the registry and the result
-    said "could not be applied"; 4e (cfMesh): "capped at 20+ across" said over 16.8 built. One seam each now."""
+def test_cells_across_reaches_cfmesh_through_the_registry():
+    """4e (cfMesh): "capped at 20+ across" said over 16.8 built. One seam now. (VMTK's lane went with its word
+    reader, 20 Dec: VMTK is Opus's only, and Opus sets its cells across itself.)"""
     req, _d, _na = _read("30 cells across the pipe", route="flow",
                          controls=[_ctl("cells_across", "30 cells across the pipe", 30, where="the pipe")])
-    assert isinstance(MC.lane_of("vmtk", "cells_across"), str) and isinstance(MC.lane_of("cfmesh", "cells_across"), str)
-    ask = CR.Ask(req, "vmtk")
-    spec = CR.vmtk_spec(ask, {"edge_length_factor": 0.15, "boundary_layers": 5})
-    assert spec["edge_length_factor"] == pytest.approx(2 / 30, rel=1e-4)
+    assert isinstance(MC.lane_of("cfmesh", "cells_across"), str)
     rid = req["controls"]["cells_across"]["id"]
-    assert ask.rows[rid]["status"] == "applied" and "30 cells across every passage" in ask.rows[rid]["built"]
-    CR.vmtk_cells_built(ask, 0.16)                          # the budget fit coarsened it to 12.5 across
-    assert ask.rows[rid]["status"] == "nearest" and ask.rows[rid]["built"].startswith("12.5 cells across")
     # cfMesh: the wall band's cell is the passage's width over the count, and the octree's cell is said
     ask = CR.Ask(req, "cfmesh")
     knobs = ask.controls({"internal": True, "passage_d": 0.29, "wall_cell": 0.0172})
     assert knobs["wall_cell"] == pytest.approx(0.29 / 30)
-    CR.cfmesh_cells_built(ask, req["controls"]["cells_across"], passage_d=0.29, wall_cell=0.29 / 32)
-    assert ask.rows[rid]["status"] == "applied" and ask.rows[rid]["built"].startswith("32 cells across the passage")
-    CR.cfmesh_cells_built(ask, req["controls"]["cells_across"], passage_d=0.29, wall_cell=0.0172)
-    assert ask.rows[rid]["status"] == "nearest" and ask.rows[rid]["built"].startswith("16.9 cells across")
+    assert ask.rows[rid]["status"] == "applied"
     # no measured passage: told, never set blind
     ask = CR.Ask(req, "cfmesh")
     ask.controls({"internal": False, "passage_d": 0.0, "wall_cell": 0.0172})

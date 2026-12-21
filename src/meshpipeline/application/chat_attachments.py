@@ -47,14 +47,12 @@ PDF_MAX_PAGES = 50
 PDF_SECONDS = 15.0
 #: The most text kept from one file (the rest is told as cut).
 MAX_CHARS = 40_000
-#: The most files one message or note carries (api/schemas/chat MAX_ATTACHMENTS; a test holds them equal) and one
-#: conversation holds.
-MAX_PER_MESSAGE = 5
+#: The most files one conversation holds (one message or note carries at most api/schemas/chat MAX_ATTACHMENTS).
 MAX_PER_SESSION = 30
 
 IMAGE_MIMES = {"PNG": "image/png", "JPEG": "image/jpeg", "WEBP": "image/webp"}
 
-# the same lines the browser says before it sends (ui/js/shell/attach.js)
+# the same lines the browser says before it sends (apps/console/public/static/js/shell/attach.js)
 TOO_BIG_IMAGE = "That picture is too large: 10 MB is the most."
 TOO_BIG_FILE = "That file is too large: 20 MB is the most."
 NOT_ACCEPTED = "That kind of file cannot be attached. Pictures, PDF, Word, email and text files can."
@@ -89,7 +87,7 @@ async def run_takes_files(session: Any, db_factory) -> bool:
         return True
     try:
         from meshpipeline.application import engineer_chat as EC
-        if await asyncio.to_thread(EC.applies, session):
+        if await asyncio.to_thread(EC.owns, session):
             return True
     except Exception:  # noqa: BLE001 - unknown is the other routes' answer: the run's state decides
         logger.warning("attachments: the engineer's path could not be read - session=%s", getattr(session, "id", ""))
@@ -570,7 +568,7 @@ async def open_for_owner(session_id: Any, attachment_id: str, owner_id: str, *, 
     return data, entry
 
 
-__all__ = ["IMAGE_MAX_BYTES", "KIND_IMAGE", "KIND_TEXT", "MAX_CHARS", "MAX_PER_MESSAGE", "MAX_PER_SESSION",
+__all__ = ["IMAGE_MAX_BYTES", "KIND_IMAGE", "KIND_TEXT", "MAX_CHARS", "MAX_PER_SESSION",
            "PDF_MAX_PAGES", "Read", "Refused", "TEXT_MAX_BYTES", "accept", "clean_name", "entry_for",
            "index_of", "object_key", "object_keys", "open_for_owner", "public", "read", "read_image", "read_pdf",
            "read_text", "resolve", "run_takes_files", "served_headers", "served_type", "sniff", "stored"]

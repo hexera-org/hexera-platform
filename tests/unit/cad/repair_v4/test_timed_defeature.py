@@ -14,9 +14,9 @@ from typing import Any
 
 import pytest
 
-from meshpipeline.cad.repair_v4.ops import _timed
-from meshpipeline.cad.repair_v4.ops import defeature as D
-from meshpipeline.cad.repair_v4.ops import shells as S
+from meshpipeline.cad.repair.ops import _timed
+from meshpipeline.cad.repair.ops import defeature as D
+from meshpipeline.cad.repair.ops import shells as S
 
 # --- the forked trial ------------------------------------------------------------------------------------------
 

@@ -430,8 +430,6 @@ def _frozen_elements(mesh: ShellMesh, applied: Mapping) -> np.ndarray:
 #: only by the strip's nodes on their shared edge; mostly triangle angle rows). A node next to any other structure's
 #: node (a ring, band, grid cell, block, step, closing) stays fixed. False: every held node fixed, as before.
 STRIP_NODES_MOVE = True
-STRIP_NODES_RULE = "SHMESH-102"
-
 
 def _move_pins(mesh: ShellMesh, held: np.ndarray, elem: np.ndarray, of: dict[int, list[int]]) -> np.ndarray:
     """SHMESH-102: the held nodes the passes' moves keep fixed - all of them less a mapped strip's own nodes whose

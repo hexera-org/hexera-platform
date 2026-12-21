@@ -126,7 +126,7 @@ def test_happy_path_delivers_required_and_optional(tmp_path):
     assert report.required_all_delivered()
     assert {r.artifact_type for r in repo.rows} == {
         ArtifactType.mesh, ArtifactType.mesh_bundle, ArtifactType.viewer_data}
-    assert not report.optional_failures and not report.orphaned_objects
+    assert not report.optional_failures and not report.orphans
 
 
 def test_required_bundle_upload_failure_raises(tmp_path):
@@ -194,7 +194,7 @@ def test_row_failure_with_undeletable_orphan_is_recorded(tmp_path):
         _deliver(_ws(tmp_path, mesh=False), store, repo)
         raise AssertionError("expected RequiredArtifactDeliveryError")
     except au.RequiredArtifactDeliveryError as exc:
-        assert exc.orphaned_objects, "a stored object with no row must be reconcilable"
+        assert exc.orphans, "a stored object with no row must be reconcilable"
 
 
 # integrity (section 10)

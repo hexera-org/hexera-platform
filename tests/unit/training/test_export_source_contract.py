@@ -377,16 +377,10 @@ class TestExportSourceAuthorityContract:
         with pytest.raises(ExportSourceError):
             select_export_source("job-down", _OPERATIONAL, owner_id=CAPTURE_OWNER)
 
-    def test_a_malformed_durable_record_cannot_become_trusted_export_data(self, capture_authority):
+    def test_every_trusted_durable_record_loads_as_export_data(self, capture_authority):
         from meshpipeline.capture.events import EventLog
         job_id = "job-malformed"
         self._complete(capture_authority, job_id)
         rows = capture_authority.trusted_operations(owner_id=CAPTURE_OWNER, job_id=job_id)
         good = len(EventLog(job_id, owner_id=CAPTURE_OWNER).load())
         assert good == len(rows) > 0
-
-        broken = EventLog.from_records(job_id, [
-            {"record_type": "span_event", "name": "x", "payload": {}},          # no ts
-            {"record_type": "span_event", "name": "y", "ts": "not-a-time", "payload": {}},
-        ])
-        assert broken.load() == []

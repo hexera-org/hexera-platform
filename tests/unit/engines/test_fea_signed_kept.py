@@ -149,9 +149,12 @@ def test_the_plan_and_its_estimate_are_the_same_with_the_kept_distances_off(name
     monkeypatch.setattr(SF, "plan_workers", lambda: 1)       # in this process, so the switch below reaches it
     full = FD.make_plan(record, surface, diag)
     cap = max(1000, int(full["estimate"]["elements"] / 3)) if isinstance(full.get("estimate"), dict) else None
-    kept = FD.choose_plan(record, surface, diag, cap=cap)
+    if cap is not None:
+        # a limit under the full plan, so the coarsening runs (RUN-18's held limit; the quicker mesh's cap is gone)
+        monkeypatch.setattr(FD, "ask_above", lambda: cap)
+    kept = FD.choose_plan(record, surface, diag)
     monkeypatch.setattr(SF, "SIGNED_KEEP_CUBES", 0)
-    every = FD.choose_plan(record, surface, diag, cap=cap)
+    every = FD.choose_plan(record, surface, diag)
     assert kept == every
     assert FD.make_plan(record, surface, diag) == full
 

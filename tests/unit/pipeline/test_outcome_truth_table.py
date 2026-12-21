@@ -30,44 +30,26 @@ def test_normalize_verdict(raw, expected):
 
 
 
+# VER-5: the measured limits decide - the review's verdict is a note and no longer part of the outcome
 _TRUTH_TABLE = [
-    ("PASS",  "",        False, True,  "succeeded"),
-    ("PASS",  "x",       False, True,  "api_failure"),
-    ("PASS",  "x",       True,  True,  "api_failure"),
-    ("PASS",  "",        True,  True,  "unsolvable"),
-    ("FAIL",  "x",       False, True,  "api_failure"),
-    ("FAIL",  "x",       True,  True,  "api_failure"),
-    ("",      "x",       True,  False, "api_failure"),
-    ("FAIL",  "",        True,  False, "unsolvable"),
-    ("FAIL",  "",        True,  True,  "unsolvable"),
-    ("FAIL",  "",        False, False, "pipeline_failure"),
-    ("",      "",        False, False, "pipeline_failure"),
-    ("PASS",  "",        False, False, "pipeline_failure"),
-    ("FAIL",  "",        False, True,  "reviewer_rejection"),
-    # A marker-wrapped string is NOT a verdict. It never reaches SUCCEEDED - a failure marker
-    # must never be readable as a PASS.
-    ("<<PASS>>", "",     False, True,  "reviewer_rejection"),
-    ("<<FAIL>>", "",     False, True,  "reviewer_rejection"),
-    ("<<PASS>>", "",     True,  True,  "unsolvable"),
+    ("",  False, True,  "succeeded"),
+    ("x", False, True,  "api_failure"),
+    ("x", True,  True,  "api_failure"),
+    ("",  True,  True,  "unsolvable"),
+    ("x", True,  False, "api_failure"),
+    ("",  True,  False, "unsolvable"),
+    ("",  False, False, "pipeline_failure"),
 ]
 
 
 @pytest.mark.parametrize(
-    "verdict, api_failure, solvability_failed, executor_ever_succeeded, expected",
+    "api_failure, solvability_failed, executor_ever_succeeded, expected",
     _TRUTH_TABLE,
 )
-def test_classify_quality_truth_table(
-    verdict, api_failure, solvability_failed, executor_ever_succeeded, expected
-):
+def test_classify_quality_truth_table(api_failure, solvability_failed, executor_ever_succeeded, expected):
     actual = classify_quality(
-        reviewer_verdict=verdict,
         api_failure=api_failure,
         solvability_failed=solvability_failed,
         executor_ever_succeeded=executor_ever_succeeded,
     )
-    assert actual == expected, (
-        f"verdict={verdict!r} api_failure={api_failure!r} "
-        f"solvability_failed={solvability_failed} "
-        f"executor_ever_succeeded={executor_ever_succeeded}: "
-        f"got {actual!r}, expected {expected!r}"
-    )
+    assert actual == expected

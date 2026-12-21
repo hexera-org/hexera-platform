@@ -57,7 +57,7 @@ def test_a_launch_that_is_not_a_dispatch_only_carries_an_approved_run_on():
     assert set(_callers(r"get_pipeline_launcher\(\)\.launch\(")) <= {
         "application/pipeline_run.py",                     # dispatch itself, behind the gate
         "application/worker_handoff.py",                   # a worker that went away: the same job goes on
-        "maintenance/cleanup.py", "maintenance/unclaimed_requeue.py", "application/unclaimed_requeue.py"}
+        "application/unclaimed_requeue.py"}               # a run nobody claimed: the same job queued again
 
 
 def test_a_change_run_and_a_first_round_have_one_caller_each_the_press():

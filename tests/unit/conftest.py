@@ -11,7 +11,7 @@ from pathlib import Path
 # repo's shipped frontend BEFORE any meshpipeline import so the whole-app HTTP smoke can
 # exercise those routes on the real assembled app. setdefault: an explicit override still wins,
 # and this is a no-op wherever STATIC_DIR is already the shipped UI (e.g. /srv/ui in-image).
-os.environ.setdefault("STATIC_DIR", str(Path(__file__).resolve().parents[2] / "ui"))
+os.environ.setdefault("STATIC_DIR", str(Path(__file__).resolve().parents[2] / "apps" / "console" / "public" / "static"))
 
 # THE FEA FILL ON ONE THREAD, THE SAME MESH EVERY RUN (MESH-25). In production an FEA solid's volume is filled by
 # HXT on every core of the job, and that fill may then differ slightly run to run (the founder's decision, 13 Nov:
@@ -239,7 +239,6 @@ for _n, _m in [
 ]:
     sys.modules.setdefault(_n, _m)
 
-os.environ.setdefault("DEEPSEEK_API_KEY",   "sk-test")
 os.environ.setdefault("DEEPINFRA_API_KEY",   "sk-test")
 os.environ.setdefault("POSTGRES_PASSWORD",   "test-password")
 os.environ.setdefault("MESH_API_KEY",     "")
@@ -335,7 +334,7 @@ def _crs_ports_composed():
     try:
         from meshpipeline.adapters.mesh_execution.gcs_exchange import bind_gcs_buckets
         from meshpipeline.adapters.model_inference.crs_wave import wave_router_parts
-        from meshpipeline.cad.repair_v4 import model_route
+        from meshpipeline.cad.repair import model_route
     except ImportError:
         yield
         return
@@ -582,7 +581,8 @@ def _pytest_ns(**kw):
 
 @_pytest.fixture(autouse=True)
 def _compose_test_adapters():
-    from meshpipeline.adapters.ws_ticket.memory import MemoryWsTicketStore
+    from tests.ws_ticket_double import MemoryWsTicketStore
+
     from meshpipeline.contracts import (
         event_stream,
         model_inference,
@@ -658,11 +658,9 @@ from tests.capture_authority import CAPTURE_OWNER  # re-exported for the suites
 
 @_pytest.fixture()
 def capture_authority(monkeypatch):
-    from tests.capture_authority import InMemoryAuthority
-
-    from meshpipeline.capture import scope as _scope
+    from tests.capture_authority import InMemoryAuthority, capture_scope
     auth = InMemoryAuthority().install(monkeypatch)
-    with _scope.capture_scope(CAPTURE_OWNER, ""):
+    with capture_scope(CAPTURE_OWNER, ""):
         yield auth
 
 
@@ -682,40 +680,3 @@ def real_export_check():
     return True
 
 
-@_pytest.fixture(autouse=True)
-def _stub_export_check(request):
-    """`session.try_package` re-reads every delivered file (delivery_check.export_check). On the
-    stub shapes the cad tier uses that read can never succeed, and an unmeasured answer is - by
-    design - a refusal, so every package would revert. Stubbed to "passes" for tests under
-    tests/unit/cad/ unless a test asks for `real_export_check`; every other test is untouched."""
-    parts = Path(str(request.node.path)).parts
-    in_cad = any(parts[i:i + 3] == _CAD_TIER for i in range(len(parts) - 2))
-    if not in_cad or "real_export_check" in request.fixturenames:
-        return
-    from meshpipeline.cad.repair import delivery_check
-
-    # `monkeypatch` is fetched HERE, only for cad tests - never requested in the signature. An
-    # autouse fixture that requests it for EVERY test instantiates monkeypatch first, so it tears
-    # down LAST: a module's own reload-on-teardown fixture (tests/unit/agents/builder/
-    # test_builder_settings.py) then re-imported its settings with the bad env still set.
-    monkeypatch = request.getfixturevalue("monkeypatch")
-    monkeypatch.setattr(delivery_check, "export_check", lambda *args, **kwargs: "")
-
-
-@_pytest.fixture(autouse=True)
-def _a_card_was_pressed(request):
-    """NOTHING STARTS WITHOUT THE CARD'S PROCEED (contracts/start_gate): a run, a study or a version asked for outside a
-    press is refused. A unit test of what comes AFTER the press (the dispatch, a round's builds) calls it directly, so
-    the press is taken as given here. A module that tests the rule itself says `START_GATE = True` and meets the real
-    gate. Put back by hand, not through monkeypatch (see the fixtures above)."""
-    from meshpipeline.contracts import start_gate
-    if getattr(request.module, "START_GATE", False):
-        yield
-        return
-    names = ("require_job", "require_study", "require_version")
-    held = {n: getattr(start_gate, n) for n in names}
-    for n in names:
-        setattr(start_gate, n, lambda *a, **k: None)
-    yield
-    for n, f in held.items():
-        setattr(start_gate, n, f)

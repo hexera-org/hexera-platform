@@ -22,9 +22,11 @@ from pathlib import Path
 
 import pytest
 
-from meshpipeline.engines.fea_driver import CAD_DEFECT_GATE, QUALITY_GATE
 from meshpipeline.pipeline import graph as G
 from meshpipeline.pipeline import repair_handback as HB
+
+# the two MESH-2 gates (the FEA rules ladder that wrote them is gone, R1 20 Dec)
+CAD_DEFECT_GATE, QUALITY_GATE = HB.MESH2_GATES
 
 # A REAL MESH-2 record, shaped as engines/fea_driver.defect_at_failure returns it and
 # pipeline/executor.py puts it on state.
@@ -290,7 +292,7 @@ def test_the_graph_wires_the_handback_both_ways():
     assert 'b.add_node("node_repair_handback"' in src
     assert '"node_repair_handback": "node_repair_handback"' in src
     assert 'route_after_handback' in src
-    for target in ("node_geometry_admission", "node_deliver_sound", "node_cfd_wrap"):
+    for target in ("node_geometry_admission", "node_deliver_sound"):
         assert target in src
 
 

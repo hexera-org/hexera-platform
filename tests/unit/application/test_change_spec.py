@@ -149,8 +149,8 @@ def test_read_once_per_job_a_retry_takes_the_reading_kept(monkeypatch):
     ask = _model([_row("make this part a shell", [{"path": "bodies.Part_3.treatment", "value": "shell"}],
                        kind="part", ids=["Part_3"])])
     notes = _notes("make this part a shell", faces=[{"id": "Part_3_Face_1", "label": "Face 1"}])
-    first = CS.at_run_start("s1", notes, job_id="run-2", use_model=True, ask_fn=ask)
-    again = CS.at_run_start("s1", notes, job_id="run-2", use_model=True, ask_fn=ask)
+    first = CS.at_run_start("s1", notes, job_id="run-2", ask_fn=ask)
+    again = CS.at_run_start("s1", notes, job_id="run-2", ask_fn=ask)
     assert len(ask.calls) == 1 and first["edits"] == again["edits"]
     edits = {e["path"]: e["value"] for e in store["s1"]["edits"]}
     # the body asked is a shell; every other body stays what it was made as (a solid)
@@ -168,32 +168,13 @@ def test_at_run_start_never_raises(monkeypatch):
     def boom(sid):
         raise OSError("disk")
     monkeypatch.setattr(SPEC, "load", boom)
-    got = CS.at_run_start("s1", _notes("make it hex"), job_id="run-2", use_model=False)
+    got = CS.at_run_start("s1", _notes("make it hex"), job_id="run-2")
     assert got["failed"] == "OSError" and got["edits"] == []
 
 
 # #
 # VER-any3: a spec change re-meshes the whole part, and promises nothing of the rest
 # #
-
-def test_a_spec_change_is_never_made_locally():
-    from meshpipeline.engines import fea_local_rework as FLR
-    notes = [{"id": "c0", "text": "Finer here", "change_of": "job-1", "faces": [{"id": "Face_4"}],
-              "mark": {"ordinal": 1, "ask": {"kind": "finer", "source": "button"}}}]
-    assert FLR.local_asks({"user_notes": notes})
-    state = {"user_notes": notes, CS.STATE_KEY: {"edits": [{"path": "bodies.Part_1.treatment", "value": "shell"}]}}
-    assert FLR.local_asks(state) is None
-    assert CS.whole_why(state) and not CS.whole_why({"user_notes": notes})
-
-
-def test_words_asking_more_than_sizes_are_never_promised_local(monkeypatch):
-    from meshpipeline.engines import fea_local_rework as FLR
-    asks = [MA.read("Finer here")]
-    kw = {"purpose": "structural", "asks": asks}
-    assert FLR.will_be_local(**kw, words="Finer here")
-    assert not FLR.will_be_local(**kw, words="finer here and make it a shell")
-    assert not FLR.will_be_local(**kw, words="make it hexahedral")
-
 
 def test_shell_local_route_steps_aside_for_a_spec_change():
     from meshpipeline.engines import shell_mark as SM
@@ -259,7 +240,8 @@ def test_hex_keeps_a_size_and_says_filled_holes(tmp_path, monkeypatch):
     assert state[CS.STATE_KEY]["sized_mm"]["Part_1"] == {"mm": 3.0, "from": "said"}
     # hex made, but holes filled to sweep it: partly, said with the volume and the way to keep them
     assert row["status"] == "partly" and "holes across the sweep were filled" in row["said"]
-    assert "19.1 cm3 (4% of the part's volume)" in row["said"] and '"tetrahedral"' in row["said"]
+    assert "19.1 cm3 (4% of the part's volume)" in row["said"] and "A tetrahedral mesh keeps every hole." in row["said"]
+    assert "send back" not in row["said"]
 
 
 def test_hex_where_it_sweeps_is_the_next_best_said(tmp_path):
@@ -290,6 +272,8 @@ def test_a_flow_mesh_says_what_it_cannot_take_and_the_way_on(tmp_path):
     rows = CS.tell(tmp_path, _state("bodies.Part_1.treatment", "solid_hex", "make the mesh hexahedral"), flow=True)
     assert rows[0]["status"] == "not_done" and "not for a flow mesh" in rows[0]["said"] and CS.FLOW_WAY in rows[0][
         "said"]
+    # wave 6 F2: a plain fact, no word formula, and no 3D-only mesher offered (the line also reaches a 2D flow)
+    assert "say" not in CS.FLOW_WAY and '"' not in CS.FLOW_WAY and "hex core" not in CS.FLOW_WAY
 
 
 def test_a_reading_that_failed_is_said(tmp_path):
@@ -320,22 +304,3 @@ def test_the_marks_row_reads_the_told_rows(tmp_path):
 # VER-any5: "Elsewhere" when only the asked place moved
 # #
 
-def test_elsewhere_says_no_change_when_only_the_asked_place_moved(monkeypatch):
-    import numpy as np
-
-    from meshpipeline.engines import mark_measure as MM
-    # as the real surface() carries them: each face's triangles as rows of node indices, shared along a common edge
-    # (CHAT-N3: "elsewhere" is measured on the faces neither marked nor next to the mark - here Face_11 and Face_13
-    # share nodes with the marked Face_12; the other 16 faces are away from it)
-    faces = {f"Face_{i}": np.array([[3 * i, 3 * i + 1, 3 * i + 2]]) for i in range(1, 20)}
-    faces["Face_11"] = np.array([[33, 34, 36]])
-    faces["Face_13"] = np.array([[38, 39, 40]])
-    monkeypatch.setattr(MM, "surface", lambda p: {"cells": 117766 if p == "prev" else 151990, "faces": faces})
-    sizes = {"prev": 2.45, "now": 2.40}
-    monkeypatch.setattr(MM, "size_at", lambda p, fs: sizes[str(p)])
-    got = MM.elsewhere("now", {"zones": []}, "prev", ["Face_12"])
-    assert got["moved"] is False and got["said"].startswith("Elsewhere: no change measured")
-    assert "117,766 to 151,990 elements, from the change you asked for" in got["said"]
-    sizes["now"] = 1.6                                            # the rest really got finer: said as finer
-    got = MM.elsewhere("now", {"zones": []}, "prev", ["Face_12"])
-    assert got["moved"] is True and "got finer" in got["said"]

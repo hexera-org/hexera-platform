@@ -31,7 +31,7 @@ def test_ui_config_serves_the_config_values(monkeypatch):
 def test_client_defaults_match_served_defaults():
     import json
     import re as _re
-    src = (Path(__file__).parent.parent.parent.parent / "ui" / "js" / "viewer"
+    src = (Path(__file__).parent.parent.parent.parent / "apps" / "console" / "public" / "static" / "js" / "viewer"
            / "config.js").read_text()
     body = _re.search(r"Object\.freeze\((\{[^}]*\})\)", src)
     assert body, "the viewer no longer declares a frozen fallback object"

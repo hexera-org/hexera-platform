@@ -6,7 +6,9 @@
 # read them. Now notes the plan holds are read by themselves: kept while the part is measured, they are read the moment
 # it lands; kept notes the card's own poll finds unread are read there and then.
 # Boundaries: the object store is the unit tier's in-memory double; the worker queue is a recorder (no model call, no
-# planning, no CAD); the database reads of the routes are replaced by the session itself.
+# planning, no CAD); the database reads of the routes are replaced by the session itself. The session is a kept route's
+# (re-audit 2 tests R8): a real STEP upload whose stage settled a shell (shell_check.stage_choice), so the real ownership
+# check (engineer_chat.owns) says the checklist is the older route's - on an FEA solid it is Opus's and nothing here runs.
 from __future__ import annotations
 
 import asyncio
@@ -24,16 +26,19 @@ from meshpipeline.cad.fea_measure import FACT_KEY as MEASURE_KEY
 from meshpipeline.contracts import geometry_check as CGC
 from meshpipeline.contracts import user_notes as UN
 
-WORDS = "FEA please, static stress, 2 mm on the whole part"
+WORDS = "FEA shell please, static stress, 2 mm on the whole part"
 TABLE = [{"id": "Part_1", "n": "1", "name": ""}]
 
 
 def _session(*, kept: bool = True, job_id=None):
-    """The session after the confirm's turn: the typed words kept as note n1 and the plan made (`kept`)."""
+    """The session after the confirm's turn: the typed words kept as note n1 and the plan made (`kept`) - a STEP upload
+    whose stage settled a shell (the `queued` fixture settles it), the kept FEA shell route."""
     notes = UN.clean([UN.make(WORDS, source=UN.SOURCE_CHAT, turn=1)]) if kept else []
-    return SimpleNamespace(id=str(uuid.uuid4()), user_notes=notes, request_txt="FEA static stress" if kept else None,
-                           job_id=job_id, owner_id="u1", purpose="structural",
-                           messages=[{"role": "user", "content": WORDS}])
+    upload = SimpleNamespace(id=str(uuid.uuid4()), owner_id="u1", object_key="uploads/panel.step", sha256="0" * 64,
+                             size_bytes=1000, original_filename="panel.step", suffix_hint=".step")
+    return SimpleNamespace(id=str(uuid.uuid4()), user_notes=notes, request_txt="FEA shell, static stress" if kept else None,
+                           job_id=job_id, owner_id="u1", purpose="structural", dimensionality="3D", intake_patches=[],
+                           geometry_source=upload, intake_gate={}, messages=[{"role": "user", "content": WORDS}])
 
 
 def _measuring(sid):
@@ -57,6 +62,10 @@ def _key(s):
 
 @pytest.fixture()
 def queued(monkeypatch):
+    from meshpipeline.application import engineer_chat as EC
+    from meshpipeline.application import shell_check
+    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "shell")      # (the stage settled a shell)
+    assert not EC.owns(_session())                                          # the kept route, by the real check
     got: list[dict] = []
     monkeypatch.setattr(CGC, "enqueue_part_words", lambda **kw: got.append(kw) or True)
 
@@ -143,3 +152,18 @@ def test_the_owed_notes_are_in_the_privacy_sweep():
 
     from meshpipeline.application import privacy_service
     assert "_pm.OWED" in Path(privacy_service.__file__).read_text(encoding="utf-8")
+
+
+def test_notes_owed_on_a_part_that_became_opus_s_are_never_read_when_it_lands(queued):
+    """Clean-out intake R2 (20 Dec): notes kept for the reading on an older route while the part was measured, then the
+    part became Opus's before the plan step (its set_route; the OPUS_STAGE marker follows engineer_chat.owns): the
+    landing reads none of the user's words by rule - the owed reading is dropped, Opus reads the words itself."""
+    s = _session()
+    _measuring(s.id)
+    _confirm_turn(s)
+    assert PM.view(s)["status"] == "waiting" and PM._read(s.id, PM.OWED)
+    assert GC.keep_opus_stage(s.id, {})                         # the part is Opus's now
+    GC._land_named(s.id, _landing(s.id), {})
+    assert not queued
+    assert not PM._read(s.id, PM.OWED)                          # dropped, never read later either
+    assert not PM.read_owed(s.id)

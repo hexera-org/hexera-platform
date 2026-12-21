@@ -129,7 +129,7 @@ class TestTheNote:
         assert c["narrowest"]["at_m"] == [0.001, 0.001, 0.001]
         words = "\n".join(rp.note_lines(c))
         assert "about 3 mm across" in words and "(1, 1, 1) mm" in words
-        assert "8.4 cells across" in words and "Our floor is 12" in words
+        assert "8.4 cells across" in words and "The floor is 12" in words
         assert "sound" in words and "delivered" in words
 
     def test_a_cell_limit_note_says_the_size_plainly(self):
@@ -194,3 +194,11 @@ def test_the_gap_plan_records_the_big_machine_hook():
     assert over.record()["route_big"] is True and over.record()["route_rule"] == rp.PLAN_ROUTE_BIG
     fits = gs.plan_gaps(lambda t: [], cell_m=0.001, budget=1_000_000, limit=8_000_000)
     assert fits.record()["route_big"] is False
+
+
+def test_a_note_with_no_floor_recorded_uses_the_rules_floor(monkeypatch):
+    # wave 6 J: the fallback was a literal 12.0 of its own; it is the passage rule's floor
+    from meshpipeline.engines import passage
+    monkeypatch.setattr(passage, "PASSAGE_FLOOR_CELLS", 10)
+    words = "\n".join(rp.note_lines({"kind": rp.RESOLUTION_SHORT, "cells_across": 5.0}))
+    assert "The floor is 10," in words and "5.0 cells short" in words

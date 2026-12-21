@@ -34,7 +34,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from meshpipeline.cad.repair_v4.limits import coincidence_tolerance
+from meshpipeline.cad.repair.limits import coincidence_tolerance
 
 #: `search._SPLIT_ANGLES`, mirrored so det's own rungs are not repeated at the kinds det covers
 DET_SPLIT_ANGLES = (90.0, 60.0, 45.0)
@@ -84,7 +84,7 @@ def _aim(site: Any) -> list[str]:
 
 def _freeform(site: Any, faces: list[str]) -> list[str]:
     """The site's free-form faces, by the kernel's own surface names (`search._FREEFORM`)."""
-    from meshpipeline.cad.repair_v4.search import _FREEFORM
+    from meshpipeline.cad.repair.search import _FREEFORM
 
     graph = getattr(site, "graph", None) or {}
     surface = {n.get("id"): n.get("surface") for n in graph.get("nodes") or []}
@@ -92,7 +92,7 @@ def _freeform(site: Any, faces: list[str]) -> list[str]:
 
 
 def _cand(op: str, targets: list[str], params: dict, why: str) -> Any:
-    from meshpipeline.cad.repair_v4.search import Candidate
+    from meshpipeline.cad.repair.search import Candidate
 
     return Candidate(op, list(targets), dict(params), "det", f"oracle_face_grid: {why}")
 

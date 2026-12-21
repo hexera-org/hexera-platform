@@ -7,7 +7,7 @@ from pathlib import Path
 import meshpipeline.events as E
 
 ROOT = Path(__file__).parent.parent.parent.parent
-UI = ROOT / "ui"
+UI = ROOT / "apps" / "console" / "public" / "static"
 APP = ROOT / "src" / "meshpipeline"
 
 
@@ -46,7 +46,7 @@ def test_an_event_survives_the_wire_round_trip():
 
 
 def test_the_brief_that_reaches_the_browser_carries_no_authorization():
-    from meshpipeline.application.intake_brief import NEVER_EXPOSED, build_brief
+    from meshpipeline.application.intake_brief import build_brief
 
     class S:
         request_txt = "x" * 100
@@ -60,7 +60,7 @@ def test_the_brief_that_reaches_the_browser_carries_no_authorization():
 
     flat = json.dumps(build_brief(S()))
     assert "tok_LEAK" not in flat
-    for column in NEVER_EXPOSED:
+    for column in ("intake_gate", "llm_metadata", "messages", "owner_id", "intake_events"):
         assert column not in flat
 
 

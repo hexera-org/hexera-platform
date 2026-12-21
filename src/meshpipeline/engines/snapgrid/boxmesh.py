@@ -429,12 +429,6 @@ def _loops(off: np.ndarray, flat: np.ndarray, faces: np.ndarray, flip: np.ndarra
     return new_off, flat[idx]
 
 
-#: The OpenFOAM dialects a mappedWall is written for: ESI (v2412, the mesh image) samples by
-#: region and patch; the Foundation releases (OpenFOAM 11) name the neighbour - and refuse the
-#: ESI keywords, so each is written its own way.
-DIALECTS = ("esi", "foundation")
-
-
 def mapped_entry(other: str, other_patch: str, dialect: str = "esi") -> dict:
     """What a mappedWall interface patch says about its partner, in the reader's dialect."""
     if dialect == "foundation":

@@ -4,6 +4,7 @@
 import { esc, fmtBytes, sigHalfUp } from "../core/format.js";
 import { downloadAttrs } from "../render/download.js";
 import { roundNumbers, asksWords } from "../render/outcome.js";
+import { notReviewed } from "../core/run_format.js";
 // a limit as every screen writes it (two decimals below 1, "limit 0.10"; a degree sign on the number): 07's rule
 import { fmtValue } from "../workspace/measures/ramp.js";
 
@@ -32,6 +33,10 @@ export function verdictOf(opts = {}, fea = null) {
   // CLEAN SCREEN (14 Dec): the head is the verdict; a second line only when there is something to do about it - a
   // pass needs no "Your mesh is ready." under it (the Download button says that)
   if (opts.unreviewed) return { cls: "fail", head: "Not signed off.", sub: "The mesh is valid, but the review did not pass it." };
+  // THE REVIEW SAID THE MESH SOLVES ANOTHER PROBLEM (the API's "wrong_problem", application/final_result
+  // REVIEW_OUTCOMES): a fail, whatever else the run carries
+  if (opts.outcome === "wrong_problem")
+    return { cls: "fail", head: "Failed.", sub: "The review found this mesh is not for the problem you described." };
   if (outcome === "fail" || (opts.metrics && opts.metrics.pass === false))
     return { cls: "fail", head: "Failed.", sub: "This mesh did not pass its checks." };
   // A MESH DELIVERED WITH CONCERNS is not a pass (the car of 3 Dec read "Passed with notes" here, "with concerns"
@@ -44,9 +49,20 @@ export function verdictOf(opts = {}, fea = null) {
     const missed = asksWords(opts.asks) || "something you asked for was not met";
     return { cls: "warn", head: `Delivered, but ${missed}.`, sub: "" };
   }
-  // ...and a figure only this page measured (`pageNotes`), or the reviewer's notes, are listed under Notes here
+  // NOTHING IS SHOWN AS REVIEWED WHEN IT WAS NOT (the API's "review_inconclusive" / "delivered_not_reviewed", or no
+  // outcome at all): the mesh is valid and delivered, but no review passed it - never a tick, never "Passed."
+  // ...and Opus's own FEA block that says nobody reviewed the mesh (engines/fea_engineer: `reviewed: false`)
+  if (notReviewed(opts.outcome) || (fea && fea.reviewed === false))
+    return { cls: "warn", head: "Delivered, not reviewed.", sub: opts.outcome === "review_inconclusive"
+      ? "The review could not finish; check the mesh before you rely on it." : "Check the mesh before you rely on it." };
+  // A CHECK THAT MEASURED NOTHING IS NEVER PUBLISHED AS PASSED (wave 7 decision 2): the FEA block's "unmeasured"
+  // (engines/fea_results: "Not fully checked: some figures were not measured") is a warning, never a tick
+  if (outcome === "unmeasured")
+    return { cls: "warn", head: "Not fully checked.", sub: "Some figures were not measured on this mesh." };
+  // ...and a figure only this page measured (`pageNotes`), or the reviewer's notes, are listed under Notes here; Opus's
+  // FEA "note" (engines/fea_engineer: the element floor not met) is a non-deciding limit past its mark
   const notes = (opts.withNotes || []).length || opts.outcome === "passed_with_notes"
-    || outcome === "concerns" || outcome === "unmeasured" || Number(opts.pageNotes) > 0;
+    || outcome === "concerns" || outcome === "note" || Number(opts.pageNotes) > 0;
   if (notes) return { cls: "notes", head: "Passed with notes.", sub: "" };
   return { cls: "pass", head: "Passed.", sub: "" };
 }
@@ -196,13 +212,6 @@ function skewOf(surf = {}) {
   const lim = typeof s.limit === "number" ? s.limit : null, wall = typeof s.boundary_limit === "number" ? s.boundary_limit : null;
   const limitWords = lim == null ? "" : wall != null && wall !== lim ? `limit ${fmtValue(lim)} · ${fmtValue(wall)} at walls` : `limit ${fmtValue(lim)}`;
   return { max, lim, wall, over: Number(s.n_over) || 0, limitWords };
-}
-
-/** A CFD mesh's figures past their limit, as notes in the server's shape ("title - why: measured x, limit y").
- *  `said`: the notes the run already gave - a measure one of them names is not said again (the car of 3 Dec listed
- *  its non-orthogonality twice, "77.4" and "77.42"). */
-export function cfdPastLimit(surf = {}, said = []) {
-  return cfdPastRows(surf).filter((r) => !r.said(said)).map((r) => r.text);
 }
 
 /* a CFD mesh's measures past their limit as rows: the words, the count past the limit and what it counts (the
@@ -484,16 +493,6 @@ export function solverChecks(surf = {}) {
   return ((s && s.solvers) || []).filter((x) => x && x.key && Array.isArray(x.checks) && x.checks.length);
 }
 
-/** The solver the user's own words named ("for Nastran", "Abaqus deck"), when the result can be checked against it;
- *  "" otherwise. `texts`: the run's notes as the notes reader wrote them. */
-export function namedSolver(texts = [], solvers = []) {
-  const said = (texts || []).map((t) => String((t && t.text) || t || "")).join(" ");
-  const names = { nastran: /\b(msc\s*)?nastran\b/i, abaqus: /\babaqus\b/i, ansys: /\b(ansys|mapdl)\b(?!\s*fluent)/i,
-                  openfoam: /\bopen\s*foam\b/i };
-  const hit = solvers.find((s) => names[s.key] && names[s.key].test(said));
-  return hit ? hit.key : "";
-}
-
 const OP_WORDS = { "<": "at least", "<=": "above", ">": "at most", ">=": "under" };
 const fig = (v) => (typeof v === "number" && Number.isFinite(v) ? String(Number(v.toPrecision(4))) : "-");
 
@@ -521,12 +520,12 @@ export function presetRows(solver) {
   const ok = checks.length - past.length;
   // (only the checks measured here: never read as every check the solver has)
   if (ok) rows.push({ met: true, text: past.length
-    ? `The other ${ok} ${solver.name} check${ok === 1 ? "" : "s"} we measure ${ok === 1 ? "is" : "are"} met`
-    : `Every ${solver.name} check we measure is met (${ok})` });
+    ? `The other ${ok} ${solver.name} check${ok === 1 ? "" : "s"} measured here ${ok === 1 ? "is" : "are"} met`
+    : `Every ${solver.name} check measured here is met (${ok})` });
   return rows;
 }
 
-/** The quiet choice above the Notes: "Check against: Our limits / Nastran / ...", and when a solver is chosen one
+/** The quiet choice above the Notes: "Check against: Hexera limits / Nastran / ...", and when a solver is chosen one
  *  line saying the result itself is unchanged. "" when the result holds no solver's counts. */
 export function checkChoiceHtml(job, solvers = [], chosen = "") {
   if (!solvers.length) return "";

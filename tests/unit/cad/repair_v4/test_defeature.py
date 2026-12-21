@@ -9,11 +9,11 @@ from typing import Any
 
 import pytest
 
-from meshpipeline.cad.repair_v4.ops import REGISTRY, OpDeclined
-from meshpipeline.cad.repair_v4.ops.defeature import Defeature, defeature_rows
-from meshpipeline.cad.repair_v4.search import DetGenerator, SearchState
-from meshpipeline.cad.repair_v4.types import Site
-from meshpipeline.cad.repair_v4.workspace import Workspace
+from meshpipeline.cad.repair.ops import REGISTRY, OpDeclined
+from meshpipeline.cad.repair.ops.defeature import Defeature, defeature_rows
+from meshpipeline.cad.repair.search import DetGenerator, SearchState
+from meshpipeline.cad.repair.types import Site
+from meshpipeline.cad.repair.workspace import Workspace
 
 
 def _feature(fid: str, kind: str, faces: list[str], cells: int = 10) -> dict:
@@ -115,7 +115,7 @@ def test_defeature_comes_after_every_sites_own_rows_so_k_cuts_it_first() -> None
     assert tail[-1] == "recognised" and "on the part" in cands[-1].rationale   # the whole set is last
     # under `k` the list is a FAIR SHARE across families (B19), so a cut at the own rows no longer drops defeature
     # outright - but it never leads: every other family the sites asked for gets its first row before defeature
-    from meshpipeline.cad.repair_v4.search import _family_of
+    from meshpipeline.cad.repair.search import _family_of
 
     g2, _ = _gen(FEATURES, whole=True)
     cut = g2.propose(_state(sites), first)
@@ -163,7 +163,7 @@ def test_no_located_removal_without_a_mesher_or_at_an_open_site() -> None:
 def test_the_whole_recognised_set_is_off_by_default_and_the_aimed_rows_stay() -> None:
     """D17, owner direction: D15 measured the whole-part candidate worse than its parent 18 of 22 times, 14 of them by
     making the part invalid. Off unless asked for; the located, recognised-at-site and site rows are unchanged."""
-    from meshpipeline.cad.repair_v4.search import WHOLE_PART_DEFEATURE
+    from meshpipeline.cad.repair.search import WHOLE_PART_DEFEATURE
 
     assert WHOLE_PART_DEFEATURE is False and DetGenerator().whole_part_defeature is False
     g, _ = _gen(FEATURES)

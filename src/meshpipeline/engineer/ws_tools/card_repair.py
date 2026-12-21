@@ -1,6 +1,6 @@
 # Responsibility: THE CARD'S REPAIR CHOICE FOR OPUS AND AT A RUN'S END (Areen, 18 Dec): set_repair (the user said in words
-#   to repair the CAD first, or to mesh it as it is) and the job_end hook that brings a direct run's card back with
-#   "repair" chosen when its CAD could not be meshed as it is.
+#   to repair the CAD first, or to mesh it as it is) and the job_end hook that brings a kept route's direct run's card back
+#   with "repair" chosen when its CAD could not be meshed as it is (never on Opus's run: its card is Opus's plan).
 # Owns: the tool's spec and handler, the hook, and the prompt line on the choice.
 # Boundaries: nothing here starts anything: the card's Proceed does (application/card_press). The choice is kept by
 #   application/card_rule (set_repair, repair_again); repair's own logic (pipeline/repair_goal, the repair stage) is not
@@ -13,6 +13,7 @@ import uuid
 from typing import Any
 
 from meshpipeline.engineer import ws_registry as REG
+from meshpipeline.engineer.tools import _tool
 
 logger = logging.getLogger(__name__)
 
@@ -20,12 +21,6 @@ logger = logging.getLogger(__name__)
 CAD_REFUSED = "input_rejected"
 #: why the card comes back with "repair" chosen
 REPAIR_WHY = "The CAD could not be meshed as it is{detail}. Repairing it first should let it mesh."
-
-
-def _tool(name: str, description: str, properties: dict[str, Any], required: list[str]) -> dict[str, Any]:
-    # (the shape engineer/tools.py's _tool makes)
-    return {"type": "function", "function": {"name": name, "description": description, "parameters": {
-        "type": "object", "properties": properties, "required": required}}}
 
 
 @REG.tool(_tool(
@@ -36,7 +31,7 @@ def _tool(name: str, description: str, properties: dict[str, Any], required: lis
                 "description": "direct: mesh the CAD as it is; repair: repair it first, then mesh"},
      "said": {"type": "string", "description": "the user's own words from this message that ask for it"},
      "why": {"type": "string", "description": "one short line the card shows beside the choice"}},
-    ["choice", "said"]))
+    ["choice", "said"], {"choice": "repair", "said": "fix the CAD first", "why": "238 gaps in the CAD"}))
 def set_repair(session, args: dict[str, Any]) -> dict[str, Any]:
     from meshpipeline.application import card_rule as CR
     choice = str(args.get("choice") or "").strip().lower()
@@ -58,7 +53,8 @@ def set_repair(session, args: dict[str, Any]) -> dict[str, Any]:
 
 @REG.hook("job_end")
 async def repair_card_after_refused_cad(job_id: str, session_id: str) -> None:
-    """A DIRECT RUN WHOSE CAD COULD NOT BE MESHED: its card comes back with "repair" chosen and why. It does not start."""
+    """A DIRECT RUN WHOSE CAD COULD NOT BE MESHED, on a kept route: its card comes back with "repair" chosen and why.
+    It does not start. On Opus's run (pipeline/opus_run.owns, read from the payload) the card is left as it is."""
     from meshpipeline.application import card_rule as CR
     from meshpipeline.persistence.repositories.job_repository import JobRepository
     from meshpipeline.persistence.session import get_db
@@ -71,6 +67,13 @@ async def repair_card_after_refused_cad(job_id: str, session_id: str) -> None:
     sid = str(session_id or payload.get("session_id") or "")
     if not sid or str(payload.get("repair_goal") or "") != CR.REPAIR_GOAL[CR.DIRECT] \
             or str(fr.get("failure_category") or "") != CAD_REFUSED:
+        return
+    from meshpipeline.pipeline.opus_run import owns
+    if owns(payload):
+        # ON OPUS'S RUN THE CARD IS OPUS'S PLAN (re-audit #3 end_to_end R4): code never rewrites it with its own repair
+        # choice and words. The run's ending is said by the run; Opus reads it with the part's builds and sets the
+        # repair itself (set_repair) when it plans again
+        logger.info("card repair: job %s is Opus's run; its card is left to Opus - session=%s", job_id, sid)
         return
     detail = str(fr.get("failure_detail") or "").strip().rstrip(".")
     why = REPAIR_WHY.format(detail=f": {detail[0].lower() + detail[1:]}" if detail else "")

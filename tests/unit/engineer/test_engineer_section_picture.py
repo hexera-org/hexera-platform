@@ -10,9 +10,9 @@ import io
 
 import numpy as np
 import pytest
+from tests.unit.engineer.recorded import Recorded, reply
 
 from meshpipeline.engineer import pictures as PIC
-from meshpipeline.engineer.ports import Recorded, reply
 
 
 def _block_cells(n=5, size=10.0):

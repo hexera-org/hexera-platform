@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 import meshpipeline.agents.builder.agent as agent
+from meshpipeline.agents.builder import turn_patch as _tp
 
 REPO = Path(__file__).parents[4]
 BUILDER_AGENT = REPO / "src" / "meshpipeline" / "agents" / "builder" / "agent.py"
@@ -52,15 +53,15 @@ def _return_dict_keys(path: Path) -> set[str]:
 
 # static: the production allow-list is exactly what we intend
 def test_builder_return_keys_is_exactly_the_intended_allow_list():
-    assert agent._BUILDER_RETURN_KEYS == EXPECTED_ALLOW_LIST, (
+    assert _tp.BUILDER_RETURN_KEYS == EXPECTED_ALLOW_LIST, (
         "the Builder's production write-surface allow-list drifted from the intended set:\n"
-        f"  added   : {sorted(set(agent._BUILDER_RETURN_KEYS) - EXPECTED_ALLOW_LIST)}\n"
-        f"  removed : {sorted(EXPECTED_ALLOW_LIST - set(agent._BUILDER_RETURN_KEYS))}\n"
+        f"  added   : {sorted(set(_tp.BUILDER_RETURN_KEYS) - EXPECTED_ALLOW_LIST)}\n"
+        f"  removed : {sorted(EXPECTED_ALLOW_LIST - set(_tp.BUILDER_RETURN_KEYS))}\n"
         "If this change is intentional, update EXPECTED_ALLOW_LIST too - deliberately.")
 
 
 def test_builder_allow_list_excludes_every_downstream_truth_key():
-    leaked = FORBIDDEN_KEYS & set(agent._BUILDER_RETURN_KEYS)
+    leaked = FORBIDDEN_KEYS & set(_tp.BUILDER_RETURN_KEYS)
     assert not leaked, (
         f"the Builder allow-list contains keys owned by other stages: {sorted(leaked)}. "
         "Execution/gate/reviewer/approved-intent/terminal truth is never the Builder's to write.")
@@ -103,7 +104,6 @@ def test_the_single_patch_path_reaches_the_allow_list_guard():
         "the node's `_patch` no longer constructs a TurnPatch")
     assert "builder_state(" in inspect.getsource(turn_patch.TurnPatch.state), (
         "TurnPatch.state no longer routes through the allow-list guard")
-    assert agent._builder_return is turn_patch.builder_state
 
 
 def test_every_exit_carries_the_fields_that_must_survive_it():
@@ -123,23 +123,23 @@ def test_builder_agent_has_no_bare_return_dict_literals_in_node_builder():
     for r in _node_builder_returns():
         assert not isinstance(r.value, ast.Dict), (
             f"bare return-dict literal at agent.py:{r.lineno} inside node_builder - construct it "
-            "through _builder_return so the write-surface allow-list applies")
+            "through turn_patch.builder_state so the write-surface allow-list applies")
 
 
 # runtime: the filter rejects unauthorized keys loudly
 def test_builder_return_rejects_forbidden_keys_at_runtime():
     for key in sorted(FORBIDDEN_KEYS):
         try:
-            agent._builder_return(**{key: True})
+            _tp.builder_state(**{key: True})
         except AssertionError:
             continue
         raise AssertionError(
-            f"_builder_return accepted forbidden key {key!r} - the Builder can leak {key} into "
+            f"builder_state accepted forbidden key {key!r} - the Builder can leak {key} into "
             "global pipeline state")
 
 
 def test_builder_return_accepts_the_full_allow_list():
-    out = agent._builder_return(**dict.fromkeys(EXPECTED_ALLOW_LIST, 0))
+    out = _tp.builder_state(**dict.fromkeys(EXPECTED_ALLOW_LIST, 0))
     assert set(out) == EXPECTED_ALLOW_LIST
 
 

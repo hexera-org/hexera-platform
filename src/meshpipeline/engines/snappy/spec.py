@@ -46,21 +46,6 @@ def _gates() -> tuple:
     return FLOW_GATES
 
 
-def _authoring_tool():
-    from meshpipeline.engines.snappy.authoring import AUTHORING_TOOL
-    return AUTHORING_TOOL
-
-
-def _authoring_validate():
-    from meshpipeline.engines.snappy.authoring import validate
-    return validate
-
-
-def _recommend():
-    from meshpipeline.engines.snappy.authoring import recommend
-    return recommend
-
-
 def _planned_cells_on_record():
     from meshpipeline.engines.snappy.snappy_runner import planned_cells_on_record
     return planned_cells_on_record
@@ -115,15 +100,11 @@ def _target_obligations(manifest, engine_params, purpose):
     return tuple(obs)
 
 
-def _run_enricher():
-    from meshpipeline.engines.snappy.drivers import run_enricher
-    return run_enricher
-
-
-def _build_driver():
-    from meshpipeline.engines.snappy.drivers import drive
-    return drive
-
+def _run_driver():
+    # A TYPED snappyHexMesh, ROUND A BODY OR THROUGH A PART, is the AI mesh engineer's (engines/cfd_engineer: Opus
+    # builds with it, looks and fixes). snappyHexMesh is 3D only, so there is no other run of it to drive
+    from meshpipeline.engines.cfd_engineer import driver_for
+    return driver_for
 
 
 # WHERE snappyHexMesh IS AT HOME (engines/home_turf.py reads these; thresholds from the HOME-TURF lab
@@ -221,8 +202,8 @@ SPEC = EngineSpec(
         # WHAT FILE IT TAKES, per flow - the true path on main. EXTERNAL wraps a surface, so a CAD
         # solid (tessellated first) and a surface mesh both reach it. INTERNAL carves the fluid out
         # of a CAD solid (cad_tessellate.tessellate_internal): the openings and the interior point
-        # are read off the solid's faces, and the driver refuses a surface (drivers.py,
-        # _build_internal_deterministic). When surface internal flow lands, widen it here.
+        # are read off the solid's faces (engines/bodyfit/internal.stage_fluid, the engineer's staging). When surface
+        # internal flow lands, widen it here.
         accepts=(FlowSupport("external", ("cad", "surface")),
                  FlowSupport("internal", ("cad",))),
         # the body-fitted hex mesher: after cfMesh on the ladder, before the tet engines
@@ -249,7 +230,7 @@ SPEC = EngineSpec(
         # the cut (the driver detects the plane and rejects a full-span body up front).
         supports_symmetry_plane=True,
         # a body on the ground: the box floor sits at the body's lowest z and blockMesh writes it
-        # as the wall patch the user declared as ground (snappy_runner.domain_from_strategy and
+        # as the wall patch the user declared as ground (snappy_runner.configure_mesh._lay_floor and
         # render_snappy_case); the other five faces stay far field.
         supports_ground_plane=True,
         # An input whose parts are separate named STL solids keeps them: prepare_surface stages
@@ -257,11 +238,6 @@ SPEC = EngineSpec(
         # with per-region patchInfo and layer entries, and snappyHexMesh returns them as separate
         # wall patches carrying their prism layers.
         supports_multiple_wall_patches=True,
-        # ...but a CAD file is tessellated as ONE surface (cad_tessellate.tessellate_to_stl), so
-        # the parts a STEP assembly names never reach the mesher apart. Only STL solids are kept.
-        keeps_regions_from=("stl-solids",),
-        # every staged part is a wall patch, so with several walls each part must be one of them
-        parts_become_walls=True,
         # What this case writer builds. EXTERNAL: blockMesh's far field is one box, written as ONE
         # patch under the declared far-field name; a symmetry plane is a half-model's cut (one) or
         # a slab's two ends (two). INTERNAL: the carve delivers one wall and the declared ports -
@@ -287,9 +263,6 @@ SPEC = EngineSpec(
             "layer_coverage and checkMesh metrics."
         ),
         _load_gates=_gates,
-        _load_authoring_tool=_authoring_tool,
-        _load_authoring_validate=_authoring_validate,
-        _load_recommend=_recommend,
         _load_planned_cells_on_record=_planned_cells_on_record,
         _load_review_rubric=_review_rubric,
         _load_criteria=_criteria,
@@ -337,7 +310,6 @@ SPEC = EngineSpec(
             # (watched=True, contracts/native_time)
             run_timeout=lambda: 2400,
             watched=True,
-            timeout_hint="Lower max_cells (and/or the surface level), then run_mesh again.",
             ok_guidance="Valid mesh (no fatal defects) - call submit_mesh.",
             fail_label="snappyHexMesh failed",
             fail_hint=("Adjust the strategy via configure_mesh (coarser refinement, "
@@ -347,6 +319,5 @@ SPEC = EngineSpec(
             submit_hint=("No mesh built yet. configure_mesh writes the dicts, then call "
                          "run_mesh; only submit once run_mesh reports no fatal defects."),
         ),
-        _load_run_enricher=_run_enricher,
-        _load_build_driver=_build_driver,
+        _load_run_driver=_run_driver,
 )

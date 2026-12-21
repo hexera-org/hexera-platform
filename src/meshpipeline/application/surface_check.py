@@ -36,11 +36,15 @@ SURFACE_REASONS = frozenset({"open_shell", "open_boundary", "flat", "zero_volume
 #: a file whose faces nearly close: said, with the two ways on
 GAP_WORDS = ("This file has no solid, and its faces nearly close into one but leave small gaps, so it is read "
              "neither as a solid nor as a sheet.")
-GAP_WAY_OUT = ("To go on, close the gaps in your CAD and upload it again. If it is a surface you want meshed as a "
-               'shell, say so (for example "shell, 1.2 mm thick").')
+#: (wave 6: no word formula to type - a shell and its thickness are read from the next message here)
+GAP_WAY_OUT = ("To go on, close the gaps in your CAD and upload it again. If it is a sheet meant to be meshed as a "
+               "shell, the next message here is read for that and its thickness.")
+#: ... and ON A PART OPUS OWNS (engineer_chat.owns): no word formula for a rule to read - Opus reads what the user
+#: says, and a shell it does not mesh is its set_route (the part is then the older route's, which reads the words)
+GAP_WAY_OUT_OPUS = ("To go on, close the gaps in your CAD and upload it again, or tell the AI mesh engineer in the "
+                    "chat what this part is and how it should be meshed.")
 #: SURF-18: A CAD FILE WITH NO SOLID BEFORE ITS SURFACE READING IS MADE (the reading comes with the FEA measurement,
 #: minutes after the scout): the stage waits, it does not say the file cannot be meshed...
-READING_RULE = "SURF-18"
 PENDING_KIND = "surface_reading"
 PENDING_WORDS = ("This file has no closed solid, so it is being read as a surface to mesh as a shell. This can take "
                  "a few minutes; Proceed opens when it is done.")
@@ -50,8 +54,8 @@ PENDING_MEASURING = "This can take a few minutes."
 #: ... and when the measurement ended with no reading, what stopped it and the way on
 UNREAD_KIND = "surface_unread"
 UNREAD_WORDS = "This file has no closed solid, and it could not be read as a surface to mesh as a shell: {why}."
-UNREAD_WAY_OUT = ("To go on, upload the part as one closed solid (a STEP from your CAD). If you meant a fluid "
-                  "flowing around or through it (CFD), say so here.")
+UNREAD_WAY_OUT = ("To go on, upload the part as one closed solid (a STEP from your CAD). If it is for a fluid "
+                  "flowing around or through it (CFD), the next message here is read for that.")
 UNREAD_STOPPED = "the check stopped before the surface was read"
 UNREAD_FACES = "its faces could not be read as one surface"
 _BREP_FORMATS = ("step", "stp", "iges", "igs", "brep", "3dm")  # a Rhino model is read as CAD
@@ -288,49 +292,7 @@ def chat_fact(facts: dict | None, messages=None, *, live: bool = True) -> dict |
         return None
 
 
-#: where a file goes on as a solid FEA mesh, in the chat's facts
-AS_SOLID = "solid"
-
-
-def routes_for_chat(facts: dict | None, messages=None, *, live: bool = True) -> dict:
-    """WHAT EACH ANALYSIS WILL REALLY DO WITH THIS FILE, for a reply before one is chosen (dev, 18 Dec, session
-    f6682737): read from the functions the FEA stage itself goes by (fea_check.blocker, clean_line), so the chat can
-    never turn away a file the stage then takes. {} before the part is measured. Never raises."""
-    try:
-        from meshpipeline.application import fea_check
-
-        f = facts or {}
-        if not f.get("source_format") and not f.get("validity"):
-            return {}
-        stop, kind, way_out = fea_check.blocker(f, messages, live=live)
-        if is_surface(f, messages) or kind == PENDING_KIND:
-            fea = {"goes_ahead": True, "meshed_as": "shell", "how": "the file is a surface: FEA meshes it as a shell"}
-        elif stop:
-            fea = {"goes_ahead": False, "why": stop, "way_on": way_out}
-        else:
-            clean = (f.get("validity") or {}).get("clean")
-            loose = cad_without_solid(f)
-            fea = {"goes_ahead": True, "meshed_as": AS_SOLID,
-                   "how": ("the file is loose faces, which are sewn into a solid first; then the solid is meshed"
-                           if loose else "the solid is meshed as it is"),
-                   "the_part_panel_will_say": fea_check.clean_line(f, clean if isinstance(clean, bool) else None, "")}
-        from meshpipeline.application.geometry_confirmation import flow_question
-
-        # (the stage's own question about flow through a part on which fewer than two openings are found or marked)
-        asks = flow_question(f.get("inside"), (), f.get("surface"))
-        return {"FEA": fea,
-                "CFD, flow around the part": {"goes_ahead": True, "how": "the flow mesh is made from the file's surface"},
-                "CFD, flow through the part": (
-                    {"goes_ahead": False, "why": asks, "unless": "an inlet and an outlet are marked on the part"} if asks
-                    else {"goes_ahead": True, "how": "the flow mesh is made from the file's surface, between its openings"}),
-                "say": ("where goes_ahead is true the file is taken as it is: never say it cannot be meshed that way, and "
-                        "never ask for a repair, a re-export or another file for it")}
-    except Exception:  # noqa: BLE001 - no fact: the chat goes on without it
-        logger.info("surface check: what each route does was not read", exc_info=True)
-        return {}
-
-
-__all__ = ["AS_SOLID", "routes_for_chat", "CLEAN_SHORT", "DECLARED_CLEAN", "GAP", "GAP_WAY_OUT", "GAP_WORDS", "KEY", "PENDING_KIND", "PENDING_SHORT",
-           "PENDING_WORDS", "READING_RULE", "CHAT_MEANS", "CHAT_RULE", "chat_fact", "SURFACE", "UNREAD_KIND", "UNREAD_WAY_OUT", "UNREAD_WORDS",
+__all__ = ["CLEAN_SHORT", "DECLARED_CLEAN", "GAP", "GAP_WAY_OUT", "GAP_WAY_OUT_OPUS", "GAP_WORDS", "KEY", "PENDING_KIND", "PENDING_SHORT",
+           "PENDING_WORDS", "CHAT_MEANS", "CHAT_RULE", "chat_fact", "SURFACE", "UNREAD_KIND", "UNREAD_WAY_OUT", "UNREAD_WORDS",
            "cad_without_solid", "clean_view", "confirmed_thickness", "is_gap", "is_surface", "measure", "reading_of",
            "reading_pending", "said_shell", "summarise", "thickness_of", "unread_why", "view"]

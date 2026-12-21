@@ -171,20 +171,6 @@ def test_the_result_says_not_met_for_a_count_far_off():
     assert "not fully met" in MR.line({"asked": "about 500,000 elements", **far})
 
 
-def test_one_band_judges_a_count_reached_everywhere():
-    """Lab, 3 Dec: 451,905 built for about 500k - the re-aim (within 10% either way) called it reached, the old plan
-    line and result row (500k / 1.1 = 454,545) called it missed. One band now: within 15% either way (NOTE-new6)."""
-    from meshpipeline.agents.intake import plan_talk as PT
-    t = {"asked": 500_000, "mode": "about"}
-    assert FD.reaim_factor({"target": t, "estimate": {"elements": 488_798}}, {"cells": 451_905, "valid": True}) is None
-    assert P.count_line(t, 488_798, 451_905).endswith("built 451,905.")
-    assert MR.elements_row("cells:target", {"cells": {"target": 500_000}}, 451_905, "solid")["met"] is True
-    assert PT.count_reached(t, 451_905)
-    # NOTE-new6: the band is 15%, so 449,000 is reached now; 420,000 is not
-    assert PT.count_reached(t, 449_000) and not PT.count_reached(t, 420_000)
-    assert "not reached" in P.count_line(t, 488_798, 420_000)
-
-
 def test_a_shell_count_missed_is_said_not_met_with_its_own_tolerance():
     from meshpipeline.engines import shell_plan as SP
     far = SP.count_words({"asked": 500_000, "mode": "about", "built": 28_180, "held": True, "scale": 0.4})

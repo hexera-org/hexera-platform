@@ -8,10 +8,9 @@ from typing import Any
 import pytest
 from tests.unit.cad.repair_v5.test_tournament import _WS, _apply, _defect, _patched, _play
 
-from meshpipeline.cad.repair_v4 import seq
-from meshpipeline.cad.repair_v5 import loop
-from meshpipeline.cad.repair_v5 import open_shell as S
-from meshpipeline.cad.repair_v5 import tournament as T
+from meshpipeline.cad.repair import loop, seq
+from meshpipeline.cad.repair import open_shell as S
+from meshpipeline.cad.repair import tournament as T
 
 
 def _facts(**kw: Any) -> dict:
@@ -89,7 +88,7 @@ def test_one_part_wide_gap_under_two_codes_is_one_defect() -> None:
 
 
 def test_a_gap_reduced_is_progress_and_more_free_edges_is_a_new_defect() -> None:
-    from meshpipeline.cad.repair_v4.local_verify import LocalResult
+    from meshpipeline.cad.repair.local_verify import LocalResult
 
     paired = [{"edge": e, "gap_mm": 0.01} for e in range(10)]
     states = {"before": _facts(free_edges=10, gaps=paired), "after": _facts(free_edges=2, gaps=paired[:2]),
@@ -171,9 +170,9 @@ def _ocp_cases(tmp: Any) -> dict[str, str]:
 def test_detector_and_rule_seed_on_built_shapes_end_layer1_clean(tmp_path: Any, name: str, code: str, kind: str,
                                                                   op: str | None, params: Any) -> None:
     paths = _ocp_cases(tmp_path)
-    from meshpipeline.cad.repair_v4.ops import manifold, shells
-    from meshpipeline.cad.repair_v4.verdict.valid_kernel import check_shape
-    from meshpipeline.cad.repair_v5.open_shell_kernel import v5_shell_facts
+    from meshpipeline.cad.repair.open_shell_kernel import v5_shell_facts
+    from meshpipeline.cad.repair.ops import manifold, shells
+    from meshpipeline.cad.repair.verdict.valid_kernel import check_shape
 
     facts = v5_shell_facts({"brep_path": paths[name]})
     cause = S.shell_cause(code, facts)

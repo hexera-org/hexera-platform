@@ -236,24 +236,3 @@ REVIEWER_TOOLS = [
         },
     },
 ]
-
-
-# The reviewer's tools are how it INSPECTS the mesh. Said to the person watching, so
-# they can see the review actually happening instead of a spinner. This lives beside
-# the declarations so a new tool cannot ship without a word for it (test-enforced).
-ACTIONS: dict[str, str] = {
-    "set_camera_preset":       "Framing the mesh",
-    "move_camera":             "Moving the camera",
-    "rotate_camera":           "Turning the mesh",
-    "zoom":                    "Zooming in",
-    "set_navigation_defaults": "Setting up the view",
-    "go_to_coordinates":       "Moving to a location",
-    "zoom_to_region":          "Zooming to a region",
-    "inspect_region":          "Inspecting a region close up",
-    "toggle_patch":            "Isolating a boundary",
-    "reset_view":              "Resetting the view",
-}
-
-
-def action_for(tool_name: str) -> str:
-    return ACTIONS.get(tool_name, "Inspecting")

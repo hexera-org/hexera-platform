@@ -19,7 +19,7 @@ Everything before that section is what you need in place first, and why.
 | **git**, **make** | the entry point to every workflow in this repository |
 | **Graphics/OpenMP system libraries** | the pinned `vtk`/`pyvista`/`cadquery` wheels open them at import. On Debian/Ubuntu: `libglu1-mesa libgl1 libxrender1 libxcursor1 libxft2 libxinerama1 libgomp1` |
 | **~20 GB free disk** | the mesh toolchain image is large; the application images are not |
-| **Both model-provider keys** | `DEEPSEEK_API_KEY` (intake) and `DEEPINFRA_API_KEY` (builder and reviewer): both are required settings, not alternatives |
+| **Model-provider keys** | `OPENAI_API_KEY` is required; `ANTHROPIC_API_KEY` and `DEEPINFRA_API_KEY` are required when a route resolves to that provider (see `.env.example`) |
 | **Google Cloud CLI** *(conditional)* | only to obtain your own credential, and to run `make mesh-setup`, which provisions cloud resources. `make setup` never needs it, and on Ubuntu offers to install it from Google's signed apt repository if it is absent: declining costs you nothing here. [Install](https://cloud.google.com/sdk/docs/install) · [ADC setup](https://cloud.google.com/docs/authentication/provide-credentials-adc) |
 | **A Google Cloud project with billing enabled** | meshing runs on a Cloud Run job you own. Without billing, enabling the APIs fails and nothing can be provisioned |
 
@@ -164,14 +164,15 @@ other.
 
 ## Credentials
 
-Two model-provider keys and one Google credential. Add the keys to `.env`:
+Model-provider keys and one Google credential. Add the keys to `.env`:
 
-| Key | Used by |
+| Key | Needed |
 |---|---|
-| `DEEPSEEK_API_KEY` | the intake conversation and the search summarizer |
-| `DEEPINFRA_API_KEY` | the builder and the reviewer |
+| `OPENAI_API_KEY` | always |
+| `ANTHROPIC_API_KEY` | when a route resolves to the anthropic provider |
+| `DEEPINFRA_API_KEY` | when a route resolves to the deepinfra provider |
 
-Both are required: a job cannot run without either.
+`.env.example` says which roles use which provider by default.
 
 ### The Google credential
 
@@ -209,7 +210,7 @@ sudo rmdir secrets/gcp/application_default_credentials.json
 ```
 
 `make dev-up` refuses to start unless a regular, non-empty, readable credential is there. Only the
-**worker** receives it, mounted read-only; api, worker-geometry, worker-talk, beat and worker-utility get none,
+**worker** receives it, mounted read-only; api, worker-geometry, worker-talk, worker-study, beat and worker-utility get none,
 because no code path in them reaches Google. The images carry the Google Python libraries, never `gcloud` itself.
 
 ### Rules
@@ -395,7 +396,7 @@ reads back, and watch the run.
 
 ## The local services
 
-The stack is api, worker, worker-geometry, worker-talk, worker-utility, beat, postgres, redis, minio and searxng, plus
+The stack is api, worker, worker-geometry, worker-talk, worker-study, worker-utility, beat, postgres, redis, minio and searxng, plus
 `minio-init`, a one-shot container that creates the buckets and exits. What each one
 owns, how the Compose network is scoped, and the database, object-store and Redis layouts are in
 [architecture/overview.md](../architecture/overview.md#the-local-services).

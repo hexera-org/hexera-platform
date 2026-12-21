@@ -6,6 +6,8 @@ import json
 import time
 from unittest.mock import patch
 
+from tests.unit.agents.intake import kept_part
+
 import meshpipeline.agents.intake.admission_token as at
 import meshpipeline.agents.intake.agent as intake
 import meshpipeline.agents.intake.approval as ap
@@ -76,8 +78,8 @@ def test_expired_token_is_rejected():
     assert _ok(_tok(expires_at=time.time() - 1), )[0] is False
 
 
-def test_recommendation_mode_token_cannot_authorize_submission():
-    assert _ok(_tok(mode=at.RECOMMENDATION))[0] is False
+def test_a_token_minted_in_any_other_mode_cannot_authorize_submission():
+    assert _ok(_tok(mode="recommendation"))[0] is False
 
 
 def test_unsupported_verdict_token_is_rejected():
@@ -144,13 +146,24 @@ def test_submit_without_a_token_persists_nothing():
     assert not out.get("request_txt") and out.get("dispatch_confirmed") is False
 
 
+#: the same submit on the kept 2D flow route (a whole intake turn that submits runs only on a kept route's part: every
+#: 3D flow is Opus's from the upload); a true 2D case names its empty front/back patch
+_PATCHES_2D = [*_SUBMIT["patches"], {"name": "frontAndBack", "type": "empty"}]
+_SUBMIT_2D = {**_SUBMIT, "dimensionality": "2D", "patches": _PATCHES_2D}
+_CANON_2D = at.canonical_payload("gmsh", "internal_cfd", "fluid-domain", "2D", _PATCHES_2D, {"element_order": "2"})
+
+
 def test_submit_with_a_matching_seeded_token_is_authorized_and_shows_canonical_summary():
-    # the notes question was asked before; the user's answer is their note, kept as typed
-    state = {"job_id": "j", "session_id": "s", "user_id": "u",
-             "messages": [{"role": "assistant", "content": un.QUESTION}, *_MSGS]}
-    _token = _seed_gate(state)           # confirmed gmsh + token bound to _CANON == _SUBMIT's canonical
+    # the notes question was asked before; the user's answer is their note, kept as typed. The part is the kept 2D
+    # flow route's (Opus handed the 2D case on, kept_part.opus_off_2d), with its upload; the real check says so
+    from meshpipeline.pipeline.geometry_state import geometry_ref
+    state = {"job_id": "j", "session_id": "s", "user_id": "u", "geometry": {"ref": kept_part.upload_ref()},
+             "messages": kept_part.opus_off_2d([{"role": "assistant", "content": un.QUESTION}, *_MSGS],
+                                               "internal_cfd")}
+    assert not intake._opus_part(state, geometry_ref(state)), "the fixture is a part Opus owns"
+    _token = _seed_gate(state, _CANON_2D)  # confirmed gmsh + token bound to _CANON_2D == _SUBMIT_2D's canonical
     out = _run(state, [_resp([_tc("submit_requirements",
-                                  json.dumps({**_SUBMIT, "preview_token": _token}))]),
+                                  json.dumps({**_SUBMIT_2D, "preview_token": _token}))]),
                        _resp(content="never reached - app renders the summary")])
     assert out.get("request_txt")                        # authorized + persisted
     reply = out["messages"][-1]["content"]

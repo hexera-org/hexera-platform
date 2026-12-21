@@ -36,6 +36,7 @@ LIBRARY_CONTRACTS = {
     "engines/determinism.py",
     "settings/runtime.py",          # the removed-name rejection
     "runtime/startup.py",           # the removed-name rejection
+    "runtime/retired_names.py",     # hands the environment to inventory.retired_present (names only)
     "sandbox/safe_exec.py",         # names the pattern it forbids, in a guard
     "persistence/repositories/capture_repository.py",   # DATABASE_URL, the hosted database path
     # Enumerates the WHOLE environment to build a redaction table - the values are what it
@@ -51,7 +52,7 @@ LIBRARY_CONTRACTS = {
     # Forwards the parent's environment to the shell mesh child, plus that run's own stop time
     # (HEXERA_SHELL_RUN_END, SHMESH-31g) - a per-run argument, not a developer setting.
     "engines/fea_driver.py",
-    # Forwards the parent's environment to the CRS v5 child (runtime/crs_v5_child.py), plus that run's own
+    # Forwards the parent's environment to the CRS v5 child (runtime/crs_child.py), plus that run's own
     # event-log path - a per-run argument, not a developer setting. It obeys no setting from it.
     "cad/repair_v5/engine.py",
 }
@@ -229,10 +230,12 @@ def test_per_run_mesh_inputs_go_through_the_invocation_boundary():
                             "ENGINE": "gmsh", "TIMEOUT": "900"})
     assert inv == MeshJobInvocation("gs://in/a.tar.gz", "gs://out/a", "gmsh", 900)
 
-    default = from_environment({"INPUT_URI": "gs://in/b", "OUTPUT_URI": "gs://out/b"})
-    assert (default.engine, default.timeout_seconds) == ("cfmesh", 1800)
+    default = from_environment({"INPUT_URI": "gs://in/b", "OUTPUT_URI": "gs://out/b", "ENGINE": "bodyfit"})
+    assert (default.engine, default.timeout_seconds) == ("bodyfit", 1800)
 
+    # the engine is the dispatcher's to name: a mesh job never guesses one
     for broken in ({"OUTPUT_URI": "gs://out/c"}, {"INPUT_URI": "gs://in/c"},
+                   {"INPUT_URI": "gs://in/c", "OUTPUT_URI": "gs://out/c"},
                    {"INPUT_URI": "a", "OUTPUT_URI": "b", "TIMEOUT": "soon"},
                    {"INPUT_URI": "a", "OUTPUT_URI": "b", "TIMEOUT": "0"}):
         with pytest.raises(ConfigurationError):

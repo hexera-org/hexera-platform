@@ -146,16 +146,6 @@ def test_cfmesh_refines_the_narrow_branch_in_a_box_and_sizes_the_band_from_the_t
         for b in out["narrow_regions"])
 
 
-def test_snappy_turns_the_narrow_boxes_into_thin_regions_over_the_wall_level():
-    from meshpipeline.engines.snappy import drivers as D
-    pts = _line([0, 0, 0], [1, 0, 0], 50, 0.002)
-    r = np.full(50, 0.002)
-    field = (pts, r, np.full(50, 1e-5))
-    boxes = D._narrow_passage_boxes(field, wall_cell=0.001, budget_cells=1e7)
-    assert boxes and all({"min", "max", "level_bump"} <= set(b) for b in boxes)
-    assert D._narrow_passage_boxes(None, wall_cell=0.001, budget_cells=1e7) == []
-
-
 def test_a_lid_reads_its_hydraulic_diameter(tmp_path):
     import pyvista as pv
     # annular_001's annulus: a 151 mm bore around a 125 mm rod - the flow crosses a 13 mm gap
@@ -202,27 +192,3 @@ def test_cfmesh_bands_at_the_narrowest_passage_while_that_is_affordable(monkeypa
     monkeypatch.setattr(P, "GLOBAL_BAND_MAX_CELLS", 1)
     dear, field = R._passage_sizing(t, {}, "wall", [])
     assert dear["band_from"] == "typical" and dear["band"] > dear["p05"] and field is not None
-
-
-def test_the_declared_size_gives_each_port_its_hydraulic_diameter():
-    dh = P.declared_hydraulic_diameters([
-        {"name": "pipe", "type": "inlet", "diameter_mm": 100},
-        {"name": "annulus", "type": "outlet", "diameter_mm": 151.19, "inner_diameter_mm": 124.75},
-        {"name": "duct", "type": "outlet", "width_mm": 384, "height_mm": 140},
-        {"name": "area_only", "type": "outlet", "area_mm2": 5000},
-        {"name": "wall", "type": "wall"}])
-    assert dh["pipe"] == pytest.approx(0.1)
-    assert dh["annulus"] == pytest.approx(0.02644)        # annular_001: the gap twice, not the bore
-    assert dh["duct"] == pytest.approx(2 * 0.384 * 0.14 / (0.384 + 0.14))
-    assert set(dh) == {"pipe", "annulus", "duct"}
-
-
-def test_snappy_sizes_its_bore_by_the_smaller_hydraulic_diameter(monkeypatch):
-    from meshpipeline.engines.snappy import drivers as D
-    monkeypatch.setattr(D, "_lid_hydraulic_diameters", lambda *_a, **_k: {"inlet": 0.037})
-    decl = [{"name": "inlet", "type": "inlet", "diameter_mm": 151.19, "inner_diameter_mm": 124.75}]
-    assert D._port_hydraulic_diameters({}, "wall", decl)["inlet"] == pytest.approx(0.02644)
-    t = {"binding": {"ports": [{"name": "inlet", "role": "inlet", "area_m2": 0.0027,
-                                "opening_area_m2": 0.0179},
-                               {"name": "outlet", "role": "outlet", "area_m2": 0.0027}]}}
-    assert D._bore_port_name(t) == "inlet"

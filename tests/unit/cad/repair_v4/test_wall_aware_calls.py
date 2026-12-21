@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from meshpipeline.cad.repair_v4.verdict import wall
+from meshpipeline.cad.repair.verdict import wall
 
 
 @pytest.fixture(autouse=True)
@@ -95,7 +95,7 @@ class _Cache:
 
 
 def _assemble_with(monkeypatch, *, left: float | None, statuses=("pass", "pass"), members: int = 2):
-    from meshpipeline.cad.repair_v4.verdict import assemble
+    from meshpipeline.cad.repair.verdict import assemble
 
     seen: dict = {}
 
@@ -171,7 +171,7 @@ def test_a_clipped_panel_that_all_passed_is_still_inconclusive_only_if_a_member_
 def test_a_panel_refused_for_time_is_infrastructure_not_a_bad_part(monkeypatch) -> None:
     """`TooLateToStart` reaches callers as `CheckerUnavailable`, which the search already treats as inconclusive
     and `repair_v4` as a file it did not measure. A part must never be called bad because a clock ran out."""
-    from meshpipeline.cad.repair_v4.verdict.valid import CheckerUnavailable
+    from meshpipeline.cad.repair.verdict.valid import CheckerUnavailable
 
     with pytest.raises(CheckerUnavailable) as why:
         _assemble_with(monkeypatch, left=3.0)
@@ -189,7 +189,7 @@ def test_a_failed_pool_start_does_not_LEAK_the_file_deadline(monkeypatch, tmp_pa
     depended on how far into the run it was and how fast the machine was, which is exactly the 28/40/29/28/29/29/30
     pattern LEAD-3 measured.
     """
-    import meshpipeline.cad.repair_v4 as v4
+    import meshpipeline.cad.repair.search_entry as v4
 
     src = tmp_path / "in.step"
     src.write_text("ISO-10303-21;\n")
@@ -198,7 +198,7 @@ def test_a_failed_pool_start_does_not_LEAK_the_file_deadline(monkeypatch, tmp_pa
         raise RuntimeError("no worker for you")
 
     # `_run_search` imports WorkerPool locally, so it must be patched where it is DEFINED, not on this module
-    import meshpipeline.cad.repair_v4.worker_pool as wp
+    import meshpipeline.cad.repair.worker_pool as wp
 
     monkeypatch.setattr(wp, "WorkerPool", no_pool)
     monkeypatch.setattr(v4, "ARM", "search_det")
@@ -214,7 +214,7 @@ def test_a_failed_pool_start_does_not_LEAK_the_file_deadline(monkeypatch, tmp_pa
 
 def test_an_expired_deadline_returns_early_and_sets_nothing(monkeypatch, tmp_path) -> None:
     """The other early exit: a deadline already past returns `not_measured` before the wall is set at all."""
-    import meshpipeline.cad.repair_v4 as v4
+    import meshpipeline.cad.repair.search_entry as v4
 
     src = tmp_path / "in.step"
     src.write_text("ISO-10303-21;\n")
@@ -233,7 +233,7 @@ def test_the_op_s_own_seconds_reach_the_row_so_a_worst_case_can_be_measured() ->
     was simply not written down. Summed, because a `run_stage` macro applies a chain."""
     from types import SimpleNamespace as NS
 
-    from meshpipeline.cad.repair_v4.search import _op_seconds
+    from meshpipeline.cad.repair.search import _op_seconds
 
     assert _op_seconds(NS(diffs=[NS(seconds=1.25)])) == 1.25
     assert _op_seconds(NS(diffs=[NS(seconds=1.5), NS(seconds=2.25)])) == 3.75   # a chain pays for every link

@@ -17,8 +17,6 @@ fill never disagree about what the flow reaches; its words go beside enclosed_wo
 """
 from __future__ import annotations
 
-from collections.abc import Mapping
-
 import numpy as np
 
 #: WALL-tmp12: for flow round a part, a closed piece of the wall lying wholly inside another is out of the flow's reach:
@@ -84,18 +82,4 @@ def enclosed_words(rec: dict) -> str:
             f"wall; the flow cannot reach {'them' if n != 1 else 'it'}.")
 
 
-def sealed_width_mm(wrap_rec: Mapping | None) -> float | None:
-    """The width (mm) under which an opening does not let the flow in, for a wrapped wall: the wrap's sealed gap (the
-    stage record's "sealed_gap_mm", 2 x the wrap size; the smallest-gap step's when it held finer). None when the wall
-    was not wrapped. The one N for every 'reached only through openings under N mm' rule."""
-    if not isinstance(wrap_rec, Mapping):
-        return None
-    g = wrap_rec.get("gap")
-    gap: Mapping = g if isinstance(g, Mapping) else {}
-    for v in (gap.get("sealed_gap_mm"), wrap_rec.get("sealed_gap_mm")):
-        if v is not None and float(v) > 0:
-            return float(v)
-    return None
-
-
-__all__ = ["RULE_ENCLOSED", "drop_enclosed", "enclosed_pieces", "enclosed_words", "nested_pieces", "sealed_width_mm"]
+__all__ = ["RULE_ENCLOSED", "drop_enclosed", "enclosed_pieces", "enclosed_words", "nested_pieces"]

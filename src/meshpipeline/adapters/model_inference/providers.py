@@ -14,9 +14,6 @@ def client_for(target: RouteTarget):
     if target.provider == "deepinfra":
         from meshpipeline.adapters.model_inference.deepinfra import get_deepinfra_client
         return get_deepinfra_client()
-    if target.provider == "deepseek":
-        from meshpipeline.adapters.model_inference.deepseek import get_deepseek_client
-        return get_deepseek_client()
     if target.provider == "openai":
         from meshpipeline.adapters.model_inference.openai_api import get_openai_client
         return get_openai_client()
@@ -25,7 +22,7 @@ def client_for(target: RouteTarget):
         return get_anthropic_client()
     raise ValueError(
         f"no adapter for provider {target.provider!r} (route target {target.label}). "
-        "Configured providers: anthropic, deepinfra, deepseek, openai.")
+        "Configured providers: anthropic, deepinfra, openai.")
 
 
 async def ready(target: RouteTarget) -> None:
@@ -151,7 +148,7 @@ def classify(exc: BaseException) -> FailureCategory:
             # temporarily withdrawn is not. We cannot tell them apart from a 404, so we take the
             # conservative reading: do NOT fail over, surface the misconfiguration.
             return FailureCategory.INVALID_REQUEST
-        # 402 Payment Required is how DeepSeek answers an exhausted account. The SDK has no
+        # 402 Payment Required is how a provider answers an exhausted account. The SDK has no
         # subclass for it, so it arrives as a bare APIStatusError and used to fall all the way
         # through to APPLICATION_DEFECT below - logging "unclassified APIStatusError" and making
         # an unpaid bill look like a bug in this product. Checked after every specific subclass

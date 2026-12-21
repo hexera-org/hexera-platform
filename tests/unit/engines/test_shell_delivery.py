@@ -90,7 +90,7 @@ def test_a_shell_run_makes_no_solid_and_delivers_the_shell(delivered):
     # the deck marker is the shell's own CalculiX deck; no solid solver file is left
     assert (ws / "mesh.inp").read_bytes() == (ws / "shell.inp").read_bytes()
     assert not (ws / "mesh.bdf").exists() and not (ws / "mesh.cdb").exists()
-    assert json.loads((ws / "fea_passes.json").read_text())["delivered"] == "shell"
+    assert not (ws / "fea_passes.json").exists()                   # a record nothing read: no longer written
 
 
 def test_the_executor_finalizes_and_gates_the_shell_on_its_own_validity(delivered):
@@ -233,10 +233,18 @@ def test_the_shell_follows_the_users_count(tmp_path):
 
 
 def test_a_shell_that_cannot_be_made_falls_through_to_the_solid(tmp_path, monkeypatch):
-    """A said shell on a block: no shell, so the solid ladder runs (said by the shell run's words)."""
+    """A said shell on a block: no shell, so the part is meshed as a solid - by Opus (R1, 20 Dec: the rules solid
+    ladder is gone), said by the shell run's words."""
+    from meshpipeline.engines import fea_engineer as FE
+    handed: list = []
+
+    async def opus(ws, state, **_k):
+        handed.append(dict(state))
+        return True, "", None
+    monkeypatch.setattr(FE, "drive", opus)
     ws = _stage(sf.chunky_block(), tmp_path / "block")
-    _ok, _marker, calls = _drive(ws, monkeypatch, {"purpose": "structural", "fea_mesh_as": "shell"})
-    assert calls, "the solid mesher ran"
+    _ok, _marker, _calls = _drive(ws, monkeypatch, {"purpose": "structural", "fea_mesh_as": "shell"})
+    assert handed and handed[0]["fea_mesh_as"] == "solid", "the solid went to Opus"
     assert shell_run.read(ws)["made"] is False
     assert not SD.is_shell_workspace(ws)
     assert shell_run.read(ws)["words"].endswith("A solid mesh is delivered instead.")

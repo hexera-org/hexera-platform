@@ -70,7 +70,7 @@ LIMITS: tuple[tuple[str, str, tuple[str, ...], str, float, str], ...] = (
 )
 #: the figure each LIMITS key reads (element_measures)
 _FIGURE = {"scaled_jacobian_brick": "scaled_jacobian", "scaled_jacobian_tet": "scaled_jacobian"}
-#: the result header's worst-element row (ui/js/viewer/result_panel.js WORST_ELEMENT reads this key)
+#: the result header's worst-element row (apps/console/public/static/js/viewer/result_panel.js WORST_ELEMENT reads this key)
 HEADER_KEY = "fea_min_scaled_jacobian"
 ROW_KEYS = {"scaled_jacobian_brick": HEADER_KEY}
 

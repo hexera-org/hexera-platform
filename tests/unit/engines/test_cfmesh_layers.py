@@ -10,7 +10,7 @@ from pathlib import Path
 
 from test_layer_census import _write_column_mesh
 
-from meshpipeline.engines.cfmesh.cfmesh_runner import render_cfmesh_case, with_requested_layers
+from meshpipeline.engines.cfmesh.cfmesh_runner import render_cfmesh_case
 from meshpipeline.engines.cfmesh.finalize import census_quality
 
 
@@ -53,19 +53,6 @@ def test_no_layers_asked_renders_no_boundary_layers(tmp_path):
     assert "boundaryLayers" not in _render(tmp_path, {}, [{"name": "body", "type": "wall"}])
 
 
-def test_a_strategy_without_a_count_takes_the_requests(tmp_path):
-    (tmp_path / "request.txt").write_text("Internal CFD mesh ... Resolve the near-wall flow with 5 prism "
-                                          "layers (expansion ratio 1.2).")
-    s, note = with_requested_layers(tmp_path, {})
-    assert s["n_layers"] == 5 and note["layers_requested"] == 5
-    s, note = with_requested_layers(tmp_path, {"n_layers": 2})
-    assert s["n_layers"] == 2 and "measured against 5" in note["layers_note"]   # the builder is told
-    s, note = with_requested_layers(tmp_path, {"n_layers": 6})
-    assert s["n_layers"] == 6 and "layers_note" not in note
-    (tmp_path / "request.txt").write_text("mesh it")
-    assert with_requested_layers(tmp_path, {}) == ({}, {})
-
-
 def _workspace(tmp_path: Path, heights, request: str, dict_layers: int) -> Path:
     ws = tmp_path / "ws"
     _write_column_mesh(ws / "constant" / "polyMesh", heights)
@@ -105,12 +92,14 @@ def test_a_mesh_that_cannot_be_measured_says_why(tmp_path, monkeypatch):
 
 
 def _review_context(quality: dict) -> str:
+    """The older reviewer's prompt on a kept route's run (re-audit 3 tests R15): a 2D flow round a section on cfMesh
+    (a 3D cfMesh run is Opus's: its review is Opus's own)."""
     from meshpipeline.agents.reviewer.context import build_review_prompt
     manifest = {"quality": quality, "patches": {"wall": [1]}, "quality_criteria": {"criteria": []}}
     _sys, ctx = build_review_prompt(
         manifest=manifest, nav_context={}, workspace=Path("/tmp"), step_basename="g.stl",
         patch_names=["wall"], patch_colour_legend="", mesh_units="m", request="r", review_brief="b",
-        job_id="j", engine="cfmesh", purpose="internal_cfd")
+        job_id="j", engine="cfmesh", purpose="external_cfd")
     return ctx
 
 
@@ -136,16 +125,6 @@ def test_cfmesh_declares_the_layer_row_snappy_declares():
     snappy = {c.key: c for c in criteria_for("snappy")}
     assert rows["layer_coverage_pct"].op == snappy["layer_coverage_pct"].op == ">"
     assert rows["layer_coverage_pct"].gating is False and rows["layer_coverage_pct"].threshold == 0.0
-
-
-def test_a_strategy_with_no_layers_takes_the_requests_count(tmp_path):
-    # the builder ran a layerless "coarse base first" and submitted it: the attempt was spent
-    (tmp_path / "request.txt").write_text("Inflate 5 prism boundary layers on the body.")
-    s, note = with_requested_layers(tmp_path, {"n_layers": 0, "wall_cell": 0.2})
-    assert s["n_layers"] == 5 and s["wall_cell"] == 0.2
-    assert note["layers_requested"] == 5 and "asked for none" in note["layers_note"]
-    (tmp_path / "request.txt").write_text("mesh it")
-    assert with_requested_layers(tmp_path, {"n_layers": 0}) == ({"n_layers": 0}, {})
 
 
 def test_the_builder_is_told_to_configure_the_layers_from_the_first_run():

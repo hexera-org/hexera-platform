@@ -1,6 +1,6 @@
 # Responsibility: Say what a delivered FEA mesh is, the way a structural engineer reads it (the V1 result screen, design 3.8): its elements and quality in plain words against each limit, the through-wall check, the units, the plan in words, the hot spots, every named face, and what the download holds.
 # Boundaries: a reader over the workspace's own records (quality.json, fea_plan.json); it measures nothing and decides no verdict - the limits it lists are the ones the verdict reads (engines/verdict_limits.fea_limits). Engine-neutral: any FEA adapter writes the same records.
-# Collaborates with: engines/gmsh/spec.py (the gmsh viewer hook attaches it as the payload's `fea` block), engines/fea_quality.py and engines/fea_checks.py (the numbers), ui/js/viewer/fea_results.js (draws it).
+# Collaborates with: engines/gmsh/spec.py (the gmsh viewer hook attaches it as the payload's `fea` block), engines/fea_quality.py and engines/fea_checks.py (the numbers), apps/console/public/static/js/viewer/fea_results.js (draws it).
 """THE FEA RESULT BLOCK (the viewer payload's `fea`).
 
     {"title", "summary", "units": {"mesh", "words"}, "level",
@@ -17,7 +17,6 @@
 from __future__ import annotations
 
 import json
-import math
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -51,16 +50,6 @@ def _read(p: Path) -> dict:
         return d if isinstance(d, dict) else {}
     except (OSError, ValueError):
         return {}
-
-
-def _fmt(v: Any) -> str:
-    if isinstance(v, bool) or v is None:
-        return "not measured"
-    if isinstance(v, int):
-        return f"{v:,}"
-    if isinstance(v, float):
-        return f"{v:.3g}" if math.isfinite(v) else "not measured"
-    return str(v)
 
 
 def _shape_words(h: Mapping) -> str:
@@ -147,18 +136,6 @@ def assembly_block(asm: Mapping) -> dict | None:
             "joints": joints, "pairs": pairs, "open_bonded": opened,
             "bonded_check": ({"checked": check.get("checked"), "closed": check.get("closed")} if check else None),
             "absorbed": list(asm.get("absorbed") or []), "notes": list(asm.get("notes") or [])}
-
-
-def safety_net_block(ftw: Mapping) -> dict | None:
-    """LAD-fea-9's lines on the result screen: which parts fTetWild meshed after gmsh could not, how close
-    its surface is to the CAD, and the faces it affected; None when gmsh meshed every part."""
-    if not ftw:
-        return None
-    return {"engine": "fTetWild", "version": ftw.get("version"), "rule": ftw.get("rule") or "LAD-fea-9",
-            "parts": list(ftw.get("parts") or []), "tied": bool(ftw.get("tied")),
-            "epsilon_mm": ftw.get("epsilon_mm"), "deviation_mm": ftw.get("deviation_mm"),
-            "moved_faces": list(ftw.get("moved_faces") or []), "lost_faces": list(ftw.get("lost_faces") or []),
-            "words": str(ftw.get("words") or "")}
 
 
 #: Said on the result screen of an FEA mesh whose 3D view could not be built.
@@ -328,9 +305,6 @@ def results(workspace) -> dict | None:
     mesh_units = COMPLETED_MESH_UNIT.value
     asm = assembly_block(fea.get("assembly") or {})
     extra: dict[str, Any] = {"assembly": asm} if asm else {}
-    net = safety_net_block(fea.get("ftetwild") or {})
-    if net:
-        extra["safety_net"] = net
     # MESH-9: the tiny faces meshed as part of a neighbour - each one's area is in that neighbour's named face
     from meshpipeline.engines.gmsh.fea_tiny import words as tiny_words
     tiny = q.get("fea_tiny") or {}
@@ -396,7 +370,7 @@ def results(workspace) -> dict | None:
                   "solvers": "Limits: the strictest of Abaqus/CalculiX, Nastran and Ansys."},
         "elements": cells,
         "through_wall": through,
-        "plan_words": (list(plan.get("words") or []) + ([net["words"]] if net and net.get("words") else [])
+        "plan_words": (list(plan.get("words") or [])
                        + [w for w in [tiny_words(tiny), faces_said, (roots or {}).get("words")] if w]
                        + _asked_words(q)),
         **({"roots": roots} if roots else {}),
@@ -413,5 +387,4 @@ def results(workspace) -> dict | None:
 
 
 __all__ = ["CONTAINS", "CONTAINS_LINEAR", "JOINT_WORDS", "SAME_NUMBERS", "assembly_block", "results", "roots_block",
-           "safety_net_block",
            "viewer_face_names"]

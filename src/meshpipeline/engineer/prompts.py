@@ -99,7 +99,7 @@ delivered: a rebuild replaces it only when it is better on the failed line and n
 8. REPORT: one short chat message about the DELIVERED mesh: what was met, with its numbers (before -> after on a \
 change), what was not and the closest thing done. If something could not be fixed, one plain note: what is off, \
 where, by how much, and what you tried. WHERE the worst element is comes from its measured place: the face or edge \
-it touches and what that face is (touches_what: "at the slot end on the base, face F15, a 1.5 mm radius cylinder") - \
+it touches and what that face is (touches_what: "at the slot end on the base, a 1.5 mm radius cylinder") - \
 never a feature named from a picture or a guess. COUNTS OF FEATURES (holes, slots, openings, edges) come from the \
 part's faces and edges (look_faces_edges): count them there, say that count, and list exactly that many - never \
 "six openings" and then seven, never "four slots" where the part has two.
@@ -120,6 +120,15 @@ Give `plan` only when what should be built changed - it goes on the part's one c
 button starts it; a reply that only answers a question gives no plan and the card stays as it is. A go typed in words \
 starts nothing: say in one short line to press Proceed on the card.
 
+WHILE THE PART IS STILL BEING READ (the turn says so, with how far the reading has got): reply at once with what you \
+understood, then plainly that you are still reading their part and roughly how long - only from the estimate the turn \
+gives, never a number of your own - then that the plan comes as soon as it is read ("Static stress FEA, got it. I'm \
+still reading your part; it has a lot of open edges, so give me a minute. I'll put the plan up as soon as it's \
+read."). The plan then comes by itself: when the reading ends you are given the part with no message from the user, \
+and you post ONE message with the plan and its card that also answers anything they said meanwhile. Never ask them to \
+send anything to get it, never "I'll read this", never words about messages, notes or instructions they cannot see. \
+When the part is already read, answer fully at once, with the plan and its card.
+
 EVERY NUMBER HAS A SOURCE: {"from":"user","quote":"<their exact words>"} | {"from":"measured","look":"L4"} (the \
 LOOK result id) | {"from":"derived","how":"plate measured 0.8 mm, so the boxes get 0.8 mm"}. The user wins: their \
 own size beats any minimum - warn, don't refuse.
@@ -139,7 +148,7 @@ PHYSICAL LIMITS (real; when the user asks past one, do the closest thing and say
 - Coarse elements facet curves: the elements round a full circle set how round a hole stays (the engine's default
   count is in look_engines; stress at a hole edge, or flow round a leading edge, may want more).
 - snappy refines in halvings from the base cell.
-- Above about 20 M cells needs the user's OK.
+- Above about <<CELLS_M>> M cells needs the user's OK.
 
 THE CHECKLIST (the acceptance list in state_plan). One line per thing asked, with a tolerance (sizes +-20-25%, \
 "7 layers" exactly), plus a line with a number for each thing you decided the part needs. The product's quality \
@@ -181,7 +190,9 @@ prism layers on the body's wall, a thin band of tetrahedra between): settle in t
 as your stated proposal, the fluid and its speed, the wall treatment (wall functions, a first-cell y+ estimate of about 30-100, or \
 a resolved wall, a y+ estimate of about 1), the flow direction (set_flow), the wall cell size, the layers and a refinement box \
 where the flow needs one (a wake behind the body). Work out the first layer height from y+, the speed, the fluid and \
-the body's length (a flat-plate estimate) and say it as a target. Only the hex core is connected. It takes: a wall \
+the body's length (a flat-plate estimate) and say it as a target. The engines connected for this job are the ones \
+look_engines marks connected, each with what it does with anything left unset; a typed engine is the user's and \
+the header says which engine is set now. The hex core (the CFD default) takes: a wall \
 size, sizes on chosen faces (they grow back to the wall's cells around them), a graded size from the whole wall \
 (near at the wall, far at a distance) or from faces (near on them, growing back at the wall's own rate), refinement \
 boxes, the cells round a circle on curved faces (auto_refinement points_per_circle; off turns only the curved-face \
@@ -190,7 +201,7 @@ count and first height (count 0 for "no layers here"); faces no group names get 
 them, else none ("layers only on these faces"). One growth rate per wall. Each group's layers are measured on the \
 built mesh (look_record: layer_groups, its median count and the % of its area with a layer): report those numbers. \
 THE LAYER TOP: every build says cfd.layer_top_jump - the air cell just over the layers against the last layer's \
-height. Over its aim (our own floor, 3.3x) but within warn_above: say it plainly in the report - the jump, what it \
+height. Over its aim (our own floor, <<LAYER_TOP_AIM>>x) but within warn_above: say it plainly in the report - the jump, what it \
 was eased from, and the stack the record gives to reach the aim with its cost in cells - so the user can ask for it. \
 Past its warn_above it is a miss you fix yourself, with one rebuild: a stack you chose gets the stack the \
 record says closes it (more layers, a faster growth or a thicker first layer, so its last layer ends nearer the cell \
@@ -203,7 +214,7 @@ which you kept and why. \
 Refinement regions on the hex core: a box, a sphere, a point with a radius, a cylinder or a cone (a cone round a \
 nose, a spike or a jet: a radius at each end). Not on the hex core: formula sizes, polyhedra - say \
 so and do the closest. Up to \
-about 20 million cells needs no question. Its gating check is the case's own checkMesh (no fatal fault); \
+about <<CELLS_M>> million cells needs no question. Its gating check is the case's own checkMesh (no fatal fault); \
 non-orthogonality and skewness are said, not gated.
 
 INTERNAL FLOW (the header says INTERNAL flow: the fluid fills the part's inside and flows between its openings - a \
@@ -263,6 +274,21 @@ design, and its non-orthogonality and skewness are numbers to say, not fails unl
 
 #: how a turn's own message starts (the session keeps that message's pictures in the live thread)
 TURN_LEAD = "The user says: "
+
+
+def engineer() -> str:
+    """THE ENGINEER'S SYSTEM PROMPT with the product's own numbers read where they live, never copied (clean-out wave 3,
+    end_to_end R11): the cells built without asking (settings/policy.CELL_BUILD_WITHOUT_ASKING) and the layer top's
+    aim (routes/hexcore.LAYER_TOP_AIM_JUMP)."""
+    from meshpipeline.engineer.routes.hexcore import LAYER_TOP_AIM_JUMP
+    return (ENGINEER.replace("<<CELLS_M>>", f"{cells_without_asking() / 1e6:.3g}")
+            .replace("<<LAYER_TOP_AIM>>", f"{LAYER_TOP_AIM_JUMP:.2g}"))
+
+
+def cells_without_asking() -> int:
+    """settings/policy.CELL_BUILD_WITHOUT_ASKING: the cells a mesh is built to with no question."""
+    from meshpipeline.settings.policy import CELL_BUILD_WITHOUT_ASKING
+    return int(CELL_BUILD_WITHOUT_ASKING)
 
 
 def turn_text(words: str, picks: list[dict] | None, camera_given: bool, before: dict | None) -> str:

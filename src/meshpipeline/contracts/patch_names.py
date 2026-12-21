@@ -412,15 +412,6 @@ def normalize_declaration(patches: object, *, allowed_roles=None,
     return DeclarationChanges(patches=out, renames=tuple(renames), retypes=tuple(retypes))
 
 
-def normalize_patches(patches: object) -> tuple[object, dict[str, str]]:
-    """Names only: every patch name mesh-safe, unreserved and unique in any capitals (see
-    normalize_declaration). Returns the new list and the renames made ({typed: new})."""
-    if not isinstance(patches, list):
-        return patches, {}
-    out, renames = _settle_names(list(patches), [""] * len(patches), None)
-    return out, {r.typed: r.name for r in renames}
-
-
 def rename_note(renames: dict[str, str]) -> str:
     """One plain sentence for the person, naming each change."""
     if not renames:
@@ -493,5 +484,5 @@ __all__ = ["ALL_ROLES", "GROUND_WORDS", "MAX_NAME_LENGTH", "MESH_SAFE_NAME", "RE
            "RESERVED_SUFFIX", "DeclarationChanges", "GroundRule", "Rename", "Retype",
            "canonical_role", "case_name", "declaration_note", "declaration_note_data", "is_ground_word",
            "is_mesh_safe", "is_reserved", "mesh_safe", "normalize_declaration",
-           "normalize_declaration_data", "normalize_patches", "rename_note",
+           "normalize_declaration_data", "rename_note",
            "role_candidates", "role_hint", "same_patch_name", "unreserved"]

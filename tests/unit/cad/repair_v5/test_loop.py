@@ -9,10 +9,9 @@ from typing import Any
 import pytest
 from tests.unit.cad.repair_v4.test_b24_seq_arm import _WS, _Judge, _local, _patched, _site
 
-from meshpipeline.cad.repair_v4 import seq
-from meshpipeline.cad.repair_v4 import sites as sites_mod
-from meshpipeline.cad.repair_v5 import loop
-from meshpipeline.cad.repair_v5.tournament import Guarded
+from meshpipeline.cad.repair import loop, seq
+from meshpipeline.cad.repair import sites as sites_mod
+from meshpipeline.cad.repair.tournament import Guarded
 
 #: `v5_pair_facts` as the kernel answers it (kernel face / solid indices): a shaft in a bore, 0.127 mm apart
 SHAFT_IN_BORE = {"a": 1, "b": 2, "gap_mm": 0.127, "surface_a": "cylinder", "surface_b": "cylinder",

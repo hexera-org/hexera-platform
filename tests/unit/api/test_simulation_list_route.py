@@ -122,7 +122,6 @@ async def test_the_kind_of_mesh_never_raises_on_an_odd_row():
     assert simulation.mesh_kind_of(SimpleNamespace(dispatch_payload="x", final_result=[1])) is None
     odd = SimpleNamespace(dispatch_payload=None, final_result={"purpose": "structural", "mesh_size": "x"})
     assert simulation.mesh_kind_of(odd) == "fea"
-    assert all(k in simulation.MESH_KINDS for k in ("cfd_external", "cfd_internal", "fea_solid", "shell", "fea"))
 
 
 async def test_a_full_page_offers_a_cursor_to_the_next_one(listing):

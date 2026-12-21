@@ -14,15 +14,15 @@ import pytest
 
 pytest.importorskip("OCP.BRepAlgoAPI", reason="the CAD kernel is a native-tier dependency")
 
-from meshpipeline.cad.repair_v4.ops import OpDeclined  # noqa: E402
-from meshpipeline.cad.repair_v4.ops.edges import (  # noqa: E402
+from meshpipeline.cad.repair.ops import OpDeclined  # noqa: E402
+from meshpipeline.cad.repair.ops.edges import (  # noqa: E402
     OPS,
     FixPoles,
     RebuildEdgeAsIntersection,
     TightenTolerances,
 )
-from meshpipeline.cad.repair_v4.worker_pool import WorkerPool  # noqa: E402
-from meshpipeline.cad.repair_v4.workspace import Workspace  # noqa: E402
+from meshpipeline.cad.repair.worker_pool import WorkerPool  # noqa: E402
+from meshpipeline.cad.repair.workspace import Workspace  # noqa: E402
 
 INFLATED = 1e-2
 BOX = 100.0
@@ -531,7 +531,7 @@ def test_the_no_new_invalid_gate_can_reject_and_works_on_invalid_inputs() -> Non
     rejected, while the same broken shape in and out (invalid input) is not."""
     from OCP.BRepPrimAPI import BRepPrimAPI_MakeSphere
 
-    from meshpipeline.cad.repair_v4.ops import edges as ops_edges
+    from meshpipeline.cad.repair.ops import edges as ops_edges
 
     good, broken = BRepPrimAPI_MakeSphere(50.0).Shape(), _broken_sphere()
     with pytest.raises(ops_edges.KernelDeclined, match="^invalidated: .*accepted before"):

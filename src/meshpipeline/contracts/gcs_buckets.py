@@ -27,11 +27,6 @@ def bind(bucket_of: Callable[[str], Any], precondition_failed: type[BaseExceptio
     _binding = (bucket_of, precondition_failed, not_found)
 
 
-def unbind() -> None:
-    global _binding
-    _binding = None
-
-
 def _bound() -> tuple[Callable[[str], Any], type[BaseException], type[BaseException]]:
     if _binding is None:
         raise GcsUnbound("no gs:// bucket binding is composed into this process "
@@ -59,4 +54,4 @@ def split_gs(uri: str) -> tuple[str, str]:
     return name, key
 
 
-__all__ = ["GcsUnbound", "bind", "bucket", "not_found", "precondition_failed", "split_gs", "unbind"]
+__all__ = ["GcsUnbound", "bind", "bucket", "not_found", "precondition_failed", "split_gs"]

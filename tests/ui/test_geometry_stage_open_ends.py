@@ -69,8 +69,9 @@ def _holes(tris: np.ndarray) -> list:
 
 
 def _check(faces: list | None = None, holes: list | None = None, kind: str = "body-surface") -> dict:
-    # the measuring step proposed no opening, so the user adds them
-    return {"status": "ready", "named": True, "skin": True, "pictures": [], "proposal": {
+    # the measuring step proposed no opening, so the user adds them. `opus` false: the kept 2D flow route's stage (a
+    # route Opus does not mesh); on Opus's part the panel takes no input (test_older_routes_console)
+    return {"status": "ready", "named": True, "skin": True, "pictures": [], "opus": False, "proposal": {
         "part": "tube", "input_kind": kind, "flow": "internal",
         "size_mm": [300.0, 100.0, 100.0], "seed_point_mm": [250.0, 200.0, 300.0], "notes": [],
         "openings": [], "faces": faces or [], "holes": holes or []}}

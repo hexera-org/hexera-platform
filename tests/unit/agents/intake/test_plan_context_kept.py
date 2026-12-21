@@ -3,6 +3,9 @@
 #       (agents/intake/message.accept) is kept as the user's note and answered as kept - never told to press Proceed,
 #       never a start - whatever the go reader's model says; "ok", "sure", "yep let's do it" start nothing either:
 #       they are pointed at the card's Proceed.
+# The part is a kept route's by the real ownership check (re-audit 3 tests ROUTE 5; wave 3 decision 10): a STEP upload
+# whose stage settled a shell (the kept FEA shell route). On an FEA solid every plan-step message is Opus's turn
+# (message.opus_reads; part_matches.opus_reads), never this word reader.
 from __future__ import annotations
 
 import asyncio
@@ -13,6 +16,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
+from tests.unit.agents.intake import kept_part as KP
 
 from meshpipeline.agents.intake import approval as ap
 from meshpipeline.agents.intake import consent as C
@@ -22,9 +26,10 @@ from meshpipeline.agents.intake import plan_talk as PT
 
 SID = uuid.UUID("cccc1111-2222-4333-8444-555566667777")
 PLAN = "Here's the plan. Tell me any mesh requirements here, then press Proceed."
-#: as on the live site: FEA solid, static stress, the plan step after three requirement messages
+#: as on the live site: FEA, static stress, the plan step after three requirement messages - here on a shell the
+#: stage settled
 TRANSCRIPT = [
-    {"role": "user", "content": "static stress analysis of this bracket"},
+    {"role": "user", "content": "static stress analysis of this sheet bracket, as a shell"},
     {"role": "assistant", "content": PLAN},
     {"role": "user", "content": "use 3 mm overall"},
     {"role": "assistant", "content": "I've set 3 mm elements across the whole part."},
@@ -39,8 +44,8 @@ STATEMENTS = ["the part is cast aluminium", "it's for a stress analysis of the b
 
 class _Repo:
     def __init__(self, messages, gate):
-        self.session = SimpleNamespace(id=SID, owner_id="alice", job_id=None, messages=list(messages),
-                                       intake_gate=dict(gate), user_notes=[])
+        self.session = KP.session(sid=SID, messages=list(messages), intake_gate=dict(gate), purpose="structural",
+                                  dimensionality="3D")
         self.said: list[str] = []
         self.notes: list = []
         self.get_for_owner = AsyncMock(return_value=self.session)
@@ -74,8 +79,10 @@ def _accept(monkeypatch, text, model_says, *, last=None):
     monkeypatch.setattr(PG, "_ask", model)
     monkeypatch.setattr(ap, "is_live", lambda a: bool(a))
     monkeypatch.setattr(M.uc, "needs_confirmation", lambda _locked: False)
+    KP.settle_a_shell(monkeypatch)
     msgs = TRANSCRIPT if last is None else [*TRANSCRIPT[:-1], {"role": "assistant", "content": last}]
     repo = _Repo(msgs, {"approval": {"status": "awaiting", "expires_at": 4e9, "payload": {"mesh_engine": "gmsh"}}})
+    KP.assert_kept(repo.session)
     inbound = M.InboundMessage(session_id=SID, owner_id="alice", content=text)
     out = asyncio.run(M.accept(inbound, session_repo=repo, db_factory=_db, logger=logging.getLogger("t")))
     return out, repo

@@ -103,10 +103,16 @@ def _quality(p05: float, flow: dict | None = None) -> dict:
 # the reading
 # #
 
+def _main_way(points, tris, port_of_tri, **kw):
+    """The main way of a closed boundary's fluid (FluidCopy.main_way), or None."""
+    copy = PF.fluid_copy(points, tris, port_of_tri, **kw)
+    return None if copy is None else copy.main_way()
+
+
 def test_the_main_way_is_a_lower_bound_within_a_few_voxels(monkeypatch):
     pts, quads, kind = _boundary(_duct())
     tris, port = _triangles(quads, kind)
-    way = PF.main_way_radius(pts, tris, port, narrow_width=0.03, max_voxels=400_000)
+    way = _main_way(pts, tris, port, narrow_width=0.03, max_voxels=400_000)
     radius, h = way.radius, way.voxel
     assert 0.039 - (PF.VOXEL_SLACK + 1.5) * h <= radius <= 0.039, (radius, h)
     assert way.read - radius == pytest.approx(PF.VOXEL_SLACK * h)
@@ -115,7 +121,7 @@ def test_the_main_way_is_a_lower_bound_within_a_few_voxels(monkeypatch):
 def test_the_main_way_needs_two_ports():
     pts, quads, kind = _boundary(_duct())
     tris, port = _triangles(quads, np.where(kind == 1, -1, kind))
-    assert PF.main_way_radius(pts, tris, port, narrow_width=0.03, max_voxels=200_000) is None
+    assert _main_way(pts, tris, port, narrow_width=0.03, max_voxels=200_000) is None
 
 
 def test_a_gap_beside_a_wider_way_is_a_side_passage(monkeypatch):
@@ -308,12 +314,12 @@ def test_both_flow_gates_pass_a_mesh_whose_only_shortfall_is_a_side_passage():
     assert CG._gate_resolution_floor(_ctx(m)) == (True, "")
 
 
-def test_the_snappy_gate_names_the_lever_that_moves_it_and_what_a_rebuild_costs():
+def test_the_snappy_gate_gives_opus_the_facts_and_what_a_rebuild_costs():
     from meshpipeline.engines.gates import cause_of, facts_of
     from meshpipeline.engines.snappy import flow_gates as SG
     ok, fb = SG._gate_resolution_floor(_ctx({"quality": _quality(8.3), "cell_count": 4_178_590}))
     assert not ok and cause_of(fb) == "under_resolved"
-    assert "cells_across_diameter" in fb and "surface_level alone does not change it" in fb
+    assert "cells_across_diameter" not in fb and "surface_level" not in fb      # Opus's route: no builder knob
     assert "8.3 cells across the passage at the narrowest wall" in fb
     f = facts_of(fb)
     assert f["cells_across"] == 8.3 and f["needed"] == 12 and f["scope"] == "narrowest"
@@ -359,7 +365,7 @@ def test_the_delivered_note_states_the_gaps_and_the_way_round_them():
     assert c["cells_across"] == 7.1 and c["main_cells_across"] == 13.5
     text = "\n".join(_narrow_passage_lines(c))
     assert "about 21 mm across" in text and "about 6.5% of the wall" in text
-    assert "about 7.1 cells across them. Our floor is 12" in text
+    assert "about 7.1 cells across them. The floor is 12" in text
     assert "at least 32 mm across, with about 13.5 or more cells across it" in text
     # no note on a mesh that failed a gate, held the floor anyway, or has no evidence
     assert narrow_passage_caveat(RunOutcome(executor_success=True, failed_gate="x",
@@ -393,7 +399,7 @@ def test_a_delivered_mesh_with_the_note_reads_it_first():
 
 
 # THE SET-ASIDE IS NEVER SILENT (rulebook 75): the CFD board's tube bank met the floor only by
-# setting its tube gaps aside; the note names the places, the narrowest, the count we aim for and
+# setting its tube gaps aside; the note names the places, the narrowest, the count aimed at and
 # the cells that would resolve them, from the pass's own gap plan.
 _TUBE_PLAN = {"status": "over_limit", "spots": 80, "narrowest_m": 0.0079,
               "where_m": [0.417, 0.0196, -0.0128], "rule_cells_across": 13.0, "target": 13.0,
@@ -406,15 +412,16 @@ def test_a_set_aside_always_leaves_the_note_with_the_places_and_the_cells_that_r
         _narrow_passage_lines,
         narrow_passage_caveat,
     )
+    from meshpipeline.contracts.failure_cause import GO_AGAIN
     from meshpipeline.engines.passage_flow import judge_resolution
     q = {**_quality(7.1, SIDE_EVIDENCE), "gap_plan": _TUBE_PLAN}
     c = narrow_passage_caveat(RunOutcome(executor_success=True, quality=q))
     assert c is not None and c["spots"] == 80 and c["cells_needed"] == 69_805_453
     text = "\n".join(_narrow_passage_lines(c))
     assert "found 80 narrow place(s), the narrowest 7.9 mm across at (417, 20, -13) mm" in text
-    assert "We aim for 13 cells across every gap" in text
-    assert ("ask for about 69.8 million cells in your notes - that mesh runs on a bigger machine"
-            in text)
+    assert "The rule is 13 cells across every gap" in text
+    assert "13 cells across all of them takes about 69.8 million cells - that mesh runs on a bigger machine" in text
+    assert text.endswith(GO_AGAIN) and "in your notes" not in text and "ask for" not in text
     # every set-aside the gate makes leaves a note, with or without a plan on record
     for p05 in (2.0, 5.2, 7.1, 11.9):
         qq = _quality(p05, SIDE_EVIDENCE)
@@ -422,7 +429,8 @@ def test_a_set_aside_always_leaves_the_note_with_the_places_and_the_cells_that_r
         assert v.ok and v.scope == "main", p05
         note = narrow_passage_caveat(RunOutcome(executor_success=True, quality=qq))
         assert note is not None, p05
-        assert "ask for a finer mesh" in "\n".join(_narrow_passage_lines(note))
+        told = "\n".join(_narrow_passage_lines(note))
+        assert "A finer mesh resolves these gaps." in told and told.endswith(GO_AGAIN)
 
 
 def test_the_gap_plan_reaches_the_quality_record(tmp_path):

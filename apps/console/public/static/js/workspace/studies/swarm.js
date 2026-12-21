@@ -7,11 +7,6 @@ import { ageWords, esc, fieldInfo, statusWords, usedWords, valueWords } from "./
 
 const KIND_WORDS = { study: "Study", family: "Mesh family", region_swarm: "Region fixes" };
 
-/** The done numbers of a worker, in the study's `card_numbers` order: "3.4 M · worst shape 0.23". */
-export function workerNumbers(study, worker, fields) {
-  return workerNumberParts(study, worker, fields).join(" · ");
-}
-
 /** The same, one string per number (each wraps as a whole). */
 export function workerNumberParts(study, worker, fields) {
   const keys = (study && study.card_numbers) || Object.keys((worker && worker.numbers) || {});

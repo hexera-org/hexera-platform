@@ -106,7 +106,10 @@ def test_vmtk_records_the_defects_its_rubric_does_not_cover():
 
 def test_vmtk_declares_the_artifacts_that_make_those_defects_inspectable():
     keys = {a.artifact_key for a in ENGINE_CATALOG["vmtk"].render_artifacts}
-    assert "mesh_paths.lumen" in keys and "mesh_paths.centerlines" in keys
+    assert "mesh_paths.surface" in keys and "mesh_paths.centerlines" in keys
+    # wave 6 J: nothing writes or reads a submitted-lumen artifact (the audit that compared against it is gone), so
+    # the spec declares none
+    assert "mesh_paths.lumen" not in keys
 
 
 # engine-name neutrality
@@ -118,9 +121,3 @@ def test_no_central_renderer_roster_exists_outside_the_specs():
         src = inspect.getsource(mod).lower()
         for engine in ENGINES:
             assert f'"{engine}"' not in src, f"{mod.__name__} names the engine {engine!r}"
-
-
-@pytest.mark.parametrize("name", ENGINES)
-def test_a_renderer_declares_the_same_artifacts_as_its_spec(name):
-    spec = ENGINE_CATALOG[name]
-    assert tuple(spec.review_renderer.required_artifacts()) == tuple(spec.render_artifacts)

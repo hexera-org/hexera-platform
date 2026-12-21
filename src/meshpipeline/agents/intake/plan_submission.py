@@ -43,7 +43,7 @@ def fea_part_words(messages) -> dict:
 
 
 def _quotes(messages) -> list[str]:
-    skip = flow.purpose_buttons() | flow.analysis_buttons() | flow.step_buttons() | {flow.stage_continue()}
+    skip = flow.analysis_buttons() | flow.step_buttons() | {flow.stage_continue()}
     return [t for t in flow.user_texts(messages) if t not in skip and flow.found(flow.SPECIFIC_WORDS, t) is not None
             and not flow.found(flow.OK_WORDS, t)]
 

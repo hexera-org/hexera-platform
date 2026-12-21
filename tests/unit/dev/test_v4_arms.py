@@ -17,13 +17,13 @@ import pytest
 from tests.unit.cad.repair_v4 import test_search_wiring as W
 from tests.unit.cad.repair_v4.test_model_route import Wire, wire  # noqa: F401  (wire is a fixture)
 
-from meshpipeline.cad.repair_v4 import measurement
-from meshpipeline.cad.repair_v4.model_ledger import WaveLedger
-from meshpipeline.cad.repair_v4.ops import REGISTRY
-from meshpipeline.cad.repair_v4.verdict.assemble import Verdict
-from meshpipeline.cad.repair_v4.verdict.faithful import FaithfulReport
-from meshpipeline.cad.repair_v4.verdict.valid import CheckerUnavailable, ValidReport
-from meshpipeline.cad.repair_v4.worker_pool import CallResult
+from meshpipeline.cad.repair import measurement
+from meshpipeline.cad.repair.model_ledger import WaveLedger
+from meshpipeline.cad.repair.ops import REGISTRY
+from meshpipeline.cad.repair.verdict.assemble import Verdict
+from meshpipeline.cad.repair.verdict.faithful import FaithfulReport
+from meshpipeline.cad.repair.verdict.valid import CheckerUnavailable, ValidReport
+from meshpipeline.cad.repair.worker_pool import CallResult
 
 V4 = Path(__file__).resolve().parents[3] / "devtools/validation/v4_eval"
 sys.path.insert(0, str(V4))
@@ -105,7 +105,7 @@ class FakePool:
 def world(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setitem(REGISTRY, "t18_set", W.T18Op())  # type: ignore[arg-type]
     monkeypatch.setitem(REGISTRY, "orient_and_close", W.FinaliseHelper())  # type: ignore[arg-type]
-    monkeypatch.setattr("meshpipeline.cad.repair_v4.worker_pool.WorkerPool", FakePool)
+    monkeypatch.setattr("meshpipeline.cad.repair.worker_pool.WorkerPool", FakePool)
     monkeypatch.setattr("meshpipeline.settings.providers.OPENAI_API_KEY", "sk-test")
     World3.broken_checker = False
     FakePool.created = []
@@ -308,7 +308,7 @@ def test_an_unmeasured_search_row_still_says_why_it_stopped(shard: Any, wire: Wi
 
 @pytest.mark.skip(reason=V4_ARMS_STALE)
 def test_search_triage_counts_each_fate_and_keeps_the_top_reasons() -> None:
-    from meshpipeline.cad.repair_v4.trace import Trace
+    from meshpipeline.cad.repair.trace import Trace
 
     t = Trace()
     t.record("expand", state="s0", sites=[{"kind": "open"}, {"kind": "open"}, {"kind": "proximity"}])
@@ -340,7 +340,7 @@ def test_search_triage_counts_each_fate_and_keeps_the_top_reasons() -> None:
 
 
 def test_search_triage_counts_sites_by_how_well_they_are_placed() -> None:
-    from meshpipeline.cad.repair_v4.trace import Trace
+    from meshpipeline.cad.repair.trace import Trace
 
     t = Trace()
     t.record("expand", state="s0", sites=[{"kind": "proximity", "entities": ["F1"], "coarse": False},
@@ -353,7 +353,7 @@ def test_search_triage_counts_sites_by_how_well_they_are_placed() -> None:
 
 
 def test_search_triage_records_each_evaluated_candidates_verdict_delta() -> None:
-    from meshpipeline.cad.repair_v4.trace import Trace
+    from meshpipeline.cad.repair.trace import Trace
 
     t = Trace()
     t.record("candidate", state="s0", outcome="evaluated", op="sew", source="det", params={},
@@ -426,7 +426,7 @@ def test_search_ai_reaches_the_real_router_with_the_ledger_attached_and_fixes_th
     # EVERY request on the wire - the shard's route probe included (Task 49's sixth gap) - was admitted by THE ledger
     assert len(proposals) >= 1 and len(admitted) == len(wire.requests), "every model request was admitted by THE ledger"
     assert row["model_usd"] > 0 and row["model_usd"] == pytest.approx(ledger.file_spent_usd(SHA))
-    from meshpipeline.cad.repair_v4.model_route import ROUTE_PROBE_FILE_ID
+    from meshpipeline.cad.repair.model_route import ROUTE_PROBE_FILE_ID
     probe = ledger.file_spent_usd(ROUTE_PROBE_FILE_ID)
     assert probe > 0 and ledger.spent_usd() == pytest.approx(row["model_usd"] + probe)
     assert report._row_from_dict(row).clean
@@ -464,7 +464,7 @@ def test_room_left_after_the_route_probe_buys_a_reduced_round_within_the_cap(sha
 
 def test_a_ledger_with_no_room_for_the_route_probe_refuses_the_shard_before_anything_is_sent(
         shard: Any, wire: Wire) -> None:  # noqa: F811
-    from meshpipeline.cad.repair_v4.proposer import NoUsableRoute
+    from meshpipeline.cad.repair.proposer import NoUsableRoute
 
     args = run_arm.parse_args([*shard.argv, "--arms", "search_ai", "--wave-type", "normal", "--wave-id", "w1",
                                "--n-shards", "1", "--ledger-path", "/x", "--marker-bucket", "b"])
@@ -507,7 +507,7 @@ def test_the_report_and_the_search_share_one_definition_of_measured(monkeypatch:
 
 
 def test_searchresult_and_a_row_agree_on_unmeasured() -> None:
-    from meshpipeline.cad.repair_v4.search import SearchResult
+    from meshpipeline.cad.repair.search import SearchResult
     res = SearchResult(best=None, best_verdict=None, clean=False, trace=None,  # type: ignore[arg-type]
                        reason="no_verdict", inconclusive_candidates=2, verdict_candidates=0, infrastructure_failed=True)
     ok = SearchResult(best=None, best_verdict=None, clean=False, trace=None,  # type: ignore[arg-type]
@@ -571,7 +571,7 @@ def test_a_shard_without_a_shared_cache_refuses_before_any_work(shard, monkeypat
 def test_the_wave_cache_reaches_the_engines_own_judges_and_is_restored(shard, monkeypatch) -> None:
     """`default_judge` and `stages` take no cache flag: they read `default_verdict_cache()`. Whatever
     `--cache-uri` the shard got must be that cache, and the SAME object the re-probe path holds."""
-    from meshpipeline.cad.repair_v4.verdict import cache as cache_mod
+    from meshpipeline.cad.repair.verdict import cache as cache_mod
 
     cache_mod.reset_default_verdict_cache()
     monkeypatch.delenv(cache_mod.CACHE_URI_ENV, raising=False)
@@ -773,7 +773,7 @@ def test_a_clean_input_is_never_replaced_by_the_staged_arm_even_when_the_result_
 
 def test_the_search_arms_start_from_the_confirmed_staged_state_not_the_damaged_one(shard: Any,
                                                                                    monkeypatch: pytest.MonkeyPatch) -> None:
-    from meshpipeline.cad.repair_v4 import search as S
+    from meshpipeline.cad.repair import search as S
 
     starts: list[int] = []
     real = S.search
@@ -928,7 +928,7 @@ def test_the_triage_names_each_failing_members_cause() -> None:
 def test_the_triage_keeps_where_each_failing_member_said_it_went_wrong() -> None:
     """A row must carry the face / point a mesher named (C5, Lane D's padding fix): without it a wave cannot say which
     face failed. Capped per member so one row cannot blow up; the total is kept, so the cap is visible."""
-    from meshpipeline.cad.repair_v4.verdict.panel import Located
+    from meshpipeline.cad.repair.verdict.panel import Located
 
     cap = run_arm.arms_mod.LOCATED_CAP
     many = [Located(f"fp{i}", (float(i), 0.5, -1.25), f"S{i}") for i in range(cap + 7)]
@@ -959,7 +959,7 @@ class _OverlapPool:
 
 
 def _overlapping_input(*pairs: tuple[str, str]) -> Any:
-    from meshpipeline.cad.repair_v4.verdict.valid import Finding
+    from meshpipeline.cad.repair.verdict.valid import Finding
 
     hard = [Finding("body_overlap", [a, b], {}) for a, b in pairs]
     return SimpleNamespace(valid=SimpleNamespace(hard=hard))
@@ -973,7 +973,7 @@ def test_the_inputs_overlap_depth_and_bound_are_recorded_from_both_cuts() -> Non
          "b_by_a": {"depth_mm": 0.07, "method": "measured", "volume_mm3": 1.0}}]})
     o = run_arm.arms_mod.overlap_triage(pool, SimpleNamespace(brep_path="/w/in.brep"),
                                         _overlapping_input(("S1", "S2"), ("S2", "S3"), ("S2", "S1")))
-    assert pool.calls == [("v4_overlap_depths", {"brep_path": "/w/in.brep", "pairs": [[1, 2], [2, 3]]})]
+    assert pool.calls == [("overlap_depths", {"brep_path": "/w/in.brep", "pairs": [[1, 2], [2, 3]]})]
     # per pair the cheaper cut; for the file the worst pair: the file is within the bound only if every pair is
     assert o["max_depth_mm"] == 3.1 and o["method"] == "mean_thickness" and o["bound_mm"] == 0.1
     assert o["within_bound"] is False and [p["required_mm"] for p in o["pairs"]] == [3.1, 0.05]
@@ -993,7 +993,7 @@ def test_a_failed_measurement_is_recorded_as_such_never_breaks_the_row() -> None
 def test_a_wave_with_more_shards_than_in_flight_calls_is_refused_without_the_override(shard: Any) -> None:
     """B11 (3): 96 shards against an in-flight ceiling of 37 used to floor each slice to one call silently. Now the
     launch is refused unless --allow-in-flight-floor is passed, and the override is recorded."""
-    from meshpipeline.cad.repair_v4.model_throttle import ThrottleConfigError
+    from meshpipeline.cad.repair.model_throttle import ThrottleConfigError
 
     base = [*shard.argv, "--arms", "search_ai", "--wave-type", "normal", "--wave-id", "w1", "--n-shards", "96",
             "--shard", "1/96", "--ledger-path", "/x", "--marker-bucket", "b"]

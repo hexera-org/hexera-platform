@@ -49,7 +49,7 @@ import { bindThermalResults, sliceColour, thermalDownloads, thermalResultsHtml }
 // a delivered FEA mesh (a structural solid) is read face by face, with its quality against each
 // solver limit, its plan and its hot spots (FEA build step 5)
 import { bindFeaResults, feaResultsHtml } from "./fea_results.js";
-import { bindDownloadMenu, bindResultPanel, countLabel, three, downloadsHtml, hotSpotsHtml, keyNumbers, keyNumbersHtml, meshLine, namedSolver, notesHtml, pastRows, pastWords, presetRows, signoffHtml, solverChecks, checkChoiceHtml, verdictHtml, verdictOf, LAYER_RGB, whereGroups } from "./result_panel.js";
+import { bindDownloadMenu, bindResultPanel, countLabel, three, downloadsHtml, hotSpotsHtml, keyNumbers, keyNumbersHtml, meshLine, notesHtml, pastRows, pastWords, presetRows, signoffHtml, solverChecks, checkChoiceHtml, verdictHtml, verdictOf, LAYER_RGB, whereGroups } from "./result_panel.js";
 
 /* THE MESH VIEWPORT READS LIKE A PRE-PROCESSOR (14 Dec, Areen: "like ANSA", with its pictures): a charcoal
    gradient behind the part, one solid copper body, and on an assembly each part its own muted colour the way a
@@ -163,7 +163,7 @@ export async function openViewer(job,anchorEl,opts){
       opts.unreviewed?reasonDetails(opts.reasoning):'');};
   const _up=upStore(job);
   const upAxis=savedUp(_up.scope,_up.id)||'+z';
-  box.innerHTML=`<div class="v-bar">
+  box.innerHTML=`<div class="v-bar v-glass">
       <div class="v-sec v-head rp-head">
         ${opts.noMesh?'':verdictHtml(verdictOf(opts))}
         <div class="v-row"><span class="v-status" id="v-status-${job}">loading…</span></div>
@@ -238,10 +238,11 @@ export async function openViewer(job,anchorEl,opts){
                        words:r.hint||r.countText||(r.count!=null?pastWords(r.count,r.noun,!!r.yours):'')},
             on=>notes.querySelectorAll('.rp-past').forEach(x=>x.setAttribute('aria-pressed',String(on&&x===b))));};});};
     // RESULT-7: CHECK AGAINST a solver's own default limits - the same stored elements, counted on the worker against
-    // that solver's table; the verdict stays the run's. Starts on the solver the user's own notes named.
+    // that solver's table; the verdict stays the run's. Starts on the run's own limits: the user picks a solver (no
+    // word list reads the user's notes for one).
     const said0=(opts.withNotes||[]).concat(opts.concerns||[]);
     const solvers=solverChecks(surf||{});
-    if(_checks[job]===undefined)_checks[job]=namedSolver(said0.concat(opts.notes||[]),solvers);
+    if(_checks[job]===undefined)_checks[job]='';
     const drawNotes=()=>{const notes=document.getElementById('v-notes-'+job);if(!notes)return [];
       const p=solvers.find(s=>s.key===_checks[job]);let rows;
       if(p){rows=presetRows(p);const where=fea?[]:whereGroups(surf||{});
@@ -309,7 +310,7 @@ export async function openViewer(job,anchorEl,opts){
   // mesh. Their statement joins the review brief, the SAME mesh is re-reviewed against
   // it, and the verdict is honoured (it can still fail). Validity is never overridden.
   const _acc=document.getElementById('v-accept-'+job);
-  if(_acc)_acc.onclick=()=>acceptMesh(job,opts.findings||[]);
+  if(_acc)_acc.onclick=()=>acceptMesh(job,opts.findings||[],{opus:!!opts.opus});
 
   // lazy: fetch + init only once the panel is actually on screen - until
   // then (and while fetching) the viewport shows the loading screen
@@ -1566,10 +1567,6 @@ function initViewer(job,surf,uiCfg){
       legend.querySelectorAll('.v-area').forEach(b=>{
         b.setAttribute('aria-pressed',String(Number(b.dataset.index)===selArea));});}
 
-    // the worst value, to the precision that tells it apart from the limit
-    function fmtWorst(m,v){const md=M[m],u=md.unit||'',x=flip(m,v);
-      const dv=Math.abs(v-md.limit),dp=u==='°'?(dv<0.01?3:dv<0.1?2:1):(dv<0.001?4:dv<0.01?3:2);
-      return x.toFixed(dp)+u;}
     function areasHtml(m){
       if(M[m].sizeOnly)return '';
       const S=areaSet;

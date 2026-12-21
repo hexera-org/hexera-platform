@@ -179,7 +179,7 @@ def read_bodies(step: Path | str | None, names: list[str] | None, spec: msp.Mode
             # "use 2 mm on the whole part" was acknowledged and the model was built at the default)
             b.size = float(whole_size_mm) if whole_size_mm and float(whole_size_mm) > 0 else default
         b.record["size_from"] = ("your model" if b.record.get("spec_size_mm") else
-                                 "your notes" if whole_size_mm and float(whole_size_mm) > 0 else "our default")
+                                 "your notes" if whole_size_mm and float(whole_size_mm) > 0 else "the default")
         # NOTE-spec22: a finer size set in one place of a brick part (a picked face, a place named in the notes) -
         # bricks are built at one size per part, so the next best is the WHOLE part at that size (said by the
         # route), never the size dropped; no finer than LOCAL_WHOLE_BRICKS bricks' worth (said too)

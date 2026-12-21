@@ -76,7 +76,7 @@ def trace(monkeypatch, tmp_path):
                         lambda ctx, prepared: bx._dispatch_tool(ctx, "run_mesh", {}))
     monkeypatch.setattr(bx, "_compress_tool_output", lambda fn, a, r, **k: r)
     monkeypatch.setattr(bx, "get_spec_run_files", lambda _e: ("system/meshDict",))
-    monkeypatch.setattr(bl, "_active_tools", lambda _e: [])
+    monkeypatch.setattr(bl, "_active_tools", lambda _e, **_kw: [])
     monkeypatch.setattr("meshpipeline.agents.builder.context_prep._count_message_tokens",
                         lambda _m: 0)
     monkeypatch.setattr("meshpipeline.agents.loop.diagnostics.emit", lambda rec: {})

@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 
 import meshpipeline.settings.runtime as rtcfg
-from meshpipeline.engines.checkmesh_validity import CHECKMESH_FATAL, fatal_defects
+from meshpipeline.engines.checkmesh_validity import fatal_defects
 from meshpipeline.sandbox.safe_exec import run_guarded
 
 logger = logging.getLogger(__name__)
@@ -44,8 +44,6 @@ _CM = {
     # worst value is not representative. Absent pattern ⇒ zero skewed faces.
     "skew_faces": re.compile(r"(\d+)\s+highly skew faces"),
 }
-# checkMesh's validity failures: ONE reading for every OpenFOAM engine (engines/checkmesh_validity)
-_FATAL = CHECKMESH_FATAL
 
 
 def check_mesh(workspace, *, bashrc: str = _DEFAULT_BASHRC, region: str = "") -> dict:
@@ -87,9 +85,8 @@ def check_mesh(workspace, *, bashrc: str = _DEFAULT_BASHRC, region: str = "") ->
     q.setdefault("skew_faces", 0)
     q["skew_fraction"] = (q["skew_faces"] / q["faces"]) if q.get("faces") else 0.0
     if not region and any(lbl in _LOCATED_FATAL for lbl in q["fatal"]):
-        # WHERE the mesh is invalid, not only that it is: the snappy driver repairs a pass whose
-        # prism layers folded by leaving layers out next to these spots, instead of cutting them
-        # everywhere (engines/snappy/layer_policy.py). Evidence only - never costs a verdict.
+        # WHERE the mesh is invalid, not only that it is: the located spots the engineer and the
+        # reviewer read. Evidence only - never costs a verdict.
         try:
             pts = fatal_points(ws, bashrc=bashrc)
             if pts:
@@ -117,7 +114,7 @@ def check_mesh(workspace, *, bashrc: str = _DEFAULT_BASHRC, region: str = "") ->
 
 
 #: The fatal verdicts checkMesh also writes a set for, and the set each one lands in. These are the
-#: two that folding prism layers produce (layer_policy.is_layer_fatal reads the same labels).
+#: two that folding prism layers produce.
 _LOCATED_FATAL = {"incorrectly oriented faces": ("faceSet", "wrongOrientedFaces"),
                   "negative-volume cells": ("cellSet", "zeroVolumeCells")}
 

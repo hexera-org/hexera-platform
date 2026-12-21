@@ -1070,7 +1070,7 @@ def ports_miss_the_inside(names: list[str], mouths: list[dict]) -> str:
             f"{len(mouths)} place{'' if one else 's'}: {where}{more}. "
             + ("With only one opening the fluid has no way through the part: if the flow goes around it, run it as "
                "flow around the part; if it goes through, mark its real inlet and outlet on the picture."
-               if one else "Mark the inlet and outlets there on the picture, then run again."))
+               if one else "Mark the inlet and outlets there on the picture."))
 
 
 #: docs/RULES.md: a perforated plate's openings are its two sides; a grille's, one lid over it
@@ -2296,51 +2296,6 @@ def _tessellate_internal(geom_path, out_dir, *, prepared=None, angular_deflectio
     }
 
 
-def tessellate_regions_to_stl(geom_path, out_stl, *, prepared=None, angular_deflection: float = 0.2,
-                              linear_deflection: float | None = None) -> list[str]:
-    # Each named component tessellated into its own STL solid; returns the names written.
-    #
-    # The flat path above writes OneShape(), which fuses every component into one unnamed solid.
-    # That is right for a body meshed as a single wall, and lossy for a surface whose parts are
-    # named - and the loss happens here, before any engine could have chosen. A file that
-    # distinguishes nothing takes the flat path unchanged and reports no names.
-    from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
-
-    from meshpipeline.cad.occ_box import mesh_to_size
-    from meshpipeline.cad.regions import components_of, regions_of
-    from meshpipeline.cad.stl_io import write_stl_solids
-
-    geom_path, out_stl = Path(geom_path), Path(out_stl)
-
-    def _flat() -> list[str]:
-        tessellate_to_stl(geom_path, out_stl, prepared=prepared,
-                          angular_deflection=angular_deflection,
-                          linear_deflection=linear_deflection)
-        return []
-
-    if regions_of(geom_path).count < 2:
-        return _flat()
-
-    _doc, tool, found, _roots = components_of(geom_path)
-    trsf = _occ_to_metres(prepared)
-    solids: dict[str, list] = {}
-    for index, (label, name) in enumerate(found):
-        shape = tool.GetShape_s(label)
-        if shape is None or shape.IsNull():
-            continue
-        shape = BRepBuilderAPI_Transform(shape, trsf, True).Shape()
-        # each component meshed at its own REAL size (cad/occ_box.mesh_to_size)
-        mesh_to_size(shape, 1.0 / 2500.0, angular_deflection, linear_deflection=linear_deflection)
-        tris = _triangles_of(shape)
-        if tris:
-            solids[name or f"region_{index + 1}"] = tris
-    if len(solids) < 2:
-        # Fewer than two solids survived tessellation, so there is nothing to keep apart.
-        return _flat()
-    write_stl_solids(out_stl, solids)
-    return list(solids)
-
-
 def _triangles_of(shape) -> list:
     # Every triangulated face of one shape, in world coordinates.
     from OCP.BRep import BRep_Tool
@@ -2369,15 +2324,11 @@ def _triangles_of(shape) -> list:
 
 
 def tessellate_internal(geom_path, out_dir, **kwargs) -> dict:
-    """The fluid of a CAD solid, staged for internal flow (_tessellate_internal) - and, ON THE CFD
-    WRAP RUNG (LAD-cfd-5), wrapped before any engine reads it (cad/surface_wrap.wrap_staged_if_asked).
-    On every other run the record is exactly the staging's. INT-tmp28: a declared opening already left as wall on this
+    """The fluid of a CAD solid, staged for internal flow (_tessellate_internal). INT-tmp28: a declared opening already left as wall on this
     run (cad/internal_surface.openings_left_as_wall, beside the staging's folder) is no port to stage."""
     from meshpipeline.cad.internal_surface import openings_left_as_wall
-    from meshpipeline.cad.surface_wrap import wrap_staged_if_asked
     gone = set(openings_left_as_wall(Path(out_dir).parent))
     if gone and kwargs.get("declared_ports"):
         kwargs["declared_ports"] = [p for p in kwargs["declared_ports"]
                                     if not (isinstance(p, dict) and str(p.get("name") or "") in gone)]
-    record = _tessellate_internal(geom_path, out_dir, **kwargs)
-    return wrap_staged_if_asked(record, Path(out_dir))
+    return _tessellate_internal(geom_path, out_dir, **kwargs)

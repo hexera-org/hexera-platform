@@ -3,12 +3,12 @@ from __future__ import annotations
 
 import uuid
 from contextlib import asynccontextmanager
-from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
+from tests.unit.agents.intake import kept_part
 
 import meshpipeline.agents.intake.message as msg
 import meshpipeline.api.v1.chat as chat_mod
@@ -28,15 +28,16 @@ async def _db():
 
 
 def _session(**over):
-    base = {"id": SID, "owner_id": "alice", "job_id": None,
-            "messages": [{"role": "user", "content": "hi"}],
-            "request_txt": "", "review_brief_txt": "", "intake_patches": [],
-            "dimensionality": "", "purpose": "", "input_kind": "", "mesh_engine": "",
-            "domain": "", "engine_params": {}, "requested_mesh_fidelity": None,
-            "geometry_source_id": None, "geometry_source": None,
-            "geometry_interpretation_id": None, "llm_metadata": [], "intake_gate": {}}
+    """A kept route's part (wave 6 I, re-audit 5 tests R1): the session has its upload (kept_part.session) and Opus's
+    set_route kept opus_meshes false on the user's message (kept_part.opus_off), so the real engineer_chat.owns is
+    False and the older intake answers the chat turn."""
+    base = {"messages": kept_part.opus_off([{"role": "user", "content": "hi"}]),
+            "review_brief_txt": "", "mesh_engine": "", "domain": "", "engine_params": {},
+            "requested_mesh_fidelity": None, "llm_metadata": []}
     base.update(over)
-    return SimpleNamespace(**base)
+    row = kept_part.session(sid=SID, **base)
+    kept_part.assert_kept(row)
+    return row
 
 
 #: the part's live card when a single mesh plan waits for its Proceed: awaiting_confirmation follows it (card rule)
@@ -161,10 +162,7 @@ async def test_a_first_conversation_carries_no_previous_run():
 
 
 async def test_a_message_that_invalidated_an_approval_still_runs_the_turn():
-    outcome = msg.MessageOutcome(
-        status=msg.MessageStatus.approval_invalidated, session=_session(),
-        transition=msg.GateTransition(change=msg.GateChange.approval_invalidated,
-                                      revision="r2"))
+    outcome = msg.MessageOutcome(status=msg.MessageStatus.approval_invalidated, session=_session())
     resp, seen = await _post(outcome)
     assert resp.status_code == 200
     assert seen["intake_calls"] == 1, "an invalidating message never reached intake"
@@ -218,28 +216,17 @@ async def test_a_classified_provider_failure_is_reported_not_answered_as_an_empt
 #: Every status whose response the route composes itself. The leak check runs over ALL of them:
 #: scoping it to one branch is how mutation E11 slipped past - it leaked from the settled-reply
 #: branch, which the single-status version never exercised.
-LEAKY_STATUSES = [
-    (msg.MessageStatus.approval_invalidated, msg.GateChange.approval_invalidated),
-    (msg.MessageStatus.approval_deferred, msg.GateChange.approval_deferred),
-    (msg.MessageStatus.unit_question, msg.GateChange.unit_asked),
-    (msg.MessageStatus.unit_recorded, msg.GateChange.unit_answered),
-    (msg.MessageStatus.proceed, msg.GateChange.none),
-]
+LEAKY_STATUSES = [msg.MessageStatus.approval_invalidated, msg.MessageStatus.approval_deferred,
+                  msg.MessageStatus.unit_question, msg.MessageStatus.unit_recorded, msg.MessageStatus.proceed]
 
 
-@pytest.mark.parametrize("status,change", LEAKY_STATUSES, ids=lambda x: getattr(x, "value", x))
-async def test_no_internal_identifier_or_storage_detail_reaches_the_client(status, change):
-    outcome = msg.MessageOutcome(
-        status=status, session=_session(), reply="a plain reply",
-        awaiting_confirmation=True,
-        transition=msg.GateTransition(change=change,
-                                      revision="deadbeefcafe0000",
-                                      approval_status="invalidated",
-                                      reason="user replied with a correction"))
+@pytest.mark.parametrize("status", LEAKY_STATUSES, ids=lambda x: getattr(x, "value", x))
+async def test_no_internal_identifier_or_storage_detail_reaches_the_client(status):
+    outcome = msg.MessageOutcome(status=status, session=_session(), reply="a plain reply",
+                                 awaiting_confirmation=True)
     resp, _ = await _post(outcome)
     blob = resp.text
-    for leaked in ("deadbeefcafe0000", "intake_gate", "get_for_update",
-                   "expected_confirmation_msg_count", "user replied with a correction",
+    for leaked in ("intake_gate", "get_for_update", "expected_confirmation_msg_count",
                    "s3://", "minio", "geometry_source_id"):
         assert leaked not in blob, (
             f"the {status.value} response leaks an internal value: {leaked}")

@@ -13,14 +13,14 @@ import pytest
 
 pytest.importorskip("OCP.BRepFeat", reason="the CAD kernel is a native-tier dependency")
 
-from meshpipeline.cad.repair_v4.ops import REGISTRY  # noqa: E402
-from meshpipeline.cad.repair_v4.search import DetGenerator, SearchState  # noqa: E402
-from meshpipeline.cad.repair_v4.sites import find_sites  # noqa: E402
-from meshpipeline.cad.repair_v4.verdict.assemble import Verdict  # noqa: E402
-from meshpipeline.cad.repair_v4.verdict.panel import Located, MemberResult  # noqa: E402
-from meshpipeline.cad.repair_v4.verdict.valid import ValidReport  # noqa: E402
-from meshpipeline.cad.repair_v4.worker_pool import WorkerPool  # noqa: E402
-from meshpipeline.cad.repair_v4.workspace import Workspace  # noqa: E402
+from meshpipeline.cad.repair.ops import REGISTRY  # noqa: E402
+from meshpipeline.cad.repair.search import DetGenerator, SearchState  # noqa: E402
+from meshpipeline.cad.repair.sites import find_sites  # noqa: E402
+from meshpipeline.cad.repair.verdict.assemble import Verdict  # noqa: E402
+from meshpipeline.cad.repair.verdict.panel import Located, MemberResult  # noqa: E402
+from meshpipeline.cad.repair.verdict.valid import ValidReport  # noqa: E402
+from meshpipeline.cad.repair.worker_pool import WorkerPool  # noqa: E402
+from meshpipeline.cad.repair.workspace import Workspace  # noqa: E402
 
 
 @pytest.fixture

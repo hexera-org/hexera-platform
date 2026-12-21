@@ -53,10 +53,6 @@ FAILOVER_ELIGIBLE: frozenset[FailureCategory] = frozenset({
 this set is a configuration or application defect, and routing around a defect just buys the
 same failure from a second provider."""
 
-NEVER_FAILOVER: frozenset[FailureCategory] = frozenset(
-    c for c in FailureCategory if c not in FAILOVER_ELIGIBLE)
-
-
 class SelectionReason(str, Enum):
 
     PRIMARY = "primary"                          # the normal path

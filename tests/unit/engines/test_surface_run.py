@@ -17,6 +17,7 @@ import pytest
 pytest.importorskip("OCP.BRepPrimAPI")
 gmsh = pytest.importorskip("gmsh")
 
+from tests import shell_readback as SRB  # noqa: E402
 from tests import surface_fixtures as sx  # noqa: E402
 
 from meshpipeline.engines import fea_driver as FD  # noqa: E402
@@ -123,8 +124,8 @@ def test_a_surface_is_meshed_as_a_shell_at_the_thickness_given(bracket):
 
 def test_every_solver_file_carries_the_thickness_and_a_group_per_cad_face(bracket):
     ws, rec = bracket
-    for name, reader in (("shell.bdf", sw.read_bdf), ("shell.inp", sw.read_inp), ("shell_abaqus.inp", sw.read_inp),
-                         ("shell.cdb", sw.read_cdb)):
+    for name, reader in (("shell.bdf", sw.read_bdf), ("shell.inp", SRB.read_inp), ("shell_abaqus.inp", SRB.read_inp),
+                         ("shell.cdb", SRB.read_cdb)):
         back = reader(ws / name)
         assert len(back.elements) == rec["elements"], name
         assert list(back.walls.values()) == [pytest.approx(0.0015)], name     # metres
@@ -165,14 +166,14 @@ def test_no_thickness_given_still_delivers_with_the_thickness_plainly_not_set(br
     (wall,) = rec["surface"]["sizing_wall_mm"]
     size = json.loads((tmp_path / "surface_model.json").read_text())["sheets"][0]["size_mm"]
     assert wall == pytest.approx(size / surface_run.SIZING_DIVISIONS, rel=1e-5) and wall < 1.5
-    for name, reader in (("shell.bdf", sw.read_bdf), ("shell.inp", sw.read_inp), ("shell.cdb", sw.read_cdb)):
+    for name, reader in (("shell.bdf", sw.read_bdf), ("shell.inp", SRB.read_inp), ("shell.cdb", SRB.read_cdb)):
         assert list(reader(tmp_path / name).walls.values()) == [0.0], name
     for name, mark in (("shell.bdf", "$"), ("shell.inp", "**"), ("shell_abaqus.inp", "**"), ("shell.cdb", "!")):
         head = (tmp_path / name).read_text()[:1500]
         assert f"{mark} WALL THICKNESS NOT SET: the file is a surface and no thickness was given." in head, name
     assert "$ Femap Property 1 : Part_1_thickness_not_set" in (tmp_path / "shell.bdf").read_text()
     assert "No thickness was given, so none is set in the files" in rec["words"]
-    assert 'add it to your notes (for example "1.2 mm thick")' in rec["words"]
+    assert 'give one (for example "1.2 mm thick") with the next run' in rec["words"] and "run again" not in rec["words"]
 
 
 def test_with_no_thickness_a_mesh_past_nastrans_limits_is_sized_again_for_a_thicker_sheet(tmp_path, monkeypatch):
@@ -358,7 +359,7 @@ def test_what_the_words_left_unread_and_a_thick_sheet_are_said_never_refused(tmp
                           unread="a gauge number (16 gauge)")
     assert rec["made"] and rec["walls_mm"] == [8.0]
     assert "Your notes also name 1.5 mm: one thickness is used for the whole file" in rec["words"]
-    assert "A gauge number (16 gauge) was not read as a thickness: say it in mm." in rec["words"]
+    assert "A gauge number (16 gauge) was not read as a thickness: only a thickness in mm is read." in rec["words"]
     assert "At 8 mm the sheet is thick for its size" in rec["words"]
 
 
@@ -397,6 +398,17 @@ def _as_before(_ws):
     raise _AsBefore
 
 
+async def _opus_as_before(*_a, **_k):
+    """A solid's next step past the surface runs is Opus (R1, 20 Dec: engines/fea_engineer.drive)."""
+    raise _AsBefore
+
+
+def _solid_as_before(monkeypatch):
+    from meshpipeline.engines import fea_engineer as FE
+    monkeypatch.setattr(FD, "open_single_skins", _as_before)
+    monkeypatch.setattr(FE, "drive", _opus_as_before)
+
+
 def _drive(ws: Path, monkeypatch, state: dict):
     from meshpipeline.engines import runtime
 
@@ -432,7 +444,7 @@ def test_the_driver_delivers_the_surfaces_shell_and_calls_no_solid_mesher(delive
     assert q["fea"]["shell"] is True and q["fea"]["surface"] is True and q["fea"]["thickness_set"] is True
     assert q["cells"] == rec["elements"] > 0 and q["fea_inverted"] == 0 and q["fea"]["walls_mm"] == [1.2]
     assert (ws / "mesh.inp").read_bytes() == (ws / "shell.inp").read_bytes()
-    assert json.loads((ws / "fea_passes.json").read_text())["delivered"] == "shell"
+    assert not (ws / "fea_passes.json").exists()                   # a record nothing read: no longer written
     # the staged file is in metres: the thickness is still the user's millimetres (0.0012 m in the files)
     assert list(sw.read_bdf(ws / "shell.bdf").walls.values()) == [pytest.approx(0.0012)]
     said = [(c["decided"], c["rule"]) for c in cited if c["stage"] == surface_run.GATE]
@@ -474,7 +486,7 @@ def test_a_solid_and_faces_that_close_never_reach_the_surface_run(tmp_path, monk
         raise AssertionError("the surface run was started for a solid")
 
     monkeypatch.setattr(surface_run, "surface_pass", never)
-    monkeypatch.setattr(FD, "open_single_skins", _as_before)
+    _solid_as_before(monkeypatch)
     monkeypatch.setattr(FD, "_cite", lambda job_id, entries: None)
     with pytest.raises(_AsBefore):                        # the solid path's next step, reached as before
         asyncio.run(FD.drive(tmp_path / "0", {"purpose": "structural"}, job_id="t", publish=None, run=_Run()))
@@ -483,7 +495,7 @@ def test_a_solid_and_faces_that_close_never_reach_the_surface_run(tmp_path, monk
 def test_a_closed_skin_with_a_gap_goes_on_as_before(tmp_path, monkeypatch):
     ws = _stage(sx.skin_with_pinhole(), tmp_path / "ws")
     monkeypatch.setattr(FD, "_cite", lambda job_id, entries: None)
-    monkeypatch.setattr(FD, "open_single_skins", _as_before)
+    _solid_as_before(monkeypatch)
     with pytest.raises(_AsBefore):
         asyncio.run(FD.drive(ws, {"purpose": "structural"}, job_id="t", publish=None, run=_Run()))
     assert surface_run.read(ws)["surface"]["kind"] == "gap" and shell_run.read(ws) == {}

@@ -9,9 +9,15 @@ import pytest
 from meshpipeline.contracts.patch_names import (
     is_mesh_safe,
     mesh_safe,
-    normalize_patches,
+    normalize_declaration,
     rename_note,
 )
+
+
+def normalize_patches(patches):
+    """The names half of normalize_declaration: the new list and the renames made ({typed: new})."""
+    ch = normalize_declaration(patches)
+    return ch.patches, {r.typed: r.name for r in ch.renames}
 
 # the rule
 
@@ -170,4 +176,3 @@ def test_run_mesh_refuses_an_unsafe_approved_name_before_any_mesh(tmp_path):
     assert _unsafe_patch_names(tmp_path) == []
     (tmp_path / "port_declaration.json").unlink()
     assert _unsafe_patch_names(tmp_path) == []          # no declaration: nothing to refuse
-

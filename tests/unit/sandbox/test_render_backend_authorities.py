@@ -103,7 +103,7 @@ def test_capture_numbers_frames_from_one_and_zero_pads_them(tmp_path):
     cap = CAP.SessionCapture(tmp_path)
     for _ in range(3):
         cap.save_and_encode(b"png-bytes")
-    assert cap.shot_count == 3
+    assert cap._shot_counter == 3
     assert sorted(p.name for p in tmp_path.glob("*.png")) == ["001.png", "002.png", "003.png"]
     assert cap.last_shot_path == tmp_path / "003.png"
 
@@ -121,7 +121,7 @@ def test_capture_returns_the_encoded_image_even_with_no_save_directory():
     encoded = cap.save_and_encode(b"png-bytes")
     assert base64.b64decode(encoded) == b"png-bytes"
     assert cap.last_shot_path is None
-    assert cap.shot_count == 1, "the frame still counts even when it is not written"
+    assert cap._shot_counter == 1, "the frame still counts even when it is not written"
 
 
 def test_a_save_failure_does_not_fail_the_review(tmp_path, caplog):
@@ -223,7 +223,7 @@ class _FakePlotter:
 def test_a_screenshot_is_one_numbered_frame_and_one_encoded_image(tmp_path):
     cap = CAP.SessionCapture(tmp_path)
     encoded = cap.screenshot(_FakePlotter())
-    assert cap.shot_count == 1, "one screenshot must advance the counter exactly once"
+    assert cap._shot_counter == 1, "one screenshot must advance the counter exactly once"
     assert base64.b64decode(encoded)[:8] == b"\x89PNG\r\n\x1a\n", "not a PNG"
     assert (tmp_path / "001.png").exists()
 
@@ -519,9 +519,8 @@ def test_the_render_path_runs_exactly_one_subprocess_and_capture_owns_it():
 def test_the_public_surface_of_the_backend_is_unchanged_by_the_split():
     public = {n for n in dir(B.MeshRenderBackend) if not n.startswith("_")} | {"__init__"}
     assert public == {
-        "__init__", "close", "get_navigation_context", "get_patch_colour_legend",
-        "go_to_coordinates", "has_geometry", "inspect_region", "last_shot_path", "move_camera",
-        "patch_bounds", "patch_names", "physical_groups", "reset_view", "rotate_camera",
+        "__init__", "close", "get_navigation_context", "go_to_coordinates", "has_geometry", "inspect_region",
+        "last_shot_path", "move_camera", "patch_bounds", "patch_names", "physical_groups", "reset_view", "rotate_camera",
         "scene_facts", "set_camera_preset", "set_navigation_defaults", "take_screenshot",
         "toggle_patch", "zoom", "zoom_to_region"}
 

@@ -5,7 +5,7 @@ a fake history."""
 
 from __future__ import annotations
 
-from meshpipeline.cad.repair_v4.ops import shells as S
+from meshpipeline.cad.repair.ops import shells as S
 
 
 def test_a_face_no_wider_than_the_floor_is_a_spot() -> None:

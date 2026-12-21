@@ -16,7 +16,6 @@ class QualityOutcome(StrEnum):
     UNSOLVABLE         = "unsolvable"
     PIPELINE_FAILURE   = "pipeline_failure"
     SUCCEEDED          = "succeeded"
-    REVIEWER_REJECTION = "reviewer_rejection"
 
 
 class Dimensionality(StrEnum):

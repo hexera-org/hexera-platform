@@ -16,8 +16,9 @@ from test_run_one_format import ROUTES
 
 pytestmark = pytest.mark.ui
 
-THIN = ('Thin walls: 6 walls are under 2 elements through (thinnest 0.4 mm, about 0.86 elements through, at Face_7). '
-        'Say "2 elements through the thin walls" to refine them.')
+THIN = 'Thin walls: 6 walls are under 2 elements through (thinnest 0.4 mm, about 0.86 elements through, at Face_7).'
+#: the way on, as application/final_result writes it under a row ("To get a better mesh: ...") - never a typed phrase
+STEP = "To get a better mesh: mesh the thin walls with 2 elements through."
 NOT_CONFIRMED = ("From your notes: You asked for finer elements at the face you picked (Face {n}): elements there are "
                  "about {mm} mm; the size the last mesh had there could not be measured, so the change is not confirmed.")
 ALREADY = ("From your notes: You asked for finer elements at Face {n}: the mesh there is already about {mm} mm, finer "
@@ -29,9 +30,11 @@ ALREADY = ("From your notes: You asked for finer elements at Face {n}: the mesh 
 ADAFRUIT = "\n".join([
     "Past a limit:",
     f"  - {THIN}",
+    f"    {STEP}",
     "    Measured on the built mesh: Face_7, Face_9, Face_12, Face_15, Face_21 and Face_30.",
-    "The mesh is valid: no broken or inverted elements. The figures above are past the limits we aim for: weigh them "
-    "before you rely on the results, or tell me what to change for a new run.",
+    "The mesh is valid: no broken or inverted elements. The figures above are past the mesh's limits: weigh them "
+    "before you rely on the results. To go again, say so in this chat, with anything to change first; the new run "
+    "starts when you press Proceed on its card.",
     "Mesh generation completed successfully.",
     "Engine: Tetrahedral mesh (10-node tetrahedra)",
     "Size: 295,325 elements, built on the standard machine.",
@@ -95,7 +98,8 @@ def test_the_adafruit_closing_reads_lean_and_loses_no_number(live):
     assert len(content) <= 6, content
     assert out["toggles"] == 1 and out["summary"] == "Details"
     # the limit past its mark on ONE line, with the user's next step
-    assert out["look"] == [THIN], out["look"]
+    assert out["look"] == [f"{THIN} {STEP}"], out["look"]
+    assert out["all"].count(STEP) == 1
     # the picked places in one line, pointing at the panel that lists them
     assert ("Your 5 changes: 1 made, 2 not confirmed, 2 already finer - see Your change on the right. "
             "Give a size if you want it finer still.") in out["shown"], out["shown"]
@@ -123,6 +127,17 @@ def test_details_hold_the_rest_once(live):
         assert said.replace("x", "×") in d or said in d, (said, out["details"])
     # the verdict the headline already says is not said again under it
     assert "passed, with notes" not in d
+
+
+def test_a_typed_phrase_line_is_never_lifted_beside_its_row(live):
+    # wave 5 (console D3): only the server's "To get a better mesh:" way on goes beside a row; a 'Say "..."' sentence
+    # (no closing writes one now) is never given that place
+    said = 'Say "2 elements through the thin walls" to refine them.'
+    text = "\n".join(["Past a limit:", f"  - {THIN}", f"    {said}", "Mesh generation completed successfully.",
+                      "Size: 295,325 elements, built on the standard machine."])
+    out = _outcome(live, text, {})
+    assert out["look"] == [THIN], out["look"]
+    assert not any(said in t for t in out["look"]), out["look"]
 
 
 def test_a_first_mesh_says_its_places_without_the_change_panel(live):

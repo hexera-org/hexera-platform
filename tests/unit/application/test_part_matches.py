@@ -1,4 +1,4 @@
-# Responsibility: Verify the parts checklist before approval (application/part_matches, NOTE-4): the card queues one reading per notes and parts, says "reading" until it lands, shows a row per phrase ("frame rail -> part 3 -> 3-4 mm") and a line per phrase it could not place, nothing when the notes name no part; a pick by the user is checked by the same rules and kept for the run; a reading of older notes is never used; nothing here ever raises.
+# Responsibility: Verify the parts checklist before approval (application/part_matches, NOTE-4): the card queues one reading per notes and parts, says "reading" until it lands, shows a row per phrase ("frame rail -> part 3 -> 3-4 mm") and a line per phrase it could not place, nothing when the notes name no part; a reading of older notes is never used; nothing here ever raises.
 # Boundaries: no model, no pictures, no worker: the store is a dict, the model a stub, the enqueue a list.
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from tests.unit.agents.intake import kept_part
 
 from meshpipeline.application import geometry_check as gc
 from meshpipeline.application import part_matches as PM
@@ -18,6 +19,17 @@ SID = "5e551011-part-matches"
 TABLE = [{"id": "Part_1", "name": "Bolt", "diag_mm": 45.8}, {"id": "Part_2", "name": "", "diag_mm": 45.8},
          {"id": "Part_3", "name": "", "diag_mm": 533.0}, {"id": "Part_4", "name": "", "diag_mm": 68.4}]
 NOTE = "An element size of around 3 - 4 mm for the frame rail, and 1.5-2 mm for the bolts. Refine the bracket."
+
+
+def kept_session(**over) -> SimpleNamespace:
+    """The checklist's part: a real upload on a kept route (Opus's set_route said a shell, opus_meshes false), so the
+    real engineer_chat.owns is False and this checklist reads the notes (re-audit 5 tests R8)."""
+    said = kept_part.opus_off([{"role": "user", "content": "a shell bracket assembly for stress"}], "fea")
+    row = {"sid": SID, "messages": said, "user_notes": [{"id": "n1", "text": NOTE, "source": "console"}],
+           "request_txt": "a bracket assembly for stress", "owner_id": "o1", **over}
+    session = kept_part.session(**row)
+    kept_part.assert_kept(session)
+    return session
 
 
 class _Store:
@@ -81,11 +93,7 @@ def world(monkeypatch):
     monkeypatch.setattr(GC, "_part_words_enqueuer", lambda **kw: queued.append(kw))
     router = _Router(PHRASES)
     monkeypatch.setattr(model_inference, "_router", router)
-    import meshpipeline.engines.fea_ai as FA
-    monkeypatch.setattr(FA, "FEA_AI", True)
-    session = SimpleNamespace(id=SID, user_notes=[{"id": "n1", "text": NOTE, "source": "console"}],
-                              request_txt="a bracket assembly for stress", owner_id="o1")
-    return SimpleNamespace(store=store, queued=queued, router=router, session=session)
+    return SimpleNamespace(store=store, queued=queued, router=router, session=kept_session())
 
 
 def _run_queued(w) -> None:
@@ -109,7 +117,6 @@ def test_finalize_queues_one_reading_and_the_card_says_so_until_it_lands(world):
     assert [u["text"] for u in got["unsure"]] == ["Couldn't tell which part is “Refine the bracket”"]
     assert [p["n"] for p in got["parts"]] == ["1", "2", "3", "4"] and got["parts"][0]["colour"].startswith("#")
     assert got["views"] == [{"name": "card_a", "w": 10, "h": 8, "tags": [], "hidden": []}]   # nothing hidden: one side
-    assert PM.card_picture(SID, "card_a") == b"png" and PM.card_picture(SID, "../scout") is None
 
 
 def test_changed_notes_read_again_and_an_old_reading_is_never_used(world):
@@ -124,27 +131,6 @@ def test_changed_notes_read_again_and_an_old_reading_is_never_used(world):
     assert PM.for_run(SID, world.session.user_notes, world.session.request_txt) is None
     PM.run_reading(**second)
     assert PM.for_run(SID, world.session.user_notes, world.session.request_txt)["status"] == "used"
-
-
-def test_a_pick_fixes_a_row_checked_by_the_rules_and_the_run_takes_it(world):
-    PM.finalize(world.session)
-    _run_queued(world)
-    got = PM.pick(world.session, 2, ["Part_4", "Part_99"])           # an unknown id is dropped
-    refine = [r for r in got["rows"] if r["words"] == "Refine the bracket"]
-    assert refine and refine[0]["parts"] == ["Part_4"] and refine[0]["size"] == "finer" and refine[0]["picked"]
-    assert not got["unsure"]
-    got = PM.pick(world.session, 0, ["Part_4"])                      # 3-4 mm moved from the beam to part 4
-    assert any(r["parts"] == ["Part_4"] and r["size"] == "3–4 mm" for r in got["rows"])
-    run = PM.for_run(SID, world.session.user_notes, world.session.request_txt)
-    sized = PW.per_part(run["entries"])
-    assert sized["Part_4"]["max_m"] == pytest.approx(0.004) and "Part_3" not in sized
-
-
-def test_no_part_picked_puts_the_phrase_back_to_which_parts(world):
-    PM.finalize(world.session)
-    _run_queued(world)
-    got = PM.pick(world.session, 1, [])
-    assert "1.5-2 mm for the bolts" in [u["words"] for u in got["unsure"]]
 
 
 def test_notes_naming_no_part_show_nothing(world):
@@ -177,11 +163,22 @@ def test_the_model_down_shows_nothing_and_the_run_reads_again(world, monkeypatch
     assert PM.for_run(SID, world.session.user_notes, world.session.request_txt) is None
 
 
+def test_on_a_part_opus_owns_the_checklist_reads_no_word(world):
+    # the same notes on an FEA solid from CAD (no route said off Opus): the real owns is True, Opus reads the notes,
+    # so the checklist neither shows, queues nor counts anything from them (part_matches.opus_reads)
+    owned = kept_part.session(sid=SID, user_notes=world.session.user_notes, request_txt=world.session.request_txt,
+                              owner_id="o1", purpose="structural", dimensionality="3D")
+    from meshpipeline.application import engineer_chat as EC
+    assert EC.owns(owned)
+    assert PM.view(owned) is None and PM.finalize(owned) is None and not world.queued
+    assert PM.count_now(owned) is None
+
+
 def test_nothing_raises_when_the_store_is_gone(monkeypatch):
     def _gone():
         raise RuntimeError("no store")
     monkeypatch.setattr(object_storage, "get_object_store", _gone)
-    s = SimpleNamespace(id=SID, user_notes=[{"id": "n1", "text": NOTE, "source": "console"}], request_txt="x")
+    s = kept_session(request_txt="x")
     assert PM.view(s) is None
     assert PM.for_run(SID, s.user_notes, s.request_txt) is None
 
