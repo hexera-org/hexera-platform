@@ -1,0 +1,64 @@
+{
+  "unit": "src/meshpipeline/contracts/flow_conditions.py",
+  "files": 3,
+  "fingerprint": "cfa236834411e28d",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
+    "src/meshpipeline/contracts/flow_conditions.py": "9b08ff3c5330bf07e4321fa2d15d1818495a4aec65106f09d3ef069eedd65ad9"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 2452,
+  "cases_hash": "101763b64fcd52ee",
+  "coverage": {
+    "lines": 119,
+    "reached": 119,
+    "files": [
+      {
+        "file": "src/meshpipeline/contracts/flow_conditions.py",
+        "lines": 119,
+        "reached": 119,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 2452,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/contracts/__init__.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/flow-conditions-rs",
+      "--messages",
+      "--inputs",
+      "rust/flow-conditions-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

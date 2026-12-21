@@ -1,0 +1,232 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/contracts/flow_conditions.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "flow-conditions-rs",
+  "exports": [
+    {
+      "name": "fluid_key",
+      "file": "src/meshpipeline/contracts/flow_conditions.py",
+      "line": 54,
+      "params": [
+        {
+          "name": "fluid_words",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "speed_ms",
+      "file": "src/meshpipeline/contracts/flow_conditions.py",
+      "line": 80,
+      "params": [
+        {
+          "name": "speed_words",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "fluid",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "patches",
+          "ts_type": "Mapping[] | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "conditions",
+      "file": "src/meshpipeline/contracts/flow_conditions.py",
+      "line": 107,
+      "params": [
+        {
+          "name": "fluid_words",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "speed_words",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "wall",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "patches",
+          "ts_type": "Mapping[] | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "sizing_words",
+      "file": "src/meshpipeline/contracts/flow_conditions.py",
+      "line": 121,
+      "params": [
+        {
+          "name": "c",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "sentence",
+      "file": "src/meshpipeline/contracts/flow_conditions.py",
+      "line": 148,
+      "params": [
+        {
+          "name": "fluid_words",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "speed_words",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "wall",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "internal",
+          "ts_type": "boolean",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "patches",
+          "ts_type": "Mapping[] | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "wall_said",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "True",
+          "keyword_only": true
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "accepted",
+      "file": "src/meshpipeline/contracts/flow_conditions.py",
+      "line": 158,
+      "params": [
+        {
+          "name": "request_txt",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "set",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "without",
+      "file": "src/meshpipeline/contracts/flow_conditions.py",
+      "line": 169,
+      "params": [
+        {
+          "name": "request_txt",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "read",
+      "file": "src/meshpipeline/contracts/flow_conditions.py",
+      "line": 184,
+      "params": [
+        {
+          "name": "request_txt",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "patches",
+          "ts_type": "Mapping[] | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "scaffold"
+}
