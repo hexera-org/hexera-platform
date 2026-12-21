@@ -55,6 +55,25 @@ pub const VOCABULARIES: &[(&str, &[(&str, &str)])] = &[
     ("input_kind", INPUT_KINDS),
 ];
 
+/// `NAMED_ENGINES`: engines whose name is a name ("hex core"), said without an article.
+pub const NAMED_ENGINES: &[&str] = &["bodyfit"];
+
+/// `TOOL_NAMES`: the tool names no user-facing engine word may carry, in the module's order.
+pub const TOOL_NAMES: &[&str] = &[
+    "snappyHexMesh",
+    "snappy",
+    "cfMesh",
+    "cartesianMesh",
+    "Gmsh",
+    "Netgen",
+    "VMTK",
+    "fTetWild",
+    "TetGen",
+    "MMG",
+    "splitMeshRegions",
+    "Snap-grid",
+];
+
 /// `MESH_ENGINE_ALIASES`: an engine's older and tool names, still read when typed.
 pub const MESH_ENGINE_ALIASES: &[(&str, &[&str])] = &[
     (
