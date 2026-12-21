@@ -1,7 +1,7 @@
 {
   "unit": "src/meshpipeline/application/projects.py",
   "files": 20,
-  "fingerprint": "e82fbe45d1a70ca6",
+  "fingerprint": "ac24de3f5b0bd468",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
@@ -12,7 +12,7 @@
     "src/meshpipeline/contracts/engineering_text.py": "f16860009882968b97eae090e7244af2dcde2c3c3f338f5f471dfc443929df73",
     "src/meshpipeline/contracts/failure_cause.py": "07ab5ad28b5f0d76963bec139caffd390249cd5498717c1776fc07baca07c125",
     "src/meshpipeline/contracts/review_outcome.py": "9376368c0139e66135937b098d686a374fbde8acaaa038486948d4432cf32295",
-    "src/meshpipeline/contracts/run_outcome.py": "81b2dd972efe44f50ba43e345021d14034cfda3bd3574e9d65a6e29b037671d6",
+    "src/meshpipeline/contracts/run_outcome.py": "e91c5fa1bf94ab091b72dd0593cb9f7c8f30b9832f40bed0478c09f12d7cf241",
     "src/meshpipeline/errors.py": "634996c0d4a4e40ec1f443c2b1ac505c98b5a7fb9ee396ca170fd50b8cfe7886",
     "src/meshpipeline/persistence/__init__.py": "d55cd182edfb64a02cd14bad881d84f4b06f4a3406fd6c33dab8cb718d337d48",
     "src/meshpipeline/persistence/models.py": "6071972b24725b6a761d2cf374423f1a1e58943d01b55d75cf70c220c430e0b2",

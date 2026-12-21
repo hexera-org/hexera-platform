@@ -560,8 +560,11 @@ def brief_rows(raw: Any) -> list[dict]:
         row = _brief_row(r, k)
         if row is None:
             continue
-        while row["id"] in seen:
-            row["id"] = f"B{len(seen) + k + 1}"
+        if row["id"] in seen:
+            n = len(seen) + k + 1
+            while f"B{n}" in seen:
+                n += 1
+            row["id"] = f"B{n}"
         seen.add(row["id"])
         out.append(row)
         if len(out) >= MAX_BRIEF:
