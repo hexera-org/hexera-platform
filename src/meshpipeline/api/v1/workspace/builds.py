@@ -366,7 +366,7 @@ async def _metrics_of(part: Part, n: int) -> list[dict]:
     from meshpipeline.render import quality_metrics as QM
     try:
         m = await SURF._mesh_of(str(part.session_id), n)
-        surface = await SURF._surface_of(m, n)
+        surface = await SURF._surface_of(m)
         return await asyncio.to_thread(QM.available, surface)
     except HTTPException:
         return []

@@ -128,7 +128,7 @@ async def build_grid_surface(n: int, part=Depends(part_session)):
     return with_regions(out)
 
 
-NO_METRIC = "Build #{n} has no per-element {what} to colour its mesh by."
+NO_METRIC = "This build has no per-element {what} to colour its mesh by."
 
 
 @router.get("/parts/{sid}/builds/{n}/quality")
@@ -139,12 +139,12 @@ async def build_quality(n: int, metric: str | None = Query(None, max_length=64),
     from meshpipeline.render import quality_metrics as QM
     sid = _sid_of(part)
     m = await _mesh_of(sid, n)
-    surface = await _surface_of(m, n)
+    surface = await _surface_of(m)
     out: dict = {"job_id": m.job_id, "build": int(n), "metrics": await asyncio.to_thread(QM.available, surface)}
     if metric:
         got = await asyncio.to_thread(QM.field, surface, metric)
         if got is None:
-            raise HTTPException(404, NO_METRIC.format(n=n, what=metric.replace("_", " ")))
+            raise HTTPException(404, NO_METRIC.format(what=metric.replace("_", " ")))
         out["field"] = got
     return out
 

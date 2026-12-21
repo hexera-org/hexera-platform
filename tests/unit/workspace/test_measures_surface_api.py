@@ -198,10 +198,10 @@ def test_the_quality_route_serves_one_measures_values_in_the_heatmaps_layout(cli
     shape = client.c.get("/api/v1/parts/s1/builds/8/quality?metric=scaled_jacobian").json()["field"]
     assert shape["patches"]["Face_1"]["scaled_jacobian_b64"] == _f32b64([0.9, 0.2])
     r = client.c.get("/api/v1/parts/s1/builds/8/quality?metric=warp")
-    assert r.status_code == 404 and r.json()["detail"] == "Build #8 has no per-element warp to colour its mesh by."
+    assert r.status_code == 404 and r.json()["detail"] == "This build has no per-element warp to colour its mesh by."
     assert client.c.get("/api/v1/parts/other/builds/8/quality").status_code == 404
     r = client.c.get("/api/v1/parts/s1/builds/9/quality")
-    assert (r.status_code, r.json()["detail"]) == (404, "There is no build #9 on this part.")
+    assert (r.status_code, r.json()["detail"]) == (404, "There is no such build on this part.")
 
 
 def test_the_surface_the_viewer_loads_is_unchanged_by_the_further_measures(client):
@@ -209,3 +209,15 @@ def test_the_surface_the_viewer_loads_is_unchanged_by_the_further_measures(clien
     for path in ("surface", "grid-surface"):
         qf = client.c.get(f"/api/v1/parts/s1/builds/8/{path}").json()["quality_fields"]
         assert "more_fields" not in qf and set(qf["metrics"]) == {"scaled_jacobian"}
+
+
+def test_the_compare_panel_reads_the_same_measures(client):
+    """api/v1/workspace/builds._metrics_of swallows a failed read, so a broken call there would only show as a panel
+    with no worst values."""
+    import asyncio
+    from types import SimpleNamespace
+
+    from meshpipeline.api.v1.workspace import builds as B
+    client.led.builds[8] = {"number": 8, "status": "passed", "job_id": "j8"}
+    got = asyncio.run(B._metrics_of(SimpleNamespace(session_id="s1"), 8))
+    assert [m["key"] for m in got] == ["scaled_jacobian", "edge_ratio"]
