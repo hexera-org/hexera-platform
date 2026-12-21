@@ -1,0 +1,185 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/contracts/spec_edits.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "spec-edits-rs",
+  "exports": [
+    {
+      "name": "latest_whole_size",
+      "file": "src/meshpipeline/contracts/spec_edits.py",
+      "line": 37,
+      "params": [
+        {
+          "name": "rows",
+          "ts_type": "dict[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "fold",
+      "file": "src/meshpipeline/contracts/spec_edits.py",
+      "line": 62,
+      "params": [
+        {
+          "name": "rows",
+          "ts_type": "Mapping[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "bodies",
+          "ts_type": "string[] | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "set_at",
+      "file": "src/meshpipeline/contracts/spec_edits.py",
+      "line": 80,
+      "params": [
+        {
+          "name": "spec",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "path",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "value",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "mutates": [
+        "spec"
+      ]
+    },
+    {
+      "name": "get_at",
+      "file": "src/meshpipeline/contracts/spec_edits.py",
+      "line": 127,
+      "params": [
+        {
+          "name": "spec",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "path",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "with_edits",
+      "file": "src/meshpipeline/contracts/spec_edits.py",
+      "line": 139,
+      "params": [
+        {
+          "name": "read",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "edits",
+          "ts_type": "Mapping[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "bodies",
+          "ts_type": "string[] | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "faces",
+          "ts_type": "string[] | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "edits_overtaken",
+      "file": "src/meshpipeline/contracts/spec_edits.py",
+      "line": 157,
+      "params": [
+        {
+          "name": "edits",
+          "ts_type": "Mapping[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "before",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "after",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

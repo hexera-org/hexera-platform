@@ -1,0 +1,579 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/contracts/spec_card.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "spec-card-rs",
+  "exports": [
+    {
+      "name": "builds_model",
+      "file": "src/meshpipeline/contracts/spec_card.py",
+      "line": 68,
+      "params": [
+        {
+          "name": "spec",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "in_file",
+      "file": "src/meshpipeline/contracts/spec_card.py",
+      "line": 77,
+      "params": [
+        {
+          "name": "piece",
+          "ts_type": "string | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "spec",
+          "ts_type": "Mapping | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "pieces_of",
+      "file": "src/meshpipeline/contracts/spec_card.py",
+      "line": 85,
+      "params": [
+        {
+          "name": "path",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "value",
+          "ts_type": "unknown",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "asked_of_file",
+      "file": "src/meshpipeline/contracts/spec_card.py",
+      "line": 110,
+      "params": [
+        {
+          "name": "path",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "value",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "spec",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "not_in_file",
+      "file": "src/meshpipeline/contracts/spec_card.py",
+      "line": 120,
+      "params": [
+        {
+          "name": "pieces",
+          "ts_type": "string[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "spec",
+          "ts_type": "Mapping | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "said_anything",
+      "file": "src/meshpipeline/contracts/spec_card.py",
+      "line": 135,
+      "params": [
+        {
+          "name": "spec",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "treatments",
+      "file": "src/meshpipeline/contracts/spec_card.py",
+      "line": 145,
+      "params": [
+        {
+          "name": "spec",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, string>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "mesh_as",
+      "file": "src/meshpipeline/contracts/spec_card.py",
+      "line": 151,
+      "params": [
+        {
+          "name": "spec",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "kept_solid",
+      "file": "src/meshpipeline/contracts/spec_card.py",
+      "line": 162,
+      "params": [
+        {
+          "name": "spec",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, string>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "left_out",
+      "file": "src/meshpipeline/contracts/spec_card.py",
+      "line": 167,
+      "params": [
+        {
+          "name": "spec",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "per_body",
+      "file": "src/meshpipeline/contracts/spec_card.py",
+      "line": 171,
+      "params": [
+        {
+          "name": "spec",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "key",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "face_sizes",
+      "file": "src/meshpipeline/contracts/spec_card.py",
+      "line": 177,
+      "params": [
+        {
+          "name": "spec",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, number>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "body_line",
+      "file": "src/meshpipeline/contracts/spec_card.py",
+      "line": 196,
+      "params": [
+        {
+          "name": "bid",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "b",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "name_of",
+      "file": "src/meshpipeline/contracts/spec_card.py",
+      "line": 210,
+      "params": [
+        {
+          "name": "bid",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "spec",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "names",
+          "ts_type": "Record<string, string> | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "connection_line",
+      "file": "src/meshpipeline/contracts/spec_card.py",
+      "line": 234,
+      "params": [
+        {
+          "name": "c",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "spec",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "names",
+          "ts_type": "Record<string, string> | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "constraint_line",
+      "file": "src/meshpipeline/contracts/spec_card.py",
+      "line": 241,
+      "params": [
+        {
+          "name": "c",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "spec",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "names",
+          "ts_type": "Record<string, string> | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "load_line",
+      "file": "src/meshpipeline/contracts/spec_card.py",
+      "line": 247,
+      "params": [
+        {
+          "name": "load",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "analysis_line",
+      "file": "src/meshpipeline/contracts/spec_card.py",
+      "line": 256,
+      "params": [
+        {
+          "name": "spec",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "deck_lines",
+      "file": "src/meshpipeline/contracts/spec_card.py",
+      "line": 263,
+      "params": [
+        {
+          "name": "spec",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "names",
+          "ts_type": "Record<string, string> | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "requirements",
+      "file": "src/meshpipeline/contracts/spec_card.py",
+      "line": 315,
+      "params": [
+        {
+          "name": "spec",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "parts",
+          "ts_type": "Mapping[]",
+          "optional": true,
+          "rest": false,
+          "default": "()",
+          "keyword_only": true
+        },
+        {
+          "name": "names",
+          "ts_type": "Record<string, string> | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "edited",
+          "ts_type": "string[]",
+          "optional": true,
+          "rest": false,
+          "default": "()",
+          "keyword_only": true
+        },
+        {
+          "name": "centres",
+          "ts_type": "Record<string, unknown[]> | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "boxes",
+          "ts_type": "Record<string, unknown[]> | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "outcome",
+          "ts_type": "Mapping | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "view",
+      "file": "src/meshpipeline/contracts/spec_card.py",
+      "line": 617,
+      "params": [
+        {
+          "name": "spec",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "parts",
+          "ts_type": "Mapping[]",
+          "optional": true,
+          "rest": false,
+          "default": "()",
+          "keyword_only": true
+        },
+        {
+          "name": "names",
+          "ts_type": "Record<string, string> | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "edited",
+          "ts_type": "string[]",
+          "optional": true,
+          "rest": false,
+          "default": "()",
+          "keyword_only": true
+        },
+        {
+          "name": "centres",
+          "ts_type": "Record<string, unknown[]> | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "boxes",
+          "ts_type": "Record<string, unknown[]> | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "outcome",
+          "ts_type": "Mapping | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

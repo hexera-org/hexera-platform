@@ -1,0 +1,70 @@
+{
+  "unit": "src/meshpipeline/contracts/spec_card.py",
+  "files": 6,
+  "fingerprint": "5171f08041beb680",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
+    "src/meshpipeline/contracts/body_names.py": "fc024cdee6f3c7c6365d5a70ebe32a3b9b98bf473d50736739c636e39ebf51e5",
+    "src/meshpipeline/contracts/spec_card.py": "0d25841b7ff4b496832fcbc8e0c26d3334a4d3209ad9a2fb53027de5efba8d95",
+    "src/meshpipeline/contracts/spec_edits.py": "24d53de14777d148984c1b707621ac15d62c5b1351d4f10f3030e6089132e6f9",
+    "src/meshpipeline/contracts/spec_fields.py": "ba33d86d3340223db060530d3664cbb54333f4d038a87e8f025427f68a24fa1f"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 6432,
+  "cases_hash": "3a671417cc515097",
+  "coverage": {
+    "lines": 476,
+    "reached": 476,
+    "files": [
+      {
+        "file": "src/meshpipeline/contracts/spec_card.py",
+        "lines": 476,
+        "reached": 476,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 6432,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/contracts/__init__.py",
+    "src/meshpipeline/contracts/body_names.py",
+    "src/meshpipeline/contracts/spec_edits.py",
+    "src/meshpipeline/contracts/spec_fields.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "spec-card-rs",
+      "--messages",
+      "--inputs",
+      "spec-card-rs/inputs.jsonl"
+    ],
+    "cwd": ".."
+  }
+}
