@@ -139,18 +139,19 @@ _SUBMIT = {"domain": "duct", "request_txt": "x" * 120, "review_brief_txt": "y" *
                        {"name": "w", "type": "wall"}]}
 
 
-def test_submit_without_a_token_persists_nothing():
-    state = {"job_id": "j", "session_id": "s", "user_id": "u", "messages": list(_MSGS)}
-    out = _run(state, [_resp([_tc("submit_requirements", json.dumps(_SUBMIT))]),
-                       _resp(content="I need to preview first.")])
-    assert not out.get("request_txt") and out.get("dispatch_confirmed") is False
-
-
 #: the same submit on the kept 2D flow route (a whole intake turn that submits runs only on a kept route's part: every
 #: 3D flow is Opus's from the upload); a true 2D case names its empty front/back patch
 _PATCHES_2D = [*_SUBMIT["patches"], {"name": "frontAndBack", "type": "empty"}]
 _SUBMIT_2D = {**_SUBMIT, "dimensionality": "2D", "patches": _PATCHES_2D}
 _CANON_2D = at.canonical_payload("gmsh", "internal_cfd", "fluid-domain", "2D", _PATCHES_2D, {"element_order": "2"})
+
+
+def test_submit_without_a_token_persists_nothing():
+    # a kept 2D flow's turn (Opus handed the 2D case on) with its upload; kept_part.turn_state asserts the real check
+    state = kept_part.turn_state(_MSGS, analysis="internal_cfd")
+    out = _run(state, [_resp([_tc("submit_requirements", json.dumps(_SUBMIT_2D))]),
+                       _resp(content="I need to preview first.")])
+    assert not out.get("request_txt") and out.get("dispatch_confirmed") is False
 
 
 def test_submit_with_a_matching_seeded_token_is_authorized_and_shows_canonical_summary():
@@ -189,12 +190,13 @@ def test_a_merely_proposed_selection_cannot_back_a_token():
 
 
 def test_submit_and_confirm_are_refused_in_a_recommendation_turn():
-    state = {"job_id": "j", "session_id": "s", "user_id": "u",
-             "messages": [{"role": "user", "content": "Which engines are compatible with my fluid domain?"}]}
-    _token = _seed_gate(state)
+    # the same kept 2D flow's turn, with its upload, and a token bound to exactly what the submit sends
+    state = kept_part.turn_state([{"role": "user", "content": "Which engines are compatible with my fluid domain?"}],
+                                 analysis="internal_cfd")
+    _token = _seed_gate(state, _CANON_2D)
     recs = json.dumps({"purpose": "internal_cfd", "input_kind": "fluid-domain"})
     out = _run(state, [_resp([_tc("recommend_compatible_engines", recs),
-                              _tc("submit_requirements", json.dumps({**_SUBMIT, "preview_token": _token})),
+                              _tc("submit_requirements", json.dumps({**_SUBMIT_2D, "preview_token": _token})),
                               _tc("confirm_dispatch", json.dumps({"user_agreed_verbatim": "go",
                                                                   "preview_token": _token}))]),
                        _resp(content="gmsh and cfmesh are compatible. Which would you like?")])

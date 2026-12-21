@@ -776,7 +776,8 @@ def fea_limits(quality: Mapping) -> list[dict]:
 
         opened = [o for o in asm_q.get("open_bonded") or [] if isinstance(o, Mapping)]
         rows.append({"key": "fea_open_bonded_pairs", "op": "empty", "limit": [],
-                     "measured": None if check.get("checked") is None and not opened else [open_words(o) for o in opened],
+                     "measured": None if check.get("checked") is None and not opened else
+                     [open_words(o, engineer=asm_q.get("made_by") == "engineer") for o in opened],
                      "label": ("Bonded pairs left open - a face with no mesh node within the solver's reach of the other "
                                "part, so the pair is not joined there"),
                      "source": "docs/RULES.md PLAN-fea-21 (engines/fea_assembly_deck.open_joints)"})

@@ -55,10 +55,10 @@ def step_of(text: Any) -> tuple[str, ...]:
         return (STAGE,)
     if t.startswith(CONFIRMED_MARK):
         return (CONFIRMED,)
-    if t in (PT.ASK_LINE, PT.ASKED_BEFORE, PT.HOLD_LINE, PT.KEPT_LINE, PRESS_PROCEED):
+    if t in (PT.ASK_LINE, PT.ASKED_BEFORE, PT.HOLD_LINE, PRESS_PROCEED):
         return (PLAN,)
     if flow.is_conditions_question(t):
-        return (FLOW_QUESTION,) if any(t.startswith(lead) for lead in flow._LEADS) \
+        return (FLOW_QUESTION,) if any(t.startswith(lead) for lead in flow.EARLIER_LEADS) \
             else (ANSWER, FLOW_QUESTION)
     lines = [(q, PURPOSE_CLARIFY) for q in pm.QUESTIONS.values()]
     lines += [(q, FLOW_KIND) for q in flow.FLOW_KIND_ASKED]
@@ -86,8 +86,8 @@ def read_messages(messages: Iterable[Any]) -> list[tuple[dict, tuple[str, ...]]]
             continue
         got = step_of(m.get("content"))
         if got == (ANSWER, PLAN) and not flow.asks_something(said) and "?" not in str(m.get("content") or ""):
-            # CFDREQ-37: the conditions said back before the plan line, after words that asked nothing, are the
-            # plan step's own lead (agents/intake/conditions_reply) - never an answer to a question
+            # a plan step's own lead before the plan line (a typed analysis said back, step_ack), after words that
+            # asked nothing - never an answer to a question
             got = (PLAN,)
         out.append((m, got))
     return out

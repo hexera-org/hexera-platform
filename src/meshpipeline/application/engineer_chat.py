@@ -1256,9 +1256,23 @@ def run_talk(*, session_id: str, owner_id: str, key: str, text: str, faces: list
 
 
 #: what a command sets, as a card row's label when it applies to no place
-_OP_WORDS = {"count_target": "Cell limit", "quality_limits": "Quality limits", "growth": "Growth", "elements": "Elements",
+_OP_WORDS = {"quality_limits": "Quality limits", "growth": "Growth", "elements": "Elements",
              "exports": "Export", "joints": "Joints", "flow": "Flow", "domain": "Domain", "engine": "Mesher",
              "layers": "Layers", "auto_refinement": "Refinement", "optimise": "Shape pass", "ground": "Ground"}
+
+
+def _count_noun(purpose: Any) -> str:
+    """What the mesh's count is counted in on this job (wave 11, decision 13): cells on a CFD job, elements on FEA - as
+    the run box says it (engines/fea_engineer)."""
+    return "cells" if str(purpose or "").lower().startswith("cfd") else "elements"
+
+
+def _op_label(op: str, purpose: Any) -> str:
+    """A command's row label when it applies to no place. count_target is a target Opus aims at, never a limit:
+    "Element target" on FEA, "Cell target" on CFD."""
+    if op == "count_target":
+        return "Cell target" if _count_noun(purpose) == "cells" else "Element target"
+    return _OP_WORDS.get(op, op.replace("_", " ").capitalize())
 
 
 def _user_quotes(command: dict) -> list[str]:
@@ -1283,10 +1297,10 @@ def _place(where: Any, names: dict[str, str]) -> str:
     return text[:1].upper() + text[1:]
 
 
-def requirement_rows(controls: list[dict] | None) -> list[list[str]]:
+def requirement_rows(controls: list[dict] | None, purpose: str = "fea") -> list[list[str]]:
     """EVERY REQUIREMENT THE USER GAVE, A ROW EACH IN THEIR OWN WORDS (18 Dec: the card is the only place the list
     shows): each command whose numbers came from the user's words, labelled by the place it applies to (a named group,
-    the whole part) or by what it sets ("Cell limit"). A later command on the same place and kind replaces the earlier."""
+    the whole part) or by what it sets ("Element target" on FEA, "Cell target" on CFD). A later command on the same place and kind replaces the earlier."""
     controls = [c for c in controls or [] if isinstance(c, dict)]
     names: dict[str, str] = {}
     for c in controls:
@@ -1299,7 +1313,7 @@ def requirement_rows(controls: list[dict] | None) -> list[list[str]]:
         if c.get("op") == "group" or not quotes:
             continue
         where = c.get("where") or c.get("faces") or c.get("parts")
-        label = _place(where, names) or _OP_WORDS.get(str(c.get("op")), str(c.get("op") or "").replace("_", " ").capitalize())
+        label = _place(where, names) or _op_label(str(c.get("op") or ""), purpose)
         rows[json.dumps([c.get("op"), where], sort_keys=True, default=str)] = [label, "; ".join(quotes)[:200]]
     return list(rows.values())
 
@@ -1332,7 +1346,8 @@ def _plan_card(session_id: str, session, began: float) -> None:
         if row is not None and row.get("kind") == "plan" and row.get("state") == CR.WAITING and CF.untaken(sid, s):
             return      # (the user saved the card after this turn began: the card stays as saved; the next turn takes it)
         rows = [["Plan", without_tool_names(plan or str(session.t.get("reply") or "") or "The changes set in this chat")]]
-        rows += requirement_rows(s.get("controls"))
+        purpose = str(getattr(session, "purpose", "") or s.get("purpose") or "")
+        rows += requirement_rows(s.get("controls"), purpose)
         # (with a mesh delivered, Opus's next plan is a change to it: the card says so)
         title = CR.title("change", "the delivered mesh") if s.get("delivered") else CR.title("plan")
         # (its press names the run it changes, so the page holds that mesh as "being changed": card_press._start_plan)

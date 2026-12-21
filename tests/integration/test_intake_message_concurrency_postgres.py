@@ -1,7 +1,11 @@
 # Responsibility: Verify a chat message and its gate are written under one row lock, so no race dispatches twice.
-# The seeded session is a kept route's (re-audit 2 tests R9): a 2D flow through a duct on gmsh, which no Opus path owns
-# (engineer_chat.owns is False on a 2D flow whatever the upload), so the message authority's word rules are the ones a
-# real session of that route gets. On a 3D flow every message is Opus's (message.opus_reads) and no word invalidates.
+# The seeded session is a kept route's (re-audit 2 tests R9; re-audit 8 tests ROUTE 18): a 2D flow through a duct on
+# gmsh, from a real STEP upload whose unit is confirmed (a geometry_sources row and its geometry_interpretations row, as
+# api/v1/upload.py and the unit confirmation leave them), with Opus's set_route on the user's first message saying
+# two_d / opus_meshes false (tests/unit/agents/intake/kept_part.opus_off_2d). The real ownership check
+# (engineer_chat.owns, through kept_part.assert_kept on the row as stored) says it is not Opus's, so the message
+# authority's word rules are the ones a real session of that route gets. On a 3D flow every message is Opus's
+# (message.opus_reads) and no word invalidates.
 from __future__ import annotations
 
 import asyncio
@@ -11,13 +15,17 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from tests import harness_provisioning as hp
+from tests.unit.agents.intake import kept_part
 
 import meshpipeline.agents.intake.admission_token as at
 import meshpipeline.agents.intake.approval as ap
 import meshpipeline.agents.intake.engine_selection as es
 import meshpipeline.agents.intake.message as msg
 import meshpipeline.settings.providers as provcfg
+from meshpipeline.contracts.geometry_units import LengthUnit, ResolutionBasis
 from meshpipeline.persistence.models import ChatSession, SimulationJob
+from meshpipeline.persistence.repositories.geometry_interpretation_repository import GeometryInterpretationRepository
+from meshpipeline.persistence.repositories.geometry_source_repository import GeometrySourceRepository
 from meshpipeline.persistence.repositories.session_repository import SessionRepository
 
 repo = SessionRepository()
@@ -38,12 +46,14 @@ class _Log:
 
 
 @pytest.fixture()
-async def SessionLocal():
+async def SessionLocal(store):
+    # `store`: a real message reads the part check's stored state (geometry_hold.hold_applies) from the object store
     connect_args = {"ssl": True} if provcfg.DB_SSL_REQUIRED else {}
     try:
         engine = create_async_engine(provcfg.POSTGRES_DSN, connect_args=connect_args, pool_size=8)
         await hp.reset_schema(provcfg.POSTGRES_DSN)
-        await hp.truncate_tables(provcfg.POSTGRES_DSN, "chat_sessions", "simulation_jobs")
+        await hp.truncate_tables(provcfg.POSTGRES_DSN, "chat_sessions", "simulation_jobs",
+                                 "geometry_interpretations", "geometry_sources")
     except Exception as exc:  # noqa: BLE001
         pytest.fail("PostgreSQL not reachable for the intake message concurrency test - it must "
                     f"be PROVISIONED, not skipped ({type(exc).__name__}: {exc})")
@@ -77,16 +87,35 @@ def _snapshot(session_id: str, selection: dict, msg_count: int) -> dict:
                      proposal_revision="r1", proposal_msg_count=msg_count)
 
 
-async def _seed(SessionLocal, *, with_approval: bool = True, messages=None):
-    msgs = messages if messages is not None else [{"role": "user", "content": "hi"}]
+async def _upload(s) -> tuple[uuid.UUID, uuid.UUID]:
+    """The part's upload and its confirmed unit, through the repositories the upload and the unit answer write with:
+    what a session at the plan step carries."""
+    source = await GeometrySourceRepository().create(
+        s, owner_id=OWNER, original_filename="duct.step", suffix_hint=".step",
+        object_key=f"uploads/{uuid.uuid4()}/duct.step", sha256="0" * 64, size_bytes=1000)
+    unit = await GeometryInterpretationRepository().record(
+        s, owner_id=OWNER, geometry_source_id=source.id, unit=LengthUnit.millimetre,
+        basis=ResolutionBasis.user_confirmed)
+    return source.id, uuid.UUID(unit.interpretation_id)
+
+
+async def _seed(SessionLocal, *, with_approval: bool = True):
+    # Opus read the first message as a 2D flow and handed it to the kept 2D route (set_route two_d, opus_meshes false)
+    msgs = kept_part.opus_off_2d([{"role": "user", "content": "hi"}])
     async with SessionLocal() as s:
+        source_id, unit_id = await _upload(s)
         row = ChatSession(owner_id=OWNER, messages=msgs, llm_metadata=[],
                           mesh_engine="gmsh", purpose="internal_cfd",
                           input_kind="fluid-domain", dimensionality="2D",
-                          request_txt=_PAYLOAD["request_txt"])
+                          request_txt=_PAYLOAD["request_txt"],
+                          geometry_source_id=source_id, geometry_interpretation_id=unit_id)
         s.add(row)
         await s.commit()
         sid = row.id
+    async with SessionLocal() as s:
+        stored = await repo.get_for_owner(s, sid, OWNER)
+        assert stored.geometry_source is not None, "the seeded session has no upload: sessions are created only by one"
+        kept_part.assert_kept(stored)
     sel = es.select_from_structured_input("gmsh", session_id=str(sid), owner_id=OWNER,
                                           revision="r1")
     gate = {"selection": sel, "admission": None}

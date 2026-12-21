@@ -35,7 +35,7 @@ def _open(page, base_url):
     page.evaluate("""(async () => {
       document.getElementById('cc').replaceChildren();
       const { resumeSession } = await import('/static/js/shell/composer.js');
-      const { history } = await import('/static/js/api/workspace.js');
+      const { getChatHistory: history } = await import('/static/js/api/endpoints.js');
       const { Stage } = await import('/static/js/render/stage.js');
       const { intakeOrder } = await import('/static/js/core/conversation.js');
       const h = await history('mock-wing');
@@ -73,7 +73,8 @@ def test_the_history_draws_steps_card_and_answer_in_place_and_again_after_a_relo
     first = page.evaluate(READ)
     assert first["steps"] == HISTORY["steps"] and first["stepsAboveWords"]
     card = HISTORY["cards"][0]
-    assert first["title"].startswith("Build #14") and "Passed" in first["title"]
+    # the card names the build the picker's way, never "#n" (the status word is drawn as its own chip)
+    assert first["title"].startswith("Build 5 · Mesh 10") and "Passed" in first["title"] and "#" not in first["title"]
     assert first["rows"] == [r[:2] for r in card["rows"]]
     assert first["more"] == f"{card['more']} more in Outputs"
     assert first["buttons"] == ["Open outputs", "Show in Viewer"]
@@ -254,12 +255,13 @@ def _plot_cards(page):
     import re
     sc, ln, hi = (dict(g[1]) for g in got)
     assert sc["Builds"] == "All builds" and sc["Colour by"] == "Growth"
-    # the demo part's study aims at worst shape and names #14 its best: the card says the same (#7 ties it)
-    assert sc["Limit"].startswith("≥ ") and re.fullmatch(r"#14 · \S+ at \S+ mm", sc["Best"]), sc
+    # the demo part's study aims at worst shape and names ledger row 14 its best: the card says the same (row 7 ties
+    # it), named the picker's way - row 14 is the study's (Build 5's) tenth mesh, never "#14" (wave 9 decision 5)
+    assert sc["Limit"].startswith("≥ ") and re.fullmatch(r"Build 5 · Mesh 10 · \S+ at \S+ mm", sc["Best"]), sc
     # cells is not the study's aim: the lowest, not a second "best"
-    assert ln["Builds"] == "All builds" and ln["Limit"].startswith("≤ ") and ln["Lowest"].startswith("#"), ln
+    assert ln["Builds"] == "All builds" and ln["Limit"].startswith("≤ ") and ln["Lowest"].startswith("Build "), ln
     assert "Best" not in ln, ln
-    assert hi["Builds"] == "#14 and #18" and hi.get("Limit"), hi
+    assert hi["Builds"] == "Build 5 · Mesh 10 and Build 5 · Mesh 14" and hi.get("Limit"), hi
     assert_clean(page, "plot cards on the demo part")
     if FEATURE_SHOTS:
         _shots(page, "flow_plot")

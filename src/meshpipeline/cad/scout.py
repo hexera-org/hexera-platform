@@ -5,12 +5,9 @@
 # proposes with a stated confidence; it never decides, and a part it cannot read says so.
 from __future__ import annotations
 
-import logging
 import math
 from dataclasses import dataclass, field
 from pathlib import Path
-
-logger = logging.getLogger(__name__)
 
 #: Openings smaller than this fraction of the largest candidate are bolt holes, vents and
 #: drain taps, not ports. The corpus's smallest real branch is 12% of its manifold's feed.

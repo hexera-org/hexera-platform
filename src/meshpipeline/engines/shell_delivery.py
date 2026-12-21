@@ -644,6 +644,11 @@ def results(workspace, q: Mapping, plan: Mapping) -> dict:
         crit_c = str(_map(q.get("requirements")).get("criteria") or "")
         if crit_c:
             said = f"{crit_c} {said}"
+    elif any(r["ok"] is None and not r.get("told") for r in rows):
+        # NOT MEASURED IS NOT MET (as engines/fea_results for a solid): a figure missing (the folded-element count, a
+        # limit's worst) is never published as a pass (engines/gates.not_judged)
+        outcome, said = "unmeasured", ("Not fully checked: some figures were not measured on this shell "
+                                        "(listed). The ones measured meet their limits.")
     else:
         outcome, said = "pass", "Every element meets the shell limits and Nastran's own checks."
         # SHELL-new1: an ask of the elements missed is an aim not reached - told here, never the verdict's "concerns"

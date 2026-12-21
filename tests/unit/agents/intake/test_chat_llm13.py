@@ -12,6 +12,7 @@ import time
 from types import SimpleNamespace
 
 import pytest
+from tests.unit.agents.intake import kept_part as KP
 
 from meshpipeline.agents.intake import plan_reply as PR
 from meshpipeline.agents.intake import reply_writer as RW
@@ -167,7 +168,10 @@ def test_planned_sizes_at_picked_faces_are_marked_planned_with_the_rule_and_the_
 
 @pytest.fixture
 def plan_question(monkeypatch):
-    """The plan step's reply with the stores stubbed: the card holds ROW, the check kept PLAN."""
+    """The plan step's reply with the stores stubbed: the card holds ROW, the check kept PLAN. The plan-step writer is the
+    kept routes' (an FEA solid is Opus's part): the session is a real kept part (re-audit 8 tests ROUTE 9) - a shell +
+    solid model on its upload, Opus's set_route opus_meshes false and the stage's settled shell + solid, checked kept."""
+    KP.settle_a_shell(monkeypatch, "mixed")
     from meshpipeline.agents.intake import plan_talk as PT
     from meshpipeline.application import fea_check
     monkeypatch.setattr(RW, "part_facts", lambda _sid: {"body_count": 1})
@@ -193,8 +197,10 @@ def plan_question(monkeypatch):
         async def ask(messages, *, job_id="", user_id=""):
             sent.append(messages)
             return "ok"
-        session = SimpleNamespace(id="s-1", messages=[{"role": "user", "content": words, "faces": faces}],
-                                  user_notes=[], intake_gate={}, job_id=job_id)
+        said = [{"role": "user", "content": "FEA, static stress, the thin walls as shells and the bosses solid"},
+                {"role": "user", "content": words, "faces": faces}]
+        session = KP.session(sid="s-1", messages=KP.opus_off(said[:1]) + said[1:], job_id=job_id)
+        KP.assert_kept(session)
         asyncio.run(PR.say(session, words=words, did=[RW.item(words, RW.NOTHING)], plain="x", owner_id="u",
                            where="plan_question", faces=faces, ask_fn=ask))
         return json.loads(sent[0][-1]["content"].split("\n", 1)[1]), seen

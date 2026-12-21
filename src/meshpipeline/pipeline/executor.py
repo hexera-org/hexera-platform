@@ -785,7 +785,15 @@ async def _judge(state: PipelineState) -> dict:
                     and far_field_exists(state.get("flow_topology"), mesh_manifest)):
                 _typed_req = state.get("requested_extents")
                 _typed_ruler = state.get("reference_length_m")
-                if _typed_req and _typed_ruler:
+                if _owned and _typed_req:
+                    # OPUS'S RUN (pipeline_runtime R2, wave 9): its far field is its own plan - the hex core strips
+                    # the intake's typed extents from its case (engineer/routes/hexcore.commands_only), and Opus's
+                    # own approval (intake/approval.engineer_payload) carries none. Extents on its state come from
+                    # an older approval the run inherited: never held against Opus's mesh
+                    logger.info("Executor: Opus's run carries the older intake's typed extents - not judged against "
+                                "them - job_id=%s", job_id)
+                elif _typed_req and _typed_ruler:
+                    _opus.never_on_opus("the request's typed domain extents (executor, typed path)", state)
                     # TYPED path (approved intent v5): measured with the APPROVED ruler,
                     # tri-state, one-sided, floored. A gate CRASH here records "unmeasured"
                     # rather than passing - an unmeasured requirement can neither pass nor

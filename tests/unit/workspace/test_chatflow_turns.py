@@ -13,7 +13,6 @@ import inspect
 import json
 import uuid
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
@@ -70,9 +69,13 @@ class World:
         monkeypatch.setattr("meshpipeline.contracts.geometry_check.enqueue_engineer_talk",
                             lambda **k: self.queue.append(k) or True)
         for name, value in (("purpose_of", lambda s: "fea"), ("flow_of", lambda s: {}), ("_named_of", lambda s: []),
-                            ("turn_route", lambda s: None), ("owns", lambda s: True)):
+                            ("turn_route", lambda s: None)):
             monkeypatch.setattr(EC, name, value)
-        self.session = SimpleNamespace(id=SID, owner_id="alice", geometry_source=None, job_id=None, messages=[])
+        # the part's upload, before the plan step, nothing set yet: the real engineer_chat.owns says Opus's part
+        # (early_route EARLY_UNSAID - Opus reads the words and sets the route)
+        from tests.unit.agents.intake import kept_part
+        self.session = kept_part.session(sid=SID)
+        assert EC.owns(self.session) and EC.early_route(self.session) == EC.EARLY_UNSAID
         monkeypatch.setattr(EC, "_load_row", lambda sid: (self.session, False))
         #: the part's reading: "running" while it is read, then "done" (or "failed")
         self.reading = "running"

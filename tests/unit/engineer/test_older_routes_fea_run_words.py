@@ -27,7 +27,8 @@ def _clean(line: str) -> None:
 # ------------------------------------------------------------------------------------------------ the fixed lines
 def test_the_runs_own_lines_promise_only_what_happens():
     from meshpipeline.engines import fea_engineer as FE
-    for line in (FE.NEXT_STEP, FE.FAULT_BEFORE_BUILD, FE.WRITE_FAILED, FE.EngineerJob.triangles_open, FE.SHELL_HANDOFF):
+    for line in (FE.NEXT_STEP, FE.FAULT_BEFORE_BUILD, FE.WRITE_FAILED, FE.EngineerJob.triangles_open, FE.SHELL_HANDOFF,
+                 FE.SHELL_STOPPED_FACT, FE.shell_stopped_words("the walls could not be measured")):
         _clean(line)
     # the next step is the real one: words to Opus, the card's Proceed builds
     assert "Proceed" in FE.NEXT_STEP and "Opus" in FE.NEXT_STEP

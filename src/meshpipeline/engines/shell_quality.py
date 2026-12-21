@@ -122,8 +122,6 @@ class InForce:
     edges: tuple = ()
     #: SHMESH-86b: the faces (numbers) of grids, mapped strips and cells: no change puts a band element there
     protect: frozenset = frozenset()
-    #: SHMESH-86b: the nodes of those faces' elements (the relaxing has no faces)
-    protect_nodes: frozenset = frozenset()
     #: SHMESH-87c: quads are PREFERRED, not required (the user gave quality aims and did not hold the mesh to quads):
     #: a triangle may take a quad's place where that brings an element inside the user's targets (split_aimed_quads,
     #: the per-line rule's triangle line). False (no aims, or quads asked strictly): every step as before
@@ -146,12 +144,12 @@ def with_edges(limits: InForce, edges: tuple) -> InForce:
     return replace(limits, edges=tuple(edges))
 
 
-def with_protect(limits: InForce, faces, nodes=()) -> InForce:
+def with_protect(limits: InForce, faces) -> InForce:
     """SHMESH-86b: the limits in force with the faces whose structure no clean-up change may spend the user's
     allowance on; unchanged with no user limit."""
     if not limits.aims:
         return limits
-    return replace(limits, protect=frozenset(int(f) for f in faces), protect_nodes=frozenset(int(v) for v in nodes))
+    return replace(limits, protect=frozenset(int(f) for f in faces))
 
 
 def _band_rows(xyz: np.ndarray, els: np.ndarray, limits: InForce, m: dict | None = None) -> np.ndarray:
@@ -174,14 +172,12 @@ PER_LINE = True
 #: summed rule missed 12 strict met and strict 7 it met; on a stamped prospect part it
 #: left 233 triangles against the summed rule's 257 - the edge lines then rise only for a reason (SHMESH-88)
 RELAX_PER_LINE = True
-#: SHMESH-86: the relaxing reads the user's allowance (a line within it asks nothing of its band; a move may fill it).
-#: SHMESH-86d: off - a relaxing move puts no element into a band and aims at the band's elements too. On, the moves
-#: filled each line's allowance round after round and the steps after them could not take it back: on the 80 plates
+#: SHMESH-86d: the relaxing reads no allowance - a relaxing move puts no element into a band and aims at the band's
+#: elements too. Reading it, the moves filled each line's allowance round after round and the steps after them could not take it back: on the 80 plates
 #: (integration tree, against the bolt-hole base) the jacobian band went 543 -> 2,326, quad max 1,182 -> 2,451, and
 #: sh0059 (quad max, quad min) and sh0077 (triangle min) went from met to missed. Off: 1,324 / 2,246, those three
 #: lines met again, the triangles 7,525 -> 7,469 (the base 9,543). The mend's own allowance stays on: off, it gave
-#: back the triangles (10,615) for its band (jacobian 612)
-RELAX_ALLOWANCE = False
+#: back the triangles (10,615) for its band (jacobian 612). (The switch that read the allowance went in wave 9.)
 MEND_PER_LINE = True
 #: SHMESH-84 / SHMESH-87: which form of the rule holds a relaxing move or a mend change when it is on - "strict" (no
 #: line's count rises, a band filled within ALLOWANCE_MARGIN of its allowance) or "ranked" (line_rule_ok)
@@ -603,12 +599,10 @@ def _tria_aim(xyz: np.ndarray, trias: np.ndarray, limits: InForce) -> np.ndarray
 #: the element count). Cut line by line, a quad over 135 degrees, under 45 and under 0.6 was counted three times
 AIMED_COVER = True
 AIMED_MARGIN = 0.8
-#: SHMESH-87c: with quads preferred (InForce.tria_free) the aimed cut aims at the user's targets, not their allowance,
-#: and the triangle pairing and walking keep no margin. OFF, measured: every quad in the band cut gave a gridded web
-#: triangles, and the structured steps (which count triangles as a grid's cost, SHMESH-77) freed the grid - 36 bolt
-#: holes in boxes became rings in a free face, 5022 quads became 6076. The allowance is the user's own: inside it a
-#: quad stays a quad
-AIM_TO_TARGET = False
+#: SHMESH-87c (off since measured, its switch deleted in wave 9): with quads preferred the aimed cut aimed at the
+#: user's targets, not their allowance - every quad in the band cut gave a gridded web triangles, and the structured
+#: steps (which count triangles as a grid's cost, SHMESH-77) freed the grid: 36 bolt holes in boxes became rings in a
+#: free face, 5022 quads became 6076. The allowance is the user's own: inside it a quad stays a quad
 #: SHMESH-164: a quad between a user's target and its outer limit stays a quad - the list is an aim across the mesh
 #: (a few past a target is no bad mesh), and the cut scattered single triangles round holes and bends where the eye
 #: reads them as faults (a stamped hat section: 30 of its 48 triangles came from this cut). Only a quad past an outer
@@ -693,8 +687,7 @@ def split_aimed_quads(xyz: np.ndarray, quads: np.ndarray, n_elements: int, limit
             # SHMESH-87c: with quads preferred, every quad the relaxing left outside a target is cut where its two
             # triangles are inside every target (_cover takes only such quads): the allowance is for what the shape
             # allows no better, not a share to fill with quads
-            spare = 0 if (AIM_TO_TARGET and limits.tria_free) else \
-                int(math.floor(float(share) * AIMED_MARGIN * n_elements + 1e-9))
+            spare = int(math.floor(float(share) * AIMED_MARGIN * n_elements + 1e-9))
             bands.append((over, spare, far))
             continue
         spare = int(math.floor(float(share) * n_elements + 1e-9))
@@ -819,11 +812,7 @@ def relax_past(xyz: np.ndarray, quads: np.ndarray, trias: np.ndarray, movable: n
             least[isq] = m["min_angle_quad"]
             flip[isq] = m["min_jacobian"] <= 0
             if aimed:
-                aim[isq] = aim_score(m, "quad", lim_round[0], int(isq.sum()))
-                held = guarded[ids[isq]]
-                if held.any():
-                    # (SHMESH-86b: an element of a grid, a mapped strip or a band keeps every line in full)
-                    aim[np.flatnonzero(isq)[held]] = aim_score(m, "quad", limits, int(isq.sum()))[held]
+                aim[isq] = aim_score(m, "quad", limits, int(isq.sum()))
             qi = np.flatnonzero(isq)[past[isq]]
             if len(qi):
                 q = elem[ids[qi]]
@@ -838,10 +827,7 @@ def relax_past(xyz: np.ndarray, quads: np.ndarray, trias: np.ndarray, movable: n
             least[~isq] = m["min_angle_tria"]
             flip[~isq] = m["min_jacobian"] <= 0
             if aimed:
-                aim[~isq] = aim_score(m, "tria", lim_round[0], int((~isq).sum()))
-                held = guarded[ids[~isq]]
-                if held.any():
-                    aim[np.flatnonzero(~isq)[held]] = aim_score(m, "tria", limits, int((~isq).sum()))[held]
+                aim[~isq] = aim_score(m, "tria", limits, int((~isq).sum()))
         return past, least, flip, hard, aim
 
     def weigh(ids: np.ndarray, hard: np.ndarray) -> np.ndarray:
@@ -851,17 +837,8 @@ def relax_past(xyz: np.ndarray, quads: np.ndarray, trias: np.ndarray, movable: n
         return np.where(ids < nq, wq, weights[1])
 
     per_line = PER_LINE and RELAX_PER_LINE and aimed
-    # SHMESH-86: per round, the user's lines within their allowance aim at nothing in their band (lim_round), and
-    # each may take what is left of its allowance (slack) - a move may put an element into a band only while that
-    # line stays within ALLOWANCE_MARGIN of the share the user allows
-    lim_round = [limits]
-    # SHMESH-86b: the elements on a protected node (a grid's, a mapped strip's, a band's): their lines stay in full
-    guarded = np.zeros(len(elem), dtype=bool)
-    if limits.protect_nodes:
-        pn = np.zeros(len(X) + 1, dtype=bool)
-        at_ = np.fromiter(sorted(v for v in limits.protect_nodes if v < len(X)), dtype=np.int64)
-        pn[at_] = True
-        guarded = pn[np.where(elem >= 0, elem, len(X))].any(axis=1)
+    # SHMESH-86d: a relaxing move reads no allowance - it puts no element into a band (no slack on any line) and aims
+    # at the band's elements too
     slack = np.zeros(0, dtype=np.int64)
     missed_r = None
 
@@ -1057,15 +1034,12 @@ def relax_past(xyz: np.ndarray, quads: np.ndarray, trias: np.ndarray, movable: n
     sweeps = (True, False) if per_line and RELAX_SEVERE_SWEEP else (False,)
     for _ in range(rounds):
         whole = None
-        if aimed and (RELAX_ALLOWANCE or per_line):
+        if per_line:
             # (one measure of the whole mesh a round, read by every whole-mesh count below)
             whole = {"quad": quad_measures(X, quads, extra=True) if len(quads) else {},
                      "tria": tria_measures(X, trias, extra=True) if len(trias) else {}}
-        if aimed and RELAX_ALLOWANCE:
-            lim_round[0] = within_allowance(X, quads, trias, limits, m=whole)
         if per_line:
-            slack = line_slack(X, quads, trias, limits, m=whole) if RELAX_ALLOWANCE else np.zeros(
-                len(line_names(limits)), dtype=np.int64)
+            slack = np.zeros(len(line_names(limits)), dtype=np.int64)
             missed_r = line_missed(X, quads, trias, limits, m=whole) if EDGE_REASON else None
         changed = 0
         for only_severe in sweeps:
@@ -1361,8 +1335,7 @@ def walk_trias(xyz: np.ndarray, quads: np.ndarray, trias: np.ndarray, q_face: li
     # takes out count as its gain
     held = WALK_LINES and PER_LINE and bool(limits.aims)
     if held:
-        # SHMESH-87c: with quads preferred no walk puts an element outside a target to take triangles out
-        slack_w = line_slack(xyz, quads, trias, limits, margin=0.0 if (AIM_TO_TARGET and limits.tria_free) else None)
+        slack_w = line_slack(xyz, quads, trias, limits)
         missed_w = line_missed(xyz, quads, trias, limits) if EDGE_REASON else None
         e_cols = edge_cols(limits) if EDGE_REASON else np.zeros(0, dtype=np.int64)
 
@@ -1437,12 +1410,6 @@ def walk_trias(xyz: np.ndarray, quads: np.ndarray, trias: np.ndarray, q_face: li
             [face[e] for e, _c in Q], [face[e] for e, _c in T], walked)
 
 
-#: SHMESH-17b: the pairing holds the user's lines (per line, within their allowance). Its own check summed the
-#: scores (a quad in one band for two triangles in another passed), and on a 6247-element flange the 97 quads it made
-#: took the aspect band from 53 to 108 against an allowance of 62; the mend held per line could not take it back.
-#: Off: held, the flange met its aspect and quad-angle lines but kept 178 more triangles, past the triangle lines
-#: (15 past the outer one), and a bracket lost its triangle-angle line - a pair refused leaves its band in triangles
-PAIR_LINES = False
 
 
 def pair_trias(xyz: np.ndarray, quads: np.ndarray, trias: np.ndarray, t_face: list[int],
@@ -1499,27 +1466,14 @@ def pair_trias(xyz: np.ndarray, quads: np.ndarray, trias: np.ndarray, t_face: li
     order = sorted(np.flatnonzero(ok).tolist(), key=lambda r: (-round(float(m["min_angle_quad"][r]), 9), cand_t[r]))
     used: set[int] = set()
     new_q, came = [], []
-    # SHMESH-17b: with the user's limits, a pair is held to the per-line rule as a mend change is (each line apart,
-    # within what is left of its allowance, spent pair by pair; the two triangles it takes out count as its gain)
-    held = PAIR_LINES and PER_LINE and bool(limits.aims) and bool(order)
-    if held:
-        lq = line_matrix(xyz, Q, limits, m=m if limits.extra else None).astype(np.int64)
-        lt = line_matrix(xyz, trias, limits).astype(np.int64)
-        slack_p = line_slack(xyz, quads, trias, limits, margin=0.0 if (AIM_TO_TARGET and limits.tria_free) else None)
-        missed_p = line_missed(xyz, quads, trias, limits) if EDGE_REASON else None
-        e_cols = edge_cols(limits) if EDGE_REASON else np.zeros(0, dtype=np.int64)
+    # (SHMESH-17b, measured and left off, its switch deleted in wave 9: a pair is not held to the per-line rule - held,
+    # a 6247-element flange kept 178 more triangles, past the triangle lines, and a bracket lost its triangle-angle
+    # line; a pair refused leaves its band in triangles)
     for r in order:
         TICK[0] += 1
         i, j = cand_t[r]
         if i in used or j in used:
             continue
-        if held:
-            rise = lq[r] - lt[i] - lt[j]
-            if not bool(line_rule_ok(rise, slack_p, limits, missed=missed_p)[0]):
-                continue
-            spend = np.maximum(rise, 0)
-            spend[e_cols] = 0
-            slack_p = slack_p - spend
         used |= {i, j}
         new_q.append(cand_q[r])
         came.append(i)
@@ -2045,11 +1999,6 @@ MEND_BATCH = True
 #: under the user's longest edge and raises no count past an outer or solver limit (the longest-edge line allows no
 #: element over it: held to SHMESH-86b alone, the mend left elements over it on plates whose every face holds a ring)
 PROTECT_LONG = True
-#: SHMESH-86d (lab): a mend change that takes no element out past an outer or solver limit (or not valid) makes no
-#: triangle more than it found. Measured on the 80 plates with the relaxing's allowance off: with the mend's allowance
-#: off too, 7,256 triangles and jacobian band 1,100, but 16 lines lost against the base where the relaxing alone loses
-#: 9 (sh0059's two quad lines and fr018's warpage among them); with it on, fr018's warpage lost. Off
-MEND_TRI_GUARD = False
 
 
 def _judge_batch(xyz, cands, conn, face, cost, worst_now, lines_now, near_now, band_now, protect, band,
@@ -2551,7 +2500,7 @@ def _mend_round(xyz, Q, T, qf, tf, node_kind, node_edge, vertex_edges, limits, q
                 rule_ok[np.asarray(rows_)[longs]] = ok_f[longs]
                 long_of = {rows_[i] for i in np.flatnonzero(longs).tolist()}
         sev_down = np.zeros(len(judged), dtype=bool)
-        if MEND_SEVERE_FIRST or MEND_TRI_GUARD:
+        if MEND_SEVERE_FIRST:
             sev_down[rows_] = severe_down(rise_all, lines_limits)
     e_cols = edge_cols(lines_limits) if EDGE_REASON else None
     gate_ok = None
@@ -2580,9 +2529,6 @@ def _mend_round(xyz, Q, T, qf, tf, node_kind, node_edge, vertex_edges, limits, q
     for ci, (ok, rise_, _near_rise, worst_ok, better, rank) in enumerate(judged):
         if rise_ is not None:
             ok = ok and bool(rule_ok[ci])
-            if ok and MEND_TRI_GUARD and not bool(sev_down[ci]) and (
-                    sum(len(el) == 3 for el, _f, _o in cands[ci][2]) > sum(len(conn[t]) == 3 for t in cands[ci][1])):
-                ok = False      # (SHMESH-86d: no triangle more without taking an element out past a limit)
             if ok and (rise_ > 0).any():
                 rise_of[ci] = np.maximum(rise_, 0)
                 if e_cols is not None:

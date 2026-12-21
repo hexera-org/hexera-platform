@@ -123,3 +123,38 @@ async def test_the_older_routes_keep_their_own_paths(solid, monkeypatch):
     assert not CP._opus(s) and not msg._engineer_session(s)
     monkeypatch.setattr(EC, "no_card_yet", lambda sid: True)
     assert not await chat._no_card_yet(s)
+
+
+async def test_the_history_readings_are_wired_on_the_kept_route_and_never_reached_on_opus_s(solid, monkeypatch):
+    """api R1 (wave 11, decision 11): chat._brief, _last_choices and _history_brief carry the kept wire after their
+    owns check, as api/v1/geometry does. The real tripwire is watched (not stubbed): on Opus's part none of them reaches
+    it; on the kept shell route each one passes it, and it does not trip."""
+    from meshpipeline.pipeline import opus_run as OR
+    seen: list[str] = []
+    real = OR.never_on_opus
+
+    def watched(what, subject):
+        seen.append(what)
+        return real(what, subject)
+    monkeypatch.setattr(OR, "never_on_opus", watched)
+    asked = [*FEA_WORDS, {"role": "assistant", "content": "What is the mesh for?"}]
+    opus = _session(messages=asked)
+    assert EC.owns(opus)
+    assert await chat._brief(opus, "alice") == chat.opus_brief()
+    assert await chat._last_choices(opus) == []
+    gate = {"approval": {"payload": {"label": "OLD"}, "status": ap.DISPATCHED, ap.PART_REOPENED: True}}
+    ran = _session(job_id=uuid.uuid4(), purpose="structural", dimensionality="3D", intake_gate=gate)
+    assert EC.owns(ran)
+    assert await chat._history_brief(ran, "alice") is None
+    assert seen == []
+    solid.mesh_as = "shell"                              # the stage settled a shell: the kept FEA shell route
+    kept = _session(messages=asked, job_id=uuid.uuid4())
+    assert not EC.owns(kept)
+    fired = len(OR.FIRED)
+    await chat._last_choices(kept)
+    await chat._history_brief(kept, "alice")
+    await chat._brief(kept, "alice")
+    assert seen == ["the fixed question's buttons (api/v1/chat._last_choices)",
+                    "the older approved card (api/v1/chat._history_brief)",
+                    "the older request card's readings (api/v1/chat._brief)"]
+    assert len(OR.FIRED) == fired                        # (the kept route does not trip it)

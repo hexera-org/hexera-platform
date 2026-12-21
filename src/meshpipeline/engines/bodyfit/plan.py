@@ -211,10 +211,9 @@ def stack_height(first_m: float, growth: float, n: int) -> float:
     return float(first_m) * n if g <= 1.0001 else float(first_m) * (g ** n - 1.0) / (g - 1.0)
 
 
-def layer_plan(_ask, wall_m: float, _ruler_m: float = 0.0, _ruler_from: str = "", **_unused) -> dict:
+def layer_plan(wall_m: float) -> dict:
     """CFDREQ-55: {layers, first_m, growth, treatment, words} - the default stack for this wall cell (the engineer's
-    layers are written over it: engineer/routes/hexcore.plan_overrides, hexcore_internal). The old reader's asks are
-    gone (the audit, 20 Dec): the first argument is always None, kept only for the callers' signature."""
+    layers are written over it: engineer/routes/hexcore.plan_overrides, hexcore_internal)."""
     n, first, g = default_stack(wall_m)
     return {"layers": n, "first_m": first, "growth": g, "treatment": "ours",
             "words": f"{n} layers growing {g:.3g}, the first {_mm(first)} high"}

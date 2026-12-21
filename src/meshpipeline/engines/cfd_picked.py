@@ -30,8 +30,7 @@ logger = logging.getLogger(__name__)
 
 #: a size typed with faces picked is built on those faces, on snappyHexMesh and cfMesh (rule id, cited in code)
 RULE_BUILT = "CFDREQ-34"
-#: a size in a place is "applied" only when the built mesh measures it there
-RULE_MEASURED = "CFDREQ-35"
+# CFDREQ-35: a size in a place is "applied" only when the built mesh measures it there
 #: the file stem of the n-th picked place's own refinement surface (constant/triSurface/picked_<n>.stl)
 PICKED = "picked_"
 #: what was resolved, per size entry id

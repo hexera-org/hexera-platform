@@ -66,9 +66,6 @@ _PRESETS: dict[str, dict[str, np.ndarray]] = {
     },
 }
 
-_BG_COLOR = (255, 255, 255)
-
-
 class MeshRenderBackend:
 
     # `metadata` is REQUIRED. It used to default to a fabricated `RenderMetadata()`, which carried
@@ -111,7 +108,7 @@ class MeshRenderBackend:
 
         pv.global_theme.allow_empty_mesh = True
         self._plotter = pv.Plotter(off_screen=True, window_size=[self._limits.screenshot_w, self._limits.screenshot_h])
-        _bound(self._plotter.set_background)([c / 255.0 for c in _BG_COLOR])
+        _bound(self._plotter.set_background)([c / 255.0 for c in review_palette.REVIEW_BACKGROUND])
         if review_palette.REVIEW_LIGHTING:
             # VER-look1: one light fixed to the camera, from above-left, so the sides of a body differ
             self._plotter.remove_all_lights()
@@ -320,7 +317,7 @@ class MeshRenderBackend:
                                edge_color=user_look.unit(user_look.EDGE), line_width=user_look.LINE_WIDTH,
                                lighting=False)
             else:
-                _bound(p.set_background)([c / 255.0 for c in _BG_COLOR])
+                _bound(p.set_background)([c / 255.0 for c in review_palette.REVIEW_BACKGROUND])
                 if sl.n_cells:
                     p.add_mesh(sl, show_edges=True, color=(0.80, 0.85, 0.92),
                                edge_color="black", line_width=1.0, lighting=False)

@@ -70,28 +70,9 @@
 .e-edit-h .act{color:var(--text-faint);font-size:10.5px}
 .e-edit-h .badge{margin-left:auto;font-size:10.5px;font-weight:700;color:var(--text-muted)}
 
-/* verdict */
-.tl-verd{display:flex;align-items:center;gap:10px;padding-top:2px}
-.tl-verd .pill{font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:.04em;padding:3px 12px;border-radius:999px;border:1.5px solid var(--text);color:var(--text)}
-.tl-verd .pill.fail{border-color:#b91c1c;color:#b91c1c}
-.tl-verd .mt{color:var(--text-faint);font-family:var(--mono);font-size:11px}
-
-
 /* live durations: every stage says how long it actually took */
 .proc-clock{margin-left:10px;font-family:var(--mono);font-size:12px;color:var(--text-faint)}
 .tl-name .dur{margin-left:auto;font-family:var(--mono);font-size:11.5px;color:var(--text-faint);font-variant-numeric:tabular-nums}
-
-/* mesh run: elapsed against the engine's DECLARED budget (a real bound -
- not an invented percentage) */
-.meshbar{margin:8px 0 4px;padding:9px 11px;border:1px solid var(--border);border-radius:10px;background:#fbfbfc}
-.meshbar.done{opacity:.72}
-.mb-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
-.mb-lbl{font-size:12px;color:var(--text-muted);font-family:var(--mono)}
-.mb-num{font-size:11.5px;color:var(--text-faint);font-family:var(--mono)}
-.mb-track{height:5px;border-radius:999px;background:#e9ebef;overflow:hidden}
-.mb-fill{height:100%;width:0;border-radius:999px;background:var(--live);transition:width .5s linear}
-.mb-fill.over{background:var(--warn)}
-.meshbar.done .mb-fill{background:var(--ok)}
 
 /* validation evidence: what the mesh PROVED, not which function ran */
 .e-check{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;color:var(--text-bright);
@@ -105,15 +86,10 @@
 .tl-att{margin:12px 0 4px;padding-left:2px;font-size:11px;font-weight:600;letter-spacing:.08em;
   text-transform:uppercase;color:var(--text-faint)}
 
-.mb-sub{margin-top:3px;font-size:11px;color:var(--text-faint);letter-spacing:.02em}
-
 /* the owner's way out of a run that is still going; gone the moment the card is done */
 .proc-cancel{margin-left:12px;flex-shrink:0;font:inherit;font-family:var(--mono);font-size:11px;padding:3px 10px;border-radius:999px;border:1px solid var(--border);background:transparent;color:var(--text-faint);cursor:pointer}
 .proc-cancel:hover{border-color:var(--border-strong);color:var(--text)}
 .proc.done .proc-cancel{display:none}
-.tl-verd .pill.cancelled{border-color:var(--text-faint);color:var(--text-faint)}
-.tl-verd .pill.concerns{border-color:#b45309;color:#b45309}
-.tl-verd .pill.notes{border-color:var(--text-faint);color:var(--text-muted)}
 
 /* THE RUN'S LIVE LINE (js/render/run_progress.js) at the top of the card: the step running now,
    drawn as the geometry check's line is (css/chat.css .gp) */

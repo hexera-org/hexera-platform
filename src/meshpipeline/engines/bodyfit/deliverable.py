@@ -43,7 +43,6 @@ def delivery_problem(workspace) -> str:
     return "No mesh was made: " + why_no_mesh(workspace)
 
 
-RULE_NO_MESH_WHY = "LAD-cfd-tmp70"
 #: LAD-cfd-tmp74, A NO-MESH REASON IN THE USER'S WORDS (the sweep: 105 runs / 37 cases ended on "constant/polyMesh is
 #: incomplete"; with tmp70's why 40 still named the tetrahedra program, 40 carried raw "Exception:" text, 7 a negative
 #: number of seconds, and 28 gave the wrong reason): the reason leads, every tool name and raw error is put in plain
@@ -51,7 +50,7 @@ RULE_NO_MESH_WHY = "LAD-cfd-tmp70"
 
 #: the ways a hex core run tries, as the user is told them (internal flow's "i" ways the same)
 WAY_WORDS = {"A": "layers grown with the fill", "A2": "layers grown with the fill, thinned where it broke",
-             "P": "our own wall layers", "P1": "our own wall layers with the second filler",
+             "P": "the hex core's own wall layers", "P1": "the hex core's own wall layers with the second filler",
              "B": "layers added after the fill", "T": "plain tetrahedra with no layers",
              "T1": "plain tetrahedra with no layers, second filler"}
 

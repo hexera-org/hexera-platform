@@ -253,7 +253,7 @@ def _scripted_turn(suffix: str):
     said = "Tet mesh for FEA structural analysis. Units are mm. Fine cells at the bolt holes and the fillet."
     msgs = [{"role": "user", "content": said}, decl,
             {"role": "user", "content": "I confirmed the geometry check. Go on."}]
-    assert flow.turn_mode(msgs, approval_live=False, plan_was_shown=False) == flow.MODE_PLAN
+    assert flow.turn_mode(msgs, approval_live=False) == flow.MODE_PLAN
     ref = SimpleNamespace(suffix_hint=suffix, original_filename="fea_bracket" + suffix,
                           identity=lambda: {"source_id": "g1", "interpretation_id": "i1"})
     st = IntakeExecutionState(session_id="s", owner_id="o", revision="r1", user_msg_count=2,

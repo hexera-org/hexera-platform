@@ -839,7 +839,7 @@ def read(shape, *, mm_per_unit: float, said_shell: bool = False, stitch: bool = 
     the file's faces are read as the part's skin even though they close (and even though MESH-1 made them a solid:
     its faces are read). `hole_max_mm`: no hole wider than this is filled when the surfaces are made to meet
     (SURF-20). `whole_imprint` False: the whole part is never fused at once (SURF-2's imprint, here and as SURF-12's
-    last way) - SURF-20b's mid-faces, which it never joins (see surface_run.WHOLE_IMPRINT_MIDS). `reach_min_mm`:
+    last way) - SURF-20b's mid-faces, which it never joins (surface_run passes False whenever it reads two skins). `reach_min_mm`:
     the surfaces are made to meet across gaps at least this wide (surface_mend.mend's)."""
     from meshpipeline.cad import midsurface as ms
     from meshpipeline.cad import surface_clean as sc

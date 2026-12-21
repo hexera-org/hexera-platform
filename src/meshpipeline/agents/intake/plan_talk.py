@@ -53,9 +53,6 @@ ASK_LINE = "To start the mesh, press Proceed on the card."
 ASKED_BEFORE = "Start the mesh now?"
 #: the answer to a "wait"
 HOLD_LINE = "OK, not started yet. Press Proceed on the card when you're ready."
-#: the answer to "OK" to the flow conditions the plan assumed (CFDREQ-37): the plan line stands just above it, so it is
-#: never said a second time (owner, 2026-12-01: the same line twice "reads badly")
-KEPT_LINE = "OK, those are kept. Press Proceed when you're ready."
 
 #: words that carry nothing in a go ("all right, I'm good to mesh", "ok great, let's go")
 _FILLER = frozenset({
@@ -1161,7 +1158,7 @@ def lines_mine(view: Mapping | None, text: str) -> list[str]:
                                          asks=(view or {}).get("asks"))][:MAX_SAID]
 
 
-__all__ = ["ask_said", "asks_mine", "ASK", "ASKED_BEFORE", "ASK_LINE", "BOTH", "CLICK_RULE", "GO", "HOLD", "HOLD_LINE", "INTAKE", "KEPT_LINE", "NOTE", "QUESTION",
+__all__ = ["ask_said", "asks_mine", "ASK", "ASKED_BEFORE", "ASK_LINE", "BOTH", "CLICK_RULE", "GO", "HOLD", "HOLD_LINE", "INTAKE", "NOTE", "QUESTION",
            "QUESTION_RULE", "RULE", "WAITING", "about_the_mesh", "after_turn", "points_only", "waiting_ask",
            "answers_another_question", "asked_last", "asks", "count_asks", "count_clash",
            "count_line", "count_rows", "exact_go", "asks_of_the_mesh", "geometry_edit", "kept_reply", "took_nothing", "face_words", "fixed_reply", "lines_mine",

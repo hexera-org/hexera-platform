@@ -34,7 +34,7 @@ under MIXED_AUTO_SHARE of the part's metal, the part is meshed solid: "Walls too
 (2 Nov, against a converged solid): a 4 mm box reaching 5 to 6.7 walls read its back wall +23%, a casting's 3 mm
 ribs reaching 6.7 walls a mode -6.8%; the L bracket's plate, reaching 11 walls, +0.9%.
 
-SINCE SHELL-23 (10 Nov) MIXED-8 IS ADVICE, NOT A GATE (REACH_GATE False). A shell is only made because the user asked
+SINCE SHELL-23 (10 Nov) MIXED-8 IS ADVICE, NOT A GATE. A shell is only made because the user asked
 for one, and their request beats our accuracy minimums: every plate the extraction calls a shell is meshed as shell
 here too - a short gusset, a rolled flange - and is never kept solid with the thick regions. The walls that reach
 under REACH_WALLS are still measured and named ("... reach under 10 times their thickness from a joint: shell theory
@@ -71,24 +71,11 @@ WHY_LOW = ("Only {share}% of this part is thin wall; the rest is thick, so a she
            "It is meshed as a solid.")
 WHY_OPEN = "Its mid-surfaces do not meet at {n} place{s}, so the shell would have gaps. It is meshed as a solid."
 WHY_BODIES = "It has {n} bodies; a shell-and-solid mesh is made for one body for now. It is meshed as a solid."
-#: MIXED-8 in words: too little shell is left once the walls too thick for shells are kept solid
-WHY_THICK = ("Walls too thick for shells: {n} of its {m} thin walls reach less than {k:g} times their thickness from "
-             "the nearest joint or thick region (the shortest, {t} thick, reaches {r}: {x:.1f} times). A shell that "
-             "short bends too much at its joint, so the part is meshed as a solid.")
-#: MIXED-8 in words, when enough shell is left: those walls are kept solid with the thick regions
-WHY_KEPT = " {n} wall{s} too thick for shells (under {k:g} times {its} thickness from a joint) kept solid with them."
-#: MIXED-8 as advice (REACH_GATE False): the short walls are meshed as shell, and said
+#: MIXED-8 as advice (SHELL-23): the short walls are meshed as shell, and said
 WHY_SHORT = (" {n} wall{s} reach{es} under {k:g} times {its} thickness from a joint: shell theory is less exact there.")
-#: MIXED-8 a gate again when True: a wall reaching under REACH_WALLS is kept solid with the thick regions, and a part
-#: with too little shell left is meshed solid (the rule as it was before SHELL-23)
-REACH_GATE = False
-#: MIXED-8 in words, when the walls kept solid leave a split that cannot be made
-#: MIXED-10, THE SPLIT'S OWN REASON: when the thin walls and the thick regions cannot be cut apart and no wall was kept
-#: solid (MIXED-8 advice only, or no wall too short), the words give the split's own reason, never the walls
+#: MIXED-10, THE SPLIT'S OWN REASON: when the thin walls and the thick regions cannot be cut apart (no wall is kept
+#: solid while MIXED-8 is advice), the words give the split's own reason, never the walls
 WHY_SPLIT = "The thin walls and the thick regions could not be cut apart ({why}). It is meshed as a solid."
-WHY_THICK_SPLIT = ("Walls too thick for shells: {n} of its {m} thin walls reach less than {k:g} times their thickness "
-                   "from the nearest joint or thick region, and with them kept solid the rest could not be cut apart "
-                   "({why}). It is meshed as a solid.")
 
 
 def _mm(v: float) -> str:
@@ -104,30 +91,17 @@ def thin_share(record: dict) -> float:
     return max(0.0, min(1.0, held / vol)) if vol > 0 else 0.0
 
 
-def too_thick(record: dict, reach: dict) -> tuple[list[str], float, str]:
-    """MIXED-8: (the shell walls too thick for shells, the share of the part's metal the other shell walls hold, the
-    stop in words - "" when enough shell is left). `reach`: each wall's reach in mm (reach_of). A wall is a shell
-    where shell theory holds: reaching at least REACH_WALLS of its walls from its nearest joint or thick region
-    (cad/mixed_split.wall_reach). Too thick, it is kept solid with the thick regions; when the walls left as shell
-    hold under MIXED_AUTO_SHARE of the part (or none is left), the part is meshed solid."""
+def too_thick(record: dict, reach: dict) -> list[str]:
+    """MIXED-8 as advice (SHELL-23): the shell walls that reach under REACH_WALLS of their walls from their nearest
+    joint or thick region (cad/mixed_split.wall_reach), shortest first. `reach`: each wall's reach in mm (reach_of).
+    They stay shell - a shell is made because the user asked for one - and are named, since shell theory is less
+    exact there."""
     from meshpipeline.cad import mixed_split as mx
 
     shell = [m for m in record.get("mids") or [] if m.get("shell") and m["id"] in reach]
     bad = sorted((m for m in shell if float(reach[m["id"]]) < mx.REACH_WALLS * float(m["thickness_mm"])),
                  key=lambda m: (float(reach[m["id"]]) / float(m["thickness_mm"]), m["id"]))
-    metal = {m["id"]: float(m.get("area_mm2") or 0.0) * float(m["thickness_mm"]) for m in shell}
-    held = sum(metal.values())
-    left = held - sum(metal[m["id"]] for m in bad)
-    share = thin_share(record) * (left / held) if held > 0 else 0.0
-    if not REACH_GATE:
-        # SHELL-23: advice only - the short walls stay shell, so the shell's share of the part is all of it
-        return [m["id"] for m in bad], thin_share(record), ""
-    if not bad or (share >= MIXED_AUTO_SHARE and left > 0):
-        return [m["id"] for m in bad], share, ""
-    w = bad[0]
-    t, r = float(w["thickness_mm"]), float(reach[w["id"]])
-    return [m["id"] for m in bad], share, WHY_THICK.format(n=len(bad), m=len(shell), k=mx.REACH_WALLS, t=_mm(t),
-                                                           r=_mm(r), x=r / t)
+    return [m["id"] for m in bad]
 
 
 def recommend(record: dict, reach: dict | None = None) -> tuple[bool, str]:
@@ -144,18 +118,11 @@ def recommend(record: dict, reach: dict | None = None) -> tuple[bool, str]:
     if opened:
         return False, WHY_OPEN.format(n=opened, s="" if opened == 1 else "s")
     share = thin_share(record)
-    bad: list[str] = []
-    if reach is not None:
-        # walls too thick for shells said first: the reason the user can see in the part
-        bad, kept_share, stop = too_thick(record, reach)
-        if stop:
-            return False, stop
-        share = kept_share if bad else share
-    kept_out = bad if REACH_GATE else []          # the walls kept solid (none while MIXED-8 is advice)
+    bad = too_thick(record, reach) if reach is not None else []
     pct = max(0, min(100, int(round(100 * share))))
     if share < MIXED_AUTO_SHARE:
         return False, WHY_LOW.format(share=pct)
-    walls = sorted({float(m["thickness_mm"]) for m in record.get("mids") or [] if m.get("shell") and m.get("id") not in kept_out})
+    walls = sorted({float(m["thickness_mm"]) for m in record.get("mids") or [] if m.get("shell")})
     thin = (f"{_mm(walls[0])} thick" if len(walls) == 1 or walls[-1] - walls[0] <= 0.02 * walls[-1]
             else f"{_mm(walls[0])} to {_mm(walls[-1])} thick") if walls else "thin"
     n = len(bodies[0].get("solid_regions") or []) or 1
@@ -163,22 +130,9 @@ def recommend(record: dict, reach: dict | None = None) -> tuple[bool, str]:
     if bad:
         from meshpipeline.cad import mixed_split as mx
 
-        if REACH_GATE:
-            said += WHY_KEPT.format(n=len(bad), s="" if len(bad) == 1 else "s", k=mx.REACH_WALLS,
-                                    its="its" if len(bad) == 1 else "their")
-        else:
-            said += WHY_SHORT.format(n=len(bad), s="" if len(bad) == 1 else "s", es="es" if len(bad) == 1 else "",
-                                     k=mx.REACH_WALLS, its="its" if len(bad) == 1 else "their")
+        said += WHY_SHORT.format(n=len(bad), s="" if len(bad) == 1 else "s", es="es" if len(bad) == 1 else "",
+                                 k=mx.REACH_WALLS, its="its" if len(bad) == 1 else "their")
     return True, said
-
-
-def kept_solid(record: dict, kept: list, thick: list, bad: list[str]) -> tuple[list[int], list, list]:
-    """MIXED-8: the split's input with the walls too thick for shells (`bad`, mid ids) kept solid: (the sewn faces
-    still shell, by index; those faces as cad/mixed_split takes them; the faces that mark thick regions - the thick
-    faces and the too-thick walls' own mid-faces, which lie in their metal). With none too thick, as it was."""
-    owners = record["surface_faces"]
-    order = [k for k, o in enumerate(owners) if o not in bad]
-    return order, [kept[k] for k in order], list(thick) + [kept[k][0] for k, o in enumerate(owners) if o in bad]
 
 
 def reach_of(record: dict, body, surface, mm_per_unit: float) -> dict:
@@ -208,9 +162,7 @@ def words(rec: dict) -> str:
             f"region{'s' if rec.get('regions', 1) != 1 else ''}, joined by {int(c.get('links', 0))} moment-carrying "
             "link(s). Files: Nastran .bdf, CalculiX and Abaqus .inp, Ansys .cdb.")
     n = len(rec.get("too_thick") or [])
-    if n and rec.get("reach_gate", True):
-        said += f" {n} wall{'' if n == 1 else 's'} too thick for shells {'is' if n == 1 else 'are'} in the solid part."
-    elif n:
+    if n:
         from meshpipeline.cad import mixed_split as mx
 
         said += WHY_SHORT.format(n=n, s="" if n == 1 else "s", es="es" if n == 1 else "", k=mx.REACH_WALLS,
@@ -357,40 +309,18 @@ def build(step: Path | str, out: Path, *, mm_per_unit: float, rec: dict, require
     solids = mx._solids(shape)
     if len(solids) != 1:
         raise _Stop(f"the part reads as {len(solids)} solids, not one closed body")
-    # MIXED-8: the walls too thick for shells are kept solid, as thick regions (their mid-faces mark them); with
-    # too little shell left, the part is meshed solid
-    def advice() -> tuple[list[str], str]:
-        t1 = time.time()
-        reach = reach_of(record, solids[0], surf, mm_per_unit)
-        bad, _share, stop = too_thick(record, reach)
-        ok, why = recommend(record, reach)
-        rec.update(reach_s=round(time.time() - t1, 1), recommended=ok, recommend_why=why, too_thick=bad,
-                   reach_gate=REACH_GATE, reach_mm={o: round(r, 4) for o, r in reach.items()})
-        return bad, stop
-
-    # MIXED-20: while MIXED-8 is advice (REACH_GATE off) its reading decides nothing here, so it is read last, once
-    # the mesh is joined: an attempt that fails no longer pays for it first (21 to 40 s on four board parts)
-    bad: list[str] = []
-    if REACH_GATE:
-        bad, stop = advice()
-        if stop:
-            raise _Stop(stop)
-    # SHELL-23: while MIXED-8 is advice no shell wall is kept solid - a short plate is a shell here as it is in the
+    # SHELL-23: MIXED-8 is advice, so no shell wall is kept solid - a short plate is a shell here as it is in the
     # shell files, never a thick region
-    order, shell_walls, marks = kept_solid(record, kept, thick, bad if REACH_GATE else [])
-    split = mx.split_body(solids[0], shell_walls, marks, scale=mm_per_unit)
+    split = mx.split_body(solids[0], kept, list(thick), scale=mm_per_unit)
     rec["split"] = {"cores": split.cores, "cut_mm": [round(d, 4) for d in split.cut_distance],
                     "solid_share": round(split.solid_volume / split.body_volume, 4) if split.body_volume else None,
                     "notes": split.notes}
     if not split.ok:
-        if bad and REACH_GATE:
-            raise _Stop(WHY_THICK_SPLIT.format(n=len(bad), m=len(rec.get("reach_mm") or {}), k=mx.REACH_WALLS,
-                                               why=split.why))
         # MIXED-10: the split's own reason - while MIXED-8 is advice no wall was kept solid, so the walls too short for
         # shell theory are not why the split failed (34 of 51 board parts were told they were)
         raise _Stop(WHY_SPLIT.format(why=split.why))
     rec2 = copy.deepcopy(record)
-    rec2["surface_faces"] = [record["surface_faces"][order[k]] for k in split.shell_from]
+    rec2["surface_faces"] = [record["surface_faces"][k] for k in split.shell_from]
     rec2["panel_walls"] = MIXED_PANEL_WALLS
     BRepTools.Write_s(ms._compound(split.shell_faces), str(out / "shell_trimmed.brep"))
     t1 = time.time()
@@ -452,8 +382,13 @@ def build(step: Path | str, out: Path, *, mm_per_unit: float, rec: dict, require
         rec["requirements"] = joined_requirements(joined.shell, requirements, applied, rec["requirements"])
     rec.update(regions=split.cores, shell_quality=q if isinstance(q, dict) else None,
                solid_quality={k: sq.get(k) for k in ("elements", "valid", "fatal") if k in sq})
-    if not REACH_GATE:
-        advice()            # MIXED-20: the advice, read once the mesh is made
+    # MIXED-20: MIXED-8's advice decides nothing in the build, so it is read last, once the mesh is joined: an attempt
+    # that fails does not pay for it first (21 to 40 s on four board parts)
+    t1 = time.time()
+    reach = reach_of(record, solids[0], surf, mm_per_unit)
+    ok, why = recommend(record, reach)
+    rec.update(reach_s=round(time.time() - t1, 1), recommended=ok, recommend_why=why,
+               too_thick=too_thick(record, reach), reach_mm={o: round(r, 4) for o, r in reach.items()})
     return joined
 
 

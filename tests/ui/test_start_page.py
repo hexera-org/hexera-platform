@@ -132,7 +132,7 @@ def test_a_new_part_is_the_workspace_and_the_part_lands_in_the_same_view(page, b
         assert got["stage"][0] == 0 and abs(got["stage"][1] - want) <= 1, (want, got)
         assert got["viewLeft"] == 0 and got["viewRight"] == w and got["middle"], got   # (it runs under the chat, as the part does)
         assert all(c.startswith("rgb(") for c in got["over"]), got                     # and the chat over it is solid until then
-        assert got["boxInChat"] and got["boxAtFoot"] and got["open"] and got["says"] == "Message Opus", got
+        assert got["boxInChat"] and got["boxAtFoot"] and got["open"] and got["says"] == "Message Hexera", got   # (no part yet: no Opus)
         assert got["lead"] == "Drop your part here, or browse" and got["part"] == "New part" and got["asks"] == 3, got
         assert got["icons"] == 0 and got["menu"] == 0 and got["old"] == 0 and got["scroll"], got
         was = page.evaluate(BOXES)

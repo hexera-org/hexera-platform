@@ -63,9 +63,22 @@ export function configureComposer(d) { deps = { ...deps, ...d }; }
    conversation), so a missing flag never brings the older inputs back. */
 export function noteOwner(d) {
   if (!d) return;
-  if (typeof d.opus === "boolean") { setState.opus(d.opus); return; }
-  const b = d.brief;
-  if (b && typeof b === "object") setState.opus(!!(b.mesh_plan && b.mesh_plan.engineer));
+  if (typeof d.opus === "boolean") setState.opus(d.opus);
+  else {
+    const b = d.brief;
+    if (b && typeof b === "object") setState.opus(!!(b.mesh_plan && b.mesh_plan.engineer));
+  }
+  followOwner();
+}
+/** THE BOX SAYS WHO ANSWERS (wave 11, console D5): "Message Opus" only on a part Opus owns; everywhere else - a kept
+ *  route's older intake, a page with no part yet - "Message Hexera" (the box's own aria-label). */
+export const OPUS_PROMPT = "Message Opus";
+export const HEXERA_PROMPT = "Message Hexera";
+export function messagePrompt() { return getState.opus() ? OPUS_PROMPT : HEXERA_PROMPT; }
+/* the idle box follows the owner as the server says it (a run's own prompt, "Generating the mesh…", stays) */
+function followOwner() {
+  const i = $("chat-input");
+  if (i && (i.placeholder === OPUS_PROMPT || i.placeholder === HEXERA_PROMPT)) i.placeholder = messagePrompt();
 }
 /** The buttons under an application question - only on the routes with no Opus path (a shell, a thermal model). */
 function offerChoices(list) { deps.choices(getState.opus() ? [] : (list || []), sendText); }
@@ -182,14 +195,14 @@ export async function pressCard(of = {}, tell = (line) => sayUnder("chat", line)
 /** A PAGE WITH NO PART YET: the box is open from the start. What is typed waits for the part (holdWords). */
 export function openForPart() {
   $("chat-input").disabled = false;
-  setPlaceholder("Message Opus");
+  setPlaceholder(messagePrompt());
   syncSend();
 }
 
 export function enableInput() {
   const i = $("chat-input");
   i.disabled = false;
-  i.placeholder = "Message Opus";
+  i.placeholder = messagePrompt();
   $("send-btn").disabled = false;
   i.focus();
   syncSend();
@@ -470,8 +483,6 @@ let ENGINEER_POLL_MS = 3000;
 let FOLLOW_UP_POLL_MS = 10000;
 /* support hook for the ui tier: a quicker pace for the fallback poll and the follow-up wait */
 export function setEngineerPoll(ms) { ENGINEER_POLL_MS = ms || 3000; FOLLOW_UP_POLL_MS = ms || 10000; }
-/* the one plain line of a turn whose model call failed and left no words of its own (never silent) */
-const NO_ANSWER = "Opus couldn't answer that. Send it again.";
 const _turns = new Map();      // key -> its turn
 const _unkeyed = new Set();    // turns sent whose key the send has not answered yet
 const _keysSeen = new Set();   // every turn key this page asked about or drew: a late push draws nothing twice
@@ -590,7 +601,9 @@ function replyMsg(got) {
 /* THE CHECKED REPLY takes the turn's place, with its steps folded above it and the card it made or changed */
 function settle(t, got) {
   const stopped = got.status === "stopped" || !!got.stopped;
-  const text = got.reply || (got.status === "failed" ? NO_ANSWER : "");
+  // a failed turn's line is the server's own (application/engineer_chat NO_ANSWER / LOST_TWICE_REPLY): the console
+  // writes no words in Opus's voice of its own (wave 9)
+  const text = got.reply || "";
   const steps = Array.isArray(got.steps) && got.steps.length ? got.steps : t.view.lines();
   const msg = replyMsg({ ...got, reply: text, steps, thought_s: got.thought_s ?? t.view.seconds(),
     stopped: stopped || null });
@@ -707,9 +720,11 @@ async function stopTurn() {
 }
 
 /* SAID WHEN THE CONFIRMATION BROUGHT NOTHING TO GO ON FROM - only on the routes with no Opus path (a shell, a thermal
-   model), whose older intake asks its next question from the confirm. Nothing is ever sent in the user's name, and
-   there is no magic word to type: on an older route any message runs the turn again (application/geometry_hold). */
-const PICKUP_FAILED = "Your part is confirmed, but the plan did not come back. Send any message to carry on.";
+   model), whose older intake asks its next question from the confirm. Nothing is ever sent in the user's name: the
+   plain fact, then the way on the server says everywhere (contracts/failure_cause.GO_AGAIN, word for word). */
+const GO_AGAIN = "To go again, say so in this chat, with anything to change first; the new run starts when you "
+  + "press Proceed on its card.";
+const PICKUP_FAILED = "Your part is confirmed, but the plan did not come back. " + GO_AGAIN;
 /** Whether a turn said anything the user can go on from: words, buttons, a run, or a reply on its way. */
 function saysSomething(d) {
   return !!(d && (d.reply || startsRun(d) || (d.choices || []).length || d.reply_later || (d.then && d.then.reply)));
@@ -1040,9 +1055,9 @@ async function send() {
   const inp = $("chat-input");
   // a file still uploading: the send waits for it (its chip shows it going)
   if (chips.busy("chat")) await busy($("send-btn"), () => idle("chat"));
-  // a workspace package may take typed words itself (registry.chat.interceptSend): then nothing is sent
+  // a workspace package hears that a message is going (registry.chat.beforeSend); it never sees or stops the words
   const typed = inp.value.trim();
-  if (typed && wsReg.interceptSend(typed)) { inp.value = ""; autoResize(inp); syncSend(); return; }
+  if (typed) wsReg.beforeSend();
   // THE ONE SEND: the words, the faces picked and the pictures attached - all of it to the AI mesh engineer
   await sendText(typed, { extra: chips.payload("chat") });
 }
@@ -1283,6 +1298,7 @@ export function mountComposer() {
   onPartFiles((files) => { if (!noPart()) return newPartFrom(files); uploadFiles(files); return true; });
   onPickPart(pickPart);
   watch("sessionId", clipSays);
+  watch("sessionId", followOwner);
   takeNextPart();
   $("chat-input").addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); }

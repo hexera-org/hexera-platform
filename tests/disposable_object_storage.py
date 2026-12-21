@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import hashlib
-import json
 import uuid
 
 #: Every bucket this module may create or destroy starts here. It is the one shape `drop()` accepts,
@@ -263,8 +262,3 @@ def assert_protected_unchanged(before: str, after: str, *, bucket: str,
     raise NotIsolatedError(
         f"the protected bucket {bucket!r} changed across this validation run - "
         f"{before} != {after}.{detail}")
-
-
-def snapshot_json(bucket: str) -> str:
-    return json.dumps({"bucket": bucket, "fingerprint": fingerprint(bucket),
-                       "rows": inventory(bucket)}, sort_keys=True)

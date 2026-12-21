@@ -22,7 +22,6 @@ from meshpipeline.contracts.geometry_units import (
     scale_to_metres,
 )
 
-DEFAULT_SUFFIX = ".step"
 DEFAULT_FILENAME = "part.step"
 
 

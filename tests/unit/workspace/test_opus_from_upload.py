@@ -89,8 +89,14 @@ def test_the_early_route(monkeypatch, words, analysis, kw, want):
 
 
 def test_the_plan_step_is_not_early(monkeypatch):
-    monkeypatch.setattr(EC, "applies", lambda s: True)
-    assert EC.early_route(_session()) is None
+    from meshpipeline.application import shell_check
+    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "solid")
+    # an FEA solid Opus set and planned (its approval on the gate): the real plan-step check (applies) holds
+    session = _session(purpose="structural", dimensionality="3D",
+                       messages=pm.with_route_set([{"role": "user", "content": "static stress of this bracket"}], "fea"),
+                       intake_gate={"approval": {"payload": {"mesh_engine": "gmsh"}}})
+    assert EC.applies(session) and EC.owns(session)
+    assert EC.early_route(session) is None
 
 
 def test_the_unsaid_purpose_is_kept_for_the_turn_and_the_turn_is_told(monkeypatch):

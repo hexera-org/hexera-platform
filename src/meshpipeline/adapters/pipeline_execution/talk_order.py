@@ -3,12 +3,14 @@
 # Boundaries: an adapter (it talks to Redis). It orders turns of ONE conversation and nothing else: no other chat is ever
 #   waited on, and a Redis that cannot answer never holds a message back.
 # Collaborates with: runtime/composition._enqueue_engineer_talk (join), adapters/pipeline_execution/celery.engineer_talk
-#   (in_order), geometry_running.py (the running mark that says an earlier turn is alive).
+#   (in_order), geometry_running.py (the running mark that says an earlier turn is alive), lost_talk.py (a lost turn
+#   asked again keeps its place).
 """TURNS OF ONE CONVERSATION, ONE AFTER THE OTHER (18 Dec). A worker runs a hundred turns at once, so two messages of
 one chat would be answered side by side from the same record, and the later save would lose the other's words. A message
 takes its place when it is queued; its turn begins when every earlier one has ended, or is gone: the queue hands turns out
 in the order they came, so an earlier one that shows no running mark (refreshed while it runs) for GONE_S after a later
-one was taken was lost with its worker."""
+one was taken was lost with its worker - unless it holds its place while the lost-turn sweep asks it again
+(lost_talk.holds_place), so a later turn still waits for its re-asked attempt."""
 from __future__ import annotations
 
 import contextlib
@@ -17,6 +19,7 @@ import time
 from collections.abc import Callable, Iterator
 from typing import Any
 
+from meshpipeline.adapters.pipeline_execution import lost_talk
 from meshpipeline.adapters.pipeline_execution.geometry_running import (
     RUNNING_TALK_KEY_TEMPLATE,
     _default_client,
@@ -65,7 +68,7 @@ def _wait_for_earlier(client: Any, session_id: str, key: str) -> None:
         now = time.monotonic()
         for other in earlier:
             mark = running_key(_prefix(), talk_task_id(session_id, other), RUNNING_TALK_KEY_TEMPLATE)
-            if client.exists(mark):
+            if client.exists(mark) or lost_talk.holds_place(client, talk_task_id(session_id, other)):
                 seen[other] = now
             elif now - seen.setdefault(other, now) >= GONE_S:
                 client.lrem(line, 0, other)

@@ -4,6 +4,7 @@
 //             own lightbox (onPicture); nothing here starts or changes a build.
 import { esc } from "../../core/format.js";
 import { fieldValue } from "../frame/format.js";
+import { buildName } from "./picker.js";
 
 /** "180 MB", "1.4 MB", "220 KB" - a size in the decimal units a file manager shows. */
 export function sizeWords(bytes) {
@@ -43,7 +44,7 @@ export function renderOutputs(host, { build, outputs, fields, open = false, onPi
   const rows = outputRows(outputs, build, fields);
   if (!rows.length) { host.innerHTML = ""; return; }
   const settings = (fields || []).filter((f) => f.kind === "setting" && f.key in (build.facts || {}));
-  host.innerHTML = `<details class="ov"${open ? " open" : ""}><summary>Outputs of #${build.number}</summary>`
+  host.innerHTML = `<details class="ov"${open ? " open" : ""}><summary>Outputs of ${esc(buildName(build.number))}</summary>`
     + `<dl class="ov-rows">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${v}</dd></div>`).join("")}</dl>`
     + `<dl class="ov-settings" hidden>${settings.map((f) =>
       `<div><dt>${esc(f.label)}</dt><dd>${esc(fieldValue(f, build.facts[f.key]))}</dd></div>`).join("")}</dl>`

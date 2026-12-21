@@ -76,24 +76,12 @@ def first_mesh_rate(cpus: int | None = None) -> float:
 #: is made coarser after the cells across reach their floor (the external plan's MAX_COARSEN)
 SMALL_SHARE = 10.0
 MAX_COARSEN = 4.0
-#: CFDREQ-18 on this route: the thickest wall-function first layer as a share of the wall triangle - the first
-#: tetrahedron over a layer is about 0.44 of the triangle high (the CFD board's last-layer-to-core reading on the lab's
-#: bend and tee: a 1.48 mm layer under 2.56 mm triangles read 1.31, past the 1.2 band)
-TET_FIRST_CAP_REL = 0.45
 #: the size file holds at most this many wall points
 SIZE_POINTS_MAX = 40_000
 #: the cell estimate (engines/bodyfit/plan's calibration): a gmsh tetrahedral fill makes about TETS_PER_H3 cells per
 #: h^3 of volume, a wall triangle covers TRI_AREA_PER_H2 h^2 and carries one prism per layer
 TETS_PER_H3 = 0.4 / 0.118
 TRI_AREA_PER_H2 = 0.433
-#: CFDREQ-915 (placeholder id), THE STACK IS PLANNED TO FIT UNDER THE BUILDER'S FLAT-TOP RULE. Route iP lowers every
-#: column whose top layer is over FLAT_TOP (0.45) of its wall face's width (the square root of its area: 0.66 of the
-#: triangle's edge), so the top layer can be at most about 0.30 of the wall cell; the plan let the first layer be 0.45 of
-#: it (TET_FIRST_CAP_REL) and the stack end at 0.4 (CFDREQ-13's STACK_TOP_REL). Every column was lowered and the first
-#: cell came out at 0.61-0.71 of the plan on all four wall-function parts of the lab (4 Dec: rect bend, reducer, bend
-#: reducer, exhaust; the exhaust's y+ 35 planned was about 23 built, in the buffer layer). The first layer's cap and the
-#: stack's top are now this share of the wall cell (with the local plan's 0.9 margin), so the y+ said is the y+ built.
-TOP_FIT_REL = 0.9 * 0.45 * math.sqrt(TRI_AREA_PER_H2)
 #: CFDREQ-61: away from the wall each cell is at most this much bigger than the one before it (the stack's own
 #: growth, CFDREQ-55): the fill grows from the wall's size to the region's. Before it the fill took the wall's size
 #: everywhere (gmsh extending the boundary's sizes): 123852's 145 mm wide chamber was filled at about 1.8 mm like
@@ -522,15 +510,15 @@ def make_sizes(*, points, faces, radius, port_diameters: list[float], volume_m3:
             bits.append(f"about {across:.1f} cells across each passage instead of {aim:g}")
         if scale > 1.0001:
             bits.append(f"every cell {scale:.2g} times coarser, so the narrowest passages have about "
-                        f"{across / scale:.1f} cells across, under the 12 we aim for")
+                        f"{across / scale:.1f} cells across, under the floor of {FLOOR_CELLS:g}")
         if bits:
             notes.append(f"to keep the mesh near {soft if est <= soft else hard:,} cells, " + "; ".join(bits))
         if soft < est <= hard:
-            notes.append(f"it is about {est:,} cells, over the {soft:,} we aim for: fewer would leave under 12 "
-                         "cells across the narrowest passages")
+            notes.append(f"it is about {est:,} cells, over the {soft:,} planned for: fewer would leave under the "
+                         f"floor of {FLOOR_CELLS:g} cells across the narrowest passages")
         elif est > hard:
             notes.append(f"it is still about {est:,} cells: the passages are too narrow for the budget at any "
-                         "coarser size we allow")
+                         "coarser size the sizing rule allows")
     count_why = ""
     if target and wall_m is None and est < int(target) and scale == 1.0:
         # CFDREQ-new4: the user's count over the rules' plan - every size finer by one factor, to their count
@@ -538,15 +526,15 @@ def make_sizes(*, points, faces, radius, port_diameters: list[float], volume_m3:
         scale, est = aim_finer(lambda sc: est_of(sizes(across, sc, lo=floor), sc), int(target), est, lo=lo_scale)
         h = sizes(across, scale, lo=floor)
         if scale < 0.9999:
-            notes.append(f"every cell {1.0 / scale:.2g} times finer than our rules, for the {int(target):,} cells you "
+            notes.append(f"every cell {1.0 / scale:.2g} times finer than the sizing rule, for the {int(target):,} cells you "
                          f"asked for (about {across / scale:.3g} cells across each passage)")
         if est < (1.0 - _band()) * int(target):
             count_why = (f"your smallest cell ({min_m * 1e3:.3g} mm) stops the cells at about {est:,}"
-                         if min_m is not None else f"the finest cells we allow stop the mesh at about {est:,}")
+                         if min_m is not None else f"the finest cells the sizing rule allows stop the mesh at about {est:,}")
     elif target and wall_m is not None and abs(est / max(int(target), 1) - 1.0) > _band():
         count_why = f"your wall cell size ({wall_m * 1e3:.3g} mm) makes about {est:,} cells, so it was kept"
     elif target and est > (1.0 + _band()) * int(target):
-        count_why = (f"fewer cells would leave under 12 across the narrowest passages (about {est:,} keep "
+        count_why = (f"fewer cells would leave under the floor of {FLOOR_CELLS:g} across the narrowest passages (about {est:,} keep "
                      f"{across / scale:.3g})")
     h_typ = area_percentile(h, areas, 50.0)
     extra_sizes = None

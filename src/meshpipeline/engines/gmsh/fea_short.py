@@ -27,6 +27,8 @@ Ansys and Abaqus resolve such an edge by meshing it at its own length (a local e
   triangles at its end nodes are then about as long as they are wide, and so are the tetrahedra on them.
 * A narrow face and the short edges that bound it are ONE unit: sized together or left together.
 * THE BUDGET: the elements those fields add are estimated from the plan's own element density (per_h3);
+  on the engineer's own build (plan_short `measured`) the estimate and density are its measured count
+  (none since 21 Dec) and no budget is applied without one;
   should all of them come to more than BUDGET_SHARE of the plan's estimate (and BUDGET_FLOOR elements: a part of 18,000 elements was taken to 262,000 by a floor of 200,000 on the FEA corpus, 3 Nov), the
   shortest edges against their neighbours' size are sized first, until the budget is used - the record says
   how many were left as drawn.
@@ -229,16 +231,24 @@ def _width(gmsh, s: int) -> tuple[float, float]:
 
 
 def plan_short(gmsh, plan: dict, *, face_tags: dict[str, list[int]] | None = None,
-               skip: set[int] | None = None, skip_faces: set[int] | None = None) -> dict:
+               skip: set[int] | None = None, skip_faces: set[int] | None = None, measured: bool = False) -> dict:
     """MESH-24's decisions on the current (synchronised, not yet meshed) model at the plan's sizes as the
     model reads them: {"edges": [{"dim": 1 | 2, "tag", "feature_m" (an edge's length, a face's width),
     "local_m", "size_m", "added"}...] (sized), "left": n (left as drawn by the budget), "budget": elements,
-    "added": elements}. `skip`: curves a MESH-9 compound meshes through; `skip_faces`: faces it merged."""
+    "added": elements}. `skip`: curves a MESH-9 compound meshes through; `skip_faces`: faces it merged.
+
+    `measured` (the engineer's own build, engineer/routes/gmsh_fea): MEASURED OR NOTHING (wave 9 decision 6) - the
+    plan's estimate and density are the engineer's measured count (none since 21 Dec), never the fixed
+    BUDGET_FLOOR or a default density. With a measured count the budget is BUDGET_SHARE of it; without one no budget
+    is applied (every short edge and narrow face is sized), "budget" and "added" are then None."""
     from meshpipeline.engines.gmsh.fea_tiny import local_floor
 
     base = float(plan["base_size_m"])
     growth = float(plan.get("growth") or 1.3)
-    per_h3 = float(plan.get("per_h3") or 4.5)
+    if measured:
+        per_h3 = float(plan["per_h3"]) if plan.get("per_h3") else None
+    else:
+        per_h3 = float(plan.get("per_h3") or 4.5)
     skip = {int(c) for c in skip or ()}
     skip_faces = {int(f) for f in skip_faces or ()}
     floor_len = DEGENERATE_SHARE * base
@@ -296,11 +306,19 @@ def plan_short(gmsh, plan: dict, *, face_tags: dict[str, list[int]] | None = Non
             continue
         size = SIZE_PER_LENGTH * feature
         rows.append({"dim": d, "tag": t, "feature_m": feature, "local_m": local, "size_m": size,
-                     "added": added_elements(size, local, growth, per_h3, feature, extent)})
+                     "added": (added_elements(size, local, growth, per_h3, feature, extent)
+                               if per_h3 is not None else None)})
     if not rows:
         return empty
     est = float((plan.get("estimate") or {}).get("elements") or 0.0)
-    budget = max(BUDGET_FLOOR, BUDGET_SHARE * est)
+    if measured:
+        if not est or per_h3 is None:
+            # no measured count: no budget - every short edge and narrow face is sized
+            rows.sort(key=lambda r: (r["dim"], r["tag"]))
+            return {"edges": rows, "left": 0, "budget": None, "added": None}
+        budget = BUDGET_SHARE * est
+    else:
+        budget = max(BUDGET_FLOOR, BUDGET_SHARE * est)
     # ONE UNIT a narrow face and the short edges that bound it: sized together or left together (an end edge
     # sized without its strip grades the strip's own slivers into worse ones: the runout block, 2 Nov)
     narrow = {int(r["tag"]) for r in rows if r["dim"] == 2}
@@ -366,7 +384,7 @@ def record(short: dict, scale: float = 1.0, face_name=None) -> dict:
     return {"rule": RULE, "edges": len(edges), "faces": len(faces), "left": int(short.get("left") or 0), **named,
             "shortest_mm": round(min(float(r["feature_m"]) for r in edges) * mm, 6) if edges else None,
             "narrowest_mm": round(min(float(r["feature_m"]) for r in faces) * mm, 6) if faces else None,
-            "added_estimate": int(short.get("added") or 0)}
+            "added_estimate": int(short.get("added") or 0) if short.get("added") is not None else None}
 
 
 def words(rec: dict) -> str:

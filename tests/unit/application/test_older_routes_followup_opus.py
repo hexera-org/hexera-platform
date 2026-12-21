@@ -63,8 +63,24 @@ def _job(status="succeeded"):
                            dispatch_payload={"session_id": SID, "job_id": "jobA", "owner_id": "u1"})
 
 
+def _opus_row():
+    """The job's session as the run left it: its upload, an external flow Opus set and planned (its approval on the
+    gate), the job on it - the real engineer_chat.owns says Opus's part (at the plan step or after a run: applies)."""
+    from tests.unit.agents.intake import kept_part
+
+    from meshpipeline.application import purpose_map as pm
+    row = kept_part.session(sid=uuid.UUID(SID), owner_id="u1", job_id="jobA", purpose="external_cfd",
+                            dimensionality="3D",
+                            messages=pm.with_route_set([{"role": "user", "content": "air round this car"}],
+                                                       "external_cfd"),
+                            intake_gate={"approval": {"payload": {"mesh_engine": "gmsh"}}})
+    assert EC.owns(row) and EC.applies(row)
+    return row
+
+
 def _wired(monkeypatch, job, *, keys):
-    row = SimpleNamespace(id=uuid.UUID(SID), owner_id="u1")
+    from meshpipeline.persistence.repositories.session_repository import SessionRepository
+    row = _opus_row()
     asked, kept = [], []
 
     @asynccontextmanager
@@ -74,8 +90,8 @@ def _wired(monkeypatch, job, *, keys):
     async def get(_db, _id):
         return job
 
-    async def opus_session(_db, _sid):
-        return row
+    async def get_internal(_self, _db, sid):
+        return row if sid == row.id else None
 
     def ask(session, **kw):
         asked.append(kw)
@@ -84,7 +100,7 @@ def _wired(monkeypatch, job, *, keys):
     async def keep(_db, sid, owner, text, extra=None):
         kept.append((text, extra))
     monkeypatch.setattr(FU, "_job", get)
-    monkeypatch.setattr(FU, "_opus_session", opus_session)
+    monkeypatch.setattr(SessionRepository, "get_internal", get_internal)   # the real FU._opus_session reads owns
     monkeypatch.setattr(EC, "ask", ask)
     return db, keep, asked, kept
 
@@ -170,3 +186,72 @@ def test_the_sizer_uses_the_numbers_told():
     sizer = GS.Sizer.__new__(GS.Sizer)
     sizer.base, sizer.face, sizer.edge, sizer.scene = {}, {}, {}, {"diag_mm": 300.0}
     assert sizer._owner_base() == GS.unset_base_mm(300.0) == 30.0
+
+
+# ------------------------------------------- wave 9 (application R2): a session row gone reads the run's own owner
+def _gone_row(monkeypatch, job):
+    db, keep, asked, kept = _wired(monkeypatch, job, keys=["kG"])
+
+    async def none(_db, _sid):
+        return None
+    monkeypatch.setattr(FU, "_opus_session", none)
+    monkeypatch.setattr(FU, "_session_row", none)
+    return db, keep, asked, kept
+
+
+def test_a_run_whose_session_row_is_gone_and_whose_kind_is_opus_s_gets_no_kept_card(tmp_path, monkeypatch):
+    from tests.unit.agents.intake import kept_part as KP
+
+    from meshpipeline.pipeline import opus_run as OR
+    _ended(tmp_path, _note("make the holes 1 mm", "m7"))
+    job = _job()
+    # the run's own payload: its upload, no purpose written - Opus's (wave 9 decision 3: unknown is Opus's)
+    job.dispatch_payload = {**job.dispatch_payload, "geometry": {"ref": KP.upload_ref()}}
+    assert OR.owns(job.dispatch_payload)
+    db, keep, asked, kept = _gone_row(monkeypatch, job)
+    assert asyncio.run(FU.after_run("jobA", db_factory=db, keep=keep)) == {}
+    assert asked == [] and kept == [] and CR.front(SID) is None       # no kept card, no canned line
+    assert [n["id"] for n in REC.leftovers(SID)] == ["m7"]             # the message stays in the record
+
+
+def test_a_kept_run_whose_session_row_is_gone_still_puts_its_card_up(tmp_path, monkeypatch):
+    from tests.unit.agents.intake import kept_part as KP
+
+    from meshpipeline.pipeline import opus_run as OR
+    _ended(tmp_path, _note("finer at the rim", "m8"))
+    job = _job()
+    job.dispatch_payload = {**job.dispatch_payload, "geometry": {"ref": KP.upload_ref()},
+                            "purpose": "structural", "fea_mesh_as": "shell"}
+    assert not OR.owns(job.dispatch_payload)
+    db, keep, asked, kept = _gone_row(monkeypatch, job)
+    got = asyncio.run(FU.after_run("jobA", db_factory=db, keep=keep))
+    assert got.get("card") is True and asked == [] and len(kept) == 1
+    assert OR.FIRED == []
+
+
+def test_a_run_recorded_as_opus_s_goes_to_opus_though_the_session_now_reads_kept(tmp_path, monkeypatch):
+    """application_a R2 (wave 11, lead decision 2): the part moved to a kept route after Opus's run started (no shell
+    hand-off); the run's own owner is Opus, so its leftover messages go to Opus - no older fixed-line card, no
+    start_change - as api/v1/simulation._to_opus decides a send-back."""
+    from tests.unit.agents.intake import kept_part as KP
+
+    from meshpipeline.persistence.repositories.session_repository import SessionRepository
+    from meshpipeline.pipeline import opus_run as OR
+    _ended(tmp_path, _note("make the holes 1 mm", "m9"))
+    job = _job()
+    job.dispatch_payload = {**job.dispatch_payload, "geometry": {"ref": KP.upload_ref()},
+                            OR.RUN_OWNER: OR.OWNER_OPUS}
+    assert OR.owns(job.dispatch_payload)
+    db, keep, asked, kept = _wired(monkeypatch, job, keys=["kR"])
+    KP.settle_a_shell(monkeypatch)                 # the stage settled a shell since: the row now reads kept
+    row = KP.session(sid=uuid.UUID(SID), owner_id="u1", job_id=None,
+                     messages=KP.opus_off([{"role": "user", "content": "FEA of this sheet bracket as a shell"}]))
+    KP.assert_kept(row)
+
+    async def get_internal(_self, _db, sid):
+        return row
+    monkeypatch.setattr(SessionRepository, "get_internal", get_internal)
+    got = asyncio.run(FU.after_run("jobA", db_factory=db, keep=keep))
+    assert got == {"asked": "kR"} and asked[0]["kind"] == FU.RUN_ENDED_KIND
+    assert kept == [] and CR.front(SID) is None                      # no kept card, no canned line
+    assert OR.FIRED == []

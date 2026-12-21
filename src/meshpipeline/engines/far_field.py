@@ -154,7 +154,6 @@ def ruler_of(bbox_min, bbox_max, flow_axis: str | None, reference_length_m: floa
     return max(float(bbox_max[k]) - float(bbox_min[k]) for k in range(3)) or 1.0
 
 
-RULE_AXES = "LAD-cfd-913"
 #: LAD-cfd-913: the rule the side and vertical margins' axes are set by (side_and_vertical)
 
 

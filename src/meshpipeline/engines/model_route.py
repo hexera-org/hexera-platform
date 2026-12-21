@@ -29,8 +29,7 @@ from meshpipeline.contracts import element_words as EW
 logger = logging.getLogger(__name__)
 
 RULE = "NOTE-spec4"
-#: the analysis model and its decks (docs/RULES.md)
-RULE_DECK = "NOTE-spec12"
+# NOTE-spec12: the analysis model and its decks (docs/RULES.md)
 FOLDER = "_model"
 #: the analysis decks offered beside the shell.* files: (the builder's key, the file in the workspace)
 DECKS = (("nastran_sol103", "model_sol103_modal.bdf"), ("nastran_sol101", "model_sol101_static.bdf"),
@@ -45,7 +44,6 @@ HEX_MADE = "{name}: swept hex mesh ({hexa:,} hexahedra, {penta:,} wedges; {share
 #: meet (engines/model_build: creases). dev, 12 Dec (madeup_ch_small, 4 mm): "48 wedges" was said with no reason
 HEX_WEDGES_WHY = (" {head} where two slanted faces meet: an element edge follows the line between the two "
                   "faces, so no element is folded across it.")
-RULE_WEDGES = "NOTE-spec32"
 #: NOTE-spec18: the sweep's direction said in plain words - it is where the rows of bricks run, and when it is not
 #: through the part's largest flat face the reason is the holes it keeps (dev, 11 Dec: the note was in no line)
 HEX_ALONG = " The hexahedra are stacked along {axis}."

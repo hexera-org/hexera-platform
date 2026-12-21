@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 
 import pytest
+from tests.unit.decision_replay import replay
 
 from meshpipeline.application import final_result as fr
 from meshpipeline.application import review_delivery as rd
@@ -245,9 +246,9 @@ def test_the_why_record_replays_the_verdict():
     assert cmp["limits"] == "concerns" and cmp["decides"] is True
     rows = [e for e in dr.cited_for("job-replay") if e["stage"] == dr.STAGE_VERDICT]
     assert len(rows) == 1 and rows[0]["rule"] == "VER-2"
-    assert dr.replay(rows) == []
+    assert replay(rows) == []
     tampered = {**rows[0], "value": "pass", "rule": "VER-3"}
-    assert dr.replay([tampered])                              # a record that lies is caught
+    assert replay([tampered])                              # a record that lies is caught
 
 
 def test_the_verdict_is_logged_and_cited_on_every_run(caplog):
@@ -258,7 +259,7 @@ def test_the_verdict_is_logged_and_cited_on_every_run(caplog):
     assert cmp == {"decides": True, "limits": "pass", "rule": "VER-3", "missed": []}
     assert any("verdict:" in r.getMessage() for r in caplog.records)
     entry = next(e for e in dr.cited_for("logged") if e["stage"] == dr.STAGE_VERDICT)
-    assert entry["inputs"]["decides"] is True and dr.replay([entry]) == []
+    assert entry["inputs"]["decides"] is True and replay([entry]) == []
     # a failed gate decides first: the limits are still worked out and cited, deciding nothing
     gate = fr.RunOutcome.from_graph_state(_state(executor_success=False,
                                                  executor_failed_gate="quality_floor"))

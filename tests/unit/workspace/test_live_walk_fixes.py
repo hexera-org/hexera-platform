@@ -121,9 +121,17 @@ async def test_the_press_on_a_change_card_carries_the_run_it_changes(monkeypatch
     from meshpipeline.application import card_press as CP
     from meshpipeline.application import card_rule as CR
     assert CR.OF_DELIVERED == "of_delivered"
-    session = SimpleNamespace(id=SID, owner_id="alice", job_id="old-job")
+    from tests.unit.agents.intake import kept_part
+
+    from meshpipeline.application import purpose_map as pm
+    # the delivered run's session: its upload, the external flow Opus set and planned, the old job on it - the real
+    # check (card_press._opus: engineer_chat.owns) says Opus's part, so the press reads no notes
+    session = kept_part.session(sid=SID, job_id="old-job", purpose="external_cfd", dimensionality="3D",
+                                messages=pm.with_route_set([{"role": "user", "content": "air round this car"}],
+                                                           "external_cfd"),
+                                intake_gate={"approval": {"payload": {"mesh_engine": "gmsh"}}})
+    assert CP._opus(session)
     monkeypatch.setattr(msg, "arm_for_press", AsyncMock(return_value=("", session)))
-    monkeypatch.setattr(CP, "_opus", lambda s: True)
     monkeypatch.setattr(ap, "confirm_pending_approval",
                         AsyncMock(return_value=SimpleNamespace(ok=True, job_id="new-job", message="Started.")))
     ask = CP._Ask(session_id=SID, owner_id="alice", organization_id="", plan="", session_repo=None,

@@ -20,16 +20,17 @@ async def spreads_for(build: Mapping[str, Any]) -> dict:
     got = None
     study = build.get("study_id")
     if build.get("status") == "building":
-        return {"build": n, "default": None, "measures": [], "note": f"Build #{n} is still building."}
+        return {"build": n, "default": None, "measures": [], "note": "This build is still building."}
     if build.get("job_id"):
         got = await PS.of_job(str(build["job_id"]))
     elif study:
         from meshpipeline.application.study_workers import spreads_key
         got = await PS.stored(spreads_key(str(study), n))
     if got is None:
-        why = (f"Build #{n} was made in a study before its elements were counted, so there is nothing to plot."
+        # (the plot window says it under the build's picker name; Opus's refusal puts the ledger number before it)
+        why = ("This build was made in a study before its elements were counted, so there is nothing to plot."
                if study and not build.get("job_id") and build.get("status") in WITH_MESH
-               else f"Build #{n} has no mesh to plot.")
+               else "This build has no mesh to plot.")
         got = {"default": None, "measures": [], "note": why}
     return {"build": n, **got}
 

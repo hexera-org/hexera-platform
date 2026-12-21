@@ -712,7 +712,10 @@ def curved_wall_triangles(plan: dict[str, Any], scene_npz: Path | None) -> float
         return None
     h = float(plan["wall_m"])
     hmin = ES.curve_floor(h, float(plan.get("min_m") or h / 16.0), float(plan.get("edge_scale") or 1.0))
-    npts = int(plan.get("curvature_points") or 24)
+    # the plan's points per circle (0: curvature refinement off, as the mesher reads it - bodyfit_mesh), else the
+    # planner's own default (bodyfit/plan.CURVATURE_POINTS)
+    asked = plan.get("curvature_points")
+    npts = P.CURVATURE_POINTS if asked is None else int(asked)
     t = X[T]
     nrm = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
     ar = 0.5 * np.linalg.norm(nrm, axis=1)
@@ -731,7 +734,8 @@ def curved_wall_triangles(plan: dict[str, Any], scene_npz: Path | None) -> float
     k = np.zeros(len(T))
     np.maximum.at(k, i, kap)
     np.maximum.at(k, j, kap)
-    s = np.clip(np.where(k > 0, 2.0 * np.pi / (npts * np.maximum(k, 1e-12)), h), hmin, h)
+    s = (np.clip(np.where(k > 0, 2.0 * np.pi / (npts * np.maximum(k, 1e-12)), h), hmin, h) if npts > 0
+         else np.full(len(T), h))
     for mk in plan.get("marks") or []:
         mm = float(mk.get("mm") or 0.0) * 1e-3
         if str(mk.get("what") or "size") != "size" or mm <= 0:
@@ -2078,14 +2082,6 @@ def main(argv: list[str]) -> int:
         return 0
     if verb == "measure":
         _measure(job)
-        return 0
-    if verb == "scene":
-        from meshpipeline.engineer.routes.gmsh_fea import _scene
-        _scene(job)
-        return 0
-    if verb == "fine":
-        from meshpipeline.engineer.routes.gmsh_fea import _fine
-        _fine(job)
         return 0
     return 2
 

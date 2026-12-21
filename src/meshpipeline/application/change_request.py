@@ -23,10 +23,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-#: VER-9: a change asked on a delivered mesh is a requirement of a new run, never a review of the old one
-RULE_CHANGE_RUN = "VER-9"
-#: VER-10: each mark is tied to the CAD face(s) under it, in the upload's own frame and unit
-RULE_MARK_FACES = "VER-10"
+# VER-9: a change asked on a delivered mesh is a requirement of a new run, never a review of the old one
+# VER-10: each mark is tied to the CAD face(s) under it, in the upload's own frame and unit
 # VER-11: words that only doubt the mesh keep the reviewer's re-inspection, with marks it can show
 # VER-12: the reply to a change request is written by the model, under the plan step's guard
 
@@ -36,11 +34,10 @@ KIND_REVIEW = "review"      # the reviewer looks again at the same mesh (the old
 KIND_ASK = "ask"            # nothing could be tied to the part: nothing starts, we ask for the spot again
 KIND_CANNOT = "cannot"      # every ask is one this kind of mesh cannot make at a spot: nothing starts, said why
 
-#: VER-mark25: a layer or cell-shape ask at a spot is met on the built mesh, beside the mesher, only by these flow meshes
-#: (engines/mark_rework.rework_beside_mesher in each one's runner); on any other flow mesh it is said before the run,
-#: and when it is all that was asked nothing is rebuilt (a hex core's "thinner first layer here" came back unchanged
-#: after a 7.8-minute rebuild, 10 Dec)
-RULE_CANNOT_HERE = "VER-mark25"
+# VER-mark25: a layer or cell-shape ask at a spot is met on these flow meshes: on cfMesh by the step on the built mesh
+# beside the mesher (engines/mark_rework.rework_beside_mesher), on Opus's hex core, snappy and Netgen by Opus, who
+# reads the mark's words on its own run; on any other flow mesh it is said before the run, and when it is all that
+# was asked nothing is rebuilt (a "thinner first layer here" came back unchanged after a 7.8-minute rebuild, 10 Dec)
 REWORK_ENGINES = frozenset({"bodyfit", "cfmesh", "netgen", "snappy"})
 #: the asks met on the built mesh (a size is met by the mesher as it meshes; a look is a second look)
 BUILT_MESH_KINDS = ("quality", "layers")
@@ -254,8 +251,7 @@ def flags_of_picked(faces: Sequence[Mapping], *, span_factor: float, limit: int 
     return out
 
 
-#: VER-mark5: a face picked on the finished mesh (flag.faces) is taken as picked when it is on the part's own face list
-RULE_PICKED_FACES = "VER-mark5"
+# VER-mark5: a face picked on the finished mesh (flag.faces) is taken as picked when it is on the part's own face list
 
 
 def picked_faces(fm, flag: Mapping, *, scale: float = 1.0) -> list[dict]:
@@ -370,8 +366,7 @@ def change_payload(parent_payload: Mapping, *, job_id: str, note: Mapping | None
     return build(**fields)
 
 
-#: VER-mark6: a change run starts with the engine that delivered the finished run
-RULE_PIN_ENGINE = "VER-mark6"
+# VER-mark6: a change run starts with the engine that delivered the finished run
 
 
 def _notes_name_engine(notes: Sequence[Mapping]) -> bool:
@@ -831,10 +826,10 @@ def said_in_chat(comment: Any, *, marks: int, where: str = "") -> str:
     return f"{words}\n\n{note}" if words else note
 
 
-__all__ = ["flags_of_picked", "RULE_PICKED_FACES", "RULE_PIN_ENGINE", "delivered_engine", "mark_notes", "picked_faces",
+__all__ = ["flags_of_picked", "delivered_engine", "mark_notes", "picked_faces",
            "ACCEPT_REPLY", "BUILT_MESH_KINDS", "KIND_ASK", "KIND_CANNOT", "KIND_CHANGE", "KIND_REVIEW", "MAX_FACES",
-           "REWORK_ENGINES", "RULE_CANNOT_HERE", "cannot_here", "nothing_else_asked", "RULE_CHANGE_RUN",
-           "RULE_MARK_FACES", "SIZE_STEP_COARSER", "SIZE_STEP_FINER", "SMALL_FACE_SHARE", "UPLOAD_GONE",
+           "REWORK_ENGINES", "cannot_here", "nothing_else_asked", "SIZE_STEP_COARSER", "SIZE_STEP_FINER",
+           "SMALL_FACE_SHARE", "UPLOAD_GONE",
            "CHANGE_BRIEF_HEAD", "ChangeFacts", "MarkFaces", "brief_line", "changed_from",
            "change_note", "change_payload", "faces_of", "is_change", "marks_of", "minutes_of", "one_place_words",
            "plain_reply", "radius_of", "resolve_marks", "review_payload", "said_in_chat", "separate_spots", "size_step",

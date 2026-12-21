@@ -33,7 +33,7 @@ def test_the_application_owns_dispatch_not_the_model():
     names = {t["function"]["name"] for t in INTAKE_TOOLS}
     assert "confirm_dispatch" not in names
     assert names == {"web_search", "recommend_compatible_engines", "propose_engine_selection",
-                     "confirm_engine_selection", "preview_selected_admission",
+                     "preview_selected_admission",
                      "submit_requirements", "look_up_mesh"}      # CHAT-llm13: read only, starts nothing
 
 

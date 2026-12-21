@@ -231,7 +231,7 @@ def test_keep_moves_the_file_to_the_bucket_and_records_it(tmp_path, small_files,
     assert packed[:len(original)] == original and len(packed) % 512 == 0
     assert set(packed[len(original):]) <= {0}
     assert b"".join(BF.raw_chunks(k, bucket.reader)) == original
-    assert BF.present(ws, "mesh.inp") and BF.size(ws, "mesh.inp") == len(original)
+    assert BF.present(ws, "mesh.inp") and BF.kept(ws)["mesh.inp"].bytes == len(original)
     assert not BF.present(ws, "mesh.unv")
 
 

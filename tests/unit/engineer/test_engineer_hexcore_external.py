@@ -158,19 +158,6 @@ def test_sharp_edge_and_thin_refinement_switch_off():
     assert applied[0]["done"] and "sharp edges, thin edges" in applied[0]["note"]
 
 
-def test_a_group_growing_gentler_than_the_stack_keeps_its_own_first_layer_and_growth():
-    from meshpipeline.engines.bodyfit import prism_layers as PL
-    H = PL.stack_heights(0.1, 1.3, 5)                                     # the stack: the fastest group's growth
-    own_top = float(PL.stack_heights(0.1, 1.1, 5)[-1])                    # the gentle group's own stack
-    col = H[None, :] * (own_top / float(H[-1]))                           # scaled down to its top
-    got = PL.respaced(col, np.array([0.1 / float(col[0, 1])]))[0]        # its first layer thicker than scaled
-    dz = np.diff(got)
-    assert abs(dz[0] - 0.1) < 1e-6 and abs(got[-1] - own_top) < 1e-6
-    assert np.allclose(dz[1:] / dz[:-1], 1.1, atol=2e-3)
-    thin = PL.respaced(H[None, :], np.array([0.25]))[0]                   # a thinner first layer still as before
-    assert abs(np.diff(thin)[0] - 0.025) < 1e-9 and thin[-1] <= H[-1] + 1e-9
-
-
 def test_a_cone_region_refines_the_cubes_and_the_tetrahedra_inside_it():
     """A cone round a nose or a jet: the command check takes [x1, y1, z1, x2, y2, z2, r1, r2]; the hex core makes it a
     region (snappyHexMesh's searchableCone for the cubes, cylinder slices for the tetrahedra); its volume, its words,

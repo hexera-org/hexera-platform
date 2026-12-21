@@ -4,16 +4,17 @@ from __future__ import annotations
 from pathlib import Path
 
 from langgraph.graph import END
+from tests.unit.agents.intake import kept_part
 
 APP = Path(__file__).parent.parent.parent.parent / "src" / "meshpipeline"
 
 
 def _route(dispute: dict, verdict: str, retry_count: int = 0) -> str:
     from meshpipeline.pipeline.graph import route_after_reviewer
-    return route_after_reviewer({
-        "user_dispute": dispute, "reviewer_verdict": verdict,
-        "retry_count": retry_count, "executor_success": True, "job_id": "j",
-    })
+    # a kept route's run (a 2D flow with its upload): the older reviewer's dispute routing is the kept routes'
+    return route_after_reviewer(kept_part.kept_run(
+        "cfmesh", user_dispute=dispute, reviewer_verdict=verdict, retry_count=retry_count, executor_success=True,
+        job_id="j"))
 
 
 def test_accept_mode_honours_the_verdict_it_does_not_force_a_rebuild():

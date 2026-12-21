@@ -123,7 +123,7 @@ def test_compare_lists_exactly_the_settings_that_changed_and_the_card_reads_the_
     assert next(n for n in got["numbers"] if n["field"] == "y_plus_est_max")["values"] == [None, 0.9]
     sid, card = env.cards[-1]
     assert sid == "s1" and card["kind"] == "compare" and card["ref"] == [2, 4]
-    assert card["title"] == "Build #2 vs #4"
+    assert card["title"] == "Build 2 vs Build 4"                 # the picker's names, never "#2"
     rows = {r[0]: r[1:] for r in card["rows"]}
     assert rows["Base size"] == ["5 mm", "4 mm"]
     assert rows["Cells"] == ["4.2 M", "3.4 M"]
@@ -135,11 +135,14 @@ def test_compare_lists_exactly_the_settings_that_changed_and_the_card_reads_the_
 
 def test_the_card_is_the_contracts_compare_card(env):
     card = env.mod.card_of([12, 14], [{"field": "cells", "label": "Cells", "values": [2_900_000, 3_400_000]}], [],
-                           [{"url": "/api/v1/parts/s/builds/12/compare/x.png", "caption": "Build #12"}])
+                           [{"url": "/api/v1/parts/s/builds/12/compare/x.png", "caption": "Build 1"}])
     Card.model_validate(card)
-    assert card["rows"] == [["Cells", "2.9 M", "3.4 M"]] and card["pictures"][0]["caption"] == "Build #12"
-    three = env.mod.card_of([2, 4, 6], [], [])
-    assert three["title"] == "Builds #2, #4 and #6" and three["rows"] == [["Settings and numbers"] + ["the same"] * 3]
+    assert card["rows"] == [["Cells", "2.9 M", "3.4 M"]] and card["pictures"][0]["caption"] == "Build 1"
+    three = env.mod.card_of([2, 4, 6], [], [], names={2: "Build 1", 4: "Build 2 · Coarse", 6: "Build 2 · Fine"})
+    assert three["title"] == "Build 1, Build 2 · Coarse and Build 2 · Fine"
+    assert three["rows"] == [["Settings and numbers"] + ["the same"] * 3]
+    # the builds not read: the card never falls back to the ledger number
+    assert env.mod.card_of([2, 4], [], [])["title"] == "The builds compared"
 
 
 def test_compare_refuses_plainly(env):
@@ -169,8 +172,8 @@ def test_the_pictures_share_one_camera_and_one_range(env, monkeypatch):
     # the card links each stored picture, one per build, under one name
     assert sorted(stored) == [("j2", "n2_4-size-top"), ("j4", "n2_4-size-top")]
     assert env.cards[-1][1]["pictures"] == [
-        {"url": "/api/v1/parts/s1/builds/2/compare/n2_4-size-top.png", "caption": "Build #2"},
-        {"url": "/api/v1/parts/s1/builds/4/compare/n2_4-size-top.png", "caption": "Build #4"}]
+        {"url": "/api/v1/parts/s1/builds/2/compare/n2_4-size-top.png", "caption": "Build 2"},
+        {"url": "/api/v1/parts/s1/builds/4/compare/n2_4-size-top.png", "caption": "Build 4"}]
     assert G.PICTURE_NAME.match("n2_4-size-top") and not G.PICTURE_NAME.match("../x")
     pngs, _info = env.mod.pictures([surfaces["j2"], surfaces["j2"]], camera="iso")
     assert pngs[0] == pngs[1]                                   # same surface, same camera: the same picture
@@ -229,3 +232,19 @@ def test_numbers_read_as_a_user_reads_them(env):
     assert f("layers", 8) == "8"
     assert f("engine", "hexcore") == "hexcore"
     assert f("cells", None) == "not measured"
+
+
+def test_every_ledger_setting_is_compared_as_a_setting_never_as_a_number(env):
+    """The settings are the build ledger's own list (build_ledger_data.FIELDS, kind "setting") and the engine: the
+    element order, the volume mesher, the first layer and local sizes are settings, never measured numbers
+    (clean-out re-audit 8, end_to_end D1: a hand-written list had drifted, its /fields reader imported nothing)."""
+    from meshpipeline.application.build_ledger_data import FIELDS
+    env.led.builds = {
+        1: {"number": 1, "engine": "gmsh", "job_id": None,
+            "facts": {"element_order": 1, "volume_mesher": "delaunay", "first_layer_mm": 0.1, "cells": 10}},
+        2: {"number": 2, "engine": "netgen", "job_id": None,
+            "facts": {"element_order": 2, "volume_mesher": "hxt", "first_layer_mm": 0.2, "cells": 20}}}
+    got = asyncio.run(env.mod.compare_builds(_session(), {"numbers": [1, 2]}))
+    assert {s["field"] for s in got["settings"]} == {"engine", "element_order", "volume_mesher", "first_layer_mm"}
+    assert [n["field"] for n in got["numbers"]] == ["cells"]
+    assert env.mod._settings_keys() == {"engine"} | {k for k, v in FIELDS.items() if v[2] == "setting"}

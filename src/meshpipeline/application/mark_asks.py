@@ -31,11 +31,7 @@ from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
-RULE_OWN_ASK = "VER-mark1"
-RULE_WORDS_CHANGE = "VER-mark2"
-RULE_KINDS = "VER-mark4"
-#: VER-any1: words these rules do not read are the mark's ask, for the run's reader; only a plain doubt is a look
-RULE_ANY_WORDS = "VER-any1"
+# VER-any1: words these rules do not read are the mark's ask, for the run's reader; only a plain doubt is a look
 
 #: the screen's buttons as they arrive (flag.ask)
 BUTTONS = ("finer", "coarser", "size", "quality", "layers", "look")
@@ -43,8 +39,6 @@ BUTTONS = ("finer", "coarser", "size", "quality", "layers", "look")
 #: "smooth" (VER-any8): a gentler change of size through the marked area;
 #: "words": the mark's own words name no change these rules know - kept word for word for the run's reader (VER-any1)
 KINDS = (*BUTTONS, "even", "smooth", "words")
-RULE_EVEN = "VER-any7"
-RULE_SMOOTH = "VER-any8"
 #: a plain "finer" halves the size there; "a lot finer" a third; "a bit finer" three quarters (coarser: the inverse)
 STEP = 0.5
 STEP_MUCH = 1.0 / 3.0
@@ -416,7 +410,5 @@ def plain(ask: Mapping | MarkAsk | None) -> str:
     return "a closer look"
 
 
-__all__ = ["BUTTONS", "KINDS", "METRICS", "MORE_LAYERS", "RULE_ANY_WORDS", "RULE_EVEN", "RULE_KINDS",
-           "RULE_SMOOTH",
-           "RULE_OWN_ASK", "RULE_WORDS_CHANGE", "STEP", "STEP_BIT", "STEP_MUCH", "THINNER_FIRST", "MarkAsk",
+__all__ = ["BUTTONS", "KINDS", "METRICS", "MORE_LAYERS", "STEP", "STEP_BIT", "STEP_MUCH", "THINNER_FIRST", "MarkAsk",
            "asks_of", "for_flags", "plain", "plainly_doubt", "read"]

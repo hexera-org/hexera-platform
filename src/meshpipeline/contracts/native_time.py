@@ -13,8 +13,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from contextvars import ContextVar
 
-#: The quiet after which a native mesher is stopped as stuck: no new output, no new stage. The
-#: same window as the FEA mesher's (engines/gmsh/gmsh_runner.FEA_STALL_WINDOW_S).
+#: The quiet after which a native mesher is stopped as stuck: no new output, no new stage.
 STALL_WINDOW_S = 900
 
 #: THE CLOUD RUN MESH JOB'S WALL: Cloud Run stops every run at its task timeout (deploy/gcp

@@ -21,6 +21,7 @@ from test_ws_plot_chart import PRELUDE
 pytestmark = pytest.mark.ui
 
 SHOTS = Path(os.environ.get("PICKER_SHOTS", str(Path.home() / "cleanout" / "shots" / "picker")))
+WAVE9_SHOTS = Path(os.environ.get("WAVE9_SHOTS", str(Path.home() / "cleanout" / "shots" / "wave9")))
 
 
 def _row(n, status="passed", cells=None, study=None, rnd=None, slot=None, tr=None, name=None, kind=None, why=None):
@@ -45,7 +46,7 @@ ROWS = [
 ]
 
 
-def _save(page, name: str, selector: str, pad: int = 12) -> Path:
+def _save(page, name: str, selector: str, pad: int = 12, shots: Path = SHOTS) -> Path:
     box = page.evaluate(f"""(() => {{ const e = document.querySelector({selector!r}); if (!e) return null;
       const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }})()""")
     assert box, f"nothing to picture: {selector}"
@@ -53,8 +54,8 @@ def _save(page, name: str, selector: str, pad: int = 12) -> Path:
     data = page._send("Page.captureScreenshot", {"format": "png", "clip": {
         "x": max(0.0, x - pad), "y": max(0.0, y - pad), "width": w + 2 * pad, "height": h + 2 * pad, "scale": 1}},
         timeout=60)["data"]
-    SHOTS.mkdir(parents=True, exist_ok=True)
-    out = SHOTS / f"{name}.png"
+    shots.mkdir(parents=True, exist_ok=True)
+    out = shots / f"{name}.png"
     out.write_bytes(base64.b64decode(data))
     return out
 
@@ -96,10 +97,46 @@ def test_older_rows_without_slots_fall_back_to_their_order(live):
     assert [(g["kind"], [m["name"] for m in g["meshes"]]) for g in got] == [("Mesh study", ["Mesh 1", "Mesh 2", "Mesh 3", "Mesh 4"])]
     fam = [dict(r, slot=None, **{"try": None}, slot_name=None, study_kind=None) for r in ROWS[1:4]]
     got = _group(live, fam, [{"id": "fam", "kind": "family"}])
-    assert [m["name"] for m in got[0]["meshes"]] == ["Coarse", "Medium", "Fine"]
+    # with no slot name from the server the picker never guesses Coarse / Medium / Fine (wave 9 decision 5)
+    assert [m["name"] for m in got[0]["meshes"]] == ["Mesh 1", "Mesh 2", "Mesh 3"]
     # a family's rebuild its plan has not named yet waits: never a fourth row
     got = _group(live, ROWS[1:5] + [_row(11, status="building", study="fam", rnd=3, kind="family")])
     assert len(got[0]["meshes"]) == 3
+
+
+def test_a_group_is_done_only_when_every_mesh_passed(live):
+    """Wave 9 decision 4: a family whose meshes were delivered but not reviewed, or with concerns, never reads "Done";
+    it counts the passed ones and says the others in their own words."""
+    def fam(*st):
+        return [_row(i + 2, status=s, cells=100_000, study="f", rnd=1, slot=i, tr=1,
+                     name=["coarse", "medium", "fine"][i], kind="family") for i, s in enumerate(st)]
+    assert _group(live, fam("not_reviewed", "not_reviewed", "not_reviewed"))[0]["status"] == "0 of 3 done \u00b7 3 not reviewed"
+    assert _group(live, fam("passed", "concerns", "notes"))[0]["status"] == "2 of 3 done \u00b7 1 delivered with concerns"
+    assert _group(live, fam("passed", "not_reviewed", "building"))[0]["status"] == "1 of 3 done \u00b7 1 not reviewed"
+    assert _group(live, fam("passed", "notes", "passed"))[0]["status"] == "Done"
+    meshes = _group(live, fam("passed", "not_reviewed", "concerns"))[0]["meshes"]
+    assert [m["status"] for m in meshes] == ["Done", "Not reviewed", "Delivered with concerns"]
+    # the picture (wave 9): the dropdown open on a family nobody reviewed, its meshes in view
+    _pipeline_css(live)
+    rows = [_row(1, cells=845_000)] + fam("not_reviewed", "not_reviewed", "not_reviewed")
+    live.evaluate(f"""(async () => {{
+      localStorage.clear();
+      const P = await import('/static/js/workspace/builds/picker.js');
+      P.setPart('s-w9-' + Math.random()); P.setBuilds({js(rows)}, []);
+      const host = document.createElement('div'); host.id = 'w9-pick';
+      host.style.cssText = 'position:fixed;left:40px;top:40px;z-index:50';
+      document.body.append(host);
+      window.__w9 = P.mountPicker(host, {{shown: () => 3}});
+      host.querySelector('.bp-btn').click();
+      return true; }})()""")
+    live.wait_for("!!document.querySelector('.bp-pop:not([hidden]) .bp-mesh')", what="the family open in the picker")
+    got = live.evaluate("""[...document.querySelectorAll('.bp-pop:not([hidden]) .bp-row')].map((r) =>
+      [...r.querySelectorAll('.bp-name, .bp-status')].map((c) => c.textContent).join(' | '))""")
+    assert got == ["Build 1 | Done", "Build 2 | 0 of 3 done \u00b7 3 not reviewed", "Coarse | Not reviewed",
+                   "Medium | Not reviewed", "Fine | Not reviewed"], got
+    out = _save(live, "picker_family_not_reviewed", ".bp-pop:not([hidden])", pad=16, shots=WAVE9_SHOTS)
+    assert out.is_file()
+    live.evaluate("window.__w9.destroy(); document.getElementById('w9-pick').remove(); true")
 
 
 def test_ticks_are_one_shared_state_and_every_finished_mesh_is_ticked(live):
@@ -276,3 +313,51 @@ def test_the_viewers_header_dropdown_in_the_demo_part(page, base_url):
     assert pop["left"] >= 0 and pop["right"] <= pop["width"], pop
     _save(page, "viewer_header_picker_open", ".bp-pop:not([hidden])", pad=40)
     assert_clean(page, "the Viewer header's build picker")
+
+
+def test_user_facing_words_name_a_build_the_pickers_way_never_its_ledger_number(live):
+    """Wave 9 decision 5: the chat's about line, a compare card's columns, the checks window's title and a plot's point
+    label all name ledger row n as the picker does ("Build 2 · Medium", "Build 4"), never "#n"; before the part's
+    builds are read a name is plain "Build", and a drawn name is renamed in place once they are."""
+    got = live.evaluate(f"""(async () => {{
+      localStorage.clear();
+      const P = await import('/static/js/workspace/builds/picker.js');
+      const {{ aboutWords }} = await import('/static/js/workspace/chat/step_lines.js');
+      const {{ titleFor }} = await import('/static/js/workspace/compare/card.js');
+      const {{ buildList }} = await import('/static/js/workspace/plot/format.js');
+      P.setPart('s-names-' + Math.random());
+      const before = P.buildName(3);
+      const host = document.createElement('div'); host.innerHTML = P.nameHtml(3); document.body.append(host);
+      P.setBuilds({js(ROWS)}, []);
+      const out = {{before, renamed: host.textContent, medium: P.buildName(3), rebuild: P.buildName(5),
+        single: P.buildName(10), about: aboutWords({{build: 4, step: 'Volume'}}),
+        compare: titleFor({{ref: [2, 4, 7]}}), list: buildList([1, 6]), unknown: P.buildName(99)}};
+      host.remove();
+      return out;
+    }})()""")
+    assert got == {"before": "Build", "renamed": "Build 2 \u00b7 Medium, try 1", "medium": "Build 2 \u00b7 Medium, try 1",
+                   "rebuild": "Build 2 \u00b7 Medium", "single": "Build 4",
+                   "about": "About Build 2 \u00b7 Fine \u00b7 Volume",
+                   "compare": "Compared Build 2 \u00b7 Coarse, Build 2 \u00b7 Fine and Build 3 \u00b7 Mesh 2",
+                   "list": "Build 1 and Build 3 \u00b7 Mesh 1", "unknown": "Build"}, got
+    assert "#" not in "".join(str(v) for v in got.values())
+
+
+#: the shared cases: a single mesh, a family (a rebuild, a row its plan has not placed) and studies, with the names
+#: the server's application/build_slots.picker_names gives (tests/unit/workspace/test_build_slots.py)
+PICKER_CASES = json.loads((Path(__file__).resolve().parents[1] / "fixtures" / "build_picker" / "picker_names.json")
+                          .read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("case", sorted(PICKER_CASES))
+def test_the_console_and_the_server_name_every_build_alike(live, case):
+    """Wave 10: server text names a build the picker's way; picker.js rowLabel and build_slots.picker_names agree."""
+    from meshpipeline.application.build_slots import picker_names
+    c = PICKER_CASES[case]
+    got = live.evaluate(f"""(async () => {{
+      const P = await import('/static/js/workspace/builds/picker.js');
+      const g = P.groupBuilds({js(c["rows"])}, {js(c["studies"])});
+      return Object.fromEntries({js([r["number"] for r in c["rows"]])}.map((n) => [String(n), P.rowLabel(g, n)]));
+    }})()""")
+    server = {str(k): v for k, v in picker_names(c["rows"], c["studies"]).items()}
+    assert {k: v for k, v in got.items() if v} == c["names"] == server, (got, server)

@@ -108,6 +108,8 @@ def run_item(row, *, kind_of: Callable) -> dict:
         "failed_reason": _value(row.failed_reason),
         "is_rerun": bool(row.is_rerun),
         "build_number": row.build_number,
+        # the run's build as the user reads it everywhere else (the build picker's "Build k"), never the ledger "#n"
+        "build_name": f"Build {int(k)}" if (k := getattr(row, "build_k", None)) else None,
         "label": row.label,
     }
 

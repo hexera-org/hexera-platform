@@ -164,9 +164,6 @@ class ConfirmIn(BaseModel):
     #: CHAT-llm11: SET BY THE SERVER - each part's treatment when the user's model sets a mix ("Shell: 5 parts; solid:
     #: Block", application/model_spec.plan_mix), said in the declaration in place of one "meshed as" for every part
     fea_mix_summary: str = ""
-    #: SHSTAGE-8: SET BY THE SERVER for a shell: where its elements in force come from ("notes", "settings",
-    #: "default"; the form sends no pick - the notes and settings decide as the run reads them).
-    fea_shell_elements_by: str = ""
     #: SURF-4: SET BY THE SERVER at Proceed for a file that is a surface: the wall thickness the user's words gave,
     #: in millimetres (None: none given - the run delivers the shell with its thickness not set). Whatever a client
     #: sends here is ignored. Read into the run from the stored confirmation (application/surface_check).
@@ -298,6 +295,13 @@ async def _opus_reads(session) -> bool:
     return bool(await asyncio.to_thread(EC.owns, session))
 
 
+async def _kept_wire(what: str, session) -> None:
+    """pipeline/opus_run.never_on_opus at a kept branch of this module (after its `_opus_reads` guard read False):
+    the older route's word reads, rule sizing and offers below it are never reached on an Opus part."""
+    from meshpipeline.pipeline import opus_run as _OR
+    await asyncio.to_thread(_OR.never_on_opus, what, session)
+
+
 async def _with_stand(session_id: str, facts, session, owner_id: str, organization_id: str):
     """NOTE-26: the check's facts with the stage card's count for nothing typed (application/plan_cost.stand) when it
     is kept for this sizing and this team standard; when it is not, it is asked for (once a while) and the facts are
@@ -375,6 +379,9 @@ async def get_check(session_id: uuid.UUID, owner_id: str = Depends(owner_dep),
     # the other reading - the user's words read by rule, or what Opus set from them (engineer/ws_tools/stage_flow) - is
     # drawn again from the stored check (geometry_check.sync_opus_stage). Not once a run has started from it.
     _owned = await _opus_reads(session)
+    if not _owned:
+        # (every kept branch below - rule sizing and offers, the shell words, the unit words, the flow-kind question)
+        await _kept_wire("the older stage's readings and rule card (api/v1/geometry.get_check)", session)
     if session.job_id is None:
         from meshpipeline.application.geometry_check import sync_opus_stage
         if await asyncio.to_thread(sync_opus_stage, str(session_id), _owned, stored):
@@ -474,7 +481,9 @@ async def get_check(session_id: uuid.UUID, owner_id: str = Depends(owner_dep),
         if _shell is not None:
             # SHSTAGE-8: a shell's one element choice, Quads | Triangles, on its line (none for a solid)
             from meshpipeline.application import shell_elements
-            if _shell.get("mesh_as") == "shell":
+            if _shell.get("mesh_as") == "shell" and not _owned:
+                # (api R1, wave 9: ON OPUS'S PART a surface file's fold is its one line only - no shell planner's
+                # count and no elements control beside Opus's own plan, which stays null above)
                 _std = await _meshing_standard_of(organization_id)
                 _shell = {**_shell, "elements": shell_elements.view(_shell, _msgs, standard=_std)}
                 # SHSTAGE-n (card size): a shell's card tells the shell plan's count (never the solid's) and what the shell
@@ -739,8 +748,9 @@ async def retry_check(session_id: uuid.UUID, body: RetryIn | None = None,
         # naming reads the route from: geometry_check._opus_route_said) - the picture models read the geometry alone
         if await _opus_reads(session):
             from meshpipeline.application.purpose_map import set_analysis_line
-            purpose = set_analysis_line(session.messages)
+            purpose = set_analysis_line(session.messages, opus=True)
         else:
+            await _kept_wire("the naming's words on a retry (api/v1/geometry.retry_check)", session)
             purpose = str((requested or {}).get("purpose_text") or gh.purpose_from(session.messages))
         if not gc.restart_naming(sid, owner_id, purpose_text=purpose, interpretation=interpretation):
             raise HTTPException(409, "The part has not been measured yet, so its openings cannot be "
@@ -835,6 +845,7 @@ async def get_check_plan_sizes(session_id: uuid.UUID, owner_id: str = Depends(ow
     session = await _owned_session(session_id, owner_id, organization_id)
     if await _opus_reads(session):
         raise HTTPException(404, "No planned sizes for this part: the AI mesh engineer plans its sizes.")
+    await _kept_wire("the rule planner's sizes (api/v1/geometry.get_check_plan_sizes)", session)
     from meshpipeline.application import plan_sizes
     got = await plan_sizes.next_payload(str(session_id), session)
     if got is None:
@@ -868,6 +879,7 @@ async def get_check_parts(session_id: uuid.UUID, owner_id: str = Depends(owner_d
     session = await _owned_session(session_id, owner_id, organization_id)
     if await _opus_reads(session):
         return {"status": "none"}
+    await _kept_wire("the parts checklist and its replies (api/v1/geometry.get_check_parts)", session)
     from meshpipeline.application import part_matches as PM
     got = await asyncio.to_thread(lambda: PM.view(session, owner_id=owner_id))
     if isinstance(got, dict) and got.get("status") == "ready" and PM.kept_notes_due(session):
@@ -974,6 +986,9 @@ async def confirm_check(session_id: uuid.UUID, body: ConfirmIn, owner_id: str = 
     if session.job_id is not None:
         raise HTTPException(409, "This session has already been dispatched")
     silent = await _opus_reads(session)
+    if not silent:
+        # (the kept confirm below: the shell words, the stated flow, the flow-kind question, the intake's turn)
+        await _kept_wire("the older confirm's word reads (api/v1/geometry.confirm_check)", session)
     # THE REVIEW BYPASS IS THE ORGANISATION'S TO ALLOW (CRS v5 beta): asked for without that
     # permission it is refused here, in the same request, rather than silently dropped later
     if body.repair_auto_accept and body.repair_goal != "off":
@@ -1104,13 +1119,13 @@ async def confirm_check(session_id: uuid.UUID, body: ConfirmIn, owner_id: str = 
         if _settled["mesh_as"] == "solid":
             # BACKGROUND MID-SURFACE: settled solid - the mid-surface started when FEA was picked stops, quietly
             await asyncio.to_thread(shell_check.cancel_quietly, str(session_id))
-        # SHSTAGE-8: the shell's elements - the user's click is the last word for this run; a control left where it
-        # started is no pick (the notes and settings decide as the run reads them)
+        # SHSTAGE-8: the shell's elements - the form sends no pick: the notes and settings decide as the run reads
+        # them; the declaration says which
         from meshpipeline.application import shell_elements
-        _elements = {"pick": "", "by": "", "words": ""}
+        _elements = {"words": ""}
         if _settled["mesh_as"] == "shell":
             _started = shell_elements.start(_words, standard=await _meshing_standard_of(organization_id))
-            _elements = shell_elements.settle(None, _started)
+            _elements = shell_elements.settle(_started)
         # CHAT-llm11: a model whose parts are set differently (this one solid, the rest shells) is said part by part -
         # never "one shell model" / "You asked for a shell mesh" over the user's own mix
         from meshpipeline.application import model_spec as _spec
@@ -1120,7 +1135,6 @@ async def confirm_check(session_id: uuid.UUID, body: ConfirmIn, owner_id: str = 
                                        if (_view or {}).get("surface") else None,
                                        "fea_mesh_as_picked": (f"{_settled['picked']} ({_settled['by']})"
                                                               if _settled["picked"] else ""),
-                                       "fea_shell_elements_by": _elements["by"],
                                        "mesh_as_summary": " ".join(w for w in (
                                            shell_check.mix_declaration_words(_mix) if _mix else
                                            shell_check.declaration_words(_settled), _elements["words"]) if w)})

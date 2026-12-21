@@ -136,6 +136,11 @@ def test_every_command_gets_a_row_and_the_quality_limits_are_measured(tmp_path):
     res, rows, facts = _build(tmp_path, SP.plate_with_holes(tmp_path), controls)
     lim = rows["C2"]
     assert lim["measured"]["min_quality"] == facts["quality"]["min"] < 0.99
+    # one shape figure, held to the product's FEA limit (no flow-mesh 0.1 list floor, no copied "under_0.1" count:
+    # clean-out re-audit 8, end_to_end D2/D3)
+    from meshpipeline.contracts.quality_limits import FEA_SCALED_JACOBIAN_LIMIT
+    assert facts["quality"]["limit"] == FEA_SCALED_JACOBIAN_LIMIT and "under_0.1" not in facts["quality"]
+    assert facts["quality"]["metric"].startswith("scaled Jacobian")
     assert lim["measured"]["max_aspect_ratio"] == facts["shape"]["max_aspect"] <= 1000.0
     assert not lim["done"] and "not met" in lim["note"] and "met" in lim["note"] and "CFD" in lim["note"]
     assert not rows["C3"]["done"] and "external CFD" in rows["C3"]["note"]

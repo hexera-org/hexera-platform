@@ -222,3 +222,25 @@ async def test_proceed_through_a_part_waits_for_the_openings_the_silent_confirm_
     from meshpipeline.application import study_lead as LEAD
     monkeypatch.setattr(LEAD, "running_study", lambda sid: "")
     assert await CP.missing(session, row, db_factory=None) == ""
+
+
+@pytest.mark.asyncio
+async def test_the_openings_and_unit_lines_on_an_opus_part_point_to_the_chat(part, monkeypatch):
+    """engineer R1 / R2 (wave 11): on Opus's part the page takes no opening and has no unit box, so what the card
+    lacks is told to Opus in the chat; the kept routes keep the unit box line."""
+    from meshpipeline.agents.intake import unit_clarification as uc
+    from meshpipeline.application import card_press as CP
+    from meshpipeline.application import card_rule as CR
+    from meshpipeline.application import study_lead as LEAD
+    make, _turns, _queued = part
+    session, _store = make()
+    assert EC.owns(session)
+    monkeypatch.setattr(CP, "_opus_answering", lambda sid: False)
+    monkeypatch.setattr(CP, "part_reading", lambda sid: {"state": "done"})
+    monkeypatch.setattr(LEAD, "running_study", lambda sid: "")
+    session.geometry_interpretation_id = None          # no unit bound yet
+    assert uc.needs_confirmation(session)
+    row = {"kind": "plan", "state": CR.WAITING}
+    assert await CP.missing(session, row, db_factory=None) == CP.UNIT_TO_OPUS
+    for line in (CP.OPENINGS_FIRST, CP.UNIT_TO_OPUS):
+        assert "Opus in the chat" in line and "Mark " not in line and "unit box" not in line, line

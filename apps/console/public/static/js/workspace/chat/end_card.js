@@ -4,6 +4,7 @@
 // studies/install.js, which decides when a study has ended and where its card goes.
 import { esc, named, usedWords, valueWords } from "../studies/words.js";
 import { bestWorker } from "../studies/store.js";
+import { nameHtml } from "../builds/picker.js";
 
 /** A card frame: head line, folding body, foot. Returns its parts. */
 function cardFrame(el, cls, title) {
@@ -36,11 +37,11 @@ export function renderEndCard(el, study, deps = {}) {
     const cells = w && w.numbers && w.numbers.cells !== undefined && aimKey !== "cells"
       ? ` at ${valueWords("cells", w.numbers.cells, deps.fields)}` : "";
     lines.push(`<div class="ws-end-best"><span class="ws-k">${stopped ? "Best so far" : "Best"}</span>`
-      + `<button type="button" class="ws-link ws-build" data-build="${esc(best.build)}">#${esc(best.build)}</button>`
+      + `<button type="button" class="ws-link ws-build" data-build="${esc(best.build)}">${nameHtml(best.build)}</button>`
       + (val ? `<span class="ws-v">${esc(val)}${esc(cells)}</span>` : "") + `</div>`);
     if (best.why) lines.push(`<p class="ws-why">${esc(best.why)}</p>`);
   } else {
-    lines.push(`<p class="ws-quiet">No build passed every limit.</p>`);
+    lines.push(`<p class="ws-quiet">No best build was named.</p>`);
   }
   const used = usedWords(study);
   f.body.innerHTML = lines.join("") + (used ? `<div class="ws-end-used">${esc(used)}</div>` : "");

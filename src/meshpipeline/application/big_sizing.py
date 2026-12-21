@@ -83,8 +83,11 @@ def send_away(session_id: str, src: Path, *, to_metres: float, budget_s: float, 
     and the route is there: packed (fea_plan_options.pack), started (the speed machine, then its fallback), marked on
     the check (`where`: "vm", the VM's handle) and its watch queued. True once all of that is done - the caller then
     returns and its queue slot is free. False whenever any of it is not: nothing is left running, and the caller
-    sizes it itself as before. Never raises."""
+    sizes it itself as before. Never raises. The kept FEA route's sizing only (geometry_check.rule_sizing_due): the
+    tripwire by the session row."""
     from meshpipeline.contracts import fea_sizing_remote as seam
+    from meshpipeline.pipeline import opus_run as OR
+    OR.never_on_opus("the stage's rule sizing on a VM (big_sizing.send_away)", session_id)
 
     p = predicted_worker_s(record)
     if p is None or p <= THRESHOLD_S:
@@ -146,6 +149,12 @@ def watch(session_id: str, token: str, handle: dict, interpretation: dict | None
         if (not current or current.get("status") != gc.STATUS_READY or not isinstance(mark, dict)
                 or mark.get("token") != token or not mark.get("sizing") or mark.get("where") != ON_VM):
             remote.release(handle, why="the check moved on (a new naming or unit, or the session is gone)")
+            return "moved on"
+        if gc.read_opus_stage(session_id) is not None:
+            # re-audit 8 R4: THE PART BECAME OPUS'S while its VM sized it (rule_sizing_due's own test, read again): the
+            # rule sizing is the kept shell route's, so nothing more is sized - not here, and not on the worker after
+            # the VM (_on_the_worker, fea_plan_options.bounded). Opus plans its own mesh; the run goes on as ever.
+            remote.release(handle, why="the part is Opus's now: its mesh is planned by Opus")
             return "moved on"
         try:
             until = float(mark.get("until") or 0.0)

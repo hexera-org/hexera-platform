@@ -24,8 +24,40 @@ def test_each_command_the_user_said_is_a_row_in_their_words():
         {"op": "layers", "where": ["wall"], "count": 5, "sources": {"count": _user("make it 5 layers")}},
     ]
     assert EC.requirement_rows(controls) == [["Holes", "12 elements around each"],
-                                             ["Cell limit", "under 30,000 cells"],
+                                             ["Element target", "under 30,000 cells"],
                                              ["Wall", "make it 5 layers"]]
+
+
+def test_the_count_target_is_a_target_in_the_job_s_noun():
+    """engineer R3 (wave 11, decision 13): count_target is a target Opus aims at, never a "limit"; its noun follows the
+    job - elements on FEA, cells on CFD."""
+    ask = [{"op": "count_target", "elements": 150000, "sources": {"elements": _user("about 150k")}}]
+    assert EC.requirement_rows(ask, "fea") == [["Element target", "about 150k"]]
+    assert EC.requirement_rows(ask, "cfd") == [["Cell target", "about 150k"]]
+    assert EC.requirement_rows(ask, "cfd_external") == [["Cell target", "about 150k"]]
+
+
+def _card_rows(monkeypatch, purpose: str, s: dict) -> list:
+    import time
+
+    from meshpipeline.application import card_rule as CR
+    put: list = []
+    monkeypatch.setattr(CR, "front", lambda sid: None)
+    monkeypatch.setattr(CR, "put_up", lambda sid, kind, *a, rows=None, **k: put.append(rows))
+    EC._plan_card("s1", SimpleNamespace(purpose=purpose, s={"plan_to_build": True, "card_plan": "2 mm tets",
+                                                             "engine": "gmsh", "controls": [], **s},
+                                        t={"plan_given": True}), time.time())
+    assert len(put) == 1
+    return put[0]
+
+
+def test_the_card_never_says_an_expected_count(monkeypatch):
+    """No element estimate (Areen, 21 Dec): whatever a session still holds, the plan card says no expected count."""
+    measured = {"expect_elements": (100000, 300000),
+                "expect_count": {"elements": 210000, "low": 150000, "high": 280000}}
+    for purpose in ("fea", "cfd"):
+        rows = _card_rows(monkeypatch, purpose, measured)
+        assert not [r for r in rows if str(r[0]).startswith("Expected")], rows
 
 
 def test_no_user_words_no_rows():

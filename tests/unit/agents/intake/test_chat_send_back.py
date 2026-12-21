@@ -238,11 +238,16 @@ def test_a_change_that_cannot_be_sent_is_said_and_starts_nothing(monkeypatch):
 
 def test_a_reply_to_a_change_asked_in_the_chat_is_kept_alone_with_the_run_id():
     from meshpipeline.agents.intake import message as msg
+    from meshpipeline.application import engineer_chat as EC
     rows: list = []
+    # the shell panel's session (its STEP upload, the stage settled a shell): a kept route's by the real check
+    row = _shell_session(uuid.uuid4())
+    row.messages = [*row.messages, {"role": "user", "content": "make it finer here"}]
+    assert not EC.owns(row)
 
     class _Repo:
         async def get_for_update(self, db, sid):
-            return SimpleNamespace(owner_id="alice", messages=[{"role": "user", "content": "make it finer here"}])
+            return row
 
         async def append_message(self, db, sid, role, content, extra=None):
             rows.append({"role": role, "content": content, **(extra or {})})
@@ -256,7 +261,7 @@ def test_a_reply_to_a_change_asked_in_the_chat_is_kept_alone_with_the_run_id():
 
         async def commit(self):
             return None
-    ok = asyncio.run(msg.keep_change_request(uuid.uuid4(), "alice", said="", reply="Starting a new run.", job_id="j9",
+    ok = asyncio.run(msg.keep_change_request(row.id, "alice", said="", reply="Starting a new run.", job_id="j9",
                                              session_repo=_Repo(), db_factory=lambda: _Db()))
     assert ok and rows == [{"role": "assistant", "content": "Starting a new run.", "job_id": "j9"}]
 

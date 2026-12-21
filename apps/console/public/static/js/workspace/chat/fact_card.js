@@ -15,10 +15,11 @@ const ICON = {
   failed: '<svg class="wsx-ico wsx-ico-fail" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M3.5 3.5l5 5M8.5 3.5l-5 5"/></svg>',
 };
 
-/* "Build #14 · Passed" -> ["Build #14", "Passed"]; a title without the dot stays whole */
-function titleParts(title) {
+/* "Build 3 · Passed" -> ["Build 3", "Passed"], "Build 2 · Medium · Passed" -> ["Build 2 · Medium", "Passed"] (the
+   build's picker name may hold a dot itself, so the status is after the last); a title without the dot stays whole */
+export function titleParts(title) {
   const t = String(title || "");
-  const i = t.indexOf(" · ");
+  const i = t.lastIndexOf(" · ");
   return i < 0 ? [t, ""] : [t.slice(0, i), t.slice(i + 3)];
 }
 

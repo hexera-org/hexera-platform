@@ -71,7 +71,7 @@ def eng():
     SS.configure(ledger=ledger, pusher=lambda sid, status, body: pushes.append((sid, status, body)),
                  hooks=lambda name, *a: hooks.append((name, *a)),
                  starter=lambda study_id, build: started.append((study_id, build)),
-                 owner=lambda sid: ("u1", None), history=lambda engine, purpose: None, pool=16, clock=Clock())
+                 owner=lambda sid: ("u1", None), pool=16, clock=Clock())
     old = SW.use_runner(runner)
 
     class E:
@@ -326,12 +326,18 @@ def test_a_count_the_user_typed_lifts_the_ceiling(eng):
 
 
 # ------------------------------------------------------------------------------------------------------------ estimate
-def test_the_estimate_is_facts_from_the_engine_history(eng):
-    SS.configure(history=lambda engine, purpose: {"n": 12, "typical_s": 300, "p10_s": 200, "p90_s": 600}, pool=8)
+def test_the_estimate_is_facts_from_the_part_s_own_timed_builds(eng):
+    # wave 9 (contracts R3): no engine-wide history (engines/mesh_history never records an Opus build under the keys a
+    # study would read); the part's own ledger times the estimate, and the port for a history is gone
+    for k, secs in enumerate((400, 500, 600), start=1):
+        eng.ledger.rows[(SID, k)] = {"number": k, "engine": "gmsh", "seconds": secs, "study_id": None}
+    SS.configure(pool=8)
     got = SS.estimate(SID, builds=24, engine="gmsh")
-    assert got["at_once"] == 8 and got["rounds"] == 3
-    assert got["seconds"] == round(3 * 600 + 3 * SW.cfg.LEAD_TURN_S)
-    assert "12 past builds" in got["basis"]
+    assert got["at_once"] == 8 and got["rounds"] == 3 and got["per_build_s"] >= 580
+    assert got["seconds"] == round(3 * got["per_build_s"] + 3 * SW.cfg.LEAD_TURN_S)
+    assert "this part's 3 past builds" in got["basis"]
+    with pytest.raises(TypeError):
+        SS.configure(history=lambda engine, purpose: None)
     # no guessed figure for the workers' own talk: it is not timed, and the basis says it is left out
     assert "not timed yet" in got["basis"]
 

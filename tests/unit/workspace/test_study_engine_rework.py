@@ -121,9 +121,9 @@ def test_a_base_that_cannot_be_had_is_the_worker_s_reason_and_the_round_goes_on(
     finally:
         W.use_base_fetch(old)
     assert out["status"] == "not_delivered"
-    assert out["reason"] == ("Its base, build #14, could not be read here: the files of build #14 are not on this "
-                             "machine or in its seed.")
-    assert "Reading build #14" in seen
+    assert out["reason"] == ("The mesh it reworks could not be read here: the files of that build are not on this "
+                             "machine or in its seed.")                  # (user text: never the ledger "#14")
+    assert "Reading the mesh it reworks" in seen
     assert SS is not None
 
 

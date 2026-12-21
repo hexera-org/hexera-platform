@@ -11,9 +11,12 @@ from unittest.mock import patch
 
 APP = Path(__file__).parent.parent.parent.parent / "src" / "meshpipeline"
 
+from tests.unit.agents.intake import kept_part as KP  # noqa: E402
+
 import meshpipeline.agents.intake.admission_token as at  # noqa: E402
 import meshpipeline.agents.intake.agent as intake  # noqa: E402
 import meshpipeline.agents.intake.engine_selection as es  # noqa: E402
+from meshpipeline.pipeline import opus_run  # noqa: E402
 
 
 def _seed_selected_token(state: dict) -> str:
@@ -54,13 +57,8 @@ def _run(state, responses):
         return asyncio.run(intake.node_intake(state))
 
 
-_SUBMITTED = {
-    "job_id": "j", "session_id": "s", "user_id": "u",
-    "messages": [
-        {"role": "user", "content": "external aero on a NACA 0012 section in 2D, cfMesh, 20 chords"},
-        {"role": "assistant", "content": "Shall I proceed with mesh generation?"},
-        {"role": "user", "content": "yes, but make the far-field 50 chords instead of 20"},
-    ],
+#: the submitted run's fields (a 2D airfoil section on cfMesh), apart from its conversation
+_SUBMITTED_RUN = {
     "request_txt": "NACA 0012 external aero. Far-field 20 chords.",
     "review_brief_txt": "check it",
     "engine": "cfmesh", "purpose": "external_cfd", "input_kind": "body-surface",
@@ -69,12 +67,28 @@ _SUBMITTED = {
                        {"name": "frontAndBack", "type": "empty"}],
 }
 
+#: the submitted run as node_intake sees it: the section's upload, and Opus's set_route on the user's first message
+#: handing the 2D case to the kept 2D route (kept_part.turn_state asserts the real check says not Opus's)
+_SUBMITTED = KP.turn_state([
+    {"role": "user", "content": "external aero on a NACA 0012 section in 2D, cfMesh, 20 chords"},
+    {"role": "assistant", "content": "Shall I proceed with mesh generation?"},
+    {"role": "user", "content": "yes, but make the far-field 50 chords instead of 20"},
+], analysis="external_cfd", **_SUBMITTED_RUN)
+
+
+def test_every_fixture_here_is_a_kept_2d_run_with_its_upload():
+    """The run states below are the kept 2D flow route's, by the real checks (not by a missing upload or route)."""
+    for state in (_SUBMITTED, _STANDING, _kept_2d("hi")):
+        assert state["geometry"]["ref"]["source_id"] == KP.UPLOAD_ID
+        KP.assert_kept_turn(state)
+    for state in (_SUBMITTED, _STANDING):
+        assert opus_run.owner_of(state) == opus_run.OWNER_KEPT and not opus_run.owns(state)
+
 
 def _kept_2d(said: str) -> dict:
     """A turn with nothing submitted yet on the kept 2D flow route: Opus read the user's first message as a 2D case and
     handed it on (set_route two_d, opus_meshes false), with the part's upload, so the real check the turn reads says the
     older intake's (a bare message with no upload and no route is a state the chat never builds)."""
-    from tests.unit.agents.intake import kept_part as KP
     return KP.turn_state([{"role": "user", "content": "2D air flow round this NACA 0012 section"},
                           {"role": "assistant", "content": "Noted: a 2D flow round the section."},
                           {"role": "user", "content": said}], analysis="external_cfd")
@@ -157,7 +171,10 @@ def test_confirmation_block_shows_the_standing_requirements():
 
 def test_confirmation_turn_never_force_submits():
     many = [{"role": "assistant", "content": f"q{i}"} for i in range(13)]
-    out = _run({**_SUBMITTED, "awaiting_confirmation": True, "messages": many},
+    # the same kept 2D run, its conversation the route-setting message and then thirteen questions
+    long_chat = KP.turn_state([{"role": "user", "content": "external aero on a NACA 0012 section in 2D, cfMesh"}, *many],
+                              analysis="external_cfd", **_SUBMITTED_RUN)
+    out = _run({**long_chat, "awaiting_confirmation": True},
                [_resp(content="Shall I proceed?")])
     ev = out.get("_intake_training_event", {})
     assert ev.get("payload", {}).get("max_turns_reached") is False
@@ -207,21 +224,18 @@ _SUBMIT_ARGS = {
     "engine_params": {},
 }
 
-# the standing run, as node_intake sees it on the confirmation turn
-_STANDING = {
-    "job_id": "j", "session_id": "s", "user_id": "u",
-    "messages": [
-        {"role": "user", "content": "external aero on a NACA 0012 section in 2D, cfMesh, 20 chords"},
-        {"role": "assistant", "content": "Shall I proceed with mesh generation?"},
-        {"role": "user", "content": "yes"},
-    ],
-    "request_txt": _REQ, "review_brief_txt": _BRIEF,
-    "engine": "cfmesh", "purpose": "external_cfd", "input_kind": "body-surface",
-    "dimensionality": "2D", "engine_params": {},
-    "intake_patches": [{"name": "airfoil", "type": "wall"},
-                       {"name": "farfield", "type": "farfield"},
-                       {"name": "frontAndBack", "type": "empty"}],
-}
+# the standing run, as node_intake sees it on the confirmation turn: the same kept 2D section with its upload
+_STANDING = KP.turn_state([
+    {"role": "user", "content": "external aero on a NACA 0012 section in 2D, cfMesh, 20 chords"},
+    {"role": "assistant", "content": "Shall I proceed with mesh generation?"},
+    {"role": "user", "content": "yes"},
+], analysis="external_cfd",
+    request_txt=_REQ, review_brief_txt=_BRIEF,
+    engine="cfmesh", purpose="external_cfd", input_kind="body-surface",
+    dimensionality="2D", engine_params={},
+    intake_patches=[{"name": "airfoil", "type": "wall"},
+                    {"name": "farfield", "type": "farfield"},
+                    {"name": "frontAndBack", "type": "empty"}])
 
 
 

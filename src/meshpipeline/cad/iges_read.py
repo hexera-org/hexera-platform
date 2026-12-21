@@ -41,8 +41,7 @@ _CONTINUITY_KEY = "read.iges.bspline.continuity"
 #: Rulebook 81 split every break of the cornered faces and of every face sharing any broken edge with them: a
 #: 231-face export went from 1,340 edges to 8,262 and its shell mesh no longer finished.
 CORNER_TURN_DEG = 0.1
-#: the rule behind the split (docs/RULES.md)
-CORNER_RULE = "MESH-26"
+# MESH-26: the rule behind the split (docs/RULES.md)
 
 
 def is_iges(path) -> bool:

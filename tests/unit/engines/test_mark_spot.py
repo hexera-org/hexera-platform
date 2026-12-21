@@ -4,14 +4,11 @@ from __future__ import annotations
 
 import json
 
-import numpy as np
-
 from meshpipeline.application import change_request as CR
 from meshpipeline.application import mark_asks as MA
 from meshpipeline.cad.face_map import plain_label
 from meshpipeline.engines import fea_plan as P
 from meshpipeline.engines import mesh_requirements as MR
-from meshpipeline.engines.bodyfit import mark_sizing as MKS
 from meshpipeline.engines.fea_size_field import group_zones
 
 
@@ -61,24 +58,6 @@ def test_a_finer_spot_on_a_solid_is_a_ball_on_its_face_and_the_face_keeps_its_si
     # coarser cannot be held in a ball: it stays a face ask (said as the whole face)
     sizes["Pick_1"]["scale"] = 2.0
     assert not any(z["kind"] == "mark_spot" for z in P.user_sized(zones, sizes))
-
-
-def test_the_hex_core_sizes_only_the_spot():
-    xs = np.mgrid[0:10:0.1, 0:10:0.1].reshape(2, -1).T
-    pts_m = (np.c_[xs, np.zeros(len(xs))] / 1000.0).tolist()
-    P1 = np.array([[x, y, 0.0] for y in np.linspace(0, 10, 11) for x in np.linspace(0, 10, 11)])
-    T = np.array([[j * 11 + i, j * 11 + i + 1, j * 11 + i + 12] for j in range(10) for i in range(10)]
-                 + [[j * 11 + i, j * 11 + i + 12, j * 11 + i + 11] for j in range(10) for i in range(10)])
-    X = np.vstack([np.zeros((1, 3)), P1])
-    got = MKS.match([{"id": "a", "what": "finer", "factor": 0.5, "pts_m": pts_m,
-                      "spot_m": [0.002, 0.002, 0.0, 0.001]}], {1: T + 1}, X, 1.0)
-    s = MKS.Sizer(got, 0.3)
-    assert abs(s(2, 1, 2, 2, 0, 1.0) - got[0]["target_mm"]) < 1e-9     # in the spot: the target
-    assert s(2, 1, 8, 8, 0, 1.0) == 1.0                                # elsewhere on the same face: as it was
-    got = MKS.match([{"id": "b", "what": "coarser", "factor": 2.0, "pts_m": pts_m,
-                      "spot_m": [0.005, 0.005, 0.0, 0.002]}], {1: T + 1}, X, 1.0)
-    s = MKS.Sizer(got, 0.3)
-    assert s(2, 1, 5, 5, 0, 1.0) > 1.0 and s(2, 1, 9, 9, 0, 1.0) == 1.0
 
 
 def test_a_marks_ask_is_reported_once_in_its_own_row():

@@ -16,6 +16,9 @@ ALLOWED = {
     "public/static/js/workspace/frame/empty_state.js": "Say what you need. For example:",  # over quoted example asks
     "public/static/js/viewer/dispute.js": "Say why it is good enough for you.",  # kept route: the modal's own textarea
     "src/app/_components/account-form.tsx": "Type it again",                     # the password-confirm field label
+    # wave 7 decision: on Opus's part a line pointing the user to Opus in the chat is allowed (Opus reads it); the
+    # held-back panel's button on Opus's run only drafts words into the chat box (wave 10 decision 8)
+    "public/static/js/viewer/viewer.js": "Tell Opus in the chat →",
 }
 #: CAD repair (Pranav's): reported, never edited here
 CRS = ("public/static/js/review/", "public/static/js/core/repair_words.js", "public/static/js/render/repair.js",
@@ -47,8 +50,9 @@ def test_the_confirm_says_nothing_on_opus_part_and_the_older_routes_way_on_is_pl
     # routes' line says the way on with no word to type
     text = ROOT.joinpath("public/static/js/shell/composer.js").read_text(encoding="utf-8")
     assert "OPUS_SILENT" not in text
-    line = re.search(r'const PICKUP_FAILED = "([^"]+)"', text).group(1)
-    assert "Send any message to carry on." in line and not re.search(r"\b(Say|Type|Tell)\b", line), line
+    # wave 11 decision 10: the plain fact, then the one way on (GO_AGAIN), never "send any message"
+    line = re.search(r'const PICKUP_FAILED = "([^"]+)" \+ GO_AGAIN;', text).group(1)
+    assert "Send any message" not in line and not re.search(r"\b(Say|Type|Tell)\b", line), line
 
 
 def test_an_amend_that_was_not_saved_says_so_plainly():

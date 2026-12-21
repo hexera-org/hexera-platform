@@ -16,9 +16,18 @@ APP = ROOT / "src" / "meshpipeline"
 
 def test_every_event_type_has_a_typed_constructor_and_exactly_one_publisher():
     from meshpipeline.adapters.event_stream.redis import JobPublisher
-    for name in E.EVENT_TYPES:
+    for name in E.EVENT_TYPES - E.REPLAY_ONLY:
         assert callable(getattr(E, name, None)), f"{name} has no typed constructor"
         assert hasattr(JobPublisher, name), f"{name} has no publisher method"
+
+
+def test_a_type_nothing_writes_still_replays_from_a_stored_log():
+    from meshpipeline.adapters.event_stream.redis import JobPublisher
+    from meshpipeline.contracts.event_stream import EventPublisher
+    for name in E.REPLAY_ONLY:
+        assert name in E.EVENT_TYPES                      # the delivery filter still passes a stored one
+        assert not hasattr(JobPublisher, name) and not hasattr(EventPublisher, name)
+        assert not callable(getattr(E, name, None))       # and nothing new can write one
 
 
 def test_the_delivery_filter_admits_only_the_closed_set():
@@ -30,7 +39,7 @@ def test_the_contract_has_no_untyped_escape_hatch():
     src = (APP / "events" / "__init__.py").read_text()
     assert "def custom(" not in src and "def raw(" not in src
     # every constructor returns a UiEvent, whose __post_init__ closes the set
-    for name in ("stage", "attempt", "note", "check", "action", "search",
+    for name in ("stage", "attempt", "note", "check", "search",
                  "screenshot", "file", "meshing", "meshed", "verdict", "closing"):
         assert f"def {name}(" in src
 

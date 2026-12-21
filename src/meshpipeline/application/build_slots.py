@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from collections.abc import Iterable, Mapping
 from typing import Any
 
@@ -92,3 +93,133 @@ async def aplace(session_id: str, builds: list[dict]) -> list[dict]:
     except Exception:  # noqa: BLE001 - the rows stay unplaced; the console falls back to their order in the study
         logger.info("builds list: the slots were not read", exc_info=True)
     return place(builds, studies, plans)
+
+
+# ------------------------------------------------------------------------------------------- the picker's names
+#: what user-facing text says for a build whose picker name cannot be derived (its builds not read): never "#n"
+UNNAMED = "the build"
+
+
+def _int(v: Any) -> int | None:
+    if isinstance(v, bool):
+        return None
+    if isinstance(v, int):
+        return v
+    if isinstance(v, float) and v.is_integer():
+        return int(v)
+    return None
+
+
+def _num(v: Any) -> float:
+    try:
+        return float(v) if v is not None and not isinstance(v, bool) else 0.0
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _cap(s: Any) -> str:
+    s = str(s or "")
+    return s[:1].upper() + s[1:]
+
+
+def _slots(rows: list[Mapping[str, Any]], kind: str) -> list[tuple[str, list[Mapping[str, Any]]]]:
+    """picker.js slotsOf: a family's or study's meshes, [(name, tries oldest first)], the slot's mesh the last try."""
+    ordered = sorted(rows, key=lambda r: r["number"])
+    placed = [r for r in ordered if _int(r.get("slot")) is not None]
+    by_slot: dict[int, list[Mapping[str, Any]]] = {}
+    if not placed:
+        for i, r in enumerate(ordered):
+            by_slot[i] = [r]
+    else:
+        for r in placed:
+            by_slot.setdefault(_int(r["slot"]), []).append(r)
+        if kind != "family":
+            nxt = max(_int(r["slot"]) for r in placed) + 1
+            for r in ordered:
+                if _int(r.get("slot")) is None:
+                    by_slot[nxt] = [r]
+                    nxt += 1
+    out = []
+    for i, slot in enumerate(sorted(by_slot)):
+        tries = sorted(by_slot[slot], key=lambda t: (_num(t.get("try")), t["number"]))
+        named = next((t.get("slot_name") for t in tries if t.get("slot_name")), None)
+        out.append((_cap(named) if kind == "family" and named else f"Mesh {i + 1}", tries))
+    return out
+
+
+def picker_names(rows: Iterable[Mapping[str, Any]], studies: Iterable[Mapping[str, Any]] = ()) -> dict[int, str]:
+    """THE PICKER'S NAME OF EVERY BUILD ROW (a port of the console's workspace/builds/picker.js groupBuilds + rowLabel;
+    tests pin the two to the same words): ledger number -> "Build 3", "Build 2 · Medium", "Build 2 · Medium, try 1"
+    (a replaced try), "Build 4 · Mesh 2" (a study's mesh). `rows`: the builds list's rows with their slot fields
+    (place / aplace); `studies`: the part's studies, for a row whose kind was not sent. A row the picker does not show
+    (a family's mesh its plan has not placed) has no name here."""
+    kinds = {str(s.get("id")): s.get("kind") for s in studies or [] if s}
+    groups: list[dict[str, Any]] = []
+    by_study: dict[str, dict[str, Any]] = {}
+    for r in rows or []:
+        if not r or _int(r.get("number")) is None:
+            continue
+        sid = r.get("study_id")
+        if not sid:
+            groups.append({"first": r["number"], "rows": [r], "kind": "single"})
+            continue
+        g = by_study.get(sid)
+        if g is None:
+            k = r.get("study_kind") or kinds.get(str(sid))
+            g = {"first": r["number"], "rows": [], "kind": "family" if k == "family" else "study"}
+            by_study[sid] = g
+            groups.append(g)
+        g["rows"].append(r)
+        g["first"] = min(g["first"], r["number"])
+        if r.get("study_kind"):
+            g["kind"] = "family" if r["study_kind"] == "family" else "study"
+    groups.sort(key=lambda g: g["first"])
+    names: dict[int, str] = {}
+    for k, g in enumerate(groups, 1):
+        base = f"Build {k}"
+        if g["kind"] == "single":
+            names.setdefault(g["rows"][0]["number"], base)
+            continue
+        for name, tries in _slots(g["rows"], g["kind"]):
+            names.setdefault(tries[-1]["number"], f"{base} · {name}")
+            for i, t in enumerate(tries[:-1]):
+                names.setdefault(t["number"], f"{base} · {name}, try {int(_num(t.get('try'))) or i + 1}")
+    return names
+
+
+async def anames(session_id: str, rows: Iterable[Any] | None = None) -> dict[int, str]:
+    """picker_names for a part, its rows read (or the ledger rows given) and placed here. {} when they cannot be read:
+    the caller then says UNNAMED."""
+    try:
+        if rows is None:
+            from meshpipeline.application import build_ledger as BL
+            rows = await BL.alist_builds(str(session_id))
+        dumped = [r.model_dump(mode="json", by_alias=True) if hasattr(r, "model_dump") else dict(r) for r in rows or []]
+        return picker_names(await aplace(str(session_id), dumped))
+    except Exception:  # noqa: BLE001 - user text then says "the build"; it never falls back to the ledger number
+        logger.info("build names: the builds were not read", exc_info=True)
+        return {}
+
+
+def said(names: Mapping[int, str], n: Any, *, start: bool = False) -> str:
+    """The name of ledger row `n` in a sentence: its picker name, else UNNAMED ("The build" at a sentence's start)."""
+    k = _int(n)
+    if k is None:
+        try:
+            k = int(n)
+        except (TypeError, ValueError):
+            k = None
+    got = names.get(k, "") if k is not None else ""
+    if got:
+        return got
+    return _cap(UNNAMED) if start else UNNAMED
+
+
+_LEDGER_REF = re.compile(r"\b([Bb])uild #\d+\b")
+
+
+def this_build(text: Any, say: str = "this build") -> str:
+    """A reason written with the ledger number for Opus or a worker ("build #4 kept no mesh") made fit for the window
+    that shows that build: "this build kept no mesh" (`say`: "that build" when it is about another one). Only
+    "build #n" is rewritten."""
+    return _LEDGER_REF.sub(lambda m: say[:1].upper() + say[1:] if m.group(1) == "B" else say, str(text or ""))

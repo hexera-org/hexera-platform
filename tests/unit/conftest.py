@@ -456,7 +456,6 @@ class FakePublisher:
                                                               op_id=op_id)
     def check(self, statement, *, ok, detail="") -> None:
         self._rec("check", statement=statement, ok=ok)
-    def action(self, actions) -> None:              self._rec("action", actions=actions)
     # the production spelling (`arationale`/`areasoning` in application/execution_publisher.py),
     # not a convenient shorthand: a double whose signature differs raises a TypeError that the
     # user-stream callers swallow exactly as they swallow a missing method
@@ -484,8 +483,6 @@ class FakePublisher:
     def meshing(self, engine, budget_s, history=None, op_id="") -> None:
         self._rec("meshing", engine=engine, budget_s=budget_s)
     def meshed(self, cells=None, op_id="", unit="") -> None: self._rec("meshed", cells=cells)
-    def plan(self, cells=None, layers=None, refinements=None, op_id="") -> None:
-        self._rec("plan", cells=cells, layers=layers, refinements=refinements, op_id=op_id)
     def mesh_stage(self, key, label, op_id="") -> None:
         self._rec("mesh_stage", key=key, label=label, op_id=op_id)
     def narrate(self, kind, text, *, n=None, of=None, unit="", op_id="") -> None:

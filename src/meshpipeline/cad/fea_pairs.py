@@ -225,7 +225,13 @@ OPEN_BESIDE_WAY_OUT = ("its nearest nodes lie beside the other part's faces, not
                        "in the CAD")
 
 
-def open_words(row: Mapping) -> str:
+#: PLAN-fea-21 ON THE AI MESH ENGINEER'S ASSEMBLY (quality fea.assembly made_by "engineer"): the stage's pair type and
+#: reach are read only by the kept FEA route (fea_driver: clean_overrides), so the stage way on would change nothing;
+#: the joint is the engineer's (wave 9, contracts R4)
+OPEN_ENGINEER_WAY_OUT = "the AI mesh engineer sets how this pair is joined, not the stage"
+
+
+def open_words(row: Mapping, *, engineer: bool = False) -> str:
     """One OPEN bonded pair (engines/fea_assembly_deck.open_joints) in plain words, with the way on:
     "Tie3 (Part_2 and Part_5): Part_5_Face_7 has no mesh node within the 0.25 mm reach (nearest
     0.41 mm) - switch this pair to Contact or Off on the stage, or set its reach to at least 0.42 mm"."""
@@ -242,6 +248,8 @@ def open_words(row: Mapping) -> str:
     else:
         what = f"no node of it lies within the {_mm(reach_mm)} reach"
     src = {"solver default": " (the solvers' default)", "set": " (set on the stage)"}.get(str(row.get("reach_from")), "")
+    if engineer:
+        return f"{row.get('name')} ({parts[0]} and {parts[1]}): {what} - " + OPEN_ENGINEER_WAY_OUT
     if row.get("overlap"):
         return f"{row.get('name')} ({parts[0]} and {parts[1]}): {what}{src} - " + OPEN_OVERLAP_WAY_OUT
     if row.get("beside"):
@@ -258,6 +266,6 @@ def counts(choices: Sequence[Mapping]) -> dict:
                           or c.get("reach_mm"))}
 
 
-__all__ = ["BONDED", "CITE_EACH", "CONTACT", "MAX_REACH_MM", "OFF", "OPEN_BESIDE_WAY_OUT", "OPEN_OVERLAP_WAY_OUT", "OPEN_WAY_OUT", "OWNER_RULE", "SAME_SIZE",
+__all__ = ["BONDED", "CITE_EACH", "CONTACT", "MAX_REACH_MM", "OFF", "OPEN_BESIDE_WAY_OUT", "OPEN_ENGINEER_WAY_OUT", "OPEN_OVERLAP_WAY_OUT", "OPEN_WAY_OUT", "OWNER_RULE", "SAME_SIZE",
            "TYPES", "TYPE_LABELS", "TYPE_RULE", "TYPE_WORDS", "choose", "clean_overrides", "counts",
            "decisions", "default_keep", "default_type", "open_words", "pair_key", "pair_words", "part_no"]

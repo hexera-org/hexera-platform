@@ -1,5 +1,5 @@
-# Responsibility: Pin the three intake fixes a real ECXML take on the snap-grid mesher needed: the engine that reads the upload ranks first, a shortened name binds to the engine proposed, and a question about the summary keeps it standing.
-# Boundaries: pure reads of the ranking, the engine-answer readers and the approval grammar, plus the chat route with the model and the dispatch faked.
+# Responsibility: Pin the three intake fixes a real ECXML take on the snap-grid mesher needed: the engine that reads the upload ranks first, a shortened name is no switch from the engine selected, and a question about the summary keeps it standing.
+# Boundaries: pure reads of the ranking, the engine-switch reader and the approval grammar, plus the chat route with the model and the dispatch faked.
 from __future__ import annotations
 
 import meshpipeline.agents.intake.approval as ap
@@ -43,41 +43,34 @@ def test_without_a_format_reader_the_ranking_is_unchanged():
     assert recommend(traits, able, source_format="step").ranking == recommend(traits, able).ranking
 
 
-# 2. an accepted proposal binds to exactly the engine proposed
+# 2. a shortened name of the selected engine is no switch to its sibling (the engine is chosen with no question,
+# wave 10 decision 4: what is left of the old answer reader is the user's words over the application's choice)
 
 
-def test_a_shortened_name_is_the_proposed_engine_not_its_sibling():
+def _chosen(engine: str) -> dict:
+    sel = es.propose(engine, session_id="s", owner_id="u", revision="r1", user_msg_count=3)
+    return {**sel, "state": es.CONFIRMED, "via": es.VIA_AUTO, "confirmed_revision": "r1",
+            "expires_at": es.time.time() + es.CONFIRMED_TTL_S}
+
+
+def _switched(engine: str, said: str) -> str | None:
+    got = es.switch_by_words(_chosen(engine), session_id="s", owner_id="u", revision="r2", latest_user_message=said)
+    return got and got["engine"]
+
+
+def test_a_shortened_name_is_the_selected_engine_not_its_sibling():
     assert "snappy" in es.short_siblings(MULTI)
     assert es.short_siblings("snappy") == frozenset()
     for said in ("snappyHexMesh is fine.", "Yes, snappyHexMesh is fine.", "Yes, use snappyHexMesh."):
-        assert not es.names_another_engine(MULTI, said), said
+        assert _switched(MULTI, said) is None, said
         assert es.plain_assent(MULTI, said), said
 
 
 def test_a_qualified_or_different_name_is_still_a_new_choice():
-    for said in ("use plain snappyHexMesh", "the single-region snappyHexMesh please", "use cfMesh"):
-        assert es.names_another_engine(MULTI, said), said
+    assert _switched(MULTI, "use plain snappyHexMesh") == "snappy"
+    assert _switched(MULTI, "use cfMesh") == "cfmesh"
     # the longer name is never a shortening of the shorter one
-    assert es.names_another_engine("snappy", "snappyHexMesh multi-region is fine")
-
-
-def _proposed(engine: str, fits=()):
-    sel = es.propose(engine, session_id="s", owner_id="u", revision="r1", user_msg_count=3)
-    sel["recommendation"] = {"fits": [{"engine": e} for e in fits]}
-    return sel
-
-
-def test_the_short_yes_confirms_the_proposed_engine():
-    sel = _proposed(MULTI, fits=(MULTI, "snappy"))
-    confirmed = es.confirm_by_assent(sel, session_id="s", owner_id="u", revision="r2",
-                                     latest_user_message="Yes, snappyHexMesh is fine.",
-                                     user_msg_count=4)
-    assert confirmed is not None and confirmed["engine"] == MULTI
-    assert confirmed["state"] == es.CONFIRMED
-    # and the listed sibling is not picked from the same words
-    assert es.choose_listed(sel, session_id="s", owner_id="u", revision="r2",
-                            latest_user_message="Yes, snappyHexMesh is fine.",
-                            user_msg_count=4) is None
+    assert _switched("snappy", "use snappyHexMesh multi-region") == MULTI
 
 
 # 3. a question about the summary keeps it standing

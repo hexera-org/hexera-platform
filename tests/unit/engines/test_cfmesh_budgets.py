@@ -81,12 +81,23 @@ def test_a_fake_slow_mesher_is_stopped_at_its_budget_and_the_run_is_handed_on(tm
 
 
 def test_a_told_step_aside_moves_the_ladder_on_with_the_budgets_words():
+    from tests.unit.agents.intake import kept_part as KP
+
+    from meshpipeline.pipeline import opus_run
     from meshpipeline.pipeline.engine_fallback import classify
     words = "building the cells ran past the 16 minutes given to a mesh of about 2.5 million cells"
-    f = classify({"executor_success": False, "executor_failed_gate": "finalize", "engine": "cfmesh",
-                  "executor_failure_cause": "engine_crashed",
-                  "executor_failure_facts": {"stepped_aside": True, "reason": words, "step_budget": True,
-                                             "deterministic": True, "meshers_started": 1}})
+    # the ladder is a kept route's: a 2D external flow round a section on cfMesh, with its upload, the owner read by
+    # opus_run.owner_of (re-audit 8 tests ROUTE 23)
+    state = {"job_id": "j", "engine": "cfmesh", "purpose": "external_cfd", "input_kind": "body-surface",
+             "dimensionality": "2D", "geometry": {"ref": KP.upload_ref("section.step")},
+             "intake_patches": [{"name": "body", "type": "wall"}, {"name": "farfield", "type": "farfield"},
+                                {"name": "frontAndBack", "type": "empty"}],
+             "executor_success": False, "executor_failed_gate": "finalize",
+             "executor_failure_cause": "engine_crashed",
+             "executor_failure_facts": {"stepped_aside": True, "reason": words, "step_budget": True,
+                                        "deterministic": True, "meshers_started": 1}}
+    assert opus_run.owner_of(state) == opus_run.OWNER_KEPT
+    f = classify({**state, opus_run.RUN_OWNER: opus_run.OWNER_KEPT})
     assert f is not None and f.stepped_aside and words in f.reason
 
 

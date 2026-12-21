@@ -31,17 +31,13 @@ The sign-off report has no setting: it puts the default charcoal behind each cop
 """
 from __future__ import annotations
 
-import logging
 import re
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
-logger = logging.getLogger(__name__)
-
-RULE = "PIC-look1"
-#: drawing the copies can be switched off (a test proves the reviewer's pictures do not change either way)
+#: PIC-look1: drawing the copies can be switched off (a test proves the reviewer's pictures do not change either way)
 ENABLED = True
 
 #: the event's mark on a picture that is a user's copy: the page paints the viewport's gradient behind those only (an
@@ -381,7 +377,7 @@ def png_bytes(array) -> bytes:
 
 
 __all__ = ["AMBIENT", "BACKGROUND_FOOT", "BACKGROUND_TOP", "BAR", "CONTEXT_COLOUR", "CONTEXT_ROLES", "DIFFUSE",
-           "EDGE", "ENABLED", "LABEL_PLATE", "LABEL_TEXT", "LINE_WIDTH", "LOOK", "PART_COLOURS", "RULE",
+           "EDGE", "ENABLED", "LABEL_PLATE", "LABEL_TEXT", "LINE_WIDTH", "LOOK", "PART_COLOURS",
            "SLICE_COLOUR", "SPECULAR", "SPECULAR_POWER", "SUFFIX", "assign", "clear_background", "dressed", "gradient",
            "headlight", "label", "on_background", "part_key", "png_bytes", "report_png", "see_through",
            "style", "unit", "unpremultiply", "use_headlight", "user_path"]

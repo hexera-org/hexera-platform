@@ -170,8 +170,15 @@ def row_for(build: dict[str, Any], key: str) -> list[str] | None:
     return row
 
 
-def build_card(build: dict[str, Any], rows: list[str]) -> tuple[dict[str, Any], list[str]]:
-    """The build card (8.7) with the rows Opus picked, in its order; and the rows the record does not hold."""
+def _head(name: str) -> str:
+    """A card's head: the build's picker name, else "The build" (never "#n": build_slots.UNNAMED)."""
+    from meshpipeline.application.build_slots import UNNAMED
+    return name or UNNAMED.capitalize()
+
+
+def build_card(build: dict[str, Any], rows: list[str], name: str = "") -> tuple[dict[str, Any], list[str]]:
+    """The build card (8.7) with the rows Opus picked, in its order; and the rows the record does not hold. Its title
+    names the build the picker's way (`name`: "Build 2 · Medium", application/build_slots), never by "#n"."""
     shown: list[list[str]] = []
     missing: list[str] = []
     used: set[str] = set()
@@ -188,7 +195,7 @@ def build_card(build: dict[str, Any], rows: list[str]) -> tuple[dict[str, Any], 
     measured = [k for k in (build.get("facts") or {}) if fmt(k, build["facts"][k]) is not None]
     status = str(build.get("status") or "")
     words = str(build.get("status_words") or status.replace("_", " ").capitalize())
-    card = {"kind": "build", "ref": int(build["number"]), "title": f"Build #{build['number']} · {words}",
+    card = {"kind": "build", "ref": int(build["number"]), "title": f"{_head(name)} · {words}",
             "rows": shown, "more": len([k for k in measured if k not in used]),
             "buttons": (["open_outputs", "show_in_viewer"] if status in ("passed", "notes", "concerns", "not_reviewed")
                         else ["show_in_viewer"] if status in ("not_delivered", "stopped") and build.get("job_id")
@@ -202,21 +209,22 @@ def _has_mesh(build: Mapping[str, Any]) -> bool:
     return mesh_of(build) is not None
 
 
-def step_card(build: dict[str, Any], step: str, rows: list[str]) -> tuple[dict[str, Any] | None, list[str]]:
+def step_card(build: dict[str, Any], step: str, rows: list[str],
+              name: str = "") -> tuple[dict[str, Any] | None, list[str]]:
     """The step card: one step of a build, its time from the record, then the rows Opus picked."""
     want = " ".join(str(step or "").split()).lower()
     found = next((_as_dict(s) for s in build.get("steps") or [] if str(_as_dict(s).get("name") or "").lower() == want),
                  None)
     if found is None:
         return None, []
-    card, missing = build_card(build, rows)
+    card, missing = build_card(build, rows, name)
     lead: list[list[str]] = []
     t = fmt("seconds", found.get("seconds"))
     if t:
         lead.append(["Time", t + (" (reused)" if found.get("reused") else "")])
     elif found.get("reused"):
         lead.append(["Time", "reused"])
-    card.update(kind="step", title=f"Build #{build['number']} · {found['name']}",
+    card.update(kind="step", title=f"{_head(name)} · {found['name']}",
                 rows=(lead + card["rows"])[:MAX_ROWS], buttons=["show_in_viewer"] if _has_mesh(build) else [])
     return card, missing
 
@@ -275,7 +283,7 @@ def _ints(v: Any) -> list[int]:
 
 
 @WR.tool(SHOW_CARD, lists=("look", "talk", "running"), roles=("lead",))
-def show_card(session, args: dict[str, Any]) -> dict[str, Any]:
+async def show_card(session, args: dict[str, Any]) -> dict[str, Any]:
     kind = str(args.get("kind") or "build")
     rows = [str(r) for r in args.get("rows") or [] if str(r).strip()]
     if kind not in ("build", "step"):
@@ -288,13 +296,15 @@ def show_card(session, args: dict[str, Any]) -> dict[str, Any]:
         return {"refused": f"no build #{args.get('ref')} in this part's record", "builds": have}
     if build.get("status") == "building":
         return {"refused": f"build #{build['number']} is still building: nothing measured to show yet"}
+    from meshpipeline.application.build_slots import anames
+    name = (await anames(str(session.session_id))).get(int(build["number"]), "")
     if kind == "step":
-        card, missing = step_card(build, str(args.get("step") or ""), rows)
+        card, missing = step_card(build, str(args.get("step") or ""), rows, name)
         if card is None:
             return {"refused": "no such step in this build", "steps": [_as_dict(s).get("name")
                                                                         for s in build.get("steps") or []]}
     else:
-        card, missing = build_card(build, rows)
+        card, missing = build_card(build, rows, name)
     if not card["rows"]:
         return {"refused": "none of those rows is in this build's record",
                 "measured": sorted((build.get("facts") or {}).keys())}
@@ -358,7 +368,7 @@ async def _spread(session, args: dict[str, Any], have: dict, builds: list[int]) 
         return {"refused": "the meshes' numbers are not reachable right now; try again in a moment"}
     with_any = [g for g in got if g["measures"]]
     if not with_any:
-        return {"refused": " ".join(g["note"] for g in got)}
+        return {"refused": " ".join(f"#{g['build']}: {g['note']}" for g in got)}   # (Opus reads builds by number)
     # (older callers named the measure as x)
     key = str(args.get("measure") or args.get("x") or "") or with_any[0]["default"]
     rows_of = {g["build"]: next((m for m in g["measures"] if m["measure"] == key), None) for g in got}
@@ -366,20 +376,24 @@ async def _spread(session, args: dict[str, Any], have: dict, builds: list[int]) 
     if not drawn:
         out = {"refused": f"{key} was not measured on {_and([f'#{n}' for n in ns])}",
                "measures": {m["measure"]: m["label"] for g in with_any for m in g["measures"]}}
-        notes = sorted({g["note"] for g in got if g["note"]})
+        notes = sorted({f"#{g['build']}: {g['note']}" for g in got if g["note"]})
         return {**out, "note": " ".join(notes)} if notes else out
     spec = {"kind": "histogram", "x": None, "y": None, "colour_by": None, "lines_by": None, "builds": builds,
             "checks": bool(args.get("checks", True)), "measure": key}
     WR.emit_view(str(session.session_id), {"window": "plot", "builds": builds, "colour_by": None, "range": None,
                                            "parts": None, "camera": None, "step": None, "plot": spec})
+    from meshpipeline.application.build_slots import anames
+    from meshpipeline.application.build_slots import said as named
+    names = await anames(str(session.session_id))
     rows = []
     for n, m in drawn:
         said = f"{m['n']:,} {m['noun']}{'' if m['n'] == 1 else 's'}"
         if m["limit"] is not None:
             said += f", {m['past']:,} past limit {fmt('', m['limit'])}" if m["past"] else f", none past limit {fmt('', m['limit'])}"
-        rows.append([f"#{n}", said])
+        rows.append([named(names, n, start=True), said])
+    # the user reads the builds by the picker's names (build_slots); Opus's own words below keep the ledger numbers
     card = {"kind": "plot", "ref": [n for n, _m in drawn],
-            "title": f"{drawn[0][1]['label']} · build{'' if len(drawn) == 1 else 's'} {_and([f'#{n}' for n, _m in drawn])}",
+            "title": f"{drawn[0][1]['label']} · {_and([named(names, n, start=True) for n, _m in drawn])}",
             "rows": rows, "more": 0, "buttons": []}
     WR.emit_card(str(session.session_id), card)
     out = {"shown": spec, "card": card, "measures": {m["measure"]: m["label"] for g in with_any for m in g["measures"]}}

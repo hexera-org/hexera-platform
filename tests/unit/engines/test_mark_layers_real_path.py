@@ -1,22 +1,18 @@
-# Responsibility: Verify VER-mark26 - a layer ask at a mark on a flow mesh meshed on another machine (Cloud Run / a VM)
-# is met and told there: the marks' asks travel with the case, the wall measures read the wall's own faces, a thinner
-# first layer the wall stage built is measured where no OpenFOAM is, and an ask that truly could not be made says the
-# first layer as it stands, in mm. The request body is the console's real one (c07, dev-areen 10 Dec).
-# Collaborates with: engines/mark_rework.py, engines/bodyfit/internal.py + driver.py, engineer/routes/netgen_cfd.py,
-# engines/snappy/drivers.py, contracts/mesh_execution.py, engines/mesh_requirements.py (mark_told).
+# Responsibility: Verify VER-mark26 on the kept cfMesh flow route - a layer ask at a mark is read from the console's
+# real request, the wall measures read the wall's own faces, and an ask that could not be made where the mesh was
+# finished says the first layer as it stands, in mm; Opus's Netgen route sends no marks file (Opus reads the words).
+# The request body is the console's real one (c07, dev-areen 10 Dec).
+# Collaborates with: engines/mark_rework.py, engineer/routes/netgen_cfd.py, engines/mesh_requirements.py (mark_told).
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import pytest
 
 from meshpipeline.application import mark_asks as MA
-from meshpipeline.contracts import mesh_execution as ME
 from meshpipeline.contracts import user_notes as UN
 from meshpipeline.engines import mark_rework as MRW
 from meshpipeline.engines import mesh_requirements as MR
-from meshpipeline.engines.bodyfit import mark_sizing as MKS
 
 #: the console's real POST /dispute body for c07 (base job 6c5db789, change job cca55539)
 C07_BODY = {"flags": [{"x": 0.2423395812511444, "y": 0.009350017334024149, "z": 0.2328060418367386,
@@ -49,44 +45,20 @@ def _box(case: Path, n=4):
 
 # -- the asks go with the case ---------------------------------------------------------------------------------------
 
-def test_the_real_request_asks_a_thinner_first_layer_the_rebuild_carries(tmp_path):
+def test_the_real_request_asks_a_thinner_first_layer(tmp_path):
     asks = MRW.write_asks(tmp_path, [_c07_note()])
     assert asks[0]["ask"]["kind"] == "layers" and asks[0]["ask"].get("first_factor")
-    planned = MKS.layer_marks(tmp_path, 0.0024678477507114587)            # the real plan's first layer
-    assert [(m["ordinal"], m["factor"]) for m in planned] == [(1, asks[0]["ask"]["first_factor"])]
+    assert MRW.read_asks(tmp_path)[0]["ordinal"] == 1
 
 
-def test_the_marks_payload_is_the_asks_and_their_picked_surfaces(tmp_path):
-    assert MRW.payload(tmp_path) == []
-    MRW.write_asks(tmp_path, [_c07_note()])
-    assert MRW.payload(tmp_path) == [MRW.FILE]
-    rows = json.loads((tmp_path / MRW.FILE).read_text())
-    rows[0]["picked"] = "picked_1"
-    (tmp_path / MRW.FILE).write_text(json.dumps(rows))
-    assert MRW.payload(tmp_path) == [MRW.FILE]                           # no such surface: not declared
-    (tmp_path / "constant" / "triSurface").mkdir(parents=True)
-    (tmp_path / "constant" / "triSurface" / "picked_1.stl").write_text("solid p\nendsolid p\n")
-    assert MRW.payload(tmp_path) == [MRW.FILE, "constant/triSurface/picked_1.stl"]
-    rows[0]["picked"] = "../../etc/passwd"
-    (tmp_path / MRW.FILE).write_text(json.dumps(rows))
-    assert MRW.payload(tmp_path) == [MRW.FILE]
-
-
-def test_a_declared_payload_with_the_marks_uploads_the_asks(tmp_path):
-    # c07: the internal route declared its payload without mark_asks.json, so the mesher never saw the ask
-    (tmp_path / "bodyfit_spec.json").write_text("{}")
-    MRW.write_asks(tmp_path, [_c07_note()])
-    ME.note_native_payload(tmp_path, ["bodyfit_spec.json", *MRW.payload(tmp_path)])
-    names = [p.name for p in ME.submission_payload_files(tmp_path)]
-    assert MRW.FILE in names
-
-
-def test_the_netgen_route_sends_the_marks(tmp_path):
-    # (snappy declares its members in one function: test_the_snappy_payload_lists_the_asks; the hex core's
-    # engineer builds send their whole case; Netgen's engineer route declares its payload with the marks' asks)
+def test_the_netgen_route_on_opus_sends_no_marks_file(tmp_path):
+    # Opus's Netgen route: Opus reads a mark's words itself; nothing on that route reads mark_asks.json, so a file left
+    # in the workspace is not sent with the case
     from meshpipeline.engineer.routes.netgen_cfd import NetgenCfd
+    from meshpipeline.engines.netgen.plan import PAYLOAD
     MRW.write_asks(tmp_path, [_c07_note()])
-    assert MRW.FILE in NetgenCfd.__new__(NetgenCfd).payload(tmp_path)
+    got = NetgenCfd.__new__(NetgenCfd).payload(tmp_path)
+    assert MRW.FILE not in got and got == list(PAYLOAD)
 
 
 # -- the wall's own faces ----------------------------------------------------------------------------------------------
@@ -107,48 +79,19 @@ def test_the_wall_faces_are_read_from_their_start(tmp_path):
 
 # -- told where the mesh is finished ----------------------------------------------------------------------------------
 
-def _layer_case(tmp_path, built: bool):
+def _layer_case(tmp_path):
     _box(tmp_path)
-    (tmp_path / "bodyfit_spec.json").write_text(json.dumps({"layers": 8, "layer_growth": 1.2}))
     note = UN.make("make the first layer thinner here", source=UN.SOURCE_CONSOLE, change_of="p",
                    mark={"ordinal": 1, "center_m": [0.5, 0.5, 0.5], "radius_m": 0.8,
                          "ask": {"kind": "layers", "first_factor": 0.5}})
     MRW.write_asks(tmp_path, [note])
-    if built:
-        (tmp_path / MRW.LAYER_MARKS_FILE).write_text(json.dumps(
-            [{"id": "mark_1", "ordinal": 1, "factor": 0.5, "nodes": 6, "plan_first_mm": 2.468,
-              "built_first_mm": 1.36}]))
-
-
-def test_a_first_layer_the_wall_stage_built_is_done_with_numbers_without_openfoam(tmp_path, monkeypatch):
-    _layer_case(tmp_path, built=True)
-    monkeypatch.setattr(MRW, "_first_layer_at", lambda *a, **k: (1.36e-3, 2.46e-3))
-    rows = MRW.rework(tmp_path, bashrc=str(tmp_path / "no-openfoam-here"))
-    r = rows[0]
-    assert r["status"] == "done" and r["rebuilt"] and not MRW.changed_mesh(rows)
-    assert r["said"] == ("first layer at the mark 2.46 -> 1.36 mm; 8 layers kept; graded back to the rest of the "
-                         "wall, which keeps its 2.46 mm")
-    assert r["measured"] == [{"what": "first layer", "before": pytest.approx(2.46), "after": pytest.approx(1.36),
-                              "unit": "mm"}]
-    assert "could not run" not in r["said"]
-
-
-def test_a_first_layer_in_mm_not_reached_is_partly_with_both_numbers(tmp_path, monkeypatch):
-    _layer_case(tmp_path, built=True)
-    rows = json.loads((tmp_path / MRW.FILE).read_text())
-    rows[0]["ask"] = {"kind": "layers", "first_mm": 0.2}
-    (tmp_path / MRW.FILE).write_text(json.dumps(rows))
-    monkeypatch.setattr(MRW, "_first_layer_at", lambda *a, **k: (0.6e-3, 2.46e-3))
-    r = MRW.rework(tmp_path, bashrc=str(tmp_path / "no-openfoam-here"))[0]
-    assert r["status"] == "partly"
-    assert "0.2 mm was asked; 0.6 mm is as thin as the layers there were built" in r["said"]
 
 
 def test_a_layer_ask_that_could_not_run_says_the_first_layer_as_it_stands(tmp_path):
-    _layer_case(tmp_path, built=False)
+    _layer_case(tmp_path)
     r = MRW.rework(tmp_path, bashrc=str(tmp_path / "no-openfoam-here"))[0]
     assert r["status"] == "not_done"
-    assert "the first layer there is still 1e+03 mm and 8 layers were kept as they were" in r["said"]
+    assert "the first layer there is still 1e+03 mm and the layers were kept as they were" in r["said"]
     assert r["measured"][0]["what"] == "first layer" and r["measured"][0]["after"] is None
 
 

@@ -123,9 +123,12 @@ def test_the_notes_reader_never_reads_on_opus_part_whoever_asks(monkeypatch):
     from meshpipeline.application import model_spec as SPEC
     hit = _tripwires(monkeypatch)
     monkeypatch.setattr(gc, "read_check", lambda sid: hit.append("read_check") or {})
-    monkeypatch.setattr(EC, "owns", lambda s: True)
-    session = SimpleNamespace(id=SID, owner_id="alice", messages=[{"role": "user", "content": WORDS[0]}],
-                              user_notes=[], request_txt="")
+    from meshpipeline.application import purpose_map as pm
+    from meshpipeline.application import shell_check
+    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "solid")
+    # a part with its upload whose route Opus set to an FEA solid (set_route, opus_meshes true): the real check owns it
+    session = kept_part.session(sid=SID, messages=pm.with_route_set([{"role": "user", "content": WORDS[0]}], "fea"))
+    assert EC.owns(session) and EC.early_route(session) == EC.EARLY_FEA
     assert SPEC.read_now(session) == {"status": "none"}
     assert hit == []
 

@@ -66,10 +66,8 @@ PORT_REGION_DROPPED = "an opening landed in a piece of its passage the mesher dr
 PORT_REGION_WAY_OUT = ("That opening most likely reaches the rest of its passage only through a gap narrower than "
                        "the cells there: a smaller cell size near that opening, or that gap widened or closed in the "
                        "CAD, keeps it.")
-PASSAGE_PORTS_RULE = "INS-29"
-#: INS-35: a passage that lost an opening still brings the openings it kept into the mesh, and the refusal names
-#: the passages the run never meshed
-PASSAGE_KEPT_RULE = "INS-35"
+# INS-35: a passage that lost an opening still brings the openings it kept into the mesh, and the refusal names
+# the passages the run never meshed
 
 
 def _not_meshed(port_lists: list[list[str]], first: int) -> str:

@@ -241,3 +241,47 @@ def test_picture_of_the_chat_column(live):
     os.makedirs(folder, exist_ok=True)
     with open(os.path.join(folder, os.environ.get("LEAN_SHOT_NAME", "after.png")), "wb") as fh:
         fh.write(base64.b64decode(shot["data"]))
+
+
+#: wave 9 (decision 4): a picture of the unreviewed run box goes here (WAVE9_SHOTS, default ~/cleanout/shots/wave9)
+WAVE9_SHOTS = os.environ.get("WAVE9_SHOTS", os.path.join(os.path.expanduser("~"), "cleanout", "shots", "wave9"))
+
+
+def test_a_mesh_nobody_reviewed_never_reads_plain_mesh_ready(live):
+    """Wave 9 decision 4: a delivered mesh that no review passed reads "Mesh ready, not reviewed" in the run box's
+    folded title and in the closing message's headline - never plain "Mesh ready" - and the server's own "Review:
+    delivered, not reviewed" fact is not said twice under it."""
+    r = ROUTES["fea_gmsh"]
+    text = ADAFRUIT.replace("Verdict: passed, with notes", "Review: delivered, not reviewed")
+    live._send("Emulation.setDeviceMetricsOverride", {"width": 1100, "height": 800, "deviceScaleFactor": 1,
+                                                       "mobile": False})
+    out = live.evaluate("(async () => {" + BOX + "const events = " + json.dumps(r["mid"] + r["end"]) + """;
+      events.forEach(ev);
+      Stage.final({pass: true, reviewOutcome: 'delivered_not_reviewed', notes: [], createdAt: iso(0), endedAt: iso(431),
+                   attempts: 1, text: __TEXT__});
+      const oc = document.querySelectorAll('.oc');
+      const last = oc[oc.length - 1];
+      document.querySelector('.proc').scrollIntoView({block: 'start'});
+      await new Promise((res) => setTimeout(res, 600));
+      const r = document.querySelector('.proc').getBoundingClientRect();
+      return { box: box(), head: last.querySelector('.oc-head').textContent,
+               facts: [...last.querySelectorAll('.oc-fact')].map((f) => f.textContent),
+               clip: [r.left, r.top, r.width, Math.min(r.height + 260, 760)] };
+    })()""".replace("__TEXT__", json.dumps(text)), timeout=60)
+    assert out["box"]["title"] == "Mesh ready, not reviewed", out["box"]
+    assert out["head"] == "Mesh ready, not reviewed: 295,325 quadratic tets.", out["head"]
+    assert not any("not reviewed" in f for f in out["facts"]), out["facts"]
+    # the full ending (a one-off closing that is not the lean summary) says it too
+    full = live.evaluate("""(async () => {
+      const { outcomeHtml } = await import('/static/js/render/outcome.js');
+      const host = document.createElement('div');
+      host.innerHTML = outcomeHtml('Mesh generation completed successfully.', {unreviewed: true});
+      return host.querySelector('.oc-head') ? host.querySelector('.oc-head').textContent : '';
+    })()""")
+    assert full.startswith("Mesh ready, not reviewed") or full == "Your mesh is ready, not reviewed.", full
+    x, y, w, h = out["clip"]
+    shot = live._send("Page.captureScreenshot", {"format": "png", "clip": {
+        "x": max(0.0, x - 8), "y": max(0.0, y - 8 + live.evaluate("window.scrollY")), "width": w + 16, "height": h + 16, "scale": 1}}, timeout=60)
+    os.makedirs(WAVE9_SHOTS, exist_ok=True)
+    with open(os.path.join(WAVE9_SHOTS, "run_box_not_reviewed.png"), "wb") as fh:
+        fh.write(base64.b64decode(shot["data"]))

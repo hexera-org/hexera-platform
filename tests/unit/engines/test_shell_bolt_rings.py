@@ -676,8 +676,6 @@ def test_the_first_one_ring_trial_is_the_face_with_the_most_triangles_alone():
     assert SA._first_trial(mesh, owners, [0, 1]) == [0]                   # (Mid_A 12 against Mid_B 10)
     none = SimpleNamespace(quads=np.zeros((3, 4)), trias=np.zeros((0, 3)), mid=["Mid_A"] * 3)
     assert SA._first_trial(none, owners, [0, 4]) == [0, 4]                # (no face has its own: all of them)
-    # (SHMESH-51o5: a trial starts from the CAD's holes, as SHMESH-51b starts again)
-    assert not SA.GUARD_CARRY and not SA.GUARD_CARRY_GRIDS
 
 
 def test_a_face_takes_one_ring_only_where_its_own_triangles_drop():
@@ -812,7 +810,6 @@ def test_rows_go_even_where_a_row_in_ratio_would_come_under_the_shortest_edge():
     assert ST._row_radii(r, R, 2, 8, 4.0) == ratio                      # both rows in ratio clear 4 mm
     assert ST._row_radii(r, R, 1, 8, 5.0) == [r, R]                     # one row: nothing to spread
     assert ST._row_radii(1.0, 30.0, 2, 8, 20.0) == ST._row_radii(1.0, 30.0, 2, 8, 0.0)   # even rows past BOLT_ASPECT: ratio
-
 
 
 def test_a_band_quad_moved_under_the_shortest_edge_is_sent_back():

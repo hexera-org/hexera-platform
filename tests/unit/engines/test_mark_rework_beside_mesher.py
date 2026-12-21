@@ -1,9 +1,9 @@
 # Responsibility: Verify VER-mark8..11 run WHERE THE MESHER RAN and VER-mark25 - a layer or cell-shape ask at a mark is
 # met on the built mesh by the mesh runner (it carries OpenFOAM; the worker that finalizes has none), and a flow mesh
 # with no such step says so before the run, starting nothing when that ask is all that was asked.
-# Collaborates with: engines/mark_rework.py, engines/bodyfit/runner.py, engines/bodyfit/internal_run.py,
-# engines/cfmesh/native.py, engines/netgen/runner.py, application/change_request.py, agents/intake/change_reply.py,
-# api/v1/simulation.py (_change_facts).
+# Opus's flow engines (hex core, snappy, Netgen) never run the step: Opus reads a mark's words on its own run.
+# Collaborates with: engines/mark_rework.py, engines/cfmesh/native.py, application/change_request.py,
+# agents/intake/change_reply.py, api/v1/simulation.py (_change_facts).
 from __future__ import annotations
 
 import inspect
@@ -22,7 +22,6 @@ THINNER = "make the first layer thinner here"
 
 def test_changed_mesh_counts_only_steps_that_moved_cells():
     assert MRW.changed_mesh([{"kept": True, "splits": 1}])
-    assert not MRW.changed_mesh([{"kept": True, "rebuilt": True}])     # the wall stage built it: measured, not changed
     assert not MRW.changed_mesh([{"kept": False}, {"status": "not_done"}])
     assert not MRW.changed_mesh([])
 
@@ -48,30 +47,30 @@ def test_the_finalize_reads_the_rows_kept_beside_the_mesher(tmp_path):
     assert MRW.rework(tmp_path, bashrc="/no/such/bashrc") == rows
 
 
+def test_the_cfmesh_runner_meets_the_marks_beside_its_mesh():
+    import importlib
+    src = inspect.getsource(importlib.import_module("meshpipeline.engines.cfmesh.native"))
+    assert "rework_beside_mesher(ws, bashrc=bashrc)" in src
+    assert "_mark_rework(ws)" in inspect.getsource(importlib.import_module("meshpipeline.engines.cfmesh.finalize"))
+
+
 @pytest.mark.parametrize("module", ["meshpipeline.engines.bodyfit.runner", "meshpipeline.engines.bodyfit.internal_run",
-                                    "meshpipeline.engines.cfmesh.native", "meshpipeline.engines.netgen.runner",
-                                    "meshpipeline.engines.snappy.native"])
-def test_every_openfoam_runner_meets_the_marks_beside_its_mesh(module):
+                                    "meshpipeline.engines.bodyfit.finalize", "meshpipeline.engines.bodyfit.driver",
+                                    "meshpipeline.engines.netgen.runner", "meshpipeline.engines.netgen.finalize",
+                                    "meshpipeline.engines.snappy.native", "meshpipeline.engines.snappy.finalize",
+                                    "meshpipeline.engineer.routes.netgen_cfd",
+                                    "meshpipeline.engines.snapgrid.runner", "meshpipeline.engines.vmtk.vmtk_runner",
+                                    "meshpipeline.engines.snappy_multiregion.multiregion_runner"])
+def test_no_other_flow_engine_reads_the_marks_asks(module):
+    # Opus's engines (hex core, snappy, Netgen): Opus reads the mark's words; a mark_asks.json carried in a workspace
+    # is never acted on there
     import importlib
-    src = inspect.getsource(importlib.import_module(module))
-    assert "rework_beside_mesher(" in src or "_mark_rework(ws, bashrc=bashrc)" in src, module
+    assert "mark_rework" not in inspect.getsource(importlib.import_module(module)), module
 
 
-def test_the_runners_that_change_the_mesh_check_it_again():
-    from meshpipeline.engines.bodyfit import internal_run, runner
-    src = inspect.getsource(runner._run_bodyfit_local) + inspect.getsource(internal_run._run_one)
-    assert src.count("if rework_beside_mesher(ws, bashrc=bashrc):") >= 1
-    assert "rework_beside_mesher(ws, bashrc=bashrc)" in inspect.getsource(internal_run._run_one)
-
-
-def test_rework_engines_are_the_ones_whose_runner_has_the_step():
-    import importlib
-    runners = {"bodyfit": "meshpipeline.engines.bodyfit.runner", "cfmesh": "meshpipeline.engines.cfmesh.native",
-               "netgen": "meshpipeline.engines.netgen.runner", "snappy": "meshpipeline.engines.snappy.native"}
-    assert set(runners) == set(CR.REWORK_ENGINES)
-    for mod in ("meshpipeline.engines.snapgrid.runner", "meshpipeline.engines.vmtk.vmtk_runner",
-                "meshpipeline.engines.snappy_multiregion.multiregion_runner"):
-        assert "rework" not in inspect.getsource(importlib.import_module(mod)), mod
+def test_rework_engines_say_who_meets_the_ask():
+    # cfMesh: the step beside the mesher; Opus's engines: Opus, reading the mark's words on its own run
+    assert set(CR.REWORK_ENGINES) == {"bodyfit", "cfmesh", "netgen", "snappy"}
 
 
 # -- said before the run -------------------------------------------------------------------------------------------

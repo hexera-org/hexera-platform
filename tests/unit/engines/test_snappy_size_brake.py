@@ -218,7 +218,6 @@ def test_the_case_budget_is_the_plans_record(tmp_path):
     (tmp_path / "system").mkdir()
     (tmp_path / SB.PLAN_CELLS_FILE).write_text(json.dumps({"plan_cells": 2_000_000}))
     assert SB.case_budget(tmp_path) == 2_000_000
-    assert SB.BRAKE_RULE == "RUN-8"
 
 
 # RUN-8: THE WALL A STOPPED PASS MEASURED

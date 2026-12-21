@@ -13,6 +13,7 @@
 import * as stagePics from "./stage_pictures.js";
 import { stepPanel as defaultStepPanel } from "./step_panel.js";
 import { WITH_MESH, statusRole, statusWord, stepTime } from "../frame/format.js";
+import { buildName } from "../builds/picker.js";
 
 export { stepTime };
 
@@ -324,7 +325,7 @@ export function createPipelineView(deps) {
     if (my !== S.seq || !S.el) return;
     if (!graph || !Array.isArray(graph.nodes)) {
       if (quiet && S.graph) return;           // a re-read that failed keeps what is on screen
-      setEmpty(`${pickLabel() || (Number.isInteger(n) ? `Build #${n}` : "This family")} could not be read just now.`);
+      setEmpty(`${pickLabel() || (Number.isInteger(n) ? buildName(n) : "This family")} could not be read just now.`);
       return;
     }
     if (graph.now) {

@@ -67,7 +67,7 @@ def test_one_passage_is_staged_as_it_was(tmp_path):
     assert st["srcs"] == srcs and st["bbox"] is None and not (tmp_path / PASSAGES_FILE).exists()
 
 
-def test_a_port_into_nothing_meshable_is_refused_before_the_run_with_the_way_out(tmp_path):
+def test_a_port_into_nothing_meshable_is_refused_before_the_run_as_a_fact(tmp_path):
     w, lid = _tube(tmp_path, (0, 0, 0), (1, 1, 4), "inlet")
     free = [((5, 5, 0), (6, 5, 0), (6, 6, 0)), ((5, 5, 0), (6, 6, 0), (5, 6, 0))]
     srcs = {}
@@ -75,7 +75,7 @@ def test_a_port_into_nothing_meshable_is_refused_before_the_run_with_the_way_out
         write_stl_binary(tmp_path / f"{name}.stl", tris)
         srcs[name] = str(tmp_path / f"{name}.stl")
     st = _stage_passages(tmp_path, srcs, "wall", [{"name": "inlet", "type": "inlet"}])
-    assert "outlet_2" in st["error"] and "not an opening" in st["error"] and "way on" in st["next"] and "Do NOT retry" not in st["next"]
+    assert "outlet_2" in st["error"] and "not an opening" in st["error"] and "next" not in st
 
 
 class _Proc:
@@ -261,10 +261,18 @@ def test_a_dropped_opening_is_no_reason_to_run_the_same_plan_again(tmp_path, mon
     ctx = BuilderToolContext(workspace=tmp_path, geometry=object(), job_id="j", engine="cfmesh")
     out = M._run_and_judge(ctx, M.PreparedMeshRun(engine="cfmesh", cap=NT.CLOUD_RUN_WALL_S))
     assert out["success"] is False and "outlet_3" in out["guidance"] and "end your turn" in out["guidance"]
+    from tests.unit.agents.intake import kept_part as KP
+
+    from meshpipeline.pipeline import opus_run
     ref = read_refusal(tmp_path)
-    state = {"engine": "cfmesh", "executor_success": False, "executor_failed_gate": "finalize",
+    # a 3D internal flow through the passages, with its upload, is Opus's run (re-audit 8 tests ROUTE 23): the
+    # reading is its ladder record's (engine_fallback.final_record), never a reason to rebuild the same plan
+    state = {"engine": "cfmesh", "purpose": "internal_cfd", "input_kind": "fluid-domain", "dimensionality": "3D",
+             "geometry": {"ref": KP.upload_ref("manifold.step")}, "job_id": "j",
+             "executor_success": False, "executor_failed_gate": "finalize",
              "executor_failure_cause": ref.cause, "executor_failure_facts": dict(ref.facts)}
-    assert classify(state).kind == NEVER
+    assert opus_run.owner_of(state) == opus_run.OWNER_OPUS
+    assert classify({**state, opus_run.RUN_OWNER: opus_run.OWNER_OPUS}).kind == NEVER
 
 
 def test_a_further_passage_at_its_edge_is_rescued_before_it_is_merged(tmp_path, monkeypatch):

@@ -22,6 +22,7 @@ from typing import Any
 
 from meshpipeline.application import card_rule as CR
 from meshpipeline.contracts import start_gate as GATE
+from meshpipeline.pipeline import opus_run as OR
 
 logger = logging.getLogger(__name__)
 
@@ -32,9 +33,14 @@ OPUS_ANSWERING = "Opus is still reading your last message. The card may change."
 #: why a Save was not taken, in plain words
 SAVE_WHILE_OPUS = "Opus is still answering. Save when it has, so its plan does not go over your changes."
 SAVE_ROWS = "Some values can't work. They are said on their rows."
-#: flow through a part before the plan step: the run needs the openings (and what the file is) the user confirmed
-OPENINGS_FIRST = "Mark where the flow goes in and out on the part first. Proceed opens when the openings are confirmed."
+#: flow through a part before the plan step (only ever on Opus's part: engineer_chat.early_through): the run needs the
+#: inlet and the outlet, which Opus sets from the chat (its set_stage_openings) - the page's flow panel takes nothing there
+OPENINGS_FIRST = ("The inlet and outlet are not set yet: tell Opus in the chat which openings they are. "
+                  "Proceed opens when they are set.")
+#: the kept routes: the unit box on the part's check sets it
 UNIT_FIRST = "The file's unit is not settled yet (mm, cm, m or inches). It is set in the unit box on the part's check."
+#: on Opus's part there is no unit box to use: Opus sets the unit from the chat (its set_unit)
+UNIT_TO_OPUS = "The file's unit is not settled yet (mm, cm, m or inches): tell Opus in the chat which it is."
 #: why a press was refused, in plain words; the card as it is now goes with each
 OLD_CARD = "The card has changed since. This is the plan now: check it, then press Proceed."
 NO_CARD = "There is no plan to start yet."
@@ -176,7 +182,7 @@ async def missing(session: Any, row: dict[str, Any] | None, *, db_factory: Calla
         if kind == "plan":
             from meshpipeline.agents.intake import unit_clarification as uc
             if uc.needs_confirmation(session):
-                return UNIT_FIRST
+                return UNIT_TO_OPUS if await asyncio.to_thread(_opus, session) else UNIT_FIRST
     except Exception:  # noqa: BLE001
         logger.warning("card press: what the card lacks was not read - session=%s", sid, exc_info=True)
     return ""
@@ -287,6 +293,7 @@ def part_reading(session_id: str, *, now: float | None = None) -> dict[str, Any]
 
 async def _row(session: Any) -> dict[str, Any] | None:
     if not await asyncio.to_thread(_opus, session):
+        await asyncio.to_thread(OR.never_on_opus, "the older routes' plan-card sync (card_press.sync_plan)", session)
         await asyncio.to_thread(sync_plan, session)
     return await asyncio.to_thread(CR.front, str(session.id))
 
@@ -599,6 +606,7 @@ async def _start_change(ask: _Ask, session: Any, row: dict[str, Any]) -> dict[st
     notes = list(data.get("notes") or [])
     if await asyncio.to_thread(_opus, session):
         return await _change_to_opus(ask, session, of_job, notes)
+    await asyncio.to_thread(OR.never_on_opus, "the kept change run at the press (card_press._start_change)", session)
     try:
         async with ask.db_factory() as db:
             job = await FU._job(db, of_job)

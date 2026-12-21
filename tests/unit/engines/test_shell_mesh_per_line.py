@@ -251,22 +251,18 @@ def test_the_edge_lines_and_the_missed_lines_are_counted_as_line_matrix_counts_t
     assert not got[[i for i, n in enumerate(names) if not n.endswith("target")]].any()
 
 
-# ------------------------------------------------------------------ SHMESH-17b: the pairing holds each line ---------
+# ------------------------------------------------- SHMESH-17b: the pairing is held by the summed score (SHMESH-25) ---
 LIM_P = sq.InForce(aims=(("quad", "aspect", "<=", 1.5, 6.0, 0.01), ("tria", "min_angle_tria", ">=", 50.0, 20.0, 0.01)))
 
 
-def test_a_pair_never_trades_one_band_for_another_past_its_allowance(monkeypatch):
+def test_a_pair_is_made_when_its_summed_score_is_no_worse():
     # a 2 x 1 rectangle cut on its diagonal: both triangles in the triangle-angle band (26.6 degrees), the quad they
     # make in the aspect band (2): summed (SHMESH-25) the quad scores no worse than the two triangles and is made
     xyz = np.array([[0, 0, 0], [2, 0, 0], [2, 1, 0], [0, 1, 0]], dtype=float)
     t = np.array([[0, 1, 2], [0, 2, 3]], dtype=np.int64)
     q0 = np.zeros((0, 4), dtype=np.int64)
-    monkeypatch.setattr(sq, "PAIR_LINES", False)
-    new_q, _kept, _came = sq.pair_trias(xyz, q0, t, [0, 0], LIM_P)
-    assert len(new_q) == 1
-    monkeypatch.setattr(sq, "PAIR_LINES", True)
     new_q, kept, _came = sq.pair_trias(xyz, q0, t, [0, 0], LIM_P)
-    assert len(new_q) == 0 and len(kept) == 2
+    assert len(new_q) == 1 and len(kept) == 0
 
 
 # ------------------------------------------------------------------ SHMESH-89: the order before every allowance ------
@@ -306,7 +302,6 @@ def test_the_relaxing_takes_an_element_out_past_a_solver_limit_into_a_band(monke
     mov[INNER] = True
     monkeypatch.setattr(sq, "RELAX_PER_LINE", True)
     monkeypatch.setattr(sq, "LINE_RULE", "strict")
-    monkeypatch.setattr(sq, "RELAX_ALLOWANCE", False)               # (no allowance: no slack on any line)
     past0 = int(sq._quad_past(sq.quad_measures(xyz, q)).sum())
     got = {}
     for on in (False, True):
@@ -414,8 +409,7 @@ def test_the_batched_mend_makes_the_same_mesh_as_the_loop(monkeypatch, seed):
     kind[rim] = sq.AT_VERTEX
     mov = kind == sq.INSIDE
     lim = sq.with_protect(sq.with_edges(LIM_P, (0.6, 0.5, 1.6, 1.8)), [1] if seed % 2 else [])
-    lim = sq.InForce(hard=sq.IN_FORCE.hard, aims=LIM.aims + lim.aims, edges=lim.edges, protect=lim.protect,
-                     protect_nodes=lim.protect_nodes)
+    lim = sq.InForce(hard=sq.IN_FORCE.hard, aims=LIM.aims + lim.aims, edges=lim.edges, protect=lim.protect)
     got = []
     real, used = sq._judge_batch, []
 

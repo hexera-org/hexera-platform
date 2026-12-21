@@ -8,11 +8,8 @@
 # OpenCASCADE here (the split runs in a child process), no engine, no storage, no model call.
 from __future__ import annotations
 
-import logging
 import math
 from pathlib import Path
-
-logger = logging.getLogger(__name__)
 
 #: The fluid is read off the parts only for a file of several parts (an assembly: a valve's body,
 #: disc, stem and seats) or of surfaces; one solid keeps the scout's own face-by-face reading.

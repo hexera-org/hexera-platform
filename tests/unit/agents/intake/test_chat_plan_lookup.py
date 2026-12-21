@@ -3,14 +3,17 @@
 # thinnest wall, the holes), or nothing (the thinnest walls and tightest round places) - with the planned size and the
 # plan's own count there, said as planned; the plan-step writer's model may call it (its tool loop) and its words alone
 # are the reply; the intake loop's look_up_mesh answers the same before a run.
+# The plan-step writer is the kept routes' (an FEA solid is Opus's part): its session here is a real kept part (re-audit
+# 8 tests ROUTE 9) - a shell + solid model on its upload, Opus's set_route opus_meshes false and the stage's settled
+# shell + solid (kept_part), checked kept by the one ownership check.
 # Boundaries: the model, the stores and the face map stubbed; the plan's own sizing is engines/fea_plan's tests.
 from __future__ import annotations
 
 import asyncio
 import json
-from types import SimpleNamespace
 
 import pytest
+from tests.unit.agents.intake import kept_part as KP
 
 from meshpipeline.agents.intake import plan_reply as PR
 from meshpipeline.agents.intake import reply_writer as RW
@@ -83,8 +86,11 @@ def test_the_plan_step_writer_looks_up_the_thinnest_wall_and_answers_in_its_own_
     seen = []
     monkeypatch.setattr(RW, "_round", _round([{"kind": "wall"}, "Planned: 0.6 mm there, 2 elements through it."],
                                              seen))
-    session = SimpleNamespace(id="s-1", messages=[{"role": "user", "content": "how many through the thinnest wall?"}],
-                              user_notes=[], intake_gate={}, job_id=None)
+    KP.settle_a_shell(monkeypatch, "mixed")
+    said = [{"role": "user", "content": "FEA, static stress, the thin walls as shells and the clamp solid"},
+            {"role": "user", "content": "how many through the thinnest wall?"}]
+    session = KP.session(sid="s-1", messages=KP.opus_off(said[:1]) + said[1:])
+    KP.assert_kept(session)
     said = asyncio.run(PR.say(session, words="how many through the thinnest wall?",
                               did=[RW.item("how many through the thinnest wall?", RW.NOTHING)], plain="x",
                               owner_id="u", where="plan_question"))

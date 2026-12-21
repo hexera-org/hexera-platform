@@ -1,7 +1,6 @@
-# Responsibility: Verify the intake presents the MEASURED engine recommendation - the one question proposes the
-# best-ranked engine with its evidence and lists the others with their fit - and that the user's pick wins:
-# a yes takes the recommendation, naming any listed engine takes that one, before the model runs.
-# Boundaries: agents/intake/measured_choice.py, the executor's proposal and engine_selection.choose_listed, plus
+# Responsibility: Verify the intake selects the MEASURED engine recommendation with no question (the application chooses
+# the engine; nobody is asked) and that the user's own words switch it, before the model runs.
+# Boundaries: agents/intake/measured_choice.py, the executor's proposal and engine_selection.switch_by_words, plus
 # whole intake turns with the model's rounds scripted (as test_engine_asked_once does) - ranked over the kept 2D flow
 # route's engines (cfMesh, Gmsh): every 3D flow is Opus's from the upload, so no intake turn ranks one.
 from __future__ import annotations
@@ -75,42 +74,6 @@ def test_a_gap_rule_over_the_cell_limit_asks_nothing():
     assert "never offer a choice of cell counts" in mc.prompt_block(within, settled=False)
 
 
-# ------------------------------------------------------------------- the user picks ----
-def _proposed():
-    sel = es.propose("cfmesh", session_id="s", owner_id="u", revision="r1", user_msg_count=1)
-    sel["recommendation"] = mc.compact(_rec())
-    return sel
-
-
-def _pick(message):
-    return es.choose_listed(_proposed(), session_id="s", owner_id="u", revision="r2",
-                            latest_user_message=message, user_msg_count=2)
-
-
-@pytest.mark.parametrize("said,engine", [
-    ("Use Gmsh", "gmsh"), ("Gmsh", "gmsh"), ("go with Gmsh", "gmsh"), ("Use Gmsh.", "gmsh"),
-    ("I'll take Gmsh", "gmsh"),
-])
-def test_naming_a_listed_engine_selects_it_before_the_model_runs(said, engine):
-    got = _pick(said)
-    assert got is not None and got["state"] == es.CONFIRMED and got["engine"] == engine, said
-    assert got["recommendation"]["engine"] == "cfmesh"           # the evidence stays on the record
-
-
-@pytest.mark.parametrize("said", [
-    "what about Gmsh?", "not Gmsh", "cfMesh or Gmsh", "use VMTK", "I don't want Gmsh",
-    "ok", "Use cfMesh",                                            # the proposed one is a plain yes
-])
-def test_anything_but_a_plain_pick_of_another_listed_engine_is_left_to_the_yes_reader_or_the_model(said):
-    assert _pick(said) is None
-
-
-def test_the_recommended_engines_button_is_a_plain_yes():
-    got = es.confirm_by_assent(_proposed(), session_id="s", owner_id="u", revision="r2",
-                               latest_user_message="Use cfMesh", user_msg_count=2)
-    assert got is not None and got["state"] == es.CONFIRMED and got["engine"] == "cfmesh"
-
-
 # ------------------------------------------------------------------- the proposal ----
 def _executor(recommendation, *, user_texts=(), latest="2D internal flow, air"):
     st = IntakeExecutionState(session_id="s", owner_id="u", revision="r1", user_msg_count=1,
@@ -130,7 +93,6 @@ def test_the_measured_recommendation_is_selected_with_no_question():
     assert st.selection["engine"] == "cfmesh" and st.selection["state"] == es.CONFIRMED
     assert st.selection["via"] == es.VIA_AUTO
     assert st.selection["recommendation"]["engine"] == "cfmesh"
-    assert st.selection_prompt is None
     assert "is SELECTED" in res.content and "do not mention" in res.content
 
 
@@ -141,7 +103,7 @@ def test_a_gap_rule_over_the_cell_limit_selects_the_engine_with_no_question():
     over = dataclasses.replace(_rec(), traits={**_rec().traits, "gap_cells": 5.0e7, "narrowest_gap": 0.0004})
     st, ex = _executor(over)
     res = asyncio.run(ex.run("propose_engine_selection", {"engine": "cfMesh"}))
-    assert st.selection["state"] == es.CONFIRMED and st.selection_prompt is None
+    assert st.selection["state"] == es.CONFIRMED
     assert "gap_question" not in st.selection and "cell-limit" not in res.content
 
 
@@ -167,7 +129,7 @@ def test_without_a_measurement_the_models_capable_pick_is_selected():
     st, ex = _executor(None)
     asyncio.run(ex.run("propose_engine_selection", {"engine": "cfMesh", "reason": "it fits the walls"}))
     assert st.selection["engine"] == "cfmesh" and "recommendation" not in st.selection
-    assert st.selection["state"] == es.CONFIRMED and st.selection_prompt is None
+    assert st.selection["state"] == es.CONFIRMED
 
 
 # ------------------------------------------------------------- whole turns ----

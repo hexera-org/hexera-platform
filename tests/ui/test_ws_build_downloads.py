@@ -89,3 +89,19 @@ def test_a_build_that_ends_while_another_is_shown_offers_download_when_shown_aga
     assert after["viewers"] == 1 and after["panel"]["shown"] and after["panel"]["dl"] is True, after
     assert "Download" in " ".join(after["panel"]["words"]), after
     assert_clean(page, "a build shown again after it delivered")
+
+
+def test_a_built_builds_verdict_says_the_ledgers_status_words(page, base_url):
+    """Wave 11 (console D1): a passed build shown in the workspace's Viewer says "Passed.", never "Delivered, not
+    reviewed." (its record's status is "passed", which sets the viewer's outcome); a build with notes says so too."""
+    _mock(page, base_url)
+    got = page.evaluate("""(async () => {
+      const head = (n) => { const v = document.getElementById('viewer-mockjob-' + n);
+        const h = v && v.querySelector('.rp-verdict'); return h ? h.textContent.trim() : null; };
+      await _wsdbg.showBuild(14); const passed = head(14);
+      await _wsdbg.showBuild(2); const notes = head(2);
+      return {passed, notes};
+    })()""", timeout=120)
+    assert got["passed"] and got["passed"].startswith("Passed.") and "not reviewed" not in got["passed"], got
+    assert got["notes"] and got["notes"].startswith("Passed with notes."), got
+    assert_clean(page, "a passed build and one with notes shown")

@@ -10,13 +10,8 @@ from meshpipeline.contracts.model_inference import Conversation
 logger = logging.getLogger(__name__)
 
 
-
-
-
-
-# The engine pack (system prompt + tool set) is spec-declared
-# selection is now driven by the catalog + selector (pipeline.engine_select /
-# (engines/<name>/pack.py); this module only composes messages.
+# The engine pack (system prompt + tool set) is declared by the engine (engines/<name>/pack.py); the engine is chosen by
+# the catalog and selector (pipeline.engine_select). This module only composes messages.
 
 
 def _build_engine_messages(

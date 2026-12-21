@@ -65,7 +65,7 @@ def test_a_straight_solid_whose_ends_are_its_whole_section_is_the_fluid_in_a_pip
     rec = facts["flow_kind"]
     assert rec["kind"] == "internal" and rec["confidence"] >= fk.DECIDE_AT
     assert facts["flow"] == "internal" and facts["flow_scout"] == "internal"
-    assert rec["reasons"] and rec["question"] == ""
+    assert rec["reasons"] and "question" not in rec
 
 
 def test_a_straight_solid_that_bulges_past_its_flat_ends_is_undecided(tmp_path):
@@ -74,7 +74,7 @@ def test_a_straight_solid_that_bulges_past_its_flat_ends_is_undecided(tmp_path):
     facts = _check(tmp_path, "sting", _revolved([(0, 20), (200, 20), (260, 120), (700, 120), (760, 20), (1000, 20)]))
     rec = facts["flow_kind"]
     assert rec["kind"] == "undecided"
-    assert rec["question"] == fk.QUESTION == "Is the flow through it or around it?"     # one plain sentence (10 Dec)
+    assert "question" not in rec        # the record carries none: the intake asks flow.FLOW_KIND_QUESTION (wave 9)
     assert rec["flow"] in ("internal", "external") and rec["best_guess"] == rec["flow"]
     assert facts["flow"] == rec["flow"]
     assert any("cannot tell" in r for r in rec["reasons"])
@@ -166,7 +166,7 @@ def test_the_answer_to_the_one_question_decides():
 
 def test_the_value_has_the_shape_the_intake_reads():
     rec = fk.decide(_straight_fluid())
-    assert set(rec) >= {"kind", "flow", "best_guess", "confidence", "by", "rule", "reasons", "question", "input_kind"}
+    assert set(rec) >= {"kind", "flow", "best_guess", "confidence", "by", "rule", "reasons", "input_kind"}
     assert rec["kind"] in ("internal", "external", "undecided") and 0.0 <= rec["confidence"] <= 1.0
     assert all(isinstance(r, str) and r for r in rec["reasons"])
 

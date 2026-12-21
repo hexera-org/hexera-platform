@@ -91,11 +91,11 @@ header{height:48px;padding:0 16px;gap:12px;background:var(--background);color:va
   border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px var(--ok-soft)}
 
 /* THE PRIMARY ACTION, wherever it is: one look, the site's solid stone button, no lift and no glow */
-#send-btn,.gc-proceed,.v-btn.primary{height:32px;padding:0 14px;
+#send-btn,.v-btn.primary{height:32px;padding:0 14px;
   border:1px solid var(--primary);border-radius:var(--r-md);background:var(--primary);
   color:var(--primary-ink);font:600 var(--fs-md)/1 var(--sans);letter-spacing:0;
   cursor:pointer;transform:none;box-shadow:none;transition:background .12s,border-color .12s}
-#send-btn:hover:not(:disabled),.gc-proceed:hover:not(:disabled),
+#send-btn:hover:not(:disabled),
 .v-btn.primary:hover:not(:disabled){background:var(--primary-hover);border-color:var(--primary-hover);
   transform:none;box-shadow:none;opacity:1}
 
@@ -106,8 +106,6 @@ header{height:48px;padding:0 16px;gap:12px;background:var(--background);color:va
   cursor:pointer;transition:background .12s,border-color .12s,color .12s}
 .v-btn:hover:not(:disabled){background:var(--surface-raised);border-color:var(--border-strong)}
 .v-btn:disabled{opacity:.42;cursor:default}
-.v-btn.v-quiet{background:transparent;border-color:transparent;color:var(--text-muted)}
-.v-btn.v-quiet:hover:not(:disabled){background:var(--hover);border-color:transparent;color:var(--text)}
 /* a mode that is on is the active state: a bright stone line on a stone wash */
 .v-btn.armed{background:var(--selected);border-color:var(--border-bright);color:var(--text-bright)}
 
@@ -384,34 +382,6 @@ th,td{border-color:var(--border)}
 
 .tl-att{margin:14px 0 6px;padding-top:12px;border-top:1px solid var(--divider);
   color:var(--text-muted);font:600 var(--fs-sm)/1.3 var(--sans);letter-spacing:0;text-transform:none}
-/* the verdict: a small stamp with a dot - the word itself stays as the run wrote it */
-.tl-verd{gap:10px}
-.tl-verd .pill,.v-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 8px 4px 7px;
-  border:0;border-radius:var(--r-sm);background:var(--ok-soft);color:var(--ok);
-  font:600 11px/1 var(--sans);letter-spacing:.04em}
-.tl-verd .pill::before,.v-pill::before{content:'';width:6px;height:6px;border-radius:50%;
-  background:currentColor;flex:none}
-.tl-verd .pill.fail,.v-pill.fail{background:var(--danger-soft);color:var(--danger)}
-.tl-verd .pill.cancelled{background:var(--surface-2);color:var(--text-faint)}
-.tl-verd .pill.concerns,.v-pill.concerns{background:var(--warn-soft);color:var(--warn)}
-.tl-verd .pill.notes,.v-pill.notes{background:var(--surface-2);color:var(--text-muted)}
-.v-concern-list{margin:6px 0 4px 18px;padding:0;color:var(--warn)}
-.tl-verd .mt{color:var(--text-faint);font:var(--fs-sm)/1 var(--sans)}
-
-/* mesh progress: elapsed against a real bound - stone while running, green once it lands */
-.meshbar{margin:8px 0 6px;padding:10px 12px;border:1px solid var(--divider);border-radius:var(--r-md);
-  background:transparent}
-.mb-top{margin-bottom:8px}
-.mb-lbl{color:var(--text-muted);font:var(--fs-sm)/1 var(--sans);letter-spacing:0}
-.mb-num{color:var(--text);font:500 var(--fs-sm)/1 var(--sans);font-variant-numeric:tabular-nums}
-.mb-track{height:4px;border:0;border-radius:2px;background:var(--surface-2)}
-.mb-fill{border-radius:2px;background:var(--live)}
-.mb-fill.over{background:var(--warn)}
-.meshbar.done{opacity:1}
-.meshbar.done .mb-fill{background:var(--ok)}
-/* a run that ended while its mesher ran: the bar stops where it was, in no verdict's colour */
-.meshbar.stopped .mb-fill{background:var(--text-faint)}
-.mb-sub{margin-top:6px;color:var(--text-faint);font:var(--fs-sm)/1.4 var(--sans);letter-spacing:0}
 
 /* --------------------------------------------------------------- viewer ---- */
 .viewer{margin:16px 0;overflow:hidden;border:1px solid var(--border);border-radius:10px;
@@ -427,8 +397,6 @@ th,td{border-color:var(--border)}
 .v-head{padding-bottom:12px;border-top:0}
 .v-titlerow{flex-wrap:nowrap;gap:10px}
 .v-bar b.v-title{font:600 var(--fs-lg)/1.3 var(--sans);letter-spacing:-.01em;color:var(--text)}
-.v-meta{gap:8px;color:var(--text-faint);font:var(--fs-sm)/1 var(--sans);white-space:nowrap}
-.v-meta .sep{color:var(--text-faint);opacity:.6}
 .v-status{flex:1;min-width:0;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
   color:var(--text-faint);font:var(--fs-sm)/1.5 var(--sans)}
 .v-status::first-letter{text-transform:uppercase}
@@ -459,8 +427,6 @@ th,td{border-color:var(--border)}
   color:var(--text-muted);font-size:var(--fs-md);line-height:1.6}
 .v-why b{color:var(--text)}
 .v-axes{font-family:var(--sans);font-size:inherit;color:var(--warn)}
-.v-reason{margin-top:8px;padding:2px 0 2px 12px;border-left:2px solid var(--border-strong);
-  background:transparent;color:var(--text-muted);font-size:var(--fs-sm)}
 .v-why-act{gap:12px;margin-top:12px;color:var(--text-muted)}
 
 /* A DELIVERED THERMAL MODEL: the file's parts as a table, the quality in words, the slices */
@@ -516,87 +482,9 @@ th,td{border-color:var(--border)}
 /* A DELIVERED FEA MESH: the quality against each limit, the plan, the hot spots, the named faces */
 .v-fea:empty{display:none}
 .fe .v-sec-h{display:flex;align-items:center;gap:8px}
-.fe-ck td{white-space:normal}
-.fe-check .tr-wrap{max-height:none}
-.fe-ck td.nm span{font:var(--fs-sm)/1.4 var(--sans)}
-.fe-ck td.fe-mk{width:18px;color:var(--text-muted);text-align:center}
-.fe-ck.short td{color:var(--warn)}
-.fe-ck.unm td{color:var(--text-faint)}
-.fe-spot-list{margin:0;padding:0;list-style:none}
-.fe-spot{padding:6px 18px;margin:0 -18px;color:var(--text);font:var(--fs-md)/1.45 var(--sans);cursor:pointer;
-  transition:background .1s}
-.fe-spot:hover{background:var(--hover)}
-.fe-spot.on{background:var(--selected);box-shadow:inset 2px 0 0 var(--accent)}
-.fe-spot:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-.fe-spot b{font:var(--fs-sm)/1.4 var(--mono);margin-right:4px}
-.fe-spot small{display:block;color:var(--text-faint);font-size:var(--fs-xs)}
-.fe-spot .fe-short{display:inline;color:var(--warn)}
-.fe-sv{padding:8px 0;border-bottom:1px solid var(--divider)}
-.fe-sv:last-of-type{border-bottom:0}
-.fe-sv-h{display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:var(--text);font:var(--fs-md)/1.4 var(--sans)}
-.fe-sv-file{color:var(--text-faint);font:var(--fs-xs)/1.4 var(--mono)}
-.fe-sv-t{margin-top:2px;color:var(--warn);font:var(--fs-sm)/1.4 var(--sans)}
-.fe-sv-t.ok{color:var(--text-muted)}
-.fe-sv details{margin-top:4px}
-.fe-sv summary{color:var(--text-muted);font:var(--fs-sm)/1.4 var(--sans);cursor:pointer}
-.fe-sv-rows{margin:4px 0 0;padding:0 0 0 14px;color:var(--text);font:var(--fs-sm)/1.5 var(--sans)}
-.fe-sv-rows small{color:var(--text-faint)}
-.fe-sv-rows .fe-src{display:block;font-size:var(--fs-xs)}
-.fe-sv-warnings{color:var(--warn)}
-.fe-sv-fail{color:var(--danger,var(--warn))}
 
-/* MESH PARTS - a list, and the one selected part's inspector under it */
+/* MESH PARTS - the parts list's section */
 .v-bnd{display:block;padding:16px 0 10px;border-top:1px solid var(--divider);background:transparent}
-.v-bnd-head{display:flex;align-items:center;gap:8px;padding:0 18px 6px;border:0}
-.v-bnd-lbl{color:var(--text);font:600 var(--fs-md)/1.3 var(--sans);letter-spacing:0;text-transform:none}
-.v-bnd-count{color:var(--text-faint);font:var(--fs-sm)/1 var(--sans);font-variant-numeric:tabular-nums}
-.v-bnd-cols{display:grid;grid-template-columns:minmax(0,1fr)}
-.v-bnd-list{padding:0 0 8px;max-height:240px;overflow-y:auto;border:0}
-.v-bnd-gl{display:block;padding:10px 18px 4px;color:var(--text-faint);
-  font:500 var(--fs-sm)/1.3 var(--sans);letter-spacing:0;text-transform:none}
-.v-bnd-chip{display:grid;grid-template-columns:8px minmax(0,1fr) auto auto;align-items:center;gap:10px;
-  width:100%;padding:6px 18px;border:0;border-left:2px solid transparent;background:transparent;
-  color:var(--text);font:var(--fs-md)/1.3 var(--sans);text-align:left;white-space:nowrap;cursor:pointer;
-  transition:background .12s}
-.v-bnd-chip:hover{background:var(--hover)}
-.v-bnd-chip .sw{width:8px;height:8px;border-radius:2px;background:var(--stone-muted)}
-.v-bnd-chip .nm{overflow:hidden;text-overflow:ellipsis;font:var(--fs-sm)/1.3 var(--mono);letter-spacing:0}
-.v-bnd-chip .fc{min-width:56px;color:var(--text-faint);font:var(--fs-sm)/1 var(--sans);
-  font-variant-numeric:tabular-nums;text-align:right}
-.v-bnd-chip .v-bnd-vis{color:var(--text-faint);font:var(--fs-xs)/1 var(--sans);letter-spacing:0}
-.v-bnd-chip.meta .sw{background:transparent;border:1px dashed var(--stone-muted)}
-.v-bnd-chip.meta .nm{color:var(--text-muted)}
-.v-bnd-chip.sel{border-left-color:var(--accent);background:var(--selected)}
-.v-bnd-chip.sel .sw{background:var(--accent)}
-.v-bnd-chip.sel .nm{color:var(--text)}
-.v-bnd-chip.hidden-b .nm{color:var(--text-faint)}
-.v-bnd-insp{min-height:0;padding:12px 18px 6px;border-top:1px solid var(--divider)}
-.ins-empty{color:var(--text-muted);font-size:var(--fs-md);line-height:1.6}
-.ins-empty span{display:block;color:var(--text-faint);font-size:var(--fs-sm)}
-.ins-empty .ins-off{margin-top:4px;color:var(--warn);font-family:var(--sans)}
-.ins-top{display:flex;align-items:center;gap:8px;margin-bottom:12px}
-.ins-nm{color:var(--text);font:500 var(--fs-base)/1.3 var(--mono);letter-spacing:-.01em}
-.ins-badge{padding:4px 7px;border:0;border-radius:var(--r-sm);background:var(--stone-soft);
-  color:var(--stone-bright);font:500 var(--fs-xs)/1 var(--sans);letter-spacing:0}
-.ins-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;margin:0 0 14px;border:0;background:none}
-.ins-cell{padding:0;background:none}
-.ins-k{color:var(--text-faint);font:var(--fs-sm)/1.3 var(--sans);letter-spacing:0;text-transform:none}
-.ins-k::first-letter{text-transform:uppercase}
-.ins-v{margin:2px 0 0;color:var(--text);font:var(--fs-md)/1.4 var(--sans);font-variant-numeric:tabular-nums}
-.ins-acts{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-.ins-no{padding-left:10px;border-left:2px solid var(--warn);color:var(--warn);font-size:var(--fs-sm);line-height:1.6}
-.v-bnd-act{height:30px;padding:0 10px;border:1px solid var(--border);border-radius:var(--r-md);
-  background:var(--surface-2);color:var(--text);font:500 var(--fs-sm)/1 var(--sans);text-align:center;
-  cursor:pointer;transition:background .12s,border-color .12s}
-.v-bnd-act:hover:not(:disabled){border-color:var(--border-strong);background:var(--surface-raised)}
-.v-bnd-act:disabled{opacity:.42;cursor:default}
-.v-bnd-act.on{border-color:var(--border-bright);background:var(--selected);color:var(--text-bright)}
-.v-bnd-act.v-quiet{height:26px;padding:0 8px;border-color:transparent;background:transparent;color:var(--text-muted)}
-.v-bnd-act.v-quiet:hover:not(:disabled){border-color:transparent;background:var(--hover);color:var(--text)}
-.v-bnd-op{display:flex;align-items:center;gap:10px;grid-column:1/-1;padding:8px 0 0;border:0;
-  color:var(--text-faint);font:var(--fs-sm)/1 var(--sans);letter-spacing:0;text-transform:none}
-.v-bnd-op input{flex:1;min-width:0;accent-color:var(--stone)}
-.v-bnd-op span{width:36px;color:var(--text);font-size:var(--fs-sm);font-variant-numeric:tabular-nums;text-align:right}
 
 /* a pin on the part (the repair view's marks) */
 .v-pin{border-color:rgba(226,224,212,.9)}
@@ -604,8 +492,6 @@ th,td{border-color:var(--border)}
 /* ON THE CANVAS: view tools top left, the probe top right, the scale bottom right, the hint and
    the cell count along the bottom - small, translucent, never in the way of the mesh */
 .v-tools{position:absolute;left:12px;top:12px;z-index:6;display:flex;align-items:center;gap:6px}
-.v-btn.v-tool{height:30px;background:rgba(var(--glass-rgb),.74);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
-  font-size:var(--fs-sm)}
 /* a near-solid backing: over a light mesh the faint text on a see-through pill could not be read (10 Dec) */
 .v-hint,.v-count{bottom:12px;padding:5px 10px;border:0;border-radius:var(--r-md);
   background:rgba(var(--glass-rgb),.86);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
@@ -650,9 +536,6 @@ th,td{border-color:var(--border)}
 .v-legend{width:244px;max-height:calc(100% - 156px);overflow-y:auto;overscroll-behavior:contain}
 .v-legend .v-areas{display:flex;flex-direction:column;gap:1px;margin-top:6px;padding-top:10px;
   border-top:1px solid var(--divider);white-space:normal}
-.v-legend .ar-h{display:flex;align-items:center;gap:8px;margin:0 0 4px;color:var(--text-muted);
-  font:500 var(--fs-xs)/1.3 var(--sans);white-space:nowrap}
-.v-legend .ar-n{margin:4px 0 0 6px;color:var(--text-faint);font-size:var(--fs-xs);font-variant-numeric:tabular-nums}
 .v-legend .v-only{flex:none;margin-left:auto;height:22px;padding:0 8px;border:1px solid var(--border);
   border-radius:var(--r-sm);background:transparent;color:var(--text-muted);font:500 var(--fs-xs)/1 var(--sans);
   cursor:pointer}
@@ -666,12 +549,8 @@ th,td{border-color:var(--border)}
 .v-legend .v-area:focus-visible,.v-legend .v-only:focus-visible{outline:1px solid var(--border-strong);outline-offset:1px}
 .v-legend .ar-i{color:var(--text-faint);font-variant-numeric:tabular-nums}
 .v-legend .v-area[aria-pressed="true"] .ar-i{color:var(--text)}
-.v-legend .ar-b{min-width:0}
-.v-legend .ar-t{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .v-legend .ar-p{color:var(--text)}
 .v-legend .ar-w{color:var(--text-faint)}
-.v-legend .ar-c{display:block;color:var(--text-faint);font-size:var(--fs-xs);font-variant-numeric:tabular-nums}
-.v-legend .ar-over{color:var(--danger)}
 .v-legend .ar-v{color:var(--text);font-variant-numeric:tabular-nums}
 .v-legend .ar-none{margin:0;color:var(--text-faint);font-size:var(--fs-xs);line-height:1.4}
 /* RESULT-4: the spread under the scale - quiet bars, best on the left, the limit one line, the part of a bar
@@ -705,12 +584,11 @@ th,td{border-color:var(--border)}
 .v-probe .pr-k{color:var(--text-muted)}
 .v-probe .pr-v{color:var(--text);font-weight:500;font-variant-numeric:tabular-nums;text-align:right}
 .v-probe .pr-s{font-size:var(--fs-sm)}
-.v-probe .pk::first-letter,.v-probe .pr-k::first-letter,.v-probe .pr-cell::first-letter,
+.v-probe .pk::first-letter,.v-probe .pr-k::first-letter,
 .v-probe .why::first-letter{text-transform:uppercase}
 .v-probe b{color:var(--text);font-weight:600}
 .v-probe .over{color:var(--danger);font-weight:500}
 .v-probe .ok{color:var(--ok)}
-.v-probe .pr-cell{margin-top:8px;color:var(--text-muted)}
 .v-probe .why{margin-top:2px;color:var(--text-muted);white-space:normal}
 .v-probe .acts{display:flex;gap:6px;margin-top:12px}
 .v-probe .acts .v-btn{height:28px;font-size:var(--fs-sm)}
@@ -736,13 +614,7 @@ th,td{border-color:var(--border)}
 .gc-lead b{color:var(--text);font:600 var(--fs-base)/1.35 var(--sans)}
 .gc-lead b::first-letter{text-transform:uppercase}
 .gc-size{color:var(--text-faint);font-size:var(--fs-sm);font-variant-numeric:tabular-nums}
-
-.gc-banner{gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:var(--r-md);
-  background:var(--surface-2);color:var(--text-muted);font-size:var(--fs-sm);line-height:1.5}
-.gc-banner.warn{border-color:rgba(var(--warn-rgb),.3);background:var(--warn-soft);color:var(--warn)}
 .gc-spin{border-color:rgba(175,174,162,.22);border-top-color:var(--live)}
-.gc-banner .gc-retry{height:28px;padding:0 10px;border:1px solid var(--border-strong);border-radius:var(--r-md);
-  background:transparent;color:inherit;font:500 var(--fs-sm)/1 var(--sans)}
 
 .gc-stage .rc-row{gap:12px;padding:5px 0}
 .gc-stage .rc-k{width:118px;color:var(--text-faint);font-size:var(--fs-sm);line-height:1.35}
@@ -762,15 +634,9 @@ th,td{border-color:var(--border)}
 .gc-ref{width:96px}
 .gc-unit-hint{margin-top:5px;color:var(--text-faint);font-size:var(--fs-sm);line-height:1.45}
 .gc-guess{margin-left:8px;color:var(--warn);font-size:var(--fs-sm)}
-/* the set-up in two plain lines, each with where it came from, and one question when unsure */
-.gc-setup{margin:2px 0 10px;font-size:var(--fs-md);line-height:1.5}
-.gc-setup-line{color:var(--text)}
-.gc-from{margin-left:6px;color:var(--text-faint);font-size:var(--fs-sm)}
-.gc-from.gc-check{color:var(--warn)}
+/* one question when unsure */
 .gc-ask{margin-top:6px;color:var(--warn);font-size:var(--fs-sm);line-height:1.5}
 .gc-ask[hidden]{display:none}
-.gc-picks{display:inline-flex;flex-wrap:wrap;gap:6px;margin-left:4px;vertical-align:middle}
-.gc-pick-axis{height:26px;font-size:var(--fs-sm)}
 .gc-extents{gap:6px 12px}
 .gc-extents label{gap:6px;color:var(--text-faint);font-size:var(--fs-sm)}
 .gc-ground{accent-color:var(--stone)}
@@ -792,19 +658,7 @@ th,td{border-color:var(--border)}
   font-variant-numeric:tabular-nums;white-space:nowrap}
 .gc-table .gc-conf{color:var(--text-faint)}
 .gc-note{padding:0;margin-top:10px;color:var(--text-faint);font-size:var(--fs-sm);line-height:1.55}
-.gc-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px 14px;margin-top:14px;padding:16px 0 0;
-  border-top:1px solid var(--divider)}
-.gc-proceed{flex:none;height:36px;padding:0 16px}
-.gc-proceed:disabled{opacity:.55;cursor:not-allowed}
 .gc-hint{flex:1 1 180px;min-width:0;color:var(--text-faint);font-size:var(--fs-sm);line-height:1.5}
-.gc-done{color:var(--ok);font-size:var(--fs-md);font-weight:600}
-
-/* the same form as a card, when the stage cannot open */
-.gc-overview{display:block;width:100%;max-width:640px;margin:8px auto 4px;border:1px solid var(--border);
-  border-radius:var(--r-md);background:#fff;cursor:zoom-in}
-.gc-thumbs{display:flex;flex-wrap:wrap;gap:6px;padding:4px 16px 8px}
-.gc-thumb{height:56px;border:1px solid var(--border);border-radius:var(--r-sm);background:#fff;cursor:zoom-in}
-.gc-thumb:hover,.gc-overview:hover{border-color:var(--border-strong)}
 
 /* ------------------------------------------------------- marks on the part ---- */
 /* THE MARKS ON A STAGE'S PART (viewer/scene/marks.js): small flat dots of a fixed size on screen - never
@@ -874,19 +728,9 @@ th,td{border-color:var(--border)}
 .tm-h{display:flex;align-items:center;gap:8px;margin:0 0 8px;color:var(--text);font:600 var(--fs-md)/1.3 var(--sans)}
 .tm-n{color:var(--text-faint);font-size:var(--fs-sm);font-weight:400}
 .tm-air{color:var(--text-muted);font-size:var(--fs-md);line-height:1.5}
-.tm-note,.tm-empty{margin-top:8px;color:var(--text-faint);font-size:var(--fs-sm)}
-.tm-empty[hidden]{display:none}
+.tm-note{margin-top:8px;color:var(--text-faint);font-size:var(--fs-sm)}
 
 /* the parts: one grid for the column heads and every row, folders as the file nests them */
-.tm-sort{display:inline-flex;margin-left:auto;overflow:hidden;border:1px solid var(--border);border-radius:var(--r-md)}
-.tm-sort button{height:24px;padding:0 9px;border:0;background:transparent;color:var(--text-faint);
-  font:500 var(--fs-xs)/1 var(--sans);cursor:pointer}
-.tm-sort button:hover{color:var(--text)}
-.tm-sort button.on{background:var(--surface-raised);color:var(--text)}
-.tm-search{width:100%;height:30px;margin:0 0 8px;padding:0 10px;border:1px solid var(--border);
-  border-radius:var(--r-md);background:var(--surface-1);color:var(--text);font:var(--fs-sm)/1 var(--sans)}
-.tm-search:focus{outline:none;border-color:var(--focus-edge)}
-.tm-search::placeholder{color:var(--text-faint)}
 .tm-cols,.tm-row{display:grid;grid-template-columns:10px minmax(0,1.3fr) minmax(0,1fr) 46px 100px 40px;
   column-gap:8px;align-items:center}
 .tm-cols{margin:0 -18px;padding:2px 18px 6px;border-bottom:1px solid var(--divider);
@@ -899,13 +743,7 @@ th,td{border-color:var(--border)}
 .tm-fold{display:flex;flex:1;align-items:center;gap:8px;min-width:0;padding:7px 8px 7px 16px;border:0;background:transparent;
   color:var(--text-muted);font:500 var(--fs-sm)/1.3 var(--sans);text-align:left;cursor:pointer}
 .tm-fold:hover{color:var(--text)}
-.tm-only{flex:none;height:22px;margin-right:12px;padding:0 8px;border:1px solid transparent;border-radius:var(--r-sm);
-  background:transparent;color:var(--text-faint);font:500 var(--fs-xs)/1 var(--sans);cursor:pointer;opacity:0;
-  transition:opacity .12s}
-.tm-gh:hover .tm-only,.tm-only:focus-visible,.tm-group.sel .tm-only{opacity:1}
-.tm-only:hover{border-color:var(--border-strong);color:var(--text)}
 .tm-group.sel>.tm-gh{border-left-color:var(--accent);background:var(--selected)}
-.tm-group.sel .tm-only{border-color:var(--border-bright);color:var(--text-bright)}
 .tm-caret{flex:none;width:0;height:0;border-top:5px solid currentColor;border-right:4px solid transparent;
   border-left:4px solid transparent;transition:transform .12s}
 .tm-group.folded .tm-caret{transform:rotate(-90deg)}
@@ -963,31 +801,10 @@ th,td{border-color:var(--border)}
 .tm-report summary:hover{color:var(--text)}
 .tm-report ul{margin:8px 0 0 16px;color:var(--text-faint);font-size:var(--fs-xs);line-height:1.55}
 
-/* the foot: the one choice and the one button, held in view while the list scrolls */
-.tm-foot{position:sticky;bottom:0;z-index:3;padding:14px 18px 16px;border-top:1px solid var(--border);
-  background:var(--background);box-shadow:var(--shadow-up)}
-.tm-levels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-.tm-level{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0;padding:8px 10px;
-  border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface-1);color:var(--text);
-  text-align:left;cursor:pointer;transition:border-color .12s,background .12s}
-.tm-level b{font:600 var(--fs-sm)/1.2 var(--sans)}
-.tm-level span{color:var(--text-faint);font-size:var(--fs-xs);line-height:1.35}
-.tm-level:hover{border-color:var(--border-strong)}
-.tm-level.on{border-color:var(--border-bright);background:var(--selected)}
-.tm-level.on b{color:var(--text-bright)}
-.tm-level.on span{color:var(--text-muted)}
-.tm-level.bad span{color:var(--warn)}
-.tm-promise{margin:8px 0 0;color:var(--text-faint);font-size:var(--fs-xs);line-height:1.45}
-.tm-go{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-top:12px}
-.tm-mesh{height:36px;padding:0 18px;border:1px solid var(--primary);border-radius:var(--r-md);background:var(--primary);
-  color:var(--primary-ink);font:600 var(--fs-md)/1 var(--sans);cursor:pointer;transition:background .12s,border-color .12s}
-.tm-mesh:hover:not(:disabled){border-color:var(--primary-hover);background:var(--primary-hover)}
-.tm-mesh:disabled{opacity:.6;cursor:default}
+/* the foot: the panel's one line */
 .tm-hint{flex:1 1 160px;min-width:0;color:var(--warn);font-size:var(--fs-sm)}
 
-/* on the canvas: the tool that is on, the reading under the pointer, the probes */
-.v-btn.v-tool.on{border-color:var(--border-bright);color:var(--text-bright)}
-.v-btn.v-tool[hidden]{display:none}
+/* on the canvas: the reading under the pointer, the probes */
 .tm-tip{position:absolute;z-index:7;display:flex;flex-direction:column;gap:1px;max-width:240px;padding:6px 10px;
   border:1px solid var(--border);border-radius:var(--r-md);background:rgba(var(--glass-rgb),.88);pointer-events:none;
   -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
@@ -998,10 +815,6 @@ th,td{border-color:var(--border)}
   border:1.5px solid var(--text-bright);background:var(--stone);box-shadow:0 1px 4px rgba(0,0,0,.6)}
 .tm-probe.sel{background:var(--accent)}
 
-/* stacked under the model on a narrow screen the panel is short: its foot scrolls with it */
-@media(max-width:900px){
-  .tm-foot{position:static;box-shadow:none}
-}
 /* a phone: the size columns give way to the name; the part's hover and the 3D still say them */
 @media(max-width:560px){
   .tm-cols,.tm-row{grid-template-columns:10px minmax(0,1.4fr) minmax(0,1fr) 46px 0 0;column-gap:6px}
@@ -1066,11 +879,7 @@ body:has(#settings-btn) .fea-head{padding-right:34px}
 .fea-clean.open>.fea-clean-btn .fea-chev{transform:rotate(45deg)}
 .fea-sec{border-top:1px solid var(--divider)}
 .fea-sec-head{display:flex;align-items:center;gap:8px;min-height:40px}
-.fea-sec-btn{flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding:9px 0;border:0;background:none;
-  color:var(--text);font:inherit;font-size:var(--fs-md);text-align:left;cursor:pointer}
-.fea-sec-btn:hover .fea-sec-t{color:var(--text-bright)}
 .fea-sec-t{flex:none;font-weight:600}
-.fea-sec-n{flex:none;color:var(--text-muted);font-variant-numeric:tabular-nums}
 .fea-sec-sum{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-faint);font-size:var(--fs-sm)}
 .fea-sec-sum .gc-spin{display:inline-block;vertical-align:-2px;margin-right:4px}
 .fea-sec-body{padding:0 0 10px}
@@ -1100,49 +909,34 @@ body:has(#settings-btn) .fea-head{padding-right:34px}
 .fea-spot-n{font-weight:400;font-variant-numeric:tabular-nums;color:var(--text-muted)}
 .fea-spot-sum{min-width:0;margin-left:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-faint)}
 .fea-spot-rows{list-style:none;margin:0 0 4px;padding:0 0 0 14px}
-.fea-spot-head{color:var(--text-faint);font-weight:600}
 /* an assembly: its parts, where they meet (a stone ring on the part) or pass into each other (a muted
    red mark, its tag the same red here); the one answer, bonded or contact, a two-way switch in the fold's header */
 .fea-parts{list-style:none;display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 2px;padding:0;font-size:var(--fs-sm);line-height:1.4}
 .fea-part-row{max-width:100%;padding:1px 7px;border:1px solid var(--border);border-radius:var(--r-sm);color:var(--text-muted);
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fea-itf-row.overlap .fea-spot-id{color:#d9645a}
-.fea-seg{flex:none;display:inline-flex;border:1px solid var(--border);border-radius:var(--r-md);overflow:hidden}
-.fea-seg .fea-conn-opt{position:relative;cursor:pointer}
-.fea-seg .fea-conn-opt input{position:absolute;opacity:0;pointer-events:none}
-.fea-seg .fea-conn-opt span{display:block;padding:4px 9px;color:var(--text-faint);font-size:var(--fs-sm);line-height:1.3}
-.fea-seg .fea-conn-opt+.fea-conn-opt span{border-left:1px solid var(--border)}
-.fea-seg .fea-conn-opt input:checked+span{background:var(--surface-raised);color:var(--text)}
-.fea-seg .fea-conn-opt input:focus-visible+span{outline:1px solid var(--accent-line);outline-offset:-1px}
-.fea-seg .fea-conn-opt input:disabled+span{opacity:.6;cursor:default}
 .fea-conn-said{margin:0 0 2px}
 /* SHSTAGE-8: a shell's elements, "Elements  Quads | Triangles", in the shell line's header */
 .fea-el{flex:none;display:inline-flex;align-items:center;gap:7px}
 .fea-el-k{color:var(--text-faint);font-size:var(--fs-sm)}
-.fea-el-ask{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:0 0 6px;color:var(--text)}
-.fea-el-ask span{margin-right:4px}
-.fea-el-ask .v-btn{height:26px;padding:0 10px;font-size:var(--fs-sm)}
 /* each pair (PLAN-fea-19/20): one line - its tag, its two parts, what was measured in a word, its type;
    behind it, what was measured in full, the reason, who keeps an overlap and the reach */
 .fea-pair{display:block;padding:0}
 .fea-pair-line{display:flex;align-items:center;gap:6px;padding:1px 0 1px 6px;min-width:0}
 .fea-pair-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fea-pair-kind{flex:none;color:var(--text-faint);white-space:nowrap}
-.fea-pair-type,.fea-pair-set select,.fea-pair-set input{flex:none;font:inherit;font-size:var(--fs-sm);height:24px;padding:0 4px;
+.fea-pair-type{flex:none;font:inherit;font-size:var(--fs-sm);height:24px;padding:0 4px;
   background:var(--surface-2);color:var(--text);border:1px solid var(--border);border-radius:var(--r-sm)}
-.fea-pair-type,.fea-pair-set .fea-pair-keep{-webkit-appearance:none;appearance:none;width:86px;padding:0 20px 0 7px;cursor:pointer;
+.fea-pair-type{-webkit-appearance:none;appearance:none;width:86px;padding:0 20px 0 7px;cursor:pointer;
   background:var(--surface-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2386857c' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 7px center/8px 5px}
-.fea-pair-set .fea-pair-keep{width:auto}
 .fea-pair-type option{background:var(--surface-2);color:var(--text)}
 .fea-pair-type:hover{border-color:var(--border-strong)}
 .fea-pair-btn{flex:none;display:inline-grid;place-items:center;width:18px;height:22px;padding:0;border:0;background:none;cursor:pointer}
 .fea-pair-more{display:flex;flex-direction:column;gap:3px;padding:2px 6px 6px calc(2.4em + 14px);color:var(--text-faint)}
 .fea-pair-more[hidden]{display:none}
 .fea-pair-what{color:var(--text-muted)}
-.fea-pair-set{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.fea-pair-reach-l{display:inline-flex;align-items:center;gap:4px;color:var(--text-faint)}
 .fea-pair-reach{width:6em}
-.fea-pair-reach[hidden],.fea-pair-reach-l[hidden]{display:none}
+.fea-pair-reach[hidden]{display:none}
 .fea-pair-why{font-size:var(--fs-xs);line-height:1.4}
 .fea-gaps{margin-top:2px}
 .fea-gap-opt{cursor:pointer}
@@ -1152,16 +946,11 @@ body:has(#settings-btn) .fea-head{padding-right:34px}
   color:var(--text-muted);text-align:left;cursor:pointer}
 .fea-notes>.fea-fold-body{display:flex;flex-direction:column;gap:4px;padding-left:14px}
 .fea-notes>.fea-fold-body[hidden]{display:none}
-/* the foot: Proceed, held at the bottom of the panel while the folds scroll */
-.fea-foot{position:sticky;bottom:0;z-index:2;margin-top:auto;padding:12px 0 16px;background:var(--background)}
 /* an open bonded pair on the result (PLAN-fea-21): red, named, with the way on */
 .fe-open{margin:6px 0 8px;padding:8px 10px;border:1px solid var(--danger);border-radius:var(--r-md);
   background:var(--danger-soft);color:var(--text);font-size:var(--fs-sm);line-height:1.5}
 .fe-open b{color:var(--danger)}
 .fe-open ul{margin:4px 0 0;padding-left:18px}
-.fe-pairs{margin:4px 0}
-.fe-pairs summary{cursor:pointer;color:var(--text-faint)}
-.fe-pair.off{color:var(--text-faint)}
 /* many hot spots: each a small mark without its number, until it is pointed at or chosen */
 .fea-spot.mark{min-width:0;width:9px;height:9px;padding:0;font-size:0;line-height:0;border-width:1.5px}
 .fea-spot.mark:hover,.fea-spot.mark.sel{width:auto;min-width:26px;height:22px;padding:0 4px;font-size:11px;line-height:22px;z-index:8}
@@ -1190,7 +979,6 @@ body:has(#settings-btn) .fea-head{padding-right:34px}
 .oc-done .oc-head{color:var(--text-bright)}
 .oc-h{margin-top:4px!important;color:var(--text);font-weight:600}
 .oc-p{color:var(--text-muted);font-size:var(--fs-md)}
-.oc-failed .oc-p{color:var(--text)}
 .oc-sub{margin-top:-6px!important;color:var(--text-faint);font-size:var(--fs-sm)}
 .oc-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;
   border:1px solid var(--border);border-radius:var(--r-md);overflow:hidden}
@@ -1217,7 +1005,6 @@ body:has(#settings-btn) .fea-head{padding-right:34px}
 .oc-more p{margin:6px 0 0;padding-left:10px;border-left:2px solid var(--divider);line-height:1.55;
   overflow-wrap:anywhere}
 /* on the mesh panel */
-.v-why .v-why-h{margin:0 0 2px;font-weight:600;color:var(--text)}
 .v-why .v-why-p{margin:0 0 8px}
 .v-why .oc-list{margin:0 0 8px}
 .v-why .oc-more{margin-top:2px}
@@ -1432,7 +1219,6 @@ button.rp-kind:focus-visible{outline:2px solid var(--accent-line,var(--accent));
 .rr-k{margin-right:6px;font-weight:500;color:var(--text)}
 .rr-live{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:2px 0 4px;font:var(--fs-sm)/1.5 var(--sans);color:var(--text)}
 .rr-live[hidden]{display:none}
-.rr-note{color:var(--text-faint)}
 .rr-bar{flex-basis:100%;height:2px;border-radius:2px;background:var(--divider);overflow:hidden}
 .rr-bar>i{display:block;height:100%;background:var(--accent);transition:width .6s ease}
 .tl-dot.skip{border-color:var(--border-strong);background:var(--surface-2)}
@@ -1449,22 +1235,6 @@ button.rp-kind:focus-visible{outline:2px solid var(--accent-line,var(--accent));
 .rr-open:hover{color:var(--text)}
 
 /* ------------------------------------------------------------ CAD repair ---- */
-/* THE CHOICE in the geometry check (render/repair_choice.js): the form's own rows and hint type, three options */
-.rc-said{clear:both;margin:0 0 8px;color:var(--text-faint);font-size:var(--fs-sm)}
-.rc-opts{clear:both;display:flex;flex-direction:column;gap:6px}
-.rc-opt,.rc-auto,.rc-asis{display:flex;align-items:flex-start;gap:10px;padding:8px 10px;border:1px solid var(--divider);
-  border-radius:var(--r-md,8px);cursor:pointer;color:var(--text);font-size:var(--fs-md);line-height:1.4}
-.rc-opt:hover{border-color:var(--border-strong)}
-.rc-opt:has(input:checked){border-color:var(--border-bright,var(--border-strong));background:var(--surface-2)}
-.rc-opt input,.rc-auto input,.rc-asis input{margin-top:3px;accent-color:var(--accent)}
-.rc-opt input:focus-visible,.rc-auto input:focus-visible,.rc-asis input:focus-visible{outline:2px solid var(--accent-line,var(--accent));outline-offset:2px}
-.rc-opt-t{display:flex;flex-direction:column;gap:2px;min-width:0}
-.rc-opt-t b{font-weight:600}
-.rc-opt-h{display:block;color:var(--text-faint);font-size:var(--fs-sm)}
-.rc-auto{margin-top:8px;border-style:dashed}
-.rc-auto:has(input:disabled){opacity:.55;cursor:default}
-.rc-asis{clear:both;margin-bottom:8px}
-.rc-asis:has(input:checked){border-color:var(--border-bright,var(--border-strong));background:var(--surface-2)}
 
 /* THE REPAIR LANE (render/stage.js): a row like the others; its count sits beside its name */
 .rr-repair .tl-name .ct{color:var(--text-muted);font-variant-numeric:tabular-nums}
@@ -1584,17 +1354,6 @@ button.rp-kind:focus-visible{outline:2px solid var(--accent-line,var(--accent));
 .gc-extents label{display:inline-flex;flex-direction:column;align-items:flex-start;gap:2px;font-size:var(--fs-xs)}
 .gc-extents .gc-num{width:52px;height:28px}
 .gc-hint:empty{display:none}
-.gc-actions{margin-top:10px;padding-top:12px}
-/* the repair choice: three cards, one short line each; the picked card takes the accent edge */
-.rc-opts{gap:8px}
-.rc-opt,.rc-asis{padding:10px 12px;border-radius:var(--r-md,8px);cursor:pointer;transition:border-color .12s,background .12s}
-.rc-opt:hover{border-color:var(--border-strong);background:var(--surface-2)}
-.rc-opt:has(input:checked){border-color:var(--accent-line,var(--accent));background:var(--surface-2)}
-.rc-opt-t b{font-size:var(--fs-md)}
-.rc-opt-h{line-height:1.4}
-.rc-auto{padding:8px 12px;border-radius:var(--r-md,8px)}
-.rc-said{margin:0 0 8px;color:var(--text-faint);font-size:var(--fs-sm)}
-@media (prefers-reduced-motion:reduce){.rc-opt{transition:none}}
 
 /* THE ONE FORMAT (core/run_format.js, 6 Dec): every running section carries exactly one bar and one caption, the same
    on every route - a filling bar when the count and its total are known, a moving bar ("Still ...") when they are not.
@@ -1687,16 +1446,10 @@ button.rp-kind:focus-visible{outline:2px solid var(--accent-line,var(--accent));
   font:500 var(--fs-sm)/1 var(--sans)}
 .rerun-chip:hover{background:var(--hover);color:var(--text);border:0}
 
-/* ---- buttons: one look for the secondary and the ghost ---- */
-.v-btn.v-ghost{height:28px;padding:0 10px;border:0;border-radius:6px;background:transparent;color:var(--text-muted);
-  font:500 var(--fs-sm)/1 var(--sans)}
-.v-btn.v-ghost:hover:not(:disabled){background:var(--hover);color:var(--text)}
-.v-btn.v-ghost.armed{background:var(--selected);border:0;color:var(--accent-text);font-weight:500}
-
 /* ---- the right panel: sections by space and one hairline, never a box inside a box ---- */
 .v-bar>.v-sec{padding:16px}
 .v-bar>.v-sec+.v-sec{border-top:1px solid var(--divider)}
-.v-sec-h,.v-sec-l{display:block;margin:0;color:var(--text-muted);font:500 var(--fs-xs)/1 var(--sans);letter-spacing:.04em;
+.v-sec-h{display:block;margin:0;color:var(--text-muted);font:500 var(--fs-xs)/1 var(--sans);letter-spacing:.04em;
   text-transform:uppercase}
 
 /* one status line on top of the lists: "Hot spots 165 · all refined" left, "Limits  Ours" right */
@@ -1739,7 +1492,6 @@ button.rp-kind:focus-visible{outline:2px solid var(--accent-line,var(--accent));
 #input-inner>#chat-input{flex:1 1 auto;min-width:0}
 
 /* ---- Before | After: a hairline and one small round grip; the whole 24px strip round the line drags it (14 Dec) ---- */
-
 
 /* ---- the mesh viewport: the same charcoal gradient as the scene, so the frame never flashes black (14 Dec) ---- */
 .v-canvas{background:linear-gradient(180deg,var(--viewer-canvas-top) 0%,var(--viewer-canvas) 100%)}

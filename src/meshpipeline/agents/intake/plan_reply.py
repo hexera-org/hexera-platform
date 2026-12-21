@@ -2,7 +2,7 @@
 #       checklist really produced for the message, handed to the one conversational reply writer
 #       (agents/intake/reply_writer.write), with the plain sentence (agents/intake/plan_talk.reply_for) as its fallback.
 # Owns: the facts, the plan-step prompt blocks (its own block registry), the plain fallback, the number and wording
-#       checks conditions_reply and step_ack share (_NUM, _RULE_ID, _BANNED, _FILLER, _numbers, MAX_CHARS, TIMEOUT_S).
+#       checks step_ack shares (_NUM, _RULE_ID, _BANNED, _FILLER, _numbers, MAX_CHARS, TIMEOUT_S).
 # Boundaries: nothing here changes the plan or the notes. The reply's source is logged, never shown. Never runs on a
 #       part Opus owns (its callers sit below chat._opus_turn and geometry's _opus_reads).
 """PLAN-STEP REPLIES FROM THE FACTS (NOTE-19).
@@ -285,7 +285,7 @@ PLAN_REPLY_PROMPT_BLOCKS: tuple = (
 
 
 # #
-# the number and wording checks conditions_reply and step_ack share
+# the number and wording checks step_ack shares
 # #
 
 _NUM = re.compile(r"\d+(?:[.,]\d+)?")
@@ -348,6 +348,10 @@ async def say(session: Any, *, words: str, did: Sequence[Mapping], plain: str, o
     part's facts, the plan's numbers and `did` (what the system did with the message), with `plain` as the fallback.
     Never raises: {"text", "source", "why"}."""
     from meshpipeline.agents.intake import reply_writer as RW
+    from meshpipeline.pipeline import opus_run as OR
+    # (the shared entry of every plan-step reply - requirement_said, _question_said and api/v1/chat._after_the_check,
+    # which re-reads the row after a wait: a kept route's reply only)
+    await asyncio.to_thread(OR.never_on_opus, "the older plan-step reply writer (intake/plan_reply.say)", session)
     sid = str(getattr(session, "id", "") or "")
     messages = list(getattr(session, "messages", None) or [])
     try:
@@ -550,6 +554,10 @@ async def answer_owed(session: Any, view: Mapping | None, *, owner_id: str, sess
     note = owed_note(session)
     if note is None or not sid:
         return ""
+    # (a kept route's plan-step reply only: its callers' ownership guards hold it off Opus's part)
+    from meshpipeline.pipeline import opus_run as OR
+    await asyncio.to_thread(OR.never_on_opus, "the older plan-step requirement reply (intake/plan_reply.answer_owed)",
+                            session)
     lock = _LOCKS.setdefault(sid, asyncio.Lock())
     async with lock:
         try:
@@ -836,6 +844,9 @@ async def answer_question(session: Any, view: Mapping | None, plan: Mapping | No
         return ""
     asked = messages[-1]
     text = text or str(asked.get("content") or "")
+    from meshpipeline.pipeline import opus_run as OR
+    await asyncio.to_thread(OR.never_on_opus, "the older plan-step question reply (intake/plan_reply.answer_question)",
+                            session)
     lock = _LOCKS.setdefault(sid, asyncio.Lock())
     async with lock:
         try:

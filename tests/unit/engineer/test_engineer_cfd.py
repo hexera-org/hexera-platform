@@ -254,14 +254,11 @@ def test_the_intake_asks_no_flow_conditions_under_the_engineers_cfd_plan(monkeyp
     assert not _opus_part(st("external_cfd"), ref("board.ecxml"))                # a whole thermal model is not
     assert not _opus_part(st("external_cfd"), None)                              # nor anything before an upload
 
-    # the whole turn (re-audit 5 tests R11): the stage's own turn on an external flow part with its real upload, where
-    # the words alone would ask the conditions after the plan (flow.conditions_ask_after_plan). The real check says the
-    # part is Opus's, the application submits the plan, and no conditions question follows it
+    # the stage's own turn on an external flow part with its real upload: the real check says the part is Opus's, so
+    # the chat answers it (api/v1/chat._opus_turn) and the older intake never runs on it (its entry is a tripwire) -
+    # and the questionnaire would plan no 3D flow on it anyway (wave 11, lead decision 1: flow.owned is False)
     from tests.unit.agents.intake import kept_part
 
-    import meshpipeline.contracts.model_inference as llm
-    from meshpipeline.agents.intake import agent as intake
-    from meshpipeline.agents.intake import approval as ap
     from meshpipeline.agents.intake import flow
     from meshpipeline.application.geometry_confirmation import CONFIRMED_MARK
     from meshpipeline.application.geometry_hold import CONTINUE_TEXT
@@ -274,20 +271,7 @@ def test_the_intake_asks_no_flow_conditions_under_the_engineers_cfd_plan(monkeyp
     words = [{"role": "assistant", "content": decl}, {"role": "user", "content": CONTINUE_TEXT}]
     turn = {"job_id": "j", "session_id": "s1", "user_id": "u", "messages": words,
             "geometry": {"ref": kept_part.upload_ref("car.step")}}
-    assert _opus_part(turn, geometry_ref(turn)) and flow.conditions_ask_after_plan(words)
-
-    async def no_model(**_kw):
-        raise AssertionError("the application submits the stage's plan; no model is asked")
-    monkeypatch.setattr(llm, "call_intake_model", no_model)
-    # (the chat answers Opus's part before any intake turn - api/v1/chat._opus_turn - so reaching the intake here trips
-    # the wire; it is let through, logged, to show the intake's own guard holds if one gets here all the same)
-    from meshpipeline.pipeline import opus_run as OR
-    monkeypatch.setattr(OR, "TRIPWIRE_RAISES", False)
-    out = asyncio.run(intake.node_intake(turn))
-    assert [w for w, _sid in OR.FIRED] == ["the older intake (agents/intake/agent.node_intake)"]
-    OR.FIRED.clear()
-    assert out.get("request_txt") and out["messages"][-1]["content"] == ap.PROCEED_ASK
-    assert not out.get("then_ask"), out.get("then_ask")
+    assert _opus_part(turn, geometry_ref(turn)) and not flow.owned(words)
 
     monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "shell")
     assert not _opus_part(st("structural"), ref("panel.step"))                   # nor a shell

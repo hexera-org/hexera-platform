@@ -60,7 +60,7 @@ def env(monkeypatch, fake_ledger):
     SS.reset()
     e.study_store = SS.use_memory()
     SS.configure(pusher=lambda *a: None, hooks=lambda *a: None, starter=lambda **k: None,
-                 owner=lambda sid: ("u1", None), history=lambda *a: None)
+                 owner=lambda sid: ("u1", None))
     monkeypatch.setattr(VS, "_studies", lambda: SS)
     LEAD.set_ports(store=_Store())
     yield e
@@ -94,7 +94,7 @@ async def test_one_more_mesh_goes_on_one_card_that_adds_to_the_same_family(env):
     rows = {r[0]: r[1] for r in card["rows"]}
     assert card["kind"] == "family" and card["ref"] == study and card["buttons"] == ["proceed"]
     assert list(rows)[:4] == ["Coarse", "Medium", "Fine", "Finer"], "in size order, the new one last"
-    assert rows["Fine"] == f"build #{started['builds']['fine']}, as it is \u00b7 2.7 M cells"
+    assert rows["Fine"] == "Build 1 · Fine, as it is \u00b7 2.7 M cells"
     about = round(2_740_000 * ((4 / 1.4) / 1.8) ** 3)                    # (from the fine mesh's real count)
     assert rows["Finer"] == f"1.8 mm \u00b7 about {VS.count_words(about)} cells \u00b7 new"
     assert rows["Builds"] == "1 more, in this family" and rows["Saved as"] == "Bracket family v1"
@@ -121,7 +121,7 @@ async def test_one_more_mesh_goes_on_one_card_that_adds_to_the_same_family(env):
     SS.end_study(study, best=None)
     sent = await VS.study_ended(study)
     done = {r[0]: r[1] for r in sent[0][1]["rows"]}
-    assert done["Finer"].startswith(f"#{pressed['builds']['finer']} \u00b7 7.9 M cells")
+    assert done["Finer"].startswith("Build 1 \u00b7 Finer \u00b7 7.9 M cells")
     assert done["Saved as"] == "Bracket family v1"
     vs = await VS.list_versions(SID)
     assert sorted(v["family"]["role"] for v in vs) == ["coarse", "fine", "finer", "medium"], "nothing saved twice"

@@ -10,7 +10,7 @@ A        the wall surface + prism layers (gmsh boundary-layer extrusion, its hei
          tops would meet) + tetrahedra to the far-field box -> bodyfit_A.msh (metres)
 A2       route A with the layers thinned towards nothing near the places listed in bodyfit_collapse.json
          (where the last pass broke), the full stack everywhere else -> bodyfit_A2.msh (metres)
-P        our own prism layers (engines/bodyfit/prism_layers: a stair-step where a node has no direction or no room)
+P        the hex core's own prism layers (engines/bodyfit/prism_layers: a stair-step where a node has no direction or no room)
          + tetrahedra filled from the stack's closed surface, stitched -> constant/polyMesh (metres)
 B        the wall surface + tetrahedra, no layers -> bodyfit_B.msh (metres)
 wrap     a file that is not one clean closed solid wrapped into one (cad/alpha_wrap, LAD-cfd-30) -> bodyfit_surface.stl
@@ -534,17 +534,16 @@ HEXCORE = [False]
 #: LAD-cfd-tmp28, THE SAME MESH EVERY TIME (the owner, 4 Dec: not negotiable): the volume fill runs on ONE thread -
 #: in parallel HXT's fill differs from run to run (rotor 00008237, route P, three runs: 492,484 / 491,897 / 489,982
 #: tetrahedra; the owner vehicle 2,426,788 / 2,424,948 / 2,425,493 cells), on one it is the same to the last
-#: tetrahedron. Off: every core the job has (determinism.fill_threads), as from 1 Dec
-FILL_ONE_THREAD = True
+#: tetrahedron. A count MESH_GMSH_THREADS names is used as named (determinism.fill_threads).
 RULE_ONE_THREAD = "LAD-cfd-tmp28"
 
 
 def _volume_threads(spec: dict | None = None) -> int:
-    """The volume stages' gmsh threads (HXT, the band, the optimisers): one (FILL_ONE_THREAD, LAD-cfd-tmp28) unless
-    MESH_GMSH_THREADS says otherwise; off, every core the job has (determinism.fill_threads), and one for a mesh planned
-    under determinism.SMALL_FILL_CELLS (`spec`'s estimated cells: there the threads cost more)."""
+    """The volume stages' gmsh threads (HXT, the band, the optimisers): one (LAD-cfd-tmp28) unless MESH_GMSH_THREADS
+    names a count (determinism.fill_threads, which also keeps one for a mesh planned under
+    determinism.SMALL_FILL_CELLS: `spec`'s estimated cells)."""
     from meshpipeline.engines import determinism as det
-    if FILL_ONE_THREAD and not det._GMSH_THREADS:
+    if not det._GMSH_THREADS:
         return 1
     planned = int((spec or {}).get("estimated_cells") or 0) or None
     return det.fill_threads(planned)
@@ -2240,7 +2239,7 @@ def _p_fits(ws: Path, spec: dict, rec: dict) -> bool:
             spec["layers"] = n
             rec["memory_fit"] = fit
             return True
-    rec["why"] = (f"our own prism layers (route P) would need about {need / 1e9:.1f} GB on this wall ({tris:,} wall "
+    rec["why"] = (f"the hex core's own prism layers (route P) would need about {need / 1e9:.1f} GB on this wall ({tris:,} wall "
                   f"triangles, {layers} layers, about {cells / 1e6:.1f} million cells) and the largest machine has "
                   f"{max(room, 0.0) / 1e9:.1f} GB to spare, so route P is skipped here")
     return False
@@ -2264,7 +2263,7 @@ def _stitch_fits(cells: int, rec: dict, *, tets: int | None = None, layer_cells:
     if tets is not None and layer_cells is not None and layers is not None:
         rec["p_stitch_cells"] = {"tets": int(tets), "per_layer": int(layer_cells), "layers": int(layers),
                                  "room_bytes": float(room)}
-    rec["why"] = (f"our own prism layers (route P) made {cells / 1e6:.1f} million cells, more than the plan expected; "
+    rec["why"] = (f"the hex core's own prism layers (route P) made {cells / 1e6:.1f} million cells, more than the plan expected; "
                   f"joining them into one mesh would need about {need / 1e9:.1f} GB and the largest machine has "
                   f"{max(room, 0.0) / 1e9:.1f} GB to spare, so route P stops here")
     return False
@@ -2422,52 +2421,8 @@ def planned_tops(V: np.ndarray, T: np.ndarray, spec: dict, ws: Path | None = Non
     return np.full(len(V), float(H[-1]))
 
 
-#: VER-mark10 built: the wall stage's record of the marks' first layers (engines/mark_rework reads it)
-LAYER_MARKS_FILE = "bodyfit_layer_marks.json"
-#: ...graded back to the plan's first layer over this many of the mark's radius beyond it
-LAYER_MARK_BAND = 1.0
-
-
-def layer_marks_at(spec: dict, V: np.ndarray) -> np.ndarray | None:
-    """VER-mark10 built: per wall node (mm) the share of its first layer asked at the marks (spec["layer_marks"]:
-    {centre_m, radius_m, factor}) - the smallest where marks overlap, graded back to 1 round each; None with none."""
-    from meshpipeline.engines.bodyfit import prism_layers as PL
-    out = None
-    for m in spec.get("layer_marks") or ():
-        f = float(m.get("factor") or 1.0)
-        r = float(m.get("radius_m") or 0.0) * MM
-        if not (0.0 < f < 1.0) or r <= 0:
-            continue
-        a = PL.first_scale_at(V, np.asarray(m["centre_m"], float) * MM, r, f, LAYER_MARK_BAND * r)
-        out = a if out is None else np.minimum(out, a)
-    return out
-
-
-def record_layer_marks(ws: Path, spec: dict, stack) -> None:
-    """Each layer mark's first layer as planned and as built on its wall nodes (median, mm) - never raises."""
-    try:
-        rows = []
-        for m in spec.get("layer_marks") or ():
-            c = np.asarray(m["centre_m"], float) * MM
-            r = float(m.get("radius_m") or 0.0) * MM
-            nodes = np.flatnonzero((np.linalg.norm(stack.V - c, axis=1) <= r) & (stack.s > 0))
-            row = {"id": m.get("id"), "ordinal": m.get("ordinal"), "factor": m.get("factor"), "nodes": int(len(nodes))}
-            if len(nodes):
-                built = stack.heights(nodes)[:, 1]
-                keep, stack.first_at = stack.first_at, None
-                try:
-                    plan = stack.heights(nodes)[:, 1]
-                finally:
-                    stack.first_at = keep
-                row.update(plan_first_mm=float(np.median(plan)), built_first_mm=float(np.median(built)))
-            rows.append(row)
-        (ws / LAYER_MARKS_FILE).write_text(json.dumps(rows, indent=1, default=float))
-    except Exception as exc:  # noqa: BLE001 - the record only; the stack is as built
-        print(f"[layers] the marks' first layers were not recorded ({type(exc).__name__})", flush=True)
-
-
 def layered_wall(ws: Path, spec: dict, rec: dict):
-    """ROUTE P'S SEAM: the prism layer stack grown on the wall surface by our own rules (engines/bodyfit/prism_layers,
+    """ROUTE P'S SEAM: the prism layer stack grown on the wall surface by the hex core's own rules (engines/bodyfit/prism_layers,
     LAD-cfd-19). `.filler_surface()` is the closed triangle surface (layer top + step sides + bare wall, facing into
     the fluid) the volume filler - the tetrahedra here, or a hex-core band - starts from; `.prisms()` and
     `.split_sides()` are what prism_layers.write_polymesh stitches with the filler's cells."""
@@ -2488,12 +2443,10 @@ def layered_wall(ws: Path, spec: dict, rec: dict):
     fit_rec = rec.get("memory_fit") if isinstance(rec.get("memory_fit"), dict) else {}
     asked = int(fit_rec.get("layers_asked") or spec.get("layers_asked") or n)
     before = set(rec)
-    first_at = layer_marks_at(spec, V)
     grouped = group_layers(ws, spec, V, T, first=first, growth=growth, n=n, rec=rec)
     if grouped is not None:
         # LAYERS ON CHOSEN FACES: each spot its own group's count (a stepped column) and first layer, bare where 0
-        # (each column its group's own stack cut at its count, prism_layers.own_heights; a mark's thinner first layer
-        # re-spaces it there as anywhere)
+        # (each column its group's own stack cut at its count, prism_layers.own_heights)
         g_scale, g_own, g_bare, g_tri = grouped
         # CFDREQ-64 amended (16 Dec): counted per spot only where the groups ask different counts (a column steps
         # down from one group's count to the other's); groups of one count are scaled whole, so the stack tapers to a
@@ -2504,7 +2457,7 @@ def layered_wall(ws: Path, spec: dict, rec: dict):
         bare = g_bare if bare is None else (bare | g_bare)
     stack = PL.build(V, T, first=first, growth=growth, n=n, rec=rec, floor=floor_mm(spec), bare_nodes=bare,
                      plan_scale=plan, keep_first=False, stepped=stepped, keep_count=keep_count,
-                     room_cap=room, asked=asked, first_at=first_at,
+                     room_cap=room, asked=asked,
                      own=g_own if grouped is not None else None,
                      taper_to=g_bare if grouped is not None else None)
     if grouped is not None:
@@ -2520,8 +2473,7 @@ def layered_wall(ws: Path, spec: dict, rec: dict):
         plan2 = (PL.local_plan_scale(V, T, first=first, growth=g2, n=n, stepped=True)
                  if spec.get("wrapped") and not room else None)
         stack2 = PL.build(V, T, first=first, growth=g2, n=n, rec=rec2, floor=floor_mm(spec), bare_nodes=bare,
-                          plan_scale=plan2, stepped=True, asked=asked,
-                          first_at=layer_marks_at(spec, V))
+                          plan_scale=plan2, stepped=True, asked=asked)
         take = prefer_fewer(said, rec2.get("layers_said") or {})
         note = fewer_note(said, rec2.get("layers_said") or {}, take)
         if take:
@@ -2532,8 +2484,6 @@ def layered_wall(ws: Path, spec: dict, rec: dict):
                 rec["growth_fit"] = gfit
             stack = stack2
         rec["fewer_layers"] = note
-    if stack.first_at is not None:
-        record_layer_marks(ws, spec, stack)
     if spec.get("wrapped") and n > 0:
         rec["first_cells"] = PL.first_cells(stack, first)
         try:
@@ -3470,8 +3420,7 @@ def volume(ws: Path, spec: dict, route: str, rec: dict, stack=None, tries: int =
     note_stage(ws, "fill_again" if tries else ("cubes" if HEXCORE[0] else "cells"), route)
     _give_back_memory()
     rec["fill_threads"] = _volume_threads(spec)
-    if FILL_ONE_THREAD:
-        rec["fill_threads_rule"] = RULE_ONE_THREAD
+    rec["fill_threads_rule"] = RULE_ONE_THREAD
     _start(gmsh, rec["fill_threads"])
     try:
         gmsh.model.add("vol")

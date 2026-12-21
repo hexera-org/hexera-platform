@@ -38,12 +38,6 @@ export function cells(n) {
   if (f >= 1e3) return `${Math.round(f / 1e3)}k`;
   return String(Math.round(f));
 }
-/** A run time: "about 40 s", "about 2 min". */
-export function duration(s) {
-  const f = Number(s) || 0;
-  if (f < 90) return `about ${Math.max(10, Math.round(f / 10) * 10)} s`;
-  return `about ${Math.round(f / 60)} min`;
-}
 /** A length given in mm, in the unit that reads it: "10 nm", "25 µm", "1.6 mm" - never "0 mm". */
 export function length(mm) {
   const f = Number(mm);
@@ -125,8 +119,8 @@ function rowHtml(r, maxW) {
     </div>`;
 }
 
-function groupHtml(g, folded, byPower, maxW) {
-  const rows = byPower ? g.rows.slice().sort((a, b) => (b.power_W || 0) - (a.power_W || 0)) : g.rows;
+function groupHtml(g, folded, maxW) {
+  const rows = g.rows;
   const power = g.rows.reduce((s, r) => s + (r.left_out ? 0 : (r.power_W || 0)), 0);
   const shown = rows.slice(0, PAGE_ROWS).map((r) => rowHtml(r, maxW)).join("");
   const more = rows.length > PAGE_ROWS
@@ -144,10 +138,7 @@ function groupHtml(g, folded, byPower, maxW) {
 function partsHtml(t, state) {
   const groups = groupsOf(t.tree);
   const maxW = Math.max(0, ...(t.tree || []).map((r) => (r.left_out ? 0 : r.power_W || 0)));
-  const list = state.byPower
-    ? groups.slice().sort((a, b) => Math.max(0, ...b.rows.map((r) => r.power_W || 0)) - Math.max(0, ...a.rows.map((r) => r.power_W || 0)))
-    : groups;
-  return list.map((g) => groupHtml(g, state.folded, state.byPower, maxW)).join("");
+  return groups.map((g) => groupHtml(g, state.folded, maxW)).join("");
 }
 
 /* -------------------------------------------------------------------- fans, vents and the rest */
@@ -201,7 +192,7 @@ export function thermalPanelHtml(t) {
   t = t || {};
   const tot = t.totals || {}, amb = t.ambient, dom = t.domain || {};
   const nParts = (t.tree || []).length;
-  const state = { folded: nParts > FOLD_ABOVE, byPower: false };
+  const state = { folded: nParts > FOLD_ABOVE };
   const from = [t.producer ? `from ${t.producer}` : "", "JEDEC ECXML"].filter(Boolean).join(" · ");
   const left = Number(tot.power_left_out_W || 0);
   const strip = [
@@ -262,7 +253,6 @@ export function bindThermalPanel(root, t, cb) {
   cb = cb || {};
   t = t || {};
   let selected = null;
-  const byPower = false;
   const rowsOf = (region) => [...root.querySelectorAll(".tm-row[data-region]")].filter((r) => r.dataset.region === region);
 
   function fold(g, on) {
@@ -301,8 +291,7 @@ export function bindThermalPanel(root, t, cb) {
     if (more) {
       const g = groupsOf(t.tree).find((x) => x.key === more.dataset.more);
       const maxW = Math.max(0, ...(t.tree || []).map((r) => (r.left_out ? 0 : r.power_W || 0)));
-      const rows = byPower ? g.rows.slice().sort((a, b) => (b.power_W || 0) - (a.power_W || 0)) : g.rows;
-      more.insertAdjacentHTML("beforebegin", rows.slice(PAGE_ROWS).map((r) => rowHtml(r, maxW)).join(""));
+      more.insertAdjacentHTML("beforebegin", g.rows.slice(PAGE_ROWS).map((r) => rowHtml(r, maxW)).join(""));
       more.remove();
       return;
     }

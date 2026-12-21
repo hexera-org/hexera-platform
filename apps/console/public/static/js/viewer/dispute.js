@@ -15,7 +15,7 @@
  * composed those pieces, and is written once there instead of twice here.
  */
 import { esc } from "../core/format.js";
-import { disputeReview } from "../api/endpoints.js";
+import { acceptReview } from "../api/endpoints.js";
 
 let onRerun = () => {}, onWaits = () => {}, opusOwns = () => false, toChat = () => false;
 /** Installed by the entrypoint: onRerun (newJobId, message, disputedJobId, sessionId?) -> void. The disputed run is
@@ -97,7 +97,7 @@ export function acceptMesh(job, findings, { opus = false } = {}) {
   go.onclick = async () => {
     go.disabled = true;
     try {
-      const d = await disputeReview(job, { flags: [], comment: ta.value, mode: "accept" });
+      const d = await acceptReview(job, ta.value);
       close();
       if (!d.job_id) { onWaits(d); return; }
       document.getElementById("viewer-" + job)?.remove();

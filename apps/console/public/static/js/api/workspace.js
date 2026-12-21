@@ -1,6 +1,6 @@
 // Responsibility: Read and write the workspace records (contract workspace-v1, spec Part 8.1): one function per
 //                 endpoint - builds, build graphs, surfaces, outputs, fields, plot series, histograms, studies, versions - and the
-//                 chat's message, stop and history.
+//                 chat's stop.
 // Boundaries: every call goes through the one HTTP boundary (api/client.js). Each returns the endpoint's JSON body
 //             exactly as the contract's "Returns" column says (listBuilds -> {builds: [...]}, getBuild -> a Build ...).
 //             A read the server cannot answer (not there yet, not this account's, offline) resolves to null, never an
@@ -8,7 +8,7 @@
 //             No other module calls fetch for workspace data. (The browser tests' demo part answers these same calls
 //             from tests/ui/fixtures; nothing of it ships.)
 import { apiFetch, headers } from "./client.js";
-import { getBuildGraph, getChatHistory, getStudyGraph, sendMessage as postMessage } from "./endpoints.js";
+import { getBuildGraph, getStudyGraph } from "./endpoints.js";
 
 const enc = encodeURIComponent;
 const part = (sid) => `/api/v1/parts/${enc(sid)}`;
@@ -92,14 +92,5 @@ export const versionBundle = (id) => call(`/api/v1/versions/${enc(id)}/bundle`);
 export const deleteVersion = (id) => call(`/api/v1/versions/${enc(id)}`, { method: "DELETE" });
 
 /* the chat */
-/** POST /chat/message with `context` (Context, 8.3) -> the chat's reply body; null when it was not taken. A screen
- *  never sends words in the user's name: the user's own typed message goes through the chat box (shell/composer). */
-export async function sendMessage(sid, text, context = null) {
-  try { return await postMessage(sid, text, context ? { context } : {}); } catch { return null; }
-}
 /** POST /chat/engineer/{sid}/stop -> {ok: true}: stops the running talk turn between Opus calls. */
 export const stopTurn = (sid) => post(`/api/v1/chat/engineer/${enc(sid)}/stop`);
-/** GET /chat/history/{sid} -> the conversation; each Opus message may carry steps, cards and answered (8.8). */
-export async function history(sid) {
-  try { return await getChatHistory(sid); } catch { return null; }
-}

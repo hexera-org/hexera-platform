@@ -551,15 +551,17 @@ function viewerOpts(b) {
   const o = { files: [], createdAt: b.started_at, endedAt: b.ended_at, sid: ws.sid, build: b.number,
               loadSurface: () => api.buildSurface(ws.sid, b.number) };
   if (b.status === "building") {
-    o.noMesh = `#${b.number} is still building.`;
+    o.noMesh = `${picker.buildName(b.number)} is still building.`;
     // the part's CAD meanwhile, the stage's own skin of it (never an error on a build that has not ended)
     o.cadSkin = () => getGeometrySkin(ws.sid);
   }
   else if (b.status === "not_delivered" || b.status === "stopped") {
-    o.noMesh = `#${b.number} was ${b.status === "stopped" ? "stopped" : "not delivered"}, so it has no mesh to show.`;
+    o.noMesh = `${picker.buildName(b.number)} was ${b.status === "stopped" ? "stopped" : "not delivered"}, so it has no mesh to show.`;
     o.metrics = { pass: false };
   } else {
     o.metrics = { pass: true };
+    // a build the review passed says "Passed." (result_panel.verdictOf reads no outcome as "not reviewed")
+    if (b.status === "passed") o.outcome = "passed";
     if (b.status === "notes") o.outcome = "passed_with_notes";
     // a mesh delivered that no review passed: the result panel says "Delivered, not reviewed.", never "Passed."
     if (b.status === "not_reviewed") o.outcome = "delivered_not_reviewed";

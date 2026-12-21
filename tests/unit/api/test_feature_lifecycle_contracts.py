@@ -53,9 +53,13 @@ def test_the_shipped_ui_accept_action_sends_no_flags():
 
     src = pathlib.Path("apps/console/public/static/js/viewer/dispute.js").read_text()
     accept = src[src.index("export function acceptMesh"):]
-    call = re.search(r"disputeReview\([^)]*\)", accept)
-    assert call, "acceptMesh no longer calls disputeReview"
-    assert "flags: []" in call.group(0), f"the accept action sends flags: {call.group(0)}"
+    call = re.search(r"acceptReview\([^)]*\)", accept)
+    assert call, "acceptMesh no longer calls acceptReview"
+    api = pathlib.Path("apps/console/public/static/js/api/endpoints.js").read_text()
+    sent = api[api.index("export async function acceptReview"):]
+    sent = sent[:sent.index("\n}\n")]
+    # the accept call sends the user's statement and mode "accept", never a flag
+    assert 'mode: "accept"' in sent and "flags" not in sent, sent
 
 
 def test_the_shipped_ui_cancel_control_asks_before_it_calls():

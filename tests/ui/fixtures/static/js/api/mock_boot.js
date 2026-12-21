@@ -21,11 +21,11 @@ if (part) bootDemo(part);
 
 async function bootDemo(part) {
   await until(() => $("cc") || ($("stage") && $("stage").children.length));
-  const [api, { Stage }, { intakeOrder }, { resumeSession }] = await Promise.all([
-    import("./workspace.js"), import("../render/stage.js"), import("../core/conversation.js"),
+  const [{ getChatHistory }, { Stage }, { intakeOrder }, { resumeSession }] = await Promise.all([
+    import("./endpoints.js"), import("../render/stage.js"), import("../core/conversation.js"),
     import("../shell/composer.js")]);
   // the stored conversation is drawn once every package is in, so its cards and step lines are theirs
-  const [h] = await Promise.all([api.history(part.session),
+  const [h] = await Promise.all([getChatHistory(part.session).catch(() => null),
     import("../workspace/plugins.js").then((m) => m.loaded, () => [])]);
   if (!h) return;
   Stage.clearEmpty();

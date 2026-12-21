@@ -8,13 +8,17 @@ import re
 import types
 from html import unescape
 
+from tests.unit.agents.intake import kept_part as KP
+
 import meshpipeline.agents.reviewer.visual as visual
 from meshpipeline.pipeline import opus_run
 from meshpipeline.render.mesh_report import NOT_REVIEWED_FILE, mesh_report_html
 
-_GEOMETRY_SOURCE = {"source_id": "11111111-1111-4111-8111-111111111111", "owner_id": "o",
-                    "object_key": "sources/11111111-1111-4111-8111-111111111111", "sha256": "1" * 64,
-                    "size_bytes": 512, "original_filename": "duct.step", "suffix_hint": ".step"}
+# the run's kind, named (never kept by an empty purpose): a 2D flow on cfMesh's native 2D workflow is a kept route's
+# run; a typed 3D flow round a body and a 3D FEA solid are Opus's (engines/cfd_engineer.applies, fea_driver.applies)
+KEPT_2D_FLOW = {"engine": "cfmesh", "purpose": "external_cfd", "dimensionality": "2D"}
+OPUS_3D_FLOW = {"engine": "cfmesh", "purpose": "external_cfd", "dimensionality": "3D"}
+OPUS_FEA_SOLID = {"engine": "gmsh", "purpose": "structural", "dimensionality": "3D"}
 
 
 class _Said:
@@ -36,11 +40,16 @@ class _Said:
         return _P()
 
 
-def _state(tmp_path, **over):
-    s = {"job_id": "j", "engine": "cfmesh", "purpose": "", "openfoam_workspace": str(tmp_path),
-         "mesh_manifest": {}, "engine_params": {}, "retry_count": 0, "geometry_source": _GEOMETRY_SOURCE,
+def _state(tmp_path, kind, owner, **over):
+    """A run of `kind` on its upload, with the owner the run's start records (engine_select: owner_of), read by the
+    real check and asserted - never written by hand."""
+    s = {"job_id": "j", "openfoam_workspace": str(tmp_path), **kind,
+         "mesh_manifest": {}, "engine_params": {}, "retry_count": 0,
+         "geometry": {"ref": KP.upload_ref("duct.step")},
          "request_txt": "r", "review_brief_txt": "b", "user_id": "u"}
     s.update(over)
+    assert opus_run.owner_of(s) == owner
+    s[opus_run.RUN_OWNER] = opus_run.owner_of(s)
     return s
 
 
@@ -60,7 +69,7 @@ def _text(html: str) -> str:
 # ------------------------------------------------------------------------------------------------ R1
 def test_opus_run_with_no_validated_mesh_never_meets_the_older_reviewer(monkeypatch, tmp_path):
     # the vanished-mesh edge: node_deliver_sound returned {} and the failed attempt's executor_success stays False
-    state = _state(tmp_path, executor_success=False, **{opus_run.RUN_OWNER: opus_run.OWNER_OPUS})
+    state = _state(tmp_path, OPUS_3D_FLOW, opus_run.OWNER_OPUS, executor_success=False)
     reached: list[int] = []
     monkeypatch.setattr(visual, "validate_plan", lambda *a, **k: reached.append(1))
     out, said = _run(monkeypatch, state)
@@ -69,7 +78,7 @@ def test_opus_run_with_no_validated_mesh_never_meets_the_older_reviewer(monkeypa
 
 
 def test_a_kept_run_with_no_validated_mesh_still_gets_its_plain_non_verdict(monkeypatch, tmp_path):
-    state = _state(tmp_path, executor_success=False, **{opus_run.RUN_OWNER: opus_run.OWNER_KEPT})
+    state = _state(tmp_path, KEPT_2D_FLOW, opus_run.OWNER_KEPT, executor_success=False)
     out, said = _run(monkeypatch, state)
     assert out.get("api_failure") == "reviewer_evidence_missing"
     note = said[-1]
@@ -84,7 +93,8 @@ def test_no_reviewer_note_asks_the_user_to_try_again():
 
 # ------------------------------------------------------------------------------------------------ R2 (the mark)
 def test_a_mesh_opus_did_not_build_leaves_its_not_reviewed_line(monkeypatch, tmp_path):
-    state = _state(tmp_path, executor_success=True, engine="gmsh", **{opus_run.RUN_OWNER: opus_run.OWNER_OPUS})
+    # Opus's 3D flow, meshed on gmsh (an engine Opus did not build with)
+    state = _state(tmp_path, {**OPUS_3D_FLOW, "engine": "gmsh"}, opus_run.OWNER_OPUS, executor_success=True)
     out, said = _run(monkeypatch, state)
     line = (tmp_path / NOT_REVIEWED_FILE).read_text(encoding="utf-8")
     assert out["review_not_done"] == line and "did not review it" in line and said == [line]
@@ -94,7 +104,7 @@ def test_an_engineer_safety_mesh_leaves_its_line_and_a_reviewed_one_clears_a_sta
     q = tmp_path / "quality.json"
     q.write_text(json.dumps({"fea": {"made_by": "engineer", "floor": {
         "reviewed": False, "unreviewed": {"said": "A plain mesh of the whole part; it was not reviewed."}}}}))
-    state = _state(tmp_path, executor_success=True, **{opus_run.RUN_OWNER: opus_run.OWNER_OPUS})
+    state = _state(tmp_path, OPUS_FEA_SOLID, opus_run.OWNER_OPUS, executor_success=True)
     out, _ = _run(monkeypatch, state)
     assert (tmp_path / NOT_REVIEWED_FILE).read_text(encoding="utf-8") == out["review_not_done"]
     # the same workspace, now reviewed by Opus: the review starts by clearing the old mark

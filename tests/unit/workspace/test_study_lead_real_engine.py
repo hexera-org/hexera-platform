@@ -59,7 +59,7 @@ def real(fake_ledger, fake_session, monkeypatch, tmp_path):
     started: list[tuple[str, int]] = []
     SS.use_memory()
     SS.configure(ledger=fake_ledger, starter=lambda study_id, build: started.append((study_id, build)),
-                 owner=lambda sid: ("u1", None), history=lambda engine, purpose: {"p90_s": 300, "n": 20},
+                 owner=lambda sid: ("u1", None),
                  pool=16, clock=Clock())          # pusher and hooks: None - the real chat_push and ws_registry
     lead.LEAD.set_ports(engine=SS)
     outcome: dict[int, dict[str, Any]] = {}

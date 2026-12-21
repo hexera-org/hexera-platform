@@ -44,7 +44,7 @@ export function installStudies(reg, api, opts = {}) {
     const s = sid();
     if (!s || s === fieldsSid) return;
     fieldsSid = s;
-    const got = await (api.fields ? call("fields", s) : call("listFields", s));
+    const got = await call("fields", s);
     if (got) { fields = fieldMap(got); redrawAll(); }
   }
   // a record is used only when it is the study asked for (the mock layer serves one example for any id)

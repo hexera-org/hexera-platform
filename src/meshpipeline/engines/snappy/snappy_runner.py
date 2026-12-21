@@ -1180,10 +1180,7 @@ def configure_mesh(workspace, *, geometry_file: str, strategy: dict, wall_patch:
         wake=WakeRequest(knobs=strategy.get("wake"),
                          ruler_m=strategy.get("reference_length_m")),
         contact=contact)
-    return {"success": True, "wrote": ["system/blockMeshDict", "system/snappyHexMeshDict"],
-            **summary,
-            "next": "Dicts written (valid + clamped to the budget). Call run_mesh NOW to build "
-                    "the mesh. Reconfigure ONLY in response to a concrete run_mesh failure."}
+    return {"success": True, "wrote": ["system/blockMeshDict", "system/snappyHexMeshDict"], **summary}
 
 
 # #

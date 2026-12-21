@@ -8,6 +8,7 @@ import time
 
 import pytest
 from tests.foam_fixtures import write_row_of_hexes
+from tests.unit.agents.intake import kept_part
 
 from meshpipeline.contracts import mesh_execution as ME
 from meshpipeline.contracts import work_limits as W
@@ -17,6 +18,7 @@ from meshpipeline.engines import dispatch
 from meshpipeline.engines import passage as P
 from meshpipeline.pipeline import executor as X
 from meshpipeline.pipeline import graph as G
+from meshpipeline.pipeline import opus_run
 
 
 class _MeshJob:
@@ -185,9 +187,14 @@ def test_a_run_stopped_at_its_guard_on_the_mesh_job_is_replayed_then_ours(tmp_pa
     assert out["executor_failure_cause"] == FailureCause.ENGINE_TIMED_OUT.value
     guard = out["executor_failure_facts"]["guard"]
     assert guard["where"] == "cfmesh" and guard["guard_s"] == 1200.0
-    state = {**out, "job_id": "rp-1", "engine": "cfmesh", "retry_count": 1}
+    # a kept route's run (cfMesh 2D with its upload): the rule ladder's routing is the kept routes'
+    state = kept_part.kept_run("cfmesh", **{**out, "job_id": "rp-1", "retry_count": 1})
     assert G.route_after_executor(state) == "node_guard_replay"
     assert G.route_after_executor({**state, "guard_replay_count": 1}) == G.END
+    # the same stop on Opus's run (a 3D flow round the part) replays through Opus's own route, never the ladder
+    opus = {**state, "dimensionality": "3D"}
+    assert opus_run.owner_of(opus) == opus_run.OWNER_OPUS
+    assert G.route_after_executor(opus) == "node_guard_replay"
     what, nxt = describe(out["executor_failure_cause"], out["executor_failure_facts"],
                          engine="cfMesh")
     assert "ran out of time on our side" in what and "cfmesh ran past its guard clock" in what

@@ -40,6 +40,10 @@ class GmshFea:
     part: dict[str, Any] | None = None
     #: gives the file to open, asked for once and only when something opens the part (engineer/part_input._again)
     open_part: Callable[[], str] | None = None
+    #: why no solid can be built from this part ("" when one can): an FEA triangle file that does not close
+    #: (engines/fea_engineer.EngineerJob.open_triangles, end_to_end R2) - Opus reads the surface and is told, and every
+    #: build says this reason, nothing meshed
+    no_solid: str = ""
 
     def __init__(self, cad_path: str | Path, unit_to_mm: float = 1.0, threads: int = 2):
         self._cad = str(cad_path)
@@ -112,6 +116,9 @@ class GmshFea:
 
     def build(self, run_dir: Path, build_id: str, controls: list[dict[str, Any]], *,
               stall_s: float = STALL_S) -> BuildResult:
+        if self.no_solid:
+            return BuildResult(build_id=build_id, ok=False, seconds=0.0, engine=self.name, applied=[], notes=[],
+                               error=f"no solid can be meshed from this part: {self.no_solid}")
         r = self._build_once(run_dir, build_id, controls, stall_s=stall_s)
         merge = next((c for c in reversed(controls) if c.get("op") == "small_features" and c.get("merge", True)), None)
         if r.ok or merge is None or r.facts_path:
@@ -384,11 +391,38 @@ def _optimise(gmsh, controls: list[dict[str, Any]], result: dict[str, Any]) -> N
                                   if before is not None and after is not None else words})
 
 
+def _short_plan(h: float, growth: float, estimate: Any, volume_mm3: float) -> dict[str, Any]:
+    """MESH-24's plan on this route. MEASURED OR NOTHING (wave 9 decision 6): the element budget is a share of the
+    plan's MEASURED count (`estimate`; none since the estimate was removed on 21 Dec, so no budget) and the density its fields are costed
+    at is that count over the part's volume at the size `h` they are read against - never fea_short's fixed floor or
+    default density. No measured count: no budget at all."""
+    plan: dict[str, Any] = {"base_size_m": h, "zones": [], "growth": growth}
+    try:
+        n = float((estimate or {}).get("elements") or 0.0)
+    except (TypeError, ValueError, AttributeError):
+        n = 0.0
+    if n > 0 and volume_mm3 > 0 and h > 0:
+        plan["estimate"] = {"elements": n}
+        plan["per_h3"] = n * h ** 3 / volume_mm3
+    return plan
+
+
+def _budget_words(short: dict[str, Any]) -> str:
+    """What the budget was, said as the code applied it."""
+    from meshpipeline.engines.gmsh.fea_short import BUDGET_SHARE
+    if short.get("budget") is None:
+        return "no element budget (no measured count for this plan)"
+    return (f"an element budget of {int(short['budget']):,} ({BUDGET_SHARE * 100:g}% of the measured count)"
+            + (f", {short['left']} left as drawn by it" if short.get("left") else ""))
+
+
 def _small_features(gmsh, controls: list[dict[str, Any]], sizer: Any, field: int | None,
-                    applied: list[dict[str, Any]]) -> dict[str, Any]:
+                    applied: list[dict[str, Any]], *, estimate: Any = None,
+                    volume_mm3: float = 0.0) -> dict[str, Any]:
     """The tiny-feature clean-up the engineer set (the last one): MESH-9's merges (a face far narrower than the
     elements meshed with a neighbour, a chain of tiny edges meshed through) and MESH-24's short edges sized at their
-    own length, both read at the smallest part size. Returns the merges (for the surface stage and the naming)."""
+    own length, both read at the smallest part size. Returns the merges (for the surface stage and the naming).
+    `estimate`: the plan's measured count (the session's count probe), budgeting MESH-24 (_short_plan)."""
     c = next((c for c in reversed(controls) if c.get("op") == "small_features"), None)
     if c is None:
         return {}
@@ -416,8 +450,8 @@ def _small_features(gmsh, controls: list[dict[str, Any]], sizer: Any, field: int
                 said.append(_none_merged(merges))
         if c.get("size", True):
             skip = {int(x) for ch in merges.get("chains") or [] for x in ch}
-            short = SHORT.plan_short(gmsh, {"base_size_m": h, "zones": [], "growth": growth}, skip=skip,
-                                     skip_faces={int(s) for s in merges.get("faces") or {}})
+            short = SHORT.plan_short(gmsh, _short_plan(h, growth, estimate, volume_mm3), skip=skip,
+                                     skip_faces={int(s) for s in merges.get("faces") or {}}, measured=True)
             ids, _bounds = SHORT.fields(gmsh, short, h, growth)
             for i in ids:
                 # beyond its reach a short edge's field says nothing (the part sizes stand there)
@@ -430,8 +464,7 @@ def _small_features(gmsh, controls: list[dict[str, Any]], sizer: Any, field: int
             changed += len(rows)
             said.append(f"{sum(1 for r in rows if int(r['dim']) == 1)} short edge(s) and "
                         f"{sum(1 for r in rows if int(r['dim']) == 2)} narrow face(s) given elements of their own "
-                        "size" + (f" ({short['left']} left as drawn by the element budget)" if short.get("left")
-                                  else ""))
+                        f"size ({_budget_words(short)})")
     except Exception as exc:      # noqa: BLE001 - the faces as drawn, said
         applied.append({"id": c.get("id"), "op": "small_features", "done": False,
                         "note": f"the small-feature clean-up did not run ({str(exc)[:200]}); every face as drawn"})
@@ -686,7 +719,7 @@ def _rework(gmsh, job: dict[str, Any], out: Path, controls: list[dict[str, Any]]
                                               + ("" if got.ok else "; that area is as it was in " + base)})
         RT.write_msh(mesh, cad, out / "mesh_m.msh", keep_model=True)
         gmsh.model.mesh.affineTransform([1e3, 0, 0, 0, 0, 1e3, 0, 0, 0, 0, 1e3, 0])
-        facts, arrays = GF.mesh_facts(gmsh, fea=True)
+        facts, arrays = GF.mesh_facts(gmsh)
         facts["order"] = 2 if np.asarray(mesh.elements).shape[1] == 10 else 1
         walls = GF.through_wall(scene, facts.get("faces") or {})
         if walls:
@@ -994,7 +1027,8 @@ def _prepared(gmsh, job: dict[str, Any], controls: list[dict[str, Any]], scene: 
     mesher = _volume_mesher(gmsh, controls, into["applied"]) or unset
     _machine_threads(gmsh, mesher, job)
     _compounds(gmsh, controls, into)
-    merges = _small_features(gmsh, controls, sizer, field, into["applied"])
+    # (no element estimate - Areen, 21 Dec: MESH-24 sizes every short edge and narrow face, no budget)
+    merges = _small_features(gmsh, controls, sizer, field, into["applied"], estimate=None, volume_mm3=0.0)
     structured = _structured(gmsh, controls, into["applied"])
     cusps = _cusps(gmsh, loaded, merges)
     return loaded, sizer, field, order, mesher, merges, structured, cusps
@@ -1182,7 +1216,7 @@ def _build(job: dict[str, Any]) -> None:
             if said:
                 result["notes"].append(said)
         _structured_built(gmsh, structured, result["applied"])
-        facts, arrays = GF.mesh_facts(gmsh, fea=True)
+        facts, arrays = GF.mesh_facts(gmsh)
         facts["order"] = order
         from meshpipeline.engineer.size_rows import solid_rows
         solid_rows(controls, result["applied"], facts, arrays["C"], arrays["H"], arrays["O"],

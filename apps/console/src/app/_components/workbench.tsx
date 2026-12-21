@@ -127,7 +127,7 @@ export function Workbench({
               aria-label="Message Hexera"
               disabled
               id="chat-input"
-              placeholder="Message Opus"
+              placeholder="Message Hexera"
               rows={1}
             />
             <button disabled id="send-btn" type="button">

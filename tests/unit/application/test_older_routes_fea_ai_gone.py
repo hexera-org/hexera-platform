@@ -58,8 +58,8 @@ def test_a_change_s_words_are_read_by_the_model(monkeypatch):
 def test_the_card_s_notes_reading_asks_the_model(monkeypatch, route):
     monkeypatch.setenv("FEA_AI", "off")
     from meshpipeline.application import part_matches as PM
-    _consumer, _purpose, model_on = PM._route_ask(PM.ROUTE_CFD if route == "cfd" else PM.ROUTE_FEA)
-    assert model_on is True
+    # (no switch left: the route's ask is its consumer and purpose only, and the model is asked on every route)
+    assert len(PM._route_ask(PM.ROUTE_CFD if route == "cfd" else PM.ROUTE_FEA)) == 2
 
 
 def test_the_fea_ai_step_has_no_switch_left():

@@ -126,11 +126,11 @@ def test_every_failure_is_a_plain_sentence(client, path):
                               5: {"number": 5, "status": "not_delivered", "job_id": None},
                               6: {"number": 6, "status": "passed", "job_id": "broken"},
                               7: {"number": 7, "status": "passed", "job_id": "gone"}})
-    cases = {9: (404, "There is no build #9 on this part."),
-             4: (404, "Build #4 is still building: its mesh is shown when it ends."),
-             5: (404, "Build #5 delivered no mesh to show."),
+    cases = {9: (404, "There is no such build on this part."),
+             4: (404, "This build is still building: its mesh is shown when it ends."),
+             5: (404, "This build delivered no mesh to show."),
              6: (503, "The mesh view is not reachable right now. Try again in a moment."),
-             7: (404, "Build #7 delivered no mesh to show.")}
+             7: (404, "This build delivered no mesh to show.")}
     for n, (code, words) in cases.items():
         r = client.c.get(f"/api/v1/parts/s1/builds/{n}/{path}")
         assert (r.status_code, r.json()["detail"]) == (code, words), n
@@ -146,7 +146,7 @@ def test_a_compare_picture_is_served_from_its_builds_job(client, monkeypatch):
     r = client.c.get("/api/v1/parts/s1/builds/3/compare/n3_4-size-iso.png")
     assert r.status_code == 200 and r.content == b"\x89PNG-bytes" and r.headers["content-type"] == "image/png"
     r = client.c.get("/api/v1/parts/s1/builds/3/compare/n3_4-gap-iso.png")
-    assert r.status_code == 404 and r.json()["detail"].startswith("That comparison picture of build #3")
+    assert r.status_code == 404 and r.json()["detail"].startswith("That comparison picture is not there")
     assert client.c.get("/api/v1/parts/other/builds/3/compare/n3_4-size-iso.png").status_code == 404
 
 

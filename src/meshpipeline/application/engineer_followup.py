@@ -180,6 +180,16 @@ async def _opus_session(db, session_id: str) -> Any:
     return row if row is not None and owns(row) else None
 
 
+async def _session_row(db, session_id: str) -> Any:
+    """The session row, or None when it is gone (or cannot be read). Never raises."""
+    from meshpipeline.persistence.repositories.session_repository import SessionRepository
+    try:
+        return await SessionRepository().get_internal(db, uuid.UUID(str(session_id)))
+    except Exception:  # noqa: BLE001 - unread: the run's own owner decides (after_run)
+        logger.info("engineer followup: the session row was not read - session=%s", session_id, exc_info=True)
+        return None
+
+
 def _ask_opus(row: Any, status: str) -> str:
     """The turn nobody typed that hands the run's leftover messages to Opus: its key, asked twice when it could not be
     queued; "" when it still could not be."""
@@ -208,6 +218,7 @@ async def after_run(job_id: str, *, db_factory: Callable[[], Any] | None = None,
     from meshpipeline.engineer import record as REC
     from meshpipeline.persistence.job_state import TERMINAL_STATES
     from meshpipeline.persistence.models import JobStatus
+    from meshpipeline.pipeline import opus_run
     keep = keep or keep_in_chat
     sid = ""
     try:
@@ -230,6 +241,12 @@ async def after_run(job_id: str, *, db_factory: Callable[[], Any] | None = None,
                 return {}
             ids = [str(n.get("id")) for n in mine]
             row = await _opus_session(db, sid)
+            raw = await _session_row(db, sid) if row is None else row
+            if row is None and raw is not None and opus_run.owns(payload):
+                # A RUN RECORDED AS OPUS'S IS OPUS'S (lead decision 2, wave 11 - as api/v1/simulation._to_opus): the
+                # part moved to a kept route after the run started (no shell hand-off), but the messages are about
+                # Opus's run, so Opus reads them in the conversation that is still there
+                row = raw
             if row is not None:
                 # OPUS READS THEM AND WRITES THE CARD (R5): a turn nobody typed; its reply and its plan are Opus's
                 key = await asyncio.to_thread(_ask_opus, row, str(status))
@@ -240,6 +257,15 @@ async def after_run(job_id: str, *, db_factory: Callable[[], Any] | None = None,
                                job_id, sid)
                 await keep(db, sid, str(job.owner_id), OPUS_NOT_ASKED, {"followup_of": str(job_id), "followup": ids})
                 return {"said": OPUS_NOT_ASKED}
+            # NOT OPUS'S BY ITS SESSION ROW NOR BY THE RUN. A ROW THAT IS GONE (or unread) reads the run's own owner
+            # (wave 6: unknown is Opus's once there is an upload, pipeline/opus_run.owns): Opus's run gets no kept card -
+            # there is no conversation left to ask Opus in, so its messages stay in the record
+            if raw is None and opus_run.owns(payload):
+                logger.warning("engineer followup: job %s's session row is gone and the run is Opus's - no kept card "
+                               "for its messages - session=%s", job_id, sid)
+                return {}
+            await asyncio.to_thread(opus_run.never_on_opus, "the kept card after a run (engineer_followup.after_run)",
+                                    raw if raw is not None else payload)
             # A ROUTE WITH NO OPUS PATH: the card holds every message of this run still to be built, one put there a
             # moment ago included
             ours = [n for n in left if n in mine or str(((await asyncio.to_thread(

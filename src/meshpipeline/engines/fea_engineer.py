@@ -831,9 +831,14 @@ class EngineerJob:
     no_part = ("The part's solid did not reach the mesher, so no mesh was made. Please upload the file again.")
     unreadable = ("gmsh could not read this part, so no mesh was made. Re-exporting it from your CAD tool as STEP "
                   "usually fixes this.")
-    #: a triangle file that could be neither closed nor wrapped (cad/triangle_solid): the reason follows
-    triangles_open = ("Your triangle file does not close into a solid, and it could not be closed here: {why}. Export "
-                      "it again as a closed (watertight) STL, or as a STEP, and upload it in this chat.")
+    #: AN OPEN TRIANGLE FILE IS OPUS'S TO TELL AND SETTLE (end_to_end R2, wave 10 decision 5; as InternalCfdJob's fluid
+    #: not found): a triangle file that could be neither closed nor wrapped (cad/triangle_solid) is read as its surface,
+    #: the reason is a turn fact, and every build says it - never a stop in fixed words before Opus is asked
+    triangles_open = ("[The triangle file does NOT close into a solid, and it could not be closed here: {why}. No solid "
+                      "mesh can be built from it (every build says the same reason). A surface file is a shell by what "
+                      "it is: you may hand it to the shell route (set_engine shell, then build), or tell the user "
+                      "plainly what was found and what they can do (upload it again closed, or as a STEP). Do not "
+                      "promise a solid mesh.]")
 
     def stage(self, ws: Path) -> dict | None:
         """FEA FROM A TRIANGLE FILE (cad/triangle_solid, 18 Dec): with no CAD solid staged, the staged triangle surface
@@ -844,14 +849,31 @@ class EngineerJob:
         from meshpipeline.cad import triangle_solid as TS
         return TS.stage(ws)
 
+    def open_triangles(self, ws: Path) -> str:
+        """Why the staged triangle file does not close into a solid ("" when it does, or the part is not a triangle
+        file, or the job is not FEA): the triangle record's reason (cad/triangle_solid.stage)."""
+        if self.purpose != "fea":
+            return ""
+        from meshpipeline.cad import triangle_solid as TS
+        try:
+            rec = json.loads((Path(ws) / TS.RECORD_FILE).read_text())
+        except (OSError, ValueError):
+            return ""
+        if not isinstance(rec, Mapping) or rec.get("closed") or not (Path(ws) / TS.SURFACE_FILE).exists():
+            return ""
+        why = str(rec.get("error") or rec.get("solid_note") or "its surface has open edges")
+        return why.split(": ", 1)[-1] if why.startswith(("ValueError", "RuntimeError")) else why
+
     async def find(self, ws: Path, state: Any, *, publish: Any, job_id: str, source_path: str = "") -> str:
         """What the job must find before the engineer reads the part (CFD inside a part: the fluid): "" when found
         or nothing to find, else the plain words the run stops with (a fact about the part the user settles)."""
         return ""
 
     def turn_facts(self, ws: Path) -> str:
-        """A line of what this run found (find), put after the run's first words for the engineer; "" for none."""
-        return ""
+        """A line of what this run found (find), put after the run's first words for the engineer; "" for none. FEA:
+        a triangle file that does not close (open_triangles)."""
+        why = self.open_triangles(ws)
+        return self.triangles_open.format(why=why) if why else ""
 
     def staged(self, ws: Path) -> Path | None:
         """The staged part: a CAD solid, or - for a closed triangle file - the triangle surface itself, which the
@@ -859,7 +881,8 @@ class EngineerJob:
         the faceted solid built from it serves the run's other readers."""
         from meshpipeline.cad import triangle_solid as TS
         from meshpipeline.engines import fea_driver as FD
-        if TS.reads_triangles(ws):
+        if TS.reads_triangles(ws) or self.open_triangles(ws):
+            # (an open one too: Opus reads its surface and is told it does not close - end_to_end R2)
             return Path(ws) / TS.SURFACE_FILE
         return FD.staged_solid(ws)
 
@@ -869,7 +892,7 @@ class EngineerJob:
         scene's facts say what it found (engineer/part_input.faces_to_solid). A triangle file has no loose faces."""
         from meshpipeline.cad import triangle_solid as TS
         from meshpipeline.engineer.part_input import faces_to_solid
-        if TS.reads_triangles(ws):
+        if TS.reads_triangles(ws) or self.open_triangles(ws):
             return {}
         return faces_to_solid(ws)
 
@@ -879,7 +902,9 @@ class EngineerJob:
 
     def route(self, cad: Path, k: float, *, ws: Path, state: Any, job_id: str) -> Any:
         from meshpipeline.engineer.routes.gmsh_fea import GmshFea
-        return GmshFea(cad, k)
+        route = GmshFea(cad, k)
+        route.no_solid = self.open_triangles(ws)
+        return route
 
     def final_check(self, rec: Mapping, facts: Mapping) -> list[dict]:
         return final_check(rec, facts)
@@ -896,6 +921,26 @@ class EngineerJob:
 NEXT_STEP = "Opus reads your next message here and puts its plan on the part's card; the card's Proceed builds it."
 FAULT_BEFORE_BUILD = ("Opus stopped because of a fault on our side before any mesh was built, so nothing was "
                       "delivered. " + NEXT_STEP)
+#: R1 (wave 10 decision 5): the kept shell route stopped on this part and handed it to Opus as a solid
+#: (engines/fea_driver.solid_instead) - Opus's turn fact
+SHELL_STOPPED_FACT = ("[The shell route already stopped on this part before meshing: {why}. It handed the part here, "
+                      "so this run is a solid mesh: set_engine shell is refused on this run. Plan and build a solid "
+                      "mesh, or tell the user plainly what happened.]")
+
+
+def shell_stopped(state: Mapping | None) -> str:
+    """Why the kept shell route stopped on this run's part and handed it here as a solid ("" when it did not):
+    the run's SOLID_INSTEAD mark (pipeline/opus_run.SOLID_INSTEAD_KEY)."""
+    from meshpipeline.pipeline.opus_run import SOLID_INSTEAD_KEY
+    why = (state or {}).get(SOLID_INSTEAD_KEY)
+    return str(why).strip() if why else ""
+
+
+def shell_stopped_words(why: str) -> str:
+    """R1: a shell hand-off on a part the shell route already stopped on, said plainly - never no_mesh_words."""
+    return f"The shell route already stopped on this part: {why}. So no shell mesh was made. " + NEXT_STEP
+
+
 #: OPUS HANDED THE PART TO THE SHELL ROUTE (lead decision 5, re-audit #3 fea R1): which mesher builds it and why, and
 #: that Opus neither builds nor reviews it - its result is never read as Opus's work
 SHELL_HANDOFF = ("This part goes to the shell route: a shell mesh was asked for, and Opus has no shell route yet. The "
@@ -978,24 +1023,26 @@ def _build_box(publish: ExecutionEventPublisher, here: Path, kind: Any, session:
     unit = "cells" if str(kind.purpose).startswith("cfd") else "elements"
     seq = [0]
 
-    async def _said(say: Any) -> None:
-        # (`say` makes the awaitable: a publisher without the method - an older double - is skipped, never fatal)
-        try:
-            await say()
-        except Exception:  # noqa: BLE001 - a line not said is a line not said
-            logger.info("engineer: a run box line was not said", exc_info=True)
-
+    # (each line is awaited where it is made, and the mesher's two lines are read off the publisher the way every
+    # driver reads them - getattr(publish, "ameshing" / "ameshed"), engines/snapgrid/driver, engines/shell_progress -
+    # so a publisher without the method, an older double, is skipped: wave 9 decision 10. A line not said is a line
+    # not said, never fatal)
     @contextlib.asynccontextmanager
     async def building(bid: str):
         seq[0] += 1
         n = seq[0]
         engine = engine_chosen(session)[0] if kind.picks_engine else str(session.s.get("engine") or kind.route_name)
         machine = mesh_machine.read(here.parent) or mesh_machine.read(here)
-        await _said(lambda: N.astep(publish, "machine", N.machine_words(machine), op_id=f"engineer:machine:{bid}"))
-
-        async def _meshing() -> None:
-            await publish.ameshing(engine, 0, None, op_id=f"engineer:meshing:{bid}")
-        await _said(_meshing)
+        try:
+            await N.astep(publish, "machine", N.machine_words(machine), op_id=f"engineer:machine:{bid}")
+        except Exception:  # noqa: BLE001 - a line not said is a line not said
+            logger.info("engineer: the run box's machine line was not said", exc_info=True)
+        try:
+            meshing = getattr(publish, "ameshing", None)
+            if meshing is not None:
+                await meshing(engine, 0, None, op_id=f"engineer:meshing:{bid}")
+        except Exception:  # noqa: BLE001 - a line not said is a line not said
+            logger.info("engineer: the run box's meshing line was not said", exc_info=True)
         seen: dict[str, Any] = {}
         # THE BUILD'S OWN STEPS AND TIMES, kept with it (UI brief item 4, the pipeline canvas): what the mesher reported,
         # each with its wall-clock start and end, and the build's own start and end on the same clock
@@ -1015,10 +1062,12 @@ def _build_box(publish: ExecutionEventPublisher, here: Path, kind: Any, session:
             except Exception:  # noqa: BLE001 - a result that takes no times keeps none
                 logger.info("engineer: the build's times were not kept", exc_info=True)
         cells = int(getattr(res, "elements", 0) or 0) if res is not None and getattr(res, "ok", False) else None
-
-        async def _meshed() -> None:
-            await publish.ameshed(cells, op_id=f"engineer:meshed:{bid}", unit=unit)
-        await _said(_meshed)
+        try:
+            meshed = getattr(publish, "ameshed", None)
+            if meshed is not None:
+                await meshed(cells, op_id=f"engineer:meshed:{bid}", unit=unit)
+        except Exception:  # noqa: BLE001 - a line not said is a line not said
+            logger.info("engineer: the run box's meshed line was not said", exc_info=True)
     return building
 
 
@@ -1050,10 +1099,7 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
     ws = Path(workspace)
     # FEA FROM A TRIANGLE FILE (18 Dec): an STL, OBJ, GLB or mesh 3DM is closed and made a solid here, never refused
     triangles = await asyncio.to_thread(kind.stage, ws)
-    if triangles is not None and not triangles.get("closed"):
-        why = str(triangles.get("error") or triangles.get("solid_note") or "its surface has open edges")
-        why = why.split(": ", 1)[-1] if why.startswith(("ValueError", "RuntimeError")) else why
-        return await _stop(kind.triangles_open.format(why=why), "the triangle file does not close")
+    # (one that does not close is read as its surface and the reason is Opus's turn fact - kind.turn_facts, R2)
     if triangles and (said := _triangle_words(ws, triangles)):
         await _tell(said, OP_TRIANGLES)
     # (CFD inside a part: the fluid is found once, before the part is read; a part with none stops here, said)
@@ -1155,6 +1201,11 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
         session.s["named_told"] = named
     if found := kind.turn_facts(ws):
         facts += "\n" + found
+    if stopped := shell_stopped(s):
+        # R1 (wave 10 decision 5): the kept shell route stopped on this part and handed it here as a solid - Opus is
+        # told why, and a shell hand-off is refused with that reason (session._t_set_engine / _t_build)
+        session.shell_stopped = stopped
+        facts += "\n" + SHELL_STOPPED_FACT.format(why=stopped)
     if renamed:
         facts += ("\n[The part was read again for the run; these face / edge numbers changed and your commands "
                   "were renamed to match: " + ", ".join(f"{a} -> {b}" for a, b in renamed.items()) + "]")
@@ -1258,22 +1309,28 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
     # THE RUN'S TRACE, complete (the last build's review, the delivery): the pipeline canvas's record of this run
     from meshpipeline.engineer.build_trace import keep as keep_trace
     await asyncio.to_thread(keep_trace, session, done=True)
-    # (a part the shell route already handed here as a solid, NODE-2, is never handed back: no ping-pong)
-    if out.handoff and kind.hands_off and not s.get("fea_solid_instead"):
+    # (a part the shell route already handed here as a solid, NODE-2, is never handed back: no ping-pong - the session
+    # refuses it; a hand-off that still comes is said plainly, R1, never "no mesh could be built")
+    if out.handoff and kind.hands_off and (stopped := shell_stopped(s)):
+        return await _stop(shell_stopped_words(stopped), "a shell hand-off after the shell route stopped")
+    if out.handoff and kind.hands_off:
         # the shell route (out of the engineer's scope) takes the job, with the user's words unchanged
         logger.info("fea engineer: the user's words ask for a shell - the shell route meshes it - job_id=%s",
                     job_id)
         await say_engine()
         # decision 3 (20 Dec): the hand-off is recorded on the run, so the shell route owns it from here (opus_run.owns)
-        from meshpipeline.pipeline.opus_run import note_handoff
-        note_handoff(workspace, mesh_as="shell", by="engineer_handoff", why="the user's words ask for a shell")
+        from meshpipeline.pipeline.opus_run import HANDOFF_KEY, note_handoff
+        handoff = {"mesh_as": "shell", "by": "engineer_handoff", "why": "the user's words ask for a shell"}
+        note_handoff(workspace, **handoff)
         # SAID PLAINLY (wave 4 decision 5): the user is told which route builds it and that Opus does not review it -
         # in the chat now and in the delivery's remarks
         await _tell(SHELL_HANDOFF, OP_HANDOFF)
         from meshpipeline.contracts.user_notes import record_remark
         record_remark(workspace, SHELL_HANDOFF, by="engineer_handoff")
-        return await FD.drive(workspace, {**s, "fea_mesh_as": "shell"}, job_id=job_id, publish=publish, run=run,
-                              source_path=source_path)
+        # (and carried on the state the shell route gets now, so owns reads the shell route's from its first line:
+        # the executor's handoff_patch puts it on the run's state only after this attempt - wave 9 decision 2)
+        return await FD.drive(workspace, {**s, "fea_mesh_as": "shell", HANDOFF_KEY: handoff}, job_id=job_id,
+                              publish=publish, run=run, source_path=source_path)
     if not out.mesh_path or not Path(out.mesh_path).exists():
         if out.asked:
             # OPUS ASKED BEFORE IT BUILT (a mark it could not place, words it could not read): its question is what
@@ -1431,17 +1488,20 @@ def _change_rows(state: Mapping | None, turn: Mapping, build: Mapping) -> tuple[
         said = f"You asked for {str(ln.get('says') or '').strip().rstrip('.')}: " + (
             f"{_num(was)} -> {_num(after)} {unit}".strip() if was is not None and after is not None else
             f"measured {_num(after)} {unit}".strip() if after is not None else "not measured") + "."
-        why = "" if ok else "The delivered mesh does not meet it; the report says the closest thing done."
+        # a line nothing measured (no verdict, no number) is neither done nor missed: "unconfirmed" (mark_results)
+        status = "done" if ok else "unconfirmed" if ok is None else "not_done"
+        why = ("" if ok else "Nothing measured it on the delivered mesh." if ok is None else
+               "The delivered mesh does not meet it; the report says the closest thing done.")
         places = {str(x) for key in ("where", "to") for x in m.get(key) or [] if isinstance(x, str)}
         mine = [k for k, ids in picked.items() if ids & places]
         if not mine and len(marks) == 1:
             mine = [marks[0][0]]
         if mine:
-            by_mark += [{"ordinal": k, "status": "done" if ok else "not_done", "said": said, "why": why,
+            by_mark += [{"ordinal": k, "status": status, "said": said, "why": why,
                          "measured": [{"what": str(m.get("what") or ""), "before": was, "after": after,
                                        "unit": unit}] if after is not None else []} for k in mine]
         else:
-            by_words.append({"quote": words, "status": "done" if ok else "not_done", "said": said, "why": why,
+            by_words.append({"quote": words, "status": status, "said": said, "why": why,
                              "rule": "VER-any4"})
     return by_words, by_mark
 

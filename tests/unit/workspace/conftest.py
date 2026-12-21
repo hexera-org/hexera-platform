@@ -12,13 +12,10 @@ from typing import Any
 import pytest
 
 from meshpipeline.application import build_ledger
+from meshpipeline.application.build_ledger_record import STATUS_WORDS
 from meshpipeline.contracts.workspace import Build, Check
 
 FIXTURES = Path(__file__).resolve().parents[2] / "fixtures" / "workspace"
-
-STATUS_WORDS = {"building": "Building", "passed": "Passed", "notes": "Passed with notes",
-                "not_delivered": "Not delivered", "stopped": "Stopped"}
-
 
 @dataclass
 class FakeSession:

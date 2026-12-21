@@ -167,15 +167,21 @@ export async function openViewer(job,anchorEl,opts){
       opts.unreviewed?reasonDetails(opts.reasoning):'');};
   const _up=upStore(job);
   const upAxis=savedUp(_up.scope,_up.id)||'+z';
+  // a held-back mesh on Opus's run: the fact and the way to Opus, no promise of a second check or a delivery (Opus
+  // decides what to do with the words); the kept route keeps its own re-review (dispute.acceptMesh's box)
+  const heldOnOpus=!!opts.opus||getState.opus();
   box.innerHTML=`<div class="v-bar v-glass">
       <div class="v-sec v-head rp-head">
         ${opts.noMesh?'':verdictHtml(verdictOf(opts))}
         <div class="v-row"><span class="v-status" id="v-status-${job}">loading…</span></div>
       </div>
-      ${opts.unreviewed?`<div class="v-why">
+      ${opts.unreviewed?`<div class="v-why">${heldOnOpus?`
+        <p class="v-why-p">This mesh was held back, not delivered. If it is good enough for your study, tell Opus
+        in the chat.</p>
+        <div class="v-why-act"><button class="v-btn primary" id="v-accept-${job}">Tell Opus in the chat →</button></div>`:`
         <p class="v-why-p">Look at it yourself. If it is good enough for your study, say so: it is checked
         again against <i>your</i> standard and delivered.</p>
-        <div class="v-why-act"><button class="v-btn primary" id="v-accept-${job}">This is acceptable →</button></div>
+        <div class="v-why-act"><button class="v-btn primary" id="v-accept-${job}">This is acceptable →</button></div>`}
         </div>`:''}
       <div class="v-sec rp-shape" id="v-shape-${job}" hidden></div>
       <div class="v-sec rp-mesh"><h3 class="rp-h">Mesh</h3><div class="rp-keys-host" id="v-keys-${job}">${keyNumbersHtml(keyNumbers({},opts))}</div></div>
@@ -314,7 +320,7 @@ export async function openViewer(job,anchorEl,opts){
   // mesh. Their statement joins the review brief, the SAME mesh is re-reviewed against
   // it, and the verdict is honoured (it can still fail). Validity is never overridden.
   const _acc=document.getElementById('v-accept-'+job);
-  if(_acc)_acc.onclick=()=>acceptMesh(job,opts.findings||[],{opus:!!opts.opus});
+  if(_acc)_acc.onclick=()=>acceptMesh(job,opts.findings||[],{opus:heldOnOpus});
 
   // lazy: fetch + init only once the panel is actually on screen - until
   // then (and while fetching) the viewport shows the loading screen

@@ -5,6 +5,7 @@
 // data-button: B1's registry sends "open_outputs" / "show_in_viewer" / "proceed" to B1 and the rest to onButton. A
 // compare card's "show_in_viewer" is drawn as "open_comparison" here: its ref is a list of builds, which the viewer's
 // own button would not open.
+import { buildName, nameHtml, namesList } from "../builds/picker.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
 const BUTTON_WORDS = { open_comparison: "Open comparison", show_in_viewer: "Show in Viewer", open_outputs: "Outputs" };
@@ -18,9 +19,9 @@ export function cardBuilds(card) {
 /** "Compared #2 and #4" / "Compared #2, #4 and #7" when the record has no title. */
 export function titleFor(card) {
   if (card && card.title) return String(card.title);
-  const b = cardBuilds(card).map((n) => `#${n}`);
+  const b = cardBuilds(card);
   if (!b.length) return "Comparison";
-  return `Compared ${b.length > 1 ? b.slice(0, -1).join(", ") + " and " + b[b.length - 1] : b[0]}`;
+  return `Compared ${namesList(b)}`;
 }
 
 export function renderCompareCard(el, card) {
@@ -41,13 +42,13 @@ export function renderCompareCard(el, card) {
     <div class="ws-ccard-t" title="${esc(titleFor(card))}">${esc(titleFor(card))}</div>
     ${pics.length ? `<div class="ws-ccard-pics">${pics.map((p) => {
       const n = p.n;
-      const cap = p.caption || (n ? `#${n}` : "");
-      return `<figure>${n ? `<button type="button" class="ws-ccard-pic" data-button="open_build" data-build="${n}" aria-label="Open #${n} in the Viewer">` : "<div class=\"ws-ccard-pic\">"}
+      const cap = p.caption || (n ? buildName(n) : "");
+      return `<figure>${n ? `<button type="button" class="ws-ccard-pic" data-button="open_build" data-build="${n}" aria-label="Open ${esc(buildName(n))} in the Viewer">` : "<div class=\"ws-ccard-pic\">"}
           <img src="${esc(p.url)}" alt="${esc(cap)}" loading="lazy" decoding="async">${n ? "</button>" : "</div>"}
           <figcaption title="${esc(cap)}">${esc(cap)}</figcaption></figure>`;
     }).join("")}</div>` : ""}
     ${cols ? `<div class="ws-ccard-grid" role="table" style="--n:${cols}">
-        <div class="ws-ccard-h" role="row"><span role="columnheader"></span>${builds.map((n) => `<span role="columnheader">#${n}</span>`).join("")}</div>
+        <div class="ws-ccard-h" role="row"><span role="columnheader"></span>${builds.map((n) => `<span role="columnheader">${nameHtml(n)}</span>`).join("")}</div>
         ${rows.map(([k, ...v]) => `<div role="row"><span class="k" role="rowheader" title="${esc(k)}">${esc(k)}</span>${v.map((x, i) =>
           `<span role="cell" class="${i && String(x) !== String(v[0]) ? "chg" : ""}" title="${esc(x)}">${esc(x)}</span>`).join("")}</div>`).join("")}
       </div>`

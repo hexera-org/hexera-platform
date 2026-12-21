@@ -4,6 +4,9 @@
 # be posted as a bubble; the thinnest wall is the part panel's (value and face) and a body's wall is labelled typical;
 # the plan is said as the plan only when it is the cost of the notes as they stand; and the did-list agrees with it
 # before the model speaks.
+# The plan-step and after-run writers are the kept routes' (an FEA solid is Opus's part, whose chat Opus answers): every
+# session they read here is a real kept part (re-audit 8 tests ROUTE 9) - a shell + solid model on its upload, Opus's
+# set_route opus_meshes false and the stage's settled shell + solid (kept_part), checked kept by the one ownership check.
 from __future__ import annotations
 
 import asyncio
@@ -14,6 +17,7 @@ import uuid
 from types import SimpleNamespace
 
 import pytest
+from tests.unit.agents.intake import kept_part as KP
 
 from meshpipeline.agents.intake import plan_reply as PR
 from meshpipeline.agents.intake import reply_writer as RW
@@ -37,6 +41,19 @@ class Stub:
 
 def _note(sent) -> dict:
     return json.loads(sent[-1]["content"].split("\n", 1)[1])
+
+
+#: the user's first words on the kept part: what the mesh is for (Opus set the route on them, opus_meshes false)
+FOR = "FEA, static stress, the plates as shells and the block solid"
+
+
+def _kept(monkeypatch, sid, said, **over):
+    """A session on the kept shell + solid part (see the header) whose conversation goes on with `said`; the real check
+    says it is not Opus's."""
+    KP.settle_a_shell(monkeypatch, "mixed")
+    session = KP.session(sid=sid, messages=[*KP.opus_off([{"role": "user", "content": FOR}]), *said], **over)
+    KP.assert_kept(session)
+    return session
 
 
 # 3. a turn where nothing was set
@@ -384,8 +401,7 @@ def plan_step(monkeypatch):
         old, RW._ask = RW._ask, stub
         try:
             note = {"text": words, "source": "chat", "turn": 9, **({"faces": list(faces)} if faces else {})}
-            session = SimpleNamespace(id="s-1", messages=[{"role": "user", "content": words}], user_notes=[note],
-                                      intake_gate={})
+            session = _kept(monkeypatch, "s-1", [{"role": "user", "content": words}], user_notes=[note])
             reply, source = asyncio.run(PR.requirement_said(session, note, {"status": "done", "rows": []},
                                                             note_id="", owner_id="u"))
         finally:
@@ -482,7 +498,7 @@ def test_no_poll_ever_comes_and_the_reply_still_holds_the_cards_rows(plan_step, 
 
 def test_the_added_time_is_the_read_and_nothing_when_the_card_is_current(plan_step, monkeypatch):
     fake = FakeCard([TINY, GENERAL], delay=0.3).install(monkeypatch)
-    fake.key = "k:make it 0.001 mm everywhere"                 # the poll (or an earlier reply) read it already
+    fake.key = f"k:{FOR}|make it 0.001 mm everywhere"          # the poll (or an earlier reply) read it already
     t0 = time.monotonic()
     body, _ = plan_step("make it 0.001 mm everywhere", None,
                         [RW.item("0.001 mm global element size", RW.SET, where="the whole part")])
@@ -546,9 +562,7 @@ def test_c2_the_question_is_answered_from_the_card_once_it_has_read_the_pick(pla
     stub = Stub("ok")
     old, RW._ask = RW._ask, stub
     try:
-        session = SimpleNamespace(id="s-1", messages=[{"role": "user", "content": "how will the parts be meshed and "
-                                                                                  "joined?"}],
-                                  user_notes=[], intake_gate={})
+        session = _kept(monkeypatch, "s-1", [{"role": "user", "content": "how will the parts be meshed and joined?"}])
         asyncio.run(PR._question_said(session, "how will the parts be meshed and joined?", None, None, owner_id="u"))
     finally:
         RW._ask = old
@@ -595,7 +609,8 @@ def test_a_change_after_delivery_is_answered_by_the_model_from_the_mesh_and_the_
     monkeypatch.setattr(run_context, "for_chat", for_chat)
     words = "make it finer around the bolt holes, about half the size there"
     msgs = [{"role": "assistant", "content": "Done: 18,936 elements."}, {"role": "user", "content": words}]
-    session = SimpleNamespace(id="s-rev", owner_id="u", messages=msgs, user_notes=[], job_id=None, intake_gate=None)
+    session = _kept(monkeypatch, "s-rev", msgs, owner_id="u")
+    msgs = session.messages
     stub = Stub("I'll halve the size around the four 6.6 mm bolt holes - from about 1.9 mm to about 1 mm there.")
     got = asyncio.run(RW.revision_reply(msgs, session, job_id="job-1", user_id="u", ask_fn=stub))
     assert got.startswith("I'll halve the size")

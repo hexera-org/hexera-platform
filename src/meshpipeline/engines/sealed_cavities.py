@@ -38,8 +38,7 @@ MAX_SAMPLES = 150_000_000
 MAX_REGION_TESTS = 4 * MAX_CAVITIES
 MAX_DEPTH_VOXELS = 4 * MAX_VOXELS
 
-#: docs/RULES.md: the reading is bounded by its work, never by a clock
-SEALED_WORK_RULE = "INS-27"
+# INS-27: docs/RULES.md: the reading is bounded by its work, never by a clock
 
 
 @dataclass(frozen=True)

@@ -187,7 +187,7 @@ export function onContext(fn) { _contextFns.add(fn); return () => _contextFns.de
 // name: a card's Proceed is a press (chat.press), never a typed "Proceed" (lead decision 1, wave 8)
 let _chat = null;
 const _turnFns = new Set();
-const _intercepts = [];
+const _beforeSend = new Set();
 let _turn = "idle";
 
 export const chat = {
@@ -202,18 +202,15 @@ export const chat = {
   save(edits) { return _chat && _chat.save ? _chat.save(edits || {}) : Promise.resolve({ ok: false, line: "That did not save. Save again.", rows: [] }); },
   /** What the slot above the chat box shows now: {card, part_reading} as the composer last had them. */
   card() { return _chat && _chat.card ? _chat.card() : { card: null, part_reading: null }; },
-  /** fn(text) -> true when it handled a typed message (then nothing is sent). */
-  interceptSend(fn) { _intercepts.push(fn); return () => { const i = _intercepts.indexOf(fn); if (i >= 0) _intercepts.splice(i, 1); }; },
+  /** fn() just before the composer sends a typed message. A notice only: it gets no words and cannot stop the send. */
+  beforeSend(fn) { _beforeSend.add(fn); return () => _beforeSend.delete(fn); },
   /** The element where Stop / Send now / Send sit. */
   controlsHost() { return _chat ? _chat.controlsHost() : null; },
 };
 
-/** (composer.js) a typed message, before it is sent: true when a package took it. */
-export function interceptSend(text) {
-  for (const fn of [..._intercepts]) {
-    try { if (fn(text) === true) return true; } catch (e) { warn("interceptSend", e); }
-  }
-  return false;
+/** (composer.js) a typed message is about to be sent: every message goes, whatever a package does. */
+export function beforeSend() {
+  each(_beforeSend);
 }
 /** (composer.js) the talk turn's state changed. */
 export function setTurnState(state) {

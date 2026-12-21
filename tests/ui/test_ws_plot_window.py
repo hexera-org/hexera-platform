@@ -10,10 +10,16 @@ import json
 from pathlib import Path
 
 import pytest
-from conftest import assert_clean
+from conftest import assert_clean, seed_builds
 from test_ws_plot_chart import FIELDS, HISTS, PRELUDE, SERIES, SPEC, spreads_of
 
 pytestmark = pytest.mark.ui
+
+
+@pytest.fixture(autouse=True)
+def _builds_named(live):
+    """The words name builds the picker's way (wave 9 decision 5): ledger rows 1..30, each a single build."""
+    seed_builds(live)
 
 SID = "s-plot-1"
 BUILDS = [{"number": n, "status": "passed", "engine": "hexcore"} for n in range(5, 11)]
@@ -32,7 +38,7 @@ SETUP = """
       listBuilds: async (sid) => ({ builds: window.__builds || D.builds }),
       series: async (sid, spec) => { window.__calls.push(['series', spec]); return window.__fail ? null : D.series; },
       spreads: async (sid, n) => { window.__calls.push(['spreads', n]);
-        return window.__fail ? null : D.spreads[n] || { build: n, default: null, measures: [], note: `Build #${n} has no mesh to plot.` }; },
+        return window.__fail ? null : D.spreads[n] || { build: n, default: null, measures: [], note: "This build has no mesh to plot." }; },
     };
     const win = createPlotWindow({ api,
       openWindow: (id, args) => window.__calls.push(['openWindow', id, args]),
@@ -94,7 +100,7 @@ def test_an_opus_plot_draws_hover_says_the_build_and_a_click_shows_it(live):
     live._send("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": x, "y": y})
     live.wait_for("!document.querySelector('#t-host .wsp-tip').hidden", what="the hover card")
     tip = live.evaluate("document.querySelector('#t-host .wsp-tip').textContent")
-    assert tip == "#7 \u00b7 base size 4 mm \u00b7 worst shape 0.21 \u00b7 growth 1.2", tip
+    assert tip == "Build 7 \u00b7 base size 4 mm \u00b7 worst shape 0.21 \u00b7 growth 1.2", tip
 
     # the failing build's card says what it fails
     click_el(live, "document.querySelector('#t-host .pl-pt[data-build=\"6\"] .pl-dot')")
@@ -189,7 +195,7 @@ def test_error_and_histogram_states(live):
     live.evaluate(f"window.__win.show({{plot: {json.dumps(hist)}}})")
     live.wait_for("document.querySelectorAll('#t-host .pl-bing').length === 6", what="the histogram")
     first = plots(live)[0]
-    assert first["note"] == "#5 and #7 \u00b7 past limit 0.10: 3 and none", first
+    assert first["note"] == "Build 5 and Build 7 \u00b7 past limit 0.10: 3 and none", first
     assert dict(first["picks"]) == {"kind": "histogram", "measure": "scaled_jacobian"}, first
     calls = live.evaluate("window.__calls.filter(c => c[0] === 'spreads')")
     assert calls == [["spreads", 5], ["spreads", 7]], calls
@@ -268,10 +274,10 @@ def test_a_part_nobody_has_plotted_starts_with_the_plots_of_what_changed_once(li
     # the first mesh is done: its own spread, at once and with nothing to set up, while the next one builds
     live.evaluate(f"window.__builds = {json.dumps([FACT_BUILDS[0], {**building, 'number': 6}])}; window.__win.refresh()")
     live.wait_for("document.querySelectorAll('#t-host .pl-bing').length === 3", what="the first mesh's spread")
-    assert live.evaluate("document.querySelector('#t-host .wsp-head h2').textContent") == "Plot \u00b7 Build #5"
+    assert live.evaluate("document.querySelector('#t-host .wsp-head h2').textContent") == "Plot \u00b7 Build 5"
     only = plots(live)
     assert len(only) == 1 and only[0]["picks"] == [["measure", "scaled_jacobian"]], only
-    assert only[0]["note"] == "Build #5 \u00b7 42,031 elements \u00b7 3 past limit 0.10", only
+    assert only[0]["note"] == "Build 5 \u00b7 42,031 elements \u00b7 3 past limit 0.10", only
 
     # the others finish: the newest two lie over each other, and the plots of what changed join, limits first
     live.evaluate(f"window.__builds = {json.dumps(FACT_BUILDS)}; window.__win.refresh()")
@@ -365,8 +371,8 @@ def _pick(live, key, value, plot=0):
 def test_one_finished_mesh_opens_on_its_shape_and_offers_only_what_was_measured(live):
     setup(live, builds=ONE, spreads={1: BRACKET}, fresh=True)
     live.wait_for("document.querySelectorAll('#t-host .pl-bing').length === 17", what="the bracket's shape spread")
-    assert live.evaluate("document.querySelector('#t-host .wsp-head h2').textContent") == "Plot \u00b7 Build #1"
-    assert plots(live)[0]["note"] == "Build #1 \u00b7 6,785 elements \u00b7 none past limit 0.10"
+    assert live.evaluate("document.querySelector('#t-host .wsp-head h2').textContent") == "Plot \u00b7 Build 1"
+    assert plots(live)[0]["note"] == "Build 1 \u00b7 6,785 elements \u00b7 none past limit 0.10"
     assert _options(live) == ["Element shape", "Element size (mm)", "Growth between neighbours", "Largest angle (\u00b0)",
                               "Smallest angle (\u00b0)", "Aspect ratio"]
     assert live.evaluate("document.querySelectorAll('#t-host .pl-limit').length") == 1
@@ -385,13 +391,13 @@ def test_one_finished_mesh_opens_on_its_shape_and_offers_only_what_was_measured(
     # size: lengths on an axis of equal factors, no limit, so no line and no Checks button
     _pick(live, "measure", "size")
     live.wait_for("document.querySelector('#t-host .pl-title').textContent.startsWith('Element size')", what="the sizes")
-    assert plots(live)[0]["note"] == "Build #1 \u00b7 6,785 elements"
+    assert plots(live)[0]["note"] == "Build 1 \u00b7 6,785 elements"
     assert live.evaluate("document.querySelectorAll('#t-host .pl-limit').length") == 0
     assert live.evaluate("document.querySelector('#t-host .wsp-checks').hidden") is True
     ws = live.evaluate("[...document.querySelectorAll('#t-host .pl-bin')].map(r => Number(r.getAttribute('width')))")
     assert max(ws) - min(ws) < 0.5, ws                       # equal factors are equal widths
     words = live.evaluate("document.querySelector('#t-host .pl-bing').getAttribute('aria-label')")
-    assert words.startswith("#1 \u00b7 2.24 to 2.37 mm \u00b7 2 elements"), words
+    assert words.startswith("Build 1 \u00b7 2.24 to 2.37 mm \u00b7 2 elements"), words
     # nothing is read again for it: one answer holds every number
     assert live.evaluate("window.__calls.filter(c => c[0] === 'spreads').length") == 1
 
@@ -413,7 +419,7 @@ def test_one_finished_mesh_opens_on_its_shape_and_offers_only_what_was_measured(
 
 
 def test_an_older_mesh_says_what_it_lacks_and_a_failed_build_is_not_a_mesh(live):
-    note = "Made before largest angle and growth between neighbours were counted: mesh again to see them."
+    note = "Made before largest angle and growth between neighbours were counted."
     old = {**BRACKET, "note": note, "measures": BRACKET["measures"][:2]}
     failed = {"number": 2, "status": "not_delivered", "engine": "gmsh", "facts": {}, "checks": []}
     setup(live, builds=[*ONE, failed], spreads={1: old}, fresh=True)
@@ -421,11 +427,11 @@ def test_an_older_mesh_says_what_it_lacks_and_a_failed_build_is_not_a_mesh(live)
     assert live.evaluate("document.querySelector('#t-host .wsp-more').textContent") == \
         f"Fewest elements through a wall: about 2.4. {note}"
     assert _options(live) == ["Element shape", "Element size (mm)"]
-    assert "Build #1" in live.evaluate("document.querySelector('#t-host .wsp-head').textContent")
+    assert "Build 1" in live.evaluate("document.querySelector('#t-host .wsp-head').textContent")
     # a number it never had, asked for by name
     live.evaluate("window.__win.show({plot: {kind: 'histogram', measure: 'size_step', builds: [1]}})")
     live.wait_for("document.querySelector('#t-host .wsp-msg')", what="the line")
-    assert plots(live)[0]["msg"] == f"Growth between neighbours was not measured on #1. {note}"
+    assert plots(live)[0]["msg"] == f"Growth between neighbours was not measured on Build 1. {note}"
     assert_clean(live, "an older mesh")
 
 
@@ -433,8 +439,8 @@ def test_one_build_picked_of_many_shows_its_own_spread(live):
     setup(live, builds=FACT_BUILDS)
     live.evaluate("window.__win.show({builds: [7]})")
     live.wait_for("document.querySelectorAll('#t-host .pl-bing').length === 3", what="its spread")
-    assert "Build #7" in live.evaluate("document.querySelector('#t-host .wsp-head').textContent")
-    assert plots(live)[0]["note"] == "Build #7 \u00b7 30,100 elements \u00b7 none past limit 0.10"
+    assert "Build 7" in live.evaluate("document.querySelector('#t-host .wsp-head').textContent")
+    assert plots(live)[0]["note"] == "Build 7 \u00b7 30,100 elements \u00b7 none past limit 0.10"
     live.evaluate("window.__win.show({builds: [5, 7]})")
     live.wait_for("document.querySelectorAll('#t-host .pl-bing').length === 6", what="the two over each other")
     assert "2 builds ticked" in live.evaluate("document.querySelector('#t-host .wsp-head').textContent")

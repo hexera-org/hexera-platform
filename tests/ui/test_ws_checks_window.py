@@ -4,10 +4,16 @@
 from __future__ import annotations
 
 import pytest
-from conftest import assert_clean
+from conftest import assert_clean, seed_builds
 from test_ws_measures_kit import js, open_stage, shot
 
 pytestmark = pytest.mark.ui
+
+
+@pytest.fixture(autouse=True)
+def _builds_named(live):
+    """The words name builds the picker's way (wave 9 decision 5): ledger rows 1..30, each a single build."""
+    seed_builds(live)
 
 CHECKS = [
     {"name": "Worst shape", "field": "worst_shape", "op": ">=", "limit": 0.1, "value": 0.21, "result": "passed", "measure": "scaled_jacobian"},
@@ -62,7 +68,7 @@ def test_red_only_on_failed_rows_and_numbers_as_people_read_them(live):
     # loading: a quiet placeholder of the table's size
     assert live.evaluate("!!document.querySelector('.ws-chk-tbl.is-loading')") is True
     live.evaluate("window.__release(); window.__shown")
-    assert live.evaluate("document.querySelector('.ws-chk-t').textContent") == "Checks of #6"
+    assert live.evaluate("document.querySelector('.ws-chk-t').textContent") == "Checks of Build 6"
     assert live.evaluate("document.querySelector('.ws-chk-s').textContent") == "Fails 1 check"
     rows = _rows(live)
     assert [r["cells"] for r in rows] == [
@@ -96,14 +102,14 @@ def test_a_rows_eye_shows_that_measure_in_the_viewer(live):
 def test_empty_error_still_building_and_long_lists(live):
     _open(live, {"number": 6, "status": "passed", "checks": []})
     live.evaluate("window.__release(); window.__shown")
-    assert live.evaluate("document.querySelector('.ws-chk-empty').textContent").startswith("No checks were set for #6.")
+    assert live.evaluate("document.querySelector('.ws-chk-empty').textContent").startswith("No checks were set for Build 6.")
     _open(live, {"number": 9, "status": "building", "checks": []}, args={"builds": [9]})
     live.evaluate("window.__release(); window.__shown")
-    assert live.evaluate("document.querySelector('.ws-chk-empty').textContent") == "#9 is still building. Its checks come when it ends."
+    assert live.evaluate("document.querySelector('.ws-chk-empty').textContent") == "Build 9 is still building. Its checks come when it ends."
     _open(live, None, fail=True)
     live.evaluate("window.__release(); window.__shown")
     err = live.evaluate("[document.querySelector('.ws-chk-empty').textContent, !!document.querySelector('.ws-chk-again')]")
-    assert err == ["The checks of #6 could not be loaded.Try again", True], err
+    assert err == ["The checks of Build 6 could not be loaded.Try again", True], err
     open_stage(live, 1440)
     none = live.evaluate("""(async () => { const { install } = await import('/static/js/workspace/checks/install.js');
       const w = install({...window.__reg, currentPart: () => ({sid: 's1', build: null})}, {getBuild: async () => null});

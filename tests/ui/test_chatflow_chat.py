@@ -333,14 +333,36 @@ def test_a_retried_model_call_shows_one_plain_line_then_the_answer(live):
     assert live.evaluate("document.getElementById('cc').innerText.split(\"couldn't answer\").length - 1") <= 1
 
 
-def test_a_failed_turn_says_so_in_one_plain_line(live):
+#: the server's own line for a failed turn (application/engineer_chat.NO_ANSWER)
+SERVER_NO_ANSWER = ("Opus could not answer that just now. Send the message again, or press Proceed to build the plan as "
+                    "it stands.")
+
+
+def test_a_failed_turn_says_the_servers_own_line(live):
     _setup(live)
     _enter(live, "hello")
     _sockets(live)
+    _reply(live, "k1", {"status": "failed", "reply": SERVER_NO_ANSWER})
+    _push(live, {"key": "k1", "status": "failed"})
+    live.wait_for(f"document.getElementById('cc').innerText.includes({SERVER_NO_ANSWER[:40]!r})", what="the line")
+    assert live.evaluate("document.getElementById('cc').innerText.split('could not answer').length - 1") == 1
+    assert live.evaluate(MARKS) == 0
+
+
+def test_a_failed_turn_with_no_words_gets_no_console_written_bubble(live):
+    """Wave 9: the console's own fallback ("Opus couldn't answer that") is gone - the server writes its failure line;
+    a failed turn that came back with none draws no assistant words of the console's making."""
+    _setup(live)
+    _enter(live, "hello")
+    _sockets(live)
+    before = live.evaluate("document.querySelectorAll('#cc .im.assistant').length")
     _reply(live, "k1", {"status": "failed", "reply": ""})
     _push(live, {"key": "k1", "status": "failed"})
-    live.wait_for("document.getElementById('cc').innerText.includes(\"Opus couldn't answer that\")", what="the line")
-    assert live.evaluate(MARKS) == 0
+    live.settle(0.8)
+    text = live.evaluate("document.getElementById('cc').innerText")
+    assert "couldn't answer" not in text and "could not answer" not in text, text
+    # (the turn's thinking place goes; nothing takes it)
+    assert live.evaluate("document.querySelectorAll('#cc .im.assistant').length") < before
 
 
 # ---------------------------------------------------------------- the card with its reply

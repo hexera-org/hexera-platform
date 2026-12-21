@@ -65,13 +65,13 @@ def test_no_turn_on_any_route_fetches_or_measures_the_upload(route, no_cad):
                               latest_user_msg=said[0]["content"], user_texts=(said[0]["content"],))
     ex = IntakeToolExecutor(state=st, job_id="j", implemented_engines=["cfmesh", "snappy", "gmsh", "vmtk"],
                             search_tool=lambda *a, **k: "")
-    assert ex._staged_upload() == ""
+    assert not hasattr(ex, "_staged_upload")
     ex._geometry_form()
     assert no_cad == []
 
 
 def test_the_staged_upload_is_never_fetched(no_cad):
-    assert mc.staged_upload("sess", {"original_filename": "big.3dm"}) == ""
+    assert not hasattr(mc, "staged_upload")
     assert no_cad == []
 
 

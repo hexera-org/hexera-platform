@@ -17,11 +17,13 @@ from _render_child_fakes import (
     ScriptedRenderer,
     pid_of_this_process,
 )
+from tests.unit.agents.intake import kept_part as KP
 
 from meshpipeline.contracts.review_evidence import (
     ReviewEvidenceFailure,
     ReviewRenderError,
 )
+from meshpipeline.pipeline import opus_run
 from meshpipeline.sandbox import render_child
 from meshpipeline.sandbox.render_child import ChildRenderSession, RenderChildError, exit_words
 
@@ -114,10 +116,10 @@ def test_exit_words(code, words):
 
 # --- the review over a renderer that segfaults -------------------------------------------------------
 
-GEOMETRY_SOURCE = {"source_id": "11111111-1111-4111-8111-111111111111", "owner_id": "o",
-                   "object_key": "sources/11111111-1111-4111-8111-111111111111",
-                   "sha256": "1cf0557a718c367ab1cb8e34e7a86a191fbc5f1ff9f1b64f4466c8d2784ba4b8",
-                   "size_bytes": 512, "original_filename": "part.step", "suffix_hint": ".step"}
+# the run under review is a kept route's, by its kind and its upload - a 2D flow on cfMesh's native 2D workflow (the
+# older reviewer judges only a kept run; engines/cfd_engineer.applies is False on 2D), never kept by an empty purpose
+PURPOSE = "external_cfd"
+GEOMETRY = {"ref": KP.upload_ref("part.step")}
 
 
 @pytest.fixture
@@ -143,11 +145,13 @@ def review_state(monkeypatch, tmp_path, child_on):
         patch_entities={}, bbox=(0, 0, 0, 1, 1, 1),
         quality={"cells": 10_000, "max_non_ortho": 40.0, "fatal": []},
         body_bbox=None, volume_path=None, mesh_units="m", mesh_mode="cfmesh")
-    return {"job_id": "job", "engine": "cfmesh", "purpose": "",
-            "openfoam_workspace": str(tmp_path), "mesh_manifest": manifest, "engine_params": {},
-            "retry_count": 0, "review_rerun_count": 0, "geometry_source": GEOMETRY_SOURCE,
-            "request_txt": "mesh it", "review_brief_txt": "check it", "user_id": "u",
-            "executor_success": True}
+    state = {"job_id": "job", "engine": "cfmesh", "purpose": PURPOSE, "dimensionality": "2D",
+             "openfoam_workspace": str(tmp_path), "mesh_manifest": manifest, "engine_params": {},
+             "retry_count": 0, "review_rerun_count": 0, "geometry": GEOMETRY,
+             "request_txt": "mesh it", "review_brief_txt": "check it", "user_id": "u",
+             "executor_success": True}
+    assert opus_run.owner_of(state) == opus_run.OWNER_KEPT
+    return state
 
 
 def test_a_renderer_segfault_skips_the_review_and_the_run_delivers_saying_so(monkeypatch, review_state,

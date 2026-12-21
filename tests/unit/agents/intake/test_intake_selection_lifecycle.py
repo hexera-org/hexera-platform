@@ -1,4 +1,5 @@
-# Responsibility: Verify an engine is proposed, confirmed, invalidated and expired on its own; only confirmed admits.
+# Responsibility: Verify an engine is selected (with no question), invalidated and expired on its own; only a selected
+#   engine admits.
 # Boundaries: the intake turn end to end on the kept 2D flow route (gmsh / cfMesh): every 3D flow is Opus's from the
 #   upload, so the intake turn never runs on one.
 from __future__ import annotations
@@ -76,33 +77,17 @@ def _state(msg, gate=None):
 def test_lifecycle_states_and_expiry():
     assert es.state_of(None) == es.NO_SELECTION
     p = es.propose("gmsh", session_id="s", owner_id="u", revision="r1", user_msg_count=1)
-    assert es.state_of(p) == es.PROPOSED
-    c, why = es.confirm(p, session_id="s", owner_id="u", revision="r2", user_msg_count=2,
-                        quote="yes, select gmsh", latest_user_message="Yes, select gmsh.")
-    assert why == "" and es.state_of(c) == es.CONFIRMED
+    assert es.state_of(p) == es.PROPOSED          # only ever transient: the executor selects it in the same call
+    c = es.select_from_structured_input("gmsh", session_id="s", owner_id="u", revision="r2")
+    assert es.state_of(c) == es.CONFIRMED
     assert es.state_of({**c, "expires_at": time.time() - 1}) == es.NO_SELECTION
-
-
-def test_confirmation_requires_words_the_user_actually_wrote():
-    p = es.propose("gmsh", session_id="s", owner_id="u", revision="r1", user_msg_count=1)
-    c, why = es.confirm(p, session_id="s", owner_id="u", revision="r2", user_msg_count=2,
-                        quote="yes use gmsh", latest_user_message="Actually, what about the other one?")
-    assert c is None and "not in the user's latest message" in why
-
-
-def test_a_new_user_revision_leaves_a_pending_selection_stale():
-    p = es.propose("gmsh", session_id="s", owner_id="u", revision="r1", user_msg_count=1)
-    c, why = es.confirm(p, session_id="s", owner_id="u", revision="r4", user_msg_count=3,
-                        quote="yes", latest_user_message="yes")
-    assert c is None and "stale" in why
 
 
 def test_only_a_confirmed_selection_authorizes_admission():
     p = es.propose("gmsh", session_id="s", owner_id="u", revision="r1", user_msg_count=1)
     assert es.verify_confirmed(None, "gmsh", session_id="s", owner_id="u")[0] is False
     assert es.verify_confirmed(p, "gmsh", session_id="s", owner_id="u")[0] is False   # proposed only
-    c, _ = es.confirm(p, session_id="s", owner_id="u", revision="r2", user_msg_count=2,
-                      quote="yes", latest_user_message="yes")
+    c = es.select_from_structured_input("gmsh", session_id="s", owner_id="u", revision="r2")
     assert es.verify_confirmed(c, "gmsh", session_id="s", owner_id="u")[0] is True
     assert es.verify_confirmed(c, "cfmesh", session_id="s", owner_id="u")[0] is False  # other engine
     assert es.verify_confirmed(c, "gmsh", session_id="other", owner_id="u")[0] is False
@@ -135,12 +120,12 @@ def test_an_engine_the_user_named_is_selected_without_asking_them_again():
     assert gate["admission"] is None and out.get("dispatch_confirmed") is False
 
 
-def test_confirming_establishes_selection_and_unlocks_a_fresh_admission_preview():
-    proposed = es.propose("gmsh", session_id="s", owner_id="u", revision="r-earlier",
-                          user_msg_count=0)   # the state below carries exactly one user message
-    state = _state("Yes, select gmsh.", gate={"selection": proposed, "admission": None})
+def test_the_selection_unlocks_a_fresh_admission_preview_with_no_confirm_step():
+    # the engine is chosen with no question (wave 10 decision 4): the selection the application makes in
+    # propose_engine_selection admits at once, in the same turn - there is no confirm tool any more
+    state = _state("2D internal flow through this pipe section, water")
     out = _run(state, [
-        _resp([_tc("confirm_engine_selection", json.dumps({"user_agreed_verbatim": "Yes, select gmsh."}))]),
+        _resp([_tc("propose_engine_selection", json.dumps({"engine": "gmsh", "reason": "it fits the curved wall"}))]),
         _resp([_tc("preview_selected_admission", json.dumps({"selected_engine": "gmsh", **_DECL}))]),
         _resp(content="Admission is fine - now, what are the flow conditions?")])
     gate = out["intake_gate"]
@@ -149,6 +134,10 @@ def test_confirming_establishes_selection_and_unlocks_a_fresh_admission_preview(
     assert gate["admission"]["selection_id"] == gate["selection"]["id"]
     # a supported preview still does NOT submit or dispatch anything
     assert not out.get("request_txt") and out.get("dispatch_confirmed") is False
+
+
+def test_the_confirm_tool_is_gone():
+    assert "confirm_engine_selection" not in {t["function"]["name"] for t in intake.INTAKE_TOOLS}
 
 
 def test_requirements_still_need_canonical_approval_after_a_confirmed_selection():

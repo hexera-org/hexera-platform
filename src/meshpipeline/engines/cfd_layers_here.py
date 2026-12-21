@@ -49,8 +49,6 @@ SUFFIX = "_lay"
 SUBDIR = "layers_here"
 #: "layers here" with no number on a wall the plan gives none
 DEFAULT_COUNT = 3
-#: the meshers that set layers on a patch of their own
-ENGINES = frozenset({"snappy", "cfmesh"})
 #: the meshers that make no boundary layers at all
 NO_LAYER_ENGINES = frozenset({"gmsh", "snapgrid"})
 #: a staged wall triangle lies on a picked face when its corners and centre are within this share of the model's
@@ -691,7 +689,7 @@ def report_row(workspace, req: Mapping, row: Mapping, p: Mapping) -> dict | None
             "delivered": said if met else f"not fully met - {said}", "measured": got, "rule": RULE_MEASURED}
 
 
-__all__ = ["DEFAULT_COUNT", "ENGINES", "FIELD", "FILE", "KEY", "RULE_BUILT", "RULE_MEASURED", "SUBDIR", "SUFFIX", "Split",
+__all__ = ["DEFAULT_COUNT", "FIELD", "FILE", "KEY", "RULE_BUILT", "RULE_MEASURED", "SUBDIR", "SUFFIX", "Split",
            "asked_words", "cfmesh_entries", "count_entries", "counts", "entries", "faces_on", "fold_patches",
            "fold_review", "folds", "from_record", "measure", "not_built", "on_picked", "read", "report_row",
            "save", "scope", "split", "split_surface", "tell_heights", "tell_unsplit",

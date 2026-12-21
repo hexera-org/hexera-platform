@@ -539,3 +539,26 @@ def test_a_finished_familys_link_compares_every_member_it_delivered(chat):
     chat.evaluate(f"{link}.click()")
     chat.settle(0.1)
     assert chat.evaluate("window.__opened") == [["compare", {"builds": [5, 2, 3, 8]}]]
+
+
+#: the same family as the server writes it now (wave 10): rows name each mesh the build picker's way, never "#n", and
+#: the card carries the delivered meshes' ledger numbers in `builds`
+NAMED = {**FOUR, "ref": "st_10", "builds": [5, 2, 3, 8],
+         "rows": [["Coarse", "Build 2 \u00b7 Coarse \u00b7 18 k cells"], ["Medium", "Build 2 \u00b7 Medium \u00b7 57 k cells"],
+                  ["Fine", "Build 2 \u00b7 Fine \u00b7 177 k cells"], ["Finer", "Build 2 \u00b7 Finer \u00b7 520 k cells"],
+                  ["Extra fine", "Build 2 \u00b7 Extra fine was not delivered"], ["Saved as", "Shaft family v1 (4 of 5)"]]}
+
+
+def test_a_family_card_named_the_pickers_way_compares_the_builds_it_carries(chat):
+    chat.evaluate(f"""import('/static/js/workspace/registry.js').then((r) => r.emitPush({{status: 'card', card:
+      {json.dumps(NAMED)}}}))""")
+    chat.settle(0.2)
+    link = "[...document.querySelectorAll('#cc > .lc-record')].filter((e) => e.checkVisibility()).at(-1).querySelector('.lc-link')"
+    assert chat.evaluate(f"{link}.textContent") == "Compare the meshes"
+    chat.evaluate("""import('/static/js/workspace/registry.js').then((r) => { window.__opened = [];
+      r._bindFrame({ open: (id, args) => window.__opened.push([id, args]) }); })""")
+    chat.evaluate(f"{link}.click()")
+    chat.settle(0.1)
+    assert chat.evaluate("window.__opened") == [["compare", {"builds": [5, 2, 3, 8]}]]
+    shown = chat.evaluate("[...document.querySelectorAll('#cc > .lc-record')].at(-1).textContent")
+    assert "Build 2 \u00b7 Medium" in shown and "#" not in shown, shown

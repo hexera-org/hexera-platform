@@ -12,8 +12,7 @@ from collections.abc import Mapping, Sequence
 from html import escape
 from typing import Any
 
-RULE = "RESULT-5"
-#: the compact copy of the viewer payload the report reads at the end of the run (artifact_uploader writes it)
+#: RESULT-5: the compact copy of the viewer payload the report reads at the end of the run (artifact_uploader writes it)
 VIEW_FILE = "signoff_view.json"
 
 #: NOTE-33's three outcomes, as the report prints them
@@ -397,5 +396,5 @@ def signoff_html(facts: Mapping) -> str:
             + "</main></body></html>\n")
 
 
-__all__ = ["AGAINST_OWN", "RULE", "STATUS_WORDS", "VIEW_FILE", "asks_of", "facts_of", "no_empty_leads",
+__all__ = ["AGAINST_OWN", "STATUS_WORDS", "VIEW_FILE", "asks_of", "facts_of", "no_empty_leads",
            "none_past_words", "past_words", "signoff_html", "view_facts", "with_check"]

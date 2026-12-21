@@ -218,6 +218,17 @@ TYPED = """(async (text) => {
 })"""
 
 
+def seed_builds(page, upto: int = 30, sid: str = "s-seeded") -> None:
+    """Give the one build picker (workspace/builds/picker.js) a part whose ledger rows 1..`upto` are each a single
+    build, so "Build k" is ledger row k: a test of words that name a build (the chat's run blocks, compare cells, the
+    plot and checks windows - wave 9 decision 5) reads its builds by name the way the picker does, never "#n"."""
+    page.evaluate(f"""(async () => {{
+      const P = await import('/static/js/workspace/builds/picker.js');
+      P.setPart({json.dumps(sid)});
+      P.setBuilds(Array.from({{length: {int(upto)}}}, (_, i) => ({{number: i + 1, status: 'passed', facts: {{}}}})), []);
+      return true; }})()""")
+
+
 def assert_clean(page, what: str) -> None:
     page.settle()
     problems = []

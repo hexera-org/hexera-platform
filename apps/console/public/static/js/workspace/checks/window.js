@@ -5,12 +5,12 @@
 // does not judge: the result word is the record's. Never a number that is not in the record.
 
 import { fmtCount, fmtValue } from "../measures/ramp.js";
+import { buildName } from "../builds/picker.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
 const OPS = { "<=": "≤", ">=": "≥", "<": "<", ">": ">", "==": "=", "=": "=", "!=": "≠" };
 const RESULT_WORDS = { passed: "Passed", failed: "Failed", not_measured: "Not measured" };
 
-export const ICON = `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="2" y="2" width="12" height="12" rx="1.5"/><path d="M4.8 8.2l2 2 4.4-4.6"/></svg>`;
 const EYE = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="8" cy="8" r="2" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>`;
 
 /** A check's number as people read it, with its unit: 21.4 M, 0.03 mm, 97 %. */
@@ -86,7 +86,7 @@ export function checksWindow(deps) {
       line("Pick a build in Builds to see its checks.");
       return;
     }
-    q(".ws-chk-t").textContent = `Checks of #${n}`;
+    q(".ws-chk-t").textContent = `Checks of ${buildName(n)}`;
     // a quiet placeholder of the table's own size while the record comes
     q(".ws-chk-body").innerHTML = `<div class="ws-chk-tbl is-loading" aria-busy="true">${"<div class=\"ws-chk-ph\"></div>".repeat(4)}</div>`;
     let build = null;
@@ -95,18 +95,18 @@ export function checksWindow(deps) {
     } catch (e) { build = null; }
     if (my !== run || !root) return;
     // the workspace API answers null when a call fails (it never throws)
-    if (!build) { line(`The checks of #${n} could not be loaded.`, () => show(args, ctx)); return; }
+    if (!build) { line(`The checks of ${buildName(n)} could not be loaded.`, () => show(args, ctx)); return; }
     const u = unitCache.get(sid) || {};
     const checks = (build && Array.isArray(build.checks)) ? build.checks : [];
     if (!checks.length) {
-      line(build.status === "building" ? `#${n} is still building. Its checks come when it ends.`
-                                       : `No checks were set for #${n}. Limits given to Opus in the chat are checked on the next build.`);
+      line(build.status === "building" ? `${buildName(n)} is still building. Its checks come when it ends.`
+                                       : `No checks were set for ${buildName(n)}. Limits given to Opus in the chat are checked on the next build.`);
       return;
     }
     const s = q(".ws-chk-s");
     s.textContent = summaryWords(checks);
     s.classList.toggle("fail", checks.some((c) => c.result === "failed"));
-    q(".ws-chk-body").innerHTML = `<div class="ws-chk-tbl" role="table" aria-label="Checks of #${n}">
+    q(".ws-chk-body").innerHTML = `<div class="ws-chk-tbl" role="table" aria-label="Checks of ${esc(buildName(n))}">
       <div class="ws-chk-r ws-chk-hd" role="row"><span role="columnheader">Check</span><span role="columnheader">Limit</span>
         <span role="columnheader">Value</span><span role="columnheader">Result</span><span role="columnheader" class="ws-chk-eyeh"><span class="sr">Show</span></span></div>
       ${checks.map((c, i) => {

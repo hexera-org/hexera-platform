@@ -23,13 +23,14 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["workspace"])
 
-NO_BUILD = "There is no build #{n} on this part."
-BUILDING = "Build #{n} is still building: its mesh is shown when it ends."
-NO_MESH = "Build #{n} delivered no mesh to show."
+# (said in the window that shows the build, under its picker name: "this build", never the ledger "#n" - wave 10)
+NO_BUILD = "There is no such build on this part."
+BUILDING = "This build is still building: its mesh is shown when it ends."
+NO_MESH = "This build delivered no mesh to show."
 STORE_DOWN = "The mesh view is not reachable right now. Try again in a moment."
-TOO_BIG = "The 3D view of build #{n} is too big to show here; its downloads have the full mesh."
-BEING_MADE = "The 3D view of build #{n} is being made from its mesh. Try again in a minute."
-NOT_MADE = "The 3D view of build #{n} could not be made: {why}. Its downloads have the full mesh."
+TOO_BIG = "The 3D view of this build is too big to show here; its downloads have the full mesh."
+BEING_MADE = "The 3D view of this build is being made from its mesh. Try again in a minute."
+NOT_MADE = "The 3D view of this build could not be made: {why}. Its downloads have the full mesh."
 
 
 def _get(obj, key, default=None):
@@ -50,29 +51,30 @@ async def _mesh_of(sid: str, n: int):
     from meshpipeline.application.build_mesh import abuild_mesh
     b, m = await abuild_mesh(sid, int(n))
     if b is None:
-        raise HTTPException(404, NO_BUILD.format(n=n))
+        raise HTTPException(404, NO_BUILD)
     if m is None:
         if _get(b, "status") == "building":
-            raise HTTPException(404, BUILDING.format(n=n))
-        raise HTTPException(404, NO_MESH.format(n=n))
+            raise HTTPException(404, BUILDING)
+        raise HTTPException(404, NO_MESH)
     return m
 
 
-async def _surface_of(m, n: int) -> dict:
+async def _surface_of(m) -> dict:
     from meshpipeline.application.build_mesh import ViewBeingMade, ViewNotMade, asurface
     try:
         surface = await asurface(m)
     except ViewBeingMade as exc:
-        raise HTTPException(503, BEING_MADE.format(n=n)) from exc
+        raise HTTPException(503, BEING_MADE) from exc
     except ViewNotMade as exc:
-        raise HTTPException(404, NOT_MADE.format(n=n, why=str(exc))) from exc
+        from meshpipeline.application.build_slots import this_build
+        raise HTTPException(404, NOT_MADE.format(why=this_build(exc))) from exc
     except MemoryError as exc:
-        raise HTTPException(503, TOO_BIG.format(n=n)) from exc
+        raise HTTPException(503, TOO_BIG) from exc
     except Exception as exc:  # noqa: BLE001 - the store is a dependency, never the caller's fault
         logger.warning("workspace surface unreadable for %s: %s", m.label, type(exc).__name__)
         raise HTTPException(503, STORE_DOWN) from exc
     if not surface:
-        raise HTTPException(404, NO_MESH.format(n=n))
+        raise HTTPException(404, NO_MESH)
     return surface
 
 
@@ -82,7 +84,7 @@ async def build_surface(n: int, part=Depends(part_session)):
     from meshpipeline.render.surface_extras import with_regions
     sid = _sid_of(part)
     m = await _mesh_of(sid, n)
-    surface = await _surface_of(m, n)
+    surface = await _surface_of(m)
     out = {"job_id": m.job_id, "build": int(n),
            **{k: v for k, v in surface.items() if k != "place_index"}}   # the place index is the chat's own
     up = await _up_axis(sid)
@@ -111,16 +113,17 @@ async def build_grid_surface(n: int, part=Depends(part_session)):
     try:
         grid = await astored_grid(m)
     except ViewBeingMade as exc:
-        raise HTTPException(503, BEING_MADE.format(n=n)) from exc
+        raise HTTPException(503, BEING_MADE) from exc
     except ViewNotMade as exc:
-        raise HTTPException(404, NOT_MADE.format(n=n, why=str(exc))) from exc
+        from meshpipeline.application.build_slots import this_build
+        raise HTTPException(404, NOT_MADE.format(why=this_build(exc))) from exc
     except MemoryError as exc:
-        raise HTTPException(503, TOO_BIG.format(n=n)) from exc
+        raise HTTPException(503, TOO_BIG) from exc
     except Exception as exc:  # noqa: BLE001
         logger.warning("workspace grid unreadable for %s: %s", m.label, type(exc).__name__)
         raise HTTPException(503, STORE_DOWN) from exc
     if not grid:
-        raise HTTPException(404, NO_MESH.format(n=n))
+        raise HTTPException(404, NO_MESH)
     out = {"job_id": m.job_id, "build": int(n), **{k: v for k, v in grid.items() if k != "place_index"}}
     return with_regions(out)
 
@@ -146,7 +149,7 @@ async def build_quality(n: int, metric: str | None = Query(None, max_length=64),
     return out
 
 
-NO_PICTURE = "That comparison picture of build #{n} is not there any more. Ask Opus to compare again."
+NO_PICTURE = "That comparison picture is not there any more. Ask Opus to compare again."
 
 
 @router.get("/parts/{sid}/builds/{n}/compare/{name}.png")
@@ -163,7 +166,7 @@ async def build_compare_picture(n: int, name: str, part=Depends(part_session)):
         logger.warning("compare picture unreadable for %s: %s", m.label, type(exc).__name__)
         raise HTTPException(503, STORE_DOWN) from exc
     if not png:
-        raise HTTPException(404, NO_PICTURE.format(n=n))
+        raise HTTPException(404, NO_PICTURE)
     return Response(png, media_type="image/png", headers={"Cache-Control": "private, max-age=86400"})
 
 

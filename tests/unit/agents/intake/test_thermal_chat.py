@@ -15,6 +15,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from tests.unit.agents.intake import kept_part as KP
 
 import meshpipeline.agents.intake.agent as intake
 import meshpipeline.agents.intake.approval as ap
@@ -108,20 +109,33 @@ def test_the_holding_line_is_the_models_own_headline(view):
     assert gh.wait_reply(False) == gh.WAIT_REPLY
 
 
-async def _settle(monkeypatch, *, applies, stored=(False, ""), mode="", said="mesh it"):
+async def _settle(monkeypatch, *, applies, stored=(False, ""), upload="board.ecxml", said="mesh it"):
+    """One message on the session of a real upload (re-audit 8 tests ROUTE 15): a whole thermal model (an ECXML file:
+    the check's mode is the upload's own format, read through the upload's row) - a kept route's part by the real
+    ownership check (engineer_chat.owns: Opus has no path for a whole thermal model). `upload` a STEP file: the generic
+    check's part, here a 2D section Opus handed to the kept 2D route (set_route two_d, opus_meshes false)."""
+    from meshpipeline.persistence.repositories.geometry_source_repository import GeometrySourceRepository
     monkeypatch.setattr(gh, "hold_applies", lambda sid: applies)
     monkeypatch.setattr(gh, "queue_naming", lambda *a: True)
     monkeypatch.setattr(gh, "stored_thermal", lambda sid: stored)
+    row = KP.step_upload(upload)
 
-    async def _mode(db, session, owner_id, organization_id):
-        return mode
-    monkeypatch.setattr(gh, "upload_check_mode", _mode)
+    async def _get(self, db, source_id, owner_id, organization_id=""):
+        return row if (source_id, owner_id) == (row.id, row.owner_id) else None
+    monkeypatch.setattr(GeometrySourceRepository, "get_for_owner", _get)
+
+    async def _unit(db, session, owner_id, organization_id):           # the interpretation's store, stood in for
+        return {"interpretation_id": session.geometry_interpretation_id, "unit": "mm"}
+    monkeypatch.setattr(gh, "interpretation_payload", _unit)
     repo = MagicMock(); repo.append_message = AsyncMock()
-    locked = SimpleNamespace(id=SID, owner_id="alice", job_id=None, geometry_source_id=None,
-                             geometry_interpretation_id=None, intake_gate={}, messages=[])
+    messages = [{"role": "user", "content": said}]
+    if not upload.endswith(".ecxml"):
+        messages = KP.opus_off_2d(messages, "internal_cfd")
+    # (the unit is known: an ECXML model's is fixed by its conversion and recorded with the upload)
+    locked = KP.session(sid=SID, geometry_source=row, messages=messages)
+    KP.assert_kept(locked)
     inbound = msg.InboundMessage(session_id=SID, owner_id="alice", content=said, organization_id="o")
-    out = await msg._settle(inbound, AsyncMock(), gate={}, locked=locked,
-                            messages=[{"role": "user", "content": said}],
+    out = await msg._settle(inbound, AsyncMock(), gate={}, locked=locked, messages=messages,
                             session_repo=repo, logger=MagicMock())
     return out, repo
 
@@ -136,15 +150,16 @@ async def test_a_thermal_upload_is_held_with_its_headline(monkeypatch, view):
 
 @pytest.mark.asyncio
 async def test_before_the_check_has_read_the_file_the_format_says_it_is_a_thermal_model(monkeypatch):
-    out, _ = await _settle(monkeypatch, applies="queue", mode="thermal")
+    out, _ = await _settle(monkeypatch, applies="queue")
     assert out.reply == gh.THERMAL_OPENING_REPLY
-    out, _ = await _settle(monkeypatch, applies="wait", mode="thermal")
+    out, _ = await _settle(monkeypatch, applies="wait")
     assert out.reply == gh.THERMAL_WAIT_REPLY
 
 
 @pytest.mark.asyncio
 async def test_an_ordinary_upload_keeps_the_generic_holding_line(monkeypatch):
-    out, _ = await _settle(monkeypatch, applies="queue", said="water through this elbow")
+    out, _ = await _settle(monkeypatch, applies="queue", upload="elbow.step",
+                           said="2D water flow through this elbow section")
     assert out.reply == gh.HOLD_REPLY
 
 
