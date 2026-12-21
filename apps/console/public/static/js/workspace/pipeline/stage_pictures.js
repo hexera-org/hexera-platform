@@ -733,7 +733,9 @@ export function stageStack(graph, nodeId, host, opts = {}) {
     const domainBox = boxMm ? [boxMm[0], boxMm[3], boxMm[1], boxMm[4], boxMm[2], boxMm[5]] : null;
     const wantsBox = FLOW_KINDS.has(chosen.kind);
     const iw = Math.round(Math.min(W0 * 0.24, 220)), ih = Math.round(iw * 0.62);
-    const big = shownId ? await stagePictures(graph, { ...o, only: [shownId], width: W0, height: bigH, domainBox,
+    // the inset keeps a column of its own at the right, so it never lies over the part
+    const bigW = wantsBox && domainBox ? Math.max(120, W0 - iw - 16) : W0;
+    const big = shownId ? await stagePictures(graph, { ...o, only: [shownId], width: bigW, height: bigH, domainBox,
       ...(wantsBox ? { domainInset: { width: iw, height: ih } } : {}) }) : new Map();
     if (gone) return null;
     const e = big.get(shownId);

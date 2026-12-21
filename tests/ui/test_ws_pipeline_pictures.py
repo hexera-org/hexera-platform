@@ -1,0 +1,123 @@
+# Responsibility: The Pipeline tab on ?mock=1 with its REAL stage pictures (workspace/pipeline/stage_pictures.js drawn
+#   into the spine's slots and the stage stack by pipeline_view.js): every step that has a stored view gets a picture of
+#   the real part at its slot's size, a running build has none on a mesh step, a family is drawn in one call (one camera
+#   for its meshes), and the large stack of a flow build's far field frames the part with the box drawn whole beside it.
+#   Screenshots of idle, running, family and step-selected (Volume mesh; a flow build's Far field) at 1440x900 and
+#   1920x1080 go to ~/ui/shots/v3-pipeline/, to be compared with ~/ui/mockups/v3/p3_*.png.
+# Boundaries: the shipped page on the shipped mock layer; the views the mock graphs name are served from mock_data/views
+#   (tests/ui/fixtures/stage_pictures.write_mock_views: a bracket for the FEA build, a mirror in its box for the flow one).
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+
+import pytest
+from conftest import assert_clean
+from test_ws_pipeline_frame import PANE, SIZES, _open
+from test_ws_pipeline_v3 import STUDY, member_graphs, running_graph
+
+pytestmark = pytest.mark.ui
+
+SHOTS = Path(os.environ.get("SHOTS_DIR", str(Path.home() / "ui" / "shots" / "v3-pipeline")))
+MOCK = Path(__file__).parent / "fixtures" / "static" / "js" / "api" / "mock_data"
+CFD = json.loads((MOCK / "build_graph_cfd.json").read_text())
+PICS = f"[...{PANE}.querySelectorAll('.wpl-pic img.sp-part')]"
+
+
+def _shoot(live, name):
+    import _shots
+    _shots.SHOTS = SHOTS
+    live.evaluate("""Promise.all(document.getAnimations().filter((a) => a.effect
+      && Number.isFinite(a.effect.getComputedTiming().endTime)).map((a) => a.finished.catch(() => null)))
+      .then(() => new Promise((r) => setTimeout(r, 200)))""", timeout=15)
+    return _shots.screenshot(live, name)
+
+
+def _graphs(live, graphs):
+    live.evaluate(f"globalThis.__WS_GRAPHS__ = {json.dumps(graphs)}; true")
+
+
+def _pictured(live, n, what):
+    live.wait_for(f"{PICS}.length >= {n} && {PICS}.every((i) => i.complete && i.naturalWidth > 0)", timeout=60,
+                  what=what)
+    return live.evaluate(f"""{PICS}.map((i) => {{ const s = i.closest('.wpl-pic'), r = s.getBoundingClientRect();
+      return [s.dataset.node, s.dataset.member || null, Math.round(r.width), Math.round(r.height)]; }})""")
+
+
+def _select(live, node):
+    live.evaluate(f"{PANE}.querySelector('.wpl-step[data-node=\"{node}\"]').click()")
+    live.wait_for(f"{PANE}.querySelector('.wpl-stagebox .sp-big img.sp-part')", timeout=60, what=f"the {node} stack")
+    return live.evaluate(f"""(() => {{ const b = {PANE}.querySelector('.wpl-stagebox'), r = b.getBoundingClientRect();
+      const s = b.querySelector('.sp-stack').getBoundingClientRect();
+      const f = b.querySelector('.sp-domain figcaption'), from = b.querySelector('.sp-from');
+      return {{box: [Math.round(r.width), Math.round(r.height)], stack: [Math.round(s.width), Math.round(s.height)],
+               back: b.querySelectorAll('.sp-back .sp-pic').length, domain: f ? f.textContent : '',
+               from: from ? from.textContent : ''}}; }})()""")
+
+
+@pytest.mark.parametrize("size", SIZES, ids=lambda s: f"{s[0]}x{s[1]}")
+def test_idle_and_volume_selected_draw_the_real_part(live, base_url, size):
+    _open(live, base_url, size=size)
+    got = _pictured(live, 3, "the build's pictures")
+    # CAD in, Check and the delivered fix round have stored views; each picture fills its slot
+    assert sorted({g[0] for g in got}) == ["cad", "check", "fix:b2"], got
+    slot = live.evaluate(f"(() => {{ const r = {PANE}.querySelector('.wpl-pic[data-node=cad]').getBoundingClientRect();"
+                         " return [Math.round(r.width), Math.round(r.height)]; })()")
+    assert all([w, h] == slot for _n, _m, w, h in got), (got, slot)
+    _shoot(live, f"idle_{size[0]}x{size[1]}.png")
+    st = _select(live, "fix:b2")
+    assert st["stack"] == st["box"] and st["back"] == 3, st          # the stack fills the stage area it is given
+    _shoot(live, f"step_selected_fix_{size[0]}x{size[1]}.png")
+    live.evaluate("document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}))")
+    live.evaluate("new Promise((r) => setTimeout(r, 400))")
+    st = _select(live, "volume")
+    # build b1's volume mesh was remade by the fix round: only the delivered mesh is stored, so the stack shows the
+    # part as the step before it left it, and says so
+    assert st["from"] == "The part as after Check", st
+    _shoot(live, f"step_selected_volume_{size[0]}x{size[1]}.png")
+    assert_clean(live, "the Pipeline's pictures")
+
+
+@pytest.mark.parametrize("size", SIZES, ids=lambda s: f"{s[0]}x{s[1]}")
+def test_running_has_cad_pictures_only(live, base_url, size):
+    _open(live, base_url, graph=running_graph(), builds=[{"number": 14, "status": "building"}], size=size)
+    live.wait_for(f"{PANE}.querySelector('.wpl-step.is-running')", what="the running step")
+    got = _pictured(live, 2, "the CAD pictures")
+    assert sorted({g[0] for g in got}) == ["cad", "check"], got
+    _shoot(live, f"running_{size[0]}x{size[1]}.png")
+    assert_clean(live, "the Pipeline's pictures, running")
+
+
+@pytest.mark.parametrize("size", SIZES, ids=lambda s: f"{s[0]}x{s[1]}")
+def test_family_one_camera_for_its_meshes(live, base_url, size):
+    members = member_graphs()
+    builds = [{"number": n, "status": s, "study_id": "st_41", "study_kind": "family", "slot": i, "slot_name": nm, "try": 1}
+              for i, (n, s, nm) in enumerate([(14, "passed", "coarse"), (15, "building", "medium"), (16, "passed", "fine")])]
+    _open(live, base_url, study=STUDY, builds=builds, size=size)
+    _graphs(live, members)
+    live.evaluate("window.__reg.openWindow('pipeline', {study: 'st_41'}); true")
+    live.wait_for(f"{PANE}.querySelector('.wpl-work.is-family') && {PANE}.querySelectorAll('.wpl-famh span').length === 3",
+                  what="the family spine")
+    got = _pictured(live, 8, "the family's pictures")
+    by = {}
+    for node, member, _w, _h in got:
+        by.setdefault(node, set()).add(member)
+    # Medium is being made: its CAD and check pictured, its mesh not
+    assert by["cad"] == {"0", "1", "2"} and by["check"] == {"0", "1", "2"} and by["fix"] == {"0", "2"}, by
+    _shoot(live, f"family_{size[0]}x{size[1]}.png")
+    assert_clean(live, "the Pipeline's pictures, family")
+
+
+@pytest.mark.parametrize("size", SIZES, ids=lambda s: f"{s[0]}x{s[1]}")
+def test_flow_far_field_frames_the_part_with_its_box_beside(live, base_url, size):
+    _open(live, base_url, graph=CFD, size=size)
+    got = _pictured(live, 5, "the flow build's pictures")
+    assert sorted({g[0] for g in got}) == ["cad", "check", "quality", "repair", "surface"], got
+    assert live.evaluate(f"{PANE}.querySelectorAll('.wpl-pic .sp-domain, .wpl-pic img.sp-domain').length") == 0
+    _shoot(live, f"cfd_idle_{size[0]}x{size[1]}.png")
+    st = _select(live, "far_field")
+    assert st["from"] == "The part as after Surface mesh", st
+    assert st["domain"] == "Far field \u00b7 2.2 \u00d7 1.1 \u00d7 1.1 m", st
+    _shoot(live, f"step_selected_far_field_{size[0]}x{size[1]}.png")
+    assert_clean(live, "the Pipeline's pictures, a flow build")
