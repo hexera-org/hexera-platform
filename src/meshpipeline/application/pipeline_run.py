@@ -564,6 +564,13 @@ def _notes_remarks(final_state) -> list:
     if why and why not in said:
         said = [why, *said]
     try:
+        from meshpipeline.pipeline import opus_run
+        if opus_run.owns(final_state):
+            # OPUS'S RUN: a second look's rebuild of a run whose kind is Opus's (the kept part's dispute of an older
+            # solid or 3D flow run starts as Opus's: opus_run.owner_of reads the kind) - Opus answers the marks
+            # itself; the older second look's per-mark lines (its findings, "nothing was made finer there") are not
+            # written for it
+            return said
         from meshpipeline.engines.marked_spots import result_lines
         return [*said, *result_lines(final_state, said)]
     except Exception:  # noqa: BLE001 - best effort (NOTE-3)
@@ -1394,7 +1401,7 @@ async def _run_async(req: JobRequest) -> dict:
         from meshpipeline.application.final_result import loose_surface_caveat
         _loose_caveat = loose_surface_caveat(_run_outcome)
         # and the part's cell need (RUN-18): a plan held under what the part needs - past the size we build without
-        # asking, or the user's own count - says what it needs, roughly how long, what is short and what to type
+        # asking, or the user's own count - says what it needs, roughly how long, what is short and what a full run takes
         from meshpipeline.application.final_result import part_needs_more_caveat
         _need_caveat = part_needs_more_caveat(_run_outcome)
         # and the measured limits' verdict, which decides, and the AI reviewer's notes - the notes

@@ -214,8 +214,6 @@ SPEC = EngineSpec(
             required_files=("netgen_spec.json",),
             run_timeout=lambda: min(3000, rtcfg.OPENFOAM_COMMAND_TIMEOUT * 3),
             watched=True,
-            timeout_hint=("A fill that makes no progress for the stall window is stuck, not slow; "
-                          "the ladder's thinner and layer-free rungs come next."),
             ok_guidance="Valid mesh (no fatal defects) - call submit_mesh.",
             fail_label="Netgen failed",
             fail_hint="No rung of the Netgen ladder produced a valid polyMesh.",

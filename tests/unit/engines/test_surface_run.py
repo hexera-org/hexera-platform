@@ -444,7 +444,7 @@ def test_the_driver_delivers_the_surfaces_shell_and_calls_no_solid_mesher(delive
     assert q["fea"]["shell"] is True and q["fea"]["surface"] is True and q["fea"]["thickness_set"] is True
     assert q["cells"] == rec["elements"] > 0 and q["fea_inverted"] == 0 and q["fea"]["walls_mm"] == [1.2]
     assert (ws / "mesh.inp").read_bytes() == (ws / "shell.inp").read_bytes()
-    assert json.loads((ws / "fea_passes.json").read_text())["delivered"] == "shell"
+    assert not (ws / "fea_passes.json").exists()                   # a record nothing read: no longer written
     # the staged file is in metres: the thickness is still the user's millimetres (0.0012 m in the files)
     assert list(sw.read_bdf(ws / "shell.bdf").walls.values()) == [pytest.approx(0.0012)]
     said = [(c["decided"], c["rule"]) for c in cited if c["stage"] == surface_run.GATE]

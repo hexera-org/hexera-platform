@@ -222,9 +222,17 @@ class _Conversation:
         self.notes: list[str] = []
 
     def turn(self, user: str, model: _Model) -> str:
+        from tests.unit.agents.intake import kept_part as KP
+
         import meshpipeline.adapters.model_inference.router as llm_router
         self.messages.append({"role": "user", "content": user})
-        state = {"job_id": "j", "session_id": "s", "user_id": "u", "messages": list(self.messages)}
+        if not any(m["role"] == "user" for m in self.messages[:-1]):
+            # (re-audit 6 tests R4: Opus read the first message as a 2D case and handed the part to the kept 2D route -
+            # its set_route two_d, opus_meshes false; the "2D" in the user's words alone hands nothing on)
+            self.messages = KP.opus_off_2d(self.messages)
+        state = {"job_id": "j", "session_id": "s", "user_id": "u", "messages": list(self.messages),
+                 "geometry": {"ref": KP.upload_ref("section.step")}}
+        KP.assert_kept_turn(state)
         if self.gate is not None:
             state["intake_gate"] = self.gate
         with patch.object(llm_router, "call_intake_model", model):

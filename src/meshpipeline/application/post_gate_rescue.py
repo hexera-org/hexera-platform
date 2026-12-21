@@ -73,7 +73,12 @@ def _opus_review(state: dict) -> dict | None:
     from meshpipeline.pipeline import opus_run
     if not opus_run.owns(state):
         return None
-    from meshpipeline.agents.reviewer.visual import _ENGINEER_REVIEWED, _NOT_REVIEWED, not_built_by_opus_words
+    from meshpipeline.agents.reviewer.visual import (
+        _ENGINEER_REVIEWED,
+        _NOT_REVIEWED,
+        _refused_check,
+        not_built_by_opus_words,
+    )
     done = str(state.get("review_not_done") or "")
     if done:
         return {**_NOT_REVIEWED, "review_not_done": done}
@@ -84,7 +89,8 @@ def _opus_review(state: dict) -> dict | None:
             return dict(_ENGINEER_REVIEWED)
         words = unreviewed
     else:
-        words = not_built_by_opus_words(str(state.get("engine") or ""))
+        # (a check that refused the kept mesh is named, as the reviewer step names it: never "the checks passed")
+        words = not_built_by_opus_words(str(state.get("engine") or ""), refused=_refused_check(state))
     return {**_NOT_REVIEWED, "reviewer_result": f"NOT REVIEWED\n(not reviewed: {words})",
             "reviewer_feedback": words, "review_not_done": words}
 

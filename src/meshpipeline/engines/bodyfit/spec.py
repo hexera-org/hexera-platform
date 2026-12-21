@@ -289,8 +289,6 @@ SPEC = EngineSpec(
             required_files=("bodyfit_spec.json",),
             run_timeout=lambda: min(3600, rtcfg.OPENFOAM_COMMAND_TIMEOUT * 3),
             watched=True,
-            timeout_hint=("A mesh that makes no progress for the stall window is stuck, not slow; the AI mesh "
-                          "engineer is told and decides what comes next."),
             ok_guidance="Valid mesh (no fatal defects) - call submit_mesh.",
             fail_label="Hex core meshing failed",
             fail_hint="Neither route produced a valid polyMesh.",

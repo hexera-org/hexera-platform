@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 from tests._geometry_support import materialized, prepared_surface
+from tests.engine_workspaces import engineer_box
 from tests.unit.cad.test_surface_family_metres import (
     EDGE,
     EXPECTED_METRES,
@@ -60,7 +61,7 @@ def test_cfmesh_native_surface_is_the_true_physical_size(unit, tmp_path, monkeyp
     monkeypatch.setattr(R, "_to_fms", _capture_fms)
 
     out = R.configure_mesh(ws, geometry_file="input.stl", surface=surface, strategy={},
-                           wall_patch="body", contract_patches=_CONTRACT, args={},
+                           wall_patch="body", contract_patches=_CONTRACT, args=engineer_box(ws, surface),
                            cell_budget=8_000_000)
     assert out.get("success"), out
 
@@ -87,7 +88,7 @@ def test_cfmesh_domain_bounds_follow_the_physical_size(tmp_path, monkeypatch):
     for unit in (LengthUnit.millimetre, LengthUnit.metre):
         ws, surface = _staged(tmp_path, unit)
         out = R.configure_mesh(ws, geometry_file="input.stl", surface=surface, strategy={},
-                               wall_patch="body", contract_patches=_CONTRACT, args={},
+                               wall_patch="body", contract_patches=_CONTRACT, args=engineer_box(ws, surface),
                                cell_budget=8_000_000)
         assert out.get("success"), out
         seen[unit] = _numbers((ws / "system" / "meshDict").read_text(), "maxCellSize")[0]
@@ -132,7 +133,7 @@ def test_snappy_and_cfmesh_see_the_same_physical_bounds(tmp_path, monkeypatch):
 
     ws2, surface2 = _staged(tmp_path, LengthUnit.millimetre)
     CF.configure_mesh(ws2, geometry_file="input.stl", surface=surface2, strategy={},
-                      wall_patch="body", contract_patches=_CONTRACT, args={},
+                      wall_patch="body", contract_patches=_CONTRACT, args=engineer_box(ws2, surface2),
                       cell_budget=8_000_000)
     cfmesh_extent = _extent(ws2 / "input.stl")
 
@@ -167,7 +168,8 @@ def test_neither_bundle_accepts_a_surface_that_cannot_state_its_unit(tmp_path):
     for runner in (CF, SN):
         with pytest.raises(ValueError, match="PreparedSurface"):
             runner.configure_mesh(ws, geometry_file="input.stl", surface=None, strategy={},
-                                  wall_patch="body", contract_patches=_CONTRACT, args={},
+                                  wall_patch="body", contract_patches=_CONTRACT,
+                                  args={"domain_min": [-1.0] * 3, "domain_max": [1.0] * 3},
                                   cell_budget=8_000_000)
 
 
@@ -181,7 +183,7 @@ def test_a_prepared_surface_is_not_scaled_again_by_either_bundle(tmp_path, monke
     before = _bounds(surface.path)
 
     CF.configure_mesh(ws, geometry_file="input.stl", surface=surface, strategy={},
-                      wall_patch="body", contract_patches=_CONTRACT, args={},
+                      wall_patch="body", contract_patches=_CONTRACT, args=engineer_box(ws, surface),
                       cell_budget=8_000_000)
     SN.prepare_surface(ws, geometry_file="input.stl", domain_min=[0, 0, 0],
                        domain_max=[expected * 3] * 3, wall_patch="body",
@@ -242,7 +244,7 @@ def test_cfmesh_receives_cad_at_its_true_physical_size(declared, unit, expected,
                               engine="cfmesh")
 
     out = R.configure_mesh(ws, geometry_file="input.stl", surface=surface, strategy={},
-                           wall_patch="body", contract_patches=_CONTRACT, args={},
+                           wall_patch="body", contract_patches=_CONTRACT, args=engineer_box(ws, surface),
                            cell_budget=8_000_000)
     assert out.get("success"), out
     assert max(_extent(surface.path)) == pytest.approx(expected, rel=1e-6)
@@ -283,7 +285,7 @@ def test_iges_reaches_both_bundles_at_its_true_physical_size(engine, tmp_path, m
         from meshpipeline.engines.cfmesh import cfmesh_runner as R
         monkeypatch.setattr(R, "_to_fms", lambda ws_arg, angle, bashrc: "geom.fms")
         out = R.configure_mesh(ws, geometry_file="input.stl", surface=surface, strategy={},
-                               wall_patch="body", contract_patches=_CONTRACT, args={},
+                               wall_patch="body", contract_patches=_CONTRACT, args=engineer_box(ws, surface),
                                cell_budget=8_000_000)
         assert out.get("success"), out
 

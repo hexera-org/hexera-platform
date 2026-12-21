@@ -70,6 +70,16 @@ _SUBMITTED = {
 }
 
 
+def _kept_2d(said: str) -> dict:
+    """A turn with nothing submitted yet on the kept 2D flow route: Opus read the user's first message as a 2D case and
+    handed it on (set_route two_d, opus_meshes false), with the part's upload, so the real check the turn reads says the
+    older intake's (a bare message with no upload and no route is a state the chat never builds)."""
+    from tests.unit.agents.intake import kept_part as KP
+    return KP.turn_state([{"role": "user", "content": "2D air flow round this NACA 0012 section"},
+                          {"role": "assistant", "content": "Noted: a 2D flow round the section."},
+                          {"role": "user", "content": said}], analysis="external_cfd")
+
+
 # intake actually runs on the confirmation turn
 
 def test_intake_runs_when_awaiting_confirmation():
@@ -110,7 +120,7 @@ def test_a_question_does_not_dispatch():
 # confirm_dispatch guards: it spends money and cannot be undone
 
 def test_confirm_dispatch_without_requirements_is_refused():
-    out = _run({"job_id": "j", "messages": [{"role": "user", "content": "go"}]}, [
+    out = _run(_kept_2d("go"), [
         _resp([_tool_call("confirm_dispatch", '{"user_agreed_verbatim": "go"}')]),
         _resp(content="I still need your requirements."),
     ])
@@ -159,7 +169,7 @@ def test_unknown_tool_is_not_executed_as_a_web_search():
     calls = []
     with patch.object(intake, "_execute_intake_tool",
                       lambda *a, **k: calls.append(a) or "searched"):
-        out = _run({"job_id": "j", "messages": [{"role": "user", "content": "hi"}]}, [
+        out = _run(_kept_2d("hi"), [
             _resp([_tool_call("delete_everything", "{}")]),
             _resp(content="I don't have that tool."),
         ])

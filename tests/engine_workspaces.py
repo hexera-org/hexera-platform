@@ -1,5 +1,6 @@
 # Responsibility: Build engine-output workspaces that satisfy a bundle's declared deliverable contract.
 # Boundaries: generated from the engine's own declaration, so a contract change is reflected rather than restated here.
+# Also lays the far-field box the engineer's route hands a 3D body-in-flow mesher (engineer_box).
 from __future__ import annotations
 
 import json
@@ -78,3 +79,13 @@ def build_workspace(root: Path, engine: str, *, include_optional: bool = True,
             "patch_types": {"wall": "wall", "inlet": "patch", "outlet": "patch"},
         }))
     return ws
+
+
+def engineer_box(workspace: Path, surface) -> dict:
+    """The far-field box Opus's cfMesh / snappyHexMesh route lays before it configures a body in the flow
+    (engineer/routes/foam_cfd.far_box, no commands), as the `args` that route passes to configure_mesh."""
+    from meshpipeline.cad.analysis import analyze_surface
+    from meshpipeline.engineer.routes.foam_cfd import far_box
+    from meshpipeline.engines.workspace_facts import read_far_field_request
+    dmin, dmax = far_box(analyze_surface(surface), [], read_far_field_request(workspace) or {}, [], [])
+    return {"domain_min": dmin, "domain_max": dmax}

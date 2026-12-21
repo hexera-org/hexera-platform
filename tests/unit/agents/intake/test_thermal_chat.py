@@ -121,7 +121,7 @@ async def _settle(monkeypatch, *, applies, stored=(False, ""), mode="", said="me
                              geometry_interpretation_id=None, intake_gate={}, messages=[])
     inbound = msg.InboundMessage(session_id=SID, owner_id="alice", content=said, organization_id="o")
     out = await msg._settle(inbound, AsyncMock(), gate={}, locked=locked,
-                            messages=[{"role": "user", "content": said}], revision="r1",
+                            messages=[{"role": "user", "content": said}],
                             session_repo=repo, logger=MagicMock())
     return out, repo
 

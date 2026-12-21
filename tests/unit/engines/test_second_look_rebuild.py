@@ -49,6 +49,13 @@ def test_every_mark_no_step_spoke_of_is_told_with_what_the_second_look_found():
     assert len(MS.result_lines(_state(), [])) == 2
 
 
+def test_a_marked_face_with_no_label_is_never_named_by_its_raw_id():
+    st = _state(marks=[{"ordinal": 1, "faces": [{"id": "Face_2", "label": "", "sig": {"a": 1}}]}])
+    line = MS.result_lines(st, [])[0]
+    assert "Face_2" not in line
+    assert line.startswith("From your marks: spot 1 - ") and "(the mark is not on a face of the part)" not in line
+
+
 def test_a_confirmed_finding_is_said_as_found():
     st = _state()
     st["dispute_flag_findings"] = [{"ordinal": 1, "status": "confirmed", "observation": "two slivers at the hole edge",

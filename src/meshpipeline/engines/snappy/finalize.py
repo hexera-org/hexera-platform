@@ -31,54 +31,6 @@ def _polymesh_patch_names(ws: Path) -> list[str]:
     return [n for n in names if n != "FoamFile"]
 
 
-# Declared roles whose OpenFOAM patch TYPE is semantically load-bearing: a 2D case with a
-# front/back patch of type `patch` (a failed empty-retype) or a symmetry patch of type
-# `patch` SOLVES WRONG, yet has the right name and nonzero faces - name/face reconciliation
-# alone cannot catch it. Case-keyed (which roles the user declared), never engine-keyed.
-_ROLE_REQUIRED_FOAM_TYPE = {"empty": "empty", "symmetry": "symmetryPlane", "wall": "wall"}
-
-
-def _polymesh_boundary_foam_types(ws: Path) -> dict:
-    b = ws / "constant" / "polyMesh" / "boundary"
-    if not b.exists():
-        return {}
-    txt = b.read_text(errors="replace")
-    out: dict = {}
-    # \s* not \s+ : cfMesh writes patch names at column 0 (snappy indents them)
-    for m in re.finditer(r"^\s*([A-Za-z_]\w*)\s*\n\s*\{([^}]*)\}", txt, re.M):
-        name, body = m.group(1), m.group(2)
-        if name == "FoamFile":
-            continue
-        t = re.search(r"\btype\s+(\w+)\s*;", body)
-        if t:
-            out[name] = t.group(1)
-    return out
-
-
-def reconcile_boundary_types(ws: Path, intake_patches: list) -> str:
-    actual = _polymesh_boundary_foam_types(ws)
-    if not actual:
-        return ""
-    bad: list[str] = []
-    mistyped: list[dict] = []
-    for p in intake_patches or []:
-        role = str(p.get("type", "")).strip()
-        name = str(p.get("name", "")).strip()
-        want = _ROLE_REQUIRED_FOAM_TYPE.get(role)
-        if want and name in actual and actual[name] != want:
-            bad.append(f"{name}: declared role {role!r} requires OpenFOAM type {want!r}, "
-                       f"actual boundary has {actual[name]!r}")
-            mistyped.append({"name": name, "declared": role, "want": want, "got": actual[name]})
-    if bad:
-        from meshpipeline.contracts.failure_cause import FailureCause
-        from meshpipeline.engines.gates import refuse
-        return refuse("[BOUNDARY_TYPE_MISMATCH] the generated polyMesh boundary contradicts the "
-                      "declared contract - " + "; ".join(bad) + ". The mesh would solve wrong; "
-                      "re-run the mesh (the type retype/emission step failed).",
-                      FailureCause.BOUNDARY_TYPE, mistyped=mistyped)
-    return ""
-
-
 def finalize(workspace_dir: str, intake_patches: list, engine: str, domain: str = "",
                      internal_flow: bool = False, engine_params: dict | None = None,
                      flow_topology: str = "") -> dict:

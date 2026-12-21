@@ -28,7 +28,6 @@ from tests.unit.agents.intake import flow_steps as FS
 import meshpipeline.agents.intake.approval as ap
 from meshpipeline.agents.intake import flow
 from meshpipeline.agents.intake import message as msg
-from meshpipeline.agents.intake.admission_token import CONFIRM_REQUIREMENTS_ASK
 from meshpipeline.application import engineer_chat as EC
 from meshpipeline.application import geometry_hold as gh
 from meshpipeline.application import purpose_map as pm
@@ -660,7 +659,7 @@ async def test_no_chat_shows_a_retired_line_the_stages_words_as_the_users_or_a_c
     world = await _run(monkeypatch, script, bad=bad, kept="shell")
     assistant = [t for r, t in world.shown if r == "assistant"]
     # the old notes chat question and the old three-line confirmation are never said
-    assert not any(un.QUESTION in t or CONFIRM_REQUIREMENTS_ASK in t or "Shall I proceed" in t for t in assistant)
+    assert not any(un.QUESTION in t or "before I mesh anything" in t or "Shall I proceed" in t for t in assistant)
     # a button press is never drawn as the user's words
     assert gh.CONTINUE_TEXT not in [t for r, t in world.shown if r == "user"]
     if flow.route_of(world.session.messages) == flow.ROUTE_FEA:

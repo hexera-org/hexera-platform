@@ -117,8 +117,11 @@ def test_a_tool_call_the_agent_does_not_offer_writes_no_structured_state():
     # advertises. A model that invents it must change nothing.
     advertised = {f["function"]["name"] for f in intake.INTAKE_TOOLS}
     assert "check_engine_compatibility" not in advertised
-    state = {"job_id": "j", "messages": [
-        {"role": "user", "content": "structural mesh from a body surface with snappy"}]}
+    # (re-audit 6 tests R3: a kept route's part - a shell Opus handed on, with its upload - the only part an
+    # older-intake turn reads; an FEA solid is Opus's from the upload)
+    from tests.unit.agents.intake import kept_part as KP
+    state = KP.turn_state([{"role": "user", "content": "structural shell mesh from a body surface with snappy"}],
+                          analysis="fea", two_d=False, filename="plate.step")
     out = _run(state, [
         _resp([_tool_call("check_engine_compatibility",
                           '{"engine":"snappy","purpose":"structural","input_kind":"body-surface"}')]),

@@ -25,11 +25,15 @@ def test_every_route_of_the_purpose_map_has_its_readers():
 
 
 @pytest.mark.parametrize("engine", engine_names())
-def test_every_implemented_engine_has_a_build_step_that_reads_them(engine):
-    readers = un.ENGINE_CONSUMERS.get(engine)
-    assert readers, (f"engine {engine!r} has no entry in contracts/user_notes.ENGINE_CONSUMERS: "
-                     "name the AI step of its build that reads the user's notes")
+def test_every_implemented_engine_declares_the_build_steps_that_read_them(engine):
+    # a kept route's engine names the steps of its build that read the notes; an engine only Opus builds names none
+    # (Opus reads the words itself) - and the model-led builder is named exactly where one builds (engines/rules_plan)
+    from meshpipeline.engines.rules_plan import ENGINES as MODEL_LED
+    assert engine in un.ENGINE_CONSUMERS, (f"engine {engine!r} has no entry in contracts/user_notes.ENGINE_CONSUMERS: "
+                                           "name the steps of its build that read the user's notes")
+    readers = un.ENGINE_CONSUMERS[engine]
     assert set(readers) <= set(un.CONSUMERS)
+    assert ("builder_model" in readers) == (engine in MODEL_LED), engine
 
 
 def test_every_purpose_lies_on_a_route_that_reads_them():

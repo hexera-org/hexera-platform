@@ -251,7 +251,7 @@ def refused_words(why: str, *, by_clock: bool = False) -> str:
 
 
 # ------------------------------------------------------------------------------- WRAP-8: the inside wrap's words ----
-RULE_INSIDE = "WRAP-8"
+# (its rule id is cited where the inside stage runs: cad/alpha_wrap/inside_stage.py)
 
 
 def _at(p) -> str:
@@ -421,5 +421,5 @@ def not_reached_left_words(name: str) -> str:
             "closed), so it was left as wall and the rest of the part was meshed. Check it on the picture to use it")
 
 
-__all__ = ["CLOCK_CUT", "CLOCK_REFUSED", "RULE", "RULE_INSIDE", "delivered_words",
+__all__ = ["CLOCK_CUT", "CLOCK_REFUSED", "RULE", "delivered_words",
            "inside_delivered_words", "inside_refused_words", "refused_words", "why_wrapped"]

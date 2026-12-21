@@ -1187,7 +1187,7 @@ def _render_outcome(fr: FinalResult) -> str:
                     from meshpipeline.engines.resolution_policy import note_lines
                     lines.extend(note_lines(c))
                 elif kind in (PART_NEEDS_MORE, FLUID_GAP_NAMED):
-                    # RUN-18 / CFDREQ-58: the next best, and told - what the part needs and what to type
+                    # RUN-18 / CFDREQ-58: the next best, and told - what the part needs and what a full run takes
                     lines.append(f"  - {str(c.get('words') or '').strip()}")
                 elif kind == CAD_FIDELITY:
                     lines.extend(_cad_fidelity_lines(c))
@@ -1446,6 +1446,9 @@ class RunOutcome:
     #: R9 / application R16: a delivered mesh no reviewer looked at (agents/reviewer/visual: a safety mesh Opus never
     #: looked at, a mesh on Opus's run another mesher built) - the plain line said; "" when it was reviewed
     not_reviewed: str = ""
+    #: wave 7 end_to_end R1: what Opus's own checker found not met on the mesh Opus delivered anyway, read off the
+    #: delivery's record (engines/fea_engineer.unmet_said: {"asks": {"total", "missed"}, "lines": [...]}); {} for none
+    opus_unmet: Any = None
 
     @classmethod
     def from_graph_state(cls, state: Mapping) -> RunOutcome:
@@ -1482,7 +1485,19 @@ class RunOutcome:
                    loose_surface=(dict(state["loose_surface"]) if isinstance(state.get("loose_surface"), Mapping)
                                   else None),
                    standalone_delivery=_standalone_delivery(state),
-                   not_reviewed=str(state.get("review_not_done") or ""))
+                   not_reviewed=str(state.get("review_not_done") or ""),
+                   opus_unmet=_opus_unmet(state))
+
+
+def _opus_unmet(state: Mapping) -> dict:
+    """What Opus's checker found not met on the mesh Opus delivered (the delivery's own record), {} when nothing is
+    open or the run is not Opus's build. Never raises: a record that cannot be read says nothing."""
+    try:
+        from meshpipeline.engines.fea_engineer import unmet_said
+        return unmet_said(str(state.get("openfoam_workspace") or ""))
+    except Exception:  # noqa: BLE001 - logged; a terminal record never breaks on it
+        logging.getLogger(__name__).info("the delivery's unmet record was not read", exc_info=True)
+        return {}
 
 
 def _standalone_delivery(state: Mapping) -> dict | None:
@@ -1694,8 +1709,17 @@ def measured_verdict_caveat(outcome: RunOutcome) -> dict | None:
     # WORD-tmp1: THE TYPED ASKS, COUNTED ONCE (engines/mesh_requirements.asks_tally) - the headline, the verdict line and
     # the API's review_asks read this, so the result screen, the run box and the chat say the same count
     tally = _asks_of_manifest(outcome.manifest)
+    unmet = outcome.opus_unmet if isinstance(outcome.opus_unmet, Mapping) else {}
+    opus_asks = unmet.get("asks") if isinstance(unmet.get("asks"), Mapping) else {}
+    if not tally["total"] and int(opus_asks.get("total") or 0):
+        # ON OPUS'S DELIVERY the asks are its checklist's lines the user asked for, as its own checker judged them on
+        # the delivered mesh (wave 7 end_to_end R1): an ask it found not met makes the outcome "asks_not_met"
+        tally = {"total": int(opus_asks["total"]), "missed": int(opus_asks.get("missed") or 0)}
     if tally["total"]:
         out["asks"] = tally
+    if unmet.get("lines"):
+        # ... and every line or broken thing it left open is listed, so the outcome reads concerns, never "passed"
+        out[OPUS_UNMET] = [str(x) for x in unmet["lines"]]
     if outcome.not_reviewed:
         # R9 / application R16: the measured limits decided, and nobody reviewed the mesh - the record says so, so the
         # result never reads "passed" for it (review_outcome_of: "delivered_not_reviewed")
@@ -2033,7 +2057,8 @@ _OVER_CELL_LIMIT = "over_cell_limit"
 
 
 #: RUN-18: the caveat kind a sound mesh carries when the part needs more cells than were built - past the size we
-#: build without asking, or the user's own count: what it needs, roughly how long, what was left short, what to type
+#: build without asking, or the user's own count: what it needs, roughly how long, what was left short, the cells a
+#: run that builds it fully takes
 PART_NEEDS_MORE = "part_needs_more"
 
 
@@ -2596,6 +2621,9 @@ def derive_terminal_status(outcome: RunOutcome, *, job_id: str, jlog) -> StatusD
 #: a mesh on Opus's run another mesher built) - never "passed"
 #: the measured verdict's key that carries the plain line of a mesh nobody reviewed
 NOT_REVIEWED = "not_reviewed"
+#: the measured verdict's key that carries what Opus's own checker found not met on the mesh it delivered anyway
+#: (wave 7 end_to_end R1) - a delivery with concerns, never "passed"
+OPUS_UNMET = "opus_unmet"
 
 
 def review_outcome_of(fr: Mapping | None) -> str | None:
@@ -2623,6 +2651,9 @@ def review_outcome_of(fr: Mapping | None) -> str | None:
         if measured.get(NOT_REVIEWED):
             # R9 / application R16: nobody reviewed this mesh - never "passed", with notes or without
             return "delivered_not_reviewed"
+        if measured.get(OPUS_UNMET):
+            # wave 7 end_to_end R1: Opus's own checker left a line open and Opus delivered anyway - concerns
+            return "delivered_with_concerns"
         # WRAP-told: a mesh built on a wrapped surface is never a plain pass - it passes with its wrap note
         return ("passed_with_notes" if measured.get("outcome") == "concerns" or WRAPPED_SURFACE in kinds
                 else "passed")
@@ -2664,6 +2695,8 @@ def review_concerns_of(fr: Mapping | None) -> list[str]:
             # the measured limits the mesh missed, each as measured vs limit
             out.extend(_plan_said(_row_words(r))
                        for r in c.get("missed") or [] if isinstance(r, Mapping))
+            # what Opus's own checker found not met on the mesh it delivered (wave 7 end_to_end R1)
+            out.extend(str(x) for x in c.get(OPUS_UNMET) or [])
     return [s for s in out if s]
 
 

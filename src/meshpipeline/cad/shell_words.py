@@ -74,8 +74,8 @@ def short_wall_words(rows: list[dict]) -> str:
 #: is made beside it (SHSTAGE-7) - so a mixed body's thick regions and a body with no shell have NO elements in it.
 #: The stage, the result, the decks and the reviewer said they "stay solid". They now say, in two short sentences,
 #: what is not in the mesh (with the one region's size, and the share of the part's volume, cad/midsurface SHELL-60)
-#: and the way on: "1 thick region (about 30 x 30 x 30 mm, 26% of the part's volume) is not in this shell mesh. For a
-#: mesh that includes it, ask for a solid mesh." Until a real shell + solid mesh is offered, the way on is a solid mesh.
+#: and what does include it: "1 thick region (about 30 x 30 x 30 mm, 26% of the part's volume) is not in this shell
+#: mesh. A solid mesh includes it." A plain fact, never an instruction to ask for something (wave 6 voice rule).
 
 
 def pct(share: float) -> str:
@@ -165,12 +165,13 @@ def left_out_short(lo: Mapping | None) -> str:
 
 
 def left_out_words(lo: Mapping | None) -> str:
-    """The two short sentences: what is not in this shell mesh, and the way on ("" when nothing is left out)."""
+    """The two short sentences: what is not in this shell mesh, and that a solid mesh includes it ("" when nothing
+    is left out)."""
     first = left_out_short(lo)
     if not first:
         return ""
     many = _said(lo or {})[1]
-    return f"{first} For a mesh that includes {'them' if many else 'it'}, ask for a solid mesh."
+    return f"{first} A solid mesh includes {'them' if many else 'it'}."
 
 
 def kept_short(lo: Mapping | None) -> str:

@@ -90,7 +90,7 @@ def test_a_shell_run_makes_no_solid_and_delivers_the_shell(delivered):
     # the deck marker is the shell's own CalculiX deck; no solid solver file is left
     assert (ws / "mesh.inp").read_bytes() == (ws / "shell.inp").read_bytes()
     assert not (ws / "mesh.bdf").exists() and not (ws / "mesh.cdb").exists()
-    assert json.loads((ws / "fea_passes.json").read_text())["delivered"] == "shell"
+    assert not (ws / "fea_passes.json").exists()                   # a record nothing read: no longer written
 
 
 def test_the_executor_finalizes_and_gates_the_shell_on_its_own_validity(delivered):

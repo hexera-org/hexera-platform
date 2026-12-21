@@ -482,12 +482,15 @@ def _run_cfmesh(world, sc: Scenario, ws: Path, patches: list[dict]) -> None:
                                  wall_patch=contract_wall_patch(ws) or wall, contract_patches=contract_patches(ws),
                                  args={}, cell_budget=polcfg.CELL_HARD_LIMIT)
     else:
-        # round a body: exactly what the engineer's route and the 2D builder hand the engine
+        # round a body: exactly what the engineer's route (its far-field box included) and the 2D builder (no box:
+        # the 2D path lays its own) hand the engine
+        from tests.engine_workspaces import engineer_box
         wall = contract_wall_patch(ws) or "body"
+        surface = prepared_surface(ws / "input.stl")
         out = C.configure_mesh(ws, geometry_file="input.stl", strategy={}, wall_patch=wall,
-                               contract_patches=contract_patches(ws), args={},
-                               cell_budget=polcfg.CELL_HARD_LIMIT,
-                               surface=prepared_surface(ws / "input.stl"))
+                               contract_patches=contract_patches(ws),
+                               args={} if sc.dimensionality == "2D" else engineer_box(ws, surface),
+                               cell_budget=polcfg.CELL_HARD_LIMIT, surface=surface)
     assert out.get("success"), f"cfMesh configure_mesh refused an approved case: {out}"
     res = run_cartesian_mesh(ws, timeout=60)
     assert res.get("rc") == 0, res

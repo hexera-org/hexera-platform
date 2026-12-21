@@ -41,7 +41,7 @@ _FEA_STEP = {"measuring": "surface", "planning": "surface", "quality_pass": "imp
 # ------------------------------------------------------------------------------------------------------------ status
 def status_of(job_status: Any, final_result: Mapping | None) -> str:
     """The contract's status of a build from its job: building while it runs (or waits on a person), passed, passed
-    with notes (delivered with a measured caveat), concerns (delivered with a check or the review left open, or a typed
+    with notes (reviewed, with non-deciding limits past their mark or held under the cells it needs), concerns (delivered with a check or the review left open, or a typed
     ask missed - never "passed with notes"), not reviewed (delivered, but nobody reviewed it or the review did not
     finish - nothing is shown as reviewed when it was not), not delivered, or stopped (the owner cancelled it)."""
     s = str(getattr(job_status, "value", job_status) or "")
@@ -51,16 +51,44 @@ def status_of(job_status: Any, final_result: Mapping | None) -> str:
         outcome = review_outcome_of(fr)
         if outcome in CONCERN_OUTCOMES:
             return "concerns"
-        if outcome in NOT_REVIEWED_OUTCOMES:
+        if outcome in NOT_REVIEWED_OUTCOMES or outcome not in ("passed", "passed_with_notes"):
+            # no review outcome on record is no review: never "passed" (wave 6 decision 1)
             return "not_reviewed"
-        size = fr.get("mesh_size") if isinstance(fr.get("mesh_size"), Mapping) else {}
-        noted = bool(fr.get("requirement_caveats")) or bool(size.get("held")) or bool(fr.get("lead"))
-        return "notes" if noted else "passed"
+        # "notes" ONLY for a reviewed mesh whose non-deciding limits went past their mark (review_outcome_of says
+        # passed_with_notes) or one held under the cells the part needs - never for a plain measured pass's caveat or a
+        # lead line from Opus (wave 7 decision 1); summary_of names what is open
+        return "notes" if outcome == "passed_with_notes" or _held(fr) else "passed"
     if s == "failed":
         return "not_delivered"
     if s == "cancelled":
         return "stopped"
     return "building"
+
+
+def _held(fr: Mapping) -> bool:
+    size = fr.get("mesh_size") if isinstance(fr.get("mesh_size"), Mapping) else {}
+    return bool(size.get("held"))
+
+
+def notes_of(final_result: Mapping | None) -> list[str]:
+    """What a "Passed with notes" build has open, plainly: each measured limit past its mark (the measured verdict's
+    missed rows, by label), a surface that was wrapped, a mesh held under the cells the part needs."""
+    fr = final_result if isinstance(final_result, Mapping) else {}
+    from meshpipeline.application.final_result import MEASURED_VERDICT, WRAPPED_SURFACE
+    out: list[str] = []
+    for c in fr.get("requirement_caveats") or []:
+        if not isinstance(c, Mapping):
+            continue
+        if c.get("kind") == MEASURED_VERDICT:
+            out += [str(r["label"]).strip() for r in c.get("missed") or []
+                    if isinstance(r, Mapping) and str(r.get("label") or "").strip()]
+        elif c.get("kind") == WRAPPED_SURFACE:
+            out.append("built on a wrapped surface")
+    if _held(fr):
+        size = fr["mesh_size"]
+        need = count_words(size.get("needs_cells"))
+        out.append(f"held under the {need} cells the part needs" if need else "held under the cells the part needs")
+    return list(dict.fromkeys(out))
 
 
 def parent_job_of(payload: Mapping | None, own_id: str = "") -> str | None:
@@ -317,9 +345,12 @@ def summary_of(status: str, facts: Mapping, final_result: Mapping | None = None)
         from meshpipeline.application.final_result import review_outcome_of
         open_ = CONCERN_OUTCOMES.get(str(review_outcome_of(fr) or ""), "")
         return line + (f"; {open_}." if open_ else "; with concerns.")
+    if status == "notes":
+        open_ = notes_of(fr)
+        return line + (f"; open: {', '.join(open_)}." if open_ else ".")
     return line + ("; not reviewed." if status == "not_reviewed" else ".")
 
 
 __all__ = ["CONCERN_OUTCOMES", "ENGINEER_FILE", "NOT_REVIEWED_OUTCOMES", "RULE", "STATUS_WORDS", "STEP_NAMES", "clean_facts", "count_words", "facts_of",
-           "measured_of", "num", "parent_job_of", "settings_of", "status_of", "steps_of", "study_of",
+           "measured_of", "notes_of", "num", "parent_job_of", "settings_of", "status_of", "steps_of", "study_of",
            "summary_of", "tries_of"]

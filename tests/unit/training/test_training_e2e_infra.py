@@ -35,17 +35,17 @@ sys.modules.setdefault("redis", _mock_redis_mod)
 
 class TestAPIDoesNotWriteTrainingLogger:
 
-    def _make_intake_state(self, request_txt: str = "") -> dict:
-        return {
-            "job_id":         str(uuid.uuid4()),
-            "user_id":        "test-user",
-            "session_id":     str(uuid.uuid4()),
-            "geometry_source": _GEOMETRY_SOURCE,
-            "messages":       [],
-            "request_txt":    request_txt,
-            "review_brief_txt": "",
-            "domain": "",
-        }
+    def _make_intake_state(self, request_txt: str = "", messages=()) -> dict:
+        # an older-intake turn runs only on a kept route's part: the upload under "geometry" (as a run's state carries
+        # it) and Opus's set_route two_d with opus_meshes false on the user's first message - the 2D flow Opus hands to
+        # the kept 2D route - so the real check the turn reads says not Opus's
+        from tests.unit.agents.intake import kept_part as KP
+        convo = [{"role": "user", "content": "2D air flow round this NACA 0012 wing section"}, *messages]
+        state = KP.turn_state(convo, analysis="external_cfd", request_txt=request_txt, review_brief_txt="", domain="")
+        state.update({"job_id": str(uuid.uuid4()), "user_id": "test-user", "session_id": str(uuid.uuid4()),
+                      "geometry": {"ref": dict(_GEOMETRY_SOURCE)}})
+        KP.assert_kept_turn(state)
+        return state
 
     def test_idempotency_guard_returns_empty(self):
         import asyncio
@@ -138,10 +138,9 @@ class TestAPIDoesNotWriteTrainingLogger:
 
         with patch("meshpipeline.settings.runtime.JOBS_DIR", tmp_path, create=True), patch("meshpipeline.settings.runtime.CORPUS_DIR", str(tmp_path)), \
              patch("meshpipeline.adapters.model_inference.router.call_intake_model", side_effect=_fake_call):
-            state = self._make_intake_state()
             # the notes question was already asked (contracts/user_notes), so this turn submits
             from meshpipeline.contracts.user_notes import QUESTION
-            state["messages"] = [{"role": "assistant", "content": QUESTION}]
+            state = self._make_intake_state(messages=[{"role": "assistant", "content": QUESTION}])
             # authorize the submission with a matching single-engine supported preview token
             import meshpipeline.agents.intake.admission_token as _at
             import meshpipeline.agents.intake.engine_selection as _es

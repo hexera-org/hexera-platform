@@ -73,7 +73,7 @@ def _snapshot(session_id: str, selection: dict, msg_count: int) -> dict:
     return ap.create(owner_id=OWNER, session_id=session_id, selection_id=selection["id"],
                      token_id="tok", canonical=canon, fingerprint=at.fingerprint(canon),
                      intent_canonical=intent, intent_fingerprint=at.fingerprint(intent),
-                     payload=dict(_PAYLOAD), summary=at.CONFIRM_REQUIREMENTS_ASK,
+                     payload=dict(_PAYLOAD), summary="",
                      proposal_revision="r1", proposal_msg_count=msg_count)
 
 
@@ -160,7 +160,7 @@ async def test_1_an_ordinary_message_records_and_changes_no_gate(SessionLocal):
 
     after = await _state(SessionLocal, sid)
     assert out.status is msg.MessageStatus.proceed
-    assert out.transition.change is msg.GateChange.none
+    assert after["approval_status"] == "" and before["approval_status"] == "", "an ordinary message touched the gate"
     assert after["user_messages"] == before["user_messages"] + 1
     assert after["revision"] != before["revision"], "the conversation revision did not advance"
     assert after["jobs"] == 0 and after["linked_job"] is None
@@ -187,7 +187,6 @@ async def test_2_a_requirement_changing_message_invalidates_the_approval_atomica
 
     after = await _state(SessionLocal, sid)
     assert out.status is msg.MessageStatus.approval_invalidated
-    assert out.transition.change is msg.GateChange.approval_invalidated
     assert after["approval_status"] == ap.INVALIDATED
     assert after["approval_live"] is False
     # THE point of the stage: the message and the invalidation are one durable fact.
@@ -226,8 +225,8 @@ async def test_4_5_every_kind_of_correction_invalidates(SessionLocal, correction
     sid, _, _ = await _seed(SessionLocal)
     out = await _accept(SessionLocal, sid, correction)
     after = await _state(SessionLocal, sid)
-    assert out.transition.change is msg.GateChange.approval_invalidated, f"{correction!r} left the approval live"
-    assert after["approval_live"] is False
+    assert out.status is msg.MessageStatus.approval_invalidated, f"{correction!r} left the approval live"
+    assert after["approval_status"] == ap.INVALIDATED and after["approval_live"] is False
     assert await _dispatch(SessionLocal, sid) != "dispatched"
 
 
@@ -238,8 +237,10 @@ async def test_4_5b_a_mesh_requirement_is_kept_and_the_plan_waits_for_a_fresh_go
     out = await _accept(SessionLocal, sid, "use a finer mesh please")
     after = await _state(SessionLocal, sid)
     assert out.status is msg.MessageStatus.requirement
-    assert out.transition.change is msg.GateChange.approval_deferred
-    assert (out.note or {}).get("text") == "use a finer mesh please"
+    assert after["approval_status"] == ap.AWAITING, "a kept requirement withdrew the plan"
+    async with SessionLocal() as s:
+        row = await repo.get_for_owner(s, sid, OWNER)
+    assert [n.get("text") for n in (row.user_notes or [])] == ["use a finer mesh please"]
     assert await _dispatch(SessionLocal, sid) != "dispatched", "the old approval started a run on a correction"
     assert after["jobs"] == 0 and after["linked_job"] is None
 
@@ -261,7 +262,7 @@ async def test_7_the_same_message_twice_invalidates_once_and_stays_invalid(Sessi
     second = await _accept(SessionLocal, sid, "no, change the engine")
 
     after = await _state(SessionLocal, sid)
-    assert first.transition.change is msg.GateChange.approval_invalidated
+    assert first.status is msg.MessageStatus.approval_invalidated
     # The second message finds no LIVE approval, so it is an ordinary message - and critically it
     # does not resurrect, re-invalidate or overwrite the audit record of the first.
     assert second.status is msg.MessageStatus.proceed
@@ -282,7 +283,7 @@ async def test_8_two_concurrent_messages_serialize_on_the_row_lock(SessionLocal)
     assert after["user_messages"] == 3, "a concurrent message was lost"
     assert after["approval_status"] == ap.INVALIDATED
     # Exactly one of them saw the live approval; the other arrived after it was already withdrawn.
-    invalidated = [r for r in results if r.transition.change is msg.GateChange.approval_invalidated]
+    invalidated = [r for r in results if r.status is msg.MessageStatus.approval_invalidated]
     assert len(invalidated) == 1, f"{len(invalidated)} messages each invalidated the same snapshot"
     assert await _dispatch(SessionLocal, sid) != "dispatched"
 
@@ -378,7 +379,7 @@ async def test_8c_the_lock_covers_the_READ_so_two_messages_cannot_classify_the_s
     assert locked_out, (
         "a second message read the intake gate while the first held the row - the lock does not "
         "cover the read, so both classify against the same snapshot")
-    invalidated = [o for o in (out_a, out_b) if o.transition.change is msg.GateChange.approval_invalidated]
+    invalidated = [o for o in (out_a, out_b) if o.status is msg.MessageStatus.approval_invalidated]
     assert len(invalidated) == 1, f"{len(invalidated)} messages acted on one snapshot"
     after = await _state(SessionLocal, sid)
     assert after["approval_status"] == ap.INVALIDATED
@@ -405,7 +406,7 @@ async def test_9_a_correction_racing_a_confirmation_never_lets_the_stale_snapsho
         assert correction.status is msg.MessageStatus.already_dispatched
     else:
         # The correction took the lock first, so the snapshot was already withdrawn.
-        assert correction.transition.change is msg.GateChange.approval_invalidated
+        assert correction.status is msg.MessageStatus.approval_invalidated
         assert after["jobs"] == 0, "a withdrawn approval still created a job"
         assert after["approval_live"] is False
     assert after["jobs"] <= 1
@@ -457,20 +458,16 @@ async def test_12_a_deferred_snapshot_still_answers_the_users_next_clear_reply(S
     assert (await _state(SessionLocal, sid))["jobs"] == 1
 
 
-async def test_12b_the_transition_reports_the_revision_the_message_produced(SessionLocal):
+async def test_12b_each_message_advances_the_stored_revision(SessionLocal):
     sid, _, _ = await _seed(SessionLocal, with_approval=False)
-    out = await _accept(SessionLocal, sid, "the inlet is 2 m/s")
+    before = await _state(SessionLocal, sid)
+    await _accept(SessionLocal, sid, "the inlet is 2 m/s")
+    first = await _state(SessionLocal, sid)
+    assert first["revision"] and first["revision"] != before["revision"], "the revision did not advance"
 
-    async with SessionLocal() as s:
-        row = await repo.get_for_owner(s, sid, OWNER)
-    expected = at.revision_of(row.messages)
-    assert out.transition.revision == expected, (
-        "the transition reported a revision that does not match the stored conversation")
-    assert out.transition.revision, "the revision is blank"
-
-    second = await _accept(SessionLocal, sid, "and the outlet is atmospheric")
-    assert second.transition.revision != out.transition.revision, (
-        "the revision did not advance with the message")
+    await _accept(SessionLocal, sid, "and the outlet is atmospheric")
+    second = await _state(SessionLocal, sid)
+    assert second["revision"] != first["revision"], "the revision did not advance with the message"
 
 
 async def test_13_a_failure_before_the_gate_write_leaves_no_message_and_no_transition(

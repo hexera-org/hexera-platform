@@ -205,19 +205,6 @@ def test_the_stage_sees_each_offer_and_whether_a_note_took_it():
     assert facts["trade_off"] == FO.TRADE_OFF_CHAT and "less exact" in facts["trade_off"]
 
 
-def test_a_note_taken_back_goes_and_every_other_stays_word_for_word():
-    from meshpipeline.contracts.user_notes import SOURCE_CONSOLE, clean, make, without
-    notes = clean([make("2 mm overall", source=SOURCE_CONSOLE), make("Mesh these 4 holes at 2 mm", source=SOURCE_CONSOLE,
-                                                                     faces=[{"id": "Face_9", "label": ""}]),
-                   make("finer at the fillet", source=SOURCE_CONSOLE)])
-    kept, found = without(notes, "n2")
-    assert found and [n["text"] for n in kept] == ["2 mm overall", "finer at the fillet"]
-    assert [n["id"] for n in kept] == ["n1", "n2"]
-    assert without(notes, "n9") == (notes, False)
-    # with its words given, a note that no longer says them is never the one taken
-    assert without(notes, "n2", "something else")[1] is False
-
-
 def _typed(record, surface, part_id: str, mm: float):
     from meshpipeline.cad import part_words as PW
     return PW.section("used", entries=[{"parts": [part_id], "everything_else": False, "min_mm": mm, "max_mm": mm,

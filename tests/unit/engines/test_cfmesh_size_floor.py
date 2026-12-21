@@ -59,9 +59,10 @@ def test_configure_holds_the_builder_and_tells_the_user(tmp_path, monkeypatch):
     _cube_stl(Path(geom.local_path), 1.0)
     ws = tmp_path / "cf"
     surface = prepare_surface(geom, ws / "input.stl", engine="cfmesh")
+    from tests.engine_workspaces import engineer_box
     out = R.configure_mesh(ws, geometry_file="input.stl", surface=surface, strategy={"wall_cell": 0.5},
                            wall_patch="body", contract_patches=[{"name": "body", "type": "wall"}],
-                           args={}, cell_budget=8_000_000)
+                           args=engineer_box(ws, surface), cell_budget=8_000_000)
     assert out.get("success"), out
     rule = R.external_wall_cell(6.0, 8_000_000, 0, 1.0)
     assert out["wall_cell_size"] <= R.EXTERNAL_SIZE_FLOOR_MULTIPLE * rule * 1.0001

@@ -59,10 +59,36 @@ def session(*, messages=(), purpose: str = "", dimensionality: str = "", sid=Non
     return SimpleNamespace(**row)
 
 
+def turn_state(messages, *, analysis: str = "cfd", two_d: bool = True, filename: str = "section.step", **over) -> dict:
+    """An older-intake turn's state on a kept route's part (re-audit 6 tests R1-R12): the part's upload as a run's
+    state carries it, Opus's set_route on the user's first message with opus_meshes false (two_d: the 2D case Opus
+    handed to the kept 2D route; else a shell / shell + solid Opus does not mesh), and the real check the turn reads
+    (agent._opus_part: engineer_chat.owns on reply_writer.card_session_of) says the part is not Opus's."""
+    msgs = list(messages)
+    # Opus set the route on the user's first message (the one saying what the mesh is for); the later ones are the
+    # kept route's to read
+    first = next((i for i, m in enumerate(msgs) if isinstance(m, dict) and m.get("role") == "user"), len(msgs) - 1)
+    head = opus_off_2d(msgs[:first + 1], analysis) if two_d else opus_off(msgs[:first + 1], analysis)
+    msgs = [*head, *msgs[first + 1:]]
+    state = {"job_id": "j", "session_id": "s", "user_id": "u", "geometry": {"ref": upload_ref(filename)},
+             "messages": msgs, **over}
+    assert_kept_turn(state)
+    return state
+
+
+def assert_kept_turn(state) -> None:
+    """The real check an intake turn reads (agent._opus_part, with the turn's own upload) says not Opus's."""
+    from meshpipeline.agents.intake import agent
+    from meshpipeline.pipeline.geometry_state import geometry_ref
+    ref = geometry_ref(state)
+    assert ref is not None, "the fixture has no upload: sessions are created only by one"
+    assert not agent._opus_part(state, ref), "the fixture is a part Opus owns: the older intake never reads its words"
+
+
 def assert_kept(locked) -> None:
     """The real check says the part is not Opus's: the older intake answers it."""
     from meshpipeline.application import engineer_chat as EC
     assert not EC.owns(locked), "the fixture is a part Opus owns: the older intake never reads its words"
 
 
-__all__ = ["UPLOAD_ID", "assert_kept", "opus_off", "opus_off_2d", "session", "settle_a_shell", "step_upload", "upload_ref"]
+__all__ = ["UPLOAD_ID", "assert_kept", "assert_kept_turn", "opus_off", "opus_off_2d", "session", "settle_a_shell", "step_upload", "turn_state", "upload_ref"]

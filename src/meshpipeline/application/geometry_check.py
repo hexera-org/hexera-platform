@@ -4604,12 +4604,13 @@ def _proposal(facts: dict, vision: dict | None, words: str = "", opus: dict | No
     # holes the plain statement of what was read; Opus reads both in its stage facts and asks in its own words)
     air = air_region_proposal(facts)
     if air is not None:
-        proposal["air_region"] = air if opus is None else {**air, "question": ""}
+        # (console R1: no fixed answers either - the stage draws none under Opus's statement)
+        proposal["air_region"] = air if opus is None else {**air, "question": "", "answers": []}
     perf: dict = facts["perforated"] if isinstance(facts.get("perforated"), dict) else {}
     if perf.get("proposed"):
         proposal["perforated"] = {"rule": PERFORATED_RULE, "kind": perf.get("kind"),
                                   "question": perforated_question(perf) if opus is None else perforated_statement(perf),
-                                  "answers": list(PERFORATED_ANSWERS),
+                                  "answers": list(PERFORATED_ANSWERS) if opus is None else [],
                                   "holes_openings": [dict(o) for o in perf.get("holes_openings") or []]}
     # THE LEAKS (INS-8): the openings above assume them closed; the stage proposes closing every one
     # up to the size proposed here, a switch the user can turn off or a size they can change

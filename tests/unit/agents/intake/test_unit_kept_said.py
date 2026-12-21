@@ -47,7 +47,7 @@ async def test_the_kept_unit_sentence_rides_on_the_geometry_hold(monkeypatch):
     hold = object()
     repo, seen = _wire(monkeypatch, hold)
     text = "2D CFD mesh for external air flow around this blade section. Units are mm."
-    out = await M._settle_unit_change(_inbound(text), None, locked=_locked(), messages=[], revision="r",
+    out = await M._settle_unit_change(_inbound(text), None, locked=_locked(), messages=[],
                                       session_repo=repo, logger=logging.getLogger("t"))
     assert out is hold
     assert seen["note"].startswith("Your file states its unit as inches") and "The file's inches is kept" in seen["note"]
@@ -58,7 +58,7 @@ async def test_the_kept_unit_sentence_rides_on_the_geometry_hold(monkeypatch):
 @pytest.mark.asyncio
 async def test_without_a_hold_the_sentence_is_the_reply(monkeypatch):
     repo, _ = _wire(monkeypatch, None)
-    out = await M._settle_unit_change(_inbound("units are mm"), None, locked=_locked(), messages=[], revision="r",
+    out = await M._settle_unit_change(_inbound("units are mm"), None, locked=_locked(), messages=[],
                                       session_repo=repo, logger=logging.getLogger("t"))
     assert out.reply.startswith("Your file states its unit as inches")
     repo.append_message.assert_awaited()

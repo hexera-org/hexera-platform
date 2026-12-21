@@ -114,19 +114,19 @@ ROUTE_CONSUMERS: dict[str, tuple[str, ...]] = {
     # intake sets what fits a field and the reviewer reads them beside the result
     "electronics": (*COMMON_CONSUMERS, "mesh_requirements"),
 }
-#: Each implemented engine (engines/registry.engine_names), and the build step that reads them.
+#: Each implemented engine (engines/registry.engine_names), and the build steps that read them on the kept routes
+#: (2D flow: cfMesh 2D, gmsh; FEA shell: gmsh; ECXML / CHT: snapgrid, snappy multi-region). An engine only Opus builds
+#: has none: Opus reads the user's words itself, and every Opus route removes the notes from the build's workspace
+#: (engineer/routes/hexcore.commands_only).
 ENGINE_CONSUMERS: dict[str, tuple[str, ...]] = {
     "cfmesh": ("builder_model", "mesh_requirements"),
     "gmsh": ("builder_model", "fea_ai", "fea_part_sizes", "mesh_requirements"),
-    # Netgen is built by its deterministic plan (engines/netgen/plan.py): no AI step in the build; the plan reads the
-    # requirements from the notes through engines/cfd_requirements (CFDREQ-1)
-    "netgen": ("intake", "mesh_requirements"),
-    # the body-fitted route is built by its deterministic plan (engines/bodyfit/plan.py) the same way (CFDREQ-55)
-    "bodyfit": ("intake", "mesh_requirements"),
     "snapgrid": ("intake", "mesh_requirements"),
-    "snappy": ("snappy_part_levels", "mesh_requirements"),
     "snappy_multiregion": ("builder_model", "mesh_requirements"),
-    "vmtk": ("builder_model", "mesh_requirements"),
+    "netgen": (),
+    "bodyfit": (),
+    "snappy": (),
+    "vmtk": (),
 }
 
 
@@ -554,18 +554,6 @@ def merge(existing: Any, new: Any) -> list[dict]:
             seen.add(key)
             out.append(n)
     return clean(out)
-
-
-def without(existing: Any, note_id: str, text: str = "") -> tuple[list[dict], bool]:
-    """PLAN-fea-46: THE USER TAKES ONE NOTE BACK (the stage's Undo of an offer they pressed) - the notes without the
-    one with this id, and whether it was there. With `text`, the note must still say it (ids are numbered by place,
-    so a note added meanwhile never makes another one go). Every other note is kept as it was, word for word. Pure."""
-    notes = clean(existing)
-    want = " ".join(str(text or "").split())
-    for n in notes:
-        if n["id"] == str(note_id) and (not want or " ".join(n["text"].split()) == want):
-            return clean([{k: v for k, v in m.items() if k != "id"} for m in notes if m is not n]), True
-    return notes, False
 
 
 # #

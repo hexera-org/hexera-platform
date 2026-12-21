@@ -1,5 +1,5 @@
 # Responsibility: Accept one inbound user message and settle its consequence for the gate.
-# Owns: the inbound shape, the message outcome, the gate transition, and the durable turn.
+# Owns: the inbound shape, the message outcome and the durable turn.
 # Boundaries: the message and its gate consequence are committed together.
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import enum
 import time
 import uuid
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 import meshpipeline.settings.policy as polcfg
@@ -85,25 +85,6 @@ class MessageStatus(str, enum.Enum):
     not_found = "not_found"
 
 
-class GateChange(str, enum.Enum):
-
-    none = "none"
-    approval_deferred = "approval_deferred"
-    approval_invalidated = "approval_invalidated"
-    unit_asked = "unit_asked"
-    unit_answered = "unit_answered"
-    unit_changed = "unit_changed"
-
-
-@dataclass(frozen=True)
-class GateTransition:
-
-    change: GateChange = GateChange.none
-    revision: str = ""
-    approval_status: str = ""
-    reason: str = ""
-
-
 @dataclass(frozen=True)
 class PreviousRun:
     """The run this conversation already made, now over. Carried to the intake turn so the
@@ -137,7 +118,6 @@ class PreviousRun:
 class MessageOutcome:
 
     status: MessageStatus
-    transition: GateTransition = field(default_factory=GateTransition)
     #: the refreshed session, for the caller that goes on to run the intake turn
     session: Any = None
     #: this turn handed the user's words to the geometry naming (so a failed commit withdraws it)
@@ -155,8 +135,6 @@ class MessageOutcome:
     #: THE STAGE'S FORM, SET FROM THE CHAT: a flow the user stated while the stage waits on Proceed (the
     #: flow-kind question's buttons, FLOW-1) - {"flow", "input_kind"} for "The fluid flows" and "The file is"
     stage_flow: dict | None = None
-    #: the note a requirement message was kept as (NOTE-18): its words, files and faces
-    note: dict | None = None
     #: CHAT-llm2: a plan_question that is small talk or off topic - answered like a person, nothing read or kept
     chat: bool = False
     #: CHAT-llm5: the stage the route's reply writer answers this message at ("" = `reply` is the answer, already
@@ -194,11 +172,6 @@ def _words_owed_an_answer(text: str) -> bool:
 
 
 _ACKS = frozenset({"ok", "okay", "k", "yes", "yep", "sure", "fine", "cool", "go", "proceed", "continue", "next"})
-
-
-def _revision(messages) -> str:
-    from meshpipeline.agents.intake import admission_token as at
-    return at.revision_of(messages)
 
 
 #: The answer while this session's run is still in flight. It says what the user CAN do; the
@@ -325,8 +298,7 @@ async def accept(inbound: InboundMessage, *, session_repo, db_factory, logger,
 
         # Snapshot the transcript BEFORE the append. `append_message` re-reads the same row
         # through the identity map, so it mutates `locked.messages` in place - reading it
-        # afterwards and appending again would count this message twice and produce a revision
-        # that matches no conversation that ever existed.
+        # afterwards and appending again would count this message twice.
         messages = list(getattr(locked, "messages", None) or [])
         # only the files THIS session holds are carried, as their kept rows (application/chat_attachments)
         extra = await _with_text(locked, _carried_here(locked, inbound.attachments, inbound.faces))
@@ -335,7 +307,6 @@ async def accept(inbound: InboundMessage, *, session_repo, db_factory, logger,
         else:
             await session_repo.append_message(db, inbound.session_id, "user", inbound.content)
         messages.append({"role": "user", "content": inbound.content, **extra})
-        revision = _revision(messages)
 
         gate = dict(getattr(locked, "intake_gate", None) or {})
         # A SESSION WITH A RUN. While that run is in flight the session is closed to everything
@@ -352,7 +323,6 @@ async def accept(inbound: InboundMessage, *, session_repo, db_factory, logger,
             await db.commit()
             return MessageOutcome(
                 status=MessageStatus.already_dispatched, job_id=run.job_id,
-                transition=GateTransition(revision=revision),
                 reply=STILL_RUNNING_REPLY)
         if run is not None:
             previous = run.previous
@@ -377,11 +347,10 @@ async def accept(inbound: InboundMessage, *, session_repo, db_factory, logger,
             logger.info("intake message: a yes with nothing pending - %s - session=%s",
                         "the plan offered again" if gate_after is not None else "no plan yet", inbound.session_id)
             return MessageOutcome(status=MessageStatus.yes_nothing_pending, reply=reply,
-                                  awaiting_confirmation=gate_after is not None,
-                                  transition=GateTransition(revision=revision), previous_run=previous)
+                                  awaiting_confirmation=gate_after is not None, previous_run=previous)
 
         outcome = await _settle(inbound, db, gate=gate, locked=locked, messages=messages,
-                                revision=revision, session_repo=session_repo, logger=logger, opus=opus)
+                                session_repo=session_repo, logger=logger, opus=opus)
         try:
             await db.commit()
         except Exception:
@@ -397,8 +366,7 @@ async def accept(inbound: InboundMessage, *, session_repo, db_factory, logger,
             fresh = await session_repo.get_for_owner(db, inbound.session_id, inbound.owner_id)
         if fresh is None:
             return MessageOutcome(status=MessageStatus.not_found)
-        return MessageOutcome(status=outcome.status, session=fresh,
-                              transition=outcome.transition, previous_run=previous)
+        return MessageOutcome(status=outcome.status, session=fresh, previous_run=previous)
     return outcome
 
 
@@ -432,28 +400,26 @@ async def opus_reads(inbound: InboundMessage, locked, *, gate: dict, messages: l
     return "Opus's part at the plan step: Opus reads every typed message"
 
 
-def _to_engineer(revision: str) -> MessageOutcome:
+def _to_engineer() -> MessageOutcome:
     """The plan stands, nothing starts, nothing is said here: the engineer answers the message."""
-    return MessageOutcome(status=MessageStatus.plan_question, awaiting_confirmation=True,
-                          transition=GateTransition(change=GateChange.approval_deferred, revision=revision,
-                                                    approval_status=ap.AWAITING))
+    return MessageOutcome(status=MessageStatus.plan_question, awaiting_confirmation=True)
 
 
 async def _settle(inbound: InboundMessage, db, *, gate: dict, locked, messages: list,
-                  revision: str, session_repo, logger, opus: str = "") -> MessageOutcome:
+                  session_repo, logger, opus: str = "") -> MessageOutcome:
     if opus:
         # RULE 3: the unit, the other analysis, "ok" to the conditions, a go in words - none is read here on Opus's
         # part: Opus reads the message (its set_unit, reopen_part_check, ...); the plan, when there is one, stands
         logger.info("intake message: Opus reads it (%s) - no word rule - session=%s", opus, inbound.session_id)
         if opus == OPUS_EARLY:
-            return await _opus_early(inbound, db, locked=locked, messages=messages, revision=revision, logger=logger)
-        return _to_engineer(revision)
+            return await _opus_early(inbound, db, locked=locked, messages=messages, logger=logger)
+        return _to_engineer()
     changed = await _settle_unit_change(inbound, db, locked=locked, messages=messages,
-                                        revision=revision, session_repo=session_repo, logger=logger,
+                                        session_repo=session_repo, logger=logger,
                                         gate=gate)
     if changed is not None:
         return changed
-    rerouted = await _settle_route_change(inbound, db, locked=locked, messages=messages, revision=revision,
+    rerouted = await _settle_route_change(inbound, db, locked=locked, messages=messages,
                                           session_repo=session_repo, logger=logger, gate=gate)
     if rerouted is not None:
         return rerouted
@@ -484,9 +450,7 @@ async def _settle(inbound: InboundMessage, db, *, gate: dict, locked, messages: 
             logger.info("intake message: OK to the assumed flow conditions - kept (CFDREQ-37) - session=%s",
                         inbound.session_id)
             return MessageOutcome(
-                status=MessageStatus.approval_deferred, reply=PT.KEPT_LINE, awaiting_confirmation=True,
-                transition=GateTransition(change=GateChange.approval_deferred, revision=revision,
-                                          approval_status=ap.AWAITING))
+                status=MessageStatus.approval_deferred, reply=PT.KEPT_LINE, awaiting_confirmation=True)
         if not (inbound.attachments or inbound.faces) and _flow.conditions_changed_at_plan(inbound.content, messages):
             # CFDREQ-37: FLOW CONDITIONS TYPED AT THE PLAN CARD ("make it 50 m/s", the "Resolve the wall" button)
             # redo the plan with them - the card, the plan's conditions sentence and the run then carry what was
@@ -546,7 +510,7 @@ async def _settle(inbound: InboundMessage, db, *, gate: dict, locked, messages: 
             # proposal) settles it and the approval stands; anything else is asked the question,
             # with the proposal, and the approval's expected turn moves along with it. A unit
             # named without a yes is recorded, and the approval waits one more turn for the yes.
-            unit = await _settle_unit(inbound, db, gate=gate, locked=locked, revision=revision,
+            unit = await _settle_unit(inbound, db, gate=gate, locked=locked,
                                       session_repo=session_repo, logger=logger,
                                       insist=intent == ap.APPROVE_INTENT)
             if unit is not None and unit.status is MessageStatus.unit_question:
@@ -560,9 +524,7 @@ async def _settle(inbound: InboundMessage, db, *, gate: dict, locked, messages: 
                 reply = f"{uc.noted(named)} {ask}" if named else ask
                 await session_repo.append_message(db, inbound.session_id, "assistant", reply)
                 return MessageOutcome(
-                    status=MessageStatus.approval_deferred, reply=reply, awaiting_confirmation=True,
-                    transition=GateTransition(change=GateChange.approval_deferred, revision=revision,
-                                              approval_status=ap.AWAITING))
+                    status=MessageStatus.approval_deferred, reply=reply, awaiting_confirmation=True)
         if talk in (PT.NOTE, PT.ASK, PT.HOLD, PT.QUESTION, PG.CHAT):
             # the plan stands, one turn further on, and stays fresh while the user talks it through
             gate["approval"] = {**(ap.defer(approval) or {}), "expires_at": time.time() + ap.APPROVAL_TTL_S}
@@ -573,9 +535,7 @@ async def _settle(inbound: InboundMessage, db, *, gate: dict, locked, messages: 
                 logger.info("intake message: small talk or off topic at the plan step (%s) - session=%s",
                             PG.CHAT_RULE, inbound.session_id)
                 return MessageOutcome(
-                    status=MessageStatus.plan_question, awaiting_confirmation=True, chat=True,
-                    transition=GateTransition(change=GateChange.approval_deferred, revision=revision,
-                                              approval_status=ap.AWAITING))
+                    status=MessageStatus.plan_question, awaiting_confirmation=True, chat=True)
             if talk == PT.QUESTION:
                 # NOTE-20: a question about the mesh - nothing kept, nothing started; the route answers it from the
                 # numbers the product holds before the run (agents/intake/plan_reply.answer_question)
@@ -583,28 +543,22 @@ async def _settle(inbound: InboundMessage, db, *, gate: dict, locked, messages: 
                 logger.info("intake message: a question about the mesh at the plan step (%s) - session=%s",
                             PT.QUESTION_RULE, inbound.session_id)
                 return MessageOutcome(
-                    status=MessageStatus.plan_question, awaiting_confirmation=True,
-                    transition=GateTransition(change=GateChange.approval_deferred, revision=revision,
-                                              approval_status=ap.AWAITING))
+                    status=MessageStatus.plan_question, awaiting_confirmation=True)
             if talk in (PT.ASK, PT.HOLD):
                 # asked once whether to start; or "wait": nothing starts, nothing is kept, and we say so
                 line = PT.ASK_LINE if talk == PT.ASK else PT.HOLD_LINE
                 await session_repo.set_intake_gate(db, inbound.session_id, gate)
                 await session_repo.append_message(db, inbound.session_id, "assistant", line)
                 return MessageOutcome(
-                    status=MessageStatus.approval_deferred, reply=line, awaiting_confirmation=True,
-                    transition=GateTransition(change=GateChange.approval_deferred, revision=revision,
-                                              approval_status=ap.AWAITING))
-            note = await _keep_requirement(inbound, db, locked=locked, messages=messages, session_repo=session_repo,
-                                           answers=answers)
+                    status=MessageStatus.approval_deferred, reply=line, awaiting_confirmation=True)
+            await _keep_requirement(inbound, db, locked=locked, messages=messages, session_repo=session_repo,
+                                    answers=answers)
             await session_repo.set_intake_gate(db, inbound.session_id, gate)
             logger.info("intake message: a requirement at the plan step, kept as a note (%s%s) - session=%s",
                         PT.RULE, f", a click answering the waiting ask: {PT.CLICK_RULE}" if answers else "",
                         inbound.session_id)
             return MessageOutcome(
-                status=MessageStatus.requirement, awaiting_confirmation=True, note=note,
-                transition=GateTransition(change=GateChange.approval_deferred, revision=revision,
-                                          approval_status=ap.AWAITING))
+                status=MessageStatus.requirement, awaiting_confirmation=True)
         if intent == ap.APPROVE_INTENT:
             # A GO IN WORDS STARTS NOTHING (Areen, 18 Dec: "The chat will never go on to mesh unless u click the
             # approve/proceed button"): the plan stands, one turn further on, and one short line points at its card
@@ -616,9 +570,7 @@ async def _settle(inbound: InboundMessage, db, *, gate: dict, locked, messages: 
             logger.info("intake message: a go in words - nothing starts, the card's Proceed does - session=%s",
                         inbound.session_id)
             return MessageOutcome(
-                status=MessageStatus.approval_deferred, reply=PRESS_PROCEED, awaiting_confirmation=True,
-                transition=GateTransition(change=GateChange.approval_deferred, revision=revision,
-                                          approval_status=ap.AWAITING))
+                status=MessageStatus.approval_deferred, reply=PRESS_PROCEED, awaiting_confirmation=True)
         if intent == ap.QUESTION_INTENT:
             # A question about the summary changes nothing: the summary stands, one turn further
             # on, and the intake answers. The user's next clear yes lands on it; a change after
@@ -628,9 +580,7 @@ async def _settle(inbound: InboundMessage, db, *, gate: dict, locked, messages: 
             logger.info("intake message: a question about the summary - it stands - session=%s",
                         inbound.session_id)
             return MessageOutcome(
-                status=MessageStatus.proceed,
-                transition=GateTransition(change=GateChange.approval_deferred, revision=revision,
-                                          approval_status=ap.AWAITING))
+                status=MessageStatus.proceed)
         if intent == ap.HEDGE_INTENT:
             # Ambiguous: never dispatch, never silently invalidate - ask once, deterministically,
             # and move the snapshot's expected confirmation turn along with the question so the
@@ -641,9 +591,7 @@ async def _settle(inbound: InboundMessage, db, *, gate: dict, locked, messages: 
             await session_repo.append_message(db, inbound.session_id, "assistant", ask)
             return MessageOutcome(
                 status=MessageStatus.approval_deferred, reply=ask,
-                awaiting_confirmation=True,
-                transition=GateTransition(change=GateChange.approval_deferred, revision=revision,
-                                          approval_status=ap.AWAITING))
+                awaiting_confirmation=True)
         # A correction or rejection: the stored snapshot can never dispatch again. Keep it as
         # audit evidence, marked invalidated, and hand the turn back to intake for a fresh
         # proposal -> preview -> summary -> approval cycle.
@@ -652,13 +600,11 @@ async def _settle(inbound: InboundMessage, db, *, gate: dict, locked, messages: 
         await session_repo.set_intake_gate(db, inbound.session_id, gate)
         logger.info("intake message: pending approval invalidated by a %s - session=%s",
                     intent, inbound.session_id)
-        settled = GateTransition(change=GateChange.approval_invalidated, revision=revision,
-                                 approval_status=ap.INVALIDATED, reason=reason)
-        unit = await _settle_unit(inbound, db, gate=gate, locked=locked, revision=revision,
+        unit = await _settle_unit(inbound, db, gate=gate, locked=locked,
                                   session_repo=session_repo, logger=logger)
         if unit is not None:
             return unit
-        return MessageOutcome(status=MessageStatus.approval_invalidated, transition=settled)
+        return MessageOutcome(status=MessageStatus.approval_invalidated)
 
     # AN FEA PART'S UNIT IS SETTLED ON THE FEA STAGE, never by a chat question: the stage shows the
     # part's size in the file's numbers with the unit box ("the file does not say - check the
@@ -667,7 +613,7 @@ async def _settle(inbound: InboundMessage, db, *, gate: dict, locked, messages: 
     # never held for the check: the model asked again in its own words ("the STEP coordinates" of
     # an STL), then the engine and the analysis while the part was still being drawn (Areen's
     # Camaro STL, 2026-10-23). A unit the user names unasked is still recorded.
-    held = await _settle_unit_that_holds(inbound, db, gate=gate, locked=locked, revision=revision,
+    held = await _settle_unit_that_holds(inbound, db, gate=gate, locked=locked,
                                          session_repo=session_repo, logger=logger)
     if held is not None:
         return held
@@ -690,13 +636,13 @@ async def _settle(inbound: InboundMessage, db, *, gate: dict, locked, messages: 
                           and _stage_settles_unit(str(inbound.session_id)))
     on_stage = fea_unit_on_stage or unit_to_stage or flow_unit_on_stage
     unit = None if on_stage else await _settle_unit(
-        inbound, db, gate=gate, locked=locked, revision=revision, session_repo=session_repo,
+        inbound, db, gate=gate, locked=locked, session_repo=session_repo,
         logger=logger)
     if unit is not None:
         if unit.status is MessageStatus.unit_recorded:
             # the unit answer may be the first answer the geometry check waits for
             hold = await _settle_geometry_hold(inbound, db, locked=locked, messages=messages,
-                                               revision=revision, session_repo=session_repo,
+                                               session_repo=session_repo,
                                                logger=logger)
             if hold is not None:
                 return hold
@@ -705,26 +651,24 @@ async def _settle(inbound: InboundMessage, db, *, gate: dict, locked, messages: 
         # THE NAMING WAITS FOR THE UNIT. The user's words go to the model only once the file's
         # scale is known: the naming re-reads every measurement in that unit, and the stage
         # confirms nothing without it. Until then the intake answers as it always did.
-        return MessageOutcome(status=MessageStatus.proceed,
-                              transition=GateTransition(revision=revision))
-    asked = await _settle_cfd_conditions(inbound, db, messages=messages, revision=revision,
+        return MessageOutcome(status=MessageStatus.proceed)
+    asked = await _settle_cfd_conditions(inbound, db, messages=messages,
                                          session_repo=session_repo, logger=logger)
     if asked is not None:
         return asked
-    stated = await _settle_stated_flow(inbound, db, messages=messages, revision=revision,
+    stated = await _settle_stated_flow(inbound, db, messages=messages,
                                        session_repo=session_repo, logger=logger)
     if stated is not None:
         return stated
     hold = await _settle_geometry_hold(inbound, db, locked=locked, messages=messages,
-                                       revision=revision, session_repo=session_repo, logger=logger,
+                                       session_repo=session_repo, logger=logger,
                                        note=uc.ON_STAGE if unit_to_stage else "")
     if hold is not None:
         if unit_to_stage:
             logger.info("intake message: the user left the unit to us before the part was measured - "
                         "the stage proposes it - session=%s", inbound.session_id)
         return hold
-    return MessageOutcome(status=MessageStatus.proceed,
-                          transition=GateTransition(revision=revision))
+    return MessageOutcome(status=MessageStatus.proceed)
 
 
 def _stage_settles_unit(session_id: str) -> bool:
@@ -843,7 +787,7 @@ def typed_purpose_answer(content: str, messages: list) -> bool:
         asked == q or asked.endswith("\n\n" + q) for q in pm.QUESTIONS.values())
 
 
-async def _settle_route_change(inbound: InboundMessage, db, *, locked, messages: list, revision: str,
+async def _settle_route_change(inbound: InboundMessage, db, *, locked, messages: list,
                                session_repo, logger, gate: dict) -> MessageOutcome | None:
     """FEA <-> CFD AFTER THE STAGE. The stage owns the part's configuration, so a user who names the
     other analysis once the part was confirmed ("actually it is CFD, air flowing through it", "now a
@@ -869,8 +813,7 @@ async def _settle_route_change(inbound: InboundMessage, db, *, locked, messages:
         return None
     logger.info("intake message: the analysis changed after the stage (%s -> %s) - the stage opens again - "
                 "session=%s", was, named.route, inbound.session_id)
-    return MessageOutcome(status=MessageStatus.geometry_hold, reply=reply, queued_naming=True, restage=True,
-                          transition=GateTransition(revision=revision))
+    return MessageOutcome(status=MessageStatus.geometry_hold, reply=reply, queued_naming=True, restage=True)
 
 
 async def _restage(inbound: InboundMessage, db, *, locked, messages: list, session_repo, gate: dict,
@@ -1005,7 +948,7 @@ REMARK_NO_STAGE = ("This part cannot be shown again here, so its openings cannot
                    "marked on the picture.")
 
 
-async def _settle_cfd_conditions(inbound: InboundMessage, db, *, messages: list, revision: str,
+async def _settle_cfd_conditions(inbound: InboundMessage, db, *, messages: list,
                                  session_repo, logger) -> MessageOutcome | None:
     """THE CFD ROUTE'S ONE QUESTION (agents/intake/flow FLOW_QUESTION), asked by the application in
     fixed words once a flow part is confirmed on the stage: what flows and how fast, with the wall
@@ -1018,11 +961,10 @@ async def _settle_cfd_conditions(inbound: InboundMessage, db, *, messages: list,
     reply = flow.conditions_question(messages)
     await session_repo.append_message(db, inbound.session_id, "assistant", reply)
     logger.info("intake message: a flow part - the conditions asked - session=%s", inbound.session_id)
-    return MessageOutcome(status=MessageStatus.purpose_question, reply=reply,
-                          transition=GateTransition(revision=revision))
+    return MessageOutcome(status=MessageStatus.purpose_question, reply=reply)
 
 
-async def _settle_stated_flow(inbound: InboundMessage, db, *, messages: list, revision: str,
+async def _settle_stated_flow(inbound: InboundMessage, db, *, messages: list,
                               session_repo, logger) -> MessageOutcome | None:
     """THROUGH OR AROUND, SAID WHILE THE STAGE WAITS ON PROCEED (FLOW-1, FLOW-4): the answer to the
     flow-kind question (its two buttons), or a flow the user states in their own words, decides the flow
@@ -1048,8 +990,7 @@ async def _settle_stated_flow(inbound: InboundMessage, db, *, messages: list, re
     await session_repo.append_message(db, inbound.session_id, "assistant", reply)
     logger.info("intake message: the user said the flow goes %s it (%s) - the stage's form takes it - session=%s",
                 "through" if record.get("flow") == "internal" else "around", record.get("rule"), inbound.session_id)
-    return MessageOutcome(status=MessageStatus.geometry_hold, reply=reply, stage_flow=flow.stage_flow(record),
-                          transition=GateTransition(revision=revision))
+    return MessageOutcome(status=MessageStatus.geometry_hold, reply=reply, stage_flow=flow.stage_flow(record))
 
 
 def _stated_flow(session_id: str, content: str, messages: list) -> dict | None:
@@ -1078,7 +1019,7 @@ def _stated_flow(session_id: str, content: str, messages: list) -> dict | None:
     return flow.stated_flow_kind(facts, said) if facts else None
 
 
-async def _opus_early(inbound: InboundMessage, db, *, locked, messages: list, revision: str,
+async def _opus_early(inbound: InboundMessage, db, *, locked, messages: list,
                       logger) -> MessageOutcome:
     """OPUS'S PART BEFORE THE PLAN STEP (clean-out, 19 Dec: Opus governs every step). No word rule acts and nothing is
     said here: the unit is Opus's set_unit, the other analysis or the openings again its reopen_part_check, the flow
@@ -1093,8 +1034,7 @@ async def _opus_early(inbound: InboundMessage, db, *, locked, messages: list, re
                                            organization_id=inbound.organization_id, messages=messages)
     logger.info("intake message: Opus's part before the plan step - bookkeeping only (naming %s) - session=%s",
                 "queued" if queued else "not queued", sid)
-    return MessageOutcome(status=MessageStatus.opus_reads, queued_naming=queued,
-                          transition=GateTransition(revision=revision))
+    return MessageOutcome(status=MessageStatus.opus_reads, queued_naming=queued)
 
 
 def _route_said(messages: list) -> str:
@@ -1165,7 +1105,7 @@ async def ask_flow_kind(session_id: uuid.UUID, owner_id: str, *, facts: dict, se
 
 
 async def _settle_geometry_hold(inbound: InboundMessage, db, *, locked, messages: list,
-                                revision: str, session_repo, logger, note: str = "") -> MessageOutcome | None:
+                                session_repo, logger, note: str = "") -> MessageOutcome | None:
     """THE GEOMETRY CHECK'S TURN, taken here because it must be decided under the same row lock
     as every other turn: two answers sent at once must not both find 'nobody asked the model
     yet' and queue two namings with two holding lines. The first answer that reaches the intake
@@ -1198,8 +1138,7 @@ async def _settle_geometry_hold(inbound: InboundMessage, db, *, locked, messages
         if note:
             reply = f"{note} {reply}"
         await session_repo.append_message(db, inbound.session_id, "assistant", reply)
-        return MessageOutcome(status=MessageStatus.geometry_hold, reply=reply,
-                              transition=GateTransition(revision=revision))
+        return MessageOutcome(status=MessageStatus.geometry_hold, reply=reply)
     # A WHOLE THERMAL MODEL (ECXML) is held in its own words: no openings to check, and its own
     # headline once the check has read the file. Known from the stored check, or - while the
     # check is still reading - from the upload's format.
@@ -1224,12 +1163,10 @@ async def _settle_geometry_hold(inbound: InboundMessage, db, *, locked, messages
             # let go (the model is never called under it), with this line as its fallback
             logger.info("intake message: held for the geometry check, answer owed (CHAT-llm5) - session=%s",
                         inbound.session_id)
-            return MessageOutcome(status=MessageStatus.geometry_hold, reply=reply, write_reply=STAGE_CHECKING,
-                                  transition=GateTransition(revision=revision))
+            return MessageOutcome(status=MessageStatus.geometry_hold, reply=reply, write_reply=STAGE_CHECKING)
         await session_repo.append_message(db, inbound.session_id, "assistant", reply)
         logger.info("intake message: still held for the geometry check - session=%s", inbound.session_id)
-        return MessageOutcome(status=MessageStatus.geometry_hold, reply=reply,
-                              transition=GateTransition(revision=revision))
+        return MessageOutcome(status=MessageStatus.geometry_hold, reply=reply)
     # WHAT THE MESH IS FOR, as the conversation holds it (application/purpose_map). Every part that reaches this
     # turn off Opus carries a route Opus set (set_route with opus_meshes false, a 2D hand-off, an FEA route whose stage
     # then settled a shell) or is a whole thermal model, so no purpose question is asked here (re-audit 4 PROGRESS L,
@@ -1272,8 +1209,7 @@ async def _settle_geometry_hold(inbound: InboundMessage, db, *, locked, messages
         gh.withdraw_naming(session_id)
         raise
     logger.info("intake message: held for the geometry check - session=%s", inbound.session_id)
-    return MessageOutcome(status=MessageStatus.geometry_hold, reply=reply, queued_naming=True,
-                          transition=GateTransition(revision=revision))
+    return MessageOutcome(status=MessageStatus.geometry_hold, reply=reply, queued_naming=True)
 
 
 def _file_fact(session_id: str, messages) -> dict | None:
@@ -1314,7 +1250,7 @@ UNIT_CHANGE_FAILED = ("The file could not be switched to {unit} just now: the si
                       "could not be read, so nothing changed.")
 
 
-async def _settle_unit_change(inbound: InboundMessage, db, *, locked, messages: list, revision: str,
+async def _settle_unit_change(inbound: InboundMessage, db, *, locked, messages: list,
                               session_repo, logger, gate: dict | None = None) -> MessageOutcome | None:
     """A UNIT CHANGED AFTER IT WAS SETTLED. "The file is in metres", said once the sizes were
     confirmed as millimetres, is recorded as the user's unit and every length derived under the
@@ -1344,14 +1280,13 @@ async def _settle_unit_change(inbound: InboundMessage, db, *, locked, messages: 
                                            kept.gate(gate if gate is not None else getattr(locked, "intake_gate", None)))
         logger.info("intake message: %s typed, the file states %s - kept the file's (%s) - session=%s",
                     kept.said_unit.value, kept.file_unit.value, kept.args[0], inbound.session_id)
-        hold = await _settle_geometry_hold(inbound, db, locked=locked, messages=messages, revision=revision,
+        hold = await _settle_geometry_hold(inbound, db, locked=locked, messages=messages,
                                            session_repo=session_repo, logger=logger, note=said)
         if hold is not None:
             return hold
         await session_repo.append_message(db, inbound.session_id, "assistant", said)
         if uc.only_states_unit(inbound.content):
-            return MessageOutcome(status=MessageStatus.unit_changed, reply=said,
-                                  transition=GateTransition(revision=revision))
+            return MessageOutcome(status=MessageStatus.unit_changed, reply=said)
         return None
     except UnitFixed as fixed:
         # THE CONVERTER FIXED THE UNIT: "metres" is true of an ECXML model's source, never of the
@@ -1376,11 +1311,8 @@ async def _settle_unit_change(inbound: InboundMessage, db, *, locked, messages: 
         await session_repo.append_message(db, inbound.session_id, "assistant", reply)
         if deferred:
             return MessageOutcome(
-                status=MessageStatus.unit_changed, reply=reply, awaiting_confirmation=True,
-                transition=GateTransition(change=GateChange.approval_deferred, revision=revision,
-                                          approval_status=ap.AWAITING))
-        return MessageOutcome(status=MessageStatus.unit_changed, reply=reply,
-                              transition=GateTransition(revision=revision))
+                status=MessageStatus.unit_changed, reply=reply, awaiting_confirmation=True)
+        return MessageOutcome(status=MessageStatus.unit_changed, reply=reply)
     except UnitChangeError as exc:
         # NOTHING WAS CHANGED: the confirmed sizes could not be re-read, and a unit bound over
         # them would be the very mismatch this turn exists to prevent. Said, not guessed.
@@ -1388,8 +1320,7 @@ async def _settle_unit_change(inbound: InboundMessage, db, *, locked, messages: 
                        unit.value, exc, inbound.session_id)
         reply = UNIT_CHANGE_FAILED.format(unit=uc.UNIT_WORDS[unit])
         await session_repo.append_message(db, inbound.session_id, "assistant", reply)
-        return MessageOutcome(status=MessageStatus.unit_changed, reply=reply,
-                              transition=GateTransition(revision=revision))
+        return MessageOutcome(status=MessageStatus.unit_changed, reply=reply)
     if change is None:
         return None
     if change.gate is not None:
@@ -1402,19 +1333,14 @@ async def _settle_unit_change(inbound: InboundMessage, db, *, locked, messages: 
         # very answer, and the naming now reads the part in the unit just named
         # UNIT-6: the new length is said on this turn too - the hold used to swallow the unit reply whole
         hold = await _settle_geometry_hold(inbound, db, locked=locked, messages=messages,
-                                           revision=revision, session_repo=session_repo, logger=logger,
+                                           session_repo=session_repo, logger=logger,
                                            note=change.reply())
         if hold is not None:
             return hold
     reply = change.reply()
     await session_repo.append_message(db, inbound.session_id, "assistant", reply)
     return MessageOutcome(
-        status=MessageStatus.unit_changed, reply=reply,
-        transition=GateTransition(
-            change=GateChange.approval_invalidated if change.approval_withdrawn else GateChange.unit_changed,
-            revision=revision,
-            approval_status=ap.INVALIDATED if change.approval_withdrawn else "",
-            reason="the file's unit changed" if change.approval_withdrawn else ""))
+        status=MessageStatus.unit_changed, reply=reply)
 
 
 def _unit_that_holds(session_id: str, messages) -> tuple[str, Any]:
@@ -1452,7 +1378,7 @@ async def ask_unit_that_holds(session_id, owner_id: str, *, session_repo, db_fac
     return question
 
 
-async def _settle_unit_that_holds(inbound: InboundMessage, db, *, gate: dict, locked, revision: str, session_repo,
+async def _settle_unit_that_holds(inbound: InboundMessage, db, *, gate: dict, locked, session_repo,
                                   logger) -> MessageOutcome | None:
     """A MESSAGE WHILE THE PART CHECK WAITS FOR NOTHING BUT THE FILE'S UNIT: a unit (or an ok to the one proposed) is
     recorded and said; a go is answered with the question, never with "still drawing"; other words are answered by the
@@ -1467,7 +1393,7 @@ async def _settle_unit_that_holds(inbound: InboundMessage, db, *, gate: dict, lo
     if not waiting and not (go and gh.check_ready(sid)):
         return None
     if waiting:
-        got = await _settle_unit(inbound, db, gate=gate, locked=locked, revision=revision, session_repo=session_repo,
+        got = await _settle_unit(inbound, db, gate=gate, locked=locked, session_repo=session_repo,
                                  logger=logger)
         if got is not None:
             unit = uc.classify(inbound.content, uc.proposed(gate))
@@ -1475,21 +1401,19 @@ async def _settle_unit_that_holds(inbound: InboundMessage, db, *, gate: dict, lo
                 return got          # (more was said with the unit: the turn goes on with the rest)
             reply = f"{uc.noted(unit)} That was the only open question, so the part check goes on."
             await session_repo.append_message(db, inbound.session_id, "assistant", reply)
-            return MessageOutcome(status=MessageStatus.geometry_hold, reply=reply, transition=got.transition)
+            return MessageOutcome(status=MessageStatus.geometry_hold, reply=reply)
     question, proposal = _unit_that_holds(sid, getattr(locked, "messages", None))
     if not waiting:
         await session_repo.set_intake_gate(db, inbound.session_id, uc.asked(gate, proposal, holds=True))
     logger.info("intake message: the file's unit is what the part check waits for - asked - session=%s",
                 inbound.session_id)
     if not go and waiting and not inbound.attachments:
-        return MessageOutcome(status=MessageStatus.before_route_talk, reply=question, write_reply=STAGE_UNIT,
-                              transition=GateTransition(revision=revision))
+        return MessageOutcome(status=MessageStatus.before_route_talk, reply=question, write_reply=STAGE_UNIT)
     await session_repo.append_message(db, inbound.session_id, "assistant", question)
-    return MessageOutcome(status=MessageStatus.unit_question, reply=question,
-                          transition=GateTransition(change=GateChange.unit_asked, revision=revision))
+    return MessageOutcome(status=MessageStatus.unit_question, reply=question)
 
 
-async def _settle_unit(inbound: InboundMessage, db, *, gate: dict, locked, revision: str,
+async def _settle_unit(inbound: InboundMessage, db, *, gate: dict, locked,
                        session_repo, logger, insist: bool = False) -> MessageOutcome | None:
     """The unit turn. `insist` is the approval's: the run cannot start without the unit, so a
     reply that names none is asked the question again rather than let through."""
@@ -1506,8 +1430,7 @@ async def _settle_unit(inbound: InboundMessage, db, *, gate: dict, locked, revis
         logger.info("intake message: the converted geometry's unit is fixed - recorded, not asked - "
                     "session=%s", inbound.session_id)
         return MessageOutcome(
-            status=MessageStatus.unit_recorded,
-            transition=GateTransition(change=GateChange.unit_answered, revision=revision))
+            status=MessageStatus.unit_recorded)
 
     asked_already = uc.already_asked(gate)
     proposal = uc.proposed(gate) if asked_already else None
@@ -1558,8 +1481,7 @@ async def _settle_unit(inbound: InboundMessage, db, *, gate: dict, locked, revis
         logger.info("intake message: geometry scale confirmed as %s - session=%s",
                     unit.value, inbound.session_id)
         return MessageOutcome(
-            status=MessageStatus.unit_recorded,
-            transition=GateTransition(change=GateChange.unit_answered, revision=revision))
+            status=MessageStatus.unit_recorded)
 
     if asked_already and not insist:
         # A REPLY THAT NAMES NO UNIT IS AN ORDINARY TURN - a question about the question, "not
@@ -1593,8 +1515,7 @@ async def _settle_unit(inbound: InboundMessage, db, *, gate: dict, locked, revis
     await session_repo.set_intake_gate(db, inbound.session_id, uc.asked(gate, proposal))
     await session_repo.append_message(db, inbound.session_id, "assistant", reply)
     return MessageOutcome(
-        status=MessageStatus.unit_question, reply=reply, awaiting_confirmation=True,
-        transition=GateTransition(change=GateChange.unit_asked, revision=revision))
+        status=MessageStatus.unit_question, reply=reply, awaiting_confirmation=True)
 
 
 #: The turn's durable requirements: result key -> repository setter. A table rather than eleven
@@ -2111,7 +2032,7 @@ async def keep_route_set(session_id, row: dict, *, session_repo, db_factory) -> 
     return messages, kept
 
 
-__all__ = ["STILL_RUNNING_REPLY", "GateChange", "GateTransition", "InboundMessage",
+__all__ = ["STILL_RUNNING_REPLY", "InboundMessage",
            "ask_flow_kind", "keep_one_place_ask",
            "MessageOutcome", "MessageStatus", "PreviousRun", "accept", "keep_reply_once", "keep_route_set", "arm_for_press",
            "persist_turn", "take_back_turn_reply"]

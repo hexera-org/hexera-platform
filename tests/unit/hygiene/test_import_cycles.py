@@ -8,7 +8,22 @@ import pytest
 
 SRC = Path(__file__).parents[3] / "src"
 
-ENGINES = ("cfmesh", "snappy", "snappy_multiregion", "gmsh", "vmtk")
+def _engines() -> tuple[str, ...]:
+    """Every registered engine (engines/registry), so a new engine is guarded without editing this file (re-audit 6
+    tests R15: the hard-coded list missed bodyfit, netgen and snapgrid)."""
+    from meshpipeline.engines.registry import engine_names
+    return tuple(engine_names())
+
+
+ENGINES = _engines()
+
+
+def test_every_registered_engine_is_guarded():
+    assert ENGINES, "no engine registered"
+    for engine in ENGINES:
+        pkg = SRC / "meshpipeline" / "engines" / engine
+        for f in ("_shared.py", "spec.py", "review_renderer.py"):
+            assert (pkg / f).is_file(), f"{engine}: {f} missing - the renderer/spec cycle guard cannot read it"
 
 
 def _imported_modules(dotted: str) -> set[str]:

@@ -17,8 +17,8 @@ from meshpipeline.settings.env import (
 CELL_HARD_LIMIT: int = int(optional_env("CELL_HARD_LIMIT", "8000000"))
 # RUN-18: THE SIZE A FLOW MESH IS BUILT TO WITHOUT ASKING (snappyHexMesh, cfMesh). The plan works out the cells this
 # part needs (its wall, thin parts, gaps and layers) and builds up to this many without a question, routed by size
-# to a machine that holds them (RUN-9); past it the mesh is built to it and the run says what the part needs, the
-# rough time and what to type. A count the user typed wins over both. CELL_HARD_LIMIT stays what the STANDARD
+# to a machine that holds them (RUN-9); past it the mesh is built to it and the run says plainly what the part needs
+# (engines/cell_need.over_words). A count the user typed wins over both. CELL_HARD_LIMIT stays what the STANDARD
 # machine is sized for (routing only).
 CELL_BUILD_WITHOUT_ASKING: int = int(optional_env("CELL_BUILD_WITHOUT_ASKING", "20000000"))
 

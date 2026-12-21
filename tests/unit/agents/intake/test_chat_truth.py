@@ -130,8 +130,9 @@ def test_after_the_run_the_measured_count_stands_and_a_wrong_one_does_not():
     fea = _state(previous_run={"job_id": "j", "status": "succeeded", "cells": 1_017_710, "purpose": "structural"})
     assert cf.size_fact(fea).endswith("1,017,710 elements.")
     # before a run, an FEA mesh is still counted in elements, a flow mesh in cells
-    assert "about ... elements" in cf.size_fact(_state())
-    assert "about ... cells" in cf.size_fact(_state(purpose="external_cfd"))
+    assert "how many elements" in cf.size_fact(_state())
+    assert "how many cells" in cf.size_fact(_state(purpose="external_cfd"))
+    assert "I expect" not in cf.size_fact(_state())           # no first-person quote of the run box
 
 
 # 3. the notes are in the chat's context

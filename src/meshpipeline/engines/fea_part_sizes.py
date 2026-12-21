@@ -450,13 +450,14 @@ def finer_outcomes(scaled: Mapping[str, Mapping] | None) -> list[dict]:
 
 
 def finer_words(row: Mapping) -> str:
-    """One area's "finer" outcome in plain words (finer_outcomes' row). NOTE-54: holes our reading took for "the
-    bolt holes" say so, and that the user may name others."""
+    """One area's "finer" outcome in plain words (finer_outcomes' row). NOTE-54: holes the reading took for "the
+    bolt holes" say so, and that other holes can be clicked on the model (brief_reader.bound_places' line)."""
     said = _finer_words(row)
     if row.get("chosen") and not row.get("marked"):
-        said += (f" We took {row['chosen']} as the holes a bolt would use"
+        chosen = str(row["chosen"])
+        said += (f" {chosen[:1].upper() + chosen[1:]} were taken as the holes a bolt would use"
                  + (f"; {row['left']} are as they were" if row.get("left") else "")
-                 + "; other holes can be named instead.")
+                 + "; other holes can be clicked on the model.")
     return said
 
 

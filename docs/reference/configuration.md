@@ -69,7 +69,9 @@ checker, which grades each of its meshes, runs on the `visual reviewer` route, s
 graded by the model that built it. The other roles serve what the engineer does not own yet:
 `intake` (and the chat writer, `CHAT_PROVIDER`, `CHAT_MODEL`, `CHAT_EFFORT`, blank = intake's)
 answers before a part is uploaded, `builder` and `visual reviewer` build and review on the kept
-routes (shell, plane stress, thermal models), `shell fixer` runs the shell AI fix loop
+routes the engineer has no driver for (2D: cfMesh / gmsh 2D, plane stress; the multi-region thermal
+route), while shell and shell+solid are meshed by their own deterministic driver, `shell fixer` runs
+the shell AI fix loop
 (`SHELL_FIXER_EFFORT`), and `search summarizer` condenses web searches.
 
 Each role also owns a circuit breaker, named for the role and never for its vendor: `intake`,
@@ -726,6 +728,8 @@ Every supported setting (373 entries). `template` settings are the ones `.env.ex
 | `DEEPINFRA_API_KEY` | template | app | yes |
 | `DEEPINFRA_BASE_URL` | template | app |  |
 | `BUILDER_MAX_TOKENS` | template | app |  |
+| `CHAT_MODEL` | template | app |  |
+| `CHAT_PROVIDER` | template | app |  |
 | `REVIEWER_MAX_TOKENS` | template | app |  |
 | `REVIEWER_PRESENCE_PENALTY` | template | app |  |
 | `REVIEWER_TEMPERATURE` | template | app |  |
@@ -972,8 +976,6 @@ Every supported setting (373 entries). `template` settings are the ones `.env.ex
 | `BUILDER_TEMPERATURE` | internal | app |  |
 | `BUILDER_TOP_P` | internal | app |  |
 | `CHAT_MAX_TOKENS` | internal | app |  |
-| `CHAT_MODEL` | template | app |  |
-| `CHAT_PROVIDER` | template | app |  |
 | `INTAKE_BRIEF_MAX_TOKENS` | internal | app |  |
 | `INTAKE_MAX_TOKENS` | internal | app |  |
 | `INTAKE_MIN_P` | internal | app |  |

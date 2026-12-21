@@ -297,7 +297,7 @@ class _Settled:
         # (who reads the message, as msg.accept asks it before _settle)
         opus = await msg.opus_reads(inbound, self.locked, gate=dict(self.gate), messages=messages)
         return await msg._settle(inbound, AsyncMock(), gate=dict(self.gate), locked=self.locked, messages=messages,
-                                 revision="r1", session_repo=self.repo, logger=MagicMock(), opus=opus)
+                                 session_repo=self.repo, logger=MagicMock(), opus=opus)
 
     async def refused(self):
         from contextlib import asynccontextmanager

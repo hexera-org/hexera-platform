@@ -223,17 +223,6 @@ def projected_areas(triangles) -> list[float]:
     return [float(v) for v in 0.5 * np.abs(n).sum(axis=0)]
 
 
-def projected_areas_of(stl_path) -> list[float] | None:
-    """projected_areas of a staged surface file (metres), or None when it cannot be read."""
-    try:
-        from pathlib import Path
-
-        from meshpipeline.cad.stl_io import read_stl_triangles
-        return projected_areas(read_stl_triangles(Path(stl_path)))
-    except Exception:  # noqa: BLE001 - no reading, no growth: the box stays as planned
-        return None
-
-
 def grow_for_blockage(dmin: list, dmax: list, axis: int, frontal_m2: float | None, *,
                       fixed: frozenset | set | tuple = (), most: float = BLOCKAGE_MAX,
                       ruler_m: float | None = None) -> dict | None:
@@ -277,14 +266,5 @@ def grow_for_blockage(dmin: list, dmax: list, axis: int, frontal_m2: float | Non
             **({"grown_rulers": d / r} if r else {})}
 
 
-def blockage_words(rec: Mapping) -> str:
-    """PLAN-cfd-6's plain line for the run note."""
-    by = (f"{float(rec['grown_rulers']):.3g} body lengths" if rec.get("grown_rulers") is not None
-          else f"{float(rec['grown_m']):.3g} m")
-    return (f"the far field was widened by {by} on each open side so the body blocks "
-            f"{100 * float(rec['blockage']):.2g}% of its cross-section (it was {100 * float(rec['blockage_before']):.2g}%; "
-            f"at most {100 * BLOCKAGE_MAX:.0f}%)")
-
-
-__all__ = ["BLOCKAGE_MAX", "DEFAULT_MARGINS", "blockage_words", "extents_in_text", "far_field_box", "flow_axis_of",
-           "grow_for_blockage", "margins_from", "projected_areas", "projected_areas_of", "ruler_of"]
+__all__ = ["BLOCKAGE_MAX", "DEFAULT_MARGINS", "extents_in_text", "far_field_box", "flow_axis_of",
+           "grow_for_blockage", "margins_from", "projected_areas", "ruler_of"]

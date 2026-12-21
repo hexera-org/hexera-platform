@@ -35,6 +35,8 @@ def _resp(tool_calls=None, content=""):
 CFD_STAGE = {"role": "assistant", "content": f"{CONFIRMED_MARK} the file is the bracket's surface, input_kind "
                                              "body-surface; the fluid flows around it."}
 STRESS = "Now I need a static stress analysis of the same part."
+#: the user's first message, on which Opus set the route (a 2D flow it hands to the kept 2D route)
+OPENING = {"role": "user", "content": "2D air flow round this bracket section"}
 
 
 def _auto(engine: str, *, via: str = es.VIA_AUTO, **extra) -> dict:
@@ -50,8 +52,11 @@ def _run_with_gate(messages, selection, responses):
     async def _call(**kw):
         seen[:] = [m for m in (kw.get("messages") or []) if isinstance(m, dict) and m.get("role") == "tool"]
         return next(it)
-    state = {"job_id": "j", "session_id": "s", "user_id": "u", "messages": messages,
-             "intake_gate": {"selection": selection}}
+    # (re-audit 6 tests R11: the kept 2D route - Opus read the user's first message as a 2D flow and handed it on, its
+    # set_route two_d with opus_meshes false, with the part's upload - so the real check the turn reads says the older
+    # intake's; a stress analysis asked later names no flow, so the part stays the kept route's)
+    from tests.unit.agents.intake import kept_part as KP
+    state = KP.turn_state([OPENING, *messages], analysis="external_cfd", intake_gate={"selection": selection})
     with patch.object(llm_router, "call_intake_model", _call):
         out = asyncio.run(intake.node_intake(state))
     return out, seen

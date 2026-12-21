@@ -275,6 +275,7 @@ def test_the_flow_routes_two_readings_run_side_by_side(monkeypatch):
     from meshpipeline.contracts import object_storage as OS
     store: dict = {}
     monkeypatch.setattr(GC, "read_check", lambda sid: {})
+    monkeypatch.setattr(GC, "read_opus_stage", lambda sid: None)        # a kept part: no Opus stage marker
     monkeypatch.setattr(PM, "parts_seen", lambda check: {"route": PM.ROUTE_CFD, "table": [{"id": "Part_1"}],
                                                          "pictures": []})
     monkeypatch.setattr(PM, "_route_ask", lambda route: ("c", "p", True))

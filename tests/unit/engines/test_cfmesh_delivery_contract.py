@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from meshpipeline.engines import boundary_types as BT
 from meshpipeline.engines.cfmesh import deliverable as D
 
 #: A minimally readable single-region polyMesh: every component present and non-empty.
@@ -100,23 +101,23 @@ def test_cfmesh_never_consults_region_properties(tmp_path):
 def test_the_boundary_file_parses_to_names_and_types(tmp_path):
     _complete_case(tmp_path)
     assert D.boundary_patch_names(tmp_path) == ["body", "farfield"]
-    assert D.boundary_foam_types(tmp_path) == {"body": "wall", "farfield": "patch"}
+    assert BT.boundary_foam_types(tmp_path) == {"body": "wall", "farfield": "patch"}
 
 
 def test_a_malformed_boundary_file_yields_nothing_rather_than_a_wrong_answer(tmp_path):
     _complete_case(tmp_path)
     (tmp_path / "constant" / "polyMesh" / "boundary").write_text("this is not a boundary file")
     assert D.boundary_patch_names(tmp_path) == []
-    assert D.boundary_foam_types(tmp_path) == {}
+    assert BT.boundary_foam_types(tmp_path) == {}
 
 
 def test_an_absent_boundary_file_is_not_an_exception(tmp_path):
     assert D.boundary_patch_names(tmp_path) == []
-    assert D.boundary_foam_types(tmp_path) == {}
+    assert BT.boundary_foam_types(tmp_path) == {}
 
 
 def test_the_load_bearing_roles_are_the_ones_that_solve_wrong_when_mistyped():
-    assert D.ROLE_REQUIRED_FOAM_TYPE == {"empty": "empty", "symmetry": "symmetryPlane",
+    assert BT.ROLE_REQUIRED_FOAM_TYPE == {"empty": "empty", "symmetry": "symmetryPlane",
                                          "wall": "wall"}
 
 
@@ -124,25 +125,25 @@ def test_a_declared_role_whose_foam_type_is_wrong_is_rejected(tmp_path):
     _complete_case(tmp_path)
     (tmp_path / "constant" / "polyMesh" / "boundary").write_text(
         _BOUNDARY.replace("type            wall;", "type            patch;"))
-    reason = D.reconcile_boundary_types(tmp_path, [{"name": "body", "type": "wall"}])
+    reason = BT.reconcile_boundary_types(tmp_path, [{"name": "body", "type": "wall"}])
     assert reason.startswith("[BOUNDARY_TYPE_MISMATCH]")
     assert "requires OpenFOAM type 'wall'" in reason and "'patch'" in reason
 
 
 def test_a_boundary_that_matches_the_contract_passes(tmp_path):
     _complete_case(tmp_path)
-    assert D.reconcile_boundary_types(
+    assert BT.reconcile_boundary_types(
         tmp_path, [{"name": "body", "type": "wall"},
                    {"name": "farfield", "type": "farfield"}]) == ""
 
 
 def test_a_role_with_no_required_foam_type_is_not_second_guessed(tmp_path):
     _complete_case(tmp_path)
-    assert D.reconcile_boundary_types(tmp_path, [{"name": "farfield", "type": "inlet"}]) == ""
+    assert BT.reconcile_boundary_types(tmp_path, [{"name": "farfield", "type": "inlet"}]) == ""
 
 
 def test_an_unreadable_boundary_does_not_silently_pass_the_type_gate(tmp_path):
-    assert D.reconcile_boundary_types(tmp_path, [{"name": "body", "type": "wall"}]) == ""
+    assert BT.reconcile_boundary_types(tmp_path, [{"name": "body", "type": "wall"}]) == ""
     assert D.polymesh_problems(tmp_path), "the deliverable gate must be the one that rejects it"
 
 

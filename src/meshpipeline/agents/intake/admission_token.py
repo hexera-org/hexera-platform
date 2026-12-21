@@ -250,9 +250,3 @@ def verify_for_submit(pending: dict | None, token: str, *, session_id: str, owne
                        "preview_selected_admission on the EXACT payload you are submitting "
                        "(patches included)")
     return _selection_binding(pending, selection)
-
-
-#: The ASK once shown with a submitted brief, kept so a conversation stored with it still reads.
-#: Never said now: the plan step has one line (approval.PROCEED_ASK), and the card it points at is
-#: not "above" it.
-CONFIRM_REQUIREMENTS_ASK = "Please confirm the requirements above before I mesh anything."

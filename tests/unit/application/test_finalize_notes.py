@@ -171,7 +171,7 @@ async def _settle(monkeypatch, content: str, session, approval=None):
     repo.set_user_notes = AsyncMock()        # NOTE-18: a requirement at the plan step is kept as a note
     inbound = msg.InboundMessage(session_id=uuid.UUID(int=7), owner_id="o1", content=content, organization_id="o")
     out = await msg._settle(inbound, AsyncMock(), gate=gate, locked=session,
-                            messages=[{"role": "user", "content": content}], revision="r1", session_repo=repo,
+                            messages=[{"role": "user", "content": content}], session_repo=repo,
                             logger=MagicMock())
     return out, repo
 

@@ -37,7 +37,10 @@ def _run(messages, responses):
     async def _call(**kw):
         seen[:] = [m for m in (kw.get("messages") or []) if isinstance(m, dict) and m.get("role") == "tool"]
         return next(it)
-    state = {"job_id": "j", "session_id": "s", "user_id": "u", "messages": messages}
+    # (re-audit 6 tests R5: Opus read the 2D case and handed it to the kept 2D route - set_route two_d, opus_meshes
+    # false - with the part's upload; the "2D" in the user's words alone hands nothing on)
+    from tests.unit.agents.intake import kept_part as KP
+    state = KP.turn_state(messages)
     with patch.object(llm_router, "call_intake_model", _call):
         out = asyncio.run(intake.node_intake(state))
     return out, seen

@@ -92,7 +92,7 @@ async def _settle(content, *, gate, monkeypatch, size=SIZE, recorded=None, held=
     repo.append_message = AsyncMock(); repo.set_intake_gate = AsyncMock(); repo.bind_geometry_interpretation = AsyncMock()
     inbound = msg.InboundMessage(session_id=SID, owner_id="alice", content=content, organization_id="org-1")
     outcome = await msg._settle(inbound, AsyncMock(), gate=dict(gate), locked=_locked(intake_gate=dict(gate)),
-                                messages=[], revision="r1", session_repo=repo, logger=MagicMock())
+                                messages=[], session_repo=repo, logger=MagicMock())
     return outcome, repo
 
 

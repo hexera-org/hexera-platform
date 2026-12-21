@@ -273,6 +273,12 @@ export function chatOnly(root, on) {
   });
   // nothing on the panel says "click" or "type" on Opus's part: the add hint goes with the button
   root.querySelectorAll(".gc-tools").forEach((el) => { el.hidden = !!on; });
+  // NO FIXED ANSWERS ON OPUS'S PART (console R1): the older route's answers to the holes (INS-23) and the air region
+  // (AIR-tmp4) are not drawn under Opus's statement - the server sends none there, and any served are hidden here
+  root.querySelectorAll(".gc-perf-a, .gc-air-a").forEach((el) => {
+    const label = el.closest("label");
+    if (label) label.hidden = !!on;
+  });
   // THE PANEL IS THE PART CHECK, NOT THE PLAN (wave 2 known 10): Opus's plan may set the flow's direction, the ground
   // and the far field again (set_flow, set_ground, set_domain) - the card says what the run uses
   let note = root.querySelector(".gc-opus-note");

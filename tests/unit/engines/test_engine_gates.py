@@ -100,7 +100,7 @@ def test_executor_iterates_declarations_no_inline_gates():
 # cross-engine reconciliation audit (2026-07-12): foam TYPES are artifact-checked
 
 def test_boundary_types_gate_catches_a_failed_empty_retype(tmp_path):
-    from meshpipeline.engines.cfmesh.deliverable import reconcile_boundary_types
+    from meshpipeline.engines.boundary_types import reconcile_boundary_types
     b = tmp_path / "constant" / "polyMesh"; b.mkdir(parents=True)
     (b / "boundary").write_text("""
 3

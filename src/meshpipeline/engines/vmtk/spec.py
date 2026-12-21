@@ -331,8 +331,6 @@ SPEC = EngineSpec(
             # and the Fluent aorta's fill was cut there and the run moved to snappy.
             run_timeout=lambda: min(3000, rtcfg.OPENFOAM_COMMAND_TIMEOUT * 3),
             watched=True,
-            timeout_hint=("A fill that makes no progress for the stall window is stuck, not slow; "
-                          "the repair ladder's thinner and layer-free rungs come next."),
             ok_guidance="Valid tetrahedral mesh (no fatal defects) - call submit_mesh.",
             fail_label="vmtk pipeline failed",
             fail_hint="No rung of the VMTK repair ladder produced a valid mesh.vtu.",

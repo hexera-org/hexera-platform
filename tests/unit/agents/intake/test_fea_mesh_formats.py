@@ -71,7 +71,7 @@ async def _settle(monkeypatch, said: str, *, unit_known: bool = False, kept: str
     opus = await msg.opus_reads(inbound, locked, gate={}, messages=messages)
     assert (opus == "") is bool(kept), opus
     out = await msg._settle(inbound, AsyncMock(), gate={}, locked=locked, messages=messages,
-                            revision="r1", session_repo=repo, logger=MagicMock(), opus=opus)
+                            session_repo=repo, logger=MagicMock(), opus=opus)
     return out, queued, repo
 
 

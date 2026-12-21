@@ -39,7 +39,7 @@ RENDERER = "renderer"
 BUILDER = "builder"
 
 #: The OpenFOAM patch type each load-bearing role requires - the same table the boundary-type gate
-#: judges the built mesh by (engines/cfmesh/deliverable.ROLE_REQUIRED_FOAM_TYPE, snappy's copy);
+#: judges the built mesh by (engines/boundary_types.ROLE_REQUIRED_FOAM_TYPE);
 #: the openings must not be any of them.
 _ROLE_OF_TYPES: dict[str, frozenset[str]] = {
     "wall": frozenset({"wall"}),

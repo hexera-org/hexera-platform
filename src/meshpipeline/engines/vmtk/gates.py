@@ -36,13 +36,11 @@ def _gate_vmtk_manifest_valid(ctx: GateCtx) -> tuple[bool, str]:
     if q.get("fatal"):
         return False, refuse(
             f"[MANIFEST_VALIDATION_FAILED] fatal mesh defects: {q['fatal']} - inverted or "
-            "degenerate tetrahedra. Raise edge_length_factor slightly, or reduce "
-            "boundary_layers if the layers are inverting",
+            "degenerate tetrahedra.",
             FailureCause.MESH_QUALITY, fatal=list(q["fatal"]))
     if not (q.get("cells") or 0) > 0:
         return False, ("[MANIFEST_VALIDATION_FAILED] the volume mesh has ZERO cells - the lumen "
-                       "surface was not closed, so there was no interior to fill. Set "
-                       "cap_openings=true")
+                       "surface was not closed, so there was no interior to fill.")
     # THE CELL LIMIT is its own gate (resolution_policy.gate_cell_limit): a note on a sound
     # mesh, never a failure here (LAD-cfd-4)
     return True, ""
@@ -58,10 +56,7 @@ def _gate_tet_quality_floor(ctx: GateCtx) -> tuple[bool, str]:
     if float(mq) < QUALITY_FLOOR:
         return False, refuse(
             f"[QUALITY] min tet quality {mq} is below the {QUALITY_FLOOR} floor - sliver "
-            "tetrahedra. In vmtk the fix is the SIZING, not a local knob: raise "
-            "edge_length_factor a little (very fine cells relative to the radius produce "
-            "slivers at bifurcations), and if boundary_layers are inflating into a tight "
-            "bend reduce them or thin boundary_layer_thickness_factor.",
+            "tetrahedra.",
             FailureCause.MESH_QUALITY, checks=[{
                 "key": "min_quality", "label": "tetrahedron quality", "measured": float(mq),
                 "op": ">=", "threshold": QUALITY_FLOOR}])
@@ -105,8 +100,8 @@ def _gate_resolution_floor(ctx: GateCtx) -> tuple[bool, str]:
         return True, not_judged("no cells-across measure of the lumen on this mesh")
     if verdict.ok:
         return True, ""
-    return False, refuse_under_resolved(
-        verdict, "Lower edge_length_factor (about 2 / the cells wanted across).")
+    # every VMTK run is Opus's: the facts go back to it, never a builder knob's name
+    return False, refuse_under_resolved(verdict, "")
 
 
 def _gate_vmtk_patch_contract(ctx: GateCtx) -> tuple[bool, str]:

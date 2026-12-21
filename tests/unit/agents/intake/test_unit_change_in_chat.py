@@ -82,7 +82,7 @@ async def test_a_unit_change_that_cannot_re_read_the_confirmed_sizes_changes_not
     monkeypatch.setattr(uch, "change_unit", _cannot)
     repo = MagicMock(); repo.append_message = AsyncMock(); repo.set_intake_gate = AsyncMock()
     inbound = msg.InboundMessage(session_id=SID, owner_id="alice", content="the file is in metres", organization_id="")
-    outcome = await msg._settle(inbound, AsyncMock(), gate={}, locked=_locked(), messages=[], revision="r1",
+    outcome = await msg._settle(inbound, AsyncMock(), gate={}, locked=_locked(), messages=[],
                                 session_repo=repo, logger=MagicMock())
     assert outcome.status is msg.MessageStatus.unit_changed and outcome.answered
     assert outcome.reply == msg.UNIT_CHANGE_FAILED.format(unit="metres")
@@ -136,7 +136,7 @@ async def _settle(content, *, monkeypatch, gate=None, change=None, hold=None):
     g = dict(gate or {})
     outcome = await msg._settle(inbound, AsyncMock(), gate=g, locked=_locked(intake_gate=g),
                                 messages=[{"role": "user", "content": content}],
-                                revision="r1", session_repo=repo, logger=MagicMock())
+                                session_repo=repo, logger=MagicMock())
     return outcome, repo, seen
 
 
@@ -151,7 +151,6 @@ async def test_the_file_is_in_metres_is_the_applications_answer_not_a_model_turn
     assert outcome.reply.startswith("The file is in metres, so the part is 117 m long, not 117 mm.")
     assert "the reference length is now 117 m" in outcome.reply
     assert repo.append_message.await_args.args[2:] == ("assistant", outcome.reply)
-    assert outcome.transition.change is msg.GateChange.unit_changed
 
 
 @pytest.mark.asyncio
@@ -163,7 +162,7 @@ async def test_a_unit_change_during_a_live_approval_withdraws_it_and_says_so(mon
     outcome, repo, _ = await _settle("yes but the file is in metres", monkeypatch=monkeypatch,
                                      gate={"approval": live}, change=change)
     assert outcome.status is msg.MessageStatus.unit_changed
-    assert outcome.transition.change is msg.GateChange.approval_invalidated and outcome.transition.approval_status == ap.INVALIDATED
+    assert repo.set_intake_gate.await_args.args[2]["approval"]["status"] == ap.INVALIDATED
     assert "so it was withdrawn" in outcome.reply
     # the intake authority writes the gate the change handed back
     assert repo.set_intake_gate.await_args.args[2] == withdrawn
@@ -210,7 +209,7 @@ async def test_a_file_with_no_unit_yet_is_the_unit_questions_not_a_change(monkey
     repo.bind_geometry_interpretation = AsyncMock()
     inbound = msg.InboundMessage(session_id=SID, owner_id="alice", content="the file is in metres", organization_id="")
     outcome = await msg._settle(inbound, AsyncMock(), gate={}, locked=_locked(geometry_interpretation_id=None),
-                                messages=[], revision="r1", session_repo=repo, logger=MagicMock())
+                                messages=[], session_repo=repo, logger=MagicMock())
     # the unit question's, not a change: said before it was asked, it IS the answer - recorded as
     # the file's first unit (nothing measured yet to doubt it with), never re-read as a change
     assert seen == [] and outcome.status is msg.MessageStatus.unit_recorded and recorded == [LengthUnit.metre]

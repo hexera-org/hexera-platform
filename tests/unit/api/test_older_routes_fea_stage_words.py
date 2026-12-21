@@ -215,9 +215,23 @@ def test_the_holes_and_the_air_region_ask_no_fixed_question_on_opus_s_part(opus)
     if opus is None:
         assert p["perforated"]["question"].endswith("Flow goes through the holes?")
         assert p["air_region"]["question"]
+        assert p["perforated"]["answers"] == list(gc.PERFORATED_ANSWERS)
+        assert p["air_region"]["answers"] == list(gc.AIR_ANSWERS)
     else:
         assert p["perforated"]["question"] == gc.perforated_statement(_PERF) and "?" not in p["perforated"]["question"]
         assert p["air_region"]["question"] == "" and p["air_region"]["line"] == _AIR["line"]
+        # wave 7 A2 (console R1): no fixed answers are served under Opus's statement either
+        assert p["perforated"]["answers"] == [] and p["air_region"]["answers"] == []
+
+
+def test_opus_s_stage_facts_name_its_answer_with_no_answers_served():
+    """Console R1: the stage served on Opus's part carries no answers; what Opus is told still names its own pick."""
+    from meshpipeline.engineer.ws_tools import stage_inputs as SI
+    facts = {**copy.deepcopy(CAR), "perforated": dict(_PERF), "air_region": dict(_AIR)}
+    p = gc._proposal(facts, dict(VISION), words="", opus={})
+    p["perforated_answer"], p["air_region"]["answer"] = 1, 1
+    said = SI.stage_text(p)
+    assert f"answered: {gc.PERFORATED_ANSWERS[1]}" in said and f"answered: {gc.AIR_ANSWERS[1]}" in said
 
 
 # ----------------------------------------------- the old intake's shape traits (intake R1) and the mid-surface ----

@@ -77,10 +77,10 @@ def test_the_words_say_what_is_not_in_the_mesh_with_its_numbers_and_the_way_on(b
     assert lo["volume_share"] == pytest.approx(27000.0 / 107000.0, rel=0.05)
     assert lo["area_share"] == pytest.approx(4500.0 / 46000.0, rel=1e-6)
     assert sw.left_out_words(lo) == (
-        "1 thick region (about 30 x 30 x 30 mm, 26% of the part's volume) is not in this shell mesh. For a mesh that includes it, ask for a solid mesh.")
+        "1 thick region (about 30 x 30 x 30 mm, 26% of the part's volume) is not in this shell mesh. A solid mesh includes it.")
     assert sw.left_out_short(lo) == "1 thick region (about 30 x 30 x 30 mm, 26% of the part's volume) is not in this shell mesh."
     lines = sw.left_out_lines(lo)
-    assert lines[:2] == ["NOT IN THIS MESH: 1 thick region (about 30 x 30 x 30 mm, 26% of the part's volume) is not in this shell mesh.", "For a mesh that includes it, ask for a solid mesh."]
+    assert lines[:2] == ["NOT IN THIS MESH: 1 thick region (about 30 x 30 x 30 mm, 26% of the part's volume) is not in this shell mesh.", "A solid mesh includes it."]
     assert lines[-1] == "- Part_1, thick region 1: 5 faces, about 30 x 30 x 30 mm, about 26% of the part's volume"
     # an all-shell part leaves nothing out and says nothing
     tee, _ = ms.extract(sf.t_joint(), mm_per_unit=1.0)
@@ -91,8 +91,8 @@ def test_the_words_say_what_is_not_in_the_mesh_with_its_numbers_and_the_way_on(b
     assert sw.left_out_short(sw.left_out(old)) == "1 thick region (about 30 x 30 x 30 mm) is not in this shell mesh."
     # several regions: no size, the share, "them"
     many = {**lo, "thick": 3, "regions": lo["regions"] * 3}
-    assert sw.left_out_words(many) == ("3 thick regions (26% of the part's volume) are not in this shell mesh. For a "
-                                       "mesh that includes them, ask for a solid mesh.")
+    assert sw.left_out_words(many) == ("3 thick regions (26% of the part's volume) are not in this shell mesh. A solid "
+                                       "mesh includes them.")
 
 
 def test_a_body_with_no_shell_is_left_out_whole():
@@ -106,8 +106,7 @@ def test_a_body_with_no_shell_is_left_out_whole():
     assert lo["whole"] == [block["body"]] and lo["thick"] == 0
     assert lo["volume_share"] == pytest.approx(60000.0 / total, rel=1e-6)
     assert sw.left_out_words(lo) == (f"{block['body']} (about 50 x 40 x 30 mm, {sw.pct(60000.0 / total)} of the part's "
-                                     "volume) is not in this shell mesh. For a mesh that includes it, ask for a solid "
-                                     "mesh.")
+                                     "volume) is not in this shell mesh. A solid mesh includes it.")
     assert sw.left_out_lines(lo)[-1].startswith(f"- {block['body']}: the whole part, about 50 x 40 x 30 mm")
 
 

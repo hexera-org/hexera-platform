@@ -1034,10 +1034,19 @@ def measured_faces(candidates: list[Opening], decimals: int = 2) -> list[dict]:
 #: A plate's two faces surround one bore; the inner face's hole is the duct's outer wall, a
 #: wall's thickness wider. Holes further apart in size than this are two mouths, not one.
 SAME_HOLE_TOL = 0.25
-#: A plate is thin against the hole it surrounds: the gap between twins, in bores. Small bores
-#: carry flanges thicker than that, so a plate up to PLATE_MAX_M thick passes whatever the bore.
+#: A plate is thin against the hole it surrounds: the gap between twins, in bores.
 PLATE_GAP = 0.5
-PLATE_MAX_M = 0.03
+#: Small bores carry flanges thicker than half the bore, but a flange is always thin against its
+#: own width: the plate's thickness over its outside diameter is at most about 0.23 across ASME
+#: B16.5 (class 2500, NPS 1/2: 30.2 mm over 133 mm; class 150 runs 0.07-0.13). So a ring plate up
+#: to this share of the faces' own outer extent passes whatever the bore - measured on the part,
+#: never an absolute length (which merged a small part's real mouths and missed a big duct's plate).
+PLATE_OF_WIDTH = 0.25
+
+
+def _outer_size(o: Opening) -> float:
+    """The face's own outer extent (m): the larger side of its outer loop, else its hole's."""
+    return max(max(o.outer_wh), max(o.wh), 0.0)
 
 
 def drop_flange_twins(candidates: list[Opening], centre=(0.0, 0.0, 0.0)) -> list[Opening]:
@@ -1066,7 +1075,9 @@ def drop_flange_twins(candidates: list[Opening], centre=(0.0, 0.0, 0.0)) -> list
                 continue                                   # different holes: a reducer's two ends
             between = _sub(b.centroid, a.centroid)
             gap = abs(_dot(between, a.normal))
-            if gap > max(PLATE_GAP * min(d_a, d_b), PLATE_MAX_M):
+            plate = (PLATE_OF_WIDTH * min(_outer_size(a), _outer_size(b))
+                     if a.kind == b.kind == "ring" else 0.0)       # only a ring is a plate round a hole
+            if gap > max(PLATE_GAP * min(d_a, d_b), plate):
                 continue                                   # a duct apart, not a plate apart
             across = _norm(_sub(between, tuple(_dot(between, a.normal) * c for c in a.normal)))
             if across > 0.5 * max(d_a, d_b, 1e-9):
@@ -1089,9 +1100,10 @@ def drop_flange_twins(candidates: list[Opening], centre=(0.0, 0.0, 0.0)) -> list
 
 #: Concentric rings in one plane, all facing the same way, are one flanged end drawn as bands -
 #: a gasket face, a step, a chamfer - not several openings. The gap allowed between the bands,
-#: in bores, and the floor under it for small bores.
+#: as a share of the bands' own size: the larger of the bore and the band's outer extent, so a
+#: small bore's raised face (a step a few mm high on a face several times the bore) still counts
+#: as in one plane, with no absolute length.
 STACK_GAP = 0.1
-STACK_GAP_M = 0.003
 #: A band reaches the hole of the band around it; a coaxial fitting's inner port stops short of
 #: the outer port's hole by the annular passage. A passage thinner than this fraction of the
 #: bore is not told from a band.
@@ -1128,7 +1140,7 @@ def drop_stacked_rings(candidates: list[Opening]) -> list[Opening]:
                 continue                                   # not facing the same way
             d_a, d_b = a.equivalent_diameter, b.equivalent_diameter
             between = _sub(b.centroid, a.centroid)
-            if abs(_dot(between, a.normal)) > max(STACK_GAP * min(d_a, d_b), STACK_GAP_M):
+            if abs(_dot(between, a.normal)) > STACK_GAP * min(max(d_a, _outer_size(a)), max(d_b, _outer_size(b))):
                 continue                                   # not in one plane
             across = _norm(_sub(between, tuple(_dot(between, a.normal) * c for c in a.normal)))
             if across > 0.5 * max(d_a, d_b, 1e-9):

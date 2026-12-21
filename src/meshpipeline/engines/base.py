@@ -273,7 +273,6 @@ class Diagnostic:
 class RunPolicy:
     required_files: tuple[str, ...]   # authored before run_mesh may run
     run_timeout: Callable[[], int]    # cap in seconds (callable: may read cfg)
-    timeout_hint: str                 # coaching when the run exceeds the cap
     ok_guidance: str                  # next step after a valid run
     fail_label: str                   # what a bare failure is called
     fail_hint: str                    # coaching after an invalid run

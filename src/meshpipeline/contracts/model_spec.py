@@ -42,7 +42,7 @@ from typing import Any
 
 #: the rules this module is the code of (docs/RULES.md, NOTE family)
 RULE_SPEC = "NOTE-spec1"        # one spec from words and clicks, shown and editable, obeyed by every route
-RULE_SAID = "NOTE-spec2"        # every ask recorded with what became of it; nothing said, nothing changes
+# NOTE-spec2: every ask recorded with what became of it; nothing said, nothing changes
 # NOTE-spec3: the user's edits on the panel win over the reading, until newer words say otherwise
 RULE_ROWS = "NOTE-spec5"        # requirement rows (said, set, proposed; next best or not possible, with why); ACTIONS
 # NOTE-spec6: anything the user gives, read by the model into open rows quoting their words
@@ -83,7 +83,6 @@ SOL = {"modal": "SOL 103", "static": "SOL 101", "buckling": "SOL 105", "frequenc
 # bodies. One set below is the truth for the card, the reader and the result alike.
 # #
 
-RULE_IN_FILE = "NOTE-spec11"
 #: the pieces the model route's deck writer (engines/model_route, model_deck) writes into the delivered file today -
 #: for a model it builds (builds_model): forces and contact are not written yet
 DECK_WRITTEN: frozenset[str] = frozenset({"bolts", "supports", "gravity", "analysis", "materials"})
@@ -1282,7 +1281,7 @@ def read(workspace: Any) -> dict | None:
     return clean(got) if isinstance(got, Mapping) else None
 
 
-__all__ = ["ACTIONS", "builds_model", "DECK_WRITTEN", "NOT_IN_FILE", "OPTION_ACTIONS", "in_file", "not_in_file", "asked_of_file", "pieces_of", "read_options", "requirements", "ANALYSES", "FILE", "RULE_SAID", "RULE_SPEC", "TREATMENTS", "analysis_line", "body_line",
+__all__ = ["ACTIONS", "builds_model", "DECK_WRITTEN", "NOT_IN_FILE", "OPTION_ACTIONS", "in_file", "not_in_file", "asked_of_file", "pieces_of", "read_options", "requirements", "ANALYSES", "FILE", "RULE_SPEC", "TREATMENTS", "analysis_line", "body_line",
            "clean", "connection_line", "constraint_line", "deck_lines", "edits_overtaken", "empty", "face_sizes",
            "get_at", "kept_solid", "left_out", "load_line", "mesh_as", "per_body", "read", "said_anything", "set_at",
            "treatments", "view", "with_edits", "write"]

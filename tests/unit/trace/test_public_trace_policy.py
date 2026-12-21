@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 import meshpipeline.events as E
-from meshpipeline.trace.labels import DETERMINISTIC_LABELS, GENERIC, SAFE_LABELS, public_label
+from meshpipeline.trace.labels import GENERIC, SAFE_LABELS, public_label
 from meshpipeline.trace.policy import (
     RAW,
     SAFE,
@@ -255,7 +255,7 @@ def test_every_production_tool_has_an_approved_public_label():
         "submit_requirements", "propose_engine_selection", "confirm_engine_selection",
         "recommend_compatible_engines", "preview_selected_admission", "submit_findings",
     }
-    missing = sorted(roster - set(SAFE_LABELS) - set(DETERMINISTIC_LABELS))
+    missing = sorted(roster - set(SAFE_LABELS))
     assert not missing, f"production tools with no safe public label: {missing}"
 
 
@@ -283,20 +283,11 @@ def test_safe_tool_results_carry_no_result(mode):
 
 
 @pytest.mark.parametrize("tool,label", [
-    ("produce_inspection_image", "Produced inspection image"),
-    ("inspect_image", "Inspected image"),
     ("go_to_coordinates", "Adjusted inspection view"),
     ("set_camera_preset", "Adjusted inspection view"),
     ("inspect_region", "Inspected mesh region"),
-    ("read_mesh_quality", "Checked mesh quality"),
     ("write_file", "Generated file"),
-    ("update_configuration", "Updated configuration"),
-    ("validate_configuration", "Generated mesh configuration"),
-    ("deliver_mesh_result", "Delivered mesh result"),
     ("run_mesh", "Started mesh generation"),
-    ("inspect_native_output", "Checked mesh output"),
-    ("validate_mesh_output", "Validated mesh output"),
-    ("package_artifacts", "Packaged mesh artifacts"),
     ("web_search", "Checked reference material"),
     ("submit_requirements", "Submitted requirements"),
     ("submit_findings", "Finalized review findings"),

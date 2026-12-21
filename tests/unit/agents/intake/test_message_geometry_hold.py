@@ -51,7 +51,7 @@ async def _settle(monkeypatch, *, applies, queued: bool = True, messages=None):
     msgs = messages or [{"role": "assistant", "content": "What are you meshing this for?"},
                         {"role": "user", "content": WORDS}]
     outcome = await msg._settle(inbound, AsyncMock(), gate={}, locked=_locked(), messages=msgs,
-                                revision="r1", session_repo=repo, logger=MagicMock())
+                                session_repo=repo, logger=MagicMock())
     return outcome, repo, handed
 
 
@@ -98,7 +98,7 @@ async def test_a_hold_whose_message_cannot_be_stored_withdraws_its_naming_reques
     with pytest.raises(RuntimeError):
         await msg._settle(inbound, AsyncMock(), gate={}, locked=_locked(),
                           messages=[{"role": "user", "content": WORDS}],
-                          revision="r1", session_repo=repo, logger=MagicMock())
+                          session_repo=repo, logger=MagicMock())
     assert withdrawn == [str(SID)]
 
 
@@ -143,7 +143,7 @@ async def test_a_bare_ok_while_the_part_is_drawn_gets_the_wait_line_stored(monke
     repo = MagicMock(); repo.append_message = AsyncMock(); repo.set_intake_gate = AsyncMock()
     inbound = msg.InboundMessage(session_id=SID, owner_id="alice", content="ok", organization_id="org-1")
     outcome = await msg._settle(inbound, AsyncMock(), gate={}, locked=_locked(),
-                                messages=[{"role": "user", "content": "ok"}], revision="r1", session_repo=repo,
+                                messages=[{"role": "user", "content": "ok"}], session_repo=repo,
                                 logger=MagicMock())
     assert outcome.reply == gh.WAIT_REPLY and not outcome.write_reply
     repo.append_message.assert_awaited_once()

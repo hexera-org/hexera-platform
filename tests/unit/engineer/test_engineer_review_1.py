@@ -306,9 +306,9 @@ def test_at_the_plan_step_the_engineer_answers_what_had_fixed_lines(monkeypatch,
     opus = asyncio.run(msg.opus_reads(inbound, held, gate=dict(held.intake_gate), messages=list(held.messages)))
     assert opus and opus != msg.OPUS_EARLY
     got = asyncio.run(msg._settle(inbound, None, gate=dict(held.intake_gate), locked=held,
-                                  messages=list(held.messages), revision="r1", session_repo=_Repo(held),
+                                  messages=list(held.messages), session_repo=_Repo(held),
                                   logger=logging.getLogger("t"), opus=opus))
-    assert got.awaiting_confirmation and got.transition.revision == "r1"
+    assert got.awaiting_confirmation
     lines = [m["content"] for m in held.messages if m["role"] == "assistant"][1:]
     assert got.status is msg.MessageStatus.plan_question and not got.reply, (words, got)
     assert not lines and PT.ASK_LINE not in lines and PT.HOLD_LINE not in lines

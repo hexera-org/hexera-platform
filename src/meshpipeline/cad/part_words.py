@@ -261,11 +261,6 @@ def squash(text: str) -> str:
     return " ".join(re.sub(r"[^\w.\-–]+", " ", str(text or "").casefold()).split()).strip(" .")
 
 
-def sentences(text: str) -> list[str]:
-    """The sentences (and lines) of a text, as written."""
-    return [s.strip() for s in re.split(r"(?<=[.!?])\s+|\n+", str(text or "")) if s.strip()]
-
-
 def notes_text(state: Mapping) -> str:
     """THE USER'S OWN WORDS, and only those: what they typed in the notes box and their own chat messages as kept
     (contracts/user_notes.own_notes), word for word. Never the intake's summary of the request (request_txt, a

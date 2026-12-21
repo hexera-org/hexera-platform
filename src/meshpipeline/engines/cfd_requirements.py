@@ -49,8 +49,9 @@ CONSUMER = "mesh_requirements"
 LANES = {"gmsh": "gmsh_flow"}
 #: what each engine built for each requirement (beside the case; the report reads it after the mesh)
 PLAN_FILE = "cfd_requirements_plan.json"
-#: the CFD engines (engines/registry names)
-ENGINES = ("snappy", "cfmesh", "snappy_multiregion", "gmsh", "vmtk", "snapgrid", "netgen", "bodyfit")
+#: the CFD engines whose notes this module reads (engines/registry names): the kept 2D and CHT routes' meshers only.
+#: snappy, vmtk, netgen and bodyfit build only on Opus's runs, which command their own plan (no notes reading)
+ENGINES = ("cfmesh", "snappy_multiregion", "gmsh", "snapgrid")
 #: kinematic viscosity at 20 °C, m^2/s, of the fluids a note may name (one table with the flow conditions')
 NU = _FC.NU
 DEFINITIONS = ("Non-orthogonality: on each internal face, the angle between the face normal and the line joining "
@@ -574,7 +575,7 @@ class Ask:
     def write(self, workspace) -> None:
         """The record beside the case: what this engine did with each requirement. A row it never decided is
         "not applied on this mesher" - told, never silently dropped."""
-        name = _ENGINE_WORDS.get(self.engine, self.engine)
+        name = _MESHER_WORDS
         fid = self.rid("layers:first_height")
         if self.regime and fid in self.rows and self.rows[fid].get("status") in ("applied", "nearest"):
             # CFDREQ-new13: the first-layer row states the wall the typed layer really makes (the result reads it)
@@ -1239,9 +1240,7 @@ def wall_words(ask: Ask, fit: Mapping, n: int, g: float, *, engine_words: str = 
 
 
 #: how a line the user reads names the mesher: never by its name (contracts/narration's guard)
-_ENGINE_WORDS = {"snappy": "this mesher", "cfmesh": "this mesher", "snappy_multiregion": "this mesher",
-                 "gmsh": "this mesher", "vmtk": "this mesher", "snapgrid": "this mesher", "netgen": "this mesher",
-                 "bodyfit": "this mesher"}
+_MESHER_WORDS = "this mesher"
 
 
 def _m(mm) -> float | None:
@@ -2753,7 +2752,7 @@ def _say_bridge(ask: Ask, bridged: tuple, g: float, wall_cell_m: float) -> None:
 WORST_KEYS = {"non_orthogonality": ("max_non_ortho", False), "skewness": ("max_skewness", False),
               "aspect_ratio": ("max_aspect_ratio", False), "determinant": ("min_determinant", True),
               "min_volume": ("min_volume", True), "orthogonal_quality": ("min_orthogonal_quality", True)}
-_OPENFOAM = ("snappy", "cfmesh", "snapgrid", "snappy_multiregion", "netgen", "bodyfit")
+_OPENFOAM = ("cfmesh", "snapgrid", "snappy_multiregion")
 
 
 def _plan(workspace) -> dict:

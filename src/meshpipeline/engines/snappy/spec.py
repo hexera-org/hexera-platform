@@ -310,7 +310,6 @@ SPEC = EngineSpec(
             # (watched=True, contracts/native_time)
             run_timeout=lambda: 2400,
             watched=True,
-            timeout_hint="Lower max_cells (and/or the surface level), then run_mesh again.",
             ok_guidance="Valid mesh (no fatal defects) - call submit_mesh.",
             fail_label="snappyHexMesh failed",
             fail_hint=("Adjust the strategy via configure_mesh (coarser refinement, "

@@ -98,8 +98,8 @@ def test_configure_mesh_defaults_to_external_when_nothing_declared(tmp_path, mon
     monkeypatch.setattr("meshpipeline.cad.analysis.analyze_surface",
                         lambda p: {"bbox_min": [0, 0, 0], "bbox_max": [1, 1, 1], "L": 1.0})
     out = R.configure_mesh(tmp_path, geometry_file="input.stl", surface=_surface(tmp_path), strategy={},
-                           wall_patch="body", contract_patches=[], args={},
-                           cell_budget=1_000_000)
+                           wall_patch="body", contract_patches=[],
+                           args={"domain_min": [-5, -5, -5], "domain_max": [10, 5, 5]}, cell_budget=1_000_000)
     assert out["topology"] == "external"
 
 

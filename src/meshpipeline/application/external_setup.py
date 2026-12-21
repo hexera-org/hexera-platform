@@ -43,7 +43,7 @@ SYMMETRY_CONFIDENCE = 0.7
 FLAT = 0.25
 SPAN_RATIO = 3.0
 #: The flow-direction sources, in the words the card shows.
-BY_WORDS, BY_SHAPE, BY_PICTURES, BY_CHOICE = "words", "shape", "pictures", "guess"
+BY_WORDS, BY_SHAPE, BY_PICTURES = "words", "shape", "pictures"
 
 
 def _letter_index(axis: str) -> int:

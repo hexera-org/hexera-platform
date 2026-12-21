@@ -153,10 +153,11 @@ def test_a_file_that_is_not_cad_is_refused_in_plain_words(tmp_path):
 
 
 # ----------------------------------------------------------------------- flange twins ----
-def _ring(x, nx, *, on_extremity, side=0.1):
+def _ring(x, nx, *, on_extremity, side=0.1, outer=None):
     from meshpipeline.cad.scout import Opening
     return Opening(face_index=int(x * 1000), kind="ring", centroid=(x, 0.0, 0.0), normal=(nx, 0.0, 0.0),
-                   area=side * side, wh=(side, side), clear_ahead=True, on_extremity=on_extremity)
+                   area=side * side, wh=(side, side), clear_ahead=True, on_extremity=on_extremity,
+                   outer_wh=(outer, outer) if outer is not None else (0.0, 0.0))
 
 
 def test_a_flange_plates_inner_face_is_the_same_mouth_and_is_dropped():
@@ -193,9 +194,24 @@ def test_a_manifolds_short_run_keeps_both_mouths_however_long_the_branch():
 
 def test_a_small_bores_thick_flange_is_still_one_mouth():
     from meshpipeline.cad.scout import drop_flange_twins
-    # a 25 mm bore with a 16 mm plate: thicker than half the bore, thinner than any plate cap
-    outer, inner = _ring(0.0, -1.0, on_extremity=True, side=0.022), _ring(0.016, 1.0, on_extremity=False, side=0.024)
+    # a 25 mm bore with a 16 mm plate on a 108 mm flange: thicker than half the bore, thin against the flange's width
+    outer, inner = (_ring(0.0, -1.0, on_extremity=True, side=0.022, outer=0.108),
+                    _ring(0.016, 1.0, on_extremity=False, side=0.024, outer=0.108))
     assert len(drop_flange_twins([outer, inner])) == 1
+
+
+@pytest.mark.parametrize("scale", [0.01, 1.0, 100.0])
+def test_flange_twins_are_judged_on_the_parts_own_size_at_any_scale(scale):
+    """No absolute floor: the same flange and the same plain pipe read the same on a 1:100 model and a 100x duct
+    (a 30 mm floor once merged a small part's real mouths and was nothing on a large duct)."""
+    from meshpipeline.cad.scout import drop_flange_twins
+    flange = [_ring(0.0, -1.0, on_extremity=True, side=0.022 * scale, outer=0.108 * scale),
+              _ring(0.016 * scale, 1.0, on_extremity=False, side=0.024 * scale, outer=0.108 * scale)]
+    assert len(drop_flange_twins(flange)) == 1
+    # a plain pipe (wall a tenth of the bore), two same holes three bores apart: two mouths, never a plate
+    pipe = [_ring(0.0, -1.0, on_extremity=True, side=0.022 * scale, outer=0.026 * scale),
+            _ring(0.066 * scale, 1.0, on_extremity=False, side=0.022 * scale, outer=0.026 * scale)]
+    assert len(drop_flange_twins(pipe)) == 2
 
 
 def test_a_short_reducers_unequal_mouths_are_two_openings():

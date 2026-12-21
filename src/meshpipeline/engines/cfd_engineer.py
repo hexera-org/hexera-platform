@@ -234,6 +234,24 @@ def is_engineer_cfd(ws: str | Path) -> bool:
     return ((q.get(MARK_KEY) or {}) if isinstance(q, dict) else {}).get("made_by") == "engineer"
 
 
+def count_target_of(ws: str | Path) -> float | None:
+    """The count Opus built the delivered case to (its last count_target on that build, set_count_target), or None
+    when it set none or the case's quality file cannot be read (resolution_policy.gate_cell_limit reads it)."""
+    try:
+        q = json.loads((Path(ws) / "mesh_quality.json").read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return None
+    mark = (q.get(MARK_KEY) or {}) if isinstance(q, dict) else {}
+    for c in reversed(list(mark.get("controls") or [])):
+        if isinstance(c, Mapping) and c.get("op") == "count_target":
+            try:
+                n = float(c.get("elements"))
+            except (TypeError, ValueError):
+                return None
+            return n if n > 0 else None
+    return None
+
+
 class CfdJob(EngineerJob):
     """External CFD for the shared engineer run (engines/fea_engineer.drive_with): a CAD body, or a triangle file's
     surface. On the hex core unless the user asked for another engine that meshes the air round a body

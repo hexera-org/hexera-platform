@@ -141,10 +141,13 @@ def _gate_resolution_floor(ctx: GateCtx) -> tuple[bool, str]:
         return True, not_judged("no cells-across measure of the passage on this mesh")
     if verdict.ok:
         return True, ""
-    return False, refuse_under_resolved(
-        verdict,
-        "Fix in meshDict: lower the wall localRefinement cellSize to about 2 x (narrowest radius) "
-        "/ 13 with refinementThickness about one radius, lower maxCellSize, and run_mesh again.")
+    # the meshDict advice is for the kept 2D route's builder; 3D cfMesh is Opus's (engineer/routes/foam_cfd), which
+    # gets the facts, never a builder knob's name
+    from meshpipeline.engines.workspace_facts import read_dimensionality
+    advice = ("Fix in meshDict: lower the wall localRefinement cellSize to about 2 x (narrowest radius) "
+              "/ 13 with refinementThickness about one radius, lower maxCellSize, and run_mesh again."
+              if read_dimensionality(ctx.workspace) == "2D" else "")
+    return False, refuse_under_resolved(verdict, advice)
 
 
 def _gate_patch_contract(ctx: GateCtx) -> tuple[bool, str]:
@@ -161,9 +164,9 @@ def _gate_patch_contract(ctx: GateCtx) -> tuple[bool, str]:
 
 
 def _gate_boundary_types(ctx: GateCtx) -> tuple[bool, str]:
-    from meshpipeline.engines.cfmesh.deliverable import reconcile_boundary_types
-    reason = reconcile_boundary_types(ctx.workspace, ctx.intake_patches or [])
-    return (False, reason) if reason else (True, "")
+    # the one boundary_types gate of every OpenFOAM flow engine: nothing read or compared is not judged
+    from meshpipeline.engines.boundary_types import gate_boundary_types
+    return gate_boundary_types(ctx)
 
 
 def _gate_layer_stack(ctx: GateCtx) -> tuple[bool, str]:

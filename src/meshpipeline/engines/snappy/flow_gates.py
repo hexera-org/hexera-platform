@@ -122,9 +122,9 @@ def _gate_patch_contract(ctx: GateCtx) -> tuple[bool, str]:
 
 
 def _gate_boundary_types(ctx: GateCtx) -> tuple[bool, str]:
-    from meshpipeline.engines.snappy.finalize import reconcile_boundary_types
-    reason = reconcile_boundary_types(ctx.workspace, ctx.intake_patches or [])
-    return (False, reason) if reason else (True, "")
+    # the one boundary_types gate of every OpenFOAM flow engine: nothing read or compared is not judged
+    from meshpipeline.engines.boundary_types import gate_boundary_types
+    return gate_boundary_types(ctx)
 
 
 def _gate_resolution_floor(ctx: GateCtx) -> tuple[bool, str]:
@@ -146,12 +146,7 @@ def _gate_resolution_floor(ctx: GateCtx) -> tuple[bool, str]:
     if verdict.ok:
         return True, ""
     x = float(verdict.cells_across or 0.0)
-    # THE LEVER THAT MOVES IT. The internal wall cell is bore / cells_across_diameter whatever the
-    # surface level (the case writer: base = wall cell x 2^level). The old advice - "refine the wall
-    # surface level" - sent job 02ed0d14's re-plan to raise the level expecting twice the cells
-    # across, and only its 24 -> 28 across moved anything: 8.3 -> 9.8, a 27-minute attempt spent.
-    factor = (PASSAGE_FLOOR_CELLS + 1) / x if x > 0 else 2.0
-    # WHAT THAT REBUILD COSTS, at the least: every cell near the wall shrinks by the factor, so the
+    # WHAT A REBUILD TO THE FLOOR COSTS, at the least: every cell near the wall shrinks by the factor, so the
     # count grows by at least its square. Over the job's cell limit, no rebuild can reach the floor
     # and the retry policy does not start one (failure_cause.retry_can_help).
     cells = manifest.get("cell_count")
@@ -159,12 +154,9 @@ def _gate_resolution_floor(ctx: GateCtx) -> tuple[bool, str]:
     if isinstance(cells, (int, float)) and not isinstance(cells, bool) and cells > 0 and x > 0:
         facts = {"cells": int(cells), "cell_limit": int(polcfg.CELL_HARD_LIMIT),
                  "rebuild_cells": int(cells * (PASSAGE_FLOOR_CELLS / x) ** 2)}
-    return False, refuse_under_resolved(
-        verdict,
-        f"Raise cells_across_diameter by at least x{factor:.2g} so {PASSAGE_FLOOR_CELLS + 1} "
-        "cells span it: the internal wall cell is the bore over cells_across_diameter, and "
-        "surface_level alone does not change it.",
-        **facts)
+    # every 3D snappyHexMesh run is Opus's (engineer/routes/foam_cfd): the facts go back to it, never a builder
+    # knob's name
+    return False, refuse_under_resolved(verdict, "", **facts)
 
 
 def _gate_quality_floor(ctx: GateCtx) -> tuple[bool, str]:

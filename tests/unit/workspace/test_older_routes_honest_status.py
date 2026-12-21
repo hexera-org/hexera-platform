@@ -54,6 +54,47 @@ def test_an_unreviewed_build_still_reads_not_reviewed():
     assert R.status_of("succeeded", {"status": "succeeded"}) == "not_reviewed"
 
 
+# ----------------------------------------------------- wave 7 A2 (application D1): "notes" only with what is open named
+def _measured(outcome: str, missed: list | None = None, **fr) -> dict:
+    from meshpipeline.application.final_result import MEASURED_VERDICT
+    return {"status": "succeeded", "reviewer_verdict": "passed", **fr, "requirement_caveats": [
+        {"kind": MEASURED_VERDICT, "outcome": outcome, "missed": missed or []}]}
+
+
+def test_a_plain_measured_pass_is_passed_not_passed_with_notes():
+    # every record the limits decide carries a measured_verdict caveat, a clean pass too: it is a pass
+    fr = _measured("pass")
+    assert R.status_of("succeeded", fr) == "passed"
+    assert R.summary_of("passed", {"cells": 3_400_000}, fr) == "Passed at 3.4 M cells."
+
+
+def test_a_lead_line_from_opus_makes_no_notes():
+    assert R.status_of("succeeded", _measured("pass", lead=["Opus: the wake is resolved."])) == "passed"
+    assert R.status_of("succeeded", {"status": "succeeded", "reviewer_verdict": "passed",
+                                     "lead": ["Opus line"]}) == "passed"
+
+
+def test_notes_name_the_limits_past_their_mark():
+    fr = _measured("concerns", [{"key": "max_skewness", "label": "Max skewness"},
+                                {"key": "layer_coverage", "label": "Layer coverage"}])
+    status = R.status_of("succeeded", fr)
+    assert status == "notes" and R.STATUS_WORDS[status] == "Passed with notes"
+    assert R.summary_of(status, {"cells": 3_400_000}, fr) == \
+        "Passed with notes at 3.4 M cells; open: Max skewness, Layer coverage."
+
+
+def test_a_mesh_held_under_its_need_is_notes_and_says_the_count():
+    fr = _measured("pass", mesh_size={"cells": 15_000_000, "needs_cells": 18_000_000, "held": True})
+    status = R.status_of("succeeded", fr)
+    assert status == "notes"
+    assert R.summary_of(status, {"cells": 15_000_000}, fr).endswith("; open: held under the 18.0 M cells the part needs.")
+
+
+def test_a_succeeded_job_with_no_review_outcome_is_never_passed():
+    for fr in ({}, None, {"requirement_caveats": [{"x": 1}]}):
+        assert R.status_of("succeeded", fr) == "not_reviewed"
+
+
 # ------------------------------------------------------------------------------------------------------------ projects
 @pytest.mark.parametrize("outcome", ["delivered_not_reviewed", None])
 def test_a_run_nobody_reviewed_is_never_passed_in_the_projects_list(outcome):

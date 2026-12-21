@@ -52,7 +52,7 @@ GATE_PERCENTILE = 5.0
 #: without asking). The internal hex core plan is held to the same aim as the external one (plan.cell_aim: settings
 #: CELL_BUILD_WITHOUT_ASKING, held to the largest machine), or the engineer's count; no smaller budget squeezes it -
 #: the budget and the limit are the same line, so a plan under it keeps the cells across it was asked for. Past it the
-#: plan is held and the run says what the part needs and what to type (engines/cell_need, RUN-18).
+#: plan is held and the run says what the part needs and what a full run takes (engines/cell_need, RUN-18).
 #: The estimate counted (layers + 1) prisms-and-a-tetrahedron per wall triangle on top of the volume's tetrahedra (the
 #: one over the triangle counted twice): on the board it ran 1.25-1.41 x the cells route iP made on the big parts
 #: (078 7.42 M planned, 5.71 M made; 066 5.51 / 4.28; 001 7.57 / 6.03; 034 6.80 / 4.82); `layers` per triangle

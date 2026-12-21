@@ -99,8 +99,6 @@ OWNERS = {
     "run_cartesian_mesh":       "cfmesh/native.py",
     "_run_cartesian_mesh_local": "cfmesh/native.py",
     "polymesh_problems":        "cfmesh/deliverable.py",
-    "reconcile_boundary_types": "cfmesh/deliverable.py",
-    "boundary_foam_types":      "cfmesh/deliverable.py",
     "boundary_patch_names":     "cfmesh/deliverable.py",
     "configure_mesh":           "cfmesh/cfmesh_runner.py",
     "render_cfmesh_case":       "cfmesh/cfmesh_runner.py",
