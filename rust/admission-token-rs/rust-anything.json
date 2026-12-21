@@ -1,0 +1,552 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/agents/intake/admission_token.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "admission-token-rs",
+  "exports": [
+    {
+      "name": "canonical_payload",
+      "file": "src/meshpipeline/agents/intake/admission_token.py",
+      "line": 18,
+      "params": [
+        {
+          "name": "engine",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "purpose",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "input_kind",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "dimensionality",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "patches",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "engine_params",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "fingerprint",
+      "file": "src/meshpipeline/agents/intake/admission_token.py",
+      "line": 47,
+      "params": [
+        {
+          "name": "canonical",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "approved_request_digest",
+      "file": "src/meshpipeline/agents/intake/admission_token.py",
+      "line": 94,
+      "params": [
+        {
+          "name": "request_txt",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "required_output_classes",
+      "file": "src/meshpipeline/agents/intake/admission_token.py",
+      "line": 116,
+      "params": [
+        {
+          "name": "engine",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "approved_intent_canonical_data",
+      "file": "src/meshpipeline/agents/intake/admission_token.py",
+      "line": 204,
+      "params": [
+        {
+          "name": "engine",
+          "ts_type": "string | undefined",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "purpose",
+          "ts_type": "string | undefined",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "input_kind",
+          "ts_type": "string | undefined",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "dimensionality",
+          "ts_type": "string | undefined",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "patches",
+          "ts_type": "unknown",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "engine_params",
+          "ts_type": "unknown",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "request_txt",
+          "ts_type": "unknown",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "source_identity",
+          "ts_type": "dict | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "interpretation_identity",
+          "ts_type": "dict | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "requested_mesh_fidelity",
+          "ts_type": "unknown",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "effective_mesh_fidelity",
+          "ts_type": "unknown",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "mesh_fidelity_source",
+          "ts_type": "unknown",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "fidelity_policy_version",
+          "ts_type": "unknown",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "geometry",
+          "ts_type": "dict | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "geometry_revision_id",
+          "ts_type": "string | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "requested_extents",
+          "ts_type": "dict | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "reference_length_m",
+          "ts_type": "unknown",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "requirements_strict",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "False",
+          "keyword_only": true
+        },
+        {
+          "name": "flow_axis",
+          "ts_type": "unknown",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "verify_approved_intent",
+      "file": "src/meshpipeline/agents/intake/admission_token.py",
+      "line": 231,
+      "params": [
+        {
+          "name": "stored_canonical",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "stored_fingerprint",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "execution_fidelity_for",
+      "file": "src/meshpipeline/agents/intake/admission_token.py",
+      "line": 238,
+      "params": [
+        {
+          "name": "stored_canonical",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "revision_of",
+      "file": "src/meshpipeline/agents/intake/admission_token.py",
+      "line": 247,
+      "params": [
+        {
+          "name": "messages",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "issue_at",
+      "file": "src/meshpipeline/agents/intake/admission_token.py",
+      "line": 260,
+      "params": [
+        {
+          "name": "session_id",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "owner_id",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "revision",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "canonical",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "verdict",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "mode",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "selection_id",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "now",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "new_id",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "verify_for_submit_at",
+      "file": "src/meshpipeline/agents/intake/admission_token.py",
+      "line": 292,
+      "params": [
+        {
+          "name": "pending",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "token",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "session_id",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "owner_id",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "revision",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "submitted_canonical",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "selection",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "now",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "verify_for_confirm_at",
+      "file": "src/meshpipeline/agents/intake/admission_token.py",
+      "line": 323,
+      "params": [
+        {
+          "name": "pending",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "token",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "selection",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "now",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "geometry_identity",
+      "file": "src/meshpipeline/agents/intake/admission_token.py",
+      "line": 102,
+      "reason": "takes the reference objects; approved_intent_canonical_data carries their identities"
+    },
+    {
+      "name": "approved_intent_canonical",
+      "file": "src/meshpipeline/agents/intake/admission_token.py",
+      "line": 121,
+      "reason": "takes the reference objects; approved_intent_canonical_data is its port"
+    },
+    {
+      "name": "approved_intent_fingerprint",
+      "file": "src/meshpipeline/agents/intake/admission_token.py",
+      "line": 226,
+      "reason": "any keywords; fingerprint of approved_intent_canonical_data"
+    },
+    {
+      "name": "issue",
+      "file": "src/meshpipeline/agents/intake/admission_token.py",
+      "line": 253,
+      "reason": "reads the clock and makes the token; issue_at is given them"
+    },
+    {
+      "name": "verify_for_submit",
+      "file": "src/meshpipeline/agents/intake/admission_token.py",
+      "line": 285,
+      "reason": "reads the clock; verify_for_submit_at is given it"
+    },
+    {
+      "name": "verify_for_confirm",
+      "file": "src/meshpipeline/agents/intake/admission_token.py",
+      "line": 318,
+      "reason": "reads the clock; verify_for_confirm_at is given it"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold"
+}

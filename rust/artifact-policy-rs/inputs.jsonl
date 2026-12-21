@@ -1,0 +1,1762 @@
+{"fn": "required_output_classes", "args": ["bodyfit"], "kwargs": {"purpose": ""}}
+{"fn": "is_required_class", "args": ["bodyfit", "mesh_bundle", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": ["bodyfit", "viewer_data", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": ["bodyfit", "mesh", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": ["bodyfit", null, ""], "kwargs": {}}
+{"fn": "is_required_class", "args": ["bodyfit", 5, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", null, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", [], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", ["mesh_bundle"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", ["mesh_bundle", "viewer_data"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", ["viewer_data", "mesh"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", "mesh_bundle", ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", {"mesh_bundle": 1, "viewer_data": 2}, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", [null, 5, "mesh"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", {"$tuple": ["mesh_bundle"]}, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", 5, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", true, ""], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["bodyfit"], "kwargs": {"purpose": "structural"}}
+{"fn": "is_required_class", "args": ["bodyfit", "mesh_bundle", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["bodyfit", "viewer_data", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["bodyfit", "mesh", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["bodyfit", null, "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["bodyfit", 5, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", null, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", [], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", ["mesh_bundle"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", ["mesh_bundle", "viewer_data"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", ["viewer_data", "mesh"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", "mesh_bundle", "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", {"mesh_bundle": 1, "viewer_data": 2}, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", [null, 5, "mesh"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", {"$tuple": ["mesh_bundle"]}, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", 5, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", true, "structural"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["bodyfit"], "kwargs": {"purpose": " structural\u00a0"}}
+{"fn": "is_required_class", "args": ["bodyfit", "mesh_bundle", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["bodyfit", "viewer_data", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["bodyfit", "mesh", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["bodyfit", null, " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["bodyfit", 5, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", null, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", [], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", ["mesh_bundle"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", ["mesh_bundle", "viewer_data"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", ["viewer_data", "mesh"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", "mesh_bundle", " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", {"mesh_bundle": 1, "viewer_data": 2}, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", [null, 5, "mesh"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", {"$tuple": ["mesh_bundle"]}, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", 5, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", true, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["bodyfit"], "kwargs": {"purpose": "Structural"}}
+{"fn": "is_required_class", "args": ["bodyfit", "mesh_bundle", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["bodyfit", "viewer_data", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["bodyfit", "mesh", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["bodyfit", null, "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["bodyfit", 5, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", null, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", [], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", ["mesh_bundle"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", ["mesh_bundle", "viewer_data"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", ["viewer_data", "mesh"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", "mesh_bundle", "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", {"mesh_bundle": 1, "viewer_data": 2}, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", [null, 5, "mesh"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", {"$tuple": ["mesh_bundle"]}, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", 5, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", true, "Structural"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["bodyfit"], "kwargs": {"purpose": "external_cfd"}}
+{"fn": "is_required_class", "args": ["bodyfit", "mesh_bundle", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["bodyfit", "viewer_data", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["bodyfit", "mesh", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["bodyfit", null, "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["bodyfit", 5, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", null, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", [], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", ["mesh_bundle"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", ["mesh_bundle", "viewer_data"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", ["viewer_data", "mesh"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", "mesh_bundle", "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", {"mesh_bundle": 1, "viewer_data": 2}, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", [null, 5, "mesh"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", {"$tuple": ["mesh_bundle"]}, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", 5, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", true, "external_cfd"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["bodyfit"], "kwargs": {"purpose": null}}
+{"fn": "is_required_class", "args": ["bodyfit", "mesh_bundle", null], "kwargs": {}}
+{"fn": "is_required_class", "args": ["bodyfit", "viewer_data", null], "kwargs": {}}
+{"fn": "is_required_class", "args": ["bodyfit", "mesh", null], "kwargs": {}}
+{"fn": "is_required_class", "args": ["bodyfit", null, null], "kwargs": {}}
+{"fn": "is_required_class", "args": ["bodyfit", 5, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", null, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", [], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", ["mesh_bundle"], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", ["mesh_bundle", "viewer_data"], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", ["viewer_data", "mesh"], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", "mesh_bundle", null], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", {"mesh_bundle": 1, "viewer_data": 2}, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", [null, 5, "mesh"], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", {"$tuple": ["mesh_bundle"]}, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", 5, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["bodyfit", true, null], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["cfmesh"], "kwargs": {"purpose": ""}}
+{"fn": "is_required_class", "args": ["cfmesh", "mesh_bundle", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": ["cfmesh", "viewer_data", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": ["cfmesh", "mesh", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": ["cfmesh", null, ""], "kwargs": {}}
+{"fn": "is_required_class", "args": ["cfmesh", 5, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", null, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", [], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", ["mesh_bundle"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", ["mesh_bundle", "viewer_data"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", ["viewer_data", "mesh"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", "mesh_bundle", ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", {"mesh_bundle": 1, "viewer_data": 2}, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", [null, 5, "mesh"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", {"$tuple": ["mesh_bundle"]}, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", 5, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", true, ""], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["cfmesh"], "kwargs": {"purpose": "structural"}}
+{"fn": "is_required_class", "args": ["cfmesh", "mesh_bundle", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["cfmesh", "viewer_data", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["cfmesh", "mesh", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["cfmesh", null, "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["cfmesh", 5, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", null, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", [], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", ["mesh_bundle"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", ["mesh_bundle", "viewer_data"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", ["viewer_data", "mesh"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", "mesh_bundle", "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", {"mesh_bundle": 1, "viewer_data": 2}, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", [null, 5, "mesh"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", {"$tuple": ["mesh_bundle"]}, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", 5, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", true, "structural"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["cfmesh"], "kwargs": {"purpose": " structural\u00a0"}}
+{"fn": "is_required_class", "args": ["cfmesh", "mesh_bundle", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["cfmesh", "viewer_data", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["cfmesh", "mesh", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["cfmesh", null, " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["cfmesh", 5, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", null, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", [], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", ["mesh_bundle"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", ["mesh_bundle", "viewer_data"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", ["viewer_data", "mesh"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", "mesh_bundle", " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", {"mesh_bundle": 1, "viewer_data": 2}, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", [null, 5, "mesh"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", {"$tuple": ["mesh_bundle"]}, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", 5, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", true, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["cfmesh"], "kwargs": {"purpose": "Structural"}}
+{"fn": "is_required_class", "args": ["cfmesh", "mesh_bundle", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["cfmesh", "viewer_data", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["cfmesh", "mesh", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["cfmesh", null, "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["cfmesh", 5, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", null, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", [], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", ["mesh_bundle"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", ["mesh_bundle", "viewer_data"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", ["viewer_data", "mesh"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", "mesh_bundle", "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", {"mesh_bundle": 1, "viewer_data": 2}, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", [null, 5, "mesh"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", {"$tuple": ["mesh_bundle"]}, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", 5, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", true, "Structural"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["cfmesh"], "kwargs": {"purpose": "external_cfd"}}
+{"fn": "is_required_class", "args": ["cfmesh", "mesh_bundle", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["cfmesh", "viewer_data", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["cfmesh", "mesh", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["cfmesh", null, "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["cfmesh", 5, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", null, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", [], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", ["mesh_bundle"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", ["mesh_bundle", "viewer_data"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", ["viewer_data", "mesh"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", "mesh_bundle", "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", {"mesh_bundle": 1, "viewer_data": 2}, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", [null, 5, "mesh"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", {"$tuple": ["mesh_bundle"]}, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", 5, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", true, "external_cfd"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["cfmesh"], "kwargs": {"purpose": null}}
+{"fn": "is_required_class", "args": ["cfmesh", "mesh_bundle", null], "kwargs": {}}
+{"fn": "is_required_class", "args": ["cfmesh", "viewer_data", null], "kwargs": {}}
+{"fn": "is_required_class", "args": ["cfmesh", "mesh", null], "kwargs": {}}
+{"fn": "is_required_class", "args": ["cfmesh", null, null], "kwargs": {}}
+{"fn": "is_required_class", "args": ["cfmesh", 5, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", null, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", [], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", ["mesh_bundle"], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", ["mesh_bundle", "viewer_data"], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", ["viewer_data", "mesh"], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", "mesh_bundle", null], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", {"mesh_bundle": 1, "viewer_data": 2}, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", [null, 5, "mesh"], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", {"$tuple": ["mesh_bundle"]}, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", 5, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["cfmesh", true, null], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["gmsh"], "kwargs": {"purpose": ""}}
+{"fn": "is_required_class", "args": ["gmsh", "mesh_bundle", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": ["gmsh", "viewer_data", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": ["gmsh", "mesh", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": ["gmsh", null, ""], "kwargs": {}}
+{"fn": "is_required_class", "args": ["gmsh", 5, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", null, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", [], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", ["mesh_bundle"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", ["mesh_bundle", "viewer_data"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", ["viewer_data", "mesh"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", "mesh_bundle", ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", {"mesh_bundle": 1, "viewer_data": 2}, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", [null, 5, "mesh"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", {"$tuple": ["mesh_bundle"]}, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", 5, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", true, ""], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["gmsh"], "kwargs": {"purpose": "structural"}}
+{"fn": "is_required_class", "args": ["gmsh", "mesh_bundle", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["gmsh", "viewer_data", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["gmsh", "mesh", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["gmsh", null, "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["gmsh", 5, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", null, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", [], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", ["mesh_bundle"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", ["mesh_bundle", "viewer_data"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", ["viewer_data", "mesh"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", "mesh_bundle", "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", {"mesh_bundle": 1, "viewer_data": 2}, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", [null, 5, "mesh"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", {"$tuple": ["mesh_bundle"]}, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", 5, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", true, "structural"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["gmsh"], "kwargs": {"purpose": " structural\u00a0"}}
+{"fn": "is_required_class", "args": ["gmsh", "mesh_bundle", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["gmsh", "viewer_data", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["gmsh", "mesh", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["gmsh", null, " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["gmsh", 5, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", null, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", [], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", ["mesh_bundle"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", ["mesh_bundle", "viewer_data"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", ["viewer_data", "mesh"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", "mesh_bundle", " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", {"mesh_bundle": 1, "viewer_data": 2}, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", [null, 5, "mesh"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", {"$tuple": ["mesh_bundle"]}, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", 5, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", true, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["gmsh"], "kwargs": {"purpose": "Structural"}}
+{"fn": "is_required_class", "args": ["gmsh", "mesh_bundle", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["gmsh", "viewer_data", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["gmsh", "mesh", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["gmsh", null, "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["gmsh", 5, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", null, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", [], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", ["mesh_bundle"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", ["mesh_bundle", "viewer_data"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", ["viewer_data", "mesh"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", "mesh_bundle", "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", {"mesh_bundle": 1, "viewer_data": 2}, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", [null, 5, "mesh"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", {"$tuple": ["mesh_bundle"]}, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", 5, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", true, "Structural"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["gmsh"], "kwargs": {"purpose": "external_cfd"}}
+{"fn": "is_required_class", "args": ["gmsh", "mesh_bundle", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["gmsh", "viewer_data", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["gmsh", "mesh", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["gmsh", null, "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["gmsh", 5, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", null, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", [], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", ["mesh_bundle"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", ["mesh_bundle", "viewer_data"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", ["viewer_data", "mesh"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", "mesh_bundle", "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", {"mesh_bundle": 1, "viewer_data": 2}, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", [null, 5, "mesh"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", {"$tuple": ["mesh_bundle"]}, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", 5, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", true, "external_cfd"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["gmsh"], "kwargs": {"purpose": null}}
+{"fn": "is_required_class", "args": ["gmsh", "mesh_bundle", null], "kwargs": {}}
+{"fn": "is_required_class", "args": ["gmsh", "viewer_data", null], "kwargs": {}}
+{"fn": "is_required_class", "args": ["gmsh", "mesh", null], "kwargs": {}}
+{"fn": "is_required_class", "args": ["gmsh", null, null], "kwargs": {}}
+{"fn": "is_required_class", "args": ["gmsh", 5, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", null, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", [], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", ["mesh_bundle"], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", ["mesh_bundle", "viewer_data"], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", ["viewer_data", "mesh"], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", "mesh_bundle", null], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", {"mesh_bundle": 1, "viewer_data": 2}, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", [null, 5, "mesh"], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", {"$tuple": ["mesh_bundle"]}, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", 5, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["gmsh", true, null], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["netgen"], "kwargs": {"purpose": ""}}
+{"fn": "is_required_class", "args": ["netgen", "mesh_bundle", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": ["netgen", "viewer_data", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": ["netgen", "mesh", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": ["netgen", null, ""], "kwargs": {}}
+{"fn": "is_required_class", "args": ["netgen", 5, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", null, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", [], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", ["mesh_bundle"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", ["mesh_bundle", "viewer_data"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", ["viewer_data", "mesh"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", "mesh_bundle", ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", {"mesh_bundle": 1, "viewer_data": 2}, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", [null, 5, "mesh"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", {"$tuple": ["mesh_bundle"]}, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", 5, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", true, ""], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["netgen"], "kwargs": {"purpose": "structural"}}
+{"fn": "is_required_class", "args": ["netgen", "mesh_bundle", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["netgen", "viewer_data", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["netgen", "mesh", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["netgen", null, "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["netgen", 5, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", null, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", [], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", ["mesh_bundle"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", ["mesh_bundle", "viewer_data"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", ["viewer_data", "mesh"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", "mesh_bundle", "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", {"mesh_bundle": 1, "viewer_data": 2}, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", [null, 5, "mesh"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", {"$tuple": ["mesh_bundle"]}, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", 5, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", true, "structural"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["netgen"], "kwargs": {"purpose": " structural\u00a0"}}
+{"fn": "is_required_class", "args": ["netgen", "mesh_bundle", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["netgen", "viewer_data", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["netgen", "mesh", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["netgen", null, " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["netgen", 5, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", null, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", [], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", ["mesh_bundle"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", ["mesh_bundle", "viewer_data"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", ["viewer_data", "mesh"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", "mesh_bundle", " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", {"mesh_bundle": 1, "viewer_data": 2}, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", [null, 5, "mesh"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", {"$tuple": ["mesh_bundle"]}, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", 5, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", true, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["netgen"], "kwargs": {"purpose": "Structural"}}
+{"fn": "is_required_class", "args": ["netgen", "mesh_bundle", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["netgen", "viewer_data", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["netgen", "mesh", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["netgen", null, "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["netgen", 5, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", null, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", [], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", ["mesh_bundle"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", ["mesh_bundle", "viewer_data"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", ["viewer_data", "mesh"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", "mesh_bundle", "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", {"mesh_bundle": 1, "viewer_data": 2}, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", [null, 5, "mesh"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", {"$tuple": ["mesh_bundle"]}, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", 5, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", true, "Structural"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["netgen"], "kwargs": {"purpose": "external_cfd"}}
+{"fn": "is_required_class", "args": ["netgen", "mesh_bundle", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["netgen", "viewer_data", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["netgen", "mesh", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["netgen", null, "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["netgen", 5, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", null, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", [], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", ["mesh_bundle"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", ["mesh_bundle", "viewer_data"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", ["viewer_data", "mesh"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", "mesh_bundle", "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", {"mesh_bundle": 1, "viewer_data": 2}, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", [null, 5, "mesh"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", {"$tuple": ["mesh_bundle"]}, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", 5, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", true, "external_cfd"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["netgen"], "kwargs": {"purpose": null}}
+{"fn": "is_required_class", "args": ["netgen", "mesh_bundle", null], "kwargs": {}}
+{"fn": "is_required_class", "args": ["netgen", "viewer_data", null], "kwargs": {}}
+{"fn": "is_required_class", "args": ["netgen", "mesh", null], "kwargs": {}}
+{"fn": "is_required_class", "args": ["netgen", null, null], "kwargs": {}}
+{"fn": "is_required_class", "args": ["netgen", 5, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", null, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", [], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", ["mesh_bundle"], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", ["mesh_bundle", "viewer_data"], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", ["viewer_data", "mesh"], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", "mesh_bundle", null], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", {"mesh_bundle": 1, "viewer_data": 2}, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", [null, 5, "mesh"], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", {"$tuple": ["mesh_bundle"]}, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", 5, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["netgen", true, null], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["snapgrid"], "kwargs": {"purpose": ""}}
+{"fn": "is_required_class", "args": ["snapgrid", "mesh_bundle", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snapgrid", "viewer_data", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snapgrid", "mesh", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snapgrid", null, ""], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snapgrid", 5, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", null, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", [], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", ["mesh_bundle"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", ["mesh_bundle", "viewer_data"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", ["viewer_data", "mesh"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", "mesh_bundle", ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", {"mesh_bundle": 1, "viewer_data": 2}, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", [null, 5, "mesh"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", {"$tuple": ["mesh_bundle"]}, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", 5, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", true, ""], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["snapgrid"], "kwargs": {"purpose": "structural"}}
+{"fn": "is_required_class", "args": ["snapgrid", "mesh_bundle", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snapgrid", "viewer_data", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snapgrid", "mesh", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snapgrid", null, "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snapgrid", 5, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", null, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", [], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", ["mesh_bundle"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", ["mesh_bundle", "viewer_data"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", ["viewer_data", "mesh"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", "mesh_bundle", "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", {"mesh_bundle": 1, "viewer_data": 2}, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", [null, 5, "mesh"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", {"$tuple": ["mesh_bundle"]}, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", 5, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", true, "structural"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["snapgrid"], "kwargs": {"purpose": " structural\u00a0"}}
+{"fn": "is_required_class", "args": ["snapgrid", "mesh_bundle", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snapgrid", "viewer_data", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snapgrid", "mesh", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snapgrid", null, " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snapgrid", 5, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", null, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", [], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", ["mesh_bundle"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", ["mesh_bundle", "viewer_data"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", ["viewer_data", "mesh"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", "mesh_bundle", " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", {"mesh_bundle": 1, "viewer_data": 2}, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", [null, 5, "mesh"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", {"$tuple": ["mesh_bundle"]}, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", 5, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", true, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["snapgrid"], "kwargs": {"purpose": "Structural"}}
+{"fn": "is_required_class", "args": ["snapgrid", "mesh_bundle", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snapgrid", "viewer_data", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snapgrid", "mesh", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snapgrid", null, "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snapgrid", 5, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", null, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", [], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", ["mesh_bundle"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", ["mesh_bundle", "viewer_data"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", ["viewer_data", "mesh"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", "mesh_bundle", "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", {"mesh_bundle": 1, "viewer_data": 2}, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", [null, 5, "mesh"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", {"$tuple": ["mesh_bundle"]}, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", 5, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", true, "Structural"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["snapgrid"], "kwargs": {"purpose": "external_cfd"}}
+{"fn": "is_required_class", "args": ["snapgrid", "mesh_bundle", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snapgrid", "viewer_data", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snapgrid", "mesh", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snapgrid", null, "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snapgrid", 5, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", null, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", [], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", ["mesh_bundle"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", ["mesh_bundle", "viewer_data"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", ["viewer_data", "mesh"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", "mesh_bundle", "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", {"mesh_bundle": 1, "viewer_data": 2}, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", [null, 5, "mesh"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", {"$tuple": ["mesh_bundle"]}, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", 5, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", true, "external_cfd"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["snapgrid"], "kwargs": {"purpose": null}}
+{"fn": "is_required_class", "args": ["snapgrid", "mesh_bundle", null], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snapgrid", "viewer_data", null], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snapgrid", "mesh", null], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snapgrid", null, null], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snapgrid", 5, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", null, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", [], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", ["mesh_bundle"], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", ["mesh_bundle", "viewer_data"], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", ["viewer_data", "mesh"], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", "mesh_bundle", null], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", {"mesh_bundle": 1, "viewer_data": 2}, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", [null, 5, "mesh"], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", {"$tuple": ["mesh_bundle"]}, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", 5, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["snapgrid", true, null], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["snappy"], "kwargs": {"purpose": ""}}
+{"fn": "is_required_class", "args": ["snappy", "mesh_bundle", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snappy", "viewer_data", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snappy", "mesh", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snappy", null, ""], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snappy", 5, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", null, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", [], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", ["mesh_bundle"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", ["mesh_bundle", "viewer_data"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", ["viewer_data", "mesh"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", "mesh_bundle", ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", {"mesh_bundle": 1, "viewer_data": 2}, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", [null, 5, "mesh"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", {"$tuple": ["mesh_bundle"]}, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", 5, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", true, ""], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["snappy"], "kwargs": {"purpose": "structural"}}
+{"fn": "is_required_class", "args": ["snappy", "mesh_bundle", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snappy", "viewer_data", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snappy", "mesh", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snappy", null, "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snappy", 5, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", null, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", [], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", ["mesh_bundle"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", ["mesh_bundle", "viewer_data"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", ["viewer_data", "mesh"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", "mesh_bundle", "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", {"mesh_bundle": 1, "viewer_data": 2}, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", [null, 5, "mesh"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", {"$tuple": ["mesh_bundle"]}, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", 5, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", true, "structural"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["snappy"], "kwargs": {"purpose": " structural\u00a0"}}
+{"fn": "is_required_class", "args": ["snappy", "mesh_bundle", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snappy", "viewer_data", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snappy", "mesh", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snappy", null, " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snappy", 5, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", null, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", [], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", ["mesh_bundle"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", ["mesh_bundle", "viewer_data"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", ["viewer_data", "mesh"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", "mesh_bundle", " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", {"mesh_bundle": 1, "viewer_data": 2}, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", [null, 5, "mesh"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", {"$tuple": ["mesh_bundle"]}, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", 5, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", true, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["snappy"], "kwargs": {"purpose": "Structural"}}
+{"fn": "is_required_class", "args": ["snappy", "mesh_bundle", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snappy", "viewer_data", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snappy", "mesh", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snappy", null, "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snappy", 5, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", null, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", [], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", ["mesh_bundle"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", ["mesh_bundle", "viewer_data"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", ["viewer_data", "mesh"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", "mesh_bundle", "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", {"mesh_bundle": 1, "viewer_data": 2}, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", [null, 5, "mesh"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", {"$tuple": ["mesh_bundle"]}, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", 5, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", true, "Structural"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["snappy"], "kwargs": {"purpose": "external_cfd"}}
+{"fn": "is_required_class", "args": ["snappy", "mesh_bundle", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snappy", "viewer_data", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snappy", "mesh", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snappy", null, "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snappy", 5, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", null, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", [], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", ["mesh_bundle"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", ["mesh_bundle", "viewer_data"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", ["viewer_data", "mesh"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", "mesh_bundle", "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", {"mesh_bundle": 1, "viewer_data": 2}, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", [null, 5, "mesh"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", {"$tuple": ["mesh_bundle"]}, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", 5, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", true, "external_cfd"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["snappy"], "kwargs": {"purpose": null}}
+{"fn": "is_required_class", "args": ["snappy", "mesh_bundle", null], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snappy", "viewer_data", null], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snappy", "mesh", null], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snappy", null, null], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snappy", 5, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", null, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", [], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", ["mesh_bundle"], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", ["mesh_bundle", "viewer_data"], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", ["viewer_data", "mesh"], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", "mesh_bundle", null], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", {"mesh_bundle": 1, "viewer_data": 2}, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", [null, 5, "mesh"], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", {"$tuple": ["mesh_bundle"]}, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", 5, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy", true, null], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["snappy_multiregion"], "kwargs": {"purpose": ""}}
+{"fn": "is_required_class", "args": ["snappy_multiregion", "mesh_bundle", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snappy_multiregion", "viewer_data", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snappy_multiregion", "mesh", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snappy_multiregion", null, ""], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snappy_multiregion", 5, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", null, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", [], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", ["mesh_bundle"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", ["mesh_bundle", "viewer_data"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", ["viewer_data", "mesh"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", "mesh_bundle", ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", {"mesh_bundle": 1, "viewer_data": 2}, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", [null, 5, "mesh"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", {"$tuple": ["mesh_bundle"]}, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", 5, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", true, ""], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["snappy_multiregion"], "kwargs": {"purpose": "structural"}}
+{"fn": "is_required_class", "args": ["snappy_multiregion", "mesh_bundle", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snappy_multiregion", "viewer_data", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snappy_multiregion", "mesh", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snappy_multiregion", null, "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snappy_multiregion", 5, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", null, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", [], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", ["mesh_bundle"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", ["mesh_bundle", "viewer_data"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", ["viewer_data", "mesh"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", "mesh_bundle", "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", {"mesh_bundle": 1, "viewer_data": 2}, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", [null, 5, "mesh"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", {"$tuple": ["mesh_bundle"]}, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", 5, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", true, "structural"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["snappy_multiregion"], "kwargs": {"purpose": " structural\u00a0"}}
+{"fn": "is_required_class", "args": ["snappy_multiregion", "mesh_bundle", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snappy_multiregion", "viewer_data", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snappy_multiregion", "mesh", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snappy_multiregion", null, " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snappy_multiregion", 5, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", null, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", [], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", ["mesh_bundle"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", ["mesh_bundle", "viewer_data"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", ["viewer_data", "mesh"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", "mesh_bundle", " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", {"mesh_bundle": 1, "viewer_data": 2}, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", [null, 5, "mesh"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", {"$tuple": ["mesh_bundle"]}, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", 5, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", true, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["snappy_multiregion"], "kwargs": {"purpose": "Structural"}}
+{"fn": "is_required_class", "args": ["snappy_multiregion", "mesh_bundle", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snappy_multiregion", "viewer_data", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snappy_multiregion", "mesh", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snappy_multiregion", null, "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snappy_multiregion", 5, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", null, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", [], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", ["mesh_bundle"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", ["mesh_bundle", "viewer_data"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", ["viewer_data", "mesh"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", "mesh_bundle", "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", {"mesh_bundle": 1, "viewer_data": 2}, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", [null, 5, "mesh"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", {"$tuple": ["mesh_bundle"]}, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", 5, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", true, "Structural"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["snappy_multiregion"], "kwargs": {"purpose": "external_cfd"}}
+{"fn": "is_required_class", "args": ["snappy_multiregion", "mesh_bundle", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snappy_multiregion", "viewer_data", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snappy_multiregion", "mesh", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snappy_multiregion", null, "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snappy_multiregion", 5, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", null, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", [], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", ["mesh_bundle"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", ["mesh_bundle", "viewer_data"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", ["viewer_data", "mesh"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", "mesh_bundle", "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", {"mesh_bundle": 1, "viewer_data": 2}, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", [null, 5, "mesh"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", {"$tuple": ["mesh_bundle"]}, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", 5, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", true, "external_cfd"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["snappy_multiregion"], "kwargs": {"purpose": null}}
+{"fn": "is_required_class", "args": ["snappy_multiregion", "mesh_bundle", null], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snappy_multiregion", "viewer_data", null], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snappy_multiregion", "mesh", null], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snappy_multiregion", null, null], "kwargs": {}}
+{"fn": "is_required_class", "args": ["snappy_multiregion", 5, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", null, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", [], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", ["mesh_bundle"], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", ["mesh_bundle", "viewer_data"], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", ["viewer_data", "mesh"], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", "mesh_bundle", null], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", {"mesh_bundle": 1, "viewer_data": 2}, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", [null, 5, "mesh"], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", {"$tuple": ["mesh_bundle"]}, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", 5, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["snappy_multiregion", true, null], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["vmtk"], "kwargs": {"purpose": ""}}
+{"fn": "is_required_class", "args": ["vmtk", "mesh_bundle", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": ["vmtk", "viewer_data", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": ["vmtk", "mesh", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": ["vmtk", null, ""], "kwargs": {}}
+{"fn": "is_required_class", "args": ["vmtk", 5, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", null, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", [], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", ["mesh_bundle"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", ["mesh_bundle", "viewer_data"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", ["viewer_data", "mesh"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", "mesh_bundle", ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", {"mesh_bundle": 1, "viewer_data": 2}, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", [null, 5, "mesh"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", {"$tuple": ["mesh_bundle"]}, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", 5, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", true, ""], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["vmtk"], "kwargs": {"purpose": "structural"}}
+{"fn": "is_required_class", "args": ["vmtk", "mesh_bundle", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["vmtk", "viewer_data", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["vmtk", "mesh", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["vmtk", null, "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["vmtk", 5, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", null, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", [], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", ["mesh_bundle"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", ["mesh_bundle", "viewer_data"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", ["viewer_data", "mesh"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", "mesh_bundle", "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", {"mesh_bundle": 1, "viewer_data": 2}, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", [null, 5, "mesh"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", {"$tuple": ["mesh_bundle"]}, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", 5, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", true, "structural"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["vmtk"], "kwargs": {"purpose": " structural\u00a0"}}
+{"fn": "is_required_class", "args": ["vmtk", "mesh_bundle", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["vmtk", "viewer_data", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["vmtk", "mesh", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["vmtk", null, " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["vmtk", 5, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", null, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", [], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", ["mesh_bundle"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", ["mesh_bundle", "viewer_data"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", ["viewer_data", "mesh"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", "mesh_bundle", " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", {"mesh_bundle": 1, "viewer_data": 2}, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", [null, 5, "mesh"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", {"$tuple": ["mesh_bundle"]}, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", 5, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", true, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["vmtk"], "kwargs": {"purpose": "Structural"}}
+{"fn": "is_required_class", "args": ["vmtk", "mesh_bundle", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["vmtk", "viewer_data", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["vmtk", "mesh", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["vmtk", null, "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["vmtk", 5, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", null, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", [], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", ["mesh_bundle"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", ["mesh_bundle", "viewer_data"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", ["viewer_data", "mesh"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", "mesh_bundle", "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", {"mesh_bundle": 1, "viewer_data": 2}, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", [null, 5, "mesh"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", {"$tuple": ["mesh_bundle"]}, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", 5, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", true, "Structural"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["vmtk"], "kwargs": {"purpose": "external_cfd"}}
+{"fn": "is_required_class", "args": ["vmtk", "mesh_bundle", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["vmtk", "viewer_data", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["vmtk", "mesh", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["vmtk", null, "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["vmtk", 5, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", null, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", [], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", ["mesh_bundle"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", ["mesh_bundle", "viewer_data"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", ["viewer_data", "mesh"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", "mesh_bundle", "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", {"mesh_bundle": 1, "viewer_data": 2}, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", [null, 5, "mesh"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", {"$tuple": ["mesh_bundle"]}, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", 5, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", true, "external_cfd"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["vmtk"], "kwargs": {"purpose": null}}
+{"fn": "is_required_class", "args": ["vmtk", "mesh_bundle", null], "kwargs": {}}
+{"fn": "is_required_class", "args": ["vmtk", "viewer_data", null], "kwargs": {}}
+{"fn": "is_required_class", "args": ["vmtk", "mesh", null], "kwargs": {}}
+{"fn": "is_required_class", "args": ["vmtk", null, null], "kwargs": {}}
+{"fn": "is_required_class", "args": ["vmtk", 5, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", null, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", [], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", ["mesh_bundle"], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", ["mesh_bundle", "viewer_data"], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", ["viewer_data", "mesh"], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", "mesh_bundle", null], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", {"mesh_bundle": 1, "viewer_data": 2}, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", [null, 5, "mesh"], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", {"$tuple": ["mesh_bundle"]}, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", 5, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["vmtk", true, null], "kwargs": {}}
+{"fn": "required_output_classes", "args": [" Snappy "], "kwargs": {"purpose": ""}}
+{"fn": "is_required_class", "args": [" Snappy ", "mesh_bundle", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": [" Snappy ", "viewer_data", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": [" Snappy ", "mesh", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": [" Snappy ", null, ""], "kwargs": {}}
+{"fn": "is_required_class", "args": [" Snappy ", 5, ""], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", null, ""], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", [], ""], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", ["mesh_bundle"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", ["mesh_bundle", "viewer_data"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", ["viewer_data", "mesh"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", "mesh_bundle", ""], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", {"mesh_bundle": 1, "viewer_data": 2}, ""], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", [null, 5, "mesh"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", {"$tuple": ["mesh_bundle"]}, ""], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", 5, ""], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", true, ""], "kwargs": {}}
+{"fn": "required_output_classes", "args": [" Snappy "], "kwargs": {"purpose": "structural"}}
+{"fn": "is_required_class", "args": [" Snappy ", "mesh_bundle", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": [" Snappy ", "viewer_data", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": [" Snappy ", "mesh", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": [" Snappy ", null, "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": [" Snappy ", 5, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", null, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", [], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", ["mesh_bundle"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", ["mesh_bundle", "viewer_data"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", ["viewer_data", "mesh"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", "mesh_bundle", "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", {"mesh_bundle": 1, "viewer_data": 2}, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", [null, 5, "mesh"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", {"$tuple": ["mesh_bundle"]}, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", 5, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", true, "structural"], "kwargs": {}}
+{"fn": "required_output_classes", "args": [" Snappy "], "kwargs": {"purpose": " structural\u00a0"}}
+{"fn": "is_required_class", "args": [" Snappy ", "mesh_bundle", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": [" Snappy ", "viewer_data", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": [" Snappy ", "mesh", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": [" Snappy ", null, " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": [" Snappy ", 5, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", null, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", [], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", ["mesh_bundle"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", ["mesh_bundle", "viewer_data"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", ["viewer_data", "mesh"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", "mesh_bundle", " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", {"mesh_bundle": 1, "viewer_data": 2}, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", [null, 5, "mesh"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", {"$tuple": ["mesh_bundle"]}, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", 5, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", true, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_output_classes", "args": [" Snappy "], "kwargs": {"purpose": "Structural"}}
+{"fn": "is_required_class", "args": [" Snappy ", "mesh_bundle", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": [" Snappy ", "viewer_data", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": [" Snappy ", "mesh", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": [" Snappy ", null, "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": [" Snappy ", 5, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", null, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", [], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", ["mesh_bundle"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", ["mesh_bundle", "viewer_data"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", ["viewer_data", "mesh"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", "mesh_bundle", "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", {"mesh_bundle": 1, "viewer_data": 2}, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", [null, 5, "mesh"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", {"$tuple": ["mesh_bundle"]}, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", 5, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", true, "Structural"], "kwargs": {}}
+{"fn": "required_output_classes", "args": [" Snappy "], "kwargs": {"purpose": "external_cfd"}}
+{"fn": "is_required_class", "args": [" Snappy ", "mesh_bundle", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": [" Snappy ", "viewer_data", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": [" Snappy ", "mesh", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": [" Snappy ", null, "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": [" Snappy ", 5, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", null, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", [], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", ["mesh_bundle"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", ["mesh_bundle", "viewer_data"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", ["viewer_data", "mesh"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", "mesh_bundle", "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", {"mesh_bundle": 1, "viewer_data": 2}, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", [null, 5, "mesh"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", {"$tuple": ["mesh_bundle"]}, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", 5, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", true, "external_cfd"], "kwargs": {}}
+{"fn": "required_output_classes", "args": [" Snappy "], "kwargs": {"purpose": null}}
+{"fn": "is_required_class", "args": [" Snappy ", "mesh_bundle", null], "kwargs": {}}
+{"fn": "is_required_class", "args": [" Snappy ", "viewer_data", null], "kwargs": {}}
+{"fn": "is_required_class", "args": [" Snappy ", "mesh", null], "kwargs": {}}
+{"fn": "is_required_class", "args": [" Snappy ", null, null], "kwargs": {}}
+{"fn": "is_required_class", "args": [" Snappy ", 5, null], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", null, null], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", [], null], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", ["mesh_bundle"], null], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", ["mesh_bundle", "viewer_data"], null], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", ["viewer_data", "mesh"], null], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", "mesh_bundle", null], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", {"mesh_bundle": 1, "viewer_data": 2}, null], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", [null, 5, "mesh"], null], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", {"$tuple": ["mesh_bundle"]}, null], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", 5, null], "kwargs": {}}
+{"fn": "required_ready", "args": [" Snappy ", true, null], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["VMT\u212a"], "kwargs": {"purpose": ""}}
+{"fn": "is_required_class", "args": ["VMT\u212a", "mesh_bundle", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": ["VMT\u212a", "viewer_data", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": ["VMT\u212a", "mesh", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": ["VMT\u212a", null, ""], "kwargs": {}}
+{"fn": "is_required_class", "args": ["VMT\u212a", 5, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", null, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", [], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", ["mesh_bundle"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", ["mesh_bundle", "viewer_data"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", ["viewer_data", "mesh"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", "mesh_bundle", ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", {"mesh_bundle": 1, "viewer_data": 2}, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", [null, 5, "mesh"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", {"$tuple": ["mesh_bundle"]}, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", 5, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", true, ""], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["VMT\u212a"], "kwargs": {"purpose": "structural"}}
+{"fn": "is_required_class", "args": ["VMT\u212a", "mesh_bundle", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["VMT\u212a", "viewer_data", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["VMT\u212a", "mesh", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["VMT\u212a", null, "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["VMT\u212a", 5, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", null, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", [], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", ["mesh_bundle"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", ["mesh_bundle", "viewer_data"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", ["viewer_data", "mesh"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", "mesh_bundle", "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", {"mesh_bundle": 1, "viewer_data": 2}, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", [null, 5, "mesh"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", {"$tuple": ["mesh_bundle"]}, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", 5, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", true, "structural"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["VMT\u212a"], "kwargs": {"purpose": " structural\u00a0"}}
+{"fn": "is_required_class", "args": ["VMT\u212a", "mesh_bundle", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["VMT\u212a", "viewer_data", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["VMT\u212a", "mesh", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["VMT\u212a", null, " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["VMT\u212a", 5, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", null, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", [], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", ["mesh_bundle"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", ["mesh_bundle", "viewer_data"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", ["viewer_data", "mesh"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", "mesh_bundle", " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", {"mesh_bundle": 1, "viewer_data": 2}, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", [null, 5, "mesh"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", {"$tuple": ["mesh_bundle"]}, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", 5, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", true, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["VMT\u212a"], "kwargs": {"purpose": "Structural"}}
+{"fn": "is_required_class", "args": ["VMT\u212a", "mesh_bundle", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["VMT\u212a", "viewer_data", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["VMT\u212a", "mesh", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["VMT\u212a", null, "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["VMT\u212a", 5, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", null, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", [], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", ["mesh_bundle"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", ["mesh_bundle", "viewer_data"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", ["viewer_data", "mesh"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", "mesh_bundle", "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", {"mesh_bundle": 1, "viewer_data": 2}, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", [null, 5, "mesh"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", {"$tuple": ["mesh_bundle"]}, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", 5, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", true, "Structural"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["VMT\u212a"], "kwargs": {"purpose": "external_cfd"}}
+{"fn": "is_required_class", "args": ["VMT\u212a", "mesh_bundle", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["VMT\u212a", "viewer_data", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["VMT\u212a", "mesh", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["VMT\u212a", null, "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["VMT\u212a", 5, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", null, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", [], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", ["mesh_bundle"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", ["mesh_bundle", "viewer_data"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", ["viewer_data", "mesh"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", "mesh_bundle", "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", {"mesh_bundle": 1, "viewer_data": 2}, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", [null, 5, "mesh"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", {"$tuple": ["mesh_bundle"]}, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", 5, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", true, "external_cfd"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["VMT\u212a"], "kwargs": {"purpose": null}}
+{"fn": "is_required_class", "args": ["VMT\u212a", "mesh_bundle", null], "kwargs": {}}
+{"fn": "is_required_class", "args": ["VMT\u212a", "viewer_data", null], "kwargs": {}}
+{"fn": "is_required_class", "args": ["VMT\u212a", "mesh", null], "kwargs": {}}
+{"fn": "is_required_class", "args": ["VMT\u212a", null, null], "kwargs": {}}
+{"fn": "is_required_class", "args": ["VMT\u212a", 5, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", null, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", [], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", ["mesh_bundle"], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", ["mesh_bundle", "viewer_data"], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", ["viewer_data", "mesh"], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", "mesh_bundle", null], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", {"mesh_bundle": 1, "viewer_data": 2}, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", [null, 5, "mesh"], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", {"$tuple": ["mesh_bundle"]}, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", 5, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["VMT\u212a", true, null], "kwargs": {}}
+{"fn": "required_output_classes", "args": [""], "kwargs": {"purpose": ""}}
+{"fn": "is_required_class", "args": ["", "mesh_bundle", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": ["", "viewer_data", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": ["", "mesh", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": ["", null, ""], "kwargs": {}}
+{"fn": "is_required_class", "args": ["", 5, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["", null, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["", [], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["", ["mesh_bundle"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["", ["mesh_bundle", "viewer_data"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["", ["viewer_data", "mesh"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["", "mesh_bundle", ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["", {"mesh_bundle": 1, "viewer_data": 2}, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["", [null, 5, "mesh"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["", {"$tuple": ["mesh_bundle"]}, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["", 5, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["", true, ""], "kwargs": {}}
+{"fn": "required_output_classes", "args": [""], "kwargs": {"purpose": "structural"}}
+{"fn": "is_required_class", "args": ["", "mesh_bundle", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["", "viewer_data", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["", "mesh", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["", null, "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["", 5, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["", null, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["", [], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["", ["mesh_bundle"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["", ["mesh_bundle", "viewer_data"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["", ["viewer_data", "mesh"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["", "mesh_bundle", "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["", {"mesh_bundle": 1, "viewer_data": 2}, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["", [null, 5, "mesh"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["", {"$tuple": ["mesh_bundle"]}, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["", 5, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["", true, "structural"], "kwargs": {}}
+{"fn": "required_output_classes", "args": [""], "kwargs": {"purpose": " structural\u00a0"}}
+{"fn": "is_required_class", "args": ["", "mesh_bundle", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["", "viewer_data", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["", "mesh", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["", null, " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["", 5, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["", null, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["", [], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["", ["mesh_bundle"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["", ["mesh_bundle", "viewer_data"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["", ["viewer_data", "mesh"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["", "mesh_bundle", " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["", {"mesh_bundle": 1, "viewer_data": 2}, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["", [null, 5, "mesh"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["", {"$tuple": ["mesh_bundle"]}, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["", 5, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["", true, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_output_classes", "args": [""], "kwargs": {"purpose": "Structural"}}
+{"fn": "is_required_class", "args": ["", "mesh_bundle", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["", "viewer_data", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["", "mesh", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["", null, "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["", 5, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["", null, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["", [], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["", ["mesh_bundle"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["", ["mesh_bundle", "viewer_data"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["", ["viewer_data", "mesh"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["", "mesh_bundle", "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["", {"mesh_bundle": 1, "viewer_data": 2}, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["", [null, 5, "mesh"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["", {"$tuple": ["mesh_bundle"]}, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["", 5, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["", true, "Structural"], "kwargs": {}}
+{"fn": "required_output_classes", "args": [""], "kwargs": {"purpose": "external_cfd"}}
+{"fn": "is_required_class", "args": ["", "mesh_bundle", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["", "viewer_data", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["", "mesh", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["", null, "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["", 5, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["", null, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["", [], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["", ["mesh_bundle"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["", ["mesh_bundle", "viewer_data"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["", ["viewer_data", "mesh"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["", "mesh_bundle", "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["", {"mesh_bundle": 1, "viewer_data": 2}, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["", [null, 5, "mesh"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["", {"$tuple": ["mesh_bundle"]}, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["", 5, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["", true, "external_cfd"], "kwargs": {}}
+{"fn": "required_output_classes", "args": [""], "kwargs": {"purpose": null}}
+{"fn": "is_required_class", "args": ["", "mesh_bundle", null], "kwargs": {}}
+{"fn": "is_required_class", "args": ["", "viewer_data", null], "kwargs": {}}
+{"fn": "is_required_class", "args": ["", "mesh", null], "kwargs": {}}
+{"fn": "is_required_class", "args": ["", null, null], "kwargs": {}}
+{"fn": "is_required_class", "args": ["", 5, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["", null, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["", [], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["", ["mesh_bundle"], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["", ["mesh_bundle", "viewer_data"], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["", ["viewer_data", "mesh"], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["", "mesh_bundle", null], "kwargs": {}}
+{"fn": "required_ready", "args": ["", {"mesh_bundle": 1, "viewer_data": 2}, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["", [null, 5, "mesh"], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["", {"$tuple": ["mesh_bundle"]}, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["", 5, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["", true, null], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["odd"], "kwargs": {"purpose": ""}}
+{"fn": "is_required_class", "args": ["odd", "mesh_bundle", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": ["odd", "viewer_data", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": ["odd", "mesh", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": ["odd", null, ""], "kwargs": {}}
+{"fn": "is_required_class", "args": ["odd", 5, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", null, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", [], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", ["mesh_bundle"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", ["mesh_bundle", "viewer_data"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", ["viewer_data", "mesh"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", "mesh_bundle", ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", {"mesh_bundle": 1, "viewer_data": 2}, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", [null, 5, "mesh"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", {"$tuple": ["mesh_bundle"]}, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", 5, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", true, ""], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["odd"], "kwargs": {"purpose": "structural"}}
+{"fn": "is_required_class", "args": ["odd", "mesh_bundle", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["odd", "viewer_data", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["odd", "mesh", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["odd", null, "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["odd", 5, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", null, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", [], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", ["mesh_bundle"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", ["mesh_bundle", "viewer_data"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", ["viewer_data", "mesh"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", "mesh_bundle", "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", {"mesh_bundle": 1, "viewer_data": 2}, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", [null, 5, "mesh"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", {"$tuple": ["mesh_bundle"]}, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", 5, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", true, "structural"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["odd"], "kwargs": {"purpose": " structural\u00a0"}}
+{"fn": "is_required_class", "args": ["odd", "mesh_bundle", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["odd", "viewer_data", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["odd", "mesh", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["odd", null, " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["odd", 5, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", null, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", [], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", ["mesh_bundle"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", ["mesh_bundle", "viewer_data"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", ["viewer_data", "mesh"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", "mesh_bundle", " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", {"mesh_bundle": 1, "viewer_data": 2}, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", [null, 5, "mesh"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", {"$tuple": ["mesh_bundle"]}, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", 5, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", true, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["odd"], "kwargs": {"purpose": "Structural"}}
+{"fn": "is_required_class", "args": ["odd", "mesh_bundle", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["odd", "viewer_data", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["odd", "mesh", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["odd", null, "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["odd", 5, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", null, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", [], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", ["mesh_bundle"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", ["mesh_bundle", "viewer_data"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", ["viewer_data", "mesh"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", "mesh_bundle", "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", {"mesh_bundle": 1, "viewer_data": 2}, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", [null, 5, "mesh"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", {"$tuple": ["mesh_bundle"]}, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", 5, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", true, "Structural"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["odd"], "kwargs": {"purpose": "external_cfd"}}
+{"fn": "is_required_class", "args": ["odd", "mesh_bundle", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["odd", "viewer_data", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["odd", "mesh", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["odd", null, "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["odd", 5, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", null, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", [], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", ["mesh_bundle"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", ["mesh_bundle", "viewer_data"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", ["viewer_data", "mesh"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", "mesh_bundle", "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", {"mesh_bundle": 1, "viewer_data": 2}, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", [null, 5, "mesh"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", {"$tuple": ["mesh_bundle"]}, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", 5, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", true, "external_cfd"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["odd"], "kwargs": {"purpose": null}}
+{"fn": "is_required_class", "args": ["odd", "mesh_bundle", null], "kwargs": {}}
+{"fn": "is_required_class", "args": ["odd", "viewer_data", null], "kwargs": {}}
+{"fn": "is_required_class", "args": ["odd", "mesh", null], "kwargs": {}}
+{"fn": "is_required_class", "args": ["odd", null, null], "kwargs": {}}
+{"fn": "is_required_class", "args": ["odd", 5, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", null, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", [], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", ["mesh_bundle"], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", ["mesh_bundle", "viewer_data"], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", ["viewer_data", "mesh"], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", "mesh_bundle", null], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", {"mesh_bundle": 1, "viewer_data": 2}, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", [null, 5, "mesh"], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", {"$tuple": ["mesh_bundle"]}, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", 5, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["odd", true, null], "kwargs": {}}
+{"fn": "required_output_classes", "args": [null], "kwargs": {"purpose": ""}}
+{"fn": "is_required_class", "args": [null, "mesh_bundle", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": [null, "viewer_data", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": [null, "mesh", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": [null, null, ""], "kwargs": {}}
+{"fn": "is_required_class", "args": [null, 5, ""], "kwargs": {}}
+{"fn": "required_ready", "args": [null, null, ""], "kwargs": {}}
+{"fn": "required_ready", "args": [null, [], ""], "kwargs": {}}
+{"fn": "required_ready", "args": [null, ["mesh_bundle"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": [null, ["mesh_bundle", "viewer_data"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": [null, ["viewer_data", "mesh"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": [null, "mesh_bundle", ""], "kwargs": {}}
+{"fn": "required_ready", "args": [null, {"mesh_bundle": 1, "viewer_data": 2}, ""], "kwargs": {}}
+{"fn": "required_ready", "args": [null, [null, 5, "mesh"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": [null, {"$tuple": ["mesh_bundle"]}, ""], "kwargs": {}}
+{"fn": "required_ready", "args": [null, 5, ""], "kwargs": {}}
+{"fn": "required_ready", "args": [null, true, ""], "kwargs": {}}
+{"fn": "required_output_classes", "args": [null], "kwargs": {"purpose": "structural"}}
+{"fn": "is_required_class", "args": [null, "mesh_bundle", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": [null, "viewer_data", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": [null, "mesh", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": [null, null, "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": [null, 5, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [null, null, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [null, [], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [null, ["mesh_bundle"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [null, ["mesh_bundle", "viewer_data"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [null, ["viewer_data", "mesh"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [null, "mesh_bundle", "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [null, {"mesh_bundle": 1, "viewer_data": 2}, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [null, [null, 5, "mesh"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [null, {"$tuple": ["mesh_bundle"]}, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [null, 5, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [null, true, "structural"], "kwargs": {}}
+{"fn": "required_output_classes", "args": [null], "kwargs": {"purpose": " structural\u00a0"}}
+{"fn": "is_required_class", "args": [null, "mesh_bundle", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": [null, "viewer_data", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": [null, "mesh", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": [null, null, " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": [null, 5, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [null, null, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [null, [], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [null, ["mesh_bundle"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [null, ["mesh_bundle", "viewer_data"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [null, ["viewer_data", "mesh"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [null, "mesh_bundle", " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [null, {"mesh_bundle": 1, "viewer_data": 2}, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [null, [null, 5, "mesh"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [null, {"$tuple": ["mesh_bundle"]}, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [null, 5, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [null, true, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_output_classes", "args": [null], "kwargs": {"purpose": "Structural"}}
+{"fn": "is_required_class", "args": [null, "mesh_bundle", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": [null, "viewer_data", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": [null, "mesh", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": [null, null, "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": [null, 5, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [null, null, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [null, [], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [null, ["mesh_bundle"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [null, ["mesh_bundle", "viewer_data"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [null, ["viewer_data", "mesh"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [null, "mesh_bundle", "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [null, {"mesh_bundle": 1, "viewer_data": 2}, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [null, [null, 5, "mesh"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [null, {"$tuple": ["mesh_bundle"]}, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [null, 5, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [null, true, "Structural"], "kwargs": {}}
+{"fn": "required_output_classes", "args": [null], "kwargs": {"purpose": "external_cfd"}}
+{"fn": "is_required_class", "args": [null, "mesh_bundle", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": [null, "viewer_data", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": [null, "mesh", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": [null, null, "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": [null, 5, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [null, null, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [null, [], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [null, ["mesh_bundle"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [null, ["mesh_bundle", "viewer_data"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [null, ["viewer_data", "mesh"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [null, "mesh_bundle", "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [null, {"mesh_bundle": 1, "viewer_data": 2}, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [null, [null, 5, "mesh"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [null, {"$tuple": ["mesh_bundle"]}, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [null, 5, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [null, true, "external_cfd"], "kwargs": {}}
+{"fn": "required_output_classes", "args": [null], "kwargs": {"purpose": null}}
+{"fn": "is_required_class", "args": [null, "mesh_bundle", null], "kwargs": {}}
+{"fn": "is_required_class", "args": [null, "viewer_data", null], "kwargs": {}}
+{"fn": "is_required_class", "args": [null, "mesh", null], "kwargs": {}}
+{"fn": "is_required_class", "args": [null, null, null], "kwargs": {}}
+{"fn": "is_required_class", "args": [null, 5, null], "kwargs": {}}
+{"fn": "required_ready", "args": [null, null, null], "kwargs": {}}
+{"fn": "required_ready", "args": [null, [], null], "kwargs": {}}
+{"fn": "required_ready", "args": [null, ["mesh_bundle"], null], "kwargs": {}}
+{"fn": "required_ready", "args": [null, ["mesh_bundle", "viewer_data"], null], "kwargs": {}}
+{"fn": "required_ready", "args": [null, ["viewer_data", "mesh"], null], "kwargs": {}}
+{"fn": "required_ready", "args": [null, "mesh_bundle", null], "kwargs": {}}
+{"fn": "required_ready", "args": [null, {"mesh_bundle": 1, "viewer_data": 2}, null], "kwargs": {}}
+{"fn": "required_ready", "args": [null, [null, 5, "mesh"], null], "kwargs": {}}
+{"fn": "required_ready", "args": [null, {"$tuple": ["mesh_bundle"]}, null], "kwargs": {}}
+{"fn": "required_ready", "args": [null, 5, null], "kwargs": {}}
+{"fn": "required_ready", "args": [null, true, null], "kwargs": {}}
+{"fn": "required_output_classes", "args": [5], "kwargs": {"purpose": ""}}
+{"fn": "is_required_class", "args": [5, "mesh_bundle", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": [5, "viewer_data", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": [5, "mesh", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": [5, null, ""], "kwargs": {}}
+{"fn": "is_required_class", "args": [5, 5, ""], "kwargs": {}}
+{"fn": "required_ready", "args": [5, null, ""], "kwargs": {}}
+{"fn": "required_ready", "args": [5, [], ""], "kwargs": {}}
+{"fn": "required_ready", "args": [5, ["mesh_bundle"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": [5, ["mesh_bundle", "viewer_data"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": [5, ["viewer_data", "mesh"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": [5, "mesh_bundle", ""], "kwargs": {}}
+{"fn": "required_ready", "args": [5, {"mesh_bundle": 1, "viewer_data": 2}, ""], "kwargs": {}}
+{"fn": "required_ready", "args": [5, [null, 5, "mesh"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": [5, {"$tuple": ["mesh_bundle"]}, ""], "kwargs": {}}
+{"fn": "required_ready", "args": [5, 5, ""], "kwargs": {}}
+{"fn": "required_ready", "args": [5, true, ""], "kwargs": {}}
+{"fn": "required_output_classes", "args": [5], "kwargs": {"purpose": "structural"}}
+{"fn": "is_required_class", "args": [5, "mesh_bundle", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": [5, "viewer_data", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": [5, "mesh", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": [5, null, "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": [5, 5, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [5, null, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [5, [], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [5, ["mesh_bundle"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [5, ["mesh_bundle", "viewer_data"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [5, ["viewer_data", "mesh"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [5, "mesh_bundle", "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [5, {"mesh_bundle": 1, "viewer_data": 2}, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [5, [null, 5, "mesh"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [5, {"$tuple": ["mesh_bundle"]}, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [5, 5, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [5, true, "structural"], "kwargs": {}}
+{"fn": "required_output_classes", "args": [5], "kwargs": {"purpose": " structural\u00a0"}}
+{"fn": "is_required_class", "args": [5, "mesh_bundle", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": [5, "viewer_data", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": [5, "mesh", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": [5, null, " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": [5, 5, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [5, null, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [5, [], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [5, ["mesh_bundle"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [5, ["mesh_bundle", "viewer_data"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [5, ["viewer_data", "mesh"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [5, "mesh_bundle", " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [5, {"mesh_bundle": 1, "viewer_data": 2}, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [5, [null, 5, "mesh"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [5, {"$tuple": ["mesh_bundle"]}, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [5, 5, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [5, true, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_output_classes", "args": [5], "kwargs": {"purpose": "Structural"}}
+{"fn": "is_required_class", "args": [5, "mesh_bundle", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": [5, "viewer_data", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": [5, "mesh", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": [5, null, "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": [5, 5, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [5, null, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [5, [], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [5, ["mesh_bundle"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [5, ["mesh_bundle", "viewer_data"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [5, ["viewer_data", "mesh"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [5, "mesh_bundle", "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [5, {"mesh_bundle": 1, "viewer_data": 2}, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [5, [null, 5, "mesh"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [5, {"$tuple": ["mesh_bundle"]}, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [5, 5, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [5, true, "Structural"], "kwargs": {}}
+{"fn": "required_output_classes", "args": [5], "kwargs": {"purpose": "external_cfd"}}
+{"fn": "is_required_class", "args": [5, "mesh_bundle", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": [5, "viewer_data", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": [5, "mesh", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": [5, null, "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": [5, 5, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [5, null, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [5, [], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [5, ["mesh_bundle"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [5, ["mesh_bundle", "viewer_data"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [5, ["viewer_data", "mesh"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [5, "mesh_bundle", "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [5, {"mesh_bundle": 1, "viewer_data": 2}, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [5, [null, 5, "mesh"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [5, {"$tuple": ["mesh_bundle"]}, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [5, 5, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [5, true, "external_cfd"], "kwargs": {}}
+{"fn": "required_output_classes", "args": [5], "kwargs": {"purpose": null}}
+{"fn": "is_required_class", "args": [5, "mesh_bundle", null], "kwargs": {}}
+{"fn": "is_required_class", "args": [5, "viewer_data", null], "kwargs": {}}
+{"fn": "is_required_class", "args": [5, "mesh", null], "kwargs": {}}
+{"fn": "is_required_class", "args": [5, null, null], "kwargs": {}}
+{"fn": "is_required_class", "args": [5, 5, null], "kwargs": {}}
+{"fn": "required_ready", "args": [5, null, null], "kwargs": {}}
+{"fn": "required_ready", "args": [5, [], null], "kwargs": {}}
+{"fn": "required_ready", "args": [5, ["mesh_bundle"], null], "kwargs": {}}
+{"fn": "required_ready", "args": [5, ["mesh_bundle", "viewer_data"], null], "kwargs": {}}
+{"fn": "required_ready", "args": [5, ["viewer_data", "mesh"], null], "kwargs": {}}
+{"fn": "required_ready", "args": [5, "mesh_bundle", null], "kwargs": {}}
+{"fn": "required_ready", "args": [5, {"mesh_bundle": 1, "viewer_data": 2}, null], "kwargs": {}}
+{"fn": "required_ready", "args": [5, [null, 5, "mesh"], null], "kwargs": {}}
+{"fn": "required_ready", "args": [5, {"$tuple": ["mesh_bundle"]}, null], "kwargs": {}}
+{"fn": "required_ready", "args": [5, 5, null], "kwargs": {}}
+{"fn": "required_ready", "args": [5, true, null], "kwargs": {}}
+{"fn": "required_output_classes", "args": [true], "kwargs": {"purpose": ""}}
+{"fn": "is_required_class", "args": [true, "mesh_bundle", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": [true, "viewer_data", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": [true, "mesh", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": [true, null, ""], "kwargs": {}}
+{"fn": "is_required_class", "args": [true, 5, ""], "kwargs": {}}
+{"fn": "required_ready", "args": [true, null, ""], "kwargs": {}}
+{"fn": "required_ready", "args": [true, [], ""], "kwargs": {}}
+{"fn": "required_ready", "args": [true, ["mesh_bundle"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": [true, ["mesh_bundle", "viewer_data"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": [true, ["viewer_data", "mesh"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": [true, "mesh_bundle", ""], "kwargs": {}}
+{"fn": "required_ready", "args": [true, {"mesh_bundle": 1, "viewer_data": 2}, ""], "kwargs": {}}
+{"fn": "required_ready", "args": [true, [null, 5, "mesh"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": [true, {"$tuple": ["mesh_bundle"]}, ""], "kwargs": {}}
+{"fn": "required_ready", "args": [true, 5, ""], "kwargs": {}}
+{"fn": "required_ready", "args": [true, true, ""], "kwargs": {}}
+{"fn": "required_output_classes", "args": [true], "kwargs": {"purpose": "structural"}}
+{"fn": "is_required_class", "args": [true, "mesh_bundle", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": [true, "viewer_data", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": [true, "mesh", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": [true, null, "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": [true, 5, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [true, null, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [true, [], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [true, ["mesh_bundle"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [true, ["mesh_bundle", "viewer_data"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [true, ["viewer_data", "mesh"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [true, "mesh_bundle", "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [true, {"mesh_bundle": 1, "viewer_data": 2}, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [true, [null, 5, "mesh"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [true, {"$tuple": ["mesh_bundle"]}, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [true, 5, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [true, true, "structural"], "kwargs": {}}
+{"fn": "required_output_classes", "args": [true], "kwargs": {"purpose": " structural\u00a0"}}
+{"fn": "is_required_class", "args": [true, "mesh_bundle", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": [true, "viewer_data", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": [true, "mesh", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": [true, null, " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": [true, 5, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [true, null, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [true, [], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [true, ["mesh_bundle"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [true, ["mesh_bundle", "viewer_data"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [true, ["viewer_data", "mesh"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [true, "mesh_bundle", " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [true, {"mesh_bundle": 1, "viewer_data": 2}, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [true, [null, 5, "mesh"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [true, {"$tuple": ["mesh_bundle"]}, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [true, 5, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [true, true, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_output_classes", "args": [true], "kwargs": {"purpose": "Structural"}}
+{"fn": "is_required_class", "args": [true, "mesh_bundle", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": [true, "viewer_data", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": [true, "mesh", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": [true, null, "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": [true, 5, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [true, null, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [true, [], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [true, ["mesh_bundle"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [true, ["mesh_bundle", "viewer_data"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [true, ["viewer_data", "mesh"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [true, "mesh_bundle", "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [true, {"mesh_bundle": 1, "viewer_data": 2}, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [true, [null, 5, "mesh"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [true, {"$tuple": ["mesh_bundle"]}, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [true, 5, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [true, true, "Structural"], "kwargs": {}}
+{"fn": "required_output_classes", "args": [true], "kwargs": {"purpose": "external_cfd"}}
+{"fn": "is_required_class", "args": [true, "mesh_bundle", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": [true, "viewer_data", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": [true, "mesh", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": [true, null, "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": [true, 5, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [true, null, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [true, [], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [true, ["mesh_bundle"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [true, ["mesh_bundle", "viewer_data"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [true, ["viewer_data", "mesh"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [true, "mesh_bundle", "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [true, {"mesh_bundle": 1, "viewer_data": 2}, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [true, [null, 5, "mesh"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [true, {"$tuple": ["mesh_bundle"]}, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [true, 5, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [true, true, "external_cfd"], "kwargs": {}}
+{"fn": "required_output_classes", "args": [true], "kwargs": {"purpose": null}}
+{"fn": "is_required_class", "args": [true, "mesh_bundle", null], "kwargs": {}}
+{"fn": "is_required_class", "args": [true, "viewer_data", null], "kwargs": {}}
+{"fn": "is_required_class", "args": [true, "mesh", null], "kwargs": {}}
+{"fn": "is_required_class", "args": [true, null, null], "kwargs": {}}
+{"fn": "is_required_class", "args": [true, 5, null], "kwargs": {}}
+{"fn": "required_ready", "args": [true, null, null], "kwargs": {}}
+{"fn": "required_ready", "args": [true, [], null], "kwargs": {}}
+{"fn": "required_ready", "args": [true, ["mesh_bundle"], null], "kwargs": {}}
+{"fn": "required_ready", "args": [true, ["mesh_bundle", "viewer_data"], null], "kwargs": {}}
+{"fn": "required_ready", "args": [true, ["viewer_data", "mesh"], null], "kwargs": {}}
+{"fn": "required_ready", "args": [true, "mesh_bundle", null], "kwargs": {}}
+{"fn": "required_ready", "args": [true, {"mesh_bundle": 1, "viewer_data": 2}, null], "kwargs": {}}
+{"fn": "required_ready", "args": [true, [null, 5, "mesh"], null], "kwargs": {}}
+{"fn": "required_ready", "args": [true, {"$tuple": ["mesh_bundle"]}, null], "kwargs": {}}
+{"fn": "required_ready", "args": [true, 5, null], "kwargs": {}}
+{"fn": "required_ready", "args": [true, true, null], "kwargs": {}}
+{"fn": "required_output_classes", "args": [["gmsh"]], "kwargs": {"purpose": ""}}
+{"fn": "is_required_class", "args": [["gmsh"], "mesh_bundle", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": [["gmsh"], "viewer_data", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": [["gmsh"], "mesh", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": [["gmsh"], null, ""], "kwargs": {}}
+{"fn": "is_required_class", "args": [["gmsh"], 5, ""], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], null, ""], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], [], ""], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], ["mesh_bundle"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], ["mesh_bundle", "viewer_data"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], ["viewer_data", "mesh"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], "mesh_bundle", ""], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], {"mesh_bundle": 1, "viewer_data": 2}, ""], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], [null, 5, "mesh"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], {"$tuple": ["mesh_bundle"]}, ""], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], 5, ""], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], true, ""], "kwargs": {}}
+{"fn": "required_output_classes", "args": [["gmsh"]], "kwargs": {"purpose": "structural"}}
+{"fn": "is_required_class", "args": [["gmsh"], "mesh_bundle", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": [["gmsh"], "viewer_data", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": [["gmsh"], "mesh", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": [["gmsh"], null, "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": [["gmsh"], 5, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], null, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], [], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], ["mesh_bundle"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], ["mesh_bundle", "viewer_data"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], ["viewer_data", "mesh"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], "mesh_bundle", "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], {"mesh_bundle": 1, "viewer_data": 2}, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], [null, 5, "mesh"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], {"$tuple": ["mesh_bundle"]}, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], 5, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], true, "structural"], "kwargs": {}}
+{"fn": "required_output_classes", "args": [["gmsh"]], "kwargs": {"purpose": " structural\u00a0"}}
+{"fn": "is_required_class", "args": [["gmsh"], "mesh_bundle", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": [["gmsh"], "viewer_data", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": [["gmsh"], "mesh", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": [["gmsh"], null, " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": [["gmsh"], 5, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], null, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], [], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], ["mesh_bundle"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], ["mesh_bundle", "viewer_data"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], ["viewer_data", "mesh"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], "mesh_bundle", " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], {"mesh_bundle": 1, "viewer_data": 2}, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], [null, 5, "mesh"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], {"$tuple": ["mesh_bundle"]}, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], 5, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], true, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_output_classes", "args": [["gmsh"]], "kwargs": {"purpose": "Structural"}}
+{"fn": "is_required_class", "args": [["gmsh"], "mesh_bundle", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": [["gmsh"], "viewer_data", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": [["gmsh"], "mesh", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": [["gmsh"], null, "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": [["gmsh"], 5, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], null, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], [], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], ["mesh_bundle"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], ["mesh_bundle", "viewer_data"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], ["viewer_data", "mesh"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], "mesh_bundle", "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], {"mesh_bundle": 1, "viewer_data": 2}, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], [null, 5, "mesh"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], {"$tuple": ["mesh_bundle"]}, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], 5, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], true, "Structural"], "kwargs": {}}
+{"fn": "required_output_classes", "args": [["gmsh"]], "kwargs": {"purpose": "external_cfd"}}
+{"fn": "is_required_class", "args": [["gmsh"], "mesh_bundle", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": [["gmsh"], "viewer_data", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": [["gmsh"], "mesh", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": [["gmsh"], null, "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": [["gmsh"], 5, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], null, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], [], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], ["mesh_bundle"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], ["mesh_bundle", "viewer_data"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], ["viewer_data", "mesh"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], "mesh_bundle", "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], {"mesh_bundle": 1, "viewer_data": 2}, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], [null, 5, "mesh"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], {"$tuple": ["mesh_bundle"]}, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], 5, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], true, "external_cfd"], "kwargs": {}}
+{"fn": "required_output_classes", "args": [["gmsh"]], "kwargs": {"purpose": null}}
+{"fn": "is_required_class", "args": [["gmsh"], "mesh_bundle", null], "kwargs": {}}
+{"fn": "is_required_class", "args": [["gmsh"], "viewer_data", null], "kwargs": {}}
+{"fn": "is_required_class", "args": [["gmsh"], "mesh", null], "kwargs": {}}
+{"fn": "is_required_class", "args": [["gmsh"], null, null], "kwargs": {}}
+{"fn": "is_required_class", "args": [["gmsh"], 5, null], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], null, null], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], [], null], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], ["mesh_bundle"], null], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], ["mesh_bundle", "viewer_data"], null], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], ["viewer_data", "mesh"], null], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], "mesh_bundle", null], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], {"mesh_bundle": 1, "viewer_data": 2}, null], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], [null, 5, "mesh"], null], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], {"$tuple": ["mesh_bundle"]}, null], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], 5, null], "kwargs": {}}
+{"fn": "required_ready", "args": [["gmsh"], true, null], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["\u017fnappy"], "kwargs": {"purpose": ""}}
+{"fn": "is_required_class", "args": ["\u017fnappy", "mesh_bundle", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": ["\u017fnappy", "viewer_data", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": ["\u017fnappy", "mesh", ""], "kwargs": {}}
+{"fn": "is_required_class", "args": ["\u017fnappy", null, ""], "kwargs": {}}
+{"fn": "is_required_class", "args": ["\u017fnappy", 5, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", null, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", [], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", ["mesh_bundle"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", ["mesh_bundle", "viewer_data"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", ["viewer_data", "mesh"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", "mesh_bundle", ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", {"mesh_bundle": 1, "viewer_data": 2}, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", [null, 5, "mesh"], ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", {"$tuple": ["mesh_bundle"]}, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", 5, ""], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", true, ""], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["\u017fnappy"], "kwargs": {"purpose": "structural"}}
+{"fn": "is_required_class", "args": ["\u017fnappy", "mesh_bundle", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["\u017fnappy", "viewer_data", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["\u017fnappy", "mesh", "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["\u017fnappy", null, "structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["\u017fnappy", 5, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", null, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", [], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", ["mesh_bundle"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", ["mesh_bundle", "viewer_data"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", ["viewer_data", "mesh"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", "mesh_bundle", "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", {"mesh_bundle": 1, "viewer_data": 2}, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", [null, 5, "mesh"], "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", {"$tuple": ["mesh_bundle"]}, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", 5, "structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", true, "structural"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["\u017fnappy"], "kwargs": {"purpose": " structural\u00a0"}}
+{"fn": "is_required_class", "args": ["\u017fnappy", "mesh_bundle", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["\u017fnappy", "viewer_data", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["\u017fnappy", "mesh", " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["\u017fnappy", null, " structural\u00a0"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["\u017fnappy", 5, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", null, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", [], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", ["mesh_bundle"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", ["mesh_bundle", "viewer_data"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", ["viewer_data", "mesh"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", "mesh_bundle", " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", {"mesh_bundle": 1, "viewer_data": 2}, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", [null, 5, "mesh"], " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", {"$tuple": ["mesh_bundle"]}, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", 5, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", true, " structural\u00a0"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["\u017fnappy"], "kwargs": {"purpose": "Structural"}}
+{"fn": "is_required_class", "args": ["\u017fnappy", "mesh_bundle", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["\u017fnappy", "viewer_data", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["\u017fnappy", "mesh", "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["\u017fnappy", null, "Structural"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["\u017fnappy", 5, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", null, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", [], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", ["mesh_bundle"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", ["mesh_bundle", "viewer_data"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", ["viewer_data", "mesh"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", "mesh_bundle", "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", {"mesh_bundle": 1, "viewer_data": 2}, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", [null, 5, "mesh"], "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", {"$tuple": ["mesh_bundle"]}, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", 5, "Structural"], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", true, "Structural"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["\u017fnappy"], "kwargs": {"purpose": "external_cfd"}}
+{"fn": "is_required_class", "args": ["\u017fnappy", "mesh_bundle", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["\u017fnappy", "viewer_data", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["\u017fnappy", "mesh", "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["\u017fnappy", null, "external_cfd"], "kwargs": {}}
+{"fn": "is_required_class", "args": ["\u017fnappy", 5, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", null, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", [], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", ["mesh_bundle"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", ["mesh_bundle", "viewer_data"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", ["viewer_data", "mesh"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", "mesh_bundle", "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", {"mesh_bundle": 1, "viewer_data": 2}, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", [null, 5, "mesh"], "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", {"$tuple": ["mesh_bundle"]}, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", 5, "external_cfd"], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", true, "external_cfd"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["\u017fnappy"], "kwargs": {"purpose": null}}
+{"fn": "is_required_class", "args": ["\u017fnappy", "mesh_bundle", null], "kwargs": {}}
+{"fn": "is_required_class", "args": ["\u017fnappy", "viewer_data", null], "kwargs": {}}
+{"fn": "is_required_class", "args": ["\u017fnappy", "mesh", null], "kwargs": {}}
+{"fn": "is_required_class", "args": ["\u017fnappy", null, null], "kwargs": {}}
+{"fn": "is_required_class", "args": ["\u017fnappy", 5, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", null, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", [], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", ["mesh_bundle"], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", ["mesh_bundle", "viewer_data"], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", ["viewer_data", "mesh"], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", "mesh_bundle", null], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", {"mesh_bundle": 1, "viewer_data": 2}, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", [null, 5, "mesh"], null], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", {"$tuple": ["mesh_bundle"]}, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", 5, null], "kwargs": {}}
+{"fn": "required_ready", "args": ["\u017fnappy", true, null], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["bodyfit"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["cfmesh"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["gmsh"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["netgen"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["snapgrid"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["snappy"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["snappy_multiregion"], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["vmtk"], "kwargs": {}}
+{"fn": "required_output_classes", "args": [" Snappy "], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["VMT\u212a"], "kwargs": {}}
+{"fn": "required_output_classes", "args": [""], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["odd"], "kwargs": {}}
+{"fn": "required_output_classes", "args": [null], "kwargs": {}}
+{"fn": "required_output_classes", "args": [5], "kwargs": {}}
+{"fn": "required_output_classes", "args": [true], "kwargs": {}}
+{"fn": "required_output_classes", "args": [["gmsh"]], "kwargs": {}}
+{"fn": "required_output_classes", "args": ["\u017fnappy"], "kwargs": {}}
+{"fn": "optional_warnings", "args": [null], "kwargs": {}}
+{"fn": "optional_warnings", "args": [[]], "kwargs": {}}
+{"fn": "optional_warnings", "args": [["mesh_bundle"]], "kwargs": {}}
+{"fn": "optional_warnings", "args": [["mesh_bundle", "viewer_data"]], "kwargs": {}}
+{"fn": "optional_warnings", "args": [["viewer_data", "mesh"]], "kwargs": {}}
+{"fn": "optional_warnings", "args": ["mesh_bundle"], "kwargs": {}}
+{"fn": "optional_warnings", "args": [{"mesh_bundle": 1, "viewer_data": 2}], "kwargs": {}}
+{"fn": "optional_warnings", "args": [[null, 5, "mesh"]], "kwargs": {}}
+{"fn": "optional_warnings", "args": [{"$tuple": ["mesh_bundle"]}], "kwargs": {}}
+{"fn": "optional_warnings", "args": [5], "kwargs": {}}
+{"fn": "optional_warnings", "args": [true], "kwargs": {}}

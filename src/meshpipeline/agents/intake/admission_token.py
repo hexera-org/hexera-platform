@@ -191,6 +191,38 @@ def approved_intent_canonical(*, engine, purpose, input_kind, dimensionality, pa
     }
 
 
+class _Identified:
+    """A geometry or interpretation reference as `approved_intent_canonical` reads one: its identity."""
+
+    def __init__(self, identity: dict):
+        self._identity = identity
+
+    def identity(self) -> dict:
+        return self._identity
+
+
+def approved_intent_canonical_data(*, engine: str | None, purpose: str | None, input_kind: str | None,
+                                   dimensionality: str | None, patches=None, engine_params=None, request_txt=None,
+                                   source_identity: dict | None = None,
+                                   interpretation_identity: dict | None = None,
+                                   requested_mesh_fidelity=None, effective_mesh_fidelity=None,
+                                   mesh_fidelity_source=None, fidelity_policy_version=None,
+                                   geometry: dict | None = None, geometry_revision_id: str | None = None,
+                                   requested_extents: dict | None = None, reference_length_m=None,
+                                   requirements_strict: bool = False, flow_axis=None) -> dict:
+    """`approved_intent_canonical` as plain data: each reference as its `identity()` (the part
+    rust/admission-token-rs ports)."""
+    return approved_intent_canonical(
+        engine=engine, purpose=purpose, input_kind=input_kind, dimensionality=dimensionality, patches=patches,
+        engine_params=engine_params, request_txt=request_txt,
+        source_ref=None if source_identity is None else _Identified(source_identity),
+        interpretation_ref=None if interpretation_identity is None else _Identified(interpretation_identity),
+        requested_mesh_fidelity=requested_mesh_fidelity, effective_mesh_fidelity=effective_mesh_fidelity,
+        mesh_fidelity_source=mesh_fidelity_source, fidelity_policy_version=fidelity_policy_version,
+        geometry=geometry, geometry_revision_id=geometry_revision_id, requested_extents=requested_extents,
+        reference_length_m=reference_length_m, requirements_strict=requirements_strict, flow_axis=flow_axis)
+
+
 def approved_intent_fingerprint(**kw) -> str:
     return fingerprint(approved_intent_canonical(**kw))
 
@@ -220,19 +252,26 @@ def revision_of(messages) -> str:
 
 def issue(*, session_id: str, owner_id: str, revision: str, canonical: dict,
           verdict: str, mode: str, selection_id: str) -> dict:
+    return issue_at(session_id=session_id, owner_id=owner_id, revision=revision, canonical=canonical, verdict=verdict,
+                    mode=mode, selection_id=selection_id, now=time.time(), new_id=uuid.uuid4().hex)
+
+
+#: `issue` and the two verifications below, given the time (`now`) and the new token (`new_id`).
+def issue_at(*, session_id: str, owner_id: str, revision: str, canonical: dict,
+             verdict: str, mode: str, selection_id: str, now: float, new_id: str) -> dict:
     return {
-        "token": uuid.uuid4().hex,
+        "token": new_id,
         "session": session_id, "owner": owner_id, "revision": revision,
         "selection_id": selection_id,
         "fingerprint": fingerprint(canonical), "canonical": canonical,
-        "verdict": verdict, "mode": mode, "expires_at": time.time() + TOKEN_TTL_S,
+        "verdict": verdict, "mode": mode, "expires_at": float(now) + TOKEN_TTL_S,
     }
 
 
-def _selection_binding(pending: dict, selection: dict | None) -> tuple[bool, str]:
+def _selection_binding(pending: dict, selection: dict | None, now: float) -> tuple[bool, str]:
     from meshpipeline.agents.intake import engine_selection as es
 
-    if es.state_of(selection) != es.CONFIRMED or not selection:
+    if es.state_at(selection, now=now) != es.CONFIRMED or not selection:
         return False, ("the engine selection backing that preview is no longer confirmed - the user "
                        "must select and confirm an engine again")
     if pending.get("selection_id") != selection.get("id"):
@@ -246,6 +285,13 @@ def _selection_binding(pending: dict, selection: dict | None) -> tuple[bool, str
 def verify_for_submit(pending: dict | None, token: str, *, session_id: str, owner_id: str,
                       revision: str, submitted_canonical: dict,
                       selection: dict | None) -> tuple[bool, str]:
+    return verify_for_submit_at(pending, token, session_id=session_id, owner_id=owner_id, revision=revision,
+                                submitted_canonical=submitted_canonical, selection=selection, now=time.time())
+
+
+def verify_for_submit_at(pending: dict | None, token: str, *, session_id: str, owner_id: str,
+                         revision: str, submitted_canonical: dict,
+                         selection: dict | None, now: float) -> tuple[bool, str]:
     if not pending or not token:
         return False, ("no admission preview authorizes this - call preview_selected_admission with "
                        "the FULL declared payload (including every patch) and submit its exact result")
@@ -253,7 +299,7 @@ def verify_for_submit(pending: dict | None, token: str, *, session_id: str, owne
         return False, "that preview token does not match the current preview"
     if pending.get("session") != session_id or pending.get("owner") != owner_id:
         return False, "that preview token belongs to a different session or owner"
-    if time.time() > pending.get("expires_at", 0):
+    if float(now) > pending.get("expires_at", 0):
         return False, "the preview expired - re-run preview_admission"
     if pending.get("mode") != SELECTED:
         return False, "that token did not come from a confirmed-engine admission preview"
@@ -266,18 +312,23 @@ def verify_for_submit(pending: dict | None, token: str, *, session_id: str, owne
         return False, ("the submission differs from what was previewed - re-run "
                        "preview_selected_admission on the EXACT payload you are submitting "
                        "(patches included)")
-    return _selection_binding(pending, selection)
+    return _selection_binding(pending, selection, now)
 
 
 def verify_for_confirm(pending: dict | None, token: str, *,
                        selection: dict | None) -> tuple[bool, str]:
+    return verify_for_confirm_at(pending, token, selection=selection, now=time.time())
+
+
+def verify_for_confirm_at(pending: dict | None, token: str, *,
+                          selection: dict | None, now: float) -> tuple[bool, str]:
     if not pending or not token:
         return False, "no approved snapshot to confirm - submit the requirements first"
     if pending.get("token") != token:
         return False, "that snapshot is stale (the requirements changed) - re-confirm the current one"
     if pending.get("verdict") != "supported" or pending.get("mode") != SELECTED:
         return False, "the current snapshot is not an admissible, submitted selection"
-    return _selection_binding(pending, selection)
+    return _selection_binding(pending, selection, now)
 
 
 #: The ASK once shown with a submitted brief, kept so a conversation stored with it still reads.

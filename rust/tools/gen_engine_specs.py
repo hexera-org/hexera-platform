@@ -4,7 +4,7 @@ from contracts/display_names.py and engines/capability.py. Each crate gets only 
 so the Rust side cannot drift from the Python declarations.
 
 Run from the repo root: .venv/bin/python -I rust/tools/gen_engine_specs.py <crate> [<crate> ...]
-Crates: registry-rs, purposes-rs, capability-rs, quality-criteria-rs, admission-rules-rs.
+Crates: registry-rs, purposes-rs, capability-rs, quality-criteria-rs, admission-rules-rs, artifact-policy-rs.
 """
 import json
 import os
@@ -223,8 +223,15 @@ def admission_rules_rs() -> list[str]:
     return out
 
 
+def artifact_policy_rs() -> list[str]:
+    rows = [f"    ({s(sp.name)}, {str(bool(sp.deliverable)).lower()})," for sp in registry.ENGINE_CATALOG.values()]
+    return HEAD + ["/// `registry.ENGINE_CATALOG`, in its order: each engine and whether its spec declares a deliverable.",
+                   "#[rustfmt::skip]", "pub const DELIVERS: &[(&str, bool)] = &[", *rows, "];", ""]
+
+
 CRATES = {"registry-rs": registry_rs, "purposes-rs": purposes_rs, "capability-rs": capability_rs,
-          "quality-criteria-rs": quality_criteria_rs, "admission-rules-rs": admission_rules_rs}
+          "quality-criteria-rs": quality_criteria_rs, "admission-rules-rs": admission_rules_rs,
+          "artifact-policy-rs": artifact_policy_rs}
 
 for crate in sys.argv[1:] or list(CRATES):
     path = f"rust/{crate}/src/port/tables.rs"
