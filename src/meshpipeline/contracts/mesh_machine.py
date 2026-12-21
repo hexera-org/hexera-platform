@@ -165,7 +165,7 @@ SPEED_FALLBACK_NAME = "n2-highmem-16"
 
 #: RUN-13: RUN-10 FOR A FLOW MESH (Areen, 26 Nov: give CFD the same machine as FEA): a snappyHexMesh or cfMesh plan of
 #: at least this many PLANNED cells runs on SPEED_MACHINE too, even when it fits the Cloud Run job, with the same fallback
-#: ladder. snappy's planned cells are its pass's cell budget (the plan's own `_plan_cells`); cfMesh's its run plan's
+#: ladder. snappy's planned cells are its case's maxGlobalCells (route_build); cfMesh's its run plan's
 #: estimate. Measured 26 Nov (cfdbench_lab/BENCH.md, 8 -> 16 -> 32 CPUs, the same mesh at every size to 0.07%): the
 #: whole job 1.66x / 1.83x on a 1.78 M external part, 1.37x / 1.55x on a 5.76 M internal part that takes three attempts,
 #: 0.96x / 0.94x (no gain) on a 5.15 M external part - snapping and layers scale, castellation balancing, the wrap,

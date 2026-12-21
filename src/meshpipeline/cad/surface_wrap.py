@@ -70,7 +70,6 @@ MIN_SKIN_TRIANGLES = 20_000
 SKIN_EDGE_SHARE = 0.7
 
 RULE_DISTANCE = "LAD-cfd-6"
-RULE_REPORT = "LAD-cfd-7"
 
 
 class WrapError(RuntimeError):
@@ -573,7 +572,7 @@ def _names(V: np.ndarray, F: np.ndarray, fld: _Field, labels: np.ndarray) -> np.
 
 def _measure(V: np.ndarray, F: np.ndarray, named: np.ndarray, fld: _Field, r: float,
              labels: np.ndarray) -> dict:
-    """THE DEVIATION (LAD-cfd-7): how far the skin lies from the original, at every corner of the
+    """THE DEVIATION (LAD-cfd-6): how far the skin lies from the original, at every corner of the
     skin - the largest and the 95th percentile, over the skin where it lies on the original and
     over all of it - and the BRIDGED spots: connected stretches of skin farther than
     BRIDGE_CUBES cubes from the original, each with its place, size, widest distance and the
@@ -582,7 +581,7 @@ def _measure(V: np.ndarray, F: np.ndarray, named: np.ndarray, fld: _Field, r: fl
     dv, _t = fld.sd.query(V)
     tol = BRIDGE_CUBES * h
     on = dv <= tol
-    out: dict = {"rule": RULE_REPORT, "skin_triangles": int(len(F)), "skin_points": int(len(V)),
+    out: dict = {"rule": RULE_DISTANCE, "skin_triangles": int(len(F)), "skin_points": int(len(V)),
                  "max_m": float(dv.max()) if len(dv) else 0.0,
                  "p95_m": float(np.percentile(dv, 95)) if len(dv) else 0.0,
                  "max_on_cad_m": float(dv[on].max()) if on.any() else 0.0,
@@ -647,5 +646,5 @@ def _mm(m: float) -> str:
     return f"{mm:.2g} mm"
 
 
-__all__ = ["MAX_SPOTS", "RULE_DISTANCE", "RULE_REPORT", "SurfaceDistance", "WrapError", "WrapResult",
+__all__ = ["MAX_SPOTS", "RULE_DISTANCE", "SurfaceDistance", "WrapError", "WrapResult",
            "edge_counts", "grid_for", "wrap_distance", "wrap_surface"]

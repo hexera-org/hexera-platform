@@ -54,6 +54,24 @@ def test_no_declaration_resolves_to_default_never_a_model(monkeypatch, tmp_path)
     assert out == {"engine": cat.default_engine()}
 
 
+def test_an_unpinned_fea_solid_names_no_engine_before_opus_chooses(monkeypatch, tmp_path):
+    # the user named no engine (the usual FEA solid): Opus picks its mesher as it designs, so the run box says none yet;
+    # an unpinned flow run still says the engine it starts on
+    from meshpipeline.pipeline import engine_select as ES
+    monkeypatch.setattr(rtcfg, "CORPUS_DIR", str(tmp_path))
+    said: list[str] = []
+
+    async def _publish(job_id, text, op_id):
+        said.append(text)
+    monkeypatch.setattr(ES, "_publish", _publish)
+    solid = {"job_id": "t", "purpose": "structural", "dimensionality": "3D"}
+    assert ES.chosen_while_designing(solid)
+    asyncio.run(node_engine_select(solid))
+    assert said == []
+    asyncio.run(node_engine_select({"job_id": "t", "purpose": "internal_cfd"}))
+    assert len(said) == 1 and said[0].startswith("Mesh engine:")
+
+
 def test_no_selector_llm_machinery_remains():
     src = (APP / "pipeline" / "engine_select.py").read_text()
     assert "call_classifier_model" not in src

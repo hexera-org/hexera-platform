@@ -172,7 +172,6 @@ def instrument(timers: Timers) -> None:
         (FD, "target_plan", "sizing: aim at a target", None),
         (FD, "_coarsen_group", "sizing: coarsen a group (quicker)", None),
         (FD, "_histogram", "sizing: the zones' histogram", None),
-        (PO, "decide", "the estimate + the choice (decide)", None),
         (PO, "row", "estimate: a mesh's row (elements, machine, time)", None),
     ]
     for owner, attr, label, after in stages:

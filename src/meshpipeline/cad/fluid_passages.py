@@ -51,14 +51,6 @@ class PassageReading:
     read: bool = True
     reason: str = ""
 
-    @property
-    def with_ports(self) -> list[Passage]:
-        return [p for p in self.passages if p.ports]
-
-    @property
-    def portless(self) -> list[Passage]:
-        return [p for p in self.passages if not p.ports]
-
 
 def _load(src) -> np.ndarray:
     from meshpipeline.cad.stl_io import read_stl_triangles

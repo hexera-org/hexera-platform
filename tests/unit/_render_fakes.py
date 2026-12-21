@@ -97,14 +97,6 @@ class FakeBackend:
         self.calls.append(("set_navigation_defaults", pan_step_mm, zoom_step))
         return {"pan_step_mm": self.pan_step, "zoom_step": self.zoom_step}
 
-    def get_navigation_context(self):
-        # The REAL note, verbatim from the backend. A placeholder here would let the runtime's
-        # prompt drift from production while the equivalence test compared "..." to "...".
-        return {"bbox_mm": {}, "pan_step_mm": self.pan_step, "zoom_step": self.zoom_step,
-                "note": ("move_camera distance defaults to pan_step_mm if omitted. "
-                         "zoom() uses zoom_step if factor omitted. "
-                         "Call set_navigation_defaults() to change either.")}
-
     def close(self): self.closed += 1
 
 

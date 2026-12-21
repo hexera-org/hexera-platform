@@ -79,7 +79,8 @@ def _closed_at(openings: list[dict[str, Any]], hole: dict[str, Any]) -> dict[str
 
 def apply(proposal: dict[str, Any], opus: dict[str, Any] | None) -> dict[str, Any]:
     """What Opus set (opus_stage[INPUTS]) applied to the stage's proposal, in place, and the proposal returned. A
-    setting that no longer fits the proposal (an opening gone, a hole not there) is left out. Pure; never raises."""
+    setting that no longer fits the proposal (an opening gone, a hole not there) is left out. Pure; never raises.
+    FLOW-11: on Opus's part these are the flow panel's values; the panel itself takes no input there."""
     inputs = (opus or {}).get(INPUTS) if isinstance(opus, dict) else None
     if not isinstance(inputs, dict) or not inputs or not isinstance(proposal, dict):
         return proposal

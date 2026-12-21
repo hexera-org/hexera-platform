@@ -78,7 +78,7 @@ function settingParts(field, value) {
 
 export function createPipelineView(deps) {
   const { api = {}, setContext = () => {}, getContext = () => ({}), currentPart = () => ({}), run = null,
-          compare = null } = deps || {};
+          compare = null, picker = null } = deps || {};
   const fn = {
     build: api.getBuild, builds: api.listBuilds, fields: api.fields || api.listFields,
     outputs: api.buildOutputs || api.listOutputs, studies: api.listStudies, study: api.getStudy,
@@ -88,15 +88,27 @@ export function createPipelineView(deps) {
               open: new Set(), state: "idle", timer: 0, hot: null, drawn: "", enterTimer: 0, wireRaf: 0, ro: null,
               job: null, held: null, parts: null, beat: 0, live: null, cards: new Map(), view3d: null,
               hand: 0, drag: false, own: false, glide: false };
-  let head, sub, status, studyLine, flow, empty, both;
+  let head, sub, status, studyLine, flow, empty, both, pick = null, offPick = null;
 
   /* ------------------------------------------------------------------ window hooks ---------------------------- */
   function mount(el, ctx) {
     S.el = el;
     el.classList.add("wpl");
     sub = h("span", { class: "wpl-sub" });
+    // THE ONE BUILD PICKER (builds/picker.js): "Build 2 ▾" in the header; a name picked shows that build here, and a
+    // build that starts is followed the moment it does
+    if (pick) pick.destroy();
+    if (offPick) offPick();
+    pick = offPick = null;
+    if (picker) {
+      sub.classList.add("wpl-pick");
+      pick = picker.mountPicker(sub, { shown: () => S.n, onShow: (n) => open(S.sid, n) });
+      offPick = picker.subscribe((what, n) => { if (what === "started" && S.el && Number.isInteger(n)) open(S.sid, n); });
+    }
     status = h("span", { class: "wpl-status", hidden: true });
-    head = h("div", { class: "wpl-head" }, h("h2", { class: "wpl-title" }, "Pipeline", sub), status);
+    // (the picker sits beside the title, not in it: the title clips what overflows it, and the list opens under it)
+    head = h("div", { class: "wpl-head" }, picker ? [h("h2", { class: "wpl-title" }, "Pipeline"), sub]
+      : h("h2", { class: "wpl-title" }, "Pipeline", sub), status);
     studyLine = h("p", { class: "wpl-study", hidden: true, "aria-live": "polite" });
     empty = h("div", { class: "wpl-empty", hidden: true });
     flow = h("div", { class: "wpl-flow", role: "list", "aria-label": "Steps of the build" });
@@ -128,6 +140,9 @@ export function createPipelineView(deps) {
   }
 
   function unmount() {
+    if (pick) pick.destroy();
+    if (offPick) offPick();
+    pick = offPick = null;
     clearTimeout(S.timer);
     clearTimeout(S.enterTimer);
     clearInterval(S.beat);
@@ -397,7 +412,8 @@ export function createPipelineView(deps) {
   }
 
   function setHead() {
-    sub.textContent = S.n !== null && S.n !== undefined ? ` \u00b7 Build #${S.n}` : S.study ? " \u00b7 Study" : "";
+    if (pick) pick.redraw();
+    else sub.textContent = S.n !== null && S.n !== undefined ? ` \u00b7 Build #${S.n}` : S.study ? " \u00b7 Study" : "";
     const st = S.build && S.build.status;
     status.hidden = !st;
     if (st) {
@@ -432,7 +448,8 @@ export function createPipelineView(deps) {
 
   function loading(n) {
     S.state = "loading";
-    sub.textContent = Number.isInteger(n) ? ` \u00b7 Build #${n}` : sub.textContent;
+    if (pick) pick.redraw();
+    else sub.textContent = Number.isInteger(n) ? ` \u00b7 Build #${n}` : sub.textContent;
     empty.hidden = true;
     const ghosts = [];
     for (let i = 0; i < 5; i++) ghosts.push(h("div", { class: "wpl-box wpl-ghost", "aria-hidden": "true", style: `--i:${i}` }));
@@ -718,7 +735,9 @@ export function createPipelineView(deps) {
     if (!S.el) return;
     const st = S.study;
     const live = st && (st.status === "running" || st.status === "waiting_proceed" || !st.status);
-    const counts = live ? studyCounts(st) : null;
+    // per slot: a family's replaced tries are never counted (a 3-mesh family reads "2 of 3 done", never "of 6")
+    const replaced = picker ? new Set(picker.groups().flatMap((g) => g.meshes.flatMap((m) => m.earlier.map((e) => e.n)))) : null;
+    const counts = live ? studyCounts(st, replaced) : null;
     const cards = flow ? [...flow.querySelectorAll(":scope > .wpl-box")] : [];
     if (!counts || !counts.of) {
       studyLine.hidden = true;
@@ -732,7 +751,7 @@ export function createPipelineView(deps) {
       return;
     }
     const name = st.name ? ` \u00b7 ${st.name}` : "";
-    studyLine.textContent = `Study${name} \u00b7 ${counts.done} of ${counts.of} done`
+    studyLine.textContent = `${st.kind === "family" ? "Family" : "Study"}${name} \u00b7 ${counts.done} of ${counts.of} done`
       + (counts.failed ? ` \u00b7 ${counts.failed} failed` : "");
     studyLine.hidden = false;
     const busy = busyBoxes(st);

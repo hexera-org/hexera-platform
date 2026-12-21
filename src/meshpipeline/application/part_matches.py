@@ -256,10 +256,17 @@ def opus_reads(session: Any) -> bool:
         return True
 
 
+def _tripwire(what: str, session_or_run: Any) -> None:
+    """pipeline/opus_run.never_on_opus: this reader of the notes is a kept route's only."""
+    from meshpipeline.pipeline import opus_run as OR
+    OR.never_on_opus(what, session_or_run)
+
+
 def _view(session: Any, *, owner_id: str, start: bool, standard: Mapping | None = None) -> dict | None:
     from meshpipeline.application.geometry_check import read_check
     if opus_reads(session):
         return None
+    _tripwire("the part-words reader (part_matches._view)", session)
     sid = str(getattr(session, "id", "") or "")
     notes = notes_of(getattr(session, "user_notes", None), getattr(session, "request_txt", None))
     if not sid or not notes.strip():
@@ -1207,6 +1214,7 @@ def for_run(session_id: str, user_notes, request_txt, *, state: Mapping | None =
     if opus_run(state):
         logger.info("part matches: Opus's run - no reading of the notes handed to it - session=%s", session_id)
         return None
+    _tripwire("the part-words reading for the run (part_matches.for_run)", state)
     try:
         from meshpipeline.application.geometry_check import read_check
         seen = parts_seen(read_check(session_id))
@@ -1241,6 +1249,7 @@ def count_now(session: Any) -> dict | None:
     try:
         if opus_reads(session):
             return None
+        _tripwire("the part-words count (part_matches.count_now)", session)
         from meshpipeline.application.geometry_check import read_check
         sid = str(getattr(session, "id", "") or "")
         own = getattr(session, "user_notes", None)
@@ -1269,6 +1278,7 @@ def count_owed(session: Any) -> dict | None:
     try:
         if opus_reads(session):
             return None
+        _tripwire("the part-words cost line (part_matches.count_owed)", session)
         from meshpipeline.application.geometry_check import read_check
         sid = str(getattr(session, "id", "") or "")
         seen = parts_seen(read_check(sid))

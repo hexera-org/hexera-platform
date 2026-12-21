@@ -18,11 +18,10 @@ STUDY_TASK = "worker.tasks.study_worker_turn"
 #: each worker's own engineer record, beside the part's (engineer/record.py keys it as a session)
 WORKER_KEY = "{sid}~w{build}"
 
-#: a measured lead talk turn, the median of 24 on dev-areen, 15-17 Dec (chat_live_speed.md): one between rounds
+#: a measured lead talk turn, the median of 24 on dev-areen, 15-17 Dec (chat_live_speed.md): one between rounds.
+#: (A worker's own Opus calls around its build have no figure here: no talk-turn time of a worker is recorded apart
+#: from its build - the ledger row's started_at / ended_at span both - so a study's time counts none for them.)
 LEAD_TURN_S = 25.5
-#: a worker turn's own Opus calls around its build (read the brief, look, measure, pictures, report): about four
-#: talk turns' worth, used only when a build time is known for the engine
-WORKER_TALK_S = 4 * LEAD_TURN_S
 
 #: the modes a brief may give its worker (contracts/workspace.WorkerMode)
 WORKER_MODES = ("as_set", "fix", "free")

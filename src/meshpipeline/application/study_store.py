@@ -42,6 +42,7 @@ class StudyStore(Protocol):
     def update_round(self, study_id: str, n: int,
                      change: Callable[[dict[str, Any]], None]) -> dict[str, Any] | None: ...
     def claim(self, picker: Picker, mark: Callable[[dict[str, Any]], None]) -> list[tuple[str, int, int]]: ...
+    def working_studies(self) -> list[str]: ...
 
 
 # ================================================================================================== memory
@@ -116,6 +117,13 @@ class MemoryStudyStore:
                             if w.get("build") == build:
                                 mark(w)
             return chosen
+
+
+    def working_studies(self) -> list[str]:
+        """The ids of every study with a worker working now (the lost-machine sweep reads them)."""
+        with self._lock:
+            return [sid for sid, rs in self._rounds.items()
+                    if any(w.get("state") == "working" for r in rs for w in r.get("workers") or [])]
 
 
 def _has_live_worker(rounds: list[dict[str, Any]]) -> bool:
@@ -357,6 +365,17 @@ class SqlStudyStore:
                 await conn.execute(r.update().where(r.c.study_id == sid, r.c.n == n)
                                    .values(workers=rd["workers"], updated_at=datetime.now(UTC)))
             return chosen
+        return self._run(work)
+
+    def working_studies(self) -> list[str]:
+        """The ids of every study with a worker working now (the lost-machine sweep reads them)."""
+        import sqlalchemy as sa
+        r = self.rounds_t
+
+        async def work(conn):
+            q = sa.select(r.c.study_id).distinct().where(sa.text(
+                "EXISTS (SELECT 1 FROM jsonb_array_elements(workers) w WHERE w->>'state' = 'working')"))
+            return [str(x[0]) for x in (await conn.execute(q)).all()]
         return self._run(work)
 
 

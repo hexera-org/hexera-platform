@@ -12,6 +12,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
+from tests.unit.agents.intake import kept_part
 
 from meshpipeline.api.v1 import geometry as route
 from meshpipeline.api.v1 import upload as upload_mod
@@ -171,11 +172,13 @@ async def test_an_amend_on_an_opus_part_says_nothing_either(part):
 
 
 @pytest.mark.asyncio
-async def test_a_route_no_opus_path_owns_keeps_its_declaration_and_its_turn(part, monkeypatch):
+async def test_a_route_no_opus_path_owns_keeps_its_declaration_and_its_turn(part):
     # (the older intake reads the declaration back from the conversation; its confirm still picks the chat up)
     make, turns, _queued = part
     session, _store = make()
-    monkeypatch.setattr(EC, "owns", lambda s: False)
+    # Opus routed the part to a route it does not mesh (set_route, opus_meshes false): the real check says not Opus's
+    session.messages = kept_part.opus_off([{"role": "assistant", "content": PART}, {"role": "user", "content": SAID}])
+    kept_part.assert_kept(session)
     out = await route.confirm_check(SID, route.ConfirmIn(unit="mm"), "alice", "org-1")
     assert out["message"] and out["message"] in [m["content"] for m in session.messages]
     assert turns == [gh.CONTINUE_TEXT]

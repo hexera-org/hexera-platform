@@ -67,28 +67,23 @@ REC = {"base_cell": 0.041666666666666664, "surface_level": (2, 2), "afford_level
 ANALYSIS = {"bbox_min": [0.0, -0.5, -0.5], "bbox_max": [1.0, 0.5, 0.5], "L": 1.0, "surface_area": 6.0}
 
 
-def _render(ws: Path, *, k: float | None = None) -> dict:
+def _render(ws: Path) -> dict:
     (ws / "system").mkdir(parents=True, exist_ok=True)
     (ws / "constant" / "triSurface").mkdir(parents=True, exist_ok=True)
     _write_stl(ws / "constant" / "triSurface" / "body.stl", _box(1.0))
     (ws / "system" / "surfaceFeatureExtractDict").write_text("extractFromSurfaceCoeffs { includedAngle 150; }\n")
     strategy = {"n_layers": 5, "last_layer_rel": 0.35, "max_cells": 8_000_000}
-    if k is not None:
-        strategy["_wall_face_factor"] = k
     R.render_snappy_case(ws, surface_name="body", feature_file="body.eMesh", analysis=ANALYSIS,
                          recommendation=REC, domain_min=[-4.0, -3.0, -3.0], domain_max=[7.0, 4.0, 4.0],
                          strategy=strategy)
     return json.loads((ws / PLAN_CELLS_FILE).read_text())
 
 
-def test_the_first_plan_prices_the_feature_band_and_a_learned_count_still_decides(tmp_path):
+def test_the_first_plan_prices_the_feature_band(tmp_path):
     rec = _render(tmp_path / "a")
     assert rec["feature_length_m"] == pytest.approx(12.0)
     assert rec["wall_faces_priced"] > rec["wall_faces_est"], "the band is in the first plan's price"
     assert rec["wall_face_factor"] == pytest.approx(rec["wall_faces_priced"] / rec["wall_faces_est"], rel=1e-3)
-    # after a stopped pass the learned factor (RUN-8) is the measure; the priced one is not added on top
-    learned = _render(tmp_path / "b", k=7.5)
-    assert learned["wall_face_factor"] == pytest.approx(7.5) and "wall_faces_priced" not in learned
 
 
 def _boundary(path: Path, patches) -> None:

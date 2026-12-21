@@ -123,7 +123,7 @@ def test_a_size_the_user_typed_wins():
     assert not TB.sizes_typed(None)
 
 
-def _snappy_case(tmp_path, tris_box, n=10, max_cells=None, plan_cells=None):
+def _snappy_case(tmp_path, tris_box, n=10, max_cells=None):
     import pyvista as pv
 
     from meshpipeline.engines.snappy import snappy_runner as R
@@ -140,8 +140,7 @@ def _snappy_case(tmp_path, tris_box, n=10, max_cells=None, plan_cells=None):
            "distance_bands": [(0.04, 3), (0.12, 2)], "resolve_feature_angle": 30.0}
     summary = R.render_snappy_case(ws, surface_name="body", feature_file="body.eMesh", analysis=analysis,
                                    recommendation=rec, domain_min=[-1.0, -2.0, -2.0], domain_max=[2.0, 2.0, 2.0],
-                                   strategy={"n_layers": 3, **({"max_cells": max_cells} if max_cells else {}),
-                                             **({"_plan_cells": plan_cells} if plan_cells else {})})
+                                   strategy={"n_layers": 3, **({"max_cells": max_cells} if max_cells else {})})
     return ws, summary, (ws / "system" / "snappyHexMeshDict").read_text()
 
 
@@ -163,50 +162,15 @@ def test_snappy_writes_a_chunky_body_as_before(tmp_path):
     assert not (ws / TB.FILE).exists()
 
 
-def test_the_thin_parts_add_a_quarter_of_the_job_or_the_plan_again_never_half_the_job():
-    # a quarter of the one-job limit, or the plan again when more; within what the pass leaves and half the limit
-    assert TB.thin_budget(3e6, 8e6, 8e6) == 3e6
-    assert TB.thin_budget(1e6, 8e6, 8e6) == 2e6
-    assert TB.thin_budget(6e6, 8e6, 8e6) == 2e6
-    assert TB.thin_budget(5e6, 16e6, 16e6) == 5e6
-    assert TB.thin_budget(9e6, 40e6, 16e6) == 8e6
-    assert TB.thin_budget(5e6, 4e6, 8e6) == 0.0
-
-
-def test_a_tiny_plan_does_not_starve_an_affordable_full_rule():
-    # the site's cfMesh aircraft: an 8964-cell builder plan, its thin parts' full rule 1.19 M cells, 8 M one-job limit
-    budget = TB.thin_budget(8964, 8e6, 8e6)
-    assert budget == 2e6 and budget >= 1_194_391, "the full rule fits a quarter of the job and is applied in full"
-    # a big plan stays capped as before: the plan again, never half the job
-    assert TB.thin_budget(4e6, 16e6, 8e6) == 4e6
-    assert TB.thin_budget(7e6, 30e6, 8e6) == 4e6
-    # a pass's own small budget still holds it (a coarser retry)
-    assert TB.thin_budget(8964, 200_000, 8e6) == 200_000 - 8964
-
-
 def test_a_tiny_plan_gets_its_thin_parts_full_rule():
-    # a 4 mm plate at 36 mm wall cells: its full rule costs far more than a 9 k-cell plan, and fits a quarter of 8 M
+    # a 4 mm plate at 36 mm wall cells: its full rule costs far more than a 9 k-cell plan, and fits what 8 M leaves
     tris = _plate(0.004)
     base = 9_000.0
-    p = TB.plan(tris, wall_cell=0.036, budget_cells=TB.thin_budget(base, 8e6, 8e6))
+    p = TB.plan(tris, wall_cell=0.036, budget_cells=TB.full_budget(base, 8e6))
     assert p is not None and p.full_cells > base
     assert not p.held and p.cells == pytest.approx(p.full_cells)
     old = TB.plan(tris, wall_cell=0.036, budget_cells=base)
     assert old is not None and old.held, "held to the plan again, the fix was strangled"
-
-
-def test_a_pass_replanned_smaller_gets_a_smaller_thin_plan(tmp_path):
-    # a 1 mm plate at 2.5 mm wall cells; the second pass's budget is cut (a coarser retry) to just over the plan
-    import json
-    big = (0.0, -0.3, 0.0), (0.4, 0.3, 0.001)
-    ws1, _, _ = _snappy_case(tmp_path / "a", big)
-    first = json.loads((ws1 / TB.FILE).read_text())
-    # (RUN-18: a re-plan carries the plan's first budget, _plan_cells, above the pass's own)
-    ws2, _, _ = _snappy_case(tmp_path / "b", big, max_cells=int(first["budget"] * 0.2) + 200_000,
-                             plan_cells=10 ** 8)
-    second = json.loads((ws2 / TB.FILE).read_text())
-    assert second["budget"] < first["budget"]
-    assert second["cells"] < first["cells"] or second["cells"] == 0
 
 
 def _noisy_slab(w, spacing, jitter, seed=3):

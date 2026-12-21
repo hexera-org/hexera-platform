@@ -556,9 +556,4 @@ def _cut_slice(grid: Grid, cut: _Box, axis: int, tol: float, within) -> tuple | 
     return tuple(idx)
 
 
-def cell_volumes(grid: Grid) -> np.ndarray:
-    dx, dy, dz = (grid.widths(i) for i in range(3))
-    return dz[:, None, None] * dy[None, :, None] * dx[None, None, :]
-
-
-__all__ = ["AIR", "Grid", "GridPlan", "OverBudget", "cell_volumes", "cluster", "paint_part"]
+__all__ = ["AIR", "Grid", "GridPlan", "OverBudget", "cluster", "paint_part"]

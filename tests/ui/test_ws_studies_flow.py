@@ -40,8 +40,8 @@ HARNESS = r"""
   const cc = root.querySelector('#t-cc'), work = root.querySelector('.t-work'), facts = root.querySelector('.t-facts');
   const controls = root.querySelector('.t-controls');
   const T = window.__T = {
-    cards: {}, windows: {}, panels: {}, pushes: {}, ctx: {}, sent: [], opened: [], intercepts: [], turnFns: [],
-    calls: [], downloads: [], api: {},
+    cards: {}, windows: {}, panels: {}, pushes: {}, ctx: {}, sent: [], pressed: [], opened: [], intercepts: [],
+    turnFns: [], calls: [], downloads: [], api: {},
   };
   const reg = T.reg = {
     registerCard(kind, h) { T.cards[kind] = h; },
@@ -70,18 +70,19 @@ HARNESS = r"""
     css(href) { if (document.querySelector(`link[href="${href}"]`)) return;
       const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; document.head.appendChild(l); },
     chat: {
-      send(text, opts = {}) { T.sent.push({ text, context: opts.context || null }); },
+      /* the card's Proceed: a press (composer.pressCard), never words in the user's name */
+      press(context) { T.pressed.push(context || {}); return Promise.resolve(true); },
       interceptSend(fn) { T.intercepts.push(fn); },
       onTurnState(fn) { T.turnFns.push(fn); },
       controlsHost() { return controls; },
-      turnRunning() { return false; }, stopTurn() {},
+      turnRunning() { return false; },
     },
   };
   /* the user types and sends: interceptors first, as the composer does */
-  T.type = (text) => { for (const f of T.intercepts) if (f(text)) return; reg.chat.send(text, {}); };
+  T.type = (text) => { for (const f of T.intercepts) if (f(text)) return; T.sent.push({ text }); };
   T.idle = () => { for (const f of T.turnFns) f('idle'); };
   /* as the frame draws a card (registry.drawCard + stage._cardEl): its box, its kind, and data-button presses going to
-     the three buttons B1 answers itself, Proceed sending "Proceed" with the card's ref as context */
+     the three buttons B1 answers itself, Proceed pressed with the card's ref as context (frame/index.js) */
   const proceedContext = (c) => c.kind === 'version' ? { version: c.ref }
     : (c.kind === 'study' || c.kind === 'family') ? { study: c.ref } : { build: c.ref };
   /* registry.drawCard as B1 wrote it: the box class, the kind, the render, data-button presses */
@@ -91,7 +92,7 @@ HARNESS = r"""
     T.cards[card.kind].render(el, card, {});
     el.addEventListener('click', (ev) => {
       const b = ev.target.closest('[data-button]');
-      if (b && b.dataset.button === 'proceed') reg.chat.send('Proceed', { context: proceedContext(card) });
+      if (b && b.dataset.button === 'proceed') reg.chat.press(proceedContext(card));
     });
     return el;
   };

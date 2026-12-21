@@ -136,7 +136,9 @@ async def test_a_change_card_the_older_path_put_up_goes_to_opus_on_its_proceed(o
     out = await _send({"comment": WORDS, "flags": [_mark(0.048, 0.045, 0.0, 0.005)]}, pressed=True)
     kw = opus.asked.await_args.kwargs
     assert kw["text"].startswith("[They pressed Proceed on a change card") and WORDS in kw["text"]
-    assert [(r, c) for _s, r, c in opus.kept] == [("user", "Proceed")]
+    # the press is no words of theirs (Areen's item, lead decision 1, wave 8): Opus is told of it in its turn, and
+    # nothing is written into the conversation as the user's message
+    assert opus.kept == [] and kw["pressed"] is True          # (Opus's turn tells it as a fact: engineer_chat.ask)
     assert out.kind == SIM.KIND_OPUS and out.job_id is None
 
 

@@ -519,7 +519,7 @@ def test_the_render_path_runs_exactly_one_subprocess_and_capture_owns_it():
 def test_the_public_surface_of_the_backend_is_unchanged_by_the_split():
     public = {n for n in dir(B.MeshRenderBackend) if not n.startswith("_")} | {"__init__"}
     assert public == {
-        "__init__", "close", "get_navigation_context", "go_to_coordinates", "has_geometry", "inspect_region",
+        "__init__", "close", "go_to_coordinates", "has_geometry", "inspect_region",
         "last_shot_path", "move_camera", "patch_bounds", "patch_names", "physical_groups", "reset_view", "rotate_camera",
         "scene_facts", "set_camera_preset", "set_navigation_defaults", "take_screenshot",
         "toggle_patch", "zoom", "zoom_to_region"}

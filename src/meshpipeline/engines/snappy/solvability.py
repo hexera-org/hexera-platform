@@ -97,7 +97,8 @@ def check_connected(workspace: Path) -> tuple[bool, str]:
     solve's matrix would outgrow the worker, but a disconnected pocket - the one thing the solve
     catches that checkMesh's fatal list does not - is found from the cell graph alone. The mesh
     has to be one connected region per passage it was meshed as. Unreadable connectivity (a
-    binary mesh) falls back to pass, as the full solve does."""
+    binary mesh) passes on checkMesh's fatal list alone; the full solve, in the same case, gives no
+    verdict at all (None)."""
     import scipy.sparse as sp
     from scipy.sparse.csgraph import connected_components
 

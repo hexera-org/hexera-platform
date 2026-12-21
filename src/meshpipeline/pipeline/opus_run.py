@@ -6,7 +6,8 @@
 #   to the shell route); the hand-off record itself (note_handoff / handoff_patch); builds(state) - whether Opus
 #   built the mesh this attempt left (its workspace mark); what Opus planned for the near-wall layers
 #   (layers_planned, read from its own delivered commands - never from the user's words); the hand-back record on
-#   state (REFUSAL_KEY) and the words Opus's next turn reads from it (handback_words).
+#   state (REFUSAL_KEY) and the words Opus's next turn reads from it (handback_words); the tripwire every older path
+#   kept for the kept routes calls at its entry (never_on_opus: raises in the unit tier, logs ERROR elsewhere).
 # Boundaries: no routing (pipeline/graph.py) and no judging (pipeline/executor.py); the session that reads the words is
 #   engines/fea_engineer.drive_with (engineer/session.py).
 # Collaborates with: engines/cfd_engineer, engines/fea_driver, engines/fea_engineer, pipeline/graph.py,
@@ -271,3 +272,59 @@ def handback_words(state: Mapping | None) -> str:
 __all__ = ["HANDOFF_FILE", "HANDOFF_KEY", "OWNER_KEPT", "OWNER_OPUS", "REFUSAL_KEY", "RUN_OWNER", "SOLID_INSTEAD_KEY",
            "attempts_left", "builds", "drives", "handback_words", "handoff_of", "is_current", "handoff_patch", "kind_owns", "layers_planned", "note_handoff",
            "owner_of", "owns", "refusal_of"]
+
+
+# THE TRIPWIRE (clean-out 20 Dec): an older path kept for the kept routes (shell / mixed / 2D / ECXML / drawings) says,
+# at its entry, that it is not on an Opus part. Each call sits AFTER the call site's own ownership guard, where the code
+# believes it is on a kept route - so it fires only when a guard let an Opus part or run through (a leak).
+#: set True by the unit tier (tests/unit/conftest.py: an autouse fixture): a tripped wire then RAISES. A module switch,
+#: not PYTEST_CURRENT_TEST: the switch is set only by the test tier's own fixture, so no environment variable that leaks
+#: into a deployed process can make the product raise, and a test can turn it off (or read FIRED) on its own.
+TRIPWIRE_RAISES = False
+#: every wire tripped in this process, (what, session id) - the unit tier asserts it stays empty, since a raise inside a
+#: call site's own `except Exception` would otherwise be swallowed
+FIRED: list[tuple[str, str]] = []
+
+
+class OpusTripwire(AssertionError):
+    """An older path was reached on an Opus part (tests only: TRIPWIRE_RAISES)."""
+
+
+def _tripwire_subject(session_or_run: Any) -> tuple[bool, str]:
+    """(Opus owns it, its session id) by the existing checks: a session id (the session row, engineer_chat.owns), a
+    run's payload or state (a Mapping: owns), or a chat session (an object: engineer_chat.owns). Raises what they
+    raise."""
+    from meshpipeline.application import engineer_chat as EC
+    subject = session_or_run
+    if isinstance(subject, (str, bytes)) or type(subject).__name__ == "UUID":
+        sid = subject.decode() if isinstance(subject, bytes) else str(subject)
+        row, _going = EC._load_row(sid)
+        return (row is not None and bool(EC.owns(row))), sid
+    if isinstance(subject, Mapping):
+        sid = str(subject.get("session_id") or subject.get("chat_session_id") or "")
+        if not sid and subject.get("job_id"):
+            sid = f"(job {subject.get('job_id')})"
+        return owns(subject), sid
+    if subject is None:
+        return False, ""
+    return bool(EC.owns(subject)), str(getattr(subject, "id", "") or "")
+
+
+def never_on_opus(what: str, session_or_run: Any) -> bool:
+    """THE TRIPWIRE: an older path kept for the kept routes is never reached on an Opus part. When Opus owns
+    `session_or_run` (a session id, a chat session, or a run's payload / state): in the unit tier it raises
+    OpusTripwire; in a deployed process it logs ERROR "opus tripwire: <what> reached on an Opus part" with the session
+    id and carries on (never fatal). True when the wire tripped. Never raises from its own lookup: an owner that
+    cannot be read is not a trip."""
+    try:
+        mine, sid = _tripwire_subject(session_or_run)
+    except Exception:  # noqa: BLE001 - the tripwire's own lookup never stops a route
+        logger.debug("opus tripwire: owner not read at %s", what, exc_info=True)
+        return False
+    if not mine:
+        return False
+    FIRED.append((str(what), sid))
+    logger.error("opus tripwire: %s reached on an Opus part - session=%s", what, sid)
+    if TRIPWIRE_RAISES:
+        raise OpusTripwire(f"opus tripwire: {what} reached on an Opus part - session={sid}")
+    return True

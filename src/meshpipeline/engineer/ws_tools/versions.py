@@ -48,8 +48,11 @@ PROPOSE_VERSION = _tool(
 
 PROPOSE_FAMILY = _tool(
     "propose_family",
-    "Put a mesh family on the card, for a mesh-independence check: coarse, medium and fine meshes with one refinement "
-    "ratio per direction (1.3 or more is the usual: about 2.2 x the cells per step in 3D). ON A FRESH PART call it "
+    "Put a mesh family on the card, for a mesh-independence check: coarse, medium and fine meshes (3 unless the user "
+    "asks for another number: more are added with extend_family) with one refinement ratio per direction (1.3 or "
+    "more: about 2.2 x the cells per step in 3D). " + VS.FAIR_SET_FACTS + " PLAN IT RIGHT THE FIRST TIME: a count "
+    "probe measures what your local refinement adds on this part before the card goes up (or a delivered build's real "
+    "count does) and each level's size is set from it, so the first three come out fair. ON A FRESH PART call it "
     "straight away, from your own plan: commands are the medium mesh's (its sizes, layers, engine) and cells is about "
     "how many cells it will have. No mesh is needed first. Code scales every size for the other two, and all three "
     "build at the same time. When a delivered build of this part should be one of the three, give it as base_build: it "
@@ -59,8 +62,9 @@ PROPOSE_FAMILY = _tool(
     "fixes its bad spots with commands every level can take, and the same fix then goes on every level, so the levels "
     "stay comparable. Untouched, build-once levels (bad spots left as they are) ONLY when the user's own words ask for "
     "that: give those words as as_set_said, and say plainly that the bad spots stay. One press covers the three "
-    "meshes and up to 3 more builds (one per level) for the shared fix or an uneven step: your message says that in "
-    "words. When the builds are done you are woken with the real counts, each level's bad spots and its fix.",
+    "meshes and up to 3 rebuilds, " + VS.REBUILDS_ONLY + " (a level's fix not on the others, a step under 1.3, a "
+    "failed mesh): your message says that in words. When the builds are done you are woken with the real counts, "
+    "each level's bad spots and its fix.",
     {"base_build": {"type": "integer", "description": "only when a delivered build is to be one of the three"},
      "ratio": {"type": "number", "description": "refinement ratio per direction, e.g. 1.3"},
      "commands": {"type": "array", "items": TL.COMMAND,
@@ -71,7 +75,8 @@ PROPOSE_FAMILY = _tool(
                                                  "part; with base_build its real count is used)"},
      "keep": {"type": "array", "items": {"type": "string"},
               "description": "what stays fixed, as fact keys (e.g. 'first_layer_mm') or short words"},
-     "count": {"type": "integer", "enum": [3], "description": "always 3"},
+     "count": {"type": "integer", "enum": [3], "description": "3 (coarse, medium, fine); a 4th or more is added "
+                                                              "with extend_family"},
      "base_as": {"type": "string", "enum": list(VS.ROLES),
                  "description": "which member the commands (or the base build) are (default medium)"},
      "shell": {"type": "boolean", "description": "true for a shell mesh: the ratio then counts in 2D"},
@@ -85,9 +90,10 @@ PROPOSE_FAMILY = _tool(
 
 FIX_FAMILY = _tool(
     "fix_family",
-    "Put a running family right: give a level the family's shared fix (the levels were fixed differently), or a step "
-    "that misses the ratio, or a mesh that did not build. The named meshes are built again, each with the shared fix "
-    "(every setting any level's fix added) and its size scaled from its own real count. It is inside what the user "
+    "Put a running family right when a mesh breaks the fair-set rules: give a level the family's shared fix (the "
+    "levels were fixed differently), a step under 1.3, or a mesh that did not build - or even out steps when the user "
+    "asked for equal ones. The named meshes are built again, each with the shared fix (every setting any level's fix "
+    "added) and its size scaled from its own real count. " + VS.FAIR_SET_FACTS + " It is inside what the user "
     "approved (the builds the card said), so it needs no new card. Never ask the user to start over.",
     {"study": {"type": "string", "description": "the family's study id; left out, this part's open family"},
      "roles": {"type": "array", "items": {"type": "string", "enum": list(VS.ROLES)}},
@@ -100,7 +106,8 @@ FIX_FAMILY = _tool(
                 "description": "settings to take out of the shared fix, each named as the shared fix lists it: its op "
                                "and places (e.g. {\"op\": \"size\", \"where\": [\"F3\"]}); every rebuilt level "
                                "drops it and no level's fix brings it back. Name the levels to rebuild in roles"},
-     "why": {"type": "string", "description": "one line the user reads on the round"}},
+     "why": {"type": "string", "description": "one line the user reads on the round: which fair-set rule the mesh "
+                                               "broke (or that the user asked for equal steps)"}},
     ["roles", "why"],
     {"roles": ["coarse", "fine"], "fix": [{"op": "size", "where": ["E7"], "size_mm": 0.4}],
      "why": "the medium level's fix at E7 goes on the other two"})
@@ -141,10 +148,11 @@ R.prompt(
     "for all of them, straight away, on a fresh part too. One more mesh in a family they already have (finished or building) is "
     "extend_family: it adds to that family, never a new study. Its counts are estimates, so say 'about'; the finished card "
     "shows the real ones. Say the budget in words: the three meshes, each looked at and fixed, and the builds past "
-    "them ('3 meshes, plus up to 3 more builds to put the same fix on every level or even out a step'). Every level "
+    "them ('3 meshes, plus up to 3 rebuilds, only if a mesh breaks the fair-set rules'). " + VS.FAIR_SET_FACTS + " "
+    "A family is 3 meshes unless the user asks for another number. Every level "
     "is looked at and its bad spots fixed, the same fix on every level; untouched levels only when the user's own "
     "words ask for that, and then say plainly the bad spots stay. When the round ends, if the levels were fixed "
-    "differently or a step misses the ratio, say so and use fix_family. With no builds left, say plainly what stays "
+    "differently or a step is under 1.3, say so and decide on fix_family (one line why). With no builds left, say plainly what stays "
     "(which level, where, how many) and what it would take ('one more build per level; say if you want it'); never "
     "promise to come back to it. If the user "
     "gives one solver result per family mesh, call compute_gci with them; never invent a solver number.",

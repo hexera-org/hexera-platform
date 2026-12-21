@@ -555,15 +555,15 @@ def test_a_build_nobody_reviewed_is_never_said_to_have_passed(live):
       const host = document.createElement('div'); document.body.appendChild(host);
       const b = {number: 4, status: 'not_reviewed', started_at: new Date().toISOString(), steps: []};
       renderBuilds(host, {builds: [b]});
-      const word = host.querySelector('.bl-word');
+      const word = host.querySelector('.bp-status');
       const out = {role: F.statusRole('not_reviewed'), word: F.statusWord('not_reviewed'), mesh: F.WITH_MESH.has('not_reviewed'),
                    study: statusWords('not_reviewed'), header: buildHeaderHtml(b), list: word && word.textContent,
-                   listRole: word && word.dataset.role, said: F.statusWord('not_reviewed', 'Delivered, not reviewed')};
+                   said: F.statusWord('not_reviewed', 'Delivered, not reviewed')};
       host.remove();
       return out;
     })()""")
     assert got["role"] == "warn" and got["word"] == "Not reviewed" and got["mesh"], got
-    assert got["study"] == ["Not reviewed", "warn"] and got["list"] == "Not reviewed" and got["listRole"] == "warn", got
+    assert got["study"] == ["Not reviewed", "warn"] and got["list"] == "Not reviewed", got
     assert "Not reviewed" in got["header"] and "Passed" not in got["header"], got
     assert got["said"] == "Delivered, not reviewed", got
 

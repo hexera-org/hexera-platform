@@ -31,6 +31,8 @@ STAGES: dict[str, tuple[str, str]] = {
     "castellating": ("fill",    "Refining the cells around your part"),
     "octree":       ("fill",    "Sizing the cells around your part"),
     "sizing":       ("refine",  "Setting the element sizes"),
+    # the FEA engineer's gmsh build, read from its own log (engines/mesher_log): its first stage
+    "edges":        ("refine",  "Meshing the edges"),
     "snapping":     ("fill",    "Fitting the cells to your surfaces"),
     "surface":      ("refine",  "Meshing the surfaces"),
     "layers":       ("layer",   "Building boundary layers"),

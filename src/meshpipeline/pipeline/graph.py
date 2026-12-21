@@ -239,6 +239,7 @@ def route_after_engine_select(
 ) -> Literal["node_repair_inspect", "node_reviewer", "node_geometry_admission"]:
     if state.get("user_dispute") and not state.get("reviewer_verdict") and not opus_run.owns(state):
         # (a kept route's second look only: on Opus's parts the send-back is an Opus turn, never the old reviewer)
+        opus_run.never_on_opus("dispute routing to the older reviewer (graph.route_after_engine_select)", state)
         logger.info("route_after_engine_select: dispute run → re-review delivered mesh first "
                     "- job_id=%s", state.get("job_id"))
         return "node_reviewer"
@@ -341,6 +342,7 @@ def route_after_handback(
                            "with what it measured - job_id=%s", state.get("job_id"))
             return "node_engineer_refused"
         return _opus_end(state)
+    opus_run.never_on_opus("the kept route's end after a scoped repair (graph.route_after_handback)", state)
     return _sound_or_end(state)
 
 
@@ -441,6 +443,7 @@ def route_after_executor(
         return "node_reviewer"
     if opus_run.owns(state):
         return _opus_after_failure(state)
+    opus_run.never_on_opus("the rule ladder (graph.route_after_executor)", state)
 
     if success:
         from meshpipeline.engines import resolution_policy as _rp
@@ -694,6 +697,8 @@ async def node_deliver_sound(state: PipelineState) -> dict:
     if _same is not None:
         # LAD-cfd-3 amended (rulebook 139): one engine's earlier mesh delivered over the last - why, in one plain line
         ladder["delivered_from"].update(why=_same["line"], choice_rule=_same["rule"])
+    if not _opus:
+        opus_run.never_on_opus("deliver_sound on the kept ladder (graph.node_deliver_sound)", state)
     _choice = _rp.engine_choice(state) if not _opus else None
     if _choice is not None:
         # CFDREQ-28: the mesh of the other engine that was not chosen, and why, in one plain line
@@ -765,6 +770,7 @@ def route_after_reviewer(
                     "Opus's run, this mesh not reviewed by Opus (said with the delivery)" if state.get("executor_success")
                     else "Opus's run ends on its own result", state.get("job_id"))
         return _END
+    opus_run.never_on_opus("the older reviewer's routing (graph.route_after_reviewer)", state)
     if limits_end_the_review(state):
         # THE REVIEW ONLY ADDS NOTES, AND A REVIEW THAT DID NOT CONCLUDE ADDS NONE (VER-5). No rerun
         # of a review that cannot change the outcome, no failure because a model was busy or down:

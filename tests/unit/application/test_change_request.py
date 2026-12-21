@@ -336,20 +336,23 @@ async def test_a_second_look_goes_ahead_when_the_seed_is_kept_though_a_worker_cl
     assert payload["user_dispute"]["of_job_id"] == str(_PARENT)
 
 
-async def test_a_change_request_and_its_reply_are_kept_in_the_chat_and_the_new_run_is_on_the_press():
+async def test_a_change_request_and_its_reply_are_kept_in_the_chat_and_the_new_run_is_on_what_it_started():
     chat = _chat([{"role": "assistant", "content": "Your mesh is ready."}])
     resp, _ = await _post({"comment": _OWNER_WORDS, "flags": _TWO_MARKS}, chat=chat)
     assert resp.status_code == 202, resp.text
     got = resp.json()
-    *_, user, reply, press, started = chat.messages
+    *_, user, reply, started = chat.messages
     assert user == {"role": "user",
                     "content": f"{_OWNER_WORDS}\n\n2 spots marked: the flat face, 100 × 100 mm, the flat face, 10 × 10 mm"}
     assert reply == {"role": "assistant", "content": got["reply"]}
     # a reload: the history serves both, in order, and the run's box attaches after the person's turn
     from meshpipeline.contracts.user_notes import for_browser
-    assert [for_browser(m) for m in chat.messages][-4:-2] == [user, reply]
-    assert press == {"role": "user", "content": "Proceed", "job_id": str(_CHILD)}
+    assert [for_browser(m) for m in chat.messages][-3:-1] == [user, reply]
+    # the card's press is no words of theirs (lead decision 1, wave 8): only what it started is kept, carrying the new
+    # run's id so the run's box attaches after it
+    assert not [m for m in chat.messages if m.get("role") == "user" and m.get("content") == "Proceed"]
     assert started["role"] == "assistant" and started["content"].startswith("Making the change now")
+    assert started["job_id"] == str(_CHILD)
 
 
 async def test_an_ask_is_kept_in_the_chat_with_no_run_on_it():

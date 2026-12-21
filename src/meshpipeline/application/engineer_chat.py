@@ -600,9 +600,13 @@ def _image_rows(images) -> list[dict]:
 
 
 # --------------------------------------------------------------------------------------------------- the API side
+#: a talk turn's slot mark: nobody typed its text (a card's press) - the turn tells it to Opus as a fact (run_talk)
+NOBODY_TYPED = "nobody_typed"
+
+
 def ask(session, *, owner_id: str, text: str, faces: list | tuple = (), images: list | tuple = (),
         running: bool = False, job_id: str = "", context: dict | None = None, kind: str | None = None,
-        first: bool = False, told: str = "") -> str:
+        first: bool = False, told: str = "", pressed: bool = False) -> str:
     """Queue one talk turn for this message AT ONCE, always (one turn per message, answered in order); the key the
     console polls. '' when it could not be queued. `faces`: the faces picked with it (the face map's id, label and
     signature); `images`: the pictures pasted or attached with it (the session's attachment rows - the worker reads
@@ -613,8 +617,10 @@ def ask(session, *, owner_id: str, text: str, faces: list | tuple = (), images: 
     is kept in the conversation by itself (keep_unasked), with its steps and cards, whether or not a page is watching.
     `first`: the plan's first turn - nothing of an earlier plan is carried. `told`: what the app did for this message
     (the part check opened again, the stage's flow set), said to Opus after the user's words - never kept as their
-    answer. Every turn marks the route it is asked on (mark_early), so the turn reads this one's - and reads it again as
-    it starts (_route_now: a route an earlier turn set since)."""
+    answer. `pressed`: the turn a card's press started, with no words typed (api/v1/simulation._to_opus): its slot says
+    so, and the turn tells Opus its text as a fact, never as the user's words (lead decision 1, wave 8). Every turn marks
+    the route it is asked on (mark_early), so the turn reads this one's - and reads it again as it starts (_route_now: a
+    route an earlier turn set since)."""
     from meshpipeline.application import chat_extras as CX
     from meshpipeline.contracts.geometry_check import enqueue_engineer_talk
     from meshpipeline.contracts.geometry_source import GeometrySourceRef
@@ -635,7 +641,7 @@ def ask(session, *, owner_id: str, text: str, faces: list | tuple = (), images: 
             logger.info("engineer chat: the answer was not kept - session=%s", session.id, exc_info=True)
     try:
         now = time.time()
-        mine = {"since": now, **({"context": ctx} if ctx else {}),
+        mine = {"since": now, **({"context": ctx} if ctx else {}), **({NOBODY_TYPED: True} if pressed else {}),
                 **({"job_id": str(job_id)} if running and job_id else {})}
         # (sent while Opus was still on an answer the user had not seen: a fact the turn may give - study_lead)
         _write_slot(sid, key, {**mine, "status": QUEUED, **({"behind": True} if going(before) else {})})
@@ -680,6 +686,45 @@ def _not_queued(session_id: str, key: str) -> None:
             _write_slot(session_id, key, {**got, "status": "failed", "reply": NO_ANSWER})
     except Exception:  # noqa: BLE001 - the caller has answered plainly
         logger.warning("engineer chat: the turn not queued was not marked - session=%s", session_id, exc_info=True)
+
+
+#: THE LINE A LOST TURN'S PAGE READS while the turn is asked again (adapters/pipeline_execution/lost_talk)
+LOST_TURN_LINE = "The machine answering this was taken back; starting the answer again."
+#: ...and the reply when it was lost a second time
+LOST_TWICE_REPLY = ("The machine answering this was taken back twice, so it was not answered. Send the message again, "
+                    "please.")
+
+
+def tell_lost(session_id: str, key: str) -> None:
+    """A turn whose machine was taken back is queued again: its page reads one plain line, and its slot is waiting
+    again (from now, so it is not read as overdue while it waits for a worker). Never raises."""
+    from meshpipeline.application import chat_extras as CX
+    from meshpipeline.contracts import chat_push
+    try:
+        unasked = CX.unasked(session_id, key) is not None
+        chat_push.publish(session_id, key, chat_push.THINKING, LOST_TURN_LINE, unasked=unasked)
+        if unasked:
+            return
+        got = _read_json(session_id, SLOT.format(key=key))
+        if got is not None and got.get("status") in GOING:
+            _write_slot(session_id, key, {**got, "status": QUEUED, "began": time.time()})
+        _write_doing(session_id, key, LOST_TURN_LINE)
+    except Exception:  # noqa: BLE001 - the turn is queued; the page catches up when it starts
+        logger.warning("engineer chat: the lost turn's line was not kept - session=%s", session_id, exc_info=True)
+
+
+def lost_twice(session_id: str, key: str) -> None:
+    """A turn lost with its machine a second time is not asked again: its slot says so plainly, never "thinking" on a
+    turn no worker has. Never raises."""
+    from meshpipeline.application import chat_extras as CX
+    try:
+        if CX.unasked(session_id, key) is not None:
+            return
+        got = _read_json(session_id, SLOT.format(key=key))
+        if got is not None and got.get("status") in GOING:
+            _write_slot(session_id, key, {**got, "status": "failed", "reply": LOST_TWICE_REPLY})
+    except Exception:  # noqa: BLE001 - its slot reads as overdue by its own clock instead
+        logger.warning("engineer chat: the lost turn was not marked - session=%s", session_id, exc_info=True)
 
 
 def _ask_unasked(session, *, owner_id: str, text: str, kind: str, key: str, ctx: dict | None) -> str:
@@ -1039,6 +1084,8 @@ def run_talk(*, session_id: str, owner_id: str, key: str, text: str, faces: list
     queued = (slot(sid, key) or {}) if unasked is None else {}
     waited = started - float(queued["since"]) if queued.get("since") else None
     context = (unasked or {}).get("context") if unasked is not None else queued.get("context")
+    # (a turn nobody typed - the app's, or a card's press - is told to Opus as a fact, never kept as the user's words)
+    nobody_typed = unasked is not None or bool(queued.get(NOBODY_TYPED))
     row = {**queued, "key": key, "status": "failed", "reply": NO_ANSWER, "since": queued.get("since") or started,
            "began": started, **({"job_id": str(job_id)} if running and job_id else {})}
     try:
@@ -1115,7 +1162,7 @@ def run_talk(*, session_id: str, owner_id: str, key: str, text: str, faces: list
                 except Exception:  # noqa: BLE001 - a timing line never stops the turn
                     logger.info("engineer chat: the wait was not kept - session=%s", session_id, exc_info=True)
             seen.clear()
-            talk = _talk(here, session_id=sid, owner_id=owner_id, text=text,
+            talk = _talk(here, session_id=sid, owner_id=owner_id, text=text, nobody_typed=nobody_typed,
                          faces=list(faces or []), source=source, images=pictures,
                          running=running, on_tool=doing, into=into, on_reply=shown,
                          on_live=lambda p: chat_push.publish_live(sid, key, p),
@@ -1284,7 +1331,12 @@ def _plan_card(session_id: str, session, began: float) -> None:
         expect = s.get("expect_elements") or ()
         rows = [["Plan", without_tool_names(plan or str(session.t.get("reply") or "") or "The changes set in this chat")]]
         rows += requirement_rows(s.get("controls"))
-        if len(expect) == 2:
+        one = s.get("expect_count") or {}
+        if one.get("elements") and len(expect) == 2:
+            # (the measured estimate: one number with its measured range - engineer/count_estimate)
+            rows.append(["Expected cells", f"about {int(one['elements']):,} (likely {int(one['low']):,} to "
+                                           f"{int(one['high']):,})"])
+        elif len(expect) == 2:
             rows.append(["Expected cells", f"about {int(expect[0]):,} to {int(expect[1]):,}"])
         # (with a mesh delivered, Opus's next plan is a change to it: the card says so)
         title = CR.title("change", "the delivered mesh") if s.get("delivered") else CR.title("plan")
@@ -1295,7 +1347,7 @@ def _plan_card(session_id: str, session, began: float) -> None:
         logger.warning("engineer chat: the plan's card was not brought up to date - session=%s", sid, exc_info=True)
 
 
-async def _talk(here: Path, *, session_id: str, owner_id: str, text: str, faces: list,
+async def _talk(here: Path, *, session_id: str, owner_id: str, text: str, faces: list, nobody_typed: bool = False,
                 source: dict | None, images: list | None = None,
                 running: bool = False, on_tool=None, into: str = "",
                 on_reply=None, purpose: str = "fea", on_live=None,
@@ -1304,7 +1356,9 @@ async def _talk(here: Path, *, session_id: str, owner_id: str, text: str, faces:
     """One talk turn on the record in `here`: (the reply, the plan, the mid-run note, whether a plan waits to be
     built). `seen` (run_talk's) gets how the turn went: "unread" (it began while the part was still being read) and
     "stopped_by" (engineer/session's rail: "stop" for the chat's Stop, MODEL_DOWN when the model could not be
-    reached). A stopped turn's reply is what it had written, without the session's own "Stopped." word."""
+    reached). A stopped turn's reply is what it had written, without the session's own "Stopped." word.
+    `nobody_typed`: a turn the app or a card's press started (run_talk): its text is told to Opus as a fact of the turn,
+    never kept as the user's words (the record's said list, which the quote check reads) or as their chat message."""
     from meshpipeline.application.build_ledger import read_builds
     from meshpipeline.application.engineer_part import chat_part
     from meshpipeline.engineer.ports import TIMINGS, keep_row, router_checker, router_engineer
@@ -1361,6 +1415,8 @@ async def _talk(here: Path, *, session_id: str, owner_id: str, text: str, faces:
         session.s["named_told"] = list(named)
     # (the message's context: what the workspace's chip said it is about, kept in the turn as session.t["context"])
     ctx = {"context": context} if context else {}
+    if nobody_typed and not running:
+        ctx["pressed"], words = words, ""
     out = await session.talk(words, picks=_picks(faces, text), images=images, running=running, into=into, **ctx)
     session.save()
     if not running and not unsaid():

@@ -303,9 +303,9 @@ docker run -d --name hexera-talk-worker --restart always --stop-timeout "${GEOME
 # from the template (`study-worker-slots`, create-worker-fleet.sh), default 4: one slot holds one
 # build. The study engine itself holds the pool to STUDY_POOL (settings/study.py) across every
 # process, so extra slots stay idle and fewer make workers wait their turn in the queue. Prefetch 1:
-# a turn is acknowledged on receipt, so a worker should not reserve turns it cannot start yet. The
-# stop budget is the geometry container's: a turn is never handed back (the study reaps a lost one),
-# so a longer one would buy nothing. NOT COUNTED by the autoscaler: an idle simulation worker keeps
+# a turn is acknowledged late (when it ends), so a worker should not reserve turns it cannot start yet.
+# The stop budget is the geometry container's: a build lost with its machine is found by its stopped
+# heartbeat and restarted from the start once (study_service sweep), so a longer one would buy nothing. NOT COUNTED by the autoscaler: an idle simulation worker keeps
 # its VM while this container holds a turn (runtime/celery_worker.py CeleryTap.neighbour_holding).
 STUDY_WORKER_SLOTS="$(md study-worker-slots || true)"
 [[ "${STUDY_WORKER_SLOTS}" =~ ^[1-9][0-9]*$ ]] || STUDY_WORKER_SLOTS=4

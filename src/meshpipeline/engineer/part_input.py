@@ -24,13 +24,13 @@ READINGS = {
     SURFACE: ("This part came as triangles (a mesh file), so its faces were found from the triangle surface. Sizes "
               "are measured on that surface, but there are no exact CAD faces: no exact fillet radii or hole "
               "diameters, only what the triangles show."),
-    SKIN: ("I couldn't open the exact surfaces of this file, so I read its triangle surface instead (the same "
-           "reader the geometry check uses). Sizes are measured on that surface; fillet radii and hole diameters "
-           "are approximate."),
-    CHECK_SKIN: ("I couldn't open this file myself, so I read the geometry check's own surface of the part. Sizes "
-                 "are measured on that surface; fillet radii and hole diameters are approximate."),
-    FACTS: ("I couldn't open this file's geometry, so these sizes come from the geometry check's measurements; I "
-            "can't look at single faces or edges of it."),
+    SKIN: ("The exact surfaces of this file could not be opened, so its triangle surface was read instead (the "
+           "same reader the geometry check uses). Sizes are measured on that surface; fillet radii and hole "
+           "diameters are approximate."),
+    CHECK_SKIN: ("This file could not be opened here, so the geometry check's own surface of the part was read. "
+                 "Sizes are measured on that surface; fillet radii and hole diameters are approximate."),
+    FACTS: ("This file's geometry could not be opened, so these sizes come from the geometry check's measurements; "
+            "single faces or edges of it cannot be looked at."),
 }
 #: A PART STILL BEING READ (18 Dec, Areen: "until its read, the agent answers whatever it can"): the reading line of a
 #: scene made of the facts there are so far (facts_scene), and what Opus is told of it at each turn

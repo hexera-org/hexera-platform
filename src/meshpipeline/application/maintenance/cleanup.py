@@ -280,6 +280,31 @@ def rerun_eligible(job, now: datetime) -> bool:
     return True
 
 
+#: THE RUN BLOCK'S LINE when the job is a build of a part (the Builds list's #n), and the same fact for Opus: the build's
+#: row carries it as its summary while it runs again (engineer/ws_tools/part_facts says a changed build on the next
+#: turn); the run's end writes its own summary over it. The same words as a study build's (study_service.LOST_LINE).
+LOST_BUILD_LINE = "The machine running build #{n} was taken back; restarting it."
+
+
+async def lost_build_note(session_factory, job_id) -> str:
+    """The line for a re-run job that is a part's build, with its number, kept on the build's row for Opus; "" when
+    the job is no build of a part (the plain RERUN_NOTE is said instead). Never raises."""
+    try:
+        from meshpipeline.persistence.repositories.build_repository import BuildRepository
+        async with session_factory() as db:
+            row = await BuildRepository().get_by_job(db, job_id)
+            if row is None or getattr(row, "number", None) is None:
+                return ""
+            line = LOST_BUILD_LINE.format(n=int(row.number))
+            if getattr(row, "status", "") == "building":
+                row.summary = line
+                await db.commit()
+            return line
+    except Exception as exc:  # noqa: BLE001 - the plain note is said instead
+        logger.info("reap_stalled_jobs: job %s's build was not read (%s)", job_id, type(exc).__name__)
+        return ""
+
+
 def publish_job_note(job_id: str, text: str, op_id: str) -> None:
     """Tell the user their job is being moved to another machine. Best effort, never raises.
 
@@ -428,7 +453,8 @@ async def _reap_stalled_async() -> dict:
             rerun_ids.append(job_id)
             logger.warning("reap_stalled_jobs: job %s lost its worker (lease_expires=%s) - "
                            "re-launched, automatically", job_id, job.lease_expires_at)
-            publish_job_note(job_id, RERUN_NOTE, op_id=f"rerun:{job_id}")
+            publish_job_note(job_id, await lost_build_note(_SessionLocal, job.id) or RERUN_NOTE,
+                             op_id=f"rerun:{job_id}")
     finally:
         await _engine.dispose()
     logger.info("reap_stalled_jobs: reaped %d stalled job(s), re-ran %d", len(reaped),

@@ -191,7 +191,7 @@ def test_refined_far_past_its_background_still_trips(tmp_path):
 # RUN-8: THE BRAKE MEASURES WHAT THE CASE WAS PRICED AT
 
 
-def _render_plain(tmp_path, *, plan_cells: int | None = None):
+def _render_plain(tmp_path):
     """render_snappy_case on a small external body with nothing that raises its budget (no wake, no thin parts)."""
     import json
 
@@ -202,8 +202,6 @@ def _render_plain(tmp_path, *, plan_cells: int | None = None):
     rec = {"base_cell": 0.1, "surface_level": [4, 4], "afford_level": 4, "feature_level": 5,
            "distance_bands": [(0.2, 3), (0.8, 2)], "resolve_feature_angle": 30}
     strategy = {"domain_margin": {"up": 5, "down": 10, "side": 5, "vert": 5}, "max_cells": 2_000_000}
-    if plan_cells:
-        strategy["_plan_cells"] = plan_cells
     (tmp_path / "system").mkdir(parents=True, exist_ok=True)
     dmin, dmax = FF.far_field_box(analysis["bbox_min"], analysis["bbox_max"], strategy["domain_margin"], flow_axis="+x")
     R.render_snappy_case(tmp_path, surface_name="body", feature_file="body.eMesh", analysis=analysis,
@@ -213,7 +211,6 @@ def _render_plain(tmp_path, *, plan_cells: int | None = None):
 
 def test_a_plan_nothing_raised_keeps_its_old_record(tmp_path):
     assert _render_plain(tmp_path / "a") == {"plan_cells": 2_000_000}
-    assert _render_plain(tmp_path / "c", plan_cells=6_000_000) == {"plan_cells": 6_000_000}
 
 
 def test_the_case_budget_is_the_plans_record(tmp_path):

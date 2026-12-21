@@ -425,10 +425,12 @@ def _answer(row: dict[str, Any], what: dict[str, Any]) -> Pressed:
 
 
 async def _say(ask: _Ask, line: str, *, job_id: str = "", also: dict[str, Any] | None = None) -> None:
-    """The press and what it started, kept in the conversation. What has started stands whatever happens here."""
+    """What the press started, kept in the conversation as the reply alone (with the run's id when one started). The
+    press itself is no words of the user's: it is recorded on the card (card_rule.started), never written as a user
+    turn (lead decision 1, wave 8: no fake "Proceed" user message). What has started stands whatever happens here."""
     from meshpipeline.agents.intake import message as msg
     try:
-        await msg.keep_change_request(ask.session_id, ask.owner_id, said=CR.BUTTON, reply=line, job_id=job_id, also=also,
+        await msg.keep_change_request(ask.session_id, ask.owner_id, said="", reply=line, job_id=job_id, also=also,
                                       session_repo=ask.session_repo, db_factory=ask.db_factory)
     except Exception:  # noqa: BLE001
         logger.warning("card press: the press was not kept in the chat - session=%s", ask.session_id, exc_info=True)
@@ -466,6 +468,8 @@ async def _start_plan(ask: _Ask, session: Any, row: dict[str, Any]) -> dict[str,
         raise Refused(why or NO_CARD)
     if not await asyncio.to_thread(_opus, held):
         # (an engineer session's words are Opus's: it read every one of them in the conversation)
+        from meshpipeline.pipeline import opus_run as OR
+        await asyncio.to_thread(OR.never_on_opus, "the notes read at the press (card_press._read_notes_first)", held)
         await _read_notes_first(held, ask.owner_id)
     # PROCEED SENDS WHAT THE CARD SHOWS (18 Dec): its repair choice is the run's; the form's older choice never wins
     chosen = CR.REPAIR_GOAL[CR.repair_of(row)["choice"]]

@@ -154,7 +154,7 @@ export const Stage = {
     // the build's attempts (each with its steps), the machine sentence and a switch of engine waiting for its attempt
     this._tries=[];this._triesOf=0;this._machine='';this._switchWhy='';this._noun='';
     // ...and so did the stopped clock and the last event's time
-    this.finished=false;this._evt=0;this._t1=0;this._shownMax=0;Run.reset();
+    this.finished=false;this._evt=0;this._t1=0;this._shownMax=0;this._lastEvt=0;this.t0=0;Run.reset();
     // the repair lane and a repair-only run's shape are the run's own
     this._rr=null;this._repairOnly=false;
     // a change to a delivered mesh names its box so (changeRun)
@@ -523,7 +523,10 @@ export const Stage = {
       head.setAttribute('aria-expanded',String(p.classList.toggle('proc-open')));};
     head.addEventListener('click',e=>{if(!e.target.closest('button'))flip();});
     head.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target===head){e.preventDefault();flip();}});
-    this.t0=this.serverNow();
+    // ONE CLOCK, FROM PROCEED (Areen's run e20d1a11, 20 Dec: "1 min 7 s" at the top against "25 min 43 s" below):
+    // the run's start is the server's (clock(): the job was created by the press) - this page's own "now" holds the
+    // place only until the start is known, and never overwrites a start already set
+    if(!this.t0)this.t0=this.serverNow();
     // one ticker drives every live time - the run's total and the running row's
     clearInterval(this._tick);
     this._tick=setInterval(()=>{
@@ -571,11 +574,13 @@ export const Stage = {
   // THE RUN'S CLOCK IS THE SERVER'S. It counts from when the job was created, not from when this
   // page opened it, and it stops at the time the job ended. A start ahead of this machine's own
   // clock is held at now, so the clock never runs backwards.
-  clock(createdAt,endedAt){
+  clock(createdAt,endedAt,serverNow){
     const t0=Date.parse(createdAt||''),t1=Date.parse(endedAt||'');
+    this.syncServer(serverNow);
     if(this.finished&&!(t1>0))return;
     this._learn(t0);
-    if(t0>0)this.t0=Math.min(t0,this.serverNow());
+    // (a start that moves - the page's placeholder replaced by the server's - starts the never-go-back hold afresh)
+    if(t0>0){const was=this.t0;this.t0=Math.min(t0,this.serverNow());if(was&&was!==this.t0&&!(t1>0))this._shownMax=0;}
     if(t1>0){this.finished=true;this._t1=t1;}
     const c=this.proc&&this.proc.querySelector('.proc-clock');
     // ...AND AT THE END IT IS THE RUN'S OWN TIME (live run 4, 16 Dec: the box read 1-3 s more than the panel's "Time"
@@ -588,13 +593,18 @@ export const Stage = {
   _shownMs(ms){this._shownMax=Math.max(this._shownMax||0,ms||0);return this._shownMax;},
   // WHEN, BY THE SERVER'S CLOCK. Every event says when it happened; a row opens and closes at those
   // times, so a replayed run's rows last as long as they did - not the instant the replay took.
-  at(ts){const t=Date.parse(ts||'');this._learn(t);this._evt=t>0?Math.min(t,this.serverNow()):0;},
+  at(ts){const t=Date.parse(ts||'');this._learn(t);this._evt=t>0?Math.min(t,this.serverNow()):0;
+    if(this._evt)this._lastEvt=Math.max(this._lastEvt||0,this._evt);},
   now(){return this._evt||this.serverNow();},
   /* ONE CLOCK, THE SERVER'S. A browser whose clock is behind the server's used to hold the run's start at its own
      "now" while the steps counted from when their events arrived - two clocks a skew apart, so a step could read
      longer than its run (22:23 against 21:40, 16 Nov). How far ahead the server is shows in any time it sends that
      is still in this page's future; every live time is read on the server's clock from then on. */
-  _learn(t){if(!(t>0))return;const a=t-Date.now();if(a>(this._ahead||0)&&a<36e5)this._ahead=a;},
+  _learn(t){if(!(t>0)||this._synced)return;const a=t-Date.now();if(a>(this._ahead||0))this._ahead=a;},
+  /* THE SERVER'S OWN "NOW" (the Date of its last answer, api/endpoints.getJob): how far this page's clock is from it,
+     either way and however far - a page whose clock was hours off pinned every server time to its own now, so the
+     run's clock stood still while it ran and read the skew once it ended ("Mesh ready 7 h 31 min" for a 58 min run). */
+  syncServer(ms){const t=Number(ms);if(!(t>0))return;this._ahead=t-Date.now();this._synced=true;},
   serverNow(){return Date.now()+(this._ahead||0);},
   // ...and a step's time is never shown longer than its run's
   _capped(ms){const tot=this.t0?(this._t1||this.serverNow())-this.t0:0;return tot>0?Math.min(ms,tot):ms;},
@@ -968,6 +978,9 @@ export const Stage = {
       // the review's own lines give way to the run's verdict once it ends (render/review_row)
       if(agent==='reviewer'){row.reviewSaid=true;(row.rsay||(row.rsay=new Set())).add('say:'+t);}}
     else if(!/^Still /.test(t)&&row.lastStep!==t){row.lastStep=t;
+      // A ROW THAT SAID WORK DID WORK (Areen's run e20d1a11: Opus's 6 s of planning, said only as steps, wore the
+      // skipped mark): never "nothing to do"
+      row.worked=true;
       // the build row lists the mesher's steps in view (_buildStep): folded as well, each would show twice
       if(row.key==='build')this._buildStep(row,t);
       else this._fold(row,t);}
@@ -1278,6 +1291,9 @@ export const Stage = {
     // ONE ENDING PER RUN: two status polls in flight can both see the job end, and a second
     // ending drew a second closing message under the first.
     if(this._ended)return;this._ended=true;
+    // THE END IS THE RUN'S OWN: the job's end time, else its last event's - never this page's "now", which on a run
+    // read back hours later made every open row and the run's total that many hours long
+    if(!(Date.parse(data.endedAt||'')>0)&&this._lastEvt)data={...data,endedAt:new Date(this._lastEvt).toISOString()};
     const cancelled=!!data.cancelled;
     // a delivered mesh whose review left points open is never stamped PASS
     const concerns=data.pass&&data.reviewOutcome==='delivered_with_concerns';

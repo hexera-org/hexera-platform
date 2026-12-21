@@ -206,6 +206,7 @@ async def node_reviewer(state: PipelineState) -> dict:
         logger.warning("Reviewer: Opus's run reached the review with no validated mesh - nothing to review, nothing "
                        "said - job_id=%s", job_id)
         return _reviewer_return()
+    opus_run.never_on_opus("the older reviewer (agents/reviewer/visual.node_reviewer)", state)
     manifest  = _recover_manifest(state.get("mesh_manifest", {}), workspace, job_id)
 
     from meshpipeline.engines.registry import get_spec

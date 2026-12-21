@@ -72,7 +72,10 @@ class _Engineer:
         self.part_reading = {"state": "done"}
         self.on_reply = None
 
-    async def talk(self, words, *, context=None, **k):
+    async def talk(self, words, *, context=None, pressed="", **k):
+        # (a turn nobody typed comes as `pressed`, never as the user's words - engineer/session.talk)
+        assert not (words and pressed)
+        words = words or pressed
         self.t = {"text": words, "context": context}
         told = [str(h) for h in await WR.run_hooks_async("turn_context", self) if h]
         unsaid = any("NOT SET YET" in h for h in told)

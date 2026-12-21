@@ -94,15 +94,26 @@ def job_fields(job: Any) -> dict[str, Any]:
     status = R.status_of(getattr(job, "status", None), fr)
     ladder = (fr or {}).get("engine_ladder") if isinstance((fr or {}).get("engine_ladder"), Mapping) else {}
     engine = str(ladder.get("delivered_engine") or (fr or {}).get("engine") or payload.get("mesh_engine") or "")[:32]
-    started = getattr(job, "started_at", None) or getattr(job, "created_at", None)
+    # ONE CLOCK, FROM PROCEED (Areen, 20 Dec): a build's time counts from the press that made its job (created_at) - the
+    # run box's own start - never from when a worker took it up (started_at, which a review rerun also moves on)
+    started = getattr(job, "created_at", None) or getattr(job, "started_at", None)
     ended = getattr(job, "ended_at", None)
     seconds = (ended - started).total_seconds() if isinstance(started, datetime) and isinstance(ended, datetime) \
         else None
     facts = R.facts_of(final_result=fr, seconds=seconds) if status != "building" else {}
     st = R.study_of(payload)
+    summary: str | None = R.summary_of(status, facts, fr)
+    if status == "building" and _restarted(job):
+        summary = None          # (the reaper's "machine taken back" line stays on the row while it runs again)
     return {"status": status, "engine": engine, "started_at": started, "ended_at": ended, "facts": facts,
-            "summary": R.summary_of(status, facts, fr), "study_id": st.get("id"), "round": st.get("round"),
+            "summary": summary, "study_id": st.get("id"), "round": st.get("round"),
             "worker_mode": st.get("worker_mode"), "started_by": "opus" if st else "user", "build": st.get("build")}
+
+
+def _restarted(job: Any) -> bool:
+    """Whether the job runs again after its machine was lost (application/maintenance/cleanup.RERUN_MARK)."""
+    from meshpipeline.application.maintenance.cleanup import restarts_of
+    return bool(restarts_of(job))
 
 
 async def sync(db, session_id: uuid.UUID, *, part: Any = None, repo: Any = None) -> list[Any]:

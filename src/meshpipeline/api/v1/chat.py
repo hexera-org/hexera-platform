@@ -603,14 +603,15 @@ async def _opus_turn(outcome, body, session_repo, owner_id: str, session_id, org
 
 async def _engineer_reply(session_repo, owner_id: str, session_id, organization_id, *, text: str, faces=(),
                           session=None, first: bool = False, attachments=(), job_id=None,
-                          context: dict | None = None, told: str = "") -> ChatResponse:
+                          context: dict | None = None, told: str = "", pressed: bool = False) -> ChatResponse:
     """A MESSAGE ON A PART OPUS OWNS goes to Opus AT ONCE (the caller has read engineer_chat.owns): queued as its own
     turn, answered in order after any before it (20 Dec: one turn per message, like any LLM chat - nothing is held);
     the send answers at once with the key the console polls. What it then plans goes on the part's card
     (engineer_chat._plan_card); nothing is started here. `first`: the turn that made the plan of a part that became
     Opus's in that turn - Opus reads every word said so far. `told`: what the app did for this message, said to Opus
-    beside it. A turn that cannot be queued is asked once more; then the user is told in one plain line (rule 2: never
-    an older route's line on Opus's part)."""
+    beside it. `pressed`: a card's press with no words typed (api/v1/simulation._to_opus): the turn tells Opus its text
+    as a fact, never as the user's words (engineer_chat.ask). A turn that cannot be queued is asked once more; then the
+    user is told in one plain line (rule 2: never an older route's line on Opus's part)."""
     import asyncio
 
     from meshpipeline.application import engineer_chat as EC
@@ -636,6 +637,7 @@ async def _engineer_reply(session_repo, owner_id: str, session_id, organization_
                                       images=images, running=running,
                                       **({"first": True} if first else {}),
                                       **({"told": told} if told else {}),
+                                      **({"pressed": True} if pressed else {}),
                                       **({"context": context} if context and not first else {}),
                                       **({"job_id": str(job_id)} if running else {}))
         if key:

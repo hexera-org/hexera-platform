@@ -103,8 +103,9 @@ export function placeBuild(build, { fields = [], outputs = [], repair = null } =
 
 /** Study progress per box: {done, of} counts over the study's workers, and the checks' pass count over those done.
  *  A worker is past a box once it is done, or its step is beyond the box's last step. */
-export function studyCounts(study) {
-  const workers = (study && Array.isArray(study.rounds) ? study.rounds : []).flatMap((r) => (r && r.workers) || []);
+export function studyCounts(study, replaced = null) {
+  const workers = (study && Array.isArray(study.rounds) ? study.rounds : []).flatMap((r) => (r && r.workers) || [])
+    .filter((w) => !(replaced && w && replaced.has(w.build)));
   const of = workers.length;
   const done = workers.filter((w) => w && w.state === "done").length;
   const failed = workers.filter((w) => w && w.state === "failed").length;

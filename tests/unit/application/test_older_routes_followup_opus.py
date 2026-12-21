@@ -145,8 +145,10 @@ def test_the_console_waits_for_the_turn_opus_was_asked(monkeypatch):
 def test_the_fea_route_says_the_volume_mesher_the_build_uses():
     from meshpipeline.engineer.routes import gmsh_fea as GF
     d = GF.GmshFea.defaults(None, SimpleNamespace(diag=200.0))
-    assert d["volume_mesher"]["value"] == GF.DEFAULT_VOLUME_MESHER == "delaunay"
-    assert GF.VOLUME_MESHERS[GF.DEFAULT_VOLUME_MESHER] == 1               # (gmsh's Delaunay, Mesh.Algorithm3D=1)
+    # (none set: the measured table's pick for this kind of part - HXT where its quality held, 21 Dec - and gmsh's
+    # Delaunay only when the table cannot say)
+    assert d["volume_mesher"]["value"] == GF.default_mesher(None) == "hxt"
+    assert GF.DEFAULT_VOLUME_MESHER == "delaunay" and GF.VOLUME_MESHERS[GF.DEFAULT_VOLUME_MESHER] == 1
     src = (__import__("pathlib").Path(GF.__file__)).read_text(encoding="utf-8")
     assert 'setNumber("Mesh.Algorithm3D", 1)' not in src                 # (the build reads the same constant)
 
@@ -169,5 +171,5 @@ def test_the_sizer_and_the_count_estimate_use_the_numbers_told():
     sizer = GS.Sizer.__new__(GS.Sizer)
     sizer.base, sizer.face, sizer.edge, sizer.scene = {}, {}, {}, {"diag_mm": 300.0}
     assert sizer._owner_base() == GS.unset_base_mm(300.0) == 30.0
-    facts = {"diag_mm": 300.0, "parts": [{"id": "P1", "volume_mm3": 1.0e6}], "faces": []}
-    assert abs(CE.density(facts, []) - 1.0e6 / 30.0 ** 3) < 1e-6
+    # (the count estimate no longer models the sizer's field: it is measured - engineer/count_estimate)
+    assert not hasattr(CE, "density")

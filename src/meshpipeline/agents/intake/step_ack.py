@@ -297,10 +297,15 @@ async def written(f: Mapping, *, session_id: str = "", user_id: str = "", ask_fn
     return {"text": said, "source": SOURCE_MODEL, "why": ""}
 
 
-async def sentence(f: Mapping | None, *, session_id: str = "", user_id: str = "", ask_fn=None) -> str:
-    """The said-back sentence for these facts ("" for none). Never raises."""
+async def sentence(f: Mapping | None, *, session_id: str = "", user_id: str = "", ask_fn=None,
+                   session: Any = None) -> str:
+    """The said-back sentence for these facts ("" for none). Never raises (but the unit tier's tripwire). `session`:
+    the turn's session, for the tripwire (pipeline/opus_run.never_on_opus) - a kept route's step only."""
     if not f:
         return ""
+    if session is not None:
+        from meshpipeline.pipeline import opus_run
+        await asyncio.to_thread(opus_run.never_on_opus, "StepAck (intake/step_ack.sentence)", session)
     try:
         return str((await written(f, session_id=session_id, user_id=user_id, ask_fn=ask_fn))["text"] or "")
     except Exception:  # noqa: BLE001 - nothing extra is said; the step's own line still stands
