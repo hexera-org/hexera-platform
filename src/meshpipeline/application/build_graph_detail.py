@@ -127,7 +127,8 @@ def _check(check: Mapping[str, Any]) -> dict[str, Any]:
             places = [dict(p) for p in f.get("places") or [] if isinstance(p, Mapping)]
             findings.append(_present({"code": str(f["code"]), "severity": word, "message": f.get("message"),
                                       "count": f.get("count"), "places": places}))
-    return _present({"findings": findings,
+    # the unit those places are in: the CAD check's own record of the part's unit, not a mesh's (contracts/mesh_units)
+    return _present({"findings": findings, "units": v["units"] if "units" in v else None,
                      "clean": v.get("clean") if isinstance(v.get("clean"), bool) else None,
                      "complete": v.get("complete") if isinstance(v.get("complete"), bool) else None,
                      "measured": v.get("measured"), "version": v.get("version"), "seconds": v.get("seconds")})
