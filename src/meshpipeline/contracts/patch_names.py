@@ -464,8 +464,34 @@ def declaration_note(changes: DeclarationChanges) -> str:
     return "\n".join(parts)
 
 
+# ------------------------------------------------------------------ as plain data -----------
+# normalize_declaration and declaration_note for a caller that holds no dataclass
+# (rust/patch-names-rs ports these): the GroundRule is its one field, `name`, and the
+# DeclarationChanges is the dict of its fields, each Rename and Retype the dict of theirs.
+
+def normalize_declaration_data(patches: object, *, allowed_roles=None,
+                               ground_name: str | None = None) -> dict:
+    """`normalize_declaration` with the GroundRule given by its name (None: no ground rule)."""
+    changes = normalize_declaration(
+        patches, allowed_roles=allowed_roles,
+        ground=GroundRule(name=ground_name) if ground_name is not None else None)
+    return {"patches": changes.patches,
+            "renames": [{"typed": r.typed, "name": r.name, "reason": r.reason} for r in changes.renames],
+            "retypes": [{"name": r.name, "typed": r.typed, "role": r.role} for r in changes.retypes],
+            "notes": list(changes.notes)}
+
+
+def declaration_note_data(renames: list[dict[str, str]], retypes: list[dict[str, str]],
+                          notes: list[str]) -> str:
+    """`declaration_note` of the DeclarationChanges holding these renames, retypes and notes."""
+    return declaration_note(DeclarationChanges(
+        patches=None, renames=tuple(Rename(**r) for r in renames),
+        retypes=tuple(Retype(**r) for r in retypes), notes=tuple(notes)))
+
+
 __all__ = ["ALL_ROLES", "GROUND_WORDS", "MAX_NAME_LENGTH", "MESH_SAFE_NAME", "RESERVED_PATCH_NAMES",
            "RESERVED_SUFFIX", "DeclarationChanges", "GroundRule", "Rename", "Retype",
-           "canonical_role", "case_name", "declaration_note", "is_ground_word", "is_mesh_safe", "is_reserved",
-           "mesh_safe", "normalize_declaration", "normalize_patches", "rename_note",
+           "canonical_role", "case_name", "declaration_note", "declaration_note_data", "is_ground_word",
+           "is_mesh_safe", "is_reserved", "mesh_safe", "normalize_declaration",
+           "normalize_declaration_data", "normalize_patches", "rename_note",
            "role_candidates", "role_hint", "same_patch_name", "unreserved"]

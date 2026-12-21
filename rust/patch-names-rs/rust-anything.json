@@ -1,0 +1,367 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/contracts/patch_names.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "patch-names-rs",
+  "exports": [
+    {
+      "name": "is_mesh_safe",
+      "file": "src/meshpipeline/contracts/patch_names.py",
+      "line": 59,
+      "params": [
+        {
+          "name": "name",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "is_reserved",
+      "file": "src/meshpipeline/contracts/patch_names.py",
+      "line": 65,
+      "params": [
+        {
+          "name": "name",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "mesh_safe",
+      "file": "src/meshpipeline/contracts/patch_names.py",
+      "line": 71,
+      "params": [
+        {
+          "name": "name",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "fallback",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"patch\"",
+          "keyword_only": true
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "unreserved",
+      "file": "src/meshpipeline/contracts/patch_names.py",
+      "line": 88,
+      "params": [
+        {
+          "name": "name",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "case_name",
+      "file": "src/meshpipeline/contracts/patch_names.py",
+      "line": 95,
+      "params": [
+        {
+          "name": "name",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "fallback",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"patch\"",
+          "keyword_only": true
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "same_patch_name",
+      "file": "src/meshpipeline/contracts/patch_names.py",
+      "line": 105,
+      "params": [
+        {
+          "name": "a",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "b",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "role_candidates",
+      "file": "src/meshpipeline/contracts/patch_names.py",
+      "line": 175,
+      "params": [
+        {
+          "name": "word",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "canonical_role",
+      "file": "src/meshpipeline/contracts/patch_names.py",
+      "line": 180,
+      "params": [
+        {
+          "name": "word",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "allowed",
+          "ts_type": "unknown",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "string | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "role_hint",
+      "file": "src/meshpipeline/contracts/patch_names.py",
+      "line": 189,
+      "params": [
+        {
+          "name": "word",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "allowed",
+          "ts_type": "unknown",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "is_ground_word",
+      "file": "src/meshpipeline/contracts/patch_names.py",
+      "line": 201,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "normalize_patches",
+      "file": "src/meshpipeline/contracts/patch_names.py",
+      "line": 415,
+      "params": [
+        {
+          "name": "patches",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "rename_note",
+      "file": "src/meshpipeline/contracts/patch_names.py",
+      "line": 424,
+      "params": [
+        {
+          "name": "renames",
+          "ts_type": "Record<string, string>",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "normalize_declaration_data",
+      "file": "src/meshpipeline/contracts/patch_names.py",
+      "line": 472,
+      "params": [
+        {
+          "name": "patches",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "allowed_roles",
+          "ts_type": "unknown",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "ground_name",
+          "ts_type": "string | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "declaration_note_data",
+      "file": "src/meshpipeline/contracts/patch_names.py",
+      "line": 484,
+      "params": [
+        {
+          "name": "renames",
+          "ts_type": "Record<string, string>[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "retypes",
+          "ts_type": "Record<string, string>[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "notes",
+          "ts_type": "string[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "GroundRule",
+      "file": "src/meshpipeline/contracts/patch_names.py",
+      "line": 206,
+      "reason": "class: decorated with `@dataclass`, public class attribute `name`"
+    },
+    {
+      "name": "Rename",
+      "file": "src/meshpipeline/contracts/patch_names.py",
+      "line": 215,
+      "reason": "class: decorated with `@dataclass`, public class attribute `name`, public class attribute `reason`, public class attribute `typed`"
+    },
+    {
+      "name": "Retype",
+      "file": "src/meshpipeline/contracts/patch_names.py",
+      "line": 224,
+      "reason": "class: decorated with `@dataclass`, public class attribute `name`, public class attribute `role`, public class attribute `typed`"
+    },
+    {
+      "name": "DeclarationChanges",
+      "file": "src/meshpipeline/contracts/patch_names.py",
+      "line": 231,
+      "reason": "class: `@property` method `changed`, decorated with `@dataclass`, public class attribute `notes`, public class attribute `patches`, public class attribute `renames`, public class attribute `retypes`"
+    },
+    {
+      "name": "normalize_declaration",
+      "file": "src/meshpipeline/contracts/patch_names.py",
+      "line": 390,
+      "reason": "returns an instance of `DeclarationChanges`, which would cross as plain data, not as the class"
+    },
+    {
+      "name": "declaration_note",
+      "file": "src/meshpipeline/contracts/patch_names.py",
+      "line": 443,
+      "reason": "takes a DeclarationChanges, which would cross as plain data, not as the class; declaration_note_data is its port"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold"
+}
