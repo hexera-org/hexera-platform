@@ -375,6 +375,32 @@ def said_to_opus(session_id: str) -> str:
             "plan everything on it that the user has not taken back.")
 
 
+def repair_fact(session_id: str) -> str:
+    """THE GAPS FACT (Areen's run on shared dev, 20 Dec, job e20d1a11: a part with 238 gaps meshed directly cost an
+    hour): when the part check found gaps, open edges or overlapping bodies and the card's repair choice is "Mesh
+    directly" (the default a new card starts with too), Opus is told it as a fact, with what to say once. It blocks
+    nothing; the user decides on the card. "" otherwise. Never raises."""
+    try:
+        from meshpipeline.application.card_press import repair_hint
+        found, said = repair_hint(str(session_id))
+        if not found:
+            return ""
+        row = front(str(session_id))
+        if row is not None and row.get("state") in (WAITING, STARTING):
+            if row.get("kind") in REPAIR_LOCKED or repair_of(row)["choice"] != DIRECT:
+                return ""
+            picked = "the card's repair choice is Mesh directly"
+        else:
+            picked = "a new card starts on Mesh directly"
+    except Exception:  # noqa: BLE001 - nothing is said of it
+        logger.info("card rule: the repair fact was not read - session=%s", session_id, exc_info=True)
+        return ""
+    return (f"GAPS IN THE CAD: {said} Now {picked} (the CAD meshed as it is). A build on CAD with these defects may be "
+            "slow or fail because of them, and Repair CAD first is the safer choice. If you have not said so in this "
+            "chat yet, say it once, plainly, in one line of your reply (the build may be slow or fail because of the "
+            "gaps; Repair CAD first is safer). It blocks nothing: the user decides on the card.")
+
+
 # --------------------------------------------------------------------------------------- the user's own words
 def _norm(text: Any) -> str:
     """The words as typed, for the quote check only: lower case, curly quotes made straight, runs of spaces made one.
@@ -438,5 +464,5 @@ __all__ = ["AGAIN", "APPROVED", "BUSY", "BUTTON", "DIRECT", "FRONT", "KIND_WORDS
            "NOT_TYPED", "OK",
            "OLD", "PRESS_ONLY", "REPAIR", "REPAIR_CHOICES", "REPAIR_GOAL", "REPAIR_LOCKED", "STARTING", "WAITING",
            "WITHDRAWN", "ask_part_again", "claim", "finger", "front", "not_started", "part_again", "part_again_settled",
-           "push_changed", "put_up", "quoted", "repair_again", "repair_of", "said_to_opus", "set_repair",
+           "push_changed", "put_up", "quoted", "repair_again", "repair_fact", "repair_of", "said_to_opus", "set_repair",
            "shown", "started", "title", "waiting", "withdraw"]

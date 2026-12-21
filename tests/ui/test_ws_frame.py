@@ -32,10 +32,6 @@ def _demo(page, base_url, fresh: bool = True):
                   "!!document.querySelector('.v-bar > .ws-bh .bh-title')", timeout=60, what="the frame")
 
 
-def _rows(page):
-    return page.evaluate("[...document.querySelectorAll('.v-bar .ws-builds-list .bl-row')].map((r) => Number(r.dataset.n))")
-
-
 # ---------------------------------------------------------------- the top row
 
 
@@ -166,7 +162,7 @@ def test_a_build_asked_for_in_the_viewer_while_the_part_loads_is_shown(page, bas
                   "document.querySelector('#workbench > .viewer:not([hidden])')?.dataset.wsBuild === '12'",
                   timeout=30, what="build #12 in the Viewer")
     assert early, "the builds were already read: this run did not ask before them"
-    assert "#12" in page.evaluate("document.querySelector('.v-bar > .ws-bh .bh-title').textContent")
+    assert page.evaluate("document.querySelector('.v-bar > .ws-bh .bh-title').textContent").startswith("Build 5 \u00b7 Mesh 8")
     assert page.evaluate("document.getElementById('app').classList.contains('wb')") is True
     _fast_builds(page, slow)
     assert_clean(page, "a build asked for while loading")
@@ -175,55 +171,57 @@ def test_a_build_asked_for_in_the_viewer_while_the_part_loads_is_shown(page, bas
 # ---------------------------------------------------------------- the Builds list
 
 
-def test_the_builds_list_has_every_build_and_the_study_in_one_folder(page, base_url):
+def test_the_builds_list_is_the_build_picker_with_the_study_as_one_build(page, base_url):
+    """The demo's four meshes of the user's are Builds 1-4; its study (#5-#18) is ONE build, Build 5, with its meshes
+    inside it - the one build picker's list (workspace/builds/picker.js)."""
     _demo(page, base_url)
     page.evaluate("document.querySelector('.ws-win[data-w=builds]').click()")
     got = page.evaluate("""(() => {
       const list = document.querySelector('.v-bar .ws-builds-list');
-      const folder = list.querySelector('.bl-study');
-      const row = (n) => list.querySelector(`.bl-row[data-n="${n}"]`);
-      const r14 = row(14), r13 = row(13), r4 = row(4);
+      const words = (r) => [...r.children].map((c) => c.textContent.trim()).filter(Boolean).join(' | ');
+      const mesh = (n) => list.querySelector(`.bp-mesh[data-n="${n}"]`);
       return {
-        count: list.querySelectorAll('.bl-row').length,
+        builds: [...list.querySelectorAll('.bp-build')].map(words),
         sum: document.querySelector('.v-bar > .ws-builds > summary').textContent,
-        folder: folder && folder.querySelector('.bl-sname').textContent,
-        folderDone: folder && folder.querySelector('.bl-sdone').textContent,
-        inFolder: folder ? [...folder.querySelectorAll('.bl-row')].map((r) => Number(r.dataset.n)) : [],
-        shown: [...list.querySelectorAll('.bl-row.is-shown')].map((r) => Number(r.dataset.n)),
-        word14: r14.querySelector('.bl-word').textContent, ver14: r14.querySelector('.bl-ver') && r14.querySelector('.bl-ver').textContent,
-        bar13: [...r13.querySelectorAll('.bl-bar i')].map((i) => i.className),
-        word4: r4.querySelector('.bl-word').dataset.role,
+        meshes: list.querySelectorAll('.bp-mesh').length,
+        shown: [...list.querySelectorAll('.bp-row.is-shown')].map((r) => Number(r.dataset.n)),
+        m14: words(mesh(14)), m13: words(mesh(13)),
       };
     })()""")
-    assert got["count"] == 18 and got["sum"] == "Builds · 18"
-    assert got["folder"].startswith("Study \u00b7 B") and got["inFolder"] == sorted(got["inFolder"], reverse=True)
-    assert 14 in got["inFolder"] and 4 not in got["inFolder"]
-    assert got["shown"] == [14] and got["word14"] == "Passed" and got["ver14"] == "v1.2"
-    assert got["bar13"].count("on") == 2 and got["bar13"].count("now") == 1, "build #13 is on its third step"
-    assert got["word4"] == "bad"
+    assert got["sum"] == "Builds \u00b7 5", got
+    assert got["builds"][:4] == ["Build 1 | Single mesh | Done", "Build 2 | Single mesh | Done", "Build 3 | Single mesh | Done",
+                                 "Build 4 | Single mesh | Not delivered"] or all(
+        b.startswith(f"Build {k + 1} | Single mesh") for k, b in enumerate(got["builds"][:4])), got["builds"]
+    assert got["builds"][4].startswith("Build 5 | Mesh study \u25be"), got["builds"]
+    assert got["meshes"] == 14 and got["shown"] == [14], got
+    assert got["m14"].startswith("Mesh 10 | Done") and got["m13"] == "Mesh 9 | Building", got
     assert_clean(page, "the Builds list")
 
 
 def test_ticks_are_kept_per_part(page, base_url):
     _demo(page, base_url)
     page.evaluate("document.querySelector('.ws-win[data-w=builds]').click()")
-    for n in (3, 9):
-        page.evaluate(f"document.querySelector('.v-bar .ws-builds-list .bl-tick[data-tick=\"{n}\"]').click()")
+    first = page.evaluate("window._wsdbg.frameContext().ticked")
+    assert len(first) == 6 and 3 not in first, "every finished mesh ticked, the newest six"
+    page.evaluate("document.querySelector('.v-bar .ws-builds-list .bp-build[data-key=\"b:3\"] .bp-tick').click()")
+    page.evaluate(f"document.querySelector('.v-bar .ws-builds-list .bp-mesh[data-n=\"{first[-1]}\"] .bp-tick').click()")
     ctx = page.evaluate("window._wsdbg.frameContext().ticked")
-    assert ctx == [3, 9]
-    assert page.evaluate("document.querySelector('.v-bar .bl-row.is-shown').dataset.n") == "14", \
+    assert ctx == sorted([3, *first[:-1]]), ctx
+    assert page.evaluate("document.querySelector('.v-bar .bp-row.is-shown').dataset.n") == "14", \
         "a tick changed the shown build"
     _demo(page, base_url, fresh=False)
-    got = page.evaluate("[...document.querySelectorAll('.v-bar .ws-builds-list .bl-tick[aria-checked=true]')]"
-                        ".map((t) => Number(t.dataset.tick))")
-    assert sorted(got) == [3, 9]
+    page.evaluate("document.querySelector('.ws-win[data-w=builds]').click()")
+    assert page.evaluate("window._wsdbg.frameContext().ticked") == ctx
+    got = page.evaluate("document.querySelector('.v-bar .ws-builds-list .bp-build[data-key=\"b:3\"] .bp-tick')"
+                        ".getAttribute('aria-checked')")
+    assert got == "true"
     assert_clean(page, "ticks over a reload")
 
 
 def test_a_build_click_shows_it_and_puts_about_above_the_chat_box(page, base_url):
     _demo(page, base_url)
     page.evaluate("document.querySelector('.ws-win[data-w=builds]').click()")
-    page.evaluate("document.querySelector('.v-bar .ws-builds-list .bl-row[data-n=\"3\"]').click()")
+    page.evaluate("document.querySelector('.v-bar .ws-builds-list .bp-build[data-key=\"b:3\"] .bp-name').click()")
     page.wait_for("!!document.querySelector('#viewer-mockjob-3:not([hidden]) .v-bar > .ws-bh .bh-title')",
                   timeout=60, what="build #3 in the viewer")
     got = page.evaluate("""(() => {
@@ -231,9 +229,16 @@ def test_a_build_click_shows_it_and_puts_about_above_the_chat_box(page, base_url
       const v = document.querySelector('#viewer-mockjob-3');
       return { about: about && !about.hidden && about.textContent, title: v.querySelector('.bh-title').textContent,
                others: document.querySelectorAll('#workbench > .viewer:not([hidden])').length,
-               shown: v.querySelector('.ws-builds-list .bl-row.is-shown').dataset.n };
+               shown: v.querySelector('.ws-builds-list .bp-row.is-shown').dataset.n };
     })()""")
-    assert got["about"] == "About #3✕" and "#3 " in got["title"] and got["others"] == 1 and got["shown"] == "3"
+    assert got["about"] == "About #3✕" and got["title"].startswith("Build 3 \u25be") and got["others"] == 1
+    assert got["shown"] == "3"
+    # the header's own dropdown shows a mesh of the study
+    page.evaluate("""(() => { const v = document.querySelector('#viewer-mockjob-3');
+      v.querySelector('.bh-pick .bp-btn').click();
+      document.querySelector('.bp-pop:not([hidden]) .bp-fold[data-fold^="s:"]').click();
+      document.querySelector('.bp-pop:not([hidden]) .bp-mesh[data-n="14"] .bp-name').click(); return true; })()""")
+    page.wait_for("globalThis._wsdbg.state().shown === 14", timeout=60, what="#14 from the header's dropdown")
     assert_clean(page, "a build shown from the list")
 
 
@@ -252,7 +257,7 @@ def test_the_build_header_has_its_step_times_and_the_outputs_list(page, base_url
                outputs: [...out.querySelectorAll('.ov-rows > div')].map((d) => d.querySelector('dt').textContent),
                links: [...out.querySelectorAll('a.ov-a')].map((a) => a.getAttribute('href')).filter(Boolean).length };
     })()""")
-    assert "#14 " in got["title"]
+    assert got["title"].startswith("Build 5 \u00b7 Mesh 10 \u25be"), got["title"]
     assert len(got["steps"]) == len(want["steps"]) and all(any(ch.isdigit() for ch in s) for s in got["steps"])
     assert got["outputs"], "no outputs listed"
     assert got["links"] >= 1
@@ -262,7 +267,7 @@ def test_the_build_header_has_its_step_times_and_the_outputs_list(page, base_url
 # ---------------------------------------------------------------- study pushes fill the list
 
 
-def test_study_and_worker_pushes_fill_the_study_folder(page, base_url):
+def test_study_and_worker_pushes_fill_the_study_build(page, base_url):
     _demo(page, base_url)
     page.evaluate("document.querySelector('.ws-win[data-w=builds]').click()")
     study = page.evaluate("window._wsdbg.state().studies[0]")
@@ -273,18 +278,11 @@ def test_study_and_worker_pushes_fill_the_study_folder(page, base_url):
       const {{ play }} = await import('/static/js/api/mock_push.js');
       await play([{json.dumps(pushed)}], {{gapMs: 10}});
     }})()""")
-    page.wait_for("!!document.querySelector('.v-bar .bl-study .bl-row[data-n=\"19\"]')", what="#19 in the study folder")
-    row = page.evaluate("""(() => { const r = document.querySelector('.v-bar .bl-study .bl-row[data-n="19"]');
-      return { word: r.querySelector('.bl-word').textContent, bar: [...r.querySelectorAll('.bl-bar i')].map((i) => i.className) }; })()""")
-    assert row["word"] == "Building" and row["bar"].count("on") == 1 and row["bar"].count("now") == 1
-    # its worker moves on a step
-    page.evaluate(f"""(async () => {{
-      const {{ play }} = await import('/static/js/api/mock_push.js');
-      await play([{{status: 'worker', study_id: {json.dumps(study['id'])},
-                   worker: {{build: 19, state: 'working', step: 4, since: null, status: null}}}}], {{gapMs: 10}});
-    }})()""")
-    page.wait_for("[...document.querySelectorAll('.v-bar .bl-row[data-n=\"19\"] .bl-bar i.on')].length === 3",
-                  what="#19 on its fourth step")
+    page.wait_for("!!document.querySelector('.v-bar .bp-mesh[data-n=\"19\"]')", what="#19 in the study's build")
+    row = page.evaluate("""(() => { const r = document.querySelector('.v-bar .bp-mesh[data-n="19"]');
+      return { name: r.querySelector('.bp-name').textContent, status: r.querySelector('.bp-status').textContent,
+               builds: document.querySelectorAll('.v-bar .bp-build').length }; })()""")
+    assert row == {"name": "Mesh 15", "status": "Building", "builds": 5}, row
     assert_clean(page, "a study filling in")
 
 
@@ -538,31 +536,21 @@ def test_round2_a_saved_chat_opens_at_the_bottom_and_a_short_one_sits_on_the_box
 
 def _open_builds(page):
     page.evaluate("""(() => { const d = document.querySelector('.v-bar > .ws-builds'); if (d) d.open = true;
-      document.querySelectorAll('.v-bar .bl-study').forEach((f) => { f.open = true; }); return true; })()""")
+      return true; })()""")
     page.settle(0.3)
 
 
 @pytest.mark.parametrize("w,h", [(1280, 800), (1440, 900), (1920, 1080)])
-def test_round1_the_builds_list_says_study_and_failed_checks_in_full(page, base_url, w, h):
+def test_round1_the_builds_list_fits_the_facts_panel(page, base_url, w, h):
+    """(the failed-check line and the version tag left the list with the one build picker: a plain list, no notes)"""
     _sized(page, w, h)
     try:
         _demo(page, base_url)
         _open_builds(page)
-        got = page.evaluate("""(() => {
-          const sname = document.querySelector('.v-bar .bl-study .bl-sname');
-          const fails = [...document.querySelectorAll('.v-bar .bl-row .bl-fail')].map((f) => ({ text: f.textContent,
-            cut: f.scrollWidth > f.clientWidth + 1, h: f.getBoundingClientRect().height,
-            inRow: f.closest('.bl-row').getBoundingClientRect().bottom >= f.getBoundingClientRect().bottom }));
-          const tags = [...document.querySelectorAll('.v-bar .bl-row .bl-tag')].filter((t) => t.textContent)
-            .map((t) => ({ text: t.textContent, cut: t.scrollWidth > t.clientWidth + 1 }));
-          return { sname: sname.textContent, title: sname.title, fails, tags };
-        })()""")
-        assert got["sname"].startswith("Study \u00b7 Best shape") and got["title"] == got["sname"], got
-        assert got["fails"], "no build with a failed check in the demo"
-        for f in got["fails"]:
-            assert f["text"] in ("Fails 1 check",) or (f["text"].startswith("Fails ") and f["text"].endswith(" checks")), f
-            assert not f["cut"] and f["h"] > 0 and f["inRow"], (w, f)
-        assert got["tags"] and not [t for t in got["tags"] if t["cut"]], (w, got["tags"])
+        got = page.evaluate("""(() => [...document.querySelectorAll('.v-bar .ws-builds-list .bp-row')].flatMap((r) =>
+          [...r.querySelectorAll('.bp-name, .bp-status, .bp-count')].filter((x) => x.scrollWidth > x.clientWidth + 1)
+            .map((x) => x.textContent)))()""")
+        assert got == [], (w, got)
     finally:
         _unsized(page)
 
@@ -855,7 +843,7 @@ def test_the_part_panel_folds_like_the_result_panel(page, base_url):
           const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
           return { shown: r.width > 0, onTop: hit === b, label: b.getAttribute('aria-label'), panel: p.width > 0,
                    inCorner: p.width > 0 ? (r.right <= p.right && r.right >= p.right - 40 && r.top >= p.top && r.top <= p.top + 30) : null,
-                   canvas: Math.round(canvas.width) }; })()"""
+                   canvas: Math.round(canvas.width), gap: Math.round((p.width > 0 ? p.left : canvas.right) - canvas.left) }; })()"""
         before = page.evaluate(state)
         assert before["shown"] and before["onTop"] and before["panel"] and before["inCorner"], before
         assert before["label"] == "Hide panel", before
@@ -863,7 +851,8 @@ def test_the_part_panel_folds_like_the_result_panel(page, base_url):
         page.settle(0.4)
         folded = page.evaluate(state)
         assert folded["shown"] and folded["onTop"] and not folded["panel"] and folded["label"] == "Show panel", folded
-        assert folded["canvas"] > before["canvas"] + 200, (before, folded)
+        # the canvas already runs under the panel (live 21 Dec): folded, the open gap takes the panel's room
+        assert folded["canvas"] == before["canvas"] and folded["gap"] > before["gap"] + 200, (before, folded)
         page.evaluate("document.querySelector('#workbench > .rf-pfold').click(); true")
         page.settle(0.4)
         assert page.evaluate(state)["panel"] is True
@@ -871,6 +860,124 @@ def test_the_part_panel_folds_like_the_result_panel(page, base_url):
     finally:
         page.evaluate("localStorage.removeItem('hexera.panel'); document.getElementById('app').classList.remove('rf-nopanel'); true")
         _unsized(page)
+
+
+def _fea_check(bodies: int = 9) -> dict:
+    """An FEA assembly as the server serves it before its parts are measured (SIM1__1_.stp, live 21 Dec: 9 bodies,
+    the check clean, the assembly's record still to come): the server's own view (application/fea_check)."""
+    from meshpipeline.application import fea_check
+    view = fea_check.fea_view({"solids": bodies, "source_format": "step", "file_name": "SIM1__1_.stp",
+                               "validity": {"clean": True, "summary": "The geometry is clean."}})
+    return {"status": "ready", "named": True, "skin": True, "pictures": [], "go": True, "proposal": {
+        "part": "SIM1", "input_kind": "body-surface", "size_mm": [1000.0, 500.0, 500.0], "unit": "mm",
+        "unit_basis": "file_declared", "notes": [], "openings": [], "faces": [], "holes": []}, "fea": view}
+
+
+def _fea_cad(page, session="ws-fea"):
+    """The real FEA CAD stage (the part before meshing, .viewer.gc-stage.fea-stage.info-tab) opened over the demo."""
+    from test_geometry_stage import _skin
+    page.evaluate("""(async () => {
+      const SKIN = __SKIN__, CHECK = __CHECK__;
+      const real = window.fetch.bind(window);
+      window.fetch = (u, o) => String(u).includes('/check/skin')
+        ? Promise.resolve(new Response(JSON.stringify(SKIN), {status: 200, headers: {'Content-Type': 'application/json'}}))
+        : real(u, o);
+      const { openGeometryStage } = await import('/static/js/viewer/geometry_stage.js');
+      await openGeometryStage('__S__', CHECK, async () => ({message: 'ok'}),
+        {anchorEl: document.getElementById('stage'), fallback: () => {}, amend: async () => ({ok: true})});
+    })()""".replace("__SKIN__", json.dumps(_skin())).replace("__CHECK__", json.dumps(_fea_check()))
+       .replace("__S__", session), timeout=60)
+    page.wait_for(f"window._vdbg && window._vdbg['gstage:{session}'] && document.getElementById('app').classList.contains('intake')"
+                  " && !!document.querySelector('#workbench > .viewer.gc-stage.info-tab:not([hidden])')",
+                  timeout=90, what="the FEA CAD stage")
+
+
+#: the CAD stage's layout as measured: the canvas against the work area, the panel's glass, the toolbar against the
+#: open gap between the chat and the panel, and the camera's window centre against that gap
+_OVER = """((sid) => { const r = (e) => e.getBoundingClientRect();
+  const v = document.querySelector('#workbench > .viewer.gc-stage:not([hidden])'), wb = document.getElementById('workbench');
+  const host = v.querySelector(':scope > .v-canvas'), bar = v.querySelector(':scope > .v-bar'), vt = v.querySelector('.vt');
+  const h = r(host), b = r(bar), w = r(v), t = r(vt), st = document.getElementById('stage'), s = r(st);
+  const cs = getComputedStyle(bar), shown = b.width > 0 && cs.display !== 'none';
+  const chatR = document.getElementById('app').classList.contains('wb-collapsed') ? w.left : Math.max(w.left, s.right);
+  const gapR = shown ? b.left : w.right;
+  // what is drawn just left of the panel's top-left corner and under its middle: the canvas, never a slab
+  const under = shown ? document.elementsFromPoint(b.left + b.width / 2, b.top + Math.min(b.height / 2, 120)) : [];
+  const d = window._vdbg && window._vdbg['gstage:' + sid];
+  return { wbW: Math.round(r(wb).width), viewerL: Math.round(w.left), viewerR: Math.round(w.right),
+           canvasL: Math.round(h.left), canvasR: Math.round(h.right), canvasW: Math.round(h.width),
+           panel: shown, panelL: Math.round(b.left), panelR: Math.round(b.right), panelT: Math.round(b.top),
+           marginR: Math.round(w.right - b.right), marginT: Math.round(b.top - w.top),
+           backdrop: cs.backdropFilter || cs.webkitBackdropFilter || '', bgImage: cs.backgroundImage,
+           radius: cs.borderTopLeftRadius, z: cs.zIndex,
+           canvasUnder: under.includes(host) || under.some((e) => host.contains(e)),
+           chatR: Math.round(chatR), gapR: Math.round(gapR), toolbarMid: Math.round(t.left + t.width / 2),
+           toolbarL: Math.round(t.left), toolbarR: Math.round(t.right),
+           centre: d ? d.cam().getWindowCenter()[0] : null }; })"""
+
+
+@pytest.mark.parametrize("w,h", [(1920, 1080), (1440, 900)])
+def test_the_part_panel_floats_over_the_render_as_on_the_mesh_view(page, base_url, w, h):
+    """Areen, live 21 Dec (SIM1__1_.stp, 9 bodies): on the CAD stage the panel sat in a column of its own, so the canvas
+    stopped at it and a black slab stood behind the glass card. As on the mesh view (refit.css "the glass work area"):
+    the canvas runs the whole work area, the panel is the floating glass card with the same margins, the toolbar sits in
+    the middle of the open gap between the chat and the panel, the part is framed in that gap, and folding the panel
+    gives the gap the room."""
+    import os
+
+    from _shots import screenshot
+    _sized(page, w, h)
+    try:
+        _demo(page, base_url)
+        _fea_cad(page)
+        page.settle(0.8)
+        sid = "ws-fea"
+        tag = os.environ.get("SHOTS_TAG", "after")
+        screenshot(page, f"{tag}_{w}x{h}.png")
+        got = page.evaluate(f"({_OVER})('{sid}')")
+        # the canvas runs under the panel: the whole work area wide
+        assert got["canvasL"] == got["viewerL"] and got["canvasR"] == got["viewerR"] == got["viewerL"] + got["wbW"], got
+        assert got["canvasUnder"], got
+        # the same glass card as the mesh view's result panel, with its margins (refit.css .v-glass)
+        assert "blur(26px)" in got["backdrop"] and "gradient" in got["bgImage"], got
+        assert got["radius"] == "14px" and got["marginR"] == 10 and got["marginT"] == 10 and int(got["z"]) >= 6, got
+        # the toolbar in the middle of the open gap, wholly inside it
+        mid = (got["chatR"] + got["gapR"]) / 2
+        assert abs(got["toolbarMid"] - mid) <= 3, (got, mid)
+        assert got["toolbarL"] >= got["chatR"] and got["toolbarR"] <= got["gapR"], got
+        # the part framed in that gap: the camera's window centre is the gap's (viewer.js seenInset)
+        il, ir = got["chatR"] - got["canvasL"], got["canvasR"] - got["gapR"]
+        assert abs(got["centre"] - (ir - il) / got["canvasW"]) < 0.01, got
+        # folding the panel gives the room to the part: the gap runs to the canvas's right edge
+        page.evaluate("document.querySelector('#workbench > .rf-pfold').click(); true")
+        page.settle(0.6)
+        screenshot(page, f"{tag}_{w}x{h}_panel_folded.png")
+        folded = page.evaluate(f"({_OVER})('{sid}')")
+        assert not folded["panel"] and folded["canvasW"] == got["canvasW"] and folded["gapR"] == folded["canvasR"], folded
+        assert folded["gapR"] - folded["chatR"] > got["gapR"] - got["chatR"] + 200, (got, folded)
+        assert abs(folded["toolbarMid"] - (folded["chatR"] + folded["gapR"]) / 2) <= 3, folded
+        il = folded["chatR"] - folded["canvasL"]
+        assert abs(folded["centre"] + il / folded["canvasW"]) < 0.01, folded
+        assert_clean(page, "the part panel over the render")
+    finally:
+        page.evaluate("localStorage.removeItem('hexera.panel'); document.getElementById('app').classList.remove('rf-nopanel'); true")
+        _unsized(page)
+
+
+def test_an_assembly_still_measured_never_says_0_parts(page, base_url):
+    """Areen, live 21 Dec: "Parts & joins 9 parts · 0 joins" with "Parts 0" under it while where the parts touch was
+    still being measured. The count is the file's bodies in both places, and the joins say they are being measured."""
+    _demo(page, base_url)
+    _fea_cad(page)
+    got = page.evaluate("""(() => { const sec = document.querySelector('#workbench > .viewer.gc-stage .fea-sec-asm');
+      const sub = sec.querySelector('.fea-parts-fold .fea-sub-h');
+      return { head: sec.querySelector('.fea-sec-sum').textContent.trim(), sub: sub ? sub.textContent.trim() : null,
+               text: sec.textContent.replace(/\\s+/g, ' ') }; })()""")
+    assert got["head"] == "9 parts · joins being measured", got
+    assert got["sub"] in (None, "Parts 9"), got
+    assert " 0" not in got["text"].replace("0 mm", ""), got
+    assert "still being measured" in got["text"], got
+    assert_clean(page, "an assembly still measured")
 
 
 def test_no_appearance_menu_and_hexera_theme_only(page, base_url):
@@ -1085,12 +1192,15 @@ _SEE = """(() => { const st = document.getElementById('stage'), cs = getComputed
   const v = [...document.querySelectorAll('#workbench > .viewer')].find((x) => !x.hidden && getComputedStyle(x).display !== 'none');
   const host = v && v.querySelector(':scope > .v-canvas'), h = host && host.getBoundingClientRect();
   const vt = v && v.querySelector('.vt'), t = vt && vt.getBoundingClientRect();
+  const bar = v && v.matches('.gc-stage') ? v.querySelector(':scope > .v-bar') : null, bb = bar && bar.getBoundingClientRect();
   const pane = [...document.querySelectorAll('#workbench > .ws-pane')].find((p) => getComputedStyle(p).display !== 'none');
   const p = pane && pane.getBoundingClientRect();
   return { veil: (cs.backdropFilter || cs.webkitBackdropFilter || '').includes('blur(26px)'), solid: cs.backgroundImage === 'none',
            chatRight: Math.round(s.right), chatW: Math.round(s.width),
            canvasLeft: h ? Math.round(h.left) : null, canvasW: h ? Math.round(h.width) : null,
            toolbarMid: t && t.width ? Math.round(t.left + t.width / 2) : null, canvasRight: h ? Math.round(h.right) : null,
+           // the CAD stage's panel floats over the canvas's right (live 21 Dec): the open gap ends at its left edge
+           gapRight: bb && bb.width > 0 && h ? Math.round(Math.min(bb.left, h.right)) : (h ? Math.round(h.right) : null),
            paneLeft: p ? Math.round(p.left) : null, panePad: pane ? getComputedStyle(pane).paddingLeft : null }; })()"""
 
 # the points a contrast is read at: the veil between turns (dense part of the column), and each text colour with the
@@ -1214,10 +1324,18 @@ def test_the_chat_is_see_through_once_a_part_is_shown(page, base_url, w, h):
         page.settle(0.8)
         cad = page.evaluate(_SEE)
         assert cad["veil"] and cad["canvasLeft"] == 0, cad
-        gap_mid = (cad["chatRight"] + cad["canvasRight"]) / 2
+        gap_mid = (cad["chatRight"] + cad["gapRight"]) / 2
         assert abs(cad["toolbarMid"] - gap_mid) <= 3, (cad, gap_mid)
+        assert cad["canvasRight"] > cad["gapRight"], cad              # the canvas runs on under the panel
         centre = "window._vdbg['gstage:ws-cad'].cam().getWindowCenter()[0]"
-        assert abs(page.evaluate(centre) + cad["chatRight"] / cad["canvasW"]) < 0.01, (page.evaluate(centre), cad)
+
+        def gap_centre(g):
+            # the window centre of the open gap: (panel inset - chat inset) / canvas width; a gap under a quarter of the
+            # canvas is too narrow to frame in, and the panel is left out (scene/gap.js gapInsets, viewer.js seenInset)
+            il, ir = g["chatRight"] - g["canvasLeft"], g["canvasRight"] - g["gapRight"]
+            ir = 0 if g["canvasW"] - il - ir < 0.25 * g["canvasW"] else ir
+            return (ir - il) / g["canvasW"]
+        assert abs(page.evaluate(centre) - gap_centre(cad)) < 0.01, (page.evaluate(centre), cad)
         _part_under_chat(page)
         worst, veil = _worst_contrast(page)
         assert worst[0] >= 4.5, (worst, veil)
@@ -1230,15 +1348,16 @@ def test_the_chat_is_see_through_once_a_part_is_shown(page, base_url, w, h):
             page.settle(0.5)
             now = page.evaluate(_SEE)
             assert now["veil"] and abs(now["chatW"] - want) <= 1, (want, now)
-            assert abs(page.evaluate(centre) + now["chatRight"] / now["canvasW"]) < 0.01, (want, now)
+            assert abs(page.evaluate(centre) - gap_centre(now)) < 0.01, (want, now)
             worst, veil = _worst_contrast(page)
             assert worst[0] >= 4.5, (want, worst, veil)
-        # folded: no chat over the canvas, the part back in the middle
+        # folded: no chat over the canvas, the part in the middle of what the panel leaves open
         _fold_chat(page, True)
-        page.settle(0.5)
-        folded = page.evaluate("""(() => { const d = window._vdbg && window._vdbg['gstage:ws-cad'];
-          if (!d) return 'no stage'; try { return String(d.cam().getWindowCenter()); } catch (e) { return 'error ' + e; } })()""")
-        assert folded in ("0,0", "-0,0"), (folded, page.evaluate(_SEE))
+        page.settle(0.8)
+        now = page.evaluate(_SEE)
+        folded = page.evaluate(centre)
+        want = (now["canvasRight"] - now["gapRight"]) / now["canvasW"]
+        assert abs(folded - want) < 0.01, (folded, want, now)
         _fold_chat(page, False)
         assert_clean(page, "the see-through chat")
     finally:

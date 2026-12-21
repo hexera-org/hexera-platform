@@ -2588,6 +2588,8 @@ async def drive(workspace, state, *, job_id: str, publish: ExecutionEventPublish
         # path is gone - this driver keeps the surface, shell and shell + solid routes
         from meshpipeline.engines import fea_engineer as FE
         return await FE.drive(ws, state, job_id=job_id, publish=publish, run=run, source_path=source_path)
+    from meshpipeline.pipeline import opus_run as _OR
+    _OR.never_on_opus("the kept shell / shell + solid route (fea_driver.drive)", state)
     # MESH-8 FOR A SINGLE PART: its skins left out, its faces still named for the CAD faces they came from
     skins = await asyncio.to_thread(open_single_skins, ws)
     from meshpipeline.contracts import narration as _N

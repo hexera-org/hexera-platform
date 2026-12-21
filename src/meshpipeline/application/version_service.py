@@ -1082,6 +1082,18 @@ FAMILY_FIX_RULE = ("This is one level of a mesh family: every level gets the SAM
                    "and say in your report which commands you added and what is left.")
 #: how far a measured ratio may be from the wanted one and still be called met, as a fact for Opus
 RATIO_TOLERANCE = 0.05
+#: THE CARD'S REBUILD ALLOWANCE (Areen, 20 Dec): what the spare builds are for
+REBUILDS_ONLY = "only if a mesh breaks the fair-set rules"
+#: THE FAIR-SET FACTS OPUS DECIDES A FAMILY'S REBUILDS FROM (BRIEF amendment, 20 Dec: Opus decides, the code does not):
+#: given in its family guidance, the propose_family tool and every round's facts. No code rule blocks a rebuild.
+FAIR_SET_FACTS = (
+    "A fair set: only the element size changes between the meshes (the same element type and order, the same "
+    "refinement commands scaled together, the same smoothing and optimise passes), and each step is at least "
+    f"{G.RECOMMENDED_RATIO:g}x in element size, read from the measured h (h = (V / N)^(1/3), from the real counts), "
+    "not from the count asked. Unequal steps are fine: the GCI method (Celik et al. 2008) takes a different ratio for "
+    "each step, so evening out steps is optional. Each rebuild costs time (a whole build) and one of the builds the "
+    "user approved. You decide whether to rebuild - a mesh that breaks the fair-set rules, or the user asked for equal "
+    "steps - and say why in one line.")
 
 
 def level_band(ratio: float) -> float:
@@ -1262,9 +1274,8 @@ def family_budget_words(pay: Mapping) -> str:
     if not fixes:
         return head
     if pay.get("mode") == "as_set":
-        return f"{head}, plus up to {fixes} more builds if the steps come out uneven"
-    return (f"{head}, each looked at and its bad spots fixed, plus up to {fixes} more builds (one per level) to put "
-            "the same fix on every level or even out a step")
+        return f"{head}; up to {fixes} rebuilds, {REBUILDS_ONLY}"
+    return f"{head}, each looked at and its bad spots fixed; up to {fixes} rebuilds, {REBUILDS_ONLY}"
 
 
 def _name_from_label(text: Any) -> str:
@@ -1288,7 +1299,11 @@ def family_card_proposed(study_id: str, pay: Mapping) -> dict:
             continue
         size = pay.get("size_mm") if pay.get("base_build") is None else None
         how = (f"{size * m['scale']:.3g} mm" if size else f"every size \u00d7 {m['scale']:.2f}")
-        rows.append([m["role"].capitalize(), f"{how} · about {count_words(m['cells'])} cells"])
+        # (the measured estimate or no number: a count only the count probe measured goes on the card - Opus's own
+        # guess, when the probe could not run, sizes the levels but is not shown as a count)
+        unmeasured = pay.get("base_build") is None and pay.get("count_fit") is None
+        rows.append([m["role"].capitalize(), f"{how} · " + ("cells known after the build" if unmeasured
+                                                            else f"about {count_words(m['cells'])} cells")])
     rows.append(["Ratio", f"{pay['ratio']:.2f} per direction"])
     if pay.get("keep_words"):
         rows.append(["Kept fixed", " · ".join(pay["keep_words"])])
@@ -1572,7 +1587,9 @@ async def family_facts(study_id: str) -> str:
     fixes = await asyncio.to_thread(level_fixes, str(study_id), pay, members)
     lines = [f"MESH FAMILY “{pay['set']}”: the wanted ratio is {pay['ratio']:.2f} per direction."]
     for m, want in zip(table["members"], pay["plan"], strict=True):
-        line = (f"#{m['build']}, {count_words(m['cells'])} cells (about {count_words(want['cells'])} on the card)"
+        aimed = (f"about {count_words(want['cells'])} on the card" if pay.get("base_build") is not None
+                 or pay.get("count_fit") is not None else f"aimed at about {count_words(want['cells'])}, unmeasured")
+        line = (f"#{m['build']}, {count_words(m['cells'])} cells ({aimed})"
                 if m["delivered"] and m["cells"] else f"#{m['build']} delivered no mesh" if m["build"] else "not built")
         if m["delivered"]:
             if m.get("worst_shape") is not None:
@@ -1597,9 +1614,14 @@ async def family_facts(study_id: str) -> str:
             off.append(pair)
             lines.append(f"  {pair}: no ratio, a mesh is missing")
         else:
+            # (facts, not a rule: a step under the fair-set minimum breaks the set; one that is only not the ratio
+            # asked is fine for the GCI - Opus decides)
+            under = r < G.RECOMMENDED_RATIO - 1e-9
             miss = abs(r - float(pay["ratio"])) > RATIO_TOLERANCE
-            off += [pair] if miss else []
-            lines.append(f"  {pair}: {r:.2f} per direction" + (" (misses the wanted ratio)" if miss else ""))
+            off += [pair] if under else []
+            lines.append(f"  {pair}: {r:.2f} per direction" + (
+                f" (under {G.RECOMMENDED_RATIO:g}: breaks the fair-set rule)" if under else
+                f" (not the {float(pay['ratio']):.2f} asked; unequal steps are fine for the GCI)" if miss else ""))
     left = await asyncio.to_thread(_builds_left, str(study_id))
     lines += _fix_lines(pay, table, fixes, off, left)
     return "\n".join(lines)
@@ -1634,10 +1656,11 @@ def _fix_lines(pay: Mapping, table: Mapping, fixes: dict[str, dict], off: list[s
     if pay.get("mode") == "as_set":
         out = ["As the user asked, each mesh was built once and its bad spots stay as they are: say so plainly."]
         if off:
-            out.append(f"A step misses the ratio: fix_family puts it right ({left} build(s) left). Never ask the "
-                       "user to start over.")
+            out.append(f"A step is under {G.RECOMMENDED_RATIO:g} (it breaks the fair-set rule): fix_family can rebuild "
+                       f"it ({left} build(s) left). {FAIR_SET_FACTS} Never ask the user to start over.")
         else:
-            out.append("The ratio is met. End the family with end_study (no best): its meshes are then saved "
+            out.append(f"Every step is at least {G.RECOMMENDED_RATIO:g}x (a fair set). End the family with end_study (no "
+                       "best): its meshes are then saved "
                        "together and the card shows the table.")
         return out
     gone = set(pay.get("dropped_fix") or ())
@@ -1668,14 +1691,15 @@ def _fix_lines(pay: Mapping, table: Mapping, fixes: dict[str, dict], off: list[s
                    "spot's faces meshed as one, a shape pass. Never ask the user's leave for builds they approved.")
         return out
     if not redo:
-        out.append("The ratio is met and the levels are comparable. End the family with end_study (no best): its "
+        out.append(f"Every step is at least {G.RECOMMENDED_RATIO:g}x and the levels are comparable (a fair set). End "
+                   "the family with end_study (no best): its "
                    "meshes are then saved together and the card shows the table."
                    + (" Say plainly where the bad spots left are, how many, and what it would take." if bad else ""))
         return out
     if left >= len(redo):
-        out.append(f"fix_family with roles {redo} rebuilds each with the shared fix, its size scaled from its real "
-                   f"count when its step is off: {len(redo)} of the {left} build(s) left. Say so in one line. Never "
-                   "ask the user to start over."
+        out.append(f"fix_family with roles {redo} would rebuild each with the shared fix, its size scaled from its "
+                   f"real count when its step is under {G.RECOMMENDED_RATIO:g}: {len(redo)} of the {left} build(s) "
+                   f"left. {FAIR_SET_FACTS} Never ask the user to start over."
                    + (" Bad spots the shared fix does not clear: add your own commands for them in `fix`." if bad
                       else ""))
     else:
@@ -2087,7 +2111,7 @@ async def study_ended(study_id: str) -> list[tuple[str, dict]]:
     return [(fam[-1]["session_id"], card)] if card is not None and fam else []
 
 
-__all__ = ["level_band", "FIELDS", "LINK_LIFE", "PROPOSALS", "ROLES", "VERSIONS", "Item", "MemoryStore", "NotFound", "SqlStore",
+__all__ = ["FAIR_SET_FACTS", "REBUILDS_ONLY", "level_band", "FIELDS", "LINK_LIFE", "PROPOSALS", "ROLES", "VERSIONS", "Item", "MemoryStore", "NotFound", "SqlStore",
            "VersionError", "available_items", "bundle_link", "bundle_prefix", "count_words", "delete", "diff",
            "family_budget_words", "family_facts", "family_fix_briefs", "family_fix_started", "family_members",
            "family_table", "family_targets", "finish_family", "fix_card_words", "fix_words",

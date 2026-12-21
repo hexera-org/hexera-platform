@@ -1,7 +1,10 @@
-// Responsibility: The Compare window: 2-6 ticked builds side by side, Colour by, Lock cameras and Shared range (both
-// on by default), one key, and a click on a cell opens that build alone in the Viewer.
+// Responsibility: The Compare window: every finished ticked mesh side by side (up to six), each new one added as it
+// finishes - one alone, with a quiet line, until the next one finishes - chosen with the one build picker's tick boxes
+// (builds/picker.js, the same ticks as the Builds list) in its own dropdown; Colour by, Lock cameras and Shared range
+// (both on by default), one key, and a click on a cell opens that build alone in the Viewer. The builds Opus named
+// (show({builds})) are shown until the user ticks.
 // Boundaries: data comes only through the workspace API it is handed (gridSurface, listBuilds); the meshes are drawn
-// by grid.js in one WebGL context. Every state is drawn: nothing ticked, one ticked, loading, a build that will not
+// by grid.js in one WebGL context. Every state is drawn: nothing finished, one, loading, a build that will not
 // load (the others still show), and more than six ticked.
 
 import { decodePatches, faceValues, measuresOf, worstOf } from "./payload.js";
@@ -12,6 +15,7 @@ import { mountKey } from "../measures/key.js";
 import { colourValues, valueRange, unionRange, NO_VALUE, fmtValue, fmtCount } from "../measures/ramp.js";
 import { MEASURES, scaled, displayUnit, metricMeta } from "../measures/defs.js";
 import { bands, onBands } from "../measures/colour.js";
+import * as picker from "../builds/picker.js";
 
 /* Each build's size values in mm, whatever unit that build's mesh is in (FEA solids often ship metres). */
 function unitScale(surf, m) {
@@ -20,7 +24,7 @@ function unitScale(surf, m) {
   return displayUnit(m.key, md && md.unit).scale;
 }
 
-export const MAX_CELLS = 6;
+export const MAX_CELLS = picker.MAX_CELLS;
 const SIZE_ORDER = MEASURES.map((m) => m.key);
 
 export const ICON = `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="1.5" y="2.5" width="5.5" height="11" rx="1"/><rect x="9" y="2.5" width="5.5" height="11" rx="1"/></svg>`;
@@ -39,8 +43,9 @@ export const columnsFor = (n) => (n <= 3 ? Math.max(n, 1) : n === 4 ? 2 : 3);
  * deps: { gridSurface(sid, n), listBuilds(sid), currentPart(), openWindow(id, args), loadVtk() }
  */
 export function compareWindow(deps) {
-  let root = null, ctxNow = null, scene = null, run = 0, offBands = null;
-  const state = { builds: [], lock: true, shared: true, measure: null };
+  let root = null, ctxNow = null, scene = null, run = 0, offBands = null, offPick = null, pick = null;
+  const state = { builds: [], lock: true, shared: true, measure: null, named: null, nums: "" };
+  const label = (n) => picker.rowLabel(picker.groups(), n);
 
   function mount(el, ctx) {
     root = el; ctxNow = ctx;
@@ -48,6 +53,7 @@ export function compareWindow(deps) {
     el.innerHTML = `
       <header class="ws-cmp-h">
         <span class="ws-cmp-t">Compare</span>
+        <span class="ws-cmp-pick"></span>
         <span class="ws-cmp-note" hidden></span>
         <span class="ws-cmp-sp"></span>
         <span class="ws-cmp-colour"></span>
@@ -69,12 +75,32 @@ export function compareWindow(deps) {
       };
     });
     offBands = onBands(() => paint());
+    // ONE DROPDOWN: the picker's list with its tick boxes; a name opens that build in the Viewer
+    pick = picker.mountPicker(el.querySelector(".ws-cmp-pick"), { label: () => "Builds",
+      onShow: (n) => { if (deps.openWindow) deps.openWindow("viewer", { builds: [n] }); } });
+    // a tick, or a mesh that has just finished: the cells follow (the builds Opus named give way to a tick)
+    offPick = picker.subscribe((what) => {
+      if (!root) return;
+      if (what === "ticks") state.named = null;
+      if (state.named) return;
+      if (picked().join(",") !== state.nums) show({}, ctxNow);
+    });
+  }
+
+  /* what the cells show: the builds Opus named, else every finished ticked mesh (the newest six) */
+  function picked() {
+    if (state.named) return state.named;
+    const all = picker.tickedFinished();
+    return all.slice(-MAX_CELLS);
   }
 
   function unmount() {
     run++;
     if (scene) { scene.dispose(); scene = null; }
     if (offBands) offBands();
+    if (offPick) offPick();
+    if (pick) pick.destroy();
+    offPick = pick = null;
     root = null;
   }
 
@@ -86,6 +112,7 @@ export function compareWindow(deps) {
     q(".ws-cmp-key").innerHTML = "";
     q(".ws-cmp-colour").innerHTML = "";
     q(".ws-cmp-t").textContent = "Compare";
+    q(".ws-cmp-note").hidden = true;
     const p = q(".ws-cmp-empty"); p.hidden = false; p.textContent = text;
     root.classList.add("is-empty");
     root.querySelectorAll(".ws-cmp-tg").forEach((b) => (b.hidden = true));
@@ -97,9 +124,13 @@ export function compareWindow(deps) {
     const my = ++run;
     const part = (deps.currentPart && deps.currentPart()) || {};
     const sid = (args && args.sid) || (ctxNow && ctxNow.sid) || part.sid;
-    let nums = pickBuilds(args, ctxNow);
+    const named = args && !args.ticked && (args.builds || args.ref) ? pickBuilds(args, null) : null;
+    if (named) state.named = named.length ? named : null;
+    if (args && args.ticked) state.named = null;
+    let nums = state.named || picker.tickedFinished();
     const over = nums.length > MAX_CELLS ? nums.length : 0;
-    nums = nums.slice(0, MAX_CELLS);
+    nums = state.named ? nums.slice(0, MAX_CELLS) : nums.slice(-MAX_CELLS);
+    state.nums = nums.join(",");
     if (args && (args.colour_by || args.measure)) state.measure = args.colour_by || args.measure;
     // a range Opus set with show() lands on the shared key of a size measure (shape keys keep the viewer's scale)
     const r = args && args.range;
@@ -107,17 +138,17 @@ export function compareWindow(deps) {
       sharedSize = [r[0], r[1]]; sharedFor = state.measure;
     }
     const note = q(".ws-cmp-note");
-    note.hidden = !over;
-    note.textContent = over ? `the first ${MAX_CELLS} of ${over} ticked` : "";
-    if (nums.length < 2 || !sid) {
-      empty(nums.length === 1 ? `Tick one more build in Builds to compare #${nums[0]} with it.`
-                              : "Tick 2 to 6 builds in Builds to see them side by side.");
+    note.hidden = !over && nums.length !== 1;
+    note.textContent = over ? `the ${state.named ? "first" : "newest"} ${MAX_CELLS} of ${over} ticked`
+      : nums.length === 1 ? "the next one appears here when it finishes" : "";
+    if (!nums.length || !sid) {
+      empty("No finished build yet. Each one appears here when it finishes.");
       return;
     }
     root.classList.remove("is-empty");
     q(".ws-cmp-empty").hidden = true;
     root.querySelectorAll(".ws-cmp-tg").forEach((b) => (b.hidden = false));
-    q(".ws-cmp-t").textContent = `Compare · ${nums.length} builds`;
+    q(".ws-cmp-t").textContent = nums.length === 1 ? "Compare" : `Compare · ${nums.length} meshes`;
     const t0 = performance.now();
     if (scene) { scene.dispose(); scene = null; }
     // the cells at their final size at once, each saying which build is coming: nothing jumps when data arrives
@@ -127,7 +158,7 @@ export function compareWindow(deps) {
     grid.innerHTML = nums.map((n) => `
       <div class="ws-cmp-cell is-loading" data-n="${n}">
         <div class="ws-cmp-view"></div>
-        <div class="ws-cmp-cap"><b>#${n}</b><span class="ws-cmp-facts">Loading…</span></div>
+        <div class="ws-cmp-cap"><b>${label(n)}</b><span class="ws-cmp-facts">Loading…</span></div>
         <div class="ws-cmp-ck"></div>
       </div>`).join("");
     q(".ws-cmp-key").innerHTML = "";
@@ -147,7 +178,7 @@ export function compareWindow(deps) {
       const cell = grid.querySelector(`.ws-cmp-cell[data-n="${b.n}"]`);
       cell.classList.remove("is-loading");
       const f = facts[b.n] || {};
-      cell.title = `Click to open #${b.n} alone`;
+      cell.title = `Click to open ${label(b.n)} alone`;
       if (!ok.includes(b)) {
         cell.classList.add("is-error");
         cell.querySelector(".ws-cmp-facts").textContent = b.error ? "Could not be loaded." : "No mesh to show.";

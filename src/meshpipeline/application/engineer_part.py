@@ -9,6 +9,7 @@ import base64
 import contextlib
 import json
 import logging
+import math
 import re
 import shutil
 import tarfile
@@ -590,14 +591,27 @@ def take_done(here: Path, session_id: str, source: dict | None, scale: float | N
 #                   (application/geometry_progress), extrapolated from the time it took to get there;
 #   past_readings - how long this deployment's earlier readings took per face (or per MB) of their files, the median of
 #                   the last READING_TIMINGS_KEPT (written by preread as each reading ends);
-#   check_timing  - how long the geometry check took to read and measure these same bytes;
-#   file_size     - the check's own size-scaled expectation of reading and measuring a file this big
-#                   (geometry_progress.soft_limit_s, sized from the corpus sweep).
+#   check_timing  - how long the geometry check took to read and measure these same bytes.
+# Nothing else: with none of these, no time is said. (Live walk, 20 Dec, session b18633c2: a 596 kB five-plate STEP was
+# said "about a minute" and read in 10.4 s. Its basis was the file's size through geometry_progress.soft_limit_s -
+# 20 + 2/MB s reading plus 30 + 4/MB s measuring = 53.6 s - which is the check's generous "still working" threshold,
+# not a measured time; it is no longer an estimate.) Past readings are taken from like files: the same format, open or
+# closed like this one, nearest in faces (or bytes).
 #: where the finished readings' timings are kept (one list for the deployment: numbers only, nothing of the part)
 READING_TIMINGS_KEY = "engineer_readings/timings.json"
 #: how many finished readings the rate is taken from, and the fewest that make a rate
 READING_TIMINGS_KEPT = 200
 READING_TIMINGS_MIN = 3
+#: the most like files a rate is taken from: the nearest in faces (or bytes) of the same format and openness
+READING_TIMINGS_NEAREST = 7
+#: the reading's format by the upload's file ending (STEP and IGES read through different translators)
+_FORMATS = {".step": "step", ".stp": "step", ".igs": "iges", ".iges": "iges", ".brep": "brep", ".stl": "stl",
+            ".x_t": "parasolid", ".x_b": "parasolid", ".3dm": "rhino", ".sat": "acis", ".msh": "msh", ".obj": "obj"}
+
+
+def _format_of(source: dict | None) -> str:
+    name = str((source or {}).get("original_filename") or (source or {}).get("filename") or "").lower()
+    return next((f for end, f in _FORMATS.items() if name.endswith(end)), "")
 
 
 def _reading_work(session_id: str, source: dict | None, stored: dict | None = None) -> dict[str, Any]:
@@ -612,6 +626,8 @@ def _reading_work(session_id: str, source: dict | None, stored: dict | None = No
             size = checked_size_bytes(stored)
         if size:
             out["size_bytes"] = int(size)
+        if _format_of(source):
+            out["format"] = _format_of(source)
         facts = dict(stored.get("facts") or {})
         validity: dict = facts["validity"] if isinstance(facts.get("validity"), dict) else {}
         measured: dict = validity["measured"] if isinstance(validity.get("measured"), dict) else {}
@@ -655,19 +671,26 @@ def _median(values: list[float]) -> float:
 
 
 def _from_past(kept: list[dict], work: dict) -> tuple[float, str] | None:
-    """(expected seconds, how) from the past readings' median rate - per face when this file's faces are known, else
-    per MB - taken over the readings that were open (or closed) like this one when there are enough of them."""
+    """(expected seconds, how) from the readings of like files: the same format and open (or closed) like this one
+    when there are enough of them, and of those the READING_TIMINGS_NEAREST nearest in faces when this file's faces
+    are known, else in bytes - their median seconds per face (or per MB) times this file's."""
     for unit, scale, words in (("faces", 1.0, "face"), ("size_bytes", 1e6, "MB")):
         amount = float(work.get(unit) or 0) / scale
         if amount <= 0:
             continue
         rows = [r for r in kept if float(r.get(unit) or 0) > 0 and float(r.get("seconds") or 0) > 0]
+        like = "earlier readings"
+        if work.get("format"):
+            same = [r for r in rows if r.get("format") == work["format"]]
+            if len(same) >= READING_TIMINGS_MIN:
+                rows, like = same, f"earlier {str(work['format']).upper()} readings"
         alike = [r for r in rows if _is_open(r) == _is_open(work)]
         rows = alike if len(alike) >= READING_TIMINGS_MIN else rows
         if len(rows) < READING_TIMINGS_MIN:
             continue
+        rows = sorted(rows, key=lambda r: abs(math.log(float(r[unit]) / scale / amount)))[:READING_TIMINGS_NEAREST]
         rate = _median([float(r["seconds"]) / (float(r[unit]) / scale) for r in rows])
-        return rate * amount, f"{len(rows)} earlier readings took a median {rate:.3g} s per {words}"
+        return rate * amount, f"the {len(rows)} nearest {like} took a median {rate:.3g} s per {words}"
     return None
 
 
@@ -745,19 +768,34 @@ def _why_slow(work: dict, kept: list[dict]) -> list[str]:
     return out
 
 
+#: THE READING'S STEP AS OPUS SAYS IT (Areen, 21 Dec: never "still being read" with no time)
+STATE_WORDS = {"queued": "waiting for a free worker", "reading": "reading the part's bodies and faces",
+               "waits_check": "waiting on the geometry check"}
+
+
+def _step_words(state: str, progress: dict | None) -> str:
+    """Where the reading is, in plain words: its own state, and the geometry check's step when it waits on it."""
+    from meshpipeline.application import geometry_progress as GP
+    said = STATE_WORDS.get(state, "starting")
+    cur = ((progress or {}).get("scout") or {}).get("current")
+    if state == "waits_check" and cur in GP.SCOUT_STEPS:
+        said += f" ({GP._words(cur, False)[0].rstrip('…').lower()})"
+    return said
+
+
 def reading_eta(session_id: str, source: dict | None = None, *, now: float | None = None) -> dict[str, Any]:
     """WHERE THE PART'S READING STANDS AND ROUGHLY HOW LONG IS LEFT, for Opus to say while the part is read (and for
     whoever else asks: application/engineer_chat). Pure read; never raises. Keys:
     state (queued | reading | waits_check | done | failed | none), started_at, elapsed_s, progress (0..1, the measured
     share when there is one, else None), expected_s (the whole reading), remaining_s (None when nothing can say, or
     once past the estimate - past_estimate True), remaining_words ("about 2 minutes"), basis (measured |
-    past_readings | check_timing | file_size | none), basis_words, work (what the file holds, as measured) and why_slow
-    (plain facts that explain a long reading, e.g. many open edges)."""
+    past_readings | check_timing | none), basis_words, work (what the file holds, as measured) and why_slow
+    (plain facts that explain a long reading, e.g. many open edges), step (where the reading is, in plain words)."""
     at = time.time() if now is None else float(now)
     out: dict[str, Any] = {"state": "none", "started_at": None, "elapsed_s": None, "progress": None,
                            "expected_s": None, "remaining_s": None, "remaining_words": "", "past_estimate": False,
                            "basis": "none", "basis_words": "nothing has measured the file yet", "work": {},
-                           "why_slow": []}
+                           "why_slow": [], "step": ""}
     try:
         from meshpipeline.application.geometry_progress import read_progress
         from meshpipeline.contracts.object_storage import get_object_store
@@ -788,6 +826,7 @@ def reading_eta(session_id: str, source: dict | None = None, *, now: float | Non
                 work["size_bytes"] = int(cwork["size_bytes"])
         kept = [r for r in ((_get_json(store, READING_TIMINGS_KEY) or {}).get("readings") or []) if isinstance(r, dict)]
         out["work"], out["why_slow"] = work, _why_slow(work, kept)
+        out["step"] = _step_words(state, progress)
         elapsed = float(out["elapsed_s"] or 0.0)
         expected: float | None = None
         fraction = _check_fraction(progress, work, at) if state == "waits_check" else None
@@ -802,11 +841,6 @@ def reading_eta(session_id: str, source: dict | None = None, *, now: float | Non
             expected = check_s
             out.update(basis="check_timing", basis_words=f"the geometry check read and measured this file in "
                                                          f"{check_s:.0f} s")
-        elif work.get("size_bytes"):
-            from meshpipeline.application import geometry_progress as GP
-            expected = GP.soft_limit_s(GP.READING, work) + GP.soft_limit_s(GP.MEASURING, work)
-            out.update(basis="file_size", basis_words=f"a {work['size_bytes'] / 1e6:.2g} MB file usually reads in "
-                                                      f"{expected:.0f} s or less")
         if expected is not None:
             out["expected_s"] = round(expected, 1)
             left = expected - elapsed

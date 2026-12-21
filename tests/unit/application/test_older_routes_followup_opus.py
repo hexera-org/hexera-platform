@@ -6,7 +6,7 @@
 # Boundaries: the job's row, the session and Opus's queue are stand-ins; the object store is the suite's in-memory one;
 #   no gmsh, no model.
 # Collaborates with: application/engineer_followup, application/engineer_chat, api/v1/chat, engineer/gmsh_sizes,
-#   engineer/routes/gmsh_fea, engineer/count_estimate.
+#   engineer/routes/gmsh_fea.
 from __future__ import annotations
 
 import asyncio
@@ -145,8 +145,10 @@ def test_the_console_waits_for_the_turn_opus_was_asked(monkeypatch):
 def test_the_fea_route_says_the_volume_mesher_the_build_uses():
     from meshpipeline.engineer.routes import gmsh_fea as GF
     d = GF.GmshFea.defaults(None, SimpleNamespace(diag=200.0))
-    assert d["volume_mesher"]["value"] == GF.DEFAULT_VOLUME_MESHER == "delaunay"
-    assert GF.VOLUME_MESHERS[GF.DEFAULT_VOLUME_MESHER] == 1               # (gmsh's Delaunay, Mesh.Algorithm3D=1)
+    # (none set: the measured table's pick for this kind of part - HXT where its quality held, 21 Dec - and gmsh's
+    # Delaunay only when the table cannot say)
+    assert d["volume_mesher"]["value"] == GF.default_mesher(None) == "hxt"
+    assert GF.DEFAULT_VOLUME_MESHER == "delaunay" and GF.VOLUME_MESHERS[GF.DEFAULT_VOLUME_MESHER] == 1
     src = (__import__("pathlib").Path(GF.__file__)).read_text(encoding="utf-8")
     assert 'setNumber("Mesh.Algorithm3D", 1)' not in src                 # (the build reads the same constant)
 
@@ -163,11 +165,8 @@ def test_every_number_the_sizer_chooses_is_told_sized_on_this_part():
         assert d["base_size"]["value_mm"] == 200.0 / GS.BASE_DIVISIONS and "20 mm here" in d["base_size"]["words"]
 
 
-def test_the_sizer_and_the_count_estimate_use_the_numbers_told():
-    from meshpipeline.engineer import count_estimate as CE
+def test_the_sizer_uses_the_numbers_told():
     from meshpipeline.engineer import gmsh_sizes as GS
     sizer = GS.Sizer.__new__(GS.Sizer)
     sizer.base, sizer.face, sizer.edge, sizer.scene = {}, {}, {}, {"diag_mm": 300.0}
     assert sizer._owner_base() == GS.unset_base_mm(300.0) == 30.0
-    facts = {"diag_mm": 300.0, "parts": [{"id": "P1", "volume_mm3": 1.0e6}], "faces": []}
-    assert abs(CE.density(facts, []) - 1.0e6 / 30.0 ** 3) < 1e-6

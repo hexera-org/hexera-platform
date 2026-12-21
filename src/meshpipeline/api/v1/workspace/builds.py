@@ -26,8 +26,10 @@ _FULL_ONLY = ("steps", "tries", "pictures")
 
 async def _builds(part: Part) -> list[dict]:
     from meshpipeline.application import build_ledger as BL
+    from meshpipeline.application.build_slots import aplace
     got = await BL.alist_builds(str(part.session_id))
-    return [b.model_dump(mode="json", by_alias=True) for b in got]
+    # each family's or study's mesh with its slot and try (the console's build picker groups by them)
+    return await aplace(str(part.session_id), [b.model_dump(mode="json", by_alias=True) for b in got])
 
 
 async def _build(part: Part, n: int) -> dict:

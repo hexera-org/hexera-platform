@@ -330,8 +330,10 @@ def test_the_estimate_is_facts_from_the_engine_history(eng):
     SS.configure(history=lambda engine, purpose: {"n": 12, "typical_s": 300, "p10_s": 200, "p90_s": 600}, pool=8)
     got = SS.estimate(SID, builds=24, engine="gmsh")
     assert got["at_once"] == 8 and got["rounds"] == 3
-    assert got["seconds"] == round(3 * (600 + SW.cfg.WORKER_TALK_S) + 3 * SW.cfg.LEAD_TURN_S)
+    assert got["seconds"] == round(3 * 600 + 3 * SW.cfg.LEAD_TURN_S)
     assert "12 past builds" in got["basis"]
+    # no guessed figure for the workers' own talk: it is not timed, and the basis says it is left out
+    assert "not timed yet" in got["basis"]
 
 
 def test_with_no_timing_the_estimate_gives_no_time(eng):

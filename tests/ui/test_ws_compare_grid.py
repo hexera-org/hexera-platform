@@ -56,7 +56,7 @@ def test_six_builds_render_in_one_webgl_context_under_five_seconds(live):
     assert all(ls == lights[0] for ls in lights) and "HeadLight" not in lights[0], lights
     assert state["same"] is True and state["lock"] == "true" and state["shared"] == "true", state
     assert state["keys"] == 1 and state["cellKeys"] == 0, state
-    assert state["title"] == "Compare · 6 builds"
+    assert state["title"] == "Compare · 6 meshes"
     assert state["facts"][0].startswith("2.2 M cells · lowest "), state
     assert got["ms"] < 5000, f"six builds took {got['ms']:.0f} ms"
     # the key's limit words sit inside the key and clear of its end values
@@ -144,9 +144,10 @@ def test_empty_one_failed_and_more_than_six(live):
       window.__cw.mount(document.getElementById('ws07-win'), {sid: 's1'});
       return true; })()""")
     none = live.evaluate("(async () => { await window.__cw.show({builds: []}, {sid: 's1'}); return document.querySelector('.ws-cmp-empty').textContent; })()")
-    assert none == "Tick 2 to 6 builds in Builds to see them side by side."
+    assert none == "No finished build yet. Each one appears here when it finishes."
+    # (one build alone, with its quiet line, is test_build_picker's; here its mesh cannot be read)
     one = live.evaluate("(async () => { await window.__cw.show({builds: [4]}, {sid: 's1'}); return document.querySelector('.ws-cmp-empty').textContent; })()")
-    assert one == "Tick one more build in Builds to compare #4 with it."
+    assert one == "None of these builds could be loaded. Open Builds and tick others."
     assert live.evaluate("[...document.querySelectorAll('.ws-cmp-tg')].every((b) => b.hidden)") is True
     shot(live, "compare_empty_1440")
     # one build that will not load: the others still show, the failed one says so and offers to try again

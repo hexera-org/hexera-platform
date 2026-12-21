@@ -236,6 +236,7 @@ def facts_of(*, engineer: Mapping | None = None, final_result: Mapping | None = 
     out: dict[str, Any] = {}
     out.update(settings_of(e.get("controls")))
     out.update(measured_of(e.get("numbers"), e.get("summary")))
+    out.update(speed_of(e.get("speed")))
     size = fr.get("mesh_size") if isinstance(fr.get("mesh_size"), Mapping) else {}
     if "cells" not in out:
         _put(out, "cells", size.get("cells"))
@@ -249,6 +250,19 @@ def facts_of(*, engineer: Mapping | None = None, final_result: Mapping | None = 
             _put(out, "cad_gap_max_mm", cf.get(src))
     if num(seconds) is not None and seconds >= 0:
         out["seconds"] = round(float(seconds), 1)
+    return out
+
+
+def speed_of(speed: Mapping | None) -> dict[str, Any]:
+    """THE BUILD'S SPEED SAMPLE, flat, for the ledger: the volume mesher that really
+    ran, the threads it ran on, the mesh's seconds and the whole build's. Absent when the build logged none."""
+    sp = speed if isinstance(speed, Mapping) else {}
+    out: dict[str, Any] = {}
+    if isinstance(sp.get("mesher"), str) and sp["mesher"]:
+        out["volume_mesher"] = str(sp["mesher"])
+    _put(out, "mesh_threads", sp.get("threads"))
+    _put(out, "mesh_seconds", sp.get("mesh_seconds"))
+    _put(out, "build_seconds", sp.get("build_seconds"))
     return out
 
 
@@ -351,6 +365,6 @@ def summary_of(status: str, facts: Mapping, final_result: Mapping | None = None)
     return line + ("; not reviewed." if status == "not_reviewed" else ".")
 
 
-__all__ = ["CONCERN_OUTCOMES", "ENGINEER_FILE", "NOT_REVIEWED_OUTCOMES", "RULE", "STATUS_WORDS", "STEP_NAMES", "clean_facts", "count_words", "facts_of",
+__all__ = ["CONCERN_OUTCOMES", "ENGINEER_FILE", "NOT_REVIEWED_OUTCOMES", "RULE", "STATUS_WORDS", "STEP_NAMES", "clean_facts", "count_words", "facts_of", "speed_of",
            "measured_of", "notes_of", "num", "parent_job_of", "settings_of", "status_of", "steps_of", "study_of",
            "summary_of", "tries_of"]

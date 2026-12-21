@@ -201,9 +201,12 @@ def test_a_run_nobody_chose_an_engine_for_says_the_default_with_why(monkeypatch,
 
     monkeypatch.setattr(ES, "_publish", _pub)
     monkeypatch.setattr(ES, "_log_selection", lambda *a, **k: None)
-    for purpose, engine in (("external_cfd", "bodyfit"), ("structural", "gmsh")):
-        assert asyncio.run(ES.node_engine_select({"job_id": "j", "purpose": purpose}))["engine"] == engine
-        assert said[-1] == f"Mesh engine: {engine_builds(engine)} - {MESH_ENGINE_WHY[engine]}"
+    assert asyncio.run(ES.node_engine_select({"job_id": "j", "purpose": "external_cfd"}))["engine"] == "bodyfit"
+    assert said[-1] == f"Mesh engine: {engine_builds('bodyfit')} - {MESH_ENGINE_WHY['bodyfit']}"
+    # an unpinned FEA solid is Opus's to choose as it designs: no engine is named before it does (wave 8 B)
+    said.clear()
+    assert asyncio.run(ES.node_engine_select({"job_id": "j", "purpose": "structural"}))["engine"] == "gmsh"
+    assert said == []
 
 
 # ------------------------------------------------------------------- a typed engine before the plan step: Opus's part

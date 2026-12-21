@@ -53,8 +53,8 @@ def test_the_numbers_the_gmsh_build_applies_on_its_own_are_told():
     d = GF.GmshFea.defaults(None, SimpleNamespace(diag=200.0))
     assert d["curved_elements"]["high_order_optimize"] == GF.HIGH_ORDER_OPTIMIZE == 2
     assert "straight_midsides" in d["curved_elements"]["words"]
-    assert d["count_target"] == {**d["count_target"], "tries": GF.COUNT_TRIES, "tolerance": GF.COUNT_TOLERANCE}
-    assert "15%" in d["count_target"]["words"] and "set_growth" in d["rework_growth"]["words"]
+    assert d["count_target"] == {**d["count_target"], "builds": 1, "most_builds": GF.COUNT_BUILDS}
+    assert "surface mesh" in d["count_target"]["words"] and "set_growth" in d["rework_growth"]["words"]
     # the automatic cusp pass (CUSP-1) runs on every CAD build: told as plainly as the curved elements
     from meshpipeline.engines.gmsh import fea_cusp as CUSP
     assert d["cusps"]["cusp_deg"] == CUSP.CUSP_DEG and "split line" in d["cusps"]["words"]

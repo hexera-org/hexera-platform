@@ -9,6 +9,7 @@ import { repairOf } from "../../realtime/stream.js";
 import { Stage } from "../../render/stage.js";
 import { readRun } from "./live_run.js";
 import { createPipelineView } from "./pipeline_view.js";
+import * as picker from "../builds/picker.js";
 
 const ICON = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" '
   + 'stroke-width="1.3" stroke-linejoin="round"><rect x="1.5" y="5.5" width="4" height="5" rx="1"/>'
@@ -31,6 +32,7 @@ const view = createPipelineView({
   },
   setContext, getContext, currentPart,
   run: () => ({ job: getState.jobId(), run: readRun(Stage) }),
+  picker,
   compare: async (host, job, repair, surfaces) =>
     (await import("../../viewer/repair_view.js")).mountRepairView(host, job, repair, surfaces),
 });

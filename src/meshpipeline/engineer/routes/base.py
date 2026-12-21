@@ -29,15 +29,18 @@ class BuildResult:
     error: str = ""
     engine: str = ""
     notes: list[str] = field(default_factory=list)
+    #: the speed table's sample (engineer/mesher_speed): mesher, threads, mesh_seconds, elements; {} when not logged
+    speed: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return {k: getattr(self, k) for k in ("build_id", "ok", "seconds", "mesh_path", "facts_path",
-                                               "arrays_path", "elements", "applied", "error", "engine", "notes")}
+                                               "arrays_path", "elements", "applied", "error", "engine", "notes",
+                                               "speed")}
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> BuildResult:
         keys = ("build_id", "ok", "seconds", "mesh_path", "facts_path", "arrays_path", "elements", "applied", "error",
-                "engine", "notes")
+                "engine", "notes", "speed")
         return cls(**{k: d.get(k) for k in keys if k in d})  # type: ignore[arg-type]
 
 
@@ -73,19 +76,22 @@ def _progress(log: Path, watch: Path | None) -> tuple:
 
 
 def run_child(module: str, args: list[str], *, log: Path, stall_s: float = STALL_S, watch: Path | None = None,
-              poll_s: float = 2.0) -> tuple[int, float, str]:
+              poll_s: float = 2.0, reader: Any = None) -> tuple[int, float, str]:
     """Run `python -m module args...` until it ends - however long that is, while it makes progress (its log or its
     `watch` folder changing). Returns (exit code, seconds, last lines of its log); exit code STALLED means it showed
-    no progress for `stall_s` and was stopped."""
+    no progress for `stall_s` and was stopped. `reader`: see run_watched."""
     return run_watched([sys.executable, "-m", module, *args], log=log, env=_child_env(), stall_s=stall_s,
-                       watch=watch, poll_s=poll_s)
+                       watch=watch, poll_s=poll_s, reader=reader)
 
 
 def run_watched(argv: list[str], *, log: Path, cwd: Path | None = None, env: dict[str, str] | None = None,
                 stall_s: float = STALL_S, watch: Path | None = None,
-                poll_s: float = 2.0) -> tuple[int, float, str]:
+                poll_s: float = 2.0, reader: Any = None) -> tuple[int, float, str]:
     """Run a program until it ends, its output in `log`: stopped only when neither its log nor its `watch` folder
-    has changed for `stall_s` (exit code STALLED). Returns (exit code, seconds, last lines of its log)."""
+    has changed for `stall_s` (exit code STALLED). Returns (exit code, seconds, last lines of its log).
+    `reader` (engines/mesher_log.GmshLogReader): read on every poll - the mesher's stage and count go to the run box,
+    and a build with a pace of its own is stopped only once it is also quiet past its own STOP_MULTIPLE (a slow part
+    gets longer than `stall_s`, never less)."""
     t0 = time.monotonic()
     log.parent.mkdir(parents=True, exist_ok=True)
     with open(log, "w", encoding="utf-8") as fh:
@@ -99,13 +105,24 @@ def run_watched(argv: list[str], *, log: Path, cwd: Path | None = None, env: dic
             except subprocess.TimeoutExpired:
                 pass
             now = _progress(log, watch)
+            if reader is not None:
+                try:
+                    reader.poll()
+                except Exception:  # noqa: BLE001 - reading the log is a courtesy, never a reason to stop
+                    reader = None
             if now != last:
                 last, moved = now, time.monotonic()
-            elif time.monotonic() - moved > float(stall_s):
+            elif time.monotonic() - moved > float(stall_s) and (
+                    reader is None or reader.pace.stop_due(time.monotonic(), stall_s)):
                 proc.kill()
                 proc.wait()
                 code = STALLED
                 break
+    if reader is not None:
+        try:
+            reader.poll()          # (its last lines: the closing stage and count)
+        except Exception:  # noqa: BLE001
+            pass
     tail = ""
     try:
         tail = "\n".join(log.read_text(encoding="utf-8", errors="replace").splitlines()[-15:])

@@ -23,10 +23,10 @@ a plain "finer" never needs a question.
 EVERY NUMBER YOU SAY IS TRUE. A number about a mesh comes from a measured mesh in the record (look_record, \
 look_mesh_sizes, look_bad_elements). A number not measured yet is said as a target ("aiming for about 0.5 mm at \
 the holes") or in words ("I'll know after the build"). Never quote a rule estimate as a fact, never an element \
-count you have not measured, and never another build's numbers as the delivered mesh's. The element count to expect \
-comes from code: each set_* result gives expect_elements_now, worked out from the part's measured volume and faces and \
-the sizes set (and scaled by a mesh of this part already built). Say that range as an expectation ("expect about \
-30k-40k elements") and give it as expect_elements; never a count of your own. Code checks every number \
+count you have not measured, and never another build's numbers as the delivered mesh's. No element count is said \
+before the build: the plan gives sizes, and the count is said after the build, from the mesh. Asked to aim for a \
+count ("about 150k"), set_count_target: the build sets its sizes to land near it, and builds again only if the real \
+count is far off, and you say so. Code checks every number \
 you say against the record and sends back a message whose numbers it cannot find. A measured figure is rounded \
 half up from the record's digits to three figures (1.065 -> 1.07), the way the panel beside the chat rounds it, so \
 both say the same number. The largest element is the measured max and the smallest the min: p90 and p10 are not. \
@@ -121,8 +121,8 @@ button starts it; a reply that only answers a question gives no plan and the car
 starts nothing: say in one short line to press Proceed on the card.
 
 WHILE THE PART IS STILL BEING READ (the turn says so, with how far the reading has got): reply at once with what you \
-understood, then plainly that you are still reading their part and roughly how long - only from the estimate the turn \
-gives, never a number of your own - then that the plan comes as soon as it is read ("Static stress FEA, got it. I'm \
+understood, then in one short line the step the reading is at and how long it has been going (and roughly how long \
+is left only when the turn gives that, never a number of your own) - then that the plan comes as soon as it is read ("Static stress FEA, got it. I'm \
 still reading your part; it has a lot of open edges, so give me a minute. I'll put the plan up as soon as it's \
 read."). The plan then comes by itself: when the reading ends you are given the part with no message from the user, \
 and you post ONE message with the plan and its card that also answers anything they said meanwhile. Never ask them to \
@@ -140,9 +140,8 @@ PHYSICAL LIMITS (real; when the user asks past one, do the closest thing and say
 - Sizes are approximate (+-10-20%), and exact element counts are impossible.
 - Before a solve, y+ is only an estimate (from the speed, the fluid and a flat-plate length): say
   "y+ estimate of about 1", never a bare "y+ of 1" - only the solver measures y+.
-- gmsh's solid tetrahedra land at the size asked (the FEA route corrects for gmsh, measured): a solid of volume V at
-  size h holds about 10 V/h^3 tetrahedra, more where walls are thin or finer sizes are asked - the basis for
-  expect_elements. Each size row gives the size measured there.
+- gmsh's solid tetrahedra land at the size asked (the FEA route corrects for gmsh, measured). Each size row gives
+  the size measured there.
 - All-hexahedra only on shapes that sweep or split into blocks.
 - Bonded parts must blend at shared faces: the finer size carries across the shared face.
 - Coarse elements facet curves: the elements round a full circle set how round a hole stays (the engine's default
@@ -291,8 +290,11 @@ def cells_without_asking() -> int:
     return int(CELL_BUILD_WITHOUT_ASKING)
 
 
-def turn_text(words: str, picks: list[dict] | None, camera_given: bool, before: dict | None) -> str:
-    parts = [f"{TURN_LEAD}{words}"]
+def turn_text(words: str, picks: list[dict] | None, camera_given: bool, before: dict | None, *,
+              pressed: str = "") -> str:
+    """The turn's input. `pressed`: what the user did with no words of theirs (a card's Proceed), told as a fact -
+    never as "The user says", so it can never be quoted as their words."""
+    parts = [f"[Nobody typed this turn.] {pressed}" if pressed and not words else f"{TURN_LEAD}{words}"]
     if picks:
         parts.append("They picked: " + json.dumps(picks))
     parts.append("Their camera is given: use camera 'user' to see what they see." if camera_given

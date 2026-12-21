@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any
 from meshpipeline.engineer import record as REC
 
 if TYPE_CHECKING:
+    from meshpipeline.contracts.event_stream import ExecutionEventPublisher
     from meshpipeline.engineer.session import TurnOutcome
 
 logger = logging.getLogger(__name__)
@@ -37,6 +38,24 @@ _ATTEMPT_GLOB = "generation_*/attempt_*"
 # ------------------------------------------------------------------------------------------------ the user's turn
 def _notes(state: Mapping | None) -> list[Mapping]:
     return [n for n in (state or {}).get("user_notes") or [] if isinstance(n, Mapping)]
+
+
+#: THE BUILD TURN A CARD'S PROCEED STARTED, with no words typed since the plan: told to Opus as what the user did
+#: (engineer/session.turn `pressed`), never as their words
+PRESSED_TOLD = "The user pressed Proceed on the plan card: build the plan you told them."
+
+
+def build_turn_input(words: str, facts: str, *, chatted: bool, first_words: str) -> tuple[str, str]:
+    """(the user's words, what they did) for a build turn (engineer/session.turn `pressed`). THE CARD'S PROCEED IS A
+    PRESS, NOT WORDS (lead decision 1, wave 8): with no words typed since the plan, on a part that was talked about,
+    Opus is told the press as a fact of the turn - never kept as the user's words (the quote check's list) or as a
+    user message in the record's chat. The run's `facts` ride on the words, or on the press when there are none. A run
+    nobody talked to (no chat) starts from the kind's first words, as before. Pure."""
+    if words:
+        return words + facts, ""
+    if chatted:
+        return "", PRESSED_TOLD + facts
+    return first_words + facts, ""
 
 
 def turn_input(state: Mapping | None, already_said: list[str]) -> tuple[str, list[dict[str, Any]]]:
@@ -943,6 +962,55 @@ def salvage_turn(session) -> TurnOutcome | None:
     return out
 
 
+def _build_box(publish: ExecutionEventPublisher, here: Path, kind: Any, session: Any) -> Any:
+    """THE RUN BOX FOLLOWS THE REAL BUILD (Areen's run e20d1a11, 20 Dec: Opus planned in 6 s, gmsh built for 57 min,
+    and the box sat on "Designing the mesh" the whole time, then marked "Creating the mesh" skipped over 844,947
+    elements). Each engineer build, on every route (FEA and CFD alike, engineer/session._t_build): the machine and the
+    mesher starting are said as it starts - which opens "Creating the mesh" (console core/run_rows.startsBuild) - what
+    the mesher reports while it runs goes to that row (contracts/mesh_progress.relayed: the FEA build's own log,
+    engines/mesher_log; a CFD case's remote beacon), and what it built is said as it ends, ticking the step.
+    A line that cannot be said never stops the build."""
+    import contextlib
+
+    from meshpipeline.contracts import mesh_machine, mesh_progress
+    from meshpipeline.contracts import narration as N
+    unit = "cells" if str(kind.purpose).startswith("cfd") else "elements"
+    seq = [0]
+
+    async def _said(say: Any) -> None:
+        # (`say` makes the awaitable: a publisher without the method - an older double - is skipped, never fatal)
+        try:
+            await say()
+        except Exception:  # noqa: BLE001 - a line not said is a line not said
+            logger.info("engineer: a run box line was not said", exc_info=True)
+
+    @contextlib.asynccontextmanager
+    async def building(bid: str):
+        seq[0] += 1
+        n = seq[0]
+        engine = engine_chosen(session)[0] if kind.picks_engine else str(session.s.get("engine") or kind.route_name)
+        machine = mesh_machine.read(here.parent) or mesh_machine.read(here)
+        await _said(lambda: N.astep(publish, "machine", N.machine_words(machine), op_id=f"engineer:machine:{bid}"))
+
+        async def _meshing() -> None:
+            await publish.ameshing(engine, 0, None, op_id=f"engineer:meshing:{bid}")
+        await _said(_meshing)
+        seen: dict[str, Any] = {}
+        with mesh_progress.relayed(publish, here / "builds" / bid, n, unit=unit):
+            try:
+                yield seen
+            finally:
+                # (the mesher's last steps go out before the mesh is said built)
+                await asyncio.to_thread(mesh_progress.settle)
+        res = seen.get("result")
+        cells = int(getattr(res, "elements", 0) or 0) if res is not None and getattr(res, "ok", False) else None
+
+        async def _meshed() -> None:
+            await publish.ameshed(cells, op_id=f"engineer:meshed:{bid}", unit=unit)
+        await _said(_meshed)
+    return building
+
+
 async def drive_with(workspace, state, *, job_id: str, publish, run, source_path: str = "", kind: EngineerJob):
     """One engineer run of any kind of job (`kind`): the talk's record restored, the part read, the turn, the
     mesh delivered - or the run ends with the reason said in plain words."""
@@ -1070,17 +1138,16 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
     from meshpipeline.pipeline.opus_run import handback_words
     if back := handback_words(state):
         words = f"{words}\n{back}" if words else back
-    if not words:
-        words = ("[The user pressed Proceed: build the plan you told them.]" if session.s.get("chat")
-                 else kind.first_words)
+    facts = ""
     if named and session.s.get("named_told") != named:
-        words += named_said(named)
+        facts += named_said(named)
         session.s["named_told"] = named
     if found := kind.turn_facts(ws):
-        words += "\n" + found
+        facts += "\n" + found
     if renamed:
-        words += ("\n[The part was read again for the run; these face / edge numbers changed and your commands "
+        facts += ("\n[The part was read again for the run; these face / edge numbers changed and your commands "
                   "were renamed to match: " + ", ".join(f"{a} -> {b}" for a, b in renamed.items()) + "]")
+    words, pressed = build_turn_input(words, facts, chatted=bool(session.s.get("chat")), first_words=kind.first_words)
     quoted = [w for w in words.splitlines() if w]
     first = [True]
 
@@ -1102,6 +1169,8 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
             await N.astep(publish, "plan", line, op_id=f"fea:engineer:step:{steps[0]}")
 
     session.on_tool = on_tool
+    if publish is not None and job_id:
+        session.on_build = _build_box(publish, here, kind, session)
     # MESSAGES SENT WHILE THIS RUN GOES ("like any LLM chat: nothing is thrown away"): before the first build, one that
     # fits the plan the user approved goes into this mesh (session._take_inbox); any other goes on the part's card when
     # the job ends, and only its Proceed builds it (application/engineer_followup). THIS RUN IS THAT CHANGE RUN only when the messages were claimed
@@ -1156,9 +1225,10 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
             session.followup_from = ("delivered" if delivered else
                                      "earlier" if session.s.get("delivered") else "scratch")
             picks = picks + [p for n in followup for p in n.get("picks") or [] if isinstance(p, dict)]
-            words = "[The change run for the messages sent during the last run: build them now.]"
+            # (their messages are the turn's input, `notes`; the start itself is told, never kept as words of theirs)
+            words, pressed = "", "The change run for the messages sent during the last run: build them now."
     try:
-        out = await session.turn(words, picks=picks, notes=followup or None)
+        out = await session.turn(words, picks=picks, notes=followup or None, pressed=pressed)
     except Exception as exc:  # noqa: BLE001
         logger.warning("%s engineer: the turn failed", kind.purpose, exc_info=True)
         # NODE-2 (no dead end): a valid build this turn already made is delivered, with what happened said; only a
@@ -1283,6 +1353,9 @@ def keep_for_ledger(workspace, session: Any, out: Any, *, flow: bool = False) ->
                "summary": {k: summary[k] for k in ("elements", "nodes", "quality", "size_everywhere_mm", "layers",
                                                    "cfd", "through_wall") if k in summary},
                "seconds": b.get("seconds"), "tries": tries,
+               # the speed table's sample of the delivered build (engineer/mesher_speed): mesher, threads, mesh seconds
+               **({"speed": {**dict(b["speed"]), "build_seconds": b.get("seconds")}}
+                  if isinstance(b.get("speed"), dict) and b["speed"] else {}),
                # (a safety mesh is said as one, and whether Opus reviewed it: engineer/session.reviewed)
                **({"safety": dict(b["safety"])} if isinstance(b.get("safety"), dict) else {}),
                "reviewed": not session.t.get("unreviewed")}

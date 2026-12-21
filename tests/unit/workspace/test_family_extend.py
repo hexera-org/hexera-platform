@@ -116,7 +116,7 @@ async def test_one_more_mesh_goes_on_one_card_that_adds_to_the_same_family(env):
     env.build(pressed["builds"]["finer"], facts={**S.CAR_FACTS, "cells": 7_900_000}, files=S.CAR_FILES)
     said = await VS.family_facts(study)
     assert "finer: #" in said and "fine to finer: " in said and "not held to the ratio" in said
-    assert "The ratio is met" in said, "an added mesh never asks for fix_family"
+    assert "Every step is at least 1.3x" in said, "an added mesh never asks for fix_family"
 
     SS.end_study(study, best=None)
     sent = await VS.study_ended(study)

@@ -220,7 +220,7 @@ async def test_every_level_is_fixed_and_then_gets_the_same_fix(env):
     got = await VS.propose_family(SID, ratio=1.4, commands=PLAN, name="Bracket", cells=1_000_000)
     rows = dict(got["card"]["rows"])
     assert rows["Bad spots"] == "Each mesh looked at and fixed, the same fix on every level"
-    assert got["spare"] == 3 and "plus up to 3 more builds (one per level)" in got["budget_words"]
+    assert got["spare"] == 3 and "up to 3 rebuilds, only if a mesh breaks the fair-set rules" in got["budget_words"]
     with press.study(got["study"]):
         started = await VS.start_family(SID, got["study"])
     workers = env.study_store.rounds(got["study"])[0]["workers"]
@@ -250,7 +250,7 @@ async def test_every_level_is_fixed_and_then_gets_the_same_fix(env):
     for n, cells in zip(new, (390_000, 1_070_000, 2_940_000), strict=True):
         _deliver(env, got["study"], n, cells=cells, under=0, worst=0.22)
     said = await VS.family_facts(got["study"])
-    assert "Every level carries the same fix" in said and "The ratio is met and the levels are comparable" in said
+    assert "Every level carries the same fix" in said and "Every step is at least 1.3x and the levels are comparable" in said
     assert "under the quality floor after" not in said
     sent = await VS.study_ended(got["study"])
     done = dict(sent[0][1]["rows"])
@@ -514,7 +514,7 @@ async def test_bad_spots_no_worker_cleared_are_fixed_by_the_lead_never_ended_wit
     got = await VS.propose_family(SID, ratio=1.3, commands=PLAN, name="Plate", cells=3_000)
     with press.study(got["study"]):
         b = (await VS.start_family(SID, got["study"]))["builds"]
-    for role, cells, under in (("coarse", 1_400, 31), ("medium", 3_000, 37), ("fine", 6_600, 49)):
+    for role, cells, under in (("coarse", 1_350, 31), ("medium", 3_000, 37), ("fine", 6_600, 49)):
         _deliver(env, got["study"], b[role], [], cells=cells, under=under, worst=0.006)
     said = await VS.family_facts(got["study"])
     assert "End the family" not in said and "fix_family with roles ['coarse', 'medium', 'fine'] and `fix`" in said

@@ -25,7 +25,8 @@ export function buildHeaderHtml(b) {
   const tries = tl ? `<details class="bh-tries"><summary>${esc(tl)}</summary><ol>${b.tries.map((x) =>
     `<li${x.kept ? ' class="bh-kept"' : ""}><span>${x.kept ? "Kept" : "Not kept"}</span> ${esc(x.why || "")}</li>`).join("")}</ol></details>` : "";
   return `<div class="bh" data-n="${b.number}">`
-    + `<div class="bh-top"><h3 class="bh-title">Build #${b.number}`
+    // ("Build #7" until the frame mounts the build picker's dropdown in its place)
+    + `<div class="bh-top"><h3 class="bh-title"><span class="bh-pick">Build #${b.number}</span>`
     + ` · <span class="bh-word" data-role="${role}">${esc(statusWord(b.status, b.status_words))}</span>`
     + `${eng ? ` · <span class="bh-eng">${esc(eng)}</span>` : ""}</h3>`
     + `${b.status === "building" ? "" : `<button type="button" class="bh-tag" data-n="${b.number}">Tag as version</button>`}</div>`

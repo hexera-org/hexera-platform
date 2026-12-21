@@ -173,7 +173,8 @@ def test_a_worker_writes_only_the_ledger_s_own_fields(monkeypatch):
     monkeypatch.setattr(SS, "_ledger", lambda: Ledger())
     monkeypatch.setattr(SS, "worker_brief", lambda sid, b: {
         "state": "waiting", "round": 1, "brief": {"commands": []}, "study": {"session_id": "s1", "id": sid}})
-    monkeypatch.setattr(SS, "worker_started", lambda sid, b: True)
+    monkeypatch.setattr(SS, "worker_started", lambda sid, b, **k: True)
+    monkeypatch.setattr(SS, "owns", lambda *a: True)
     monkeypatch.setattr(SS, "worker_doing", lambda *a, **k: None)
     monkeypatch.setattr(SS, "worker_report_of", lambda *a: {})
     monkeypatch.setattr(SS, "worker_finished", lambda *a, **k: None)

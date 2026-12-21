@@ -362,18 +362,6 @@ class MeshRenderBackend:
                 out[name] = tuple(float(v) for v in tuple(b)[:6])
         return out
 
-    def get_navigation_context(self) -> dict:
-        return {
-            "bbox_mm":     self._bbox,
-            "pan_step_mm": self._pan_step,
-            "zoom_step":   self._zoom_step,
-            "note": (
-                "move_camera distance defaults to pan_step_mm if omitted. "
-                "zoom() uses zoom_step if factor omitted. "
-                "Call set_navigation_defaults() to change either."
-            ),
-        }
-
     def set_camera_preset(self, preset: str) -> None:
         if preset not in _PRESETS:
             logger.warning("set_camera_preset: unknown preset '%s'", preset)

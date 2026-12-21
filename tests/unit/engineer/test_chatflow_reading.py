@@ -63,19 +63,41 @@ def test_the_estimate_comes_from_the_measured_progress_of_the_check_the_reading_
     assert later["progress"] > eta["progress"]
 
 
-def test_with_no_progress_and_no_past_readings_the_estimate_is_from_the_files_size(store):
+def test_with_no_progress_and_no_past_readings_no_time_is_said(store):
+    """Live walk, 20 Dec (session b18633c2): a 596 kB five-plate STEP was said "about a minute" and read in 10.4 s.
+    That number was the check's generous "still working" threshold for the file's size (geometry_progress.soft_limit_s:
+    20 + 2/MB + 30 + 4/MB = 53.6 s), not a measured time. With nothing measured, no time is given."""
     now = time.time()
     _marker(store, "reading", 5.0, now)
-    small = EP.reading_eta("s1", {**SRC, "size_bytes": 200_000}, now=now)
+    eta = EP.reading_eta("s1", {**SRC, "size_bytes": 596_000}, now=now)
+    assert eta["basis"] == "none" and eta["expected_s"] is None and eta["remaining_s"] is None
+    # (Areen, 21 Dec: never "still being read" with no time: the step and how long it has been going are said)
+    said = PI.eta_said(eta)
+    assert "step: reading the part's bodies and faces" in said and "it has been going 5 s" in said
+    assert "nothing can say how long is left" in said
+    assert PI.eta_said(None).startswith("step: starting")
     big = EP.reading_eta("s1", {**SRC, "size_bytes": 40_000_000}, now=now)
-    for eta in (small, big):
-        assert eta["basis"] == "file_size" and eta["progress"] is None and eta["remaining_s"] > 0
-    # the check's own size-scaled expectation of reading and measuring a file that big
-    want = GP.soft_limit_s(GP.READING, {"size_bytes": 40_000_000}) + GP.soft_limit_s(GP.MEASURING,
-                                                                                    {"size_bytes": 40_000_000})
-    assert big["expected_s"] == pytest.approx(want)
-    assert big["remaining_s"] > small["remaining_s"]
-    assert any("big file" in w for w in big["why_slow"]) and not small["why_slow"]
+    assert big["remaining_s"] is None and any("big file" in w for w in big["why_slow"])
+
+
+def test_the_five_plate_step_is_estimated_from_like_files_read_before(store, monkeypatch):
+    """The reading's own recorded seconds per like file: STEP readings of a few faces give about 10 s for the
+    five-plate STEP; slow IGES readings and big STEP readings far from its face count do not set it."""
+    now = time.time()
+    _marker(store, "reading", 2.0, now)
+    step = {"original_filename": "plates.step", "size_bytes": 596_000}
+    for faces, seconds in ((24, 8.0), (30, 10.5), (36, 12.0), (28, 9.5)):
+        EP._remember_timing(store, seconds, {"faces": faces, "size_bytes": 500_000, "format": "step"})
+    for faces in (30, 30, 30):
+        EP._remember_timing(store, 120.0, {"faces": faces, "size_bytes": 600_000, "format": "iges"})
+    for faces in (3000, 4000, 5000):
+        EP._remember_timing(store, 30.0, {"faces": faces, "size_bytes": 9_000_000, "format": "step"})
+    monkeypatch.setattr(EP, "_stored_check", lambda sid: _check(faces=30))
+    eta = EP.reading_eta("s1", step, now=now)
+    assert eta["basis"] == "past_readings" and eta["work"]["format"] == "step"
+    assert 8.0 <= eta["expected_s"] <= 12.0, eta
+    assert eta["remaining_words"] in ("a few seconds", "under a minute")
+    assert "STEP" in eta["basis_words"]
 
 
 def test_past_readings_give_a_rate_per_face_and_two_parts_get_different_estimates(store, monkeypatch):
@@ -123,6 +145,8 @@ def test_the_checks_own_time_on_the_same_file_is_used_before_the_files_size(stor
 def test_past_its_estimate_it_gives_no_new_number(store):
     now = time.time()
     _marker(store, "reading", 10_000.0, now)
+    for mb in (1_000_000, 2_000_000, 3_000_000):
+        EP._remember_timing(store, 10.0, {"size_bytes": mb})
     eta = EP.reading_eta("s1", SRC, now=now)
     assert eta["past_estimate"] and eta["remaining_s"] is None
     assert "no time to give" in PI.eta_said(eta)
@@ -140,6 +164,7 @@ def test_a_finished_reading_is_kept_for_the_next_estimate(store, monkeypatch):
     kept = EP._get_json(store, EP.READING_TIMINGS_KEY)["readings"]
     assert len(kept) == 1 and kept[0]["faces"] == 120 and kept[0]["open_boundaries"] == 3
     assert kept[0]["size_bytes"] == SRC["size_bytes"] and kept[0]["seconds"] >= 0
+    assert kept[0]["format"] == "step"
 
 
 def test_the_estimate_never_raises(monkeypatch):
@@ -156,9 +181,12 @@ def test_a_chat_turn_on_an_unread_part_carries_the_estimate(store, monkeypatch, 
     monkeypatch.setattr(EP, "_facts_now", lambda sid: (None, {}))
     monkeypatch.setattr(EP, "take_reading", lambda *a, **k: {"state": "running"})
     monkeypatch.setattr(EP, "_understanding", lambda sid: None)
+    for faces, seconds in ((100, 10.0), (200, 20.0), (400, 40.0)):
+        EP._remember_timing(store, seconds, {"faces": faces, "format": "step"})
+    monkeypatch.setattr(EP, "_stored_check", lambda sid: _check(faces=300))
     part = EP.chat_part(tmp_path, "s1", "u1", SRC)
     assert part.reading["state"] == "running"
-    assert part.reading["eta"]["basis"] == "file_size" and part.reading["eta"]["remaining_s"] > 0
+    assert part.reading["eta"]["basis"] == "past_readings" and part.reading["eta"]["remaining_s"] > 0
 
 
 # ------------------------------------------------------------------------------------------- what Opus is told
@@ -186,8 +214,8 @@ def test_the_turn_is_told_the_reading_and_its_estimate_only_while_the_part_is_un
     landed = _said("done", "running")
     assert "HAS BEEN READ" in landed and "STILL BEING READ" not in landed and "238 open edges" not in landed
     assert "ONE message" in landed and "card" in landed and "answer anything the user said" in landed
-    # no estimate at all: told to give no time, never a number of its own
-    assert "give no time" in _said("running", "done")
+    # no estimate at all: the step it is at is still given, never a time left of its own
+    assert "step: starting" in _said("running", "done")
 
 
 def test_the_guidance_says_what_to_say_and_forbids_ill_read_this():
@@ -198,7 +226,7 @@ def test_the_guidance_says_what_to_say_and_forbids_ill_read_this():
         assert "never ask them to send anything" in text.lower() or "never ask them to" in text.lower()
         assert "cannot see" in text
     assert "as soon as it is read" in running and "BY ITSELF" in running
-    assert "never invent a number" in running
+    assert "never invent a time left" in running and "how long it has been going" in running
     # the estimate is formatted into it, never a stray brace left
     out = running.format(known=json.dumps({"a": 1}), why="", eta="x.")
     assert "{" not in out.replace('{"a": 1}', "")

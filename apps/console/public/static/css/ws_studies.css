@@ -64,7 +64,7 @@
 .ws-swarm-card .sv-card-h{padding-bottom:5px}
 .ws-sw-rows{list-style:none;margin:0;padding:0 6px}
 .ws-sw-row{border-radius:6px}
-.ws-sw-main{display:grid;grid-template-columns:34px minmax(0,1fr) auto auto;align-items:center;column-gap:10px;
+.ws-sw-main{display:grid;grid-template-columns:minmax(34px,max-content) minmax(0,1fr) auto auto;align-items:center;column-gap:10px;
   width:100%;min-height:30px;padding:0 10px;border:0;border-radius:6px;background:none;color:var(--text);
   font:inherit;text-align:left;cursor:pointer}
 .ws-sw-main:hover,.ws-sw-row.ws-open>.ws-sw-main{background:var(--hover)}
@@ -72,7 +72,7 @@
 .ws-sw-doing{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* a finished row: the status word, then its numbers, on one line */
 /* (the numbers wrap under themselves in a narrow chat rather than lose the last one) */
-.ws-sw-done .ws-sw-main,.ws-sw-failed .ws-sw-main{grid-template-columns:34px auto minmax(0,1fr);align-items:baseline;
+.ws-sw-done .ws-sw-main,.ws-sw-failed .ws-sw-main{grid-template-columns:minmax(34px,max-content) auto minmax(0,1fr);align-items:baseline;
   padding-top:6px;padding-bottom:6px}
 .ws-sw-word{white-space:nowrap}
 .ws-sw-nums{min-width:0;color:var(--text-muted);font-variant-numeric:tabular-nums;line-height:1.45}

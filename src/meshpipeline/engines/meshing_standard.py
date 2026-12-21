@@ -355,7 +355,8 @@ def route_of(state: Mapping | None) -> str:
 
 def here_of(state: Mapping | None, route: str) -> str:
     """STD-5: the kind of mesh this run builds on its route - "solid", "shell" or "mixed" (both) on the FEA route
-    (engines/fea_driver.mesh_as_of: a shell only when the user's words asked for one), "" elsewhere."""
+    (engines/fea_driver.mesh_as_of: a shell only when the user's words asked for one), "" elsewhere. STD-new1: a
+    standard's lines are applied only to the kind of mesh they are written for (_fits)."""
     if route != "fea":
         return ""
     from meshpipeline.engines.fea_driver import mesh_as_of

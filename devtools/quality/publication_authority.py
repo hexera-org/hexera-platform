@@ -66,7 +66,6 @@ GATED = "ExecutionEventPublisher"           # the ownership-checked contract
 ADAPTER = "InternalEmitter"                 # the adapter publishing to itself
 TERMINAL = "TerminalAuthority"
 MAINTENANCE = "MaintenanceAuthority"
-OUTBOX = "OutboxAuthority"
 INTAKE = "IntakeRequestPath"           # the API request path; no claim exists to check
 FORWARDED = "CallerDetermined"              # a shared helper; its authority is its callers'
 NOT_A_PUBLISHER = "NotAPublisher"

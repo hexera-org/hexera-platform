@@ -1,6 +1,6 @@
 # Responsibility: The hex core's planner round a body: measure the staged body and plan it (far field, wall cells, layers, budget) - the defaults the engineer's commands are written over (engineer/routes/hexcore). No run here: every CFD run is the engineer's (engines/cfd_engineer).
 # Boundaries: deterministic; the rules are engines/bodyfit/plan.py's, the mesh the runner's. It publishes nothing itself but its plain lines - what the user reads of the mesh comes through finalize and the manifest.
-# Collaborates with: engineer/routes/hexcore (plans each build with plan_case), engines/far_field.py (the box every external engine builds), engines/cfd_requirements.py (the user's asks), engines/bodyfit/runner.py.
+# Collaborates with: engineer/routes/hexcore (plans each build with plan_case), engines/far_field.py (the box every external engine builds), engines/bodyfit/runner.py.
 from __future__ import annotations
 
 import json

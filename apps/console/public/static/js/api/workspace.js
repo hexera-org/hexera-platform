@@ -68,8 +68,8 @@ export const versionBundle = (id) => call(`/api/v1/versions/${enc(id)}/bundle`);
 export const deleteVersion = (id) => call(`/api/v1/versions/${enc(id)}`, { method: "DELETE" });
 
 /* the chat */
-/** POST /chat/message with `context` (Context, 8.3) -> the chat's reply body; null when it was not taken. Screens send
- *  through registry.chat.send, which also draws the message in the chat; this is the bare call under it. */
+/** POST /chat/message with `context` (Context, 8.3) -> the chat's reply body; null when it was not taken. A screen
+ *  never sends words in the user's name: the user's own typed message goes through the chat box (shell/composer). */
 export async function sendMessage(sid, text, context = null) {
   try { return await postMessage(sid, text, context ? { context } : {}); } catch { return null; }
 }

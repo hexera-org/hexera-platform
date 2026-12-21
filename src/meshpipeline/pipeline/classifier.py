@@ -62,6 +62,8 @@ def _reviewed_this_attempt(state) -> bool:
 
 
 async def node_classifier(state: PipelineState) -> dict:
+    from meshpipeline.pipeline import opus_run
+    opus_run.never_on_opus("the classifier (pipeline/classifier.node_classifier)", state)
     job_id      = state.get("job_id", "unknown")
     retry_count = state.get("retry_count", 0)
     engine      = state.get("engine", "")

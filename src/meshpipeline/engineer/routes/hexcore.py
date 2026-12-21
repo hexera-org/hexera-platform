@@ -14,8 +14,10 @@ import time
 from pathlib import Path
 from typing import Any
 
+from meshpipeline.contracts.quality_limits import NON_ORTHO_LIMIT, SKEWNESS_LIMIT
 from meshpipeline.engineer.routes.base import STALL_S, STALLED, BuildResult, run_child, write_json
 from meshpipeline.engineer.routes.gmsh_cfd import GmshCfd
+from meshpipeline.engines.bodyfit.hexcore import L3_FLOOR as _L3_FLOOR
 
 MODULE = "meshpipeline.engineer.routes.hexcore"
 #: what the hex core planner reads of the run's state (engines/bodyfit/driver.plan_case, ground_of, may_wrap): the
@@ -1532,8 +1534,8 @@ def _air_cells(ws: Path, plan: dict[str, Any]):
 
 #: the worst cells listed per measure (each with its place, kind and size), worst first
 BAD_CELLS = 60
-#: checkMesh's own limits: non-orthogonality past 70 degrees and skewness past 4 are flagged
-NON_ORTHO_FLAG, SKEW_FLAG = 70.0, 4.0
+#: checkMesh's own limits (contracts/quality_limits): non-orthogonality past 70 degrees and skewness past 4 are flagged
+NON_ORTHO_FLAG, SKEW_FLAG = NON_ORTHO_LIMIT, SKEWNESS_LIMIT
 CELL_KINDS = ("hexahedron (cube)", "prism (layer)", "tetrahedron (band)", "pyramid", "polyhedron (join)")
 
 
@@ -1558,7 +1560,7 @@ def _bad_cells(mesh: dict, C, Hc) -> dict[str, Any]:
     by_kind = {CELL_KINDS[k]: round(float(no[kind == k].max()), 2) for k in range(len(CELL_KINDS)) if (kind == k).any()}
     return {"metric": "checkMesh's non-orthogonality (degrees) and skewness, per cell; worst first",
             "max_non_ortho_by_kind": by_kind,
-            "over_65_deg": int((no > 65.0).sum()), "over_70_deg": int((no > NON_ORTHO_FLAG).sum()),
+            "over_65_deg": int((no > REWORK_NON_ORTHO_DEG).sum()), "over_70_deg": int((no > NON_ORTHO_FLAG).sum()),
             "skew_over_4": int((sk > SKEW_FLAG).sum()),
             "worst_non_ortho": worst_no, "worst_skewness": rows(sk, no, "skewness", "non_ortho_deg")}
 
@@ -1568,7 +1570,7 @@ def _bad_cells(mesh: dict, C, Hc) -> dict[str, Any]:
 #: finer air cells over it barely move it (the Ahmed body: 9.0 -> 9.04 mm with the band's cells on the top 2.6 times
 #: finer, at more cells) - a last layer nearer that cell does. The stack the record gives aims at our own floor: the
 #: last layer at least L3_FLOOR (0.30) of the first air cell, a jump of at most 1 / 0.30 = 3.3x
-LAYER_TOP_AIM_JUMP = 1.0 / 0.30
+LAYER_TOP_AIM_JUMP = 1.0 / _L3_FLOOR
 
 
 def mesher_defaults(box_mm: list[float] | None) -> dict[str, Any]:
@@ -1762,8 +1764,8 @@ def _built_marks(ws: Path, plan: dict[str, Any], applied: list[dict[str, Any]],
                                                           "holds it)" if plan.get("_as_one") else ""))
 
 
-#: checkMesh's own lines the hex core is held to and mends to (skew_mend.SKEW_LIMIT; non-orthogonality 70)
-CHECK_NON_ORTHO, CHECK_SKEW = 70.0, 4.0
+#: checkMesh's own lines the hex core is held to and mends to (contracts/quality_limits, which skew_mend.SKEW_LIMIT reads)
+CHECK_NON_ORTHO, CHECK_SKEW = NON_ORTHO_LIMIT, SKEWNESS_LIMIT
 
 
 def _limits_planned(plan: dict[str, Any], c: dict[str, Any]) -> str:

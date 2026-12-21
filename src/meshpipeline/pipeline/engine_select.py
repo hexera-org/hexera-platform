@@ -43,6 +43,7 @@ def _ladder_facts(state, chosen: str) -> dict:
         st = {**state, "engine": chosen}
         if opus_run.owns(state):
             return {"engine_source": lad.engine_source(st)}
+        opus_run.never_on_opus("the ladder's facts (engine_select._ladder_facts)", state)
         return {"engine_source": lad.engine_source(st),
                 "ladder": [r.as_dict() for r in lad.ladder(st)]}
     except Exception as exc:  # noqa: BLE001
@@ -112,6 +113,7 @@ async def _measured_ladder(state, engine: str) -> dict:
     from meshpipeline.pipeline import opus_run
     if opus_run.owns(state):
         return {}
+    opus_run.never_on_opus("the ladder's measured order (engine_select._measured_ladder)", state)
     try:
         from meshpipeline.pipeline.engine_fallback import seed_measured_order
         return await seed_measured_order({**state, "engine": engine})
@@ -163,7 +165,10 @@ async def node_engine_select(state: PipelineState) -> dict:
                 engine, state.get("purpose"), job_id)
     from meshpipeline.contracts.display_names import MESH_ENGINE_WHY, engine_builds
     why = MESH_ENGINE_WHY.get(engine, "")
-    await _publish(job_id, f"Mesh engine: {engine_builds(engine)}" + (f" - {why}" if why else ""), "resolved")
+    # an FEA solid reaches here unpinned whenever the user named no engine (pipeline_run pins only a named one): Opus
+    # picks its mesher as it designs, so the run box names none now - say_chosen says it once chosen
+    if not chosen_while_designing(state):
+        await _publish(job_id, f"Mesh engine: {engine_builds(engine)}" + (f" - {why}" if why else ""), "resolved")
     st = {**state, "engine_ladder": seeded} if seeded else state
     _log_selection(job_id, {"chosen": engine, "source": "default",
                             "model": None, "usage": None, **_ladder_facts(st, engine)})

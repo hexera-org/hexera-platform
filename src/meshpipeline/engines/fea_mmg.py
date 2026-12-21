@@ -53,19 +53,21 @@ from typing import Any
 import numpy as np
 
 from meshpipeline.contracts.quality_limits import FEA_SCALED_JACOBIAN_LIMIT
+from meshpipeline.engines.fea_quality import LIMITS as _LIMITS
 
 RULE = "MESH-mmg-1"
 BIN_NAME = "mmg3d_O3"
 BIN_PATH = "/opt/mmg/bin/mmg3d_O3"
 #: the limits a delivered mesh is noted on (engines/fea_quality.limits_for), read on the straight element: what
 #: MMG can still change before the elements are curved. The scaled Jacobian is the one FEA shape limit (#1130)
+_LIMIT = {key: limit for key, _label, _op, limit, _source in _LIMITS}
 TRIGGER_SJ = FEA_SCALED_JACOBIAN_LIMIT
-TRIGGER_ASPECT = 20.0
-TRIGGER_MIN_DIHEDRAL = 5.0
-TRIGGER_MAX_DIHEDRAL = 170.0
+TRIGGER_ASPECT = _LIMIT["fea_max_aspect_ratio"]
+TRIGGER_MIN_DIHEDRAL = _LIMIT["fea_min_dihedral_deg"]
+TRIGGER_MAX_DIHEDRAL = _LIMIT["fea_max_dihedral_deg"]
 #: the limits counted for "never more elements over a limit" (the straight production limits)
-_COUNT_LIMITS = (("scaled_jacobian", "<", FEA_SCALED_JACOBIAN_LIMIT), ("aspect", ">", 20.0), ("min_dihedral", "<", 5.0),
-                 ("max_dihedral", ">", 170.0))
+_COUNT_LIMITS = (("scaled_jacobian", "<", TRIGGER_SJ), ("aspect", ">", TRIGGER_ASPECT),
+                 ("min_dihedral", "<", TRIGGER_MIN_DIHEDRAL), ("max_dihedral", ">", TRIGGER_MAX_DIHEDRAL))
 #: mmg3d's options: frozen surface, local size kept, no gradation, quiet
 OPTIONS = ("-nosurf", "-optim", "-hgrad", "-1", "-v", "-1")
 #: the time one volume may take: a base plus this many seconds per element

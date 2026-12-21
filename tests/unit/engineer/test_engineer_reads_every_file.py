@@ -188,7 +188,7 @@ def test_an_unreadable_cad_falls_to_its_own_surface_then_the_checks_skin(files, 
     assert reply_text == ANSWER
     assert scene["loaded"]["read_as"] == PI.SKIN and scene["faces"]
     assert scene["loaded"]["check"]["agrees"], scene["loaded"]["check"]
-    assert "couldn't open the exact surfaces" in json.dumps(eng.requests[0][0][1])
+    assert "exact surfaces of this file could not be opened" in json.dumps(eng.requests[0][0][1])
 
     # ...and the CAD's own surface cannot be read either: the check's stored skin (metres)
     def skin(folder):
@@ -255,7 +255,9 @@ def test_a_part_read_from_triangles_meets_a_count_target(files, tmp_path):
     route.scene(tmp_path)
     res = route.build(tmp_path, "b1", [SIZE, {"id": "C2", "op": "count_target", "elements": 20000}], stall_s=60)
     assert res.ok, res.error
-    assert abs(res.elements / 20000 - 1.0) < 0.15, res.elements
+    # one build aimed from a surface mesh, a second only when far off: the count lands near the target
+    from meshpipeline.engineer.routes.gmsh_fea import COUNT_BAND
+    assert COUNT_BAND[0] <= res.elements / 20000 <= COUNT_BAND[1], (res.elements, res.notes)
 
 
 def test_an_open_surface_is_read_with_no_volume_and_said(tmp_path):

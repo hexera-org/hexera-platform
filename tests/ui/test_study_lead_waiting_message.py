@@ -39,13 +39,16 @@ def _open(live, session: str, replies: list, by: dict) -> None:
 def test_the_message_that_waited_is_answered_after_the_answer_it_waited_for(live):
     _open(live, "wm-both", ["k1", "k2"], {"k1": THINKING, "k2": THINKING})
     _say(live, ASK)
-    # the second message goes while the first answer is still on its way: the chat's own send (registry.chat.send, the
-    # way the workspace's queued message goes) - a Send typed now would wait in the queue for the turn to end
-    live.evaluate("(async () => { await (await import('/static/js/workspace/registry.js')).chat.send(__GO__); })()"
+    live.wait_for("window.__RB.asked.k1 > 1", what="the first answer asked for")
+    # the second message is typed while the first answer is still on its way: Enter sends it (the button is Stop now),
+    # and it waits its turn - asked once the first answer is in (the chat's own queue; no package sends in their name)
+    live.evaluate("""(() => { const inp = document.getElementById('chat-input'); inp.value = __GO__;
+      inp.dispatchEvent(new Event('input', {bubbles: true}));
+      inp.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true})); })()"""
                   .replace("__GO__", _js(GO)), timeout=30)
-    live.wait_for("window.__RB.asked.k1 > 1 && window.__RB.asked.k2 > 1", what="both asked for")
     live.evaluate(f"window.__RB.by.k1 = {_js({**DONE, 'reply': CARD})}")
     live.wait_for(f"document.getElementById('cc').innerText.includes({_js(CARD)})", what="the first answer")
+    live.wait_for("window.__RB.asked.k2 > 1", what="the waiting message asked for")
     live.evaluate(f"window.__RB.by.k2 = {_js({**DONE, 'reply': READY})}")
     live.wait_for(f"document.getElementById('cc').innerText.includes({_js(READY)})", what="the second answer")
     live.evaluate("new Promise((r) => setTimeout(r, 400))")

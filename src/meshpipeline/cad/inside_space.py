@@ -181,11 +181,6 @@ class InsideMap:
     def passages(self) -> list[Pocket]:
         return [p for p in self.pockets if p.passage]
 
-    def leak_at(self, point, reach: float) -> bool:
-        """Whether one of the leaks this map closed (INS-8) lies within `reach` of the point: a
-        small hole there is a leak the closing closed, not an opening."""
-        return any(self.leak_distance(s, point) <= reach for s in self.leaks)
-
     def leak_distance(self, s, point) -> float:
         """How far a leak's nearest closed cube (its centre) is from the point."""
         p = np.asarray(point, dtype=float)

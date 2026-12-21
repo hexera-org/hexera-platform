@@ -378,6 +378,26 @@ def _review_renders_in_this_process():
 
 
 @_pytest.fixture(autouse=True)
+def _opus_tripwire_raises():
+    """THE TRIPWIRE (pipeline/opus_run.never_on_opus) raises in the unit tier: an older path kept for the kept routes
+    reached on an Opus part fails the test. A wire a call site's own `except Exception` swallowed is still caught: every
+    trip is recorded (opus_run.FIRED) and fails the test at teardown. A test that trips one on purpose clears FIRED."""
+    from meshpipeline.pipeline import opus_run
+
+    before = opus_run.TRIPWIRE_RAISES
+    opus_run.TRIPWIRE_RAISES = True
+    opus_run.FIRED.clear()
+    try:
+        yield
+    finally:
+        opus_run.TRIPWIRE_RAISES = before
+        fired = list(opus_run.FIRED)
+        opus_run.FIRED.clear()
+    if fired:
+        _pytest.fail(f"opus tripwire fired on an Opus part: {fired}")
+
+
+@_pytest.fixture(autouse=True)
 def _model_clock_starts_at_zero():
     """progress_clock's native-run seconds are process-wide; a test that ran a mesher must not shift
     model_time() for whichever test the shard runs next."""

@@ -38,7 +38,7 @@ def test_a_dirty_body_wraps_into_a_closed_named_skin():
     assert one == 0 and many == 0
     assert set(res.labels.tolist()) == {"body"}
     rep = res.report
-    assert rep["closed"] and rep["rule"] == "LAD-cfd-7" and rep["distance_m"] > 0
+    assert rep["closed"] and rep["rule"] == "LAD-cfd-6" and rep["distance_m"] > 0
     # it lies on the original wherever the original was sound, to under 1.5 cubes
     assert rep["max_on_cad_m"] <= 1.5 * rep["cube_m"] + 1e-12
     # the body's own volume, out of the body (an STL body's convention)

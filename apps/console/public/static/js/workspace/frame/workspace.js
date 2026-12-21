@@ -1,7 +1,7 @@
 // Responsibility: The workspace frame (spec F1, F3, F4, F13): the top row (breadcrumbs, window icons), the work area's
 //                 windows (one, or two stacked), and in the facts panel the shown build's header, its outputs, the
 //                 registered side panels and the Builds list - all read from the part's build records (workspace-v1).
-// Owns: which build is shown, which are ticked (kept per part), which windows are open (frame/windows.js keeps that),
+// Owns: which build is shown, which windows are open (frame/windows.js keeps that),
 //       the panes of registered windows, and the study rows that pushes fill in before the list is read again.
 // Boundaries: it reads only through api/workspace.js and hears pushes only through the registry. With no builds list
 //             from the server (an older server, a run opened by link) the top row and the panel additions are not
@@ -16,6 +16,7 @@ import { getGeometrySkin } from "../../api/endpoints.js";
 import { openViewer } from "../../viewer/viewer.js";
 import { renderBuildHeader } from "../builds/header.js";
 import { renderBuilds } from "../builds/list.js";
+import * as picker from "../builds/picker.js";
 import { openOutputs, renderOutputs } from "../builds/outputs.js";
 import { mountCrumbs, partName, setCrumbFile } from "./crumbs.js";
 import { statusWord } from "./format.js";
@@ -25,7 +26,7 @@ const $ = (id) => document.getElementById(id);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 
 const ws = {
-  sid: null, part: "", builds: null, studies: [], fields: null, shown: null, ticked: new Set(), open: new Set(),
+  sid: null, part: "", builds: null, studies: [], fields: null, shown: null, open: new Set(),
   full: new Map(), outputs: new Map(), wins: null, asked: null, viewArgs: null, mounted: new Set(), live: new Map(), timer: 0, refreshT: 0,
   loading: null, args: new Map(),
 };
@@ -35,7 +36,7 @@ const ws = {
 /** What a window's mount/show and a side panel get: the part, its builds, the shown build, the ticked ones. */
 export function frameContext(args = {}) {
   return { sid: ws.sid || getState.sessionId() || null, build: ws.shown, part: ws.part, builds: allBuilds(),
-           ticked: [...ws.ticked].sort((a, b) => a - b), studies: ws.studies, fields: ws.fields, args };
+           ticked: picker.ticked(), studies: ws.studies, fields: ws.fields, args };
 }
 reg._bindPart(() => ({ sid: ws.sid || getState.sessionId() || null, build: ws.shown }));
 
@@ -57,16 +58,16 @@ function allBuilds() {
 
 /* ---------------------------------------------------------------- the part's records */
 
-const TICKS = (sid) => `hexera.ticks.${sid}`;
-function loadTicks(sid) {
-  try { return new Set((JSON.parse(localStorage.getItem(TICKS(sid)) || "[]") || []).map(Number)); } catch { return new Set(); }
-}
-function saveTicks() { try { localStorage.setItem(TICKS(ws.sid), JSON.stringify([...ws.ticked])); } catch { /* not kept */ } }
+/* the one build picker's shared state (builds/picker.js) hears every change of the rows: the ticks, the grouping and a
+   build just started are its */
+function feedPicker() { if (ws.builds) picker.setBuilds(allBuilds(), ws.studies); }
+picker.subscribe((what) => { if (what === "ticks") ticked(); });
 
 async function onSession(sid) {
   if (sid === ws.sid) return;
   clearInterval(ws.timer);
-  Object.assign(ws, { sid, part: "", builds: null, studies: [], fields: null, shown: null, ticked: sid ? loadTicks(sid) : new Set(),
+  picker.setPart(sid);
+  Object.assign(ws, { sid, part: "", builds: null, studies: [], fields: null, shown: null,
                       open: new Set(), full: new Map(), outputs: new Map(), wins: null, live: new Map(), loading: null });
   // (ws.asked and ws.viewArgs stay: a window or a build asked for while the part was still arriving is shown once
   // its row and its builds are here)
@@ -89,12 +90,12 @@ async function load() {
     ws.builds = b && Array.isArray(b.builds) ? b.builds : null;
     ws.studies = (s && s.studies) || [];
     ws.fields = (f && f.fields) || null;
-    if (ws.builds) ws.ticked = new Set([...ws.ticked].filter((n) => ws.builds.some((x) => x.number === n)));
   })();
   ws.loading = p;
   await p;
   if (ws.sid !== sid) return;
   if (!ws.builds) { teardown(); return; }
+  feedPicker();
   followLive();
   frame();
   // a build asked for in the Viewer before the list was here is shown now
@@ -119,6 +120,7 @@ async function refresh() {
   ws.builds = b.builds;
   if (s && s.studies) ws.studies = s.studies;
   for (const x of ws.builds) { ws.live.delete(x.number); if (x.status === "building") { ws.full.delete(x.number); ws.outputs.delete(x.number); } }
+  feedPicker();
   followLive();
   frame();
   // the shown build has just ended: its mesh takes the place of the part drawn while it built
@@ -144,6 +146,7 @@ reg.onPush("study", (msg) => {
   const i = ws.studies.findIndex((x) => x.id === s.id);
   if (i >= 0) ws.studies[i] = s; else ws.studies.push(s);
   for (const r of s.rounds || []) for (const w of r.workers || []) liveRow(s, r, w);
+  feedPicker();
   followLive();
   redraw();
 });
@@ -164,6 +167,7 @@ reg.onPush("worker", (msg) => {
   liveRow(s || { id: msg.study_id }, round, w);
   // a worker that finished: its record now holds its numbers
   if (w.state === "done" || w.state === "failed") refreshSoon();
+  feedPicker();
   redraw();
 });
 
@@ -179,13 +183,7 @@ function liveRow(study, round, w) {
   const status = w.state === "done" ? (w.status || "building") : (w.state === "failed" ? (w.status || "not_delivered") : "building");
   ws.live.set(w.build, { number: w.build, status, status_words: statusWord(status), study_id: study.id,
                          round: round ? round.n : null, started_by: "opus", started_at: w.since || null, ended_at: null,
-                         step: w.step || null, facts: {}, checks: [], fails: 0 });
-}
-
-function workersOf() {
-  const m = new Map();
-  for (const s of ws.studies || []) for (const r of s.rounds || []) for (const w of r.workers || []) if (w && w.build != null) m.set(w.build, w);
-  return m;
+                         step: w.step || null, facts: {}, checks: [], fails: 0, live: true });
 }
 
 /* ---------------------------------------------------------------- the frame */
@@ -313,22 +311,38 @@ async function attachPanel() {
     bar.append(bl);
     bl.addEventListener("toggle", () => { if (ws.wins && ws.wins.state().builds !== bl.open) ws.wins.set({ builds: bl.open }); });
   }
-  bl.querySelector(".ws-builds-sum").textContent = `Builds · ${allBuilds().length}`;
+  // (builds as the picker counts them: a family or a study is one build, never one per mesh)
+  bl.querySelector(".ws-builds-sum").textContent = `Builds · ${picker.groups().length}`;
   drawList(bl.querySelector(".ws-builds-list"));
   if (ws.wins) bl.open = !!ws.wins.state().builds;
   const n = ws.shown;
   if (n == null) { bh.innerHTML = ""; out.innerHTML = ""; drawSide(bar, out); return; }
   const sum = allBuilds().find((b) => b.number === n);
-  if (bh.dataset.n !== String(n) || !bh.firstChild) renderBuildHeader(bh, sum, { onAsk: askInChat });
+  if (bh.dataset.n !== String(n) || !bh.firstChild) headerWithPicker(bh, sum);
+  else if (bh.__picker) bh.__picker.redraw();
   bh.dataset.n = String(n);
   const [full, outputs] = await Promise.all([fullBuild(n), outputsOf(n)]);
   if (ws.shown !== n || !bh.isConnected) return;
-  if (full) renderBuildHeader(bh, full, { onAsk: askInChat });
+  if (full) headerWithPicker(bh, full);
   const wasOpen = !!out.querySelector("details.ov[open]") && out.dataset.n === String(n);
   renderOutputs(out, { build: full || sum, outputs, fields: ws.fields, open: wasOpen,
     onPicture: (pics, i) => { const p = pics[i]; if (p && p.url) openLightbox(p.url); } });
   out.dataset.n = String(n);
   drawSide(bar, out);
+}
+
+/* the build's header, its "Build 2 · Medium" the one build picker's dropdown (a name picked there is shown here) */
+function headerWithPicker(bh, b) {
+  if (bh.__drawn === b && bh.querySelector(".bh-pick.bp")) { bh.__picker.redraw(); return; }
+  // the dropdown itself is kept over a redraw of the header (a list the user opened stays open)
+  const kept = bh.querySelector(".bh-pick.bp");
+  if (kept) kept.remove();
+  renderBuildHeader(bh, b, { onAsk: askInChat });
+  bh.__drawn = b;
+  const host = bh.querySelector(".bh-pick");
+  if (!host) return;
+  if (kept && bh.__picker) { host.replaceWith(kept); bh.__picker.redraw(); return; }
+  bh.__picker = picker.mountPicker(host, { shown: () => ws.shown, onShow: (n) => showBuild(n) });
 }
 
 /* the registered side panels, under the outputs, each when it says it applies */
@@ -368,12 +382,7 @@ async function outputsOf(n) {
 }
 
 function drawList(host) {
-  renderBuilds(host, {
-    builds: allBuilds(), studies: ws.studies, shown: ws.shown, ticked: ws.ticked, workers: workersOf(), open: ws.open,
-    onShow: (n) => showBuild(n),
-    onTick: (n, on) => { if (on) ws.ticked.add(n); else ws.ticked.delete(n); saveTicks(); ticked(); },
-    onFolder: (id, open) => { if (open) ws.open.add(id); else ws.open.delete(id); },
-  });
+  renderBuilds(host, { builds: allBuilds(), studies: ws.studies, shown: ws.shown, open: ws.open, onShow: (n) => showBuild(n) });
 }
 
 /* ticks feed Compare and Plot: their windows hear the new list through show() when they are on screen */

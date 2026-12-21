@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from meshpipeline.contracts.model_inference import ModelRoundResult, assistant_turn, effort_mark, tool_result_turn
+from meshpipeline.contracts.quality_limits import SKEWNESS_LIMIT
 from meshpipeline.engineer import acceptance as ACC
 from meshpipeline.engineer import cad_gap as GAP
 from meshpipeline.engineer import catalog as CAT
@@ -275,19 +276,10 @@ def _card_claims(text: str) -> bool:
     return any(w in low for w in CARD_CLAIMS)
 
 
-def _expect(a: dict[str, Any]) -> list[int] | None:
-    """expect_elements as [low, high] whole counts, or None when it is missing or not two sensible numbers."""
-    got = a.get("expect_elements")
-    try:
-        low, high = sorted(int(x) for x in got)          # type: ignore[union-attr]
-    except (TypeError, ValueError):
-        return None
-    return [low, high] if 0 < low <= high else None
-
-
 #: NEVER WORSE (16 Dec): the mesh's own health a rebuild may not lose against the best mesh so far, whatever it gains on
-#: the lines - checkMesh's Mesh OK, inverted elements, faces past 70 degrees, skewness over SKEW_LIMIT (OpenFOAM's 4)
-SKEW_LIMIT = 4.0
+#: the lines - checkMesh's Mesh OK, inverted elements, faces past 70 degrees, skewness over SKEW_LIMIT (OpenFOAM's 4,
+#: contracts/quality_limits)
+SKEW_LIMIT = SKEWNESS_LIMIT
 SKEW_EPS = 0.05
 
 
@@ -400,6 +392,11 @@ class EngineerSession:
         self.on_say: Callable[[str], Awaitable[None]] | None = None
         #: the chat's status line (application/engineer_chat): what the tool about to run is doing, in plain words
         self.on_tool: Callable[[str], None] | None = None
+        #: THE BUILD AS THE RUN BOX SEES IT (Areen, 20 Dec: the box sat on "Designing the mesh" through a 57 min build):
+        #: called with the build's id, it gives an async context the build runs inside - the run says the mesher
+        #: started on entry, relays its progress while it runs, and says what it built on exit (engines/fea_engineer).
+        #: The context's dict gets the BuildResult as "result" before it closes. None = a run nobody watches.
+        self.on_build: Callable[[str], Any] | None = None
         #: the checked reply, the moment reply accepts it (live run 4, 16 Dec: the reply showed only once the record
         #: was stored again) - the chat writes and shows it at once; None = read from the turn's outcome at the end
         self.on_reply: Callable[[str], None] | None = None
@@ -638,24 +635,29 @@ class EngineerSession:
     # ------------------------------------------------------------------------------------------------------- turn
     async def turn(self, words: str, *, picks: list[dict[str, Any]] | None = None,
                    camera: dict[str, Any] | None = None, images: list[dict[str, Any]] | None = None,
-                   notes: list[dict[str, Any]] | None = None) -> TurnOutcome:
+                   notes: list[dict[str, Any]] | None = None, pressed: str = "") -> TurnOutcome:
         """A build turn (Proceed, or a change sent straight to a run): plan, build, check, fix, review, deliver.
         `notes`: messages the user sent during this run that came too late for its build - this turn is their build,
-        started straight away (their words, pictures and the answer they were given are its input)."""
-        return await self._turn(words, picks, camera, mode="build", images=images, notes=notes)
+        started straight away (their words, pictures and the answer they were given are its input). `pressed`: what the
+        user DID to start it with no words of their own (the card's Proceed): the model is told it as a fact of the
+        turn; it is never kept as their words (s["said"], which the quote check reads) nor as a user message in the
+        record's chat, which keeps it as a "told" entry (lead decision 1, wave 8: no fake "Proceed" user message)."""
+        return await self._turn(words, picks, camera, mode="build", images=images, notes=notes, pressed=pressed)
 
     async def talk(self, words: str, *, picks: list[dict[str, Any]] | None = None,
                    camera: dict[str, Any] | None = None, images: list[dict[str, Any]] | None = None,
-                   running: bool = False, into: str = "", context: dict[str, Any] | None = None) -> TurnOutcome:
+                   running: bool = False, into: str = "", context: dict[str, Any] | None = None,
+                   pressed: str = "") -> TurnOutcome:
         """A chat turn before Proceed (or between runs): the engineer looks, sets the commands it would build with,
         and answers in one reply from the record - never a build. `images`: the pictures the user pasted or
         attached with this message, [{name, mime, data}] (bytes) - the model sees them; the record keeps them.
         `running`: a run is going - the engineer only looks and answers from the record as it stands. `into`: where
         that message, already kept, goes - "this" mesh or the "next" run (record.decide_midrun); "" = not known.
         `context`: what the user has open in the workspace (contracts.workspace.Context, dumped without the unset
-        fields); kept as self.t["context"] for the turn ({} when none came)."""
+        fields); kept as self.t["context"] for the turn ({} when none came). `pressed`: a turn nobody typed (the app's,
+        or a card's press), told as a fact and never kept as their words - as turn()'s."""
         return await self._turn(words, picks, camera, mode="talk", images=images, running=running, into=into,
-                                context=context)
+                                context=context, pressed=pressed)
 
     def _keep_pictures(self, picks: list[dict[str, Any]], images: list[dict[str, Any]] | None,
                        camera: dict[str, Any] | None, tag: str = "") -> tuple[list[str], list[str]]:
@@ -832,11 +834,14 @@ class EngineerSession:
     async def _turn(self, words: str, picks: list[dict[str, Any]] | None, camera: dict[str, Any] | None, *,
                     mode: str, images: list[dict[str, Any]] | None = None, running: bool = False,
                     notes: list[dict[str, Any]] | None = None, into: str = "",
-                    context: dict[str, Any] | None = None) -> TurnOutcome:
+                    context: dict[str, Any] | None = None, pressed: str = "") -> TurnOutcome:
         sc = self._ensure_scene()
-        self.s["said"].append(words)
+        pressed = "" if words else pressed
+        if not pressed:
+            self.s["said"].append(words)
         before = self._last_delivered()
-        self.t = {"words": words, "picks": [sc.describe_pick(p) for p in picks or []], "camera": camera,
+        self.t = {"words": words, **({"pressed": pressed} if pressed else {}),
+                  "picks": [sc.describe_pick(p) for p in picks or []], "camera": camera,
                   "started": self.clock(), "echo": "", "lines": [], "locked": "", "builds": [], "rebuilds": 0,
                   "sendbacks": 0, "decisions": [], "checks": [], "best": None, "best_scores": None,
                   "phase": "talk" if mode == "talk" else "working", "mode": mode, "report": "", "question": "",
@@ -860,7 +865,10 @@ class EngineerSession:
             shown, urls = self._keep_pictures(self.t["picks"], images, camera,
                                               tag=f"run{int(time.time() * 1000)}" if running else "")
             self.t["pictures_s"] = round(time.monotonic() - t_pics, 2)
-            self._chat("user", words, picks=self.t["picks"], mode=mode, pictures=shown, during_run=running)
+            if pressed:
+                self._chat("told", pressed, picks=self.t["picks"], mode=mode, pictures=shown)
+            else:
+                self._chat("user", words, picks=self.t["picks"], mode=mode, pictures=shown, during_run=running)
         if not self.s["messages"]:
             # (the default is said only of the default engine: a typed engine is the user's - end_to_end R3)
             is_default = self.s["engine"] == CAT.default_engine(self.purpose)
@@ -888,7 +896,7 @@ class EngineerSession:
                 self.live[0] = {**self.live[0], "content": self._system_text(self.live[0]["content"])}
             if time.time() - float(self.s.get("last_model_at") or 0.0) > _cache_cold_s():
                 self._trim_pictures(cold=True)
-        text = PR.turn_text(words, self.t["picks"], camera is not None, before)
+        text = PR.turn_text(words, self.t["picks"], camera is not None, before, pressed=pressed)
         self.t["running"] = running
         more: list[str] = []
         if self.t["running"] and into in ("this", "next"):
@@ -901,11 +909,13 @@ class EngineerSession:
                      "run ends and they press Proceed on it then. question: just answer it. Say which in one short plain "
                      "sentence, with no 'if', then answer anything else they asked from the record in a line or two. You "
                      "can set nothing from here; never say anything is done or will start by itself.")
+            text += self._running_build_fact()
         elif self.t["running"]:
             text += ("\nA RUN IS GOING NOW. You can set nothing from here: answer with reply from the record as it "
                      "stands, with about_run, and say plainly that the run is still going. What changes the plan does "
                      "not touch the running build: it goes on the card when the run ends, and they press Proceed on it "
                      "then. Never say anything is done or will start by itself.")
+            text += self._running_build_fact()
         elif notes:
             said, more = self._notes_said(notes)
             urls = more + urls
@@ -1197,6 +1207,18 @@ class EngineerSession:
         if turn.get("reported_to_lead") or turn.get("lead_report_asked"):
             return False
         return WS.registered("report_to_lead") is not None
+
+    def _running_build_fact(self) -> str:
+        """THE BUILD'S OWN PROGRESS during a run, measured (engines/mesher_log.progress_fact): its stage, its count, and
+        a stall against its own pace as a fact Opus says plainly (and, at the build's end, decides from). A new line,
+        from the newest build folder's progress.json; '' when there is none here."""
+        from meshpipeline.engines.mesher_log import PROGRESS_FILE, progress_fact
+        try:
+            kept = sorted((self.dir / "builds").glob(f"*/{PROGRESS_FILE}"), key=lambda p: p.stat().st_mtime)
+        except OSError:
+            return ""
+        said = progress_fact(kept[-1].parent) if kept else ""
+        return "\n" + said if said else ""
 
     async def _call_registered(self, entry: Any, a: dict[str, Any]) -> tuple[dict[str, Any], list[str], bool]:
         """A workspace package's tool (ws_registry): refused when this moment does not allow it, else its handler with
@@ -1531,28 +1553,7 @@ class EngineerSession:
         self.s["next_control"] += 1
         self.s["controls"].append(control)
         self.t["warnings"] += warnings
-        got = {"set": control["id"], "warnings": warnings, "commands_now": len(self.s["controls"])}
-        expect = self._measured_expect()
-        if expect:
-            got["expect_elements_now"] = expect      # (the count these commands ask for: say this one)
-        return got
-
-    def _measured_expect(self) -> list[int] | None:
-        """THE EXPECTED COUNT FROM THE PART AND THE SIZES (live walk, 19 Dec: Opus's own guesses undershot twice): the
-        elements the commands as they stand ask for, from the part's measured volume and faces, its scale set by a
-        mesh of this part already built (engineer/count_estimate). None off the tetrahedral route or with no facts."""
-        if self.s.get("engine") != "gmsh":
-            return None
-        from meshpipeline.engineer import count_estimate as CE
-        try:
-            facts = self._ensure_scene().facts
-        except Exception:  # noqa: BLE001 - no part facts yet: the engineer's own estimate stands
-            return None
-        builds = self.s.get("builds") or {}
-        measured = [(int(b["elements"]), list(b.get("controls") or [])) for b in builds.values()
-                    if isinstance(b, dict) and b.get("ok") and isinstance(b.get("elements"), int | float)
-                    and b.get("elements") and b.get("engine") in (None, "gmsh")]
-        return CE.expected(facts, self.s.get("controls") or [], measured)
+        return {"set": control["id"], "warnings": warnings, "commands_now": len(self.s["controls"])}
 
     def _t_set_size(self, a, out):
         return self._add({"op": "size", "where": a.get("where"), "size_mm": a.get("size_mm"),
@@ -1667,7 +1668,10 @@ class EngineerSession:
         return self._add(c)
 
     def _t_set_volume_mesher(self, a, out):
-        return self._add({"op": "volume_mesher", "algorithm": a.get("algorithm")})
+        c = {"op": "volume_mesher", "algorithm": a.get("algorithm")}
+        if str(a.get("why") or "").strip():
+            c["why"] = str(a["why"]).strip()[:200]
+        return self._add(c)
 
     def _t_set_mesh_faces_as_one(self, a, out):
         folded = self._folded(list(a.get("faces") or []))
@@ -1806,16 +1810,12 @@ class EngineerSession:
         message = str(a.get("message") or "").strip()
         if not message:
             return {"refused": "write the one short message the user reads"}
-        own = _expect(a)
-        expect = self._measured_expect() or own
         refused, message = await self._checked(
-            message, "plan", extra=[lines, own, expect], again="plan",
-            facts={"checklist": [{"id": ln.get("id"), "says": ln.get("says")} for ln in lines if isinstance(ln, dict)],
-                   "expect_elements": expect},
+            message, "plan", extra=[lines], again="plan",
+            facts={"checklist": [{"id": ln.get("id"), "says": ln.get("says")} for ln in lines if isinstance(ln, dict)]},
             instead=lambda: "Plan: " + "; ".join(str(ln.get("says") or "") for ln in lines if ln.get("says")) + ".")
         if refused:
             return refused
-        self._keep_expect(expect)
         # THE PRODUCT'S QUALITY FLOOR IS ON EVERY CHECKLIST: the same floor the final code check holds the mesh to
         lines = with_floor(lines, self._floor_lines())
         self.t["echo"] = message
@@ -1960,9 +1960,6 @@ class EngineerSession:
         vals += list(NUM.values(self.s["controls"]))
         vals += list(NUM.values(self.t.get("lines") or []))
         vals += list(NUM.values(extra))
-        if kind != "report":
-            # the engineer's own stated estimate, kept as an estimate: it may say it again as one before the build
-            vals += list(NUM.values(self.s.get("expect_elements")))
         builds = self.s["builds"]
         if kind == "report":
             keep = [self.t.get("best") or self.s.get("delivered")]
@@ -1993,8 +1990,6 @@ class EngineerSession:
         else:
             counts = [float(builds[k].get("elements") or 0) for k in keep if builds.get(k, {}).get("elements")]
             pairs += [(x, y) for x in counts for y in counts]
-            pairs += [(x, float(e)) for x in counts for e in (self.s.get("expect_elements") or [])
-                      if isinstance(e, int | float) and e > 0]
             for b in (builds[k] for k in keep if k in builds):
                 for lid, v in (b.get("before") or {}).items():
                     after = (b.get("measured") or {}).get(lid)
@@ -2005,13 +2000,6 @@ class EngineerSession:
         mine = [float(builds[k].get("elements") or 0) for k in keep if k and builds.get(k, {}).get("elements")]
         pairs += [(x, y) for x in theirs for y in theirs + mine if x != y]
         return vals + NUM.derived(pairs)
-
-    def _keep_expect(self, expect: list[int] | None) -> None:
-        """The engineer's estimate of the element count, in the record as an estimate (with when it was said)."""
-        if expect:
-            self.s["expect_elements"] = expect
-            self.s.setdefault("estimates", []).append({"elements": expect, "time": round(time.time(), 3),
-                                                       "turn": len(self.s["turns"])})
 
     async def _checked(self, message: str, kind: str, extra: Any = None, again: str = "",
                        facts: dict[str, Any] | None = None, instead: Any = None) -> tuple[dict[str, Any] | None, str]:
@@ -2274,9 +2262,13 @@ class EngineerSession:
             self.t["locked"] = ACC.digest(self.t["lines"])
         bid = f"b{self.s['next_build']}"
         self.s["next_build"] += 1
-        res: BuildResult = await asyncio.to_thread(route.build, self.dir, bid,
-                                                   self._with_room([dict(c) for c in self.s["controls"]], route),
-                                                   stall_s=self.caps.stall_s)
+        controls = self._with_room([dict(c) for c in self.s["controls"]], route)
+        if self.on_build is None:
+            res: BuildResult = await asyncio.to_thread(route.build, self.dir, bid, controls, stall_s=self.caps.stall_s)
+        else:
+            async with self.on_build(bid) as seen:
+                res = await asyncio.to_thread(route.build, self.dir, bid, controls, stall_s=self.caps.stall_s)
+                seen["result"] = res
         rec = {**res.to_dict(), "engine": self.s["engine"], "controls": [dict(c) for c in self.s["controls"]],
                "note": str(a.get("note") or ""), "turn": len(self.s["turns"]), "time": round(time.time(), 3)}
         from meshpipeline.engineer.ports import keep_row
@@ -2902,10 +2894,9 @@ class EngineerSession:
         if not message:
             return {"refused": "write the reply"}
         plan = str(a.get("plan") or "").strip()
-        own = _expect(a)
-        expect = self._measured_expect() or own        # (the card's count is the part's and the sizes', not a guess)
         t_check = time.monotonic()
-        missing = NUM.unknown(message + ("\n" + plan if plan else ""), self._allowed_numbers("reply", [own, expect]))
+        missing = NUM.unknown(message + ("\n" + plan if plan else ""),
+                              self._allowed_numbers("reply"))
         self.t["check_s"] = round(float(self.t.get("check_s") or 0.0) + time.monotonic() - t_check, 3)
         if missing:
             refused = self._numbers_refused(missing, "reply")
@@ -2915,16 +2906,16 @@ class EngineerSession:
             # the plan it had. OPUS WRITES THE ANSWER FROM THE FACTS FIRST (clean-out R9, 20 Dec); a reply built from
             # the record only when it cannot
             return self._reply_from_facts(a, out, message, missing)
-        return self._send_reply(a, out, message, plan, expect)
+        return self._send_reply(a, out, message, plan)
 
     async def _reply_from_facts(self, a, out, said: str, missing: list[str]):
         message = await self._ending_words("answer", "the reply's words could not be checked against the record")
         if not message:
             message = self._record_reply()
         self.t.setdefault("unchecked_numbers", []).append({"message": said, "numbers": missing, "sent": message})
-        return self._send_reply(a, out, message, "", None, checked=True)
+        return self._send_reply(a, out, message, "", checked=True)
 
-    def _send_reply(self, a, out, message: str, plan: str, expect: list[int] | None, checked: bool = False):
+    def _send_reply(self, a, out, message: str, plan: str, checked: bool = False):
         if not checked:
             # (the words asked again from the facts were checked there: _ending_words)
             said = message
@@ -2943,7 +2934,6 @@ class EngineerSession:
         refused, message = self._card_said(message, plan) if not checked else (None, message)
         if refused:
             return refused
-        self._keep_expect(expect)
         if plan:
             self.s["card_plan"] = plan
             self.s["plan_to_build"] = True

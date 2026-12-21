@@ -382,6 +382,12 @@ async def get_check(session_id: uuid.UUID, owner_id: str = Depends(owner_dep),
     async with get_db() as db:
         interpretation = await gh.interpretation_payload(db, session, owner_id, organization_id)
         fixing = await gh.unit_fixing_format(db, session, owner_id, organization_id)
+    from meshpipeline.application import geometry_check as gc
+    if not _owned and session.job_id is None and gc.measured_for_opus_only(stored):
+        # (a part Opus no longer owns: the FEA measurement its naming skipped for Opus is made now, for the older route)
+        purpose = gh.purpose_from(session.messages)
+        await asyncio.to_thread(gc.restart_naming, str(session_id), owner_id, purpose_text=purpose,
+                                interpretation=interpretation)
     # the naming starts with the user's first answer: until then the stage must say it is
     # waiting for the chat, not that the model is working
     try:
@@ -557,6 +563,8 @@ async def get_check(session_id: uuid.UUID, owner_id: str = Depends(owner_dep),
         # neither runs: Opus reads the words and sets the stage's flow with its own tool (engineer/ws_tools/
         # stage_flow - the stored check already carries it), and asks what is still open in its own words
         from meshpipeline.agents.intake import flow as intake_flow
+        from meshpipeline.pipeline import opus_run as _OR
+        await asyncio.to_thread(_OR.never_on_opus, "the stated flow and flow-kind question (api/v1/geometry)", session)
         said = getattr(session, "messages", None) or []
         stated = intake_flow.stated_flow_kind(facts_now, said)
         if stated is not None:
@@ -781,7 +789,9 @@ async def get_check_edge_health(session_id: uuid.UUID, owner_id: str = Depends(o
     """VIEW-1: the part's edges by how many faces use each (open, branching), its loose faces and the clean
     check's places, as the scout stored them beside the skin (cad/edge_health) - for the stage's Health view. The
     stored bytes are handed through as they are; nothing about the CAD is read here (API-NO-CAD). 404 when the check
-    stored none."""
+    stored none. ONE TRUTH (live 21 Dec): on an assembly, a payload stored before its places left out the parts
+    passing into each other (application/fea_check.assembly_codes) has them left out here, so the legend never counts
+    as a problem what the panel calls clean."""
     await _owned_session(session_id, owner_id, organization_id)
     from meshpipeline.application.geometry_check import check_object_key
     from meshpipeline.cad.edge_health import OBJECT_NAME
@@ -792,7 +802,25 @@ async def get_check_edge_health(session_id: uuid.UUID, owner_id: str = Depends(o
                                       object_key=check_object_key(str(session_id), OBJECT_NAME))
     except ObjectNotFound:
         raise HTTPException(404, "No edge health has been stored for this session's geometry check") from None
-    return Response(content=raw, media_type="application/json")
+    return Response(content=await asyncio.to_thread(_health_shown, str(session_id), raw), media_type="application/json")
+
+
+def _health_shown(session_id: str, raw: bytes) -> bytes:
+    """The stored Health payload with an assembly's own findings left out (cad/edge_health.without_codes); the bytes
+    as they are for a single part, or when the check cannot be read. Never raises."""
+    try:
+        from meshpipeline.application.fea_check import assembly_codes
+        from meshpipeline.application.geometry_check import read_check
+        from meshpipeline.cad.edge_health import without_codes
+
+        codes = assembly_codes(((read_check(session_id) or {}).get("facts")) or {})
+        if not codes:
+            return raw
+        payload = json.loads(raw)
+        return json.dumps(payload).encode() if isinstance(payload, dict) and without_codes(payload, codes) else raw
+    except Exception:  # noqa: BLE001 - the payload as stored
+        logger.info("edge health: the stored places were not filtered - session=%s", session_id, exc_info=True)
+        return raw
 
 
 @router.get("/{session_id}/check/plan-sizes")
@@ -1267,6 +1295,9 @@ async def confirm_check(session_id: uuid.UUID, body: ConfirmIn, owner_id: str = 
     # THE INTAKE PICKS UP FROM HERE. The hold left the conversation waiting on this button; one
     # ordinary chat turn, in the user's name, lets the intake ask what is still missing. A turn
     # that fails leaves the confirmation in place; the user's next message runs it again.
+    from meshpipeline.pipeline import opus_run as _OR
+    await asyncio.to_thread(_OR.never_on_opus, "the intake's turn after the confirm (api/v1/geometry CONTINUE_TEXT)",
+                            session)
     nxt = None
     try:
         from meshpipeline.api.schemas.chat import ChatMessageIn

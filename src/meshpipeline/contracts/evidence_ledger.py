@@ -35,11 +35,6 @@ class TargetObligation:
     min_count: int = 0
     provenance: str = ""
 
-    def required_count(self) -> int:
-        if self.exact_ids:
-            return len(self.exact_ids)
-        return max(self.min_count, 1)
-
 
 # typed evidence records
 # Each record is immutable, carries a stable review-local `evidence_id`, and declares whether it is

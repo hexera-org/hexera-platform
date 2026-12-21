@@ -181,7 +181,9 @@ def test_an_fea_part_s_named_record_carries_opus_s_marker_and_is_drawn_again_wit
     stored = {"status": "scouted", "facts": copy.deepcopy(BAR), "snapshots": []}
     landed = gc._name_after_wait(session_id=SID, owner_id="alice", purpose_text="stress it, internal flow too",
                                  interpretation=None, started=0.0, stored=stored, early=None)
-    assert landed["opus_stage"] == {} and landed["facts"][FACT_KEY] == {"measured": False}
+    # (on Opus's part nothing is measured: Areen, 21 Dec - its plan and build read Opus's own reading)
+    assert landed["opus_stage"] == {}
+    assert landed["facts"][FACT_KEY] == {"measured": False, "why": gc.OPUS_NOT_MEASURED}
 
     def _read(*a, **k):
         raise AssertionError("a word rule read the user's words on a part Opus owns")

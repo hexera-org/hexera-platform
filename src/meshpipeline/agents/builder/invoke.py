@@ -238,6 +238,7 @@ async def _read_flow_requirements(attempt: BuilderAttempt, state, *, job_id: str
         if opus_run.owns(state):
             # OPUS READS THE WORDS (Areen, 16 Dec: Opus governs): no reading of them by code under its run
             return
+        opus_run.never_on_opus("the flow notes reader (agents/builder/invoke._read_flow_requirements)", state)
         await CR.read_for_attempt(ws, state, job_id=job_id, publish=publish, engine=str(attempt.engine or ""))
     except StaleExecutionPublish:
         raise
@@ -279,6 +280,9 @@ async def run_attempt(attempt: BuilderAttempt, state, *, job_id: str,
             # admission lets them run, bodyfit and snap-grid always have one
             return await _run_rules_plan(attempt, state, job_id=job_id, publish=publish, timeout_s=timeout_s,
                                          why=f"the {attempt.engine} engine you asked for has no Opus route yet")
+        # the builder model loop and the rules plan of the kept routes (cfMesh 2D, gmsh 2D, the CHT pair); Opus's typed
+        # engine with no Opus route takes the rules plan above, so the rules plan's own wire is here, not in rules_plan
+        opus_run.never_on_opus("the builder model loop / kept rules plan (agents/builder/invoke.run_attempt)", state)
         if not rb.covers(attempt.engine):
             final_text, messages_out = await _run_shared_loop(
                 attempt, state, job_id=job_id, publish=publish, timeout_s=timeout_s)

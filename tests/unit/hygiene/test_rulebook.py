@@ -67,8 +67,27 @@ def test_every_rule_the_code_cites_is_in_force():
         f"or mark them in force when the PR that builds them lands): {stray}")
 
 
+#: where a rule in force may be cited: the product's code, its dev tools and the console (a rule the console carries out,
+#: such as NOTE-42, is cited there)
+_CITING = ((SRC, "*.py"), (ROOT / "devtools", "*.py"), (ROOT / "apps" / "console" / "public" / "static" / "js", "*.js"))
+
+
+def _cited_anywhere() -> set[str]:
+    """Every rule ID named in the code - a string constant, a comment or a docstring at the place the rule is made
+    (wave 8, 21 Dec 2026: most rules are cited in the comment above the code that makes them; counting only string
+    constants read 108 live rules as uncited)."""
+    ids = set(_book())
+    found: set[str] = set()
+    for root, pattern in _CITING:
+        for path in sorted(root.rglob(pattern)):
+            text = path.read_text(encoding="utf-8", errors="replace")
+            found |= {m.group(0) for m in re.finditer(r"(?<![\w-])[A-Z]+-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)?(?![\w-])", text)
+                      if m.group(0) in ids}
+    return found
+
+
 def test_every_rule_in_force_is_cited_by_the_code():
-    unused = sorted(_in_force() - set(_cited_in_code()))
+    unused = sorted(_in_force() - set(_cited_in_code()) - _cited_anywhere())
     assert not unused, (
         f"docs/RULES.md lists rules in force that no code cites: {unused}. A rule in force is a "
         "decision the code makes: cite its ID where it is made, or mark it planned or retired.")

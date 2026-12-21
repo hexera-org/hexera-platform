@@ -279,7 +279,13 @@ def test_the_intake_asks_no_flow_conditions_under_the_engineers_cfd_plan(monkeyp
     async def no_model(**_kw):
         raise AssertionError("the application submits the stage's plan; no model is asked")
     monkeypatch.setattr(llm, "call_intake_model", no_model)
+    # (the chat answers Opus's part before any intake turn - api/v1/chat._opus_turn - so reaching the intake here trips
+    # the wire; it is let through, logged, to show the intake's own guard holds if one gets here all the same)
+    from meshpipeline.pipeline import opus_run as OR
+    monkeypatch.setattr(OR, "TRIPWIRE_RAISES", False)
     out = asyncio.run(intake.node_intake(turn))
+    assert [w for w, _sid in OR.FIRED] == ["the older intake (agents/intake/agent.node_intake)"]
+    OR.FIRED.clear()
     assert out.get("request_txt") and out["messages"][-1]["content"] == ap.PROCEED_ASK
     assert not out.get("then_ask"), out.get("then_ask")
 

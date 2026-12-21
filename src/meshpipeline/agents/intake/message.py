@@ -16,6 +16,7 @@ from meshpipeline.agents.intake import approval as ap
 from meshpipeline.agents.intake import unit_clarification as uc
 from meshpipeline.agents.intake.plan_talk import PRESS_PROCEED
 from meshpipeline.application.final_result import GO_AGAIN
+from meshpipeline.pipeline import opus_run as _opus_run
 
 
 @dataclass(frozen=True)
@@ -415,6 +416,7 @@ async def _settle(inbound: InboundMessage, db, *, gate: dict, locked, messages: 
         if opus == OPUS_EARLY:
             return await _opus_early(inbound, db, locked=locked, messages=messages, logger=logger)
         return _to_engineer()
+    await asyncio.to_thread(_opus_run.never_on_opus, "the intake's word rules (intake/message._settle)", locked)
     changed = await _settle_unit_change(inbound, db, locked=locked, messages=messages,
                                         session_repo=session_repo, logger=logger,
                                         gate=gate)
@@ -658,7 +660,7 @@ async def _settle(inbound: InboundMessage, db, *, gate: dict, locked, messages: 
     if asked is not None:
         return asked
     stated = await _settle_stated_flow(inbound, db, messages=messages,
-                                       session_repo=session_repo, logger=logger)
+                                       session_repo=session_repo, logger=logger, locked=locked)
     if stated is not None:
         return stated
     hold = await _settle_geometry_hold(inbound, db, locked=locked, messages=messages,
@@ -966,7 +968,7 @@ async def _settle_cfd_conditions(inbound: InboundMessage, db, *, messages: list,
 
 
 async def _settle_stated_flow(inbound: InboundMessage, db, *, messages: list,
-                              session_repo, logger) -> MessageOutcome | None:
+                              session_repo, logger, locked=None) -> MessageOutcome | None:
     """THROUGH OR AROUND, SAID WHILE THE STAGE WAITS ON PROCEED (FLOW-1, FLOW-4): the answer to the
     flow-kind question (its two buttons), or a flow the user states in their own words, decides the flow
     kind again over the facts the naming wrote (application/flow_kind.answer), and the stage's form takes
@@ -986,7 +988,7 @@ async def _settle_stated_flow(inbound: InboundMessage, db, *, messages: list,
         # writes under a guard (the plain one when it cannot); a click on one of the two buttons adds nothing
         from meshpipeline.agents.intake import step_ack as SA
         ack = await SA.sentence(SA.facts(SA.FLOW_KIND, words=inbound.content, flow=str(record.get("flow") or "")),
-                                session_id=str(inbound.session_id), user_id=inbound.owner_id)
+                                session_id=str(inbound.session_id), user_id=inbound.owner_id, session=locked)
         reply = SA.before_stage_line(reply, ack)
     await session_repo.append_message(db, inbound.session_id, "assistant", reply)
     logger.info("intake message: the user said the flow goes %s it (%s) - the stage's form takes it - session=%s",
@@ -1095,6 +1097,8 @@ async def ask_flow_kind(session_id: uuid.UUID, owner_id: str, *, facts: dict, se
             return ""
         if await asyncio.to_thread(EC.owns, locked):
             return ""
+        await asyncio.to_thread(_opus_run.never_on_opus, "the fixed flow-kind question (intake/message.ask_flow_kind)",
+                                locked)
         messages = list(getattr(locked, "messages", None) or [])
         if not flow.flow_kind_question_due(messages, flow.geometry_flow_kind(facts, messages)):
             return ""
@@ -1115,6 +1119,7 @@ async def _settle_geometry_hold(inbound: InboundMessage, db, *, locked, messages
     from meshpipeline.application import geometry_hold as gh
 
     session_id = str(inbound.session_id)
+    await asyncio.to_thread(_opus_run.never_on_opus, "the geometry hold (intake/message._settle_geometry_hold)", locked)
     decision = gh.hold_applies(session_id)
     if not decision:
         return None
@@ -1198,7 +1203,7 @@ async def _settle_geometry_hold(inbound: InboundMessage, db, *, locked, messages
             SA.PURPOSE, words=inbound.content, route=reading.route, flow=reading.topology,
             analysis=reading.analysis, analysis_label=pm.ANALYSIS_LABELS.get(reading.analysis, ""),
             the_file=await _asyncio.to_thread(_file_fact, session_id, messages)),
-            session_id=session_id, user_id=inbound.owner_id)
+            session_id=session_id, user_id=inbound.owner_id, session=locked)
         # ON THE ENGINEER'S FEA SOLID the model's sentence is the whole line (with any note owed): no stage words after it
         plain_hold = solid and pm.fea_hold_text(reading, solid=True) == pm.FEA_SOLID_HOLD
         reply = (f"{gh.DRAWING_MARK} {said}" + (f" {note}" if note else "")) if plain_hold and said \
@@ -1368,6 +1373,8 @@ async def ask_unit_that_holds(session_id, owner_id: str, *, session_repo, db_fac
             return ""
         if await asyncio.to_thread(EC.owns, locked):
             return ""
+        await asyncio.to_thread(_opus_run.never_on_opus,
+                                "the fixed unit question (intake/message.ask_unit_that_holds)", locked)
         messages = list(getattr(locked, "messages", None) or [])
         question, proposal = _unit_that_holds(str(session_id), messages)
         gate = getattr(locked, "intake_gate", None)
@@ -1556,9 +1563,10 @@ async def under_session_lock(session_id, do, *, session_repo, db_factory) -> Any
 async def arm_for_press(session_id, owner_id: str, *, organization_id: str = "", session_repo, db_factory,
                         job_repo=None) -> tuple[str, Any]:
     """THE PLAN CARD'S PROCEED WAS PRESSED (application/card_press): under the session's lock the ended run is let go,
-    the press is written as the user's turn, what was asked since the last run is kept for this one, and the plan is
-    armed for exactly this turn - the approval authority then verifies and dispatches it. ("", the session), or (the
-    plain reason, None) with nothing changed."""
+    what was asked since the last run is kept for this one, and the plan is armed afresh by the press itself (a new
+    id and expiry, the press's time recorded on it) - the approval authority then verifies and dispatches it. The press
+    is no words of the user's: nothing is written as their turn (lead decision 1, wave 8: no fake "Proceed" user
+    message; the card records the press). ("", the session), or (the plain reason, None) with nothing changed."""
     import logging
     log = logging.getLogger(__name__)
     async with db_factory() as db:
@@ -1583,19 +1591,21 @@ async def arm_for_press(session_id, owner_id: str, *, organization_id: str = "",
                 return NO_PLAN_AT_PRESS, None
         if run is not None and getattr(locked, "job_id", None):
             await session_repo.release_job(db, session_id)
-        inbound = InboundMessage(session_id=session_id, owner_id=str(owner_id), content="Proceed",
+        inbound = InboundMessage(session_id=session_id, owner_id=str(owner_id), content="",
                                  organization_id=organization_id)
         messages = list(getattr(locked, "messages", None) or [])
-        await session_repo.append_message(db, session_id, "user", inbound.content)
-        messages.append({"role": "user", "content": inbound.content})
         # NOTE-53: words asked after the last run reach this one - on the routes our word rules read. On Opus's part
         # (engineer_chat.owns) no regex or side model sorts its words into run notes: Opus read every one of them in the
         # conversation, and its run builds from its own record of it (clean-out R3, 20 Dec)
         if not owns:
+            await asyncio.to_thread(_opus_run.never_on_opus,
+                                    "the asks-since-run word sorting (intake/message.keep_asks_since_run)", locked)
             await keep_asks_since_run(inbound, db, locked=locked, messages=messages, session_repo=session_repo,
                                       logger=log)
+        # THE PRESS IS THE CONSENT (approval.verify counts no typed yes): it re-arms the plan for itself, and a summary
+        # withdrawn later is answerable by the user's next typed message, as after any re-arm
         users = sum(1 for m in messages if isinstance(m, dict) and m.get("role") == "user")
-        gate["approval"] = ap.rearm(approval, user_msg_count=users - 1)
+        gate["approval"] = {**ap.rearm(approval, user_msg_count=users), "pressed_at": time.time()}
         # THE PRESS IS THE USER'S CONFIRMATION (18 Dec, Areen on dev): the engine confirmed for this plan stays confirmed
         # for its press however long the first mesh and the talk about it took - a confirmed selection lapses an hour
         # after it was confirmed, and Proceed on a change to mesh #1 was refused "no longer confirmed"
@@ -1910,18 +1920,20 @@ async def _keep_requirement(inbound: InboundMessage, db, *, locked, messages: li
 
 
 def asks_since_run(messages: list) -> list[tuple[int, dict]]:
-    """NOTE-53: the user's messages after the last run started (the turn that carries its job id), less the turn being
-    answered now, a turn the application wrote, a click on a button we offered and a plain go - as (the note's turn,
-    the message). [] when no run started in this conversation."""
+    """NOTE-53: the user's messages after the last run started (the message that carries its job id: since the press
+    writes no user turn, an approved run's id rides on the message before it, often the plan's reply), less a turn the
+    application wrote, a click on a button we offered and a plain go - as (the note's turn, the message). Read at the
+    card's press, which is no turn of its own, so the last message counts too. [] when no run started in this
+    conversation."""
     from meshpipeline.agents.intake import plan_go as PG
     from meshpipeline.agents.intake import plan_talk as PT
     from meshpipeline.contracts.user_notes import system_written
     own = [m for m in messages if isinstance(m, dict) and not m.get("_synthetic")]
-    marks = [i for i, m in enumerate(own) if m.get("role") == "user" and m.get("job_id")]
+    marks = [i for i, m in enumerate(own) if m.get("job_id")]
     if not marks:
         return []
     out, turn = [], 0
-    for i, m in enumerate(own[:-1]):
+    for i, m in enumerate(own):
         if m.get("role") != "user" or system_written(m.get("content")):
             continue
         turn += 1

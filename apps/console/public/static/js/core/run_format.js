@@ -72,6 +72,11 @@ export function caption({ doing, n, of, unit, noun, elapsed }) {
     return { text: `${what} · ${countWords(k)} of ${about}${countWords(tot)} ${unitWords(unit, noun)} · ${t}`,
              frac: k / tot };
   }
+  // A COUNT WITH NO TOTAL (the mesher's own count, past or without a plan: engines/mesher_log) is said as measured,
+  // "Filling the volume · 412k elements so far · 25 min", over the moving bar: the user can tell moving from stuck
+  if (n != null && Number.isFinite(k) && k > 0) {
+    return { text: `${what.replace(/^Still\s+/i, "")} · ${countWords(k)} ${unitWords(unit, noun)} so far · ${t}`, frac: null };
+  }
   // "Still" goes before work being done ("Still filling the volume"), never before a result ("First mesh done: ...")
   const act = what.replace(/^Still\s+/i, "");
   if (!/^[A-Z][a-z]+ing\b/.test(act)) return { text: `${act} · ${t}`, frac: null };

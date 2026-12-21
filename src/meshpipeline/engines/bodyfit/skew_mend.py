@@ -41,11 +41,13 @@ from pathlib import Path
 
 import numpy as np
 
+from meshpipeline.contracts.quality_limits import SKEWNESS_LIMIT
+
 logger = logging.getLogger(__name__)
 
 RULE = "LAD-cfd-tmp83"
 #: checkMesh's own line (primitiveMesh::skewThreshold_): a face past it is "highly skew"
-SKEW_LIMIT = 4.0
+SKEW_LIMIT = SKEWNESS_LIMIT
 #: what a mended spot is brought under when it can be (the layer builder's own aim, prism_layers.CELL_SKEW_MAX)
 SKEW_AIM = 3.0
 #: a moved cell keeps at least this share of its volume (a mend never squashes a cell to square a face)

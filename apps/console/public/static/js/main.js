@@ -116,7 +116,7 @@ configureStream({
   // The run's clock follows the server's: it counts from when the job was created.
   onStatus: (job) => {
     Stage.waiting(waitingCopy(job), streamDown ? STREAM_DOWN_SUB : "");
-    Stage.clock(job.created_at);
+    Stage.clock(job.created_at, null, job.server_now);
     // "Repair CAD only": the box is the repair's lane alone, from the first status on
     const repairOnly = (job.repair_goal || (job.repair || {}).choice) === "standalone";
     if (repairOnly) Stage.repairOnly();
@@ -507,7 +507,7 @@ async function showRun(runId, job, sessionId = null) {
   openBox(runId, { sessionId });
   setState.jobStatus(job.status);
   showRunFile(job.geometry_filename);
-  Stage.clock(job.created_at, isTerminalStatus(job.status) ? job.ended_at : null);
+  Stage.clock(job.created_at, isTerminalStatus(job.status) ? job.ended_at : null, job.server_now);
   Stage.waiting(waitingCopy(job));
   if (isTerminalStatus(job.status)) {
     // REPLAY THE WHOLE RUN FIRST. A finished job still has its event log, and the point of
@@ -532,7 +532,7 @@ async function showPastRun(runId) {
   if (!job || !isTerminalStatus(job.status)) return;
   openBox(runId);
   setState.jobStatus(job.status);
-  Stage.clock(job.created_at, job.ended_at);
+  Stage.clock(job.created_at, job.ended_at, job.server_now);
   if (!(await replay(runId))) Stage.chat("assistant", STEPS_MISSING);
   Stage.final(terminalResult(job, getState.outcomeMessage()));
 }

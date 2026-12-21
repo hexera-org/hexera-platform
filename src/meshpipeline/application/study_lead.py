@@ -937,7 +937,7 @@ def turn_context(session: Any) -> str | None:
                 out.append(round_facts(study, p.get("round")))
     out += _this_message(sid, session)
     from meshpipeline.application import card_rule as CR
-    out += [x for x in [CR.said_to_opus(sid)] if x]
+    out += [x for x in [CR.said_to_opus(sid), CR.repair_fact(sid)] if x]
     return "\n\n".join(out) or None
 
 

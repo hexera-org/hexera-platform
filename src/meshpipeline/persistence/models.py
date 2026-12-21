@@ -149,10 +149,6 @@ class GeometrySource(Base):
     purge_claim_id:  Mapped[str | None]      = mapped_column(String(64), nullable=True)
     purge_claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
-    @property
-    def bytes_available(self) -> bool:
-        return self.purged_at is None
-
     __table_args__: tuple = (
         Index("ix_geometry_sources_owner_created", "owner_id", "created_at"),
         # The retention scan asks for "old and not yet purged". Partial, because once a row is

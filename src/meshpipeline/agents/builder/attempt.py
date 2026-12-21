@@ -476,9 +476,12 @@ def takes_model_loop(state, engine: str) -> bool:
     try:
         from meshpipeline.agents.builder.invoke import _driver_for
         from meshpipeline.engines.registry import get_spec
-        return _driver_for(get_spec(engine), state) is None
+        takes = _driver_for(get_spec(engine), state) is None
     except Exception:  # noqa: BLE001 - a question about the prompt never stops an attempt
-        return True
+        takes = True
+    if takes:
+        opus_run.never_on_opus("the builder model's prompt (agents/builder/attempt.takes_model_loop)", state)
+    return takes
 
 
 def prepare(state, *, job_id: str, mode: str) -> BuilderAttempt:

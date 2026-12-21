@@ -98,8 +98,12 @@ def test_the_size_note_reads_no_words_on_opus_s_run():
 
 
 def test_the_size_note_keeps_the_words_on_a_kept_route():
-    kept = fr.RunOutcome.from_graph_state({**_WORDS, OR.RUN_OWNER: OR.OWNER_KEPT, "executor_success": True})
-    assert "car" in kept.words
+    # a real kept run: a 2D section on cfMesh, its owner as the run's start records it (opus_run.owner_of)
+    section = {"domain": "wing", "request_txt": "2D flow round a wing section at 40 m/s", "purpose": "external_cfd",
+               "dimensionality": "2D", "engine": "cfmesh", "executor_success": True}
+    assert OR.owner_of(section) == OR.OWNER_KEPT
+    kept = fr.RunOutcome.from_graph_state({**section, OR.RUN_OWNER: OR.owner_of(section)})
+    assert "wing" in kept.words
 
 
 # ---- api R3: no closing says a typed "run it again" starts a run

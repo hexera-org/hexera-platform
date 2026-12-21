@@ -4,6 +4,7 @@
 // Boundaries: draws into the element it is given and updates it in place (it never moves). Every word and number is a
 //             worker's or the study's own; the minutes are the time since the worker's `since`.
 import { ageWords, esc, fieldInfo, statusWords, usedWords, valueWords } from "./words.js";
+import { groups as pickerGroups, meshLabel } from "../builds/picker.js";
 
 const KIND_WORDS = { study: "Study", family: "Mesh family", region_swarm: "Region fixes" };
 
@@ -46,7 +47,8 @@ export function workerRowHtml(study, w, fields, now = Date.now()) {
     mid = `<span class="ws-sw-doing ws-quiet">Waiting for a machine</span>`;
   }
   return `<li class="ws-sw-row ws-sw-${esc(cls)}" data-build="${n}">`
-    + `<button type="button" class="ws-sw-main" aria-expanded="false"><span class="ws-sw-n">#${n}</span>${mid}${tail}</button>`
+    // a family's or study's mesh by its slot's name ("Medium, try 2", the one build picker's words), never a new number
+    + `<button type="button" class="ws-sw-main" aria-expanded="false"><span class="ws-sw-n">${esc(meshLabel(pickerGroups(), Number(w.build)) || `#${w.build}`)}</span>${mid}${tail}</button>`
     + `<div class="ws-sw-steps" hidden></div></li>`;
 }
 
@@ -129,7 +131,9 @@ export function renderSwarmCard(el, study, n, deps = {}) {
     }
     const best = study.best && study.best.build !== undefined && study.best.build !== null
       ? `${study.status === "ended" ? "Best" : "Best so far"} #${study.best.build}` : "";
-    const used = usedWords(study);
+    // a family's foot counts its slots ("2 of 3 done"), never the builds its rebuilds used
+    const grp = study.kind === "family" ? pickerGroups().find((g) => g.study === study.id) : null;
+    const used = grp ? grp.status : usedWords(study);
     foot.textContent = [best, used].filter(Boolean).join(" · ");
     foot.hidden = !foot.textContent;
   }

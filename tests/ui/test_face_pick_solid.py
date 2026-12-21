@@ -99,10 +99,17 @@ def _look(live, sid: str, view: str) -> list:
       // the axes glyph is an SVG over the canvas that lets clicks through: its corner is not read
       const glyphs = [...document.querySelectorAll('#gstage-__S__ svg')].map(s => s.getBoundingClientRect())
         .filter(r => r.width > 0 && r.width < 200);
+      // the floating glass panel and the toolbar (21 Dec: the CAD stage panel floats over the render) and the soft shadow they
+      // casts around it are not the part's own colour: points under it or in its shadow are not read
+      const SHADOW = 64, panes = [...document.querySelectorAll('#gstage-__S__ > .v-bar, #gstage-__S__ .vt')]
+        .map(e => e.getBoundingClientRect()).filter(r => r.width > 0);
+      const shaded = (x, y) => panes.some(r => x >= r.left - SHADOW && x <= r.right + SHADOW
+        && y >= r.top - SHADOW && y <= r.bottom + SHADOW);
       const kind = (x, y) => {
         const el = document.elementFromPoint(x, y);
         if (el !== canvas) return 'cover';                   // an HTML mark or the toolbar over the canvas
         if (glyphs.some(r => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom)) return 'cover';
+        if (shaded(x, y)) return 'cover';
         const ray = g.rayAt(x, y), L = Math.hypot(...ray.dir), d = ray.dir.map(v => v / L);
         const h = OE.firstHit(index, ray.origin, d);
         if (!h) return null;

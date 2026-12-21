@@ -22,8 +22,8 @@ from tests.unit.engineer.recorded import (  # noqa: E402  # noqa: E402
 )
 
 from meshpipeline.engineer import numbers as NUM  # noqa: E402
+from meshpipeline.engines.fea_engineer import PRESSED_TOLD as PROCEED  # noqa: E402 - the card's Proceed, told as a fact
 
-PROCEED = "[The user pressed Proceed: build the plan you told them.]"
 SAY = [
     "Mesh this for a stress analysis, solid elements.",
     "chill, this is way finer than I need, make it about twice as coarse overall",
@@ -230,11 +230,15 @@ def test_the_plate_chat_is_answered_from_the_record(tmp_path):
     t1 = run(s.talk(SAY[0]))
     assert "know the element count after the build" in t1.messages[-1] and not s.s["builds"]
     assert s.s["card_plan"].startswith("Quadratic tets, 1 mm")
-    m1 = run(s.turn(PROCEED))
+    m1 = run(s.turn("", pressed=PROCEED))
     b1 = s.s["builds"][m1.delivered]
+    # the press is no words of theirs: not in what the quote check reads, no user message in the record's chat
+    assert PROCEED not in s.s["said"] and s.s["said"] == [SAY[0]]
+    assert not [c for c in s.s["chat"] if c["role"] == "user" and "Proceed" in c["text"]]
+    assert [c["role"] for c in s.s["chat"] if c["text"] == PROCEED] == ["told"]
 
     run(s.talk(SAY[1]))
-    m2 = run(s.turn(PROCEED))
+    m2 = run(s.turn("", pressed=PROCEED))
     b2 = s.s["builds"][m2.delivered]
     # step 2: about twice as coarse, said as done
     ratio = b2["numbers"]["size_mm"]["median"] / b1["numbers"]["size_mm"]["median"]
@@ -244,7 +248,7 @@ def test_the_plate_chat_is_answered_from_the_record(tmp_path):
     assert f"{b2['elements']:,}" in asked.messages[-1]                  # it asked which, with the real numbers
     plan3 = run(s.talk(SAY[3]))
     assert f"{b2['elements']:,}" in plan3.messages[-1]                  # the plan quotes mesh 2's real numbers
-    m3 = run(s.turn(PROCEED))
+    m3 = run(s.turn("", pressed=PROCEED))
     b3 = s.s["builds"][m3.delivered]
     holes, edges = _ids(tmp_path / "run")
     from meshpipeline.engineer.mesh_facts import MeshFacts
@@ -263,7 +267,7 @@ def test_the_plate_chat_is_answered_from_the_record(tmp_path):
     run(s.talk(SAY[5]))
     plan = run(s.talk(SAY[6]))
     assert f"{b3['elements']:,}" in plan.messages[-1]                   # "what's the plan" quotes mesh 3's numbers
-    m4 = run(s.turn(PROCEED))
+    m4 = run(s.turn("", pressed=PROCEED))
     b4 = s.s["builds"][m4.delivered]
     body4, hole4, edge4 = sizes(b4)
     # step 4: body and holes finer than mesh 3, edges no coarser, more elements than mesh 3. The body point sits near
@@ -284,5 +288,5 @@ def test_the_plate_chat_is_answered_from_the_record(tmp_path):
     assert f"{panel['elements']:,}" in m4.messages[-1] and f"{panel['worst_shape']:.3f}" in m4.messages[-1]
     # the chat and the turns are in the record, in order, both sides, with their times
     roles = [m["role"] for m in s.s["chat"]]
-    assert roles[0] == "user" and roles.count("user") == len(SAY) + 4
+    assert roles[0] == "user" and roles.count("user") == len(SAY) and roles.count("told") == 4    # (presses: no words)
     assert all(m["time"] for m in s.s["chat"])

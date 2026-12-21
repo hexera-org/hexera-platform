@@ -836,6 +836,7 @@ async def _judge(state: PipelineState) -> dict:
                             _v.status, job_id, _v.detail[:160])
                         _domain_check_failed = True
                 elif not _owned:
+                    _opus.never_on_opus("the request's domain-extent prose (executor, legacy path)", state)
                     try:
                         # LEGACY prose path (pre-v5 approvals): the engine seam parses the
                         # request text; strict blocking, unchanged. Applicability is decided
