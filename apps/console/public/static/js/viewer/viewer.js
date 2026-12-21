@@ -16,6 +16,8 @@ import { getSurface } from "../api/endpoints.js";
 import { attachWorkspace } from "./ws_viewer.js";
 // a limit as every screen writes it ("limit 0.10", "limit 70°"): 07's shared rule
 import { fmtValue } from "../workspace/measures/ramp.js";
+// the build's measures, for the picker on the card's heading (render/quality_metrics via GET .../builds/{n}/quality)
+import { buildQuality } from "../api/workspace.js";
 // THE ONE SHAPE RAMP, shared with Compare (approved 21 Dec: amber up to the limit, red only past it)
 import { rampPoints, colourOn } from "../workspace/compare/shape_ramp.js";
 import { headers } from "../api/client.js";
@@ -70,7 +72,7 @@ const _SEL=[0.886,0.173,0.173],_SEL_EDGE=[0.50,0.07,0.08];   /* the site's mesh 
 const HEAT_HINT='Click a face to see its numbers · Drag still rotates';
 const MEASURE_HINT='Click two points on the part · Drag still rotates';
 // the page's own controls laid over the canvas: a click on one is never a click on the part
-const ON_CANVAS_UI='.v-pin,.v-legend,.v-probe,.v-heatctl,.vt,.v-ov,.v-picked,.v-mlabel';
+const ON_CANVAS_UI='.rp-menu,.v-pin,.v-legend,.v-probe,.v-heatctl,.vt,.v-ov,.v-picked,.v-mlabel';
 
 /* the reviewer's full reasoning, whole and folded away - it used to be cut at 600 characters */
 function reasonDetails(text){
@@ -1213,11 +1215,28 @@ function initViewer(job,surf,uiCfg){
       const list=[[lo,at(lo)],...inner,[hi,at(hi)]];
       const stops=list.map(([v,c])=>[(v-lo)/span,c]);
       const limIn=!md.sizeOnly&&!rp.open&&isFinite(md.limit)&&md.limit>=lo-1e-9&&md.limit<=hi+1e-9;
-      const limFrac=(md.limit-lo)/span;
       const word=v=>md.sizeOnly?fmt(m,v):nat(flipNat(m,v));
-      return {lo,hi,stops,limIn,limFrac,limPct:(100*limFrac).toFixed(1)+'%',
-        css:'linear-gradient(0deg,'+stops.map(([f,c])=>`rgb(${c}) ${(100*f).toFixed(1)}%`).join(',')+')',
-        top:word(hi),foot:word(lo),lim:md.sizeOnly?'':fmtValue(flipNat(m,md.limit),u.trim())};}
+      /* THE BAR RUNS IN THE MEASURE'S OWN NUMBERS, lowest at the foot (v2 mock c / c3: element shape 0 at the foot,
+         1 at the top, red below the limit; aspect ratio 1 at the foot, red above it). A measure where lower is worse
+         is held turned over (best - v), so its bar is turned back here: the stops, the limit and the ends mirrored. */
+      const turn=!!md.low&&!md.sizeOnly;
+      const nStops=turn?stops.map(([f,c])=>[1-f,c]).reverse():stops;
+      const limFrac=turn?1-(md.limit-lo)/span:(md.limit-lo)/span;
+      const nLo=md.sizeOnly?lo:flipNat(m,turn?hi:lo),nHi=md.sizeOnly?hi:flipNat(m,turn?lo:hi);
+      return {lo,hi,nLo,nHi,stops:nStops,limIn,limFrac,limPct:(100*limFrac).toFixed(1)+'%',
+        css:'linear-gradient(0deg,'+nStops.map(([f,c])=>`rgb(${c}) ${(100*f).toFixed(1)}%`).join(',')+')',
+        top:word(turn?lo:hi),foot:word(turn?hi:lo),lim:md.sizeOnly?'':fmtValue(flipNat(m,md.limit),u.trim())};}
+    /* round numbers between the bar's ends (0.25, 0.5 ...; 2, 4 ...), as fractions of it: none within a few
+       percent of an end or the limit, so no two numbers sit on one another */
+    function roundTicks(ks){const a=ks.nLo,b=ks.nHi,span=b-a;if(!(span>0)||!isFinite(span))return [];
+      const raw=span/4,mag=Math.pow(10,Math.floor(Math.log10(raw)));
+      const step=[1,2,2.5,5,10].map(k=>k*mag).find(x=>x>=raw*0.999)||10*mag;
+      const dec=(String(+step.toPrecision(6)).split('.')[1]||'').length;
+      const out=[];
+      for(let v=Math.ceil(a/step-1e-9)*step;v<b-1e-9;v+=step){const f=(v-a)/span;
+        if(f<0.07||f>0.93||(ks.limIn&&Math.abs(f-ks.limFrac)<0.07))continue;
+        out.push([f,v.toFixed(dec)]);}
+      return out;}
     // a measure where lower is worse is past its limit UNDER it: the words follow the measure
     const pastWord=m=>M[m].low?'under':'over',insideWord=m=>M[m].low?'over':'under';
 
@@ -1359,7 +1378,7 @@ function initViewer(job,surf,uiCfg){
       const order=Array.from({length:n},(_,q)=>q).sort((a,c)=>val[c]-val[a]);
       const taken=new Uint8Array(n),areas=[];
       const fresh=(seed,worst,inside)=>({seed,worst,over:0,near:0,red:0,hot:0,sum:[0,0,0],nrm:[0,0,0],nabs:0,
-                                         firm:!inside,sizes:[],by:{},m:[]});
+                                         firm:!inside,sizes:[],by:{},m:[],hp:[]});
       for(const s of order){if(taken[s])continue;if(areas.length>=MAX_AREAS)break;
         const sx=pos[s*3],sy=pos[s*3+1],sz=pos[s*3+2],g=cellOf(sx,sy,sz),a=fresh([sx,sy,sz],val[s],false);
         for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(let l=-1;l<=1;l++){
@@ -1383,7 +1402,7 @@ function initViewer(job,surf,uiCfg){
         areas.forEach(x=>{const dd=(h.x-x.seed[0])**2+(h.y-x.seed[1])**2+(h.z-x.seed[2])**2;if(dd<=bd){bd=dd;a=x;}});
         if(!a){loose.push(h);return;}
         if(h.value>a.worst)a.worst=h.value;
-        a.hot++;});
+        a.hot++;a.hp.push([h.x,h.y,h.z]);});
       if(SP)areas.forEach(a=>{a.over=a.hot;});
       else areas.forEach(a=>{if(a.worst>lim&&!a.over)a.over=a.hot||1;});
       loose.sort((x,y)=>y.value-x.value);
@@ -1391,7 +1410,7 @@ function initViewer(job,surf,uiCfg){
       loose.forEach((h,i)=>{if(used[i]||areas.length>=MAX_AREAS)return;
         const a=fresh([h.x,h.y,h.z],h.value,true);
         loose.forEach((g,j)=>{if(used[j])return;
-          if((g.x-h.x)**2+(g.y-h.y)**2+(g.z-h.z)**2>R2)return;used[j]=1;a.over++;
+          if((g.x-h.x)**2+(g.y-h.y)**2+(g.z-h.z)**2>R2)return;used[j]=1;a.over++;a.hp.push([g.x,g.y,g.z]);
           a.sum[0]+=g.x;a.sum[1]+=g.y;a.sum[2]+=g.z;const pn=g.patch||'inside the mesh';a.by[pn]=(a.by[pn]||0)+1;});
         areas.push(a);});
       // worst first; between equals, the one with more cells over
@@ -1421,7 +1440,9 @@ function initViewer(job,surf,uiCfg){
         const port=parts.length&&entries.some(en=>en.patch===parts[0][0]&&(isIn(en)||isOut(en)));
         return {index:i,patch,hint:hintOf(c,F,a.firm&&flat>0.6?normal:null,port),
                 over:a.over,near:a.near,red:a.red,worst:a.worst,centre:at,radius:Math.max(r+bd,size),size,
-                normal,firm:a.firm};});
+                normal,firm:a.firm,
+                // its own drawn faces and its places inside the volume: what a click on its row outlines and rings
+                cells:a.m.map(q=>[ent[q],cid[q]]),pts:a.hp.slice(0,RINGS_MAX)};});
       return out;}
 
     /* THE GLIDE. The camera glides to an area over FLY_MS - focal point straight, distance
@@ -1551,15 +1572,26 @@ function initViewer(job,surf,uiCfg){
     // part is coloured by), its worst against its limit, its spread, the count past the limit and the worst areas;
     // `legend` is that card, in the panel. On the canvas only a slim colour key (`keyEl`), while a measure colours it.
     const SHAPE=M.scaled_jacobian?'scaled_jacobian':null;
+    /* the card's measure while none colours the mesh: the element shape; in the workspace (a build of a part) a mesh
+       without one shows its first measure with a limit, so the picker on the card's heading is always there */
+    const WS=_wsOpts[job]||{},CARD=SHAPE||(WS.sid&&WS.build!=null?avail.find(k=>M[k]&&!M[k].sizeOnly)||null:null);
     let keyEl=null;
     let areaSet={list:[],total:0,offScreen:false},areaSig='';
     function hideProbe(){if(probeEl){probeEl.remove();probeEl=null;}}
     function goArea(i){
-      if(!activeMetric&&SHAPE)setMetric(SHAPE);          // an area of the card, chosen: the part coloured by it
+      if(!activeMetric&&CARD)setMetric(CARD);          // an area of the card, chosen: the part coloured by it
       const a=areaSet.list[i];if(!activeMetric||!a)return Promise.resolve(false);
-      selArea=i;markArea();hideProbe();
-      const d=areaDist(a);
-      return flyTo(a.centre,areaDir(a,d),d);}
+      /* NEVER A REFRAME (Areen: the camera is the user's): the area's own faces are outlined and the rest sink a
+         little, its elements inside the volume ringed - the camera stays exactly where it is. The same row again, or
+         Esc, lets it go. */
+      const m=activeMetric,k=`area:${m}:${i}`;
+      if(sel&&sel.key===k){clearSel();return Promise.resolve(false);}
+      hideProbe();
+      select({key:k,metric:m,cells:a.cells,places:{worst:a.pts},still:true,
+              words:`${placeLine(a.patch)}${a.hint?' · '+a.hint:''} · ${pastWord(m)==='under'?'lowest':'highest'} ${three3(m,a.worst)}`},
+        on=>{if(!on&&selArea===i){selArea=-1;markArea();}});
+      selArea=i;markArea();
+      return Promise.resolve(true);}
     function markArea(){if(!legend)return;
       legend.querySelectorAll('.v-area').forEach(b=>{
         b.setAttribute('aria-pressed',String(Number(b.dataset.index)===selArea));});}
@@ -1599,9 +1631,9 @@ function initViewer(job,surf,uiCfg){
     function wireAreas(){if(!legend)return;
       legend.querySelectorAll('.v-area').forEach(b=>{b.onclick=()=>goArea(Number(b.dataset.index));});
       const ob=legend.querySelector('.v-only');
-      if(ob)ob.onclick=()=>{if(!activeMetric&&SHAPE)setMetric(SHAPE);setOnlyBad(!onlyBad);};}
+      if(ob)ob.onclick=()=>{if(!activeMetric&&CARD)setMetric(CARD);setOnlyBad(!onlyBad);};}
     // what is on screen changed (a part hidden, shown or isolated; the up axis): the areas follow
-    function refreshAreas(){const m=activeMetric||SHAPE;if(!m)return;
+    function refreshAreas(){const m=activeMetric||CARD;if(!m)return;
       const sig=m+'#'+shownSig();if(sig===areaSig)return;
       cancelFly();areaSet=buildAreas(m);areaSig=sig;selArea=-1;
       if(!areaSet.list.length&&onlyBad){onlyBad=false;paintFaces(m,curRp);}
@@ -1682,10 +1714,11 @@ function initViewer(job,surf,uiCfg){
     function clearSel(){const s=dropSel();if(!s)return false;
       if(activeMetric!==s.prev.metric){selecting=true;try{setMetric(s.prev.metric);}finally{selecting=false;}}
       else paintFaces(activeMetric,curRp);
-      const c=s.prev.cam,v=[c.p[0]-c.f[0],c.p[1]-c.f[1],c.p[2]-c.f[2]],d=Math.hypot(v[0],v[1],v[2])||1e-9;
-      // (the usual zoom-out stop again once the view is back - or the user took the camera on the way)
-      const tok=_selTok;
-      flyTo(c.f,unit(v),d).then(()=>{if(tok===_selTok&&!sel)_selDist=0;});
+      // (a choice that never moved the camera - a worst area - leaves it where the user has it)
+      if(!s.still){const c=s.prev.cam,v=[c.p[0]-c.f[0],c.p[1]-c.f[1],c.p[2]-c.f[2]],d=Math.hypot(v[0],v[1],v[2])||1e-9;
+        // (the usual zoom-out stop again once the view is back - or the user took the camera on the way)
+        const tok=_selTok;
+        flyTo(c.f,unit(v),d).then(()=>{if(tok===_selTok&&!sel)_selDist=0;});}
       if(!pointing()&&!measuring)hintEl.textContent=activeMetric?HEAT_HINT:MOUSE_HINT;
       if(s.onState)s.onState(false);
       rw.render();return true;}
@@ -1745,7 +1778,10 @@ function initViewer(job,surf,uiCfg){
       const mask=new Map(),box=[Infinity,-Infinity,Infinity,-Infinity,Infinity,-Infinity];
       const grow=p=>{for(let k=0;k<3;k++){box[2*k]=Math.min(box[2*k],p[k]);box[2*k+1]=Math.max(box[2*k+1],p[k]);}};
       let faces=0;
-      if(m&&test)shown().forEach(en=>{const v=en.q[m];if(!v)return;let mk=null;
+      if(Array.isArray(spec.cells))spec.cells.forEach(([ei,c])=>{const en=entries[ei];if(!en||!(c>=0&&c<en.nCells))return;
+        let mk=mask.get(en);if(!mk){mk=new Uint8Array(en.nCells);mask.set(en,mk);}
+        if(!mk[c]){mk[c]=1;faces++;grow(cellCenter(en,c));}});
+      else if(m&&test)shown().forEach(en=>{const v=en.q[m];if(!v)return;let mk=null;
         for(let i=0;i<v.length;i++)if(test(v[i])){if(!mk)mk=new Uint8Array(v.length);mk[i]=1;faces++;grow(cellCenter(en,i));}
         if(mk)mask.set(en,mk);});
       if(L)L.mask.forEach((mk,en)=>{mask.set(en,mk);for(let i=0;i<mk.length;i++)if(mk[i]){faces++;grow(cellCenter(en,i));}});
@@ -1798,7 +1834,7 @@ function initViewer(job,surf,uiCfg){
             if(i!==j&&Math.hypot(xy[i][0]-xy[j][0],xy[i][1]-xy[j][1])<RING_APART){near++;break;}
           svg.style.visibility=xy.length>1&&near*2>xy.length?'hidden':'';});}
       sel={key:spec.key||null,metric:m,mask,faces,outlined,points:pts.length,pts,actor,svg,release,prev,onState:onState||null,
-           words:spec.words||'',colors:L?L.colors:null,ring:ringR,own:m&&spec.spread?m:null};
+           words:spec.words||'',colors:L?L.colors:null,ring:ringR,own:m&&spec.spread?m:null,still:!!spec.still};
       paintFaces(activeMetric,curRp);
       // fewer ringed than counted (no face of theirs outlined): the hint says the rings are only the worst
       // (no number: elements stacked one behind another share a ring on screen - dev 14 Dec, "24" said, 12 seen)
@@ -1809,7 +1845,7 @@ function initViewer(job,surf,uiCfg){
       if(onState)onState(true);
       // the glide: the chosen places framed, from the bearing the user has - inside the part of the canvas the
       // measure's card does not cover, so the chosen elements are never under it
-      if(box[0]<=box[1]){const c=[(box[0]+box[1])/2,(box[2]+box[3])/2,(box[4]+box[5])/2];
+      if(!spec.still&&box[0]<=box[1]){const c=[(box[0]+box[1])/2,(box[2]+box[3])/2,(box[4]+box[5])/2];
         const r=Math.max(0.5*Math.hypot(box[1]-box[0],box[3]-box[2],box[5]-box[4]),4*faceTyp(shown()));
         const f=cam.getFocalPoint(),p=cam.getPosition(),v=offUp(unit([p[0]-f[0],p[1]-f[1],p[2]-f[2]]));
         const W=host.clientWidth||800,H=host.clientHeight||600,F=freeRect(),t=tanHalf();
@@ -1877,7 +1913,10 @@ function initViewer(job,surf,uiCfg){
       const md=M[m],SPD=spreadOf(m);
       const n=SPD?SPD.past:(md.n_over||0),noun=String((SPD&&SPD.noun)||NOUN);
       legend=document.createElement('div');legend.className='rp-card';
-      legend.innerHTML=`<h3 class="rp-h">${m===SHAPE&&NOUN==='element'?'Element shape':esc(md.label.charAt(0).toUpperCase()+md.label.slice(1))}</h3>`
+      // THE PICKER (v2 mock c2): the heading names the measure and opens the list of every measure the build has
+      legend.innerHTML=`<h3 class="rp-h"><button type="button" class="rp-pick" aria-haspopup="menu" aria-expanded="false" `
+          +`title="Colour the mesh by another measure"><span class="rp-pick-l">${esc(nameOf(m))}</span>`
+          +`<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3"/></svg></button></h3>`
         +(md.sizeOnly?'':`<div class="rc-big"><b>${esc(three3(m,md.max||0))}</b><span>${md.low?'worst':'max'} · limit ${esc(fmtValue(flip(m,md.limit),(M[m].unit||'').trim()))}</span></div>`)
         +histHtml(m)
         // the count in the mock's words ("18 elements under the limit"); the same number as the Notes row and the hint
@@ -1889,7 +1928,102 @@ function initViewer(job,surf,uiCfg){
           +`</div>`)
         +areasHtml(m);
       sh.replaceChildren(legend);sh.hidden=false;
+      legend.querySelector('.rp-pick').onclick=e=>{e.stopPropagation();pickerEl?closePicker():openPicker();};
       wireAreas();wireHist(m);}
+
+    /* THE MEASURE PICKER. Its list is the build's own (GET .../builds/{n}/quality: every measure with a value per
+       element, render/quality_metrics) - a pure-hex mesh lists no tetrahedron's measure, a flow mesh its own - and any
+       measure this page has a field of besides (the size it measures from the drawn faces). A viewer opened outside a
+       part's build lists what the payload carries. A measure the payload does not carry is asked for once, by key. */
+    let pickerEl=null,QL=null,qlAsk=null;
+    const nameOf=m=>{const q=QL&&QL.find(e=>e.key===m);if(q&&q.label)return q.label;
+      if(m===SHAPE&&NOUN==='element')return 'Element shape';const l=String((M[m]&&M[m].label)||m);return l.charAt(0).toUpperCase()+l.slice(1);};
+    function listOf(){if(qlAsk)return qlAsk;
+      qlAsk=(WS.sid&&WS.build!=null?buildQuality(WS.sid,WS.build).then(r=>Array.isArray(r&&r.metrics)?r.metrics:null,()=>null)
+            :Promise.resolve(null)).then(l=>{QL=l;return l;});
+      return qlAsk;}
+    // a number as the list says it: three figures, an angle to a tenth
+    const said=(v,u)=>{u=String(u||'').trim();if(!Number.isFinite(v))return '';
+      return (u==='°'?v.toFixed(1)+'°':String(Number(v.toPrecision(3)))+(u?' '+u:''));};
+    function rowsOf(list){
+      const fromPage=k=>{const md=M[k],u=(md.unit||'').trim();
+        return {key:k,label:nameOf(k),size:!!md.sizeOnly,
+          worst:md.sizeOnly?`${said(md.floor,'')} – ${said(md.max,u)}`:`worst ${said(flip(k,md.max||0),u)}`};};
+      const rows=(list||[]).filter(e=>e&&e.key).map(e=>{const r=e.range||{},u=e.unit||'';
+        const size=!e.better||e.limit==null;
+        const w=size?(Number.isFinite(r.min)&&Number.isFinite(r.max)?`${said(r.min,'')} – ${said(r.max,u)}`:'')
+          :e.better==='high'?(Number.isFinite(r.min)?`worst ${said(r.min,u)}`:''):(Number.isFinite(r.max)?`worst ${said(r.max,u)}`:'');
+        return {key:e.key,label:e.label||nameOf(e.key),size,worst:w};});
+      avail.forEach(k=>{if(!rows.some(r=>r.key===k))rows.push(fromPage(k));});
+      // the measures with a limit first, then the sizes (no good or bad), each in the build's own order
+      return rows.filter(r=>!r.size).concat(rows.filter(r=>r.size));}
+    async function openPicker(){
+      const btn=legend&&legend.querySelector('.rp-pick');if(!btn)return;
+      const list=await listOf();
+      if(!legend||!legend.contains(btn))return;
+      closePicker();
+      const rows=rowsOf(list),on=activeMetric;
+      pickerEl=document.createElement('div');pickerEl.className='rp-menu';pickerEl.setAttribute('role','menu');
+      pickerEl.setAttribute('aria-label','Colour the mesh by');
+      let sep=false;
+      pickerEl.innerHTML=`<p class="rm-h">Colour the mesh by</p>`+rows.map(r=>{
+          const line=r.size&&!sep&&rows.some(x=>!x.size)?(sep=true,'<hr class="rm-sep">'):'';
+          return line+`<button type="button" class="rm-row" role="menuitemradio" data-key="${esc(r.key)}" aria-checked="${r.key===on}">`
+            +`<span class="rm-l">${esc(r.label)}</span><span class="rm-v">${esc(r.worst)}</span></button>`;}).join('')
+        +(on?`<hr class="rm-sep"><button type="button" class="rm-row rm-part" role="menuitemradio" data-key="" aria-checked="false">`
+            +`<span class="rm-l">Part colours</span><span class="rm-v"></span></button>`:'');
+      shield(pickerEl);
+      host.appendChild(pickerEl);
+      // beside the panel, level with the heading: over the canvas, never over the card it names
+      const hr=host.getBoundingClientRect(),br=btn.getBoundingClientRect(),pr=(host.closest('.viewer').querySelector('.v-bar')||host).getBoundingClientRect();
+      const right=Math.max(8,hr.right-Math.min(pr.left,hr.right)+12);
+      pickerEl.style.right=right+'px';pickerEl.style.top=Math.max(8,br.top-hr.top)+'px';
+      btn.setAttribute('aria-expanded','true');
+      pickerEl.querySelectorAll('.rm-row').forEach(b=>{b.onclick=()=>choose(b.dataset.key||null);});
+      const first=pickerEl.querySelector('.rm-row[aria-checked="true"]')||pickerEl.querySelector('.rm-row');
+      if(first)first.focus({preventScroll:true});}
+    function closePicker(){if(!pickerEl)return;pickerEl.remove();pickerEl=null;
+      const b=legend&&legend.querySelector('.rp-pick');if(b)b.setAttribute('aria-expanded','false');}
+    document.addEventListener('pointerdown',function offPicker(e){
+      if(!document.body.contains(host)){document.removeEventListener('pointerdown',offPicker,true);return;}
+      if(pickerEl&&!pickerEl.contains(e.target)&&!(e.target.closest&&e.target.closest('.rp-pick')))closePicker();},true);
+    document.addEventListener('keydown',function escPicker(e){
+      if(!document.body.contains(host)){document.removeEventListener('keydown',escPicker);return;}
+      if(e.key==='Escape'&&pickerEl){closePicker();e.stopPropagation();}},true);
+    /** Colour by `k` (null: the parts' own colours). A measure the payload does not carry is fetched first. */
+    async function choose(k){closePicker();
+      if(!k){if(activeMetric)setMetric(activeMetric);return true;}
+      if(!M[k]&&!(await addMeasure(k)))return false;
+      if(activeMetric!==k)setMetric(k);
+      return true;}
+    /* ONE MORE MEASURE, from its per-element values (GET .../quality?metric=k): held the way the payload's own are -
+       turned over when lower is worse, so the one ramp reads it - and RED ON THE SIDE THE ROUTE SAYS (`past`: "below"
+       for the element shape's kin, "above" for aspect ratio and the largest angle). With no limit it is a size: the
+       colours span its own range, nothing is red. */
+    async function addMeasure(k){
+      if(!WS.sid||WS.build==null)return false;
+      let f=null;try{const r=await buildQuality(WS.sid,WS.build,k);f=r&&r.field;}catch(e){console.warn('quality '+k,e);}
+      if(!f||!f.patches||M[k])return !!M[k];
+      const rg=f.range||{},u=f.unit||'',lim=Number.isFinite(f.limit)?f.limit:null;
+      const side=f.past||(f.better==='high'?'below':f.better==='low'?'above':null);
+      if(lim==null||!side){if(!(Number.isFinite(rg.min)&&Number.isFinite(rg.max)&&rg.max>rg.min))return false;
+        M[k]={label:f.label||k,unit:u&&u!=='°'?' '+u:u,sizeOnly:true,limit:Infinity,floor:rg.min,scale_to:rg.max,max:rg.max};}
+      else{const low=side==='below',best=Number.isFinite(f.best)?f.best:low?rg.max:null;
+        if(low&&!Number.isFinite(best))return false;
+        const raw={label:f.label||k,unit:u,limit:lim,low,best,floor:Number.isFinite(f.floor)?f.floor:undefined,
+          min:rg.min,max:rg.max,n_over:f.n_over,spread:f.spread||undefined,from:f.from||undefined};
+        qf.metrics[k]=raw;
+        M[k]=low?{...raw,limit:best-lim,max:best-(Number.isFinite(rg.min)?rg.min:lim),floor:0,scale_to:0}
+                :{...raw,floor:Number.isFinite(raw.floor)?raw.floor:Number.isFinite(f.best)?f.best:0};}
+      let got=false;
+      entries.forEach(en=>{const p=f.patches[en.patch],b=p&&p[k+'_b64'];if(!b)return;const a=b64f32(b);
+        if(a.length!==en.nCells)return;
+        if(M[k].low)for(let i=0;i<a.length;i++)a[i]=M[k].best-a[i];
+        en.q[k]=a;got=true;});
+      if(!got){delete M[k];delete qf.metrics[k];return false;}
+      (f.hotspots||[]).forEach(h=>{if(h&&Number.isFinite(h.value))HOT.push({...h,metric:k,value:flip(k,h.value)});});
+      if(!avail.includes(k))avail.push(k);
+      return true;}
     function selectBar(m,i){const s=SPREAD(m);if(!s||!s.counts[i])return false;
       const nb=s.counts.length,a=flipNat(m,s.edges[i]),b=flipNat(m,s.edges[i+1]);
       const inBin=w=>(i===0||w>a)&&(i===nb-1||w<=b);
@@ -1915,7 +2049,7 @@ function initViewer(job,surf,uiCfg){
       if(sectionRepaint)sectionRepaint();
       if(keyEl){keyEl.remove();keyEl=null;}
       hideProbe();
-      const cm=m||SHAPE;
+      const cm=m||CARD;
       areaSet=cm?buildAreas(cm):{list:[],total:0,offScreen:false};
       areaSig=cm?cm+'#'+shownSig():'';
       // the edges darken while the faces carry the data, so every cell still reads, and are handed
@@ -1928,14 +2062,22 @@ function initViewer(job,surf,uiCfg){
       if(rp){const md=M[m];
         // the colour key: an instrument scale upright on the canvas, the limit a tick with its value; its ends are the
         // panel's spread's own (keySpec), its name and numbers the panel's card
-        keyEl=document.createElement('div');keyEl.className='v-legend v-key';
+        /* THE LONG THIN BAR (v2 mock c): upright at the right of the open canvas, the measure's own numbers beside it
+           at round ticks with its ends, the limit marked across it with its value, the name along it */
+        keyEl=document.createElement('div');keyEl.className='v-legend v-key kb';
         keyEl.setAttribute('aria-label',`Colour key: ${md.label}`);
+        const ideal=md.sizeOnly?null:md.low?md.best:(qf.metrics[m]&&Number.isFinite(qf.metrics[m].best)?qf.metrics[m].best:md.floor>0?md.floor:null);
+        const name=(m===SHAPE&&NOUN==='element'?'Element shape':md.label.charAt(0).toUpperCase()+md.label.slice(1));
+        const sub=[ideal!=null&&Number.isFinite(ideal)?`${Number(ideal.toPrecision(3))}${(md.unit||'').trim()==='°'?'°':''} is ideal`:'',
+                   md.sizeOnly&&(md.unit||'').trim()?(md.unit||'').trim():''].filter(Boolean).join(' · ');
         keyEl.innerHTML=`<span class="scale"><span class="ticks">`
             // (an end gives way to a limit sitting on it: the limit's words say that number)
-            +(ks.limIn&&ks.limFrac>0.9?'':`<span style="bottom:100%">${esc(ks.top)}</span>`)
+            +(ks.limIn&&ks.limFrac>0.93?'':`<span class="end" style="bottom:100%">${esc(ks.top)}</span>`)
+            +roundTicks(ks).map(([f,t])=>`<span class="t" style="bottom:${(100*f).toFixed(1)}%">${esc(t)}</span>`).join('')
             +(ks.limIn?`<span class="lim" style="bottom:${ks.limPct}">${esc(ks.lim)}</span>`:'')
-            +(ks.limIn&&ks.limFrac<0.1?'':`<span style="bottom:0">${esc(ks.foot)}</span>`)+`</span>`
-          +`<span class="bar" style="background:${ks.css}">${ks.limIn?`<i style="bottom:${ks.limPct}"></i>`:''}</span></span>`;
+            +(ks.limIn&&ks.limFrac<0.07?'':`<span class="end" style="bottom:0">${esc(ks.foot)}</span>`)+`</span>`
+          +`<span class="bar" style="background:${ks.css}">${ks.limIn?`<i style="bottom:${ks.limPct}"></i>`:''}</span>`
+          +`<span class="kb-name"><b>${esc(name)}</b>${sub?` · ${esc(sub)}`:''}</span></span>`;
         // a press or a scroll on the scale is not the start of an orbit or a zoom
         shield(keyEl);
         host.appendChild(keyEl);}
@@ -1958,7 +2100,7 @@ function initViewer(job,surf,uiCfg){
         `<a data-metric="${m}" role="button" tabindex="0" aria-pressed="false">${esc(M[m].label)}</a>`).join('');
       ctl.querySelectorAll('a').forEach(a=>{a.onclick=()=>setMetric(a.dataset.metric);});
       shield(ctl);host.appendChild(ctl);}
-    if(SHAPE){areaSet=buildAreas(SHAPE);areaSig=SHAPE+'#'+shownSig();drawCard(SHAPE);}
+    if(CARD){areaSet=buildAreas(CARD);areaSig=CARD+'#'+shownSig();drawCard(CARD);}
 
     /* CLICK TO EXPLAIN. A click on a coloured face says what its number is, whether it clears
        the gate's bar, what the cell behind it is, and the likely reason - then offers to mark
@@ -2011,6 +2153,14 @@ function initViewer(job,surf,uiCfg){
     heatTet=()=>{if(!activeMetric||!curRp)return null;const m=activeMetric,md=M[m],rp=curRp;
       return {key:m,color:(v,out,o)=>rp.color(md.low?md.best-v:v,out,o)};};
     window._vdbg[job+':heat']={metrics:avail,set:setMetric,active:()=>activeMetric,
+      // the measure picker on the card's heading: open() it, choose(key) as a click on its row does (null: part colours),
+      // menu(): its rows on screen [{key, label, worst, on}] or null when shut; cardMeasure(): the card's measure now
+      open:()=>openPicker(),choose:k=>choose(k),close:()=>closePicker(),cardMeasure:()=>activeMetric||CARD,
+      menu:()=>pickerEl?[...pickerEl.querySelectorAll('.rm-row')].map(b=>({key:b.dataset.key||null,
+        label:b.querySelector('.rm-l').textContent,worst:b.querySelector('.rm-v').textContent,
+        on:b.getAttribute('aria-checked')==='true'})):null,
+      // the camera now, to check a click never moved it
+      camera:()=>({f:cam.getFocalPoint().slice(),p:cam.getPosition().slice(),up:cam.getViewUp().slice()}),
       // the shape card's count and its areas past the limit, for the panel's head (null with no shape measure)
       shape:()=>{if(!SHAPE)return null;const SPD=spreadOf(SHAPE),S=buildAreas(SHAPE);
         return {n:SPD?SPD.past:(M[SHAPE].n_over||0),areas:S.past||0,
