@@ -1,22 +1,19 @@
-// Responsibility: THE ONE SHAPE RAMP (approved 21 Dec: amber up to the limit, red only past it). The Viewer's heatmap
-// (viewer.js ramp()) and a Compare cell both build their colours from rampPoints here, so a build looks the same in the
-// grid as alone and the stops change in this one place.
-// Boundaries: pure functions, no DOM, no vtk. Values are in the ramp's own terms: the distance from a perfect element,
-// so higher is always worse (flipFor turns a measure where lower is worse over).
+// Responsibility: THE ONE SHAPE RAMP's placement (approved 21 Dec: amber up to the limit, red only past it): the
+// Viewer's heatmap (viewer.js ramp()) and a Compare cell both build their colours with rampPoints here, over the stops
+// in viewer/shape_stops.js, so a build looks the same in the grid as alone.
+// Boundaries: pure functions, no DOM, no vtk. The stop VALUES are not here (viewer/shape_stops.js); this module only
+// places them over a measure's range. Values are in the ramp's own terms: the distance from a perfect element, so
+// higher is always worse (flipFor turns a measure where lower is worse over).
+import { SHAPE_STOPS, SHAPE_PAST } from "../../viewer/shape_stops.js";
 
-/** The stops from a perfect element (0) to the limit (1): dim stone, the calm stone, warming to amber as it nears the
- *  limit and amber up to it (the stops the shape map always had; only the crimson AT the limit went). */
-export const SHAPE_STOPS = [[0, [110, 109, 101]], [0.5, [175, 174, 162]], [0.8, [236, 180, 92]], [1.0, [236, 180, 92]]];
-/** Past the limit: red from the first step past it, deepening to SHAPE_PAST at the far end. */
-export const SHAPE_PAST_AT = [226, 44, 44];
-export const SHAPE_PAST = [140, 14, 18];
+export { SHAPE_STOPS, SHAPE_PAST };
 
-/** The ramp's points [value, rgb] over [lo, hi] with the limit `lim`: the stops up to the limit, then (unless `open`:
- *  a limit past everything the mesh has, no red) a hard step to red at the limit, deepening to `hi`. */
+/** The ramp's points [value, rgb] over [lo, hi] with the limit `lim`: the stops placed as fractions of the limit, then
+ *  the deepest red at `hi`. `open` (a limit past everything the mesh has): the calm stops span the mesh's own range
+ *  and nothing is red, as nothing is past the limit. */
 export function rampPoints(lo, lim, hi, open) {
-  const span = open ? (hi - lo) : (lim - lo);
-  const pts = SHAPE_STOPS.map(([f, c]) => [lo + f * span, c]);
-  return open ? pts : pts.concat([[lim, SHAPE_PAST_AT], [Math.max(hi, lim), SHAPE_PAST]]);
+  if (open) return SHAPE_STOPS.filter(([f]) => f <= 1).map(([f, c]) => [lo + f * (hi - lo), c]);
+  return SHAPE_STOPS.map(([f, c]) => [lo + f * (lim - lo), c]).concat([[Math.max(hi, lim), SHAPE_PAST]]);
 }
 
 /** The colour of `v` on the points (a value AT the limit is the last stop below it: amber, not red). */
