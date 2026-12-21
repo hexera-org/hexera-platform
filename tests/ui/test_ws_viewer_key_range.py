@@ -17,10 +17,12 @@ READ = """(() => {
   for (const m of h.metrics) {
     h.set(m);
     const key = document.querySelector('#viewer-__JOB__ .v-key');
-    const ticks = key ? [...key.querySelectorAll('.ticks > span')].map((s) => ({t: s.textContent, lim: s.classList.contains('lim'),
+    // the ends and the limit; the round numbers between them (v3's long bar, class "t") apart
+    const ticks = key ? [...key.querySelectorAll('.ticks > span:not(.t)')].map((s) => ({t: s.textContent, lim: s.classList.contains('lim'),
       at: parseFloat(s.style.bottom)})) : [];
+    const round = key ? [...key.querySelectorAll('.ticks > span.t')].map((s) => ({t: s.textContent, at: parseFloat(s.style.bottom)})) : [];
     const axis = [...document.querySelectorAll('#viewer-__JOB__ .rc-axis span')].map((s) => s.textContent);
-    out[m] = {ticks, axis, tick: !!(key && key.querySelector('.bar > i'))};
+    out[m] = {ticks, round, axis, tick: !!(key && key.querySelector('.bar > i'))};
   }
   h.set(null);
   return out;
@@ -37,6 +39,12 @@ def _check(got: dict, *, fields: list[str]) -> None:
         ends = [t for t in g["ticks"] if not t["lim"]]
         lims = [t for t in g["ticks"] if t["lim"]]
         assert ends, (m, g)
+        # the round numbers between sit strictly inside the bar, in order, each between the ends' own values
+        vals = sorted(_num(e["t"]) for e in ends)
+        assert all(0 < r["at"] < 100 for r in g["round"]), (m, g)
+        assert [r["at"] for r in g["round"]] == sorted(r["at"] for r in g["round"]), (m, g)
+        if len(vals) == 2:
+            assert all(vals[0] < _num(r["t"]) < vals[1] for r in g["round"]), (m, g)
         if m == "size":
             # the size of each face: no limit, the mesh's own range
             assert not lims and not g["tick"], (m, g)

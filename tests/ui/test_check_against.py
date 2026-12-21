@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from conftest import assert_clean
 from test_result_panel import _open
-from test_worst_elements import _clear_of_card, _model, _past, _shot
+from test_worst_elements import _chosen_in_place, _model, _past, _shot
 
 pytestmark = pytest.mark.ui
 
@@ -54,7 +54,7 @@ def test_a_model_is_rechecked_on_nastrans_limits_with_true_counts_and_jumps(live
     live.wait_for(f"!window._vdbg['{job}:heat'].flying()", timeout=10, what="the glide to land")
     sel = live.evaluate(f"window._vdbg['{job}:heat'].selection()")
     assert sel["points"] == warp["past"] and sel["words"] == row["cnt"], sel
-    _clear_of_card(live, job)
+    _chosen_in_place(live, job)
     _shot(live, "featureA_check_against_nastran.png")
     # back to our limits: the run's own rows again, nothing chosen
     _choose(live, job, "")

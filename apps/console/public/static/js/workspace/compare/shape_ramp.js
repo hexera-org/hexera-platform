@@ -1,10 +1,28 @@
-// Responsibility: The shape ramp for a compare cell: the same stops, the same limit rule and the same past colour as
-// the Viewer's own heatmap (viewer.js STOPS / ramp()), so a build looks the same in the grid as alone.
-// Boundaries: a read-only mirror. viewer.js is not touched and stays the source; if its ramp ever changes, the test
-// test_ws_compare_grid.py::test_shape_ramp_mirrors_the_viewer fails and this copy is brought in line.
+// Responsibility: THE ONE SHAPE RAMP's placement (approved 21 Dec: amber up to the limit, red only past it): the
+// Viewer's heatmap (viewer.js ramp()) and a Compare cell both build their colours with rampPoints here, over the stops
+// in viewer/shape_stops.js, so a build looks the same in the grid as alone.
+// Boundaries: pure functions, no DOM, no vtk. The stop VALUES are not here (viewer/shape_stops.js); this module only
+// places them over a measure's range. Values are in the ramp's own terms: the distance from a perfect element, so
+// higher is always worse (flipFor turns a measure where lower is worse over).
+import { SHAPE_STOPS, SHAPE_PAST } from "../../viewer/shape_stops.js";
 
-export const SHAPE_STOPS = [[0, [110, 109, 101]], [0.5, [175, 174, 162]], [0.8, [236, 180, 92]], [1.0, [226, 44, 44]]];
-export const SHAPE_PAST = [140, 14, 18];
+export { SHAPE_STOPS, SHAPE_PAST };
+
+/** The ramp's points [value, rgb] over [lo, hi] with the limit `lim`: the stops placed as fractions of the limit, then
+ *  the deepest red at `hi`. `open` (a limit past everything the mesh has): the calm stops span the mesh's own range
+ *  and nothing is red, as nothing is past the limit. */
+export function rampPoints(lo, lim, hi, open) {
+  if (open) return SHAPE_STOPS.filter(([f]) => f <= 1).map(([f, c]) => [lo + f * (hi - lo), c]);
+  return SHAPE_STOPS.map(([f, c]) => [lo + f * (lim - lo), c]).concat([[Math.max(hi, lim), SHAPE_PAST]]);
+}
+
+/** The colour of `v` on the points (a value AT the limit is the last stop below it: amber, not red). */
+export function colourOn(pts, v, out, o) {
+  if (!(v > pts[0][0])) { out[o] = pts[0][1][0]; out[o + 1] = pts[0][1][1]; out[o + 2] = pts[0][1][2]; return; }
+  let i = 1; while (i < pts.length - 1 && v > pts[i][0]) i++;
+  const [a, ca] = pts[i - 1], [b, cb] = pts[i], t = Math.min(1, Math.max(0, (v - a) / ((b - a) || 1)));
+  out[o] = ca[0] + (cb[0] - ca[0]) * t; out[o + 1] = ca[1] + (cb[1] - ca[1]) * t; out[o + 2] = ca[2] + (cb[2] - ca[2]) * t;
+}
 
 /** A measure where lower is worse is held as its distance from a perfect element (best - v), as the viewer does. */
 export function flipFor(m) {
@@ -25,14 +43,8 @@ export function shapeRamp(fm, maxOverride = null) {
   const max = maxOverride != null ? Math.max(maxOverride, fm.max || 0) : (fm.max || 0);
   const open = fm.scale_to > 0 && lim > fm.scale_to;
   const hi = open ? fm.scale_to : Math.max(lim * 1.3, max);
-  const span = open ? (hi - lo) : (lim - lo);
-  const pts = SHAPE_STOPS.map(([f, c]) => [lo + f * span, c]).concat(open ? [] : [[hi, SHAPE_PAST]]);
-  const color = (v, out, o) => {
-    if (!(v > lo)) { out[o] = pts[0][1][0]; out[o + 1] = pts[0][1][1]; out[o + 2] = pts[0][1][2]; return; }
-    let i = 1; while (i < pts.length - 1 && v > pts[i][0]) i++;
-    const [a, ca] = pts[i - 1], [b, cb] = pts[i], t = Math.min(1, Math.max(0, (v - a) / ((b - a) || 1)));
-    out[o] = ca[0] + (cb[0] - ca[0]) * t; out[o + 1] = ca[1] + (cb[1] - ca[1]) * t; out[o + 2] = ca[2] + (cb[2] - ca[2]) * t;
-  };
+  const pts = rampPoints(lo, lim, hi, open);
+  const color = (v, out, o) => colourOn(pts, v, out, o);
   const pc = (v) => (100 * (v - lo) / ((hi - lo) || 1)).toFixed(1) + "%";
   /* the same ramp over [a, b] only - a key's own range: the colours at its two ends and every stop between, so the
      bar shows exactly the colours the faces in that range wear */

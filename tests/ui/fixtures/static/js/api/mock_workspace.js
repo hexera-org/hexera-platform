@@ -457,6 +457,39 @@ export function surfaceOf(b, { grid = false } = {}) {
   };
 }
 
+/** GET .../builds/{n}/quality[?metric=key] for a demo build, as render/quality_metrics answers it: every measure its
+ *  surface payload carries a per-face array of (key, label, unit, better, limit, past, best, floor, range, ...), and
+ *  with `metric` that measure's entry plus its per-face values. */
+export function qualityOf(surf, b, metric = null) {
+  const qf = (surf && surf.quality_fields) || {}, pats = qf.patches || {};
+  const f32 = (s) => { const u = Uint8Array.from(atob(s), (c) => c.charCodeAt(0)); return new Float32Array(u.buffer); };
+  const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+  const entryOf = (k, md) => {
+    const rows = Object.entries(pats).filter(([, r]) => r && r[`${k}_b64`]);
+    if (!rows.length) return null;
+    let lo = Infinity, hi = -Infinity;
+    for (const [, r] of rows) for (const v of f32(r[`${k}_b64`])) if (Number.isFinite(v) && Math.abs(v) < 1e29) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+    const limit = num(md.limit), better = md.low === true ? "high" : limit != null ? "low" : null;
+    const raw = String(md.label || k);
+    return { key: k, label: raw.charAt(0).toUpperCase() + raw.slice(1), unit: String(md.unit || ""), better, limit,
+             past: limit == null || !better ? null : better === "high" ? "below" : "above", best: num(md.best),
+             floor: num(md.floor), boundary_limit: num(md.boundary_limit),
+             range: Number.isFinite(lo) ? { min: lo, max: hi } : null, family: md.family || "shape", noun: qf.noun || "face",
+             n_over: Number.isInteger(md.n_over) ? md.n_over : null, from: null, histogram: false,
+             _rows: rows };
+  };
+  const all = Object.entries(qf.metrics || {}).map(([k, md]) => entryOf(k, md || {})).filter(Boolean);
+  const bare = (e) => { const { _rows, ...rest } = e; return rest; };
+  const out = { job_id: b.job_id, build: b.number, metrics: all.map(bare) };
+  if (metric) {
+    const e = all.find((x) => x.key === metric);
+    if (!e) return null;
+    out.field = { ...bare(e), patches: Object.fromEntries(e._rows.map(([n, r]) => [n, { [`${metric}_b64`]: r[`${metric}_b64`], count: r.count }])),
+                  hotspots: (qf.hotspots || []).filter((h) => h && h.metric === metric), spread: null, counts: null };
+  }
+  return out;
+}
+
 /* ---------------------------------------------------------------- the fetch shim */
 
 let _installed = null;
@@ -476,6 +509,9 @@ export function install({ seed = null, now = Date.now() } = {}) {
   const missing = () => json({ detail: "not in the demo" }, 404);
   const surfaces = new Map();
   const surfaceFor = (b, grid) => {
+    // a test may put a payload of its own on a build (globalThis.__WS_SURFACE_FOR__ = {n: payload}), read at each request
+    const own = globalThis.__WS_SURFACE_FOR__ && globalThis.__WS_SURFACE_FOR__[b.number];
+    if (own) return own;
     const k = b.number + (grid ? "g" : "");
     if (!surfaces.has(k)) surfaces.set(k, surfaceOf(b, { grid }));
     return surfaces.get(k);
@@ -522,6 +558,14 @@ export function install({ seed = null, now = Date.now() } = {}) {
       return json(nameOf()); }],
     [/^\/api\/v1\/parts\/[^/]+\/builds\/(\d+)\/grid-surface$/, (m) => { const b = byN(m[1]); return b ? json(surfaceFor(b, true)) : missing(); }],
     [/^\/api\/v1\/parts\/[^/]+\/builds\/(\d+)\/surface$/, (m) => { const b = byN(m[1]); return b ? json(surfaceFor(b, false)) : missing(); }],
+    // the build's measures (render/quality_metrics): a test's own answers (globalThis.__WS_QUALITY_FOR__ = {n: {"": list,
+    // key: field}}), else the demo surface's own
+    [/^\/api\/v1\/parts\/[^/]+\/builds\/(\d+)\/quality$/, (m, u) => {
+      const b = byN(m[1]); if (!b) return missing();
+      const k = u.searchParams.get("metric") || "", own = globalThis.__WS_QUALITY_FOR__ && globalThis.__WS_QUALITY_FOR__[b.number];
+      if (own) return own[k] ? json(own[k]) : missing();
+      const got = qualityOf(surfaceFor(b, false), b, k || null);
+      return got ? json(got) : missing(); }],
     [/^\/api\/v1\/parts\/[^/]+\/builds\/(\d+)\/outputs$/, (m) => { const b = byN(m[1]); return b ? json({ outputs: outputsOf(b, useSeed) }) : missing(); }],
     [/^\/api\/v1\/parts\/[^/]+\/builds\/(\d+)\/histogram$/, (m, u) => {
       const b = byN(m[1]); return b ? json(histogramOf(b, u.searchParams.get("measure") || "scaled_jacobian")) : missing(); }],

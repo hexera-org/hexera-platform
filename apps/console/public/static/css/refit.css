@@ -254,3 +254,50 @@
 #workbench .viewer .v-legend.v-key{width:auto;max-height:none;padding:8px 10px;overflow:visible}
 .v-legend.v-key .scale{height:140px;grid-template-columns:auto 8px;margin:0}
 .v-legend.v-key .bar{width:8px}
+
+/* ============================== the v3 Viewer (v2 mocks c / c2 / c3, approved 21 Dec) ============================== */
+/* the card's heading is the measure picker: the measure's name, a quiet chevron, a hairline box */
+.v-bar .rp-card>.rp-h{margin:0 0 14px}
+.rp-card .rp-pick{display:inline-flex;align-items:center;gap:8px;max-width:100%;height:30px;padding:0 10px 0 11px;
+  border:1px solid var(--border);border-radius:6px;background:var(--rf-fill);color:var(--text);
+  font:500 14px/1 var(--sans);letter-spacing:-.005em;cursor:pointer}
+.rp-card .rp-pick:hover,.rp-card .rp-pick[aria-expanded="true"]{border-color:var(--border-strong);background:var(--rf-fill-hover)}
+.rp-card .rp-pick:focus-visible{outline:1px solid var(--focus);outline-offset:1px}
+.rp-card .rp-pick-l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rp-card .rp-pick svg{flex:none;width:12px;height:12px;fill:none;stroke:var(--text-muted);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.rp-card .rp-pick[aria-expanded="true"] svg{transform:rotate(180deg)}
+/* the list: a quiet glass sheet on the canvas beside the panel, a row per measure with its worst */
+.viewer .rp-menu{position:absolute;z-index:8;width:300px;max-height:calc(100% - 24px);overflow-y:auto;padding:8px 6px 6px;
+  border-radius:10px;background:var(--rf-glass,rgba(var(--glass-rgb),.9));backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  box-shadow:0 18px 40px -20px rgba(0,0,0,.6),0 0 0 1px var(--rf-rim,var(--border));font:13px/1.2 var(--sans);color:var(--text)}
+.viewer .rp-menu .rm-h{margin:2px 8px 6px;color:var(--text-faint);font:500 10.5px/1.4 var(--mono);letter-spacing:.14em;text-transform:uppercase}
+.viewer .rp-menu .rm-row{position:relative;display:flex;align-items:baseline;justify-content:space-between;gap:12px;width:100%;
+  height:32px;padding:0 10px;border:0;border-radius:6px;background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.viewer .rp-menu .rm-row{align-items:center}
+.viewer .rp-menu .rm-row:hover,.viewer .rp-menu .rm-row:focus-visible{background:var(--rf-fill);outline:0}
+/* the measure on the mesh now: crimson marks the selection, nothing else */
+.viewer .rp-menu .rm-row[aria-checked="true"]{background:var(--rf-fill-hover)}
+.viewer .rp-menu .rm-row[aria-checked="true"]::before{content:"";position:absolute;left:0;top:6px;bottom:6px;width:2px;border-radius:1px;background:var(--accent)}
+.viewer .rp-menu .rm-l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.viewer .rp-menu .rm-v{flex:none;color:var(--text-faint);font-size:12px;font-variant-numeric:tabular-nums}
+.viewer .rp-menu .rm-part .rm-l{color:var(--text-muted)}
+.viewer .rp-menu .rm-sep{height:1px;margin:5px 8px;border:0;background:var(--divider,var(--border))}
+
+/* THE LONG THIN BAR: upright at the right of the open canvas, beside the panel, most of the canvas tall; the numbers on
+   its left at round ticks, the limit a mark across it, the name along its right. No box, no glow. */
+.viewer .v-legend.v-key.kb,#workbench .viewer .v-legend.v-key.kb{top:19%!important;bottom:21%!important;
+  right:calc(var(--rf-r,0px) + 16px)!important;left:auto;width:auto;max-height:none!important;padding:0;overflow:visible;border:0!important;background:none!important;box-shadow:none!important;
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.v-legend.v-key.kb .scale{display:grid;grid-template-columns:auto 4px auto;gap:0 7px;height:100%;margin:0}
+.v-legend.v-key.kb .bar{width:4px;height:100%;border-radius:2px}
+.v-legend.v-key.kb .bar i{left:-6px;right:-2px;height:1.5px;border-radius:0;background:var(--text);transform:translateY(50%)}
+.v-legend.v-key.kb .ticks{min-width:44px;font:11px/1 var(--mono);letter-spacing:.02em}
+/* (the numbers sit over the part as often as beside it: a soft dark edge keeps them read on a light mesh) */
+.v-legend.v-key.kb .ticks span{color:var(--text-muted);white-space:nowrap;
+  text-shadow:0 0 4px rgba(0,0,0,.95),0 0 2px rgba(0,0,0,.95),0 0 1px #000}
+.v-legend.v-key.kb .kb-name{text-shadow:0 0 3px rgba(0,0,0,.7)}
+.v-legend.v-key.kb .ticks .end,.v-legend.v-key.kb .ticks .lim{color:var(--text-muted)}
+.v-legend.v-key.kb .ticks .lim{color:var(--text)}
+.v-legend.v-key.kb .ticks .lim::before{content:"limit";margin-right:8px;color:var(--text-muted);font:11px/1 var(--sans);letter-spacing:0}
+.v-legend.v-key.kb .kb-name{writing-mode:vertical-rl;align-self:start;color:var(--text-faint);font:11.5px/1 var(--sans);white-space:nowrap}
+.v-legend.v-key.kb .kb-name b{color:var(--text);font-weight:500}

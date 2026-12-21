@@ -33,15 +33,10 @@ def _past(tmp_path) -> dict:
     return surf
 
 
-def _clear_of_card(live, job: str) -> dict:
-    """The chosen elements' box on screen and the measure card's (host px): they must not overlap."""
-    got = live.evaluate(f"(() => {{ const h = window._vdbg['{job}:heat']; return {{sel: h.selBox(), card: h.cardBox()}}; }})()")
-    s, c = got["sel"], got["card"]
-    assert s is not None, got
-    assert -1 <= s["x0"] and s["x1"] <= s["W"] + 1 and -1 <= s["y0"] and s["y1"] <= s["H"] + 1, got   # all on screen
-    if c:
-        apart = s["x1"] <= c["x0"] or s["x0"] >= c["x1"] or s["y1"] <= c["y0"] or s["y0"] >= c["y1"]
-        assert apart, got
+def _chosen_in_place(live, job: str) -> dict:
+    """Elements are chosen and nothing glides (v3: never an auto-reframe - the camera stays where the user has it)."""
+    got = live.evaluate(f"(() => {{ const h = window._vdbg['{job}:heat']; return {{sel: h.selection(), flying: h.flying()}}; }})()")
+    assert got["sel"] is not None and got["flying"] is False, got
     return got
 
 
@@ -81,13 +76,13 @@ def test_a_row_past_its_limit_counts_and_goes_to_its_elements(live, tmp_path):
     assert before["active"] is None and before["sel"] is None, before
 
     live.evaluate("document.querySelector('#viewer-we-cfd .rp-past').click()")
-    live.wait_for("!window._vdbg['we-cfd:heat'].flying()", timeout=10, what="the glide to land")
     on = _state(live, job)
     assert on["active"] == "non_ortho" and on["pressed"] == "true", on
     # the drawn faces of the two cells that touch the face are outlined, the face itself (inside) is a ring
     assert on["sel"]["outlined"] > 0 and on["sel"]["points"] == 1 and on["rings"] == 1, on
     assert on["hint"].startswith("1 face past the limit") and "Esc" in on["hint"], on
-    assert on["focal"] != before["focal"] or on["dist"] != before["dist"], (before, on)
+    # chosen in place: the camera has not moved (v3, never an auto-reframe)
+    assert on["flying"] is False and on["focal"] == before["focal"] and on["dist"] == before["dist"], (before, on)
     # the rest of the mesh is dimmed: a face of cell 0 (inlet) is darker than its own colour
     dim = live.evaluate("window._vdbg['we-cfd:heat'].colorOf('inlet', 0)")
     assert dim and max(dim) < 100, dim
@@ -104,13 +99,11 @@ def test_a_row_past_its_limit_counts_and_goes_to_its_elements(live, tmp_path):
     # the card in the mock's words ("over the limit"), the row and the hint in theirs ("past"): one count
     assert said["line"].replace(" under ", " past ").replace(" over ", " past ") == said["row"] == "1 face past the limit" and said["hint"].startswith(said["row"]), said
     assert said["areaWords"] == ["1 face past the limit"], said
-    # the jump frames them clear of the card
-    _clear_of_card(live, job)
+    _chosen_in_place(live, job)
     _shot(live, "feature1_worst_elements.png")
 
     # Esc comes back: no choice, the colouring as it was, the camera where the user had it
     live.press("Escape", vk=27)
-    live.wait_for("!window._vdbg['we-cfd:heat'].flying()", timeout=10, what="the glide back")
     off = _state(live, job)
     assert off["sel"] is None and off["active"] is None and off["pressed"] == "false" and off["rings"] == 0, off
     assert [round(x, 6) for x in off["focal"]] == [round(x, 6) for x in before["focal"]], (before, off)
@@ -127,13 +120,15 @@ def test_a_bar_of_the_spread_chooses_its_elements(live, tmp_path):
     surf = _past(tmp_path)
     _open(live, "we-bar", surf, {"metrics": {"pass": True}, "files": [], "notes": []})
     live.evaluate("window._vdbg['we-bar:heat'].set('non_ortho')")
+    cam0 = live.evaluate("window._vdbg['we-bar:heat'].camera()")
     s = live.evaluate("window._vdbg['we-bar:heat'].spread('non_ortho')")
     last = max(i for i, c in enumerate(s["counts"]) if c)          # the worst bar: the face past the limit
     live.evaluate(f"document.querySelector('#viewer-we-bar .v-hist .hb[data-i=\"{last}\"]').click()")
     got = _state(live, "we-bar")
     assert got["sel"]["key"] == f"bar:non_ortho:{last}" and got["sel"]["points"] == 1, got
-    live.wait_for("!window._vdbg['we-bar:heat'].flying()", timeout=10, what="the glide to land")
-    _clear_of_card(live, "we-bar")
+    live.settle(1.3)                                  # longer than the glide there used to be
+    _chosen_in_place(live, "we-bar")
+    assert live.evaluate("window._vdbg['we-bar:heat'].camera()") == cam0
     assert got["words"].startswith("1 face from "), got
     pressed = live.evaluate("[...document.querySelectorAll('#viewer-we-bar .v-hist .hb')].filter(b => "
                             "b.getAttribute('aria-pressed') === 'true').length")
@@ -276,14 +271,13 @@ def test_a_models_warp_and_geomcheck_rows_count_and_go_to_their_elements(live, m
     assert rows["solid_nastran_past"]["tag"] == "BUTTON" and rows["solid_nastran_past"]["cnt"] == words(nas["measured"]), rows
     for key, row in (("solid_warp_deg", warp), ("solid_nastran_past", nas)):
         live.evaluate(f"document.querySelector('#viewer-{job} .rp-past[data-row=\"{key}\"]').click()")
-        live.wait_for(f"!window._vdbg['{job}:heat'].flying()", timeout=10, what="the glide to land")
         st = _state(live, job)
-        # it lands on the elements: each ringed, all on screen, nothing under a card; the hint says the row's count
+        # its elements chosen in place: each ringed, the camera untouched; the hint says the row's count
         # (each ringed while rings help find them: RINGS_MAX at most, apps/console/public/static/js/viewer/viewer.js - past it the outlines)
         n = row["past_count"]
         assert st["sel"]["key"] == key and st["sel"]["points"] == n and st["rings"] == (n if n <= 24 else 0 if st["sel"]["outlined"] else 24), st
         assert st["pressed"] is not None and st["hint"].startswith(words(row["past_count"])), st
-        _clear_of_card(live, job)
+        _chosen_in_place(live, job)
         if key == "solid_warp_deg" and not mixed:
             _shot(live, "feature1_hex_warp_row.png")
         live.press("Escape", vk=27)
