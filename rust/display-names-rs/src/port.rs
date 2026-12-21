@@ -7,64 +7,97 @@ fn py_space(c: char) -> bool {
     c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c)
 }
 
-/// `MESH_ENGINES`: the engine's short name.
-fn mesh_engines(key: &str) -> Option<&'static str> {
-    Some(match key {
-        "bodyfit" => "hex core",
-        "cfmesh" => "even-layer cube mesh",
-        "gmsh" => "tetrahedral or shell mesh",
-        "netgen" => "tetrahedral mesh with wall layers",
-        "snappy" => "snapped cube mesh",
-        "snappy_multiregion" => "cube mesh, one per region",
-        "snapgrid" => "cube mesh, one per part",
-        "vmtk" => "tube mesh",
-        _ => return None,
-    })
-}
+/// `MESH_ENGINES`: each engine's short name, in the module's order.
+pub const MESH_ENGINES: &[(&str, &str)] = &[
+    ("bodyfit", "hex core"),
+    ("cfmesh", "even-layer cube mesh"),
+    ("gmsh", "tetrahedral or shell mesh"),
+    ("netgen", "tetrahedral mesh with wall layers"),
+    ("snappy", "snapped cube mesh"),
+    ("snappy_multiregion", "cube mesh, one per region"),
+    ("snapgrid", "cube mesh, one per part"),
+    ("vmtk", "tube mesh"),
+];
 
 /// `MESH_ENGINE_BUILDS`: the engine as what it builds.
-fn mesh_engine_builds(key: &str) -> Option<&'static str> {
-    Some(match key {
-        "bodyfit" => "Hex core (wall layers + cube core)",
-        "cfmesh" => "Cube mesh (even layer along the wall)",
-        "gmsh" => "Tetrahedral or shell mesh",
-        "netgen" => "Tetrahedral mesh with wall layers",
-        "snappy" => "Cube mesh (cut and snapped to the wall)",
-        "snappy_multiregion" => "Cube mesh, one per region",
-        "snapgrid" => "Cube mesh, one per part (thermal model)",
-        "vmtk" => "Tube mesh",
-        _ => return None,
-    })
-}
+const MESH_ENGINE_BUILDS: &[(&str, &str)] = &[
+    ("bodyfit", "Hex core (wall layers + cube core)"),
+    ("cfmesh", "Cube mesh (even layer along the wall)"),
+    ("gmsh", "Tetrahedral or shell mesh"),
+    ("netgen", "Tetrahedral mesh with wall layers"),
+    ("snappy", "Cube mesh (cut and snapped to the wall)"),
+    ("snappy_multiregion", "Cube mesh, one per region"),
+    ("snapgrid", "Cube mesh, one per part (thermal model)"),
+    ("vmtk", "Tube mesh"),
+];
 
 /// `PURPOSES`.
-fn purposes(key: &str) -> Option<&'static str> {
-    Some(match key {
-        "structural" => "Structural / FEA",
-        "external_cfd" => "External CFD",
-        "internal_cfd" => "Internal CFD",
-        "conjugate_heat_transfer" => "Conjugate heat transfer",
-        _ => return None,
-    })
-}
+pub const PURPOSES: &[(&str, &str)] = &[
+    ("structural", "Structural / FEA"),
+    ("external_cfd", "External CFD"),
+    ("internal_cfd", "Internal CFD"),
+    ("conjugate_heat_transfer", "Conjugate heat transfer"),
+];
 
 /// `INPUT_KINDS`.
-fn input_kinds(key: &str) -> Option<&'static str> {
-    Some(match key {
-        "solid-body" => "Solid body",
-        "fluid-domain" => "Fluid domain",
-        "body-surface" => "Body surface",
-        "solid-assembly" => "Solid assembly",
-        "planar-domain" => "Planar domain",
-        _ => return None,
-    })
+pub const INPUT_KINDS: &[(&str, &str)] = &[
+    ("solid-body", "Solid body"),
+    ("fluid-domain", "Fluid domain"),
+    ("body-surface", "Body surface"),
+    ("solid-assembly", "Solid assembly"),
+    ("planar-domain", "Planar domain"),
+];
+
+/// `VOCABULARIES`: each vocabulary's table, in the module's order.
+pub const VOCABULARIES: &[(&str, &[(&str, &str)])] = &[
+    ("mesh_engine", MESH_ENGINES),
+    ("purpose", PURPOSES),
+    ("input_kind", INPUT_KINDS),
+];
+
+/// `MESH_ENGINE_ALIASES`: an engine's older and tool names, still read when typed.
+pub const MESH_ENGINE_ALIASES: &[(&str, &[&str])] = &[
+    (
+        "bodyfit",
+        &[
+            "hexcore",
+            "hex-core",
+            "CAD-fitted",
+            "cad fitted",
+            "cadfitted",
+            "body-fitted",
+            "body fitted",
+        ],
+    ),
+    (
+        "cfmesh",
+        &["cfMesh", "cartesianMesh", "even layer cube mesh"],
+    ),
+    ("gmsh", &["Gmsh"]),
+    ("netgen", &["Netgen"]),
+    ("snappy", &["snappyHexMesh", "snappy hex mesh", "cube mesh"]),
+    ("snappy_multiregion", &["snappyHexMesh multi-region"]),
+    (
+        "snapgrid",
+        &[
+            "Snap-grid multi-region (ECXML)",
+            "snap-grid",
+            "snapgrid multi-region",
+        ],
+    ),
+    ("vmtk", &["VMTK"]),
+];
+
+/// A table's value for `key`.
+pub fn lookup<'a>(table: &[(&str, &'a str)], key: &str) -> Option<&'a str> {
+    table.iter().find(|(k, _)| *k == key).map(|(_, v)| *v)
 }
 
 /// Port of `engine_builds` (`src/meshpipeline/contracts/display_names.py:58`).
 pub fn engine_builds(key: String) -> Result<String, String> {
     let k = key.trim_matches(py_space);
-    Ok(mesh_engine_builds(k)
-        .or_else(|| mesh_engines(k))
+    Ok(lookup(MESH_ENGINE_BUILDS, k)
+        .or_else(|| lookup(MESH_ENGINES, k))
         .unwrap_or(k)
         .to_owned())
 }
@@ -72,13 +105,11 @@ pub fn engine_builds(key: String) -> Result<String, String> {
 /// Port of `display_name` (`src/meshpipeline/contracts/display_names.py:103`).
 pub fn display_name(vocabulary: String, key: String) -> Result<String, String> {
     let k = key.trim_matches(py_space);
-    let table: Option<fn(&str) -> Option<&'static str>> = match vocabulary.as_str() {
-        "mesh_engine" => Some(mesh_engines),
-        "purpose" => Some(purposes),
-        "input_kind" => Some(input_kinds),
-        _ => None,
-    };
-    Ok(table.and_then(|t| t(k)).unwrap_or(k).to_owned())
+    let table = VOCABULARIES
+        .iter()
+        .find(|(v, _)| *v == vocabulary)
+        .map(|(_, t)| *t);
+    Ok(table.and_then(|t| lookup(t, k)).unwrap_or(k).to_owned())
 }
 
 #[cfg(test)]

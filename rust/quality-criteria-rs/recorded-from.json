@@ -1,7 +1,7 @@
 {
   "unit": "src/meshpipeline/engines/quality_criteria.py",
   "files": 62,
-  "fingerprint": "a2e7031f254b8522",
+  "fingerprint": "15eefd78c80f3637",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/cad/__init__.py": "22e4ababe6d0fe9a284fcc2d1af7f7a56bc98ba94536c73bed00625ad531b0b4",
@@ -63,7 +63,7 @@
     "src/meshpipeline/engines/vmtk/spec.py": "f6d7f08fd4838c6bb536adf067ab0c17ec7f3d0ee6c4101b32aa3e2dc072e947",
     "src/meshpipeline/settings/__init__.py": "0976c40e07735e3c5005c3d35a36bc00379c957f3ecd97abf98beec3666a16ac",
     "src/meshpipeline/settings/env.py": "2b1a87c39e718506c23e8898a4ecf943af1d720d40a291c5d9ccaef81607dc0d",
-    "src/meshpipeline/settings/inventory.py": "321474f60d0828ea8b00f710c440251daf2724761303c28b310f3d686a03e368",
+    "src/meshpipeline/settings/inventory.py": "3e1a1f06a17cb0341f31621f4eed5f7e4917021b5248bb75d57f56d64d6816c2",
     "src/meshpipeline/settings/runtime.py": "28bec0a0d9429bde860c6611bc1126ba2cc66f7926905275463b4c3b06e39e9e"
   },
   "closure": 2,

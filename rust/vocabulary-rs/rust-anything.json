@@ -1,0 +1,227 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/agents/intake/vocabulary.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "vocabulary-rs",
+  "exports": [
+    {
+      "name": "purpose_choices",
+      "file": "src/meshpipeline/agents/intake/vocabulary.py",
+      "line": 42,
+      "params": [],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "input_kind_choices",
+      "file": "src/meshpipeline/agents/intake/vocabulary.py",
+      "line": 46,
+      "params": [],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "engine_choices",
+      "file": "src/meshpipeline/agents/intake/vocabulary.py",
+      "line": 50,
+      "params": [],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "to_key",
+      "file": "src/meshpipeline/agents/intake/vocabulary.py",
+      "line": 64,
+      "params": [
+        {
+          "name": "vocabulary",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "value",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "dimensionality_key",
+      "file": "src/meshpipeline/agents/intake/vocabulary.py",
+      "line": 88,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "to_display",
+      "file": "src/meshpipeline/agents/intake/vocabulary.py",
+      "line": 100,
+      "params": [
+        {
+          "name": "vocabulary",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "value",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "humanize",
+      "file": "src/meshpipeline/agents/intake/vocabulary.py",
+      "line": 111,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "vocabulary_of",
+      "file": "src/meshpipeline/agents/intake/vocabulary.py",
+      "line": 137,
+      "params": [
+        {
+          "name": "field",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "engines_named_in",
+      "file": "src/meshpipeline/agents/intake/vocabulary.py",
+      "line": 149,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "selected",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "engine_spellings",
+      "file": "src/meshpipeline/agents/intake/vocabulary.py",
+      "line": 198,
+      "params": [
+        {
+          "name": "key",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "normalize_tool_args",
+      "file": "src/meshpipeline/agents/intake/vocabulary.py",
+      "line": 205,
+      "params": [
+        {
+          "name": "args",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "choices_text",
+      "file": "src/meshpipeline/agents/intake/vocabulary.py",
+      "line": 220,
+      "params": [
+        {
+          "name": "vocabulary",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "end_state": "scaffold"
+}

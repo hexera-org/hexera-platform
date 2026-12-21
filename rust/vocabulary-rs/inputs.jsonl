@@ -1,0 +1,1884 @@
+{"fn": "purpose_choices", "args": []}
+{"fn": "input_kind_choices", "args": []}
+{"fn": "engine_choices", "args": []}
+{"fn": "choices_text", "args": ["purpose"]}
+{"fn": "to_key", "args": ["purpose", "bodyfit"]}
+{"fn": "to_display", "args": ["purpose", "bodyfit"]}
+{"fn": "to_key", "args": ["purpose", "hex core"]}
+{"fn": "to_display", "args": ["purpose", "hex core"]}
+{"fn": "to_key", "args": ["purpose", "HEX CORE"]}
+{"fn": "to_display", "args": ["purpose", "HEX CORE"]}
+{"fn": "to_key", "args": ["purpose", "hex core"]}
+{"fn": "to_display", "args": ["purpose", "hex core"]}
+{"fn": "to_key", "args": ["purpose", "bodyfit"]}
+{"fn": "to_display", "args": ["purpose", "bodyfit"]}
+{"fn": "to_key", "args": ["purpose", "bodyfit"]}
+{"fn": "to_display", "args": ["purpose", "bodyfit"]}
+{"fn": "to_key", "args": ["purpose", " hex core "]}
+{"fn": "to_display", "args": ["purpose", " hex core "]}
+{"fn": "to_key", "args": ["purpose", "cfmesh"]}
+{"fn": "to_display", "args": ["purpose", "cfmesh"]}
+{"fn": "to_key", "args": ["purpose", "even-layer cube mesh"]}
+{"fn": "to_display", "args": ["purpose", "even-layer cube mesh"]}
+{"fn": "to_key", "args": ["purpose", "EVEN-LAYER CUBE MESH"]}
+{"fn": "to_display", "args": ["purpose", "EVEN-LAYER CUBE MESH"]}
+{"fn": "to_key", "args": ["purpose", "even-layer cube mesh"]}
+{"fn": "to_display", "args": ["purpose", "even-layer cube mesh"]}
+{"fn": "to_key", "args": ["purpose", "cfmesh"]}
+{"fn": "to_display", "args": ["purpose", "cfmesh"]}
+{"fn": "to_key", "args": ["purpose", "cfmesh"]}
+{"fn": "to_display", "args": ["purpose", "cfmesh"]}
+{"fn": "to_key", "args": ["purpose", " even-layer cube mesh "]}
+{"fn": "to_display", "args": ["purpose", " even-layer cube mesh "]}
+{"fn": "to_key", "args": ["purpose", "gmsh"]}
+{"fn": "to_display", "args": ["purpose", "gmsh"]}
+{"fn": "to_key", "args": ["purpose", "tetrahedral or shell mesh"]}
+{"fn": "to_display", "args": ["purpose", "tetrahedral or shell mesh"]}
+{"fn": "to_key", "args": ["purpose", "TETRAHEDRAL OR SHELL MESH"]}
+{"fn": "to_display", "args": ["purpose", "TETRAHEDRAL OR SHELL MESH"]}
+{"fn": "to_key", "args": ["purpose", "tetrahedral or shell mesh"]}
+{"fn": "to_display", "args": ["purpose", "tetrahedral or shell mesh"]}
+{"fn": "to_key", "args": ["purpose", "gmsh"]}
+{"fn": "to_display", "args": ["purpose", "gmsh"]}
+{"fn": "to_key", "args": ["purpose", "gmsh"]}
+{"fn": "to_display", "args": ["purpose", "gmsh"]}
+{"fn": "to_key", "args": ["purpose", " tetrahedral or shell mesh "]}
+{"fn": "to_display", "args": ["purpose", " tetrahedral or shell mesh "]}
+{"fn": "to_key", "args": ["purpose", "netgen"]}
+{"fn": "to_display", "args": ["purpose", "netgen"]}
+{"fn": "to_key", "args": ["purpose", "tetrahedral mesh with wall layers"]}
+{"fn": "to_display", "args": ["purpose", "tetrahedral mesh with wall layers"]}
+{"fn": "to_key", "args": ["purpose", "TETRAHEDRAL MESH WITH WALL LAYERS"]}
+{"fn": "to_display", "args": ["purpose", "TETRAHEDRAL MESH WITH WALL LAYERS"]}
+{"fn": "to_key", "args": ["purpose", "tetrahedral mesh with wall layers"]}
+{"fn": "to_display", "args": ["purpose", "tetrahedral mesh with wall layers"]}
+{"fn": "to_key", "args": ["purpose", "netgen"]}
+{"fn": "to_display", "args": ["purpose", "netgen"]}
+{"fn": "to_key", "args": ["purpose", "netgen"]}
+{"fn": "to_display", "args": ["purpose", "netgen"]}
+{"fn": "to_key", "args": ["purpose", " tetrahedral mesh with wall layers "]}
+{"fn": "to_display", "args": ["purpose", " tetrahedral mesh with wall layers "]}
+{"fn": "to_key", "args": ["purpose", "snappy"]}
+{"fn": "to_display", "args": ["purpose", "snappy"]}
+{"fn": "to_key", "args": ["purpose", "snapped cube mesh"]}
+{"fn": "to_display", "args": ["purpose", "snapped cube mesh"]}
+{"fn": "to_key", "args": ["purpose", "SNAPPED CUBE MESH"]}
+{"fn": "to_display", "args": ["purpose", "SNAPPED CUBE MESH"]}
+{"fn": "to_key", "args": ["purpose", "snapped cube mesh"]}
+{"fn": "to_display", "args": ["purpose", "snapped cube mesh"]}
+{"fn": "to_key", "args": ["purpose", "snappy"]}
+{"fn": "to_display", "args": ["purpose", "snappy"]}
+{"fn": "to_key", "args": ["purpose", "snappy"]}
+{"fn": "to_display", "args": ["purpose", "snappy"]}
+{"fn": "to_key", "args": ["purpose", " snapped cube mesh "]}
+{"fn": "to_display", "args": ["purpose", " snapped cube mesh "]}
+{"fn": "to_key", "args": ["purpose", "snappy_multiregion"]}
+{"fn": "to_display", "args": ["purpose", "snappy_multiregion"]}
+{"fn": "to_key", "args": ["purpose", "cube mesh, one per region"]}
+{"fn": "to_display", "args": ["purpose", "cube mesh, one per region"]}
+{"fn": "to_key", "args": ["purpose", "CUBE MESH, ONE PER REGION"]}
+{"fn": "to_display", "args": ["purpose", "CUBE MESH, ONE PER REGION"]}
+{"fn": "to_key", "args": ["purpose", "cube mesh, one per region"]}
+{"fn": "to_display", "args": ["purpose", "cube mesh, one per region"]}
+{"fn": "to_key", "args": ["purpose", "snappy multiregion"]}
+{"fn": "to_display", "args": ["purpose", "snappy multiregion"]}
+{"fn": "to_key", "args": ["purpose", "snappy-multiregion"]}
+{"fn": "to_display", "args": ["purpose", "snappy-multiregion"]}
+{"fn": "to_key", "args": ["purpose", " cube mesh, one per region "]}
+{"fn": "to_display", "args": ["purpose", " cube mesh, one per region "]}
+{"fn": "to_key", "args": ["purpose", "snapgrid"]}
+{"fn": "to_display", "args": ["purpose", "snapgrid"]}
+{"fn": "to_key", "args": ["purpose", "cube mesh, one per part"]}
+{"fn": "to_display", "args": ["purpose", "cube mesh, one per part"]}
+{"fn": "to_key", "args": ["purpose", "CUBE MESH, ONE PER PART"]}
+{"fn": "to_display", "args": ["purpose", "CUBE MESH, ONE PER PART"]}
+{"fn": "to_key", "args": ["purpose", "cube mesh, one per part"]}
+{"fn": "to_display", "args": ["purpose", "cube mesh, one per part"]}
+{"fn": "to_key", "args": ["purpose", "snapgrid"]}
+{"fn": "to_display", "args": ["purpose", "snapgrid"]}
+{"fn": "to_key", "args": ["purpose", "snapgrid"]}
+{"fn": "to_display", "args": ["purpose", "snapgrid"]}
+{"fn": "to_key", "args": ["purpose", " cube mesh, one per part "]}
+{"fn": "to_display", "args": ["purpose", " cube mesh, one per part "]}
+{"fn": "to_key", "args": ["purpose", "vmtk"]}
+{"fn": "to_display", "args": ["purpose", "vmtk"]}
+{"fn": "to_key", "args": ["purpose", "tube mesh"]}
+{"fn": "to_display", "args": ["purpose", "tube mesh"]}
+{"fn": "to_key", "args": ["purpose", "TUBE MESH"]}
+{"fn": "to_display", "args": ["purpose", "TUBE MESH"]}
+{"fn": "to_key", "args": ["purpose", "tube mesh"]}
+{"fn": "to_display", "args": ["purpose", "tube mesh"]}
+{"fn": "to_key", "args": ["purpose", "vmtk"]}
+{"fn": "to_display", "args": ["purpose", "vmtk"]}
+{"fn": "to_key", "args": ["purpose", "vmtk"]}
+{"fn": "to_display", "args": ["purpose", "vmtk"]}
+{"fn": "to_key", "args": ["purpose", " tube mesh "]}
+{"fn": "to_display", "args": ["purpose", " tube mesh "]}
+{"fn": "to_key", "args": ["purpose", "structural"]}
+{"fn": "to_display", "args": ["purpose", "structural"]}
+{"fn": "to_key", "args": ["purpose", "Structural / FEA"]}
+{"fn": "to_display", "args": ["purpose", "Structural / FEA"]}
+{"fn": "to_key", "args": ["purpose", "STRUCTURAL / FEA"]}
+{"fn": "to_display", "args": ["purpose", "STRUCTURAL / FEA"]}
+{"fn": "to_key", "args": ["purpose", "structural / fea"]}
+{"fn": "to_display", "args": ["purpose", "structural / fea"]}
+{"fn": "to_key", "args": ["purpose", "structural"]}
+{"fn": "to_display", "args": ["purpose", "structural"]}
+{"fn": "to_key", "args": ["purpose", "structural"]}
+{"fn": "to_display", "args": ["purpose", "structural"]}
+{"fn": "to_key", "args": ["purpose", " Structural / FEA "]}
+{"fn": "to_display", "args": ["purpose", " Structural / FEA "]}
+{"fn": "to_key", "args": ["purpose", "external_cfd"]}
+{"fn": "to_display", "args": ["purpose", "external_cfd"]}
+{"fn": "to_key", "args": ["purpose", "External CFD"]}
+{"fn": "to_display", "args": ["purpose", "External CFD"]}
+{"fn": "to_key", "args": ["purpose", "EXTERNAL CFD"]}
+{"fn": "to_display", "args": ["purpose", "EXTERNAL CFD"]}
+{"fn": "to_key", "args": ["purpose", "external cfd"]}
+{"fn": "to_display", "args": ["purpose", "external cfd"]}
+{"fn": "to_key", "args": ["purpose", "external cfd"]}
+{"fn": "to_display", "args": ["purpose", "external cfd"]}
+{"fn": "to_key", "args": ["purpose", "external-cfd"]}
+{"fn": "to_display", "args": ["purpose", "external-cfd"]}
+{"fn": "to_key", "args": ["purpose", " External CFD "]}
+{"fn": "to_display", "args": ["purpose", " External CFD "]}
+{"fn": "to_key", "args": ["purpose", "internal_cfd"]}
+{"fn": "to_display", "args": ["purpose", "internal_cfd"]}
+{"fn": "to_key", "args": ["purpose", "Internal CFD"]}
+{"fn": "to_display", "args": ["purpose", "Internal CFD"]}
+{"fn": "to_key", "args": ["purpose", "INTERNAL CFD"]}
+{"fn": "to_display", "args": ["purpose", "INTERNAL CFD"]}
+{"fn": "to_key", "args": ["purpose", "internal cfd"]}
+{"fn": "to_display", "args": ["purpose", "internal cfd"]}
+{"fn": "to_key", "args": ["purpose", "internal cfd"]}
+{"fn": "to_display", "args": ["purpose", "internal cfd"]}
+{"fn": "to_key", "args": ["purpose", "internal-cfd"]}
+{"fn": "to_display", "args": ["purpose", "internal-cfd"]}
+{"fn": "to_key", "args": ["purpose", " Internal CFD "]}
+{"fn": "to_display", "args": ["purpose", " Internal CFD "]}
+{"fn": "to_key", "args": ["purpose", "conjugate_heat_transfer"]}
+{"fn": "to_display", "args": ["purpose", "conjugate_heat_transfer"]}
+{"fn": "to_key", "args": ["purpose", "Conjugate heat transfer"]}
+{"fn": "to_display", "args": ["purpose", "Conjugate heat transfer"]}
+{"fn": "to_key", "args": ["purpose", "CONJUGATE HEAT TRANSFER"]}
+{"fn": "to_display", "args": ["purpose", "CONJUGATE HEAT TRANSFER"]}
+{"fn": "to_key", "args": ["purpose", "conjugate heat transfer"]}
+{"fn": "to_display", "args": ["purpose", "conjugate heat transfer"]}
+{"fn": "to_key", "args": ["purpose", "conjugate heat transfer"]}
+{"fn": "to_display", "args": ["purpose", "conjugate heat transfer"]}
+{"fn": "to_key", "args": ["purpose", "conjugate-heat-transfer"]}
+{"fn": "to_display", "args": ["purpose", "conjugate-heat-transfer"]}
+{"fn": "to_key", "args": ["purpose", " Conjugate heat transfer "]}
+{"fn": "to_display", "args": ["purpose", " Conjugate heat transfer "]}
+{"fn": "to_key", "args": ["purpose", "solid-body"]}
+{"fn": "to_display", "args": ["purpose", "solid-body"]}
+{"fn": "to_key", "args": ["purpose", "Solid body"]}
+{"fn": "to_display", "args": ["purpose", "Solid body"]}
+{"fn": "to_key", "args": ["purpose", "SOLID BODY"]}
+{"fn": "to_display", "args": ["purpose", "SOLID BODY"]}
+{"fn": "to_key", "args": ["purpose", "solid body"]}
+{"fn": "to_display", "args": ["purpose", "solid body"]}
+{"fn": "to_key", "args": ["purpose", "solid-body"]}
+{"fn": "to_display", "args": ["purpose", "solid-body"]}
+{"fn": "to_key", "args": ["purpose", "solid-body"]}
+{"fn": "to_display", "args": ["purpose", "solid-body"]}
+{"fn": "to_key", "args": ["purpose", " Solid body "]}
+{"fn": "to_display", "args": ["purpose", " Solid body "]}
+{"fn": "to_key", "args": ["purpose", "fluid-domain"]}
+{"fn": "to_display", "args": ["purpose", "fluid-domain"]}
+{"fn": "to_key", "args": ["purpose", "Fluid domain"]}
+{"fn": "to_display", "args": ["purpose", "Fluid domain"]}
+{"fn": "to_key", "args": ["purpose", "FLUID DOMAIN"]}
+{"fn": "to_display", "args": ["purpose", "FLUID DOMAIN"]}
+{"fn": "to_key", "args": ["purpose", "fluid domain"]}
+{"fn": "to_display", "args": ["purpose", "fluid domain"]}
+{"fn": "to_key", "args": ["purpose", "fluid-domain"]}
+{"fn": "to_display", "args": ["purpose", "fluid-domain"]}
+{"fn": "to_key", "args": ["purpose", "fluid-domain"]}
+{"fn": "to_display", "args": ["purpose", "fluid-domain"]}
+{"fn": "to_key", "args": ["purpose", " Fluid domain "]}
+{"fn": "to_display", "args": ["purpose", " Fluid domain "]}
+{"fn": "to_key", "args": ["purpose", "body-surface"]}
+{"fn": "to_display", "args": ["purpose", "body-surface"]}
+{"fn": "to_key", "args": ["purpose", "Body surface"]}
+{"fn": "to_display", "args": ["purpose", "Body surface"]}
+{"fn": "to_key", "args": ["purpose", "BODY SURFACE"]}
+{"fn": "to_display", "args": ["purpose", "BODY SURFACE"]}
+{"fn": "to_key", "args": ["purpose", "body surface"]}
+{"fn": "to_display", "args": ["purpose", "body surface"]}
+{"fn": "to_key", "args": ["purpose", "body-surface"]}
+{"fn": "to_display", "args": ["purpose", "body-surface"]}
+{"fn": "to_key", "args": ["purpose", "body-surface"]}
+{"fn": "to_display", "args": ["purpose", "body-surface"]}
+{"fn": "to_key", "args": ["purpose", " Body surface "]}
+{"fn": "to_display", "args": ["purpose", " Body surface "]}
+{"fn": "to_key", "args": ["purpose", "solid-assembly"]}
+{"fn": "to_display", "args": ["purpose", "solid-assembly"]}
+{"fn": "to_key", "args": ["purpose", "Solid assembly"]}
+{"fn": "to_display", "args": ["purpose", "Solid assembly"]}
+{"fn": "to_key", "args": ["purpose", "SOLID ASSEMBLY"]}
+{"fn": "to_display", "args": ["purpose", "SOLID ASSEMBLY"]}
+{"fn": "to_key", "args": ["purpose", "solid assembly"]}
+{"fn": "to_display", "args": ["purpose", "solid assembly"]}
+{"fn": "to_key", "args": ["purpose", "solid-assembly"]}
+{"fn": "to_display", "args": ["purpose", "solid-assembly"]}
+{"fn": "to_key", "args": ["purpose", "solid-assembly"]}
+{"fn": "to_display", "args": ["purpose", "solid-assembly"]}
+{"fn": "to_key", "args": ["purpose", " Solid assembly "]}
+{"fn": "to_display", "args": ["purpose", " Solid assembly "]}
+{"fn": "to_key", "args": ["purpose", "planar-domain"]}
+{"fn": "to_display", "args": ["purpose", "planar-domain"]}
+{"fn": "to_key", "args": ["purpose", "Planar domain"]}
+{"fn": "to_display", "args": ["purpose", "Planar domain"]}
+{"fn": "to_key", "args": ["purpose", "PLANAR DOMAIN"]}
+{"fn": "to_display", "args": ["purpose", "PLANAR DOMAIN"]}
+{"fn": "to_key", "args": ["purpose", "planar domain"]}
+{"fn": "to_display", "args": ["purpose", "planar domain"]}
+{"fn": "to_key", "args": ["purpose", "planar-domain"]}
+{"fn": "to_display", "args": ["purpose", "planar-domain"]}
+{"fn": "to_key", "args": ["purpose", "planar-domain"]}
+{"fn": "to_display", "args": ["purpose", "planar-domain"]}
+{"fn": "to_key", "args": ["purpose", " Planar domain "]}
+{"fn": "to_display", "args": ["purpose", " Planar domain "]}
+{"fn": "to_key", "args": ["purpose", "hexcore"]}
+{"fn": "to_display", "args": ["purpose", "hexcore"]}
+{"fn": "to_key", "args": ["purpose", "hex-core"]}
+{"fn": "to_display", "args": ["purpose", "hex-core"]}
+{"fn": "to_key", "args": ["purpose", "CAD-fitted"]}
+{"fn": "to_display", "args": ["purpose", "CAD-fitted"]}
+{"fn": "to_key", "args": ["purpose", "cad fitted"]}
+{"fn": "to_display", "args": ["purpose", "cad fitted"]}
+{"fn": "to_key", "args": ["purpose", "cadfitted"]}
+{"fn": "to_display", "args": ["purpose", "cadfitted"]}
+{"fn": "to_key", "args": ["purpose", "body-fitted"]}
+{"fn": "to_display", "args": ["purpose", "body-fitted"]}
+{"fn": "to_key", "args": ["purpose", "body fitted"]}
+{"fn": "to_display", "args": ["purpose", "body fitted"]}
+{"fn": "to_key", "args": ["purpose", "HEXCORE"]}
+{"fn": "to_display", "args": ["purpose", "HEXCORE"]}
+{"fn": "to_key", "args": ["purpose", "HEX-CORE"]}
+{"fn": "to_display", "args": ["purpose", "HEX-CORE"]}
+{"fn": "to_key", "args": ["purpose", "CAD-FITTED"]}
+{"fn": "to_display", "args": ["purpose", "CAD-FITTED"]}
+{"fn": "to_key", "args": ["purpose", "CAD FITTED"]}
+{"fn": "to_display", "args": ["purpose", "CAD FITTED"]}
+{"fn": "to_key", "args": ["purpose", "CADFITTED"]}
+{"fn": "to_display", "args": ["purpose", "CADFITTED"]}
+{"fn": "to_key", "args": ["purpose", "BODY-FITTED"]}
+{"fn": "to_display", "args": ["purpose", "BODY-FITTED"]}
+{"fn": "to_key", "args": ["purpose", "BODY FITTED"]}
+{"fn": "to_display", "args": ["purpose", "BODY FITTED"]}
+{"fn": "to_key", "args": ["purpose", "cfMesh"]}
+{"fn": "to_display", "args": ["purpose", "cfMesh"]}
+{"fn": "to_key", "args": ["purpose", "cartesianMesh"]}
+{"fn": "to_display", "args": ["purpose", "cartesianMesh"]}
+{"fn": "to_key", "args": ["purpose", "even layer cube mesh"]}
+{"fn": "to_display", "args": ["purpose", "even layer cube mesh"]}
+{"fn": "to_key", "args": ["purpose", "CFMESH"]}
+{"fn": "to_display", "args": ["purpose", "CFMESH"]}
+{"fn": "to_key", "args": ["purpose", "CARTESIANMESH"]}
+{"fn": "to_display", "args": ["purpose", "CARTESIANMESH"]}
+{"fn": "to_key", "args": ["purpose", "EVEN LAYER CUBE MESH"]}
+{"fn": "to_display", "args": ["purpose", "EVEN LAYER CUBE MESH"]}
+{"fn": "to_key", "args": ["purpose", "Gmsh"]}
+{"fn": "to_display", "args": ["purpose", "Gmsh"]}
+{"fn": "to_key", "args": ["purpose", "GMSH"]}
+{"fn": "to_display", "args": ["purpose", "GMSH"]}
+{"fn": "to_key", "args": ["purpose", "Netgen"]}
+{"fn": "to_display", "args": ["purpose", "Netgen"]}
+{"fn": "to_key", "args": ["purpose", "NETGEN"]}
+{"fn": "to_display", "args": ["purpose", "NETGEN"]}
+{"fn": "to_key", "args": ["purpose", "snappyHexMesh"]}
+{"fn": "to_display", "args": ["purpose", "snappyHexMesh"]}
+{"fn": "to_key", "args": ["purpose", "snappy hex mesh"]}
+{"fn": "to_display", "args": ["purpose", "snappy hex mesh"]}
+{"fn": "to_key", "args": ["purpose", "cube mesh"]}
+{"fn": "to_display", "args": ["purpose", "cube mesh"]}
+{"fn": "to_key", "args": ["purpose", "SNAPPYHEXMESH"]}
+{"fn": "to_display", "args": ["purpose", "SNAPPYHEXMESH"]}
+{"fn": "to_key", "args": ["purpose", "SNAPPY HEX MESH"]}
+{"fn": "to_display", "args": ["purpose", "SNAPPY HEX MESH"]}
+{"fn": "to_key", "args": ["purpose", "CUBE MESH"]}
+{"fn": "to_display", "args": ["purpose", "CUBE MESH"]}
+{"fn": "to_key", "args": ["purpose", "snappyHexMesh multi-region"]}
+{"fn": "to_display", "args": ["purpose", "snappyHexMesh multi-region"]}
+{"fn": "to_key", "args": ["purpose", "SNAPPYHEXMESH MULTI-REGION"]}
+{"fn": "to_display", "args": ["purpose", "SNAPPYHEXMESH MULTI-REGION"]}
+{"fn": "to_key", "args": ["purpose", "Snap-grid multi-region (ECXML)"]}
+{"fn": "to_display", "args": ["purpose", "Snap-grid multi-region (ECXML)"]}
+{"fn": "to_key", "args": ["purpose", "snap-grid"]}
+{"fn": "to_display", "args": ["purpose", "snap-grid"]}
+{"fn": "to_key", "args": ["purpose", "snapgrid multi-region"]}
+{"fn": "to_display", "args": ["purpose", "snapgrid multi-region"]}
+{"fn": "to_key", "args": ["purpose", "SNAP-GRID MULTI-REGION (ECXML)"]}
+{"fn": "to_display", "args": ["purpose", "SNAP-GRID MULTI-REGION (ECXML)"]}
+{"fn": "to_key", "args": ["purpose", "SNAP-GRID"]}
+{"fn": "to_display", "args": ["purpose", "SNAP-GRID"]}
+{"fn": "to_key", "args": ["purpose", "SNAPGRID MULTI-REGION"]}
+{"fn": "to_display", "args": ["purpose", "SNAPGRID MULTI-REGION"]}
+{"fn": "to_key", "args": ["purpose", "VMTK"]}
+{"fn": "to_display", "args": ["purpose", "VMTK"]}
+{"fn": "to_key", "args": ["purpose", "VMTK"]}
+{"fn": "to_display", "args": ["purpose", "VMTK"]}
+{"fn": "to_key", "args": ["purpose", "fea"]}
+{"fn": "to_display", "args": ["purpose", "fea"]}
+{"fn": "to_key", "args": ["purpose", "CHT"]}
+{"fn": "to_display", "args": ["purpose", "CHT"]}
+{"fn": "to_key", "args": ["purpose", "External Flow"]}
+{"fn": "to_display", "args": ["purpose", "External Flow"]}
+{"fn": "to_key", "args": ["purpose", "internal-flow"]}
+{"fn": "to_display", "args": ["purpose", "internal-flow"]}
+{"fn": "to_key", "args": ["purpose", "3D"]}
+{"fn": "to_display", "args": ["purpose", "3D"]}
+{"fn": "to_key", "args": ["purpose", "nope"]}
+{"fn": "to_display", "args": ["purpose", "nope"]}
+{"fn": "to_key", "args": ["purpose", ""]}
+{"fn": "to_display", "args": ["purpose", ""]}
+{"fn": "to_key", "args": ["purpose", "  "]}
+{"fn": "to_display", "args": ["purpose", "  "]}
+{"fn": "to_key", "args": ["purpose", "snappyhexmesh"]}
+{"fn": "to_display", "args": ["purpose", "snappyhexmesh"]}
+{"fn": "to_key", "args": ["purpose", "SNAPPY HEX MESH"]}
+{"fn": "to_display", "args": ["purpose", "SNAPPY HEX MESH"]}
+{"fn": "to_key", "args": ["purpose", "Key"]}
+{"fn": "to_display", "args": ["purpose", "Key"]}
+{"fn": "to_key", "args": ["purpose", "structural "]}
+{"fn": "to_display", "args": ["purpose", "structural "]}
+{"fn": "to_key", "args": ["purpose", null]}
+{"fn": "to_display", "args": ["purpose", null]}
+{"fn": "to_key", "args": ["purpose", 5]}
+{"fn": "to_display", "args": ["purpose", 5]}
+{"fn": "to_key", "args": ["purpose", 0]}
+{"fn": "to_display", "args": ["purpose", 0]}
+{"fn": "to_key", "args": ["purpose", 1.5]}
+{"fn": "to_display", "args": ["purpose", 1.5]}
+{"fn": "to_key", "args": ["purpose", -0.0]}
+{"fn": "to_display", "args": ["purpose", -0.0]}
+{"fn": "to_key", "args": ["purpose", 1e+16]}
+{"fn": "to_display", "args": ["purpose", 1e+16]}
+{"fn": "to_key", "args": ["purpose", true]}
+{"fn": "to_display", "args": ["purpose", true]}
+{"fn": "to_key", "args": ["purpose", false]}
+{"fn": "to_display", "args": ["purpose", false]}
+{"fn": "to_key", "args": ["purpose", [1, "a"]]}
+{"fn": "to_display", "args": ["purpose", [1, "a"]]}
+{"fn": "to_key", "args": ["purpose", []]}
+{"fn": "to_display", "args": ["purpose", []]}
+{"fn": "to_key", "args": ["purpose", {"a": 1}]}
+{"fn": "to_display", "args": ["purpose", {"a": 1}]}
+{"fn": "to_key", "args": ["purpose", {}]}
+{"fn": "to_display", "args": ["purpose", {}]}
+{"fn": "to_key", "args": ["purpose", {"$tuple": ["x", "y"]}]}
+{"fn": "to_display", "args": ["purpose", {"$tuple": ["x", "y"]}]}
+{"fn": "to_key", "args": ["purpose", {"$tuple": ["x"]}]}
+{"fn": "to_display", "args": ["purpose", {"$tuple": ["x"]}]}
+{"fn": "to_key", "args": ["purpose", "x'y"]}
+{"fn": "to_display", "args": ["purpose", "x'y"]}
+{"fn": "to_key", "args": ["purpose", "x\"y'z"]}
+{"fn": "to_display", "args": ["purpose", "x\"y'z"]}
+{"fn": "to_key", "args": ["purpose", "\u0000é "]}
+{"fn": "to_display", "args": ["purpose", "\u0000é "]}
+{"fn": "choices_text", "args": ["input_kind"]}
+{"fn": "to_key", "args": ["input_kind", "bodyfit"]}
+{"fn": "to_display", "args": ["input_kind", "bodyfit"]}
+{"fn": "to_key", "args": ["input_kind", "hex core"]}
+{"fn": "to_display", "args": ["input_kind", "hex core"]}
+{"fn": "to_key", "args": ["input_kind", "HEX CORE"]}
+{"fn": "to_display", "args": ["input_kind", "HEX CORE"]}
+{"fn": "to_key", "args": ["input_kind", "hex core"]}
+{"fn": "to_display", "args": ["input_kind", "hex core"]}
+{"fn": "to_key", "args": ["input_kind", "bodyfit"]}
+{"fn": "to_display", "args": ["input_kind", "bodyfit"]}
+{"fn": "to_key", "args": ["input_kind", "bodyfit"]}
+{"fn": "to_display", "args": ["input_kind", "bodyfit"]}
+{"fn": "to_key", "args": ["input_kind", " hex core "]}
+{"fn": "to_display", "args": ["input_kind", " hex core "]}
+{"fn": "to_key", "args": ["input_kind", "cfmesh"]}
+{"fn": "to_display", "args": ["input_kind", "cfmesh"]}
+{"fn": "to_key", "args": ["input_kind", "even-layer cube mesh"]}
+{"fn": "to_display", "args": ["input_kind", "even-layer cube mesh"]}
+{"fn": "to_key", "args": ["input_kind", "EVEN-LAYER CUBE MESH"]}
+{"fn": "to_display", "args": ["input_kind", "EVEN-LAYER CUBE MESH"]}
+{"fn": "to_key", "args": ["input_kind", "even-layer cube mesh"]}
+{"fn": "to_display", "args": ["input_kind", "even-layer cube mesh"]}
+{"fn": "to_key", "args": ["input_kind", "cfmesh"]}
+{"fn": "to_display", "args": ["input_kind", "cfmesh"]}
+{"fn": "to_key", "args": ["input_kind", "cfmesh"]}
+{"fn": "to_display", "args": ["input_kind", "cfmesh"]}
+{"fn": "to_key", "args": ["input_kind", " even-layer cube mesh "]}
+{"fn": "to_display", "args": ["input_kind", " even-layer cube mesh "]}
+{"fn": "to_key", "args": ["input_kind", "gmsh"]}
+{"fn": "to_display", "args": ["input_kind", "gmsh"]}
+{"fn": "to_key", "args": ["input_kind", "tetrahedral or shell mesh"]}
+{"fn": "to_display", "args": ["input_kind", "tetrahedral or shell mesh"]}
+{"fn": "to_key", "args": ["input_kind", "TETRAHEDRAL OR SHELL MESH"]}
+{"fn": "to_display", "args": ["input_kind", "TETRAHEDRAL OR SHELL MESH"]}
+{"fn": "to_key", "args": ["input_kind", "tetrahedral or shell mesh"]}
+{"fn": "to_display", "args": ["input_kind", "tetrahedral or shell mesh"]}
+{"fn": "to_key", "args": ["input_kind", "gmsh"]}
+{"fn": "to_display", "args": ["input_kind", "gmsh"]}
+{"fn": "to_key", "args": ["input_kind", "gmsh"]}
+{"fn": "to_display", "args": ["input_kind", "gmsh"]}
+{"fn": "to_key", "args": ["input_kind", " tetrahedral or shell mesh "]}
+{"fn": "to_display", "args": ["input_kind", " tetrahedral or shell mesh "]}
+{"fn": "to_key", "args": ["input_kind", "netgen"]}
+{"fn": "to_display", "args": ["input_kind", "netgen"]}
+{"fn": "to_key", "args": ["input_kind", "tetrahedral mesh with wall layers"]}
+{"fn": "to_display", "args": ["input_kind", "tetrahedral mesh with wall layers"]}
+{"fn": "to_key", "args": ["input_kind", "TETRAHEDRAL MESH WITH WALL LAYERS"]}
+{"fn": "to_display", "args": ["input_kind", "TETRAHEDRAL MESH WITH WALL LAYERS"]}
+{"fn": "to_key", "args": ["input_kind", "tetrahedral mesh with wall layers"]}
+{"fn": "to_display", "args": ["input_kind", "tetrahedral mesh with wall layers"]}
+{"fn": "to_key", "args": ["input_kind", "netgen"]}
+{"fn": "to_display", "args": ["input_kind", "netgen"]}
+{"fn": "to_key", "args": ["input_kind", "netgen"]}
+{"fn": "to_display", "args": ["input_kind", "netgen"]}
+{"fn": "to_key", "args": ["input_kind", " tetrahedral mesh with wall layers "]}
+{"fn": "to_display", "args": ["input_kind", " tetrahedral mesh with wall layers "]}
+{"fn": "to_key", "args": ["input_kind", "snappy"]}
+{"fn": "to_display", "args": ["input_kind", "snappy"]}
+{"fn": "to_key", "args": ["input_kind", "snapped cube mesh"]}
+{"fn": "to_display", "args": ["input_kind", "snapped cube mesh"]}
+{"fn": "to_key", "args": ["input_kind", "SNAPPED CUBE MESH"]}
+{"fn": "to_display", "args": ["input_kind", "SNAPPED CUBE MESH"]}
+{"fn": "to_key", "args": ["input_kind", "snapped cube mesh"]}
+{"fn": "to_display", "args": ["input_kind", "snapped cube mesh"]}
+{"fn": "to_key", "args": ["input_kind", "snappy"]}
+{"fn": "to_display", "args": ["input_kind", "snappy"]}
+{"fn": "to_key", "args": ["input_kind", "snappy"]}
+{"fn": "to_display", "args": ["input_kind", "snappy"]}
+{"fn": "to_key", "args": ["input_kind", " snapped cube mesh "]}
+{"fn": "to_display", "args": ["input_kind", " snapped cube mesh "]}
+{"fn": "to_key", "args": ["input_kind", "snappy_multiregion"]}
+{"fn": "to_display", "args": ["input_kind", "snappy_multiregion"]}
+{"fn": "to_key", "args": ["input_kind", "cube mesh, one per region"]}
+{"fn": "to_display", "args": ["input_kind", "cube mesh, one per region"]}
+{"fn": "to_key", "args": ["input_kind", "CUBE MESH, ONE PER REGION"]}
+{"fn": "to_display", "args": ["input_kind", "CUBE MESH, ONE PER REGION"]}
+{"fn": "to_key", "args": ["input_kind", "cube mesh, one per region"]}
+{"fn": "to_display", "args": ["input_kind", "cube mesh, one per region"]}
+{"fn": "to_key", "args": ["input_kind", "snappy multiregion"]}
+{"fn": "to_display", "args": ["input_kind", "snappy multiregion"]}
+{"fn": "to_key", "args": ["input_kind", "snappy-multiregion"]}
+{"fn": "to_display", "args": ["input_kind", "snappy-multiregion"]}
+{"fn": "to_key", "args": ["input_kind", " cube mesh, one per region "]}
+{"fn": "to_display", "args": ["input_kind", " cube mesh, one per region "]}
+{"fn": "to_key", "args": ["input_kind", "snapgrid"]}
+{"fn": "to_display", "args": ["input_kind", "snapgrid"]}
+{"fn": "to_key", "args": ["input_kind", "cube mesh, one per part"]}
+{"fn": "to_display", "args": ["input_kind", "cube mesh, one per part"]}
+{"fn": "to_key", "args": ["input_kind", "CUBE MESH, ONE PER PART"]}
+{"fn": "to_display", "args": ["input_kind", "CUBE MESH, ONE PER PART"]}
+{"fn": "to_key", "args": ["input_kind", "cube mesh, one per part"]}
+{"fn": "to_display", "args": ["input_kind", "cube mesh, one per part"]}
+{"fn": "to_key", "args": ["input_kind", "snapgrid"]}
+{"fn": "to_display", "args": ["input_kind", "snapgrid"]}
+{"fn": "to_key", "args": ["input_kind", "snapgrid"]}
+{"fn": "to_display", "args": ["input_kind", "snapgrid"]}
+{"fn": "to_key", "args": ["input_kind", " cube mesh, one per part "]}
+{"fn": "to_display", "args": ["input_kind", " cube mesh, one per part "]}
+{"fn": "to_key", "args": ["input_kind", "vmtk"]}
+{"fn": "to_display", "args": ["input_kind", "vmtk"]}
+{"fn": "to_key", "args": ["input_kind", "tube mesh"]}
+{"fn": "to_display", "args": ["input_kind", "tube mesh"]}
+{"fn": "to_key", "args": ["input_kind", "TUBE MESH"]}
+{"fn": "to_display", "args": ["input_kind", "TUBE MESH"]}
+{"fn": "to_key", "args": ["input_kind", "tube mesh"]}
+{"fn": "to_display", "args": ["input_kind", "tube mesh"]}
+{"fn": "to_key", "args": ["input_kind", "vmtk"]}
+{"fn": "to_display", "args": ["input_kind", "vmtk"]}
+{"fn": "to_key", "args": ["input_kind", "vmtk"]}
+{"fn": "to_display", "args": ["input_kind", "vmtk"]}
+{"fn": "to_key", "args": ["input_kind", " tube mesh "]}
+{"fn": "to_display", "args": ["input_kind", " tube mesh "]}
+{"fn": "to_key", "args": ["input_kind", "structural"]}
+{"fn": "to_display", "args": ["input_kind", "structural"]}
+{"fn": "to_key", "args": ["input_kind", "Structural / FEA"]}
+{"fn": "to_display", "args": ["input_kind", "Structural / FEA"]}
+{"fn": "to_key", "args": ["input_kind", "STRUCTURAL / FEA"]}
+{"fn": "to_display", "args": ["input_kind", "STRUCTURAL / FEA"]}
+{"fn": "to_key", "args": ["input_kind", "structural / fea"]}
+{"fn": "to_display", "args": ["input_kind", "structural / fea"]}
+{"fn": "to_key", "args": ["input_kind", "structural"]}
+{"fn": "to_display", "args": ["input_kind", "structural"]}
+{"fn": "to_key", "args": ["input_kind", "structural"]}
+{"fn": "to_display", "args": ["input_kind", "structural"]}
+{"fn": "to_key", "args": ["input_kind", " Structural / FEA "]}
+{"fn": "to_display", "args": ["input_kind", " Structural / FEA "]}
+{"fn": "to_key", "args": ["input_kind", "external_cfd"]}
+{"fn": "to_display", "args": ["input_kind", "external_cfd"]}
+{"fn": "to_key", "args": ["input_kind", "External CFD"]}
+{"fn": "to_display", "args": ["input_kind", "External CFD"]}
+{"fn": "to_key", "args": ["input_kind", "EXTERNAL CFD"]}
+{"fn": "to_display", "args": ["input_kind", "EXTERNAL CFD"]}
+{"fn": "to_key", "args": ["input_kind", "external cfd"]}
+{"fn": "to_display", "args": ["input_kind", "external cfd"]}
+{"fn": "to_key", "args": ["input_kind", "external cfd"]}
+{"fn": "to_display", "args": ["input_kind", "external cfd"]}
+{"fn": "to_key", "args": ["input_kind", "external-cfd"]}
+{"fn": "to_display", "args": ["input_kind", "external-cfd"]}
+{"fn": "to_key", "args": ["input_kind", " External CFD "]}
+{"fn": "to_display", "args": ["input_kind", " External CFD "]}
+{"fn": "to_key", "args": ["input_kind", "internal_cfd"]}
+{"fn": "to_display", "args": ["input_kind", "internal_cfd"]}
+{"fn": "to_key", "args": ["input_kind", "Internal CFD"]}
+{"fn": "to_display", "args": ["input_kind", "Internal CFD"]}
+{"fn": "to_key", "args": ["input_kind", "INTERNAL CFD"]}
+{"fn": "to_display", "args": ["input_kind", "INTERNAL CFD"]}
+{"fn": "to_key", "args": ["input_kind", "internal cfd"]}
+{"fn": "to_display", "args": ["input_kind", "internal cfd"]}
+{"fn": "to_key", "args": ["input_kind", "internal cfd"]}
+{"fn": "to_display", "args": ["input_kind", "internal cfd"]}
+{"fn": "to_key", "args": ["input_kind", "internal-cfd"]}
+{"fn": "to_display", "args": ["input_kind", "internal-cfd"]}
+{"fn": "to_key", "args": ["input_kind", " Internal CFD "]}
+{"fn": "to_display", "args": ["input_kind", " Internal CFD "]}
+{"fn": "to_key", "args": ["input_kind", "conjugate_heat_transfer"]}
+{"fn": "to_display", "args": ["input_kind", "conjugate_heat_transfer"]}
+{"fn": "to_key", "args": ["input_kind", "Conjugate heat transfer"]}
+{"fn": "to_display", "args": ["input_kind", "Conjugate heat transfer"]}
+{"fn": "to_key", "args": ["input_kind", "CONJUGATE HEAT TRANSFER"]}
+{"fn": "to_display", "args": ["input_kind", "CONJUGATE HEAT TRANSFER"]}
+{"fn": "to_key", "args": ["input_kind", "conjugate heat transfer"]}
+{"fn": "to_display", "args": ["input_kind", "conjugate heat transfer"]}
+{"fn": "to_key", "args": ["input_kind", "conjugate heat transfer"]}
+{"fn": "to_display", "args": ["input_kind", "conjugate heat transfer"]}
+{"fn": "to_key", "args": ["input_kind", "conjugate-heat-transfer"]}
+{"fn": "to_display", "args": ["input_kind", "conjugate-heat-transfer"]}
+{"fn": "to_key", "args": ["input_kind", " Conjugate heat transfer "]}
+{"fn": "to_display", "args": ["input_kind", " Conjugate heat transfer "]}
+{"fn": "to_key", "args": ["input_kind", "solid-body"]}
+{"fn": "to_display", "args": ["input_kind", "solid-body"]}
+{"fn": "to_key", "args": ["input_kind", "Solid body"]}
+{"fn": "to_display", "args": ["input_kind", "Solid body"]}
+{"fn": "to_key", "args": ["input_kind", "SOLID BODY"]}
+{"fn": "to_display", "args": ["input_kind", "SOLID BODY"]}
+{"fn": "to_key", "args": ["input_kind", "solid body"]}
+{"fn": "to_display", "args": ["input_kind", "solid body"]}
+{"fn": "to_key", "args": ["input_kind", "solid-body"]}
+{"fn": "to_display", "args": ["input_kind", "solid-body"]}
+{"fn": "to_key", "args": ["input_kind", "solid-body"]}
+{"fn": "to_display", "args": ["input_kind", "solid-body"]}
+{"fn": "to_key", "args": ["input_kind", " Solid body "]}
+{"fn": "to_display", "args": ["input_kind", " Solid body "]}
+{"fn": "to_key", "args": ["input_kind", "fluid-domain"]}
+{"fn": "to_display", "args": ["input_kind", "fluid-domain"]}
+{"fn": "to_key", "args": ["input_kind", "Fluid domain"]}
+{"fn": "to_display", "args": ["input_kind", "Fluid domain"]}
+{"fn": "to_key", "args": ["input_kind", "FLUID DOMAIN"]}
+{"fn": "to_display", "args": ["input_kind", "FLUID DOMAIN"]}
+{"fn": "to_key", "args": ["input_kind", "fluid domain"]}
+{"fn": "to_display", "args": ["input_kind", "fluid domain"]}
+{"fn": "to_key", "args": ["input_kind", "fluid-domain"]}
+{"fn": "to_display", "args": ["input_kind", "fluid-domain"]}
+{"fn": "to_key", "args": ["input_kind", "fluid-domain"]}
+{"fn": "to_display", "args": ["input_kind", "fluid-domain"]}
+{"fn": "to_key", "args": ["input_kind", " Fluid domain "]}
+{"fn": "to_display", "args": ["input_kind", " Fluid domain "]}
+{"fn": "to_key", "args": ["input_kind", "body-surface"]}
+{"fn": "to_display", "args": ["input_kind", "body-surface"]}
+{"fn": "to_key", "args": ["input_kind", "Body surface"]}
+{"fn": "to_display", "args": ["input_kind", "Body surface"]}
+{"fn": "to_key", "args": ["input_kind", "BODY SURFACE"]}
+{"fn": "to_display", "args": ["input_kind", "BODY SURFACE"]}
+{"fn": "to_key", "args": ["input_kind", "body surface"]}
+{"fn": "to_display", "args": ["input_kind", "body surface"]}
+{"fn": "to_key", "args": ["input_kind", "body-surface"]}
+{"fn": "to_display", "args": ["input_kind", "body-surface"]}
+{"fn": "to_key", "args": ["input_kind", "body-surface"]}
+{"fn": "to_display", "args": ["input_kind", "body-surface"]}
+{"fn": "to_key", "args": ["input_kind", " Body surface "]}
+{"fn": "to_display", "args": ["input_kind", " Body surface "]}
+{"fn": "to_key", "args": ["input_kind", "solid-assembly"]}
+{"fn": "to_display", "args": ["input_kind", "solid-assembly"]}
+{"fn": "to_key", "args": ["input_kind", "Solid assembly"]}
+{"fn": "to_display", "args": ["input_kind", "Solid assembly"]}
+{"fn": "to_key", "args": ["input_kind", "SOLID ASSEMBLY"]}
+{"fn": "to_display", "args": ["input_kind", "SOLID ASSEMBLY"]}
+{"fn": "to_key", "args": ["input_kind", "solid assembly"]}
+{"fn": "to_display", "args": ["input_kind", "solid assembly"]}
+{"fn": "to_key", "args": ["input_kind", "solid-assembly"]}
+{"fn": "to_display", "args": ["input_kind", "solid-assembly"]}
+{"fn": "to_key", "args": ["input_kind", "solid-assembly"]}
+{"fn": "to_display", "args": ["input_kind", "solid-assembly"]}
+{"fn": "to_key", "args": ["input_kind", " Solid assembly "]}
+{"fn": "to_display", "args": ["input_kind", " Solid assembly "]}
+{"fn": "to_key", "args": ["input_kind", "planar-domain"]}
+{"fn": "to_display", "args": ["input_kind", "planar-domain"]}
+{"fn": "to_key", "args": ["input_kind", "Planar domain"]}
+{"fn": "to_display", "args": ["input_kind", "Planar domain"]}
+{"fn": "to_key", "args": ["input_kind", "PLANAR DOMAIN"]}
+{"fn": "to_display", "args": ["input_kind", "PLANAR DOMAIN"]}
+{"fn": "to_key", "args": ["input_kind", "planar domain"]}
+{"fn": "to_display", "args": ["input_kind", "planar domain"]}
+{"fn": "to_key", "args": ["input_kind", "planar-domain"]}
+{"fn": "to_display", "args": ["input_kind", "planar-domain"]}
+{"fn": "to_key", "args": ["input_kind", "planar-domain"]}
+{"fn": "to_display", "args": ["input_kind", "planar-domain"]}
+{"fn": "to_key", "args": ["input_kind", " Planar domain "]}
+{"fn": "to_display", "args": ["input_kind", " Planar domain "]}
+{"fn": "to_key", "args": ["input_kind", "hexcore"]}
+{"fn": "to_display", "args": ["input_kind", "hexcore"]}
+{"fn": "to_key", "args": ["input_kind", "hex-core"]}
+{"fn": "to_display", "args": ["input_kind", "hex-core"]}
+{"fn": "to_key", "args": ["input_kind", "CAD-fitted"]}
+{"fn": "to_display", "args": ["input_kind", "CAD-fitted"]}
+{"fn": "to_key", "args": ["input_kind", "cad fitted"]}
+{"fn": "to_display", "args": ["input_kind", "cad fitted"]}
+{"fn": "to_key", "args": ["input_kind", "cadfitted"]}
+{"fn": "to_display", "args": ["input_kind", "cadfitted"]}
+{"fn": "to_key", "args": ["input_kind", "body-fitted"]}
+{"fn": "to_display", "args": ["input_kind", "body-fitted"]}
+{"fn": "to_key", "args": ["input_kind", "body fitted"]}
+{"fn": "to_display", "args": ["input_kind", "body fitted"]}
+{"fn": "to_key", "args": ["input_kind", "HEXCORE"]}
+{"fn": "to_display", "args": ["input_kind", "HEXCORE"]}
+{"fn": "to_key", "args": ["input_kind", "HEX-CORE"]}
+{"fn": "to_display", "args": ["input_kind", "HEX-CORE"]}
+{"fn": "to_key", "args": ["input_kind", "CAD-FITTED"]}
+{"fn": "to_display", "args": ["input_kind", "CAD-FITTED"]}
+{"fn": "to_key", "args": ["input_kind", "CAD FITTED"]}
+{"fn": "to_display", "args": ["input_kind", "CAD FITTED"]}
+{"fn": "to_key", "args": ["input_kind", "CADFITTED"]}
+{"fn": "to_display", "args": ["input_kind", "CADFITTED"]}
+{"fn": "to_key", "args": ["input_kind", "BODY-FITTED"]}
+{"fn": "to_display", "args": ["input_kind", "BODY-FITTED"]}
+{"fn": "to_key", "args": ["input_kind", "BODY FITTED"]}
+{"fn": "to_display", "args": ["input_kind", "BODY FITTED"]}
+{"fn": "to_key", "args": ["input_kind", "cfMesh"]}
+{"fn": "to_display", "args": ["input_kind", "cfMesh"]}
+{"fn": "to_key", "args": ["input_kind", "cartesianMesh"]}
+{"fn": "to_display", "args": ["input_kind", "cartesianMesh"]}
+{"fn": "to_key", "args": ["input_kind", "even layer cube mesh"]}
+{"fn": "to_display", "args": ["input_kind", "even layer cube mesh"]}
+{"fn": "to_key", "args": ["input_kind", "CFMESH"]}
+{"fn": "to_display", "args": ["input_kind", "CFMESH"]}
+{"fn": "to_key", "args": ["input_kind", "CARTESIANMESH"]}
+{"fn": "to_display", "args": ["input_kind", "CARTESIANMESH"]}
+{"fn": "to_key", "args": ["input_kind", "EVEN LAYER CUBE MESH"]}
+{"fn": "to_display", "args": ["input_kind", "EVEN LAYER CUBE MESH"]}
+{"fn": "to_key", "args": ["input_kind", "Gmsh"]}
+{"fn": "to_display", "args": ["input_kind", "Gmsh"]}
+{"fn": "to_key", "args": ["input_kind", "GMSH"]}
+{"fn": "to_display", "args": ["input_kind", "GMSH"]}
+{"fn": "to_key", "args": ["input_kind", "Netgen"]}
+{"fn": "to_display", "args": ["input_kind", "Netgen"]}
+{"fn": "to_key", "args": ["input_kind", "NETGEN"]}
+{"fn": "to_display", "args": ["input_kind", "NETGEN"]}
+{"fn": "to_key", "args": ["input_kind", "snappyHexMesh"]}
+{"fn": "to_display", "args": ["input_kind", "snappyHexMesh"]}
+{"fn": "to_key", "args": ["input_kind", "snappy hex mesh"]}
+{"fn": "to_display", "args": ["input_kind", "snappy hex mesh"]}
+{"fn": "to_key", "args": ["input_kind", "cube mesh"]}
+{"fn": "to_display", "args": ["input_kind", "cube mesh"]}
+{"fn": "to_key", "args": ["input_kind", "SNAPPYHEXMESH"]}
+{"fn": "to_display", "args": ["input_kind", "SNAPPYHEXMESH"]}
+{"fn": "to_key", "args": ["input_kind", "SNAPPY HEX MESH"]}
+{"fn": "to_display", "args": ["input_kind", "SNAPPY HEX MESH"]}
+{"fn": "to_key", "args": ["input_kind", "CUBE MESH"]}
+{"fn": "to_display", "args": ["input_kind", "CUBE MESH"]}
+{"fn": "to_key", "args": ["input_kind", "snappyHexMesh multi-region"]}
+{"fn": "to_display", "args": ["input_kind", "snappyHexMesh multi-region"]}
+{"fn": "to_key", "args": ["input_kind", "SNAPPYHEXMESH MULTI-REGION"]}
+{"fn": "to_display", "args": ["input_kind", "SNAPPYHEXMESH MULTI-REGION"]}
+{"fn": "to_key", "args": ["input_kind", "Snap-grid multi-region (ECXML)"]}
+{"fn": "to_display", "args": ["input_kind", "Snap-grid multi-region (ECXML)"]}
+{"fn": "to_key", "args": ["input_kind", "snap-grid"]}
+{"fn": "to_display", "args": ["input_kind", "snap-grid"]}
+{"fn": "to_key", "args": ["input_kind", "snapgrid multi-region"]}
+{"fn": "to_display", "args": ["input_kind", "snapgrid multi-region"]}
+{"fn": "to_key", "args": ["input_kind", "SNAP-GRID MULTI-REGION (ECXML)"]}
+{"fn": "to_display", "args": ["input_kind", "SNAP-GRID MULTI-REGION (ECXML)"]}
+{"fn": "to_key", "args": ["input_kind", "SNAP-GRID"]}
+{"fn": "to_display", "args": ["input_kind", "SNAP-GRID"]}
+{"fn": "to_key", "args": ["input_kind", "SNAPGRID MULTI-REGION"]}
+{"fn": "to_display", "args": ["input_kind", "SNAPGRID MULTI-REGION"]}
+{"fn": "to_key", "args": ["input_kind", "VMTK"]}
+{"fn": "to_display", "args": ["input_kind", "VMTK"]}
+{"fn": "to_key", "args": ["input_kind", "VMTK"]}
+{"fn": "to_display", "args": ["input_kind", "VMTK"]}
+{"fn": "to_key", "args": ["input_kind", "fea"]}
+{"fn": "to_display", "args": ["input_kind", "fea"]}
+{"fn": "to_key", "args": ["input_kind", "CHT"]}
+{"fn": "to_display", "args": ["input_kind", "CHT"]}
+{"fn": "to_key", "args": ["input_kind", "External Flow"]}
+{"fn": "to_display", "args": ["input_kind", "External Flow"]}
+{"fn": "to_key", "args": ["input_kind", "internal-flow"]}
+{"fn": "to_display", "args": ["input_kind", "internal-flow"]}
+{"fn": "to_key", "args": ["input_kind", "3D"]}
+{"fn": "to_display", "args": ["input_kind", "3D"]}
+{"fn": "to_key", "args": ["input_kind", "nope"]}
+{"fn": "to_display", "args": ["input_kind", "nope"]}
+{"fn": "to_key", "args": ["input_kind", ""]}
+{"fn": "to_display", "args": ["input_kind", ""]}
+{"fn": "to_key", "args": ["input_kind", "  "]}
+{"fn": "to_display", "args": ["input_kind", "  "]}
+{"fn": "to_key", "args": ["input_kind", "snappyhexmesh"]}
+{"fn": "to_display", "args": ["input_kind", "snappyhexmesh"]}
+{"fn": "to_key", "args": ["input_kind", "SNAPPY HEX MESH"]}
+{"fn": "to_display", "args": ["input_kind", "SNAPPY HEX MESH"]}
+{"fn": "to_key", "args": ["input_kind", "Key"]}
+{"fn": "to_display", "args": ["input_kind", "Key"]}
+{"fn": "to_key", "args": ["input_kind", "structural "]}
+{"fn": "to_display", "args": ["input_kind", "structural "]}
+{"fn": "to_key", "args": ["input_kind", null]}
+{"fn": "to_display", "args": ["input_kind", null]}
+{"fn": "to_key", "args": ["input_kind", 5]}
+{"fn": "to_display", "args": ["input_kind", 5]}
+{"fn": "to_key", "args": ["input_kind", 0]}
+{"fn": "to_display", "args": ["input_kind", 0]}
+{"fn": "to_key", "args": ["input_kind", 1.5]}
+{"fn": "to_display", "args": ["input_kind", 1.5]}
+{"fn": "to_key", "args": ["input_kind", -0.0]}
+{"fn": "to_display", "args": ["input_kind", -0.0]}
+{"fn": "to_key", "args": ["input_kind", 1e+16]}
+{"fn": "to_display", "args": ["input_kind", 1e+16]}
+{"fn": "to_key", "args": ["input_kind", true]}
+{"fn": "to_display", "args": ["input_kind", true]}
+{"fn": "to_key", "args": ["input_kind", false]}
+{"fn": "to_display", "args": ["input_kind", false]}
+{"fn": "to_key", "args": ["input_kind", [1, "a"]]}
+{"fn": "to_display", "args": ["input_kind", [1, "a"]]}
+{"fn": "to_key", "args": ["input_kind", []]}
+{"fn": "to_display", "args": ["input_kind", []]}
+{"fn": "to_key", "args": ["input_kind", {"a": 1}]}
+{"fn": "to_display", "args": ["input_kind", {"a": 1}]}
+{"fn": "to_key", "args": ["input_kind", {}]}
+{"fn": "to_display", "args": ["input_kind", {}]}
+{"fn": "to_key", "args": ["input_kind", {"$tuple": ["x", "y"]}]}
+{"fn": "to_display", "args": ["input_kind", {"$tuple": ["x", "y"]}]}
+{"fn": "to_key", "args": ["input_kind", {"$tuple": ["x"]}]}
+{"fn": "to_display", "args": ["input_kind", {"$tuple": ["x"]}]}
+{"fn": "to_key", "args": ["input_kind", "x'y"]}
+{"fn": "to_display", "args": ["input_kind", "x'y"]}
+{"fn": "to_key", "args": ["input_kind", "x\"y'z"]}
+{"fn": "to_display", "args": ["input_kind", "x\"y'z"]}
+{"fn": "to_key", "args": ["input_kind", "\u0000é "]}
+{"fn": "to_display", "args": ["input_kind", "\u0000é "]}
+{"fn": "choices_text", "args": ["mesh_engine"]}
+{"fn": "to_key", "args": ["mesh_engine", "bodyfit"]}
+{"fn": "to_display", "args": ["mesh_engine", "bodyfit"]}
+{"fn": "to_key", "args": ["mesh_engine", "hex core"]}
+{"fn": "to_display", "args": ["mesh_engine", "hex core"]}
+{"fn": "to_key", "args": ["mesh_engine", "HEX CORE"]}
+{"fn": "to_display", "args": ["mesh_engine", "HEX CORE"]}
+{"fn": "to_key", "args": ["mesh_engine", "hex core"]}
+{"fn": "to_display", "args": ["mesh_engine", "hex core"]}
+{"fn": "to_key", "args": ["mesh_engine", "bodyfit"]}
+{"fn": "to_display", "args": ["mesh_engine", "bodyfit"]}
+{"fn": "to_key", "args": ["mesh_engine", "bodyfit"]}
+{"fn": "to_display", "args": ["mesh_engine", "bodyfit"]}
+{"fn": "to_key", "args": ["mesh_engine", " hex core "]}
+{"fn": "to_display", "args": ["mesh_engine", " hex core "]}
+{"fn": "to_key", "args": ["mesh_engine", "cfmesh"]}
+{"fn": "to_display", "args": ["mesh_engine", "cfmesh"]}
+{"fn": "to_key", "args": ["mesh_engine", "even-layer cube mesh"]}
+{"fn": "to_display", "args": ["mesh_engine", "even-layer cube mesh"]}
+{"fn": "to_key", "args": ["mesh_engine", "EVEN-LAYER CUBE MESH"]}
+{"fn": "to_display", "args": ["mesh_engine", "EVEN-LAYER CUBE MESH"]}
+{"fn": "to_key", "args": ["mesh_engine", "even-layer cube mesh"]}
+{"fn": "to_display", "args": ["mesh_engine", "even-layer cube mesh"]}
+{"fn": "to_key", "args": ["mesh_engine", "cfmesh"]}
+{"fn": "to_display", "args": ["mesh_engine", "cfmesh"]}
+{"fn": "to_key", "args": ["mesh_engine", "cfmesh"]}
+{"fn": "to_display", "args": ["mesh_engine", "cfmesh"]}
+{"fn": "to_key", "args": ["mesh_engine", " even-layer cube mesh "]}
+{"fn": "to_display", "args": ["mesh_engine", " even-layer cube mesh "]}
+{"fn": "to_key", "args": ["mesh_engine", "gmsh"]}
+{"fn": "to_display", "args": ["mesh_engine", "gmsh"]}
+{"fn": "to_key", "args": ["mesh_engine", "tetrahedral or shell mesh"]}
+{"fn": "to_display", "args": ["mesh_engine", "tetrahedral or shell mesh"]}
+{"fn": "to_key", "args": ["mesh_engine", "TETRAHEDRAL OR SHELL MESH"]}
+{"fn": "to_display", "args": ["mesh_engine", "TETRAHEDRAL OR SHELL MESH"]}
+{"fn": "to_key", "args": ["mesh_engine", "tetrahedral or shell mesh"]}
+{"fn": "to_display", "args": ["mesh_engine", "tetrahedral or shell mesh"]}
+{"fn": "to_key", "args": ["mesh_engine", "gmsh"]}
+{"fn": "to_display", "args": ["mesh_engine", "gmsh"]}
+{"fn": "to_key", "args": ["mesh_engine", "gmsh"]}
+{"fn": "to_display", "args": ["mesh_engine", "gmsh"]}
+{"fn": "to_key", "args": ["mesh_engine", " tetrahedral or shell mesh "]}
+{"fn": "to_display", "args": ["mesh_engine", " tetrahedral or shell mesh "]}
+{"fn": "to_key", "args": ["mesh_engine", "netgen"]}
+{"fn": "to_display", "args": ["mesh_engine", "netgen"]}
+{"fn": "to_key", "args": ["mesh_engine", "tetrahedral mesh with wall layers"]}
+{"fn": "to_display", "args": ["mesh_engine", "tetrahedral mesh with wall layers"]}
+{"fn": "to_key", "args": ["mesh_engine", "TETRAHEDRAL MESH WITH WALL LAYERS"]}
+{"fn": "to_display", "args": ["mesh_engine", "TETRAHEDRAL MESH WITH WALL LAYERS"]}
+{"fn": "to_key", "args": ["mesh_engine", "tetrahedral mesh with wall layers"]}
+{"fn": "to_display", "args": ["mesh_engine", "tetrahedral mesh with wall layers"]}
+{"fn": "to_key", "args": ["mesh_engine", "netgen"]}
+{"fn": "to_display", "args": ["mesh_engine", "netgen"]}
+{"fn": "to_key", "args": ["mesh_engine", "netgen"]}
+{"fn": "to_display", "args": ["mesh_engine", "netgen"]}
+{"fn": "to_key", "args": ["mesh_engine", " tetrahedral mesh with wall layers "]}
+{"fn": "to_display", "args": ["mesh_engine", " tetrahedral mesh with wall layers "]}
+{"fn": "to_key", "args": ["mesh_engine", "snappy"]}
+{"fn": "to_display", "args": ["mesh_engine", "snappy"]}
+{"fn": "to_key", "args": ["mesh_engine", "snapped cube mesh"]}
+{"fn": "to_display", "args": ["mesh_engine", "snapped cube mesh"]}
+{"fn": "to_key", "args": ["mesh_engine", "SNAPPED CUBE MESH"]}
+{"fn": "to_display", "args": ["mesh_engine", "SNAPPED CUBE MESH"]}
+{"fn": "to_key", "args": ["mesh_engine", "snapped cube mesh"]}
+{"fn": "to_display", "args": ["mesh_engine", "snapped cube mesh"]}
+{"fn": "to_key", "args": ["mesh_engine", "snappy"]}
+{"fn": "to_display", "args": ["mesh_engine", "snappy"]}
+{"fn": "to_key", "args": ["mesh_engine", "snappy"]}
+{"fn": "to_display", "args": ["mesh_engine", "snappy"]}
+{"fn": "to_key", "args": ["mesh_engine", " snapped cube mesh "]}
+{"fn": "to_display", "args": ["mesh_engine", " snapped cube mesh "]}
+{"fn": "to_key", "args": ["mesh_engine", "snappy_multiregion"]}
+{"fn": "to_display", "args": ["mesh_engine", "snappy_multiregion"]}
+{"fn": "to_key", "args": ["mesh_engine", "cube mesh, one per region"]}
+{"fn": "to_display", "args": ["mesh_engine", "cube mesh, one per region"]}
+{"fn": "to_key", "args": ["mesh_engine", "CUBE MESH, ONE PER REGION"]}
+{"fn": "to_display", "args": ["mesh_engine", "CUBE MESH, ONE PER REGION"]}
+{"fn": "to_key", "args": ["mesh_engine", "cube mesh, one per region"]}
+{"fn": "to_display", "args": ["mesh_engine", "cube mesh, one per region"]}
+{"fn": "to_key", "args": ["mesh_engine", "snappy multiregion"]}
+{"fn": "to_display", "args": ["mesh_engine", "snappy multiregion"]}
+{"fn": "to_key", "args": ["mesh_engine", "snappy-multiregion"]}
+{"fn": "to_display", "args": ["mesh_engine", "snappy-multiregion"]}
+{"fn": "to_key", "args": ["mesh_engine", " cube mesh, one per region "]}
+{"fn": "to_display", "args": ["mesh_engine", " cube mesh, one per region "]}
+{"fn": "to_key", "args": ["mesh_engine", "snapgrid"]}
+{"fn": "to_display", "args": ["mesh_engine", "snapgrid"]}
+{"fn": "to_key", "args": ["mesh_engine", "cube mesh, one per part"]}
+{"fn": "to_display", "args": ["mesh_engine", "cube mesh, one per part"]}
+{"fn": "to_key", "args": ["mesh_engine", "CUBE MESH, ONE PER PART"]}
+{"fn": "to_display", "args": ["mesh_engine", "CUBE MESH, ONE PER PART"]}
+{"fn": "to_key", "args": ["mesh_engine", "cube mesh, one per part"]}
+{"fn": "to_display", "args": ["mesh_engine", "cube mesh, one per part"]}
+{"fn": "to_key", "args": ["mesh_engine", "snapgrid"]}
+{"fn": "to_display", "args": ["mesh_engine", "snapgrid"]}
+{"fn": "to_key", "args": ["mesh_engine", "snapgrid"]}
+{"fn": "to_display", "args": ["mesh_engine", "snapgrid"]}
+{"fn": "to_key", "args": ["mesh_engine", " cube mesh, one per part "]}
+{"fn": "to_display", "args": ["mesh_engine", " cube mesh, one per part "]}
+{"fn": "to_key", "args": ["mesh_engine", "vmtk"]}
+{"fn": "to_display", "args": ["mesh_engine", "vmtk"]}
+{"fn": "to_key", "args": ["mesh_engine", "tube mesh"]}
+{"fn": "to_display", "args": ["mesh_engine", "tube mesh"]}
+{"fn": "to_key", "args": ["mesh_engine", "TUBE MESH"]}
+{"fn": "to_display", "args": ["mesh_engine", "TUBE MESH"]}
+{"fn": "to_key", "args": ["mesh_engine", "tube mesh"]}
+{"fn": "to_display", "args": ["mesh_engine", "tube mesh"]}
+{"fn": "to_key", "args": ["mesh_engine", "vmtk"]}
+{"fn": "to_display", "args": ["mesh_engine", "vmtk"]}
+{"fn": "to_key", "args": ["mesh_engine", "vmtk"]}
+{"fn": "to_display", "args": ["mesh_engine", "vmtk"]}
+{"fn": "to_key", "args": ["mesh_engine", " tube mesh "]}
+{"fn": "to_display", "args": ["mesh_engine", " tube mesh "]}
+{"fn": "to_key", "args": ["mesh_engine", "structural"]}
+{"fn": "to_display", "args": ["mesh_engine", "structural"]}
+{"fn": "to_key", "args": ["mesh_engine", "Structural / FEA"]}
+{"fn": "to_display", "args": ["mesh_engine", "Structural / FEA"]}
+{"fn": "to_key", "args": ["mesh_engine", "STRUCTURAL / FEA"]}
+{"fn": "to_display", "args": ["mesh_engine", "STRUCTURAL / FEA"]}
+{"fn": "to_key", "args": ["mesh_engine", "structural / fea"]}
+{"fn": "to_display", "args": ["mesh_engine", "structural / fea"]}
+{"fn": "to_key", "args": ["mesh_engine", "structural"]}
+{"fn": "to_display", "args": ["mesh_engine", "structural"]}
+{"fn": "to_key", "args": ["mesh_engine", "structural"]}
+{"fn": "to_display", "args": ["mesh_engine", "structural"]}
+{"fn": "to_key", "args": ["mesh_engine", " Structural / FEA "]}
+{"fn": "to_display", "args": ["mesh_engine", " Structural / FEA "]}
+{"fn": "to_key", "args": ["mesh_engine", "external_cfd"]}
+{"fn": "to_display", "args": ["mesh_engine", "external_cfd"]}
+{"fn": "to_key", "args": ["mesh_engine", "External CFD"]}
+{"fn": "to_display", "args": ["mesh_engine", "External CFD"]}
+{"fn": "to_key", "args": ["mesh_engine", "EXTERNAL CFD"]}
+{"fn": "to_display", "args": ["mesh_engine", "EXTERNAL CFD"]}
+{"fn": "to_key", "args": ["mesh_engine", "external cfd"]}
+{"fn": "to_display", "args": ["mesh_engine", "external cfd"]}
+{"fn": "to_key", "args": ["mesh_engine", "external cfd"]}
+{"fn": "to_display", "args": ["mesh_engine", "external cfd"]}
+{"fn": "to_key", "args": ["mesh_engine", "external-cfd"]}
+{"fn": "to_display", "args": ["mesh_engine", "external-cfd"]}
+{"fn": "to_key", "args": ["mesh_engine", " External CFD "]}
+{"fn": "to_display", "args": ["mesh_engine", " External CFD "]}
+{"fn": "to_key", "args": ["mesh_engine", "internal_cfd"]}
+{"fn": "to_display", "args": ["mesh_engine", "internal_cfd"]}
+{"fn": "to_key", "args": ["mesh_engine", "Internal CFD"]}
+{"fn": "to_display", "args": ["mesh_engine", "Internal CFD"]}
+{"fn": "to_key", "args": ["mesh_engine", "INTERNAL CFD"]}
+{"fn": "to_display", "args": ["mesh_engine", "INTERNAL CFD"]}
+{"fn": "to_key", "args": ["mesh_engine", "internal cfd"]}
+{"fn": "to_display", "args": ["mesh_engine", "internal cfd"]}
+{"fn": "to_key", "args": ["mesh_engine", "internal cfd"]}
+{"fn": "to_display", "args": ["mesh_engine", "internal cfd"]}
+{"fn": "to_key", "args": ["mesh_engine", "internal-cfd"]}
+{"fn": "to_display", "args": ["mesh_engine", "internal-cfd"]}
+{"fn": "to_key", "args": ["mesh_engine", " Internal CFD "]}
+{"fn": "to_display", "args": ["mesh_engine", " Internal CFD "]}
+{"fn": "to_key", "args": ["mesh_engine", "conjugate_heat_transfer"]}
+{"fn": "to_display", "args": ["mesh_engine", "conjugate_heat_transfer"]}
+{"fn": "to_key", "args": ["mesh_engine", "Conjugate heat transfer"]}
+{"fn": "to_display", "args": ["mesh_engine", "Conjugate heat transfer"]}
+{"fn": "to_key", "args": ["mesh_engine", "CONJUGATE HEAT TRANSFER"]}
+{"fn": "to_display", "args": ["mesh_engine", "CONJUGATE HEAT TRANSFER"]}
+{"fn": "to_key", "args": ["mesh_engine", "conjugate heat transfer"]}
+{"fn": "to_display", "args": ["mesh_engine", "conjugate heat transfer"]}
+{"fn": "to_key", "args": ["mesh_engine", "conjugate heat transfer"]}
+{"fn": "to_display", "args": ["mesh_engine", "conjugate heat transfer"]}
+{"fn": "to_key", "args": ["mesh_engine", "conjugate-heat-transfer"]}
+{"fn": "to_display", "args": ["mesh_engine", "conjugate-heat-transfer"]}
+{"fn": "to_key", "args": ["mesh_engine", " Conjugate heat transfer "]}
+{"fn": "to_display", "args": ["mesh_engine", " Conjugate heat transfer "]}
+{"fn": "to_key", "args": ["mesh_engine", "solid-body"]}
+{"fn": "to_display", "args": ["mesh_engine", "solid-body"]}
+{"fn": "to_key", "args": ["mesh_engine", "Solid body"]}
+{"fn": "to_display", "args": ["mesh_engine", "Solid body"]}
+{"fn": "to_key", "args": ["mesh_engine", "SOLID BODY"]}
+{"fn": "to_display", "args": ["mesh_engine", "SOLID BODY"]}
+{"fn": "to_key", "args": ["mesh_engine", "solid body"]}
+{"fn": "to_display", "args": ["mesh_engine", "solid body"]}
+{"fn": "to_key", "args": ["mesh_engine", "solid-body"]}
+{"fn": "to_display", "args": ["mesh_engine", "solid-body"]}
+{"fn": "to_key", "args": ["mesh_engine", "solid-body"]}
+{"fn": "to_display", "args": ["mesh_engine", "solid-body"]}
+{"fn": "to_key", "args": ["mesh_engine", " Solid body "]}
+{"fn": "to_display", "args": ["mesh_engine", " Solid body "]}
+{"fn": "to_key", "args": ["mesh_engine", "fluid-domain"]}
+{"fn": "to_display", "args": ["mesh_engine", "fluid-domain"]}
+{"fn": "to_key", "args": ["mesh_engine", "Fluid domain"]}
+{"fn": "to_display", "args": ["mesh_engine", "Fluid domain"]}
+{"fn": "to_key", "args": ["mesh_engine", "FLUID DOMAIN"]}
+{"fn": "to_display", "args": ["mesh_engine", "FLUID DOMAIN"]}
+{"fn": "to_key", "args": ["mesh_engine", "fluid domain"]}
+{"fn": "to_display", "args": ["mesh_engine", "fluid domain"]}
+{"fn": "to_key", "args": ["mesh_engine", "fluid-domain"]}
+{"fn": "to_display", "args": ["mesh_engine", "fluid-domain"]}
+{"fn": "to_key", "args": ["mesh_engine", "fluid-domain"]}
+{"fn": "to_display", "args": ["mesh_engine", "fluid-domain"]}
+{"fn": "to_key", "args": ["mesh_engine", " Fluid domain "]}
+{"fn": "to_display", "args": ["mesh_engine", " Fluid domain "]}
+{"fn": "to_key", "args": ["mesh_engine", "body-surface"]}
+{"fn": "to_display", "args": ["mesh_engine", "body-surface"]}
+{"fn": "to_key", "args": ["mesh_engine", "Body surface"]}
+{"fn": "to_display", "args": ["mesh_engine", "Body surface"]}
+{"fn": "to_key", "args": ["mesh_engine", "BODY SURFACE"]}
+{"fn": "to_display", "args": ["mesh_engine", "BODY SURFACE"]}
+{"fn": "to_key", "args": ["mesh_engine", "body surface"]}
+{"fn": "to_display", "args": ["mesh_engine", "body surface"]}
+{"fn": "to_key", "args": ["mesh_engine", "body-surface"]}
+{"fn": "to_display", "args": ["mesh_engine", "body-surface"]}
+{"fn": "to_key", "args": ["mesh_engine", "body-surface"]}
+{"fn": "to_display", "args": ["mesh_engine", "body-surface"]}
+{"fn": "to_key", "args": ["mesh_engine", " Body surface "]}
+{"fn": "to_display", "args": ["mesh_engine", " Body surface "]}
+{"fn": "to_key", "args": ["mesh_engine", "solid-assembly"]}
+{"fn": "to_display", "args": ["mesh_engine", "solid-assembly"]}
+{"fn": "to_key", "args": ["mesh_engine", "Solid assembly"]}
+{"fn": "to_display", "args": ["mesh_engine", "Solid assembly"]}
+{"fn": "to_key", "args": ["mesh_engine", "SOLID ASSEMBLY"]}
+{"fn": "to_display", "args": ["mesh_engine", "SOLID ASSEMBLY"]}
+{"fn": "to_key", "args": ["mesh_engine", "solid assembly"]}
+{"fn": "to_display", "args": ["mesh_engine", "solid assembly"]}
+{"fn": "to_key", "args": ["mesh_engine", "solid-assembly"]}
+{"fn": "to_display", "args": ["mesh_engine", "solid-assembly"]}
+{"fn": "to_key", "args": ["mesh_engine", "solid-assembly"]}
+{"fn": "to_display", "args": ["mesh_engine", "solid-assembly"]}
+{"fn": "to_key", "args": ["mesh_engine", " Solid assembly "]}
+{"fn": "to_display", "args": ["mesh_engine", " Solid assembly "]}
+{"fn": "to_key", "args": ["mesh_engine", "planar-domain"]}
+{"fn": "to_display", "args": ["mesh_engine", "planar-domain"]}
+{"fn": "to_key", "args": ["mesh_engine", "Planar domain"]}
+{"fn": "to_display", "args": ["mesh_engine", "Planar domain"]}
+{"fn": "to_key", "args": ["mesh_engine", "PLANAR DOMAIN"]}
+{"fn": "to_display", "args": ["mesh_engine", "PLANAR DOMAIN"]}
+{"fn": "to_key", "args": ["mesh_engine", "planar domain"]}
+{"fn": "to_display", "args": ["mesh_engine", "planar domain"]}
+{"fn": "to_key", "args": ["mesh_engine", "planar-domain"]}
+{"fn": "to_display", "args": ["mesh_engine", "planar-domain"]}
+{"fn": "to_key", "args": ["mesh_engine", "planar-domain"]}
+{"fn": "to_display", "args": ["mesh_engine", "planar-domain"]}
+{"fn": "to_key", "args": ["mesh_engine", " Planar domain "]}
+{"fn": "to_display", "args": ["mesh_engine", " Planar domain "]}
+{"fn": "to_key", "args": ["mesh_engine", "hexcore"]}
+{"fn": "to_display", "args": ["mesh_engine", "hexcore"]}
+{"fn": "to_key", "args": ["mesh_engine", "hex-core"]}
+{"fn": "to_display", "args": ["mesh_engine", "hex-core"]}
+{"fn": "to_key", "args": ["mesh_engine", "CAD-fitted"]}
+{"fn": "to_display", "args": ["mesh_engine", "CAD-fitted"]}
+{"fn": "to_key", "args": ["mesh_engine", "cad fitted"]}
+{"fn": "to_display", "args": ["mesh_engine", "cad fitted"]}
+{"fn": "to_key", "args": ["mesh_engine", "cadfitted"]}
+{"fn": "to_display", "args": ["mesh_engine", "cadfitted"]}
+{"fn": "to_key", "args": ["mesh_engine", "body-fitted"]}
+{"fn": "to_display", "args": ["mesh_engine", "body-fitted"]}
+{"fn": "to_key", "args": ["mesh_engine", "body fitted"]}
+{"fn": "to_display", "args": ["mesh_engine", "body fitted"]}
+{"fn": "to_key", "args": ["mesh_engine", "HEXCORE"]}
+{"fn": "to_display", "args": ["mesh_engine", "HEXCORE"]}
+{"fn": "to_key", "args": ["mesh_engine", "HEX-CORE"]}
+{"fn": "to_display", "args": ["mesh_engine", "HEX-CORE"]}
+{"fn": "to_key", "args": ["mesh_engine", "CAD-FITTED"]}
+{"fn": "to_display", "args": ["mesh_engine", "CAD-FITTED"]}
+{"fn": "to_key", "args": ["mesh_engine", "CAD FITTED"]}
+{"fn": "to_display", "args": ["mesh_engine", "CAD FITTED"]}
+{"fn": "to_key", "args": ["mesh_engine", "CADFITTED"]}
+{"fn": "to_display", "args": ["mesh_engine", "CADFITTED"]}
+{"fn": "to_key", "args": ["mesh_engine", "BODY-FITTED"]}
+{"fn": "to_display", "args": ["mesh_engine", "BODY-FITTED"]}
+{"fn": "to_key", "args": ["mesh_engine", "BODY FITTED"]}
+{"fn": "to_display", "args": ["mesh_engine", "BODY FITTED"]}
+{"fn": "to_key", "args": ["mesh_engine", "cfMesh"]}
+{"fn": "to_display", "args": ["mesh_engine", "cfMesh"]}
+{"fn": "to_key", "args": ["mesh_engine", "cartesianMesh"]}
+{"fn": "to_display", "args": ["mesh_engine", "cartesianMesh"]}
+{"fn": "to_key", "args": ["mesh_engine", "even layer cube mesh"]}
+{"fn": "to_display", "args": ["mesh_engine", "even layer cube mesh"]}
+{"fn": "to_key", "args": ["mesh_engine", "CFMESH"]}
+{"fn": "to_display", "args": ["mesh_engine", "CFMESH"]}
+{"fn": "to_key", "args": ["mesh_engine", "CARTESIANMESH"]}
+{"fn": "to_display", "args": ["mesh_engine", "CARTESIANMESH"]}
+{"fn": "to_key", "args": ["mesh_engine", "EVEN LAYER CUBE MESH"]}
+{"fn": "to_display", "args": ["mesh_engine", "EVEN LAYER CUBE MESH"]}
+{"fn": "to_key", "args": ["mesh_engine", "Gmsh"]}
+{"fn": "to_display", "args": ["mesh_engine", "Gmsh"]}
+{"fn": "to_key", "args": ["mesh_engine", "GMSH"]}
+{"fn": "to_display", "args": ["mesh_engine", "GMSH"]}
+{"fn": "to_key", "args": ["mesh_engine", "Netgen"]}
+{"fn": "to_display", "args": ["mesh_engine", "Netgen"]}
+{"fn": "to_key", "args": ["mesh_engine", "NETGEN"]}
+{"fn": "to_display", "args": ["mesh_engine", "NETGEN"]}
+{"fn": "to_key", "args": ["mesh_engine", "snappyHexMesh"]}
+{"fn": "to_display", "args": ["mesh_engine", "snappyHexMesh"]}
+{"fn": "to_key", "args": ["mesh_engine", "snappy hex mesh"]}
+{"fn": "to_display", "args": ["mesh_engine", "snappy hex mesh"]}
+{"fn": "to_key", "args": ["mesh_engine", "cube mesh"]}
+{"fn": "to_display", "args": ["mesh_engine", "cube mesh"]}
+{"fn": "to_key", "args": ["mesh_engine", "SNAPPYHEXMESH"]}
+{"fn": "to_display", "args": ["mesh_engine", "SNAPPYHEXMESH"]}
+{"fn": "to_key", "args": ["mesh_engine", "SNAPPY HEX MESH"]}
+{"fn": "to_display", "args": ["mesh_engine", "SNAPPY HEX MESH"]}
+{"fn": "to_key", "args": ["mesh_engine", "CUBE MESH"]}
+{"fn": "to_display", "args": ["mesh_engine", "CUBE MESH"]}
+{"fn": "to_key", "args": ["mesh_engine", "snappyHexMesh multi-region"]}
+{"fn": "to_display", "args": ["mesh_engine", "snappyHexMesh multi-region"]}
+{"fn": "to_key", "args": ["mesh_engine", "SNAPPYHEXMESH MULTI-REGION"]}
+{"fn": "to_display", "args": ["mesh_engine", "SNAPPYHEXMESH MULTI-REGION"]}
+{"fn": "to_key", "args": ["mesh_engine", "Snap-grid multi-region (ECXML)"]}
+{"fn": "to_display", "args": ["mesh_engine", "Snap-grid multi-region (ECXML)"]}
+{"fn": "to_key", "args": ["mesh_engine", "snap-grid"]}
+{"fn": "to_display", "args": ["mesh_engine", "snap-grid"]}
+{"fn": "to_key", "args": ["mesh_engine", "snapgrid multi-region"]}
+{"fn": "to_display", "args": ["mesh_engine", "snapgrid multi-region"]}
+{"fn": "to_key", "args": ["mesh_engine", "SNAP-GRID MULTI-REGION (ECXML)"]}
+{"fn": "to_display", "args": ["mesh_engine", "SNAP-GRID MULTI-REGION (ECXML)"]}
+{"fn": "to_key", "args": ["mesh_engine", "SNAP-GRID"]}
+{"fn": "to_display", "args": ["mesh_engine", "SNAP-GRID"]}
+{"fn": "to_key", "args": ["mesh_engine", "SNAPGRID MULTI-REGION"]}
+{"fn": "to_display", "args": ["mesh_engine", "SNAPGRID MULTI-REGION"]}
+{"fn": "to_key", "args": ["mesh_engine", "VMTK"]}
+{"fn": "to_display", "args": ["mesh_engine", "VMTK"]}
+{"fn": "to_key", "args": ["mesh_engine", "VMTK"]}
+{"fn": "to_display", "args": ["mesh_engine", "VMTK"]}
+{"fn": "to_key", "args": ["mesh_engine", "fea"]}
+{"fn": "to_display", "args": ["mesh_engine", "fea"]}
+{"fn": "to_key", "args": ["mesh_engine", "CHT"]}
+{"fn": "to_display", "args": ["mesh_engine", "CHT"]}
+{"fn": "to_key", "args": ["mesh_engine", "External Flow"]}
+{"fn": "to_display", "args": ["mesh_engine", "External Flow"]}
+{"fn": "to_key", "args": ["mesh_engine", "internal-flow"]}
+{"fn": "to_display", "args": ["mesh_engine", "internal-flow"]}
+{"fn": "to_key", "args": ["mesh_engine", "3D"]}
+{"fn": "to_display", "args": ["mesh_engine", "3D"]}
+{"fn": "to_key", "args": ["mesh_engine", "nope"]}
+{"fn": "to_display", "args": ["mesh_engine", "nope"]}
+{"fn": "to_key", "args": ["mesh_engine", ""]}
+{"fn": "to_display", "args": ["mesh_engine", ""]}
+{"fn": "to_key", "args": ["mesh_engine", "  "]}
+{"fn": "to_display", "args": ["mesh_engine", "  "]}
+{"fn": "to_key", "args": ["mesh_engine", "snappyhexmesh"]}
+{"fn": "to_display", "args": ["mesh_engine", "snappyhexmesh"]}
+{"fn": "to_key", "args": ["mesh_engine", "SNAPPY HEX MESH"]}
+{"fn": "to_display", "args": ["mesh_engine", "SNAPPY HEX MESH"]}
+{"fn": "to_key", "args": ["mesh_engine", "Key"]}
+{"fn": "to_display", "args": ["mesh_engine", "Key"]}
+{"fn": "to_key", "args": ["mesh_engine", "structural "]}
+{"fn": "to_display", "args": ["mesh_engine", "structural "]}
+{"fn": "to_key", "args": ["mesh_engine", null]}
+{"fn": "to_display", "args": ["mesh_engine", null]}
+{"fn": "to_key", "args": ["mesh_engine", 5]}
+{"fn": "to_display", "args": ["mesh_engine", 5]}
+{"fn": "to_key", "args": ["mesh_engine", 0]}
+{"fn": "to_display", "args": ["mesh_engine", 0]}
+{"fn": "to_key", "args": ["mesh_engine", 1.5]}
+{"fn": "to_display", "args": ["mesh_engine", 1.5]}
+{"fn": "to_key", "args": ["mesh_engine", -0.0]}
+{"fn": "to_display", "args": ["mesh_engine", -0.0]}
+{"fn": "to_key", "args": ["mesh_engine", 1e+16]}
+{"fn": "to_display", "args": ["mesh_engine", 1e+16]}
+{"fn": "to_key", "args": ["mesh_engine", true]}
+{"fn": "to_display", "args": ["mesh_engine", true]}
+{"fn": "to_key", "args": ["mesh_engine", false]}
+{"fn": "to_display", "args": ["mesh_engine", false]}
+{"fn": "to_key", "args": ["mesh_engine", [1, "a"]]}
+{"fn": "to_display", "args": ["mesh_engine", [1, "a"]]}
+{"fn": "to_key", "args": ["mesh_engine", []]}
+{"fn": "to_display", "args": ["mesh_engine", []]}
+{"fn": "to_key", "args": ["mesh_engine", {"a": 1}]}
+{"fn": "to_display", "args": ["mesh_engine", {"a": 1}]}
+{"fn": "to_key", "args": ["mesh_engine", {}]}
+{"fn": "to_display", "args": ["mesh_engine", {}]}
+{"fn": "to_key", "args": ["mesh_engine", {"$tuple": ["x", "y"]}]}
+{"fn": "to_display", "args": ["mesh_engine", {"$tuple": ["x", "y"]}]}
+{"fn": "to_key", "args": ["mesh_engine", {"$tuple": ["x"]}]}
+{"fn": "to_display", "args": ["mesh_engine", {"$tuple": ["x"]}]}
+{"fn": "to_key", "args": ["mesh_engine", "x'y"]}
+{"fn": "to_display", "args": ["mesh_engine", "x'y"]}
+{"fn": "to_key", "args": ["mesh_engine", "x\"y'z"]}
+{"fn": "to_display", "args": ["mesh_engine", "x\"y'z"]}
+{"fn": "to_key", "args": ["mesh_engine", "\u0000é "]}
+{"fn": "to_display", "args": ["mesh_engine", "\u0000é "]}
+{"fn": "choices_text", "args": ["nope"]}
+{"fn": "to_key", "args": ["nope", "bodyfit"]}
+{"fn": "to_display", "args": ["nope", "bodyfit"]}
+{"fn": "to_key", "args": ["nope", "hex core"]}
+{"fn": "to_display", "args": ["nope", "hex core"]}
+{"fn": "to_key", "args": ["nope", "HEX CORE"]}
+{"fn": "to_display", "args": ["nope", "HEX CORE"]}
+{"fn": "to_key", "args": ["nope", "hex core"]}
+{"fn": "to_display", "args": ["nope", "hex core"]}
+{"fn": "to_key", "args": ["nope", "bodyfit"]}
+{"fn": "to_display", "args": ["nope", "bodyfit"]}
+{"fn": "to_key", "args": ["nope", "bodyfit"]}
+{"fn": "to_display", "args": ["nope", "bodyfit"]}
+{"fn": "to_key", "args": ["nope", " hex core "]}
+{"fn": "to_display", "args": ["nope", " hex core "]}
+{"fn": "to_key", "args": ["nope", "cfmesh"]}
+{"fn": "to_display", "args": ["nope", "cfmesh"]}
+{"fn": "to_key", "args": ["nope", "even-layer cube mesh"]}
+{"fn": "to_display", "args": ["nope", "even-layer cube mesh"]}
+{"fn": "to_key", "args": ["nope", "EVEN-LAYER CUBE MESH"]}
+{"fn": "to_display", "args": ["nope", "EVEN-LAYER CUBE MESH"]}
+{"fn": "to_key", "args": ["nope", "even-layer cube mesh"]}
+{"fn": "to_display", "args": ["nope", "even-layer cube mesh"]}
+{"fn": "to_key", "args": ["nope", "cfmesh"]}
+{"fn": "to_display", "args": ["nope", "cfmesh"]}
+{"fn": "to_key", "args": ["nope", "cfmesh"]}
+{"fn": "to_display", "args": ["nope", "cfmesh"]}
+{"fn": "to_key", "args": ["nope", " even-layer cube mesh "]}
+{"fn": "to_display", "args": ["nope", " even-layer cube mesh "]}
+{"fn": "to_key", "args": ["nope", "gmsh"]}
+{"fn": "to_display", "args": ["nope", "gmsh"]}
+{"fn": "to_key", "args": ["nope", "tetrahedral or shell mesh"]}
+{"fn": "to_display", "args": ["nope", "tetrahedral or shell mesh"]}
+{"fn": "to_key", "args": ["nope", "TETRAHEDRAL OR SHELL MESH"]}
+{"fn": "to_display", "args": ["nope", "TETRAHEDRAL OR SHELL MESH"]}
+{"fn": "to_key", "args": ["nope", "tetrahedral or shell mesh"]}
+{"fn": "to_display", "args": ["nope", "tetrahedral or shell mesh"]}
+{"fn": "to_key", "args": ["nope", "gmsh"]}
+{"fn": "to_display", "args": ["nope", "gmsh"]}
+{"fn": "to_key", "args": ["nope", "gmsh"]}
+{"fn": "to_display", "args": ["nope", "gmsh"]}
+{"fn": "to_key", "args": ["nope", " tetrahedral or shell mesh "]}
+{"fn": "to_display", "args": ["nope", " tetrahedral or shell mesh "]}
+{"fn": "to_key", "args": ["nope", "netgen"]}
+{"fn": "to_display", "args": ["nope", "netgen"]}
+{"fn": "to_key", "args": ["nope", "tetrahedral mesh with wall layers"]}
+{"fn": "to_display", "args": ["nope", "tetrahedral mesh with wall layers"]}
+{"fn": "to_key", "args": ["nope", "TETRAHEDRAL MESH WITH WALL LAYERS"]}
+{"fn": "to_display", "args": ["nope", "TETRAHEDRAL MESH WITH WALL LAYERS"]}
+{"fn": "to_key", "args": ["nope", "tetrahedral mesh with wall layers"]}
+{"fn": "to_display", "args": ["nope", "tetrahedral mesh with wall layers"]}
+{"fn": "to_key", "args": ["nope", "netgen"]}
+{"fn": "to_display", "args": ["nope", "netgen"]}
+{"fn": "to_key", "args": ["nope", "netgen"]}
+{"fn": "to_display", "args": ["nope", "netgen"]}
+{"fn": "to_key", "args": ["nope", " tetrahedral mesh with wall layers "]}
+{"fn": "to_display", "args": ["nope", " tetrahedral mesh with wall layers "]}
+{"fn": "to_key", "args": ["nope", "snappy"]}
+{"fn": "to_display", "args": ["nope", "snappy"]}
+{"fn": "to_key", "args": ["nope", "snapped cube mesh"]}
+{"fn": "to_display", "args": ["nope", "snapped cube mesh"]}
+{"fn": "to_key", "args": ["nope", "SNAPPED CUBE MESH"]}
+{"fn": "to_display", "args": ["nope", "SNAPPED CUBE MESH"]}
+{"fn": "to_key", "args": ["nope", "snapped cube mesh"]}
+{"fn": "to_display", "args": ["nope", "snapped cube mesh"]}
+{"fn": "to_key", "args": ["nope", "snappy"]}
+{"fn": "to_display", "args": ["nope", "snappy"]}
+{"fn": "to_key", "args": ["nope", "snappy"]}
+{"fn": "to_display", "args": ["nope", "snappy"]}
+{"fn": "to_key", "args": ["nope", " snapped cube mesh "]}
+{"fn": "to_display", "args": ["nope", " snapped cube mesh "]}
+{"fn": "to_key", "args": ["nope", "snappy_multiregion"]}
+{"fn": "to_display", "args": ["nope", "snappy_multiregion"]}
+{"fn": "to_key", "args": ["nope", "cube mesh, one per region"]}
+{"fn": "to_display", "args": ["nope", "cube mesh, one per region"]}
+{"fn": "to_key", "args": ["nope", "CUBE MESH, ONE PER REGION"]}
+{"fn": "to_display", "args": ["nope", "CUBE MESH, ONE PER REGION"]}
+{"fn": "to_key", "args": ["nope", "cube mesh, one per region"]}
+{"fn": "to_display", "args": ["nope", "cube mesh, one per region"]}
+{"fn": "to_key", "args": ["nope", "snappy multiregion"]}
+{"fn": "to_display", "args": ["nope", "snappy multiregion"]}
+{"fn": "to_key", "args": ["nope", "snappy-multiregion"]}
+{"fn": "to_display", "args": ["nope", "snappy-multiregion"]}
+{"fn": "to_key", "args": ["nope", " cube mesh, one per region "]}
+{"fn": "to_display", "args": ["nope", " cube mesh, one per region "]}
+{"fn": "to_key", "args": ["nope", "snapgrid"]}
+{"fn": "to_display", "args": ["nope", "snapgrid"]}
+{"fn": "to_key", "args": ["nope", "cube mesh, one per part"]}
+{"fn": "to_display", "args": ["nope", "cube mesh, one per part"]}
+{"fn": "to_key", "args": ["nope", "CUBE MESH, ONE PER PART"]}
+{"fn": "to_display", "args": ["nope", "CUBE MESH, ONE PER PART"]}
+{"fn": "to_key", "args": ["nope", "cube mesh, one per part"]}
+{"fn": "to_display", "args": ["nope", "cube mesh, one per part"]}
+{"fn": "to_key", "args": ["nope", "snapgrid"]}
+{"fn": "to_display", "args": ["nope", "snapgrid"]}
+{"fn": "to_key", "args": ["nope", "snapgrid"]}
+{"fn": "to_display", "args": ["nope", "snapgrid"]}
+{"fn": "to_key", "args": ["nope", " cube mesh, one per part "]}
+{"fn": "to_display", "args": ["nope", " cube mesh, one per part "]}
+{"fn": "to_key", "args": ["nope", "vmtk"]}
+{"fn": "to_display", "args": ["nope", "vmtk"]}
+{"fn": "to_key", "args": ["nope", "tube mesh"]}
+{"fn": "to_display", "args": ["nope", "tube mesh"]}
+{"fn": "to_key", "args": ["nope", "TUBE MESH"]}
+{"fn": "to_display", "args": ["nope", "TUBE MESH"]}
+{"fn": "to_key", "args": ["nope", "tube mesh"]}
+{"fn": "to_display", "args": ["nope", "tube mesh"]}
+{"fn": "to_key", "args": ["nope", "vmtk"]}
+{"fn": "to_display", "args": ["nope", "vmtk"]}
+{"fn": "to_key", "args": ["nope", "vmtk"]}
+{"fn": "to_display", "args": ["nope", "vmtk"]}
+{"fn": "to_key", "args": ["nope", " tube mesh "]}
+{"fn": "to_display", "args": ["nope", " tube mesh "]}
+{"fn": "to_key", "args": ["nope", "structural"]}
+{"fn": "to_display", "args": ["nope", "structural"]}
+{"fn": "to_key", "args": ["nope", "Structural / FEA"]}
+{"fn": "to_display", "args": ["nope", "Structural / FEA"]}
+{"fn": "to_key", "args": ["nope", "STRUCTURAL / FEA"]}
+{"fn": "to_display", "args": ["nope", "STRUCTURAL / FEA"]}
+{"fn": "to_key", "args": ["nope", "structural / fea"]}
+{"fn": "to_display", "args": ["nope", "structural / fea"]}
+{"fn": "to_key", "args": ["nope", "structural"]}
+{"fn": "to_display", "args": ["nope", "structural"]}
+{"fn": "to_key", "args": ["nope", "structural"]}
+{"fn": "to_display", "args": ["nope", "structural"]}
+{"fn": "to_key", "args": ["nope", " Structural / FEA "]}
+{"fn": "to_display", "args": ["nope", " Structural / FEA "]}
+{"fn": "to_key", "args": ["nope", "external_cfd"]}
+{"fn": "to_display", "args": ["nope", "external_cfd"]}
+{"fn": "to_key", "args": ["nope", "External CFD"]}
+{"fn": "to_display", "args": ["nope", "External CFD"]}
+{"fn": "to_key", "args": ["nope", "EXTERNAL CFD"]}
+{"fn": "to_display", "args": ["nope", "EXTERNAL CFD"]}
+{"fn": "to_key", "args": ["nope", "external cfd"]}
+{"fn": "to_display", "args": ["nope", "external cfd"]}
+{"fn": "to_key", "args": ["nope", "external cfd"]}
+{"fn": "to_display", "args": ["nope", "external cfd"]}
+{"fn": "to_key", "args": ["nope", "external-cfd"]}
+{"fn": "to_display", "args": ["nope", "external-cfd"]}
+{"fn": "to_key", "args": ["nope", " External CFD "]}
+{"fn": "to_display", "args": ["nope", " External CFD "]}
+{"fn": "to_key", "args": ["nope", "internal_cfd"]}
+{"fn": "to_display", "args": ["nope", "internal_cfd"]}
+{"fn": "to_key", "args": ["nope", "Internal CFD"]}
+{"fn": "to_display", "args": ["nope", "Internal CFD"]}
+{"fn": "to_key", "args": ["nope", "INTERNAL CFD"]}
+{"fn": "to_display", "args": ["nope", "INTERNAL CFD"]}
+{"fn": "to_key", "args": ["nope", "internal cfd"]}
+{"fn": "to_display", "args": ["nope", "internal cfd"]}
+{"fn": "to_key", "args": ["nope", "internal cfd"]}
+{"fn": "to_display", "args": ["nope", "internal cfd"]}
+{"fn": "to_key", "args": ["nope", "internal-cfd"]}
+{"fn": "to_display", "args": ["nope", "internal-cfd"]}
+{"fn": "to_key", "args": ["nope", " Internal CFD "]}
+{"fn": "to_display", "args": ["nope", " Internal CFD "]}
+{"fn": "to_key", "args": ["nope", "conjugate_heat_transfer"]}
+{"fn": "to_display", "args": ["nope", "conjugate_heat_transfer"]}
+{"fn": "to_key", "args": ["nope", "Conjugate heat transfer"]}
+{"fn": "to_display", "args": ["nope", "Conjugate heat transfer"]}
+{"fn": "to_key", "args": ["nope", "CONJUGATE HEAT TRANSFER"]}
+{"fn": "to_display", "args": ["nope", "CONJUGATE HEAT TRANSFER"]}
+{"fn": "to_key", "args": ["nope", "conjugate heat transfer"]}
+{"fn": "to_display", "args": ["nope", "conjugate heat transfer"]}
+{"fn": "to_key", "args": ["nope", "conjugate heat transfer"]}
+{"fn": "to_display", "args": ["nope", "conjugate heat transfer"]}
+{"fn": "to_key", "args": ["nope", "conjugate-heat-transfer"]}
+{"fn": "to_display", "args": ["nope", "conjugate-heat-transfer"]}
+{"fn": "to_key", "args": ["nope", " Conjugate heat transfer "]}
+{"fn": "to_display", "args": ["nope", " Conjugate heat transfer "]}
+{"fn": "to_key", "args": ["nope", "solid-body"]}
+{"fn": "to_display", "args": ["nope", "solid-body"]}
+{"fn": "to_key", "args": ["nope", "Solid body"]}
+{"fn": "to_display", "args": ["nope", "Solid body"]}
+{"fn": "to_key", "args": ["nope", "SOLID BODY"]}
+{"fn": "to_display", "args": ["nope", "SOLID BODY"]}
+{"fn": "to_key", "args": ["nope", "solid body"]}
+{"fn": "to_display", "args": ["nope", "solid body"]}
+{"fn": "to_key", "args": ["nope", "solid-body"]}
+{"fn": "to_display", "args": ["nope", "solid-body"]}
+{"fn": "to_key", "args": ["nope", "solid-body"]}
+{"fn": "to_display", "args": ["nope", "solid-body"]}
+{"fn": "to_key", "args": ["nope", " Solid body "]}
+{"fn": "to_display", "args": ["nope", " Solid body "]}
+{"fn": "to_key", "args": ["nope", "fluid-domain"]}
+{"fn": "to_display", "args": ["nope", "fluid-domain"]}
+{"fn": "to_key", "args": ["nope", "Fluid domain"]}
+{"fn": "to_display", "args": ["nope", "Fluid domain"]}
+{"fn": "to_key", "args": ["nope", "FLUID DOMAIN"]}
+{"fn": "to_display", "args": ["nope", "FLUID DOMAIN"]}
+{"fn": "to_key", "args": ["nope", "fluid domain"]}
+{"fn": "to_display", "args": ["nope", "fluid domain"]}
+{"fn": "to_key", "args": ["nope", "fluid-domain"]}
+{"fn": "to_display", "args": ["nope", "fluid-domain"]}
+{"fn": "to_key", "args": ["nope", "fluid-domain"]}
+{"fn": "to_display", "args": ["nope", "fluid-domain"]}
+{"fn": "to_key", "args": ["nope", " Fluid domain "]}
+{"fn": "to_display", "args": ["nope", " Fluid domain "]}
+{"fn": "to_key", "args": ["nope", "body-surface"]}
+{"fn": "to_display", "args": ["nope", "body-surface"]}
+{"fn": "to_key", "args": ["nope", "Body surface"]}
+{"fn": "to_display", "args": ["nope", "Body surface"]}
+{"fn": "to_key", "args": ["nope", "BODY SURFACE"]}
+{"fn": "to_display", "args": ["nope", "BODY SURFACE"]}
+{"fn": "to_key", "args": ["nope", "body surface"]}
+{"fn": "to_display", "args": ["nope", "body surface"]}
+{"fn": "to_key", "args": ["nope", "body-surface"]}
+{"fn": "to_display", "args": ["nope", "body-surface"]}
+{"fn": "to_key", "args": ["nope", "body-surface"]}
+{"fn": "to_display", "args": ["nope", "body-surface"]}
+{"fn": "to_key", "args": ["nope", " Body surface "]}
+{"fn": "to_display", "args": ["nope", " Body surface "]}
+{"fn": "to_key", "args": ["nope", "solid-assembly"]}
+{"fn": "to_display", "args": ["nope", "solid-assembly"]}
+{"fn": "to_key", "args": ["nope", "Solid assembly"]}
+{"fn": "to_display", "args": ["nope", "Solid assembly"]}
+{"fn": "to_key", "args": ["nope", "SOLID ASSEMBLY"]}
+{"fn": "to_display", "args": ["nope", "SOLID ASSEMBLY"]}
+{"fn": "to_key", "args": ["nope", "solid assembly"]}
+{"fn": "to_display", "args": ["nope", "solid assembly"]}
+{"fn": "to_key", "args": ["nope", "solid-assembly"]}
+{"fn": "to_display", "args": ["nope", "solid-assembly"]}
+{"fn": "to_key", "args": ["nope", "solid-assembly"]}
+{"fn": "to_display", "args": ["nope", "solid-assembly"]}
+{"fn": "to_key", "args": ["nope", " Solid assembly "]}
+{"fn": "to_display", "args": ["nope", " Solid assembly "]}
+{"fn": "to_key", "args": ["nope", "planar-domain"]}
+{"fn": "to_display", "args": ["nope", "planar-domain"]}
+{"fn": "to_key", "args": ["nope", "Planar domain"]}
+{"fn": "to_display", "args": ["nope", "Planar domain"]}
+{"fn": "to_key", "args": ["nope", "PLANAR DOMAIN"]}
+{"fn": "to_display", "args": ["nope", "PLANAR DOMAIN"]}
+{"fn": "to_key", "args": ["nope", "planar domain"]}
+{"fn": "to_display", "args": ["nope", "planar domain"]}
+{"fn": "to_key", "args": ["nope", "planar-domain"]}
+{"fn": "to_display", "args": ["nope", "planar-domain"]}
+{"fn": "to_key", "args": ["nope", "planar-domain"]}
+{"fn": "to_display", "args": ["nope", "planar-domain"]}
+{"fn": "to_key", "args": ["nope", " Planar domain "]}
+{"fn": "to_display", "args": ["nope", " Planar domain "]}
+{"fn": "to_key", "args": ["nope", "hexcore"]}
+{"fn": "to_display", "args": ["nope", "hexcore"]}
+{"fn": "to_key", "args": ["nope", "hex-core"]}
+{"fn": "to_display", "args": ["nope", "hex-core"]}
+{"fn": "to_key", "args": ["nope", "CAD-fitted"]}
+{"fn": "to_display", "args": ["nope", "CAD-fitted"]}
+{"fn": "to_key", "args": ["nope", "cad fitted"]}
+{"fn": "to_display", "args": ["nope", "cad fitted"]}
+{"fn": "to_key", "args": ["nope", "cadfitted"]}
+{"fn": "to_display", "args": ["nope", "cadfitted"]}
+{"fn": "to_key", "args": ["nope", "body-fitted"]}
+{"fn": "to_display", "args": ["nope", "body-fitted"]}
+{"fn": "to_key", "args": ["nope", "body fitted"]}
+{"fn": "to_display", "args": ["nope", "body fitted"]}
+{"fn": "to_key", "args": ["nope", "HEXCORE"]}
+{"fn": "to_display", "args": ["nope", "HEXCORE"]}
+{"fn": "to_key", "args": ["nope", "HEX-CORE"]}
+{"fn": "to_display", "args": ["nope", "HEX-CORE"]}
+{"fn": "to_key", "args": ["nope", "CAD-FITTED"]}
+{"fn": "to_display", "args": ["nope", "CAD-FITTED"]}
+{"fn": "to_key", "args": ["nope", "CAD FITTED"]}
+{"fn": "to_display", "args": ["nope", "CAD FITTED"]}
+{"fn": "to_key", "args": ["nope", "CADFITTED"]}
+{"fn": "to_display", "args": ["nope", "CADFITTED"]}
+{"fn": "to_key", "args": ["nope", "BODY-FITTED"]}
+{"fn": "to_display", "args": ["nope", "BODY-FITTED"]}
+{"fn": "to_key", "args": ["nope", "BODY FITTED"]}
+{"fn": "to_display", "args": ["nope", "BODY FITTED"]}
+{"fn": "to_key", "args": ["nope", "cfMesh"]}
+{"fn": "to_display", "args": ["nope", "cfMesh"]}
+{"fn": "to_key", "args": ["nope", "cartesianMesh"]}
+{"fn": "to_display", "args": ["nope", "cartesianMesh"]}
+{"fn": "to_key", "args": ["nope", "even layer cube mesh"]}
+{"fn": "to_display", "args": ["nope", "even layer cube mesh"]}
+{"fn": "to_key", "args": ["nope", "CFMESH"]}
+{"fn": "to_display", "args": ["nope", "CFMESH"]}
+{"fn": "to_key", "args": ["nope", "CARTESIANMESH"]}
+{"fn": "to_display", "args": ["nope", "CARTESIANMESH"]}
+{"fn": "to_key", "args": ["nope", "EVEN LAYER CUBE MESH"]}
+{"fn": "to_display", "args": ["nope", "EVEN LAYER CUBE MESH"]}
+{"fn": "to_key", "args": ["nope", "Gmsh"]}
+{"fn": "to_display", "args": ["nope", "Gmsh"]}
+{"fn": "to_key", "args": ["nope", "GMSH"]}
+{"fn": "to_display", "args": ["nope", "GMSH"]}
+{"fn": "to_key", "args": ["nope", "Netgen"]}
+{"fn": "to_display", "args": ["nope", "Netgen"]}
+{"fn": "to_key", "args": ["nope", "NETGEN"]}
+{"fn": "to_display", "args": ["nope", "NETGEN"]}
+{"fn": "to_key", "args": ["nope", "snappyHexMesh"]}
+{"fn": "to_display", "args": ["nope", "snappyHexMesh"]}
+{"fn": "to_key", "args": ["nope", "snappy hex mesh"]}
+{"fn": "to_display", "args": ["nope", "snappy hex mesh"]}
+{"fn": "to_key", "args": ["nope", "cube mesh"]}
+{"fn": "to_display", "args": ["nope", "cube mesh"]}
+{"fn": "to_key", "args": ["nope", "SNAPPYHEXMESH"]}
+{"fn": "to_display", "args": ["nope", "SNAPPYHEXMESH"]}
+{"fn": "to_key", "args": ["nope", "SNAPPY HEX MESH"]}
+{"fn": "to_display", "args": ["nope", "SNAPPY HEX MESH"]}
+{"fn": "to_key", "args": ["nope", "CUBE MESH"]}
+{"fn": "to_display", "args": ["nope", "CUBE MESH"]}
+{"fn": "to_key", "args": ["nope", "snappyHexMesh multi-region"]}
+{"fn": "to_display", "args": ["nope", "snappyHexMesh multi-region"]}
+{"fn": "to_key", "args": ["nope", "SNAPPYHEXMESH MULTI-REGION"]}
+{"fn": "to_display", "args": ["nope", "SNAPPYHEXMESH MULTI-REGION"]}
+{"fn": "to_key", "args": ["nope", "Snap-grid multi-region (ECXML)"]}
+{"fn": "to_display", "args": ["nope", "Snap-grid multi-region (ECXML)"]}
+{"fn": "to_key", "args": ["nope", "snap-grid"]}
+{"fn": "to_display", "args": ["nope", "snap-grid"]}
+{"fn": "to_key", "args": ["nope", "snapgrid multi-region"]}
+{"fn": "to_display", "args": ["nope", "snapgrid multi-region"]}
+{"fn": "to_key", "args": ["nope", "SNAP-GRID MULTI-REGION (ECXML)"]}
+{"fn": "to_display", "args": ["nope", "SNAP-GRID MULTI-REGION (ECXML)"]}
+{"fn": "to_key", "args": ["nope", "SNAP-GRID"]}
+{"fn": "to_display", "args": ["nope", "SNAP-GRID"]}
+{"fn": "to_key", "args": ["nope", "SNAPGRID MULTI-REGION"]}
+{"fn": "to_display", "args": ["nope", "SNAPGRID MULTI-REGION"]}
+{"fn": "to_key", "args": ["nope", "VMTK"]}
+{"fn": "to_display", "args": ["nope", "VMTK"]}
+{"fn": "to_key", "args": ["nope", "VMTK"]}
+{"fn": "to_display", "args": ["nope", "VMTK"]}
+{"fn": "to_key", "args": ["nope", "fea"]}
+{"fn": "to_display", "args": ["nope", "fea"]}
+{"fn": "to_key", "args": ["nope", "CHT"]}
+{"fn": "to_display", "args": ["nope", "CHT"]}
+{"fn": "to_key", "args": ["nope", "External Flow"]}
+{"fn": "to_display", "args": ["nope", "External Flow"]}
+{"fn": "to_key", "args": ["nope", "internal-flow"]}
+{"fn": "to_display", "args": ["nope", "internal-flow"]}
+{"fn": "to_key", "args": ["nope", "3D"]}
+{"fn": "to_display", "args": ["nope", "3D"]}
+{"fn": "to_key", "args": ["nope", "nope"]}
+{"fn": "to_display", "args": ["nope", "nope"]}
+{"fn": "to_key", "args": ["nope", ""]}
+{"fn": "to_display", "args": ["nope", ""]}
+{"fn": "to_key", "args": ["nope", "  "]}
+{"fn": "to_display", "args": ["nope", "  "]}
+{"fn": "to_key", "args": ["nope", "snappyhexmesh"]}
+{"fn": "to_display", "args": ["nope", "snappyhexmesh"]}
+{"fn": "to_key", "args": ["nope", "SNAPPY HEX MESH"]}
+{"fn": "to_display", "args": ["nope", "SNAPPY HEX MESH"]}
+{"fn": "to_key", "args": ["nope", "Key"]}
+{"fn": "to_display", "args": ["nope", "Key"]}
+{"fn": "to_key", "args": ["nope", "structural "]}
+{"fn": "to_display", "args": ["nope", "structural "]}
+{"fn": "to_key", "args": ["nope", null]}
+{"fn": "to_display", "args": ["nope", null]}
+{"fn": "to_key", "args": ["nope", 5]}
+{"fn": "to_display", "args": ["nope", 5]}
+{"fn": "to_key", "args": ["nope", 0]}
+{"fn": "to_display", "args": ["nope", 0]}
+{"fn": "to_key", "args": ["nope", 1.5]}
+{"fn": "to_display", "args": ["nope", 1.5]}
+{"fn": "to_key", "args": ["nope", -0.0]}
+{"fn": "to_display", "args": ["nope", -0.0]}
+{"fn": "to_key", "args": ["nope", 1e+16]}
+{"fn": "to_display", "args": ["nope", 1e+16]}
+{"fn": "to_key", "args": ["nope", true]}
+{"fn": "to_display", "args": ["nope", true]}
+{"fn": "to_key", "args": ["nope", false]}
+{"fn": "to_display", "args": ["nope", false]}
+{"fn": "to_key", "args": ["nope", [1, "a"]]}
+{"fn": "to_display", "args": ["nope", [1, "a"]]}
+{"fn": "to_key", "args": ["nope", []]}
+{"fn": "to_display", "args": ["nope", []]}
+{"fn": "to_key", "args": ["nope", {"a": 1}]}
+{"fn": "to_display", "args": ["nope", {"a": 1}]}
+{"fn": "to_key", "args": ["nope", {}]}
+{"fn": "to_display", "args": ["nope", {}]}
+{"fn": "to_key", "args": ["nope", {"$tuple": ["x", "y"]}]}
+{"fn": "to_display", "args": ["nope", {"$tuple": ["x", "y"]}]}
+{"fn": "to_key", "args": ["nope", {"$tuple": ["x"]}]}
+{"fn": "to_display", "args": ["nope", {"$tuple": ["x"]}]}
+{"fn": "to_key", "args": ["nope", "x'y"]}
+{"fn": "to_display", "args": ["nope", "x'y"]}
+{"fn": "to_key", "args": ["nope", "x\"y'z"]}
+{"fn": "to_display", "args": ["nope", "x\"y'z"]}
+{"fn": "to_key", "args": ["nope", "\u0000é "]}
+{"fn": "to_display", "args": ["nope", "\u0000é "]}
+{"fn": "dimensionality_key", "args": ["3d"]}
+{"fn": "dimensionality_key", "args": ["3-D"]}
+{"fn": "dimensionality_key", "args": ["3D mesh"]}
+{"fn": "dimensionality_key", "args": ["three-dimensional"]}
+{"fn": "dimensionality_key", "args": ["2D"]}
+{"fn": "dimensionality_key", "args": ["2 d"]}
+{"fn": "dimensionality_key", "args": ["twod"]}
+{"fn": "dimensionality_key", "args": ["2Dal"]}
+{"fn": "dimensionality_key", "args": ["3dimensional"]}
+{"fn": "dimensionality_key", "args": ["planar"]}
+{"fn": "dimensionality_key", "args": [" 3d "]}
+{"fn": "dimensionality_key", "args": [3]}
+{"fn": "dimensionality_key", "args": [null]}
+{"fn": "dimensionality_key", "args": [["3d"]]}
+{"fn": "dimensionality_key", "args": ["٣d"]}
+{"fn": "dimensionality_key", "args": ["K"]}
+{"fn": "vocabulary_of", "args": ["purpose"]}
+{"fn": "vocabulary_of", "args": [" input_kind "]}
+{"fn": "vocabulary_of", "args": ["engine"]}
+{"fn": "vocabulary_of", "args": ["mesh_engine"]}
+{"fn": "vocabulary_of", "args": ["selected_engine"]}
+{"fn": "vocabulary_of", "args": ["dimensionality"]}
+{"fn": "vocabulary_of", "args": [""]}
+{"fn": "vocabulary_of", "args": ["PURPOSE"]}
+{"fn": "engine_spellings", "args": ["bodyfit"]}
+{"fn": "engine_spellings", "args": ["cfmesh"]}
+{"fn": "engine_spellings", "args": ["gmsh"]}
+{"fn": "engine_spellings", "args": ["netgen"]}
+{"fn": "engine_spellings", "args": ["snapgrid"]}
+{"fn": "engine_spellings", "args": ["snappy"]}
+{"fn": "engine_spellings", "args": ["snappy_multiregion"]}
+{"fn": "engine_spellings", "args": ["vmtk"]}
+{"fn": "engine_spellings", "args": ["nope"]}
+{"fn": "engine_spellings", "args": [""]}
+{"fn": "engine_spellings", "args": ["SNAPPY"]}
+{"fn": "engines_named_in", "args": ["Use snappyHexMesh multi-region here", ""]}
+{"fn": "engines_named_in", "args": ["Use snappyHexMesh multi-region here", "snappy"]}
+{"fn": "engines_named_in", "args": ["Use snappyHexMesh multi-region here", "cfmesh"]}
+{"fn": "engines_named_in", "args": ["a cube mesh around the car", ""]}
+{"fn": "engines_named_in", "args": ["a cube mesh around the car", "snappy"]}
+{"fn": "engines_named_in", "args": ["a cube mesh around the car", "cfmesh"]}
+{"fn": "engines_named_in", "args": ["use the cube mesh mesher.", ""]}
+{"fn": "engines_named_in", "args": ["use the cube mesh mesher.", "snappy"]}
+{"fn": "engines_named_in", "args": ["use the cube mesh mesher.", "cfmesh"]}
+{"fn": "engines_named_in", "args": ["use cube mesh", ""]}
+{"fn": "engines_named_in", "args": ["use cube mesh", "snappy"]}
+{"fn": "engines_named_in", "args": ["use cube mesh", "cfmesh"]}
+{"fn": "engines_named_in", "args": ["the body-fitted mesh", ""]}
+{"fn": "engines_named_in", "args": ["the body-fitted mesh", "snappy"]}
+{"fn": "engines_named_in", "args": ["the body-fitted mesh", "cfmesh"]}
+{"fn": "engines_named_in", "args": ["use body-fitted", ""]}
+{"fn": "engines_named_in", "args": ["use body-fitted", "snappy"]}
+{"fn": "engines_named_in", "args": ["use body-fitted", "cfmesh"]}
+{"fn": "engines_named_in", "args": ["body fitted one", ""]}
+{"fn": "engines_named_in", "args": ["body fitted one", "snappy"]}
+{"fn": "engines_named_in", "args": ["body fitted one", "cfmesh"]}
+{"fn": "engines_named_in", "args": ["cube mesh, one per part cannot fit", ""]}
+{"fn": "engines_named_in", "args": ["cube mesh, one per part cannot fit", "snappy"]}
+{"fn": "engines_named_in", "args": ["cube mesh, one per part cannot fit", "cfmesh"]}
+{"fn": "engines_named_in", "args": ["snappy and cfMesh", ""]}
+{"fn": "engines_named_in", "args": ["snappy and cfMesh", "snappy"]}
+{"fn": "engines_named_in", "args": ["snappy and cfMesh", "cfmesh"]}
+{"fn": "engines_named_in", "args": ["Gmsh or netgen?", ""]}
+{"fn": "engines_named_in", "args": ["Gmsh or netgen?", "snappy"]}
+{"fn": "engines_named_in", "args": ["Gmsh or netgen?", "cfmesh"]}
+{"fn": "engines_named_in", "args": ["even layer cube mesh, please", ""]}
+{"fn": "engines_named_in", "args": ["even layer cube mesh, please", "snappy"]}
+{"fn": "engines_named_in", "args": ["even layer cube mesh, please", "cfmesh"]}
+{"fn": "engines_named_in", "args": ["tube mesh route", ""]}
+{"fn": "engines_named_in", "args": ["tube mesh route", "snappy"]}
+{"fn": "engines_named_in", "args": ["tube mesh route", "cfmesh"]}
+{"fn": "engines_named_in", "args": ["hexcore", ""]}
+{"fn": "engines_named_in", "args": ["hexcore", "snappy"]}
+{"fn": "engines_named_in", "args": ["hexcore", "cfmesh"]}
+{"fn": "engines_named_in", "args": ["CAD-fitted", ""]}
+{"fn": "engines_named_in", "args": ["CAD-fitted", "snappy"]}
+{"fn": "engines_named_in", "args": ["CAD-fitted", "cfmesh"]}
+{"fn": "engines_named_in", "args": ["VMTK!", ""]}
+{"fn": "engines_named_in", "args": ["VMTK!", "snappy"]}
+{"fn": "engines_named_in", "args": ["VMTK!", "cfmesh"]}
+{"fn": "engines_named_in", "args": ["x-cube mesh", ""]}
+{"fn": "engines_named_in", "args": ["x-cube mesh", "snappy"]}
+{"fn": "engines_named_in", "args": ["x-cube mesh", "cfmesh"]}
+{"fn": "engines_named_in", "args": ["cube mesh-like", ""]}
+{"fn": "engines_named_in", "args": ["cube mesh-like", "snappy"]}
+{"fn": "engines_named_in", "args": ["cube mesh-like", "cfmesh"]}
+{"fn": "engines_named_in", "args": ["cube mesh\n", ""]}
+{"fn": "engines_named_in", "args": ["cube mesh\n", "snappy"]}
+{"fn": "engines_named_in", "args": ["cube mesh\n", "cfmesh"]}
+{"fn": "engines_named_in", "args": ["cube mesh one", ""]}
+{"fn": "engines_named_in", "args": ["cube mesh one", "snappy"]}
+{"fn": "engines_named_in", "args": ["cube mesh one", "cfmesh"]}
+{"fn": "engines_named_in", "args": ["cube mesh oneself", ""]}
+{"fn": "engines_named_in", "args": ["cube mesh oneself", "snappy"]}
+{"fn": "engines_named_in", "args": ["cube mesh oneself", "cfmesh"]}
+{"fn": "engines_named_in", "args": ["Snap-grid multi-region (ECXML)", ""]}
+{"fn": "engines_named_in", "args": ["Snap-grid multi-region (ECXML)", "snappy"]}
+{"fn": "engines_named_in", "args": ["Snap-grid multi-region (ECXML)", "cfmesh"]}
+{"fn": "engines_named_in", "args": ["SNAPPYHEXMESH", ""]}
+{"fn": "engines_named_in", "args": ["SNAPPYHEXMESH", "snappy"]}
+{"fn": "engines_named_in", "args": ["SNAPPYHEXMESH", "cfmesh"]}
+{"fn": "engines_named_in", "args": ["tetrahedral or shell mesh engine", ""]}
+{"fn": "engines_named_in", "args": ["tetrahedral or shell mesh engine", "snappy"]}
+{"fn": "engines_named_in", "args": ["tetrahedral or shell mesh engine", "cfmesh"]}
+{"fn": "engines_named_in", "args": ["tetrahedral mesh with wall layers.", ""]}
+{"fn": "engines_named_in", "args": ["tetrahedral mesh with wall layers.", "snappy"]}
+{"fn": "engines_named_in", "args": ["tetrahedral mesh with wall layers.", "cfmesh"]}
+{"fn": "engines_named_in", "args": ["İ cube mesh.", ""]}
+{"fn": "engines_named_in", "args": ["İ cube mesh.", "snappy"]}
+{"fn": "engines_named_in", "args": ["İ cube mesh.", "cfmesh"]}
+{"fn": "engines_named_in", "args": ["Kcube mesh", ""]}
+{"fn": "engines_named_in", "args": ["Kcube mesh", "snappy"]}
+{"fn": "engines_named_in", "args": ["Kcube mesh", "cfmesh"]}
+{"fn": "humanize", "args": ["Running external_cfd with snappy."]}
+{"fn": "humanize", "args": ["use snappy_multiregion. snappy then"]}
+{"fn": "humanize", "args": ["solid-body and fluid-domain"]}
+{"fn": "humanize", "args": ["x_snappy"]}
+{"fn": "humanize", "args": ["snappy-x"]}
+{"fn": "humanize", "args": ["structural"]}
+{"fn": "humanize", "args": ["The input_kind is planar-domain! gmsh next"]}
+{"fn": "humanize", "args": ["end.  vmtk"]}
+{"fn": "humanize", "args": ["Done?\ncfmesh"]}
+{"fn": "humanize", "args": ["é snappy"]}
+{"fn": "humanize", "args": ["bodyfit_x bodyfit"]}
+{"fn": "humanize", "args": [""]}
+{"fn": "engines_named_in", "args": ["SNAPGRID MULTI-REGION fluid-domain external-cfd snappy_multiregion snapgrid mesher hex core SOLID BODY", "bodyfit"]}
+{"fn": "humanize", "args": ["SNAPGRID MULTI-REGION fluid-domain external-cfd snappy_multiregion snapgrid mesher hex core SOLID BODY"]}
+{"fn": "engines_named_in", "args": ["SNAP-GRID MULTI-REGION (ECXML)  tetrahedral or shell mesh  Solid body Netgen VMTK even-layer cube mesh  Fluid domain  cube mesh, one per part", "bodyfit"]}
+{"fn": "humanize", "args": ["SNAP-GRID MULTI-REGION (ECXML)  tetrahedral or shell mesh  Solid body Netgen VMTK even-layer cube mesh  Fluid domain  cube mesh, one per part"]}
+{"fn": "engines_named_in", "args": ["solid assembly snappy-multiregion cube mesh, one per part structural  even-layer cube mesh  snappy snappy CAD FITTED", "bodyfit"]}
+{"fn": "humanize", "args": ["solid assembly snappy-multiregion cube mesh, one per part structural  even-layer cube mesh  snappy snappy CAD FITTED"]}
+{"fn": "engines_named_in", "args": ["\n body-surface", "bodyfit"]}
+{"fn": "humanize", "args": ["\n body-surface"]}
+{"fn": "engines_named_in", "args": ["internal cfd tube mesh", "bodyfit"]}
+{"fn": "humanize", "args": ["internal cfd tube mesh"]}
+{"fn": "engines_named_in", "args": ["SOLID ASSEMBLY tetrahedral mesh with wall layers external-cfd vmtk", "snappy"]}
+{"fn": "humanize", "args": ["SOLID ASSEMBLY tetrahedral mesh with wall layers external-cfd vmtk"]}
+{"fn": "engines_named_in", "args": ["solid body cfmesh TUBE MESH hex core solid-assembly", ""]}
+{"fn": "humanize", "args": ["solid body cfmesh TUBE MESH hex core solid-assembly"]}
+{"fn": "engines_named_in", "args": ["body fitted snappy_multiregion  hex core  structural solid assembly snappy snap-grid", ""]}
+{"fn": "humanize", "args": ["body fitted snappy_multiregion  hex core  structural solid assembly snappy snap-grid"]}
+{"fn": "engines_named_in", "args": ["CUBE MESH tube mesh", ""]}
+{"fn": "humanize", "args": ["CUBE MESH tube mesh"]}
+{"fn": "engines_named_in", "args": ["HEX CORE netgen  snapped cube mesh  EVEN LAYER CUBE MESH bodyfit CAD-FITTED", ""]}
+{"fn": "humanize", "args": ["HEX CORE netgen  snapped cube mesh  EVEN LAYER CUBE MESH bodyfit CAD-FITTED"]}
+{"fn": "engines_named_in", "args": ["CARTESIANMESH tube mesh SOLID ASSEMBLY tetrahedral or shell mesh body surface vmtk 3D TETRAHEDRAL MESH WITH WALL LAYERS", "bodyfit"]}
+{"fn": "humanize", "args": ["CARTESIANMESH tube mesh SOLID ASSEMBLY tetrahedral or shell mesh body surface vmtk 3D TETRAHEDRAL MESH WITH WALL LAYERS"]}
+{"fn": "engines_named_in", "args": ["CUBE MESH, ONE PER PART SNAP-GRID even-layer cube mesh", ""]}
+{"fn": "humanize", "args": ["CUBE MESH, ONE PER PART SNAP-GRID even-layer cube mesh"]}
+{"fn": "engines_named_in", "args": ["NETGEN . SNAP-GRID cube mesh, one per region external-cfd", "bodyfit"]}
+{"fn": "humanize", "args": ["NETGEN . SNAP-GRID cube mesh, one per region external-cfd"]}
+{"fn": "engines_named_in", "args": ["snapped cube mesh", "bodyfit"]}
+{"fn": "humanize", "args": ["snapped cube mesh"]}
+{"fn": "engines_named_in", "args": ["structural  cube mesh, one per region  SNAPGRID MULTI-REGION CAD FITTED cfmesh FLUID DOMAIN use", "bodyfit"]}
+{"fn": "humanize", "args": ["structural  cube mesh, one per region  SNAPGRID MULTI-REGION CAD FITTED cfmesh FLUID DOMAIN use"]}
+{"fn": "engines_named_in", "args": ["solid-body snappy", "bodyfit"]}
+{"fn": "humanize", "args": ["solid-body snappy"]}
+{"fn": "engines_named_in", "args": ["planar domain vmtk body-surface tube mesh SNAPPY HEX MESH bodyfit", "snappy"]}
+{"fn": "humanize", "args": ["planar domain vmtk body-surface tube mesh SNAPPY HEX MESH bodyfit"]}
+{"fn": "engines_named_in", "args": ["bodyfit solid-assembly snappy vmtk structural Planar domain", "snappy"]}
+{"fn": "humanize", "args": ["bodyfit solid-assembly snappy vmtk structural Planar domain"]}
+{"fn": "engines_named_in", "args": ["tetrahedral mesh with wall layers Conjugate heat transfer External Flow INTERNAL CFD netgen BODY FITTED", ""]}
+{"fn": "humanize", "args": ["tetrahedral mesh with wall layers Conjugate heat transfer External Flow INTERNAL CFD netgen BODY FITTED"]}
+{"fn": "engines_named_in", "args": [" Fluid domain ", "bodyfit"]}
+{"fn": "humanize", "args": [" Fluid domain "]}
+{"fn": "engines_named_in", "args": ["HEX-CORE solid-body external_cfd snappy hex mesh TETRAHEDRAL OR SHELL MESH solid assembly ", ""]}
+{"fn": "humanize", "args": ["HEX-CORE solid-body external_cfd snappy hex mesh TETRAHEDRAL OR SHELL MESH solid assembly "]}
+{"fn": "engines_named_in", "args": ["body-surface CADFITTED", "snappy"]}
+{"fn": "humanize", "args": ["body-surface CADFITTED"]}
+{"fn": "engines_named_in", "args": ["snappy_multiregion structural  internal cfd cube mesh, one per part with external cfd", ""]}
+{"fn": "humanize", "args": ["snappy_multiregion structural  internal cfd cube mesh, one per part with external cfd"]}
+{"fn": "engines_named_in", "args": ["CUBE MESH, ONE PER PART", "snappy"]}
+{"fn": "humanize", "args": ["CUBE MESH, ONE PER PART"]}
+{"fn": "engines_named_in", "args": ["SNAPPED CUBE MESH SNAP-GRID CUBE MESH, ONE PER REGION", ""]}
+{"fn": "humanize", "args": ["SNAPPED CUBE MESH SNAP-GRID CUBE MESH, ONE PER REGION"]}
+{"fn": "engines_named_in", "args": ["tetrahedral or shell mesh", "snappy"]}
+{"fn": "humanize", "args": ["tetrahedral or shell mesh"]}
+{"fn": "engines_named_in", "args": ["Body surface internal-cfd SNAPGRID MULTI-REGION hex core", "snappy"]}
+{"fn": "humanize", "args": ["Body surface internal-cfd SNAPGRID MULTI-REGION hex core"]}
+{"fn": "engines_named_in", "args": ["cube mesh, one per region cadfitted snappyHexMesh Internal CFD snappy_multiregion", ""]}
+{"fn": "humanize", "args": ["cube mesh, one per region cadfitted snappyHexMesh Internal CFD snappy_multiregion"]}
+{"fn": "engines_named_in", "args": ["SNAPPED CUBE MESH TETRAHEDRAL OR SHELL MESH SOLID ASSEMBLY planar domain cube mesh, one per region", "bodyfit"]}
+{"fn": "humanize", "args": ["SNAPPED CUBE MESH TETRAHEDRAL OR SHELL MESH SOLID ASSEMBLY planar domain cube mesh, one per region"]}
+{"fn": "engines_named_in", "args": ["SNAPPYHEXMESH MULTI-REGION cube mesh, one per part Key internal_cfd snap-grid SNAP-GRID HEXCORE", "snappy"]}
+{"fn": "humanize", "args": ["SNAPPYHEXMESH MULTI-REGION cube mesh, one per part Key internal_cfd snap-grid SNAP-GRID HEXCORE"]}
+{"fn": "engines_named_in", "args": ["cfmesh internal_cfd", "bodyfit"]}
+{"fn": "humanize", "args": ["cfmesh internal_cfd"]}
+{"fn": "engines_named_in", "args": ["CUBE MESH, ONE PER PART External Flow netgen", ""]}
+{"fn": "humanize", "args": ["CUBE MESH, ONE PER PART External Flow netgen"]}
+{"fn": "engines_named_in", "args": ["hex core TUBE MESH cube mesh, one per part CAD-fitted", "snappy"]}
+{"fn": "humanize", "args": ["hex core TUBE MESH cube mesh, one per part CAD-fitted"]}
+{"fn": "engines_named_in", "args": ["netgen CUBE MESH, ONE PER PART GMSH cadfitted Snap-grid multi-region (ECXML) external cfd CARTESIANMESH", ""]}
+{"fn": "humanize", "args": ["netgen CUBE MESH, ONE PER PART GMSH cadfitted Snap-grid multi-region (ECXML) external cfd CARTESIANMESH"]}
+{"fn": "engines_named_in", "args": ["CUBE MESH", "bodyfit"]}
+{"fn": "humanize", "args": ["CUBE MESH"]}
+{"fn": "engines_named_in", "args": ["Gmsh CONJUGATE HEAT TRANSFER cartesianMesh cartesianMesh CARTESIANMESH nope TETRAHEDRAL OR SHELL MESH", "bodyfit"]}
+{"fn": "humanize", "args": ["Gmsh CONJUGATE HEAT TRANSFER cartesianMesh cartesianMesh CARTESIANMESH nope TETRAHEDRAL OR SHELL MESH"]}
+{"fn": "engines_named_in", "args": ["TETRAHEDRAL OR SHELL MESH Structural / FEA snappy_multiregion netgen netgen", "bodyfit"]}
+{"fn": "humanize", "args": ["TETRAHEDRAL OR SHELL MESH Structural / FEA snappy_multiregion netgen netgen"]}
+{"fn": "engines_named_in", "args": ["planar-domain tetrahedral or shell mesh body fitted 3D  even-layer cube mesh  mesher SNAP-GRID MULTI-REGION (ECXML) cfmesh", "snappy"]}
+{"fn": "humanize", "args": ["planar-domain tetrahedral or shell mesh body fitted 3D  even-layer cube mesh  mesher SNAP-GRID MULTI-REGION (ECXML) cfmesh"]}
+{"fn": "engines_named_in", "args": ["planar-domain structural / fea fluid-domain SNAPPYHEXMESH", "bodyfit"]}
+{"fn": "humanize", "args": ["planar-domain structural / fea fluid-domain SNAPPYHEXMESH"]}
+{"fn": "engines_named_in", "args": [" Structural / FEA  EVEN-LAYER CUBE MESH fea snap-grid netgen SNAPGRID MULTI-REGION cfmesh mesher", "snappy"]}
+{"fn": "humanize", "args": [" Structural / FEA  EVEN-LAYER CUBE MESH fea snap-grid netgen SNAPGRID MULTI-REGION cfmesh mesher"]}
+{"fn": "engines_named_in", "args": ["SNAPPYHEXMESH MULTI-REGION tetrahedral or shell mesh  tetrahedral or shell mesh   cube mesh, one per part  even-layer cube mesh SNAP-GRID snapgrid", ""]}
+{"fn": "humanize", "args": ["SNAPPYHEXMESH MULTI-REGION tetrahedral or shell mesh  tetrahedral or shell mesh   cube mesh, one per part  even-layer cube mesh SNAP-GRID snapgrid"]}
+{"fn": "engines_named_in", "args": ["cfmesh  Solid body ", "bodyfit"]}
+{"fn": "humanize", "args": ["cfmesh  Solid body "]}
+{"fn": "engines_named_in", "args": ["GMSH CARTESIANMESH CAD-fitted  hex core  gmsh Solid body netgen conjugate-heat-transfer", ""]}
+{"fn": "humanize", "args": ["GMSH CARTESIANMESH CAD-fitted  hex core  gmsh Solid body netgen conjugate-heat-transfer"]}
+{"fn": "engines_named_in", "args": ["PLANAR DOMAIN Snap-grid multi-region (ECXML) cube mesh, one per region body-surface cad fitted snappy_multiregion  tetrahedral mesh with wall layers  solid-body", "bodyfit"]}
+{"fn": "humanize", "args": ["PLANAR DOMAIN Snap-grid multi-region (ECXML) cube mesh, one per region body-surface cad fitted snappy_multiregion  tetrahedral mesh with wall layers  solid-body"]}
+{"fn": "engines_named_in", "args": ["planar domain snappy vmtk structural", ""]}
+{"fn": "humanize", "args": ["planar domain snappy vmtk structural"]}
+{"fn": "engines_named_in", "args": [" even-layer cube mesh  SNAPPED CUBE MESH", ""]}
+{"fn": "humanize", "args": [" even-layer cube mesh  SNAPPED CUBE MESH"]}
+{"fn": "engines_named_in", "args": ["fluid-domain netgen", "bodyfit"]}
+{"fn": "humanize", "args": ["fluid-domain netgen"]}
+{"fn": "engines_named_in", "args": ["hexcore", "bodyfit"]}
+{"fn": "humanize", "args": ["hexcore"]}
+{"fn": "engines_named_in", "args": ["fluid domain internal-flow  tetrahedral or shell mesh  structural", ""]}
+{"fn": "humanize", "args": ["fluid domain internal-flow  tetrahedral or shell mesh  structural"]}
+{"fn": "engines_named_in", "args": ["BODY FITTED . tube mesh hex core planar-domain", "snappy"]}
+{"fn": "humanize", "args": ["BODY FITTED . tube mesh hex core planar-domain"]}
+{"fn": "engines_named_in", "args": ["netgen", "bodyfit"]}
+{"fn": "humanize", "args": ["netgen"]}
+{"fn": "engines_named_in", "args": ["gmsh External CFD CAD-fitted conjugate heat transfer SNAP-GRID MULTI-REGION (ECXML) structural 3D", ""]}
+{"fn": "humanize", "args": ["gmsh External CFD CAD-fitted conjugate heat transfer SNAP-GRID MULTI-REGION (ECXML) structural 3D"]}
+{"fn": "engines_named_in", "args": ["snappy  Internal CFD  EVEN-LAYER CUBE MESH snapgrid  Solid body ", "snappy"]}
+{"fn": "humanize", "args": ["snappy  Internal CFD  EVEN-LAYER CUBE MESH snapgrid  Solid body "]}
+{"fn": "engines_named_in", "args": ["conjugate_heat_transfer", ""]}
+{"fn": "humanize", "args": ["conjugate_heat_transfer"]}
+{"fn": "engines_named_in", "args": ["conjugate heat transfer", "snappy"]}
+{"fn": "humanize", "args": ["conjugate heat transfer"]}
+{"fn": "engines_named_in", "args": ["Solid assembly SNAP-GRID MULTI-REGION (ECXML) conjugate-heat-transfer body fitted", "bodyfit"]}
+{"fn": "humanize", "args": ["Solid assembly SNAP-GRID MULTI-REGION (ECXML) conjugate-heat-transfer body fitted"]}
+{"fn": "engines_named_in", "args": ["body-surface solid-assembly vmtk  tetrahedral or shell mesh  internal_cfd conjugate_heat_transfer", "snappy"]}
+{"fn": "humanize", "args": ["body-surface solid-assembly vmtk  tetrahedral or shell mesh  internal_cfd conjugate_heat_transfer"]}
+{"fn": "engines_named_in", "args": ["SNAPGRID MULTI-REGION cube mesh planar-domain planar-domain body-surface snapgrid solid-body body-surface", ""]}
+{"fn": "humanize", "args": ["SNAPGRID MULTI-REGION cube mesh planar-domain planar-domain body-surface snapgrid solid-body body-surface"]}
+{"fn": "engines_named_in", "args": ["TETRAHEDRAL MESH WITH WALL LAYERS cube mesh, one per part conjugate heat transfer Gmsh  hex core   cube mesh, one per part ", ""]}
+{"fn": "humanize", "args": ["TETRAHEDRAL MESH WITH WALL LAYERS cube mesh, one per part conjugate heat transfer Gmsh  hex core   cube mesh, one per part "]}
+{"fn": "engines_named_in", "args": ["SNAPPY HEX MESH snappy_multiregion CHT netgen SOLID BODY PLANAR DOMAIN", "bodyfit"]}
+{"fn": "humanize", "args": ["SNAPPY HEX MESH snappy_multiregion CHT netgen SOLID BODY PLANAR DOMAIN"]}
+{"fn": "engines_named_in", "args": ["vmtk EVEN LAYER CUBE MESH Solid body gmsh bodyfit the Netgen", "snappy"]}
+{"fn": "humanize", "args": ["vmtk EVEN LAYER CUBE MESH Solid body gmsh bodyfit the Netgen"]}
+{"fn": "engines_named_in", "args": ["STRUCTURAL / FEA conjugate-heat-transfer BODY-FITTED CAD-FITTED netgen  Planar domain  bodyfit INTERNAL CFD", "bodyfit"]}
+{"fn": "humanize", "args": ["STRUCTURAL / FEA conjugate-heat-transfer BODY-FITTED CAD-FITTED netgen  Planar domain  bodyfit INTERNAL CFD"]}
+{"fn": "engines_named_in", "args": ["gmsh Structural / FEA HEX CORE conjugate heat transfer", ""]}
+{"fn": "humanize", "args": ["gmsh Structural / FEA HEX CORE conjugate heat transfer"]}
+{"fn": "engines_named_in", "args": ["cube mesh, one per region solid-body", ""]}
+{"fn": "humanize", "args": ["cube mesh, one per region solid-body"]}
+{"fn": "engines_named_in", "args": ["CADFITTED body-surface", "bodyfit"]}
+{"fn": "humanize", "args": ["CADFITTED body-surface"]}
+{"fn": "engines_named_in", "args": ["Body surface SNAPPYHEXMESH MULTI-REGION CAD FITTED  snapped cube mesh  CADFITTED \n fluid-domain", "snappy"]}
+{"fn": "humanize", "args": ["Body surface SNAPPYHEXMESH MULTI-REGION CAD FITTED  snapped cube mesh  CADFITTED \n fluid-domain"]}
+{"fn": "engines_named_in", "args": ["TUBE MESH conjugate-heat-transfer body-surface cube mesh snapgrid", "bodyfit"]}
+{"fn": "humanize", "args": ["TUBE MESH conjugate-heat-transfer body-surface cube mesh snapgrid"]}
+{"fn": "engines_named_in", "args": ["SNAPPYHEXMESH cube mesh, one per part HEX CORE", "snappy"]}
+{"fn": "humanize", "args": ["SNAPPYHEXMESH cube mesh, one per part HEX CORE"]}
+{"fn": "engines_named_in", "args": ["Internal CFD", "snappy"]}
+{"fn": "humanize", "args": ["Internal CFD"]}
+{"fn": "engines_named_in", "args": ["TETRAHEDRAL MESH WITH WALL LAYERS  External CFD  INTERNAL CFD cube mesh, one per region BODY FITTED planar domain cad fitted", "bodyfit"]}
+{"fn": "humanize", "args": ["TETRAHEDRAL MESH WITH WALL LAYERS  External CFD  INTERNAL CFD cube mesh, one per region BODY FITTED planar domain cad fitted"]}
+{"fn": "engines_named_in", "args": ["cube mesh, one per part solid-body CUBE MESH, ONE PER REGION mesher", "snappy"]}
+{"fn": "humanize", "args": ["cube mesh, one per part solid-body CUBE MESH, ONE PER REGION mesher"]}
+{"fn": "engines_named_in", "args": ["Gmsh", "snappy"]}
+{"fn": "humanize", "args": ["Gmsh"]}
+{"fn": "engines_named_in", "args": [" hex core  CUBE MESH snapgrid CARTESIANMESH the tetrahedral mesh with wall layers", "snappy"]}
+{"fn": "humanize", "args": [" hex core  CUBE MESH snapgrid CARTESIANMESH the tetrahedral mesh with wall layers"]}
+{"fn": "engines_named_in", "args": ["solid body vmtk Gmsh", ""]}
+{"fn": "humanize", "args": ["solid body vmtk Gmsh"]}
+{"fn": "engines_named_in", "args": [" tube mesh  BODY-FITTED TUBE MESH ! cube mesh solid assembly HEX CORE", "bodyfit"]}
+{"fn": "humanize", "args": [" tube mesh  BODY-FITTED TUBE MESH ! cube mesh solid assembly HEX CORE"]}
+{"fn": "engines_named_in", "args": [" Solid body ", "snappy"]}
+{"fn": "humanize", "args": [" Solid body "]}
+{"fn": "engines_named_in", "args": ["tetrahedral or shell mesh fluid-domain body-surface  Planar domain   Solid assembly  External Flow", "bodyfit"]}
+{"fn": "humanize", "args": ["tetrahedral or shell mesh fluid-domain body-surface  Planar domain   Solid assembly  External Flow"]}
+{"fn": "engines_named_in", "args": ["NETGEN netgen snapgrid SNAPPYHEXMESH MULTI-REGION", ""]}
+{"fn": "humanize", "args": ["NETGEN netgen snapgrid SNAPPYHEXMESH MULTI-REGION"]}
+{"fn": "engines_named_in", "args": ["external cfd external_cfd hex-core cartesianMesh snapgrid even layer cube mesh", ""]}
+{"fn": "humanize", "args": ["external cfd external_cfd hex-core cartesianMesh snapgrid even layer cube mesh"]}
+{"fn": "engines_named_in", "args": ["the Structural / FEA CUBE MESH, ONE PER PART cfmesh gmsh SNAPPYHEXMESH MULTI-REGION", "bodyfit"]}
+{"fn": "humanize", "args": ["the Structural / FEA CUBE MESH, ONE PER PART cfmesh gmsh SNAPPYHEXMESH MULTI-REGION"]}
+{"fn": "engines_named_in", "args": ["SNAPPY HEX MESH SOLID BODY INTERNAL CFD snappy", "snappy"]}
+{"fn": "humanize", "args": ["SNAPPY HEX MESH SOLID BODY INTERNAL CFD snappy"]}
+{"fn": "engines_named_in", "args": ["body surface EVEN-LAYER CUBE MESH gmsh body-surface  Structural / FEA ", "snappy"]}
+{"fn": "humanize", "args": ["body surface EVEN-LAYER CUBE MESH gmsh body-surface  Structural / FEA "]}
+{"fn": "engines_named_in", "args": ["with even-layer cube mesh conjugate heat transfer CUBE MESH, ONE PER PART cube mesh, one per region SNAPPY HEX MESH TUBE MESH 3D", "bodyfit"]}
+{"fn": "humanize", "args": ["with even-layer cube mesh conjugate heat transfer CUBE MESH, ONE PER PART cube mesh, one per region SNAPPY HEX MESH TUBE MESH 3D"]}
+{"fn": "engines_named_in", "args": ["CAD-FITTED cube mesh, one per region  Fluid domain  even-layer cube mesh body surface snappy_multiregion internal cfd", "snappy"]}
+{"fn": "humanize", "args": ["CAD-FITTED cube mesh, one per region  Fluid domain  even-layer cube mesh body surface snappy_multiregion internal cfd"]}
+{"fn": "engines_named_in", "args": ["snapgrid structural  internal-flow VMTK tetrahedral mesh with wall layers BODY-FITTED HEX-CORE cfMesh", "snappy"]}
+{"fn": "humanize", "args": ["snapgrid structural  internal-flow VMTK tetrahedral mesh with wall layers BODY-FITTED HEX-CORE cfMesh"]}
+{"fn": "engines_named_in", "args": ["fluid-domain SNAPGRID MULTI-REGION solid-body CARTESIANMESH hex core", ""]}
+{"fn": "humanize", "args": ["fluid-domain SNAPGRID MULTI-REGION solid-body CARTESIANMESH hex core"]}
+{"fn": "engines_named_in", "args": ["", "bodyfit"]}
+{"fn": "humanize", "args": [""]}
+{"fn": "engines_named_in", "args": ["CONJUGATE HEAT TRANSFER netgen tube mesh hex core tube mesh  Planar domain  snapped cube mesh EXTERNAL CFD", "snappy"]}
+{"fn": "humanize", "args": ["CONJUGATE HEAT TRANSFER netgen tube mesh hex core tube mesh  Planar domain  snapped cube mesh EXTERNAL CFD"]}
+{"fn": "engines_named_in", "args": ["Structural / FEA HEX CORE cube mesh, one per part the internal-flow", "snappy"]}
+{"fn": "humanize", "args": ["Structural / FEA HEX CORE cube mesh, one per part the internal-flow"]}
+{"fn": "engines_named_in", "args": ["fluid domain 3D solid-body conjugate-heat-transfer snappyHexMesh", ""]}
+{"fn": "humanize", "args": ["fluid domain 3D solid-body conjugate-heat-transfer snappyHexMesh"]}
+{"fn": "engines_named_in", "args": [" snapped cube mesh ", "bodyfit"]}
+{"fn": "humanize", "args": [" snapped cube mesh "]}
+{"fn": "engines_named_in", "args": ["tetrahedral mesh with wall layers cfmesh vmtk bodyfit", "snappy"]}
+{"fn": "humanize", "args": ["tetrahedral mesh with wall layers cfmesh vmtk bodyfit"]}
+{"fn": "engines_named_in", "args": ["fluid-domain  Solid body  NETGEN gmsh tetrahedral mesh with wall layers  Body surface  solid-assembly cube mesh, one per part", ""]}
+{"fn": "humanize", "args": ["fluid-domain  Solid body  NETGEN gmsh tetrahedral mesh with wall layers  Body surface  solid-assembly cube mesh, one per part"]}
+{"fn": "engines_named_in", "args": ["SNAPPYHEXMESH snappy multiregion CADFITTED SNAPPYHEXMESH", "snappy"]}
+{"fn": "humanize", "args": ["SNAPPYHEXMESH snappy multiregion CADFITTED SNAPPYHEXMESH"]}
+{"fn": "engines_named_in", "args": ["Key vmtk 3D solid-body BODY-FITTED BODY FITTED", "snappy"]}
+{"fn": "humanize", "args": ["Key vmtk 3D solid-body BODY-FITTED BODY FITTED"]}
+{"fn": "engines_named_in", "args": [" cube mesh, one per region ", "bodyfit"]}
+{"fn": "humanize", "args": [" cube mesh, one per region "]}
+{"fn": "engines_named_in", "args": ["internal_cfd planar-domain internal cfd internal cfd  Solid assembly  CFMESH", "snappy"]}
+{"fn": "humanize", "args": ["internal_cfd planar-domain internal cfd internal cfd  Solid assembly  CFMESH"]}
+{"fn": "engines_named_in", "args": ["gmsh fluid-domain", "bodyfit"]}
+{"fn": "humanize", "args": ["gmsh fluid-domain"]}
+{"fn": "engines_named_in", "args": ["solid-assembly external cfd FLUID DOMAIN planar domain", "snappy"]}
+{"fn": "humanize", "args": ["solid-assembly external cfd FLUID DOMAIN planar domain"]}
+{"fn": "engines_named_in", "args": [" Body surface  CADFITTED", "bodyfit"]}
+{"fn": "humanize", "args": [" Body surface  CADFITTED"]}
+{"fn": "engines_named_in", "args": ["TETRAHEDRAL OR SHELL MESH  SNAPPED CUBE MESH", "bodyfit"]}
+{"fn": "humanize", "args": ["TETRAHEDRAL OR SHELL MESH  SNAPPED CUBE MESH"]}
+{"fn": "engines_named_in", "args": ["solid assembly HEXCORE bodyfit CONJUGATE HEAT TRANSFER  Solid assembly   tetrahedral or shell mesh ", "snappy"]}
+{"fn": "humanize", "args": ["solid assembly HEXCORE bodyfit CONJUGATE HEAT TRANSFER  Solid assembly   tetrahedral or shell mesh "]}
+{"fn": "engines_named_in", "args": ["vmtk snappyHexMesh multi-region hex-core cube mesh, one per part SNAP-GRID", ""]}
+{"fn": "humanize", "args": ["vmtk snappyHexMesh multi-region hex-core cube mesh, one per part SNAP-GRID"]}
+{"fn": "engines_named_in", "args": ["internal cfd HEX CORE BODY FITTED SNAPPED CUBE MESH", "bodyfit"]}
+{"fn": "humanize", "args": ["internal cfd HEX CORE BODY FITTED SNAPPED CUBE MESH"]}
+{"fn": "engines_named_in", "args": ["TUBE MESH", "snappy"]}
+{"fn": "humanize", "args": ["TUBE MESH"]}
+{"fn": "engines_named_in", "args": [" Fluid domain  CAD FITTED", "snappy"]}
+{"fn": "humanize", "args": [" Fluid domain  CAD FITTED"]}
+{"fn": "engines_named_in", "args": ["gmsh cartesianMesh cartesianMesh", "bodyfit"]}
+{"fn": "humanize", "args": ["gmsh cartesianMesh cartesianMesh"]}
+{"fn": "engines_named_in", "args": ["cube mesh, one per region SOLID ASSEMBLY snapgrid tube mesh Conjugate heat transfer", "snappy"]}
+{"fn": "humanize", "args": ["cube mesh, one per region SOLID ASSEMBLY snapgrid tube mesh Conjugate heat transfer"]}
+{"fn": "engines_named_in", "args": ["snappyhexmesh CAD-fitted CAD FITTED nope conjugate heat transfer", "bodyfit"]}
+{"fn": "humanize", "args": ["snappyhexmesh CAD-fitted CAD FITTED nope conjugate heat transfer"]}
+{"fn": "engines_named_in", "args": ["gmsh Snap-grid multi-region (ECXML) CFMESH internal-flow cad fitted tetrahedral mesh with wall layers  tetrahedral or shell mesh   Body surface ", "bodyfit"]}
+{"fn": "humanize", "args": ["gmsh Snap-grid multi-region (ECXML) CFMESH internal-flow cad fitted tetrahedral mesh with wall layers  tetrahedral or shell mesh   Body surface "]}
+{"fn": "engines_named_in", "args": ["gmsh cad fitted  cube mesh, one per region  SNAPPYHEXMESH MULTI-REGION CFMESH SNAPGRID MULTI-REGION", ""]}
+{"fn": "humanize", "args": ["gmsh cad fitted  cube mesh, one per region  SNAPPYHEXMESH MULTI-REGION CFMESH SNAPGRID MULTI-REGION"]}
+{"fn": "engines_named_in", "args": ["solid-assembly CARTESIANMESH HEX-CORE snapped cube mesh SNAPPY HEX MESH CADFITTED hex core INTERNAL CFD", "snappy"]}
+{"fn": "humanize", "args": ["solid-assembly CARTESIANMESH HEX-CORE snapped cube mesh SNAPPY HEX MESH CADFITTED hex core INTERNAL CFD"]}
+{"fn": "engines_named_in", "args": ["cube mesh external cfd", "bodyfit"]}
+{"fn": "humanize", "args": ["cube mesh external cfd"]}
+{"fn": "engines_named_in", "args": ["internal_cfd hex core solid-body", "bodyfit"]}
+{"fn": "humanize", "args": ["internal_cfd hex core solid-body"]}
+{"fn": "engines_named_in", "args": ["BODY FITTED fluid-domain conjugate-heat-transfer CUBE MESH, ONE PER PART  cube mesh, one per region  conjugate heat transfer conjugate heat transfer solid-body", "snappy"]}
+{"fn": "humanize", "args": ["BODY FITTED fluid-domain conjugate-heat-transfer CUBE MESH, ONE PER PART  cube mesh, one per region  conjugate heat transfer conjugate heat transfer solid-body"]}
+{"fn": "engines_named_in", "args": [" Conjugate heat transfer  INTERNAL CFD", ""]}
+{"fn": "humanize", "args": [" Conjugate heat transfer  INTERNAL CFD"]}
+{"fn": "engines_named_in", "args": [" Internal CFD  tetrahedral or shell mesh SNAP-GRID BODY SURFACE CAD-fitted", ""]}
+{"fn": "humanize", "args": [" Internal CFD  tetrahedral or shell mesh SNAP-GRID BODY SURFACE CAD-fitted"]}
+{"fn": "engines_named_in", "args": ["solid-assembly structural / fea planar domain internal-cfd fluid-domain", "snappy"]}
+{"fn": "humanize", "args": ["solid-assembly structural / fea planar domain internal-cfd fluid-domain"]}
+{"fn": "engines_named_in", "args": ["vmtk", ""]}
+{"fn": "humanize", "args": ["vmtk"]}
+{"fn": "engines_named_in", "args": ["SNAPPYHEXMESH tetrahedral or shell mesh", ""]}
+{"fn": "humanize", "args": ["SNAPPYHEXMESH tetrahedral or shell mesh"]}
+{"fn": "normalize_tool_args", "args": [{"purpose": "External CFD", "input_kind": "fluid domain", "engine": "snappy hex mesh", "dimensionality": "3d mesh", "x": 1}]}
+{"fn": "normalize_tool_args", "args": [{"selected_engine": "CAD-fitted", "mesh_engine": "", "purpose": null}]}
+{"fn": "normalize_tool_args", "args": [{"dimensionality": 3}]}
+{"fn": "normalize_tool_args", "args": [{"purpose": 5}]}
+{"fn": "normalize_tool_args", "args": [[]]}
+{"fn": "normalize_tool_args", "args": ["x"]}
+{"fn": "normalize_tool_args", "args": [null]}
+{"fn": "normalize_tool_args", "args": [{}]}
