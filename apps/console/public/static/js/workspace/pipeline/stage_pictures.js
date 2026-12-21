@@ -69,10 +69,13 @@ const triSoup =(n) => { const p = new Uint32Array(n * 4); for (let t = 0; t < n;
 /** The view a node is pictured by, or null: the first of VIEW_ORDER it carries; a mesh view only on a finished step of a
  *  finished build. */
 export function viewOf(node, live) {
-  const vs = ((node && node.views) || []).filter((v) => v && v.url && VIEW_ORDER.includes(v.kind)
-    && !(MESH_VIEWS.has(v.kind) && (live || node.status !== "done")));
+  const all = ((node && node.views) || []).filter((v) => v && v.url && v.kind);
+  const vs = all.filter((v) => VIEW_ORDER.includes(v.kind) && !(MESH_VIEWS.has(v.kind) && (live || node.status !== "done")));
   vs.sort((a, b) => VIEW_ORDER.indexOf(a.kind) - VIEW_ORDER.indexOf(b.kind));
-  return vs[0] || null;
+  if (vs[0]) return vs[0];
+  // a kind this module does not know is drawn by stage_views_light.js; it may show a mesh, so it is offered on the
+  // same terms as one: a finished step of a finished build
+  return (!live && node.status === "done" && all.find((v) => !VIEW_ORDER.includes(v.kind))) || null;
 }
 const isLive = (g) => !!(g && (g.live || g.status === "building"));
 /** EXPORT SHIPS THE DELIVERED MESH: on a finished build an export with no view of its own is pictured by the view of the
@@ -485,11 +488,42 @@ function outlineOf(b) {
   return { pts, lines: new Uint32Array(E.flatMap(([a, c]) => [2, a, c])) };
 }
 
+// ------------------------------------------------------------------------------------------------- the light views
+/* THE ONE DOOR FOR VIEW KINDS THIS MODULE DOES NOT KNOW (the light views the backend stores per step: a hex or flow
+   volume's cut boundary, the layers' outer skin, the far-field outline, a round's own surface/volume/quality): they are
+   drawn by js/workspace/pipeline/stage_views_light.js,
+     export function lightView(kind, payload, ctx) -> null | {layers, domain?, upAxis?} | {image} (or a Promise of one)
+   `payload` is the view's url loaded (JSON; ArrayBuffer for a url ending .bin); ctx = {url, node, graph, colours,
+   load(url, "json"|"bin"), skinLayers(skin, colours), surfaceLayers(surf, colours, {quality}), mm(units)}. Layers are in
+   millimetres, in this module's layer form (type "surface" | "lines" | "points", pts, polys/lines, part?, colour...).
+   No such module, an unknown kind, null or a throw: no picture (the slot stays as it is today). */
+let lightModule = null;
+function lightViews() {
+  if (!lightModule) lightModule = import("./stage_views_light.js").catch(() => null);
+  return lightModule;
+}
+async function lightStage(graph, node, v, opts, C) {
+  const mod = await lightViews();
+  if (!mod || typeof mod.lightView !== "function") return null;
+  const as = /\.bin(\?|$)/.test(v.url) ? "bin" : "json";
+  const payload = await load(v.url, as, opts);
+  const got = await mod.lightView(v.kind, payload, {
+    url: v.url, node, graph, colours: C, load: (u, a) => load(u, a || "json", opts),
+    skinLayers: (skin, c) => skinLayers(skin, c || C), surfaceLayers: (surf, c, o) => surfaceLayers(surf, c || C, o || {}), mm,
+  });
+  if (!got) return null;
+  if (got.image) return { view: v.kind, image: got.image };
+  if (!Array.isArray(got.layers) || !got.layers.length) return null;
+  return { view: v.kind, layers: got.layers, ...(got.domain ? { domain: got.domain } : {}),
+    ...(got.upAxis ? { upAxis: got.upAxis } : {}) };
+}
+
 // ------------------------------------------------------------------------------------------------------ the pictures
 /** Load what one node is pictured by, as a stage (layers still to be cut for a section) or a picture the server drew. */
 async function stageOf(graph, node, live, opts, C) {
   const v = viewOf(node, live);
   if (!v) return null;
+  if (!VIEW_ORDER.includes(v.kind)) return lightStage(graph, node, v, opts, C);
   if (v.kind === "cad_pictures") {
     const d = await load(v.url, "json", opts);
     const ps = ((d && d.pictures) || []).filter((p) => p && p.url);

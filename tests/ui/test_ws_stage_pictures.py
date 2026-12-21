@@ -117,6 +117,28 @@ def test_nodes_without_a_view_have_no_picture(page, base_url):
     assert got["entries"]["volume"]["view"] == "section" and got["entries"]["quality"]["view"] == "quality_colours"
 
 
+def test_a_view_kind_it_does_not_know_goes_to_the_light_views_or_shows_nothing(page, base_url):
+    """an unknown view kind is handed to stage_views_light.js (another helper's module); with no such module, or a kind
+    it does not draw, the step has no picture and every other picture is drawn as before"""
+    _open(page, base_url)
+    c = F.case("thin_shell")
+    _send_files(page, c["files"])
+    g = json.loads(json.dumps(c["graph"]))
+    for n in g["nodes"]:
+        if n["id"] == "review":
+            n["views"] = [{"kind": "zz_light_test_kind", "url": "/fixture/zz_light_test_kind.json"}]
+    page.evaluate("window.__files['/fixture/zz_light_test_kind.json'] = {patches: []}; true")
+    got = page.evaluate(f"window.__show({json.dumps(g)}, null, null, 'light views')", timeout=180)
+    ent = got["entries"]
+    assert "review" not in ent, ent.keys()
+    assert {"cad", "check", "repair", "surface", "volume", "quality"} <= set(ent), ent.keys()
+    # until the light views module lands its import 404s: that, and nothing else, may fail
+    page.settle()
+    assert not page.page_errors, page.page_errors
+    assert not [e for e in page.console_errors if "stage_views_light.js" not in e], page.console_errors
+    assert not [r for r in page.failed_requests if "stage_views_light.js" not in r], page.failed_requests
+
+
 def test_flow_part_is_framed_not_its_far_field_box(page, base_url):
     c, got = _show(page, base_url, "cfd_case", "far_field")
     _shot(page, "cfd_case_1440")
