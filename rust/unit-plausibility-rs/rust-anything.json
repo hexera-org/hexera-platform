@@ -1,0 +1,358 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/contracts/unit_plausibility.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "unit-plausibility-rs",
+  "exports": [
+    {
+      "name": "length_words",
+      "file": "src/meshpipeline/contracts/unit_plausibility.py",
+      "line": 35,
+      "params": [
+        {
+          "name": "metres",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "length_in_data",
+      "file": "src/meshpipeline/contracts/unit_plausibility.py",
+      "line": 500,
+      "params": [
+        {
+          "name": "metres",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "unit",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "expected_from_words_data",
+      "file": "src/meshpipeline/contracts/unit_plausibility.py",
+      "line": 504,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "expected_from_estimate_data",
+      "file": "src/meshpipeline/contracts/unit_plausibility.py",
+      "line": 508,
+      "params": [
+        {
+          "name": "what",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "typical_m",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "suggest_data",
+      "file": "src/meshpipeline/contracts/unit_plausibility.py",
+      "line": 512,
+      "params": [
+        {
+          "name": "longest_file_units",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "in_effect",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "declared",
+          "ts_type": "boolean",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "expected",
+          "ts_type": "dict | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "proposed_unit_data",
+      "file": "src/meshpipeline/contracts/unit_plausibility.py",
+      "line": 518,
+      "params": [
+        {
+          "name": "longest_file_units",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "expected",
+          "ts_type": "dict | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "shape_kind_data",
+      "file": "src/meshpipeline/contracts/unit_plausibility.py",
+      "line": 522,
+      "params": [
+        {
+          "name": "flow",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "size",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "grounded",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "False",
+          "keyword_only": true
+        },
+        {
+          "name": "up_axis",
+          "ts_type": "string | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "infer_unit_data",
+      "file": "src/meshpipeline/contracts/unit_plausibility.py",
+      "line": 526,
+      "params": [
+        {
+          "name": "longest_file_units",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "expected",
+          "ts_type": "dict | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "shape",
+          "ts_type": "dict | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "format_unit",
+          "ts_type": "string | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "stated",
+          "ts_type": "string | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "scale_concern_data",
+      "file": "src/meshpipeline/contracts/unit_plausibility.py",
+      "line": 533,
+      "params": [
+        {
+          "name": "longest_m",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "kind",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "unit_in_effect",
+          "ts_type": "string | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "ExpectedSize",
+      "file": "src/meshpipeline/contracts/unit_plausibility.py",
+      "line": 59,
+      "reason": "class: decorated with `@dataclass`, public class attribute `hi_m`, public class attribute `lo_m`, public class attribute `typical_m`, public class attribute `what`"
+    },
+    {
+      "name": "UnitSuggestion",
+      "file": "src/meshpipeline/contracts/unit_plausibility.py",
+      "line": 126,
+      "reason": "class: `@property` method `words`, decorated with `@dataclass`, public class attribute `instead_of`, public class attribute `longest_in_effect_m`, public class attribute `longest_m`, public class attribute `unit`, public class attribute `why`"
+    },
+    {
+      "name": "UnitInference",
+      "file": "src/meshpipeline/contracts/unit_plausibility.py",
+      "line": 283,
+      "reason": "class: `@property` method `words`, decorated with `@dataclass`, public class attribute `alternative_longest_m`, public class attribute `alternative`, public class attribute `confidence`, public class attribute `longest_m`, public class attribute `unit`, public class attribute `what`, public class attribute `why`"
+    },
+    {
+      "name": "ScaleConcern",
+      "file": "src/meshpipeline/contracts/unit_plausibility.py",
+      "line": 412,
+      "reason": "class: `@property` method `words`, decorated with `@dataclass`, public class attribute `longest_m`, public class attribute `other_longest_m`, public class attribute `other_unit`, public class attribute `too`, public class attribute `what`"
+    },
+    {
+      "name": "length_in",
+      "file": "src/meshpipeline/contracts/unit_plausibility.py",
+      "line": 48,
+      "reason": "tells LengthUnit.millimetre apart by identity, which a unit crossing as its str loses; length_in_data is its port"
+    },
+    {
+      "name": "expected_from_words",
+      "file": "src/meshpipeline/contracts/unit_plausibility.py",
+      "line": 100,
+      "reason": "returns an instance of `ExpectedSize`, which would cross as plain data, not as the class"
+    },
+    {
+      "name": "expected_from_estimate",
+      "file": "src/meshpipeline/contracts/unit_plausibility.py",
+      "line": 109,
+      "reason": "returns an instance of `ExpectedSize`, which would cross as plain data, not as the class"
+    },
+    {
+      "name": "suggest",
+      "file": "src/meshpipeline/contracts/unit_plausibility.py",
+      "line": 153,
+      "reason": "returns an instance of `UnitSuggestion`, which would cross as plain data, not as the class"
+    },
+    {
+      "name": "proposed_unit",
+      "file": "src/meshpipeline/contracts/unit_plausibility.py",
+      "line": 194,
+      "reason": "returns a LengthUnit, which would cross as plain data, not as the enum; proposed_unit_data is its port"
+    },
+    {
+      "name": "shape_kind",
+      "file": "src/meshpipeline/contracts/unit_plausibility.py",
+      "line": 238,
+      "reason": "returns an instance of `ExpectedSize`, which would cross as plain data, not as the class"
+    },
+    {
+      "name": "infer_unit",
+      "file": "src/meshpipeline/contracts/unit_plausibility.py",
+      "line": 316,
+      "reason": "returns an instance of `UnitInference`, which would cross as plain data, not as the class"
+    },
+    {
+      "name": "scale_concern",
+      "file": "src/meshpipeline/contracts/unit_plausibility.py",
+      "line": 442,
+      "reason": "returns an instance of `ScaleConcern`, which would cross as plain data, not as the class"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold"
+}

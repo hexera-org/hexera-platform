@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import math
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 
 from meshpipeline.contracts.geometry_units import LengthUnit, scale_to_metres
 
@@ -466,8 +466,80 @@ def scale_concern(longest_m: float, *, kind: ExpectedSize | None,
     return ScaleConcern(L, kind.what, too, other, other_m)
 
 
+# ------------------------------------------------------------------ as plain data -----------
+# The functions above for a caller that holds no dataclass or enum (rust/unit-plausibility-rs
+# ports these): an ExpectedSize, UnitSuggestion, UnitInference or ScaleConcern is the dict of its
+# fields, and a LengthUnit is its value ("m", "mm", "cm", "in").
+
+_NAMED_SIZES = (EXTERNAL_BODY, INTERNAL_PASSAGE, GROUND_VEHICLE, FLAT_LIFTING)
+
+
+def _size(data) -> ExpectedSize | None:
+    """The ExpectedSize whose fields `data` holds. A dict equal to one of the named sizes
+    (EXTERNAL_BODY, INTERNAL_PASSAGE, GROUND_VEHICLE, FLAT_LIFTING) becomes that very object, so
+    a size `shape_kind` produced keeps its meaning through the data path: `infer_unit` tells the
+    named sizes apart by identity (`kind is INTERNAL_PASSAGE`)."""
+    if data is None:
+        return None
+    size = ExpectedSize(**data)
+    return next((named for named in _NAMED_SIZES if named == size), size)
+
+
+def _unit(value) -> LengthUnit | None:
+    return None if value is None else LengthUnit(value)
+
+
+def _data(found) -> dict | None:
+    """A dataclass as the dict of its fields, a LengthUnit as its value."""
+    if found is None:
+        return None
+    values = {f.name: getattr(found, f.name) for f in fields(found)}
+    return {k: v.value if isinstance(v, LengthUnit) else v for k, v in values.items()}
+
+
+def length_in_data(metres: float, unit: str) -> str:
+    return length_in(metres, LengthUnit(unit))
+
+
+def expected_from_words_data(text: str) -> dict | None:
+    return _data(expected_from_words(text))
+
+
+def expected_from_estimate_data(what: str, typical_m) -> dict | None:
+    return _data(expected_from_estimate(what, typical_m))
+
+
+def suggest_data(longest_file_units: float, in_effect: str, *, declared: bool,
+                 expected: dict | None = None) -> dict | None:
+    return _data(suggest(longest_file_units, LengthUnit(in_effect), declared=declared,
+                         expected=_size(expected)))
+
+
+def proposed_unit_data(longest_file_units: float, expected: dict | None = None) -> str:
+    return proposed_unit(longest_file_units, _size(expected)).value
+
+
+def shape_kind_data(flow: str, size, *, grounded: bool = False, up_axis: str | None = None) -> dict | None:
+    return _data(shape_kind(flow, size, grounded=grounded, up_axis=up_axis))
+
+
+def infer_unit_data(longest_file_units: float, *, expected: dict | None = None,
+                    shape: dict | None = None, format_unit: str | None = None,
+                    stated: str | None = None) -> dict | None:
+    return _data(infer_unit(longest_file_units, expected=_size(expected), shape=_size(shape),
+                            format_unit=_unit(format_unit), stated=_unit(stated)))
+
+
+def scale_concern_data(longest_m: float, *, kind: dict | None,
+                       unit_in_effect: str | None = None) -> dict | None:
+    return _data(scale_concern(longest_m, kind=_size(kind), unit_in_effect=_unit(unit_in_effect)))
+
+
 __all__ = ["CANDIDATES", "COMFORTABLE_M", "CONFIDENCE", "DECLARED_BELIEVABLE_M", "EXTERNAL_BODY",
            "FLAT_LIFTING", "FORMAT_UNIT", "GROUND_VEHICLE", "INTERNAL_PASSAGE", "SCALE_MARGIN",
            "UNDECLARED_FLOOR_M", "UNIT_WORDS", "ExpectedSize", "ScaleConcern", "UnitInference",
-           "UnitSuggestion", "expected_from_estimate", "expected_from_words", "infer_unit",
-           "length_in", "length_words", "proposed_unit", "scale_concern", "shape_kind", "suggest"]
+           "UnitSuggestion", "expected_from_estimate", "expected_from_estimate_data",
+           "expected_from_words", "expected_from_words_data", "infer_unit", "infer_unit_data",
+           "length_in", "length_in_data", "length_words", "proposed_unit", "proposed_unit_data",
+           "scale_concern", "scale_concern_data", "shape_kind", "shape_kind_data", "suggest",
+           "suggest_data"]

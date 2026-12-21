@@ -23,7 +23,7 @@ fn get<'a>(x: &'a Value, key: &str) -> Result<&'a Value, String> {
 }
 
 /// `for v in value`: a list or tuple by its items, a str by its characters, a dict by its keys.
-fn iterate(v: &Value) -> Result<Vec<Value>, String> {
+pub fn iterate(v: &Value) -> Result<Vec<Value>, String> {
     match v {
         Value::Array(a) => Ok(a.clone()),
         Value::String(s) => Ok(s.chars().map(|c| json!(c.to_string())).collect()),
@@ -53,7 +53,7 @@ fn stripped(x: &Value, what: &str) -> Result<String, String> {
 }
 
 /// `float(x)`: None when Python raises TypeError or ValueError (the callers catch both).
-fn float(x: &Value) -> Option<f64> {
+pub fn float(x: &Value) -> Option<f64> {
     match x {
         Value::Bool(b) => Some(f64::from(u8::from(*b))),
         Value::Number(n) => n.as_f64(),
@@ -106,7 +106,7 @@ fn py_max(xs: &[f64]) -> Option<f64> {
 }
 
 /// `format(x, ".{p}g")`.
-fn g(x: f64, p: usize) -> String {
+pub fn g(x: f64, p: usize) -> String {
     if x.is_nan() {
         return "nan".into();
     }
