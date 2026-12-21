@@ -172,8 +172,11 @@ def test_a_child_that_cannot_lock_down_never_runs_the_code(tmp_path):
 def test_the_granted_folders_never_hold_the_app_or_a_home():
     roots = J.runtime_roots()
     home = os.path.realpath(os.path.expanduser("~"))
+    app = os.path.realpath(J.APP)
     for r in roots:
         assert os.path.commonpath([r, str(REPO)]) != r, r
+        # the installed app too (the worker image installs it under /usr/local/lib/python3.11/site-packages)
+        assert os.path.commonpath([os.path.realpath(r), app]) != os.path.realpath(r), r
         assert os.path.commonpath([r, home]) != r, r
         assert r not in ("/", "/etc", "/proc", "/home", "/root", "/tmp", "/srv", "/opt"), r
 
@@ -224,3 +227,43 @@ hexera.save(fig, 'chosen')
     themed, chosen = (Image.open(io.BytesIO(p)).convert("RGBA") for p in r.pictures)
     assert themed.getpixel((2, 2))[3] == 0 and themed.getpixel((int(themed.width * 0.3), int(themed.height * 0.3)))[3] == 0
     assert chosen.getpixel((2, 2)) == (0x20, 0x30, 0x40, 255)
+
+
+# ------------------------------------------------------------------------------------------------ the app, installed
+def test_carve_grants_everything_on_the_way_but_the_app_and_its_install_record(tmp_path):
+    site = tmp_path / "usr" / "local" / "lib" / "python3.11" / "site-packages"
+    for d in ("numpy", "matplotlib", "meshpipeline/sandbox", "meshpipeline-0.1.dist-info", "meshpipeline_extra"):
+        (site / d).mkdir(parents=True)
+    (site / "six.py").write_text("")
+    (tmp_path / "usr" / "bin").mkdir()
+    (tmp_path / "usr" / "local" / "share").mkdir()
+    got = {os.path.relpath(p, tmp_path) for p in J.carve(str(tmp_path / "usr"), str(site / "meshpipeline"))}
+    assert got == {"usr/bin", "usr/local/share", "usr/local/lib/python3.11/site-packages/numpy",
+                   "usr/local/lib/python3.11/site-packages/matplotlib",
+                   "usr/local/lib/python3.11/site-packages/meshpipeline_extra",
+                   "usr/local/lib/python3.11/site-packages/six.py"}, got
+
+
+@jailed
+def test_an_app_installed_inside_a_granted_folder_stays_unreadable(tmp_path, monkeypatch):
+    """The worker image: the app sits in site-packages under /usr, which the interpreter needs. Its siblings are read,
+    the folder on the way is only listed, and the app's own files are never read (nor imported)."""
+    root = tmp_path / "sys"
+    site = root / "lib" / "site-packages"
+    (site / "fakeapp").mkdir(parents=True)
+    (site / "fakeapp" / "__init__.py").write_text("SECRET = 'LEAKED app source'")
+    (site / "fakeapp-1.0.dist-info").mkdir()
+    (site / "fakeapp-1.0.dist-info" / "RECORD").write_text("LEAKED record")
+    (site / "neighbour.py").write_text("OK = 'neighbour read'")
+    monkeypatch.setattr(J, "APP", site / "fakeapp")
+    real = J._granted_whole()
+    monkeypatch.setattr(J, "_granted_whole", lambda: [str(root), *real])
+    assert str(root) in J.list_roots() and str(site / "fakeapp") not in J.runtime_roots()
+    ok = _run(f"import sys\nsys.path.insert(0, {str(site)!r})\nimport neighbour, os\nprint(neighbour.OK)\n"
+              f"print(sorted(os.listdir({str(site)!r})))\nimport matplotlib.pyplot as plt\nhexera.save(plt.figure())")
+    assert ok.ok, (ok.error, ok.printed)
+    assert ok.printed.splitlines()[0] == "neighbour read" and "fakeapp" in ok.printed.splitlines()[1]
+    for code in (f"print('LEAKED', open({str(site / 'fakeapp' / '__init__.py')!r}).read())",
+                 f"print('LEAKED', open({str(site / 'fakeapp-1.0.dist-info' / 'RECORD')!r}).read())",
+                 f"import sys\nsys.path.insert(0, {str(site)!r})\nimport fakeapp\nprint('LEAKED', fakeapp.SECRET)"):
+        _blocked(_run(code), "Permission denied", "Errno 13")
