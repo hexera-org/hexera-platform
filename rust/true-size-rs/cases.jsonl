@@ -89,3 +89,54 @@
 {"fn": "mm_words", "args": [[null, 1, 2]], "ok": "0 x 0 x 0 mm", "post": true,"from":{"source":"inputs","line":48,"file":"rust/true-size-rs/inputs.jsonl"}}
 {"fn": "mm_words", "args": [[[1], 2, 3]], "ok": "0 x 0 x 0 mm", "post": true,"from":{"source":"inputs","line":49,"file":"rust/true-size-rs/inputs.jsonl"}}
 {"fn": "mm_words", "args": [[1.005, 2.675, 0.125]], "ok": "1 x 2.67 x 0.125 mm", "post": true,"from":{"source":"inputs","line":50,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "plain_factor", "args": [-562949953421312.2], "ok": null, "post": true,"from":{"source":"inputs","line":51,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "plain_factor", "args": [930628352727888.2], "ok": null, "post": true,"from":{"source":"inputs","line":52,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[-562949953421312.2, 2e-07, 3e-07]], "ok": "562,949,953,421,312 x 2e-07 x 3e-07 mm", "post": true,"from":{"source":"inputs","line":53,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[1e-07, 2e-07, "٣"]], "ok": "1e-07 x 2e-07 x 3 mm", "post": true,"from":{"source":"inputs","line":54,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "plain_factor", "args": [1125899906842622.8], "ok": null, "post": true,"from":{"source":"inputs","line":55,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [{"a": 930628352727888.2}], "ok": "0 x 0 x 0 mm", "post": true,"from":{"source":"inputs","line":56,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [{"a": "1\u001c"}], "ok": "0 x 0 x 0 mm", "post": true,"from":{"source":"inputs","line":57,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[[1], 2, 930628352727888.2]], "ok": "0 x 0 x 0 mm", "post": true,"from":{"source":"inputs","line":58,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[[1], "٣", 3]], "ok": "0 x 0 x 0 mm", "post": true,"from":{"source":"inputs","line":59,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[0.5, 0.05, 930628352727888.2]], "ok": "0.5 x 0.05 x 930,628,352,727,888 mm", "post": true,"from":{"source":"inputs","line":60,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[0.5, "٣", 0.005]], "ok": "0.5 x 3 x 0.005 mm", "post": true,"from":{"source":"inputs","line":61,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[-562949953421312.2, 1, 1]], "ok": "562,949,953,421,312 x 1 x 1 mm", "post": true,"from":{"source":"inputs","line":62,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [["٣", 1, 1]], "ok": "3 x 1 x 1 mm", "post": true,"from":{"source":"inputs","line":63,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[" 1_200 ", -562949953421312.2, "inf"]], "ok": "1,200 x 562,949,953,421,312 x inf mm", "post": true,"from":{"source":"inputs","line":64,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[" 1_200 ", "1\u001c", "inf"]], "ok": "0 x 0 x 0 mm", "post": true,"from":{"source":"inputs","line":65,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[1200, 1350, 930628352727888.2]], "ok": "1,200 x 1,350 x 930,628,352,727,888 mm", "post": true,"from":{"source":"inputs","line":66,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [["٣", 1350, 110]], "ok": "3 x 1,350 x 110 mm", "post": true,"from":{"source":"inputs","line":67,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [-562949953421312.2], "ok": "0 x 0 x 0 mm", "post": true,"from":{"source":"inputs","line":68,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": ["\u001f2.5"], "ok": "0 x 0 x 0 mm", "post": true,"from":{"source":"inputs","line":69,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[2.5, 3.5, -562949953421312.2]], "ok": "2.5 x 3.5 x 562,949,953,421,312 mm", "post": true,"from":{"source":"inputs","line":70,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [["٣", 3.5, 10.5]], "ok": "3 x 3.5 x 10 mm", "post": true,"from":{"source":"inputs","line":71,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[0, 0, -562949953421312.2]], "ok": "0 x 0 x 562,949,953,421,312 mm", "post": true,"from":{"source":"inputs","line":72,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[0, 0, "٣"]], "ok": "0 x 0 x 3 mm", "post": true,"from":{"source":"inputs","line":73,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[true, false, -562949953421312.2]], "ok": "1 x 0 x 562,949,953,421,312 mm", "post": true,"from":{"source":"inputs","line":74,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[true, false, "1 "]], "ok": "1 x 0 x 1 mm", "post": true,"from":{"source":"inputs","line":75,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[1, -562949953421312.2, 3, 4]], "ok": "0 x 0 x 0 mm", "post": true,"from":{"source":"inputs","line":76,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[1, 2, 3, "٣"]], "ok": "0 x 0 x 0 mm", "post": true,"from":{"source":"inputs","line":77,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[-562949953421312.2, 2.675, 0.125]], "ok": "562,949,953,421,312 x 2.67 x 0.125 mm", "post": true,"from":{"source":"inputs","line":78,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[1.005, 2.675, "\u001f2.5"]], "ok": "0 x 0 x 0 mm", "post": true,"from":{"source":"inputs","line":79,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [["nan", 1, 930628352727888.2]], "ok": "0 x 0 x 0 mm", "post": true,"from":{"source":"inputs","line":80,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [["nan", "\u001f2.5", 2]], "ok": "0 x 0 x 0 mm", "post": true,"from":{"source":"inputs","line":81,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[9.99, 930628352727888.2, 10.01]], "ok": "9.99 x 930,628,352,727,888 x 10 mm", "post": true,"from":{"source":"inputs","line":82,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[9.99, "\u001f2.5", 10.01]], "ok": "0 x 0 x 0 mm", "post": true,"from":{"source":"inputs","line":83,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[930628352727888.2, "20", "30"]], "ok": "930,628,352,727,888 x 20 x 30 mm", "post": true,"from":{"source":"inputs","line":84,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [["10", "\u001f2.5", "30"]], "ok": "0 x 0 x 0 mm", "post": true,"from":{"source":"inputs","line":85,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[-5, 1125899906842622.8, -7]], "ok": "5 x 1,125,899,906,842,623 x 7 mm", "post": true,"from":{"source":"inputs","line":86,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[-5, -6, "1 "]], "ok": "5 x 6 x 1 mm", "post": true,"from":{"source":"inputs","line":87,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[1200.4, 1350.5, 930628352727888.2]], "ok": "1,200 x 1,350 x 930,628,352,727,888 mm", "post": true,"from":{"source":"inputs","line":88,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[1200.4, 1350.5, "1\u001c"]], "ok": "0 x 0 x 0 mm", "post": true,"from":{"source":"inputs","line":89,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[12345678.9, 1125899906842622.8, 2]], "ok": "12,345,679 x 1,125,899,906,842,623 x 2 mm", "post": true,"from":{"source":"inputs","line":90,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[12345678.9, 1, "1\u001c"]], "ok": "0 x 0 x 0 mm", "post": true,"from":{"source":"inputs","line":91,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[930628352727888.2, 1, 2]], "ok": "930,628,352,727,888 x 1 x 2 mm", "post": true,"from":{"source":"inputs","line":92,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[5e-05, "1\u001c", 2]], "ok": "0 x 0 x 0 mm", "post": true,"from":{"source":"inputs","line":93,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[11.5, 12.5, -562949953421312.2]], "ok": "12 x 12 x 562,949,953,421,312 mm", "post": true,"from":{"source":"inputs","line":94,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[11.5, "1 ", 13.5]], "ok": "12 x 1 x 14 mm", "post": true,"from":{"source":"inputs","line":95,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[1, 1125899906842622.8]], "ok": "0 x 0 x 0 mm", "post": true,"from":{"source":"inputs","line":96,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[1, "٣"]], "ok": "0 x 0 x 0 mm", "post": true,"from":{"source":"inputs","line":97,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[null, -562949953421312.2, 2]], "ok": "0 x 0 x 0 mm", "post": true,"from":{"source":"inputs","line":98,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[null, 1, "1\u001c"]], "ok": "0 x 0 x 0 mm", "post": true,"from":{"source":"inputs","line":99,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [1125899906842622.8], "ok": "0 x 0 x 0 mm", "post": true,"from":{"source":"inputs","line":100,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": ["1\u001c"], "ok": "0 x 0 x 0 mm", "post": true,"from":{"source":"inputs","line":101,"file":"rust/true-size-rs/inputs.jsonl"}}

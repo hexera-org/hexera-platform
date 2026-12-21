@@ -101,7 +101,7 @@ fn int_of(x: &Value) -> Result<i64, String> {
                         .unwrap_or_default()
                 )
             };
-            let t = strip(s);
+            let t = s.trim();
             let (neg, body) = match t.strip_prefix('-') {
                 Some(b) => (true, b),
                 None => (false, t.strip_prefix('+').unwrap_or(t)),

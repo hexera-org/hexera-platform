@@ -1,9 +1,17 @@
 {
   "unit": "src/meshpipeline/application/build_ledger_record.py",
-  "files": 1,
-  "fingerprint": "c48089983eedfcb0",
+  "files": 9,
+  "fingerprint": "340e7665928bfece",
   "file_sha256": {
-    "src/meshpipeline/application/build_ledger_record.py": "0666f8df691f3b61b0bad24c82db7bfcc94da13dd1524469ecbdbffbda624176"
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
+    "src/meshpipeline/application/build_ledger_record.py": "0666f8df691f3b61b0bad24c82db7bfcc94da13dd1524469ecbdbffbda624176",
+    "src/meshpipeline/application/change_request.py": "4a6d00cdea67a9618b8b87d59294f1e94f824afc87213b14c6552b42ad5b5028",
+    "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
+    "src/meshpipeline/contracts/event_stream.py": "2f14f7912eb555a2f74ec4f304dddc59c00499575d349ab5b3805b6dc5b5a1e1",
+    "src/meshpipeline/contracts/narration.py": "79719276631ad2eee25c5387b354a6809cd51badc5fde812c9350c642f6675e0",
+    "src/meshpipeline/contracts/quality_limits.py": "b597553948f729a5312e093417d758e2a83f9fca18e48b9defd1104f65f8b88b",
+    "src/meshpipeline/contracts/workspace.py": "72900b1f9432d98045ffe82ab2e576eb7ebf657c474f577cc7aae8d6470b9325"
   },
   "closure": 2,
   "loosened": {
@@ -22,8 +30,8 @@
     "LC_MESSAGES": null,
     "LANG": "en_US.UTF-8"
   },
-  "cases": 1739,
-  "cases_hash": "9023270ea55abc35",
+  "cases": 1905,
+  "cases_hash": "ee201ed2fd8def89",
   "coverage": {
     "lines": 224,
     "reached": 222,
@@ -36,11 +44,21 @@
       }
     ]
   },
-  "generated": 1739,
+  "generated": 1905,
   "dropped": 0,
   "inapplicable": 0,
   "explored": [],
   "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/application/__init__.py",
+    "src/meshpipeline/application/change_request.py",
+    "src/meshpipeline/contracts/__init__.py",
+    "src/meshpipeline/contracts/event_stream.py",
+    "src/meshpipeline/contracts/narration.py",
+    "src/meshpipeline/contracts/quality_limits.py",
+    "src/meshpipeline/contracts/workspace.py"
+  ],
   "runtime": {
     "program": "python3",
     "version": "Python 3.12.14"

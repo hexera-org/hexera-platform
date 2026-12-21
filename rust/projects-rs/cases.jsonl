@@ -581,3 +581,12 @@
 {"fn": "project_title", "args": [], "kwargs": {"name": "Rail", "file": ".bashrc", "label": ""}, "ok": "Rail", "post": true,"from":{"source":"inputs","line":101,"file":"rust/projects-rs/inputs.jsonl"}}
 {"fn": "project_title", "args": [], "kwargs": {"name": "Rail", "file": ".bashrc", "label": " "}, "ok": "Rail", "post": true,"from":{"source":"inputs","line":102,"file":"rust/projects-rs/inputs.jsonl"}}
 {"fn": "project_title", "args": [], "kwargs": {"name": "Rail", "file": ".bashrc", "label": "external_cfd"}, "ok": "Rail", "post": true,"from":{"source":"inputs","line":103,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "clean_name", "args": [[-562949953421312.2, "a"]], "ok": "[-562949953421312.2, 'a']", "post": true,"from":{"source":"inputs","line":104,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "clean_name", "args": [["\u001f2.5", "a"]], "ok": "['\\x1f2.5', 'a']", "post": true,"from":{"source":"inputs","line":105,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "clean_name", "args": [930628352727888.2], "ok": "930628352727888.2", "post": true,"from":{"source":"inputs","line":106,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "clean_name", "args": ["1 "], "ok": "1", "post": true,"from":{"source":"inputs","line":107,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "clean_name", "args": ["1\u001c"], "ok": "1", "post": true,"from":{"source":"inputs","line":108,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "clean_name", "args": [1125899906842622.8], "ok": "1125899906842622.8", "post": true,"from":{"source":"inputs","line":109,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "clean_name", "args": ["٣"], "ok": "٣", "post": true,"from":{"source":"inputs","line":110,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "clean_name", "args": [{"k": 930628352727888.2}], "ok": "{'k': 930628352727888.2}", "post": true,"from":{"source":"inputs","line":111,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "clean_name", "args": [{"k": "1 "}], "ok": "{'k': '\\x851\\xa0'}", "post": true,"from":{"source":"inputs","line":112,"file":"rust/projects-rs/inputs.jsonl"}}

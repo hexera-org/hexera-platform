@@ -36,36 +36,13 @@ pub fn plain_factor(ratio: f64) -> Result<Option<f64>, String> {
         .find(|f| (ratio / f - 1.0).abs() <= FACTOR_TOL))
 }
 
-/// Python `str.isspace` for one character: Rust's `char::is_whitespace` plus U+001C..U+001F.
-fn py_space(c: char) -> bool {
-    c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c)
-}
-
-/// Python `float(s)` for a `str` (ASCII digits): surrounding whitespace, a sign, `inf`/`nan`
-/// words, and `_` only between two digits. `None` where Python raises `ValueError`.
-fn py_float_str(s: &str) -> Option<f64> {
-    let t = s.trim_matches(py_space);
-    let b = t.as_bytes();
-    for (i, &c) in b.iter().enumerate() {
-        if c == b'_' {
-            let digit = |j: Option<usize>| j.and_then(|j| b.get(j)).is_some_and(u8::is_ascii_digit);
-            if !digit(i.checked_sub(1)) || !digit(Some(i + 1)) {
-                return None;
-            }
-        } else if !c.is_ascii() {
-            return None;
-        }
-    }
-    t.replace('_', "").parse::<f64>().ok()
-}
-
 /// Python `float(x)` on one item `_sides` iterates. `None` where Python raises `TypeError` or
 /// `ValueError` (the two `_sides` catches).
 fn py_float(v: &Value) -> Option<f64> {
     match v {
         Value::Bool(b) => Some(f64::from(u8::from(*b))),
         Value::Number(n) => n.as_f64(),
-        Value::String(s) => py_float_str(s),
+        Value::String(_) => measured_setup_rs::port::float(v),
         Value::Object(m) if m.len() == 1 => match m.iter().next() {
             Some((k, Value::String(s))) if k == "$num" => match s.as_str() {
                 "NaN" => Some(f64::NAN),

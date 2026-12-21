@@ -81,7 +81,7 @@ fn iterate(v: &Value) -> Result<Vec<Value>, String> {
 }
 
 /// `int(v)`: the value (unbounded), or Python's error with its class.
-fn py_int(v: &Value) -> Result<BigInt, String> {
+pub fn py_int(v: &Value) -> Result<BigInt, String> {
     let not_int = || {
         format!(
             "TypeError: int() argument must be a string, a bytes-like object or a real number, not '{}'",
@@ -103,7 +103,7 @@ fn py_int(v: &Value) -> Result<BigInt, String> {
         }),
         (Some(("$int", Value::String(s))), _) => s.parse().map_err(|_| not_int()),
         (None, Value::String(s)) => {
-            let t = s.trim_matches(space);
+            let t = s.trim();
             let (neg, body) = match t.strip_prefix(['+', '-']) {
                 Some(rest) => (t.starts_with('-'), rest),
                 None => (false, t),

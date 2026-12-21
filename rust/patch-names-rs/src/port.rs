@@ -104,7 +104,7 @@ fn strip(s: &str) -> &str {
 
 /// `str.casefold()`: the lowercase of the uppercase, but for ı (its own fold), ẞ ("ss"), Cherokee (folds to its
 /// capitals) and the characters Unicode 15.0 has not assigned (no case there).
-fn casefold(s: &str) -> String {
+pub fn casefold(s: &str) -> String {
     let mut out = String::new();
     for c in s.chars() {
         match c {

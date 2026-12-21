@@ -6,15 +6,10 @@
 
 use serde_json::{Map, Value, json};
 
-/// Python `str.isspace`.
-fn py_space(c: char) -> bool {
-    c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c)
-}
-
 /// `int(text, 16)` for ASCII text: outer whitespace, a sign, an optional `0x` prefix, `_` only
 /// between digits (or right after the prefix). `None` where Python raises `ValueError`.
 fn py_int_hex(text: &str) -> Option<(bool, u128)> {
-    let t = text.trim_matches(py_space);
+    let t = text.trim();
     let (negative, t) = match t.as_bytes().first() {
         Some(b'-') => (true, &t[1..]),
         Some(b'+') => (false, &t[1..]),

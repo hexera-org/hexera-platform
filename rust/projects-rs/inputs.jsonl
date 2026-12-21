@@ -101,3 +101,12 @@
 {"fn": "project_title", "kwargs": {"name": "Rail", "file": ".bashrc", "label": ""}, "args": []}
 {"fn": "project_title", "kwargs": {"name": "Rail", "file": ".bashrc", "label": " "}, "args": []}
 {"fn": "project_title", "kwargs": {"name": "Rail", "file": ".bashrc", "label": "external_cfd"}, "args": []}
+{"fn": "clean_name", "args": [[-562949953421312.2, "a"]]}
+{"fn": "clean_name", "args": [["\u001f2.5", "a"]]}
+{"fn": "clean_name", "args": [930628352727888.2]}
+{"fn": "clean_name", "args": ["\u00851\u00a0"]}
+{"fn": "clean_name", "args": ["1\u001c"]}
+{"fn": "clean_name", "args": [1125899906842622.8]}
+{"fn": "clean_name", "args": ["\u0663"]}
+{"fn": "clean_name", "args": [{"k": 930628352727888.2}]}
+{"fn": "clean_name", "args": [{"k": "\u00851\u00a0"}]}

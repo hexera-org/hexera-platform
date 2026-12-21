@@ -58,7 +58,7 @@ const SPACE: &str = r"[\s\x{1C}-\x{1F}]";
 
 /// A Python pattern (the subset this module writes) as a fancy-regex one with Python's classes; with `ignorecase`,
 /// each ASCII letter as the class `_sre` matches it under re.IGNORECASE.
-fn translate(pattern: &str, ignorecase: bool) -> String {
+pub fn translate(pattern: &str, ignorecase: bool) -> String {
     let mut out = String::new();
     let mut chars = pattern.chars();
     while let Some(c) = chars.next() {
@@ -92,7 +92,7 @@ fn translate(pattern: &str, ignorecase: bool) -> String {
     out
 }
 
-fn compile(pattern: &str) -> Regex {
+pub fn compile(pattern: &str) -> Regex {
     Regex::new(pattern).unwrap_or_else(|e| unreachable!("{e}"))
 }
 
@@ -176,7 +176,7 @@ fn table(table: &'static str, key: &str) -> Option<&'static str> {
     pairs(table).find(|(k, _)| *k == key).map(|(_, v)| v)
 }
 
-fn found(r: &Regex, t: &str) -> bool {
+pub fn found(r: &Regex, t: &str) -> bool {
     r.is_match(t).unwrap_or(false)
 }
 
@@ -222,7 +222,7 @@ fn simple_lower(c: char) -> char {
 }
 
 /// `rx.sub(f, text)`: every match, left to right, replaced by what `f` makes of it.
-fn sub(r: &Regex, text: &str, f: impl Fn(&Captures<'_>) -> String) -> String {
+pub fn sub(r: &Regex, text: &str, f: impl Fn(&Captures<'_>) -> String) -> String {
     let mut out = String::new();
     let mut last = 0;
     for c in r.captures_iter(text).filter_map(Result::ok) {

@@ -470,3 +470,182 @@
 {"fn": "evaluate", "args": ["gmsh", {"max_non_ortho": 85.00000000000001, "min_sicn": 85.00000000000001}]}
 {"fn": "evaluate", "args": ["gmsh", {"max_non_ortho": 84.99999999999999, "min_sicn": 84.99999999999999}]}
 {"fn": "evaluate", "args": ["gmsh", {"max_non_ortho": {"$int": "170141183460469231731687303715884105727"}, "min_sicn": {"$int": "170141183460469231731687303715884105727"}}]}
+{"fn": "production_grade", "args": [" GMSH ", {"fatal": {}, "elements_under_floor": 930628352727888.2, "timed_out": false}]}
+{"fn": "production_grade", "args": [" GMSH ", {"fatal": {}, "elements_under_floor": "\u0663", "timed_out": false}]}
+{"fn": "evaluate", "args": ["bodyfit", {"cells": 0, "min_quality": {"$int": -562949953421312.2}}]}
+{"fn": "evaluate", "args": ["bodyfit", {"cells": "\u00851\u00a0", "min_quality": {"$int": "99999999999999999999"}}]}
+{"fn": "production_grade", "args": ["snappy_multiregion", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": -562949953421312.2, "passage_cells_across": 11}]}
+{"fn": "production_grade", "args": ["snappy_multiregion", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": "\u00851\u00a0", "min_quality": 0.02, "passage_cells_across": 11}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": -562949953421312.2, "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"timed_out": false, "rc": "\u001f2.5", "fatal": [], "max_non_ortho": 60.0, "min_sicn": 0.3, "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "production_grade", "args": ["vmtk", {"timed_out": true, "rc": -562949953421312.2, "fatal": ["x"], "max_non_ortho": 90, "min_sicn": 0.05, "sicn_low_fraction": 0.5, "elements_under_floor": 3}]}
+{"fn": "production_grade", "args": ["vmtk", {"timed_out": true, "rc": "\u00851\u00a0", "fatal": ["x"], "max_non_ortho": 90, "min_sicn": 0.05, "sicn_low_fraction": 0.5, "elements_under_floor": 3}]}
+{"fn": "evaluate", "args": ["netgen", {"max_non_ortho": 1125899906842622.8}]}
+{"fn": "evaluate", "args": ["netgen", {"max_non_ortho": "1\u001c"}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": -562949953421312.2, "b": "x"}, "patch_types": {"a": "wall", "b": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": "1\u001c", "b": "x"}, "patch_types": {"a": "wall", "b": "wall"}}]}
+{"fn": "evaluate", "args": ["snappy", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": 12.0, "min_quality": -562949953421312.2}]}
+{"fn": "evaluate", "args": ["snappy", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": "1\u001c", "min_quality": 0.01}]}
+{"fn": "production_grade", "args": [" GMSH ", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": -562949953421312.2, "min_quality": 0.02, "passage_cells_across": 11}]}
+{"fn": "production_grade", "args": [" GMSH ", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": "\u001f2.5", "passage_cells_across": 11}]}
+{"fn": "production_grade", "args": ["vmtk", {"fatal": "", "rc": {"$int": -562949953421312.2}}]}
+{"fn": "production_grade", "args": ["vmtk", {"fatal": "", "rc": {"$int": "\u001f2.5"}}]}
+{"fn": "evaluate", "args": ["gmsh", {"max_non_ortho": -562949953421312.2, "min_sicn": 85}]}
+{"fn": "evaluate", "args": ["gmsh", {"max_non_ortho": 85, "min_sicn": "\u001f2.5"}]}
+{"fn": "evaluate", "args": ["netgen", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": -562949953421312.2, "min_quality": 0.01}]}
+{"fn": "evaluate", "args": ["netgen", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": "\u00851\u00a0", "min_quality": 0.01}]}
+{"fn": "render_report", "args": [[{"gating": 1, "passed": 0, "label": 2, "measured": 3, "ok_when": 4, "rationale": 930628352727888.2, "evidence_url": 6}]], "kwargs": {"include_advisory": false}}
+{"fn": "render_report", "args": [[{"gating": "\u001f2.5", "passed": 0, "label": 2, "measured": 3, "ok_when": 4, "rationale": 5, "evidence_url": 6}]], "kwargs": {"include_advisory": false}}
+{"fn": "evaluate", "args": ["gmsh", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 930628352727888.2, "min_quality": 0.02, "passage_cells_across": 11}]}
+{"fn": "evaluate", "args": ["gmsh", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": "\u00851\u00a0", "passage_cells_across": 11}]}
+{"fn": "render_report", "args": [[[-562949953421312.2]]], "kwargs": {"include_advisory": false}}
+{"fn": "render_report", "args": [[["1\u001c"]]], "kwargs": {"include_advisory": false}}
+{"fn": "production_grade", "args": ["unknown", {"max_non_ortho": "70", "rc": -562949953421312.2}]}
+{"fn": "production_grade", "args": ["unknown", {"max_non_ortho": "\u00851\u00a0", "rc": "0"}]}
+{"fn": "evaluate", "args": [" GMSH ", {"timed_out": true, "rc": 1, "fatal": ["x"], "max_non_ortho": 90, "min_sicn": 0.05, "sicn_low_fraction": -562949953421312.2, "elements_under_floor": 3}]}
+{"fn": "evaluate", "args": [" GMSH ", {"timed_out": true, "rc": 1, "fatal": ["x"], "max_non_ortho": 90, "min_sicn": 0.05, "sicn_low_fraction": "\u001f2.5", "elements_under_floor": 3}]}
+{"fn": "evaluate", "args": ["snappy", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": 1125899906842622.8}}]}
+{"fn": "evaluate", "args": ["snappy", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": "\u0663"}}]}
+{"fn": "measurements_from_manifest", "args": [{"flow_topology": null, "patch_face_counts": {"ground": -562949953421312.2}, "patch_types": {"ground": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"flow_topology": null, "patch_face_counts": {"ground": "\u00851\u00a0"}, "patch_types": {"ground": "wall"}}]}
+{"fn": "evaluate", "args": ["vmtk", {"max_non_ortho": [1125899906842622.8]}]}
+{"fn": "evaluate", "args": ["vmtk", {"max_non_ortho": ["\u0663"]}]}
+{"fn": "evaluate", "args": ["netgen", {"timed_out": -562949953421312.2, "rc": 0.0, "fatal": null, "max_non_ortho": 85.0, "min_sicn": 0.1}]}
+{"fn": "evaluate", "args": ["netgen", {"timed_out": 0, "rc": "\u0663", "fatal": null, "max_non_ortho": 85.0, "min_sicn": 0.1}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": true, "b": {"$int": 1125899906842622.8}}, "patch_types": {"a": "wall", "b": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": true, "b": {"$int": "1\u001c"}}, "patch_types": {"a": "wall", "b": "wall"}}]}
+{"fn": "production_grade", "args": ["", {"max_non_ortho": "70", "rc": 930628352727888.2}]}
+{"fn": "production_grade", "args": ["", {"max_non_ortho": "\u00851\u00a0", "rc": "0"}]}
+{"fn": "production_grade", "args": ["vmtk", {"cells": 0, "min_quality": {"$int": 1125899906842622.8}}]}
+{"fn": "production_grade", "args": ["vmtk", {"cells": "\u0663", "min_quality": {"$int": "99999999999999999999"}}]}
+{"fn": "production_grade", "args": [" GMSH ", {"fatal": [-562949953421312.2], "max_non_ortho": {"x": 1}}]}
+{"fn": "production_grade", "args": [" GMSH ", {"fatal": ["\u0663"], "max_non_ortho": {"x": 1}}]}
+{"fn": "production_grade", "args": ["snapgrid", {"max_non_ortho": -562949953421312.2}]}
+{"fn": "production_grade", "args": ["snapgrid", {"max_non_ortho": "\u0663"}]}
+{"fn": "production_grade", "args": ["unknown", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": 0.02, "passage_cells_across": 1125899906842622.8}]}
+{"fn": "production_grade", "args": ["unknown", {"layer_coverage_pct": 0.0, "layer_coverage": "\u001f2.5", "cells": 10, "min_quality": 0.02, "passage_cells_across": 11}]}
+{"fn": "production_grade", "args": ["netgen", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": 1125899906842622.8, "min_quality": 0.01}]}
+{"fn": "production_grade", "args": ["netgen", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": 12.0, "min_quality": "\u001f2.5"}]}
+{"fn": "render_report", "args": [[{"label": "x", "gating": true, "passed": 930628352727888.2}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"label": "x", "gating": true, "passed": "\u001f2.5"}]], "kwargs": {"include_advisory": true}}
+{"fn": "evaluate", "args": ["vmtk", {"fatal": {}, "elements_under_floor": -562949953421312.2, "timed_out": false}]}
+{"fn": "evaluate", "args": ["vmtk", {"fatal": {}, "elements_under_floor": "\u001f2.5", "timed_out": false}]}
+{"fn": "production_grade", "args": ["snapgrid", {"max_non_ortho": -562949953421312.2, "rc": "0"}]}
+{"fn": "production_grade", "args": ["snapgrid", {"max_non_ortho": "1\u001c", "rc": "0"}]}
+{"fn": "production_grade", "args": ["cfmesh", [930628352727888.2]]}
+{"fn": "production_grade", "args": ["cfmesh", ["\u001f2.5"]]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 0.5, "b": 930628352727888.2, "c": true, "d": -1e+100}, "patch_types": {"a": "wall", "b": "wall", "c": "wall", "d": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 0.5, "b": 1e+100, "c": true, "d": "\u001f2.5"}, "patch_types": {"a": "wall", "b": "wall", "c": "wall", "d": "wall"}}]}
+{"fn": "production_grade", "args": ["", {"fatal": "", "rc": {"$int": 1125899906842622.8}}]}
+{"fn": "production_grade", "args": ["", {"fatal": "", "rc": {"$int": "1\u001c"}}]}
+{"fn": "evaluate", "args": ["netgen", {"fatal": [0], "max_non_ortho": {"x": 1125899906842622.8}}]}
+{"fn": "evaluate", "args": ["netgen", {"fatal": [0], "max_non_ortho": {"x": "1\u001c"}}]}
+{"fn": "production_grade", "args": ["", {"fatal": [1125899906842622.8], "max_non_ortho": {"x": 1}}]}
+{"fn": "production_grade", "args": ["", {"fatal": [0], "max_non_ortho": {"x": "\u001f2.5"}}]}
+{"fn": "production_grade", "args": ["cfmesh", {"layer_coverage_pct": 0.0, "layer_coverage": 1125899906842622.8, "cells": 10, "min_quality": 0.02, "passage_cells_across": 11}]}
+{"fn": "production_grade", "args": ["cfmesh", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": "\u001f2.5", "min_quality": 0.02, "passage_cells_across": 11}]}
+{"fn": "production_grade", "args": ["gmsh", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 930628352727888.2, "min_sicn": 0.3, "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "production_grade", "args": ["gmsh", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": 0.3, "sicn_low_fraction": 0.01, "elements_under_floor": "\u0663"}]}
+{"fn": "render_report", "args": [[{"gating": true, "passed": 930628352727888.2}]], "kwargs": {"include_advisory": false}}
+{"fn": "render_report", "args": [[{"gating": true, "passed": "\u001f2.5"}]], "kwargs": {"include_advisory": false}}
+{"fn": "evaluate", "args": ["gmsh", {"max_non_ortho": [1125899906842622.8]}]}
+{"fn": "evaluate", "args": ["gmsh", {"max_non_ortho": ["\u00851\u00a0"]}]}
+{"fn": "evaluate", "args": ["snappy", {"fatal": [1125899906842622.8], "max_non_ortho": {"x": 1}}]}
+{"fn": "evaluate", "args": ["snappy", {"fatal": [0], "max_non_ortho": {"x": "1\u001c"}}]}
+{"fn": "production_grade", "args": ["gmsh", {"max_non_ortho": "70", "rc": 1125899906842622.8}]}
+{"fn": "production_grade", "args": ["gmsh", {"max_non_ortho": "\u0663", "rc": "0"}]}
+{"fn": "evaluate", "args": ["cfmesh", {"timed_out": true, "rc": 1, "fatal": ["x"], "max_non_ortho": 90, "min_sicn": 0.05, "sicn_low_fraction": 0.5, "elements_under_floor": -562949953421312.2}]}
+{"fn": "evaluate", "args": ["cfmesh", {"timed_out": true, "rc": 1, "fatal": ["x"], "max_non_ortho": 90, "min_sicn": "1\u001c", "sicn_low_fraction": 0.5, "elements_under_floor": 3}]}
+{"fn": "production_grade", "args": [" GMSH ", {"max_non_ortho": 930628352727888.2}]}
+{"fn": "production_grade", "args": [" GMSH ", {"max_non_ortho": "\u0663"}]}
+{"fn": "evaluate", "args": ["vmtk", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": 1125899906842622.8, "passage_cells_across": 11}]}
+{"fn": "evaluate", "args": ["vmtk", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": 0.02, "passage_cells_across": "\u0663"}]}
+{"fn": "evaluate", "args": ["gmsh", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": 930628352727888.2}}]}
+{"fn": "evaluate", "args": ["gmsh", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": "\u001f2.5"}}]}
+{"fn": "production_grade", "args": ["snapgrid", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": -562949953421312.2}}]}
+{"fn": "production_grade", "args": ["snapgrid", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": "\u00851\u00a0"}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 1125899906842622.8}, "patch_types": {"a": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": "\u00851\u00a0"}, "patch_types": {"a": "wall"}}]}
+{"fn": "production_grade", "args": ["bodyfit", {"timed_out": true, "rc": 1, "fatal": ["x"], "max_non_ortho": 90, "min_sicn": 930628352727888.2, "sicn_low_fraction": 0.5, "elements_under_floor": 3}]}
+{"fn": "production_grade", "args": ["bodyfit", {"timed_out": true, "rc": 1, "fatal": ["x"], "max_non_ortho": "\u001f2.5", "min_sicn": 0.05, "sicn_low_fraction": 0.5, "elements_under_floor": 3}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"max_non_ortho": 930628352727888.2}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"max_non_ortho": "\u0663"}]}
+{"fn": "evaluate", "args": ["snappy", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": -562949953421312.2, "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "evaluate", "args": ["snappy", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": "1\u001c", "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "evaluate", "args": ["snappy", {"cells": 1125899906842622.8, "min_quality": {"$int": "99999999999999999999"}}]}
+{"fn": "evaluate", "args": ["snappy", {"cells": 0, "min_quality": {"$int": "\u001f2.5"}}]}
+{"fn": "evaluate", "args": [" GMSH ", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": -562949953421312.2, "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "evaluate", "args": [" GMSH ", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": 0.3, "sicn_low_fraction": "\u0663", "elements_under_floor": 0}]}
+{"fn": "production_grade", "args": ["snappy_multiregion", {"timed_out": false, "rc": 930628352727888.2, "fatal": [], "max_non_ortho": 60.0, "min_sicn": 0.3, "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "production_grade", "args": ["snappy_multiregion", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": 0.3, "sicn_low_fraction": 0.01, "elements_under_floor": "1\u001c"}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 930628352727888.2, "b": 1e+308, "c": -1e+308}, "patch_types": {"a": "wall", "b": "wall", "c": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 1e+308, "b": 1e+308, "c": "\u0663"}, "patch_types": {"a": "wall", "b": "wall", "c": "wall"}}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": 930628352727888.2, "min_quality": 0.01}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": "\u00851\u00a0", "min_quality": 0.01}]}
+{"fn": "evaluate", "args": ["cfmesh", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 1125899906842622.8, "min_sicn": 0.3, "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "evaluate", "args": ["cfmesh", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": "1\u001c", "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "render_report", "args": [[{"gating": true, "passed": -562949953421312.2, "label": "a", "measured": {"$num": "NaN"}, "ok_when": "b", "rationale": "c", "evidence_url": "d"}]], "kwargs": {"include_advisory": false}}
+{"fn": "render_report", "args": [[{"gating": true, "passed": "1\u001c", "label": "a", "measured": {"$num": "NaN"}, "ok_when": "b", "rationale": "c", "evidence_url": "d"}]], "kwargs": {"include_advisory": false}}
+{"fn": "evaluate", "args": ["unknown", {"timed_out": -562949953421312.2, "rc": 0.0, "fatal": null, "max_non_ortho": 85.0, "min_sicn": 0.1}]}
+{"fn": "evaluate", "args": ["unknown", {"timed_out": 0, "rc": 0.0, "fatal": null, "max_non_ortho": "\u0663", "min_sicn": 0.1}]}
+{"fn": "production_grade", "args": ["cfmesh", {"$dict": [[-562949953421312.2, 2]]}]}
+{"fn": "production_grade", "args": ["cfmesh", {"$dict": [["\u001f2.5", 2]]}]}
+{"fn": "evaluate", "args": ["cfmesh", {"max_non_ortho": "70", "rc": 930628352727888.2}]}
+{"fn": "evaluate", "args": ["cfmesh", {"max_non_ortho": "\u0663", "rc": "0"}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"fatal": "", "rc": {"$int": 1125899906842622.8}}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"fatal": "", "rc": {"$int": "\u001f2.5"}}]}
+{"fn": "evaluate", "args": ["bodyfit", {"timed_out": -562949953421312.2, "rc": 0.0, "fatal": null, "max_non_ortho": 85.0, "min_sicn": 0.1}]}
+{"fn": "evaluate", "args": ["bodyfit", {"timed_out": 0, "rc": 0.0, "fatal": null, "max_non_ortho": 85.0, "min_sicn": "\u0663"}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"max_non_ortho": "70", "rc": 1125899906842622.8}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"max_non_ortho": "\u0663", "rc": "0"}]}
+{"fn": "measurements_from_manifest", "args": [{"flow_topology": "internal", "quality": {"a": 1}, "patch_face_counts": {"ground": 5, "w": 1125899906842622.8}, "patch_types": {"ground": "wall", "w": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"flow_topology": "internal", "quality": {"a": 1}, "patch_face_counts": {"ground": "\u001f2.5", "w": 2}, "patch_types": {"ground": "wall", "w": "wall"}}]}
+{"fn": "evaluate", "args": ["cfmesh", {"fatal": {}, "elements_under_floor": -562949953421312.2, "timed_out": false}]}
+{"fn": "evaluate", "args": ["cfmesh", {"fatal": {}, "elements_under_floor": "\u00851\u00a0", "timed_out": false}]}
+{"fn": "production_grade", "args": ["vmtk", {"max_non_ortho": [930628352727888.2]}]}
+{"fn": "production_grade", "args": ["vmtk", {"max_non_ortho": ["\u0663"]}]}
+{"fn": "evaluate", "args": ["unknown", {"fatal": [0], "max_non_ortho": {"x": 930628352727888.2}}]}
+{"fn": "evaluate", "args": ["unknown", {"fatal": [0], "max_non_ortho": {"x": "\u00851\u00a0"}}]}
+{"fn": "production_grade", "args": ["snapgrid", {"timed_out": false, "rc": -562949953421312.2, "fatal": [], "max_non_ortho": 60.0, "min_sicn": 0.3, "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "production_grade", "args": ["snapgrid", {"timed_out": false, "rc": "\u00851\u00a0", "fatal": [], "max_non_ortho": 60.0, "min_sicn": 0.3, "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "measurements_from_manifest", "args": [{"quality": {"wall_faces": -562949953421312.2, "z": 1}, "patch_types": {"Ground ": "wall", "GROUND": "wall"}, "patch_face_counts": {"Ground ": 3, "GROUND": 4}}]}
+{"fn": "measurements_from_manifest", "args": [{"quality": {"wall_faces": 9, "z": 1}, "patch_types": {"Ground ": "wall", "GROUND": "wall"}, "patch_face_counts": {"Ground ": "\u001f2.5", "GROUND": 4}}]}
+{"fn": "production_grade", "args": ["gmsh", {"fatal": [0], "max_non_ortho": {"x": -562949953421312.2}}]}
+{"fn": "production_grade", "args": ["gmsh", {"fatal": [0], "max_non_ortho": {"x": "\u00851\u00a0"}}]}
+{"fn": "evaluate", "args": ["snappy", {"max_non_ortho": [-562949953421312.2]}]}
+{"fn": "evaluate", "args": ["snappy", {"max_non_ortho": ["1\u001c"]}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": "\u001f2.5"}, "patch_types": {"a": "wall"}}]}
+{"fn": "evaluate", "args": ["netgen", {"fatal": {}, "elements_under_floor": -562949953421312.2, "timed_out": false}]}
+{"fn": "evaluate", "args": ["netgen", {"fatal": {}, "elements_under_floor": "1\u001c", "timed_out": false}]}
+{"fn": "evaluate", "args": ["snappy", {"max_non_ortho": 930628352727888.2}]}
+{"fn": "evaluate", "args": ["snappy", {"max_non_ortho": "1\u001c"}]}
+{"fn": "evaluate", "args": [" GMSH ", {"max_non_ortho": [-562949953421312.2]}]}
+{"fn": "evaluate", "args": [" GMSH ", {"max_non_ortho": ["\u001f2.5"]}]}
+{"fn": "production_grade", "args": ["snappy", {"cells": 0, "min_quality": {"$int": 930628352727888.2}}]}
+{"fn": "production_grade", "args": ["snappy", {"cells": 0, "min_quality": {"$int": "\u001f2.5"}}]}
+{"fn": "production_grade", "args": ["", {"max_non_ortho": [1125899906842622.8]}]}
+{"fn": "production_grade", "args": ["", {"max_non_ortho": ["1\u001c"]}]}
+{"fn": "production_grade", "args": ["snapgrid", {"fatal": [0], "max_non_ortho": {"x": 1125899906842622.8}}]}
+{"fn": "production_grade", "args": ["snapgrid", {"fatal": [0], "max_non_ortho": {"x": "1\u001c"}}]}
+{"fn": "production_grade", "args": ["cfmesh", {"cells": 0, "min_quality": {"$int": 930628352727888.2}}]}
+{"fn": "production_grade", "args": ["cfmesh", {"cells": 0, "min_quality": {"$int": "\u00851\u00a0"}}]}
+{"fn": "production_grade", "args": ["", {"max_non_ortho": 1125899906842622.8}]}
+{"fn": "production_grade", "args": ["", {"max_non_ortho": "\u001f2.5"}]}
+{"fn": "evaluate", "args": ["cfmesh", {"fatal": "", "rc": {"$int": 1125899906842622.8}}]}
+{"fn": "evaluate", "args": ["cfmesh", {"fatal": "", "rc": {"$int": "\u001f2.5"}}]}
+{"fn": "production_grade", "args": ["", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": 1125899906842622.8}}]}
+{"fn": "production_grade", "args": ["", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": "\u00851\u00a0"}}]}
+{"fn": "production_grade", "args": ["gmsh", {"max_non_ortho": -562949953421312.2}]}
+{"fn": "production_grade", "args": ["gmsh", {"max_non_ortho": "\u00851\u00a0"}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": [1125899906842622.8], "patch_types": {"a": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": ["\u00851\u00a0"], "patch_types": {"a": "wall"}}]}
+{"fn": "evaluate", "args": ["cfmesh", {"layer_coverage_pct": -562949953421312.2, "layer_coverage": 0.5, "cells": 10, "min_quality": 0.02, "passage_cells_across": 11}]}
+{"fn": "evaluate", "args": ["cfmesh", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": 0.02, "passage_cells_across": "\u0663"}]}
+{"fn": "production_grade", "args": ["snapgrid", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": 1125899906842622.8, "min_quality": 0.01}]}
+{"fn": "production_grade", "args": ["snapgrid", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": 12.0, "min_quality": "\u00851\u00a0"}]}
+{"fn": "production_grade", "args": ["unknown", {"max_non_ortho": [-562949953421312.2]}]}
+{"fn": "production_grade", "args": ["unknown", {"max_non_ortho": ["\u0663"]}]}
+{"fn": "production_grade", "args": ["", {"layer_coverage_pct": 0.0, "layer_coverage": -562949953421312.2, "cells": 10, "min_quality": 0.02, "passage_cells_across": 11}]}
+{"fn": "production_grade", "args": ["", {"layer_coverage_pct": "1\u001c", "layer_coverage": 0.5, "cells": 10, "min_quality": 0.02, "passage_cells_across": 11}]}
+{"fn": "production_grade", "args": ["vmtk", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": -562949953421312.2}}]}
+{"fn": "production_grade", "args": ["vmtk", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": "1\u001c"}}]}

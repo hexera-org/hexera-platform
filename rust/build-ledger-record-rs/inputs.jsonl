@@ -418,3 +418,169 @@
 {"fn": "study_of", "args": [{"study": {"id": [{"$utf16": [56448, 120]}], "round": 1}}]}
 {"fn": "study_of", "args": [{"study": {"id": {"$tuple": [{"$codepoints": [55296, 56320]}, "it's"]}}}]}
 {"fn": "summary_of", "args": ["passed", {"cells": 5, "$int": "x"}, null]}
+{"fn": "summary_of", "args": ["not_delivered", {"cells": -562949953421312.2, "worst_shape": 0.234}, {"failure_detail": ["a"]}]}
+{"fn": "summary_of", "args": ["not_delivered", {"cells": "\u00851\u00a0", "worst_shape": 0.234}, {"failure_detail": ["a"]}]}
+{"fn": "steps_of", "args": [[{"key": {"$utf16": [1125899906842622.8]}, "seconds": 1}, {"key": "cells", "seconds": 2}, {"key": [{"$utf16": [56575]}], "seconds": 3}]]}
+{"fn": "steps_of", "args": [[{"key": {"$utf16": [56575]}, "seconds": "\u0663"}, {"key": "cells", "seconds": 2}, {"key": [{"$utf16": [56575]}], "seconds": 3}]]}
+{"fn": "num", "args": [{"$set": [1125899906842622.8]}]}
+{"fn": "num", "args": [{"$set": ["1\u001c"]}]}
+{"fn": "steps_of", "args": [[{"key": "uploading", "seconds": 3.2}, {"key": "surface", "seconds": 10}, {"key": "volume", "seconds": 20.55}, {"key": "layers", "seconds": 5}, {"key": "optimising", "seconds": 2.25}, {"key": "measuring", "seconds": 1}, {"key": "planning", "seconds": 0.5}, {"key": "quality_pass", "seconds": 4}, {"key": "comparison", "seconds": 1125899906842622.8}, {"key": "refill", "seconds": 2}, {"key": "delivering", "seconds": 0.3}, {"key": "unknown_key", "seconds": 4}, {"key": null, "seconds": 1}, {"key": "cells", "seconds": -1}, {"key": "cells", "seconds": true}, {"key": "cells", "seconds": {"$num": "NaN"}}, "notamapping", {"key": "patches", "seconds": 0.15}, {"key": "features", "seconds": 0.25}, {"key": "", "seconds": 3}]], "kwargs": {"reused": [[1]]}}
+{"fn": "steps_of", "args": [[{"key": "uploading", "seconds": 3.2}, {"key": "surface", "seconds": 10}, {"key": "volume", "seconds": 20.55}, {"key": "layers", "seconds": 5}, {"key": "optimising", "seconds": 2.25}, {"key": "measuring", "seconds": 1}, {"key": "planning", "seconds": 0.5}, {"key": "quality_pass", "seconds": 4}, {"key": "comparison", "seconds": 1.5}, {"key": "refill", "seconds": 2}, {"key": "delivering", "seconds": 0.3}, {"key": "unknown_key", "seconds": 4}, {"key": null, "seconds": 1}, {"key": "cells", "seconds": "\u00851\u00a0"}, {"key": "cells", "seconds": true}, {"key": "cells", "seconds": {"$num": "NaN"}}, "notamapping", {"key": "patches", "seconds": 0.15}, {"key": "features", "seconds": 0.25}, {"key": "", "seconds": 3}]], "kwargs": {"reused": [[1]]}}
+{"fn": "summary_of", "args": ["not_delivered", {"cells": 3400000, "worst_shape": -562949953421312.2}, null]}
+{"fn": "summary_of", "args": ["not_delivered", {"cells": "\u001f2.5", "worst_shape": 0.234}, null]}
+{"fn": "parent_job_of", "args": [{"user_dispute": {"of_job_id": 930628352727888.2}}, null]}
+{"fn": "parent_job_of", "args": [{"user_dispute": {"of_job_id": "1\u001c"}}, null]}
+{"fn": "measured_of", "args": [null, {"through_wall": [{"min": 2.0}, {"min": 1125899906842622.8}]}]}
+{"fn": "measured_of", "args": [null, {"through_wall": [{"min": 2.0}, {"min": "1\u001c"}]}]}
+{"fn": "measured_of", "args": [null, {"through_wall": {"$tuple": [{"min": 1125899906842622.8}]}}]}
+{"fn": "measured_of", "args": [null, {"through_wall": {"$tuple": [{"min": "\u0663"}]}}]}
+{"fn": "facts_of", "args": [], "kwargs": {"seconds": 930628352727888.2}}
+{"fn": "facts_of", "args": [], "kwargs": {"seconds": "1\u001c"}}
+{"fn": "parent_job_of", "args": [{"user_dispute": {"of_job_id": "None"}}, {"$utf16": [930628352727888.2]}]}
+{"fn": "parent_job_of", "args": [{"user_dispute": {"of_job_id": "None"}}, {"$utf16": ["\u001f2.5"]}]}
+{"fn": "settings_of", "args": [930628352727888.2]}
+{"fn": "settings_of", "args": ["\u00851\u00a0"]}
+{"fn": "settings_of", "args": [[{"op": "count_target", "count": 0, "elements": 5}, {"op": "count_target", "elements": 1125899906842622.8}, {"op": "count_target"}]]}
+{"fn": "settings_of", "args": [[{"op": "count_target", "count": "\u0663", "elements": 5}, {"op": "count_target", "elements": 1500000.0}, {"op": "count_target"}]]}
+{"fn": "summary_of", "args": ["not_delivered", null, [930628352727888.2]]}
+{"fn": "summary_of", "args": ["not_delivered", null, ["\u001f2.5"]]}
+{"fn": "steps_of", "args": [[{"key": "layers", "seconds": 2}, {"key": "cells", "seconds": -562949953421312.2}]], "kwargs": {"flow": [0]}}
+{"fn": "steps_of", "args": [[{"key": "layers", "seconds": "1\u001c"}, {"key": "cells", "seconds": 1}]], "kwargs": {"flow": [0]}}
+{"fn": "count_words", "args": [930628352727888.2]}
+{"fn": "count_words", "args": ["\u00851\u00a0"]}
+{"fn": "steps_of", "args": [[{"key": "layers", "seconds": 2}, {"key": "cells", "seconds": 930628352727888.2}]], "kwargs": {"flow": []}}
+{"fn": "steps_of", "args": [[{"key": "layers", "seconds": "1\u001c"}, {"key": "cells", "seconds": 1}]], "kwargs": {"flow": []}}
+{"fn": "facts_of", "args": [], "kwargs": {"seconds": -562949953421312.2}}
+{"fn": "study_of", "args": [{"study": {"$dict": [[1, -562949953421312.2], ["id", "d"], ["round", 3]]}}]}
+{"fn": "study_of", "args": [{"study": {"$dict": [[1, 1], ["id", "d"], ["round", "1\u001c"]]}}]}
+{"fn": "clean_facts", "args": [{"$object": {"$set": 1125899906842622.8}}]}
+{"fn": "clean_facts", "args": [{"$object": {"$set": "1\u001c"}}]}
+{"fn": "measured_of", "args": [null, {"through_wall": {"min": -562949953421312.2}}]}
+{"fn": "measured_of", "args": [null, {"through_wall": {"min": "\u00851\u00a0"}}]}
+{"fn": "measured_of", "args": [null, {"through_wall": {"min": null, "f1": -562949953421312.2}}]}
+{"fn": "measured_of", "args": [null, {"through_wall": {"min": null, "f1": "\u0663"}}]}
+{"fn": "settings_of", "args": [[{"op": "size", "where": "all", "size_mm": "2"}, {"op": "size", "where": "all", "size_mm": {"$num": "Infinity"}}, {"op": "size", "where": "all", "size_mm": 1125899906842622.8}]]}
+{"fn": "settings_of", "args": [[{"op": "size", "where": "all", "size_mm": "\u00851\u00a0"}, {"op": "size", "where": "all", "size_mm": {"$num": "Infinity"}}, {"op": "size", "where": "all", "size_mm": 7}]]}
+{"fn": "num", "args": [930628352727888.2]}
+{"fn": "num", "args": ["\u00851\u00a0"]}
+{"fn": "facts_of", "args": [], "kwargs": {"final_result": {"mesh_size": {"cells": 3500000, "held": false}, "cad_fidelity": {"mesh_to_cad_max_mm": 0.04, "max_mm": 930628352727888.2}, "engine": "gmsh"}, "quality": {"max_non_ortho": 65.2, "max_skewness": 3.1, "cells": 3600000}}}
+{"fn": "facts_of", "args": [], "kwargs": {"final_result": {"mesh_size": {"cells": 3500000, "held": false}, "cad_fidelity": {"mesh_to_cad_max_mm": 0.04, "max_mm": "\u001f2.5"}, "engine": "gmsh"}, "quality": {"max_non_ortho": 65.2, "max_skewness": 3.1, "cells": 3600000}}}
+{"fn": "facts_of", "args": [], "kwargs": {"seconds": "\u001f2.5"}}
+{"fn": "study_of", "args": [{"study": {"id": "st_42", "round": true, "build": 1125899906842622.8, "worker_mode": "as_set"}}]}
+{"fn": "study_of", "args": [{"study": {"id": "st_42", "round": true, "build": "\u00851\u00a0", "worker_mode": "as_set"}}]}
+{"fn": "clean_facts", "args": [930628352727888.2]}
+{"fn": "clean_facts", "args": ["\u00851\u00a0"]}
+{"fn": "count_words", "args": [-562949953421312.2]}
+{"fn": "count_words", "args": ["\u001f2.5"]}
+{"fn": "parent_job_of", "args": [{"user_notes": [{"change_of": "ab12"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job ab)"}, 930628352727888.2]}
+{"fn": "parent_job_of", "args": [{"user_notes": [{"change_of": "ab12"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job ab)"}, "\u00851\u00a0"]}
+{"fn": "steps_of", "args": [[{"key": "layers", "seconds": 1125899906842622.8}, {"key": "cells", "seconds": 1}]], "kwargs": {"flow": "yes"}}
+{"fn": "steps_of", "args": [[{"key": "layers", "seconds": 2}, {"key": "cells", "seconds": "\u00851\u00a0"}]], "kwargs": {"flow": "yes"}}
+{"fn": "num", "args": [{"$bytes": [930628352727888.2]}]}
+{"fn": "num", "args": [{"$bytes": ["1\u001c"]}]}
+{"fn": "parent_job_of", "args": [{"user_dispute": {"of_job_id": -562949953421312.2}}, {"k": "v"}]}
+{"fn": "parent_job_of", "args": [{"user_dispute": {"of_job_id": "\u001f2.5"}}, {"k": "v"}]}
+{"fn": "summary_of", "args": ["weird", {"cells": 3400000, "worst_shape": -562949953421312.2}, null]}
+{"fn": "summary_of", "args": ["weird", {"cells": 3400000, "worst_shape": "\u001f2.5"}, null]}
+{"fn": "measured_of", "args": [{"elements": 3400000, "nodes": -562949953421312.2, "quality": {"min": 0.23, "inverted": 0, "under_limit": 12}, "under_floor": null, "size_mm": {"min": 0.1, "median": 1.2, "max": 5.0}, "growth": {"max": 1.4}}]}
+{"fn": "measured_of", "args": [{"elements": 3400000, "nodes": "\u0663", "quality": {"min": 0.23, "inverted": 0, "under_limit": 12}, "under_floor": null, "size_mm": {"min": 0.1, "median": 1.2, "max": 5.0}, "growth": {"max": 1.4}}]}
+{"fn": "status_of", "args": ["succeeded", {"mesh_size": {"held": {"$num": -562949953421312.2}}}]}
+{"fn": "status_of", "args": ["succeeded", {"mesh_size": {"held": {"$num": "\u00851\u00a0"}}}]}
+{"fn": "clean_facts", "args": [{"$bytes": [930628352727888.2]}]}
+{"fn": "clean_facts", "args": [{"$bytes": ["\u0663"]}]}
+{"fn": "count_words", "args": [1125899906842622.8]}
+{"fn": "status_of", "args": ["succeeded", {"$dict": [[1, "a"], ["lead", 930628352727888.2]]}]}
+{"fn": "status_of", "args": ["succeeded", {"$dict": [["\u0663", "a"], ["lead", 0]]}]}
+{"fn": "study_of", "args": [{"study": {"id": "\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00", "worker_mode": -562949953421312.2}}]}
+{"fn": "study_of", "args": [{"study": {"id": "\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00\u00e9\ud83d\ude00", "worker_mode": "\u00851\u00a0"}}]}
+{"fn": "summary_of", "args": ["passed", 1125899906842622.8, null]}
+{"fn": "summary_of", "args": ["passed", "\u0663", null]}
+{"fn": "count_words", "args": [{"$int": 1125899906842622.8}]}
+{"fn": "count_words", "args": [{"$int": "\u00851\u00a0"}]}
+{"fn": "facts_of", "args": [], "kwargs": {"engineer": [], "final_result": "x", "quality": 1125899906842622.8}}
+{"fn": "facts_of", "args": [], "kwargs": {"engineer": [], "final_result": "x", "quality": "\u00851\u00a0"}}
+{"fn": "steps_of", "args": [[{"key": "layers", "seconds": 930628352727888.2}, {"key": "cells", "seconds": 1}]], "kwargs": {"flow": 0}}
+{"fn": "steps_of", "args": [[{"key": "layers", "seconds": 2}, {"key": "cells", "seconds": "\u00851\u00a0"}]], "kwargs": {"flow": 0}}
+{"fn": "clean_facts", "args": [{"$dict": [[{"$num": "-0"}, 1], [1e+16, 2], [1e-05, 3], [{"$int": "1267650600228229401496703205376"}, 4], [{"$tuple": []}, 5], [{"$tuple": ["a"]}, 930628352727888.2]]}]}
+{"fn": "clean_facts", "args": [{"$dict": [[{"$num": "-0"}, 1], ["\u001f2.5", 2], [1e-05, 3], [{"$int": "1267650600228229401496703205376"}, 4], [{"$tuple": []}, 5], [{"$tuple": ["a"]}, 6]]}]}
+{"fn": "steps_of", "args": [-562949953421312.2]}
+{"fn": "steps_of", "args": ["\u001f2.5"]}
+{"fn": "settings_of", "args": [[{"op": "size", "where": {"$utf16": [930628352727888.2]}, "size_mm": 1}, {"op": "size", "where": [{"$utf16": [56448]}, "all"], "size_mm": 2}]]}
+{"fn": "settings_of", "args": [[{"op": "size", "where": {"$utf16": [55296]}, "size_mm": "\u001f2.5"}, {"op": "size", "where": [{"$utf16": [56448]}, "all"], "size_mm": 2}]]}
+{"fn": "study_of", "args": [{"study": {"id": {"$tuple": [-562949953421312.2]}}}]}
+{"fn": "study_of", "args": [{"study": {"id": {"$tuple": ["\u001f2.5"]}}}]}
+{"fn": "steps_of", "args": [[{"key": "surface", "seconds": {"$num": -562949953421312.2}}]]}
+{"fn": "steps_of", "args": [[{"key": "surface", "seconds": {"$num": "\u0663"}}]]}
+{"fn": "study_of", "args": [{"study": {"id": -562949953421312.2}}]}
+{"fn": "study_of", "args": [{"study": {"id": "1\u001c"}}]}
+{"fn": "parent_job_of", "args": [{"user_notes": [{"change_of": "ab"}], "review_brief_txt": 1125899906842622.8}, "7f3e2a10-0000-4000-8000-000000000001"]}
+{"fn": "parent_job_of", "args": [{"user_notes": [{"change_of": "ab"}], "review_brief_txt": "\u00851\u00a0"}, "7f3e2a10-0000-4000-8000-000000000001"]}
+{"fn": "tries_of", "args": [{"tries": {"$int": -562949953421312.2}}]}
+{"fn": "tries_of", "args": [{"tries": {"$int": "\u001f2.5"}}]}
+{"fn": "steps_of", "args": ["1\u001c"]}
+{"fn": "facts_of", "args": [], "kwargs": {"seconds": {"$int": 930628352727888.2}}}
+{"fn": "facts_of", "args": [], "kwargs": {"seconds": {"$int": "\u00851\u00a0"}}}
+{"fn": "study_of", "args": [{"study": {"id": "st_42", "round": 930628352727888.2, "build": 7, "worker_mode": "fix"}}]}
+{"fn": "study_of", "args": [{"study": {"id": "st_42", "round": "\u0663", "build": 7, "worker_mode": "fix"}}]}
+{"fn": "summary_of", "args": ["passed", [1125899906842622.8], null]}
+{"fn": "summary_of", "args": ["passed", ["\u00851\u00a0"], null]}
+{"fn": "facts_of", "args": [], "kwargs": {"engineer": {"controls": 930628352727888.2}}}
+{"fn": "facts_of", "args": [], "kwargs": {"engineer": {"controls": "\u001f2.5"}}}
+{"fn": "steps_of", "args": [[{"key": "cells", "seconds": 1125899906842622.8}]]}
+{"fn": "steps_of", "args": [[{"key": "cells", "seconds": "\u0663"}]]}
+{"fn": "facts_of", "args": [], "kwargs": {"engineer": {"controls": {"$tuple": [{"op": "growth", "rate": 1125899906842622.8}]}}}}
+{"fn": "facts_of", "args": [], "kwargs": {"engineer": {"controls": {"$tuple": [{"op": "growth", "rate": "\u00851\u00a0"}]}}}}
+{"fn": "summary_of", "args": ["passed", {"cells": -562949953421312.2, "$int": "x"}, null]}
+{"fn": "summary_of", "args": ["passed", {"cells": "\u001f2.5", "$int": "x"}, null]}
+{"fn": "study_of", "args": [{"study": {"id": [{"$utf16": [-562949953421312.2, 120]}], "round": 1}}]}
+{"fn": "study_of", "args": [{"study": {"id": [{"$utf16": [56448, 120]}], "round": "\u0663"}}]}
+{"fn": "summary_of", "args": ["passed", {"cells": 1125899906842622.8, "worst_shape": 5}, null]}
+{"fn": "summary_of", "args": ["passed", {"cells": 820000, "worst_shape": "1\u001c"}, null]}
+{"fn": "steps_of", "args": [[{"key": "uploading", "seconds": 1125899906842622.8}, {"key": "surface", "seconds": 10}, {"key": "volume", "seconds": 20.55}, {"key": "layers", "seconds": 5}, {"key": "optimising", "seconds": 2.25}, {"key": "measuring", "seconds": 1}, {"key": "planning", "seconds": 0.5}, {"key": "quality_pass", "seconds": 4}, {"key": "comparison", "seconds": 1.5}, {"key": "refill", "seconds": 2}, {"key": "delivering", "seconds": 0.3}, {"key": "unknown_key", "seconds": 4}, {"key": null, "seconds": 1}, {"key": "cells", "seconds": -1}, {"key": "cells", "seconds": true}, {"key": "cells", "seconds": {"$num": "NaN"}}, "notamapping", {"key": "patches", "seconds": 0.15}, {"key": "features", "seconds": 0.25}, {"key": "", "seconds": 3}]], "kwargs": {"reused": 5}}
+{"fn": "steps_of", "args": [[{"key": "uploading", "seconds": 3.2}, {"key": "surface", "seconds": 10}, {"key": "volume", "seconds": 20.55}, {"key": "layers", "seconds": 5}, {"key": "optimising", "seconds": 2.25}, {"key": "measuring", "seconds": 1}, {"key": "planning", "seconds": 0.5}, {"key": "quality_pass", "seconds": 4}, {"key": "comparison", "seconds": 1.5}, {"key": "refill", "seconds": 2}, {"key": "delivering", "seconds": 0.3}, {"key": "unknown_key", "seconds": 4}, {"key": null, "seconds": 1}, {"key": "cells", "seconds": -1}, {"key": "cells", "seconds": true}, {"key": "cells", "seconds": {"$num": "NaN"}}, "notamapping", {"key": "patches", "seconds": "\u0663"}, {"key": "features", "seconds": 0.25}, {"key": "", "seconds": 3}]], "kwargs": {"reused": 5}}
+{"fn": "measured_of", "args": [null, {"cfd": [930628352727888.2], "layers": [5]}]}
+{"fn": "measured_of", "args": [null, {"cfd": ["\u0663"], "layers": [5]}]}
+{"fn": "count_words", "args": ["\u0663"]}
+{"fn": "parent_job_of", "args": [{"user_notes": [{"change_of": "12"}], "review_brief_txt": 930628352727888.2}, "7f3e2a10-0000-4000-8000-000000000001"]}
+{"fn": "parent_job_of", "args": [{"user_notes": [{"change_of": "1\u001c"}], "review_brief_txt": 12}, "7f3e2a10-0000-4000-8000-000000000001"]}
+{"fn": "parent_job_of", "args": [{"user_dispute": {"$dict": [[1125899906842622.8, 2], ["of_job_id", "j-9"]]}}, "7f3e2a10-0000-4000-8000-000000000001"]}
+{"fn": "parent_job_of", "args": [{"user_dispute": {"$dict": [["1\u001c", 2], ["of_job_id", "j-9"]]}}, "7f3e2a10-0000-4000-8000-000000000001"]}
+{"fn": "count_words", "args": [[1125899906842622.8]]}
+{"fn": "count_words", "args": [["\u00851\u00a0"]]}
+{"fn": "settings_of", "args": [[{"op": "size", "where": "wall", "size_mm": 1}, {"op": "size", "where": "wall", "size_mm": 1}, {"op": "size", "where": "wall", "size_mm": 1125899906842622.8}]]}
+{"fn": "settings_of", "args": [[{"op": "size", "where": "wall", "size_mm": 1}, {"op": "size", "where": "wall", "size_mm": 1}, {"op": "size", "where": "wall", "size_mm": "\u001f2.5"}]]}
+{"fn": "num", "args": [{"$tuple": [930628352727888.2]}]}
+{"fn": "num", "args": [{"$tuple": ["\u001f2.5"]}]}
+{"fn": "facts_of", "args": [], "kwargs": {"engineer": {"controls": [{"op": "size", "where": "all", "size_mm": 2.5}, {"op": "size", "where": ["wall", "All "], "size_mm": 1}, {"op": "size", "where": "inlet", "size_mm": 0.5}, {"op": "graded_size"}, {"op": "expression_size", "expr": "x"}, {"op": "growth", "rate": 1.2}, {"op": "layers", "count": 5, "first_mm": 0.01, "growth": 1.2, "total_mm": 0.3}, {"op": "count_target", "count": null, "elements": 2000000}, {"op": "elements", "kind": "tet", "order": 2}, {"op": "volume_mesher", "algorithm": "hxt"}, {"op": "growth", "rate": 1.15}], "numbers": {"elements": 3400000, "nodes": 620000, "quality": {"min": 0.23, "inverted": 0, "under_limit": 12}, "under_floor": null, "size_mm": {"min": 0.1, "median": 1.2, "max": 5.0}, "growth": {"max": 1.4}}, "summary": {"elements": 1, "nodes": 2, "quality": {"min": 0.5, "inverted": 3, "under_limit": 1}, "size_everywhere_mm": {"min": 1, "median": 2, "max": 3}, "layers": {"all": 5}, "cfd": {"coverage_pct": 92.5, "layer_cover_pct": 80, "y_plus_max": 5.2, "y_plus_min": 0.4, "first_layer_mm": 0.01}, "through_wall": [{"min": 3}, {"cells": 2}, {"min": null, "cells": 4}, "x", {"min": "a"}]}, "delivered": "t2", "tries": [{"id": "t1"}, {"id": "t2"}]}, "final_result": {"mesh_size": {"cells": 3500000, "held": false}, "cad_fidelity": {"mesh_to_cad_max_mm": 0.04, "max_mm": 0.1}, "engine": "gmsh"}, "quality": {"max_non_ortho": 65.2, "max_skewness": 3.1, "cells": 930628352727888.2}, "seconds": 1234.56}}
+{"fn": "facts_of", "args": [], "kwargs": {"engineer": {"controls": [{"op": "size", "where": "all", "size_mm": 2.5}, {"op": "size", "where": ["wall", "All "], "size_mm": 1}, {"op": "size", "where": "inlet", "size_mm": 0.5}, {"op": "graded_size"}, {"op": "expression_size", "expr": "x"}, {"op": "growth", "rate": 1.2}, {"op": "layers", "count": 5, "first_mm": 0.01, "growth": 1.2, "total_mm": "\u0663"}, {"op": "count_target", "count": null, "elements": 2000000}, {"op": "elements", "kind": "tet", "order": 2}, {"op": "volume_mesher", "algorithm": "hxt"}, {"op": "growth", "rate": 1.15}], "numbers": {"elements": 3400000, "nodes": 620000, "quality": {"min": 0.23, "inverted": 0, "under_limit": 12}, "under_floor": null, "size_mm": {"min": 0.1, "median": 1.2, "max": 5.0}, "growth": {"max": 1.4}}, "summary": {"elements": 1, "nodes": 2, "quality": {"min": 0.5, "inverted": 3, "under_limit": 1}, "size_everywhere_mm": {"min": 1, "median": 2, "max": 3}, "layers": {"all": 5}, "cfd": {"coverage_pct": 92.5, "layer_cover_pct": 80, "y_plus_max": 5.2, "y_plus_min": 0.4, "first_layer_mm": 0.01}, "through_wall": [{"min": 3}, {"cells": 2}, {"min": null, "cells": 4}, "x", {"min": "a"}]}, "delivered": "t2", "tries": [{"id": "t1"}, {"id": "t2"}]}, "final_result": {"mesh_size": {"cells": 3500000, "held": false}, "cad_fidelity": {"mesh_to_cad_max_mm": 0.04, "max_mm": 0.1}, "engine": "gmsh"}, "quality": {"max_non_ortho": 65.2, "max_skewness": 3.1, "cells": 3600000}, "seconds": 1234.56}}
+{"fn": "parent_job_of", "args": [{"user_dispute": {"of_job_id": "None"}}, 1125899906842622.8]}
+{"fn": "parent_job_of", "args": [{"user_dispute": {"of_job_id": "None"}}, "\u001f2.5"]}
+{"fn": "status_of", "args": ["succeeded", {"lead": 930628352727888.2}]}
+{"fn": "status_of", "args": ["succeeded", {"lead": "\u0663"}]}
+{"fn": "num", "args": [1125899906842622.8]}
+{"fn": "num", "args": ["\u001f2.5"]}
+{"fn": "status_of", "args": ["succeeded", {"$dict": [[-562949953421312.2, "a"], ["lead", 1]]}]}
+{"fn": "status_of", "args": ["succeeded", {"$dict": [["\u00851\u00a0", "a"], ["lead", 1]]}]}
+{"fn": "study_of", "args": [{"study": {"id": 123, "round": 930628352727888.2}}]}
+{"fn": "study_of", "args": [{"study": {"id": "\u00851\u00a0", "round": 0}}]}
+{"fn": "measured_of", "args": [null, {"cfd": {"coverage_pct": true, "layer_cover_pct": 930628352727888.2}}]}
+{"fn": "measured_of", "args": [null, {"cfd": {"coverage_pct": true, "layer_cover_pct": "1\u001c"}}]}
+{"fn": "measured_of", "args": [null, {"through_wall": [{"min": 930628352727888.2}, {"min": 2.0}]}]}
+{"fn": "measured_of", "args": [null, {"through_wall": [{"min": "\u00851\u00a0"}, {"min": 2.0}]}]}
+{"fn": "settings_of", "args": [[{"op": "size", "where": {"$tuple": ["all"]}, "size_mm": 1}, {"op": "size", "where": null, "size_mm": 1}, {"op": "size", "where": [null, 5, "all"], "size_mm": {"$int": 1125899906842622.8}}]]}
+{"fn": "settings_of", "args": [[{"op": "size", "where": {"$tuple": ["all"]}, "size_mm": 1}, {"op": "size", "where": null, "size_mm": "\u001f2.5"}, {"op": "size", "where": [null, 5, "all"], "size_mm": {"$int": "1267650600228229401496703205376"}}]]}
+{"fn": "parent_job_of", "args": [{"user_dispute": {"of_job_id": 930628352727888.2}}, ["a"]]}
+{"fn": "parent_job_of", "args": [{"user_dispute": {"of_job_id": "\u001f2.5"}}, ["a"]]}
+{"fn": "count_words", "args": ["1\u001c"]}
+{"fn": "summary_of", "args": ["not_delivered", {"cells": 3400000, "worst_shape": -562949953421312.2}, {"failure_detail": "   "}]}
+{"fn": "summary_of", "args": ["not_delivered", {"cells": "\u001f2.5", "worst_shape": 0.234}, {"failure_detail": "   "}]}
+{"fn": "parent_job_of", "args": [{"user_dispute": {"of_job_id": "None"}}, -562949953421312.2]}
+{"fn": "parent_job_of", "args": [{"user_dispute": {"of_job_id": "None"}}, "1\u001c"]}
+{"fn": "facts_of", "args": [], "kwargs": {"seconds": {"$int": 1125899906842622.8}}}
+{"fn": "study_of", "args": [{"study": {"id": "\u00851\u00a0"}}]}
+{"fn": "status_of", "args": [930628352727888.2, null]}
+{"fn": "status_of", "args": ["\u001f2.5", null]}
+{"fn": "steps_of", "args": [[{"key": "uploading", "seconds": -562949953421312.2}, {"key": "surface", "seconds": 10}, {"key": "volume", "seconds": 20.55}, {"key": "layers", "seconds": 5}, {"key": "optimising", "seconds": 2.25}, {"key": "measuring", "seconds": 1}, {"key": "planning", "seconds": 0.5}, {"key": "quality_pass", "seconds": 4}, {"key": "comparison", "seconds": 1.5}, {"key": "refill", "seconds": 2}, {"key": "delivering", "seconds": 0.3}, {"key": "unknown_key", "seconds": 4}, {"key": null, "seconds": 1}, {"key": "cells", "seconds": -1}, {"key": "cells", "seconds": true}, {"key": "cells", "seconds": {"$num": "NaN"}}, "notamapping", {"key": "patches", "seconds": 0.15}, {"key": "features", "seconds": 0.25}, {"key": "", "seconds": 3}]], "kwargs": {"reused": "ready"}}
+{"fn": "steps_of", "args": [[{"key": "uploading", "seconds": 3.2}, {"key": "surface", "seconds": 10}, {"key": "volume", "seconds": 20.55}, {"key": "layers", "seconds": 5}, {"key": "optimising", "seconds": 2.25}, {"key": "measuring", "seconds": "\u001f2.5"}, {"key": "planning", "seconds": 0.5}, {"key": "quality_pass", "seconds": 4}, {"key": "comparison", "seconds": 1.5}, {"key": "refill", "seconds": 2}, {"key": "delivering", "seconds": 0.3}, {"key": "unknown_key", "seconds": 4}, {"key": null, "seconds": 1}, {"key": "cells", "seconds": -1}, {"key": "cells", "seconds": true}, {"key": "cells", "seconds": {"$num": "NaN"}}, "notamapping", {"key": "patches", "seconds": 0.15}, {"key": "features", "seconds": 0.25}, {"key": "", "seconds": 3}]], "kwargs": {"reused": "ready"}}
+{"fn": "num", "args": [{"$num": -562949953421312.2}]}
+{"fn": "num", "args": [{"$num": "1\u001c"}]}

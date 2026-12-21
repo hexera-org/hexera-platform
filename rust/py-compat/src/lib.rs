@@ -131,7 +131,10 @@ pub fn repr_float(x: f64) -> String {
     if x == 0.0 {
         return if x.is_sign_negative() { "-0.0" } else { "0.0" }.into();
     }
-    let sci = format!("{x:e}"); // shortest digits: "-1.5e-7", "1e16"
+    // the shortest digits, a tie between two spellings rounded to even as Python does (Rust rounds it up)
+    let shortest = format!("{:e}", x.abs());
+    let n = shortest.find('e').map_or(0, |e| e.saturating_sub(2));
+    let sci = format!("{x:.n$e}"); // "-1.5e-7", "1e16"
     let (mant, exp) = sci.split_once('e').unwrap_or((&sci, "0"));
     let exp: i32 = exp.parse().unwrap_or(0);
     let (sign, mant) = mant.strip_prefix('-').map_or(("", mant), |m| ("-", m));

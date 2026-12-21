@@ -829,3 +829,182 @@
 {"fn": "setup_errors", "args": [{}, null, null]}
 {"fn": "setup_errors", "args": [{}, null, {"up_axis": "-y", "size_mm": [1.5]}]}
 {"fn": "setup_errors", "args": [{}, null, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, -562949953421312.2, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [0, "\u0663", -1], "bbox_max_m": [2, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {"bbox_min_m": [-1, 930628352727888.2, -1], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {"bbox_min_m": [-1, "\u00851\u00a0", -1], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {"bbox_min_m": [-1, 0, 1125899906842622.8], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {"bbox_min_m": ["\u001f2.5", 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 930628352727888.2, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, "\u00851\u00a0", 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, {"bbox_min_m": [0, -1, 1125899906842622.8], "bbox_max_m": [2, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "1\u001c"}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, {"bbox_min_m": [-562949953421312.2, -1, -1], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, {"bbox_min_m": [-1, "1\u001c", -1], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 930628352727888.2]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": ["\u0663", 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, null, {"up_axis": "-y", "size_mm": [1125899906842622.8]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, null, {"up_axis": "-y", "size_mm": ["1\u001c"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, {"bbox_min_m": [0, -1, 1125899906842622.8], "bbox_max_m": [2, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, {"bbox_min_m": [0, "\u0663", -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [-562949953421312.2, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": ["1\u001c", 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {"bbox_min_m": [930628352727888.2, -1, -1], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {"bbox_min_m": ["1\u001c", -1, -1], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, {"bbox_min_m": [-1, -562949953421312.2, -1], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, "\u001f2.5", 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, -1, 930628352727888.2], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "1\u001c", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1125899906842622.8]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, "1\u001c", 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [0, -562949953421312.2, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [0, -1, "1\u001c"], "bbox_max_m": [2, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, -562949953421312.2]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "\u0663", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {}, {"size_mm": [1125899906842622.8, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {}, {"size_mm": [2000, "\u001f2.5"], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{}, null, {"size_mm": [1125899906842622.8, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{}, null, {"size_mm": [2000, "\u001f2.5"], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {"bbox_min_m": [-1, 0, 930628352727888.2], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "\u0663"}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 930628352727888.2, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, "\u00851\u00a0"], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {"bbox_min_m": [930628352727888.2, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["1\u001c"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, {"bbox_min_m": [0, -562949953421312.2, -1], "bbox_max_m": [2, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -1}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": ["\u0663", 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": -562949953421312.2, "type": "symmetry"}]}, {}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "1\u001c", "type": "symmetry"}]}, {}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {"bbox_min_m": [930628352727888.2, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {"bbox_min_m": [-1, -1, "\u00851\u00a0"], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [930628352727888.2, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{}, {"bbox_min_m": ["\u001f2.5", -1, -1], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1125899906842622.8]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, {"bbox_min_m": [0, -1, "\u0663"], "bbox_max_m": [2, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [0, -562949953421312.2, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": ["1\u001c", 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, 0, -562949953421312.2], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": ["\u0663", 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1125899906842622.8]}]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, "\u001f2.5", -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, {"bbox_min_m": [-1, -1, -562949953421312.2], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, "1\u001c", 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, -562949953421312.2, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": ["1\u001c", 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, 930628352727888.2, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": ["\u0663", -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -562949953421312.2}, {}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "\u0663"}, {}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1125899906842622.8]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, "\u00851\u00a0"]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [0, 930628352727888.2, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": ["1\u001c", -1, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {}, {"size_mm": [930628352727888.2, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "\u0663", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, -562949953421312.2]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, {"bbox_min_m": [-1, -1, "\u0663"], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -562949953421312.2}, {}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "1\u001c"}, {}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, {"bbox_min_m": [-1, 930628352727888.2, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, {"bbox_min_m": ["\u0663", -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, -562949953421312.2]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": ["\u0663", 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, {"bbox_min_m": [-1, 1125899906842622.8, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, {"bbox_min_m": [-1, 0, "\u001f2.5"], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "half_model_sides", "args": [[0, -1, -1], [{"$num": "Infinity"}, -562949953421312.2, 1]]}
+{"fn": "half_model_sides", "args": [[0, -1, -1], [{"$num": "Infinity"}, 1, "\u0663"]]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1125899906842622.8}, null, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "\u00851\u00a0"}, null, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [-562949953421312.2]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": ["1\u001c", -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1125899906842622.8, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": ["\u00851\u00a0", 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {"bbox_min_m": [-1, -562949953421312.2, -1], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, "\u00851\u00a0"]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, null, {"size_mm": [1000.0, 50, 1125899906842622.8], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, null, {"size_mm": ["\u001f2.5", 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"up_axis": "-y", "size_mm": [-562949953421312.2]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": "\u00851\u00a0"}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": -562949953421312.2}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, {"bbox_min_m": [-1, -1, "\u0663"], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1125899906842622.8, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, "\u00851\u00a0", 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1125899906842622.8, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": ["\u001f2.5", -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 930628352727888.2]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": ["\u0663", 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1125899906842622.8, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, "\u0663", 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1125899906842622.8]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, 1, "\u00851\u00a0"]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [930628352727888.2, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": ["\u00851\u00a0", 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, {}, {"size_mm": [1000.0, -562949953421312.2, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": "sym"}, {}, {"size_mm": [1000.0, "1\u001c", 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, {"bbox_min_m": [0, -1, 930628352727888.2], "bbox_max_m": [2, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 5, "type": "symmetry"}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, "1\u001c", 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [-562949953421312.2, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, {"bbox_min_m": [-1, "\u0663", -1], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, null, {"up_axis": "-y", "size_mm": [1125899906842622.8]}]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, null, {"up_axis": "-y", "size_mm": ["1\u001c"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 930628352727888.2, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": "\u0663"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 930628352727888.2}, null, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "\u00851\u00a0"}, null, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {"bbox_min_m": [-1, 0, 930628352727888.2], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [1, "\u00851\u00a0", 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, -1, 1125899906842622.8], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 2.5e-07, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": ["\u0663"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, -562949953421312.2], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, "\u00851\u00a0", 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1125899906842622.8, "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "\u0663", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}]}, {}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{}, {"bbox_min_m": [-1, 1125899906842622.8, -1], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": ["1\u001c", 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "2"}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1125899906842622.8]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "\u0663"}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, 1]}, "x"]}
+{"fn": "half_model_sides", "args": [[1125899906842622.8, "-1", "-1"], ["2", "1", "1"]]}
+{"fn": "half_model_sides", "args": [["0", "-1", "-1"], ["2", "\u001f2.5", "1"]]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": 1125899906842622.8, "type": "symmetry"}]}, {}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "\u00851\u00a0", "type": "symmetry"}]}, {}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {"bbox_min_m": [0, 1125899906842622.8, -1], "bbox_max_m": [2, 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": ["1\u001c", 1, 1]}, {"size_mm": []}]}
+{"fn": "setup_errors", "args": [{}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, -562949953421312.2, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{}, {"bbox_min_m": [0, "\u001f2.5", -1], "bbox_max_m": [2, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, {}, {"size_mm": [1000.0, 50, 1125899906842622.8], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "Ground", "type": "wall"}, {"name": "body", "type": "wall"}]}, {}, {"size_mm": [1000.0, 50, "\u00851\u00a0"], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, 1125899906842622.8], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": ["\u0663", 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 930628352727888.2}]}, null, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": "\u00851\u00a0"}]}, null, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, 1, -562949953421312.2]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, {"bbox_min_m": [0, "1\u001c", -1], "bbox_max_m": [2, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, -562949953421312.2], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": " mid ", "type": " symmetry "}], "dimensionality": "3d"}, {"bbox_min_m": [-1, -1, "\u0663"], "bbox_max_m": [1, 1, 1]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, "\u00851\u00a0", 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1125899906842622.8}, {}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": "\u00851\u00a0"}, {}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, -562949953421312.2, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {"bbox_min_m": [0, -1, -1], "bbox_max_m": [2, "\u001f2.5", 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, -562949953421312.2, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.0001}, {"bbox_min_m": ["\u001f2.5", -1, -1], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [930628352727888.2, 0, -1], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "internal_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, "\u0663", -1], "bbox_max_m": [1, 1, 1]}, null]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [-562949953421312.2]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}], "dimensionality": "2D"}, {"bbox_min_m": [-1, "1\u001c", 0], "bbox_max_m": [1, 1, 1]}, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {"bbox_min_m": [-1, 0, -1], "bbox_max_m": [-562949953421312.2, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 1000}, {"bbox_min_m": [-1, "\u00851\u00a0", -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["x"]}]}
+{"fn": "setup_errors", "args": [{}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1125899906842622.8, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{}, {"bbox_min_m": ["\u001f2.5", -1, -1], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, 1125899906842622.8, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [0]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "symmetry", "type": "symmetry"}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": ["\u001f2.5"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {"bbox_min_m": [-562949953421312.2, -1, 0], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [1, 1, "1\u001c"]}, {"size_mm": [1000.0, 50, 20], "up_axis": "+z"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 1125899906842622.8}]}, null, {"up_axis": "-y", "size_mm": [1.5]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"type": 5}]}, null, {"up_axis": "-y", "size_mm": ["\u001f2.5"]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, {"bbox_min_m": [-1, -1, 0], "bbox_max_m": [-562949953421312.2, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "patches": [{"name": "symmetry", "type": "symmetry"}, {"name": "body", "type": "wall"}], "dimensionality": "3D"}, {"bbox_min_m": [-1, -1, "\u00851\u00a0"], "bbox_max_m": [1, 1, 1]}, "x"]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, 1]}, {"size_mm": [1125899906842622.8, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": 0.5}, {"bbox_min_m": [-1, -1, -1], "bbox_max_m": [1, 1, "\u00851\u00a0"]}, {"size_mm": [2000, 100], "up_axis": "+y"}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, null, {"size_mm": [1125899906842622.8]}]}
+{"fn": "setup_errors", "args": [{"purpose": "external_cfd", "reference_length_m": true}, null, {"size_mm": ["\u001f2.5"]}]}

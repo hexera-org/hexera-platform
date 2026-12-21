@@ -245,3 +245,33 @@
 {"fn": "manifest_is_grounded", "args": [null], "ok": false, "post": true,"from":{"source":"inputs","line":81,"file":"rust/ground-plane-rs/inputs.jsonl"}}
 {"fn": "manifest_is_grounded", "args": [{"flow_topology": null, "patch_types": null}], "ok": false, "post": true,"from":{"source":"inputs","line":82,"file":"rust/ground-plane-rs/inputs.jsonl"}}
 {"fn": "manifest_is_grounded", "args": [{"patch_types": {"ground": "inlet"}}], "ok": false, "post": true,"from":{"source":"inputs","line":83,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "up_word", "args": [[-562949953421312.2, "MIN"]], "error": "IndexError: string index out of range", "post": true,"from":{"source":"inputs","line":84,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "up_word", "args": [["٣", "MIN"]], "error": "IndexError: string index out of range", "post": true,"from":{"source":"inputs","line":85,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "up_word", "args": [[930628352727888.2, "max"]], "error": "IndexError: string index out of range", "post": true,"from":{"source":"inputs","line":86,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "up_word", "args": [["\u001f2.5", "max"]], "error": "ValueError: invalid literal for int() with base 10: '\\x1f2.5'", "post": true,"from":{"source":"inputs","line":87,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "up_word", "args": [[1125899906842622.8, "x"]], "error": "IndexError: string index out of range", "post": true,"from":{"source":"inputs","line":88,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "up_word", "args": [["1 ", "x"]], "ok": "-y", "post": true,"from":{"source":"inputs","line":89,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "up_word", "args": [{"$tuple": [930628352727888.2, "max"]}], "error": "IndexError: string index out of range", "post": true,"from":{"source":"inputs","line":90,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "up_word", "args": [{"$tuple": ["1\u001c", "max"]}], "error": "ValueError: invalid literal for int() with base 10: '1\\x1c'", "post": true,"from":{"source":"inputs","line":91,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "up_word", "args": [[1125899906842622.8, "min"]], "error": "IndexError: string index out of range", "post": true,"from":{"source":"inputs","line":92,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "up_word", "args": [["٣", "min"]], "error": "IndexError: string index out of range", "post": true,"from":{"source":"inputs","line":93,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "up_word", "args": [["\u001f2.5", "min"]], "error": "ValueError: invalid literal for int() with base 10: '\\x1f2.5'", "post": true,"from":{"source":"inputs","line":94,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "up_word", "args": [{"$tuple": [-562949953421312.2, "min"]}], "error": "IndexError: string index out of range", "post": true,"from":{"source":"inputs","line":95,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "up_word", "args": [{"$tuple": ["٣", "min"]}], "error": "IndexError: string index out of range", "post": true,"from":{"source":"inputs","line":96,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "is_ground", "args": [930628352727888.2, "wall"], "ok": false, "post": true,"from":{"source":"inputs","line":97,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "is_ground", "args": ["٣", "wall"], "ok": false, "post": true,"from":{"source":"inputs","line":98,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "up_word", "args": [{"$tuple": [930628352727888.2, "min"]}], "error": "IndexError: string index out of range", "post": true,"from":{"source":"inputs","line":99,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "up_word", "args": [{"$tuple": ["\u001f2.5", "min"]}], "error": "ValueError: invalid literal for int() with base 10: '\\x1f2.5'", "post": true,"from":{"source":"inputs","line":100,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "ground_patch_name", "args": [["x", 1125899906842622.8, null]], "ok": null, "post": true,"from":{"source":"inputs","line":101,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "ground_patch_name", "args": [["x", "1\u001c", null]], "ok": null, "post": true,"from":{"source":"inputs","line":102,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "body_walls", "args": [["x", -562949953421312.2, null]], "ok": [], "post": true,"from":{"source":"inputs","line":103,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "body_walls", "args": [["x", "\u001f2.5", null]], "ok": [], "post": true,"from":{"source":"inputs","line":104,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "up_word", "args": [{"$tuple": [1125899906842622.8, "MIN"]}], "error": "IndexError: string index out of range", "post": true,"from":{"source":"inputs","line":105,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "up_word", "args": [{"$tuple": ["\u001f2.5", "MIN"]}], "error": "ValueError: invalid literal for int() with base 10: '\\x1f2.5'", "post": true,"from":{"source":"inputs","line":106,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "up_word", "args": [{"$tuple": [1125899906842622.8, "max"]}], "error": "IndexError: string index out of range", "post": true,"from":{"source":"inputs","line":107,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "up_word", "args": [{"$tuple": ["1 ", "max"]}], "ok": "-y", "post": true,"from":{"source":"inputs","line":108,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "floor_of", "args": [1125899906842622.8], "ok": {"$tuple": [2, "min"]}, "post": true,"from":{"source":"inputs","line":109,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "floor_of", "args": ["\u001f2.5"], "ok": {"$tuple": [2, "min"]}, "post": true,"from":{"source":"inputs","line":110,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "up_word", "args": [[-562949953421312.2, "max"]], "error": "IndexError: string index out of range", "post": true,"from":{"source":"inputs","line":111,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "up_word", "args": [{"$tuple": [1125899906842622.8, "x"]}], "error": "IndexError: string index out of range", "post": true,"from":{"source":"inputs","line":112,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "up_word", "args": [{"$tuple": ["٣", "x"]}], "error": "IndexError: string index out of range", "post": true,"from":{"source":"inputs","line":113,"file":"rust/ground-plane-rs/inputs.jsonl"}}

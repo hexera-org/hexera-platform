@@ -100,14 +100,17 @@ fn repr_str(s: &str) -> String {
 
 /// `repr(float)`: the shortest digits that read back, fixed between 1e-4 and 1e16, otherwise exponent form.
 fn repr_float(x: f64) -> String {
-    let sci = format!("{x:e}");
+    // the shortest digits, a tie between two spellings rounded to even as Python does (Rust rounds it up)
+    let shortest = format!("{:e}", x.abs());
+    let n = shortest.find('e').map_or(0, |e| e.saturating_sub(2));
+    let sci = format!("{x:.n$e}");
     let (mant, exp) = sci.split_once('e').unwrap_or((&sci, "0"));
     let exp: i32 = exp.parse().unwrap_or(0);
     if x != 0.0 && !(-4..16).contains(&exp) {
         return format!("{mant}e{}{:02}", if exp < 0 { '-' } else { '+' }, exp.abs());
     }
     // Rust's shortest digits, written out: Python's too, with ".0" on a whole number
-    let fixed = format!("{x}");
+    let fixed = format!("{x:.*}", usize::try_from(n as i32 - exp).unwrap_or(0));
     if fixed.contains('.') {
         fixed
     } else {

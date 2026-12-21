@@ -16,3 +16,19 @@
 {"fn": "object_key", "args": ["o", ["a", 1], {"k": "v"}]}
 {"fn": "object_key", "args": ["o", {"$tuple": [1]}, {"$int": "123456789012345678901"}]}
 {"fn": "object_key", "args": ["o", {"$codepoints": [55357, 56832]}, "r"]}
+{"fn": "object_key", "args": ["a", {"$utf16": [930628352727888.2, 56575]}, "r"]}
+{"fn": "object_key", "args": ["a", {"$utf16": [98, "\u001f2.5"]}, "r"]}
+{"fn": "object_key", "args": ["o", {"$codepoints": [1125899906842622.8, 56832]}, "r"]}
+{"fn": "object_key", "args": ["o", {"$codepoints": [55357, "\u0663"]}, "r"]}
+{"fn": "object_key", "args": [930628352727888.2, 2, 3]}
+{"fn": "object_key", "args": [1, "\u0663", 3]}
+{"fn": "object_key", "args": [930628352727888.2, true, {"$num": "NaN"}]}
+{"fn": "object_key", "args": ["\u00851\u00a0", true, {"$num": "NaN"}]}
+{"fn": "object_key", "args": [{"$utf16": [930628352727888.2]}, "b", "r"]}
+{"fn": "object_key", "args": [{"$utf16": ["\u00851\u00a0"]}, "b", "r"]}
+{"fn": "object_key", "args": ["o", {"$tuple": [1]}, {"$int": 930628352727888.2}]}
+{"fn": "object_key", "args": ["o", {"$tuple": [1]}, {"$int": "1\u001c"}]}
+{"fn": "object_key", "args": ["o", ["a", 1125899906842622.8], {"k": "v"}]}
+{"fn": "object_key", "args": ["o", ["a", "\u001f2.5"], {"k": "v"}]}
+{"fn": "object_key", "args": [{"$bytes": [-562949953421312.2]}, "b", "r"]}
+{"fn": "object_key", "args": [{"$bytes": ["\u00851\u00a0"]}, "b", "r"]}

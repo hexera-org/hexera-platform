@@ -68,7 +68,10 @@ fn repr_bytes(b: &[u8]) -> String {
 /// `repr(x)` for a finite `float`: shortest round-trip digits, fixed notation for decimal
 /// exponents -4..16.
 fn repr_float(x: f64) -> String {
-    let sci = format!("{x:e}");
+    // the shortest digits, a tie between two spellings rounded to even as Python does (Rust rounds it up)
+    let shortest = format!("{:e}", x.abs());
+    let n = shortest.find('e').map_or(0, |e| e.saturating_sub(2));
+    let sci = format!("{x:.n$e}");
     let (mant, exp) = sci.split_once('e').unwrap_or((&sci, "0"));
     let exp: i32 = exp.parse().unwrap_or(0);
     if !(-4..16).contains(&exp) {
@@ -111,7 +114,7 @@ fn ints(inner: &Value) -> Vec<u32> {
 
 /// A `str` as code points: a plain string, or a `$utf16` / `$codepoints` one holding a lone
 /// surrogate.
-fn text(v: &Value) -> Option<Vec<u32>> {
+pub fn text(v: &Value) -> Option<Vec<u32>> {
     match (marker(v), v) {
         (Some(("$utf16", inner)), _) => {
             let units: Vec<u16> = ints(inner)
@@ -143,7 +146,7 @@ fn bytes(v: &Value) -> Option<Vec<u8>> {
 }
 
 /// A `dict`'s items: a plain object, the one an `$object` marker holds, or `$dict` pairs.
-fn dict<'a>(v: &'a Value) -> Option<Vec<(Value, &'a Value)>> {
+pub fn dict<'a>(v: &'a Value) -> Option<Vec<(Value, &'a Value)>> {
     let plain = |m: &'a Map<String, Value>| {
         m.iter()
             .map(|(k, x)| (Value::String(k.clone()), x))
@@ -165,7 +168,7 @@ fn dict<'a>(v: &'a Value) -> Option<Vec<(Value, &'a Value)>> {
 }
 
 /// The items of a list, tuple or set.
-fn items(v: &Value) -> Option<&Vec<Value>> {
+pub fn items(v: &Value) -> Option<&Vec<Value>> {
     match (marker(v), v) {
         (Some(("$tuple" | "$set", Value::Array(a))), _) | (None, Value::Array(a)) => Some(a),
         _ => None,
@@ -173,7 +176,7 @@ fn items(v: &Value) -> Option<&Vec<Value>> {
 }
 
 /// `type(v).__name__`.
-fn type_name(v: &Value) -> &'static str {
+pub fn type_name(v: &Value) -> &'static str {
     match (marker(v).map(|m| m.0), v) {
         (Some("$tuple"), _) => "tuple",
         (Some("$set"), _) => "set",
@@ -191,7 +194,7 @@ fn type_name(v: &Value) -> &'static str {
 }
 
 /// `repr(v)`.
-fn repr(v: &Value) -> String {
+pub fn repr(v: &Value) -> String {
     let join = |a: &[Value]| a.iter().map(repr).collect::<Vec<_>>().join(", ");
     if let Some(points) = text(v) {
         return repr_str(&points);
@@ -232,7 +235,7 @@ fn point_value(u: u32) -> Value {
 }
 
 /// `iter(v)`: list, tuple and set items, dict keys, the characters of a `str`, the ints of `bytes`.
-fn iterate(v: &Value) -> Result<Vec<Value>, String> {
+pub fn iterate(v: &Value) -> Result<Vec<Value>, String> {
     if let Some(a) = items(v) {
         return Ok(a.clone());
     }
@@ -251,7 +254,7 @@ fn iterate(v: &Value) -> Result<Vec<Value>, String> {
     }
 }
 /// `bool(v)`.
-fn truthy(v: &Value) -> bool {
+pub fn truthy(v: &Value) -> bool {
     if let Some(points) = text(v) {
         return !points.is_empty();
     }
@@ -284,7 +287,7 @@ fn digit_value(c: char) -> Option<u32> {
 
 /// Why `float(v)` failed: an error the caller catches (`TypeError`, `ValueError`), or the
 /// `OverflowError` of an int too large for a float, which no caller here catches.
-enum Fail {
+pub enum Fail {
     Caught,
     Overflow,
     /// `x ** 2` past the largest float.
@@ -292,7 +295,7 @@ enum Fail {
 }
 
 impl Fail {
-    fn into_error(self) -> String {
+    pub fn into_error(self) -> String {
         match self {
             Self::Caught => "ValueError: could not convert to float".into(),
             Self::Overflow => "OverflowError: int too large to convert to float".into(),
@@ -312,7 +315,7 @@ fn parse_float(points: &[u32]) -> Option<f64> {
         .iter()
         .map(|&u| {
             char::from_u32(u).map(|c| {
-                if space(c) {
+                if c.is_whitespace() {
                     ' '
                 } else {
                     digit_value(c).map_or(c, |d| char::from(b'0' + d as u8))
@@ -349,7 +352,7 @@ fn parse_float(points: &[u32]) -> Option<f64> {
 }
 
 /// `float(v)`.
-fn to_float(v: &Value) -> Result<f64, Fail> {
+pub fn to_float(v: &Value) -> Result<f64, Fail> {
     if let Some(points) = text(v) {
         return parse_float(&points).ok_or(Fail::Caught);
     }
@@ -420,7 +423,7 @@ fn int_of(x: f64) -> Result<String, String> {
 }
 
 /// `m.get(key)` on a value that must be a dict (`None` for a key it does not hold).
-fn get<'a>(m: &'a Value, key: &str) -> Result<Option<&'a Value>, String> {
+pub fn get<'a>(m: &'a Value, key: &str) -> Result<Option<&'a Value>, String> {
     let d = dict(m).ok_or_else(|| {
         format!(
             "AttributeError: '{}' object has no attribute 'get'",
@@ -446,7 +449,7 @@ fn first_of<'a>(m: &'a Value, keys: &[&str]) -> Result<Option<&'a Value>, String
 }
 
 /// `str(v)`.
-fn to_str(v: &Value) -> String {
+pub fn to_str(v: &Value) -> String {
     match text(v) {
         Some(points) => points
             .into_iter()
@@ -517,6 +520,12 @@ fn gap(bx: &Value, body: &Value, j: usize, side: &str) -> Result<f64, Fail> {
     })
 }
 
+/// `x ** y` as CPython takes it: C's `pow`, the exponent hidden so it is never rewritten as `x * x` or a square root
+/// (their last bit can differ).
+pub fn pow(x: f64, y: f64) -> f64 {
+    x.powf(std::hint::black_box(y))
+}
+
 /// `_sits_on(box, body, j, side)`.
 fn sits_on(bx: &Value, body: &Value, j: usize, side: &str) -> Result<bool, Fail> {
     let mut sum = 0.0;
@@ -524,14 +533,14 @@ fn sits_on(bx: &Value, body: &Value, j: usize, side: &str) -> Result<bool, Fail>
         let (lo, hi) = (format!("{n}min"), format!("{n}max"));
         if get(body, &lo).ok().flatten().is_some() && get(body, &hi).ok().flatten().is_some() {
             let span = field(body, &hi)? - field(body, &lo)?;
-            let square = span.powi(2);
+            let square = pow(span, 2.0);
             if span.is_finite() && square.is_infinite() {
                 return Err(Fail::Range);
             }
             sum += square;
         }
     }
-    let diag = sum.sqrt();
+    let diag = pow(sum, 0.5);
     let g = gap(bx, body, j, side)?;
     Ok(-CLIP_TOL_FRACTION * diag <= g && g <= SEAT_TOL_FRACTION * diag)
 }
@@ -648,7 +657,7 @@ static PATTERNS: LazyLock<Patterns> = LazyLock::new(|| {
 });
 
 /// `parse_requested_extents` as (direction, margin) pairs.
-fn requested_in_words(text: &str) -> Vec<(&'static str, f64)> {
+pub fn requested_in_words(text: &str) -> Vec<(&'static str, f64)> {
     let mut out = Vec::new();
     for (key, (explicit, phrase)) in KEYS.iter().zip(PATTERNS.iter()) {
         let search =

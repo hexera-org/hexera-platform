@@ -81,3 +81,33 @@
 {"fn": "manifest_is_grounded", "args": [null]}
 {"fn": "manifest_is_grounded", "args": [{"flow_topology": null, "patch_types": null}]}
 {"fn": "manifest_is_grounded", "args": [{"patch_types": {"ground": "inlet"}}]}
+{"fn": "up_word", "args": [[-562949953421312.2, "MIN"]]}
+{"fn": "up_word", "args": [["\u0663", "MIN"]]}
+{"fn": "up_word", "args": [[930628352727888.2, "max"]]}
+{"fn": "up_word", "args": [["\u001f2.5", "max"]]}
+{"fn": "up_word", "args": [[1125899906842622.8, "x"]]}
+{"fn": "up_word", "args": [["\u00851\u00a0", "x"]]}
+{"fn": "up_word", "args": [{"$tuple": [930628352727888.2, "max"]}]}
+{"fn": "up_word", "args": [{"$tuple": ["1\u001c", "max"]}]}
+{"fn": "up_word", "args": [[1125899906842622.8, "min"]]}
+{"fn": "up_word", "args": [["\u0663", "min"]]}
+{"fn": "up_word", "args": [["\u001f2.5", "min"]]}
+{"fn": "up_word", "args": [{"$tuple": [-562949953421312.2, "min"]}]}
+{"fn": "up_word", "args": [{"$tuple": ["\u0663", "min"]}]}
+{"fn": "is_ground", "args": [930628352727888.2, "wall"]}
+{"fn": "is_ground", "args": ["\u0663", "wall"]}
+{"fn": "up_word", "args": [{"$tuple": [930628352727888.2, "min"]}]}
+{"fn": "up_word", "args": [{"$tuple": ["\u001f2.5", "min"]}]}
+{"fn": "ground_patch_name", "args": [["x", 1125899906842622.8, null]]}
+{"fn": "ground_patch_name", "args": [["x", "1\u001c", null]]}
+{"fn": "body_walls", "args": [["x", -562949953421312.2, null]]}
+{"fn": "body_walls", "args": [["x", "\u001f2.5", null]]}
+{"fn": "up_word", "args": [{"$tuple": [1125899906842622.8, "MIN"]}]}
+{"fn": "up_word", "args": [{"$tuple": ["\u001f2.5", "MIN"]}]}
+{"fn": "up_word", "args": [{"$tuple": [1125899906842622.8, "max"]}]}
+{"fn": "up_word", "args": [{"$tuple": ["\u00851\u00a0", "max"]}]}
+{"fn": "floor_of", "args": [1125899906842622.8]}
+{"fn": "floor_of", "args": ["\u001f2.5"]}
+{"fn": "up_word", "args": [[-562949953421312.2, "max"]]}
+{"fn": "up_word", "args": [{"$tuple": [1125899906842622.8, "x"]}]}
+{"fn": "up_word", "args": [{"$tuple": ["\u0663", "x"]}]}

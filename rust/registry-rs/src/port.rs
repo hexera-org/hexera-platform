@@ -44,7 +44,10 @@ fn repr_str(s: &str) -> String {
 /// `repr(x)` for a finite, non-zero `float`: shortest round-trip digits, fixed notation for
 /// decimal exponents -4..16.
 fn repr_float(x: f64) -> String {
-    let sci = format!("{x:e}");
+    // the shortest digits, a tie between two spellings rounded to even as Python does (Rust rounds it up)
+    let shortest = format!("{:e}", x.abs());
+    let n = shortest.find('e').map_or(0, |e| e.saturating_sub(2));
+    let sci = format!("{x:.n$e}");
     let (mant, exp) = sci.split_once('e').unwrap_or((&sci, "0"));
     let exp: i32 = exp.parse().unwrap_or(0);
     if !(-4..16).contains(&exp) {

@@ -66,8 +66,7 @@ pub fn float(x: &Value) -> Option<f64> {
         },
         Value::String(s) => {
             // spaces around, any script's decimal digits read as ASCII, single underscores between digits
-            let t =
-                s.trim_matches(|c: char| c.is_whitespace() || ('\u{1C}'..='\u{1F}').contains(&c));
+            let t = s.trim();
             let mut ascii = String::new();
             let chars: Vec<char> = t.chars().collect();
             for (i, &c) in chars.iter().enumerate() {

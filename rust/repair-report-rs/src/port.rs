@@ -128,7 +128,9 @@ fn repr_float(x: f64) -> String {
         _ if x.is_nan() => "nan".into(),
         _ if x.is_infinite() => fixed(x, 0, ""),
         _ if x == 0.0 || (1e-4..1e16).contains(&x.abs()) => {
-            let s = format!("{x}");
+            // a tie between two shortest spellings rounds to even, as Python's does
+            let d = format!("{x}").split_once('.').map_or(0, |(_, t)| t.len());
+            let s = format!("{x:.d$}");
             if s.contains('.') { s } else { s + ".0" }
         }
         _ => exp_form(&format!("{x:e}")),

@@ -462,14 +462,17 @@ fn quoted(s: &str, bytes: bool) -> String {
 
 /// `repr(x)` for a float.
 fn repr_float(x: f64) -> String {
-    let sci = format!("{x:e}");
+    // the shortest digits, a tie between two spellings rounded to even as Python does (Rust rounds it up)
+    let shortest = format!("{:e}", x.abs());
+    let n = shortest.find('e').map_or(0, |e| e.saturating_sub(2));
+    let sci = format!("{x:.n$e}");
     let (m, e) = sci.split_once('e').unwrap_or((&sci, "0"));
     let e: i32 = e.parse().unwrap_or(0);
     match x {
         _ if x.is_nan() => "nan".into(),
         _ if x.is_infinite() => (if x > 0.0 { "inf" } else { "-inf" }).into(),
         _ if (-4..16).contains(&e) => {
-            let s = x.to_string();
+            let s = format!("{x:.*}", usize::try_from(n as i32 - e).unwrap_or(0));
             if s.contains('.') { s } else { s + ".0" }
         }
         _ => format!("{m}e{}{:02}", if e < 0 { '-' } else { '+' }, e.abs()),

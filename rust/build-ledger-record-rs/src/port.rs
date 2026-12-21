@@ -313,14 +313,21 @@ fn points(kind: &str, a: &[Value]) -> Vec<Result<char, u32>> {
 /// exponent in -4..16 (with a fraction), else `1e+16` style.
 fn repr_float(x: f64) -> String {
     let sign = if x.is_sign_negative() { "-" } else { "" };
-    let sci = format!("{:e}", x.abs());
+    // the shortest digits, a tie between two spellings rounded to even as Python does (Rust rounds it up)
+    let shortest = format!("{:e}", x.abs());
+    let n = shortest.find('e').map_or(0, |e| e.saturating_sub(2));
+    let sci = format!("{:.n$e}", x.abs());
     let (mant, exp) = sci.split_once('e').unwrap_or((&sci, "0"));
     let exp: i32 = exp.parse().unwrap_or(0);
     let esign = if exp < 0 { '-' } else { '+' };
     if !(-4..16).contains(&exp) {
         return format!("{sign}{mant}e{esign}{:02}", exp.abs());
     }
-    let fixed = format!("{}", x.abs());
+    let fixed = format!(
+        "{:.*}",
+        usize::try_from(n as i32 - exp).unwrap_or(0),
+        x.abs()
+    );
     let tail = if fixed.contains('.') { "" } else { ".0" };
     format!("{sign}{fixed}{tail}")
 }

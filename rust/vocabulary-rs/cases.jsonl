@@ -3516,3 +3516,87 @@
 {"fn": "normalize_tool_args", "args": ["x"], "ok": "x", "post": true,"from":{"source":"inputs","line":1882,"file":"rust/vocabulary-rs/inputs.jsonl"}}
 {"fn": "normalize_tool_args", "args": [null], "ok": null, "post": true,"from":{"source":"inputs","line":1883,"file":"rust/vocabulary-rs/inputs.jsonl"}}
 {"fn": "normalize_tool_args", "args": [{}], "ok": {}, "post": true,"from":{"source":"inputs","line":1884,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["nope", [930628352727888.2, "a"]], "error": "KeyError: 'nope'", "post": true,"from":{"source":"inputs","line":1885,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["nope", ["1 ", "a"]], "error": "KeyError: 'nope'", "post": true,"from":{"source":"inputs","line":1886,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["purpose", 930628352727888.2], "ok": "930628352727888.2", "post": true,"from":{"source":"inputs","line":1887,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["purpose", "\u001f2.5"], "ok": "2.5", "post": true,"from":{"source":"inputs","line":1888,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_display", "args": ["mesh_engine", 1125899906842622.8], "ok": "1125899906842622.8", "post": true,"from":{"source":"inputs","line":1889,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_display", "args": ["mesh_engine", "\u001f2.5"], "ok": "2.5", "post": true,"from":{"source":"inputs","line":1890,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["mesh_engine", 1125899906842622.8], "ok": "1125899906842622.8", "post": true,"from":{"source":"inputs","line":1891,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["mesh_engine", "1 "], "ok": "1", "post": true,"from":{"source":"inputs","line":1892,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_display", "args": ["purpose", -562949953421312.2], "ok": "-562949953421312.2", "post": true,"from":{"source":"inputs","line":1893,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_display", "args": ["purpose", "1 "], "ok": "1", "post": true,"from":{"source":"inputs","line":1894,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_display", "args": ["nope", [1125899906842622.8, "a"]], "error": "KeyError: 'nope'", "post": true,"from":{"source":"inputs","line":1895,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_display", "args": ["nope", ["٣", "a"]], "error": "KeyError: 'nope'", "post": true,"from":{"source":"inputs","line":1896,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_display", "args": ["nope", {"a": -562949953421312.2}], "error": "KeyError: 'nope'", "post": true,"from":{"source":"inputs","line":1897,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_display", "args": ["nope", {"a": "1\u001c"}], "error": "KeyError: 'nope'", "post": true,"from":{"source":"inputs","line":1898,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_display", "args": ["purpose", "٣"], "ok": "٣", "post": true,"from":{"source":"inputs","line":1899,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["input_kind", 1125899906842622.8], "ok": "1125899906842622.8", "post": true,"from":{"source":"inputs","line":1900,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["input_kind", "1 "], "ok": "1", "post": true,"from":{"source":"inputs","line":1901,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_display", "args": ["purpose", [930628352727888.2, "a"]], "ok": "[930628352727888.2, 'a']", "post": true,"from":{"source":"inputs","line":1902,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_display", "args": ["purpose", ["٣", "a"]], "ok": "['٣', 'a']", "post": true,"from":{"source":"inputs","line":1903,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_display", "args": ["purpose", {"a": 1125899906842622.8}], "ok": "{'a': 1125899906842622.8}", "post": true,"from":{"source":"inputs","line":1904,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_display", "args": ["purpose", {"a": "1 "}], "ok": "{'a': '\\x851\\xa0'}", "post": true,"from":{"source":"inputs","line":1905,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["mesh_engine", 930628352727888.2], "ok": "930628352727888.2", "post": true,"from":{"source":"inputs","line":1906,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "normalize_tool_args", "args": [{"purpose": 1125899906842622.8}], "ok": {"purpose": "1125899906842622.8"}, "post": true,"from":{"source":"inputs","line":1907,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "normalize_tool_args", "args": [{"purpose": "1 "}], "ok": {"purpose": "1"}, "post": true,"from":{"source":"inputs","line":1908,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_display", "args": ["mesh_engine", 930628352727888.2], "ok": "930628352727888.2", "post": true,"from":{"source":"inputs","line":1909,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["nope", -562949953421312.2], "error": "KeyError: 'nope'", "post": true,"from":{"source":"inputs","line":1910,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["nope", "1 "], "error": "KeyError: 'nope'", "post": true,"from":{"source":"inputs","line":1911,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["purpose", "٣"], "ok": "٣", "post": true,"from":{"source":"inputs","line":1912,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["purpose", "1 "], "ok": "1", "post": true,"from":{"source":"inputs","line":1913,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_display", "args": ["input_kind", [930628352727888.2, "a"]], "ok": "[930628352727888.2, 'a']", "post": true,"from":{"source":"inputs","line":1914,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_display", "args": ["input_kind", ["٣", "a"]], "ok": "['٣', 'a']", "post": true,"from":{"source":"inputs","line":1915,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_display", "args": ["input_kind", -562949953421312.2], "ok": "-562949953421312.2", "post": true,"from":{"source":"inputs","line":1916,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_display", "args": ["input_kind", "1\u001c"], "ok": "1", "post": true,"from":{"source":"inputs","line":1917,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["input_kind", 930628352727888.2], "ok": "930628352727888.2", "post": true,"from":{"source":"inputs","line":1918,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["input_kind", "1\u001c"], "ok": "1", "post": true,"from":{"source":"inputs","line":1919,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "normalize_tool_args", "args": [{"purpose": "External CFD", "input_kind": "fluid domain", "engine": "snappy hex mesh", "dimensionality": "3d mesh", "x": 930628352727888.2}], "ok": {"purpose": "external_cfd", "input_kind": "fluid-domain", "engine": "snappy", "dimensionality": "3D", "x": 930628352727888.2}, "post": true,"from":{"source":"inputs","line":1920,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "normalize_tool_args", "args": [{"purpose": "External CFD", "input_kind": "fluid domain", "engine": "snappy hex mesh", "dimensionality": "3d mesh", "x": "\u001f2.5"}], "ok": {"purpose": "external_cfd", "input_kind": "fluid-domain", "engine": "snappy", "dimensionality": "3D", "x": "\u001f2.5"}, "post": true,"from":{"source":"inputs","line":1921,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_display", "args": ["purpose", 1125899906842622.8], "ok": "1125899906842622.8", "post": true,"from":{"source":"inputs","line":1922,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_display", "args": ["purpose", "\u001f2.5"], "ok": "2.5", "post": true,"from":{"source":"inputs","line":1923,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["input_kind", {"a": -562949953421312.2}], "ok": "{'a': -562949953421312.2}", "post": true,"from":{"source":"inputs","line":1924,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["input_kind", {"a": "\u001f2.5"}], "ok": "{'a': '\\x1f2.5'}", "post": true,"from":{"source":"inputs","line":1925,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_display", "args": ["purpose", 930628352727888.2], "ok": "930628352727888.2", "post": true,"from":{"source":"inputs","line":1926,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["purpose", {"a": 930628352727888.2}], "ok": "{'a': 930628352727888.2}", "post": true,"from":{"source":"inputs","line":1927,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["purpose", {"a": "1 "}], "ok": "{'a': '\\x851\\xa0'}", "post": true,"from":{"source":"inputs","line":1928,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_display", "args": ["nope", -562949953421312.2], "error": "KeyError: 'nope'", "post": true,"from":{"source":"inputs","line":1929,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_display", "args": ["nope", "٣"], "error": "KeyError: 'nope'", "post": true,"from":{"source":"inputs","line":1930,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_display", "args": ["nope", 930628352727888.2], "error": "KeyError: 'nope'", "post": true,"from":{"source":"inputs","line":1931,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_display", "args": ["nope", "1\u001c"], "error": "KeyError: 'nope'", "post": true,"from":{"source":"inputs","line":1932,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["nope", 1125899906842622.8], "error": "KeyError: 'nope'", "post": true,"from":{"source":"inputs","line":1933,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["nope", "\u001f2.5"], "error": "KeyError: 'nope'", "post": true,"from":{"source":"inputs","line":1934,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "dimensionality_key", "args": [930628352727888.2], "ok": 930628352727888.2, "post": true,"from":{"source":"inputs","line":1935,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "dimensionality_key", "args": ["1 "], "ok": "1", "post": true,"from":{"source":"inputs","line":1936,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["purpose", -562949953421312.2], "ok": "-562949953421312.2", "post": true,"from":{"source":"inputs","line":1937,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_display", "args": ["mesh_engine", [1125899906842622.8, "a"]], "ok": "[1125899906842622.8, 'a']", "post": true,"from":{"source":"inputs","line":1938,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_display", "args": ["mesh_engine", ["1\u001c", "a"]], "ok": "['1\\x1c', 'a']", "post": true,"from":{"source":"inputs","line":1939,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["mesh_engine", [930628352727888.2, "a"]], "ok": "[930628352727888.2, 'a']", "post": true,"from":{"source":"inputs","line":1940,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["mesh_engine", ["1 ", "a"]], "ok": "['\\x851\\xa0', 'a']", "post": true,"from":{"source":"inputs","line":1941,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["input_kind", [1125899906842622.8, "a"]], "ok": "[1125899906842622.8, 'a']", "post": true,"from":{"source":"inputs","line":1942,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["input_kind", ["٣", "a"]], "ok": "['٣', 'a']", "post": true,"from":{"source":"inputs","line":1943,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_display", "args": ["mesh_engine", -562949953421312.2], "ok": "-562949953421312.2", "post": true,"from":{"source":"inputs","line":1944,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["nope", {"a": -562949953421312.2}], "error": "KeyError: 'nope'", "post": true,"from":{"source":"inputs","line":1945,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["nope", {"a": "1\u001c"}], "error": "KeyError: 'nope'", "post": true,"from":{"source":"inputs","line":1946,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_display", "args": ["input_kind", 1125899906842622.8], "ok": "1125899906842622.8", "post": true,"from":{"source":"inputs","line":1947,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_display", "args": ["input_kind", "٣"], "ok": "٣", "post": true,"from":{"source":"inputs","line":1948,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_display", "args": ["input_kind", "\u001f2.5"], "ok": "2.5", "post": true,"from":{"source":"inputs","line":1949,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_display", "args": ["mesh_engine", "1 "], "ok": "1", "post": true,"from":{"source":"inputs","line":1950,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_display", "args": ["input_kind", {"a": -562949953421312.2}], "ok": "{'a': -562949953421312.2}", "post": true,"from":{"source":"inputs","line":1951,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_display", "args": ["input_kind", {"a": "٣"}], "ok": "{'a': '٣'}", "post": true,"from":{"source":"inputs","line":1952,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["mesh_engine", -562949953421312.2], "ok": "-562949953421312.2", "post": true,"from":{"source":"inputs","line":1953,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_display", "args": ["mesh_engine", "٣"], "ok": "٣", "post": true,"from":{"source":"inputs","line":1954,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_display", "args": ["mesh_engine", {"a": -562949953421312.2}], "ok": "{'a': -562949953421312.2}", "post": true,"from":{"source":"inputs","line":1955,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_display", "args": ["mesh_engine", {"a": "1\u001c"}], "ok": "{'a': '1\\x1c'}", "post": true,"from":{"source":"inputs","line":1956,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["input_kind", "\u001f2.5"], "ok": "2.5", "post": true,"from":{"source":"inputs","line":1957,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["purpose", 1125899906842622.8], "ok": "1125899906842622.8", "post": true,"from":{"source":"inputs","line":1958,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["nope", 930628352727888.2], "error": "KeyError: 'nope'", "post": true,"from":{"source":"inputs","line":1959,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["purpose", [1125899906842622.8, "a"]], "ok": "[1125899906842622.8, 'a']", "post": true,"from":{"source":"inputs","line":1960,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["purpose", ["1 ", "a"]], "ok": "['\\x851\\xa0', 'a']", "post": true,"from":{"source":"inputs","line":1961,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_display", "args": ["nope", "\u001f2.5"], "error": "KeyError: 'nope'", "post": true,"from":{"source":"inputs","line":1962,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_display", "args": ["nope", "1 "], "error": "KeyError: 'nope'", "post": true,"from":{"source":"inputs","line":1963,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "normalize_tool_args", "args": [{"dimensionality": -562949953421312.2}], "ok": {"dimensionality": -562949953421312.2}, "post": true,"from":{"source":"inputs","line":1964,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "normalize_tool_args", "args": [{"dimensionality": "1 "}], "ok": {"dimensionality": "1"}, "post": true,"from":{"source":"inputs","line":1965,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["nope", "٣"], "error": "KeyError: 'nope'", "post": true,"from":{"source":"inputs","line":1966,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["mesh_engine", {"a": 1125899906842622.8}], "ok": "{'a': 1125899906842622.8}", "post": true,"from":{"source":"inputs","line":1967,"file":"rust/vocabulary-rs/inputs.jsonl"}}
+{"fn": "to_key", "args": ["mesh_engine", {"a": "٣"}], "ok": "{'a': '٣'}", "post": true,"from":{"source":"inputs","line":1968,"file":"rust/vocabulary-rs/inputs.jsonl"}}

@@ -71,11 +71,14 @@ fn repr_float(x: f64) -> String {
         }
         .into();
     }
-    let sci = format!("{x:e}");
+    // the shortest digits, a tie between two spellings rounded to even as Python does (Rust rounds it up)
+    let shortest = format!("{:e}", x.abs());
+    let n = shortest.find('e').map_or(0, |e| e.saturating_sub(2));
+    let sci = format!("{x:.n$e}");
     let (mant, exp) = sci.split_once('e').unwrap_or((&sci, "0"));
     let exp: i32 = exp.parse().unwrap_or(0);
     if (-4..16).contains(&exp) {
-        let s = format!("{x}");
+        let s = format!("{x:.*}", usize::try_from(n as i32 - exp).unwrap_or(0));
         if s.contains('.') { s } else { format!("{s}.0") }
     } else {
         format!("{mant}e{}{:02}", if exp < 0 { '-' } else { '+' }, exp.abs())

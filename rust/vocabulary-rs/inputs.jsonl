@@ -1882,3 +1882,87 @@
 {"fn": "normalize_tool_args", "args": ["x"]}
 {"fn": "normalize_tool_args", "args": [null]}
 {"fn": "normalize_tool_args", "args": [{}]}
+{"fn": "to_key", "args": ["nope", [930628352727888.2, "a"]]}
+{"fn": "to_key", "args": ["nope", ["\u00851\u00a0", "a"]]}
+{"fn": "to_key", "args": ["purpose", 930628352727888.2]}
+{"fn": "to_key", "args": ["purpose", "\u001f2.5"]}
+{"fn": "to_display", "args": ["mesh_engine", 1125899906842622.8]}
+{"fn": "to_display", "args": ["mesh_engine", "\u001f2.5"]}
+{"fn": "to_key", "args": ["mesh_engine", 1125899906842622.8]}
+{"fn": "to_key", "args": ["mesh_engine", "\u00851\u00a0"]}
+{"fn": "to_display", "args": ["purpose", -562949953421312.2]}
+{"fn": "to_display", "args": ["purpose", "\u00851\u00a0"]}
+{"fn": "to_display", "args": ["nope", [1125899906842622.8, "a"]]}
+{"fn": "to_display", "args": ["nope", ["\u0663", "a"]]}
+{"fn": "to_display", "args": ["nope", {"a": -562949953421312.2}]}
+{"fn": "to_display", "args": ["nope", {"a": "1\u001c"}]}
+{"fn": "to_display", "args": ["purpose", "\u0663"]}
+{"fn": "to_key", "args": ["input_kind", 1125899906842622.8]}
+{"fn": "to_key", "args": ["input_kind", "\u00851\u00a0"]}
+{"fn": "to_display", "args": ["purpose", [930628352727888.2, "a"]]}
+{"fn": "to_display", "args": ["purpose", ["\u0663", "a"]]}
+{"fn": "to_display", "args": ["purpose", {"a": 1125899906842622.8}]}
+{"fn": "to_display", "args": ["purpose", {"a": "\u00851\u00a0"}]}
+{"fn": "to_key", "args": ["mesh_engine", 930628352727888.2]}
+{"fn": "normalize_tool_args", "args": [{"purpose": 1125899906842622.8}]}
+{"fn": "normalize_tool_args", "args": [{"purpose": "\u00851\u00a0"}]}
+{"fn": "to_display", "args": ["mesh_engine", 930628352727888.2]}
+{"fn": "to_key", "args": ["nope", -562949953421312.2]}
+{"fn": "to_key", "args": ["nope", "\u00851\u00a0"]}
+{"fn": "to_key", "args": ["purpose", "\u0663"]}
+{"fn": "to_key", "args": ["purpose", "\u00851\u00a0"]}
+{"fn": "to_display", "args": ["input_kind", [930628352727888.2, "a"]]}
+{"fn": "to_display", "args": ["input_kind", ["\u0663", "a"]]}
+{"fn": "to_display", "args": ["input_kind", -562949953421312.2]}
+{"fn": "to_display", "args": ["input_kind", "1\u001c"]}
+{"fn": "to_key", "args": ["input_kind", 930628352727888.2]}
+{"fn": "to_key", "args": ["input_kind", "1\u001c"]}
+{"fn": "normalize_tool_args", "args": [{"purpose": "External CFD", "input_kind": "fluid domain", "engine": "snappy hex mesh", "dimensionality": "3d mesh", "x": 930628352727888.2}]}
+{"fn": "normalize_tool_args", "args": [{"purpose": "External CFD", "input_kind": "fluid domain", "engine": "snappy hex mesh", "dimensionality": "3d mesh", "x": "\u001f2.5"}]}
+{"fn": "to_display", "args": ["purpose", 1125899906842622.8]}
+{"fn": "to_display", "args": ["purpose", "\u001f2.5"]}
+{"fn": "to_key", "args": ["input_kind", {"a": -562949953421312.2}]}
+{"fn": "to_key", "args": ["input_kind", {"a": "\u001f2.5"}]}
+{"fn": "to_display", "args": ["purpose", 930628352727888.2]}
+{"fn": "to_key", "args": ["purpose", {"a": 930628352727888.2}]}
+{"fn": "to_key", "args": ["purpose", {"a": "\u00851\u00a0"}]}
+{"fn": "to_display", "args": ["nope", -562949953421312.2]}
+{"fn": "to_display", "args": ["nope", "\u0663"]}
+{"fn": "to_display", "args": ["nope", 930628352727888.2]}
+{"fn": "to_display", "args": ["nope", "1\u001c"]}
+{"fn": "to_key", "args": ["nope", 1125899906842622.8]}
+{"fn": "to_key", "args": ["nope", "\u001f2.5"]}
+{"fn": "dimensionality_key", "args": [930628352727888.2]}
+{"fn": "dimensionality_key", "args": ["\u00851\u00a0"]}
+{"fn": "to_key", "args": ["purpose", -562949953421312.2]}
+{"fn": "to_display", "args": ["mesh_engine", [1125899906842622.8, "a"]]}
+{"fn": "to_display", "args": ["mesh_engine", ["1\u001c", "a"]]}
+{"fn": "to_key", "args": ["mesh_engine", [930628352727888.2, "a"]]}
+{"fn": "to_key", "args": ["mesh_engine", ["\u00851\u00a0", "a"]]}
+{"fn": "to_key", "args": ["input_kind", [1125899906842622.8, "a"]]}
+{"fn": "to_key", "args": ["input_kind", ["\u0663", "a"]]}
+{"fn": "to_display", "args": ["mesh_engine", -562949953421312.2]}
+{"fn": "to_key", "args": ["nope", {"a": -562949953421312.2}]}
+{"fn": "to_key", "args": ["nope", {"a": "1\u001c"}]}
+{"fn": "to_display", "args": ["input_kind", 1125899906842622.8]}
+{"fn": "to_display", "args": ["input_kind", "\u0663"]}
+{"fn": "to_display", "args": ["input_kind", "\u001f2.5"]}
+{"fn": "to_display", "args": ["mesh_engine", "\u00851\u00a0"]}
+{"fn": "to_display", "args": ["input_kind", {"a": -562949953421312.2}]}
+{"fn": "to_display", "args": ["input_kind", {"a": "\u0663"}]}
+{"fn": "to_key", "args": ["mesh_engine", -562949953421312.2]}
+{"fn": "to_display", "args": ["mesh_engine", "\u0663"]}
+{"fn": "to_display", "args": ["mesh_engine", {"a": -562949953421312.2}]}
+{"fn": "to_display", "args": ["mesh_engine", {"a": "1\u001c"}]}
+{"fn": "to_key", "args": ["input_kind", "\u001f2.5"]}
+{"fn": "to_key", "args": ["purpose", 1125899906842622.8]}
+{"fn": "to_key", "args": ["nope", 930628352727888.2]}
+{"fn": "to_key", "args": ["purpose", [1125899906842622.8, "a"]]}
+{"fn": "to_key", "args": ["purpose", ["\u00851\u00a0", "a"]]}
+{"fn": "to_display", "args": ["nope", "\u001f2.5"]}
+{"fn": "to_display", "args": ["nope", "\u00851\u00a0"]}
+{"fn": "normalize_tool_args", "args": [{"dimensionality": -562949953421312.2}]}
+{"fn": "normalize_tool_args", "args": [{"dimensionality": "\u00851\u00a0"}]}
+{"fn": "to_key", "args": ["nope", "\u0663"]}
+{"fn": "to_key", "args": ["mesh_engine", {"a": 1125899906842622.8}]}
+{"fn": "to_key", "args": ["mesh_engine", {"a": "\u0663"}]}
