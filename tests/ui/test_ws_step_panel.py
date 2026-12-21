@@ -110,7 +110,7 @@ def test_every_kind_draws_its_own_real_fields(live):
     r = rows(surf)
     assert r["Triangles"] == "51,230" and r["Edge lengths"] == "0.62 \u2013 3.4 mm median 2.7 mm", r
     assert "Quads" not in r, r                              # no quads made: no row
-    assert r["In"] == "1 body \u00b7 48 faces from Repair", r    # repair was skipped: the part as read
+    assert r["In"] == "1 body \u00b7 48 faces from CAD in", r    # repair was skipped: the part comes as read
     asked = [(k, v) for k, v, _ in surf["rows"] if k == "Size"]
     assert asked == [("Size", "3 mm everywhere"), ("Size", "0.8 mm on 2 faces")], asked
     assert "the bolt holes" in surf["text"]
@@ -176,7 +176,7 @@ def test_every_kind_draws_its_own_real_fields(live):
     fam = mount(live, "study_graph", "volume")
     assert fam["hero"] == ["2 of 3finished"], fam["hero"]
     fq = mount(live, "study_graph", "quality")
-    assert rows(fq)["0.8 mm on the bolt holes"] == "2 of 2", fq["rows"]
+    assert rows(fq)["0.8 mm on the bolt holes"] == "2 of 2 Opus", fq["rows"]
     assert_clean(live, "every kind's panel")
 
 
@@ -301,7 +301,8 @@ def test_export_reads_the_link_again_at_the_click_and_a_place_goes_out(live):
       const g = window.__G.build_graph;
       window.__mount('build_graph', 'export', {freshFiles: async (n) => { asked.push(n.id);
         return n.detail.files.map((f) => ({...f, url: f.url.replace('0f3a', 'fresh')})); }});
-      document.querySelector('#sp-host a.sp-file').click();
+      document.querySelector('#sp-host a.sp-file').dispatchEvent(new MouseEvent('click', {bubbles: true,
+        cancelable: true}));
       await new Promise((r) => setTimeout(r, 50));
       HTMLAnchorElement.prototype.click = orig;
       const places = [];

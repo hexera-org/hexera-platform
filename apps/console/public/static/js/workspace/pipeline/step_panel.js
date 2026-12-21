@@ -73,11 +73,13 @@ function where(w) {
   }
   return "";
 }
+/** a command's bookkeeping, not its value (application/build_graph._CONTROL_META, and where it applies) */
+const META = new Set(["id", "op", "key", "where", "note", "sources", "warnings", "done"]);
 /** A mesher command's value in a few words: "0.8 mm on 2 faces", "tetrahedra, order 2", "5 · first 0.05 mm". */
 function commandValue(v) {
   const parts = [];
   for (const [k, x] of Object.entries(obj(v))) {
-    if (k === "where" || k === "key" || k === "op" || !has(x)) continue;
+    if (META.has(k) || !has(x)) continue;
     if (isNum(x)) {
       if (/_mm$/.test(k)) parts.push(k === "size_mm" ? mm(x) : `${words(k).toLowerCase()} ${mm(x)}`);
       else if (k === "count") parts.push(num(x));
@@ -261,7 +263,7 @@ function hero(value, words_, note) {
 function stats(label, m, unit = "") {
   const o = obj(m);
   const u = (v) => (isNum(v) ? `${num(v)}${unit}` : "");
-  if (isNum(o.min) && isNum(o.max)) return row(label, `${u(o.min)} \u2013 ${u(o.max)}`, isNum(o.median) ? `median ${u(o.median)}` : "");
+  if (isNum(o.min) && isNum(o.max)) return row(label, `${num(o.min)} \u2013 ${u(o.max)}`, isNum(o.median) ? `median ${u(o.median)}` : "");
   const bits = Object.entries(o).filter(([, v]) => isNum(v)).map(([k, v]) => `${k} ${u(v)}`);
   return bits.length ? row(label, bits.join(" \u00b7 ")) : null;
 }
