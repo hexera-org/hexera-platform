@@ -861,6 +861,124 @@ def test_the_part_panel_folds_like_the_result_panel(page, base_url):
         _unsized(page)
 
 
+def _fea_check(bodies: int = 9) -> dict:
+    """An FEA assembly as the server serves it before its parts are measured (SIM1__1_.stp, live 21 Dec: 9 bodies,
+    the check clean, the assembly's record still to come): the server's own view (application/fea_check)."""
+    from meshpipeline.application import fea_check
+    view = fea_check.fea_view({"solids": bodies, "source_format": "step", "file_name": "SIM1__1_.stp",
+                               "validity": {"clean": True, "summary": "The geometry is clean."}})
+    return {"status": "ready", "named": True, "skin": True, "pictures": [], "go": True, "proposal": {
+        "part": "SIM1", "input_kind": "body-surface", "size_mm": [1000.0, 500.0, 500.0], "unit": "mm",
+        "unit_basis": "file_declared", "notes": [], "openings": [], "faces": [], "holes": []}, "fea": view}
+
+
+def _fea_cad(page, session="ws-fea"):
+    """The real FEA CAD stage (the part before meshing, .viewer.gc-stage.fea-stage.info-tab) opened over the demo."""
+    from test_geometry_stage import _skin
+    page.evaluate("""(async () => {
+      const SKIN = __SKIN__, CHECK = __CHECK__;
+      const real = window.fetch.bind(window);
+      window.fetch = (u, o) => String(u).includes('/check/skin')
+        ? Promise.resolve(new Response(JSON.stringify(SKIN), {status: 200, headers: {'Content-Type': 'application/json'}}))
+        : real(u, o);
+      const { openGeometryStage } = await import('/static/js/viewer/geometry_stage.js');
+      await openGeometryStage('__S__', CHECK, async () => ({message: 'ok'}),
+        {anchorEl: document.getElementById('stage'), fallback: () => {}, amend: async () => ({ok: true})});
+    })()""".replace("__SKIN__", json.dumps(_skin())).replace("__CHECK__", json.dumps(_fea_check()))
+       .replace("__S__", session), timeout=60)
+    page.wait_for(f"window._vdbg && window._vdbg['gstage:{session}'] && document.getElementById('app').classList.contains('intake')"
+                  " && !!document.querySelector('#workbench > .viewer.gc-stage.info-tab:not([hidden])')",
+                  timeout=90, what="the FEA CAD stage")
+
+
+#: the CAD stage's layout as measured: the canvas against the work area, the panel's glass, the toolbar against the
+#: open gap between the chat and the panel, and the camera's window centre against that gap
+_OVER = """((sid) => { const r = (e) => e.getBoundingClientRect();
+  const v = document.querySelector('#workbench > .viewer.gc-stage:not([hidden])'), wb = document.getElementById('workbench');
+  const host = v.querySelector(':scope > .v-canvas'), bar = v.querySelector(':scope > .v-bar'), vt = v.querySelector('.vt');
+  const h = r(host), b = r(bar), w = r(v), t = r(vt), st = document.getElementById('stage'), s = r(st);
+  const cs = getComputedStyle(bar), shown = b.width > 0 && cs.display !== 'none';
+  const chatR = document.getElementById('app').classList.contains('wb-collapsed') ? w.left : Math.max(w.left, s.right);
+  const gapR = shown ? b.left : w.right;
+  // what is drawn just left of the panel's top-left corner and under its middle: the canvas, never a slab
+  const under = shown ? document.elementsFromPoint(b.left + b.width / 2, b.top + Math.min(b.height / 2, 120)) : [];
+  const d = window._vdbg && window._vdbg['gstage:' + sid];
+  return { wbW: Math.round(r(wb).width), viewerL: Math.round(w.left), viewerR: Math.round(w.right),
+           canvasL: Math.round(h.left), canvasR: Math.round(h.right), canvasW: Math.round(h.width),
+           panel: shown, panelL: Math.round(b.left), panelR: Math.round(b.right), panelT: Math.round(b.top),
+           marginR: Math.round(w.right - b.right), marginT: Math.round(b.top - w.top),
+           backdrop: cs.backdropFilter || cs.webkitBackdropFilter || '', bgImage: cs.backgroundImage,
+           radius: cs.borderTopLeftRadius, z: cs.zIndex,
+           canvasUnder: under.includes(host) || under.some((e) => host.contains(e)),
+           chatR: Math.round(chatR), gapR: Math.round(gapR), toolbarMid: Math.round(t.left + t.width / 2),
+           toolbarL: Math.round(t.left), toolbarR: Math.round(t.right),
+           centre: d ? d.cam().getWindowCenter()[0] : null }; })"""
+
+
+@pytest.mark.parametrize("w,h", [(1920, 1080), (1440, 900)])
+def test_the_part_panel_floats_over_the_render_as_on_the_mesh_view(page, base_url, w, h):
+    """Areen, live 21 Dec (SIM1__1_.stp, 9 bodies): on the CAD stage the panel sat in a column of its own, so the canvas
+    stopped at it and a black slab stood behind the glass card. As on the mesh view (refit.css "the glass work area"):
+    the canvas runs the whole work area, the panel is the floating glass card with the same margins, the toolbar sits in
+    the middle of the open gap between the chat and the panel, the part is framed in that gap, and folding the panel
+    gives the gap the room."""
+    import os
+
+    from _shots import screenshot
+    _sized(page, w, h)
+    try:
+        _demo(page, base_url)
+        _fea_cad(page)
+        page.settle(0.8)
+        sid = "ws-fea"
+        tag = os.environ.get("SHOTS_TAG", "after")
+        screenshot(page, f"{tag}_{w}x{h}.png")
+        got = page.evaluate(f"({_OVER})('{sid}')")
+        # the canvas runs under the panel: the whole work area wide
+        assert got["canvasL"] == got["viewerL"] and got["canvasR"] == got["viewerR"] == got["viewerL"] + got["wbW"], got
+        assert got["canvasUnder"], got
+        # the same glass card as the mesh view's result panel, with its margins (refit.css .v-glass)
+        assert "blur(26px)" in got["backdrop"] and "gradient" in got["bgImage"], got
+        assert got["radius"] == "14px" and got["marginR"] == 10 and got["marginT"] == 10 and int(got["z"]) >= 6, got
+        # the toolbar in the middle of the open gap, wholly inside it
+        mid = (got["chatR"] + got["gapR"]) / 2
+        assert abs(got["toolbarMid"] - mid) <= 3, (got, mid)
+        assert got["toolbarL"] >= got["chatR"] and got["toolbarR"] <= got["gapR"], got
+        # the part framed in that gap: the camera's window centre is the gap's (viewer.js seenInset)
+        il, ir = got["chatR"] - got["canvasL"], got["canvasR"] - got["gapR"]
+        assert abs(got["centre"] - (ir - il) / got["canvasW"]) < 0.01, got
+        # folding the panel gives the room to the part: the gap runs to the canvas's right edge
+        page.evaluate("document.querySelector('#workbench > .rf-pfold').click(); true")
+        page.settle(0.6)
+        screenshot(page, f"{tag}_{w}x{h}_panel_folded.png")
+        folded = page.evaluate(f"({_OVER})('{sid}')")
+        assert not folded["panel"] and folded["canvasW"] == got["canvasW"] and folded["gapR"] == folded["canvasR"], folded
+        assert folded["gapR"] - folded["chatR"] > got["gapR"] - got["chatR"] + 200, (got, folded)
+        assert abs(folded["toolbarMid"] - (folded["chatR"] + folded["gapR"]) / 2) <= 3, folded
+        il = folded["chatR"] - folded["canvasL"]
+        assert abs(folded["centre"] + il / folded["canvasW"]) < 0.01, folded
+        assert_clean(page, "the part panel over the render")
+    finally:
+        page.evaluate("localStorage.removeItem('hexera.panel'); document.getElementById('app').classList.remove('rf-nopanel'); true")
+        _unsized(page)
+
+
+def test_an_assembly_still_measured_never_says_0_parts(page, base_url):
+    """Areen, live 21 Dec: "Parts & joins 9 parts · 0 joins" with "Parts 0" under it while where the parts touch was
+    still being measured. The count is the file's bodies in both places, and the joins say they are being measured."""
+    _demo(page, base_url)
+    _fea_cad(page)
+    got = page.evaluate("""(() => { const sec = document.querySelector('#workbench > .viewer.gc-stage .fea-sec-asm');
+      const sub = sec.querySelector('.fea-parts-fold .fea-sub-h');
+      return { head: sec.querySelector('.fea-sec-sum').textContent.trim(), sub: sub ? sub.textContent.trim() : null,
+               text: sec.textContent.replace(/\\s+/g, ' ') }; })()""")
+    assert got["head"] == "9 parts · joins being measured", got
+    assert got["sub"] in (None, "Parts 9"), got
+    assert " 0" not in got["text"].replace("0 mm", ""), got
+    assert "still being measured" in got["text"], got
+    assert_clean(page, "an assembly still measured")
+
+
 def test_no_appearance_menu_and_hexera_theme_only(page, base_url):
     """Areen, 18 Dec: the Appearance / Colours menu (the gear) leaves the workspace; a Light or Neutral chosen before
     goes back to Hexera's own dark Charcoal."""
