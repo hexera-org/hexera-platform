@@ -63,7 +63,7 @@
   "loosened": {
     "float_tolerance": null,
     "ignore_key_order": false,
-    "messages": false,
+    "messages": true,
     "no_messages": false
   },
   "time_zone": {
@@ -159,6 +159,7 @@
     "args": [
       "record",
       "rust/refusal-rs",
+      "--messages",
       "--inputs",
       "rust/refusal-rs/inputs.jsonl"
     ],

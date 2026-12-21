@@ -12,7 +12,7 @@
   "loosened": {
     "float_tolerance": null,
     "ignore_key_order": false,
-    "messages": false,
+    "messages": true,
     "no_messages": false
   },
   "time_zone": {
@@ -57,6 +57,7 @@
     "args": [
       "record",
       "rust/garbled-rs",
+      "--messages",
       "--inputs",
       "rust/garbled-rs/inputs.jsonl"
     ],

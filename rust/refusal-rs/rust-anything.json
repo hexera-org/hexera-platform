@@ -46,5 +46,6 @@
       "reason": "returns an instance of `Refusal`, which would cross as plain data, not as the class"
     }
   ],
+  "messages": true,
   "end_state": "scaffold"
 }

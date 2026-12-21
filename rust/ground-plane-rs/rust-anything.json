@@ -148,5 +148,6 @@
       "reason": "contracts/patch_names' ground words, not ported yet"
     }
   ],
+  "messages": true,
   "end_state": "scaffold"
 }
