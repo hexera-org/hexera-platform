@@ -76,7 +76,7 @@ def form_spec() -> list[dict]:
             for f in FIELDS]
 
 
-def up_or_default(up_axis) -> str:
+def up_or_default(up_axis: str | None) -> str:
     """The up axis when it is one of the six, else +z."""
     return up_axis if up_axis in UP_AXES else DEFAULT_UP
 
@@ -102,7 +102,7 @@ FLAT_RATIO = 0.25
 FLAT_LONG = 1.3
 
 
-def long_axis(size_mm) -> tuple[str, str] | None:
+def long_axis(size_mm: list[float]) -> tuple[str, str] | None:
     """SETUP-tmp8: (the axis letter of the body's length, "slender" or "flat") when the sides say the body has a
     length (see RULE_LONG_AXIS), else None. Ties: the first axis."""
     try:
@@ -120,7 +120,7 @@ def long_axis(size_mm) -> tuple[str, str] | None:
     return None
 
 
-def long_up_axis(size_mm, up_axis: str = DEFAULT_UP, up_settled: bool = True) -> str | None:
+def long_up_axis(size_mm: list[float], up_axis: str = DEFAULT_UP, up_settled: bool = True) -> str | None:
     """SETUP-tmp8: the up axis's letter when the body's length runs along it and nothing settled which way is up
     (`up_settled` False) - the flow then goes along it; None otherwise, and always None with the switch off."""
     if not LONG_AXIS_ON[0] or up_settled:
@@ -147,7 +147,7 @@ def up_settled_of(p: dict | None) -> bool:
         return True
 
 
-def axis_of_longest_side(size_mm, up_axis: str = DEFAULT_UP, up_settled: bool = True) -> str:
+def axis_of_longest_side(size_mm: list[float], up_axis: str = DEFAULT_UP, up_settled: bool = True) -> str:
     """The code's guess at where the flow goes for a body in a flow: along its longest horizontal
     side - the longer of the two axes across the one that points up - positive sign; the sign is
     for the pictures and the user to settle. SETUP-tmp8: a long or flat body drawn along an up axis
@@ -160,7 +160,7 @@ def axis_of_longest_side(size_mm, up_axis: str = DEFAULT_UP, up_settled: bool = 
     return "+" + "xyz"[k]
 
 
-def length_along(size_mm, axis: str) -> float:
+def length_along(size_mm: list[float], axis: str) -> float:
     idx = {"x": 0, "y": 1, "z": 2}.get(axis[-1:], 0)
     return float(size_mm[idx])
 
@@ -176,7 +176,8 @@ def same_length(a: float, b: float) -> bool:
     return abs(a - b) <= _SAME_LENGTH * max(abs(a), abs(b))
 
 
-def length_of_another_axis(reference_length_mm, flow_axis, size_mm) -> tuple[float, str] | None:
+def length_of_another_axis(reference_length_mm: float | None, flow_axis: str | None,
+                           size_mm: list[float] | None) -> tuple[float, str] | None:
     """THE REFERENCE LENGTH LEFT BEHIND BY A WRONG AXIS. The check fills the reference length with
     the part's extent along the axis it guessed; a user who turns the axis keeps that number unless
     something changes it, and the far field - sized in reference lengths - silently shrinks or
@@ -242,7 +243,7 @@ LONGEST_SIDE_CONFIDENCE = 0.3
 LONG_UP_WHY = "the longest side: a long or flat body flows along its length; nothing says which way is up"
 
 
-def axis_from_reading(readings, up_axis: str = DEFAULT_UP) -> tuple[str | None, dict]:
+def axis_from_reading(readings: list[dict] | dict | None, up_axis: str = DEFAULT_UP) -> tuple[str | None, dict]:
     """The flow axis the shape's own reading gives (cad/flow_reading.direction: its readings,
     surest first), across the up axis, and the reading that gave it: ALONG an axis is that axis;
     ACROSS one or more is the one horizontal axis square to them all. A reading that leaves a
@@ -307,5 +308,14 @@ __all__ = ["AXES", "DEFAULT_EXTENTS", "LONGEST_SIDE_CONFIDENCE", "axis_from_read
            "INPUT_KIND_OPTIONS", "GeometryField", "UP_AXES", "axis_of_longest_side",
            "external_declaration", "external_defaults", "form_spec", "length_along",
            "length_of_another_axis", "LONG_AXIS_ON", "long_axis", "long_up_axis", "RULE_LONG_AXIS",
-           "same_length", "up_or_default", "up_settled_of"]
+           "same_length", "up_or_default", "up_settled_of", "external_declaration_data"]
+
+
+def external_declaration_data(body: dict) -> list[str]:
+    """`external_declaration` for a body given as its fields (a dict of the confirmation's attributes): the part
+    rust/geometry-fields-rs ports. A field the dict does not carry reads as absent, as a missing attribute does."""
+    from types import SimpleNamespace
+    return external_declaration(SimpleNamespace(**body))
+
+
 _ = field  # dataclasses.field is imported for future registry entries with defaults

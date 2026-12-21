@@ -1,0 +1,603 @@
+{"fn": "form_spec", "args": [], "kwargs": {}}
+{"fn": "up_or_default", "args": ["+z"], "kwargs": {}}
+{"fn": "up_or_default", "args": ["-y"], "kwargs": {}}
+{"fn": "up_or_default", "args": ["+x"], "kwargs": {}}
+{"fn": "up_or_default", "args": ["z"], "kwargs": {}}
+{"fn": "up_or_default", "args": ["up"], "kwargs": {}}
+{"fn": "up_or_default", "args": [""], "kwargs": {}}
+{"fn": "up_or_default", "args": [null], "kwargs": {}}
+{"fn": "up_or_default", "args": ["+Z"], "kwargs": {}}
+{"fn": "long_axis", "args": [[10, 2, 1]], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[10, 2, 1], "+z", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[10, 2, 1], "+z", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[10, 2, 1], "+z", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[10, 2, 1], "+z", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[10, 2, 1], "+y", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[10, 2, 1], "+y", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[10, 2, 1], "+y", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[10, 2, 1], "+y", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[10, 2, 1], "-x", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[10, 2, 1], "-x", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[10, 2, 1], "-x", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[10, 2, 1], "-x", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[10, 2, 1], "bogus", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[10, 2, 1], "bogus", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[10, 2, 1], "bogus", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[10, 2, 1], "bogus", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[10, 2, 1], null, true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[10, 2, 1], null, true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[10, 2, 1], null, false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[10, 2, 1], null, false], "kwargs": {}}
+{"fn": "length_along", "args": [[10, 2, 1], "+x"], "kwargs": {}}
+{"fn": "length_along", "args": [[10, 2, 1], "-y"], "kwargs": {}}
+{"fn": "length_along", "args": [[10, 2, 1], "z"], "kwargs": {}}
+{"fn": "length_along", "args": [[10, 2, 1], ""], "kwargs": {}}
+{"fn": "length_along", "args": [[10, 2, 1], "+q"], "kwargs": {}}
+{"fn": "long_axis", "args": [[1, 10, 2]], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[1, 10, 2], "+z", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[1, 10, 2], "+z", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[1, 10, 2], "+z", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[1, 10, 2], "+z", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[1, 10, 2], "+y", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[1, 10, 2], "+y", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[1, 10, 2], "+y", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[1, 10, 2], "+y", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[1, 10, 2], "-x", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[1, 10, 2], "-x", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[1, 10, 2], "-x", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[1, 10, 2], "-x", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[1, 10, 2], "bogus", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[1, 10, 2], "bogus", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[1, 10, 2], "bogus", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[1, 10, 2], "bogus", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[1, 10, 2], null, true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[1, 10, 2], null, true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[1, 10, 2], null, false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[1, 10, 2], null, false], "kwargs": {}}
+{"fn": "length_along", "args": [[1, 10, 2], "+x"], "kwargs": {}}
+{"fn": "length_along", "args": [[1, 10, 2], "-y"], "kwargs": {}}
+{"fn": "length_along", "args": [[1, 10, 2], "z"], "kwargs": {}}
+{"fn": "length_along", "args": [[1, 10, 2], ""], "kwargs": {}}
+{"fn": "length_along", "args": [[1, 10, 2], "+q"], "kwargs": {}}
+{"fn": "long_axis", "args": [[2, 1, 10]], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[2, 1, 10], "+z", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[2, 1, 10], "+z", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[2, 1, 10], "+z", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[2, 1, 10], "+z", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[2, 1, 10], "+y", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[2, 1, 10], "+y", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[2, 1, 10], "+y", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[2, 1, 10], "+y", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[2, 1, 10], "-x", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[2, 1, 10], "-x", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[2, 1, 10], "-x", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[2, 1, 10], "-x", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[2, 1, 10], "bogus", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[2, 1, 10], "bogus", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[2, 1, 10], "bogus", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[2, 1, 10], "bogus", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[2, 1, 10], null, true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[2, 1, 10], null, true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[2, 1, 10], null, false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[2, 1, 10], null, false], "kwargs": {}}
+{"fn": "length_along", "args": [[2, 1, 10], "+x"], "kwargs": {}}
+{"fn": "length_along", "args": [[2, 1, 10], "-y"], "kwargs": {}}
+{"fn": "length_along", "args": [[2, 1, 10], "z"], "kwargs": {}}
+{"fn": "length_along", "args": [[2, 1, 10], ""], "kwargs": {}}
+{"fn": "length_along", "args": [[2, 1, 10], "+q"], "kwargs": {}}
+{"fn": "long_axis", "args": [[5, 5, 1]], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[5, 5, 1], "+z", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[5, 5, 1], "+z", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[5, 5, 1], "+z", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[5, 5, 1], "+z", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[5, 5, 1], "+y", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[5, 5, 1], "+y", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[5, 5, 1], "+y", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[5, 5, 1], "+y", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[5, 5, 1], "-x", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[5, 5, 1], "-x", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[5, 5, 1], "-x", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[5, 5, 1], "-x", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[5, 5, 1], "bogus", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[5, 5, 1], "bogus", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[5, 5, 1], "bogus", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[5, 5, 1], "bogus", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[5, 5, 1], null, true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[5, 5, 1], null, true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[5, 5, 1], null, false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[5, 5, 1], null, false], "kwargs": {}}
+{"fn": "length_along", "args": [[5, 5, 1], "+x"], "kwargs": {}}
+{"fn": "length_along", "args": [[5, 5, 1], "-y"], "kwargs": {}}
+{"fn": "length_along", "args": [[5, 5, 1], "z"], "kwargs": {}}
+{"fn": "length_along", "args": [[5, 5, 1], ""], "kwargs": {}}
+{"fn": "length_along", "args": [[5, 5, 1], "+q"], "kwargs": {}}
+{"fn": "long_axis", "args": [[5, 5, 5]], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[5, 5, 5], "+z", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[5, 5, 5], "+z", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[5, 5, 5], "+z", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[5, 5, 5], "+z", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[5, 5, 5], "+y", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[5, 5, 5], "+y", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[5, 5, 5], "+y", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[5, 5, 5], "+y", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[5, 5, 5], "-x", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[5, 5, 5], "-x", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[5, 5, 5], "-x", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[5, 5, 5], "-x", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[5, 5, 5], "bogus", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[5, 5, 5], "bogus", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[5, 5, 5], "bogus", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[5, 5, 5], "bogus", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[5, 5, 5], null, true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[5, 5, 5], null, true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[5, 5, 5], null, false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[5, 5, 5], null, false], "kwargs": {}}
+{"fn": "length_along", "args": [[5, 5, 5], "+x"], "kwargs": {}}
+{"fn": "length_along", "args": [[5, 5, 5], "-y"], "kwargs": {}}
+{"fn": "length_along", "args": [[5, 5, 5], "z"], "kwargs": {}}
+{"fn": "length_along", "args": [[5, 5, 5], ""], "kwargs": {}}
+{"fn": "length_along", "args": [[5, 5, 5], "+q"], "kwargs": {}}
+{"fn": "long_axis", "args": [[10, 5, 1]], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[10, 5, 1], "+z", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[10, 5, 1], "+z", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[10, 5, 1], "+z", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[10, 5, 1], "+z", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[10, 5, 1], "+y", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[10, 5, 1], "+y", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[10, 5, 1], "+y", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[10, 5, 1], "+y", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[10, 5, 1], "-x", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[10, 5, 1], "-x", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[10, 5, 1], "-x", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[10, 5, 1], "-x", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[10, 5, 1], "bogus", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[10, 5, 1], "bogus", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[10, 5, 1], "bogus", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[10, 5, 1], "bogus", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[10, 5, 1], null, true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[10, 5, 1], null, true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[10, 5, 1], null, false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[10, 5, 1], null, false], "kwargs": {}}
+{"fn": "length_along", "args": [[10, 5, 1], "+x"], "kwargs": {}}
+{"fn": "length_along", "args": [[10, 5, 1], "-y"], "kwargs": {}}
+{"fn": "length_along", "args": [[10, 5, 1], "z"], "kwargs": {}}
+{"fn": "length_along", "args": [[10, 5, 1], ""], "kwargs": {}}
+{"fn": "length_along", "args": [[10, 5, 1], "+q"], "kwargs": {}}
+{"fn": "long_axis", "args": [[4.5, 1.8, 1.4]], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[4.5, 1.8, 1.4], "+z", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[4.5, 1.8, 1.4], "+z", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[4.5, 1.8, 1.4], "+z", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[4.5, 1.8, 1.4], "+z", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[4.5, 1.8, 1.4], "+y", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[4.5, 1.8, 1.4], "+y", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[4.5, 1.8, 1.4], "+y", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[4.5, 1.8, 1.4], "+y", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[4.5, 1.8, 1.4], "-x", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[4.5, 1.8, 1.4], "-x", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[4.5, 1.8, 1.4], "-x", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[4.5, 1.8, 1.4], "-x", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[4.5, 1.8, 1.4], "bogus", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[4.5, 1.8, 1.4], "bogus", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[4.5, 1.8, 1.4], "bogus", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[4.5, 1.8, 1.4], "bogus", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[4.5, 1.8, 1.4], null, true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[4.5, 1.8, 1.4], null, true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[4.5, 1.8, 1.4], null, false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[4.5, 1.8, 1.4], null, false], "kwargs": {}}
+{"fn": "length_along", "args": [[4.5, 1.8, 1.4], "+x"], "kwargs": {}}
+{"fn": "length_along", "args": [[4.5, 1.8, 1.4], "-y"], "kwargs": {}}
+{"fn": "length_along", "args": [[4.5, 1.8, 1.4], "z"], "kwargs": {}}
+{"fn": "length_along", "args": [[4.5, 1.8, 1.4], ""], "kwargs": {}}
+{"fn": "length_along", "args": [[4.5, 1.8, 1.4], "+q"], "kwargs": {}}
+{"fn": "long_axis", "args": [[0, 0, 0]], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[0, 0, 0], "+z", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[0, 0, 0], "+z", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[0, 0, 0], "+z", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[0, 0, 0], "+z", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[0, 0, 0], "+y", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[0, 0, 0], "+y", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[0, 0, 0], "+y", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[0, 0, 0], "+y", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[0, 0, 0], "-x", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[0, 0, 0], "-x", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[0, 0, 0], "-x", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[0, 0, 0], "-x", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[0, 0, 0], "bogus", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[0, 0, 0], "bogus", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[0, 0, 0], "bogus", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[0, 0, 0], "bogus", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[0, 0, 0], null, true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[0, 0, 0], null, true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[0, 0, 0], null, false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[0, 0, 0], null, false], "kwargs": {}}
+{"fn": "length_along", "args": [[0, 0, 0], "+x"], "kwargs": {}}
+{"fn": "length_along", "args": [[0, 0, 0], "-y"], "kwargs": {}}
+{"fn": "length_along", "args": [[0, 0, 0], "z"], "kwargs": {}}
+{"fn": "length_along", "args": [[0, 0, 0], ""], "kwargs": {}}
+{"fn": "length_along", "args": [[0, 0, 0], "+q"], "kwargs": {}}
+{"fn": "long_axis", "args": [[-1, 2, 3]], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[-1, 2, 3], "+z", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[-1, 2, 3], "+z", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[-1, 2, 3], "+z", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[-1, 2, 3], "+z", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[-1, 2, 3], "+y", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[-1, 2, 3], "+y", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[-1, 2, 3], "+y", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[-1, 2, 3], "+y", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[-1, 2, 3], "-x", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[-1, 2, 3], "-x", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[-1, 2, 3], "-x", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[-1, 2, 3], "-x", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[-1, 2, 3], "bogus", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[-1, 2, 3], "bogus", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[-1, 2, 3], "bogus", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[-1, 2, 3], "bogus", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[-1, 2, 3], null, true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[-1, 2, 3], null, true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[-1, 2, 3], null, false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[-1, 2, 3], null, false], "kwargs": {}}
+{"fn": "length_along", "args": [[-1, 2, 3], "+x"], "kwargs": {}}
+{"fn": "length_along", "args": [[-1, 2, 3], "-y"], "kwargs": {}}
+{"fn": "length_along", "args": [[-1, 2, 3], "z"], "kwargs": {}}
+{"fn": "length_along", "args": [[-1, 2, 3], ""], "kwargs": {}}
+{"fn": "length_along", "args": [[-1, 2, 3], "+q"], "kwargs": {}}
+{"fn": "long_axis", "args": [[1, 2]], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[1, 2], "+z", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[1, 2], "+z", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[1, 2], "+y", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[1, 2], "+y", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[1, 2], "-x", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[1, 2], "-x", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[1, 2], "bogus", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[1, 2], "bogus", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[1, 2], null, true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[1, 2], null, false], "kwargs": {}}
+{"fn": "long_axis", "args": [[3, 3, 3.0]], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[3, 3, 3.0], "+z", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[3, 3, 3.0], "+z", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[3, 3, 3.0], "+z", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[3, 3, 3.0], "+z", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[3, 3, 3.0], "+y", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[3, 3, 3.0], "+y", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[3, 3, 3.0], "+y", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[3, 3, 3.0], "+y", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[3, 3, 3.0], "-x", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[3, 3, 3.0], "-x", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[3, 3, 3.0], "-x", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[3, 3, 3.0], "-x", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[3, 3, 3.0], "bogus", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[3, 3, 3.0], "bogus", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[3, 3, 3.0], "bogus", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[3, 3, 3.0], "bogus", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[3, 3, 3.0], null, true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[3, 3, 3.0], null, true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[3, 3, 3.0], null, false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[3, 3, 3.0], null, false], "kwargs": {}}
+{"fn": "length_along", "args": [[3, 3, 3.0], "+x"], "kwargs": {}}
+{"fn": "length_along", "args": [[3, 3, 3.0], "-y"], "kwargs": {}}
+{"fn": "length_along", "args": [[3, 3, 3.0], "z"], "kwargs": {}}
+{"fn": "length_along", "args": [[3, 3, 3.0], ""], "kwargs": {}}
+{"fn": "length_along", "args": [[3, 3, 3.0], "+q"], "kwargs": {}}
+{"fn": "long_axis", "args": [[100, 50, 10]], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[100, 50, 10], "+z", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[100, 50, 10], "+z", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[100, 50, 10], "+z", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[100, 50, 10], "+z", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[100, 50, 10], "+y", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[100, 50, 10], "+y", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[100, 50, 10], "+y", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[100, 50, 10], "+y", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[100, 50, 10], "-x", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[100, 50, 10], "-x", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[100, 50, 10], "-x", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[100, 50, 10], "-x", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[100, 50, 10], "bogus", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[100, 50, 10], "bogus", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[100, 50, 10], "bogus", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[100, 50, 10], "bogus", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[100, 50, 10], null, true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[100, 50, 10], null, true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[100, 50, 10], null, false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[100, 50, 10], null, false], "kwargs": {}}
+{"fn": "length_along", "args": [[100, 50, 10], "+x"], "kwargs": {}}
+{"fn": "length_along", "args": [[100, 50, 10], "-y"], "kwargs": {}}
+{"fn": "length_along", "args": [[100, 50, 10], "z"], "kwargs": {}}
+{"fn": "length_along", "args": [[100, 50, 10], ""], "kwargs": {}}
+{"fn": "length_along", "args": [[100, 50, 10], "+q"], "kwargs": {}}
+{"fn": "long_axis", "args": [[10, 10, 1]], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[10, 10, 1], "+z", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[10, 10, 1], "+z", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[10, 10, 1], "+z", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[10, 10, 1], "+z", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[10, 10, 1], "+y", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[10, 10, 1], "+y", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[10, 10, 1], "+y", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[10, 10, 1], "+y", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[10, 10, 1], "-x", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[10, 10, 1], "-x", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[10, 10, 1], "-x", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[10, 10, 1], "-x", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[10, 10, 1], "bogus", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[10, 10, 1], "bogus", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[10, 10, 1], "bogus", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[10, 10, 1], "bogus", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[10, 10, 1], null, true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[10, 10, 1], null, true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[10, 10, 1], null, false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[10, 10, 1], null, false], "kwargs": {}}
+{"fn": "length_along", "args": [[10, 10, 1], "+x"], "kwargs": {}}
+{"fn": "length_along", "args": [[10, 10, 1], "-y"], "kwargs": {}}
+{"fn": "length_along", "args": [[10, 10, 1], "z"], "kwargs": {}}
+{"fn": "length_along", "args": [[10, 10, 1], ""], "kwargs": {}}
+{"fn": "length_along", "args": [[10, 10, 1], "+q"], "kwargs": {}}
+{"fn": "long_axis", "args": [[2, 2, 2]], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[2, 2, 2], "+z", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[2, 2, 2], "+z", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[2, 2, 2], "+z", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[2, 2, 2], "+z", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[2, 2, 2], "+y", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[2, 2, 2], "+y", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[2, 2, 2], "+y", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[2, 2, 2], "+y", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[2, 2, 2], "-x", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[2, 2, 2], "-x", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[2, 2, 2], "-x", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[2, 2, 2], "-x", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[2, 2, 2], "bogus", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[2, 2, 2], "bogus", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[2, 2, 2], "bogus", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[2, 2, 2], "bogus", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[2, 2, 2], null, true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[2, 2, 2], null, true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[2, 2, 2], null, false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[2, 2, 2], null, false], "kwargs": {}}
+{"fn": "length_along", "args": [[2, 2, 2], "+x"], "kwargs": {}}
+{"fn": "length_along", "args": [[2, 2, 2], "-y"], "kwargs": {}}
+{"fn": "length_along", "args": [[2, 2, 2], "z"], "kwargs": {}}
+{"fn": "length_along", "args": [[2, 2, 2], ""], "kwargs": {}}
+{"fn": "length_along", "args": [[2, 2, 2], "+q"], "kwargs": {}}
+{"fn": "long_axis", "args": [[6, 3, 0.5]], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[6, 3, 0.5], "+z", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[6, 3, 0.5], "+z", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[6, 3, 0.5], "+z", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[6, 3, 0.5], "+z", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[6, 3, 0.5], "+y", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[6, 3, 0.5], "+y", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[6, 3, 0.5], "+y", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[6, 3, 0.5], "+y", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[6, 3, 0.5], "-x", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[6, 3, 0.5], "-x", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[6, 3, 0.5], "-x", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[6, 3, 0.5], "-x", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[6, 3, 0.5], "bogus", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[6, 3, 0.5], "bogus", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[6, 3, 0.5], "bogus", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[6, 3, 0.5], "bogus", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[6, 3, 0.5], null, true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[6, 3, 0.5], null, true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[6, 3, 0.5], null, false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[6, 3, 0.5], null, false], "kwargs": {}}
+{"fn": "length_along", "args": [[6, 3, 0.5], "+x"], "kwargs": {}}
+{"fn": "length_along", "args": [[6, 3, 0.5], "-y"], "kwargs": {}}
+{"fn": "length_along", "args": [[6, 3, 0.5], "z"], "kwargs": {}}
+{"fn": "length_along", "args": [[6, 3, 0.5], ""], "kwargs": {}}
+{"fn": "length_along", "args": [[6, 3, 0.5], "+q"], "kwargs": {}}
+{"fn": "long_axis", "args": [[1e-09, 1000000000.0, 1]], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[1e-09, 1000000000.0, 1], "+z", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[1e-09, 1000000000.0, 1], "+z", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[1e-09, 1000000000.0, 1], "+z", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[1e-09, 1000000000.0, 1], "+z", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[1e-09, 1000000000.0, 1], "+y", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[1e-09, 1000000000.0, 1], "+y", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[1e-09, 1000000000.0, 1], "+y", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[1e-09, 1000000000.0, 1], "+y", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[1e-09, 1000000000.0, 1], "-x", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[1e-09, 1000000000.0, 1], "-x", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[1e-09, 1000000000.0, 1], "-x", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[1e-09, 1000000000.0, 1], "-x", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[1e-09, 1000000000.0, 1], "bogus", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[1e-09, 1000000000.0, 1], "bogus", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[1e-09, 1000000000.0, 1], "bogus", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[1e-09, 1000000000.0, 1], "bogus", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[1e-09, 1000000000.0, 1], null, true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[1e-09, 1000000000.0, 1], null, true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[1e-09, 1000000000.0, 1], null, false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[1e-09, 1000000000.0, 1], null, false], "kwargs": {}}
+{"fn": "length_along", "args": [[1e-09, 1000000000.0, 1], "+x"], "kwargs": {}}
+{"fn": "length_along", "args": [[1e-09, 1000000000.0, 1], "-y"], "kwargs": {}}
+{"fn": "length_along", "args": [[1e-09, 1000000000.0, 1], "z"], "kwargs": {}}
+{"fn": "length_along", "args": [[1e-09, 1000000000.0, 1], ""], "kwargs": {}}
+{"fn": "length_along", "args": [[1e-09, 1000000000.0, 1], "+q"], "kwargs": {}}
+{"fn": "long_axis", "args": [[7, 7, 7.0001]], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[7, 7, 7.0001], "+z", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[7, 7, 7.0001], "+z", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[7, 7, 7.0001], "+z", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[7, 7, 7.0001], "+z", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[7, 7, 7.0001], "+y", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[7, 7, 7.0001], "+y", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[7, 7, 7.0001], "+y", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[7, 7, 7.0001], "+y", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[7, 7, 7.0001], "-x", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[7, 7, 7.0001], "-x", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[7, 7, 7.0001], "-x", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[7, 7, 7.0001], "-x", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[7, 7, 7.0001], "bogus", true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[7, 7, 7.0001], "bogus", true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[7, 7, 7.0001], "bogus", false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[7, 7, 7.0001], "bogus", false], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[7, 7, 7.0001], null, true], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[7, 7, 7.0001], null, true], "kwargs": {}}
+{"fn": "long_up_axis", "args": [[7, 7, 7.0001], null, false], "kwargs": {}}
+{"fn": "axis_of_longest_side", "args": [[7, 7, 7.0001], null, false], "kwargs": {}}
+{"fn": "length_along", "args": [[7, 7, 7.0001], "+x"], "kwargs": {}}
+{"fn": "length_along", "args": [[7, 7, 7.0001], "-y"], "kwargs": {}}
+{"fn": "length_along", "args": [[7, 7, 7.0001], "z"], "kwargs": {}}
+{"fn": "length_along", "args": [[7, 7, 7.0001], ""], "kwargs": {}}
+{"fn": "length_along", "args": [[7, 7, 7.0001], "+q"], "kwargs": {}}
+{"fn": "same_length", "args": [1, 1], "kwargs": {}}
+{"fn": "same_length", "args": [1, 1.0009], "kwargs": {}}
+{"fn": "same_length", "args": [1, 1.002], "kwargs": {}}
+{"fn": "same_length", "args": [0, 0], "kwargs": {}}
+{"fn": "same_length", "args": [-5, -5.001], "kwargs": {}}
+{"fn": "same_length", "args": [1000000.0, 1000999.0], "kwargs": {}}
+{"fn": "length_of_another_axis", "args": [64600, "+x", [64600, 30400, 6000]], "kwargs": {}}
+{"fn": "length_of_another_axis", "args": [30400, "+x", [64600, 30400, 6000]], "kwargs": {}}
+{"fn": "length_of_another_axis", "args": [30400, "+y", [64600, 30400, 6000]], "kwargs": {}}
+{"fn": "length_of_another_axis", "args": [100, "+z", [1, 2, 3]], "kwargs": {}}
+{"fn": "length_of_another_axis", "args": [null, "+x", [1, 2, 3]], "kwargs": {}}
+{"fn": "length_of_another_axis", "args": [5, "unknown", [5, 5, 5]], "kwargs": {}}
+{"fn": "length_of_another_axis", "args": [5, "+x", null], "kwargs": {}}
+{"fn": "length_of_another_axis", "args": [2, "-z", [2, 2, 3]], "kwargs": {}}
+{"fn": "length_of_another_axis", "args": [0, "+x", [1, 1, 1]], "kwargs": {}}
+{"fn": "length_of_another_axis", "args": [3, "+x", [3, 3, 0]], "kwargs": {}}
+{"fn": "up_settled_of", "args": [null], "kwargs": {}}
+{"fn": "up_settled_of", "args": [{}], "kwargs": {}}
+{"fn": "up_settled_of", "args": [{"grounded": true}], "kwargs": {}}
+{"fn": "up_settled_of", "args": [{"up_axis_confidence": 0}], "kwargs": {}}
+{"fn": "up_settled_of", "args": [{"up_axis_confidence": 0.4}], "kwargs": {}}
+{"fn": "up_settled_of", "args": [{"up_axis": "+y", "up_axis_confidence": 0}], "kwargs": {}}
+{"fn": "up_settled_of", "args": [{"up_axis_confidence": "x"}], "kwargs": {}}
+{"fn": "up_settled_of", "args": [{"up_axis_confidence": null}], "kwargs": {}}
+{"fn": "up_settled_of", "args": [{"up_axis_confidence": "0.2"}], "kwargs": {}}
+{"fn": "up_settled_of", "args": ["x"], "kwargs": {}}
+{"fn": "up_settled_of", "args": [[]], "kwargs": {}}
+{"fn": "up_settled_of", "args": [{"up_axis": 5, "up_axis_confidence": 0}], "kwargs": {}}
+{"fn": "axis_from_reading", "args": [{"rule": "along", "axes": ["x"], "sign": "-"}, "+z"], "kwargs": {}}
+{"fn": "axis_from_reading", "args": [{"rule": "along", "axes": ["x"], "sign": "-"}, "+y"], "kwargs": {}}
+{"fn": "axis_from_reading", "args": [{"rule": "along", "axes": ["y"]}, "+z"], "kwargs": {}}
+{"fn": "axis_from_reading", "args": [{"rule": "along", "axes": ["y"]}, "+y"], "kwargs": {}}
+{"fn": "axis_from_reading", "args": [{"rule": "across", "axes": ["y"]}, "+z"], "kwargs": {}}
+{"fn": "axis_from_reading", "args": [{"rule": "across", "axes": ["y"]}, "+y"], "kwargs": {}}
+{"fn": "axis_from_reading", "args": [{"rule": "across", "axes": ["z"]}, "+z"], "kwargs": {}}
+{"fn": "axis_from_reading", "args": [{"rule": "across", "axes": ["z"]}, "+y"], "kwargs": {}}
+{"fn": "axis_from_reading", "args": [[{"rule": "across", "axes": ["z"]}, {"rule": "along", "axes": ["x"], "confidence": 0.8, "reason": "nose"}], "+z"], "kwargs": {}}
+{"fn": "axis_from_reading", "args": [[{"rule": "across", "axes": ["z"]}, {"rule": "along", "axes": ["x"], "confidence": 0.8, "reason": "nose"}], "+y"], "kwargs": {}}
+{"fn": "axis_from_reading", "args": [[], "+z"], "kwargs": {}}
+{"fn": "axis_from_reading", "args": [[], "+y"], "kwargs": {}}
+{"fn": "axis_from_reading", "args": [null, "+z"], "kwargs": {}}
+{"fn": "axis_from_reading", "args": [null, "+y"], "kwargs": {}}
+{"fn": "axis_from_reading", "args": [{"rule": "along", "axes": "x"}, "+z"], "kwargs": {}}
+{"fn": "axis_from_reading", "args": [{"rule": "along", "axes": "x"}, "+y"], "kwargs": {}}
+{"fn": "axis_from_reading", "args": [{"rule": "across", "axes": ["x", "z"]}, "+z"], "kwargs": {}}
+{"fn": "axis_from_reading", "args": [{"rule": "across", "axes": ["x", "z"]}, "+y"], "kwargs": {}}
+{"fn": "axis_from_reading", "args": [["x", 5, {"rule": "along", "axes": ["q", "z"]}], "+z"], "kwargs": {}}
+{"fn": "axis_from_reading", "args": [["x", 5, {"rule": "along", "axes": ["q", "z"]}], "+y"], "kwargs": {}}
+{"fn": "axis_from_reading", "args": [{"rule": "along", "axes": ["x", "y"]}, "+z"], "kwargs": {}}
+{"fn": "axis_from_reading", "args": [{"rule": "along", "axes": ["x", "y"]}, "+y"], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [4500, 1800, 1400], "grounded": true}, null, "+z", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [4500, 1800, 1400], "grounded": true}, null, "+z", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [4500, 1800, 1400], "grounded": true}, null, "+y", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [4500, 1800, 1400], "grounded": true}, null, "+y", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [4500, 1800, 1400], "grounded": true}, "+z", "+z", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [4500, 1800, 1400], "grounded": true}, "+z", "+z", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [4500, 1800, 1400], "grounded": true}, "+z", "+y", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [4500, 1800, 1400], "grounded": true}, "+z", "+y", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [4500, 1800, 1400], "grounded": true}, "unknown", "+z", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [4500, 1800, 1400], "grounded": true}, "unknown", "+z", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [4500, 1800, 1400], "grounded": true}, "unknown", "+y", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [4500, 1800, 1400], "grounded": true}, "unknown", "+y", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [10, 2, 1], "flow_axis_guess": "-y"}, null, "+z", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [10, 2, 1], "flow_axis_guess": "-y"}, null, "+z", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [10, 2, 1], "flow_axis_guess": "-y"}, null, "+y", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [10, 2, 1], "flow_axis_guess": "-y"}, null, "+y", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [10, 2, 1], "flow_axis_guess": "-y"}, "+z", "+z", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [10, 2, 1], "flow_axis_guess": "-y"}, "+z", "+z", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [10, 2, 1], "flow_axis_guess": "-y"}, "+z", "+y", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [10, 2, 1], "flow_axis_guess": "-y"}, "+z", "+y", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [10, 2, 1], "flow_axis_guess": "-y"}, "unknown", "+z", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [10, 2, 1], "flow_axis_guess": "-y"}, "unknown", "+z", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [10, 2, 1], "flow_axis_guess": "-y"}, "unknown", "+y", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [10, 2, 1], "flow_axis_guess": "-y"}, "unknown", "+y", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [2, 1, 10]}, null, "+z", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [2, 1, 10]}, null, "+z", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [2, 1, 10]}, null, "+y", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [2, 1, 10]}, null, "+y", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [2, 1, 10]}, "+z", "+z", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [2, 1, 10]}, "+z", "+z", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [2, 1, 10]}, "+z", "+y", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [2, 1, 10]}, "+z", "+y", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [2, 1, 10]}, "unknown", "+z", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [2, 1, 10]}, "unknown", "+z", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [2, 1, 10]}, "unknown", "+y", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [2, 1, 10]}, "unknown", "+y", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [10, 2, 1], "flow_axis_reading": {"rule": "along", "axes": ["y"], "confidence": 0.75, "reason": "the nose"}}, null, "+z", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [10, 2, 1], "flow_axis_reading": {"rule": "along", "axes": ["y"], "confidence": 0.75, "reason": "the nose"}}, null, "+z", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [10, 2, 1], "flow_axis_reading": {"rule": "along", "axes": ["y"], "confidence": 0.75, "reason": "the nose"}}, null, "+y", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [10, 2, 1], "flow_axis_reading": {"rule": "along", "axes": ["y"], "confidence": 0.75, "reason": "the nose"}}, null, "+y", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [10, 2, 1], "flow_axis_reading": {"rule": "along", "axes": ["y"], "confidence": 0.75, "reason": "the nose"}}, "+z", "+z", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [10, 2, 1], "flow_axis_reading": {"rule": "along", "axes": ["y"], "confidence": 0.75, "reason": "the nose"}}, "+z", "+z", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [10, 2, 1], "flow_axis_reading": {"rule": "along", "axes": ["y"], "confidence": 0.75, "reason": "the nose"}}, "+z", "+y", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [10, 2, 1], "flow_axis_reading": {"rule": "along", "axes": ["y"], "confidence": 0.75, "reason": "the nose"}}, "+z", "+y", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [10, 2, 1], "flow_axis_reading": {"rule": "along", "axes": ["y"], "confidence": 0.75, "reason": "the nose"}}, "unknown", "+z", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [10, 2, 1], "flow_axis_reading": {"rule": "along", "axes": ["y"], "confidence": 0.75, "reason": "the nose"}}, "unknown", "+z", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [10, 2, 1], "flow_axis_reading": {"rule": "along", "axes": ["y"], "confidence": 0.75, "reason": "the nose"}}, "unknown", "+y", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [10, 2, 1], "flow_axis_reading": {"rule": "along", "axes": ["y"], "confidence": 0.75, "reason": "the nose"}}, "unknown", "+y", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [10, 2, 1], "flow_axis_reading": [{"rule": "across", "axes": ["z"]}], "grounded": 1}, null, "+z", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [10, 2, 1], "flow_axis_reading": [{"rule": "across", "axes": ["z"]}], "grounded": 1}, null, "+z", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [10, 2, 1], "flow_axis_reading": [{"rule": "across", "axes": ["z"]}], "grounded": 1}, null, "+y", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [10, 2, 1], "flow_axis_reading": [{"rule": "across", "axes": ["z"]}], "grounded": 1}, null, "+y", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [10, 2, 1], "flow_axis_reading": [{"rule": "across", "axes": ["z"]}], "grounded": 1}, "+z", "+z", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [10, 2, 1], "flow_axis_reading": [{"rule": "across", "axes": ["z"]}], "grounded": 1}, "+z", "+z", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [10, 2, 1], "flow_axis_reading": [{"rule": "across", "axes": ["z"]}], "grounded": 1}, "+z", "+y", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [10, 2, 1], "flow_axis_reading": [{"rule": "across", "axes": ["z"]}], "grounded": 1}, "+z", "+y", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [10, 2, 1], "flow_axis_reading": [{"rule": "across", "axes": ["z"]}], "grounded": 1}, "unknown", "+z", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [10, 2, 1], "flow_axis_reading": [{"rule": "across", "axes": ["z"]}], "grounded": 1}, "unknown", "+z", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [10, 2, 1], "flow_axis_reading": [{"rule": "across", "axes": ["z"]}], "grounded": 1}, "unknown", "+y", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [10, 2, 1], "flow_axis_reading": [{"rule": "across", "axes": ["z"]}], "grounded": 1}, "unknown", "+y", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{}, null, "+z", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{}, null, "+z", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{}, null, "+y", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{}, null, "+y", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{}, "+z", "+z", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{}, "+z", "+z", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{}, "+z", "+y", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{}, "+z", "+y", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{}, "unknown", "+z", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{}, "unknown", "+z", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{}, "unknown", "+y", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{}, "unknown", "+y", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": null}, null, "+z", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": null}, null, "+z", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": null}, null, "+y", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": null}, null, "+y", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": null}, "+z", "+z", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": null}, "+z", "+z", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": null}, "+z", "+y", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": null}, "+z", "+y", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": null}, "unknown", "+z", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": null}, "unknown", "+z", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": null}, "unknown", "+y", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": null}, "unknown", "+y", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [1, 2]}, null, "+z", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [1, 2]}, null, "+z", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [1, 2]}, null, "+y", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [1, 2]}, null, "+y", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [1, 2]}, "+z", "+z", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [1, 2]}, "+z", "+z", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [1, 2]}, "+z", "+y", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [1, 2]}, "+z", "+y", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [1, 2]}, "unknown", "+z", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [1, 2]}, "unknown", "+z", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [1, 2]}, "unknown", "+y", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [1, 2]}, "unknown", "+y", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [3, 3, 3], "flow_axis_reading": {"rule": "along", "axes": ["x"], "confidence": "0.333"}}, null, "+z", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [3, 3, 3], "flow_axis_reading": {"rule": "along", "axes": ["x"], "confidence": "0.333"}}, null, "+z", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [3, 3, 3], "flow_axis_reading": {"rule": "along", "axes": ["x"], "confidence": "0.333"}}, null, "+y", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [3, 3, 3], "flow_axis_reading": {"rule": "along", "axes": ["x"], "confidence": "0.333"}}, null, "+y", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [3, 3, 3], "flow_axis_reading": {"rule": "along", "axes": ["x"], "confidence": "0.333"}}, "+z", "+z", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [3, 3, 3], "flow_axis_reading": {"rule": "along", "axes": ["x"], "confidence": "0.333"}}, "+z", "+z", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [3, 3, 3], "flow_axis_reading": {"rule": "along", "axes": ["x"], "confidence": "0.333"}}, "+z", "+y", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [3, 3, 3], "flow_axis_reading": {"rule": "along", "axes": ["x"], "confidence": "0.333"}}, "+z", "+y", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [3, 3, 3], "flow_axis_reading": {"rule": "along", "axes": ["x"], "confidence": "0.333"}}, "unknown", "+z", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [3, 3, 3], "flow_axis_reading": {"rule": "along", "axes": ["x"], "confidence": "0.333"}}, "unknown", "+z", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [3, 3, 3], "flow_axis_reading": {"rule": "along", "axes": ["x"], "confidence": "0.333"}}, "unknown", "+y", true], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": [3, 3, 3], "flow_axis_reading": {"rule": "along", "axes": ["x"], "confidence": "0.333"}}, "unknown", "+y", false], "kwargs": {}}
+{"fn": "external_declaration_data", "args": [{"flow_axis": "+x", "reference_length_mm": 4500.0, "size_mm": [4500.0, 1800.0, 1400.0], "extents": {"upstream": 5, "downstream": 10.0, "lateral": 5, "vertical": 5}, "grounded": true, "up_axis": "+z"}], "kwargs": {}}
+{"fn": "external_declaration_data", "args": [{"flow_axis": "-y", "reference_length_mm": 2.5, "reference_length_typed": true, "extents": {}, "setup_said": "  the user wants a long wake  "}], "kwargs": {}}
+{"fn": "external_declaration_data", "args": [{"flow_axis": "unknown"}], "kwargs": {}}
+{"fn": "external_declaration_data", "args": [{}], "kwargs": {}}
+{"fn": "external_declaration_data", "args": [{"flow_axis": "+z", "reference_length_mm": 1000.5, "size_mm": [10, 10, 1000.5], "grounded": false, "up_axis": "+y"}], "kwargs": {}}
+{"fn": "external_declaration_data", "args": [{"flow_axis": "+x", "reference_length_mm": "12", "size_mm": "abc", "extents": {"upstream": 1.25e-05}}], "kwargs": {}}
+{"fn": "external_declaration_data", "args": [{"flow_axis": "+x", "grounded": 1, "up_axis": "-x", "setup_said": 5}], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": ["a", 1, 2]}, null, "+z", false], "kwargs": {}}
+{"fn": "external_defaults", "args": [{"size_mm": ["10", "2", "1"]}, null, "+z", false], "kwargs": {}}

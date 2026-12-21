@@ -1,0 +1,315 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/contracts/geometry_fields.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "geometry-fields-rs",
+  "exports": [
+    {
+      "name": "form_spec",
+      "file": "src/meshpipeline/contracts/geometry_fields.py",
+      "line": 72,
+      "params": [],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "up_or_default",
+      "file": "src/meshpipeline/contracts/geometry_fields.py",
+      "line": 79,
+      "params": [
+        {
+          "name": "up_axis",
+          "ts_type": "string | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "long_axis",
+      "file": "src/meshpipeline/contracts/geometry_fields.py",
+      "line": 105,
+      "params": [
+        {
+          "name": "size_mm",
+          "ts_type": "number[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "long_up_axis",
+      "file": "src/meshpipeline/contracts/geometry_fields.py",
+      "line": 123,
+      "params": [
+        {
+          "name": "size_mm",
+          "ts_type": "number[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "up_axis",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "DEFAULT_UP"
+        },
+        {
+          "name": "up_settled",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "True"
+        }
+      ],
+      "returns": "string | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "up_settled_of",
+      "file": "src/meshpipeline/contracts/geometry_fields.py",
+      "line": 133,
+      "params": [
+        {
+          "name": "p",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "axis_of_longest_side",
+      "file": "src/meshpipeline/contracts/geometry_fields.py",
+      "line": 150,
+      "params": [
+        {
+          "name": "size_mm",
+          "ts_type": "number[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "up_axis",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "DEFAULT_UP"
+        },
+        {
+          "name": "up_settled",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "True"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "length_along",
+      "file": "src/meshpipeline/contracts/geometry_fields.py",
+      "line": 163,
+      "params": [
+        {
+          "name": "size_mm",
+          "ts_type": "number[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "axis",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "same_length",
+      "file": "src/meshpipeline/contracts/geometry_fields.py",
+      "line": 174,
+      "params": [
+        {
+          "name": "a",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "b",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "length_of_another_axis",
+      "file": "src/meshpipeline/contracts/geometry_fields.py",
+      "line": 179,
+      "params": [
+        {
+          "name": "reference_length_mm",
+          "ts_type": "number | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "flow_axis",
+          "ts_type": "string | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "size_mm",
+          "ts_type": "number[] | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "external_defaults",
+      "file": "src/meshpipeline/contracts/geometry_fields.py",
+      "line": 204,
+      "params": [
+        {
+          "name": "facts",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "flow_axis",
+          "ts_type": "string | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "up_axis",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "DEFAULT_UP"
+        },
+        {
+          "name": "up_settled",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "True"
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "axis_from_reading",
+      "file": "src/meshpipeline/contracts/geometry_fields.py",
+      "line": 246,
+      "params": [
+        {
+          "name": "readings",
+          "ts_type": "dict[] | dict | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "up_axis",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "DEFAULT_UP"
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "external_declaration_data",
+      "file": "src/meshpipeline/contracts/geometry_fields.py",
+      "line": 314,
+      "params": [
+        {
+          "name": "body",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "GeometryField",
+      "file": "src/meshpipeline/contracts/geometry_fields.py",
+      "line": 22,
+      "reason": "class: decorated with `@dataclass`, public class attribute `applies`, public class attribute `editable`, public class attribute `help`, public class attribute `key`, public class attribute `kind`, public class attribute `label`, public class attribute `options`"
+    },
+    {
+      "name": "external_declaration",
+      "file": "src/meshpipeline/contracts/geometry_fields.py",
+      "line": 272,
+      "reason": "reads the confirmation object's attributes; external_declaration_data is its plain-data port"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold"
+}
