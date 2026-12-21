@@ -48,9 +48,8 @@ class StripeBillingGateway:
         import stripe
         # A BLANK api_base KEEPS THE SDK'S OWN DEFAULT (Stripe's API); a value replaces only the
         # "api" address, which every call below goes through.
-        self._client = stripe.StripeClient(
-            api_key, stripe_version=api_version,
-            **({"base_addresses": {"api": api_base}} if api_base else {}))
+        self._client = (stripe.StripeClient(api_key, stripe_version=api_version, base_addresses={"api": api_base})
+                        if api_base else stripe.StripeClient(api_key, stripe_version=api_version))
         self._webhook_secret = webhook_secret
         self._console_base_url = console_base_url.rstrip("/")
 

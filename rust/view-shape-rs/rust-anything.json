@@ -63,7 +63,7 @@
     {
       "name": "with_regions",
       "file": "src/meshpipeline/render/view_shape.py",
-      "line": 109,
+      "line": 110,
       "params": [
         {
           "name": "surface",

@@ -110,8 +110,8 @@ def review_outcome_of(fr: Mapping | None) -> str | None:
             return "delivered_with_concerns"
         if verdict == "passed":
             return "passed_with_notes" if WRAPPED_SURFACE in kinds else "passed"
-        repair = fr.get("repair") if isinstance(fr.get("repair"), Mapping) else {}
-        if repair.get("choice") == "standalone":
+        repair = fr.get("repair")
+        if isinstance(repair, Mapping) and repair.get("choice") == "standalone":
             return None                 # a repaired CAD file, no mesh: no mesh review applies
         # A DELIVERED MESH WITH NO VERDICT AND NO MEASURED DECISION (console R2, server half): nobody's review is on
         # record, so it is "delivered, not reviewed" - never empty, which a page could read as a pass

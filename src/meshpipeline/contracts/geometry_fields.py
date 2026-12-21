@@ -183,6 +183,8 @@ def length_of_another_axis(reference_length_mm: float | None, flow_axis: str | N
     and not its extent along the flow, returns (the extent along the flow, the axis letter the
     length belongs to). None when the length is the one along the flow, belongs to no axis (a
     length the user chose, a chord), or cannot be compared: no length, an unsettled axis, no size."""
+    if reference_length_mm is None or size_mm is None:
+        return None
     try:
         ref = float(reference_length_mm)
         sizes = [float(v) for v in size_mm]

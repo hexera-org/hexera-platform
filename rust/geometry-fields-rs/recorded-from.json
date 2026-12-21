@@ -1,11 +1,11 @@
 {
   "unit": "src/meshpipeline/contracts/geometry_fields.py",
   "files": 3,
-  "fingerprint": "e2bd4fbcc8840932",
+  "fingerprint": "a7f0785bba88e231",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
-    "src/meshpipeline/contracts/geometry_fields.py": "642bc4cbc6f612e37b046febf2731b965d1c3cbe755c0d4b6249e1e051b1c47b"
+    "src/meshpipeline/contracts/geometry_fields.py": "0de7cf3b7b85c163db4ffd276e8d78cfa299f9ba171368dd6757408d0c7cddd9"
   },
   "closure": 2,
   "loosened": {
@@ -27,14 +27,14 @@
   "cases": 2705,
   "cases_hash": "0e5601555b8b0bcd",
   "coverage": {
-    "lines": 178,
+    "lines": 180,
     "reached": 178,
     "files": [
       {
         "file": "src/meshpipeline/contracts/geometry_fields.py",
-        "lines": 178,
+        "lines": 180,
         "reached": 178,
-        "missed": ""
+        "missed": "191-192"
       }
     ]
   },

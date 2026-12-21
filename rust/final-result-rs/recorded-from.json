@@ -1,7 +1,7 @@
 {
   "unit": "src/meshpipeline/application/final_result.py",
   "files": 79,
-  "fingerprint": "5bdcee0ce73c2fd5",
+  "fingerprint": "f9dd34a110f9bec5",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
@@ -20,7 +20,7 @@
     "src/meshpipeline/contracts/quality_limits.py": "b597553948f729a5312e093417d758e2a83f9fca18e48b9defd1104f65f8b88b",
     "src/meshpipeline/contracts/review_evidence.py": "a7be2ccadadf15a94e030475151d6032ddd323674da15de6b1066edcd78e0d5b",
     "src/meshpipeline/contracts/review_outcome.py": "9376368c0139e66135937b098d686a374fbde8acaaa038486948d4432cf32295",
-    "src/meshpipeline/contracts/run_outcome.py": "81b2dd972efe44f50ba43e345021d14034cfda3bd3574e9d65a6e29b037671d6",
+    "src/meshpipeline/contracts/run_outcome.py": "e91c5fa1bf94ab091b72dd0593cb9f7c8f30b9832f40bed0478c09f12d7cf241",
     "src/meshpipeline/contracts/user_notes.py": "d017b8d7801fd7ad30a02e744bd9e63d9398bb4821850babd9f57e6378017c29",
     "src/meshpipeline/engines/__init__.py": "fc267deb3a699bcdb0aa4c06c48c12badf4464017e97292383c249ec7b83f8b9",
     "src/meshpipeline/engines/admission_rules.py": "3d969d5ef56ac34a7d74b4b938afa1764f2666bc08ad84bb9cda3614efff8efd",

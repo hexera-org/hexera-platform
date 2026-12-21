@@ -87,7 +87,8 @@ def regions_of(surface: Mapping | None) -> list[dict]:
     for part in surf.get("parts") or ():
         if not isinstance(part, Mapping):
             continue
-        meta = part.get("metadata") if isinstance(part.get("metadata"), Mapping) else {}
+        meta = part.get("metadata")
+        meta = meta if isinstance(meta, Mapping) else {}
         kind = str(part.get("kind") or "")
         pats = [str(x) for x in (meta.get("patches") or part.get("patches") or []) if str(x) in names]
         name = str(part.get("label") or part.get("name") or meta.get("name") or "").strip()

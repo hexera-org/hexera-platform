@@ -216,7 +216,7 @@
     {
       "name": "external_defaults",
       "file": "src/meshpipeline/contracts/geometry_fields.py",
-      "line": 200,
+      "line": 202,
       "params": [
         {
           "name": "facts",
@@ -254,7 +254,7 @@
     {
       "name": "axis_from_reading",
       "file": "src/meshpipeline/contracts/geometry_fields.py",
-      "line": 242,
+      "line": 244,
       "params": [
         {
           "name": "readings",
@@ -279,7 +279,7 @@
     {
       "name": "external_declaration_data",
       "file": "src/meshpipeline/contracts/geometry_fields.py",
-      "line": 310,
+      "line": 312,
       "params": [
         {
           "name": "body",
