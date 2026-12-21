@@ -73,10 +73,4 @@ def not_read(bad: list[Any]) -> str:
     return f"{len(bad)} command(s) could not be read ({json.dumps(bad, default=str)[:240]}): {SHAPE}"
 
 
-#: the schema of one command, for a lead tool's `commands` items
-ITEM = {"type": "object", "required": ["op"], "properties": {"op": {
-    "type": "string", "description": "the command's op, as the engineer's build commands are written: size, "
-    "graded_size, growth, elements, optimise, small_features, mesh_faces_as_one, layers, ... with the same fields the "
-    "set_* tool takes, e.g. {\"op\": \"size\", \"where\": [\"all\"], \"size_mm\": 2.5}. Never a tool call"}}}
-
-__all__ = ["ITEM", "SHAPE", "as_command", "as_commands", "not_read"]
+__all__ = ["SHAPE", "as_command", "as_commands", "not_read"]

@@ -12,10 +12,7 @@ from __future__ import annotations
 # The manifest carries engineering facts: which patches exist, what they are called, what
 # role each plays, bounds, statistics. It carries no presentation whatsoever.
 import hashlib
-import logging
 from collections.abc import Mapping, Sequence
-
-logger = logging.getLogger(__name__)
 
 # The review background. The categorical set below is chosen to clear a contrast ratio
 # against THIS value - change one and the other must be re-measured.
@@ -56,7 +53,6 @@ REVIEW_EDGE_VISIBLE = True
 # edges lost at review size, every side the same shade (dev, 11 Dec, job 7e97c3eb). Whole-pixel edges in the colour
 # that contrasts most with the fill (edge_rgb_for), and a light mostly ambient so the sides differ while the fill
 # keeps the colour the legend names.
-RULE_LOOK = "VER-look1"
 REVIEW_LINE_WIDTH = 1.0
 REVIEW_OPACITY = 1.0
 REVIEW_LIGHTING = True
@@ -161,6 +157,6 @@ __all__ = [
     "REVIEW_CATEGORICAL_COLORS", "REVIEW_CONTEXT_COLOR",
     "CONTEXT_ROLES", "REVIEW_EDGE_VISIBLE", "REVIEW_LINE_WIDTH",
     "REVIEW_OPACITY", "REVIEW_LIGHTING", "REVIEW_DEFAULT_PRESET", "REVIEW_AMBIENT", "REVIEW_DIFFUSE", "REVIEW_LIGHT_FROM",
-    "REVIEW_EDGE_DARK", "REVIEW_EDGE_LIGHT", "RULE_LOOK", "edge_rgb_for",
+    "REVIEW_EDGE_DARK", "REVIEW_EDGE_LIGHT", "edge_rgb_for",
     "contrast_ratio", "to_hex", "assign", "derive_patch_views",
 ]

@@ -30,7 +30,7 @@ _PAGE = """(async () => {
     const n = 1 + (i %% 4), sid = `p-${i}`;
     const runs = Array.from({ length: n }, (_, k) => ({ id: `job-${i}-${k}`, status: "succeeded", tone: "ok",
       status_words: "Ready", verdict: "Passed", kind_words: kw, created_at: iso(60 * (i + 1) + k * 7),
-      build_number: n - k, is_rerun: false }));
+      build_number: n - k, build_name: `Build ${n - k}`, is_rerun: false }));
     const title = `${base.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase())} ${i}`;
     return { id: sid, session_id: sid, title, name: null, file: `${base}_${i}.step`, created_at: iso(60 * (i + 1) + 40),
       updated_at: runs[0].created_at, status: "succeeded", tone: "ok", status_words: "Ready", verdict: "Passed",
@@ -261,8 +261,11 @@ def test_one_row_per_project_and_its_runs_in_a_dropdown(page, base_url):
     _shot(page, "4_projects_runs_dropdown")
     assert demo["title"] in menu["head"], menu["head"]
     assert [h for h, _ in menu["runs"]] == [f"/runs/{r['id']}" for r in demo["runs"]], menu["runs"]
-    numbers = [r["build_number"] for r in demo["runs"] if r.get("build_number")]
-    assert numbers and f"Build #{numbers[0]}" in menu["runs"][0][1], menu["runs"][0]
+    # the run's build as the picker names it (the server's build_name), never the ledger "#n"
+    named = [(r["build_name"], said) for r, (_h, said) in zip(demo["runs"], menu["runs"], strict=True)
+             if r.get("build_name")]
+    assert named and all(said.startswith(name) for name, said in named), menu["runs"]
+    assert not any("#" in said for _h, said in menu["runs"]), menu["runs"]
 
 
 def test_the_sidebar_lists_projects_and_hears_a_rename(page, base_url):

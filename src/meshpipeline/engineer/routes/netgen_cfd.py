@@ -31,9 +31,8 @@ class NetgenCfd(PassageCfd):
                 "cells": f"held under {P.SOFT_BUDGET:,} by coarsening toward the floor across the passage"}
 
     def payload(self, case: Path) -> list[str]:
-        from meshpipeline.engines.mark_rework import payload as mark_payload
         from meshpipeline.engines.netgen.plan import PAYLOAD
-        return [*PAYLOAD, *mark_payload(case)]
+        return list(PAYLOAD)
 
     def inputs(self, controls: list[dict[str, Any]], scene: dict[str, Any], applied: list[dict[str, Any]],
                notes: list[str]) -> dict[str, Any]:

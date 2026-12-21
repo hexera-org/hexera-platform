@@ -13,6 +13,27 @@ SINGLE_REGION = ("cfmesh", "snappy")
 POLYMESH_FILES = ("owner", "neighbour", "points", "faces", "boundary")
 
 
+def _run_state(engine: str, **over) -> dict:
+    """The run a gate chain's result is routed on, as its start records it (re-audit 8 tests ROUTE 23), never a
+    kind-less state: cfMesh's kept 2D external flow round a section, multi-region snappyHexMesh's kept conjugate
+    heat-transfer case from an ECXML model, and snappyHexMesh's 3D external flow round a hull - Opus's run (it meshes
+    no 2D), whose route sends a mesh to Opus's review and a failure back to Opus, never to the rule ladder."""
+    from tests.unit.agents.intake import kept_part as KP
+
+    from meshpipeline.pipeline import opus_run
+    s = {"job_id": "j", "engine": engine, "purpose": "external_cfd", "input_kind": "body-surface",
+         "dimensionality": "2D" if engine == "cfmesh" else "3D",
+         "geometry": {"ref": KP.upload_ref("section.step" if engine == "cfmesh" else "hull.step")},
+         "intake_patches": [{"name": "body", "type": "wall"}, {"name": "farfield", "type": "farfield"},
+                            *([{"name": "frontAndBack", "type": "empty"}] if engine == "cfmesh" else [])]}
+    if engine == "snappy_multiregion":
+        s.update(purpose="conjugate_heat_transfer", input_kind="solid-assembly", intake_patches=[],
+                 geometry={"local_path": "/x/board.step", "ref": KP.upload_ref("board.ecxml")})
+    owner = opus_run.owner_of(s)
+    assert owner == (opus_run.OWNER_OPUS if engine == "snappy" else opus_run.OWNER_KEPT), (engine, owner)
+    return {**s, opus_run.RUN_OWNER: owner, **over}
+
+
 def _manifest(**over) -> dict:
     m = {
         "schema_version": "2.1",
@@ -56,8 +77,8 @@ def _gate(ws, engine: str, manifest: dict | None = None, intake_patches=None):
     ok, failed, feedback = run_gates(
         get_spec(engine).gates, ctx,
         on_result=lambda k, o, fb: rows.append((k, bool(o), str(fb))))
-    route = route_after_executor({"executor_success": bool(ok), "retry_count": 99,
-                                  "solvability_failed": False})
+    route = route_after_executor(_run_state(engine, executor_success=bool(ok), retry_count=99,
+                                            solvability_failed=False))
     return {"ok": bool(ok), "failed": failed, "feedback": feedback, "rows": rows,
             "reviewer_invocations": 1 if route == "node_reviewer" else 0}
 

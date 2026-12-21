@@ -85,9 +85,6 @@ a.ws-cr:hover{color:var(--text)}
   #workbench>.ws-pane:not([hidden]){animation:ws-in .16s ease-out}
   @keyframes ws-in{from{opacity:0}to{opacity:1}}
 }
-.ws-pane-head{flex:none;display:flex;align-items:center;gap:12px;min-height:40px;padding:0 18px;border-bottom:1px solid var(--divider)}
-.ws-pane-title{margin:0;font:500 11px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted)}
-.ws-pane-empty{margin:24px 0 0;color:var(--text-faint);font:400 13px/1.5 var(--sans)}
 .ws-pane[data-w="builds"] .bl-head{display:none}
 
 /* ============================== the facts panel: build head, outputs, the Builds list ============================== */
@@ -112,11 +109,11 @@ a.ws-cr:hover{color:var(--text)}
 .bh-tries li.bh-kept span{color:var(--text)}
 
 /* status colour: the word and the bar, nothing else */
-[data-role="ok"].bl-word,[data-role="ok"].bh-word{color:var(--ok)}
-[data-role="warn"].bl-word,[data-role="warn"].bh-word{color:var(--warn)}
-[data-role="bad"].bl-word,[data-role="bad"].bh-word{color:var(--danger)}
-[data-role="busy"].bl-word,[data-role="busy"].bh-word{color:var(--text-muted)}
-[data-role="idle"].bl-word,[data-role="idle"].bh-word{color:var(--text-faint)}
+[data-role="ok"].bh-word{color:var(--ok)}
+[data-role="warn"].bh-word{color:var(--warn)}
+[data-role="bad"].bh-word{color:var(--danger)}
+[data-role="busy"].bh-word{color:var(--text-muted)}
+[data-role="idle"].bh-word{color:var(--text-faint)}
 
 .ov>summary{cursor:pointer;list-style:none;color:var(--text-faint);font:500 12.5px/1.3 var(--sans)}
 .ov>summary::-webkit-details-marker{display:none}

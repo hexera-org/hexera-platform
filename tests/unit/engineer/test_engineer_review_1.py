@@ -196,6 +196,25 @@ def _session(**kw):
                            request_txt="mesh it", geometry_source=None, owner_id="u1", **kw)
 
 
+def _opus_session(monkeypatch, *later, **kw):
+    """The same FEA solid as a real Opus part: its upload, Opus's set_route (fea) on the user's first message, the
+    stage's settled solid and the plan on the gate - the real checks say Opus's part at the plan step
+    (engineer_chat.applies / owns, agents/intake/message._engineer_session). `later`: the messages after the first."""
+    from tests.unit.agents.intake import kept_part
+
+    from meshpipeline.application import engineer_chat as EC
+    from meshpipeline.application import purpose_map as pm
+    from meshpipeline.application import shell_check
+    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "solid")
+    base = _session()
+    held = kept_part.session(sid=base.id, owner_id="u1", purpose=base.purpose, dimensionality=base.dimensionality,
+                             intake_gate=base.intake_gate, request_txt=base.request_txt,
+                             messages=[*pm.with_route_set([{"role": "user", "content": "static stress of this bracket"}],
+                                                          "fea"), *later], **kw)
+    assert EC.owns(held) and EC.applies(held)
+    return held
+
+
 class _Repo:
     def __init__(self, held):
         self.held = held
@@ -226,7 +245,7 @@ def test_a_message_while_the_run_is_going_is_the_engineers_and_writes_no_record(
     from meshpipeline.api.v1 import chat
     from meshpipeline.application import engineer_chat as EC
 
-    held = _session()
+    held = _opus_session(monkeypatch, job_id=JOB)
 
     async def _accept(inbound, **k):
         return SimpleNamespace(status=msg.MessageStatus.already_dispatched, session=held, answered=False,
@@ -240,7 +259,6 @@ def test_a_message_while_the_run_is_going_is_the_engineers_and_writes_no_record(
     monkeypatch.setattr(msg, "accept", _accept)
     monkeypatch.setattr(chat, "get_db", _db)
     monkeypatch.setattr(RW, "while_running", _never)
-    monkeypatch.setattr(EC, "applies", lambda s: True)
     monkeypatch.setattr(EC, "ask", lambda s, **k: asked.append(k) or "key9")
     from meshpipeline.persistence.repositories import session_repository
     monkeypatch.setattr(session_repository, "SessionRepository", lambda: _Repo(held))
@@ -292,16 +310,14 @@ def test_at_the_plan_step_the_engineer_answers_what_had_fixed_lines(monkeypatch,
 
     from meshpipeline.agents.intake import message as msg
     from meshpipeline.agents.intake import plan_talk as PT
-    from meshpipeline.application import engineer_chat as EC
-    monkeypatch.setattr(EC, "owns", lambda s: True)
-    monkeypatch.setattr(msg, "_engineer_session", lambda s: True)
 
     async def no_model(*a, **k):
         raise AssertionError("a word rule read the message on Opus's part")
     from meshpipeline.agents.intake import plan_go as PG
     monkeypatch.setattr(PG, "_ask", no_model)
-    held = _session()
-    held.messages = [{"role": "assistant", "content": "Here is the plan."}, {"role": "user", "content": words}]
+    held = _opus_session(monkeypatch, {"role": "assistant", "content": "Here is the plan."},
+                         {"role": "user", "content": words})
+    assert msg._engineer_session(held)
     inbound = msg.InboundMessage(session_id=held.id, owner_id="u1", content=words, organization_id="o1")
     opus = asyncio.run(msg.opus_reads(inbound, held, gate=dict(held.intake_gate), messages=list(held.messages)))
     assert opus and opus != msg.OPUS_EARLY

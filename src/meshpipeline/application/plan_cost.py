@@ -127,10 +127,13 @@ def nothing_typed(before: tuple[str, Any]) -> bool:
     return not wanted(got.get("section"), _counts(got.get("user_notes")), got.get("asked"))
 
 
-def _ai(record: dict, diag_m: float, asked: Mapping | None, ai_state: Mapping, *, job_id: str) -> tuple[dict, str]:
+def _ai(record: dict, diag_m: float, asked: Mapping | None, ai_state: Mapping, *, job_id: str,
+        owner=None) -> tuple[dict, str]:
     """THE RUN'S AI STEP, asked now (engines/fea_ai.decide, AI-fea-1..9: its refinements, what it sets aside, the count
     it reads from the words) on the brief the run builds - (its section, its answer as given: handed to the run with
-    the reading, so the run plans with this same decision). The rules' own plan when it is off or gives none."""
+    the reading, so the run plans with this same decision). The rules' own plan when it is off or gives none.
+    `owner`: the session the part is costed for (its id), so fea_ai.decide's tripwire reads the session's owner -
+    `ai_state` is only the brief's inputs (no upload, no kind)."""
     import asyncio
 
     from meshpipeline.engines import fea_ai as FA
@@ -139,20 +142,20 @@ def _ai(record: dict, diag_m: float, asked: Mapping | None, ai_state: Mapping, *
 
     told: dict = {}
     ai = asyncio.run(FA.decide(record, FA.with_rules_asks(dict(ai_state), asked), P.zones(record), diag_m=diag_m,
-                               limit=FD.element_limit(record)[0], job_id=job_id, told=told))
+                               limit=FD.element_limit(record)[0], job_id=job_id, told=told, owner=owner))
     return ai, (str(told.get("args") or "") if ai.get("status") == "used" else "")
 
 
 def planned(record: dict, surface, diag_m: float, *, section: Mapping | None, asked: Mapping | None, user_notes,
             ai_state: Mapping, state: Mapping, kept: dict | None, key: str, job_id: str = "",
-            offers_unit_mm: float | None = None) -> dict:
+            offers_unit_mm: float | None = None, owner=None) -> dict:
     """THE COUNT THE RUN WOULD PLAN for one set of requirements - the run's own steps with the run's own inputs, and
     nothing else: the reading as the run takes it (cad/part_words.as_run: each area with its faces), the notes read
     with the team's standard (`asked`), the AI step's decision on the run's brief (`_ai`), the count the run aims at
     (fea_driver.element_target, with that decision), and the run's own first planning (fea_plan_options
     .requirements_plan: fea_driver.requirement_inputs + run_plan). The number is the one the run's report prints as
     "Estimated before meshing" (engines/fea_plan: its plan's estimate). Returns {"side": the costed row, "ai_args",
-    "ai_used"}."""
+    "ai_used"}. `owner`: the session costed for (its id: _ai)."""
     from meshpipeline.cad import part_words as PW
     from meshpipeline.engines import fea_driver as FD
     from meshpipeline.engines import fea_plan_options as PO
@@ -162,12 +165,12 @@ def planned(record: dict, surface, diag_m: float, *, section: Mapping | None, as
     used = (PW.as_run(section, record, surface)
             if isinstance(section, Mapping) and section.get("status") == "used" else None)
     st = {**dict(ai_state), "user_notes": [dict(n) for n in user_notes or [] if isinstance(n, Mapping)]}
-    ai, args = _ai(record, diag_m, asked, st, job_id=job_id)
+    ai, args = _ai(record, diag_m, asked, st, job_id=job_id, owner=owner)
     # NOTE-36: the run's state carries the notes (with their picks): the cost plans with them as the run does
     rec, plan, _finer = PO.requirements_plan(record, surface, diag_m, asked=asked, part_sizes=used, ai=ai,
                                              target=FD.element_target(st, ai, asked),
                                              state={**dict(state), "user_notes": st["user_notes"]}, kept=kept, key=key)
-    row = PO._costed(rec, plan, "plan")
+    row = PO.row(rec, plan, "plan")
     side = _side(row)
     said = target_said(plan)
     if said:
@@ -308,7 +311,8 @@ def target_said(plan: Mapping) -> dict | None:
 
 def costed(record: dict, surface, diag_m: float, *, before: tuple[str, Any], section: Mapping | None,
            asked: Mapping | None, user_notes, base_asked: Mapping | None, ai_state: Mapping, state: Mapping,
-           kept: dict | None = None, key: str = "", job_id: str = "", offers_unit_mm: float | None = None) -> dict:
+           kept: dict | None = None, key: str = "", job_id: str = "", offers_unit_mm: float | None = None,
+           owner=None) -> dict:
     """The cost kept with the reading: {"rule", "before" (None when not known), "after", "factor", "bigger_machine",
     "ai_args" (the AI step's answer, for the run), "floor" (the AI step gave no decision now: the run may still
     refine, so the count is said as "at least"), "seconds"}. `before`: before_of's answer. Raises what the planner
@@ -316,7 +320,8 @@ def costed(record: dict, surface, diag_m: float, *, before: tuple[str, Any], sec
     from meshpipeline.engines import mesh_requirements as MR
 
     t0 = time.time()
-    common: dict[str, Any] = {"ai_state": ai_state, "state": state, "kept": kept, "key": key, "job_id": job_id}
+    common: dict[str, Any] = {"ai_state": ai_state, "state": state, "kept": kept, "key": key, "job_id": job_id,
+                              "owner": owner}
     after = planned(record, surface, diag_m, section=section, asked=asked, user_notes=user_notes,
                     offers_unit_mm=offers_unit_mm, **common)
     how, got = before
@@ -635,7 +640,7 @@ def for_reading(session_id: str, section: Mapping | None, user_notes, *, asked: 
             got = costed(record, surface, diag_m, before=before, section=section, asked=asked, user_notes=user_notes,
                          base_asked=base_asked, ai_state=dict(ai_state or {}), state=state,
                          kept=FC._kept_plans(session_id), key=key, job_id=f"cost-{session_id}",
-                         offers_unit_mm=1000.0 * float(facts.get("scale_to_m") or 0.001))
+                         offers_unit_mm=1000.0 * float(facts.get("scale_to_m") or 0.001), owner=session_id)
         try:
             from meshpipeline.application.shell_check import wants_shell
             shell = wants_shell(stored.get("facts"))
@@ -881,7 +886,7 @@ def stand(session_id: str, *, standard: Mapping | None = None, owner_id: str = "
             record, surface, diag_m, key = _measured(session_id, stored, Path(tmp))
             got = planned(record, surface, diag_m, section=None, asked=base_asked, user_notes=[], ai_state=ai_state,
                           state={},
-                          kept=FC._kept_plans(session_id), key=key, job_id=f"stand-{session_id}",
+                          kept=FC._kept_plans(session_id), key=key, job_id=f"stand-{session_id}", owner=session_id,
                           # PLAN-fea-46: the offers of the plan the card counts (and a run started now meshes)
                           offers_unit_mm=1000.0 * float((stored.get("facts") or {}).get("scale_to_m") or 0.001))
         keep_stand(session_id, stored.get("facts"), standard, got)

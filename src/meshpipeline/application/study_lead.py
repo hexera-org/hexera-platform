@@ -1008,7 +1008,7 @@ def end(session: Any, study: dict[str, Any], best: Any, why: str) -> dict[str, A
         # (live run 19 Dec: the closing named coarse #5, the grid showed #1, #2, #3)
         members = _family_members(str(study["id"]))
         facts["compare"] = members
-        facts["next"] = ("The three meshes are saved together and the family card shows the real cells, sizes and "
+        facts["next"] = (f"The {len(members)} meshes are saved together and the family card shows the real cells, sizes and "
                          "ratios. Write ONE lean closing message from these numbers, and offer the convergence check "
                          "(compute_gci) once the user has one solver result per mesh."
                          + (" Then call compare_builds with " + ", ".join(f"#{x}" for x in members)

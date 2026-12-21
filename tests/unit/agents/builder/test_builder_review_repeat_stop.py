@@ -38,8 +38,7 @@ def _run(state: dict, driver, monkeypatch) -> dict:
     class _Spec:
         build_driver = staticmethod(driver)
 
-    # raising=False: an earlier suite in this directory removes the module's get_spec seam
-    monkeypatch.setattr(invoke, "get_spec", lambda *_a, **_k: _Spec(), raising=False)
+    monkeypatch.setattr(invoke, "get_spec", lambda *_a, **_k: _Spec())
     monkeypatch.setattr(attempt_capture, "TrainingLogger",
                         lambda *a, **k: types.SimpleNamespace(log=lambda *a, **k: None))
     monkeypatch.setattr("meshpipeline.agents.loop.diagnostics.emit", lambda rec: {})

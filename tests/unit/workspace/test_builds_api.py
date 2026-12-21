@@ -72,7 +72,7 @@ def test_the_list_and_one_build(client, fake_ledger):
 def test_a_missing_build_is_a_404_in_words(client, fake_ledger):
     _three(fake_ledger)
     got = client.get(f"/api/v1/parts/{SID}/builds/9")
-    assert got.status_code == 404 and got.json()["detail"] == "This part has no build #9."
+    assert got.status_code == 404 and got.json()["detail"] == "This part has no such build."
 
 
 def test_a_build_with_no_job_has_no_outputs_yet(client, fake_ledger):
@@ -206,9 +206,9 @@ def test_one_mesh_s_spreads_are_served_as_counts_and_made_once(client, fake_ledg
 def test_a_build_with_nothing_to_plot_says_why(client, fake_ledger, stored):
     _three(fake_ledger)
     got = client.get(f"/api/v1/parts/{SID}/builds/1/spreads").json()
-    assert got == {"build": 1, "default": None, "measures": [], "note": "Build #1 has no mesh to plot."}
+    assert got == {"build": 1, "default": None, "measures": [], "note": "This build has no mesh to plot."}
     BL.reserve_build(SID, parent=None, study_id="st_1", round=1, started_by="opus", worker_mode="fix", engine="gmsh")
-    assert client.get(f"/api/v1/parts/{SID}/builds/4/spreads").json()["note"] == "Build #4 is still building."
+    assert client.get(f"/api/v1/parts/{SID}/builds/4/spreads").json()["note"] == "This build is still building."
     BL.finish_build(SID, 4, status="passed", facts={"cells": 5})
     assert "before its elements were counted" in client.get(f"/api/v1/parts/{SID}/builds/4/spreads").json()["note"]
 

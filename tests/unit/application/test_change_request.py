@@ -252,8 +252,11 @@ async def test_a_doubt_still_goes_to_the_reviewer_as_before():
     assert "rebuilt finer at that spot" in got["reply"] and "everything else you asked for kept" in got["reply"]
     assert [f["id"] for f in got["faces"]] == ["Face_1", "Face_2"] and got["last_run_minutes"] == 29
     assert payload["user_dispute"]["comment"] == "I think this region is bad, look again"
+    # the second look's run is the kept run's own payload (2D plane stress): the older reviewer takes it
+    from meshpipeline.pipeline import opus_run
     from meshpipeline.pipeline.graph import route_after_engine_select
-    assert route_after_engine_select({"user_dispute": payload["user_dispute"]}) == "node_reviewer"
+    assert opus_run.owner_of(payload) == opus_run.OWNER_KEPT
+    assert route_after_engine_select(payload) == "node_reviewer"
 
 
 _TWO_MARKS = [_mark(0.048, 0.045, 0.0, 0.005), _mark(0.048, 0.042, 0.0, 0.005)]

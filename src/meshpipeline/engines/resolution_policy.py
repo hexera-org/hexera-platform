@@ -889,8 +889,7 @@ def note_lines(c: Mapping) -> list[str]:
         if at:
             head += ", at (" + ", ".join(f"{float(v) * 1000:.0f}" for v in at) + ") mm"
         head += ")"
-    lines = [head + (f" has about {x:.1f} cells across it. The floor is {floor:g}, and 20 to 40 "
-                     "is common practice." if x is not None else
+    lines = [head + (f" has about {x:.1f} cells across it. The floor is {floor:g}." if x is not None else
                      f" has fewer cells across it than the floor of {floor:g}.")]
     if x is not None and x > 0:
         lines.append(f"    That is {max(0.0, floor - x):.1f} cells short ({x / floor * 100:.0f}% "

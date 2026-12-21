@@ -1,5 +1,5 @@
-"""VER-mark17: a mark asking coarser makes the hex core's cubes coarser there - its wall triangles take the body's
-distance levels a step lower, the rest of the wall keeps its own."""
+"""VER-mark17: a face size over the wall cell (Opus's size in mm) makes the hex core's cubes coarser there - its wall
+triangles take the body's distance levels a step lower, the rest of the wall keeps its own."""
 from __future__ import annotations
 
 import numpy as np
@@ -24,22 +24,37 @@ def _spec(marks):
             "far_name": "farfield", "marks": marks}
 
 
-def test_only_a_coarser_spot_drops_levels_and_only_its_triangles():
+def _corner(x0, y0):
+    """Points over the plate's 20 mm square at (x0, y0) (metres), as hexcore._write_marks samples a face."""
+    g = np.mgrid[x0:x0 + 0.02:0.002, y0:y0 + 0.02:0.002].reshape(2, -1).T
+    return np.c_[g, np.zeros(len(g))].tolist()
+
+
+def test_only_a_size_over_the_wall_cell_drops_levels_and_only_on_its_faces():
     t = _plate()
-    spot = {"id": "p1", "what": "coarser", "factor": 2.0, "spot_m": [0.02, 0.02, 0.0, 0.015]}
-    finer = {"id": "p2", "what": "finer", "factor": 0.5, "spot_m": [0.08, 0.08, 0.0, 0.015]}
-    small = {"id": "p3", "what": "size", "mm": 12.0, "spot_m": [0.08, 0.02, 0.0, 0.015]}      # 1.2x: no cube moves
-    got = HB.coarse_marks(_spec([spot, finer, small]), t)
+    big = {"id": "p1", "what": "size", "mm": 20.0, "factor": None, "pts_m": _corner(0.0, 0.0)}
+    small = {"id": "p3", "what": "size", "mm": 12.0, "factor": None, "pts_m": _corner(0.08, 0.0)}   # 1.2x: no move
+    got = HB.coarse_marks(_spec([big, small]), t)
     assert [c["id"] for c in got] == ["p1"] and got[0]["drop"] == 1
     cen = t.mean(axis=1)
-    assert np.array_equal(got[0]["tri"], np.linalg.norm(cen - [0.02, 0.02, 0.0], axis=1) <= 0.015)
-    four = HB.coarse_marks(_spec([{**spot, "factor": 4.0}]), t)
+    near = np.min(np.linalg.norm(cen[:, None, :] - np.asarray(big["pts_m"])[None, :, :], axis=2), axis=1) <= 0.005
+    assert np.array_equal(got[0]["tri"], near)
+    four = HB.coarse_marks(_spec([{**big, "mm": 40.0}]), t)
     assert four[0]["drop"] == 2
+
+
+def test_a_relative_or_spot_mark_no_plan_carries_moves_no_cube():
+    # the plan's marks are Opus's sizes in mm (or faces as one); a "coarser" with a factor or a spot ball is never
+    # written, and one left in a spec is not read as an ask
+    t = _plate()
+    old = [{"id": "p1", "what": "coarser", "factor": 2.0, "spot_m": [0.02, 0.02, 0.0, 0.015]},
+           {"id": "p2", "what": "as_one", "mm": None, "pts_m": _corner(0.0, 0.0)}]
+    assert HB.coarse_marks(_spec(old), t) == []
 
 
 def test_the_castellation_cuts_the_rest_of_the_wall_as_before_and_the_mark_a_level_lower(tmp_path):
     t = _plate()
-    spec = _spec([{"id": "p1", "what": "coarser", "factor": 2.0, "spot_m": [0.02, 0.02, 0.0, 0.015]}])
+    spec = _spec([{"id": "p1", "what": "size", "mm": 20.0, "factor": None, "pts_m": _corner(0.0, 0.0)}])
     core = HX.plan_core(spec)
     k = int(core["levels"])
     core["_tri_class"], core["fine_classes"] = np.zeros(len(t), int), {}

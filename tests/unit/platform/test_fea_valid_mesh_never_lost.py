@@ -292,9 +292,10 @@ def test_a_guard_trip_reads_the_limit_the_driver_records():
     """fw_case on dev-areen, 24 Oct: the driver's trip record (planned_work, #295) carries ceiling_s, and
     the refusal read guard_s - "a time limit of 0 minutes" after a 125-minute run."""
     from meshpipeline.contracts.failure_cause import FailureCause, describe
-    from meshpipeline.engines.fea_driver import planned_work
 
-    work = planned_work({"estimate": {"elements": 1_100_000}}, rate=500.0, ceiling_s=7200)
+    # the record as the (retired) planned_work wrote it: stored run logs still carry it
+    work = {"where": "fea.gmsh", "unit": "elements", "amount": 1_100_000.0, "rate": 500.0, "class": "",
+            "planned_s": 2200.0, "ceiling_s": 7200, "stall_window_s": 900}
     trip = {**work, "pass": 1, "stalled": False, "watchdog": {"seconds": 7200.0}}
     what, _ = describe(FailureCause.RUN_INFRASTRUCTURE, {"ours": True, "guard_trip": trip})
     assert "time limit of 120 minutes" in what and "1.1 million elements" in what

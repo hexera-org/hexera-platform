@@ -83,6 +83,24 @@ def test_an_open_pair_that_overlaps_is_told_to_mend_the_overlap_never_to_widen_t
     assert "reach to at least" not in said
 
 
+def test_on_the_engineers_assembly_an_open_pair_never_sends_the_user_to_the_stage():
+    # wave 9 (contracts R4): the stage's type and reach are read only by the kept FEA route; on the AI mesh engineer's
+    # assembly (made_by "engineer") the joint is the engineer's, so the line says so and offers no stage way on
+    from meshpipeline.engines.fea_results import assembly_block
+    from meshpipeline.engines.verdict_limits import fea_limits
+    opened = {"name": "Tie1", "parts": ["Part_1", "Part_2"], "reach_m": 1e-4, "needed_m": 3e-4,
+              "faces": [{"face": "Part_2_Face_1", "nearest_m": 2.0e-4}]}
+    asm = {"made_by": "engineer", "bonded_check": {"checked": 2, "closed": 1}, "open_bonded": [opened]}
+    row = next(r for r in fea_limits({"fea": {"made_by": "engineer", "assembly": asm}}) if r["key"] == "fea_open_bonded_pairs")
+    shown = assembly_block(asm)["open_bonded"][0]["words"]
+    for said in (row["measured"][0], shown):
+        assert said.startswith("Tie1 (Part_1 and Part_2): Part_2_Face_1 (nearest 0.2 mm) has no mesh node")
+        assert said.endswith(P.OPEN_ENGINEER_WAY_OUT) and "on the stage" not in said.replace("not the stage", "")
+        assert "Contact or Off" not in said and "reach to at least" not in said
+    kept = assembly_block({**asm, "made_by": ""})["open_bonded"][0]["words"]
+    assert "Contact or Off on the stage" in kept                       # the kept route keeps its stage way on
+
+
 def test_a_reach_set_for_a_pair_counts_as_set_on_the_stage():
     rows = P.choose([{"id": "Interface_1", "kind": "gap", "parts": ["Part_1", "Part_2"], "gap_mm": 0.2}],
                     connection="bonded", overrides={"Part_1|Part_2": {"type": "bonded", "reach_mm": 0.3}})

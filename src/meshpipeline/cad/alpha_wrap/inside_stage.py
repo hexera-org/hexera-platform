@@ -36,10 +36,9 @@ REPORT_FILE = "inside_wrap_report.json"
 WORK_DIR = "_inside_wrap"
 #: INT-tmp19: openings the wrap cannot get into are left as wall and the rest wrapped once more
 RULE_LEFT_OUT = "INT-tmp19"
-#: INT-tmp21 / INT-tmp33 (amended by INT-tmp48): THE WRAP HOLDS NO CLOCK. Each of its programs (the wrap, the remesh)
-#: and its wall gate runs to its end while it makes progress and is stopped only on a stall or a crawl - never cut to a
-#: staging deadline or a share of the job's time (a wrap started late was once given a minute and timed out)
-RULE_CLOCK = "INT-tmp21"
+# INT-tmp21 / INT-tmp33 (amended by INT-tmp48): THE WRAP HOLDS NO CLOCK. Each of its programs (the wrap, the remesh)
+# and its wall gate runs to its end while it makes progress and is stopped only on a stall or a crawl - never cut to a
+# staging deadline or a share of the job's time (a wrap started late was once given a minute and timed out)
 
 
 def _report_path(ws: Path) -> Path:

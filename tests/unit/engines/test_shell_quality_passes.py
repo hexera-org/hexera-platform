@@ -692,50 +692,8 @@ def test_why_a_patch_and_a_node_move_were_refused_is_recorded():
     assert set(rec2["refused_patch"]) == {"held_node_inside"}
 
 
-def test_the_census_names_a_cad_corner_no_element_can_meet_and_a_sliver_face(monkeypatch):
-    # face 0: one triangle in a 6-degree CAD corner; face 1: a strip of 1 mm x 10 mm quads beside a 10 mm plate
-    t = math.radians(6.0)
-    xyz = [[0, 0, 0], [100, 0, 0], [100 * math.cos(t), 100 * math.sin(t), 0]]
-    quads = []
-    base = len(xyz)
-    for i in range(6):
-        xyz += [[200 + 10 * i, 0, 0], [200 + 10 * i, 1, 0]]
-    for i in range(5):
-        a = base + 2 * i
-        quads.append([a, a + 2, a + 3, a + 1])
-    mesh = ShellMesh(xyz=np.array(xyz, dtype=float), quads=np.array(quads, dtype=np.int64),
-                     trias=np.array([[0, 1, 2]], dtype=np.int64), wall=np.full(6, 2.0), mid=["Mid_1"] * 6,
-                     part=["Part_1"] * 6, groups={"Part_1": np.arange(6)})
-    mesh.face_of = np.array([1] * 5 + [0], dtype=np.int64)  # type: ignore[attr-defined]
-    mesh.held = np.zeros(len(xyz), dtype=bool)  # type: ignore[attr-defined]
-    applied = _applied(mesh)
-    lines = QP.lines_in_force(applied, None)
-    got = QP.census(mesh, applied, lines, None)
-    assert got["elements_past"] >= 6 and not got["cut"]
-    assert got["by_cause"].get("b_cad_corner") == 1
-    assert got["measures"]["b_cad_corner"]["min"] == pytest.approx(6.0, abs=0.2)
-    assert got["by_cause"].get("c_sliver_face") == 5 and got["any_label"].get("a_strip", 0) >= 3
-    assert sum(sum(r.values()) for r in got["by_row"].values()) >= got["elements_past"]
-
-
-def test_the_census_names_the_structure_that_holds_an_element():
-    # (the sliver strip of the test above, its nodes held by a mapped strip: the census says which structure)
+def test_a_ring_s_own_nodes_hold_the_elements_touching_them():
     from meshpipeline.engines.gmsh import shell_adapter as SA
-    xyz = []
-    for i in range(6):
-        xyz += [[10 * i, 0, 0], [10 * i, 1, 0]]
-    quads = [[2 * i, 2 * i + 2, 2 * i + 3, 2 * i + 1] for i in range(5)]
-    mesh = ShellMesh(xyz=np.array(xyz, dtype=float), quads=np.array(quads, dtype=np.int64),
-                     trias=np.zeros((0, 3), dtype=np.int64), wall=np.full(5, 2.0), mid=["Mid_1"] * 5,
-                     part=["Part_1"] * 5, groups={"Part_1": np.arange(5)})
-    mesh.face_of = np.array([1] * 5, dtype=np.int64)  # type: ignore[attr-defined]
-    pinned = np.ones(len(xyz), dtype=bool)
-    mesh.held = pinned  # type: ignore[attr-defined]
-    mesh.held_kind = SA._held_kinds(len(xyz), mesh.quads, [1] * 5, len(xyz), [], set(), {1}, pinned)  # type: ignore[attr-defined]
-    applied = _applied(mesh)
-    got = QP.census(mesh, applied, QP.lines_in_force(applied, None), None)
-    assert got["by_cause"].get("f_held") == got["elements_past"] > 0
-    assert got["held_by"] == {"mapped strip": got["elements_past"]}
     # (a ring's own nodes, added after the mesher's: the elements touching them are the ring's)
     kinds = SA._held_kinds(4, np.array([[0, 1, 2, 3]]), [0], 3, [(3, 4, SA.HELD_KINDS.index("ring"))], set(), set(),
                            np.array([True, True, True, True]))

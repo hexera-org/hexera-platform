@@ -3,14 +3,18 @@
 # (0.4418 mm "set by the curved blend zone", and four more zones) because the plan with the notes had not landed yet.
 # Every plan-step lookup by place now reads the plan as the next run will mesh it - with the notes - waited for while
 # it is worked out and said plainly as not held after that; one size at a face, what sets it, the rest only if asked.
+# The dev part was an FEA solid - Opus's part now, whose chat this lookup no longer answers; the same lookup runs here on
+# the kept route that still plans solid regions: a shell + solid model (re-audit 8 tests ROUTE 8) on a real upload, with
+# Opus's set_route opus_meshes false and the stage's settled shell + solid (kept_part), checked kept by the one
+# ownership check.
 # Boundaries: the object store is the unit tier's in-memory double; no model call, no planning.
 from __future__ import annotations
 
 import asyncio
 import time
-from types import SimpleNamespace
 
 import pytest
+from tests.unit.agents.intake import kept_part as KP
 
 from meshpipeline.application import fea_check as FC
 from meshpipeline.application import mesh_lookup as ML
@@ -31,12 +35,16 @@ NOTES_PLAN = {"base_size_m": 0.002, "user_sizes": {"Part_1": {"min_m": 0.002, "m
                          "valid_held": True},
                         {"id": "B2", "kind": "blend", "faces": ["Face_13", "Face_12"], "size_m": 0.002}]}
 PICK = [{"id": "Face_13", "label": "Face 13"}]
-WORDS = "FEA please, static stress, 2 mm on the whole part"
+WORDS = "FEA please, static stress, shell where thin and solid where thick, 2 mm on the whole part"
 
 
 def _session(sid, words=WORDS):
+    """The kept part (see the header) with the notes typed; the real check says it is not Opus's."""
     notes = UN.clean([UN.make(words, source=UN.SOURCE_CHAT, turn=1)]) if words else []
-    return SimpleNamespace(id=sid, user_notes=notes, request_txt=words, messages=[], job_id=None)
+    said = [{"role": "user", "content": words or "FEA please, static stress, shell where thin and solid where thick"}]
+    session = KP.session(sid=sid, messages=KP.opus_off(said), user_notes=notes, request_txt=words)
+    KP.assert_kept(session)
+    return session
 
 
 def _key(session):
@@ -45,6 +53,7 @@ def _key(session):
 
 @pytest.fixture(autouse=True)
 def _check_plan(monkeypatch):
+    KP.settle_a_shell(monkeypatch, "mixed")
     monkeypatch.setattr(FC, "_kept_plans", lambda sid: {FC.PLAN_FULL: CHECK_PLAN})
     monkeypatch.setattr(ML, "PLAN_POLL_S", 0.02)
     monkeypatch.setattr(ML, "PLAN_WAIT_S", 1.0)                 # the wait is real: kept short here

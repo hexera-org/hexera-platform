@@ -4,25 +4,40 @@
 # upload that already is the air.
 # Boundaries: the executor's tool boundary with the real admission gate (the staged file's form and facts stood in
 # for), geometry_confirmation.declared_case, and one intake turn end to end with the model's rounds scripted.
+# Built on a REAL KEPT STATE (re-audit 10 tests D10, wave 11): a 2D flow round a section Opus handed to the kept 2D
+# route (set_route two_d, opus_meshes false; kept_part.turn_state), whose ownership the real checks read - never a 3D
+# external flow, which is Opus's from the upload on and never reaches the intake's executor.
 from __future__ import annotations
 
 import asyncio
 import json
 
 import pytest
+from tests.unit.agents.intake import kept_part as K
 
 import meshpipeline.agents.intake.executor as ex_mod
 from meshpipeline.agents.intake.executor import IntakeExecutionState, IntakeToolExecutor, kind_said_by_user
 from meshpipeline.application.geometry_confirmation import CONFIRMED_MARK, declared_case
 
-EXTERNAL = [{"name": "car", "type": "wall"}, {"name": "farfield", "type": "farfield"}]
-STAGE = {"role": "assistant", "content": f"{CONFIRMED_MARK} the file is the car's surface, input_kind body-surface; "
-                                         "the fluid flows around it."}
-#: a correction in words no list of ours holds
-CORRECTION = ("It came out of our wind tunnel rig already - what you got is what the car sits in, so just mesh the "
-              "inside of it.")
-QUOTE = "what you got is what the car sits in, so just mesh the inside of it"
+EXTERNAL = [{"name": "wing", "type": "wall"}, {"name": "farfield", "type": "farfield"},
+            {"name": "frontAndBack", "type": "empty"}]           # a 2D case names its empty planes
+STAGE = {"role": "assistant", "content": f"{CONFIRMED_MARK} the file is the wing section's outline, input_kind "
+                                         "body-surface; the fluid flows around it."}
+#: Opus's reading of the first message: a 2D section, handed to the kept 2D route (Opus makes no 2D mesh)
+FIRST = {"role": "user", "content": "A 2D section of the flow round this wing, please."}
+#: a correction in words no list of the application's holds
+CORRECTION = ("It came out of the wind tunnel rig already - what you got is what the section sits in, so just mesh "
+              "the inside of it.")
+QUOTE = "what you got is what the section sits in, so just mesh the inside of it"
 DECLARED = ("external_cfd", "body-surface")
+
+
+def _kept(*later) -> list:
+    """The conversation of a kept 2D flow: Opus's set_route two_d on the first message, then `later`. The real checks
+    (agent._opus_part on the turn, engineer_chat.owns on the row) say the part is not Opus's."""
+    state = K.turn_state([FIRST, *later], analysis="cfd", two_d=True)
+    K.assert_kept(K.session(messages=state["messages"], purpose="external_cfd", dimensionality="2D"))
+    return state["messages"]
 
 
 def _executor(monkeypatch, conversation, *, engine="gmsh"):
@@ -41,25 +56,25 @@ def _executor(monkeypatch, conversation, *, engine="gmsh"):
 
 def _preview(ex, **args):
     res = asyncio.run(ex.run("preview_selected_admission", {
-        "selected_engine": "gmsh", "purpose": "external_cfd", "dimensionality": "3D", "patches": EXTERNAL,
+        "selected_engine": "gmsh", "purpose": "external_cfd", "dimensionality": "2D", "patches": EXTERNAL,
         "engine_params": {"element_order": "1"}, **args}))
     return res, json.loads(res.content.split("\n\n")[-1])
 
 
 def test_the_reviewers_words_lift_the_stages_kind():
     said = "The upload already includes the air box; mesh its contents directly, without adding another box."
-    assert declared_case([STAGE]) == DECLARED
-    assert declared_case([STAGE, {"role": "user", "content": said}]) is None
+    assert declared_case(_kept(STAGE)) == DECLARED
+    assert declared_case(_kept(STAGE, {"role": "user", "content": said})) is None
     for other in ("no need for another far-field, the file is the air", "the air volume is the file",
                   "don't put an extra box round it"):
-        assert declared_case([STAGE, {"role": "user", "content": other}]) is None, other
+        assert declared_case(_kept(STAGE, {"role": "user", "content": other})) is None, other
     # what is not about the file still leaves the stage standing
-    for other in ("5 prism layers on the car", "air at 40 m/s", "your call", "refine the wake behind the car"):
-        assert declared_case([STAGE, {"role": "user", "content": other}]) == DECLARED, other
+    for other in ("5 prism layers on the wing", "air at 40 m/s", "your call", "refine the wake behind the wing"):
+        assert declared_case(_kept(STAGE, {"role": "user", "content": other})) == DECLARED, other
 
 
 def test_the_users_correction_in_their_own_words_is_the_kind_meshed(monkeypatch):
-    convo = [STAGE, {"role": "user", "content": CORRECTION}]
+    convo = _kept(STAGE, {"role": "user", "content": CORRECTION})
     assert declared_case(convo) == DECLARED           # no word list knows these words: the stage still stands
     st, ex = _executor(monkeypatch, convo)
     # the model's word with no quote of the user's is replaced by the stage's - and told how to bring the quote
@@ -75,24 +90,24 @@ def test_the_users_correction_in_their_own_words_is_the_kind_meshed(monkeypatch)
     assert st.declared_case == ("external_cfd", "fluid-domain")
     # the submission in the same turn reads the same kind with no quote, so the token matches
     sub = asyncio.run(ex.run("submit_requirements", {
-        "mesh_engine": "gmsh", "purpose": "external_cfd", "input_kind": "fluid-domain", "dimensionality": "3D",
+        "mesh_engine": "gmsh", "purpose": "external_cfd", "input_kind": "fluid-domain", "dimensionality": "2D",
         "patches": EXTERNAL, "engine_params": {"element_order": "1"}, "engine_source": "suggested_confirmed",
-        "domain": "car external aerodynamics",
-        "request_txt": "External aerodynamics of the uploaded air volume around the car, meshed as it is, one wall "
-                       "patch for the car and one far field, a full 3D mesh at the standard detail.",
-        "review_brief_txt": "The car surface is captured cleanly and the cells near the body are of good quality.",
+        "domain": "wing section 2D aerodynamics",
+        "request_txt": "2D external aerodynamics of the uploaded air region around the wing section, meshed as it "
+                       "is, one wall patch for the wing and one far field, at the standard detail.",
+        "review_brief_txt": "The wing outline is captured cleanly and the cells near it are of good quality.",
         "preview_token": out["preview_token"]}))
     assert sub.accepted and "NOT authorized" not in sub.content, sub.content
 
 
 @pytest.mark.parametrize("quote,where", [
     (QUOTE, "before"),                        # words from before the stage were said of another case
-    ("the file already is the air around the car", "invented"),     # words the user never wrote
+    ("the file already is the air around the wing", "invented"),     # words the user never wrote
     ("mesh", "too short"),
 ])
 def test_the_models_drift_still_gives_way_to_the_stage(monkeypatch, quote, where):
-    convo = ([{"role": "user", "content": CORRECTION}, STAGE, {"role": "user", "content": "5 layers please"}]
-             if where == "before" else [STAGE, {"role": "user", "content": CORRECTION}])
+    convo = (_kept({"role": "user", "content": CORRECTION}, STAGE, {"role": "user", "content": "5 layers please"})
+             if where == "before" else _kept(STAGE, {"role": "user", "content": CORRECTION}))
     st, ex = _executor(monkeypatch, convo)
     res, _out = _preview(ex, input_kind="fluid-domain", input_kind_user_words=quote)
     assert "as the user confirmed on the geometry stage" in res.content, (where, res.content)

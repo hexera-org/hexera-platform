@@ -24,8 +24,3 @@ closed outward piece, no crossing triangles, no sliver and no triangle far under
 pass) (WRAP-5). (6) Every delivered wrapped mesh says it was built on a wrapped surface, with that part's own numbers;
 every refusal says why and what to do (WRAP-6).
 """
-from __future__ import annotations
-
-RULE_WORDS = "WRAP-6"
-
-__all__ = ["RULE_WORDS"]

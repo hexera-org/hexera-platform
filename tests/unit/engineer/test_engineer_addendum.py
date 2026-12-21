@@ -175,11 +175,21 @@ def test_an_fea_solid_is_the_engineers_and_a_shell_is_not(monkeypatch):
 def test_an_fea_solid_message_goes_to_the_engineer_never_the_old_replies(monkeypatch, status):
     import contextlib
 
+    from tests.unit.agents.intake import kept_part
+
     from meshpipeline.agents.intake import message as msg
     from meshpipeline.api.v1 import chat
     from meshpipeline.application import engineer_chat as EC
-
-    held = _session()
+    from meshpipeline.application import purpose_map as pm
+    from meshpipeline.application import shell_check
+    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "solid")
+    # the part's upload, an FEA solid Opus set (set_route) and planned (its approval on the gate): the real checks say
+    # Opus's part at the plan step (engineer_chat.applies / owns)
+    held = kept_part.session(sid=_session().id, purpose="structural", dimensionality="3D", request_txt="mesh it",
+                             intake_gate=_session().intake_gate,
+                             messages=pm.with_route_set([{"role": "user", "content": "static stress of this bracket"}],
+                                                        "fea"))
+    assert EC.applies(held) and EC.owns(held)
 
     class _Repo:
         async def get_for_owner(self, db, sid, owner, organization_id=None):
@@ -219,7 +229,6 @@ def test_an_fea_solid_message_goes_to_the_engineer_never_the_old_replies(monkeyp
     monkeypatch.setattr(chat, "_brief", _brief)
     monkeypatch.setattr(chat, "_requirement_reply", _never)
     monkeypatch.setattr(chat, "_question_reply", _never)
-    monkeypatch.setattr(EC, "applies", lambda s: True)
     monkeypatch.setattr(EC, "ask", lambda s, **k: asked.append(k) or "key1")
     monkeypatch.setattr(EC, "owed", lambda sid: {"key": "key0"})
 

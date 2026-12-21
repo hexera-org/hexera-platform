@@ -40,12 +40,6 @@ def _live_approval():
     return {"id": "a1", "status": ap.AWAITING, "expires_at": time.time() + 600}
 
 
-def test_the_sentence_names_a_proposed_engine_as_a_plain_notice():
-    # wave-6 G (intake D9): what is open, said plainly - never "say yes", "tell me" or "I will continue"
-    text = unsettled_reply(_state(selection=_proposed("snappy")), LoopExit.rounds_exhausted)
-    assert text == "This turn settled nothing: snapped cube mesh is proposed and not yet confirmed."
-
-
 def test_a_confirmed_engine_is_never_asked_for_again():
     text = unsettled_reply(_state(selection=_confirmed("snappy")), LoopExit.rounds_exhausted)
     assert "engine" not in text, "a confirmed engine choice was asked for again"

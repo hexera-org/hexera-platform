@@ -667,16 +667,28 @@ async def propose(session_id: str, *, name: str, build: int, number: str, note: 
         warnings.append("not in this build's outputs, left out: " + ", ".join(unknown))
     if unmeasured:
         warnings.append("not measured on this build, left out of the key numbers: " + ", ".join(unmeasured))
-    return {"proposal": pid, "card": version_card(pid, payload, prev), "warnings": warnings}
+    return {"proposal": pid, "card": version_card(pid, payload, prev, await _names(session_id)), "warnings": warnings}
 
 
-def version_card(pid: str, payload: Mapping, prev: Mapping | None) -> dict:
+async def _names(session_id: str) -> dict[int, str]:
+    """The part's builds as the user reads them (the picker's names, application/build_slots): what a card says for a
+    build, never its ledger number. {} when they cannot be read (the card then says "the build")."""
+    from meshpipeline.application.build_slots import anames
+    return await anames(str(session_id))
+
+
+def _said(names: Mapping[int, str] | None, n: Any, *, start: bool = False) -> str:
+    from meshpipeline.application.build_slots import said
+    return said(names or {}, n, start=start)
+
+
+def version_card(pid: str, payload: Mapping, prev: Mapping | None, names: Mapping[int, str] | None = None) -> dict:
     """The version card (kind "version", one Proceed; its title starts "Version", application/card_rule), every row
-    from the proposal's record."""
+    from the proposal's record; its build named the picker's way (`names`), never "#n"."""
     num = number_words(payload["major"], payload["minor"])
     rows = [["Name", payload["name"]],
             ["Version", f"v{num}" + (f" (follows v{number_words(prev['major'], prev['minor'])})" if prev else "")],
-            ["From", f"Build #{payload['build']}"]]
+            ["From", _said(names, payload["build"], start=True)]]
     if payload.get("note"):
         rows.append(["Note", payload["note"]])
     rows.append(["Bundle", " · ".join(_short(x) for x in payload.get("labels") or [])])
@@ -1224,7 +1236,9 @@ async def propose_family(session_id: str, *, base_build: int | None = None, rati
     keep_keys = [str(x) for x in keep or [] if str(x).strip()]
     keep_words = _keep_words(keep_keys, facts)
     card_numbers = ["cells", "worst_shape"] + [x for x in keep_keys if x in FIELDS and x not in ("cells", "worst_shape")]
-    plan_words = ("Coarse, medium and fine" + (f" around #{int(base_build)}" if base_build else "")
+    # (the study's plan is read by the user: its base build by the picker's name, never "#n")
+    plan_words = ("Coarse, medium and fine"
+                  + (f" around {_said(await _names(session_id), int(base_build))}" if base_build else "")
                   + f": every size \u00d7 {r:.2f} per step"
                   + (f"; kept fixed: {', '.join(keep_words)}" if keep_words else "") + ".")
     to_build = 2 if base_build else 3
@@ -1260,7 +1274,7 @@ async def propose_family(session_id: str, *, base_build: int | None = None, rati
     if fine > most:
         warnings.append(f"the fine mesh is about {count_words(fine)} cells, above {count_words(most)}: it needs the "
                         "user's own words")
-    return {"study": study_id, "card": family_card_proposed(study_id, payload), "warnings": warnings,
+    return {"study": study_id, "card": family_card_proposed(study_id, payload, await _names(session_id)), "warnings": warnings,
             "budget_words": family_budget_words(payload), "spare": FAMILY_FIXES, "mode": mode,
             **({"count_test": probe_words} if count_fit else {})}
 
@@ -1289,13 +1303,14 @@ def _latest_name(rows: list[dict]) -> str:
     return str(max(live, key=lambda r: _iso(r["created_at"]) or "")["name"]) if live else ""
 
 
-def family_card_proposed(study_id: str, pay: Mapping) -> dict:
+def family_card_proposed(study_id: str, pay: Mapping, names: Mapping[int, str] | None = None) -> dict:
     """THE FAMILY CARD before its Proceed: one row per mesh with its size and about how many cells (an estimate: the
     finished card has the real ones), the ratio, what stays fixed, how many builds one press covers."""
     rows = []
     for m in pay["plan"]:
         if m.get("kept"):
-            rows.append([m["role"].capitalize(), f"build #{m['build']}, as it is · {count_words(m['cells'])} cells"])
+            rows.append([m["role"].capitalize(),
+                         f"{_said(names, m['build'], start=True)}, as it is · {count_words(m['cells'])} cells"])
             continue
         size = pay.get("size_mm") if pay.get("base_build") is None else None
         how = (f"{size * m['scale']:.3g} mm" if size else f"every size \u00d7 {m['scale']:.2f}")
@@ -1538,10 +1553,11 @@ async def start_family(session_id: str, study_id: str) -> dict:
     pay = dict(p["payload"])
     todo = [m for m in pay["plan"] if not m.get("kept")]
     briefs = [_family_brief(pay, m, float(m["scale"]), int(m["cells"])) for m in todo]
+    # (the round's why is shown in the study window: the base build by the picker's name, never "#n")
+    around = "" if len(todo) == 3 else f" around {_said(await _names(session_id), pay['base_build'])}, "
     rnd = await asyncio.to_thread(_studies().start_round, str(study_id),
                                   why=("Coarse, medium and fine, " if len(todo) == 3 else
-                                       " and ".join(m["role"] for m in todo).capitalize()
-                                       + f" around #{pay['base_build']}, ")
+                                       " and ".join(m["role"] for m in todo).capitalize() + around)
                                   + f"ratio {pay['ratio']:.2f} per direction.", briefs=briefs)
     for m, w in zip(todo, list(_g(rnd, "workers") or []), strict=False):
         m["build"] = _g(w, "build")
@@ -1937,10 +1953,11 @@ async def propose_extension(session_id: str, study_id: str, *, members: Iterable
     most = _cells_without_asking()
     warnings = [f"the {a['role']} mesh is about {count_words(a['cells'])} cells, above {count_words(most)}: it needs "
                 "the user's own words" for a in adds if a["cells"] > most]
-    return {"study": str(study_id), "card": family_card_extend(str(study_id), pay, real), "warnings": warnings}
+    return {"study": str(study_id), "card": family_card_extend(str(study_id), pay, real, await _names(session_id)), "warnings": warnings}
 
 
-def family_card_extend(study_id: str, pay: Mapping, real: Mapping[str, float]) -> dict:
+def family_card_extend(study_id: str, pay: Mapping, real: Mapping[str, float],
+                       names: Mapping[int, str] | None = None) -> dict:
     """THE CARD THAT ADDS TO A FAMILY: every mesh it already has as it is, each new one with its size and about how
     many cells, how many builds the press adds, and the set they are saved in."""
     adds = list((pay.get("extend") or {}).get("members") or [])
@@ -1951,7 +1968,7 @@ def family_card_extend(study_id: str, pay: Mapping, real: Mapping[str, float]) -
             rows.append([m["role"].capitalize(), f"{how} \u00b7 about {count_words(m['cells'])} cells \u00b7 new"])
         else:
             cells = real.get(m["role"])
-            rows.append([m["role"].capitalize(), f"build #{m.get('build')}, as it is"
+            rows.append([m["role"].capitalize(), f"{_said(names, m.get('build'), start=True)}, as it is"
                          + (f" \u00b7 {count_words(cells)} cells" if cells else "")])
     rows.append(["Builds", f"{len(adds)} more, in this family"])
     rows.append(["Saved as", pay["set"]])
@@ -2044,7 +2061,7 @@ async def finish_family(study_id: str) -> dict | None:
         members.append(member)
     await store().update_proposal(p["id"], status="done", updated_at=_now(),
                                   payload={**pay, "saved": saved})
-    return family_card_done(str(study_id), pay, members)
+    return family_card_done(str(study_id), pay, members, await _names(sid))
 
 
 def family_table(members: list[dict], dims: int) -> dict:
@@ -2066,15 +2083,17 @@ def family_table(members: list[dict], dims: int) -> dict:
     return {"members": rows, "ratios": ratios}
 
 
-def family_card_done(study_id: str, pay: Mapping, members: list[dict]) -> dict:
+def family_card_done(study_id: str, pay: Mapping, members: list[dict], names: Mapping[int, str] | None = None) -> dict:
+    """THE FINISHED FAMILY CARD: a row per mesh - its build the picker's way ("Build 2 · Medium", `names`), never "#n" -
+    with its real cells, h and worst shape; the ratios; the shared fix; the set it was saved in."""
     table = family_table(members, int(pay.get("dims") or 3))
     rows = []
     for m in table["members"]:
         if not m["delivered"]:
-            rows.append([m["role"].capitalize(), f"build #{m['build']} was not delivered" if m["build"]
-                         else "not built"])
+            rows.append([m["role"].capitalize(), f"{_said(names, m['build'], start=True)} was not delivered"
+                         if m["build"] else "not built"])
             continue
-        bits = [f"#{m['build']}"]
+        bits = [_said(names, m["build"], start=True)]
         if m["cells"]:
             bits.append(f"{count_words(m['cells'])} cells")
         if m["h_mm"]:
@@ -2094,7 +2113,7 @@ def family_card_done(study_id: str, pay: Mapping, members: list[dict]) -> dict:
     saved = sum(1 for m in members if m.get("version"))
     rows.append(["Saved as", pay["set"] if saved == len(members) else f"{pay['set']} ({saved} of {len(members)})"])
     return {"kind": "family", "ref": study_id, "title": f"Mesh family · {pay['name']}", "rows": rows, "more": 0,
-            "buttons": []}
+            "buttons": [], "builds": [int(m["build"]) for m in table["members"] if m["delivered"] and m["build"]]}
 
 
 # ------------------------------------------------------------------------------------------- a family at its end

@@ -1,5 +1,5 @@
 # Responsibility: Keep each run's "why" record: every decision the run made on its own, the written rule (docs/RULES.md) behind it, and the inputs that rule read.
-# Owns: the record's entry shape, the rulebook version, the pure rule functions for the decisions made by rule (engine pick, engine switch, delivered attempt, the verdict), the replay that re-decides them from their recorded inputs, and the plain sentences an operator reads.
+# Owns: the record's entry shape, the rulebook version, the pure rule functions for the decisions made by rule (engine pick, engine switch, delivered attempt, the verdict), and the plain sentences an operator reads.
 # Boundaries: pure over plain data. It decides nothing for a run: the deciding code stays where it is, and this module names the rule and can re-derive the outcome. A record that cannot be built never touches a verdict.
 # Collaborates with: application/why_record (builds the record from a run's final state), application/run_reproducibility (writes it as the `why` section), application/review_delivery (cites the DEL rule), api/v1/admin_ops (reads it).
 """THE WHY RECORD.
@@ -17,9 +17,10 @@ Each decision is one entry:
     source        rule | user | ai-lever | guard-clock
     words         the decision in one plain sentence
 
-THE REPLAY. Every stage with a pure rule function here can be decided again from its recorded
-inputs alone (`replay`). A record whose replay disagrees with itself was not made by the rule it
-names. That is the proof the rulebook describes the code, and the CI checks it.
+THE REPLAY. Every stage with a pure rule function here (and the TIME-2 / TIME-3 guard stages, by
+contracts/work_limits) can be decided again from its recorded inputs alone. A record whose replay
+disagrees with itself was not made by the rule it names. The tests replay it
+(tests/unit/decision_replay.py): that is the proof the rulebook describes the code.
 
 THE HOOK FOR LATER DECISIONS. A decision made by a rule elsewhere (an engine's plan, a ladder
 lever, a verdict) is added with `cite(job_id, ...)` as it is made; the run record collects it with
@@ -31,7 +32,7 @@ from __future__ import annotations
 import math
 import threading
 from collections import OrderedDict
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
@@ -329,55 +330,6 @@ def verdict(inputs: Mapping[str, Any]) -> tuple[str, str]:
 
 
 # #
-# the replay
-# #
-
-
-# #
-# TIME: the guards (contracts/work_limits decides; these name and replay it)
-# #
-
-def work_limit(inputs: Mapping[str, Any]) -> tuple[Any, str]:
-    """(the guard seconds, TIME-2) from a step's recorded planned work - no clock is an input."""
-    from meshpipeline.contracts.work_limits import work_limit as _work_limit
-    return _work_limit(inputs)
-
-
-def guard(inputs: Mapping[str, Any]) -> tuple[Any, str]:
-    """(what the run did after a guard trip, TIME-3): replay the attempt, or end it as "ran out of
-    time" - from how many replays it already had, never from how long anything took."""
-    from meshpipeline.contracts.work_limits import after_trip
-    return after_trip(inputs)
-
-
-#: stage -> the pure rule function that decides it again from the recorded inputs
-REPLAYERS: dict[str, Callable[[Mapping[str, Any]], tuple[Any, str]]] = {
-    STAGE_ENGINE_PICK: engine_pick,
-    STAGE_SWITCH: switch,
-    STAGE_DELIVERED: delivered,
-    STAGE_VERDICT: verdict,
-    STAGE_WORK_LIMIT: work_limit,
-    STAGE_GUARD: guard,
-}
-
-
-def replay(entries: Sequence[Mapping[str, Any]]) -> list[str]:
-    """Every entry decided again from its recorded inputs. Returns the disagreements, in words
-    ([] when the record agrees with its rules). An entry whose stage has no rule function here is
-    a decision cited by its own code (`cite`), and is checked by that code's own tests."""
-    out: list[str] = []
-    for i, e in enumerate(entries):
-        fn = REPLAYERS.get(str(e.get("stage") or ""))
-        if fn is None:
-            continue
-        value, rule = fn(e.get("inputs") or {})
-        if rule != e.get("rule") or value != e.get("value"):
-            out.append(f"entry {i} ({e.get('stage')}): recorded {e.get('value')!r} by "
-                       f"{e.get('rule')}, the rule gives {value!r} by {rule}")
-    return out
-
-
-# #
 # the hook for decisions made elsewhere
 # #
 
@@ -437,15 +389,15 @@ def record(entries: Sequence[Entry | Mapping[str, Any]]) -> dict:
     return {"rules_version": RULES_VERSION, "decisions": rows, "sentences": sentences(rows)}
 
 
-__all__ = ["DELIVERY_ONLY_ONE", "DELIVERY_RULES", "REPLAYERS", "RULES_VERSION", "SOURCES",
+__all__ = ["DELIVERY_ONLY_ONE", "DELIVERY_RULES", "RULES_VERSION", "SOURCES",
            "SOURCE_AI_LEVER", "SOURCE_GUARD_CLOCK", "SOURCE_RULE", "SOURCE_USER",
            "STAGE_DELIVERED", "STAGE_ENGINE_PICK", "STAGE_SWITCH", "SWITCH_ALSO", "SWITCH_RULES",
            "ENGINE_PICK_ALSO", "Entry",
            "cite", "cited_for", "delivered", "delivery_rule", "engine_pick",
-           "engine_pick_source", "record", "replay", "sentences", "switch", "switch_rule",
+           "engine_pick_source", "record", "sentences", "switch", "switch_rule",
            "switch_source",
            "OUTCOME_CONCERNS", "OUTCOME_FAIL", "OUTCOME_CLEAN", "OUTCOME_WRONG_PROBLEM",
            "STAGE_VERDICT", "VER_CONCERNS", "VER_FAIL", "VER_CLEAN",
            "VER_WRONG_PROBLEM", "WRONG_PROBLEM_CHECKS", "WRONG_PROBLEM_GATES", "failed_gating",
            "limit_met", "missed_limits", "verdict",
-           "STAGE_GUARD", "STAGE_WORK_LIMIT", "guard", "work_limit"]
+           "STAGE_GUARD", "STAGE_WORK_LIMIT"]

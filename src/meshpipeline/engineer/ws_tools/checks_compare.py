@@ -24,10 +24,9 @@ from meshpipeline.engineer.tools import with_example
 
 logger = logging.getLogger(__name__)
 
-#: the facts that are SETTINGS (what was asked) - the rest of a build's facts are measures (what came out). A key
-#: another package adds and lists in /fields as a setting is read from there when that list can be read.
-SETTINGS = ("engine", "base_size_mm", "growth", "layers", "first_layer_target_mm", "first_layer_planned_mm",
-            "element_kind", "order", "count_target", "far_cell_mm", "y_plus_target", "worker_mode")
+#: the facts that are SETTINGS (what was asked) besides the ledger's own setting fields
+#: (application/build_ledger_data.FIELDS, kind "setting"): the rest of a build's facts are measures (what came out)
+SETTINGS = ("engine",)
 #: what a comparison holds at most (Compare grid: 2 to 6 builds)
 MIN_BUILDS, MAX_BUILDS = 2, 6
 #: card rows shown before the rest fold into "more"
@@ -77,15 +76,10 @@ def label_of(field: str) -> str:
 
 
 def _settings_keys() -> set[str]:
-    keys = set(SETTINGS)
-    try:   # A1's /fields, when it is there: every key it calls a setting
-        from meshpipeline.application import workspace_data as WD  # type: ignore[attr-defined]
-        for f in WD.fields_list() if hasattr(WD, "fields_list") else []:
-            if _get(f, "kind") == "setting":
-                keys.add(str(_get(f, "key")))
-    except Exception:  # noqa: BLE001 - our own list stands
-        pass
-    return keys
+    """Every fact that is a setting: the build ledger's own list (build_ledger_data.FIELDS, kind "setting") and the
+    engine - one list, so a compare card never shows a setting as a measured number."""
+    from meshpipeline.application.build_ledger_data import FIELDS
+    return set(SETTINGS) | {k for k, (_label, _unit, kind, _better) in FIELDS.items() if kind == "setting"}
 
 
 def diff(builds: list[Any]) -> tuple[list[dict], list[dict]]:
@@ -123,12 +117,14 @@ def _same(a: Any, b: Any) -> bool:
 
 
 def card_of(numbers: list[int], settings: list[dict], measured: list[dict],
-            pictures: list[dict] | None = None) -> dict:
+            pictures: list[dict] | None = None, names: Mapping[int, str] | None = None) -> dict:
     """The comparison card (kind "compare", contract 8.7): a row per setting or number that differs - its label, then
-    one value per build in the order asked - and the two same-camera pictures when they were made."""
+    one value per build in the order asked - and the two same-camera pictures when they were made. The title names
+    the builds the picker's way ("Build 1 vs Build 2 · Fine": `names`, application/build_slots), never by "#n"."""
     rows = [[r["label"], *(fmt(r["field"], v) for v in r["values"])] for r in settings + measured]
-    title = (f"Build #{numbers[0]} vs #{numbers[1]}" if len(numbers) == 2
-             else "Builds " + ", ".join(f"#{n}" for n in numbers[:-1]) + f" and #{numbers[-1]}")
+    words = [(names or {}).get(int(n), "") for n in numbers]
+    title = ("The builds compared" if not all(words)              # (not read: never "#n", never "The build vs the build")
+             else f"{words[0]} vs {words[1]}" if len(words) == 2 else ", ".join(words[:-1]) + f" and {words[-1]}")
     if not rows:
         rows = [["Settings and numbers", *("the same" for _ in numbers)]]
     card = {"kind": "compare", "ref": list(numbers), "title": title, "rows": rows[:CARD_ROWS],
@@ -327,6 +323,8 @@ async def compare_builds(session, args: Mapping):
         (builds.append(b) if b is not None else missing.append(n))
     if missing:
         return {"refused": "no build " + ", ".join(f"#{n}" for n in missing) + " on this part"}
+    from meshpipeline.application.build_slots import anames, said
+    names = await anames(sid)          # the card's words for the user (Opus's result keeps the ledger numbers)
     settings, numbers = diff(builds)
     result: dict[str, Any] = {"builds": nums, "settings": settings, "numbers": numbers}
     measure = str(args.get("measure") or "").strip() or None
@@ -353,16 +351,16 @@ async def compare_builds(session, args: Mapping):
             for n, m, png, url in zip(nums, meshes, pngs, urls, strict=False):
                 try:   # the card links the stored picture; inline only when it could not be stored
                     await asyncio.to_thread(BM.put_compare_picture, m, name, png)
-                    linked.append({"url": picture_url(sid, n, name), "caption": f"Build #{n}"})
+                    linked.append({"url": picture_url(sid, n, name), "caption": said(names, n, start=True)})
                 except Exception:  # noqa: BLE001
                     logger.warning("compare_builds: picture not stored - %s", m.label if m else n, exc_info=True)
-                    linked.append({"url": url, "caption": f"Build #{n}"})
+                    linked.append({"url": url, "caption": said(names, n, start=True)})
         else:
             result["pictures_missing"] = "a build compared has no stored mesh to picture"
     except Exception:  # noqa: BLE001 - a picture is a look; the numbers stand without it
         logger.warning("compare_builds: pictures not made - session=%s", sid, exc_info=True)
         result["pictures_missing"] = "the pictures could not be made; the numbers stand"
-    card = card_of(nums, settings, numbers, linked)
+    card = card_of(nums, settings, numbers, linked, names)
     try:
         R.emit_card(sid, card)
         result["card"] = "shown in the chat"

@@ -213,21 +213,18 @@ def test_submit_then_a_no_op_call_preserves_the_approval(h, monkeypatch):
     assert "CANONICAL SUMMARY" in str(r.payload)
 
 
-def test_the_terminal_priority_is_selection_then_submission(monkeypatch):
+def test_the_terminal_priority_is_notes_then_submission(monkeypatch):
     from meshpipeline.agents.intake.loop_policy import TERMINAL_PRIORITY
     # An impossible admission is no terminal: it goes back to the model as a tool result (see the
     # test below for the voiding it still does). Only the application's own two texts end a turn - and, after delivery,
     # a change sent the send-back way (CHAT-llm13), which the route answers from that path.
-    assert TERMINAL_PRIORITY == ("send_back_line", "selection_prompt", "notes_prompt", "submit_summary")
+    assert TERMINAL_PRIORITY == ("send_back_line", "notes_prompt", "submit_summary")
     # a FRESH state each time: resolving a higher-priority terminal deliberately voids the
     # submission below it, so the same state cannot be reused to probe the next rung
     def _resolve(**kw):
         st = _state(**kw)
         return IntakeLoopPolicy(exec_state=st, executor=None).resolve_terminal(), st
 
-    got, st = _resolve(selection_prompt="SELECT", submit_summary="SUMMARY")
-    assert got == "SELECT"
-    assert st.submit_summary is None, "a new selection voids the submission beneath it"
     assert _resolve(submit_summary="SUMMARY")[0] == "SUMMARY"
     # the notes question is asked in place of the first summary, never beside it
     got, st = _resolve(notes_prompt=un.QUESTION, submit_summary="SUMMARY")

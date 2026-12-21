@@ -130,12 +130,23 @@ async def _run_shared_loop(attempt: BuilderAttempt, state, *, job_id: str,
             # Where a BROKEN mesh moves this run, so run_mesh does not re-run this engine on it
             broken_mesh_moves_to=_broken_mesh_moves_to(state),
             # The user's own notes (contracts/user_notes): submit_mesh may then carry one plain
-            # line on what the build did with them. Passed only when there are some.
-            **({"user_notes": list(state["user_notes"])} if state.get("user_notes") else {}),
+            # line on what the build did with them. Passed only when there are some, and never on Opus's run
+            # (_loop_user_notes).
+            **({"user_notes": notes} if (notes := _loop_user_notes(state)) else {}),
             **({"provider_call": provider_call} if provider_call is not None else {}),
         ),
         timeout=timeout_s,
     )
+
+
+def _loop_user_notes(state) -> list:
+    """The user's notes the shared loop is handed. NONE ON OPUS'S RUN (re-audit 9 reviewer_render D2, wave 10 decision
+    12; as attempt._workspace_notes): Opus reads the user's words in its chat, and the rules plan that builds Opus's
+    typed engine with no Opus route reads none - so no builder surface (submit_mesh's notes_remark) is offered them."""
+    from meshpipeline.pipeline import opus_run
+    if opus_run.owns(state):
+        return []
+    return list(state.get("user_notes") or ())
 
 
 def _ran_a_mesher(attempt: BuilderAttempt) -> bool:

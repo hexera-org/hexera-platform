@@ -56,11 +56,6 @@ class BuilderDriverRun:
             pipeline_attempt=self.pipeline_attempt, agent_attempt=self.agent_attempt)
 
     # ownership
-    @property
-    def execution_generation(self) -> int:
-        own = _fence.current_ownership()
-        return int(getattr(own, "execution_generation", 0) or 0)
-
     async def fence(self, phase: str) -> None:
         await _fence.assert_current_owner(f"builder driver {phase}")
 

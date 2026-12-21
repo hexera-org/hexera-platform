@@ -31,8 +31,6 @@ from meshpipeline.contracts import model_spec as MS
 
 logger = logging.getLogger(__name__)
 
-RULE_READ = "VER-any2"
-RULE_WHOLE = "VER-any3"
 RULE_TOLD = "VER-any4"
 #: where the run carries the reading (initial state) and where the workspace keeps its rows
 STATE_KEY = "change_spec"
@@ -719,8 +717,8 @@ def told_rows(ws: Path | str | None) -> list[dict]:
     return [dict(r) for r in got.get("rows") or [] if isinstance(r, Mapping)]
 
 
-__all__ = ["EDIT_TAG", "FILE", "FLOW_WAY", "FLOW_WHY", "MAX_READS", "NOTES_OWN_OPTIONS", "READS_KEY", "RULE_READ",
-           "RULE_TOLD", "RULE_WHOLE", "STATE_KEY", "UNREAD_WORDS", "WHOLE_CLAUSE", "WHOLE_WORDS", "absorb", "applies",
+__all__ = ["EDIT_TAG", "FILE", "FLOW_WAY", "FLOW_WHY", "MAX_READS", "NOTES_OWN_OPTIONS", "READS_KEY",
+           "RULE_TOLD", "STATE_KEY", "UNREAD_WORDS", "WHOLE_CLAUSE", "WHOLE_WORDS", "absorb", "applies",
            "asks_more_than_sizes", "at_run_start", "change_job", "folded", "kept_path", "lines", "of_state", "opus_reads",
            "pinned",
            "read", "read_sync", "rows_of", "state_marks", "tell", "told_rows", "whole_why", "words_of"]

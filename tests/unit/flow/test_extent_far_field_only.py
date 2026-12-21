@@ -164,20 +164,34 @@ async def test_on_opus_s_run_no_regex_reads_the_request_for_the_box(monkeypatch,
     assert out["executor_failed_gate"] != "domain_extent"
 
 
-async def test_a_check_s_refusal_of_opus_s_mesh_goes_back_to_opus_while_it_has_attempts_left(monkeypatch, tmp_path):
-    # R4 (clean-out wave 2): the box Opus built misses the typed extent - while Opus has attempts left the refusal is
-    # the attempt's verdict (graph.node_engineer_refused hands it to Opus, what it measured attached); only on the last
-    # attempt is Opus's valid mesh delivered with the concern said (NODE-1)
+async def test_opus_s_mesh_is_never_held_to_the_older_intake_s_typed_extents(monkeypatch, tmp_path):
+    # pipeline_runtime R2 (wave 9): Opus's far field is its own plan - its approval carries no typed extents and the
+    # hex core strips them from its case - so extents a run inherited from an older approval never refuse Opus's mesh,
+    # on any attempt, nor ride on it as a concern
     import meshpipeline.agents.builder.settings as bcfg
+    from meshpipeline.pipeline import opus_run
     _arm(monkeypatch, tmp_path, "external")
     (tmp_path / "mesh_quality.json").write_text(json.dumps({"engineer": {"made_by": "engineer"}}))
     typed = {"requested_extents": {"downstream": 8}, "reference_length_m": 1.0, "flow_axis": "+x",
              "requirements_strict": True}
-    out = await ex.node_executor(_state(tmp_path, "external", retry_count=0, **typed))
+    for attempt in (0, bcfg.MAX_BUILDER_RETRIES + 1):
+        st = _state(tmp_path, "external", retry_count=attempt, **typed)
+        assert opus_run.owns(st)
+        out = await ex.node_executor(st)
+        assert out["executor_success"] is True and out.get("executor_failed_gate", "") != "domain_extent"
+        assert not any(c.get("gate") == "domain_extent" or c.get("kind") == "domain_extent"
+                       for c in out.get("requirement_caveats") or [])
+
+
+async def test_a_kept_run_is_still_held_to_its_typed_extents(monkeypatch, tmp_path):
+    from meshpipeline.pipeline import opus_run
+    _arm(monkeypatch, tmp_path, "external")
+    typed = {"requested_extents": {"downstream": 8}, "reference_length_m": 1.0, "flow_axis": "+x",
+             "requirements_strict": True}
+    kept = _state(tmp_path, "external", purpose="external_cfd", dimensionality="2D", retry_count=0, **typed)
+    assert not opus_run.owns(kept)
+    out = await ex.node_executor(kept)
     assert out["executor_success"] is False and out["executor_failed_gate"] == "domain_extent"
-    out = await ex.node_executor(_state(tmp_path, "external", retry_count=bcfg.MAX_BUILDER_RETRIES + 1, **typed))
-    assert out["executor_success"] is True
-    assert any(c.get("gate") == "domain_extent" for c in out["requirement_caveats"])
 
 
 async def test_the_executor_puts_a_recorded_hand_off_on_the_run_s_state(monkeypatch, tmp_path):

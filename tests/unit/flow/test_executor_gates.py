@@ -356,12 +356,41 @@ async def test_a_flow_mesh_past_the_solver_hard_bar_is_not_kept(quiet, monkeypat
 # WAVE 5 B (pipeline R1): ON OPUS'S RUN A CHECK'S CONCERN CARRIES ITS MEASURED WORDS ONLY - never the older routes'
 # fixed way on ("check the opening on the geometry stage ... and run again", "ask ... in your notes"); the user's next
 # words go to Opus. A kept run still carries it.
+# Real runs, never stubbed ownership (re-audit 8 tests ROUTE 23 / 27): the kept run is a 2D external flow round a
+# section on cfMesh with its upload; Opus's is the same request on a 3D hull with its upload, its owner read by
+# opus_run.owner_of, Opus's build read from its delivery mark in the workspace (engines/cfd_engineer.MARK_KEY) and its
+# attempts left from the run's own counter (opus_run.attempts_left).
 
-def _owned_run(monkeypatch, *, attempts_left: bool):
+_KEPT_PATCHES = [{"name": "body", "type": "wall"}, {"name": "farfield", "type": "farfield"},
+                 {"name": "frontAndBack", "type": "empty"}]
+
+
+def _kept_run(ws: Path) -> dict:
+    from tests.unit.agents.intake import kept_part as KP
+
     from meshpipeline.pipeline import opus_run
-    monkeypatch.setattr(opus_run, "owns", lambda state: True)
-    monkeypatch.setattr(opus_run, "builds", lambda state: True)
-    monkeypatch.setattr(opus_run, "attempts_left", lambda state: attempts_left)
+    s = {**_state(ws), "purpose": "external_cfd", "input_kind": "body-surface", "dimensionality": "2D",
+         "intake_patches": list(_KEPT_PATCHES), "geometry": {"ref": KP.upload_ref("section.step")}, "retry_count": 1}
+    assert opus_run.owner_of(s) == opus_run.OWNER_KEPT
+    return {**s, opus_run.RUN_OWNER: opus_run.OWNER_KEPT}
+
+
+def _owned_run(ws: Path, *, attempts_left: bool) -> dict:
+    """Opus's run whose attempt Opus built (its delivery mark beside the case), on its last attempt or not."""
+    from tests.unit.agents.intake import kept_part as KP
+
+    import meshpipeline.agents.builder.settings as bcfg
+    from meshpipeline.engines import cfd_engineer as CE
+    from meshpipeline.pipeline import opus_run
+    (ws / "mesh_quality.json").write_text(json.dumps({"cells": 1000, CE.MARK_KEY: {"made_by": "engineer"}}))
+    s = {**_state(ws), "purpose": "external_cfd", "input_kind": "body-surface", "dimensionality": "3D",
+         "intake_patches": [{"name": "body", "type": "wall"}, {"name": "farfield", "type": "farfield"}],
+         "geometry": {"ref": KP.upload_ref("hull.step")},
+         "retry_count": 1 if attempts_left else bcfg.MAX_BUILDER_RETRIES + 1}
+    assert opus_run.owner_of(s) == opus_run.OWNER_OPUS
+    s[opus_run.RUN_OWNER] = opus_run.OWNER_OPUS
+    assert opus_run.builds(s) and opus_run.attempts_left(s) is attempts_left
+    return s
 
 
 def _port_refusal(monkeypatch, tmp_path):
@@ -373,15 +402,14 @@ def _port_refusal(monkeypatch, tmp_path):
 
 async def test_a_kept_run_s_concern_keeps_its_way_on(quiet, monkeypatch, tmp_path):
     _port_refusal(monkeypatch, tmp_path)
-    out = await ex.node_executor(_state(tmp_path))
+    out = await ex.node_executor(_kept_run(tmp_path))
     (concern,) = out["sound_attempts"][0]["requirement_caveats"]
     assert concern.get("way_on")
 
 
 async def test_on_opus_s_last_attempt_the_delivered_concern_has_no_way_on(quiet, monkeypatch, tmp_path):
     _port_refusal(monkeypatch, tmp_path)
-    _owned_run(monkeypatch, attempts_left=False)
-    out = await ex.node_executor(_state(tmp_path))
+    out = await ex.node_executor(_owned_run(tmp_path, attempts_left=False))
     assert out["executor_success"] is True
     (concern,) = [c for c in out["requirement_caveats"] if c.get("kind") == "gate_concern"]
     assert "'outlet'" in concern["words"] and "way_on" not in concern
@@ -389,7 +417,6 @@ async def test_on_opus_s_last_attempt_the_delivered_concern_has_no_way_on(quiet,
 
 async def test_on_opus_s_run_the_kept_refused_mesh_has_no_way_on(quiet, monkeypatch, tmp_path):
     _port_refusal(monkeypatch, tmp_path)
-    _owned_run(monkeypatch, attempts_left=True)
-    out = await ex.node_executor(_state(tmp_path))
+    out = await ex.node_executor(_owned_run(tmp_path, attempts_left=True))
     (row,) = out["sound_attempts"]
     assert row["requirement_caveats"] and all("way_on" not in c for c in row["requirement_caveats"])

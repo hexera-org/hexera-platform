@@ -45,15 +45,15 @@ function hideProceed(list) {
     if (said && by && said.textContent.trim() === PROCEED && by.dataset.cardState === "approved") el.classList.add("lc-said");
   }
 }
-/* A FINISHED FAMILY'S MESHES: its table names the build that stands for each member, after any rebuild ("Coarse",
- * "#5 · 18 k cells · ..."; version_service.family_card_done writes the rows from the record). Its link compares those,
- * never the first round's builds; a card still to approve names no build and shows the study. A member row is one
- * whose value starts with its build ("#n"), whatever the member is called: coarse, medium, fine and every member
- * extend_family adds ("Finer", "Extra fine", "In between"). A member not delivered ("build #n was not delivered") and
- * the other rows (Ratio, Saved as, ...) name none. */
-const familyBuilds = (card) => [...new Set((card.rows || [])
-  .map((r) => /^#(\d+)(?:\s|$)/.exec(String(r[1] || "")))
-  .filter(Boolean).map((m) => Number(m[1])))];
+/* A FINISHED FAMILY'S MESHES: the builds that stand for its members, after any rebuild, coarse to fine - the card's
+ * `builds` (version_service.family_card_done, from the record; its rows name them the picker's way, "Build 2 ·
+ * Medium · 18 k cells", never "#n"). Its link compares those, never the first round's builds; a card still to approve
+ * names no build and shows the study. A card kept before `builds` was sent is read from its rows ("#5 · 18 k cells"). */
+const familyBuilds = (card) => (Array.isArray(card.builds) && card.builds.length
+  ? [...new Set(card.builds.map(Number).filter(Number.isInteger))]
+  : [...new Set((card.rows || [])           // (a card kept before the server sent `builds`: its rows began "#n")
+    .map((r) => /^#(\d+)(?:\s|$)/.exec(String(r[1] || "")))
+    .filter(Boolean).map((m) => Number(m[1])))]);
 const LINKS = {
   family: (card) => {
     const builds = familyBuilds(card);

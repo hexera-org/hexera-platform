@@ -523,16 +523,6 @@ def run_cartesian_mesh(workspace, *, timeout: int, context=None) -> dict:
     return run_mesh(workspace, engine="gmsh", timeout=timeout)
 
 
-#: How long an FEA mesher may go without a sign of life (new output, a new stage, CPU being burned
-#: or memory changing - sandbox/liveness) before it is stopped as stuck - never a guess at how long
-#: the mesh should take (Areen, 24 Oct).
-FEA_STALL_WINDOW_S = 900
-
-
-def stall_window() -> float:
-    return float(FEA_STALL_WINDOW_S)
-
-
 def _run_gmsh_local(workspace, *, timeout: int, **_ignored) -> dict:
     ws = Path(workspace)
     from meshpipeline.engines import shell_machine

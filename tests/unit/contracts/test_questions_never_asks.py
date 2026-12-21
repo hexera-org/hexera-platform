@@ -249,20 +249,36 @@ def _inbound():
     return SimpleNamespace(session_id="s1", owner_id="u1", content="go")
 
 
+def _kept(messages, notes) -> SimpleNamespace:
+    """The session at the go, as the press reads it (message.py: keep_asks_since_run runs only when engineer_chat.owns
+    is False, behind opus_run.never_on_opus): the part's upload, and Opus's set_route on "FEA please, static stress"
+    saying the part is a shell it does not mesh (kept_part.opus_off), so the older word sorting is the kept route's."""
+    from tests.unit.agents.intake import kept_part as KP
+
+    from meshpipeline.pipeline import opus_run
+    at = next(i for i, m in enumerate(messages) if m.get("content") == "FEA please, static stress")
+    locked = KP.session(messages=[*KP.opus_off(messages[:at + 1]), *messages[at + 1:]], user_notes=notes)
+    KP.assert_kept(locked)
+    assert opus_run.never_on_opus("the asks-since-run word sorting (intake/message.keep_asks_since_run)", locked) \
+        is False
+    return locked
+
+
 def test_at_go_the_revision_is_kept_and_the_questions_are_not():
     repo = _Repo()
-    locked = SimpleNamespace(user_notes=[un.make("use 2 mm on the whole part", source=un.SOURCE_CHAT, turn=11)])
-    got = asyncio.run(msg.keep_asks_since_run(_inbound(), None, locked=locked, messages=_fault8_messages(),
+    locked = _kept(_fault8_messages(), [un.make("use 2 mm on the whole part", source=un.SOURCE_CHAT, turn=11)])
+    got = asyncio.run(msg.keep_asks_since_run(_inbound(), None, locked=locked, messages=locked.messages,
                                               session_repo=repo, logger=LOG))
     assert [n["text"] for n in got] == ["make it finer around the bolt holes, about half the size there"]
     assert repo.kept == got and got[0]["source"] == un.SOURCE_CHAT
 
 
 def test_an_ask_already_a_note_is_not_kept_twice():
-    messages = _fault8_messages()
-    turn = msg.asks_since_run(messages)[-1][0]
-    locked = SimpleNamespace(user_notes=[un.make(AFTER[5], source=un.SOURCE_CHAT, turn=turn)])
+    bare = _fault8_messages()
+    turn = msg.asks_since_run(bare)[-1][0]
+    locked = _kept(bare, [un.make(AFTER[5], source=un.SOURCE_CHAT, turn=turn)])
+    assert msg.asks_since_run(locked.messages)[-1][0] == turn      # Opus's route on a message moves no turn
     repo = _Repo()
-    assert asyncio.run(msg.keep_asks_since_run(_inbound(), None, locked=locked, messages=messages,
+    assert asyncio.run(msg.keep_asks_since_run(_inbound(), None, locked=locked, messages=locked.messages,
                                                session_repo=repo, logger=LOG)) == []
     assert repo.kept == []

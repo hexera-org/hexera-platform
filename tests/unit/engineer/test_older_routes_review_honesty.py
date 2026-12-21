@@ -140,6 +140,29 @@ def test_a_checker_verdict_that_leaves_lines_out_is_not_the_whole_review():
     assert got["by"] == "numbers" and "gave no verdict" in got["summary"]
 
 
+def test_a_line_nothing_measured_is_not_judged_never_passed():
+    """clean-out re-audit 8, end_to_end R3: a by-eye line or an unmeasured value the review did not judge is None (not
+    judged, listed), never True - whether the review was unreachable or left the line out; the fallback words never
+    list it under "Met"."""
+    from meshpipeline.engineer import checker as CHK
+    eye = {"id": "E1", "says": "smooth at the fillet", "kind": "asked", "measure": {"what": "by_eye"}}
+    unreachable = asyncio.run(CHK.judge(Recorded([]), review={}, lines=[LINE, eye], measured={"Q1": 0}))
+    assert unreachable["by"] == "numbers" and unreachable["verdicts"] == {"Q1": True, "E1": None}
+    assert unreachable["not_judged"] == ["E1"] and unreachable["notes"]["E1"] == CHK.NOT_MEASURED
+    port = Recorded([reply(("verdict", {"lines": [{"id": "Q1", "pass": True}], "summary": "ok"}))])
+    part = asyncio.run(CHK.judge(port, review={}, lines=[LINE, eye], measured={"Q1": 0}))
+    assert part["verdicts"]["E1"] is None and part["not_judged"] == ["E1"]
+    # the code's own ending words: a line not judged is said as that, never "Met"
+    ns = SimpleNamespace(s={"builds": {"b1": {"engine": "gmsh", "elements": 100, "verdicts": part["verdicts"],
+                                              "measured": {"Q1": 0}}}},
+                         t={"best": "b1", "lines": [LINE, eye]}, purpose="fea", _unreviewed=lambda bid: None,
+                         _floor_said=lambda m: "")
+    words = S.EngineerSession._fallback_words(ns, "rounds")
+    assert "Met: no inverted elements (0)." in words
+    assert "Not judged: smooth at the fillet (not measured)." in words and "smooth at the fillet" not in \
+        words.split("Not judged:")[0]
+
+
 @gmsh_needed
 def test_opus_names_the_build_it_delivers(tmp_path):
     from tests.unit.engineer.recorded import decide
@@ -250,3 +273,31 @@ def test_a_study_workers_not_reviewed_line_survives_the_cell_cap():
                            "facts": {"cells": 100}}, 10)
     assert got["status"] == "not_reviewed"
     assert got["caveat"].startswith("This mesh was not reviewed.") and "cell ceiling of 10" in got["caveat"]
+
+
+@gmsh_needed
+def test_plain_text_delivered_after_the_nudges_run_out_is_held_to_the_reports_checks(tmp_path):
+    """clean-out re-audit 8, end_to_end R6: Opus must report and answers in plain text past its nudges. That text is
+    the delivery only if it passes the report's own checks; an internal build id (or a number not in the record) is
+    never sent - Opus's ending from the facts goes instead."""
+    from tests.unit.engineer.recorded import decide
+    raw = "Done: b1 is delivered with 98765 elements."
+    eng = Recorded([_plan_and_build(), reply(("look_views", {"build": "b1", "show": ["iso"]}), decide()),
+                    reply(text=raw), reply(text=raw), reply(text=raw),
+                    reply(("report", {"message": "Delivered: the blocks, with no inverted elements."}))])
+    s = _session(tmp_path, eng)
+    out = asyncio.run(s.turn("blocks about 6 mm"))
+    said = " ".join(out.messages)
+    assert out.delivered == "b1" and raw not in said and "98765" not in said
+    assert "Delivered: the blocks, with no inverted elements." in said and s.t["ending_by"] == "engineer"
+
+
+@gmsh_needed
+def test_plain_text_that_passes_the_reports_checks_is_delivered_as_written(tmp_path):
+    from tests.unit.engineer.recorded import decide
+    raw = "Delivered: the blocks, with no inverted elements."
+    eng = Recorded([_plan_and_build(), reply(("look_views", {"build": "b1", "show": ["iso"]}), decide()),
+                    reply(text=raw), reply(text=raw), reply(text=raw)])
+    s = _session(tmp_path, eng)
+    out = asyncio.run(s.turn("blocks about 6 mm"))
+    assert out.delivered == "b1" and raw in out.messages and s.t["ending_by"] == "engineer"

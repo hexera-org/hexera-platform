@@ -571,6 +571,8 @@ def _notes_remarks(final_state) -> list:
             # itself; the older second look's per-mark lines (its findings, "nothing was made finer there") are not
             # written for it
             return said
+        opus_run.never_on_opus("the older second look's per-mark lines (pipeline_run, marked_spots.result_lines)",
+                               final_state)
         from meshpipeline.engines.marked_spots import result_lines
         return [*said, *result_lines(final_state, said)]
     except Exception:  # noqa: BLE001 - best effort (NOTE-3)
@@ -617,6 +619,7 @@ def _remarks_of_notes(final_state) -> list:
             # what it did with them; "they went to every attempt ... no step reported a change" describes the older
             # rule steps' handling of notes, so it is not said here (application R7)
             return []
+        opus_run.never_on_opus("the notes-given line of the kept steps (pipeline_run, given_remark)", final_state)
         # NO STEP SAID WHAT IT DID WITH THEM: the result still says they were given to every attempt,
         # so the line never just vanishes (the exhaust header of the 2 Nov dry run: VMTK -> snappy,
         # and "From your notes" was gone from the result)

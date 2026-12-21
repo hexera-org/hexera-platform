@@ -24,14 +24,13 @@ from meshpipeline.contracts.agent_loop import (
 
 logger = logging.getLogger(__name__)
 
-# The application-rendered terminals, in the priority the batch is resolved with. A new engine
-# selection outranks a submission (the user is choosing again); the notes question (asked once, in
+# The application-rendered terminals, in the priority the batch is resolved with. The notes question (asked once, in
 # place of the first summary - contracts/user_notes) outranks the summary it holds back; a
 # submission summary wins only if nothing above it did. An impossible admission is NOT a terminal any more: it goes back to the
 # model as a tool result to repair or put to the user (executor.py) - though it still voids the
 # submission beneath it there, so nothing refused is ever delivered.
 # A change sent the send-back way (CHAT-llm13) ends the turn before anything: the route answers it from that path.
-TERMINAL_PRIORITY = ("send_back_line", "selection_prompt", "notes_prompt", "submit_summary")
+TERMINAL_PRIORITY = ("send_back_line", "notes_prompt", "submit_summary")
 
 # Words that carry no content when two questions are compared: grammar, the assent vocabulary
 # and the scaffolding every proposal shares ("I would go with ... - ok, or tell me what differs").
@@ -92,26 +91,22 @@ def user_raised_the_engine(text: str) -> bool:
 
 
 def engine_nudge(reply: str, *, selection: dict | None, latest_user_msg: str,
-                 revision: str | None = None, user_msg_count: int | None = None) -> str | None:
+                 revision: str | None = None) -> str | None:
     """The note a finished reply earns for how it speaks of the engine, or None.
 
-    The engine is settled by ONE question - the application's own, with the model's reason -
-    and after that the user reads it again only in the summary they approve. A real session
+    The engine is settled once - the user's own words, else the application's choice, with nobody
+    asked - and after that the user reads it again only in the summary they approve. A real session
     opened three replies in a row with it instead: "I'll record snappyHexMesh as the meshing-
     engine assumption", "I'll use snappyHexMesh as an unstated assumption", "I'll carry forward
     snappyHexMesh as the unconfirmed engine assumption". So a reply that names an engine while
     the user did not bring engines up is sent back: with the engine settled, to leave it out;
     with nothing settled and ONE engine named (carried as an assumption, or asked in the model's
-    own words), to propose it through the one question instead.
+    own words), to settle it through propose_engine_selection instead.
 
     Left alone: a reply listing several engines (a menu, not an engine carried); a "Heads-up:"
     line (a soft limitation of the chosen engine is raised once before the summary, by name); the
     reply to the very message that settled it ("sure" -> "Gmsh it is. Flow speed?") - one
-    acknowledgement is an answer, the same line on every later turn is the restating; and the
-    reply to a question about, or a no to, the engine question itself ("why?" or "I'd rather not"
-    to "I'd mesh this with X ... OK?"), whose subject is the engine whatever words the user
-    chose. An answer to something else ("20 m/s") leaves the proposal open and gets no pass
-    (review on #108): a reply carrying the engine then goes back to the one question."""
+    acknowledgement is an answer, the same line on every later turn is the restating."""
     from meshpipeline.agents.intake import engine_selection as es
     from meshpipeline.agents.intake import vocabulary as _vocab
 
@@ -119,11 +114,6 @@ def engine_nudge(reply: str, *, selection: dict | None, latest_user_msg: str,
     if not named or user_raised_the_engine(latest_user_msg):
         return None
     state = es.state_of(selection)
-    if (state == es.PROPOSED and user_msg_count is not None
-            and int((selection or {}).get("proposed_msg_count", -2)) + 1 == int(user_msg_count)
-            and ("?" in str(latest_user_msg or "")
-                 or es.declines(str((selection or {}).get("engine") or ""), latest_user_msg))):
-        return None
     if state == es.CONFIRMED:
         settled_now = revision is not None and (selection or {}).get("confirmed_revision") == revision
         if settled_now or "heads-up" in str(reply).casefold():
@@ -348,8 +338,7 @@ class IntakeLoopPolicy:
                 or st.admission_refusal is not None):
             return None
         return engine_nudge(self.plaintext_text, selection=st.selection,
-                            latest_user_msg=st.latest_user_msg, revision=st.revision,
-                            user_msg_count=st.user_msg_count)
+                            latest_user_msg=st.latest_user_msg, revision=st.revision)
 
     async def close_out(self, tally: LoopTally) -> ToolOutcome | None:
         terminal = self.resolve_terminal()

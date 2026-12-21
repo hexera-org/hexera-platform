@@ -35,13 +35,13 @@ async def _builds(part: Part) -> list[dict]:
 async def _build(part: Part, n: int) -> dict:
     found = next((b for b in await _builds(part) if b["number"] == int(n)), None)
     if found is None:
-        raise HTTPException(404, f"This part has no build #{int(n)}.")
+        raise HTTPException(404, "This part has no such build.")
     return found
 
 
 def _job_id(build: dict) -> uuid.UUID:
     if not build.get("job_id"):
-        raise HTTPException(404, f"Build #{build['number']} has no mesh yet.")
+        raise HTTPException(404, "This build has no mesh yet.")
     return uuid.UUID(build["job_id"])
 
 
@@ -177,5 +177,5 @@ async def build_histogram(n: int, measure: str = Query("scaled_jacobian", max_le
         kept = kept or await _spreads(build)
         got = next((m for m in kept["measures"] if m["measure"] == measure), None)
     if got is None:
-        raise HTTPException(404, f"Build #{int(n)} has no measured spread of {measure.replace('_', ' ')}.")
+        raise HTTPException(404, f"This build has no measured spread of {measure.replace('_', ' ')}.")
     return got

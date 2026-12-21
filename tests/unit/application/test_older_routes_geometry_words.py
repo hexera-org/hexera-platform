@@ -109,21 +109,24 @@ def test_decide_at_sits_between_what_the_corpus_scored_deciding_and_undeciding()
 def test_on_opus_s_part_the_words_are_not_read_and_no_fixed_question_is_carried(no_word_rules):
     record = fk.decide(BAR, words="it's internal flow", opus={})
     assert record["kind"] == fk.UNDECIDED and record["by"] != "words"
-    assert record["question"] == ""                 # Opus asks in its own words
+    assert "question" not in record                 # Opus asks in its own words
 
 
 def test_on_opus_s_part_what_opus_set_from_the_words_decides(no_word_rules):
     record = fk.decide(CAR, words="ignored", opus={"flow": "internal", "flow_said": "it's internal flow",
                                                     "flow_why": "the user says the flow goes inside"})
     assert record["kind"] == fk.INTERNAL and record["by"] == "opus" and record["rule"] == fk.RULE_OPUS
-    assert record["confidence"] == 0.95 and record["question"] == ""
+    assert record["confidence"] == 0.95 and "question" not in record
     assert 'you said "it\'s internal flow"' in record["reasons"][0]
     assert any("your words win" in r for r in record["reasons"])       # the shape read a body: kept as a reason
 
 
 def test_a_part_no_opus_path_owns_keeps_the_word_rules_and_the_fixed_question():
     assert fk.decide(BAR, words="it's internal flow")["by"] == "words"
-    assert fk.decide(BAR, words="CFD please")["question"] == fk.QUESTION
+    # the fixed question is the intake's own (flow.FLOW_KIND_QUESTION), never a field of the record (wave 9)
+    from meshpipeline.agents.intake import flow as intake_flow
+    assert fk.decide(BAR, words="CFD please")["kind"] == fk.UNDECIDED
+    assert fk.QUESTION in intake_flow.FLOW_KIND_ASKED
 
 
 # ------------------------------------------------------------------------------- the set-up ----
@@ -194,7 +197,7 @@ def test_the_naming_on_opus_s_part_hands_the_rules_no_words(store, monkeypatch):
                                  interpretation=None, started=0.0, stored=stored, early=None)
     assert seen == {"model": "", "rules": ""}
     assert landed["opus_stage"] == {} and landed["proposal"]["flow_kind"]["by"] != "words"
-    assert landed["proposal"]["flow_kind"]["question"] == ""
+    assert "question" not in landed["proposal"]["flow_kind"]
     assert s.json(gc.OPUS_STAGE) == {}
 
 
@@ -334,7 +337,7 @@ async def test_the_poll_posts_no_flow_question_and_reads_no_stated_flow_on_opus_
     s = store({"scout.json": _named(BAR, None, words="CFD please")})
     d = await route.get_check(uuid.UUID(SID), "alice", "org-1")
     assert asked == [] and "ask" not in d
-    assert d["proposal"]["flow_kind"]["question"] == ""          # drawn again as Opus's part: no fixed question
+    assert "question" not in d["proposal"]["flow_kind"]          # drawn again as Opus's part: no fixed question
     assert s.json(gc.OPUS_STAGE) == {}
 
 

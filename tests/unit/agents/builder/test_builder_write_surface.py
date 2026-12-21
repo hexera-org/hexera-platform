@@ -163,7 +163,7 @@ def test_builder_assigns_no_variable_named_executor_success():
         "really is, so it can never be mistaken for execution truth")
 
 
-def test_node_builder_return_carries_only_allow_list_keys_at_runtime():
+def test_node_builder_return_carries_only_allow_list_keys_at_runtime(monkeypatch):
     import asyncio
     import types
 
@@ -176,20 +176,15 @@ def test_node_builder_return_carries_only_allow_list_keys_at_runtime():
     import meshpipeline.agents.builder.attempt_capture as attempt_capture
     import meshpipeline.agents.builder.invoke as invoke
 
-    orig_tl = attempt_capture.TrainingLogger
-    invoke.get_spec = lambda *_a, **_k: _Spec()
-    attempt_capture.TrainingLogger = lambda *a, **k: types.SimpleNamespace(
-        log=lambda *a, **k: None)
-    try:
-        state = {
-            "job_id": "j", "engine": "cfmesh", "retry_count": 0, "builder_mode": "initial",
-            "geometry": {}, "request_txt": "r", "review_brief_txt": "",
-            "intake_patches": [], "openfoam_workspace": "",
-        }
-        out = asyncio.run(agent.node_builder(state))
-    finally:
-        del invoke.get_spec
-        attempt_capture.TrainingLogger = orig_tl
+    monkeypatch.setattr(invoke, "get_spec", lambda *_a, **_k: _Spec())
+    monkeypatch.setattr(attempt_capture, "TrainingLogger",
+                        lambda *a, **k: types.SimpleNamespace(log=lambda *a, **k: None))
+    state = {
+        "job_id": "j", "engine": "cfmesh", "retry_count": 0, "builder_mode": "initial",
+        "geometry": {}, "request_txt": "r", "review_brief_txt": "",
+        "intake_patches": [], "openfoam_workspace": "",
+    }
+    out = asyncio.run(agent.node_builder(state))
 
     assert isinstance(out, dict)
     extra = set(out) - EXPECTED_ALLOW_LIST

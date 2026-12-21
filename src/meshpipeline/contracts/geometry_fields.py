@@ -5,7 +5,7 @@
 # Boundaries: a registry and pure helpers. It reads no file, calls no model and stores nothing.
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 AXES = ("+x", "-x", "+y", "-y", "+z", "-z")
 #: WHICH WAY IS UP: the axis of the part that points to the sky in the real world, in the order
@@ -90,9 +90,7 @@ def up_or_default(up_axis) -> str:
 #:   its length, never through it; a square plate has no length and keeps the old axis).
 #: Applied only while up is NOT settled (nothing measured, seen or said it - the file's +z by default) and the
 #: long side is that up axis; a part on the ground never flows along its up axis. Said as a guess, with how
-#: to change it; what the user types always wins (application/external_setup). LONG_AXIS_ON = [False]: the
-#: old reading (the longest side across +z) exactly.
-LONG_AXIS_ON = [True]
+#: to change it; what the user types always wins (application/external_setup).
 LONG_RATIO = 2.0
 FLAT_RATIO = 0.25
 FLAT_LONG = 1.3
@@ -118,8 +116,8 @@ def long_axis(size_mm) -> tuple[str, str] | None:
 
 def long_up_axis(size_mm, up_axis: str = DEFAULT_UP, up_settled: bool = True) -> str | None:
     """SETUP-tmp8: the up axis's letter when the body's length runs along it and nothing settled which way is up
-    (`up_settled` False) - the flow then goes along it; None otherwise, and always None with the switch off."""
-    if not LONG_AXIS_ON[0] or up_settled:
+    (`up_settled` False) - the flow then goes along it; None otherwise."""
+    if up_settled:
         return None
     got = long_axis(size_mm)
     up = up_or_default(up_axis)[1]
@@ -279,7 +277,7 @@ def external_declaration(body) -> list[str]:
             lines.append("The user typed that reference length.")
         elif size and len(size) == 3 and same_length(float(ref), length_along(size, axis)):
             # SETUP-2: never called the user's when they gave none (the Windsor run's "your reference length")
-            lines.append("That is the part's length along the flow: our default, not a length the user gave.")
+            lines.append("That is the part's length along the flow: the default, not a length the user gave.")
     if ext:
         lines.append("Far-field margins in reference lengths: "
                      f"{float(ext.get('upstream', 0)):g} upstream, {float(ext.get('downstream', 0)):g} downstream, "
@@ -302,6 +300,5 @@ def external_declaration(body) -> list[str]:
 __all__ = ["AXES", "DEFAULT_EXTENTS", "LONGEST_SIDE_CONFIDENCE", "axis_from_reading", "DEFAULT_UP", "FIELDS",
            "INPUT_KIND_OPTIONS", "GeometryField", "UP_AXES", "axis_of_longest_side",
            "external_declaration", "external_defaults", "form_spec", "length_along",
-           "length_of_another_axis", "LONG_AXIS_ON", "long_axis", "long_up_axis",
+           "length_of_another_axis", "long_axis", "long_up_axis",
            "same_length", "up_or_default", "up_settled_of"]
-_ = field  # dataclasses.field is imported for future registry entries with defaults

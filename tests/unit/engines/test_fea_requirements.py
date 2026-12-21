@@ -276,9 +276,9 @@ def test_a_model_that_is_down_never_fails_the_run_and_is_said(tmp_path, monkeypa
     assert cited[0]["rule"] == "NOTE-9" and len(said) == 1 and "were not applied this run" in said[0][1]
 
 
-# ------------------------------------------------------------------ a solid run, end to end ------------------
 class _ToolRouter(_Router):
-    """Answers the mesh-requirements question only; every other AI step of the run finds the model down."""
+    """Answers the mesh-requirements question only; every other AI step finds the model down (imported by
+    test_shell_element_choice and application/test_cost_follows_the_card)."""
 
     async def call_builder_model(self, messages, tools=None, tool_choice="auto", job_id="", user_id="",
                                  parallel_tool_calls=None, on_reasoning=None):
@@ -286,37 +286,3 @@ class _ToolRouter(_Router):
             raise TimeoutError()
         self.calls += 1
         return self.answer
-
-
-class _DriveRun(_Run):
-    async def fence(self, _why):
-        return None
-
-    def note_authoring(self):
-        pass
-
-    def note_native_run(self, produced_usable_mesh):
-        pass
-
-    def outcome(self, produced_deliverable, failure_marker="", exhausted=False):
-        from types import SimpleNamespace
-        return SimpleNamespace(produced_deliverable=produced_deliverable, terminal_value=failure_marker)
-
-
-def _drive(ws, monkeypatch, state, router):
-    from types import SimpleNamespace
-
-    from meshpipeline.contracts import decision_cache
-    from meshpipeline.engines import runtime
-    from meshpipeline.engines.gmsh import fea_adapter
-
-    monkeypatch.setattr(decision_cache, "recorded_answer", lambda *a, **k: None)
-    monkeypatch.setattr(llm, "_router", router)
-    monkeypatch.setattr(runtime, "get_engine", lambda _n: SimpleNamespace(
-        run_cartesian_mesh=lambda w, timeout: {"rc": fea_adapter.mesh(w)}))
-    cited: list = []
-    monkeypatch.setattr(FD, "_cite", lambda job_id, entries: cited.extend(entries))
-    publish = _Publish()
-    ok, marker, _o = asyncio.run(FD.drive(ws, state, job_id=f"t-{ws.name}", publish=publish, run=_DriveRun()))
-    return ok, marker, cited, publish.said
-

@@ -1,7 +1,7 @@
-# Responsibility: Propose, confirm and verify which engine the user chose.
-# Boundaries: a user-named engine is honoured only when the user actually named it, and a plain
-# yes binds to the engine the application proposed - never to one the model would rather have.
-# The engine is asked ONCE, as the application's own one-line question with the model's reason.
+# Responsibility: Select and verify the engine: the user's own words when they named one, else the application's
+#   choice (the executor selects it in the same call that proposes it - nobody is asked, Areen 2026-11-13).
+# Boundaries: a user-named engine is honoured only when the user actually named it (quote_is_from_user, user_chose),
+#   and the user's words switch the application's choice (switch_by_words) - never the model's second thoughts.
 from __future__ import annotations
 
 import re
@@ -294,15 +294,6 @@ def _only_shortens(engine: str, message: str, named) -> bool:
     return bool(named) and set(named) <= short and plain_assent(engine, message)
 
 
-def names_another_engine(engine: str, message: str) -> bool:
-    # An accepted proposal binds to EXACTLY the engine proposed: a shortened name of it is a yes
-    # to it, never a choice of the sibling the short name also spells (dev-areen set_top_box,
-    # 2026-10-11: "snappyHexMesh is fine" to snappyHexMesh multi-region was taken as plain
-    # snappyHexMesh, refused for heat transfer, and asked again three times).
-    named = _vocab.engines_named_in(message, (engine or "").strip().lower())
-    return bool(named) and not _only_shortens(engine, message, named)
-
-
 def user_chose(engine: str, user_texts) -> bool:
     """Whether the user's own words already chose `engine`. `user_texts` are the user's messages,
     oldest first. The most recent
@@ -440,128 +431,6 @@ def user_named_engine(engine: str, quote: str, latest_user_message: str) -> bool
     if _consent.is_yes(quote):
         return False
     return bool(str(engine or "").strip())
-
-
-def _confirmed(sel: dict, revision: str) -> dict:
-    return {**sel, "state": CONFIRMED, "confirmed_revision": revision,
-            "expires_at": time.time() + CONFIRMED_TTL_S}
-
-
-def _answerable(sel: dict | None, *, session_id: str, owner_id: str,
-                user_msg_count: int | None) -> tuple[bool, str]:
-    st = state_of(sel)
-    if st == CONFIRMED:
-        return False, "that engine selection is already confirmed"
-    if st != PROPOSED or not sel:
-        return False, ("no engine selection is awaiting confirmation - call "
-                       "propose_engine_selection first and let the user answer")
-    if sel.get("session") != session_id or sel.get("owner") != owner_id:
-        return False, "that engine selection belongs to a different session or owner"
-    if (user_msg_count is not None and "proposed_msg_count" in sel
-            and int(user_msg_count) != int(sel["proposed_msg_count"]) + 1):
-        # The user said something else after the question was asked, so this proposal is stale -
-        # a NEW user revision invalidates a pending selection rather than silently outliving it.
-        return False, ("that engine question is stale - the user has said something else since; "
-                       "propose the engine again and let them answer it")
-    return True, ""
-
-
-def confirm(sel: dict | None, *, session_id: str, owner_id: str, revision: str,
-            quote: str, latest_user_message: str,
-            user_msg_count: int | None = None) -> tuple[dict | None, str]:
-    ok, why = _answerable(sel, session_id=session_id, owner_id=owner_id,
-                          user_msg_count=user_msg_count)
-    if not ok or sel is None:
-        return None, why
-    engine = str(sel.get("engine") or "")
-    if names_another_engine(engine, latest_user_message):
-        # "yes, but use cfMesh" quotes as "yes" and is not a yes to snappyHexMesh. A message that
-        # names another engine is never a confirmation of the one asked about, whatever else it
-        # says: the user is choosing again, and that goes through a proposal of THEIR engine.
-        return None, (f"the user named a different engine in their latest message, which is not "
-                      f"a confirmation of {engine_label(engine)} - call propose_engine_selection "
-                      "for the engine they named")
-    if declines(engine, latest_user_message):
-        return None, ("the user declined - they have not confirmed the engine; ask what they want "
-                      "instead")
-    if plain_assent(engine, latest_user_message):
-        # The question named the engine; a plain yes to it needs no quote.
-        return _confirmed(sel, revision), ""
-    if not quote_is_from_user(quote, latest_user_message):
-        return None, ("the words you quoted are not in the user's latest message - they have not "
-                      "confirmed the engine; ask them")
-    return _confirmed(sel, revision), ""
-
-
-#: "I don't know" in front of a delegation is not a refusal: "I don't know, your call" hands the
-#: choice back. Taken out before the message is read for a real "no" to the engine.
-_NOT_KNOWING = re.compile(
-    r"\b(?:i\s+)?(?:do\s+not|don['’]?t)\s+know\b|\bno\s+(?:idea|clue)\b", re.IGNORECASE)
-
-
-def leaves_it_to_us(engine: str, message: str) -> bool:
-    # "your call", "you decide", "I don't know, whatever you think": the question named one engine
-    # and the user handed the choice back, so the engine it named stands. To the summary a
-    # delegation is no go-ahead to spend anything (consent.HEDGES); to a proposal of one engine it
-    # is the answer. Read by the intake's one deferral reader, never by a word list of this
-    # module's - and never over a "no" aimed at the engine ("your call, but not snappyHexMesh").
-    # A message that names an engine is about the engine ("I don't know what snappyHexMesh is"),
-    # not a hand-back: the plain reading below, or the model, answers it. Nor is uncertainty on
-    # its own (review on #108): "I don't know" or "no idea what a mesher is" says they are
-    # unsure, not that the choice is ours - the hand-back must still be there once the
-    # not-knowing is taken out.
-    from meshpipeline.agents.intake.turn import defers_to_default
-    if _vocab.engines_named_in(str(message or "")):
-        return False
-    rest = _NOT_KNOWING.sub(" ", str(message or ""))
-    return defers_to_default(rest) and not declines(engine, rest)
-
-
-def confirm_by_assent(sel: dict | None, *, session_id: str, owner_id: str, revision: str,
-                      latest_user_message: str, user_msg_count: int) -> dict | None:
-    # The application reads a plain yes to its own question ITSELF, before the model runs. The
-    # model used to have to quote the user's words to confirm, and a "yes" it paraphrased
-    # ("yes, select snappyHexMesh") was refused as words the user never wrote - after which it
-    # asked the same question again. The user answered; the answer is honoured here.
-    ok, _ = _answerable(sel, session_id=session_id, owner_id=owner_id,
-                        user_msg_count=user_msg_count)
-    if not ok or sel is None:
-        return None
-    engine = str(sel.get("engine") or "")
-    if names_another_engine(engine, latest_user_message):
-        return None
-    if leaves_it_to_us(engine, latest_user_message):
-        return _confirmed(sel, revision)
-    if declines(engine, latest_user_message) or not plain_assent(engine, latest_user_message):
-        return None
-    return _confirmed(sel, revision)
-
-
-def choose_listed(sel: dict | None, *, session_id: str, owner_id: str, revision: str,
-                  latest_user_message: str, user_msg_count: int) -> dict | None:
-    """THE USER PICKS ANOTHER ENGINE FROM THE LIST. The engine question lists every engine that can
-    take the file, with its fit (agents/intake/measured_choice ranking_rows), and the console draws
-    one button per engine. An answer that plainly chooses ONE of the listed engines - "use cfMesh",
-    "cfMesh", "go with Gmsh" - is the user's selection, read here before the model runs, exactly
-    as a plain yes to the proposed one is. Anything else (a question, a hedge, two engines, an
-    engine the list does not hold) is left to the model, as before."""
-    ok, _ = _answerable(sel, session_id=session_id, owner_id=owner_id,
-                        user_msg_count=user_msg_count)
-    if not ok or sel is None:
-        return None
-    listed = [str(f.get("engine") or "") for f in
-              ((sel.get("recommendation") or {}).get("fits") or ()) if isinstance(f, dict)]
-    named = _vocab.engines_named_in(str(latest_user_message or ""), "")
-    if len(named) != 1 or named[0] not in listed or named[0] == sel.get("engine"):
-        return None
-    if _only_shortens(str(sel.get("engine") or ""), str(latest_user_message or ""), named):
-        return None     # a yes to the proposed engine by its short name (confirm_by_assent's)
-    engine = named[0]
-    message = str(latest_user_message or "")
-    if "?" in message or declines(engine, message) or not _chooses_in(engine, message):
-        return None
-    return {**sel, "id": uuid.uuid4().hex, "engine": engine, "state": CONFIRMED,
-            "confirmed_revision": revision, "expires_at": time.time() + CONFIRMED_TTL_S}
 
 
 def switch_by_words(sel: dict | None, *, session_id: str, owner_id: str, revision: str,

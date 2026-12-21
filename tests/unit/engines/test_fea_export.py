@@ -58,6 +58,9 @@ def test_each_solver_judges_by_its_own_limits():
     assert _outcomes({k: v for k, v in GOOD.items() if k != "fea_max_midside_bend_deg"})["nastran"] == FS.UNMEASURED
     line = next(x for x in FS.judge(GOOD) if x["solver"] == "nastran")
     assert line["tested_words"] == FW.NOT_TESTED and line["file"] == "mesh.bdf"
+    # voice (wave 10 F): the tested solver's line names the product, never "our"
+    ccx = next(x for x in FS.judge(GOOD) if x["solver"] == "calculix")
+    assert ccx["tested_words"] == "solved in CalculiX in the product's tests"
 
 
 # #

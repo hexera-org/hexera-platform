@@ -10,7 +10,7 @@ from pydantic import ValidationError
 
 from meshpipeline.contracts import workspace as W
 
-FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "workspace"
+FIXTURES = Path(__file__).resolve().parents[2] / "fixtures" / "workspace"
 
 #: every fixture file and the model it must validate as
 SHAPES = {

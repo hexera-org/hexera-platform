@@ -11,14 +11,11 @@
 # is a count of work, never a clock.
 from __future__ import annotations
 
-import logging
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
-
-logger = logging.getLogger(__name__)
 
 #: Bumped whenever a rule changes, so stored verdicts say which contract they were judged by.
 CHECK_VERSION = "clean-1"

@@ -201,4 +201,4 @@ def test_a_note_with_no_floor_recorded_uses_the_rules_floor(monkeypatch):
     from meshpipeline.engines import passage
     monkeypatch.setattr(passage, "PASSAGE_FLOOR_CELLS", 10)
     words = "\n".join(rp.note_lines({"kind": rp.RESOLUTION_SHORT, "cells_across": 5.0}))
-    assert "The floor is 10," in words and "5.0 cells short" in words
+    assert "The floor is 10." in words and "common practice" not in words and "5.0 cells short" in words

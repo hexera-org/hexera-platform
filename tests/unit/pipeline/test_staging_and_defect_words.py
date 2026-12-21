@@ -15,6 +15,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from tests.unit.agents.intake import kept_part
 
 import meshpipeline.agents.builder.agent as agent
 import meshpipeline.agents.builder.attempt as attempt_mod
@@ -211,7 +212,11 @@ def test_the_staging_reason_reaches_the_closing_message_and_is_not_retried(quiet
         "intake_patches": []}))
     assert out["executor_failed_gate"] == "staging"
     assert out["executor_failure_cause"] == "not_built"
-    st = {**out, "retry_count": 1, "job_id": "t", "engine": "vmtk"}
+    # a vessel's flow through the part on VMTK is Opus's run: its own route ends it, never the ladder
+    st = {**out, "retry_count": 1, "job_id": "t", "engine": "vmtk", "purpose": "internal_cfd",
+          "flow_topology": "internal", "dimensionality": "3D", "geometry": {"ref": kept_part.upload_ref("vessel.stl")}}
+    from meshpipeline.pipeline import opus_run
+    assert opus_run.owner_of(st) == opus_run.OWNER_OPUS
     assert route_after_executor(st) == "__end__", "a deterministic staging failure was retried"
     assert lad.mesher_started(st) is False and lad.attempts_made(st, succeeded=False) == 0
     result = fr.build_final_result(
@@ -268,10 +273,16 @@ def test_a_part_with_no_wall_left_is_declined_at_the_staging_gate_and_never_retr
     assert "no wall left" in refusal.facts["reason"]
     assert refusal.facts["deterministic"] is True and refusal.facts["before_meshing"] is True
     assert not retry_can_help(refusal.cause, refusal.facts), "one decline, not three attempts"
-    assert route_after_executor({"executor_failed_gate": "staging", "retry_count": 1,
-                                 "executor_failure_cause": refusal.cause, "job_id": "t",
-                                 "engine": "gmsh",
-                                 "executor_failure_facts": refusal.facts}) == "__end__"
+    # on a kept route's run (gmsh 2D with its upload) the ladder ends it; on Opus's run (a flow through the part)
+    # Opus's own route ends it - neither tries again
+    failed = {"executor_failed_gate": "staging", "retry_count": 1, "executor_failure_cause": refusal.cause,
+              "job_id": "t", "executor_failure_facts": refusal.facts}
+    assert route_after_executor(kept_part.kept_run("gmsh", **failed)) == "__end__"
+    opus = {**failed, "engine": "gmsh", "purpose": "internal_cfd", "flow_topology": "internal",
+            "dimensionality": "3D", "geometry": {"ref": kept_part.upload_ref("duct.stl")}}
+    from meshpipeline.pipeline import opus_run
+    assert opus_run.owner_of(opus) == opus_run.OWNER_OPUS
+    assert route_after_executor(opus) == "__end__"
 
 
 # self-intersection

@@ -348,7 +348,7 @@ def shell_facts_text(workspace) -> str:
     if mine:
         # SHMESH-26: the user's own limits are the only quality limits of this mesh
         lines.append("- QUALITY IS JUDGED ONLY BY THE USER'S OWN LIMITS (from their notes; each allows the share of "
-                     "elements it states between its target and its outer limit). Our usual shell targets are not "
+                     "elements it states between its target and its outer limit). The product's usual shell targets are not "
                      "limits on this mesh: an element past one of them is not a defect. Measured:")
         lines += [f"  - {user_line(r)}" for r in mine]
     return "\n".join(lines)

@@ -52,7 +52,7 @@ async def test_a_proposal_alone_tags_nothing(env):
     card = got["card"]
     assert card["kind"] == "version" and card["buttons"] == ["proceed"] and card["ref"] == got["proposal"]
     rows = {r[0]: r[1] for r in card["rows"]}
-    assert rows["Version"] == "v1.2" and rows["From"] == "Build #14"
+    assert rows["Version"] == "v1.2" and rows["From"] == "Build 14"          # the picker's name (14 singles), never "#14"
     assert rows["Key numbers"] == "Cells 3.4 M · Worst shape 0.23"
     assert "Ansys Fluent mesh (.msh)" in rows["Bundle"] and "Settings" in rows["Bundle"]
 
@@ -209,9 +209,13 @@ async def test_a_family_round_a_delivered_build_waits_for_proceed_then_builds_th
     rows = {r[0]: r[1] for r in got["card"]["rows"]}
     assert got["card"]["kind"] == "family" and got["card"]["buttons"] == ["proceed"]
     assert rows["Coarse"] == "every size \u00d7 1.30 \u00b7 about 1.5 M cells" and rows["Fine"].endswith("about 7.5 M cells")
-    assert rows["Medium"] == "build #14, as it is \u00b7 3.4 M cells"
+    assert rows["Medium"] == "Build 14, as it is \u00b7 3.4 M cells"
     assert rows["Kept fixed"] == "First layer 0.012 mm" and rows["Saved as"] == "Wing family v1"
+    # the study's plan and its round's why are read by the user: the base by the picker's name, never "#14"
+    assert "around Build 14:" in st["plan"] and "#" not in st["plan"]
     started = await VS.start_family(SID, got["study"])
+    why = env.studies.rounds[got["study"]][0]["why"]
+    assert why.startswith("Coarse and fine around Build 14, ratio 1.30") and "#" not in why
     briefs = env.studies.rounds[got["study"]][0]["briefs"]
     assert [b["mode"] for b in briefs] == ["fix"] * 2 and {b["parent"] for b in briefs} == {14}
     targets = [b["commands"][-1]["elements"] for b in briefs]

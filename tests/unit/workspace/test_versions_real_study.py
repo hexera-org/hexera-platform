@@ -39,7 +39,7 @@ def env(monkeypatch, fake_ledger):
     SS.reset()
     e.study_store = SS.use_memory()
     SS.configure(pusher=lambda *a: None, hooks=lambda *a: None, starter=lambda **k: None,
-                 owner=lambda sid: ("u1", None), history=lambda *a: None)
+                 owner=lambda sid: ("u1", None))
     monkeypatch.setattr(VS, "_studies", lambda: SS)
     yield e
     SS.reset()
@@ -118,7 +118,7 @@ async def test_a_family_on_a_fresh_part_builds_three_at_once_and_is_put_right_in
     assert "Every step is at least 1.3x" in await VS.family_facts(got["study"])
     sent = await VS.study_ended(got["study"])
     done = {r[0]: r[1] for r in sent[0][1]["rows"]}
-    assert done["Fine"].startswith(f"#{new[0]} \u00b7 2.9 M cells") and "about" not in str(done)
+    assert done["Fine"].startswith("Build 1 \u00b7 Fine \u00b7 2.9 M cells") and "about" not in str(done)
     assert done["Saved as"] == "Bracket family v1"
 
 

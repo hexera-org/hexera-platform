@@ -58,6 +58,8 @@ def test_far_apart_areas_are_tried_at_once_and_joined_by_one_build(lead):
     st = lead.engine.get_study(sid)
     assert st["kind"] == "region_swarm" and st["budget"]["builds"] == 3 and st["status"] == "waiting_proceed"
     assert lead.cards[-1]["title"].startswith("Study · ")
+    # the study's name and plan are read by the user: no ledger "#n" in them (wave 10)
+    assert st["name"] == "Fix 2 areas of one mesh" and "#" not in st["plan"]
     # nothing runs before Proceed
     assert "Proceed" in T.study_round(says(s, "ok"), {"why": "trials"})["refused"]
     assert "Proceed" in RT.join_reworks(s, {"base": lead.base, "reworks": [

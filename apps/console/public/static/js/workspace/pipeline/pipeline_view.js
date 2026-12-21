@@ -11,6 +11,7 @@ import { BOXES, BOX_WORKER_STEP, liveBoxes, placeBuild, studyCounts } from "./bo
 import { heldChanges, repairChosen, repairFromRecord, repairFromRun } from "./repair_box.js";
 import { fmtCount, fmtValue } from "../measures/ramp.js";
 import { WITH_MESH, statusRole, statusWord } from "../frame/format.js";
+import { buildName } from "../builds/picker.js";
 
 export const KEY_SETTINGS = 3;
 const KEY_PROBLEMS = 4;
@@ -80,8 +81,8 @@ export function createPipelineView(deps) {
   const { api = {}, setContext = () => {}, getContext = () => ({}), currentPart = () => ({}), run = null,
           compare = null, picker = null } = deps || {};
   const fn = {
-    build: api.getBuild, builds: api.listBuilds, fields: api.fields || api.listFields,
-    outputs: api.buildOutputs || api.listOutputs, studies: api.listStudies, study: api.getStudy,
+    build: api.getBuild, builds: api.listBuilds, fields: api.fields,
+    outputs: api.buildOutputs, studies: api.listStudies, study: api.getStudy,
     job: api.job, review: api.review, surfaces: api.surfaces,
   };
   const S = { el: null, sid: null, n: null, build: null, fields: null, outputs: [], study: null, seq: 0,
@@ -233,7 +234,7 @@ export function createPipelineView(deps) {
     }
     const b = await call(fn.build, S.sid, n);
     if (my !== S.seq || !S.el) return;
-    if (!b) { S.n = n; error(`Build #${n} could not be read just now.`); return; }
+    if (!b) { S.n = n; error(`${buildName(n)} could not be read just now.`); return; }
     if (n !== S.n) { S.open.clear(); S.own = false; }
     S.n = n;
     S.build = b;
@@ -413,7 +414,7 @@ export function createPipelineView(deps) {
 
   function setHead() {
     if (pick) pick.redraw();
-    else sub.textContent = S.n !== null && S.n !== undefined ? ` \u00b7 Build #${S.n}` : S.study ? " \u00b7 Study" : "";
+    else sub.textContent = S.n !== null && S.n !== undefined ? ` \u00b7 ${buildName(S.n)}` : S.study ? " \u00b7 Study" : "";
     const st = S.build && S.build.status;
     status.hidden = !st;
     if (st) {
@@ -449,7 +450,7 @@ export function createPipelineView(deps) {
   function loading(n) {
     S.state = "loading";
     if (pick) pick.redraw();
-    else sub.textContent = Number.isInteger(n) ? ` \u00b7 Build #${n}` : sub.textContent;
+    else sub.textContent = Number.isInteger(n) ? ` \u00b7 ${buildName(n)}` : sub.textContent;
     empty.hidden = true;
     const ghosts = [];
     for (let i = 0; i < 5; i++) ghosts.push(h("div", { class: "wpl-box wpl-ghost", "aria-hidden": "true", style: `--i:${i}` }));
@@ -686,8 +687,8 @@ export function createPipelineView(deps) {
     }
     if (!boxes.length) {
       const made = S.build && S.build.status === "building", attached = made && run && (run() || {}).job === S.build.job_id;
-      empty.replaceChildren(h("p", {}, made && !attached && run ? `Build #${S.n} is being made. Its steps show here once it ends.`
-        : `Build #${S.n} has no steps recorded yet.`));
+      empty.replaceChildren(h("p", {}, made && !attached && run ? `${buildName(S.n)} is being made. Its steps show here once it ends.`
+        : `${buildName(S.n)} has no steps recorded yet.`));
       empty.hidden = false;
       clearFlow();
       renderStudy();

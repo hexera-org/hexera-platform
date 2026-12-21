@@ -1,6 +1,6 @@
 # Responsibility: A SHELL'S ELEMENTS ON THE STAGE (SHSTAGE-8): the shell line's one two-way choice, "Elements: Quads |
 # Triangles" - what it starts on (the user's notes or their team's settings when either named an element kind, else
-# Quads), what Proceed settles (the user's own click is the last word for this run, recorded with source "stage"), and
+# Quads), what Proceed settles (the form sends no pick: the notes and settings decide), and
 # the one sentence the declaration says. Quads is the quad-dominant shell the rules make; Triangles is an all-triangle
 # shell at the same sizes.
 # Boundaries: pure over plain data (the store read is confirmed()'s alone). It reads no model: where the control STARTS
@@ -120,19 +120,14 @@ def view(shell: Mapping | None, messages=None, *, standard: Mapping | None = Non
             "from_words": FROM_WORDS[s["from"]], "confirm": confirm_words(s)}
 
 
-def settle(sent, started: Mapping | None) -> dict:
-    """SHSTAGE-8: WHAT PROCEED SETTLES. The user's click is the last word for this run: a pick that differs from where
-    the control started is recorded as the stage's ({"pick": "triangles", "by": "stage"}); a control left where it
-    started (or nothing sent) is no pick - the notes and settings decide as the run reads them, and Quads with none.
-    {"pick": "" | "quads" | "triangles", "by": "stage" | "notes" | "settings" | "default", "value": in force,
-    "words": the declaration's sentence ("" for the default)}."""
+def settle(started: Mapping | None) -> dict:
+    """SHSTAGE-8: WHAT PROCEED SETTLES. The form sends no pick: the notes and settings decide as the run reads them, and
+    Quads with none. {"value": in force, "by": "notes" | "settings" | "default", "words": the declaration's sentence
+    ("" for the default)}."""
     s = dict(started or {"value": DEFAULT, "from": "default"})
-    p = pick_of(sent)
-    if p and p != s.get("value"):
-        return {"pick": p, "by": "stage", "value": p, "words": declaration_words(p, "stage")}
     by = str(s.get("from") or "default")
     value = pick_of(s.get("value")) or DEFAULT
-    return {"pick": "", "by": by, "value": value, "words": declaration_words(value, by) if by != "default" else ""}
+    return {"by": by, "value": value, "words": declaration_words(value, by) if by != "default" else ""}
 
 
 def declaration_words(value: str, by: str) -> str:

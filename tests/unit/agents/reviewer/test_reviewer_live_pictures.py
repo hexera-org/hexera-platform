@@ -10,6 +10,7 @@ import re
 
 import pytest
 from tests.execution_publisher_double import RecordingExecutionPublisher
+from tests.unit.agents.intake import kept_part as KP
 
 import meshpipeline.agents.reviewer.visual as visual
 from meshpipeline.agents.reviewer.visual_surface import OpeningContext
@@ -17,12 +18,25 @@ from meshpipeline.contracts import model_inference as llm_router
 from meshpipeline.contracts.review_evidence import EvidenceItem, InspectionTarget, TargetKind
 from meshpipeline.engines.assurance import derive_assurance_plan
 from meshpipeline.engines.registry import ENGINE_CATALOG
+from meshpipeline.pipeline import opus_run
 from meshpipeline.trace import policy as trace_policy
 
-_GEOMETRY_SOURCE = {'source_id': '11111111-1111-4111-8111-111111111111', 'owner_id': 'o',
-                    'object_key': 'sources/11111111-1111-4111-8111-111111111111',
-                    'sha256': '1cf0557a718c367ab1cb8e34e7a86a191fbc5f1ff9f1b64f4466c8d2784ba4b8',
-                    'size_bytes': 512, 'original_filename': 'wing.step', 'suffix_hint': '.step'}
+# THE RUN UNDER REVIEW: a kept route's, by its kind and its upload - a 2D flow on cfMesh's native 2D workflow (the
+# older reviewer judges only a kept run; engines/cfd_engineer.applies is False on 2D). Never kept by an empty purpose.
+_PURPOSE = "external_cfd"
+
+
+def _kept_run(tmp_path, **over) -> dict:
+    """A kept 2D flow run's state at the review, read as kept by the real check (opus_run.owner_of)."""
+    state = {"job_id": "e2e", "engine": "cfmesh", "purpose": _PURPOSE, "dimensionality": "2D",
+             "openfoam_workspace": str(tmp_path), "mesh_manifest": _MANIFEST, "engine_params": {},
+             "retry_count": 0, "review_rerun_count": 0, "geometry": {"ref": KP.upload_ref("wing.step")},
+             "request_txt": "mesh it", "review_brief_txt": "check it", "user_id": "u",
+             "executor_success": True, **over}
+    assert opus_run.owner_of(state) == opus_run.OWNER_KEPT
+    return state
+
+
 _MANIFEST = {"mesh_units": "m", "patches": {"inlet": 1, "wall": 1},
              "quality": {"max_non_ortho": 10.0}}
 _TARGETS = tuple(InspectionTarget(target_id=tid, kind=TargetKind.PATCH, label=tid, purpose="p",
@@ -68,7 +82,7 @@ class _Model:
     # Each entry of `rounds` is one model turn of viewer calls; then it submits, citing all it saw.
     def __init__(self, rounds: list[list[str]]) -> None:
         self.rounds = [list(r) for r in rounds]
-        self.axes = list(derive_assurance_plan(ENGINE_CATALOG["cfmesh"], "").axis_names)
+        self.axes = list(derive_assurance_plan(ENGINE_CATALOG["cfmesh"], _PURPOSE).axis_names)
         self.n = 0
 
     def _call(self, name: str, **args):
@@ -135,12 +149,7 @@ def _review(monkeypatch, tmp_path, rounds, *, mode=trace_policy.RAW, publisher=N
         def log(self, *a, **k): pass
     monkeypatch.setattr("meshpipeline.capture.logger.TrainingLogger", _TL)
 
-    out = asyncio.run(visual.node_reviewer({
-        "job_id": "e2e", "engine": "cfmesh", "purpose": "", "openfoam_workspace": str(tmp_path),
-        "mesh_manifest": _MANIFEST, "engine_params": {}, "retry_count": 0,
-        "review_rerun_count": rerun, "geometry_source": _GEOMETRY_SOURCE,
-        "request_txt": "mesh it", "review_brief_txt": "check it", "user_id": "u",
-        "executor_success": True}))
+    out = asyncio.run(visual.node_reviewer(_kept_run(tmp_path, review_rerun_count=rerun)))
     return out, publisher, saved.get("messages") or []
 
 
@@ -357,11 +366,7 @@ def test_every_picture_carries_a_caption_and_the_cad_views_reach_the_page(monkey
     monkeypatch.setattr(visual, "open_runtime", _open)
     monkeypatch.setattr(visual, "execution_publisher", lambda *a, **k: pub)
     monkeypatch.setattr(llm_router, "call_reviewer_with_tools", _Model([["patch:wall"]]))
-    asyncio.run(visual.node_reviewer({
-        "job_id": "e2e", "engine": "cfmesh", "purpose": "", "openfoam_workspace": str(tmp_path),
-        "mesh_manifest": _MANIFEST, "engine_params": {}, "retry_count": 0, "review_rerun_count": 0,
-        "geometry_source": _GEOMETRY_SOURCE, "request_txt": "mesh it", "review_brief_txt": "check it",
-        "user_id": "u", "executor_success": True}))
+    asyncio.run(visual.node_reviewer(_kept_run(tmp_path)))
     assert pub.pictures[:2] == [("opening-render:0", _OPENING), (f"cad-render:0:{VIEW_THIN}", _picture(501))]
     assert pub.captions == ["CAD vs mesh, whole body", "CAD vs mesh, thin part", "Patch:wall shown"]
 

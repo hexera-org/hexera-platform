@@ -193,10 +193,10 @@ def test_a_2d_flow_case_never_ranks_a_3d_only_engine():
                               opus=False)
     row = _session(messages=words, purpose="external_cfd", dimensionality="2D")
     assert not EC.owns(row)                                   # the kept route answers
-    both = mc.rank(path="", purpose="external_cfd", input_kind="body-surface", form="",
-                   engines=intake._IMPLEMENTED_ENGINES, measure=False)
-    flat = mc.rank(path="", purpose="external_cfd", input_kind="body-surface", form="",
-                   engines=intake._IMPLEMENTED_ENGINES, measure=False, dimensionality="2D")
+    both = mc.rank(purpose="external_cfd", input_kind="body-surface", form="",
+                   engines=intake._IMPLEMENTED_ENGINES)
+    flat = mc.rank(purpose="external_cfd", input_kind="body-surface", form="",
+                   engines=intake._IMPLEMENTED_ENGINES, dimensionality="2D")
     assert flat is not None and flat.ranking
     assert all("2D" in get_spec(e).input_contract.dimensionalities for e in flat.ranking), flat.ranking
     assert set(flat.ranking) < set(both.ranking)

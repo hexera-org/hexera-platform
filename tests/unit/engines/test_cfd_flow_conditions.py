@@ -120,7 +120,7 @@ def test_the_first_layer_is_checked_on_the_built_mesh(tmp_path):
     (ws / "system").mkdir(parents=True)
     MR.write(ws, MR.section("used", requirements=got))
     (ws / CR.PLAN_FILE).write_text(json.dumps({"engine": "snappy", "rows": {rid: {
-        "status": "applied", "built": "first layer 0.02243 mm high (...); 24 layers (not our usual 5)",
+        "status": "applied", "built": "first layer 0.02243 mm high (...); 24 layers (not the plan's usual 5)",
         "first_m": 2.243e-05}}}))
     shm = ws / "system" / "snappyHexMeshDict"
     shm.write_text("addLayersControls { relativeSizes false; firstLayerThickness 2.24346e-05; }")
@@ -140,33 +140,6 @@ def test_the_first_layer_is_checked_on_the_built_mesh(tmp_path):
     # nothing measured: the row stays a setting, as before
     row = CR.report(ws, {"cells": 900_000}, "snappy")["rows"][0]
     assert row["met"] is None
-
-
-def test_a_summary_redone_in_the_models_words_keeps_the_conditions():
-    """E3, job 9a7fcd14: a "Use snappyHexMesh" note had the model submit a new summary in its own words, the conditions
-    sentence was gone, and the run sized the layers as if the conditions were never answered."""
-    from meshpipeline.agents.intake import flow as F
-    msgs = [
-        {"role": "user", "content": "internal CFD"},
-        {"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): the file is the part's wall, hollow "
-                                         "inside for the fluid (tapered pipe diffuser), input_kind body-surface; the "
-                                         "fluid flows through it. Openings: inlet (inlet), 149 mm across at (0, 0, 0) "
-                                         "mm; outlet (outlet), 221 mm across at (693, 0, 124) mm."},
-        {"role": "assistant", "content": F.conditions_question([])},
-        {"role": "user", "content": "OK"},
-        {"role": "assistant", "content": "Here's the plan. Tell me any mesh requirements here, then say go or press Proceed."},
-        {"role": "user", "content": "Use snappyHexMesh"},
-    ]
-    patches = [{"name": "inlet", "type": "inlet", "diameter_mm": 149}, {"name": "outlet", "type": "outlet"}]
-    args = {"request_txt": "Internal flow through the tapered pipe diffuser, meshed with snappyHexMesh.",
-            "patches": patches}
-    got = F.with_conditions_sentence(msgs, args)
-    c = FC.read(got["request_txt"], patches)
-    assert c is not None and c["fluid"] == "water" and c["velocity_ms"] == 1.0 and c["wall"] == "functions"
-    assert got["request_txt"].startswith("Internal flow through the tapered pipe diffuser, meshed with snappyHexMesh.")
-    # a summary that carries it already, or a run with no conditions step: left as it is
-    assert F.with_conditions_sentence(msgs, got) is got
-    assert F.with_conditions_sentence(msgs[:2], args) is args
 
 
 def test_the_cfd_mesh_report_lists_the_users_asks():

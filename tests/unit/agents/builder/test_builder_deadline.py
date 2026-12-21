@@ -30,25 +30,16 @@ class _DriverProbe:
         return True, "authored"
 
 
-def _run(state, driver):
+def _run(state, driver, monkeypatch):
     class _Spec:
         build_driver = staticmethod(driver)
 
     # Since the engine driver is resolved by `invoke` and the capture record is written
     # by `attempt_capture`; the node holds neither.
-    orig_get_spec = invoke.get_spec if hasattr(invoke, "get_spec") else None
-    orig_tl = attempt_capture.TrainingLogger
-    invoke.get_spec = lambda *_a, **_k: _Spec()
-    attempt_capture.TrainingLogger = lambda *a, **k: types.SimpleNamespace(
-        log=lambda *a, **k: None)
-    try:
-        return asyncio.run(agent.node_builder(state))
-    finally:
-        if orig_get_spec is None:
-            del invoke.get_spec
-        else:
-            invoke.get_spec = orig_get_spec
-        attempt_capture.TrainingLogger = orig_tl
+    monkeypatch.setattr(invoke, "get_spec", lambda *_a, **_k: _Spec())
+    monkeypatch.setattr(attempt_capture, "TrainingLogger",
+                        lambda *a, **k: types.SimpleNamespace(log=lambda *a, **k: None))
+    return asyncio.run(agent.node_builder(state))
 
 
 def _base_state(**over):
@@ -61,26 +52,26 @@ def _base_state(**over):
     return st
 
 
-def test_deadline_is_set_once_on_the_first_attempt():
+def test_deadline_is_set_once_on_the_first_attempt(monkeypatch):
     before = time.time()
-    out = _run(_base_state(), _DriverProbe())
+    out = _run(_base_state(), _DriverProbe(), monkeypatch)
     expected = before + bcfg.BUILDER_TOTAL_TIMEOUT_SECONDS
     assert "builder_deadline_epoch" in out
     assert abs(out["builder_deadline_epoch"] - expected) < 30
 
 
-def test_retry_does_not_reset_the_deadline():
+def test_retry_does_not_reset_the_deadline(monkeypatch):
     fixed = time.time() + 4321.0
     out = _run(_base_state(retry_count=1, builder_mode="retry", builder_deadline_epoch=fixed),
-               _DriverProbe())
+               _DriverProbe(), monkeypatch)
     assert out["builder_deadline_epoch"] == fixed
 
 
-def test_exhausted_budget_fails_truthfully_without_a_new_attempt():
+def test_exhausted_budget_fails_truthfully_without_a_new_attempt(monkeypatch):
     _DriverProbe.called = False
     past = time.time() - 5.0
     out = _run(_base_state(retry_count=1, builder_mode="retry", builder_deadline_epoch=past),
-               _DriverProbe())
+               _DriverProbe(), monkeypatch)
     assert _DriverProbe.called is False, "an exhausted budget must not start another build attempt"
     assert out["retry_count"] == bcfg.MAX_BUILDER_RETRIES + 1
     assert "executor_success" not in out

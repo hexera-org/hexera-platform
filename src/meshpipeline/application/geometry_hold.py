@@ -173,15 +173,16 @@ def stored_thermal(session_id: str) -> tuple[bool, str]:
     return stored.get("check_mode") == THERMAL_CHECK, str((view or {}).get("headline") or "")
 
 
-def purpose_from(messages: list[dict] | None) -> str:
+def purpose_from(messages: list[dict] | None, *, opus: bool = False) -> str:
     """Everything the user has said so far, for the model: the answer to the opening question,
     and the unit answer when there was one. An analysis Opus read in their words (its reopen_part_check) is the last
-    line, in plain words: the naming reads the route from these words alone, its last line first."""
+    line, in plain words: the naming reads the route from these words alone, its last line first. `opus`: the part is
+    Opus's - the last line is the route Opus set, read with no word pattern (purpose_map.set_analysis_line)."""
     from meshpipeline.application.purpose_map import set_analysis_line
 
     said = "\n".join(str(m.get("content", "")).strip() for m in (messages or [])
                      if m.get("role") == "user" and str(m.get("content", "")).strip())
-    line = set_analysis_line(messages)
+    line = set_analysis_line(messages, opus=opus)
     if not line:
         return said[:2000]
     return f"{said[:2000 - len(line) - 1]}\n{line}"
@@ -380,7 +381,15 @@ async def run_check_again(db, session, session_id: str, owner_id: str, organizat
         requested = await asyncio.to_thread(gc.naming_requested, sid)
     except Exception:  # noqa: BLE001 - as the check's read treats it: not asked yet
         requested = None
-    purpose = str((requested or {}).get("purpose_text") or purpose_from(getattr(session, "messages", None)))
+    # (on Opus's part the last line is the route Opus set, read with no word pattern - as message.py's naming and the
+    # API retry do; application_a R1, wave 11)
+    from meshpipeline.application import engineer_chat as EC
+    try:
+        opus = await asyncio.to_thread(EC.owns, session)
+    except Exception:  # noqa: BLE001 - unknown counts as Opus's (no word pattern reads the user's words)
+        opus = True
+    purpose = str((requested or {}).get("purpose_text")
+                  or purpose_from(getattr(session, "messages", None), opus=opus))
     ran = await asyncio.to_thread(gc.run_again, sid, owner_id, step, source=source, interpretation=interpretation,
                                   purpose_text=purpose, auto=auto)
     logger.info("geometry check: the %s %s %s - session_id=%s", step,

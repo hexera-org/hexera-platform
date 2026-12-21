@@ -1505,11 +1505,6 @@ PLATE_BODY_QUICK = 0.0
 #: snapped onto its mid-plane with its offset (SHELL-7), as industry models a one-sided step.
 PAD_STEP_WALLS = 2.0
 PLATE_OPEN_GUARD = True
-PLATE_PASS_SLACK = 1.5
-#: SHELL-61: False - the plate passes are no longer skipped by the clock (True: as before, skipped with under
-#: PLATE_PASS_SLACK x the time spent left in the work budget); CLOSING_TIMED the same for SHELL-30 and SHELL-22
-PLATE_PASS_TIMED = False
-CLOSING_TIMED = False
 PLATE_FLAT_SHARE = 0.5
 PLATE_CURVE_WALLS = 2.0
 PLATE_METAL_SHARE = 0.9
@@ -4111,9 +4106,8 @@ def unsound_faces(images: list[list]) -> int:
 JOIN_DEADLINE_S = 300.0
 
 #: SHELL-18, THE EXTRACTION'S WORK BUDGET: an extraction plans its work against EXTRACT_BUDGET_S seconds. The stages
-#: before the joins check the clock as they go and give up, with the reason in words, when the budget is spent; each
-#: general join gets at most what is left of it (less JOIN_RESERVE_S kept for the checks after it), and none is
-#: started with under JOIN_MIN_S left - the straight join then stands, and the record says so. Where the system can
+#: before the joins check the clock as they go and give up, with the reason in words, when the budget is spent; a
+#: general join is started whenever it is called for and stopped at its own JOIN_DEADLINE_S (SHELL-61). Where the system can
 #: fork, the whole extraction also runs in a child stopped at EXTRACT_DEADLINE_S (one OpenCASCADE call cannot be
 #: stopped from inside). A part that runs out is meshed solid and told why - never a wait with no end. An
 #: open-hardware part ran past 30 minutes.
@@ -4142,137 +4136,9 @@ def whole_part_out_of_time(limit_s: float) -> str:
     """The plain words for a part the extraction's deadline stopped whole."""
     took = f"{limit_s / 60.0:.0f} min" if limit_s >= 60.0 else f"{limit_s:.0f} s"
     return f"the mid-surface ran out of time ({took}); meshing the part as solid instead"
-JOIN_RESERVE_S = 60.0
-JOIN_MIN_S = 30.0
-#: SHELL-61 (TIME-1): False - a general join is started whenever it is called for and stopped only at its own
-#: JOIN_DEADLINE_S, never by what is left of the work budget (that made a loaded machine skip it or cut it sooner,
-#: and so make another shell); True: as before
-JOIN_TIMED = False
-#: CANDIDATE, OFF (option 2 of SHELL-61's join choice, measured on the whole board before it is turned on): the
-#: straight join's closing passes (SHELL-35) first, kept without a general join when they leave it CLEAN (_closed_clean:
-#: nothing unjoined, no edge under SLIVER_EDGE_WALLS of the thinnest wall, and on a shell body the metal its faces
-#: hold within VOLUME_BAND of the body's); otherwise the joins are chosen as before (the general join the fallback)
-JOIN_CLOSE_FIRST = False
-SLIVER_EDGE_WALLS = 0.02
-#: ... and (CLEAN_ON_OWN) every face a wall owns lies within ON_OWN_WALLS of the thinnest wall of that wall's own surface
-CLEAN_ON_OWN = True
-ON_OWN_WALLS = 0.01
-#: SHELL-63, THE GENERAL JOIN STOPS ON ITS OWN SIGNS, NEVER ON THE CLOCK: JOIN_EARLY_TOL - a fuse that already widened
-#: a tolerance past what SHELL-12 allows stops before its re-sew; JOIN_STOP_AFTER - a way turned down for that is not
-#: tried again with the same walls (offsets re-made or not), and once a way could not be made no other way is tried.
-#: CANDIDATES, measured on the board.
-JOIN_EARLY_TOL = False
-JOIN_STOP_AFTER = False
-
-
-def _closed_first(straight, census: dict, mine: list, solid, fuzzy: float, *, mm: float, census_of, body: str,
-                  t_min: float, clock, verdict: str, volume: float):
-    """JOIN_CLOSE_FIRST: the straight join's closing passes, made in a FORKED CHILD - sewing widens the tolerances of
-    the shapes it is given, in place, so passes made here and then set aside changed the general join made after them
-    (29 board parts got other bytes for the same join) - and read back: ((fused, images, census, notes, each mid-face's
-    extensions), clean). Clean (_closed_clean), the straight join stands without a general join; otherwise the result is
-    kept for the end, where it IS the straight join's closing passes if the straight join stays (no second payment: on
-    the slowest board parts the passes took as long as the joins). The parent is never touched. Without fork, or when
-    the child fails or runs past JOIN_DEADLINE_S (said), None: the joins go on as before."""
-    import multiprocessing as mp
-    import os
-    import tempfile
-
-    if "fork" not in mp.get_all_start_methods():
-        return None
-    from OCP.BinTools import BinTools
-    from OCP.TopAbs import TopAbs_FACE, TopAbs_Orientation
-    from OCP.TopoDS import TopoDS, TopoDS_Shape
-
-    with tempfile.TemporaryDirectory(prefix="shell_close_") as tmp:
-        path = os.path.join(tmp, "closed.bin")
-        recv, send = mp.get_context("fork").Pipe(duplex=False)
-
-        def child() -> None:
-            try:
-                first_notes: list[str] = []
-                f, imgs, c = _closing_passes(straight[0], straight[1], census, mine, solid, fuzzy, mm=mm,
-                                             census_of=census_of, notes=first_notes, body=body, t_min=t_min,
-                                             clock=clock)
-                clean = _closed_clean(f, imgs, c, mine, verdict, volume, t_min)
-                BinTools.Write_s(f, path)
-                fmap = _map(f, TopAbs_FACE)
-                send.send(("clean" if clean else "unclean",
-                           ([[(fmap.FindIndex(x), int(x.Orientation())) for x in im] for im in imgs],
-                            c, first_notes, [list(m.extended) for m in mine])))
-            except BaseException as exc:  # noqa: BLE001 - told to the parent, which goes on as before
-                send.send(("error", f"{type(exc).__name__}: {exc}"))
-            finally:
-                send.close()
-                os._exit(0)
-
-        proc = mp.get_context("fork").Process(target=child, daemon=True)
-        proc.start()
-        send.close()
-        try:
-            if not recv.poll(JOIN_DEADLINE_S):
-                _clock_decided("the straight join's closing passes were stopped; the joins go on as before",
-                               body=body, limit_s=JOIN_DEADLINE_S)
-                return None
-            status, got = recv.recv()
-        except EOFError:
-            return None
-        finally:
-            if proc.is_alive():
-                proc.kill()
-            proc.join()
-            recv.close()
-        if status not in ("clean", "unclean"):
-            return None
-        fused = TopoDS_Shape()
-        if not BinTools.Read_s(fused, path):
-            return None
-    images, c, first_notes, ext = got
-    fmap = _map(fused, TopAbs_FACE)
-    return (fused, [[TopoDS.Face_s(fmap.FindKey(k)).Oriented(TopAbs_Orientation(o)) for k, o in im if k > 0]
-                     for im in images], c, first_notes, ext), status == "clean"
-
-
-def _closed_clean(fused, images: list[list], census: dict, mine: list, verdict: str, volume: float,
-                  t_min: float) -> bool:
-    """JOIN_CLOSE_FIRST: is a closed straight join clean enough to keep without trying the general join?"""
-    from OCP.BRep import BRep_Tool
-    from OCP.TopAbs import TopAbs_EDGE
-    from OCP.TopoDS import TopoDS
-
-    if _unjoined(census):
-        return False
-    edges = _map(fused, TopAbs_EDGE)
-    for i in range(1, edges.Extent() + 1):
-        e = TopoDS.Edge_s(edges.FindKey(i))
-        if not BRep_Tool.Degenerated_s(e) and _length(e) < SLIVER_EDGE_WALLS * t_min:
-            return False
-    if verdict == "shell" and volume > 0:
-        held = sum(_area(f) * m.t for m, imgs in zip(mine, images, strict=True) for f in imgs)
-        if not VOLUME_BAND[0] <= held / volume <= VOLUME_BAND[1]:
-            return False
-    # every face a wall owns lies on that wall's own surface: a closing strip in another wall's plane (SHELL-13's
-    # bridge from a channel's web up a flange) carries the wrong wall, and a grid cannot cut straight across the joint
-    # there (the structured mesher's channel lost three grids); the general join gives each wall its own strip
-    return not CLEAN_ON_OWN or all(_on_own_surface(f, m, t_min) for m, imgs in zip(mine, images, strict=True)
-                                   for f in imgs)
-
-
-def _on_own_surface(face, m, t_min: float) -> bool:
-    """JOIN_CLOSE_FIRST: does a face mid-face m owns lie on m's own surface (its middle within ON_OWN_WALLS of the
-    thinnest wall)? A surface the point cannot be projected onto reads as off it."""
-    from OCP.BRep import BRep_Tool
-    from OCP.GeomAPI import GeomAPI_ProjectPointOnSurf
-    from OCP.gp import gp_Pnt
-
-    p = _inner_point(face)
-    if p is None:
-        return True
-    try:
-        proj = GeomAPI_ProjectPointOnSurf(gp_Pnt(*map(float, p)), BRep_Tool.Surface_s(m.original))
-        return proj.NbPoints() > 0 and float(proj.LowerDistance()) <= ON_OWN_WALLS * t_min
-    except Exception:  # noqa: BLE001 - a surface that cannot be read: off it, so the join choice goes on as before
-        return False
+#: SHELL-61 (TIME-1): a general join is started whenever it is called for and stopped only at its own JOIN_DEADLINE_S,
+#: never by what is left of the work budget (that made a loaded machine skip it or cut it sooner, and so make another
+#: shell); the same holds for the closing passes and the plate passes
 
 
 #: what the clocks decided while one body was joined (FORK MAP: a body joined in a child has them said in the parent)
@@ -4319,19 +4185,6 @@ class _Clock:
             raise OutOfBudget(_budget_words(where, self.budget))
 
 
-def _join_tolerance(exc: BaseException) -> float | None:
-    """SHELL-63: the tolerance a general join stopped on (JoinTolerance, here or across its child's pipe), else None."""
-    text = str(exc)
-    if isinstance(exc, JoinTolerance):
-        text = "JoinTolerance: " + text
-    if not text.startswith("JoinTolerance: "):
-        return None
-    try:
-        return float(text.split(": ", 1)[1])
-    except ValueError:
-        return None
-
-
 def _join_failure(exc: BaseException) -> str:
     """SHELL-61: why a general join was not made, in a few words for the record's note."""
     if isinstance(exc, EOFError):
@@ -4341,8 +4194,7 @@ def _join_failure(exc: BaseException) -> str:
 
 
 def _join_general_bounded(mine: list[_Mid], body_faces: list, solid: _Solid, *, t_max: float, fuzzy: float,
-                          remake: bool, patch_alone: bool, deadline_s: float | None = None,
-                          tol_cap: float | None = None):
+                          remake: bool, patch_alone: bool, deadline_s: float | None = None):
     """_join_general, run in a forked child stopped after `deadline_s` seconds (TimeoutError). The child hands back
     the fused shape (a binary BRep file: every number exact), each mid-face's faces as indices into it with their orientation, and the
     extensions each mid-face kept. Without fork (not Linux), the join runs here, unbounded."""
@@ -4353,7 +4205,7 @@ def _join_general_bounded(mine: list[_Mid], body_faces: list, solid: _Solid, *, 
     limit = JOIN_DEADLINE_S if deadline_s is None else deadline_s
     if "fork" not in mp.get_all_start_methods() or limit <= 0:
         return _join_general(mine, body_faces, solid, t_max=t_max, fuzzy=fuzzy, remake=remake,
-                             patch_alone=patch_alone, tol_cap=tol_cap)
+                             patch_alone=patch_alone)
     from OCP.BinTools import BinTools
     from OCP.TopAbs import TopAbs_FACE
     from OCP.TopoDS import TopoDS, TopoDS_Shape
@@ -4365,7 +4217,7 @@ def _join_general_bounded(mine: list[_Mid], body_faces: list, solid: _Solid, *, 
         def child() -> None:
             try:
                 fused, images = _join_general(mine, body_faces, solid, t_max=t_max, fuzzy=fuzzy, remake=remake,
-                                              patch_alone=patch_alone, tol_cap=tol_cap)
+                                              patch_alone=patch_alone)
                 BinTools.Write_s(fused, path)
                 fmap = _map(fused, TopAbs_FACE)
                 send.send(("ok", [[(fmap.FindIndex(f), int(f.Orientation())) for f in imgs] for imgs in images],
@@ -4881,15 +4733,14 @@ def _closing_passes(fused, images, census, mine, solid, fuzzy, *, mm, census_of,
     def pts():
         return [np.asarray(q, float) / mm for q in _open_points(census)]
 
-    def offered(timed: bool) -> bool:
+    def offered() -> bool:
         # SHELL-61: a closing pass is made whenever an edge is open, never skipped for the time left (it was skipped
-        # SILENTLY with under JOIN_MIN_S left, so a slower machine left more edges open); CLOSING_TIMED: as before
-        return (census["open_edges"] > 0 and census["open_edges"] <= len(_open_points(census))
-                and (not (timed and CLOSING_TIMED) or clock.left() - JOIN_RESERVE_S >= JOIN_MIN_S))
+        # SILENTLY near the end of the budget, so a slower machine left more edges open)
+        return census["open_edges"] > 0 and census["open_edges"] <= len(_open_points(census))
 
     def pass13():
         nonlocal fused, images, census
-        if not (CLOSE_STRIPS and offered(False)):
+        if not (CLOSE_STRIPS and offered()):
             return
         try:
             closed = close_strips(fused, images, mine, solid, fuzzy, pts())
@@ -4908,7 +4759,7 @@ def _closing_passes(fused, images, census, mine, solid, fuzzy, *, mm, census_of,
         # SHELL-30: the pieces of an open edge that meet another wall's surface, and that wall where it stops short of
         # the same line (one more sewing of the body, so only with time left in the work budget)
         nonlocal fused, images, census
-        if not (CARRY_PIECES and offered(True)):
+        if not (CARRY_PIECES and offered()):
             return
         try:
             closed = carry_on(fused, images, mine, solid, fuzzy, pts())
@@ -4931,7 +4782,7 @@ def _closing_passes(fused, images, census, mine, solid, fuzzy, *, mm, census_of,
     def pass22(square_only: bool = False):
         # (SHELL-18: one more sewing of the body, so only with time for it left in the work budget)
         nonlocal fused, images, census
-        if not (CLOSE_GAPS and offered(True)):
+        if not (CLOSE_GAPS and offered()):
             return
         try:
             closed = close_gaps(fused, images, mine, solid, fuzzy, pts(), square_only=square_only)
@@ -5413,22 +5264,11 @@ def drop_slivers(fused, images: list[list], walls: list[float]):
     return out, new, len(drop)
 
 
-class JoinTolerance(ValueError):
-    """SHELL-63: the general join's fuse widened a tolerance past what SHELL-12 allows; the join stops before its
-    re-sew. The message is the tolerance in the shape's units (read back across the forked child's pipe)."""
-
-
 def _join_general(mine: list[_Mid], body_faces: list, solid: _Solid, *, t_max: float, fuzzy: float,
-                  remake: bool = True, patch_alone: bool = True, tol_cap: float | None = None):
-    """The general join (join_body) and one more sew of what it kept: (fused shape, each mid-face's faces).
-    `tol_cap` (SHELL-63): when the pieces the fuse kept already carry a tolerance over it, JoinTolerance is raised
-    before the re-sew (a sew never narrows a tolerance: SHELL-12 would turn the join down after it)."""
+                  remake: bool = True, patch_alone: bool = True):
+    """The general join (join_body) and one more sew of what it kept: (fused shape, each mid-face's faces)."""
     fused, kept, owner_i, reached = join_body(mine, body_faces, solid, t_max=t_max, fuzzy=fuzzy, remake=remake,
                                               patch_alone=patch_alone)
-    if tol_cap is not None and kept:
-        tol = max(_max_tol(f) for f in kept)
-        if tol > tol_cap:
-            raise JoinTolerance(f"{tol!r}")
     for i, m in enumerate(mine):
         for other, area in reached[i]:
             m.extended.append({"to": None if other is None else mine[other].k, "area": area})
@@ -6756,10 +6596,6 @@ def _extract_passes(shape, *, mm_per_unit: float, names: list[str] | None = None
         # SHELL-61: the passes are made whenever they are called for, never skipped for the time they might take (a
         # part that needed most of its budget once kept its first reading SILENTLY, so a slower machine made another
         # shell); the work budget's own stop (SHELL-18, OutOfBudget below) is the one guard, and it is said
-        if (low or bad) and PLATE_PASS_TIMED:
-            spent = time.time() - started
-            if clock.left() <= PLATE_PASS_SLACK * spent + JOIN_MIN_S:
-                low, bad = {}, []
         if low or bad:
             try:
                 why = {**dict.fromkeys(bad, "loose"), **dict.fromkeys(low, "lump")}
@@ -7347,17 +7183,7 @@ def _extract(shape, *, mm_per_unit: float, names: list[str] | None, clock: _Cloc
             straight = _join_straight(mine, solid, fuzzy, notes, body_names[b])
             census = census_of(*straight)
             chosen, method, ext_straight = straight, "straight", [list(m.extended) for m in mine]
-            # JOIN_CLOSE_FIRST (candidate, measured on the board before it is turned on): the straight join's closing passes
-            # are made first, and a straight join they leave with nothing unjoined is kept without a general join
-            closed_first = None          # the straight join closed by its passes in a child (JOIN_CLOSE_FIRST)
-            clean = False
-            if JOIN_CLOSE_FIRST and _unjoined(census):
-                got_first = _closed_first(straight, census, mine, solid, fuzzy, mm=mm, census_of=census_of,
-                                          body=body_names[b], t_min=t_min, clock=clock,
-                                          verdict=bodies[b]["verdict"], volume=_volume(sol))
-                if got_first is not None:
-                    closed_first, clean = got_first
-            if _unjoined(census) and not clean:
+            if _unjoined(census):
                 for m in mine:
                     m.extended = []
                 # the general join, and - when a mid-face is an offset surface, re-made as a B-spline to be grown past its
@@ -7372,22 +7198,10 @@ def _extract(shape, *, mm_per_unit: float, names: list[str] | None, clock: _Cloc
                 free = any(isinstance(BRep_Tool.Surface_s(m.original), FREE_FORM) for m in mine)
                 core = sum(_area(m.true_face) for m in mine)
                 ext_general: list = []
-                stopped = ""
-                wide_remake: set = set()
                 for remake, alone in [(r, a) for r in ((True, False) if offsets else (True,))
                                       for a in ((True, False) if free else (True,))]:
                     if method == "general" and _unjoined(census) == 0:
                         break
-                    if stopped:
-                        # SHELL-63: a general join whose fuse failed is not tried again another way
-                        notes.append(f"{body_names[b]}: the general join was not tried another way: {stopped} (SHELL-63).")
-                        break
-                    if remake in wide_remake:
-                        # SHELL-63: a way turned down by a check is not tried again with the same walls (re-made offsets or
-                        # not); the other walls are (a hat rail's third way, offsets not re-made, was kept)
-                        notes.append(f"{body_names[b]}: the general join was not tried again with the same walls: a way "
-                                     "with them was turned down (SHELL-63).")
-                        continue
                     # a variant joins differently only near the walls it treats differently: with the mid-faces in
                     # beside their patches, the free-form walls; without the re-making, the offset walls. It is tried
                     # only when an open edge left is within a grown patch's reach of such a wall - measured to the
@@ -7404,19 +7218,11 @@ def _extract(shape, *, mm_per_unit: float, names: list[str] | None, clock: _Cloc
                                               for m in walls):
                             continue
                     deadline = JOIN_DEADLINE_S
-                    if JOIN_TIMED:
-                        left = clock.left() - JOIN_RESERVE_S
-                        if left < JOIN_MIN_S:
-                            notes.append(f"{body_names[b]}: the work budget ({clock.budget:.0f} s) left no time for the "
-                                         "general join; the straight join stands (SHELL-18).")
-                            break
-                        deadline = min(JOIN_DEADLINE_S, left)
                     for m in mine:
                         m.extended = []
                     try:
                         general = _join_general_bounded(mine, body_faces, solid, t_max=t_max, fuzzy=fuzzy, remake=remake,
-                                                        patch_alone=alone, deadline_s=deadline,
-                                                        tol_cap=JOIN_TOL_WALLS * t_min if JOIN_EARLY_TOL else None)
+                                                        patch_alone=alone, deadline_s=deadline)
                         census_g = census_of(*general)
                     except TimeoutError as exc:
                         notes.append(f"{body_names[b]}: {exc} (SHELL-11); the joins already made stand.")
@@ -7425,23 +7231,13 @@ def _extract(shape, *, mm_per_unit: float, names: list[str] | None, clock: _Cloc
                         break
                     except Exception as exc:  # noqa: BLE001 - the straight join stands
                         logger.debug("shell: the general join failed on %s (%s)", body_names[b], exc)
-                        wide_tol = _join_tolerance(exc)
-                        if wide_tol is not None:
-                            # SHELL-63: stopped after its fuse, before its re-sew - what SHELL-12 would have turned down
-                            notes.append(f"{body_names[b]}: a general join left a tolerance of {wide_tol * mm:.3g} mm (over "
-                                         f"{JOIN_TOL_WALLS:g} of the thinnest wall) and was not used (SHELL-12).")
-                            if JOIN_STOP_AFTER:
-                                wide_remake.add(remake)
-                            continue
                         # SHELL-61: never silent - a join that could not be made (its process died, OCC raised) is said
                         notes.append(f"{body_names[b]}: a general join could not be made ({_join_failure(exc)}); the "
                                      "joins already made stand (SHELL-11).")
-                        stopped = stopped or ("a way could not be made" if JOIN_STOP_AFTER else "")
                         continue
                     # a join must keep every mid-face whole: one that dropped mid-faces (a cyclone funnel's whole
                     # surface once came back empty, and so with no open edge) is no join
                     kept = sum(_area(f) for imgs in general[1] for f in imgs)
-                    turned_down = True
                     if kept < (1.0 - JOIN_KEEP_SHARE) * core:
                         notes.append(f"{body_names[b]}: a general join lost {100 * (1 - kept / core):.0f}% of the "
                                      "mid-faces' area and was not used.")
@@ -7462,11 +7258,6 @@ def _extract(shape, *, mm_per_unit: float, names: list[str] | None, clock: _Cloc
                     elif _unjoined(census_g) < _unjoined(census):
                         chosen, method, census = general, "general", census_g
                         ext_general = [list(m.extended) for m in mine]
-                        turned_down = False
-                    else:
-                        turned_down = False
-                    if turned_down and JOIN_STOP_AFTER:
-                        wide_remake.add(remake)
                 if method == "general":
                     for m, ext in zip(mine, ext_general, strict=True):
                         m.extended = ext
@@ -7476,18 +7267,10 @@ def _extract(shape, *, mm_per_unit: float, names: list[str] | None, clock: _Cloc
             fused, images = chosen
             if method == "general":
                 _FUSE_FAILED[0] = False         # SHELL-34's shortcut is for the straight join's surface only
-            if closed_first is not None and method == "straight":
-                # JOIN_CLOSE_FIRST: the straight join closed by its passes in a child, read back here - kept clean without
-                # a general join, or kept because no general join beat it: its passes are not made again
-                fused, images, census, first_notes, ext = closed_first
-                notes.extend(first_notes)
-                for m, e in zip(mine, ext, strict=True):
-                    m.extended = list(e)
-            else:
-                # SHELL-35: the passes that close what the joins left open, square corners first
-                fused, images, census = _closing_passes(fused, images, census, mine, solid, fuzzy, mm=mm,
-                                                        census_of=census_of, notes=notes, body=body_names[b], t_min=t_min,
-                                                        clock=clock)
+            # SHELL-35: the passes that close what the joins left open, square corners first
+            fused, images, census = _closing_passes(fused, images, census, mine, solid, fuzzy, mm=mm,
+                                                    census_of=census_of, notes=notes, body=body_names[b], t_min=t_min,
+                                                    clock=clock)
             if kept_joins is not None:
                 kept_joins[join_key] = (mid_refs, (fused, images, dict(census), method, notes[notes_before:],
                                                    [_rr_state(m) for m in mine], _FUSE_FAILED[0]))

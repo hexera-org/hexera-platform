@@ -139,7 +139,7 @@ def test_attempts_that_never_ran_a_mesher_are_not_counted_as_attempts(live):
 def test_only_the_attempts_that_ran_a_mesher_are_counted(live):
     out = run(live, f"""
       play([{START}{attempt(1, built=True)},
-            {{type:'note', stage:'builder', text:'The mesh came back with defects - reworking it', tone:'warn'}},
+            {{type:'note', stage:'builder', text:'The mesh came back with defects', tone:'warn'}},
             {attempt(2, built=False)}]);
       Stage.final({{pass:false, attempts:2, text:''}});
       return read();""")

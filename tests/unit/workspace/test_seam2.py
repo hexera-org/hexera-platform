@@ -1,6 +1,6 @@
 # Responsibility: Prove the seam-2 additions (package 00): the talk entry keeps what the user has open as
 #   session.t["context"] ({} when none came), so other packages read it from the turn; the contract additions
-#   (ViewShow.plot, Card.pictures) are checked by tests/contract/test_workspace_contract.py.
+#   (ViewShow.plot, Card.pictures) are checked by tests/unit/contracts/test_workspace_contract.py.
 from __future__ import annotations
 
 import asyncio

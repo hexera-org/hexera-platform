@@ -191,11 +191,21 @@ async def test_opus_set_unit_reaches_the_change_as_opus_reading(monkeypatch):
 # ------------------------------------------------------------------- R7: a turn the app writes at the plan step
 @pytest.mark.asyncio
 async def test_a_turn_the_app_writes_at_the_plan_step_is_opus_to_read(monkeypatch):
-    monkeypatch.setattr(EC, "owns", lambda s: True)
-    monkeypatch.setattr(msg, "_engineer_session", lambda s: True)
+    from tests.unit.agents.intake import kept_part
+
+    from meshpipeline.application import purpose_map as pm
+    # an external flow round the uploaded part at the plan step (Opus's set_route, its plan on the card): the real
+    # checks say Opus's part, at the plan step (engineer_chat.applies)
+    session = kept_part.session(sid=SID, purpose="external_cfd", dimensionality="3D",
+                                messages=pm.with_route_set([{"role": "user", "content": "air round this car"}],
+                                                           "external_cfd"),
+                                intake_gate={"approval": {"payload": {"mesh_engine": "gmsh",
+                                                                      "request_txt": ap.ENGINEER_REQUEST}}})
+    assert EC.owns(session) and msg._engineer_session(session)
     for words in (gh.CONTINUE_TEXT, "OK"):
         said = await msg.opus_reads(msg.InboundMessage(session_id=SID, owner_id="alice", content=words),
-                                    SimpleNamespace(), gate={}, messages=[{"role": "user", "content": words}])
+                                    session, gate=session.intake_gate,
+                                    messages=[{"role": "user", "content": words}])
         assert said and said != msg.OPUS_EARLY, words
 
 

@@ -82,12 +82,6 @@ class OwnershipCheckedPublisher:
             self._inner.warn(text, op_id=op_id)
 
     @_healing
-    async def aerror(self, text: str, op_id: str = "") -> None:
-        _own = await self._authorized("error")
-        with self._fenced(_own):
-            self._inner.error(text, op_id=op_id)
-
-    @_healing
     async def astage(self, op_id: str = "") -> None:
         _own = await self._authorized("stage")
         with self._fenced(_own):
@@ -111,12 +105,6 @@ class OwnershipCheckedPublisher:
         _own = await self._authorized("check")
         with self._fenced(_own):
             self._inner.check(statement, ok=ok, detail=detail)
-
-    @_healing
-    async def aaction(self, actions: list[str]) -> None:
-        _own = await self._authorized("action")
-        with self._fenced(_own):
-            self._inner.action(actions)
 
     @_healing
     async def asearch(self, query: str) -> None:
@@ -185,13 +173,6 @@ class OwnershipCheckedPublisher:
             self._inner.meshed(cells, op_id=op_id, unit=unit)
 
     @_healing
-    async def aplan(self, cells: int | None = None, layers: int | None = None,
-                    refinements: list[str] | None = None, op_id: str = "") -> None:
-        _own = await self._authorized("plan")
-        with self._fenced(_own):
-            self._inner.plan(cells, layers, refinements, op_id=op_id)
-
-    @_healing
     async def amesh_stage(self, key: str, label: str, op_id: str = "") -> None:
         _own = await self._authorized("mesh_stage")
         with self._fenced(_own):
@@ -221,12 +202,6 @@ class OwnershipCheckedPublisher:
         _own = await self._authorized("verdict")
         with self._fenced(_own):
             self._inner.verdict(verdict, summary, rebuild=rebuild)
-
-    @_healing
-    async def aclosing(self, text: str, event_id: str = "") -> None:
-        _own = await self._authorized("closing")
-        with self._fenced(_own):
-            self._inner.closing(text, event_id)
 
 
 def execution_publisher(job_id: str, agent: str | None = None) -> ExecutionEventPublisher:

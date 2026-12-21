@@ -109,7 +109,7 @@ def route(fake_ledger, fake_session, monkeypatch):
     SS.reset()
     SS.use_memory()
     SS.configure(ledger=fake_ledger, starter=lambda study_id, build: None, owner=lambda sid: ("alice", None),
-                 history=lambda engine, purpose: None, pool=8)
+                 pool=8)
     lead = Lead(fake_ledger, fake_session(session_id=str(SID)), monkeypatch)
     lead.LEAD.set_ports(engine=SS)
     got = SimpleNamespace(lead=lead, s=lead.s, jobs=[], asked=[], repo=Repo(_row()), opus=None, changes=[])

@@ -340,8 +340,7 @@ def _fluid_solid_surface(ws: Path, cell: float) -> Surface | None:
 _RESTAGED: dict[tuple[str, str, str], Surface | None] = {}
 
 
-#: VER-14: the rule a staged surface holding the wall's both sides is not taken as the fluid's own boundary
-BOTH_SIDES_RULE = "VER-14"
+# VER-14: the rule a staged surface holding the wall's both sides is not taken as the fluid's own boundary
 
 
 #: INT-tmp39: the rule VER-14 reads at the openings' rims when the staged lids are on disk...
@@ -673,14 +672,13 @@ SKIN_BAND_VOXELS = 2
 HIDDEN_VOLUME_LIMIT = 0.01
 
 
-#: LAD-cfd-tmp17 (placeholder id): A LONG THIN CAD TRIANGLE IS DRAWN BY ITS LENGTH AND ITS HEIGHT, NOT ITS LENGTH
-#: SQUARED. Each triangle is drawn in rows parallel to its longest edge, at most h/2 apart along the edge and across
-#: it: points about (length / h/2) x (height / h/2), where the old even split of all three sides cost (length / h/2)^2 / 2.
-#: A CAD tessellation's slivers (a hull's 475 mm long panels a few mm high) drove the old count past its budget, and
-#: the grid was coarsened to fit - 8.4 mm voxels on a 1.7 m vehicle whose hull skin is 3 to 7 mm thick: the far field
-#: then "reached" the skin's inside face and the inner parts behind it, and 27.1% of the CAD read as missed by a mesh
-#: that follows its outside to a fraction of a cell (lab, 4 Dec)
-RULE_RASTER = "LAD-cfd-tmp17"
+# LAD-cfd-tmp17 (placeholder id): A LONG THIN CAD TRIANGLE IS DRAWN BY ITS LENGTH AND ITS HEIGHT, NOT ITS LENGTH
+# SQUARED. Each triangle is drawn in rows parallel to its longest edge, at most h/2 apart along the edge and across
+# it: points about (length / h/2) x (height / h/2), where the old even split of all three sides cost (length / h/2)^2 / 2.
+# A CAD tessellation's slivers (a hull's 475 mm long panels a few mm high) drove the old count past its budget, and
+# the grid was coarsened to fit - 8.4 mm voxels on a 1.7 m vehicle whose hull skin is 3 to 7 mm thick: the far field
+# then "reached" the skin's inside face and the inner parts behind it, and 27.1% of the CAD read as missed by a mesh
+# that follows its outside to a fraction of a cell (lab, 4 Dec)
 
 
 def _raster_rows(c: np.ndarray, h: float) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray,
@@ -1295,14 +1293,12 @@ THIN_PART_MISSED_CONCERN = 0.05
 #: ... and a thin part the wall cells cannot follow at all is said as that: fewer than this many cells across the
 #: thinnest 5% of the CAD's area (the area-weighted median of its thickness over the local mesh cell)
 THIN_CELLS_ACROSS_MIN = 2.0
-THIN_RULE = "VER-22"
 #: VER-23: the worst thin spot at a SHARP EDGE (a trailing edge, a blade tip) - the solid closing at under this many
 #: degrees within KNIFE_REACH times the gap of it - is said as that: a mesh of cut cubes stops where the edge gets
 #: thinner than its cells, about cell / (2 tan(angle / 2)) short of the tip, whatever the level. Measured: abc 00054680
 #: (1 Dec lab) 1.9 mm off at 0.45 mm cells, 1.4 mm from an edge closing at 21 degrees
 KNIFE_EDGE_DEG = 30.0
 KNIFE_REACH = 1.5
-KNIFE_RULE = "VER-23"
 
 
 def edge_angle_near(s: Surface, at, radius: float) -> float | None:

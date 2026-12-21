@@ -86,6 +86,8 @@ def test_the_plan_says_what_it_set_aside_and_warns_when_it_will_be_slow():
     plan = P.finish(rec, zs, hist, diag_m=0.64, limit=8_000_000)
     text = " ".join(plan["words"])
     assert "Cosmetic fillets: 1" in text and "not resolved" in text
+    # a plain fact, not an ask to type on the kept routes (re-audit 8 fea D16)
+    assert "those fillets need a refined mesh" in text and "ask for" not in text
     assert "edge break" in text
     rules = {d["rule"] for d in plan["decisions"]}
     assert {"PLAN-fea-24", "PLAN-fea-25"} <= rules

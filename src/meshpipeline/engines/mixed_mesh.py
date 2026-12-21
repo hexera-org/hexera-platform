@@ -163,8 +163,7 @@ def _normal(p: np.ndarray) -> np.ndarray:
     return n / max(float(np.linalg.norm(n)), 1e-300)
 
 
-def join(shell: ShellMesh, solid: SolidPart, cut_faces: list, *, part: str,
-         cut_face_names: list[str] | None = None) -> MixedMesh:
+def join(shell: ShellMesh, solid: SolidPart, cut_faces: list, *, part: str) -> MixedMesh:
     """SHLINK-4 on a shell mesh and a solid mesh of one mixed body (both mm): the link rows found on the cut faces
     (OCC faces, mm), the overlap quads added to the shell, the ties made. The shell mesh is extended in place."""
     from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeVertex
@@ -248,17 +247,13 @@ def join(shell: ShellMesh, solid: SolidPart, cut_faces: list, *, part: str,
     base = len(all_xyz)                     # solid node j (1-based) is deck node base + j
     # the cut faces' nodes and their area shares (the faces' 6-node boundary triangles)
     on = np.zeros(solid.n_nodes + 1, dtype=bool)
-    if cut_face_names is not None:
-        for name in cut_face_names:
-            on[solid.faces[name]] = True
-    else:
-        lo, hi = ms._box(cut)
-        tol = ON_FACE_SHARE * float(np.min(shell.wall)) + 1e-6
-        inside = np.flatnonzero(np.all((solid.xyz >= lo - tol) & (solid.xyz <= hi + tol), axis=1))
-        for j in inside.tolist():
-            v = BRepBuilderAPI_MakeVertex(gp_Pnt(*map(float, solid.xyz[j]))).Vertex()
-            d = BRepExtrema_DistShapeShape(v, cut)
-            on[j + 1] = d.IsDone() and d.Value() <= tol
+    lo, hi = ms._box(cut)
+    tol = ON_FACE_SHARE * float(np.min(shell.wall)) + 1e-6
+    inside = np.flatnonzero(np.all((solid.xyz >= lo - tol) & (solid.xyz <= hi + tol), axis=1))
+    for j in inside.tolist():
+        v = BRepBuilderAPI_MakeVertex(gp_Pnt(*map(float, solid.xyz[j]))).Vertex()
+        d = BRepExtrema_DistShapeShape(v, cut)
+        on[j + 1] = d.IsDone() and d.Value() <= tol
     tri = boundary_triangles(solid.tets, on)
     face_xyz = {base + int(i): solid.xyz[int(i) - 1] for i in np.unique(tri)}
     face_area = {base + i: a for i, a in ml.face_node_areas({int(i): solid.xyz[int(i) - 1] for i in np.unique(tri)},

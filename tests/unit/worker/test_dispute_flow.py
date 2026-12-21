@@ -22,9 +22,11 @@ from tests._geometry_support import (
     source_row,
 )
 from tests.execution_publisher_double import install as _install_pub
+from tests.unit.agents.intake import kept_part
 
 import meshpipeline.settings.runtime as rtcfg
 from meshpipeline.persistence.job_state import TransitionResult
+from meshpipeline.pipeline import opus_run
 from meshpipeline.pipeline.enums import Verdict  # noqa: E402
 from meshpipeline.pipeline.graph import route_after_engine_select, route_after_reviewer  # noqa: E402
 
@@ -42,15 +44,28 @@ _DISPUTE = {"of_job_id": "parent-1",
 
 
 # graph routing  #
+# The dispute re-review and the older reviewer's routing are a kept route's only (graph.py: on Opus's run the send-back
+# is an Opus turn and its own review stands), so these runs are a kept route's real run (re-audit 8 tests ROUTE 24, as
+# test_human_flag_rereview.py does): a 2D flow round a section on gmsh, with its upload, which the one run check says
+# is not Opus's.
+_KEPT_RUN = {"purpose": "external_cfd", "dimensionality": "2D", "engine": "gmsh",
+             "geometry": {"ref": kept_part.upload_ref("section.step")}}
+
+
+def _kept(**over) -> dict:
+    state = {**_KEPT_RUN, **over}
+    assert not opus_run.owns(state), "the fixture is Opus's run: the older dispute / reviewer path never sees it"
+    return state
+
 
 def test_normal_run_routes_engine_select_to_repair_inspection():
     # a normal run inspects the input for CAD defects (evidence), and that node's single edge is
     # the deterministic input gate (geometry admission) that runs before the builder
-    assert route_after_engine_select({"user_dispute": {}}) == "node_repair_inspect"
+    assert route_after_engine_select(_kept(user_dispute={})) == "node_repair_inspect"
 
 
 def test_dispute_run_routes_to_reviewer_first():
-    assert route_after_engine_select({"user_dispute": _DISPUTE}) == "node_reviewer"
+    assert route_after_engine_select(_kept(user_dispute=_DISPUTE)) == "node_reviewer"
 
 
 def test_admitted_geometry_routes_to_the_builder():
@@ -70,33 +85,29 @@ def test_dispute_after_first_review_engine_select_not_rerouted():
     # once a verdict exists (should engine_select ever re-run), take the normal path
     # (repair inspection → geometry admission → builder), not the dispute re-review
     assert route_after_engine_select(
-        {"user_dispute": _DISPUTE, "reviewer_verdict": Verdict.FAIL}) == "node_repair_inspect"
+        _kept(user_dispute=_DISPUTE, reviewer_verdict=Verdict.FAIL)) == "node_repair_inspect"
 
 
 def test_dispute_initial_review_always_rebuilds_even_on_pass():
     # user chose rebuild-always: the initial dispute review generates targeted
     # feedback, it does NOT veto the rebuild
-    state = {"user_dispute": _DISPUTE, "retry_count": 0,
-             "reviewer_verdict": Verdict.PASS, "executor_success": True}
+    state = _kept(user_dispute=_DISPUTE, retry_count=0, reviewer_verdict=Verdict.PASS, executor_success=True)
     assert route_after_reviewer(state) == "node_classifier"
 
 
 def test_dispute_initial_review_rebuilds_on_fail_too():
-    state = {"user_dispute": _DISPUTE, "retry_count": 0,
-             "reviewer_verdict": Verdict.FAIL, "executor_success": True}
+    state = _kept(user_dispute=_DISPUTE, retry_count=0, reviewer_verdict=Verdict.FAIL, executor_success=True)
     assert route_after_reviewer(state) == "node_classifier"
 
 
 def test_dispute_post_rebuild_review_routes_normally():
     # after the rebuild (retry_count >= 1) the normal routing applies: PASS → END
-    state = {"user_dispute": _DISPUTE, "retry_count": 1,
-             "reviewer_verdict": Verdict.PASS, "executor_success": True}
+    state = _kept(user_dispute=_DISPUTE, retry_count=1, reviewer_verdict=Verdict.PASS, executor_success=True)
     assert route_after_reviewer(state) == END
 
 
 def test_normal_run_reviewer_routing_unchanged():
-    assert route_after_reviewer({"user_dispute": {}, "retry_count": 0,
-                                 "reviewer_verdict": Verdict.PASS}) == END
+    assert route_after_reviewer(_kept(user_dispute={}, retry_count=0, reviewer_verdict=Verdict.PASS)) == END
 
 
 # engine preset (dispute)  #

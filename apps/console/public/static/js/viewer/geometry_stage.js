@@ -398,6 +398,7 @@ export async function openGeometryStage(sessionId, d, confirm, opts) {
       if (JSON.stringify(readForm(form, p)) !== saved) queueAmend();   // words that landed while it was on its way
     },
     say,
+    opus: () => opusPart,
   });
 
   /** The check moved on. Scouted: only the info line follows it. Ready: the panel is re-drawn from the model's
@@ -1660,7 +1661,11 @@ export async function openPartView(sessionId, d, opts) {
    there by the composer - and the same facts are not sent again until the proposal has moved (the user's words).
    It never waits on a button and holds no timer keyed on one: only on the data. */
 const TRY_AGAIN_MS = [1500, 3000, 6000, 10000, 15000];
-function autoGo(box, { ready, body, send, say, quiet }) {
+/** What the panel says on Opus's part when the facts were refused and the server gave no reason. */
+const REFUSED_WORDS = "The part check's facts were not taken.";
+function autoGo(box, { ready, body, send, say, quiet, opus }) {
+  // whose part it is: the stage's own reading of the check's `opus` (or the quiet test the FEA stage passes)
+  const owned = () => !!((opus && opus()) || (quiet && quiet()));
   let busy = false, done = false, refused = null, tries = 0, timer = null;
   const later = (ms) => { if (!timer && !done) timer = setTimeout(tick, ms); };
   async function tick() {
@@ -1683,7 +1688,9 @@ function autoGo(box, { ready, body, send, say, quiet }) {
         return;
       }
       refused = key; tries = 0;
-      say("Waiting on your answer in the chat.");
+      // ON OPUS'S PART the chat asks nothing for it (composer confirmFn is quiet there): the refusal is said as the
+      // plain fact it is, never "waiting on your answer" (wave 11, console R1); a kept route asks in the chat
+      say(owned() ? (why.trim() || REFUSED_WORDS) : "Waiting on your answer in the chat.");
       later(800);
       return;
     }

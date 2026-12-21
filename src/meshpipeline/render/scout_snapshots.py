@@ -5,12 +5,9 @@
 # them and calls no model.
 from __future__ import annotations
 
-import logging
 import math
 from dataclasses import dataclass
 from pathlib import Path
-
-logger = logging.getLogger(__name__)
 
 WINDOW = (1024, 768)
 BODY = "#B8C4D6"

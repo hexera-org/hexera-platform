@@ -584,8 +584,7 @@ def _describe(cause: object, facts: Mapping | None = None, *,
             allowed = _as_number(f.get("cell_limit")) or 0.0
             what += (f" A mesh fine enough would need at least about {rebuild / 1e6:.2g} million "
                      f"cells, more than the {allowed / 1e6:.2g} million one job may build.")
-            return what, ("You can try another mesher, or mesh a smaller part of the geometry "
-                          "where the passage is narrowest.")
+            return what, GO_AGAIN
         return what, f"A finer mesh may help. {GO_AGAIN}"
     if c is FailureCause.CELL_BUDGET:
         cells, limit = f.get("cells"), f.get("limit")
@@ -688,7 +687,7 @@ def _describe(cause: object, facts: Mapping | None = None, *,
                         f"and no CPU work for {quiet / 60:.0f} minutes after {ran / 60:.0f} minutes of work, so it was stopped and "
                         "no mesh came back. Nothing about your part was found wrong. That is ours to look into.",
                         f"{GO_AGAIN} If it stops the same way, tell us.")
-            # THE HARD LIMIT: the trip record carries it as ceiling_s (engines/fea_driver.planned_work, #295);
+            # THE HARD LIMIT: the trip record carries it as ceiling_s (the retired fea_driver.planned_work, #295);
             # guard_s is the name records written before #295 used. Read both - a missing one is not 0
             guard = _as_number(trip.get("ceiling_s")) or _as_number(trip.get("guard_s"))
             limit = f"its time limit of {guard / 60:.0f} minutes" if guard else "its time limit"

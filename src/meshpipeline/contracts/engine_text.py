@@ -15,8 +15,6 @@ import re
 
 from meshpipeline.contracts.display_names import MESH_ENGINES, NAMED_ENGINES, TOOL_NAMES
 
-RULE = "WORD-tmp9"
-
 #: Said when a mesher's text is code through and through and matches nothing known.
 OWN_ERROR = "the mesher stopped on an error of its own"
 
@@ -154,4 +152,4 @@ def plain_reason(text: object) -> str:
     return without_tool_names(body)
 
 
-__all__ = ["OWN_ERROR", "RULE", "engine_words", "known", "plain_reason", "without_tool_names"]
+__all__ = ["OWN_ERROR", "engine_words", "known", "plain_reason", "without_tool_names"]

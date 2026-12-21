@@ -5,19 +5,25 @@
 from __future__ import annotations
 
 import pytest
-from conftest import assert_clean
+from conftest import assert_clean, seed_builds
 from test_ws_measures_kit import js, open_stage, shot
 
 pytestmark = pytest.mark.ui
+
+
+@pytest.fixture(autouse=True)
+def _builds_named(live):
+    """The words name builds the picker's way (wave 9 decision 5): ledger rows 1..30, each a single build."""
+    seed_builds(live)
 
 PIC = ("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='120'>"
        "<rect width='160' height='120' fill='%23332f2a'/><ellipse cx='80' cy='60' rx='50' ry='22' fill='%23b0653a'/></svg>")
 # exactly as package 03 emits it (contract Card, fixture push_card_compare.json): rows are the label then one value per
 # build in ref order; pictures[i] belongs to ref[i]; the button is show_in_viewer
-CARD = {"kind": "compare", "ref": [2, 4], "title": "Build #2 vs #4",
+CARD = {"kind": "compare", "ref": [2, 4], "title": "Build 2 vs Build 4",
         "rows": [["Base size", "5 mm", "4 mm"], ["Growth", "1.2", "1.2"], ["Cells", "4.2 M", "3.4 M"]],
         "more": 0, "buttons": ["show_in_viewer"],
-        "pictures": [{"url": PIC, "caption": "Build #2"}, {"url": PIC, "caption": "Build #4"}]}
+        "pictures": [{"url": PIC, "caption": "Build 2"}, {"url": PIC, "caption": "Build 4"}]}
 
 
 def _draw(live, card):
@@ -35,7 +41,7 @@ def _draw(live, card):
         if (b) reg.onButton(b.dataset.button, card, {{button: b}}); }});
       window.__card = el;
       return {{title: el.querySelector('.ws-ccard-t').textContent, pics: el.querySelectorAll('img').length,
-               head: [...el.querySelectorAll('.ws-ccard-h span')].map((x) => x.textContent),
+               head: [...el.querySelectorAll('.ws-ccard-h > span')].map((x) => x.textContent),
                rows: [...el.querySelectorAll('.ws-ccard-grid > div:not(.ws-ccard-h)')].map((d) => [...d.children].map((x) => x.textContent)),
                chg: [...el.querySelectorAll('.ws-ccard-grid .chg')].map((x) => x.textContent),
                more: (el.querySelector('.ws-ccard-more') || {{}}).textContent || null,
@@ -45,8 +51,8 @@ def _draw(live, card):
 
 def test_the_card_shows_pictures_changes_and_opens_the_comparison(live):
     got = _draw(live, CARD)
-    assert got["title"] == "Build #2 vs #4" and got["pics"] == 2, got
-    assert got["head"] == ["", "#2", "#4"], got
+    assert got["title"] == "Build 2 vs Build 4" and got["pics"] == 2, got
+    assert got["head"] == ["", "Build 2", "Build 4"], got
     assert got["rows"] == [["Base size", "5 mm", "4 mm"], ["Growth", "1.2", "1.2"], ["Cells", "4.2 M", "3.4 M"]], got
     assert got["chg"] == ["4 mm", "3.4 M"], got
     assert got["more"] is None
@@ -65,7 +71,7 @@ def test_three_builds_no_change_and_the_measure_from_the_pictures(live):
     got = _draw(live, {"kind": "compare", "ref": [2, 4, 6], "title": "Builds #2, #4 and #6",
                        "rows": [["Settings and numbers", "the same", "the same", "the same"]], "more": 0, "buttons": []})
     assert got["title"] == "Builds #2, #4 and #6" and got["pics"] == 0, got
-    assert got["head"] == ["", "#2", "#4", "#6"] and got["chg"] == [], got
+    assert got["head"] == ["", "Build 2", "Build 4", "Build 6"] and got["chg"] == [], got
     assert got["buttons"] == [["open_comparison", "Open comparison"]]
     m = live.evaluate("""(async () => { const { cardMeasure } = await import('/static/js/workspace/compare/card.js');
       return [cardMeasure({pictures: [{url: '/api/v1/parts/s1/builds/2/compare/n2_4-scaled_jacobian-iso.png'}]}),

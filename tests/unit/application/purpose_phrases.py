@@ -1,7 +1,7 @@
 # Responsibility: Hold the purpose-mapping phrase set: what a user may answer to "what are you
 # meshing this for?", and where each answer should go.
 # Boundaries: data only. tests/unit/application/test_purpose_map.py scores application/purpose_map
-# against it; devtools/quality/purpose_map_score.py prints the table.
+# against it.
 #
 # Labels (the route the answer should take, FEA design section 5 and the approved thermal split):
 #   flow         - CFD, through or around the part (the geometry check confirms which, on its stage)

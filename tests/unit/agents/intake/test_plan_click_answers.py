@@ -13,6 +13,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from tests.unit.agents.intake import kept_part as KP
 
 from meshpipeline.agents.intake import plan_reply as PR
 from meshpipeline.agents.intake import plan_talk as PT
@@ -135,10 +136,23 @@ def test_a_message_with_no_click_is_still_asked_what_it_means():
 
 # the plan-step state: stored with the session's intake gate, so a reload keeps it
 
-def _session(messages, notes, gate=None):
-    return SimpleNamespace(id=uuid.UUID("bbbbcccc-2222-4222-b222-bbbbbbbbbbbb"), job_id=None, messages=messages,
-                           user_notes=notes,
-                           intake_gate=gate or {"approval": {"status": "awaiting", "expires_at": 4e9}})
+def _routed(messages):
+    """The conversation on a kept route's part (re-audit 8 tests ROUTE 13): Opus read the user's first message on the
+    upload and handed the part over (set_route, opus_meshes false), and the stage settled a shell - the kept FEA shell
+    route, the only one whose plan step these word rules still serve (engineer_chat.owns, the real check, says not
+    Opus's)."""
+    msgs = list(messages)
+    first = next(i for i, m in enumerate(msgs) if m.get("role") == "user")
+    return [*KP.opus_off(msgs[:first + 1]), *msgs[first + 1:]]
+
+
+def _session(monkeypatch, messages, notes, gate=None):
+    KP.settle_a_shell(monkeypatch)
+    row = KP.session(sid=uuid.UUID("bbbbcccc-2222-4222-b222-bbbbbbbbbbbb"), messages=messages,
+                     user_notes=notes, intake_gate=gate or {"approval": {"status": "awaiting", "expires_at": 4e9}})
+    row.messages = messages          # the conversation the repository appends to, as the session row's own
+    KP.assert_kept(row)
+    return row
 
 
 @asynccontextmanager
@@ -149,8 +163,8 @@ async def _db():
 def test_the_which_one_reply_stores_the_ask_with_the_plan_step_state(monkeypatch):
     from meshpipeline.agents.intake import approval as ap
     monkeypatch.setattr(ap, "is_live", lambda a: bool(a))
-    msgs = [{"role": "assistant", "content": "Here's the plan."}, {"role": "user", "content": SAID}]
-    s = _session(msgs, [ASKED])
+    msgs = _routed([{"role": "assistant", "content": "Here's the plan."}, {"role": "user", "content": SAID}])
+    s = _session(monkeypatch, msgs, [ASKED])
     repo = MagicMock()
     repo.get_for_owner = AsyncMock(return_value=s)
     repo.append_message = AsyncMock()
@@ -185,10 +199,11 @@ def _settle(monkeypatch, text, faces, gate, reading):
     repo.set_user_notes = AsyncMock()
     repo.append_message = AsyncMock()
     sid = uuid.UUID("bbbbcccc-2222-4222-b222-bbbbbbbbbbbb")
-    msgs = [{"role": "user", "content": SAID}, {"role": "assistant", "content": "There are 11 holes..."},
-            {"role": "user", "content": text, **({"faces": faces} if faces else {})}]
+    msgs = _routed([{"role": "user", "content": SAID}, {"role": "assistant", "content": "There are 11 holes..."},
+                    {"role": "user", "content": text, **({"faces": faces} if faces else {})}])
+    locked = _session(monkeypatch, msgs, [], gate)
     inbound = M.InboundMessage(session_id=sid, owner_id="alice", content=text, faces=tuple(faces))
-    out = asyncio.run(M._settle(inbound, AsyncMock(), gate=dict(gate), locked=SimpleNamespace(), messages=msgs,
+    out = asyncio.run(M._settle(inbound, AsyncMock(), gate=dict(gate), locked=locked, messages=msgs,
                                 session_repo=repo, logger=logging.getLogger("t")))
     stored = repo.set_intake_gate.await_args.args[2]
     notes = repo.set_user_notes.await_args.args[2] if repo.set_user_notes.await_args else []

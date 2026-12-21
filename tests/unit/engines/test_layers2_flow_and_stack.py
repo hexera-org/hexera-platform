@@ -7,7 +7,6 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from meshpipeline.contracts import geometry_fields as GF
 from meshpipeline.engines import far_field as FF
 from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
 from meshpipeline.engines.bodyfit import driver as D
@@ -36,14 +35,6 @@ def test_flat_plate_and_cube():
 def test_a_declared_axis_always_wins():
     axis, words = D.flow_axis_said({"flow_axis": "-y"}, *HULL)
     assert axis == "-y" and "as set before the run" in words
-
-
-def test_switch_off_is_plus_x():
-    GF.LONG_AXIS_ON[0] = False
-    try:
-        assert D.flow_axis_said({}, *HULL)[0] == "+x"
-    finally:
-        GF.LONG_AXIS_ON[0] = True
 
 
 def test_ground_under_the_long_axis_keeps_plus_x():

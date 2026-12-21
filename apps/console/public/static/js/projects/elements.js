@@ -40,9 +40,10 @@ export function projectHref(p, base = "/runs") {
   return `${base}/new`;
 }
 
-/** A run's name in its project's menu: its build number in the chat ("Build #3"), else its place in the project. */
+/** A run's name in its project's menu: its build as the build picker names it ("Build 3": the server's build_name),
+ *  else its place in the project. The ledger number ("#n") is never said. */
 export function runName(run, place) {
-  return run.build_number ? `Build #${run.build_number}` : run.is_rerun ? `Re-review ${place}` : `Run ${place}`;
+  return run.build_name ? String(run.build_name) : run.is_rerun ? `Re-review ${place}` : `Run ${place}`;
 }
 
 /** The words a search is matched against: the project's title, its file and the kind of mesh. */

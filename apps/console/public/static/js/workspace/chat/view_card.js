@@ -13,6 +13,7 @@
 
 import { esc } from "../../core/format.js";
 import { measureWords, num, withUnit } from "../plot/format.js";
+import { buildName, namesList } from "../builds/picker.js";
 
 /* the window's name as the user reads it */
 export const WINDOW_WORDS = {
@@ -31,10 +32,7 @@ export function keyWords(key) {
 }
 
 const builds = (list) => (Array.isArray(list) ? list : []).filter((n) => Number.isInteger(n));
-function buildList(list) {
-  const b = builds(list).map((n) => `#${n}`);
-  return b.length <= 2 ? b.join(" and ") : `${b.slice(0, -1).join(", ")} and ${b.at(-1)}`;
-}
+const buildList = (list) => namesList(builds(list));
 function partList(parts) {
   const p = (Array.isArray(parts) ? parts : []).map(String).filter(Boolean);
   return p.length <= 3 ? p.join(", ") : `${p.slice(0, 2).join(", ")} and ${p.length - 2} more`;
@@ -133,7 +131,7 @@ function bestOf(plot, facts) {
   const say = (p) => {
     const y = withUnit(p.y, fieldFor(facts, plot.y));
     const x = plot.x && isNum(p.x) ? withUnit(p.x, fieldFor(facts, plot.x)) : "";
-    return y ? `#${p.build} · ${y}${x ? ` at ${x}` : ""}` : null;
+    return y ? `${buildName(p.build)} · ${y}${x ? ` at ${x}` : ""}` : null;
   };
   const study = studyOn(plot.y, facts);
   const theirs = study && pts.find((p) => p.build === study.best.build);
@@ -152,13 +150,13 @@ function bestOf(plot, facts) {
 
 /* ------------------------------------------------------------------ the title and the rows */
 
-/** "Build #14 in the Viewer", "#5, #6 and #7 in the Compare grid", "Worst shape against base size · in the Plot" */
+/** "Build 3 in the Viewer", "Build 2 · Coarse, Build 2 · Fine and Build 4 in the Compare grid", "Worst shape against base size · in the Plot" */
 export function viewTitle(show, facts = null) {
   const where = WINDOW_WORDS[(show && show.window) || "viewer"] || WINDOW_WORDS.viewer;
   const what = plotWhat(plotOf(show), facts);
   if (what) return `${what} · in ${where}`;
   const b = builds(show && show.builds);
-  const who = b.length === 1 ? `Build #${b[0]}` : b.length ? buildList(b) : "The part";
+  const who = b.length === 1 ? buildName(b[0]) : b.length ? buildList(b) : "The part";
   return `${who} in ${where}`;
 }
 

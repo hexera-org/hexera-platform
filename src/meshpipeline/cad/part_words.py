@@ -582,8 +582,7 @@ def _flanges_named(quote: str, rows: Mapping[str, Mapping]) -> list[str]:
     return [str(i) for i, r in rows.items() if r.get("feature") and str(r.get("kind") or "") == "flange"]
 
 
-#: NOTE-21: words that name ONE place are never spread over several (rulebook 88)
-ONE_PLACE_RULE = "NOTE-21"
+# NOTE-21: words that name ONE place are never spread over several (rulebook 88)
 #: the places of a part people name one at a time (cad/part_features' areas and their everyday names)
 #: (a feature's own name first: "the round hole" names a hole; the shape words only when no feature is named)
 _PLACE_NOUNS = (("hole", "bore", "fillet", "notch", "slot", "groove", "boss", "rib", "flange", "pocket", "chamfer",
@@ -595,8 +594,7 @@ def _plural(noun: str) -> str:
     return noun + ("es" if noun.endswith(("ch", "sh", "s", "x")) else "s")
 
 
-#: NOTE-23: a kind of place the part does not have is never spread over the whole part (rulebook 92)
-NONE_HERE_RULE = "NOTE-23"
+# NOTE-23: a kind of place the part does not have is never spread over the whole part (rulebook 92)
 #: NOTE-6's kinds of place as the user names them, singular or plural, and the area kinds (cad/part_features) that
 #: are one: (noun, words, kinds). A flange or a rib is a thin wall or a large flat face; a bend a rounded edge, a thin
 #: wall or a flat face (a bent sheet's legs) - any of them on the part and the words are read as before
@@ -820,8 +818,8 @@ def per_part(entries: list[dict], faces_of: Mapping[str, list[str]] | None = Non
 # asking
 # #
 
-UNREAD_WORDS = ("If your notes asked for something on particular parts, it was not applied this run: Opus, "
-                "which ties your words to the parts, did not answer, so those parts are meshed by the rules.")
+UNREAD_WORDS = ("If your notes asked for something on particular parts, it was not applied this run: the reading "
+                "that ties your words to the parts did not answer, so those parts are meshed by the rules.")
 
 
 def section(status: str, *, entries=None, dropped=None, words=None, table=None, pictures=None, note: str = "",

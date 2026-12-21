@@ -442,10 +442,9 @@ def clicked(text: Any, asked: Any, offered: Callable[[str], Iterable[Mapping]] |
     return any(said in (_norm(c.get("send")), _norm(c.get("label"))) for c in choices if isinstance(c, Mapping))
 
 
-#: NOTE-45 (11 Dec, fault 6): a first message typed before any route ("FEA, 5 mm overall", "FEA, 0.5 mm here" with a
-#: face picked, "I want this solid, everything else a shell" with the Block picked) is read twice - for the route, and
-#: then as the user's own note for the plan, exactly as if typed at the plan step. Nothing typed is dropped
-RULE_FIRST_MESSAGE = "NOTE-45"
+# NOTE-45 (11 Dec, fault 6): a first message typed before any route ("FEA, 5 mm overall", "FEA, 0.5 mm here" with a
+# face picked, "I want this solid, everything else a shell" with the Block picked) is read twice - for the route, and
+# then as the user's own note for the plan, exactly as if typed at the plan step. Nothing typed is dropped
 #: a size or count in the words: "5 mm", "0.5mm", "300k elements", "2 M cells"
 _ASKS_SIZE = re.compile(r"\d\s*(?:mm|cm|m|µm|um|in|inch(?:es)?|millimet\w*|k|m)?\s*(?:elements?|cells?|nodes?)\b|"
                         r"\d(?:\.\d+)?\s*(?:mm|cm|µm|um|millimet\w*)\b", re.I)
@@ -589,13 +588,15 @@ def _carried_lines(note: Mapping) -> str:
         # NOTE-22: the click answers the user's earlier words, which are for these faces
         lines.append(f"[this click answers the user's earlier words: “{note['answers']}”]")
     if note.get("counts_before"):
-        # NOTE-60: the counts our message just before named - context for a short count, never the user's words
+        # NOTE-60: the counts the application's message just before named - context for a short count, never the user's words
         lines.append(COUNTS_BEFORE_MARK + ", ".join(f"{int(v):,}" for v in note["counts_before"]) + "]")
     return "".join("\n" + line for line in lines)
 
 
 #: NOTE-60: how a note's context line opens (engines/mesh_requirements reads the counts back from it)
-COUNTS_BEFORE_MARK = "[our message just before this one named these cell counts (not the user's words): "
+COUNTS_BEFORE_MARK = "[the application's message just before this one named these cell counts (not the user's words): "
+#: the mark notes files rendered before 21 Dec carry (read back too, never written)
+OLD_COUNTS_BEFORE_MARK = "[our message just before this one named these cell counts (not the user's words): "
 
 
 def render(notes: Any, *, limit: int | None = None) -> str:
@@ -656,7 +657,7 @@ def context_block(notes: Any, *, consumer: str, limit: int = PROMPT_CHARS) -> st
     if not text:
         return ""
     return ("THE USER'S OWN NOTES (CONTEXT ONLY - not acceptance criteria). Word for word, what the "
-            "user told us about their simulation; the builder used them as guidance:\n" + text
+            "user said about their simulation; the builder used them as guidance:\n" + text
             + "\n\nRead them to understand what matters to this user. Never fail an axis, ask for a "
               "rebuild or call the mesh the wrong problem because something in a note was not done - "
               "a note is never a requirement you judge against. You may mention one in a finding as "

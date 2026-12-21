@@ -130,10 +130,6 @@ def purpose_keys() -> tuple:
 # `spec` is duck-typed (EngineSpec) so this module stays free of the engine
 # registry (no import cycle).
 # #
-def flow_topology(purpose_key: str) -> str:
-    return PURPOSES[purpose_key].flow_topology
-
-
 def topology_of(purpose_key: str) -> str:
     return PURPOSES[purpose_key].flow_topology if purpose_key in PURPOSES else ""
 

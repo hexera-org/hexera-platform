@@ -11,14 +11,12 @@ from __future__ import annotations
 import pytest
 from tests.unit.agents.intake import flow_steps as FS
 from tests.unit.agents.intake.test_standard_questionnaire import (
-    EXTERNAL_DECL,
     SHELL,
     SHELL_DECL,
     _run,
 )
 
 import meshpipeline.agents.intake.approval as ap
-from meshpipeline.agents.intake import flow
 from meshpipeline.agents.intake import step_ack as SA
 from meshpipeline.contracts import flow_conditions as FC
 
@@ -38,20 +36,7 @@ def _model_says(monkeypatch, text: str) -> list:
     return calls
 
 
-# ------------------------------------------------------------------ 1. conditions at the plan card ----
-
-def test_a_summary_redone_with_the_old_sentence_takes_the_typed_value():
-    msgs = [{"role": "user", "content": "external aero over this car"}, {"role": "assistant", "content": EXTERNAL_DECL},
-            {"role": "assistant", "content": flow.conditions_question([])},
-            {"role": "user", "content": "OK"}, {"role": "user", "content": "make it 50 m/s"}]
-    old = ("External flow around the car. " + FC.sentence("air at 20 °C", "10 m/s", "functions", internal=False)
-           + f" {FC.ACCEPTED_LEAD} the fluid, its speed, the wall treatment. The user's own words are kept.")
-    args = flow.with_conditions_sentence(msgs, {"request_txt": old, "patches": []})
-    got = FC.read(args["request_txt"])
-    assert got["speed_words"] == "50 m/s" and args["request_txt"].count("Fluid: ") == 1
-    assert FC.accepted(args["request_txt"]) == {"the fluid", "the wall treatment"}
-    assert "The user's own words are kept." in args["request_txt"]
-
+# ------------------------------------------------------------- the conditions sentence (the run's) ----
 
 def test_the_conditions_sentence_is_taken_out_whole():
     s = FC.sentence("oil", "2.5 m/s", "functions", internal=True)

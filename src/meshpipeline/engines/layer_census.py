@@ -29,14 +29,11 @@ all; the parsing and the face geometry are now lean enough for CENSUS_MAX_CELLS.
 """
 from __future__ import annotations
 
-import logging
 import re
 from collections.abc import Mapping
 from pathlib import Path
 
 import numpy as np
-
-logger = logging.getLogger(__name__)
 
 #: a layer cell's height against the square root of its wall face's area
 FLAT_RATIO = 0.6
@@ -868,8 +865,7 @@ def layer_figures(per: dict) -> dict:
 #: so past 5 the stack stops short of what the plan itself aims at (lab, 3 Dec: 5 layers from 0.05 mm typed on the
 #: straight pipe end near 0.1 mm under 3.3 mm cells, about 30 times)
 CORE_JUMP_WARN = 5.0
-#: LAD-cfd-tmp5: one measure for the jump (core_jump's middle value), foreseen by the plan, judged by the verdict
-RULE_CORE_JUMP = "LAD-cfd-tmp5"
+# LAD-cfd-tmp5: one measure for the jump (core_jump's middle value), foreseen by the plan, judged by the verdict
 
 
 def core_jump(per: dict) -> dict:
@@ -1046,14 +1042,6 @@ def wall_summary(per: dict) -> dict:
     return out
 
 
-def layer_census(polymesh, n_layers: int, patches) -> dict:
-    """census() without the reason: {} when the mesh cannot be measured or no layers were asked."""
-    out, why = census(polymesh, n_layers, patches)
-    if why:
-        logger.info("layer census: not measured - %s", why)
-    return out
-
-
 def requested_layers(meshdict) -> int:
     """nLayers asked for in a cfMesh meshDict (the largest, if several); 0 when none."""
     try:
@@ -1098,6 +1086,21 @@ def stated_layers(text: str) -> int:
     return max(found) if found else 0
 
 
+def _opus_case(ws: Path) -> bool:
+    """The case is Opus's: its delivery mark (engines/cfd_engineer.is_engineer_cfd), or the run's request is the fixed
+    engineer request every Opus run is dispatched with (agents/intake/approval.ENGINEER_REQUEST) - so the mark not
+    written yet at finalize still reads Opus's. Never raises."""
+    try:
+        from meshpipeline.engines.cfd_engineer import is_engineer_cfd
+        if is_engineer_cfd(ws):
+            return True
+        from meshpipeline.agents.intake.approval import ENGINEER_REQUEST
+        from meshpipeline.engines.workspace_facts import read_request_txt
+        return read_request_txt(ws).strip().startswith(ENGINEER_REQUEST)
+    except Exception:  # noqa: BLE001 - unknown: the kept route's reading
+        return False
+
+
 def requested_layers_for(workspace) -> tuple[int, int, int]:
     """(target, stated in the request, written in the meshDict) for a cfMesh workspace. The target
     is the request's count when it states one, else the meshDict's: what the user asked for is
@@ -1105,11 +1108,13 @@ def requested_layers_for(workspace) -> tuple[int, int, int]:
     from meshpipeline.engines.workspace_facts import read_request_txt
 
     ws = Path(workspace)
-    stated = stated_layers(read_request_txt(ws))
+    # (contracts R1, wave 9: ON OPUS'S CASE the user's words in request.txt are never read by these regexes - Opus read
+    # them and set its own layers; stated 0, as the hex core's twin, engines/bodyfit/finalize.requested_layers_for)
+    stated = 0 if _opus_case(ws) else stated_layers(read_request_txt(ws))
     in_dict = requested_layers(ws / "system" / "meshDict")
     return (stated or in_dict), stated, in_dict
 
 
 __all__ = ["ASK_BAND", "CENSUS_MAX_CELLS", "CORE_JUMP_WARN", "GROWTH_MAX", "LAYER_CELLS_FILE", "PLAIN_CELL_KEY",
-           "PLANNED_FIRST_IN", "PLAN_FIRST_TOL", "built_layers", "census", "extruded_layer_cells", "core_jump", "height_quality", "layer_census", "planned_first_of", "planned_plain_cell_of", "requested_layers", "requested_layers_for", "stated_layers",
+           "PLANNED_FIRST_IN", "PLAN_FIRST_TOL", "built_layers", "census", "extruded_layer_cells", "core_jump", "height_quality", "planned_first_of", "planned_plain_cell_of", "requested_layers", "requested_layers_for", "stated_layers",
            "wall_summary"]

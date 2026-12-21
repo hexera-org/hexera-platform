@@ -37,43 +37,6 @@ _NUDGES = (turn.ENGINE_SETTLED_NUDGE, turn.ENGINE_UNSETTLED_NUDGE)
 _BOOKKEEPING = ("assum", "unconfirmed", "unstated", "carry forward", "carried forward", "not stated")
 
 
-# --------------------------------------------------------- answers to the engine question ----
-_YES = ["ok", "OK!", "sure", "yes", "yes please", "sounds good", "go with that", "fine", "yep", "that works",
-        "perfect", "ok, go with it", "that's fine", "sounds good to me", "fine by me", "go ahead", "👍"]
-_HANDED_BACK = ["your call", "you decide", "up to you", "whatever you think is best", "you pick",
-                "use your suggestion", "go with your proposal", "I don't know, your call", "no idea, you decide"]
-_NOT_YES = ["use cfMesh", "no, cfMesh", "not that one", "no", "I'd rather not", "what's the difference?",
-            "cfMesh please", "no, use gmsh", "don't use snappy", "not snappyHexMesh", "wait",
-            "is that the best one?", "why snappyHexMesh?", "your call, but not snappy",
-            "you decide, but I don't want that", "whatever you think, but forget it",
-            "I don't know what snappyHexMesh is",
-            # uncertainty is not a hand-back (review on #108): the model answers it
-            "I don't know", "no idea", "no idea what a mesher is", "I don't know what that is",
-            "dunno"]
-
-
-def _answer(message: str) -> dict | None:
-    sel = es.propose("snappy", session_id="s", owner_id="u", revision="r1", user_msg_count=1)
-    return es.confirm_by_assent(sel, session_id="s", owner_id="u", revision="r2",
-                                latest_user_message=message, user_msg_count=2)
-
-
-def test_the_fuzz_of_yes_and_hand_backs_confirms_the_proposed_engine_before_the_model_runs():
-    # "your call" to a question that named ONE engine is the answer: the engine it named stands. The
-    # model used to be left to guess - and re-proposed it, which asked the user a second time.
-    rng = random.Random(20260930)
-    openers, closers = ["", "great, ", "ok, ", "Alright - "], ["", ".", "!", " thanks", ", thanks!"]
-    for _ in range(400):
-        said = rng.choice(openers) + rng.choice(_YES + _HANDED_BACK) + rng.choice(closers)
-        got = _answer(said)
-        assert got is not None and got["state"] == es.CONFIRMED and got["engine"] == "snappy", said
-
-
-@pytest.mark.parametrize("said", _NOT_YES)
-def test_another_engine_a_no_or_a_question_is_never_read_as_the_answer(said):
-    assert _answer(said) is None
-
-
 # ------------------------------------------------ how a reply may speak of the engine ----
 #: Replies that carry or restate the engine - the three from the nozzle session, the soak's, and
 #: the milder "for the X setup" that names it where nothing asked for it.
@@ -138,26 +101,13 @@ def test_what_is_left_alone(reply, selection, user, revision):
     assert engine_nudge(reply, selection=selection, latest_user_msg=user, revision=revision) is None
 
 
-def test_a_reply_to_an_answer_of_the_engine_question_may_talk_about_it():
-    # "why?" to "I'd mesh this with snappyHexMesh ... OK?" is about the engine, in words that do not
-    # say so; its explanation is the answer. One message later the question is stale, and an engine
-    # the model carries in its own words goes back to the one question.
-    asked = es.propose("snappy", session_id="s", owner_id="u", revision="r1", user_msg_count=1)
-    why = "snappyHexMesh fits the cells to the curved wall, so the layers stay even. OK with it?"
-    assert engine_nudge(why, selection=asked, latest_user_msg="why?", user_msg_count=2) is None
-    assert engine_nudge(why, selection=asked, latest_user_msg="hmm, I'd rather not", user_msg_count=2) is None
-    assert engine_nudge(why, selection=asked, latest_user_msg="20 m/s",
-                        user_msg_count=3) == turn.ENGINE_UNSETTLED_NUDGE
-
-
 def test_an_answer_to_something_else_gives_the_next_reply_no_pass():
     # review on #108: "20 m/s" to the engine question leaves the proposal open; a reply that then
     # carries the engine as an assumption is sent back to the one question like any other
     asked = es.propose("snappy", session_id="s", owner_id="u", revision="r1", user_msg_count=1)
     carried = _CARRYING[1].format(e="snappyHexMesh")
     for said in ("20 m/s", "air, sea level", "the outlet is on the right"):
-        assert engine_nudge(carried, selection=asked, latest_user_msg=said,
-                            user_msg_count=2) == turn.ENGINE_UNSETTLED_NUDGE, said
+        assert engine_nudge(carried, selection=asked, latest_user_msg=said) == turn.ENGINE_UNSETTLED_NUDGE, said
 
 
 @pytest.mark.parametrize("reply,left", [
@@ -349,7 +299,8 @@ def test_the_soak_over_conversations_never_asks_the_engine():
                             _resp([_tc("propose_engine_selection", {"engine": "cfmesh", "reason": _REASON})])))
         assert c.turn(rng.choice(("2D CFD through this channel", "2D air flow through it, 20 m/s", "2D internal CFD")),
                       _Model(first, clean=_CLEAN[0])) == _CLEAN[0]
-        c.turn(rng.choice(_YES + _HANDED_BACK), _Model(_resp(content=_CLEAN[0])))
+        c.turn(rng.choice(("ok", "sure", "yes please", "your call", "I don't know, you decide")),
+               _Model(_resp(content=_CLEAN[0])))
         assert c.selection["state"] == es.CONFIRMED, n
         for i, answer in enumerate(rng.sample(["yes", "20 m/s", "fine", "ok, 8 layers", "no refinement zone"], 3)):
             clean = f"Question {i + 2} of the setup: the {('far-field', 'patch names', 'throat')[i]} - ok?"

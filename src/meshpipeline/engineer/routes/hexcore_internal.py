@@ -602,8 +602,7 @@ def main(argv: list[str]) -> int:
     if verb == "measure":
         _measure(job)
         return 0
-    from meshpipeline.engineer.routes import hexcore as HX
-    return HX.main(argv)
+    return 2
 
 
 if __name__ == "__main__":

@@ -71,17 +71,23 @@ def _run_mesh_failure_words(parsed: dict) -> str:
     """What a user is told when an ANNOUNCED run_mesh did not give a usable mesh, by what the
     run actually came back with ('' when it succeeded). Only a mesh that came back and failed is
     "a mesh with defects"; a launch the last check refused, a run that ran out of time and a run
-    our infrastructure dropped are each said as what they were."""
+    our infrastructure dropped are each said as what they were. WHAT HAPPENED, NEVER A PROMISE (clean-out re-audit
+    8, reviewer_render FIX 2; wave 9 decision 4): no line says "reworking it" or "trying it again" - a guard trip is
+    never a cue to shrink the work (TIME-3), and the rules plan submits straight after any run_mesh, so nothing may be
+    reworked or retried at all. A run that handed the attempt on (HANDS_OFF) is said as ending without a mesh to
+    keep, never as one that came back."""
+    from meshpipeline.agents.builder.tool_context import HANDS_OFF
     if parsed.get("success"):
         return ""
     if parsed.get("patch_contract_mismatch"):
-        return ("The mesher was not started: the case did not build the boundaries you approved "
-                "- correcting it")
+        return "The mesher was not started: the case did not build the boundaries you approved"
     if parsed.get("timed_out"):
-        return "The mesher ran out of time before it finished - reworking it smaller"
+        return "The mesher ran out of time before it finished"
     if parsed.get("system_failure"):
-        return "The mesh run did not complete on our side - trying it again"
-    return "The mesh came back with defects - reworking it"
+        return "The mesh run did not complete on our side"
+    if parsed.get(HANDS_OFF) or parsed.get("moves_on_to"):
+        return "The mesh run ended without a mesh to keep"
+    return "The mesh came back with defects"
 
 
 @dataclass(frozen=True)

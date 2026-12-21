@@ -98,21 +98,19 @@ def test_handed_once_already_stops_with_the_reason_not_a_rules_mesh(FD, monkeypa
     assert refused and refused[0]["text"] == "no mid-surface"
 
 
-def test_a_solid_handed_to_this_driver_goes_to_opus_once_it_is_no_surface_file(FD, monkeypatch, tmp_path):
-    """Past the surface runs (a file that is a surface keeps its own run), a solid is Opus's - never measured or
-    planned here."""
-    seen = _wire(FD, monkeypatch, tmp_path)
-    from meshpipeline.application import mark_intent as MI
-    monkeypatch.setattr(MI, "resolve", lambda *a, **k: None)
-    monkeypatch.setattr(FD, "keep_spec", lambda *a, **k: False)
-    monkeypatch.setattr(FD, "staged_solid", lambda ws: ws / "geometry.step")
-    monkeypatch.setattr(FD, "solids_from_shells", lambda ws, seen=None: 0)
-
-    def no_measure(*a, **k):
-        raise AssertionError("a solid was measured by the rules driver")
-    monkeypatch.setattr(FD, "measure_staged", no_measure)
-    got = asyncio.run(FD.drive(tmp_path, {"purpose": "structural"}, job_id="j-solid", publish=None, run=_Run()))
-    assert got == (True, "", "opus") and seen["opus"][0] == {"purpose": "structural"}
+def test_a_solid_never_reaches_this_driver_it_is_opus_s(FD, monkeypatch, tmp_path):
+    """A solid is Opus's: driver_for sends it to Opus's drive, never here. Handed here anyway, the tripwire at drive's
+    entry stops it before anything of the kept route runs (wave 9 decision 2: the dead branch that forwarded a solid
+    from inside drive is gone)."""
+    from meshpipeline.engines import fea_engineer as FE
+    from meshpipeline.pipeline import opus_run as OR
+    assert FD.driver_for({"purpose": "structural"}) is FE.drive
+    ran: list = []
+    monkeypatch.setattr(FD, "keep_spec", lambda *a, **k: ran.append("keep_spec"))
+    with pytest.raises(OR.OpusTripwire):
+        asyncio.run(FD.drive(tmp_path, {"purpose": "structural"}, job_id="j-solid", publish=None, run=_Run()))
+    assert ran == []
+    OR.FIRED.clear()      # (tripped on purpose)
 
 
 def test_a_shell_not_made_in_a_whole_drive_ends_at_opus(FD, monkeypatch, tmp_path):

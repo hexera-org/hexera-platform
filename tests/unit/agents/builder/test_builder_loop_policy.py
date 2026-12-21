@@ -139,6 +139,8 @@ def test_the_strategy_warning_fires_on_the_third_identical_action():
     note = p.correction(LoopStage.running, LoopTally(rounds=3), obs)
     assert note and "CHANGE your strategy NOW" in note
     assert "One more identical call aborts the attempt." in note
+    # a timeout is never a cue to shrink the work (TIME-3 / TIME-5; re-audit 8 reviewer_render FIX 5)
+    assert "lower max_cells" not in note and "not a reason to make the mesh smaller" in note
 
 
 def test_termination_is_reached_on_the_fourth_identical_action():

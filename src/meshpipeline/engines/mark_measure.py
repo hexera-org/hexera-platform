@@ -23,7 +23,6 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
-RULE = "VER-mark21"
 #: the share a measured size must move by, in the direction asked, before a line may call it changed: under it the
 #: mesh there is "not changed" (a size step the console can see is a half or a double; 15 % is well inside either and
 #: well above the scatter of one mesher run against the next - the same plan, rebuilt, moved Face 2 by 0 %, c3)
@@ -443,5 +442,5 @@ def _g(mm: float) -> str:
     return f"{float(mm):.2g}" if float(mm) < 10 else f"{float(mm):.0f}"
 
 
-__all__ = ["CHANGED_SHARE", "PREV_DIR", "RULE", "by_origin", "change_job_of", "face_names", "judge", "keys_of",
+__all__ = ["CHANGED_SHARE", "PREV_DIR", "by_origin", "change_job_of", "face_names", "judge", "keys_of",
            "mesh_file", "previous_mesh", "previous_plan", "size_at", "skin_origin", "surface", "tie_names"]

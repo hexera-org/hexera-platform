@@ -358,14 +358,6 @@ def present(workspace, rel: str) -> bool:
     return PurePosixPath(rel).as_posix() in kept(workspace)
 
 
-def size(workspace, rel: str) -> int:
-    p = Path(workspace) / rel
-    if p.is_file():
-        return int(p.stat().st_size)
-    k = kept(workspace).get(PurePosixPath(rel).as_posix())
-    return int(k.bytes) if k else 0
-
-
 #: A reader of one kept object: (bucket, key) -> a binary file object, read to its end.
 Opener = Callable[[str, str], BinaryIO]
 
@@ -670,5 +662,5 @@ def release(workspace, deleter: Callable[[str, str], None]) -> int:
 __all__ = ["DECKS", "FEA_MESH", "FETCHED_FILE", "KEEP_FROM_BYTES", "KEPT_FILE", "PACK_FROM_BYTES",
            "PLACE_INDEX_FILE", "REVIEW_SURFACE_FILE", "STAND_INS", "VIEWER_MESH_FILE", "Kept", "KeptFileError", "bundle_chunks",
            "bundle_entries", "clear", "fetch", "keep", "keepable", "kept", "object_key", "pack", "packable",
-           "packed_chunks", "present", "raw_chunks", "read_record", "release", "size", "write_record",
+           "packed_chunks", "present", "raw_chunks", "read_record", "release", "write_record",
            "write_stand_ins"]

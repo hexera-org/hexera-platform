@@ -283,19 +283,18 @@ def _wall_words(faces: Sequence[Any]) -> str:
 
 #: CHAT-N6: how a wall the user's typed size held is told after the run
 WALL_HELD_BUILT_NOTE = ("the user typed this size and it was HELD on the thin walls as they asked (their size, not "
-                        "ours): fewer than 2 elements through them is what their size gives, not a target this run "
+                        "the rules' size): fewer than 2 elements through them is what their size gives, not a target this run "
                         "missed. Say their size was held and the measured count it gives there; never call 2 a target, "
                         "the aim or a miss. planned_through_wall is the plan's figure at the plan's thinnest spot - say "
-                        "it only as planned. To refine them they can say: ")
+                        "it only as planned.")
 
 
 def held_said(held: Mapping) -> dict:
     """CHAT-N6: the walls the user's typed size held, as the chat is told them after the run. Pure."""
-    from meshpipeline.engines import fea_plan as FR
     out = {"your_size_mm": held.get("size_mm"), "walls_held": held.get("walls"),
            **({"planned_through_wall": held["through"], "planned_at_wall_mm": held.get("thickness_mm")}
               if held.get("through") else {}),
-           "what_this_is": WALL_HELD_BUILT_NOTE + f'"{FR.WALL_ELEMENTS} elements through the thin walls"'}
+           "what_this_is": WALL_HELD_BUILT_NOTE}
     return {k: v for k, v in out.items() if v not in (None, "", [])}
 
 
@@ -887,8 +886,8 @@ PLAN_WALL_NOTE = ("the thinnest wall the plan holds, from the check's own measur
 
 
 #: PLAN-fea-45: how a wall the user's typed size holds is told at the plan step
-PLAN_WALL_HELD_NOTE = ("the size you typed holds on this wall too (it is your size, not ours): the elements there are "
-                       "that size, so fewer than our 2 go through it. Say it as a warning before the run, with the way "
+PLAN_WALL_HELD_NOTE = ("the size the user typed holds on this wall too (it is the user's size, not the rules' "
+                       "size): the elements there are that size, so fewer than the rules' 2 go through it. Say it as a warning before the run, with the way "
                        "to get the finer size there; never say the rules' finer size as what will be built")
 
 

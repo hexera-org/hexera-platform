@@ -131,15 +131,14 @@ def _adjacency(V: np.ndarray, F: np.ndarray) -> tuple[np.ndarray, np.ndarray, np
     return adj, ang, dc
 
 
-#: LAD-cfd-tmp12 (placeholder id): THE WRAP WALL IS SIZED TO THE PLAN, FINE ONLY WHERE THE SHAPE NEEDS IT. The skin a wrap
-#: makes is faceted at its own scale (the alpha, ~1-2 mm): the turn between two neighbouring facets is mostly that
-#: faceting, and read as curvature it asked fine cells over flat panels (lab, 4 Dec: a 1.7 m vehicle's wrap wall, 32%
-#: of its area sized "curvature", 752,898 triangles with the plan's cell 9.74 mm; its wall-function layer was built at
-#: a median 0.24 of the plan and its tetrahedra outnumbered its cubes). The curvature is read on face normals averaged
-#: over the facets within CURV_SMOOTH_SHARE of the wall cell (area-weighted rings, at most CURV_SMOOTH_RINGS, never
-#: across a sharp edge): a true curve of radius R keeps its turn (the rings are far smaller than R where R asks cells
-#: under the wall cell), the facets' noise averages out
-RULE_CURV = "LAD-cfd-tmp12"
+# LAD-cfd-tmp12 (placeholder id): THE WRAP WALL IS SIZED TO THE PLAN, FINE ONLY WHERE THE SHAPE NEEDS IT. The skin a wrap
+# makes is faceted at its own scale (the alpha, ~1-2 mm): the turn between two neighbouring facets is mostly that
+# faceting, and read as curvature it asked fine cells over flat panels (lab, 4 Dec: a 1.7 m vehicle's wrap wall, 32%
+# of its area sized "curvature", 752,898 triangles with the plan's cell 9.74 mm; its wall-function layer was built at
+# a median 0.24 of the plan and its tetrahedra outnumbered its cubes). The curvature is read on face normals averaged
+# over the facets within CURV_SMOOTH_SHARE of the wall cell (area-weighted rings, at most CURV_SMOOTH_RINGS, never
+# across a sharp edge): a true curve of radius R keeps its turn (the rings are far smaller than R where R asks cells
+# under the wall cell), the facets' noise averages out
 CURV_SMOOTH_SHARE = 0.5
 CURV_SMOOTH_RINGS = 8
 

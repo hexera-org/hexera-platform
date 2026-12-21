@@ -44,7 +44,6 @@ from typing import Any
 RULE_SPEC = "NOTE-spec1"        # one spec from words and clicks, shown and editable, obeyed by every route
 # NOTE-spec2: every ask recorded with what became of it; nothing said, nothing changes
 # NOTE-spec3: the user's edits on the panel win over the reading, until newer words say otherwise
-RULE_ROWS = "NOTE-spec5"        # requirement rows (said, set, proposed; next best or not possible, with why); ACTIONS
 # NOTE-spec6: anything the user gives, read by the model into open rows quoting their words
 
 VERSION = 1

@@ -1244,7 +1244,7 @@ def words(record: Mapping, plan: Mapping) -> list[str]:
                    f"radius {c['radius_mm']:.3g} mm on {c['faces'][0]} in a {c['wall_mm']:.3g} mm wall) are meshed at "
                    "the size around them, not refined: they do not change the part's stiffness or the stress away "
                    "from them. The stress right at them is not resolved - it will read lower than the true peak. If "
-                   "a peak there matters (fatigue, a crack starting there), ask for those fillets to be refined.")
+                   "a peak there matters (fatigue, a crack starting there), those fillets need a refined mesh.")
     edge_breaks = plan.get("round_walls") or []
     if edge_breaks:
         e = min(edge_breaks, key=lambda x: x["reading_mm"])

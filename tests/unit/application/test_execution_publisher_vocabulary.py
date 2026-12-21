@@ -19,12 +19,17 @@ from meshpipeline.contracts.event_stream import EventPublisher
 #: it on ownership would make it unpublishable. Everything else a worker can say is execution
 #: vocabulary. Derived here from the protocol so a new event method cannot be added without one.
 NOT_EXECUTION_VOCABULARY = frozenset({"emit", "publish_terminal"})
+#: Events no execution code publishes, so they carry no gated wrapper (wave 9, application.md D3 / contracts D3: the
+#: aerror / aaction / aplan / aclosing wrappers had no caller; wave 10 took action and plan off the protocol). `closing`
+#: is post-ownership like publish_terminal; error is never sent under a claim. A wrapper is added back with its first
+#: execution caller.
+NO_EXECUTION_WRAPPER = frozenset({"error", "closing"})
 
 
 def _protocol_methods() -> dict:
     return {name: fn for name, fn in vars(EventPublisher).items()
             if callable(fn) and not name.startswith("_")
-            and name not in NOT_EXECUTION_VOCABULARY}
+            and name not in NOT_EXECUTION_VOCABULARY | NO_EXECUTION_WRAPPER}
 
 
 VOCABULARY = sorted(_protocol_methods())

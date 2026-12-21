@@ -7,10 +7,9 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable, Mapping
 
-#: NOTE-52 (11 Dec, H02): ONE NAME FOR A BODY EVERYWHERE. The result said "Mesh part 6 as a solid", "Part_6 tied to the
-#: shells" and "You asked for 3 mm elements on Part_2, Part_6", and the chat "recorded for part 6", on a file whose
-#: bodies are named Block, Bottom_Plate and Y_Panel - the names its Parts list showed.
-RULE = "NOTE-52"
+# NOTE-52 (11 Dec, H02): ONE NAME FOR A BODY EVERYWHERE. The result said "Mesh part 6 as a solid", "Part_6 tied to the
+# shells" and "You asked for 3 mm elements on Part_2, Part_6", and the chat "recorded for part 6", on a file whose
+# bodies are named Block, Bottom_Plate and Y_Panel - the names its Parts list showed.
 
 #: an exporter's generic names: say nothing, never shown ("Body1", "Solid_12", "p5 (3)")
 _JUNK_NAME = re.compile(r"^(?:p|pt|part|body|solid|shape|component|comp|feature|brep|item|mesh|object|obj|unnamed|"
@@ -87,4 +86,4 @@ def of_rows(rows: Iterable[object] | None) -> dict[str, str]:
             if isinstance(r, Mapping) and r.get("id") and r.get("name")}
 
 
-__all__ = ["RULE", "is_id_said", "listed", "name_in", "number", "of_rows", "of_spec", "readable", "said"]
+__all__ = ["is_id_said", "listed", "name_in", "number", "of_rows", "of_spec", "readable", "said"]

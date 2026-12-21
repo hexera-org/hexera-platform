@@ -18,7 +18,7 @@ STAGE:      Final = "stage"       # a stage became active
 ATTEMPT:    Final = "attempt"     # a rebuild opened attempt N of M
 NOTE:       Final = "note"        # a line written by a human, for a human
 CHECK:      Final = "check"       # a validation result + what it proves
-ACTION:     Final = "action"      # an agent took a step (a tool call), named in plain words
+ACTION:     Final = "action"      # an agent took a step, in plain words (nothing writes it now: kept so stored logs replay)
 SEARCH:     Final = "search"      # an agent looked something up
 SCREENSHOT: Final = "screenshot"  # the reviewer's view of the mesh
 FILE:       Final = "file"        # a file the run produced, by name and size only
@@ -28,7 +28,7 @@ TOOL_CALL:  Final = "tool_call"   # a tool was invoked
 TOOL_RESULT: Final = "tool_result"  # …and what came back
 MESHING:    Final = "meshing"     # the mesher started, with the engine's declared budget
 MESHED:     Final = "meshed"      # the mesher finished, with the cell count
-PLAN:       Final = "plan"        # the mesh the run will build: cells, wall layers, refinement
+PLAN:       Final = "plan"        # the mesh the run would build (nothing writes it now: kept so stored logs replay)
 MESH_STAGE: Final = "mesh_stage"  # what the running mesher is doing now, as it reports it
 NARRATE:    Final = "narrate"     # a step row or a commentary line, in plain words (contracts/narration)
 REPAIR_PROGRESS: Final = "repair_progress"  # where the CAD repair is, in plain words (pipeline/repair_progress)
@@ -42,6 +42,9 @@ EVENT_TYPES: Final[frozenset[str]] = frozenset({
     REASONING, RATIONALE, TOOL_CALL, TOOL_RESULT, PLAN, MESH_STAGE, NARRATE, RECEIPT,
     REPAIR_PROGRESS,
 })
+#: types nothing writes any more (their constructors and publisher methods left in wave 10): still in the closed set so
+#: an event log stored before then replays in the console, which keeps their handlers (core/events.js)
+REPLAY_ONLY: Final[frozenset[str]] = frozenset({ACTION, PLAN})
 
 #: Where a repair is, as `repair_progress` says it (CRS v5 beta spec "Contract").
 REPAIR_PROGRESS_STAGES: Final[frozenset[str]] = frozenset({
@@ -122,10 +125,6 @@ def check(stage_: str, statement: str, *, ok: bool, detail: str = "") -> UiEvent
     if detail:
         data["detail"] = str(detail)
     return UiEvent(CHECK, stage_, data)
-
-
-def action(stage_: str, actions: list[str]) -> UiEvent:
-    return UiEvent(ACTION, stage_, {"actions": [str(a) for a in actions]})
 
 
 def search(stage_: str, query: str) -> UiEvent:
@@ -241,28 +240,6 @@ def cells_words(cells: int | float | None) -> str:
     if n >= 10_000:
         return f"{round(n / 1000)}k"
     return f"{n:,}"
-
-
-def plan_words(cells: int | None, layers: int | None, refinements: list[str] | None) -> str:
-    """The plan in one line: "about 2.1M cells, 5 wall layers, finer cells in the wake"."""
-    bits = []
-    if cells:
-        bits.append(f"about {cells_words(cells)} cells")
-    if layers is not None:
-        bits.append("no wall layers" if int(layers) <= 0
-                    else f"{int(layers)} wall layer{'s' if int(layers) != 1 else ''}")
-    bits.extend(str(r).strip() for r in (refinements or []) if str(r).strip())
-    return ", ".join(bits)
-
-
-def plan(stage_: str, cells: int | None = None, layers: int | None = None,
-         refinements: list[str] | None = None) -> UiEvent:
-    from meshpipeline.trace.sanitizer import scrub_text
-    refs = [scrub_text(str(r), limit=120) for r in (refinements or [])][:6]
-    return UiEvent(PLAN, stage_, {
-        "cells": int(cells) if cells else None,
-        "layers": int(layers) if layers is not None else None,
-        "refinements": refs, "summary": plan_words(cells, layers, refs)})
 
 
 def mesh_stage(stage_: str, key: str, label: str) -> UiEvent:

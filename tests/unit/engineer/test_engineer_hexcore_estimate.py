@@ -63,6 +63,15 @@ def test_curvature_makes_more_wall_triangles_than_the_plain_count(tmp_path):
     curved = H.curved_wall_triangles(p, tmp_path / "scene.npz")
     plain = p["wall_area_m2"] / (0.433 * 0.006 ** 2)
     assert curved > 10 * plain
+    # CURVATURE OFF IS OFF (clean-out re-audit 8, end_to_end R9: `0 or 24` still counted 24 points per circle): with
+    # curvature refinement turned off the wall is counted at the plain wall cell
+    off = H.curved_wall_triangles({**p, "curvature_points": 0}, tmp_path / "scene.npz")
+    assert off < 2 * plain
+    # unset: the planner's own default (bodyfit/plan.CURVATURE_POINTS), not a copied 24
+    from meshpipeline.engines.bodyfit import plan as P
+    unset = {k: v for k, v in p.items() if k != "curvature_points"}
+    assert H.curved_wall_triangles(unset, tmp_path / "scene.npz") == H.curved_wall_triangles(
+        {**p, "curvature_points": P.CURVATURE_POINTS}, tmp_path / "scene.npz")
 
 
 def test_a_region_row_says_the_largest_cell_where_the_misses_sit_and_the_cube_it_can_build():

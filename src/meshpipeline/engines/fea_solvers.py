@@ -93,7 +93,7 @@ def judge(figures: Mapping[str, Any]) -> list[dict]:
         words = {PASS: f"passes {label}'s element checks", WARNINGS: f"{label} would warn about some elements (listed)",
                  FAIL: f"{label} would refuse this mesh", UNMEASURED: f"not every {label} check was measured"}[worst]
         out.append({"solver": key, "label": label, "file": file, "element": element, "tested": bool(tested),
-                    "tested_words": "solved in CalculiX in our tests" if tested else NOT_TESTED,
+                    "tested_words": "solved in CalculiX in the product's tests" if tested else NOT_TESTED,
                     "outcome": worst, "words": words[0].upper() + words[1:] + ".", "rows": rows})
     return out
 

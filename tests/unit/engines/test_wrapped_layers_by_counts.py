@@ -83,15 +83,17 @@ def test_a_typed_layer_count_wins_over_the_ceiling_arithmetic(tmp_path, monkeypa
     assert seen["layers"] == 15 and not record["wrap"]["layers_by_counts"]["words"]
 
 
-def test_a_typed_count_past_the_ceiling_stops_and_asks_in_plain_words(tmp_path, monkeypatch):
+def test_a_count_past_the_ceiling_stops_and_says_its_numbers_only(tmp_path, monkeypatch):
+    # wave 9 (cfd.md ROUTE 1): the count is the engineer's command, so the line never says "you asked for" and never
+    # tells the user what to type; the numbers stand and the engineer decides
     seen, record, _log, got = _go(tmp_path, monkeypatch, tris=2_000_000, layers=15, typed=True)
     assert got is None and "layers" not in seen
     w = record["wrap"]
     assert w["ask_user"] and w["layers_by_counts"]["stop"]
     said = w["refused"]
-    assert said.startswith("15 layers you asked for on this wall of 2,000,000 triangles make about 36,000,000 cells")
-    assert "say if it should be built anyway" in said
-    for word in ("route", "mmg", "Error", "WALL-", "minutes"):
+    assert said == ("15 layers on this wall of 2,000,000 triangles make about 36,000,000 cells, more than the "
+                    f"{w['layers_by_counts']['ceiling']:,}-cell limit for this mesh")
+    for word in ("route", "mmg", "Error", "WALL-", "minutes", "you asked", "say if", "ask for"):
         assert word not in said and word not in w["words"]
 
 

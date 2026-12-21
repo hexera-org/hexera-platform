@@ -110,16 +110,6 @@ def test_the_face_gmsh_stopped_on_is_read_from_its_log(tmp_path):
     assert SQQ._culprit(str(log)) is None
 
 
-def test_faces_small_against_their_size_are_told(gm):
-    occ = gm.model.occ
-    occ.addRectangle(0, 0, 0, 100, 60)       # roomy
-    occ.addRectangle(0, 100, 0, 100, 4)      # narrow strip
-    occ.addRectangle(0, 200, 0, 8, 8)        # small
-    occ.synchronize()
-    small = SQQ.small_faces(gm, [1, 2, 3], {1: 5.0, 2: 5.0, 3: 5.0})
-    assert small == {2, 3}
-
-
 def test_the_first_meshs_sizes_are_its_elements_mean_edges_held_under_the_ceiling(gm):
     gm.model.occ.addRectangle(0, 0, 0, 40, 20)
     gm.model.occ.synchronize()
@@ -297,51 +287,6 @@ def test_points_are_put_onto_a_curved_face_from_parameters_near_them(gm):
     assert float(np.abs(P - ref).max()) < 1e-3
 
 
-def _two_plates_with_a_chopped_seam(gmsh):
-    """Two plates sharing a seam drawn as five curves, three of them far shorter than the element size."""
-    occ = gmsh.model.occ
-    pts = [occ.addPoint(x, y, 0) for x, y in [(0, 0), (40, 0), (80, 0), (80, 40), (40, 40), (0, 40)]]
-    mid = [occ.addPoint(40, y, 0) for y in (15.0, 15.6, 16.0, 30.0)]
-    ln = occ.addLine
-    c0, c1, c2, c3, c4, c5 = (ln(pts[0], pts[1]), ln(pts[1], pts[2]), ln(pts[2], pts[3]), ln(pts[3], pts[4]),
-                              ln(pts[4], pts[5]), ln(pts[5], pts[0]))
-    seam = [ln(pts[1], mid[0]), ln(mid[0], mid[1]), ln(mid[1], mid[2]), ln(mid[2], mid[3]), ln(mid[3], pts[4])]
-    s1 = occ.addPlaneSurface([occ.addCurveLoop([c0, *seam, c4, c5])])
-    s2 = occ.addPlaneSurface([occ.addCurveLoop([c1, c2, c3] + [-c for c in reversed(seam)])])
-    occ.synchronize()
-    return [s1, s2], seam, mid
-
-
-def test_short_curves_on_a_smooth_seam_are_chained(gm):
-    faces, seam, _mid = _two_plates_with_a_chopped_seam(gm)
-    chains = SQQ.vt_chains(gm, faces, dict.fromkeys(faces, 4.0), set())
-    # (the point at 30 joins two long curves: a place the mesh may stop, so the chain ends there)
-    assert len(chains) == 1 and sorted(c for c, _s in chains[0]) == sorted(seam[:4])
-    # a held curve, or a corner, stops it
-    assert SQQ.vt_chains(gm, faces, dict.fromkeys(faces, 4.0), {seam[1]}) == [] or all(
-        seam[1] not in [c for c, _s in ch] for ch in SQQ.vt_chains(gm, faces, dict.fromkeys(faces, 4.0), {seam[1]}))
-    # large elements against long curves: nothing short, no chain
-    assert SQQ.vt_chains(gm, faces, dict.fromkeys(faces, 0.5), set()) == []
-
-
-def test_the_mesh_runs_evenly_along_a_chopped_seam(gm, monkeypatch):
-    monkeypatch.setattr(SQQ, "IN_MODEL_VT", True)      # (measured off by default: kept for the lab)
-    faces, seam, mid = _two_plates_with_a_chopped_seam(gm)
-    gm.option.setNumber("Mesh.MeshSizeMax", 4.0)
-    gm.option.setNumber("Mesh.RecombineAll", 1)
-    gm.model.mesh.generate(2)
-    out = SQQ.whole_model(gm, faces, {}, set(), budget_s=200.0, face_size=dict.fromkeys(faces, 4.0))
-    assert out["kept"] == len(faces) and out.get("vt_chains") == 1, out
-    ys = []
-    for c in seam:
-        _t, x, _p = gm.model.mesh.getNodes(1, c, includeBoundary=True)
-        ys += np.asarray(x).reshape(-1, 3)[:, 1].tolist()
-    ys = sorted({round(y, 6) for y in ys})
-    gaps = np.diff(ys)
-    # the points 15.0 / 15.6 / 16.0 pinned nodes 0.4 mm apart: slid (each at most a quarter of the size) wider
-    assert float(gaps.min()) > 0.5, ys
-
-
 def test_a_web_between_rings_narrow_for_its_size_stands_aside(gm):
     # SHMESH-131: twice the area over the boundary's length against twice the element size
     faces, rings, _held = _plate_with_rings(gm)
@@ -382,7 +327,7 @@ def test_faces_repaired_as_triangles_are_meshed_after_as_triangles(gm, monkeypat
     faces, rings, held = _plate_with_rings(gm)
     plate = next(t for t in faces if t not in rings)
     res = SQQ._forked(lambda: SQQ._in_model_child(gm, held, set(rings), 1.0 / SQQ.IN_MODEL_SHRINK, "/dev/null",
-                                                  {plate}, None, None, None, {plate}), 120.0)
+                                                  {plate}, None, None, {plate}), 120.0)
     types = res["ents"][(2, plate)][3]
     assert types == [2], types
     for t in rings:

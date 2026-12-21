@@ -49,7 +49,6 @@ class MultiregionAssemblyPlan:
     solid_regions: tuple = ()
     body_to_region: dict = _dc_field(default_factory=dict)
     expected_regions: tuple = ()
-    expected_interfaces: tuple = ()
     allow_inert_background: bool = False
 
 

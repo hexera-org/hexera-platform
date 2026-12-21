@@ -230,3 +230,13 @@ def test_the_guidance_says_what_to_say_and_forbids_ill_read_this():
     # the estimate is formatted into it, never a stray brace left
     out = running.format(known=json.dumps({"a": 1}), why="", eta="x.")
     assert "{" not in out.replace('{"a": 1}', "")
+
+
+def test_a_size_disagreement_is_a_plain_fact_not_my_reading():
+    """clean-out re-audit 8, end_to_end R10: the line Opus reads is a fact about the engineer's reading ("my" was
+    code speaking as Opus)."""
+    got = PI.agreement([0, 0, 0, 100, 50, 10], [0, 0, 0, 80, 50, 10])
+    assert got["agrees"] is False
+    assert got["says"].startswith("The engineer's reading of the part's size (100 x 50 x 10 mm)")
+    assert "My " not in got["says"] and "my " not in got["says"]
+    assert "says" not in PI.agreement([0, 0, 0, 100, 50, 10], [0, 0, 0, 100, 50, 10])

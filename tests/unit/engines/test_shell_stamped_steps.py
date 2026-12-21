@@ -2,7 +2,7 @@
 # meshed in quads only - rows of the coarse count and a transition row of two-to-one steps (two coarse segments
 # meeting four, six quads) or three-to-one steps (one meeting three, four quads), placed where the two sides' nodes
 # stay in step; the quads meet edge to edge and close on the strip's own sides; the best candidate is kept, the step
-# refused when every candidate is past a limit (or, with STEP_OWN_LOW, makes an edge under the user's shortest edge).
+# refused when every candidate is past a limit.
 # Boundaries: pure functions on flat strips built here (no gmsh, no CAD, no solver).
 from __future__ import annotations
 
@@ -133,12 +133,9 @@ def test_a_step_no_candidate_can_make_inside_the_limits_is_refused():
         SA._step_best(bottom, top, left, right, xyz, _flat, SQ.IN_FORCE, None, None)
 
 
-def test_with_the_edge_targets_held_a_step_in_a_strip_under_twice_the_shortest_edge_is_refused(monkeypatch):
+def test_a_step_in_a_strip_under_twice_the_shortest_edge_is_kept():
+    # a mapped strip's structure stands above the user's edge targets: its step is made
     bottom, top, left, right, xyz = _strip(20.0, 22.0, 3.0, 4, 8, 1)
-    monkeypatch.setattr(SA, "STEP_OWN_LOW", True)
-    with pytest.raises(ValueError, match="under the shortest edge"):
-        SA._step_best(bottom, top, left, right, xyz, _flat, SQ.IN_FORCE, None, 2.0)
-    monkeypatch.setattr(SA, "STEP_OWN_LOW", False)
     _P, Q, _k = SA._step_best(bottom, top, left, right, xyz, _flat, SQ.IN_FORCE, None, 2.0)
     assert len(Q) >= 10
 
@@ -177,7 +174,7 @@ def test_the_steps_are_kept_on_the_strips_where_they_cost_no_triangles(monkeypat
             q, n = {"face_trias": {"5": 1, "2": 3, "6": 1}}, 12
         return SimpleNamespace(trias=[0] * n, n_elements=100), {"quality": q, "requirements": {"rows": []}}, 0
 
-    monkeypatch.setattr(SA, "_narrow_kept_path" if hasattr(SA, "_narrow_kept_path") else "_guarded_path", path)
+    monkeypatch.setattr(SA, "_guarded_path", path)
     _mesh, applied, _p = SA._yield_both("x.brep", {}, requirements={})
     kept = applied["quality"]["strip_steps_kept"]
     assert kept["kept"] == "the steps kept where they pay (1 of 2 strips)"

@@ -20,7 +20,6 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-RULE = "CFDREQ-908"
 #: the cell kinds in the quality record (checkMesh's counts), in the order they are said
 KINDS = ("hexahedra", "prisms", "tetrahedra", "pyramids", "polyhedra")
 #: the plain word for each kind
@@ -47,7 +46,6 @@ def pct(c: Mapping | None, kind: str) -> float:
     return float(row.get("pct") or 0.0)
 
 
-RULE_NAMING = "LAD-cfd-tmp3"
 #: LAD-cfd-tmp3: A LAYERED MESH IS CALLED A HEX CORE ONLY WHEN IT HAS ONE. Its prisms are the wall's triangles times
 #: the layers, whatever fills the air (the car with wheels: 15 layers on 151 thousand triangles, 78% of the cells), so the
 #: cube core is judged on the cells OUTSIDE the layers - the fill: its cubes are at least this share of them. The
@@ -147,7 +145,6 @@ def line(c: Mapping | None, *, layered: bool = False, volume: Mapping | None = N
     return "Cells: " + ", ".join(parts) + "." if parts else ""
 
 
-RULE_NO_CORE = "LAD-cfd-tmp23"
 def no_core_reason(filler: Mapping) -> str:
     """LAD-cfd-tmp23: why a hex core run ended with no cubes, in plain words (the filler record's own words, else what
     its reason says)."""
@@ -159,6 +156,6 @@ def no_core_reason(filler: Mapping) -> str:
     return "the cube fill could not be built for this part"
 
 
-__all__ = ["CORE_VOLUME_MIN", "volume_cubes_pct", "no_core_reason", "FILL_CUBES_MIN", "KINDS", "NO_CORE_WORDS", "RULE", "census", "engine_words",
+__all__ = ["CORE_VOLUME_MIN", "volume_cubes_pct", "no_core_reason", "FILL_CUBES_MIN", "KINDS", "NO_CORE_WORDS", "census", "engine_words",
            "fill_cubes_pct", "has_cube_core", "line", "pct", "plan_lead", "planned_engine_words",
            "NO_CORE_PURPOSES"]

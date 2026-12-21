@@ -26,7 +26,7 @@ def _options(monkeypatch, full: dict) -> dict:
         calls.append(kw)
         return full
     monkeypatch.setattr(FD, "choose_plan", choose)
-    out = PO.options({"faces": {}}, None, 0.1)
+    out = PO.options_and_plans({"faces": {}}, None, 0.1)[0]
     # one plan only (wave 4, fea D3: the quicker mesh is gone), the full row not held (RUN-18)
     assert calls == [{"guard": False}]
     return out

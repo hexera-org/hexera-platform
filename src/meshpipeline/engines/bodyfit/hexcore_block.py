@@ -793,17 +793,17 @@ def block_mesh_dict(spec: dict, core: dict) -> str:
             + f"boundary ( {bnd} );\n")
 
 
-#: VER-mark17: each coarser mark's own wall triangles, a surface cut and graded its step lower than the body's
+#: VER-mark17: each face size over the wall cell: its own wall triangles, a surface cut and graded its step lower than the body's
 COARSE_PREFIX = "hexcore_coarse_"
 RULE_COARSE_CUBES = "VER-mark17"
-#: a coarser ask under this factor of the wall cell moves no cube (a cube size is a power of two of it)
+#: a face size under this factor of the wall cell moves no cube (a cube size is a power of two of it)
 COARSE_CUBE_MIN = 1.5
 
 
 def coarse_marks(spec: dict, tris_m: np.ndarray) -> list[dict]:
-    """VER-mark17: the marks of this run asking coarser (or a size over the wall cell) on the wall: per mark {id,
-    tri (bool per wall triangle: those in its spot's ball, or on its picked faces), drop (cube levels taken off there:
-    round(log2(factor)), at least 1)}. [] with none."""
+    """VER-mark17: the plan's face sizes over the wall cell (Opus's sizes in mm): per mark {id, tri (bool per wall
+    triangle: those on its faces), drop (cube levels taken off there: round(log2(size / wall cell)), at least 1)}.
+    [] with none."""
     from scipy.spatial import cKDTree
     t = np.asarray(tris_m, float).reshape(-1, 3, 3)
     if not len(t):
@@ -812,20 +812,16 @@ def coarse_marks(spec: dict, tris_m: np.ndarray) -> list[dict]:
     cen = t.mean(axis=1)
     out: list[dict] = []
     for m in spec.get("marks") or ():
-        what = str(m.get("what") or "")
-        f = (float(m.get("factor") or 2.0) if what == "coarser" else
-             float(m["mm"]) * 1e-3 / wall if what == "size" and m.get("mm") and wall > 0 else None)
-        if f is None or f < COARSE_CUBE_MIN:
+        if str(m.get("what") or "") != "size" or not m.get("mm") or wall <= 0:
             continue
-        spot = m.get("spot_m")
-        if spot:
-            on = np.linalg.norm(cen - np.asarray(spot[:3], float), axis=1) <= float(spot[3])
-        else:
-            pts = np.asarray(m.get("pts_m") or [], float).reshape(-1, 3)
-            if not len(pts):
-                continue
-            d, _i = cKDTree(pts).query(cen, k=1)
-            on = d <= max(0.5 * wall, 1e-9)
+        f = float(m["mm"]) * 1e-3 / wall
+        if f < COARSE_CUBE_MIN:
+            continue
+        pts = np.asarray(m.get("pts_m") or [], float).reshape(-1, 3)
+        if not len(pts):
+            continue
+        d, _i = cKDTree(pts).query(cen, k=1)
+        on = d <= max(0.5 * wall, 1e-9)
         if on.any():
             out.append({"id": str(m.get("id")), "tri": on, "drop": max(1, int(round(math.log2(f))))})
     return out

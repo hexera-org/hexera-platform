@@ -217,8 +217,8 @@ def engineer_talk(**kwargs) -> dict:
 
 def ask_talk_again(kwargs: dict, attempt: int, task_id: str) -> None:
     """The lost-turn sweep's enqueue (lost_talk.sweep): the same turn, as its next attempt, under its own task id. Its
-    place in the conversation's line is the one it already holds (talk_order: not joined again). The page is told in
-    one plain line while it waits for a worker."""
+    place in the conversation's line is the one it already holds (talk_order: not joined again; a later turn waiting
+    there keeps it, lost_talk.holds_place). The page is told in one plain line while it waits for a worker."""
     from meshpipeline.adapters.pipeline_execution import lost_talk
     engineer_talk.apply_async(kwargs={**kwargs, lost_talk.ATTEMPT_ARG: int(attempt)},
                               task_id=f"{task_id}-a{int(attempt)}")

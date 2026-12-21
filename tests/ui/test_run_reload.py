@@ -2,6 +2,8 @@
 # and how long each row took - read back from the server, not from the page's memory.
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from test_timeline_truth import run
 
@@ -98,3 +100,25 @@ def test_a_step_is_never_longer_than_its_run_when_the_servers_clock_is_ahead(liv
       } finally { Date.now = realNow; }
     })()""")
     assert out == {"total": "1 min 40 s", "design": "1 min 30 s"}, out
+
+
+def test_a_step_log_that_could_not_be_read_back_is_said_in_the_run_box_not_as_a_chat_bubble(live):
+    """Wave 9 (console item 5): when a finished run's step log cannot be replayed, the box's own header says its steps
+    are incomplete; the console writes no assistant bubble of its own for it (main.js calls Stage.stepsMissing)."""
+    out = run(live, """
+      const ago = (s) => new Date(Date.now() - s * 1000).toISOString();
+      Stage.mount(); Stage.ensureProc();
+      const before = document.querySelectorAll('#cc .im').length;
+      Stage.stepsMissing();
+      Stage.final({pass:true, reviewOutcome:'passed', attempts:1, text:'', createdAt: ago(600), endedAt: ago(10)});
+      const sub = document.querySelector('.proc .proc-sub');
+      const shown = sub.checkVisibility();
+      // the next run starts clean: its header says nothing of the last one's log
+      Stage.newRun(); Stage.ensureProc();
+      Stage.final({pass:true, reviewOutcome:'passed', attempts:1, text:'', createdAt: ago(600), endedAt: ago(10)});
+      const next = [...document.querySelectorAll('.proc .proc-sub')].at(-1).textContent;
+      return {sub: sub.textContent, shown, bubbles: document.querySelectorAll('#cc .im').length - before, next};""")
+    assert out == {"sub": "steps incomplete: reload the page to see them all", "shown": True, "bubbles": 0,
+                   "next": ""}, out
+    main = (Path(__file__).parents[2] / "apps/console/public/static/js/main.js").read_text()
+    assert "Stage.stepsMissing()" in main and "STEPS_MISSING" not in main

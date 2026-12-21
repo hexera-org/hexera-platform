@@ -19,7 +19,6 @@
 .im.user .bub{background:var(--surface-2);color:var(--text);border-radius:16px 16px 4px 16px;padding:10px 15px;font-size:13.5px;line-height:1.6;max-width:78%}
 @keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 
-
 /* THE ONE THINKING MARK (js/render/thinking.js): a still hexagon in the live ink where Opus's reply will stand, while
    it works and has written nothing yet. No words, no motion; never two in the page. */
 .tk{display:inline-flex;align-items:center;height:24px}
@@ -62,7 +61,6 @@
    never stretched past its size; 242 = 240 + the frame's two 1 px sides), a chip per file; each opens the stored file */
 .att-list{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 6px}
 .im.user .att-list{justify-content:flex-end;max-width:78%}
-.rc-note .att-list{margin:4px 0 2px}
 .att-img{display:block;align-self:flex-start;max-width:min(242px,100%);line-height:0;border:1px solid var(--border);border-radius:var(--r-md);overflow:hidden;cursor:zoom-in}
 .att-img img{display:block;width:auto;height:auto;max-width:100%;max-height:180px;background:var(--surface-2)}
 .att-img img:not([src]){width:72px;height:54px}

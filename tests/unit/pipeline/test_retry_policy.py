@@ -1,18 +1,35 @@
 # Responsibility: Verify the builder is retried only for failures a retry can change, and that the stop is said.
+# The retry policy is the kept routes' rule ladder (graph.route_after_executor past the ownership check): its runs here
+# are real kept ones - a 2D internal flow on gmsh from the fluid domain, with its upload, the owner read by
+# opus_run.owner_of (re-audit 8 tests ROUTE 23). Opus's run never reaches it (test_caveated_routing.TestOnOpusRun).
 from __future__ import annotations
 
 import pytest
 from langgraph.graph import END
+from tests.unit.agents.intake import kept_part as KP
 
 import meshpipeline.agents.builder.settings as bcfg
 from meshpipeline.application.final_result import TerminalStatus, build_final_result, render_message
 from meshpipeline.contracts.failure_cause import RETRY_SKIPPED_NOTE, FailureCause
+from meshpipeline.pipeline import opus_run
 from meshpipeline.pipeline.graph import route_after_executor
 
 
+def _kept(**over) -> dict:
+    """A kept 2D internal flow on gmsh (its only rung is its own engine), as the run's start records it."""
+    s = {"job_id": "j", "engine": "gmsh", "purpose": "internal_cfd", "input_kind": "fluid-domain",
+         "dimensionality": "2D", "engine_params": {"element_order": "2"},
+         "intake_patches": [{"name": "inlet", "type": "inlet"}, {"name": "outlet", "type": "outlet"},
+                            {"name": "wall", "type": "wall"}, {"name": "frontAndBack", "type": "empty"}],
+         "geometry": {"ref": KP.upload_ref("passage.step")}, "retry_count": 0}
+    s.update(over)
+    assert opus_run.owner_of(s) == opus_run.OWNER_KEPT
+    return {**s, opus_run.RUN_OWNER: opus_run.OWNER_KEPT}
+
+
 def _failed(cause: str = "", attempt: int = 0, **facts) -> dict:
-    return {"executor_success": False, "retry_count": attempt, "job_id": "j",
-            "executor_failure_cause": cause, "executor_failure_facts": facts}
+    return _kept(executor_success=False, retry_count=attempt, executor_failure_cause=cause,
+                 executor_failure_facts=facts)
 
 
 @pytest.mark.parametrize("cause", [FailureCause.CONTRACT_MISMATCH, FailureCause.GEOMETRY_REJECTED])
@@ -34,7 +51,7 @@ def test_a_meshing_failure_keeps_its_retries(cause):
 
 def test_an_unnamed_failure_keeps_the_old_ladder():
     assert route_after_executor(_failed("", attempt=0)) == "node_classifier"
-    assert route_after_executor({"executor_success": False, "retry_count": 0}) == "node_classifier"
+    assert route_after_executor(_kept(executor_success=False)) == "node_classifier"
 
 
 def test_names_the_builder_wrote_can_be_fixed_by_another_attempt():
@@ -43,8 +60,7 @@ def test_names_the_builder_wrote_can_be_fixed_by_another_attempt():
 
 
 def test_a_passing_mesh_is_untouched_by_the_policy():
-    assert route_after_executor({"executor_success": True, "retry_count": 0,
-                                 "executor_failure_cause": ""}) == "node_reviewer"
+    assert route_after_executor(_kept(executor_success=True, executor_failure_cause="")) == "node_reviewer"
 
 
 def _terminal(cause, facts, gate="patch_contract", attempts=0):

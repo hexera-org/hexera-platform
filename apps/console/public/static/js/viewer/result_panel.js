@@ -123,15 +123,6 @@ export function countLabel(surf = {}, faces = 0) {
   return n > 0 ? `${n.toLocaleString()} ${countNoun(surf)}` : `${Number(faces || 0).toLocaleString()} boundary faces`;
 }
 
-/** A length in the part's unit, as an engineer says it: a metre mesh's 0.049 is "49 mm", never "0.049 m" beside
- *  every other size in mm (live walk 3 Dec); a length of a metre or more stays in metres. */
-export function lengthWords(v, units = "m") {
-  const two = (x) => Number(Number(x).toPrecision(2)).toString();
-  if (!Number.isFinite(Number(v))) return "";
-  if (units === "m" && Math.abs(v) < 1) return `${two(v * 1000)} mm`;
-  return `${two(v)} ${units}`;
-}
-
 /* WHICH MEASURE THE WORST-ELEMENT FIGURE IS, by name (live walk 3 Dec: "Worst quality 0.148 needs 0.01+" named no
    measure and read as a lax bar): a solid's scaled Jacobian, a delivered shell's Jacobian (engines/shell_delivery) */
 const WORST_ELEMENT = { fea_min_scaled_jacobian: "Worst scaled Jacobian", shell_jacobian_ratio: "Worst Jacobian" };

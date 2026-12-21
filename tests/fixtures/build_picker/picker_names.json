@@ -1,0 +1,255 @@
+{
+ "single": {
+  "rows": [
+   {
+    "number": 1,
+    "status": "passed",
+    "study_id": null,
+    "slot": null,
+    "try": null,
+    "slot_name": null,
+    "study_kind": null,
+    "why": null,
+    "facts": {}
+   },
+   {
+    "number": 2,
+    "status": "not_delivered",
+    "study_id": null,
+    "slot": null,
+    "try": null,
+    "slot_name": null,
+    "study_kind": null,
+    "why": null,
+    "facts": {}
+   },
+   {
+    "number": 3,
+    "status": "building",
+    "study_id": null,
+    "slot": null,
+    "try": null,
+    "slot_name": null,
+    "study_kind": null,
+    "why": null,
+    "facts": {}
+   }
+  ],
+  "studies": [],
+  "names": {
+   "1": "Build 1",
+   "2": "Build 2",
+   "3": "Build 3"
+  }
+ },
+ "family": {
+  "rows": [
+   {
+    "number": 1,
+    "status": "passed",
+    "study_id": null,
+    "slot": null,
+    "try": null,
+    "slot_name": null,
+    "study_kind": null,
+    "why": null,
+    "facts": {}
+   },
+   {
+    "number": 2,
+    "status": "passed",
+    "study_id": "fam",
+    "slot": 0,
+    "try": 1,
+    "slot_name": "coarse",
+    "study_kind": "family",
+    "why": null,
+    "facts": {}
+   },
+   {
+    "number": 3,
+    "status": "passed",
+    "study_id": "fam",
+    "slot": 1,
+    "try": 1,
+    "slot_name": "medium",
+    "study_kind": "family",
+    "why": null,
+    "facts": {}
+   },
+   {
+    "number": 4,
+    "status": "passed",
+    "study_id": "fam",
+    "slot": 2,
+    "try": 1,
+    "slot_name": "fine",
+    "study_kind": "family",
+    "why": null,
+    "facts": {}
+   },
+   {
+    "number": 5,
+    "status": "building",
+    "study_id": "fam",
+    "slot": 1,
+    "try": 2,
+    "slot_name": "medium",
+    "study_kind": "family",
+    "why": null,
+    "facts": {}
+   },
+   {
+    "number": 6,
+    "status": "building",
+    "study_id": "fam",
+    "slot": null,
+    "try": null,
+    "slot_name": null,
+    "study_kind": "family",
+    "why": null,
+    "facts": {}
+   },
+   {
+    "number": 7,
+    "status": "passed",
+    "study_id": "fam",
+    "slot": 3,
+    "try": 1,
+    "slot_name": "extra fine",
+    "study_kind": "family",
+    "why": null,
+    "facts": {}
+   },
+   {
+    "number": 8,
+    "status": "passed",
+    "study_id": null,
+    "slot": null,
+    "try": null,
+    "slot_name": null,
+    "study_kind": null,
+    "why": null,
+    "facts": {}
+   }
+  ],
+  "studies": [],
+  "names": {
+   "1": "Build 1",
+   "2": "Build 2 · Coarse",
+   "3": "Build 2 · Medium, try 1",
+   "4": "Build 2 · Fine",
+   "5": "Build 2 · Medium",
+   "7": "Build 2 · Extra fine",
+   "8": "Build 3"
+  }
+ },
+ "study": {
+  "rows": [
+   {
+    "number": 1,
+    "status": "passed",
+    "study_id": "st",
+    "slot": 0,
+    "try": 1,
+    "slot_name": null,
+    "study_kind": "study",
+    "why": null,
+    "facts": {}
+   },
+   {
+    "number": 2,
+    "status": "passed",
+    "study_id": "st",
+    "slot": 1,
+    "try": 1,
+    "slot_name": null,
+    "study_kind": "study",
+    "why": null,
+    "facts": {}
+   },
+   {
+    "number": 3,
+    "status": "passed",
+    "study_id": null,
+    "slot": null,
+    "try": null,
+    "slot_name": null,
+    "study_kind": null,
+    "why": null,
+    "facts": {}
+   },
+   {
+    "number": 4,
+    "status": "passed",
+    "study_id": "st",
+    "slot": null,
+    "try": null,
+    "slot_name": null,
+    "study_kind": null,
+    "why": null,
+    "facts": {}
+   },
+   {
+    "number": 5,
+    "status": "passed",
+    "study_id": "st2",
+    "slot": null,
+    "try": null,
+    "slot_name": null,
+    "study_kind": null,
+    "why": null,
+    "facts": {}
+   },
+   {
+    "number": 6,
+    "status": "passed",
+    "study_id": "st2",
+    "slot": null,
+    "try": null,
+    "slot_name": null,
+    "study_kind": null,
+    "why": null,
+    "facts": {}
+   },
+   {
+    "number": 7,
+    "status": "passed",
+    "study_id": "fam2",
+    "slot": null,
+    "try": null,
+    "slot_name": null,
+    "study_kind": null,
+    "why": null,
+    "facts": {}
+   },
+   {
+    "number": 8,
+    "status": "building",
+    "study_id": "fam2",
+    "slot": null,
+    "try": null,
+    "slot_name": null,
+    "study_kind": null,
+    "why": null,
+    "facts": {}
+   }
+  ],
+  "studies": [
+   {
+    "id": "fam2",
+    "kind": "family"
+   }
+  ],
+  "names": {
+   "1": "Build 1 · Mesh 1",
+   "2": "Build 1 · Mesh 2",
+   "3": "Build 2",
+   "4": "Build 1 · Mesh 3",
+   "5": "Build 3 · Mesh 1",
+   "6": "Build 3 · Mesh 2",
+   "7": "Build 4 · Mesh 1",
+   "8": "Build 4 · Mesh 2"
+  }
+ }
+}

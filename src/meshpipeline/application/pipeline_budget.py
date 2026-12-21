@@ -13,8 +13,8 @@ import meshpipeline.settings.runtime as rtcfg
 
 #: PROGRESS KEEPS A RUN GOING PAST ITS DEADLINE. A run that showed progress (a mesher's new output,
 #: a new step: contracts/progress_clock) less than this long ago is not out of time: its deadline is
-#: moved to this long after that progress. It is the FEA stall window (engines/gmsh/gmsh_runner.
-#: FEA_STALL_WINDOW_S, 900 s - the quiet after which a mesher is stopped as stuck) plus two
+#: moved to this long after that progress. It is the native stall window (contracts/native_time.
+#: STALL_WINDOW_S, 900 s - the quiet after which a mesher is stopped as stuck) plus two
 #: heartbeats of slack, so the deadline never ends a run the stall watch would have let go on.
 #: (dev-areen 25 Oct: a pass still meshing was cut at "the hard limit of 110 minutes" and its retry
 #: got 1 minute - the clock, not the mesh, ended the job.)
@@ -101,10 +101,6 @@ class StartDecision(NamedTuple):
     exhausted: bool
     deadline_epoch: float
     reason: str = ""
-
-    @property
-    def may_start(self) -> bool:
-        return not self.exhausted
 
 
 def anchor_deadline(ownership, job_created_at) -> float:

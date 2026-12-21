@@ -133,7 +133,7 @@ def test_an_optional_stamped_mesh_the_time_left_does_not_cover_is_not_started(mo
         applied["quality"].update(strip_yield=True, fit_mapped=3)
         return mesh, applied, 0
 
-    monkeypatch.setattr(sa, "_narrow_kept_path", path)
+    monkeypatch.setattr(sa, "_guarded_path", path)
     monkeypatch.setattr(sa, "FACE_KEEP", False)
     monkeypatch.setattr(sa, "FIT_PER_FACE", False)
     monkeypatch.setattr(sa, "STEP_PER_STRIP", False)
@@ -191,7 +191,7 @@ def _choose_setup(monkeypatch, left_s, spot_s):
     clock = _Clock()
     monkeypatch.setattr(sa, "time", clock)
     calls: list = []
-    monkeypatch.setattr(sa, "_narrow_kept_path", _choosing_path(clock, calls, spot_s))
+    monkeypatch.setattr(sa, "_guarded_path", _choosing_path(clock, calls, spot_s))
     for flag in ("FACE_KEEP", "FIT_PER_FACE", "STEP_PER_STRIP"):
         monkeypatch.setattr(sa, flag, False)
     monkeypatch.setitem(sa._RUN, "end", clock.now + left_s)
@@ -266,7 +266,7 @@ def _plain_setup(monkeypatch, stamped_past: int):
             applied["quality"]["own_size_deferred"] = True
         return _mesh(0 if plain else 2), applied, past
 
-    monkeypatch.setattr(sa, "_narrow_kept_path", path)
+    monkeypatch.setattr(sa, "_guarded_path", path)
     for flag in ("FACE_KEEP", "FIT_PER_FACE", "STEP_PER_STRIP"):
         monkeypatch.setattr(sa, flag, False)
     monkeypatch.setitem(sa._RUN, "end", clock.now + 900.0)
@@ -329,7 +329,7 @@ def test_with_time_to_spare_every_optional_mesh_starts_as_before(monkeypatch):
         applied["quality"].update(strip_yield=True, fit_mapped=3)
         return _mesh(2), applied, 0
 
-    monkeypatch.setattr(sa, "_narrow_kept_path", path)
+    monkeypatch.setattr(sa, "_guarded_path", path)
     monkeypatch.setattr(sa, "FACE_KEEP", False)
     monkeypatch.setattr(sa, "FIT_PER_FACE", False)
     monkeypatch.setattr(sa, "STEP_PER_STRIP", False)

@@ -3,6 +3,7 @@
 // Boundaries: pure: the server's counts in (GET .../spreads), bars and words out. Nothing is counted here and no number
 //             is made up: bars are only ever added together.
 import { buildList, measureWords, num } from "./format.js";
+import { buildName } from "../builds/picker.js";
 
 /** The measures of these builds' spreads, each once, in the server's order: [{measure, label, unit}]. */
 export function measuresOf(spreads) {
@@ -84,7 +85,7 @@ export function spreadNote(hists, { checks = true, left = 0 } = {}) {
   const h = hists[0].hist, limit = typeof h.limit === "number" ? h.limit : null;
   const bits = [];
   if (hists.length === 1) {
-    bits.push(`Build #${hists[0].build}`, `${h.n.toLocaleString("en-US")} ${nouns(h, h.n)}`);
+    bits.push(buildName(hists[0].build), `${h.n.toLocaleString("en-US")} ${nouns(h, h.n)}`);
     if (checks && limit !== null) bits.push(`${past(h)} past limit ${num(limit)}`);
   } else {
     bits.push(buildList(hists.map((x) => x.build)));
