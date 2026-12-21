@@ -645,6 +645,8 @@ def _add_slow_note(view: dict, key: str, elapsed: float, work: dict, thermal: bo
                 else "it will stop by itself any moment now")
         view["note"] = f"This is taking much longer than usual. If it's stuck, {when}. You can carry on in the chat meanwhile."
         view["slow"] = "very"
+        # (the time left before the step stops by itself, for the line above the chat box: shell/reading_line.js)
+        view["stops_in_s"] = _round(max(0.0, remaining))
     else:
         view["note"] = _slow_note(key, work, thermal, fea)
         view["slow"] = "yes"

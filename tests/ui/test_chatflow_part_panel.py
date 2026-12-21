@@ -115,7 +115,8 @@ def test_the_part_panel_is_the_result_panels_glass_and_says_only_what_an_enginee
     assert s["features"] == "Features"
     assert s["groups"] == [["Fillets", 3, "r 1.5 – 4 mm"], ["Holes", 2, "r 3 mm"], ["Sharp inside corners", 1, "90°"]]
     assert "Notches" not in s["text"]
-    # THE GLASS: the result panel's own class and look (refit.css .v-glass), a card beside the part (its room kept)
+    # THE GLASS: the result panel's own class and look (refit.css .v-glass), a card floating over the canvas's right as
+    # on the mesh view (Areen, live 21 Dec: no slab behind the glass; the part is framed in the gap beside it)
     look = live.evaluate(f"""(() => {{
       const bar = document.querySelector('#gstage-{sid} > .v-bar'), cs = getComputedStyle(bar);
       const probe = document.createElement('div'); probe.className = 'viewer'; probe.innerHTML = '<div class="v-bar v-glass"></div>';
@@ -124,10 +125,11 @@ def test_the_part_panel_is_the_result_panels_glass_and_says_only_what_an_enginee
       const pick = (c) => [c.backdropFilter, c.backgroundImage, c.borderTopLeftRadius, c.boxShadow];
       const out = {{glass: bar.classList.contains('v-glass'), same: JSON.stringify(pick(cs)) === JSON.stringify(pick(ref)),
                    blur: cs.backdropFilter, radius: cs.borderTopLeftRadius,
-                   beside: bar.getBoundingClientRect().left >= document.querySelector('#gstage-{sid} > .v-canvas').getBoundingClientRect().right - 1}};
+                   over: bar.getBoundingClientRect().right <= document.querySelector('#gstage-{sid} > .v-canvas').getBoundingClientRect().right + 1
+                     && bar.getBoundingClientRect().left > document.querySelector('#gstage-{sid} > .v-canvas').getBoundingClientRect().left}};
       probe.remove(); return out; }})()""")
     assert look["glass"] and look["same"], look
-    assert "blur(26px)" in look["blur"] and look["radius"] == "14px" and look["beside"], look
+    assert "blur(26px)" in look["blur"] and look["radius"] == "14px" and look["over"], look
     assert 'class="v-bar v-glass"' in VIEWER_JS.read_text(), "the result panel no longer wears the shared glass class"
     shot = screenshot(live, "part_panel.png", f"#gstage-{sid} > .v-bar")
     screenshot(live, "part_panel_page.png")

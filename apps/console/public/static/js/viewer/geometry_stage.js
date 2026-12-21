@@ -1862,7 +1862,7 @@ async function openThermalStage(sessionId, d, confirm, opts) {
   document.getElementById(id)?.remove();
   const box = document.createElement("div"); box.className = "viewer gc-stage tm-stage info-tab"; box.id = id;
   const hasCase = (t.tree || []).some((r) => r.kind === "enclosure" && r.region);
-  box.innerHTML = `<div class="v-bar gc-panel tm-panel">${thermalPanelHtml(t)}</div>
+  box.innerHTML = `<div class="v-bar v-glass gc-panel tm-panel">${thermalPanelHtml(t)}</div>
     <div class="v-canvas gc-canvas" id="gs-canvas-${sessionId}">
       <div class="v-loading" id="gs-load-${sessionId}"><div>Loading the model…</div></div>
       ${stageToolsHtml(sessionId, savedUp("session", sessionId) || "+z", { xray: hasCase })}

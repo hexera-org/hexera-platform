@@ -268,10 +268,15 @@ export function assemblyHtml(a) {
   // the server takes it from there)
   const dflt = a.default || "bonded";
   const picked = (a.options || []).find((o) => o.key === dflt);
-  const head = `<span class="fea-sec-t">Parts &amp; joins</span><span class="fea-sec-sum">${esc(plural(nParts || parseInt(a.summary, 10) || 0, "part"))} · ${esc(plural(nJoins, "join"))}</span>`;
+  // ONE COUNT (Areen, live 21 Dec: "9 parts · 0 joins" over "Parts 0"): before the assembly is measured the server
+  // lists no parts yet but says the file's bodies in its summary ("9 parts") - that count is the header's, and the
+  // parts list (none to open yet) and the joins (not measured, so not 0) wait for the measurement
+  const count = nParts || parseInt(a.summary, 10) || 0;
+  const measuring = a.measured === false && !nJoins;
+  const head = `<span class="fea-sec-t">Parts &amp; joins</span><span class="fea-sec-sum">${esc(plural(count, "part"))} · ${measuring ? "joins being measured" : esc(plural(nJoins, "join"))}</span>`;
   const body = `${picked ? `<div class="fea-line fea-muted fea-conn-said">${esc(`${picked.label}: ${picked.words}.`)}</div>` : ""}
       ${joinsHtml}${gapHtml}${none}${free}
-      ${subFoldHtml("asm-parts", `Parts <span class="fea-spot-n">${nParts}</span>`, `<ul class="fea-parts" aria-label="The parts of the assembly">${parts}</ul>`, "fea-parts-fold")}
+      ${nParts ? subFoldHtml("asm-parts", `Parts <span class="fea-spot-n">${nParts}</span>`, `<ul class="fea-parts" aria-label="The parts of the assembly">${parts}</ul>`, "fea-parts-fold") : ""}
       ${notesHtml}`;
   return `<div class="fea-assembly" data-sig="${attr(assemblySig(a))}">${secHtml(head, body, { cls: "fea-sec-asm" })}</div>`;
 }

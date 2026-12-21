@@ -783,7 +783,9 @@ async def get_check_edge_health(session_id: uuid.UUID, owner_id: str = Depends(o
     """VIEW-1: the part's edges by how many faces use each (open, branching), its loose faces and the clean
     check's places, as the scout stored them beside the skin (cad/edge_health) - for the stage's Health view. The
     stored bytes are handed through as they are; nothing about the CAD is read here (API-NO-CAD). 404 when the check
-    stored none."""
+    stored none. ONE TRUTH (live 21 Dec): on an assembly, a payload stored before its places left out the parts
+    passing into each other (application/fea_check.assembly_codes) has them left out here, so the legend never counts
+    as a problem what the panel calls clean."""
     await _owned_session(session_id, owner_id, organization_id)
     from meshpipeline.application.geometry_check import check_object_key
     from meshpipeline.cad.edge_health import OBJECT_NAME
@@ -794,7 +796,25 @@ async def get_check_edge_health(session_id: uuid.UUID, owner_id: str = Depends(o
                                       object_key=check_object_key(str(session_id), OBJECT_NAME))
     except ObjectNotFound:
         raise HTTPException(404, "No edge health has been stored for this session's geometry check") from None
-    return Response(content=raw, media_type="application/json")
+    return Response(content=await asyncio.to_thread(_health_shown, str(session_id), raw), media_type="application/json")
+
+
+def _health_shown(session_id: str, raw: bytes) -> bytes:
+    """The stored Health payload with an assembly's own findings left out (cad/edge_health.without_codes); the bytes
+    as they are for a single part, or when the check cannot be read. Never raises."""
+    try:
+        from meshpipeline.application.fea_check import assembly_codes
+        from meshpipeline.application.geometry_check import read_check
+        from meshpipeline.cad.edge_health import without_codes
+
+        codes = assembly_codes(((read_check(session_id) or {}).get("facts")) or {})
+        if not codes:
+            return raw
+        payload = json.loads(raw)
+        return json.dumps(payload).encode() if isinstance(payload, dict) and without_codes(payload, codes) else raw
+    except Exception:  # noqa: BLE001 - the payload as stored
+        logger.info("edge health: the stored places were not filtered - session=%s", session_id, exc_info=True)
+        return raw
 
 
 @router.get("/{session_id}/check/plan-sizes")
