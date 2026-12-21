@@ -67,7 +67,7 @@ export function drawShapeBar(host, { m, fm, rp, rawRange, marks = [], selected =
         ${limAt !== null ? `<i class="ws-cmpk-lim" style="left:${limAt.toFixed(2)}%"></i>` : ""}
       </div>
       <div class="ws-cmpk-ticks">${ticks.map(tick).join("")}${limAt !== null
-        ? `<span class="ws-cmpk-t lim" style="left:${limAt.toFixed(2)}%">limit ${esc(word(lim))}</span>` : ""}</div>
+        ? `<span class="ws-cmpk-t lim${limAt < 5 ? " start" : limAt > 95 ? " end" : ""}" style="left:${limAt.toFixed(2)}%">limit ${esc(word(lim))}</span>` : ""}</div>
     </div>`;
   return { lo: dl, hi: dr };
 }
