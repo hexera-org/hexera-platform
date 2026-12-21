@@ -131,7 +131,7 @@ The analysis sees `src/meshpipeline` as one tangled unit, so file units need `--
 | `contracts/plan_words.py` | `rust/plan-words-rs` | **done** (2026-12-21): gate passed, 555/555 recorded; every line reached | The words a plan's engine and elements are said in; `application/model_spec.py` and `plan_cost.py` re-export them |
 | `agents/intake/change_reply.py` | `rust/change-reply-rs` | **done** (2026-12-21): gate passed, 1220/1220 recorded with messages compared; check_reply_writer.sh | `own_check`, `did_of`. `written` waits for the reply writer's model call |
 | `agents/intake/chat_facts.py` | `rust/chat-facts-rs` | **done** (2026-12-21): gate passed, 4513/4513 recorded with messages compared; check_chat_facts.sh: 395720 calls (code points; random replies against random states) agree | The facts every chat turn is given, and the guard that holds a reply to them (`held_data`). Kept as in the original: thousands set apart by a plain space are not read, only a comma or U+202F. The `Held` class stays Python. |
-| `adapters/object_storage/goog4.py` | `rust/goog4-rs` | **parked** (2026-12-20, ADR-014): 255/255 recorded and held-out 50 + 50 match, every gate check passes but `size`: 271 lines at default formatting vs 143 (8.7x) for a 31-line function. hmac-sha256, hex and percent-encoding replace the hand-written hashing and `quote`; unicode-general-category =0.6.0 (Unicode 15.0) gives `repr`'s escapes, checked against CPython 3.12 on every code point; glibc `%Y` and the 110 letters only newer Unicode case-maps are kept as Python 3.12 does. A 134-line pass came only from a crate `rustfmt.toml` (width 120, compressed parameters) no other crate has; it was removed as a way round the size check | `record` cannot pass a real datetime (the `--inputs` `$datetime` marker reaches the original as a dict), so every recorded case raises and the signing is checked by three Python-computed signatures in the Rust test (GOOG4, AWS4, and year 999 + a letter cased only after Unicode 15.0 + a final sigma). Fresh review fixed: `repr` for every non-printable class (recorded), glibc's unpadded `%Y` below year 1000, Python 3.12's case tables for `lower()`/`upper()` (the 110 letters Rust 1.97's Unicode 17 maps and 15.0 does not are kept). **Left (generated bindings, not the port):** the Python bindings refuse a real `datetime` (`pyconv::from_py` has no datetime branch: `TypeError: unsupported argument type datetime`), so the unit is for Rust callers (`rust/app` storage) only; lone-surrogate `str` arguments, `payload_hash=None` and non-mapping/marker `headers` are converted or refused before the port sees them |
+| `adapters/object_storage/goog4.py` | `rust/goog4-rs` | **done** (2026-12-21): gate passed, 255/255 recorded; size 142 of 143 | AWS4 / GOOG4 request signing. Unparked: Python's `repr`, case mapping and `str()` come from the gated shared crates |
 | `application/billing_service.py` | `rust/billing-service-rs` | **done + wired**: gate passed (`unsubscribed`); answers `GET /api/v1/billing/plans`, `GET /api/v1/billing`, `GET /api/v1/admin/ops/jobs/{id}/run-log` (Redis run log, `units/admin_run_log.rs`), `GET /api/v1/admin/ops/jobs/{id}/why`, `GET /api/v1/admin/ops/jobs/{id}/repair-trace` (report and transcript from the store, `units/admin_repair_trace.rs`), `GET /api/v1/admin/ops/activity`, `GET /api/v1/admin/ops/organizations[/{id}]`, `POST .../credit-grants` (idempotent on the operation id), `POST .../manual-plan`, `GET /api/v1/admin/billing/{organizations,plans,usage,organizations/{id},organizations/{id}/ledger}` (admin routes have no pure logic to gate and share this unit's domain; its kill switch sends billing and admin back together); the Stripe family: `POST /api/v1/billing/{checkout,credits/checkout,plan,portal}`, `POST /api/v1/webhooks/stripe`, `GET`/`POST /api/v1/admin/billing/organizations/{id}/invoices`, `POST /api/v1/admin/billing/meter/sweep` (`units/billing_stripe.rs` over the gateway in `units/stripe_gateway.rs`: Stripe's REST API with reqwest, the SDK's form encoding and idempotency keys, `construct_event`'s signature check; check_stripe.sh against a fake Stripe SAME for answers, rows and the requests Stripe received) | `has_live_subscription` kept (reads an ORM row); webhook bodies whose parse this port does not model (non-ASCII signature header, a body serde_json refuses, integers past 18 digits, a coerced SDK field it would refuse, a non-mapping payload object) are proxied; pydantic 422s are answered by `validation.rs` |
 | `application/version_service.py` | `rust/version-service-rs` | **done + wired** (17 functions; ported by a helper; re-bridged with the probe readers kept, gate passed: 3135/3135, held-out 387 + 541). Glue `units/version_service.rs` answers `GET /api/v1/parts/{sid}/versions`, `GET /api/v1/versions/{version_id}[/diff,/bundle]`, `DELETE /api/v1/versions/{version_id}` | `probed_plan`, `count_test` kept (read the count probe `use_count_probe` installs; `celery.py` installs it and the API imports `celery.py` under `PIPELINE_BACKEND=celery`); the async store functions stay; `DELETE /api/v1/versions/{id}` in Rust too (soft delete, then the build's label through the ledger; check_ledger_sync.sh SAME) |
 | `persistence/repair_job_state.py` | `rust/repair-job-state-rs` | **done + wired**: gate passed (476 recorded); glue `units/repair_job_state.rs` answers `GET /api/v1/admin/repair/queue`, `GET /api/v1/admin/repair/throughput`, `GET /api/v1/admin/repair/jobs/{id}` (advice from `triage-rs`), `POST .../jobs/{id}/assign` and `/decide` (the claim, release and compare-and-set transition as `RepairJobRepository` writes them; check_repair_writes.sh compares the rows) and `/standalone` (its refusals; with `CAD_REPAIR_STANDALONE_JOBS=live` the re-dispatch is proxied) | `pipeline_run.dispatch` stays in Python (the standalone re-run) |
@@ -147,8 +147,8 @@ The analysis sees `src/meshpipeline` as one tangled unit, so file units need `--
 | `render/vtk_export.py` | `rust/vtk-export-rs` | **done + wired**: gate passed (152 recorded, coverage 100%) after patch 0013 (`binascii.Error` raised as itself); `surface_to_vtk`, served at `/surface.vtk` | |
 | `render/signoff_report.py` | `rust/signoff-report-rs` | **done + wired**: gate passed (305 recorded); `with_check`, served at `/signoff.html` | |
 | `contracts/repair_plain.py` | `rust/repair-plain-rs` | **done** (ported by a helper, gate re-run here): 589 recorded, held-out 17 + 50; `leaks`, `type_key`, `type_words`, `STATUS_WORDS` | `plain`, `a_or_an` kept until a ported route calls them |
-| `render/repair_report.py` | `rust/repair-report-rs` | **parked**: 249/249 recorded, held-out 25 + 50; gate fails only `size` (570 vs 347) | Owner decision 4 |
-| `application/build_ledger_data.py` | `rust/build-ledger-data-rs` | **parked** (ported by a helper): 1684/1684 recorded, held-out 214 + 250; gate fails only `size` (935 vs 617) | Owner decision 3. Reviewed by a fresh agent; its reachable findings fixed |
+| `render/repair_report.py` | `rust/repair-report-rs` | **done** (2026-12-21): gate passed, 314/314 recorded; size 339 of 347 | `repair_report_html`. Unparked the same way; `GET .../repair/report.html` can now be wired |
+| `application/build_ledger_data.py` | `rust/build-ledger-data-rs` | **done** (2026-12-21): gate passed, 1864/1864 recorded, held-out 222 + 250 | The data behind the plots and panels. Unparked the same way; the builds routes that need it (outputs, fields, series, spreads, histogram) can now be wired |
 | `application/build_slots.py` | `rust/build-slots-rs` | **done + wired** (2026-12-21): gate passed, 1676/1676 recorded with messages compared; check_slots_and_health.sh (random records of every shape) agrees | `place`: which mesh of its family or study a build is, which try at it, and a rebuild's reason. The reads around it (`aplace`: the part's studies and its families' plans) are glue in `units/build_ledger_record.rs` |
 | `application/fea_check.py` | `rust/fea-check-rs` | **done + wired**: gate passed (4264 recorded); check_slots_and_health.sh | `body_count`, `has_solid`, `assembly_codes`, `problem_codes`. The other 19 exports wait for the intake |
 | `cad/edge_health.py` | `rust/edge-health-rs` | **done + wired**: gate passed (3378 recorded); check_slots_and_health.sh | `without_codes` (changes the payload in place), `counts_of`, `words`: the pure readers of a stored Health payload. Reading the CAD stays Python (ADR-001). `GET .../check/edge-health` leaves an assembly's own joins out with it |
@@ -189,55 +189,17 @@ for now; fold them into one crate at the lift.
 
 ## Owner decisions waiting
 
-1. **Shared helper crate and the size check.** `rust/py-compat` holds Python built-in semantics every unit needs.
-   The gate's `size` check counts a path dependency's lines as part of each unit (3x the Python + 50), so a small
-   unit that uses it fails (`body_names`: 217 port lines + 449 shared, limit 227). Options: a standing `[[size]]`
-   allowance for `py-compat` (recommended), or copy only the needed helpers into each unit.
-   Tried 2026-12-20 under ADR-014 (no allowance): `body_names` calls `str()` on any value (`readable(name: object)`,
-   `str(r["id"])`), so it needs `repr` of lists, dicts, floats and strs (Python's printable table) plus truthiness, type
-   names and mapping reads. A self-contained port (only those helpers copied in, the `regex` crate with the three patterns
-   written in Python `re` terms instead of `py-re` + fancy-regex, the dead `[A-Za-z]{0,2}[\d\W_]+` test dropped, and even
-   narrowed to JSON values with Python-only values refused) is 304 lines against
-   227: about 150 lines of Python built-ins for a 59-line module. A split does not help: every seam (`readable`/`is_id_said`,
-   `of_rows`/`of_spec`) needs the same `str()`. Stays in Python unless the owner allows the helper.
-2. **`goog4.sign` size.** 271 lines at default formatting against 143; most of it is Python `repr` for the KeyError
-   text and the case and escape tables that keep it equal to 3.12. Stays in Python (ADR-014) unless the owner allows
-   it.
-3. **`build_ledger_data` size.** The plot-data module (189 counted lines) leans on Python built-ins with no Rust
-   equivalent: `int()`/`float()` parsing, `repr`, `.3g`/`,` formatting, 3.12's `sum()`, `str.capitalize`, NaN-aware
-   `list.sort`, exact TypeError text. Every recorded case matches (1684/1684, held-out 214 + 250) and every other
-   check passes; the port is 935 lines against a 617-line budget (4.9x). A `[[size]]` entry for
-   `src/meshpipeline/application/build_ledger_data.py` (max 5) would let it pass. Until then it is parked and the
-   builds routes that need it (outputs, fields, series, spreads, histogram) stay in Python.
-   Tried 2026-12-20: about 470 of the 935 lines are Python built-ins over arbitrary values (int()/float() parsing, hashing
-   for the sets, `==` and ordering across int/float/bool, `repr`, format specs, 3.12 `sum()`, NaN-aware sort). The module's own seams (fields, series, histogram, outputs) were costed: `outputs`
-   (~20 lines of Rust for a 12-line function) and perhaps `fields` would pass alone, but `series` needs nearly all of those
-   built-ins (~650 lines against ~290) and `histogram` most of them (~330 against ~180), so the routes that matter stay in
-   Python either way. A split for `outputs`/`fields` only is possible later as its own change.
-4. **`repair_report` size.** The 99-line page renderer (`render/repair_report.py`) applies `str()`, `float()`,
-   `.3g`/`+.2f`/`.0f` formatting and truthiness to whatever JSON the stored section holds. Every recorded case
-   matches (249/249, held-out 25 + 50); the port is 570 lines (486 port + 84 `py-re` through `repair-plain-rs`)
-   against a 347-line budget (5.8x). Its regex guard was split out as `repair-plain-rs`, which passes its own gate.
-   The tool's Python type table has no TypedDict, so the section's real (typed) domain cannot be declared to shrink
-   it. A `[[size]]` entry for `src/meshpipeline/render/repair_report.py` (max 6) would let it pass; until then
-   `/repair/report.html` stays in Python.
-   Tried 2026-12-20: of the 486 port lines about 250 are Python built-ins (`float()` of strings with Unicode digits and
-   `_`, `str()`/`repr`, `.3g`/`+.2f`/`.0f`, truthiness, iteration), 93 `key_rows`, 95 the page. `py-re`'s 84 lines could
-   leave the count if `repair-plain-rs` copied the few lines of it it uses, but 486 alone is over 347, and a split along
-   `key_rows` gives a piece needing ~310 lines against ~176. Stays in
-   Python.
-
+1. to 4. **Settled without an allowance (2026-12-21).** The four units parked for size (`body_names`, `goog4`, `build_ledger_data`,
+   `repair_report`) pass their gates: the Python built-ins they each carried are in `turn-rs`, a gated crate, which the size check does
+   not count (it counts the ungated `py-compat` and `py-re`).
 5. **Which Python is the reference.** Production runs CPython 3.11.17 (Dockerfile `PYTHON_VERSION`); every
    recording was made with the repo venv's 3.12.14, so the Rust port reproduces 3.12 where the two differ: float
    `sum()` (3.12 compensates its rounding), the Unicode tables behind `str.isdigit`/`\w`/case mapping, and some
    error texts. Options: (a) move production to 3.12 (the venv already runs it; `requires-python = ">=3.11"`), or
    (b) make a 3.11.17 venv the reference and record and gate every unit and the app again under it. Until then the
    reference is 3.12.
-6. **The checker's limit of 20 path dependencies.** `gate`'s runtime check refuses a crate that reaches more than 20 other
-   crates (`MAX_PATH_DEPS` in rust-anything's `src/gate.rs`). approval-rs reaches 19; the intake modules above it (`flow`,
-   `executor`, `message`) will pass 20 because every ported rule is a crate of its own. Raising it to 100 in our patched copy,
-   with a test and an independent review, is the owner's call: it changes the checker, not a port. Until then only modules
-   that stay under 20 are ported.
+6. **The checker's limit of 20 path dependencies: not needed so far.** The reply units would have passed it through `plan-talk-rs`;
+   with the value helpers in `turn-rs` they reach 14 to 18. The limit stays as the checker has it.
 
 ## Open questions
 

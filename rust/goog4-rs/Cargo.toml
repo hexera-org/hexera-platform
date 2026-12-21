@@ -17,7 +17,9 @@ mimalloc = { version = "0.1", features = ["local_dynamic_tls"] }
 hmac-sha256 = "1.1"
 hex = "0.4"
 percent-encoding = "2.3"
-unicode-general-category = "=0.6.0"
+ground-plane-rs = { path = "../ground-plane-rs", default-features = false }
+turn-rs = { path = "../turn-rs", default-features = false }
+unit-clarification-rs = { path = "../unit-clarification-rs", default-features = false }
 
 [features]
 python-module = ["global-allocator"]

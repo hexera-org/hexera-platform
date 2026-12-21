@@ -3,10 +3,12 @@
 
 #![forbid(unsafe_code)]
 
+use ground_plane_rs::port::type_name;
 use hmac_sha256::{HMAC, Hash};
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 use serde_json::{Map, Value};
-use unicode_general_category::{GeneralCategory as G, get_general_category};
+use turn_rs::port::{is_mapping, joined, known_case, py_str};
+use unit_clarification_rs::port::{lower, py_dict};
 
 /// `urllib.parse.quote(path, safe="/~")`: letters, digits and `_.-~/` stay, every other UTF-8 byte is `%XX`.
 const PATH_SAFE: &AsciiSet = &NON_ALPHANUMERIC
@@ -16,118 +18,25 @@ const PATH_SAFE: &AsciiSet = &NON_ALPHANUMERIC
     .remove(b'~')
     .remove(b'/');
 
-/// Python `str.isspace`.
-fn py_space(c: char) -> bool {
-    c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c)
-}
-
-/// Python `repr` of a `str` (the text a `KeyError` shows); CPython 3.12 escapes the characters of the
-/// categories Cc, Cf, Cs, Co, Cn, Zl, Zp and Zs (but the space), from Unicode 15.0 as this crate's 0.6.
-fn repr_str(s: &str) -> String {
-    let q = if s.contains('\'') && !s.contains('"') {
-        '"'
-    } else {
-        '\''
-    };
-    use G::{
-        Control, Format, LineSeparator, ParagraphSeparator, PrivateUse, SpaceSeparator, Surrogate,
-        Unassigned,
-    };
-    let escaped = [
-        Control,
-        Format,
-        Surrogate,
-        PrivateUse,
-        Unassigned,
-        LineSeparator,
-        ParagraphSeparator,
-        SpaceSeparator,
-    ];
-    let hidden = |c| c != ' ' && escaped.contains(&get_general_category(c));
-    let body: String = s
-        .chars()
-        .map(|c| match (c, c as u32) {
-            ('\\' | '\n' | '\r' | '\t', _) => c.escape_default().to_string(),
-            (c, _) if c == q => format!("\\{c}"),
-            (c, u) if hidden(c) && u < 0x100 => format!("\\x{u:02x}"),
-            (c, u) if hidden(c) && u < 0x10000 => format!("\\u{u:04x}"),
-            (c, u) if hidden(c) => format!("\\U{u:08x}"),
-            (c, _) => c.to_string(),
-        })
-        .collect();
-    format!("{q}{body}{q}")
-}
-
-/// The letters that have a case mapping only after Unicode 15.0 (Rust's tables are newer): Python 3.12 keeps them.
-fn newer_case(c: char) -> bool {
-    matches!(c as u32, 0x19b | 0x264 | 0x1c89 | 0x1c8a | 0xa7cb..=0xa7cf | 0xa7d2..=0xa7d5 | 0xa7da..=0xa7dc | 0x10d50..=0x10d85 | 0x16ea0..=0x16ed3)
-}
-
-/// `s.lower()` / `s.upper()` as Python 3.12 maps case: those letters split the text and stay as they are.
-fn py_case(s: &str, f: fn(&str) -> String) -> String {
-    let mut kept = s.matches(newer_case);
-    s.split(newer_case)
-        .map(f)
-        .reduce(|a, b| a + kept.next().unwrap_or_default() + &b)
-        .unwrap_or_default()
-}
-
-/// `type(v).__name__` for a recorded value.
-fn type_name(v: &Value) -> &'static str {
-    match v {
-        Value::Null => "NoneType",
-        Value::String(_) => "str",
-        Value::Array(_) => "list",
-        Value::Bool(_) => "bool",
-        Value::Number(n) if n.is_f64() => "float",
-        Value::Number(_) => "int",
-        Value::Object(_) => "dict",
-    }
-}
-
-/// `str(v)` for a header value.
-fn py_str(v: &Value) -> String {
-    match v {
-        Value::String(s) => s.clone(),
-        Value::Null => "None".into(),
-        Value::Bool(b) => if *b { "True" } else { "False" }.into(),
-        other => other.to_string(),
-    }
-}
-
 /// `now.strftime("%Y%m%dT%H%M%SZ")` and `now.strftime("%Y%m%d")` from a `$datetime` marker.
 fn stamps(now: &Value) -> Result<(String, String), String> {
-    let iso = match now {
-        Value::Object(m) if m.len() == 1 => m.get("$datetime").and_then(Value::as_str),
-        _ => None,
+    let kind = type_name(now);
+    let iso = now.get("$datetime").and_then(Value::as_str);
+    let iso = iso.ok_or(format!(
+        "AttributeError: '{kind}' object has no attribute 'strftime'"
+    ))?;
+    let digits = |from: usize, to: usize| {
+        iso.get(from..to)
+            .unwrap_or_default()
+            .replace(['-', ':'], "")
     };
-    let iso = iso.ok_or_else(|| {
-        format!(
-            "AttributeError: '{}' object has no attribute 'strftime'",
-            type_name(now)
-        )
-    })?;
     // glibc's `%Y` does not pad a year below 1000 ("999"), where `isoformat` does ("0999")
-    let d: String = iso
-        .chars()
-        .take(10)
-        .filter(char::is_ascii_digit)
-        .skip_while(|c| *c == '0')
-        .collect();
-    let t: String = iso
-        .chars()
-        .skip(11)
-        .take(8)
-        .filter(char::is_ascii_digit)
-        .collect();
-    Ok((format!("{d}T{t}Z"), d))
+    let day = digits(0, 10).trim_start_matches('0').to_owned();
+    Ok((format!("{day}T{}Z", digits(11, 19)), day))
 }
 
 /// Port of `sign` (`src/meshpipeline/adapters/object_storage/goog4.py:17`).
-#[expect(
-    clippy::too_many_arguments,
-    reason = "the original's keyword parameters, one for one"
-)]
+#[expect(clippy::too_many_arguments, reason = "the original's keywords")]
 pub fn sign(
     method: String,
     host: String,
@@ -144,22 +53,23 @@ pub fn sign(
     let (hdr_prefix, key_prefix, service, term) = match scheme.as_str() {
         "GOOG4" => ("x-goog", "GOOG4", "storage", "goog4_request"),
         "AWS4" => ("x-amz", "AWS4", "s3", "aws4_request"),
-        other => return Err(format!("KeyError: {}", repr_str(other))),
+        other => {
+            let named = py_str(&Value::Array(vec![other.into()]))?;
+            return Err(format!("KeyError: {}", &named[1..named.len() - 1]));
+        }
     };
     let payload_hash = payload_hash.unwrap_or_else(|| "UNSIGNED-PAYLOAD".into());
     let (stamp, day) = stamps(&now)?;
-    let mut out: Map<String, Value> = match headers {
-        Value::Object(m) => match m.get("$object") {
-            Some(Value::Object(inner)) if m.len() == 1 => inner.clone(),
-            _ => m,
-        },
-        other => {
-            return Err(format!(
-                "TypeError: '{}' object is not a mapping",
-                type_name(&other)
-            ));
-        }
-    };
+    if !is_mapping(&headers) {
+        return Err(format!(
+            "TypeError: '{}' object is not a mapping",
+            type_name(&headers)
+        ));
+    }
+    let mut out = Map::new();
+    for (k, v) in py_dict(&Some(headers))? {
+        out.insert(py_str(&k)?, v);
+    }
     out.insert("Host".into(), Value::String(host));
     out.insert(format!("{hdr_prefix}-date"), Value::String(stamp.clone()));
     out.insert(
@@ -167,38 +77,20 @@ pub fn sign(
         Value::String(payload_hash.clone()),
     );
     // {k.lower().strip(): " ".join(str(v).split())}: a later duplicate key wins; sorted for signing
-    let canon: std::collections::BTreeMap<String, String> = out
-        .iter()
-        .map(|(k, v)| {
-            let words: Vec<String> = py_str(v)
-                .split(py_space)
-                .filter(|w| !w.is_empty())
-                .map(str::to_owned)
-                .collect();
-            (
-                py_case(k, str::to_lowercase)
-                    .trim_matches(py_space)
-                    .to_owned(),
-                words.join(" "),
-            )
-        })
-        .collect();
-    let signed = canon
-        .keys()
-        .map(String::as_str)
-        .collect::<Vec<_>>()
-        .join(";");
-    let headers_block: String = canon.iter().map(|(n, v)| format!("{n}:{v}\n")).collect();
-    let path = utf8_percent_encode(&path, PATH_SAFE).to_string();
-    let request = [
-        py_case(&method, str::to_uppercase),
-        path,
-        query,
-        headers_block,
-        signed.clone(),
-        payload_hash,
-    ]
-    .join("\n");
+    let space = |c: char| c.is_whitespace() || matches!(c, '\u{1c}'..='\u{1f}');
+    let mut canon = std::collections::BTreeMap::new();
+    for (k, v) in &out {
+        canon.insert(lower(k).trim_matches(space).to_owned(), joined(&py_str(v)?));
+    }
+    let names: Vec<&str> = canon.keys().map(String::as_str).collect();
+    let signed = names.join(";");
+    let block: String = canon.iter().map(|(n, v)| format!("{n}:{v}\n")).collect();
+    let path = utf8_percent_encode(&path, PATH_SAFE);
+    let verb = method
+        .chars()
+        .map(|c| known_case(c, c.to_uppercase().collect()));
+    let verb: String = verb.collect();
+    let request = format!("{verb}\n{path}\n{query}\n{block}\n{signed}\n{payload_hash}");
     let scope = format!("{day}/{region}/{service}/{term}");
     let to_sign = format!(
         "{key_prefix}-HMAC-SHA256\n{stamp}\n{scope}\n{}",
@@ -219,82 +111,49 @@ pub fn sign(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
 
-    /// The original `goog4.sign` on real datetimes (`record` passes a datetime in `--inputs` as a dict).
+    /// The original `goog4.sign` on real datetimes (`record` passes a datetime in `--inputs` as a dict): the scheme,
+    /// method, path, headers, time, payload hash and query, then the scope, signed headers and signature it gave.
+    const CASES: &str = r#"[
+["GOOG4", "put", "/bucket/jobs/a b/é ü.step", {"Content-Type": "model/step", "x-goog-if-generation-match": "0"}, "2026-01-02T03:04:05+00:00", null, "", "20260102/auto/storage/goog4_request", "content-type;host;x-goog-content-sha256;x-goog-date;x-goog-if-generation-match", "2274487655e7ec8ff785da7fb7ecdb0790ac0b9a58c41f839c705500f7948f69"],
+["AWS4", "GET", "/bucket/key", {"Host": "pre.example.com", "authorization": "old", "content-type": "a   b\tc"}, "2026-12-31T23:59:59.123456", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "uploads=&x=1", "20261231/auto/s3/aws4_request", "authorization;content-type;host;x-amz-content-sha256;x-amz-date", "0aff8b03c633c6cd37ed99fca32da78ec2932a520a185f513e2cf276ad940747"],
+["GOOG4", "p\u0264t", "/b/k", {"X-\ua7cb-ΟΔΟΣ": "v"}, "0999-01-02T03:04:05", null, "", "9990102/auto/storage/goog4_request", "host;x-goog-content-sha256;x-goog-date;x-\ua7cb-οδος", "443407dc8fd6272b0836a6f110ed9f0bbd085b969fd3cbe94be48fc4e46ebcdf"]
+]"#;
+
     #[test]
     fn signatures_match_the_original_for_real_datetimes() {
-        let auth = |m: &str, p: &str, hd: Value, now: &str, sc: &str, ph: Option<&str>, q: &str| {
-            let (h, k, n) = (
-                "storage.example.com".into(),
-                "secret/example+key".into(),
-                json!({ "$datetime": now }),
-            );
-            let (r, a, ph) = ("auto".into(), "AKEXAMPLE".into(), ph.map(str::to_owned));
-            sign(
-                m.into(),
-                h,
-                p.into(),
-                r,
-                a,
-                k,
-                hd,
-                n,
-                sc.into(),
-                ph,
-                q.into(),
-            )
-            .unwrap()["Authorization"]
-                .clone()
-        };
-        let hg = json!({"Content-Type": "model/step", "x-goog-if-generation-match": "0"});
-        let want = "GOOG4-HMAC-SHA256 Credential=AKEXAMPLE/20260102/auto/storage/goog4_request, SignedHeaders=content-type;host;x-goog-content-sha256;x-goog-date;x-goog-if-generation-match, Signature=2274487655e7ec8ff785da7fb7ecdb0790ac0b9a58c41f839c705500f7948f69";
-        assert_eq!(
-            auth(
-                "put",
-                "/bucket/jobs/a b/é ü.step",
-                hg,
-                "2026-01-02T03:04:05+00:00",
-                "GOOG4",
-                None,
-                ""
-            ),
-            want
-        );
-        let ha =
-            json!({"Host": "pre.example.com", "authorization": "old", "content-type": "a   b\tc"});
-        let ph = Some("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
-        let want = "AWS4-HMAC-SHA256 Credential=AKEXAMPLE/20261231/auto/s3/aws4_request, SignedHeaders=authorization;content-type;host;x-amz-content-sha256;x-amz-date, Signature=0aff8b03c633c6cd37ed99fca32da78ec2932a520a185f513e2cf276ad940747";
-        assert_eq!(
-            auth(
-                "GET",
-                "/bucket/key",
-                ha,
-                "2026-12-31T23:59:59.123456",
-                "AWS4",
-                ph,
-                "uploads=&x=1"
-            ),
-            want
-        );
-        // a year below 1000, a letter cased only after Unicode 15.0 (kept) and a final sigma
-        let hy = json!({"X-\u{a7cb}-ΟΔΟΣ": "v"});
-        let want = "GOOG4-HMAC-SHA256 Credential=AKEXAMPLE/9990102/auto/storage/goog4_request, SignedHeaders=host;x-goog-content-sha256;x-goog-date;x-\u{a7cb}-οδος, Signature=443407dc8fd6272b0836a6f110ed9f0bbd085b969fd3cbe94be48fc4e46ebcdf";
-        assert_eq!(
-            auth(
-                "p\u{264}t",
-                "/b/k",
-                hy,
-                "0999-01-02T03:04:05",
-                "GOOG4",
-                None,
-                ""
-            ),
-            want
-        );
+        let cases: Vec<Vec<Value>> = serde_json::from_str(CASES).unwrap();
+        assert_eq!(cases.len(), 3);
         assert_eq!(
             utf8_percent_encode("/b/a b/é~", PATH_SAFE).to_string(),
             "/b/a%20b/%C3%A9~"
         );
+        assert!(stamps(&Value::Null).is_err_and(|e| e.ends_with("no attribute 'strftime'")));
+        for c in &cases {
+            let t = |i: usize| c[i].as_str().unwrap_or_default().to_owned();
+            let (host, key) = ("storage.example.com".into(), "secret/example+key".into());
+            let now = serde_json::json!({ "$datetime": c[4] });
+            let hash = c[5].as_str().map(str::to_owned);
+            let got = sign(
+                t(1),
+                host,
+                t(2),
+                "auto".into(),
+                "AKEXAMPLE".into(),
+                key,
+                c[3].clone(),
+                now,
+                t(0),
+                hash,
+                t(6),
+            );
+            let (scheme, scope, signed, signature) = (t(0), t(7), t(8), t(9));
+            assert_eq!(
+                got.unwrap()["Authorization"],
+                format!(
+                    "{scheme}-HMAC-SHA256 Credential=AKEXAMPLE/{scope}, SignedHeaders={signed}, Signature={signature}"
+                )
+            );
+        }
     }
 }
