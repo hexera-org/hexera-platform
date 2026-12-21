@@ -267,7 +267,9 @@ def test_a_build_result_carries_its_tool_steps_and_times():
 def test_the_fixture_is_what_the_server_makes():
     """tests/fixtures/workspace/build_graph.json (and the ?mock=1 page's copy) is graph_of over the records, word for
     word: run `python -m tests.unit.workspace.build_graph_records` to write it again after a change."""
-    for made, fixture, mock in ((R.graph(), R.FIXTURE, R.MOCK), (R.study_graph(), R.STUDY_FIXTURE, R.STUDY_MOCK)):
+    for made, fixture, mock in ((R.graph(), R.FIXTURE, R.MOCK), (R.study_graph(), R.STUDY_FIXTURE, R.STUDY_MOCK),
+                                (R.cfd_graph(), R.CFD_FIXTURE, R.CFD_MOCK),
+                                (R.graph(done=False), R.LIVE_FIXTURE, R.LIVE_MOCK)):
         want = json.loads(fixture.read_text(encoding="utf-8"))
         assert made == want, fixture.name
         assert json.loads(mock.read_text(encoding="utf-8")) == want, mock.name
