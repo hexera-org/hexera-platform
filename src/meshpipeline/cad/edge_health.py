@@ -16,7 +16,7 @@ import logging
 import math
 import tempfile
 import time
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -316,16 +316,19 @@ def _runs(seg: np.ndarray) -> int:
     return len({find(i) for i in range(len(ids))})
 
 
-def with_check_places(payload: dict, validity: Mapping | None) -> dict:
+def with_check_places(payload: dict, validity: Mapping | None, skip: Iterable[str] = ()) -> dict:
     """The clean check's own places (cad/validity: each reason's `places`, `at` in the reading's coordinates) on the
-    payload as `spots` [{"at_m", "words"}], in the payload's metres - the findings already drawn as edges or as the
-    loose tint left out. In place; returns the payload. Pure."""
+    payload as `spots` [{"at_m", "words", "code"}], in the payload's metres - the findings already drawn as edges or as
+    the loose tint left out, and the codes in `skip` (what the caller does not count as a problem on this file: an
+    assembly's parts passing into each other, application/fea_check.assembly_codes). In place; returns the payload.
+    Pure."""
+    skip = frozenset(str(c) for c in skip)
     spots: list[dict] = []
     scale = payload.get("place_scale")
     if not isinstance(scale, (int, float)) or not math.isfinite(scale) or scale <= 0:
         validity = None                                   # the places cannot be put in metres: none drawn
     for r in (validity or {}).get("reasons") or ():
-        if not isinstance(r, Mapping) or str(r.get("code") or "") in DRAWN_AS_EDGES:
+        if not isinstance(r, Mapping) or str(r.get("code") or "") in DRAWN_AS_EDGES | skip:
             continue
         words = SPOT_WORDS.get(str(r.get("code") or ""))
         if not words:
@@ -341,12 +344,30 @@ def with_check_places(payload: dict, validity: Mapping | None) -> dict:
             except (TypeError, ValueError):
                 continue
             if all(math.isfinite(v) for v in xyz):
-                spots.append({"at_m": [round(v, 9) for v in xyz], "words": words})
+                spots.append({"at_m": [round(v, 9) for v in xyz], "words": words, "code": str(r.get("code"))})
             if len(spots) >= MAX_SPOTS:
                 break
     payload["spots"] = spots
     payload.setdefault("counts", {})["check_spots"] = len(spots)
     return payload
+
+
+def without_codes(payload: dict, codes: Iterable[str]) -> bool:
+    """Leave out of a stored payload the places of the clean check's `codes` (`with_check_places`'s `skip`, for a
+    payload stored before the caller skipped them: a place with no code is matched by its words), its count with
+    them. In place; True when anything was left out. Pure."""
+    codes = frozenset(str(c) for c in codes)
+    said = {SPOT_WORDS[c] for c in codes if c in SPOT_WORDS}
+    spots = payload.get("spots") if isinstance(payload, dict) else None
+    if not codes or not isinstance(spots, list):
+        return False
+    kept = [p for p in spots if not (isinstance(p, Mapping)
+                                     and (str(p.get("code")) in codes if p.get("code") else p.get("words") in said))]
+    if len(kept) == len(spots):
+        return False
+    payload["spots"] = kept
+    payload.setdefault("counts", {})["check_spots"] = len(kept)
+    return True
 
 
 def words(counts: Mapping | None) -> str:
@@ -370,4 +391,4 @@ def words(counts: Mapping | None) -> str:
 
 
 __all__ = ["BRANCHING", "FACT_KEY", "MAX_POINTS", "OBJECT_NAME", "OPEN", "PAYLOAD_KEY", "RULE", "classify",
-           "counts_of", "read_cad_health", "read_triangle_health", "with_check_places", "words"]
+           "counts_of", "read_cad_health", "read_triangle_health", "with_check_places", "without_codes", "words"]

@@ -201,6 +201,29 @@ def has_solid(facts: dict | None) -> bool:
     return not (errors & {"open_shell", "open_boundary", "zero_volume", "flat", "non_manifold_edges"})
 
 
+def assembly_codes(facts: dict | None) -> frozenset[str]:
+    """The clean check's (cad/validity) codes that on this file are the assembly's own, never a problem: CLOSED SOLIDS
+    OF A CAD ASSEMBLY PASSING INTO EACH OTHER are its interference - a meshing choice (bonded: one piece there; contact:
+    a pair), listed with the joins (design 14). ONE TRUTH (Areen, live 21 Dec, SIM1: the panel said "Clean", the Health
+    legend "4 other problems the check found" and Opus "the check found overlapping bodies"): every reader of the
+    clean check's findings - the stage's stop, its Health places (geometry_check._keep_edge_health) and the card's
+    repair fact (card_press.repair_hint) - leaves these out. Pure."""
+    f = facts or {}
+    v = f.get("validity") or {}
+    n = body_count(f)
+    brep = str(f.get("source_format") or "").lower() in _BREP_FORMATS and v.get("kind") != "triangles"
+    return frozenset({"bodies_overlap"}) if brep and n is not None and n > 1 else frozenset()
+
+
+def problem_codes(facts: dict | None) -> set[str]:
+    """The clean check's error codes that are problems of this file: its findings less the assembly's own
+    (assembly_codes). Pure."""
+    v = (facts or {}).get("validity") or {}
+    errors = {str(r.get("code")) for r in v.get("reasons") or []
+              if isinstance(r, dict) and str(r.get("severity") or "error") == "error"}
+    return errors - assembly_codes(facts)
+
+
 def not_solid_message(facts: dict | None) -> str:
     """The plain message for a file that is not one closed solid, "" when nothing says so - or when a
     closed solid can still be read from it (then what the clean check found is a warning: warnings())."""
@@ -208,14 +231,10 @@ def not_solid_message(facts: dict | None) -> str:
         return ""
     f = facts or {}
     v = f.get("validity") or {}
-    errors = {str(r.get("code")) for r in v.get("reasons") or []
-              if isinstance(r, dict) and str(r.get("severity") or "error") == "error"}
+    # (closed solids of an assembly passing into each other are its interference, never a reason to stop: problem_codes)
+    errors = problem_codes(f)
     n = body_count(f)
     brep = str(f.get("source_format") or "").lower() in _BREP_FORMATS and v.get("kind") != "triangles"
-    if brep and n is not None and n > 1:
-        # CLOSED SOLIDS PASSING INTO EACH OTHER are an assembly's interference: a meshing choice
-        # (bonded: one piece there; contact: a pair), never a reason to stop (design 14)
-        errors.discard("bodies_overlap")
     said = [words for code, words in NOT_SOLID_REASONS if code in errors]
     if brep and n == 0 and not said:
         said = ["the file holds faces but no solid"]
@@ -962,7 +981,7 @@ def in_unit(record: dict | None, scale_to_m: float | None) -> dict | None:
     return out
 
 
-__all__ = ["TRY_ANYWAY", "declared_clean", "has_solid", "warnings", "CONNECTION_OPTIONS", "DEFAULT_CONNECTION", "NOT_SOLID", "NOT_SOLID_REASONS",
+__all__ = ["TRY_ANYWAY", "assembly_codes", "problem_codes", "declared_clean", "has_solid", "warnings", "CONNECTION_OPTIONS", "DEFAULT_CONNECTION", "NOT_SOLID", "NOT_SOLID_REASONS",
            "SHOWN_HOT_SPOTS", "GAP_JOIN_QUESTION", "DEFAULT_GAP_JOINS", "gap_words",
            "pair_rows", "joint_counts", "joint_phrases", "joints_words", "FLOW_ONLY_KEYS", "without_flow_openings",
            "STAGE_FEA", "STAGE_FLOW", "STAGE_THERMAL", "WAY_OUT_SOLID", "WAY_OUT_SOLID_OPUS", "UNREAD_WAY_OUT_OPUS", "assembly_view",

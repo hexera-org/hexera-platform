@@ -149,7 +149,7 @@ def test_the_clean_checks_places_ride_on_the_payload_in_metres():
         {"code": "self_intersection", "places": [{"at": [100.0, 0.0, 50.0]}, {"at": [1.0, 2.0]}]},
         {"code": "bodies_overlap", "places": [{"at": [0.0, 10.0, 0.0], "loose_face": True}]}]}
     p = EH.with_check_places({"counts": {"open": 1}, "place_scale": 0.001}, validity)
-    assert p["spots"] == [{"at_m": [0.1, 0.0, 0.05], "words": "the surface passes through itself"}]
+    assert p["spots"] == [{"at_m": [0.1, 0.0, 0.05], "words": "the surface passes through itself", "code": "self_intersection"}]
     assert p["counts"]["check_spots"] == 1
     assert "1 other place the clean check flagged" in EH.words(p["counts"])
 

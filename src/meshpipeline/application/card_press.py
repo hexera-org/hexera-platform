@@ -183,11 +183,12 @@ def repair_hint(session_id: str) -> tuple[bool, str]:
     """WHETHER THE PART CHECK SUGGESTS REPAIRING FIRST: it found open edges, gaps or overlapping bodies. (False, "") when
     it found none or cannot be read. Never raises."""
     try:
+        from meshpipeline.application.fea_check import problem_codes
         from meshpipeline.application.geometry_check import read_check
         stored = read_check(str(session_id)) or {}
-        validity = ((stored.get("facts") or {}) if isinstance(stored, dict) else {}).get("validity") or {}
-        codes = {str(r.get("code")) for r in validity.get("reasons") or []
-                 if isinstance(r, dict) and str(r.get("severity") or "error") == "error"}
+        # the check's own problems, as the stage counts them: an assembly's parts passing into each other are its
+        # joins, not "overlapping bodies" to repair (fea_check.assembly_codes - one truth with the panel)
+        codes = problem_codes((stored.get("facts") or {}) if isinstance(stored, dict) else {})
     except Exception:  # noqa: BLE001 - no suggestion
         logger.info("card press: the part check's findings were not read - session=%s", session_id, exc_info=True)
         return False, ""

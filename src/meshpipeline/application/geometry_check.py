@@ -2792,7 +2792,10 @@ def _keep_edge_health(session_id: str, facts: dict) -> None:
     if not isinstance(payload, dict):
         return
     try:
-        EH.with_check_places(payload, facts.get("validity"))
+        from meshpipeline.application.fea_check import assembly_codes
+
+        # (an assembly's parts passing into each other are its joins, not a problem: one truth with the panel)
+        EH.with_check_places(payload, facts.get("validity"), skip=assembly_codes(facts))
         key = check_object_key(session_id, EH.OBJECT_NAME)
         _store_json(key, payload)
         facts[EH.FACT_KEY] = {**(facts.get(EH.FACT_KEY) or {}), **EH.counts_of(payload), "object_key": key}
