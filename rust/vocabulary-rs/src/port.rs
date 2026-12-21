@@ -178,12 +178,18 @@ fn truthy(v: &Value) -> bool {
     }
 }
 
+/// `str(value or "")`, for the modules built on this one.
+pub fn str_or_empty(v: &Value) -> Result<String, String> {
+    if truthy(v) {
+        repr(v, true)
+    } else {
+        Ok(String::new())
+    }
+}
+
 /// `str(value or "").strip()`.
 fn raw_text(v: &Value) -> Result<String, String> {
-    if !truthy(v) {
-        return Ok(String::new());
-    }
-    Ok(strip(&repr(v, true)?).to_owned())
+    Ok(strip(&str_or_empty(v)?).to_owned())
 }
 
 // ------------------------------------------------------------------------------------------------
