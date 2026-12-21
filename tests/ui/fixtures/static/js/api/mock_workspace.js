@@ -162,8 +162,6 @@ export function demoPart(seed, now = Date.now()) {
   Object.assign(b14, clone(seed.build), { started_at: iso(now - 11.5 * M), ended_at: iso(now - 11.5 * M + 689e3),
                                           job_id: "mockjob-14", id: "b_mock_14", checks: checksFor(seed.build.facts, seed),
                                           pictures: [{ url: "", caption: "Flap root, coloured by shape" }] });
-  // Opus's review of #14 (final_result's reviewer notes): the one build of the demo with them
-  b14.review_notes = ["The one to keep: the worst shape, 0.23, sits at the flap root, and at 3.4 M cells it is well under the 20 M budget."];
   add(15, { base: 4.5, growth: 1.22, study: true, round: 2, ago: 11 * M, status: "building", step: 4 });
   add(16, { base: 3, growth: 1.15, study: true, round: 2, ago: 10 * M, status: "not_delivered" });
   add(17, { base: 4.2, growth: 1.16, study: true, round: 2, ago: 2 * M, status: "building", step: 2 });
@@ -297,6 +295,9 @@ const SETTINGS = [["base_size_mm", "Base size", "mm"], ["growth", "Growth", ""],
 /* the worst value of a demo measure, from the build's own facts (the server reads it from the measure's range) */
 const WORST = { non_ortho: "max_non_ortho", skewness: "max_skewness" };
 
+/* Opus's review notes as the job's final_result stores them (not on the ledger row): #14 is the one demo build with them */
+const REVIEW_NOTES = { 14: ["The one to keep: the worst shape, 0.23, sits at the flap root, and at 3.4 M cells it is well under the 20 M budget."] };
+
 /** GET .../details?vs=: the Compare panel's record of one mesh (application/build_details), from the demo build's
  *  facts, spreads and outputs, against the builds in `vs`. A section with no data is left out, as the server does. */
 export function detailsOf(part, b, vs, seed) {
@@ -341,7 +342,7 @@ export function detailsOf(part, b, vs, seed) {
   const verdict = {};
   put(verdict, "status", b.status); put(verdict, "words", b.status_words); put(verdict, "summary", b.summary);
   // the review's own notes and open points as the job stored them (final_result), only where the demo build has them
-  put(verdict, "notes", b.review_notes); put(verdict, "concerns", b.review_concerns);
+  put(verdict, "notes", REVIEW_NOTES[b.number]);
   put(out, "verdict", verdict);
   put(out, "files", outputsOf(b, seed).filter((o) => o.url).map((o) => ({ kind: o.kind, label: o.label, bytes: o.bytes, url: o.url })));
   return out;
