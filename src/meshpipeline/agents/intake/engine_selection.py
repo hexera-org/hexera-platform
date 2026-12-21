@@ -385,18 +385,30 @@ def _chooses_in(engine: str, message: str) -> bool:
     return False
 
 
+#: Each decision below that reads the clock or makes an id has an `*_at` form that is given them (`now`, `new_id`)
+#: and decides on nothing else: the part rust/engine-selection-rs ports.
 def state_of(sel: dict | None) -> str:
+    return state_at(sel, now=time.time())
+
+
+def state_at(sel: dict | None, *, now: float) -> str:
     if not sel or not isinstance(sel, dict):
         return NO_SELECTION
-    if time.time() > sel.get("expires_at", 0):
+    if float(now) > sel.get("expires_at", 0):
         return NO_SELECTION
     return str(sel.get("state") or NO_SELECTION)
 
 
 def propose(engine: str, *, session_id: str, owner_id: str, revision: str,
             user_msg_count: int) -> dict:
+    return propose_at(engine, session_id=session_id, owner_id=owner_id, revision=revision,
+                      user_msg_count=user_msg_count, now=time.time(), new_id=uuid.uuid4().hex)
+
+
+def propose_at(engine: str, *, session_id: str, owner_id: str, revision: str,
+               user_msg_count: int, now: float, new_id: str) -> dict:
     return {
-        "id": uuid.uuid4().hex,
+        "id": new_id,
         "engine": (engine or "").strip().lower(),
         "state": PROPOSED,
         "via": VIA_CONVERSATION,
@@ -405,14 +417,20 @@ def propose(engine: str, *, session_id: str, owner_id: str, revision: str,
         "proposed_revision": revision,
         "proposed_msg_count": int(user_msg_count),
         "confirmed_revision": None,
-        "expires_at": time.time() + PROPOSED_TTL_S,
+        "expires_at": float(now) + PROPOSED_TTL_S,
     }
 
 
 def select_from_structured_input(engine: str, *, session_id: str, owner_id: str,
                                  revision: str) -> dict:
+    return select_from_structured_input_at(engine, session_id=session_id, owner_id=owner_id, revision=revision,
+                                           now=time.time(), new_id=uuid.uuid4().hex)
+
+
+def select_from_structured_input_at(engine: str, *, session_id: str, owner_id: str,
+                                    revision: str, now: float, new_id: str) -> dict:
     return {
-        "id": uuid.uuid4().hex,
+        "id": new_id,
         "engine": (engine or "").strip().lower(),
         "state": CONFIRMED,
         "via": VIA_STRUCTURED_INPUT,
@@ -420,7 +438,7 @@ def select_from_structured_input(engine: str, *, session_id: str, owner_id: str,
         "owner": owner_id,
         "proposed_revision": revision,
         "confirmed_revision": revision,
-        "expires_at": time.time() + CONFIRMED_TTL_S,
+        "expires_at": float(now) + CONFIRMED_TTL_S,
     }
 
 
@@ -442,14 +460,14 @@ def user_named_engine(engine: str, quote: str, latest_user_message: str) -> bool
     return bool(str(engine or "").strip())
 
 
-def _confirmed(sel: dict, revision: str) -> dict:
+def _confirmed(sel: dict, revision: str, now: float) -> dict:
     return {**sel, "state": CONFIRMED, "confirmed_revision": revision,
-            "expires_at": time.time() + CONFIRMED_TTL_S}
+            "expires_at": float(now) + CONFIRMED_TTL_S}
 
 
 def _answerable(sel: dict | None, *, session_id: str, owner_id: str,
-                user_msg_count: int | None) -> tuple[bool, str]:
-    st = state_of(sel)
+                user_msg_count: int | None, now: float) -> tuple[bool, str]:
+    st = state_at(sel, now=now)
     if st == CONFIRMED:
         return False, "that engine selection is already confirmed"
     if st != PROPOSED or not sel:
@@ -469,8 +487,15 @@ def _answerable(sel: dict | None, *, session_id: str, owner_id: str,
 def confirm(sel: dict | None, *, session_id: str, owner_id: str, revision: str,
             quote: str, latest_user_message: str,
             user_msg_count: int | None = None) -> tuple[dict | None, str]:
+    return confirm_at(sel, session_id=session_id, owner_id=owner_id, revision=revision, quote=quote,
+                      latest_user_message=latest_user_message, user_msg_count=user_msg_count, now=time.time())
+
+
+def confirm_at(sel: dict | None, *, session_id: str, owner_id: str, revision: str,
+               quote: str, latest_user_message: str,
+               user_msg_count: int | None = None, now: float) -> tuple[dict | None, str]:
     ok, why = _answerable(sel, session_id=session_id, owner_id=owner_id,
-                          user_msg_count=user_msg_count)
+                          user_msg_count=user_msg_count, now=now)
     if not ok or sel is None:
         return None, why
     engine = str(sel.get("engine") or "")
@@ -486,11 +511,11 @@ def confirm(sel: dict | None, *, session_id: str, owner_id: str, revision: str,
                       "instead")
     if plain_assent(engine, latest_user_message):
         # The question named the engine; a plain yes to it needs no quote.
-        return _confirmed(sel, revision), ""
+        return _confirmed(sel, revision, now), ""
     if not quote_is_from_user(quote, latest_user_message):
         return None, ("the words you quoted are not in the user's latest message - they have not "
                       "confirmed the engine; ask them")
-    return _confirmed(sel, revision), ""
+    return _confirmed(sel, revision, now), ""
 
 
 #: "I don't know" in front of a delegation is not a refusal: "I don't know, your call" hands the
@@ -519,22 +544,29 @@ def leaves_it_to_us(engine: str, message: str) -> bool:
 
 def confirm_by_assent(sel: dict | None, *, session_id: str, owner_id: str, revision: str,
                       latest_user_message: str, user_msg_count: int) -> dict | None:
+    return confirm_by_assent_at(sel, session_id=session_id, owner_id=owner_id, revision=revision,
+                                latest_user_message=latest_user_message, user_msg_count=user_msg_count,
+                                now=time.time())
+
+
+def confirm_by_assent_at(sel: dict | None, *, session_id: str, owner_id: str, revision: str,
+                         latest_user_message: str, user_msg_count: int, now: float) -> dict | None:
     # The application reads a plain yes to its own question ITSELF, before the model runs. The
     # model used to have to quote the user's words to confirm, and a "yes" it paraphrased
     # ("yes, select snappyHexMesh") was refused as words the user never wrote - after which it
     # asked the same question again. The user answered; the answer is honoured here.
     ok, _ = _answerable(sel, session_id=session_id, owner_id=owner_id,
-                        user_msg_count=user_msg_count)
+                        user_msg_count=user_msg_count, now=now)
     if not ok or sel is None:
         return None
     engine = str(sel.get("engine") or "")
     if names_another_engine(engine, latest_user_message):
         return None
     if leaves_it_to_us(engine, latest_user_message):
-        return _confirmed(sel, revision)
+        return _confirmed(sel, revision, now)
     if declines(engine, latest_user_message) or not plain_assent(engine, latest_user_message):
         return None
-    return _confirmed(sel, revision)
+    return _confirmed(sel, revision, now)
 
 
 def choose_listed(sel: dict | None, *, session_id: str, owner_id: str, revision: str,
@@ -545,8 +577,15 @@ def choose_listed(sel: dict | None, *, session_id: str, owner_id: str, revision:
     "cfMesh", "go with Gmsh" - is the user's selection, read here before the model runs, exactly
     as a plain yes to the proposed one is. Anything else (a question, a hedge, two engines, an
     engine the list does not hold) is left to the model, as before."""
+    return choose_listed_at(sel, session_id=session_id, owner_id=owner_id, revision=revision,
+                            latest_user_message=latest_user_message, user_msg_count=user_msg_count,
+                            now=time.time(), new_id=uuid.uuid4().hex)
+
+
+def choose_listed_at(sel: dict | None, *, session_id: str, owner_id: str, revision: str,
+                     latest_user_message: str, user_msg_count: int, now: float, new_id: str) -> dict | None:
     ok, _ = _answerable(sel, session_id=session_id, owner_id=owner_id,
-                        user_msg_count=user_msg_count)
+                        user_msg_count=user_msg_count, now=now)
     if not ok or sel is None:
         return None
     listed = [str(f.get("engine") or "") for f in
@@ -560,8 +599,8 @@ def choose_listed(sel: dict | None, *, session_id: str, owner_id: str, revision:
     message = str(latest_user_message or "")
     if "?" in message or declines(engine, message) or not _chooses_in(engine, message):
         return None
-    return {**sel, "id": uuid.uuid4().hex, "engine": engine, "state": CONFIRMED,
-            "confirmed_revision": revision, "expires_at": time.time() + CONFIRMED_TTL_S}
+    return {**sel, "id": new_id, "engine": engine, "state": CONFIRMED,
+            "confirmed_revision": revision, "expires_at": float(now) + CONFIRMED_TTL_S}
 
 
 def switch_by_words(sel: dict | None, *, session_id: str, owner_id: str, revision: str,
@@ -570,7 +609,13 @@ def switch_by_words(sel: dict | None, *, session_id: str, owner_id: str, revisio
     a question (VIA_AUTO); a message that plainly chooses ONE other registered engine - "use cfMesh",
     "go with Gmsh" - selects it here, before the model runs. A question, a hedge, two engines or a
     refusal is left to the model."""
-    if state_of(sel) != CONFIRMED or not sel or sel.get("via") != VIA_AUTO:
+    return switch_by_words_at(sel, session_id=session_id, owner_id=owner_id, revision=revision,
+                              latest_user_message=latest_user_message, now=time.time(), new_id=uuid.uuid4().hex)
+
+
+def switch_by_words_at(sel: dict | None, *, session_id: str, owner_id: str, revision: str,
+                       latest_user_message: str, now: float, new_id: str) -> dict | None:
+    if state_at(sel, now=now) != CONFIRMED or not sel or sel.get("via") != VIA_AUTO:
         return None
     if sel.get("session") != session_id or sel.get("owner") != owner_id:
         return None
@@ -583,9 +628,9 @@ def switch_by_words(sel: dict | None, *, session_id: str, owner_id: str, revisio
         return None
     if "?" in message or declines(engine, message) or not _chooses_in(engine, message):
         return None
-    out = {**sel, "id": uuid.uuid4().hex, "engine": engine, "state": CONFIRMED,
+    out = {**sel, "id": new_id, "engine": engine, "state": CONFIRMED,
            "via": VIA_CONVERSATION, "confirmed_revision": revision,
-           "expires_at": time.time() + CONFIRMED_TTL_S}
+           "expires_at": float(now) + CONFIRMED_TTL_S}
     out.pop("gap_question", None)    # asked of the engine the user has just left behind
     return out
 
@@ -625,7 +670,12 @@ def note_chooses_engine(note: str, current: str) -> str:
 
 def verify_confirmed(sel: dict | None, engine: str, *, session_id: str,
                      owner_id: str) -> tuple[bool, str]:
-    st = state_of(sel)
+    return verify_confirmed_at(sel, engine, session_id=session_id, owner_id=owner_id, now=time.time())
+
+
+def verify_confirmed_at(sel: dict | None, engine: str, *, session_id: str,
+                        owner_id: str, now: float) -> tuple[bool, str]:
+    st = state_at(sel, now=now)
     if st == NO_SELECTION:
         return False, ("no engine has been selected and confirmed by the user - an engine that was "
                        "only recommended or only proposed is NOT selected")

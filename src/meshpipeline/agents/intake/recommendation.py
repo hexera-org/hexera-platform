@@ -44,8 +44,8 @@ UNAUTHORIZED_GUIDANCE = (
 )
 
 
-def recommend_compatible_engines(purpose: str, input_kind: str, dimensionality: str | None = None,
-                                 patches=None, engine_params=None, geometry_facts=None,
+def recommend_compatible_engines(purpose: str | None, input_kind: str | None, dimensionality: str | None = None,
+                                 patches=None, engine_params=None, geometry_facts: dict | None = None,
                                  *, authorized: bool, geometry_form: str | None = None) -> dict:
     if not authorized:
         return {"recommendation_authorized": False, "candidates": [], "compatible_engines": [],

@@ -82,9 +82,10 @@ def _impossible_message(hard: list, closing: str = "") -> str:
     return f"{body}\n\n{_PRESERVED_LINE}\n\n{closing or _REVISE_QUESTION}"
 
 
-def preview_admission(engine: str, purpose: str, input_kind: str, dimensionality: str | None = None,
-                      patches=None, engine_params=None, geometry_facts=None,
-                      geometry_form: str | None = None, source_patches=None) -> dict:
+def preview_admission(engine: str | None, purpose: str | None, input_kind: str | None,
+                      dimensionality: str | None = None, patches=None, engine_params=None,
+                      geometry_facts: dict | None = None, geometry_form: str | None = None,
+                      source_patches=None) -> dict:
     # ONE boundary between the keys the system routes on and the words a person reads. Every
     # message below is written with keys, so translating here means no verdict can reach a user in
     # the system's own vocabulary. The declared values keep their keys - callers route on them.
@@ -99,9 +100,10 @@ def preview_admission(engine: str, purpose: str, input_kind: str, dimensionality
     return result
 
 
-def _admission(engine: str, purpose: str, input_kind: str, dimensionality: str | None = None,
-               patches=None, engine_params=None, geometry_facts=None,
-               geometry_form: str | None = None, source_patches=None) -> dict:
+def _admission(engine: str | None, purpose: str | None, input_kind: str | None,
+               dimensionality: str | None = None, patches=None, engine_params=None,
+               geometry_facts: dict | None = None, geometry_form: str | None = None,
+               source_patches=None) -> dict:
     from meshpipeline.engines.admission import AdmissionEvidence, PatchSummary
     from meshpipeline.engines.registry import engine_names, get_spec
 
@@ -759,3 +761,9 @@ def normalise_submission(args: dict) -> SubmittedRequirements:
         effective_mesh_fidelity=effective.value,
         mesh_fidelity_source=source.value,
     )
+
+
+def normalise_submission_data(args: dict) -> dict:
+    """`normalise_submission`, as the dict of its fields."""
+    from dataclasses import asdict
+    return asdict(normalise_submission(args))

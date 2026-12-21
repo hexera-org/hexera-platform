@@ -1,0 +1,196 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/agents/intake/validation.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "validation-rs",
+  "exports": [
+    {
+      "name": "preview_admission",
+      "file": "src/meshpipeline/agents/intake/validation.py",
+      "line": 85,
+      "params": [
+        {
+          "name": "engine",
+          "ts_type": "string | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "purpose",
+          "ts_type": "string | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "input_kind",
+          "ts_type": "string | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "dimensionality",
+          "ts_type": "string | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        },
+        {
+          "name": "patches",
+          "ts_type": "unknown",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        },
+        {
+          "name": "engine_params",
+          "ts_type": "unknown",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        },
+        {
+          "name": "geometry_facts",
+          "ts_type": "dict | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        },
+        {
+          "name": "geometry_form",
+          "ts_type": "string | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        },
+        {
+          "name": "source_patches",
+          "ts_type": "unknown",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "detect_semantic_loss",
+      "file": "src/meshpipeline/agents/intake/validation.py",
+      "line": 200,
+      "params": [
+        {
+          "name": "declared",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "proposed",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "check_engine_compatibility",
+      "file": "src/meshpipeline/agents/intake/validation.py",
+      "line": 228,
+      "params": [
+        {
+          "name": "engine",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "purpose",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "input_kind",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "validate_submission",
+      "file": "src/meshpipeline/agents/intake/validation.py",
+      "line": 523,
+      "params": [
+        {
+          "name": "args",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "up_axis",
+          "ts_type": "string | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "normalise_submission_data",
+      "file": "src/meshpipeline/agents/intake/validation.py",
+      "line": 766,
+      "params": [
+        {
+          "name": "args",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "SubmittedRequirements",
+      "file": "src/meshpipeline/agents/intake/validation.py",
+      "line": 702,
+      "reason": "class: decorated with `@dataclass`, public class attribute `dimensionality`, public class attribute `domain`, public class attribute `effective_mesh_fidelity`, public class attribute `engine_params`, public class attribute `engine_source`, public class attribute `input_kind`, public class attribute `intake_patches`, public class attribute `mesh_engine`, public class attribute `mesh_fidelity_source`, public class attribute `purpose`, public class attribute `request_txt`, public class attribute `requested_mesh_fidelity`, public class attribute `review_brief_txt`"
+    },
+    {
+      "name": "normalise_submission",
+      "file": "src/meshpipeline/agents/intake/validation.py",
+      "line": 719,
+      "reason": "returns the frozen dataclass SubmittedRequirements; normalise_submission_data carries it as a dict"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold"
+}
