@@ -96,3 +96,13 @@ def completed_mesh_unit(manifest: Mapping[str, Any] | None) -> LengthUnit:
             f"the manifest does not state {MESH_UNITS_KEY}; a completed mesh whose unit is "
             "unknown cannot be shown or reviewed")
     return validate_completed_mesh_unit(manifest[MESH_UNITS_KEY])
+
+
+def validate_completed_mesh_unit_value(value: Any) -> str:
+    """`validate_completed_mesh_unit` as plain data: the unit's value (the part rust/mesh-units-rs ports)."""
+    return validate_completed_mesh_unit(value).value
+
+
+def completed_mesh_unit_value(manifest: Mapping[str, Any] | None) -> str:
+    """`completed_mesh_unit` as plain data: the unit's value (the part rust/mesh-units-rs ports)."""
+    return completed_mesh_unit(manifest).value

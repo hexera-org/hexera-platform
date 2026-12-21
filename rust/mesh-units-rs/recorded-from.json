@@ -1,0 +1,66 @@
+{
+  "unit": "src/meshpipeline/contracts/mesh_units.py",
+  "files": 4,
+  "fingerprint": "b56cb34e7e85e860",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
+    "src/meshpipeline/contracts/geometry_units.py": "fdd3c6b110e725b6d2f879dc7be5c69b875629874842cc202e2cef69ea1260f7",
+    "src/meshpipeline/contracts/mesh_units.py": "9a99e946e7a4d6f668236c62136da28e6d194d694b635e4bbaf42f18d77437e1"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 702,
+  "cases_hash": "a4853ab548d1a72e",
+  "coverage": {
+    "lines": 59,
+    "reached": 59,
+    "files": [
+      {
+        "file": "src/meshpipeline/contracts/mesh_units.py",
+        "lines": 59,
+        "reached": 59,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 702,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/contracts/__init__.py",
+    "src/meshpipeline/contracts/geometry_units.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/mesh-units-rs",
+      "--messages",
+      "--inputs",
+      "rust/mesh-units-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}
