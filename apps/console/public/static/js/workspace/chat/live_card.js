@@ -1,53 +1,71 @@
 // Responsibility: THE ONE SLOT right above the chat box (Areen, 18 Dec), one thing at a time: a part that could not be
-// read; the one thing missing ("What unit is this file in?"); the part's one live card - closed to its title and one line, open on a click to its rows (the rows that
-// changed since the last revision marked), Proceed and the repair choice beside it; and nothing at all after Proceed,
-// until there is a new plan. The part's reading is never said here (chat flow, 20 Dec): it is a small status on the part's
-// own panel (render/fea_form.js followReading); only the card's state word says the plan waits on it. Once approved, the same card is drawn in the conversation as the record of what was
-// approved (drawRecord).
-// Boundaries: it draws what the server sent (contracts/workspace.LiveCard and GET /chat/card's part_reading) and makes up
-// no number of its own; the only fixed words are the slot's own states and the two repair options. Only its Proceed
-// starts anything: the press goes with the card's id and revision (deps.press -> shell/composer.pressCard), and a repair
-// pick is saved at once (deps.repair), the press waiting for that save. Wired by chat/index.js; it keeps nothing across a
-// reload (the record does).
+// read; the one thing missing ("What unit is this file in?"); and the part's one live card as a STRUCTURED FORM (brief
+// item 5, mockups v2 b_card_*, approved 21 Dec): goal, settings, limits, a family's variables, outputs - the real rows
+// of contracts/workspace.CardForm, the editable ones editable. SAVE, THEN PROCEED (Areen, 21 Dec): an edit stays on the
+// page and adds nothing to the chat (no message, no bubble); a quiet Save lights only while something differs from the
+// saved card and writes the same card's next revision; Proceed waits while there are unsaved changes and builds the
+// saved revision. A value that can't work is said on its own row, in the server's words (never a guess made here).
+// Once approved, the same card is drawn in the conversation as the record of what was approved (drawRecord).
+// Boundaries: it draws what the server sent (LiveCard, its form, GET /chat/card's part_reading) and makes up no number;
+// the fixed words are the slot's own states, section names and the two repair options. Saves go through deps.save
+// (shell/composer.saveCardEdits: the repair pick's route, then POST /chat/card/{sid}/save with the ops of
+// application/card_form); the press through deps.press (composer.pressCard), with the card's id and revision. Wired
+// by chat/index.js; it keeps nothing across a reload (the server's card does).
 
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-/** How long a changed row glows after a new revision comes (it stays marked, quietly, until the next one). */
-export const MARK_MS = 4000;
 const CHEV = `<svg class="lc-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.5 7.5 6 5l2.5 2.5"/></svg>`;
 const TICK = `<svg class="lc-tick" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.4 5 8.9l4.5-5.4"/></svg>`;
+const X = `<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.5 3.5l5 5m0-5-5 5"/></svg>`;
 
 /** The two ways a part can go into the mesher, the first the default. */
 export const REPAIR = {
   direct: { label: "Mesh directly", line: "Uses your file as it is." },
   repair: { label: "Repair CAD first", line: "Fixes gaps and open edges first. Can take a while, and may change your part." },
 };
+/** A limit's operator as a person reads it (the form's FormOp). */
+const OP_WORDS = { "<=": "≤", ">=": "≥", "<": "<", ">": ">", "==": "=", "~": "about" };
 
 const rowsOf = (card) => ((card && card.rows) || []).filter((r) => Array.isArray(r) && r.length);
 const isTable = (rows) => rows.some((r) => r.length > 2);
 
-/** The rows of `next` that `prev` did not have as they are now: their places in `next.rows`. A row is the same row when
- *  its first cell is (the second of two with one label is compared with the second). Nothing is marked on a first card. */
-export function changedRows(prev, next) {
-  if (!prev) return [];
-  const seen = new Map(), was = new Map();
-  const key = (counts, r) => { const k = String(r[0]), n = counts.get(k) || 0; counts.set(k, n + 1); return `${k}#${n}`; };
-  for (const r of rowsOf(prev)) was.set(key(seen, r), JSON.stringify(r));
-  const now = new Map();
-  return rowsOf(next).map((r, i) => (was.get(key(now, r)) === JSON.stringify(r) ? -1 : i)).filter((i) => i >= 0);
+/* ------------------------------------------------------------------ values */
+/** A typed number as the form reads it ("2,000,000" -> 2000000), or null when it is not one. */
+export function numOf(v) {
+  if (typeof v === "number") return Number.isFinite(v) ? v : null;
+  const t = String(v ?? "").replace(/[,\s]/g, "");
+  if (!t) return null;
+  const n = Number(t);
+  return Number.isFinite(n) ? n : null;
 }
+/** A saved number as the card shows it: grouped thousands, no trailing zeros. */
+export function fmt(v) {
+  if (typeof v === "number") return v.toLocaleString("en-US", { maximumFractionDigits: 6 });
+  return String(v ?? "");
+}
+/** Whether what is on screen is the saved value: a number typed another way ("1.0", "1") is the same number. */
+export function sameValue(now, saved) {
+  if (typeof saved === "boolean" || typeof now === "boolean") return now === saved;
+  if (typeof saved === "number") { const n = numOf(now); return n !== null && n === saved; }
+  if (typeof now === "number" && typeof saved !== "number") return false;
+  return String(now ?? "") === String(saved ?? "");
+}
+const choiceLabel = (row, v) => {
+  const c = (row.allowed || []).find((x) => x.value === v);
+  return c ? c.label : fmt(v);
+};
+const valueWords = (v, unit) => (v === true ? "On" : v === false ? "Off" : `${fmt(v)}${unit ? ` ${unit}` : ""}`);
 
+/* ------------------------------------------------------------------ the record's pieces (the conversation) */
 /** The card's plan: label and value rows, or a table (its first row the head) when a row has more than two cells. */
-export function planHtml(card, marked = [], glow = false) {
-  const rows = rowsOf(card), on = new Set(marked), cls = glow ? "lc-new lc-glow" : "lc-new";
+export function planHtml(card) {
+  const rows = rowsOf(card);
   if (!rows.length) return "";
   if (isTable(rows)) {
     const cells = (r, tag) => r.map((c) => `<${tag}>${esc(c)}</${tag}>`).join("");
     return `<div class="lc-tablewrap"><table class="lc-table"><thead><tr>${cells(rows[0], "th")}</tr></thead><tbody>`
-      + rows.slice(1).map((r, i) => `<tr${on.has(i + 1) ? ` class="${cls}"` : ""}>${cells(r, "td")}</tr>`).join("")
-      + "</tbody></table></div>";
+      + rows.slice(1).map((r) => `<tr>${cells(r, "td")}</tr>`).join("") + "</tbody></table></div>";
   }
-  return `<dl class="lc-rows">` + rows.map(([k, v], i) => `<div class="lc-row${on.has(i) ? ` ${cls}` : ""}">`
-    + `<dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("") + "</dl>";
+  return `<dl class="lc-rows">` + rows.map(([k, v]) => `<div class="lc-row"><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("") + "</dl>";
 }
 
 /** The card's one line, closed: the server's own when it sends one, else what its rows say, in order (a table: its
@@ -66,29 +84,83 @@ const headHtml = (card, open, mark = "") => {
     + (short ? `<span class="lc-short" title="${esc(short)}">${esc(short)}</span>` : "") + "</button>";
 };
 
-/* the repair choice, beside Proceed: two options, exactly one picked, "suggested" on the one the server suggests; a
-   locked choice is its words alone. Returns the control and its one quiet line. */
-export function repairParts(r, picked) {
-  if (!r || !REPAIR[picked]) return null;
-  // 05's CardRepair: `suggested` is true when the part check found open edges, gaps or overlapping bodies - the
-  // repair is what is suggested then (an option's name is read too)
-  const sug = r.suggested === true ? "repair" : REPAIR[r.suggested] ? r.suggested : "";
-  const why = String(r.why || "").trim();
-  if (r.locked) return { pick: `<span class="lc-fixed">${esc(REPAIR[picked].label)}</span>`, line: why || REPAIR[picked].line };
-  let line = REPAIR[picked].line;
-  if (why && sug) line += sug === picked ? ` ${why}` : ` Suggested: ${REPAIR[sug].label.toLowerCase()}. ${why}`;
-  const opt = (k) => `<button type="button" class="lc-opt" role="radio" data-choice="${k}" aria-checked="${k === picked}"`
-    + ` tabindex="${k === picked ? 0 : -1}">${esc(REPAIR[k].label)}`
-    + (k === sug ? `<span class="lc-sug"${why ? ` title="${esc(why)}"` : ""}>suggested</span>` : "") + "</button>";
-  return { pick: `<span class="lc-seg" role="radiogroup" aria-label="Before meshing">${opt("direct")}${opt("repair")}</span>`, line };
+/* ------------------------------------------------------------------ the form */
+/** The card's title line beside its name, from its form: how many meshes a family makes, what the mesh is for. */
+export function subLine(card) {
+  const f = card.form || {}, out = [];
+  const n = (f.variables || []).map((v) => v.count).find((c) => Number.isInteger(c) && c > 1);
+  if (n) out.push(`${n} meshes`);
+  const a = f.goal && f.goal.analysis;
+  if (a) out.push(`for ${String(a).toUpperCase()}`);
+  return out.join(", ");
 }
 
+/** The user's edits on one card, against its saved values (form.saved). Pure: the slot draws from it, the tests read it.
+ *  edits: row id -> the value on screen; removed: row ids taken off; added: limits added [{metric, raw}]; repair: the
+ *  pick, when it differs from the card's. */
+export function newEdits() { return { edits: new Map(), removed: new Set(), added: [], repair: null }; }
+
+/** The row ids that differ from the saved card, in the form's order. */
+export function changedIds(card, ed) {
+  const f = (card && card.form) || {}, saved = f.saved || {}, out = [];
+  if (ed.repair && card.repair && ed.repair !== card.repair.choice) out.push("repair");
+  const look = (id) => {
+    if (ed.removed.has(id)) out.push(id);
+    else if (ed.edits.has(id) && !sameValue(ed.edits.get(id), saved[id])) out.push(id);
+  };
+  for (const r of f.settings || []) look(r.id);
+  for (const l of f.limits || []) look(l.id);
+  for (const a of ed.added) out.push(`limit:${a.metric}`);
+  for (const o of f.outputs || []) look(o.id);
+  return out;
+}
+
+/** THE SAVE, as application/card_form's ops (the page's diff against the saved card), each with the row it is about:
+ *  {repair, ops, ids}. A number is sent as typed when it is not one, so the server says why on its row. */
+export function saveOf(card, ed) {
+  const f = (card && card.form) || {}, saved = f.saved || {}, ops = [], ids = [];
+  const value = (raw, row) => (row && row.allowed ? raw : typeof raw === "string" ? (numOf(raw) ?? raw.trim()) : raw);
+  const push = (op, id) => { ops.push(op); ids.push(id); };
+  for (const r of f.settings || []) {
+    const where = Array.isArray(r.where) ? { where: r.where } : {};
+    if (ed.removed.has(r.id)) push({ op: "remove_local_size", where: r.where || [] }, r.id);
+    else if (ed.edits.has(r.id) && !sameValue(ed.edits.get(r.id), saved[r.id]))
+      push({ op: "set", key: r.key, ...where, value: value(ed.edits.get(r.id), r) }, r.id);
+  }
+  for (const l of f.limits || []) {
+    if (ed.removed.has(l.id)) push({ op: "remove_limit", metric: l.metric }, l.id);
+    else if (ed.edits.has(l.id) && !sameValue(ed.edits.get(l.id), saved[l.id]))
+      push({ op: "add_limit", metric: l.metric, value: value(ed.edits.get(l.id)) }, l.id);
+  }
+  for (const a of ed.added) push({ op: "add_limit", metric: a.metric, value: value(a.raw) }, `limit:${a.metric}`);
+  for (const o of f.outputs || []) {
+    if (ed.edits.has(o.id) && ed.edits.get(o.id) !== saved[o.id]) push({ op: "tick_output", format: o.format, ticked: !!ed.edits.get(o.id) }, o.id);
+  }
+  const repair = ed.repair && card.repair && ed.repair !== card.repair.choice ? ed.repair : null;
+  return { repair, ops, ids };
+}
+
+/** The edits that still stand on the card's next revision: one whose row went, or whose saved value the server changed
+ *  meanwhile (Opus, or this Save), is the server's now. */
+export function carryEdits(prev, next, ed) {
+  const was = (prev && prev.form && prev.form.saved) || {}, now = (next && next.form && next.form.saved) || {};
+  const out = newEdits();
+  for (const [id, v] of ed.edits) if (id in now && sameValue(was[id], now[id]) && JSON.stringify(was[id]) === JSON.stringify(now[id])) out.edits.set(id, v);
+  for (const id of ed.removed) if (id in now && JSON.stringify(was[id]) === JSON.stringify(now[id])) out.removed.add(id);
+  const offered = new Set(((next && next.form && next.form.limit_choices) || []).map((c) => c.metric));
+  out.added = ed.added.filter((a) => offered.has(a.metric));
+  const pick = prev && prev.repair ? prev.repair.choice : null;
+  if (ed.repair && next && next.repair && !next.repair.locked && next.repair.choice === pick && ed.repair !== pick) out.repair = ed.repair;
+  return out;
+}
+
+/* ------------------------------------------------------------------ the slot */
 /** The slot in its place above the chat box. host() -> the chat box's bar. deps: { press(card) -> a promise of "" when
- *  it started, else of the one plain line that says why not; repair(card, choice) -> a promise of the same }.
+ *  it started, else of the one plain line that says why not; save({repair, ops}) -> a promise of {ok, line, rows} }.
  *  Returns { show({card, part_reading}), turn(state), clear(), el(), card(), mode() }. */
 export function createLiveCard(host, deps) {
-  let card = null, reading = null, open = false, marked = [], glow = false, line = "", sending = false, working = false;
-  let choice = null, timer = null, el = null;
+  let card = null, reading = null, folded = false, line = "", sending = false, working = false, saving = false;
+  let ed = newEdits(), bad = new Map(), el = null;
 
   /* what the slot shows now: one thing at a time */
   function mode() {
@@ -100,32 +172,152 @@ export function createLiveCard(host, deps) {
     return "";
   }
 
-  function stateWord() {
-    if (sending) return "Starting…";
-    if (reading && reading.state === "running") return "Still reading your part…";
-    if (working) return "Updating…";
-    return marked.length && glow ? "Updated" : "";
+  const isRead = () => !!(reading && reading.state === "running");
+  const many = () => card && (card.kind === "family" || card.kind === "study");
+
+  function status() {
+    const changed = changedIds(card, ed);
+    const go = card.can_approve && !changed.length && !sending && !saving && !working && !isRead();
+    const n = bad.size;
+    const word = sending ? "Starting…" : saving ? "Saving…" : isRead() ? "Still reading your part…" : working ? "Updating…"
+      : n ? (n === 1 ? "Fix one value" : `Fix ${n} values`) : changed.length ? "Changed" : go ? "Waits for Proceed" : "";
+    const foot = n ? (n === 1 ? "One value can't work. Nothing was saved." : `${n} values can't work. Nothing was saved.`)
+      : changed.length ? `${changed.length} change${changed.length === 1 ? "" : "s"}, not saved`
+        : line || `Only Proceed starts the ${many() ? "meshes" : "mesh"}.`;
+    return { changed, go, word, foot, canSave: changed.length > 0 && !saving && !sending };
+  }
+
+  /* -------- rows */
+  const removeBtn = (id, what) => `<button type="button" class="lc-x" data-remove="${esc(id)}" aria-label="Remove ${esc(what)}">${X}</button>`;
+  const why = (id) => (bad.has(id) ? `<p class="lc-why" role="alert">${esc(bad.get(id))}</p>` : "");
+
+  function numberField(id, now, unit, label, editable) {
+    if (!editable) return `<span class="lc-val">${esc(valueWords(now, unit))}</span>`;
+    const shown = typeof now === "number" ? fmt(now) : String(now ?? "");
+    return `<span class="lc-num"><input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" data-edit="${esc(id)}"`
+      + ` value="${esc(shown)}" aria-label="${esc(label)}">${unit ? `<span class="lc-unit">${esc(unit)}</span>` : ""}</span>`;
+  }
+
+  function choiceField(id, row, now, label) {
+    if (!row.editable) return `<span class="lc-val">${esc(choiceLabel(row, now))}</span>`;
+    const opts = row.allowed.map((c, i) => `<option value="${i}"${c.value === now ? " selected" : ""}>${esc(c.label)}</option>`).join("");
+    return `<span class="lc-sel"><select data-pick="${esc(id)}" aria-label="${esc(label)}">${opts}</select></span>`;
+  }
+
+  function settingRow(r) {
+    const saved = (card.form.saved || {})[r.id], now = ed.edits.has(r.id) ? ed.edits.get(r.id) : saved;
+    const place = r.place && r.place !== "Whole part" ? r.place : "";
+    const label = `${r.label}${place ? ` · ${place}` : ""}`;
+    const field = r.allowed ? choiceField(r.id, r, now, label) : numberField(r.id, now, r.unit, label, r.editable);
+    return rowHtml(r.id, `<span class="lc-c1">${esc(r.stage)}</span><span class="lc-c2">${esc(r.label)}</span>`
+      + `<span class="lc-c3">${place ? `<span class="lc-place" title="${esc((r.where || []).join(", "))}">${esc(place)}</span>` : ""}`
+      + `<span class="lc-was"></span>${field}</span>`
+      + (r.removable ? removeBtn(r.id, label) : "<span></span>"), r.allowed ? choiceLabel(r, saved) : valueWords(saved, r.unit));
+  }
+
+  function limitRow(l, raw = null) {
+    const saved = raw === null ? (card.form.saved || {})[l.id] : undefined;
+    const now = raw !== null ? raw : ed.edits.has(l.id) ? ed.edits.get(l.id) : saved;
+    return rowHtml(l.id || `limit:${l.metric}`, `<span class="lc-c1 lc-metric">${esc(l.label)}</span>`
+      + `<span class="lc-op">${esc(OP_WORDS[l.op] || l.op)}</span>`
+      + `<span class="lc-c3"><span class="lc-was"></span>${numberField(l.id || `limit:${l.metric}`, now, l.unit, l.label, true)}</span>`
+      + (raw !== null || l.removable !== false ? removeBtn(l.id || `limit:${l.metric}`, l.label) : "<span></span>"),
+    saved === undefined ? "" : valueWords(saved, l.unit));
+  }
+
+  function rowHtml(id, inner, wasWords) {
+    return `<div class="lc-r" data-row="${esc(id)}" data-was="${esc(wasWords)}">${inner}</div>${why(id)}`;
+  }
+
+  const section = (name, head, body, extra = "") => (body
+    ? `<section class="lc-sec" data-sec="${name}"><h4 class="lc-sh">${esc(name)}</h4>${head}${body}${extra}</section>` : "");
+
+  function formHtml() {
+    const f = card.form || {};
+    const goal = f.goal && String(f.goal.text || "").trim();
+    let out = goal ? `<div class="lc-goal"><span class="lc-gl">Goal</span><span class="lc-gt">${esc(goal)}</span></div>` : "";
+    // a family's or study's variables: shown; changed through Opus when the server takes no edit of them
+    const vars = (f.variables || []).map((v) => `<div class="lc-r lc-rv" data-row="${esc(v.id)}">`
+      + `<span class="lc-c1">${esc(v.label)}</span><span class="lc-val">${esc(valueWords(v.from, v.unit))}</span>`
+      + `<span class="lc-val">${esc(valueWords(v.to, v.unit))}</span><span class="lc-val">${v.count == null ? "" : esc(fmt(v.count))}</span></div>`).join("");
+    const askVars = (f.variables || []).some((v) => !v.editable)
+      ? `<p class="lc-note">To change these, ask Opus in the chat.</p>` : "";
+    out += section("Variables", `<div class="lc-r lc-rv lc-colh"><span>Variable</span><span>From</span><span>To</span><span>Count</span></div>`,
+      vars, askVars);
+    // the settings: the repair choice first when there is one to make, then the plan's own rows
+    const rows = [];
+    const rp = card.repair;
+    if (rp && REPAIR[rp.choice || "direct"] && !(rp.locked && (rp.choice || "direct") === "direct")) {
+      const now = ed.repair || rp.choice || "direct";
+      const sug = rp.suggested === true ? "repair" : "";
+      const field = rp.locked ? `<span class="lc-val">${esc(REPAIR[now].label)}</span>`
+        : `<span class="lc-sel"><select data-repair aria-label="Before meshing">${Object.keys(REPAIR).map((k) =>
+          `<option value="${k}"${k === now ? " selected" : ""}>${esc(REPAIR[k].label)}${k === sug ? " · suggested" : ""}</option>`).join("")}</select></span>`;
+      const note = String(rp.why || "").trim() || REPAIR[now].line;
+      rows.push(rowHtml("repair", `<span class="lc-c1">CAD</span><span class="lc-c2">Before meshing</span>`
+        + `<span class="lc-c3"><span class="lc-was"></span>${field}<span class="lc-hint">${esc(note)}</span></span><span></span>`,
+      REPAIR[rp.choice || "direct"].label));
+    }
+    for (const r of f.settings || []) if (!ed.removed.has(r.id)) rows.push(settingRow(r));
+    out += section("Settings", `<div class="lc-r lc-colh"><span>Stage</span><span>Setting</span><span>Value</span><span></span></div>`,
+      rows.join(""));
+    // the limits, and + Add limit with the ones the card offers
+    const lims = (f.limits || []).filter((l) => !ed.removed.has(l.id)).map((l) => limitRow(l))
+      .concat(ed.added.map((a) => {
+        const c = (f.limit_choices || []).find((x) => x.metric === a.metric) || { metric: a.metric, label: a.metric, op: "<=" };
+        return limitRow({ ...c, id: `limit:${a.metric}` }, a.raw);
+      }));
+    const offer = (f.limit_choices || []).filter((c) => !ed.added.some((a) => a.metric === c.metric));
+    const add = offer.length ? `<span class="lc-add"><select data-add-limit aria-label="Add limit"><option value="" selected>+ Add limit</option>`
+      + offer.map((c) => `<option value="${esc(c.metric)}">${esc(c.label)}</option>`).join("") + "</select></span>" : "";
+    if (lims.length || add) {
+      out += `<section class="lc-sec" data-sec="Limits"><h4 class="lc-sh">Limits</h4>`
+        + (lims.length ? `<div class="lc-r lc-rl lc-colh"><span>Metric</span><span>Is</span><span>Value</span><span></span></div>` : "")
+        + `<div class="lc-rls">${lims.join("")}</div>${add}</section>`;
+    }
+    // the files
+    const files = (f.outputs || []).map((o) => {
+      const on = ed.edits.has(o.id) ? !!ed.edits.get(o.id) : !!o.ticked;
+      return `<label class="lc-file${o.editable ? "" : " lc-fixed"}" data-row="${esc(o.id)}"><input type="checkbox" data-tick="${esc(o.id)}"`
+        + `${on ? " checked" : ""}${o.editable ? "" : " disabled"}><span>${esc(o.label)}</span></label>`;
+    }).join("");
+    if (files) out += `<section class="lc-sec" data-sec="Outputs"><h4 class="lc-sh">Outputs</h4><div class="lc-files">${files}</div>`
+      + (f.outputs || []).map((o) => why(o.id)).join("") + "</section>";
+    // a card whose form holds no settings (a family, a study) or no form at all (a version, a change): its rows, as sent
+    if (!(f.settings || []).length && rowsOf(card).length) out += `<section class="lc-sec" data-sec="Details"><h4 class="lc-sh">Details</h4>${planHtml(card)}</section>`;
+    return out;
   }
 
   function cardHtml() {
-    const word = stateWord(), go = card.can_approve && !sending && !working && !(reading && reading.state === "running");
-    const picked = card.repair ? choice || card.repair.choice || "direct" : null;
-    el.dataset.state = sending ? "starting" : working ? "updating" : go ? "ready" : "held";
-    el.dataset.cardKind = card.kind || "";
-    el.classList.toggle("lc-open", open);
-    el.classList.toggle("lc-marked", marked.length > 0);
-    const rp = repairParts(card.repair, picked);
-    el.classList.toggle("lc-has-repair", !!rp);
-    const act = `<span class="lc-state" aria-live="polite">${esc(word)}</span>`
+    const st = status(), sub = subLine(card);
+    return `<div class="lc-top"><button type="button" class="lc-name" aria-expanded="${!folded}">`
+      + `<span class="lc-title">${esc(card.title)}</span>${sub ? `<span class="lc-sub">· ${esc(sub)}</span>` : ""}</button>`
+      + `<span class="lc-state" aria-live="polite">${esc(st.word)}</span></div>`
+      + (folded ? "" : `<div class="lc-body">${formHtml()}</div>`)
+      + `<div class="lc-foot"><span class="lc-says" role="status">${esc(st.foot)}</span>`
+      + `<button type="button" class="lc-save"${st.canSave ? "" : " disabled"}>Save</button>`
       // starting: the shared working look (press.css), its spinner before the word
-      + `<button type="button" class="lc-go"${go ? "" : " disabled"}${sending ? ` aria-busy="true"` : ""}>`
-      + `${sending ? `<span class="press-spin" aria-hidden="true"></span>` : ""}${esc(card.button || "Proceed")}</button>`;
-    const plan = open ? `<div class="lc-plan">${planHtml(card, marked, glow)}</div>` : "";
-    // with a repair choice: the title line, then the choice beside Proceed and its quiet line; else one line
-    return (rp ? `<div class="lc-bar">${headHtml(card, open)}</div>${plan}`
-        + `<div class="lc-foot">${rp.pick}${act}</div><p class="lc-rq">${esc(rp.line)}</p>`
-      : `<div class="lc-bar">${headHtml(card, open)}${act}</div>${plan}`)
-      + (line ? `<p class="lc-line" role="status">${esc(line)}</p>` : "");
+      + `<button type="button" class="lc-go"${st.go ? "" : " disabled"}${sending ? ` aria-busy="true"` : ""}>`
+      + `${sending ? `<span class="press-spin" aria-hidden="true"></span>` : ""}${esc(card.button || "Proceed")}</button></div>`;
+  }
+
+  /* what a keystroke changes: the marks, the state word, the line and the two buttons - the inputs stay as typed */
+  function refresh() {
+    if (!el || mode() !== "card") return;
+    const st = status(), changed = new Set(st.changed);
+    el.dataset.state = sending ? "starting" : saving ? "saving" : working ? "updating" : st.go ? "ready" : "held";
+    el.dataset.dirty = String(st.changed.length);
+    for (const r of el.querySelectorAll("[data-row]")) {
+      const id = r.dataset.row, on = changed.has(id) && !ed.added.some((a) => `limit:${a.metric}` === id);
+      r.classList.toggle("lc-changed", changed.has(id));
+      r.classList.toggle("lc-bad", bad.has(id));
+      const was = r.querySelector(":scope .lc-was");
+      if (was) was.textContent = on && r.dataset.was ? r.dataset.was : "";
+    }
+    el.querySelector(".lc-state").textContent = st.word;
+    el.querySelector(".lc-says").textContent = st.foot;
+    el.querySelector(".lc-save").disabled = !st.canSave;
+    el.querySelector(".lc-go").disabled = !st.go;
   }
 
   function draw() {
@@ -143,28 +335,97 @@ export function createLiveCard(host, deps) {
       el.setAttribute("aria-label", "What waits for you");
       h.prepend(el);
       el.addEventListener("click", onClick);
+      el.addEventListener("input", onInput);
+      el.addEventListener("change", onChange);
       el.addEventListener("keydown", onKey);
     }
+    // the field in hand keeps its caret across a draw
     const held = el.contains(document.activeElement) ? document.activeElement : null;
-    const heldKey = held ? (held.dataset.choice || held.className.split(" ")[0]) : "";
+    const key = held ? ["data-edit", "data-pick", "data-tick", "data-repair", "data-add-limit"].map((a) => held.hasAttribute(a)
+      ? `[${a}${held.getAttribute(a) ? `="${CSS.escape(held.getAttribute(a))}"` : ""}]` : "").find(Boolean)
+      || (held.classList[0] ? `.${held.classList[0]}` : "") : "";
+    const caret = held && typeof held.selectionStart === "number" ? [held.selectionStart, held.selectionEnd] : null;
     el.dataset.mode = m;
     el.classList.toggle("lc-one", m !== "card");
-    if (m !== "card") { el.classList.remove("lc-open", "lc-marked", "lc-has-repair"); delete el.dataset.state; delete el.dataset.cardKind; }
+    el.classList.toggle("lc-folded", m === "card" && folded);
+    if (m !== "card") { delete el.dataset.state; delete el.dataset.cardKind; delete el.dataset.dirty; }
     if (m === "failed") el.innerHTML = `<p class="lc-say lc-ask">${esc(String(reading.why || "").trim() || "Your part could not be read.")}</p>`;
     else if (m === "missing") el.innerHTML = `<p class="lc-say lc-ask">${esc(card.missing)}</p>`
       + (line ? `<p class="lc-line" role="status">${esc(line)}</p>` : "");
-    else el.innerHTML = cardHtml();
-    if (heldKey) {
-      const b = el.querySelector(heldKey.startsWith("lc-") ? `.${heldKey}` : `[data-choice="${heldKey}"]`);
-      if (b) b.focus({ preventScroll: true });
+    else {
+      el.dataset.cardKind = card.kind || "";
+      el.innerHTML = cardHtml();
+      refresh();
+    }
+    if (key) {
+      const b = el.querySelector(key);
+      if (b) {
+        b.focus({ preventScroll: true });
+        if (caret && typeof b.setSelectionRange === "function") try { b.setSelectionRange(caret[0], caret[1]); } catch { /* (not a text field) */ }
+      }
+    }
+  }
+
+  /* -------- edits: on the page only, until Save */
+  function onInput(ev) {
+    const t = ev.target;
+    if (!card || !t || !t.dataset) return;
+    if (t.hasAttribute("data-edit")) {
+      const id = t.dataset.edit, a = ed.added.find((x) => `limit:${x.metric}` === id);
+      if (a) a.raw = t.value; else ed.edits.set(id, t.value);
+      // (what the server said of this row was about the value before)
+      if (bad.delete(id)) { const w = el.querySelector(`[data-row="${CSS.escape(id)}"] + .lc-why`); if (w) w.remove(); }
+      line = "";
+      refresh();
+    }
+  }
+
+  function onChange(ev) {
+    const t = ev.target;
+    if (!card || !t || !t.dataset) return;
+    const f = card.form || {};
+    if (t.hasAttribute("data-pick")) {
+      const row = (f.settings || []).find((r) => r.id === t.dataset.pick);
+      if (row && row.allowed && row.allowed[Number(t.value)]) ed.edits.set(row.id, row.allowed[Number(t.value)].value);
+      bad.delete(t.dataset.pick);
+    } else if (t.hasAttribute("data-tick")) {
+      ed.edits.set(t.dataset.tick, !!t.checked);
+      bad.delete(t.dataset.tick);
+    } else if (t.hasAttribute("data-repair")) {
+      ed.repair = REPAIR[t.value] ? t.value : null;
+    } else if (t.hasAttribute("data-add-limit")) {
+      if (!t.value) return;
+      ed.added.push({ metric: t.value, raw: "" });
+      line = "";
+      draw();
+      const inp = el && el.querySelector(`[data-edit="${CSS.escape(`limit:${t.value}`)}"]`);
+      if (inp) inp.focus();
+      return;
+    } else return;
+    line = "";
+    draw();
+  }
+
+  function onKey(ev) {
+    // Enter in a value saves, as in any form
+    if (ev.key === "Enter" && ev.target && ev.target.hasAttribute && ev.target.hasAttribute("data-edit")) {
+      ev.preventDefault();
+      save();
     }
   }
 
   function onClick(ev) {
     const b = ev.target && ev.target.closest && ev.target.closest("button");
     if (!b || !card) return;
-    if (b.classList.contains("lc-head")) { open = !open; draw(); return; }
-    if (b.classList.contains("lc-opt")) { pick(b.dataset.choice); return; }
+    if (b.classList.contains("lc-name")) { folded = !folded; draw(); return; }
+    if (b.dataset.remove) {
+      const id = b.dataset.remove, i = ed.added.findIndex((a) => `limit:${a.metric}` === id);
+      if (i >= 0) ed.added.splice(i, 1); else { ed.removed.add(id); ed.edits.delete(id); }
+      bad.delete(id); line = "";
+      draw();
+      return;
+    }
+    if (b.classList.contains("lc-save")) { save(); return; }
     if (!b.classList.contains("lc-go") || b.disabled || sending) return;
     sending = true; line = "";
     draw();
@@ -176,33 +437,30 @@ export function createLiveCard(host, deps) {
     });
   }
 
-  /* arrows move the pick, as in any radio group */
-  function onKey(ev) {
-    const b = ev.target && ev.target.closest && ev.target.closest(".lc-opt");
-    if (!b || !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(ev.key)) return;
-    ev.preventDefault();
-    pick(b.dataset.choice === "direct" ? "repair" : "direct");
-  }
-
-  /* a click changes the pick at once and saves it; the press waits for the save (composer) */
-  function pick(next) {
-    if (!card || !card.repair || card.repair.locked || !REPAIR[next]) return;
-    const now = choice || card.repair.choice || "direct";
-    if (next === now) return;
-    choice = next; line = "";
-    draw();
+  /* SAVE: the edits as the same card's next revision; nothing goes into the chat */
+  function save() {
+    if (!card || saving || sending) return;
+    const s = saveOf(card, ed);
+    if (!s.ops.length && !s.repair) return;
+    saving = true; line = "";
+    refresh();
     const was = card;
-    Promise.resolve(deps.repair(was, next)).catch(() => "That did not save. Pick again.").then((why) => {
-      if (!why) return;
-      // not saved: the card as the server has it now (it came with the refusal) says what is picked
-      if (card && card.id === was.id) { choice = null; line = String(why); draw(); }
-    });
-  }
-
-  function mark(rows) {
-    clearTimeout(timer);
-    marked = rows; glow = rows.length > 0;
-    if (glow) timer = setTimeout(() => { glow = false; draw(); }, MARK_MS);
+    Promise.resolve(deps.save({ repair: s.repair, ops: s.ops }))
+      .catch(() => ({ ok: false, line: "That did not save. Save again.", rows: [] }))
+      .then((got) => {
+        saving = false;
+        if (!card || card.id !== was.id) { draw(); return; }
+        if (got && got.ok) { ed = newEdits(); bad = new Map(); line = ""; }
+        else {
+          bad = new Map();
+          for (const r of (got && got.rows) || []) {
+            const id = r.id || s.ids[r.op] || "";
+            if (id) bad.set(id, String(r.why || ""));
+          }
+          line = (got && got.line) || "";
+        }
+        draw();
+      });
   }
 
   function readingNow(next) { reading = next || null; }
@@ -215,11 +473,12 @@ export function createLiveCard(host, deps) {
       // a push that comes late (an older revision of the same card) changes nothing
       if (next && card && next.id === card.id && Number(next.revision) < Number(card.revision)) { draw(); return; }
       const same = !!(next && card && next.id === card.id);
-      const newer = same && Number(next.revision) !== Number(card.revision);
-      if (!same) { open = false; mark([]); line = ""; }
-      else if (newer) mark(changedRows(card, next));
-      // the pick on screen is the server's once it has it
-      if (!same || newer || (next.repair && choice && next.repair.choice === choice)) choice = null;
+      if (!same) { ed = newEdits(); bad = new Map(); line = ""; folded = false; }
+      else if (Number(next.revision) !== Number(card.revision)) {
+        ed = carryEdits(card, next, ed);
+        const ids = new Set(changedIds(next, ed));
+        bad = new Map([...bad].filter(([id]) => ids.has(id)));
+      }
       card = next;
       draw();
     },
@@ -229,10 +488,10 @@ export function createLiveCard(host, deps) {
       if (on === working) return;
       working = on;
       if (on) line = "";
-      draw();
+      if (el && mode() === "card") refresh(); else draw();
     },
     clear() {
-      card = null; reading = null; line = ""; open = false; sending = false; choice = null; mark([]);
+      card = null; reading = null; line = ""; folded = false; sending = false; saving = false; ed = newEdits(); bad = new Map();
       draw();
     },
     el: () => el,
