@@ -843,7 +843,7 @@ def test_the_part_panel_folds_like_the_result_panel(page, base_url):
           const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
           return { shown: r.width > 0, onTop: hit === b, label: b.getAttribute('aria-label'), panel: p.width > 0,
                    inCorner: p.width > 0 ? (r.right <= p.right && r.right >= p.right - 40 && r.top >= p.top && r.top <= p.top + 30) : null,
-                   canvas: Math.round(canvas.width) }; })()"""
+                   canvas: Math.round(canvas.width), gap: Math.round((p.width > 0 ? p.left : canvas.right) - canvas.left) }; })()"""
         before = page.evaluate(state)
         assert before["shown"] and before["onTop"] and before["panel"] and before["inCorner"], before
         assert before["label"] == "Hide panel", before
@@ -851,7 +851,8 @@ def test_the_part_panel_folds_like_the_result_panel(page, base_url):
         page.settle(0.4)
         folded = page.evaluate(state)
         assert folded["shown"] and folded["onTop"] and not folded["panel"] and folded["label"] == "Show panel", folded
-        assert folded["canvas"] > before["canvas"] + 200, (before, folded)
+        # the canvas already runs under the panel (live 21 Dec): folded, the open gap takes the panel's room
+        assert folded["canvas"] == before["canvas"] and folded["gap"] > before["gap"] + 200, (before, folded)
         page.evaluate("document.querySelector('#workbench > .rf-pfold').click(); true")
         page.settle(0.4)
         assert page.evaluate(state)["panel"] is True
@@ -1191,12 +1192,15 @@ _SEE = """(() => { const st = document.getElementById('stage'), cs = getComputed
   const v = [...document.querySelectorAll('#workbench > .viewer')].find((x) => !x.hidden && getComputedStyle(x).display !== 'none');
   const host = v && v.querySelector(':scope > .v-canvas'), h = host && host.getBoundingClientRect();
   const vt = v && v.querySelector('.vt'), t = vt && vt.getBoundingClientRect();
+  const bar = v && v.matches('.gc-stage') ? v.querySelector(':scope > .v-bar') : null, bb = bar && bar.getBoundingClientRect();
   const pane = [...document.querySelectorAll('#workbench > .ws-pane')].find((p) => getComputedStyle(p).display !== 'none');
   const p = pane && pane.getBoundingClientRect();
   return { veil: (cs.backdropFilter || cs.webkitBackdropFilter || '').includes('blur(26px)'), solid: cs.backgroundImage === 'none',
            chatRight: Math.round(s.right), chatW: Math.round(s.width),
            canvasLeft: h ? Math.round(h.left) : null, canvasW: h ? Math.round(h.width) : null,
            toolbarMid: t && t.width ? Math.round(t.left + t.width / 2) : null, canvasRight: h ? Math.round(h.right) : null,
+           // the CAD stage's panel floats over the canvas's right (live 21 Dec): the open gap ends at its left edge
+           gapRight: bb && bb.width > 0 && h ? Math.round(Math.min(bb.left, h.right)) : (h ? Math.round(h.right) : null),
            paneLeft: p ? Math.round(p.left) : null, panePad: pane ? getComputedStyle(pane).paddingLeft : null }; })()"""
 
 # the points a contrast is read at: the veil between turns (dense part of the column), and each text colour with the
@@ -1320,10 +1324,18 @@ def test_the_chat_is_see_through_once_a_part_is_shown(page, base_url, w, h):
         page.settle(0.8)
         cad = page.evaluate(_SEE)
         assert cad["veil"] and cad["canvasLeft"] == 0, cad
-        gap_mid = (cad["chatRight"] + cad["canvasRight"]) / 2
+        gap_mid = (cad["chatRight"] + cad["gapRight"]) / 2
         assert abs(cad["toolbarMid"] - gap_mid) <= 3, (cad, gap_mid)
+        assert cad["canvasRight"] > cad["gapRight"], cad              # the canvas runs on under the panel
         centre = "window._vdbg['gstage:ws-cad'].cam().getWindowCenter()[0]"
-        assert abs(page.evaluate(centre) + cad["chatRight"] / cad["canvasW"]) < 0.01, (page.evaluate(centre), cad)
+
+        def gap_centre(g):
+            # the window centre of the open gap: (panel inset - chat inset) / canvas width; a gap under a quarter of the
+            # canvas is too narrow to frame in, and the panel is left out (scene/gap.js gapInsets, viewer.js seenInset)
+            il, ir = g["chatRight"] - g["canvasLeft"], g["canvasRight"] - g["gapRight"]
+            ir = 0 if g["canvasW"] - il - ir < 0.25 * g["canvasW"] else ir
+            return (ir - il) / g["canvasW"]
+        assert abs(page.evaluate(centre) - gap_centre(cad)) < 0.01, (page.evaluate(centre), cad)
         _part_under_chat(page)
         worst, veil = _worst_contrast(page)
         assert worst[0] >= 4.5, (worst, veil)
@@ -1336,15 +1348,16 @@ def test_the_chat_is_see_through_once_a_part_is_shown(page, base_url, w, h):
             page.settle(0.5)
             now = page.evaluate(_SEE)
             assert now["veil"] and abs(now["chatW"] - want) <= 1, (want, now)
-            assert abs(page.evaluate(centre) + now["chatRight"] / now["canvasW"]) < 0.01, (want, now)
+            assert abs(page.evaluate(centre) - gap_centre(now)) < 0.01, (want, now)
             worst, veil = _worst_contrast(page)
             assert worst[0] >= 4.5, (want, worst, veil)
-        # folded: no chat over the canvas, the part back in the middle
+        # folded: no chat over the canvas, the part in the middle of what the panel leaves open
         _fold_chat(page, True)
-        page.settle(0.5)
-        folded = page.evaluate("""(() => { const d = window._vdbg && window._vdbg['gstage:ws-cad'];
-          if (!d) return 'no stage'; try { return String(d.cam().getWindowCenter()); } catch (e) { return 'error ' + e; } })()""")
-        assert folded in ("0,0", "-0,0"), (folded, page.evaluate(_SEE))
+        page.settle(0.8)
+        now = page.evaluate(_SEE)
+        folded = page.evaluate(centre)
+        want = (now["canvasRight"] - now["gapRight"]) / now["canvasW"]
+        assert abs(folded - want) < 0.01, (folded, want, now)
         _fold_chat(page, False)
         assert_clean(page, "the see-through chat")
     finally:

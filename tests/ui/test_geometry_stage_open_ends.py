@@ -249,7 +249,9 @@ def test_a_real_click_on_the_canvas_into_the_hole_snaps_through_the_camera(live)
       cam.setFocalPoint({ox + 0.05}, {oy}, {oz}); cam.setPosition({ox - 0.25}, {oy}, {oz + 0.12}); cam.setViewUp(0, 0, 1);
       h.render();
       h.arm(true);
-      const r = host.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+      // (the view's axis is the open gap's middle: the panel floats over the canvas's right, scene/gap.js)
+      const wc = cam.getWindowCenter()[0];
+      const r = host.getBoundingClientRect(), x = r.left + r.width * (1 - wc) / 2, y = r.top + r.height / 2;
       return {{x, y, ray: h.rayAt(x, y), onCanvas: host.contains(document.elementFromPoint(x, y))}};
     }})()""")
     # the ray through the centre pixel runs from the camera - not from a clipping plane the camera
