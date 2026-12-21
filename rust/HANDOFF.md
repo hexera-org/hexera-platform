@@ -10,8 +10,11 @@ step at a time through `rust/capped.sh`).
   no co-author trailer. The owner wants continuous work: no status stops, no questions (memory: never-stop-to-report).
 - Every heavy step through `rust/capped.sh` (CAP_CPU/CAP_MEM env to shrink it); one heavy job at a time, at most one
   background helper agent (2 cores / 3 GB) porting a unit in its own crate.
-- Patched rust-anything (literals fix, keyword-only wrappers, router imports): build from
-  `rust/tools/rust-anything-patches/` (README there) and use `target/debug/rust-anything` for bridge/record/gate/wire.
+- Patched rust-anything (0001-0016: literals fixes incl. gated dependencies, keyword-only wrappers, router imports,
+  front-door templates): build from `rust/tools/rust-anything-patches/` (README there) and use
+  `target/debug/rust-anything` for bridge/record/gate/wire. Its own test binary needs CAP_MEM=6G with
+  CARGO_BUILD_JOBS=1 (4G is OOM-killed inside the scope); run `cargo test --lib` (the shadow_replay integration test
+  reads a docs file the published crate lacks; 10 TypeScript tests fail on this machine's Node, patched or not).
 - Local stack: docker compose project `hexera-record` (Postgres, Redis, MinIO, memory-limited); env file
   `/tmp/claude-1000/s/762642848952/scratchpad/stack/stack.env` (a copy of `.env.example`). `rust/tools/db_reset.sh`
   empties the DB, flushes Redis and loads `rust/tools/seed.sql` (made-up tenant data).
