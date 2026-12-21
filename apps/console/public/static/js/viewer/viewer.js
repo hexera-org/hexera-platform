@@ -1587,7 +1587,7 @@ function initViewer(job,surf,uiCfg){
       const m=activeMetric,k=`area:${m}:${i}`;
       if(sel&&sel.key===k){clearSel();return Promise.resolve(false);}
       hideProbe();
-      select({key:k,metric:m,cells:a.cells,places:{worst:a.pts},still:true,
+      select({key:k,metric:m,cells:a.cells,places:{worst:a.pts},
               words:`${placeLine(a.patch)}${a.hint?' · '+a.hint:''} · ${pastWord(m)==='under'?'lowest':'highest'} ${three3(m,a.worst)}`},
         on=>{if(!on&&selArea===i){selArea=-1;markArea();}});
       selArea=i;markArea();
@@ -1714,11 +1714,7 @@ function initViewer(job,surf,uiCfg){
     function clearSel(){const s=dropSel();if(!s)return false;
       if(activeMetric!==s.prev.metric){selecting=true;try{setMetric(s.prev.metric);}finally{selecting=false;}}
       else paintFaces(activeMetric,curRp);
-      // (a choice that never moved the camera - a worst area - leaves it where the user has it)
-      if(!s.still){const c=s.prev.cam,v=[c.p[0]-c.f[0],c.p[1]-c.f[1],c.p[2]-c.f[2]],d=Math.hypot(v[0],v[1],v[2])||1e-9;
-        // (the usual zoom-out stop again once the view is back - or the user took the camera on the way)
-        const tok=_selTok;
-        flyTo(c.f,unit(v),d).then(()=>{if(tok===_selTok&&!sel)_selDist=0;});}
+      // (nothing moved the camera on the way in, so nothing moves it back)
       if(!pointing()&&!measuring)hintEl.textContent=activeMetric?HEAT_HINT:MOUSE_HINT;
       if(s.onState)s.onState(false);
       rw.render();return true;}
@@ -1834,7 +1830,7 @@ function initViewer(job,surf,uiCfg){
             if(i!==j&&Math.hypot(xy[i][0]-xy[j][0],xy[i][1]-xy[j][1])<RING_APART){near++;break;}
           svg.style.visibility=xy.length>1&&near*2>xy.length?'hidden':'';});}
       sel={key:spec.key||null,metric:m,mask,faces,outlined,points:pts.length,pts,actor,svg,release,prev,onState:onState||null,
-           words:spec.words||'',colors:L?L.colors:null,ring:ringR,own:m&&spec.spread?m:null,still:!!spec.still};
+           words:spec.words||'',colors:L?L.colors:null,ring:ringR,own:m&&spec.spread?m:null};
       paintFaces(activeMetric,curRp);
       // fewer ringed than counted (no face of theirs outlined): the hint says the rings are only the worst
       // (no number: elements stacked one behind another share a ring on screen - dev 14 Dec, "24" said, 12 seen)
@@ -1843,21 +1839,8 @@ function initViewer(job,surf,uiCfg){
       if(!pointing()&&!measuring)hintEl.replaceChildren(...[spec.words||'',fewer,'Esc to go back'].filter(Boolean)
         .flatMap((t,i)=>{const e=document.createElement('span');e.className='v-hp';e.textContent=t;return i?[' · ',e]:[e];}));
       if(onState)onState(true);
-      // the glide: the chosen places framed, from the bearing the user has - inside the part of the canvas the
-      // measure's card does not cover, so the chosen elements are never under it
-      if(!spec.still&&box[0]<=box[1]){const c=[(box[0]+box[1])/2,(box[2]+box[3])/2,(box[4]+box[5])/2];
-        const r=Math.max(0.5*Math.hypot(box[1]-box[0],box[3]-box[2],box[5]-box[4]),4*faceTyp(shown()));
-        const f=cam.getFocalPoint(),p=cam.getPosition(),v=offUp(unit([p[0]-f[0],p[1]-f[1],p[2]-f[2]]));
-        const W=host.clientWidth||800,H=host.clientHeight||600,F=freeRect(),t=tanHalf();
-        // the places' reach fits half the free box's shorter side, with a quarter to spare
-        const need=1.25*r*H/(t*Math.max(40,Math.min(F.w,F.h)));
-        // RESULT-6: as far out as that needs - never held closer by the zoom-out stop, so no chosen element is past an edge
-        _selTok++;_selDist=need*1.001;
-        const rg=capRange(),d=Math.max(rg[0],Math.min(rg[1],need));
-        // the camera turns about the places (the orbit stays on them) and the view slides so their middle lands in
-        // the free box's middle, not the canvas's: a lens shift, which the pan clamp never pulls back
-        const nx=(F.x+F.w/2)/(W/2)-1,ny=1-(F.y+F.h/2)/(H/2);
-        flyTo(c,v,d,[-nx,-ny]);}
+      /* NEVER A REFRAME (Areen, v3 brief): a row past its limit, a bar of the spread and a worst area all choose their
+         elements in place - outlined, ringed, the rest dimmed - and the camera stays exactly where the user has it */
       rw.render();
       return true;}
     /* the part of the canvas (host px) the measure's card leaves free: the larger clear strip beside, above or below

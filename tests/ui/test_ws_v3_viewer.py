@@ -218,6 +218,55 @@ def test_a_worst_area_click_selects_it_and_never_moves_the_camera(live, bracket)
     assert_clean(live, "a worst area chosen")
 
 
+def _in_place(live, click: str, release_by_esc: bool) -> dict:
+    """Click `click` (a JS expression for the element), check it chose elements in place - outlined or ringed, the rest
+    dimmed, nothing flying, the camera exactly as it was - then release it (Esc, or the same click again) and check
+    the camera still has not moved. Returns the selection."""
+    before = live.evaluate(f"{H}.camera()")
+    live.evaluate(f"({click}).click(); true")
+    live.settle(1.5)                                          # longer than any glide (FLY_MS 1000)
+    got = live.evaluate(f"({{cam: {H}.camera(), sel: {H}.selection(), flying: {H}.flying(),"
+                        f" hint: document.getElementById('v-hint-{JOB}').textContent}})")
+    assert got["cam"] == before and got["flying"] is False, (got, before)
+    assert got["sel"] and (got["sel"]["outlined"] + got["sel"]["points"]) > 0 and "Esc to go back" in got["hint"], got
+    if release_by_esc:
+        live.press("Escape", vk=27)
+    else:
+        live.evaluate(f"({click}).click(); true")
+    live.settle(1.5)
+    assert live.evaluate(f"{H}.selection()") is None
+    assert live.evaluate(f"{H}.camera()") == before
+    return got["sel"]
+
+
+def test_a_histogram_bar_click_chooses_its_elements_and_never_moves_the_camera(live, bracket):
+    live.evaluate(f"{H}.choose('scaled_jacobian')")
+    live.wait_for(f"{H}.active() === 'scaled_jacobian'")
+    s = live.evaluate(f"{H}.spread('scaled_jacobian')")
+    assert s and any(s["counts"]), s
+    i = max(k for k, c in enumerate(s["counts"]) if c)        # a bar that holds elements
+    bar = f"document.querySelector('#viewer-{JOB} .rp-card .v-hist .hb[data-i=\"{i}\"]')"
+    sel = _in_place(live, bar, release_by_esc=True)
+    assert sel["key"] == f"bar:scaled_jacobian:{i}", sel
+    sel = _in_place(live, bar, release_by_esc=False)          # and a second click on the bar releases it
+    assert_clean(live, "a histogram bar chosen in place")
+
+
+def test_a_typed_limit_row_click_chooses_its_elements_and_never_moves_the_camera(live):
+    # the user's own limits on tetrahedra (test_typed_limits' payload: the worker's rows, linked as the route links them)
+    from test_typed_limits import _fea_tets
+    surf, rep = _fea_tets()
+    open_viewer(live, JOB, json.dumps(surf), quality_answers(surf))
+    live.evaluate(f"document.querySelector('#viewer-{JOB} .rp-notes').open = true; true")
+    row = f"document.querySelector('#viewer-{JOB} button.rp-past[data-row=asked_r1]')"
+    sel = _in_place(live, row, release_by_esc=True)
+    assert sel["key"] == "asked_r1" and sel["points"] == rep[0]["outside"], sel
+    _in_place(live, row, release_by_esc=False)
+    # the corner-angle row (no map colours it: its elements are ringed) - in place as well
+    _in_place(live, f"document.querySelector('#viewer-{JOB} button.rp-past[data-row=asked_r2]')", release_by_esc=True)
+    assert_clean(live, "a typed-limit row chosen in place")
+
+
 def test_no_places_no_list(live, tmp_path):
     # a mesh of perfect cubes: nothing near any limit, so no worst-area list at all
     from test_heatmap import _payload
