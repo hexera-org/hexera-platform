@@ -57,11 +57,11 @@ Example
 from __future__ import annotations
 
 import math
-from contextvars import ContextVar
 import subprocess
 import sys
 import tempfile
 from collections.abc import Callable, Iterable
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
 
