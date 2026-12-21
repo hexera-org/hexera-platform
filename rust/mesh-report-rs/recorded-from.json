@@ -1,10 +1,11 @@
 {
   "unit": "src/meshpipeline/render/mesh_report.py",
-  "files": 14,
-  "fingerprint": "626620ae30ccb9d6",
+  "files": 15,
+  "fingerprint": "da51ee7356eeeeab",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
+    "src/meshpipeline/contracts/ask_words.py": "a5fe3cd60c4ceeba7f709a6f1ced26ff0a4a3527c353b7a7ce3d5122c0a06865",
     "src/meshpipeline/contracts/event_stream.py": "16c9a3e5dc3b5f8991c8b12cb93a3ff1ef2c6c0f955526b0872c8ddfb412e27b",
     "src/meshpipeline/contracts/geometry_units.py": "fdd3c6b110e725b6d2f879dc7be5c69b875629874842cc202e2cef69ea1260f7",
     "src/meshpipeline/contracts/mesh_controls.py": "eecbe784b4e80a02a51854fd424f785ee46ed293031dec810e24b985defe46f8",
@@ -14,7 +15,7 @@
     "src/meshpipeline/contracts/run_outcome.py": "e91c5fa1bf94ab091b72dd0593cb9f7c8f30b9832f40bed0478c09f12d7cf241",
     "src/meshpipeline/contracts/solver_limits.py": "d44b0571bdcbc330efeb947f3160e6f43d7a456c56391a5401d6f6ba95e7adf9",
     "src/meshpipeline/engines/__init__.py": "fc267deb3a699bcdb0aa4c06c48c12badf4464017e97292383c249ec7b83f8b9",
-    "src/meshpipeline/engines/mesh_requirements.py": "51bbb9b25af7cf66160a029909fc242da4aac67822fedf73d526bc4371477368",
+    "src/meshpipeline/engines/mesh_requirements.py": "b54ef11c3a6270f3e0a8f130e739dc2233aeef4a0bd2aa932973096ad9d800f1",
     "src/meshpipeline/render/__init__.py": "00bb0915aeddee5fd4e9a706c4356d47b77eb938ba41377950c08eff675a6b20",
     "src/meshpipeline/render/mesh_report.py": "954332a409893e0e114c496ea83be694237b6d40be3c835902e67d4f43594545"
   },
@@ -57,6 +58,7 @@
   "ran": [
     "src/meshpipeline/__init__.py",
     "src/meshpipeline/contracts/__init__.py",
+    "src/meshpipeline/contracts/ask_words.py",
     "src/meshpipeline/contracts/event_stream.py",
     "src/meshpipeline/contracts/geometry_units.py",
     "src/meshpipeline/contracts/mesh_controls.py",

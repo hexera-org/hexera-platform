@@ -1,7 +1,7 @@
 {
   "unit": "src/meshpipeline/agents/intake/plan_reply_facts.py",
-  "files": 14,
-  "fingerprint": "9f6f8af4ec91828e",
+  "files": 15,
+  "fingerprint": "7720e90c40a861bf",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/agents/__init__.py": "5cd9206ff2bfd4e01a7364758d798e890014445ffc8bafc3ae94f0c0a44c2d42",
@@ -12,9 +12,10 @@
     "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
     "src/meshpipeline/application/part_matches.py": "42a50abac9184137068595fc0adbac9c1cd681da18c9442792d3c4828c96c3a3",
     "src/meshpipeline/cad/__init__.py": "22e4ababe6d0fe9a284fcc2d1af7f7a56bc98ba94536c73bed00625ad531b0b4",
-    "src/meshpipeline/cad/bolt_places.py": "560daed87404f061e0d040d3f02eecd0a4362b74cd9b431746cffa18aedfd54a",
+    "src/meshpipeline/cad/bolt_places.py": "3f46007e1e32952ee45d65053cf39cad0b68aa703884843eb93e0cf45744bb03",
     "src/meshpipeline/cad/part_words.py": "e0fe163896d74df87c43121095a9f1e51cea6b2b1bf066da8b421e41f0ee1d17",
     "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
+    "src/meshpipeline/contracts/ask_words.py": "a5fe3cd60c4ceeba7f709a6f1ced26ff0a4a3527c353b7a7ce3d5122c0a06865",
     "src/meshpipeline/contracts/event_stream.py": "16c9a3e5dc3b5f8991c8b12cb93a3ff1ef2c6c0f955526b0872c8ddfb412e27b",
     "src/meshpipeline/contracts/user_notes.py": "343c151bc2db531e115ddb65251ec8bb39fcea743023a3457a65cccf0ebc91f2"
   },
@@ -66,6 +67,7 @@
     "src/meshpipeline/cad/bolt_places.py",
     "src/meshpipeline/cad/part_words.py",
     "src/meshpipeline/contracts/__init__.py",
+    "src/meshpipeline/contracts/ask_words.py",
     "src/meshpipeline/contracts/event_stream.py",
     "src/meshpipeline/contracts/user_notes.py"
   ],
