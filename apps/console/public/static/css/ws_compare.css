@@ -4,15 +4,23 @@
 /* ---------- the window ---------- */
 .ws-cmp{display:flex;flex-direction:row;min-width:0;min-height:0;height:100%;color:var(--text);font:var(--fs-md)/1.4 var(--sans)}
 .ws-cmp:focus{outline:none}
-.ws-cmp-main{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}
+.ws-cmp-main{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0;container-type:inline-size}
 .ws-cmp-h{flex:none;display:flex;align-items:center;gap:8px;height:auto;min-height:48px;padding:10px 12px;flex-wrap:nowrap;min-width:0}
-.ws-cmp.has-panel .ws-cmp-h{flex-wrap:wrap;row-gap:6px}
-.ws-cmp.has-panel .ws-cmp-t{flex:none}
-.ws-cmp-t{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--text-muted);
-  font:500 10.5px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}
+/* ONE ROW, as in e3: "Compare · N builds ▾ ... Colour by <measure> ▾ · Lock cameras · Shared range". The measure's name
+   gives way first (ellipsis); the row wraps only when the window's work area is too narrow to hold it at all */
+@container (max-width:470px){.ws-cmp-h{flex-wrap:wrap;row-gap:6px}}
+.ws-cmp-t{flex:none;color:var(--text-bright);font:600 15px/1 var(--sans);white-space:nowrap}
+.ws-cmp-pick{flex:none}
+.ws-cmp-pick .bp-btn{white-space:nowrap}
 .ws-cmp-note{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--text-faint);font-size:var(--fs-sm);white-space:nowrap}
-.ws-cmp-h>.ws-cmp-colour,.ws-cmp-h>.ws-cmp-tg{flex:none}
-.ws-cmp-sp{flex:1}
+.ws-cmp-h>.ws-cmp-tg{flex:none}
+.ws-cmp-h>.ws-cmp-colour{flex:0 1 auto;min-width:96px}
+.ws-cmp-colour .ws-menu{min-width:0;max-width:100%}
+.ws-cmp-colour .ws-menu-b{min-width:0;max-width:100%;height:28px;font:400 var(--fs-sm)/1 var(--sans);letter-spacing:0;text-transform:none}
+.ws-cmp-colour .ws-menu-l{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ws-cmp-cb{color:var(--text-muted)}
+.ws-cmp-colour .ws-menu-b svg{flex:none}
+.ws-cmp-sp{flex:1 1 0;min-width:0}
 .ws-cmp-colour{display:inline-flex}
 .ws-cmp-colour .ws-menu-p{left:auto;right:0}
 .ws-cmp-tg{display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 10px;border:0;border-radius:var(--r-md);

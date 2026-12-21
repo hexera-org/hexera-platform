@@ -17,10 +17,31 @@ pytestmark = pytest.mark.ui
 REPO = Path(__file__).parents[2]
 
 
-def _open(live, builds, *, fail=(), width=1440, chat=420, stacks=60, slices=120, colour_by=None, rng=None, details=None):
-    """`details`: {n: the details record} the panel's route answers (absent n: null, as a failed read)."""
+def _shaped(payload: dict, shape: str | None) -> dict:
+    """The kit's body bent into another part, point by point (the faces and their values stay as they are): "wing" - a
+    long, thin, flat span 24 x 1.6 x 0.12; "bracket" - folded at its middle into an L, 96 wide and 96 tall."""
+    if not shape:
+        return payload
+    import base64
+    import numpy as np
+    for p in payload["patches"]:
+        pts = np.frombuffer(base64.b64decode(p["points_b64"]), dtype=np.float32).reshape(-1, 3).astype(np.float64)
+        x, y, z = pts[:, 0], pts[:, 1], pts[:, 2]
+        if shape == "wing":
+            out = np.stack([x * 5.0, y * 0.8 + x * 0.25, z * 0.15], axis=1)
+        else:
+            base = x >= 0
+            out = np.where(base[:, None], np.stack([x * 40, y * 50, z * 6], axis=1), np.stack([z * 6, y * 50, -x * 40], axis=1))
+        p["points_b64"] = base64.b64encode(out.astype(np.float32).tobytes()).decode()
+    return payload
+
+
+def _open(live, builds, *, fail=(), width=1440, chat=420, stacks=60, slices=120, colour_by=None, rng=None, details=None,
+          shape=None):
+    """`details`: {n: the details record} the panel's route answers (absent n: null, as a failed read). `shape`: the
+    part's form (_shaped)."""
     open_stage(live, width, chat=chat)
-    payloads = {n: mesh_payload(stacks=stacks, slices=slices, seed=n) for n in builds if n not in fail}
+    payloads = {n: _shaped(mesh_payload(stacks=stacks, slices=slices, seed=n), shape) for n in builds if n not in fail}
     return live.evaluate(f"""(async () => {{
       const P = {js({str(k): v for k, v in payloads.items()})}, FAIL = {js(list(fail))}, D = {js(details) if details is not None else 'null'};
       const {{ install }} = await import('/static/js/workspace/compare/install.js');
@@ -59,7 +80,8 @@ def test_six_builds_render_in_one_webgl_context_under_five_seconds(live):
     assert all(ls == lights[0] for ls in lights) and "HeadLight" not in lights[0], lights
     assert state["same"] is True and state["lock"] == "true" and state["shared"] == "true", state
     assert state["keys"] == 1 and state["cellKeys"] == 0, state
-    assert state["title"] == "Compare · 6 meshes"
+    assert state["title"] == "Compare"
+    assert live.evaluate("document.querySelector('.ws-cmp-pick .bp-btn').textContent") == "6 builds \u25be"
     assert state["facts"][0].startswith("2.2 M cells · lowest "), state
     assert got["ms"] < 5000, f"six builds took {got['ms']:.0f} ms"
     # the bar's words sit inside the key and never on each other (the limit's among the round ticks)
@@ -417,3 +439,58 @@ def test_escape_on_the_panels_own_button_lets_the_mesh_go(live):
                   "new KeyboardEvent('keydown', {key: 'Escape', bubbles: true})); true")
     assert live.evaluate("[window.__cw.selected(), document.querySelector('.ws-cmpp').hidden]") == [None, True]
     assert live.evaluate("window.__reg.R.opened") == [], "Escape never opens"
+
+
+
+# ---------------------------------------------------------------- every part framed in its own tile
+
+FRAMED = """(() => { const s = window.__cw._scene();
+  return [...document.querySelectorAll('.ws-cmp-cell')].map((c, i) => {
+    const t = c.querySelector('.ws-cmp-view').getBoundingClientRect(), b = s.partBox(i);
+    const mx = t.width * 0.02, my = t.height * 0.02;
+    return { inside: b.left >= t.left + mx && b.right <= t.right - mx && b.top >= t.top + my && b.bottom <= t.bottom - my,
+             fill: +Math.max((b.right - b.left) / t.width, (b.bottom - b.top) / t.height).toFixed(2), box: b, tile: [t.left, t.top, t.right, t.bottom] };
+  }); })()"""
+
+
+@pytest.mark.parametrize("shape", ["wing", "bracket"])
+@pytest.mark.parametrize("width", [1440, 1920])
+def test_each_part_is_framed_in_its_tile_from_its_own_bounds(live, shape, width):
+    _open(live, [3, 5, 7, 9], colour_by="scaled_jacobian", details={"5": FULL}, shape=shape, width=width)
+    live.settle(0.3)
+    at_load = live.evaluate(FRAMED)
+    assert all(t["inside"] for t in at_load), at_load
+    # framed, not lost in the tile: the part fills most of it one way (fitBounds' 0.9 of the view)
+    assert all(t["fill"] >= 0.6 for t in at_load), at_load
+    assert live.evaluate("window.__cw._scene().sameCamera()") is True, "one camera across the tiles while locked"
+    # a click selects a tile and opens the panel: every tile narrows, and every part is framed again in its new tile
+    _click_cell(live, 1)
+    live.wait_for("!document.querySelector('.ws-cmpp').hidden", what="the panel")
+    live.settle(0.4)
+    narrowed = live.evaluate(FRAMED)
+    assert narrowed[0]["tile"][2] < at_load[0]["tile"][2] - 50, "the panel should narrow the tiles"
+    assert all(t["inside"] for t in narrowed), narrowed
+    assert live.evaluate("window.__cw._scene().touched()") is False, "a click is not a camera move"
+    out = shot(live, f"compare_framed_{shape}_{width}")
+    # nothing left over between the tiles from the wider frame before the panel opened: the gap is one flat colour
+    from PIL import Image
+    gap = live.evaluate("""(() => { const a = document.querySelectorAll('.ws-cmp-cell')[0].getBoundingClientRect(),
+      b = document.querySelectorAll('.ws-cmp-cell')[1].getBoundingClientRect(); return [a.right + 1, a.top + 4, b.left - 1, a.bottom - 4]; })()""")
+    px = Image.open(out).convert("RGB").crop(tuple(round(v) for v in gap)).getdata()
+    assert max(max(c) for c in px) - min(min(c) for c in px) < 12, f"a part drawn in the gap between tiles: {gap}"
+    # once the user turns the part, a size change never reframes it
+    r = live.evaluate("""(() => { const r = document.querySelectorAll('.ws-cmp-cell')[0].getBoundingClientRect();
+      return [r.left + r.width / 2, r.top + r.height / 2]; })()""")
+    x, y = r
+    live._send("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": x, "y": y})
+    live._send("Input.dispatchMouseEvent", {"type": "mousePressed", "x": x, "y": y, "button": "left", "clickCount": 1})
+    for k in range(1, 7):
+        live._send("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": x + 10 * k, "y": y + 2 * k, "button": "left", "buttons": 1})
+    live._send("Input.dispatchMouseEvent", {"type": "mouseReleased", "x": x + 60, "y": y + 12, "button": "left", "clickCount": 1})
+    live.settle(0.2)
+    cam = "window.__cw._scene().camera(0)"
+    moved = live.evaluate(cam)
+    assert live.evaluate("window.__cw._scene().touched()") is True
+    live.evaluate("document.querySelector('.ws-cmpp-x').click(); true")      # the panel closes: the tiles widen again
+    live.settle(0.4)
+    assert live.evaluate(cam) == moved, "the camera was reframed after the user moved it"

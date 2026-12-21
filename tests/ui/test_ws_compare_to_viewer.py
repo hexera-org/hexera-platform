@@ -316,5 +316,31 @@ def test_v3_screens_with_a_mesh_selected(page, base_url, w, h):
       return {out, under: bar.top > last.bottom, header: c.top >= h.bottom - 1,
               panel: getComputedStyle(document.querySelector('.ws-cmpp')).backgroundColor}; })()""")
     assert got == {"out": [], "under": True, "header": True, "panel": "rgb(17, 17, 16)"}, got
-    _shot(page, f"v3_compare_selected_{w}x{h}")
+    # THE HEADER IS ONE ROW (e3): every item on the title's line, in sentence case, the measure's name the one to give way
+    row = page.evaluate("""(() => { const h = document.querySelector('.ws-cmp-h'), t = document.querySelector('.ws-cmp-t').getBoundingClientRect();
+      const items = [...h.children].filter((e) => !e.hidden && e.getBoundingClientRect().width > 0);
+      const mid = (r) => r.top + r.height / 2;
+      return { one: items.every((e) => Math.abs(mid(e.getBoundingClientRect()) - mid(t)) < 4), height: Math.round(h.getBoundingClientRect().height),
+               title: document.querySelector('.ws-cmp-t').textContent, pick: document.querySelector('.ws-cmp-pick .bp-btn').textContent,
+               colour: document.querySelector('.ws-cmp-colour .ws-menu-l').textContent,
+               caps: getComputedStyle(document.querySelector('.ws-cmp-colour .ws-menu-b')).textTransform }; })()""")
+    assert row["one"] and row["height"] < 60, row   # one row (a second would be ~85 px)
+    assert row["title"] == "Compare" and row["pick"] == f"{len(tiles)} builds \u25be", row
+    assert row["colour"].startswith("Colour by ") and row["caps"] == "none", row
+    # every wing framed inside its narrowed tile (the click that selected one is not a camera move)
+    framed = page.evaluate("""(async () => { const reg = await import('/static/js/workspace/registry.js');
+      const s = reg.windowSpec('compare')._scene();
+      return [...document.querySelectorAll('.ws-cmp-cell')].map((c, i) => { const t = c.querySelector('.ws-cmp-view').getBoundingClientRect(), b = s.partBox(i);
+        return b.left >= t.left + t.width * 0.02 && b.right <= t.right - t.width * 0.02 && b.top >= t.top && b.bottom <= t.bottom; }); })()""")
+    assert all(framed), framed
+    out = _shot(page, f"v3_compare_selected_{w}x{h}")
+    # nothing left over between the tiles from the wider frame before the panel opened: every gap is one flat colour
+    from PIL import Image
+    im = Image.open(out).convert("RGB")
+    gaps = page.evaluate("""(() => { const c = [...document.querySelectorAll('.ws-cmp-cell')].map((e) => e.getBoundingClientRect());
+      return c.slice(1).filter((b, i) => Math.abs(b.top - c[i].top) < 2).map((b, i) => [c[c.indexOf(b) - 1].right + 1, b.top + 4, b.left - 1, b.bottom - 4]); })()""")
+    assert gaps, "no gap between tiles found"
+    for g in gaps:
+        px = im.crop(tuple(round(v) for v in g)).getdata()
+        assert max(max(c) for c in px) - min(min(c) for c in px) < 12, f"a part drawn in the gap between tiles at {g}"
     assert_clean(page, f"Compare with a mesh selected at {w}x{h}")

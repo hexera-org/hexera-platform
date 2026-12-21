@@ -107,7 +107,10 @@ export function compareWindow(deps) {
     });
     bindSelect();
     // ONE DROPDOWN: the picker's list with its tick boxes; a name opens that build in the Viewer
-    pick = picker.mountPicker(el.querySelector(".ws-cmp-pick"), { label: () => "Builds", nameTitle: "Open in Viewer",
+    // the button says how many are compared, as e3 does ("4 builds ▾")
+    const count = () => (state.nums ? state.nums.split(",").length : 0);
+    pick = picker.mountPicker(el.querySelector(".ws-cmp-pick"), {
+      label: () => (count() ? `${count()} build${count() === 1 ? "" : "s"}` : "Builds"), nameTitle: "Open in Viewer",
       onShow: (n) => openOne(n) });
     // a tick, or a mesh that has just finished: the cells follow (the builds Opus named give way to a tick)
     offPick = picker.subscribe((what) => {
@@ -249,7 +252,8 @@ export function compareWindow(deps) {
     root.classList.remove("is-empty");
     q(".ws-cmp-empty").hidden = true;
     root.querySelectorAll(".ws-cmp-tg").forEach((b) => (b.hidden = false));
-    q(".ws-cmp-t").textContent = nums.length === 1 ? "Compare" : `Compare · ${nums.length} meshes`;
+    q(".ws-cmp-t").textContent = "Compare";
+    if (pick) pick.redraw();
     const t0 = performance.now();
     if (scene) { scene.dispose(); scene = null; }
     // the cells at their final size at once, each saying which build is coming: nothing jumps when data arrives
@@ -336,8 +340,16 @@ export function compareWindow(deps) {
     }
     const items = [{ value: "part", label: "Part" }].concat(list.map((m) => ({ value: m.key, label: m.label })));
     const label = () => `Colour by ${(items.find((i) => i.value === state.measure) || items[0]).label}`;
+    // "Colour by" quiet, the measure's name in full words (it gives way with an ellipsis when the header is tight)
+    const words = () => {
+      const l = menu.el.querySelector(".ws-menu-l"), name = (items.find((i) => i.value === state.measure) || items[0]).label;
+      l.innerHTML = `<span class="ws-cmp-cb">Colour by</span> <span class="ws-cmp-cm"></span>`;
+      l.querySelector(".ws-cmp-cm").textContent = name;
+      l.title = label();
+    };
     const menu = mountMenu(host, { label: label(), items, value: state.measure, cls: "ws-menu--colour",
-      onPick: (v) => { state.measure = v; menu.el.querySelector(".ws-menu-l").textContent = label(); paint(); } });
+      onPick: (v) => { state.measure = v; words(); paint(); } });
+    words();
   }
 
   let sharedSize = null;   // the range dragged on the shared key, until the measure changes
