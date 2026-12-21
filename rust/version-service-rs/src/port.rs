@@ -1659,6 +1659,9 @@ pub fn level_band(ratio: f64) -> Result<f64, String> {
     Ok(3.0 * 0.05 / den)
 }
 
+/// `REBUILDS_ONLY`: what the spare builds are for.
+const REBUILDS_ONLY: &str = "only if a mesh breaks the fair-set rules";
+
 /// Port of `family_budget_words` (`src/meshpipeline/application/version_service.py:1212`).
 pub fn family_budget_words(pay: Value) -> Result<String, String> {
     let pay = from_value(pay);
@@ -1678,13 +1681,10 @@ pub fn family_budget_words(pay: Value) -> Result<String, String> {
         return Ok(head);
     }
     if py_eq(get(&pay, "mode")?, &s("as_set")) {
-        return Ok(format!(
-            "{head}, plus up to {fixes} more builds if the steps come out uneven"
-        ));
+        return Ok(format!("{head}; up to {fixes} rebuilds, {REBUILDS_ONLY}"));
     }
     Ok(format!(
-        "{head}, each looked at and its bad spots fixed, plus up to {fixes} more builds (one per level) to put {}",
-        "the same fix on every level or even out a step"
+        "{head}, each looked at and its bad spots fixed; up to {fixes} rebuilds, {REBUILDS_ONLY}"
     ))
 }
 

@@ -587,3 +587,29 @@ INSERT INTO repair_review_items (id, park_id, job_id, group_key, defect_code, se
 ('0aa50000-0000-4000-8000-000000000008', '0aa40000-0000-4000-8000-000000000013', '0a10b000-0000-4000-8000-000000000012', 'a_group', 'notch', 'warning', 'face', 2, 'n2', '{}', 'notch', 'triage', '', NULL, '{}', 'open', NULL, NULL, NULL),
 ('0aa50000-0000-4000-8000-000000000009', '0aa40000-0000-4000-8000-000000000012', '0a10b000-0000-4000-8000-000000000012', 'old', 'notch', 'error', 'face', 1, 'o1', '{}', 'old park', 'triage', '', NULL, '{}', 'open', NULL, NULL, NULL);
 COMMIT;
+
+-- s3's builds 4 to 9 (rust port recordings): a family with a rebuilt level and an added mesh, a study, and a study id no
+-- record has (application/build_slots places the first two)
+BEGIN;
+INSERT INTO studies (id, session_id, owner_id, organization_id, kind, name, status, aim, limits, vary, worker_mode, plan,
+                     budget_builds, used_builds, estimate, card_numbers, best, user_cells, ended_hook, started_at, ended_at, created_at, updated_at) VALUES
+('st-4', '0a5e0000-0000-4000-8000-000000000003', 'recorder-user', '0a000000-0000-4000-8000-000000000001', 'family', 'Duct family', 'ended',
+ NULL, '[]', '[]', 'as_set', '', 4, 3, NULL, '[]', NULL, NULL, true, '2026-11-10 08:00:00+00', '2026-11-10 09:00:00+00',
+ '2026-11-10 07:59:00+00', '2026-11-10 09:00:00+00'),
+('st-5', '0a5e0000-0000-4000-8000-000000000003', 'recorder-user', '0a000000-0000-4000-8000-000000000001', 'study', 'Sweep', 'ended',
+ NULL, '[]', '[]', 'fix', '', 2, 2, NULL, '[]', NULL, NULL, true, '2026-11-11 08:00:00+00', '2026-11-11 09:00:00+00',
+ '2026-11-11 07:59:00+00', '2026-11-11 09:00:00+00');
+INSERT INTO study_rounds (id, study_id, n, why, workers, done_hook, created_at, updated_at) VALUES
+('0a5d0000-0000-4000-8000-000000000003', 'st-4', 1, 'the levels', '[]', true, '2026-11-10 08:00:00+00', '2026-11-10 08:00:00+00'),
+('0a5d0000-0000-4000-8000-000000000004', 'st-4', 2, 'The coarse step was under 1.3.', '[]', true, '2026-11-10 08:30:00+00', '2026-11-10 08:30:00+00');
+INSERT INTO part_builds (id, session_id, owner_id, organization_id, number, status, engine, started_by, study_id, round, worker_mode, summary, final, created_at, updated_at)
+SELECT ('0a8b0000-0000-4000-8000-00000000003' || n)::uuid, '0a5e0000-0000-4000-8000-000000000003', 'recorder-user',
+       '0a000000-0000-4000-8000-000000000001', n, 'not_delivered', 'gmsh', 'opus', sid, rnd, 'as_set', 'Not delivered.', true,
+       '2026-11-10 08:00:00+00', '2026-11-10 08:00:00+00'
+  FROM (VALUES (4, 'st-4', 1), (5, 'st-4', 1), (6, 'st-4', 2), (7, 'st-5', 1), (8, 'st-5', 2), (9, 'st-gone', 1)) AS b(n, sid, rnd);
+INSERT INTO version_proposals (id, session_id, kind, status, study_id, payload, created_at, updated_at) VALUES
+('vp-f1', '0a5e0000-0000-4000-8000-000000000003', 'family', 'skipped', 'st-4', '{"plan": [{"role": "wrong", "build": 4}]}', '2026-11-10 07:58:00+00', '2026-11-10 07:58:00+00'),
+('vp-f2', '0a5e0000-0000-4000-8000-000000000003', 'family', 'done', 'st-4',
+ '{"plan": [{"role": "coarse", "build": 6, "earlier": [4]}, {"role": "medium", "build": 5}, {"role": "extra fine", "build": null}]}',
+ '2026-11-10 07:59:00+00', '2026-11-10 09:00:00+00');
+COMMIT;

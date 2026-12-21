@@ -104,6 +104,7 @@ fn encoded_error(message: &str) -> Option<PyErr> {
             "meshpipeline.application",
             "meshpipeline.application.geometry_hold",
             "meshpipeline.contracts",
+            "meshpipeline.pipeline",
             "re",
             "typing",
         ];
@@ -279,6 +280,7 @@ fn error(message: String) -> PyErr {
         "meshpipeline.application",
         "meshpipeline.application.geometry_hold",
         "meshpipeline.contracts",
+        "meshpipeline.pipeline",
         "re",
         "typing",
     ];

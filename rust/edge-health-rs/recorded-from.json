@@ -1,0 +1,64 @@
+{
+  "unit": "src/meshpipeline/cad/edge_health.py",
+  "files": 3,
+  "fingerprint": "817e274fbf32420d",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/cad/__init__.py": "22e4ababe6d0fe9a284fcc2d1af7f7a56bc98ba94536c73bed00625ad531b0b4",
+    "src/meshpipeline/cad/edge_health.py": "7460a7ec8e3d2d177b31de46dba4731583b95aa54d57d5e05cd68e9f66497612"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 3378,
+  "cases_hash": "9d7222d7c1b952bd",
+  "coverage": {
+    "lines": 285,
+    "reached": 77,
+    "files": [
+      {
+        "file": "src/meshpipeline/cad/edge_health.py",
+        "lines": 285,
+        "reached": 77,
+        "missed": "67, 79-83, 85-92, 95-103, 105-113, 115-117, 123-124, 126-132, 134-139, 146-169, 174, 176-183, 189-194, 196, 198-212, 226-228, 230, 232-251, 259-261, 263-295, 300-303, 305-309, 311-316, 325-352"
+      }
+    ]
+  },
+  "generated": 3378,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/cad/__init__.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "edge-health-rs",
+      "--messages",
+      "--inputs",
+      "edge-health-rs/inputs.jsonl"
+    ],
+    "cwd": ".."
+  }
+}

@@ -40,7 +40,7 @@ const FEA_STEP: [(&str, &str); 6] = [
 #[rustfmt::skip]
 const STAGE_KINDS: &[(&str, &str)] = &[
     ("uploading", "machine"), ("starting", "machine"), ("background", "fill"), // recorded-literal: narration.STAGES key, imported by the original
-    ("features", "measure"), ("castellating", "fill"), ("octree", "fill"), ("sizing", "refine"), // recorded-literal: narration.STAGES key, imported by the original
+    ("features", "measure"), ("castellating", "fill"), ("octree", "fill"), ("sizing", "refine"), ("edges", "refine"), // recorded-literal: narration.STAGES key, imported by the original
     ("snapping", "fill"), ("surface", "refine"), ("layers", "layer"), ("cells", "fill"),
     ("volume", "fill"), ("optimising", "check"), ("improving", "check"), ("curving", "check"),
     ("balancing", "check"), ("splitting", "machine"), ("joining", "check"),
@@ -800,6 +800,7 @@ pub fn facts_of(
     let q = Dict::or_empty(quality.as_ref());
     let mut out = settings(e.get("controls"))?;
     out.extend(measured(e.get("numbers"), e.get("summary")));
+    out.extend(speed(e.get("speed")));
     if !out.contains_key("cells") {
         out.put("cells", Dict::or_empty(fr.get("mesh_size")).get("cells"));
     }
@@ -819,6 +820,24 @@ pub fn facts_of(
         out.insert("seconds".into(), float_value(round1(to_float(sec)?)));
     }
     Ok(Value::Object(out))
+}
+
+/// `speed_of`: the build's speed sample, flat; nothing when the build logged none.
+fn speed(sample: Option<&Value>) -> Map<String, Value> {
+    let sp = Dict::or_empty(sample);
+    let mut out = Map::new();
+    if let Some(mesher) = sp.get("mesher").filter(|m| is_str(m) && truthy(m)) {
+        out.insert("volume_mesher".into(), mesher.clone());
+    }
+    out.put("mesh_threads", sp.get("threads"));
+    out.put("mesh_seconds", sp.get("mesh_seconds"));
+    out.put("build_seconds", sp.get("build_seconds"));
+    out
+}
+
+/// Port of `speed_of`.
+pub fn speed_of(speed_sample: Option<serde_json::Value>) -> Result<serde_json::Value, String> {
+    Ok(Value::Object(speed(speed_sample.as_ref())))
 }
 
 /// Port of `clean_facts` (`src/meshpipeline/application/build_ledger_record.py:217`).

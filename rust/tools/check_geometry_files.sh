@@ -35,6 +35,8 @@ PATHS = [G + S1 + "/check/skin", G + S2 + "/check/skin", G + SB + "/check/skin",
          G + S1 + "/check/parts/card_a.png", G + S1 + "/check/parts/card_b.png", G + S1 + "/check/parts/parts_iso.png",
          G + S1 + "/check/model",  # this line and the one above: routes Python no longer has, an unknown path's 404
          G + "%7B" + S1 + "%7D/check/skin", G + "x-1/check/skin"]
+# the Health view of an assembly (its own joins left out), of a single part, and of a payload with NaN
+PATHS += [G + S1[:-1] + n + "/check/edge-health" for n in "678"]
 def ask(port, path):
     req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", headers={"X-User-Id": "recorder-user"})
     try:

@@ -212,6 +212,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "build-slots-rs"
+version = "0.1.0"
+dependencies = [
+ "ground-plane-rs",
+ "mimalloc",
+ "num-bigint",
+ "pyo3",
+ "said-kind-rs",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "unit-clarification-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "bumpalo"
 version = "3.20.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -272,18 +288,6 @@ dependencies = [
  "cfg-if",
  "cpufeatures 0.3.2",
  "rand_core 0.10.1",
-]
-
-[[package]]
-name = "change-request-rs"
-version = "0.1.0"
-dependencies = [
- "mimalloc",
- "py-compat",
- "pyo3",
- "regex",
- "serde",
- "serde_json",
 ]
 
 [[package]]
@@ -474,6 +478,22 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1aaf95b3e5c8f23aa320147307562d361db0ae0d51242340f558153b4eb2439b"
 
 [[package]]
+name = "edge-health-rs"
+version = "0.1.0"
+dependencies = [
+ "ground-plane-rs",
+ "mimalloc",
+ "num-bigint",
+ "pyo3",
+ "said-kind-rs",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "unit-clarification-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "either"
 version = "1.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -553,6 +573,22 @@ dependencies = [
  "bit-set",
  "regex-automata",
  "regex-syntax",
+]
+
+[[package]]
+name = "fea-check-rs"
+version = "0.1.0"
+dependencies = [
+ "ground-plane-rs",
+ "mimalloc",
+ "num-bigint",
+ "pyo3",
+ "said-kind-rs",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "unit-clarification-rs",
+ "vocabulary-rs",
 ]
 
 [[package]]
@@ -1908,10 +1944,12 @@ dependencies = [
  "axum",
  "billing-service-rs",
  "build-ledger-record-rs",
- "change-request-rs",
+ "build-slots-rs",
  "chrono",
  "decision-record-rs",
  "delivery-manifest-rs",
+ "edge-health-rs",
+ "fea-check-rs",
  "final-result-rs",
  "flate2",
  "futures-util",

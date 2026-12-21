@@ -431,7 +431,6 @@ pub async fn read(p: &Principal, job: uuid::Uuid) -> Result<Option<Value>, Strin
         "review_asks": final_result_rs::port::asks_of(fr.clone()).ok().flatten(),
         "review_notes": final_result_rs::port::review_notes_of(fr.clone()).unwrap_or_default(),
         "mark_results": mark_results,
-        "changed_from": changed_from(pm, payload.clone(), job)?,
         "cancel_reason": cancel_reason,
         "worker_wake_minutes": wake,
         "restarts": restarts,
@@ -464,30 +463,6 @@ fn repair_section(payload: Option<&Map<String, Value>>, fr: Option<&Map<String, 
         _ => false,
     };
     json!({ "choice": choice, "ran": false, "needs_review": false, "auto_accepted": false, "review_bypass": bypass })
-}
-
-/// `changed_from_of`: a second look's rebuild names the run it disputes; a change run the run it
-/// changed (`change_request.changed_from`).
-fn changed_from(
-    payload: Option<&Map<String, Value>>,
-    raw: Option<Value>,
-    job: uuid::Uuid,
-) -> Result<Value, String> {
-    let own = job.hyphenated().to_string();
-    if let Some(d) = object(payload.and_then(|m| m.get("user_dispute"))) {
-        if d.get("mode")
-            .map_or("rebuild".to_owned(), py_compat::to_str)
-            != "rebuild"
-        {
-            return Ok(Value::Null);
-        }
-        return Ok(match d.get("of_job_id") {
-            Some(Value::String(of)) if !of.is_empty() && *of != own => json!(of),
-            _ => Value::Null,
-        });
-    }
-    let p = raw.filter(|v| matches!(v, Value::Object(_)));
-    Ok(change_request_rs::port::changed_from(p, own)?.map_or(Value::Null, Value::String))
 }
 
 /// What a stored-payload route refuses with, word for word (`_viewer_data`, `_repair_viewer`).

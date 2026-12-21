@@ -43,11 +43,13 @@ decision-record-rs = { path = "../decision-record-rs", default-features = false 
 final-result-rs = { path = "../final-result-rs", default-features = false }
 delivery-manifest-rs = { path = "../delivery-manifest-rs", default-features = false }
 repair-goal-rs = { path = "../repair-goal-rs", default-features = false }
-change-request-rs = { path = "../change-request-rs", default-features = false }
 mesh-report-rs = { path = "../mesh-report-rs", default-features = false }
 vtk-export-rs = { path = "../vtk-export-rs", default-features = false }
 signoff-report-rs = { path = "../signoff-report-rs", default-features = false }
 build-ledger-record-rs = { path = "../build-ledger-record-rs", default-features = false }
+edge-health-rs = { path = "../edge-health-rs", default-features = false }
+fea-check-rs = { path = "../fea-check-rs", default-features = false }
+build-slots-rs = { path = "../build-slots-rs", default-features = false }
 num-bigint = "0.4"
 
 [workspace]

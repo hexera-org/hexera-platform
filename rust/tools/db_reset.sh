@@ -70,6 +70,14 @@ put("sessions/0a5e0000-0000-4000-8000-000000000002/geometry_check/scout.json", j
 G1 = "sessions/0a5e0000-0000-4000-8000-000000000001/geometry_check/"
 put(G1 + "skin.json", b'{"faces": [1, 2],  "scale": 1e-05, "name": "\xc3\xa9l\xc3\xa9ment"}\n')
 put(G1 + "edge_health.json", b'{"open": [], "branching": [[3, 4]], "loose": 0}')
+# an assembly whose stored Health payload still lists its own joins as places (s6), a single part with the same (s7),
+# and one whose payload holds what strict JSON cannot (s8)
+SPOTS = {"spots": [{"code": "bodies_overlap", "words": "parts pass into each other", "at_mm": [1.0, 2.5, -0.0]},
+                   {"words": "parts pass into each other"}, {"code": "flat", "words": "Kanten\u2026 \u00e9"}], "counts": {"open": 1, "check_spots": 3}}
+for n, solids, more in ((6, 4, {}), (7, 1, {}), (8, 2, {"worst": float("nan"), "n": 10 ** 22})):
+    G = f"sessions/0a5e0000-0000-4000-8000-00000000000{n}/geometry_check/"
+    put(G + "scout.json", json.dumps({"status": "ready", "facts": {"solids": solids, "source_format": "step", "validity": {"kind": "brep", "clean": False}}}).encode())
+    put(G + "edge_health.json", json.dumps({**SPOTS, **more}).encode())
 put(G1 + "shell/overlay.json", b'{"triangles": [[0.0, 1e-05, 2.5]], "walls_mm": [1.5], "open_edges": []}')
 put(G1 + "parts/model.json", b'{"triangles": [0.5, 1.0e16], "parts": ["shaft"]}')
 put(G1 + "parts/card_a.png", b"\x89PNG\r\n\x1a\n" + bytes(range(256)))

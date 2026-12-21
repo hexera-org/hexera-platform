@@ -150,7 +150,7 @@ async fn read(
     if owned.is_none() {
         return Ok((StatusCode::NOT_FOUND, json!({ "detail": NO_PART })));
     }
-    let builds = builds(sid).await?;
+    let builds = placed(sid, builds(sid).await?).await?;
     match number {
         None => {
             prefetch_soon(&builds);
@@ -236,6 +236,69 @@ fn ledger(r: &PgRow) -> Result<Ledger, String> {
     })
 }
 
+/// `maintenance/cleanup.RERUN_MARK`: the job runs again after its machine was lost.
+const RERUN_MARK: &str = "rerun_worker_lost";
+
+/// `build_slots.aplace`: each family's or study's mesh with its slot and try, from the part's studies and its families'
+/// plans. A record that cannot be read leaves its rows unplaced (the list is the answer).
+async fn placed(sid: uuid::Uuid, builds: Vec<Value>) -> Result<Vec<Value>, String> {
+    let (mut studies, mut plans) = (json!([]), Map::new());
+    if builds.iter().any(|b| truthy(&b["study_id"]))
+        && let Err(e) = places(sid, &mut studies, &mut plans).await
+    {
+        eprintln!("builds list: the slots were not read: {e}");
+    }
+    let rows = build_slots_rs::port::place(Value::Array(builds), studies, Value::Object(plans))?;
+    match rows {
+        Value::Array(rows) => Ok(rows),
+        _ => Err("place gave no list".into()),
+    }
+}
+
+/// The part's studies as the API sends them, and each family's plan by its study id, as far as they can be read.
+async fn places(
+    sid: uuid::Uuid,
+    studies: &mut Value,
+    plans: &mut Map<String, Value>,
+) -> Result<(), String> {
+    let col = |e: sqlx::Error| e.to_string();
+    *studies = studies::list(sid).await?["studies"].take();
+    let pool = crate::db::pool().ok_or("database settings unreadable")?;
+    for study in studies.as_array().into_iter().flatten() {
+        let Some(id) = study["id"].as_str().filter(|_| study["kind"] == "family") else {
+            continue;
+        };
+        // `store().find_proposals(study_id=…, kind="family")`, the newest that was started
+        let found = sqlx::query(
+            "SELECT status, payload FROM version_proposals WHERE study_id = $1 AND kind = 'family' ORDER BY created_at, id",
+        )
+        .bind(id)
+        .fetch_all(pool)
+        .await
+        .map_err(col)?;
+        let mut payload = None;
+        for row in &found {
+            let status: String = row.try_get("status").map_err(col)?;
+            if status == "started" || status == "done" {
+                payload = Some(row.try_get::<Option<Value>, _>("payload").map_err(col)?);
+            }
+        }
+        if let Some(payload) = payload {
+            let plan = match payload.filter(truthy) {
+                None => json!([]),
+                Some(Value::Object(mut pay)) => pay
+                    .get_mut("plan")
+                    .map(Value::take)
+                    .filter(truthy)
+                    .unwrap_or_else(|| json!([])),
+                Some(_) => return Err("AttributeError: a proposal's payload is no dict".into()),
+            };
+            plans.insert(id.into(), Value::Array(py_compat::iterate(&plan)?));
+        }
+    }
+    Ok(())
+}
+
 /// What a job alone says of its ledger row (`build_ledger_db.job_fields`).
 struct JobFields {
     status: String,
@@ -243,7 +306,8 @@ struct JobFields {
     started_at: Option<DateTime<Utc>>,
     ended_at: Option<DateTime<Utc>>,
     facts: Map<String, Value>,
-    summary: String,
+    /// None: the row keeps the line it has.
+    summary: Option<String>,
     study_id: Option<String>,
     round: Option<i64>,
     worker_mode: Option<String>,
@@ -295,10 +359,11 @@ fn job_fields(r: &PgRow) -> Result<JobFields, String> {
     .chars()
     .take(32)
     .collect();
+    // one clock, from Proceed: a build's time counts from the press that made its job, never from when a worker took it
     let started: Option<DateTime<Utc>> = r
-        .try_get::<Option<DateTime<Utc>>, _>("started_at")
+        .try_get::<Option<DateTime<Utc>>, _>("created_at")
         .map_err(col)?
-        .or(r.try_get("created_at").map_err(col)?);
+        .or(r.try_get("started_at").map_err(col)?);
     let ended: Option<DateTime<Utc>> = r.try_get("ended_at").map_err(col)?;
     let seconds = match (started, ended) {
         (Some(s), Some(e)) => {
@@ -330,7 +395,20 @@ fn job_fields(r: &PgRow) -> Result<JobFields, String> {
     };
     let st = unwrap_object(rules::study_of(payload.clone())?);
     let st = st.as_object().cloned().unwrap_or_default();
-    let summary = rules::summary_of(status.clone(), Value::Object(facts.clone()), fr)?;
+    // the reaper's "machine taken back" line stays on the row while the job runs again
+    let restarted = r
+        .try_get::<Option<String>, _>("pipeline_dispatch_state")
+        .map_err(col)?
+        .is_some_and(|s| s == RERUN_MARK);
+    let summary = if status == "building" && restarted {
+        None
+    } else {
+        Some(rules::summary_of(
+            status.clone(),
+            Value::Object(facts.clone()),
+            fr,
+        )?)
+    };
     Ok(JobFields {
         status,
         engine,
@@ -400,7 +478,7 @@ async fn builds(sid: uuid::Uuid) -> Result<Vec<Value>, String> {
     .collect::<Result<_, _>>()?;
     let jobs = sqlx::query(
         "SELECT simulation_jobs.id, simulation_jobs.status::text AS status, simulation_jobs.dispatch_payload, \
-         simulation_jobs.final_result, simulation_jobs.started_at, simulation_jobs.created_at, simulation_jobs.ended_at \
+         simulation_jobs.final_result, simulation_jobs.started_at, simulation_jobs.created_at, simulation_jobs.ended_at, simulation_jobs.pipeline_dispatch_state \
          FROM simulation_jobs WHERE (simulation_jobs.dispatch_payload ->> 'session_id') = $1 AND simulation_jobs.owner_id = $2 \
          ORDER BY simulation_jobs.created_at, simulation_jobs.id",
     )
@@ -501,8 +579,8 @@ async fn builds(sid: uuid::Uuid) -> Result<Vec<Value>, String> {
                 row.ended_at = f.ended_at;
                 row.dirty.insert("ended_at");
             }
-            if row.summary != f.summary {
-                row.summary.clone_from(&f.summary);
+            if let Some(said) = f.summary.filter(|s| row.summary != *s) {
+                row.summary = said;
                 row.dirty.insert("summary");
             }
             if f.study_id.is_some() && row.study_id.is_none() {
@@ -756,6 +834,10 @@ fn to_build(r: &Ledger, numbers: &HashMap<uuid::Uuid, i64>) -> Result<Map<String
     m.insert("checks".into(), Value::Array(checks));
     m.insert("fails".into(), json!(fails));
     m.insert("summary".into(), json!(r.summary));
+    // set by `placed`, for a family's or study's mesh
+    for k in ["slot", "try", "slot_name", "study_kind", "why"] {
+        m.insert(k.into(), Value::Null);
+    }
     m.insert("steps".into(), Value::Array(mappings(&r.steps)));
     m.insert("tries".into(), Value::Array(mappings(&r.tries)));
     m.insert("pictures".into(), Value::Array(mappings(&r.pictures)));

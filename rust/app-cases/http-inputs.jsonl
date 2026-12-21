@@ -188,6 +188,9 @@
 {"name": "get-builds-s3", "method": "GET", "path": "/api/v1/parts/0a5e0000-0000-4000-8000-000000000003/builds", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "get-build-s3-2", "method": "GET", "path": "/api/v1/parts/0a5e0000-0000-4000-8000-000000000003/builds/2", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "get-build-s3-3", "method": "GET", "path": "/api/v1/parts/0a5e0000-0000-4000-8000-000000000003/builds/3", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-build-s3-6", "method": "GET", "path": "/api/v1/parts/0a5e0000-0000-4000-8000-000000000003/builds/6", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-build-s3-8", "method": "GET", "path": "/api/v1/parts/0a5e0000-0000-4000-8000-000000000003/builds/8", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-build-s3-9", "method": "GET", "path": "/api/v1/parts/0a5e0000-0000-4000-8000-000000000003/builds/9", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "get-builds-s7", "method": "GET", "path": "/api/v1/parts/0a5e0000-0000-4000-8000-000000000007/builds", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "get-builds-other-org", "method": "GET", "path": "/api/v1/parts/0b5e0000-0000-4000-8000-000000000001/builds", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "get-builds-upper", "method": "GET", "path": "/api/v1/parts/0A5E0000-0000-4000-8000-000000000001/builds", "headers": {"X-User-Id": "recorder-user"}}
@@ -615,6 +618,9 @@
 {"name": "geo-skin-s1", "method": "GET", "path": "/api/v1/geometry/0a5e0000-0000-4000-8000-000000000001/check/skin", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "geo-skin-s2", "method": "GET", "path": "/api/v1/geometry/0a5e0000-0000-4000-8000-000000000002/check/skin", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "geo-edge-s1", "method": "GET", "path": "/api/v1/geometry/0a5e0000-0000-4000-8000-000000000001/check/edge-health", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "geo-edge-health-s6", "method": "GET", "path": "/api/v1/geometry/0a5e0000-0000-4000-8000-000000000006/check/edge-health", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "geo-edge-health-s7", "method": "GET", "path": "/api/v1/geometry/0a5e0000-0000-4000-8000-000000000007/check/edge-health", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "geo-edge-health-s8", "method": "GET", "path": "/api/v1/geometry/0a5e0000-0000-4000-8000-000000000008/check/edge-health", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "geo-model-s1", "method": "GET", "path": "/api/v1/geometry/0a5e0000-0000-4000-8000-000000000001/check/parts/model", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "geo-model-s2", "method": "GET", "path": "/api/v1/geometry/0a5e0000-0000-4000-8000-000000000002/check/parts/model", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "geo-model-other-org", "method": "GET", "path": "/api/v1/geometry/0b5e0000-0000-4000-8000-000000000001/check/parts/model", "headers": {"X-User-Id": "recorder-user"}}

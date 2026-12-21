@@ -206,7 +206,7 @@
     {
       "name": "level_band",
       "file": "src/meshpipeline/application/version_service.py",
-      "line": 1087,
+      "line": 1099,
       "params": [
         {
           "name": "ratio",
@@ -224,7 +224,7 @@
     {
       "name": "family_budget_words",
       "file": "src/meshpipeline/application/version_service.py",
-      "line": 1256,
+      "line": 1268,
       "params": [
         {
           "name": "pay",
@@ -242,7 +242,7 @@
     {
       "name": "level_scaled",
       "file": "src/meshpipeline/application/version_service.py",
-      "line": 1303,
+      "line": 1318,
       "params": [
         {
           "name": "commands",
@@ -288,7 +288,7 @@
     {
       "name": "with_fix",
       "file": "src/meshpipeline/application/version_service.py",
-      "line": 1383,
+      "line": 1398,
       "params": [
         {
           "name": "commands",
@@ -312,7 +312,7 @@
     {
       "name": "level_fix",
       "file": "src/meshpipeline/application/version_service.py",
-      "line": 1390,
+      "line": 1405,
       "params": [
         {
           "name": "brief_commands",
@@ -343,7 +343,7 @@
     {
       "name": "shared_fix",
       "file": "src/meshpipeline/application/version_service.py",
-      "line": 1414,
+      "line": 1429,
       "params": [
         {
           "name": "levels",
@@ -375,7 +375,7 @@
     {
       "name": "fix_words",
       "file": "src/meshpipeline/application/version_service.py",
-      "line": 1450,
+      "line": 1465,
       "params": [
         {
           "name": "fix",
@@ -393,7 +393,7 @@
     {
       "name": "fix_card_words",
       "file": "src/meshpipeline/application/version_service.py",
-      "line": 1480,
+      "line": 1495,
       "params": [
         {
           "name": "fix",
@@ -411,7 +411,7 @@
     {
       "name": "family_table",
       "file": "src/meshpipeline/application/version_service.py",
-      "line": 2026,
+      "line": 2050,
       "params": [
         {
           "name": "members",

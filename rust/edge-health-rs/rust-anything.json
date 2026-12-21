@@ -1,0 +1,102 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/cad/edge_health.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "edge-health-rs",
+  "exports": [
+    {
+      "name": "counts_of",
+      "file": "src/meshpipeline/cad/edge_health.py",
+      "line": 215,
+      "params": [
+        {
+          "name": "payload",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "without_codes",
+      "file": "src/meshpipeline/cad/edge_health.py",
+      "line": 355,
+      "params": [
+        {
+          "name": "payload",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "codes",
+          "ts_type": "string[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "mutates": [
+        "payload"
+      ]
+    },
+    {
+      "name": "words",
+      "file": "src/meshpipeline/cad/edge_health.py",
+      "line": 373,
+      "params": [
+        {
+          "name": "counts",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "classify",
+      "file": "src/meshpipeline/cad/edge_health.py",
+      "line": 74,
+      "reason": "reads the store, the CAD or numpy, or waits for its own turn"
+    },
+    {
+      "name": "read_cad_health",
+      "file": "src/meshpipeline/cad/edge_health.py",
+      "line": 221,
+      "reason": "reads the store, the CAD or numpy, or waits for its own turn"
+    },
+    {
+      "name": "read_triangle_health",
+      "file": "src/meshpipeline/cad/edge_health.py",
+      "line": 254,
+      "reason": "reads the store, the CAD or numpy, or waits for its own turn"
+    },
+    {
+      "name": "with_check_places",
+      "file": "src/meshpipeline/cad/edge_health.py",
+      "line": 319,
+      "reason": "reads the store, the CAD or numpy, or waits for its own turn"
+    }
+  ],
+  "messages": true,
+  "end_state": "replace"
+}

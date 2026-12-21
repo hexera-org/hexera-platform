@@ -97,6 +97,62 @@ pub fn unsendable(v: &Value, nan_is_null: bool) -> bool {
     }
 }
 
+/// `json.dumps(v)` with its defaults: `", "` and `": "` between, every character outside ASCII escaped.
+pub fn dumps(v: &Value) -> String {
+    fn text(units: impl Iterator<Item = u16>, out: &mut String) {
+        out.push('"');
+        for u in units {
+            match u8::try_from(u) {
+                Ok(b'"') => out.push_str("\\\""),
+                Ok(b'\\') => out.push_str("\\\\"),
+                Ok(b'\n') => out.push_str("\\n"),
+                Ok(b'\r') => out.push_str("\\r"),
+                Ok(b'\t') => out.push_str("\\t"),
+                Ok(8) => out.push_str("\\b"),
+                Ok(12) => out.push_str("\\f"),
+                Ok(c @ b' '..=b'~') => out.push(char::from(c)),
+                _ => out.push_str(&format!("\\u{u:04x}")),
+            }
+        }
+        out.push('"');
+    }
+    fn write(v: &Value, out: &mut String) {
+        match (marked(v), v) {
+            (Some(Marked::NonFinite(s) | Marked::Int(s)), _) => out.push_str(s),
+            (Some(Marked::HalfPair), _) => {
+                let units = v["$utf16"].as_array().into_iter().flatten();
+                text(units.filter_map(|u| u16::try_from(u.as_u64()?).ok()), out);
+            }
+            (None, Value::Array(items)) => {
+                out.push('[');
+                for (i, item) in items.iter().enumerate() {
+                    out.push_str(if i > 0 { ", " } else { "" });
+                    write(item, out);
+                }
+                out.push(']');
+            }
+            (None, Value::Object(map)) => {
+                out.push('{');
+                for (i, (k, item)) in map.iter().enumerate() {
+                    out.push_str(if i > 0 { ", " } else { "" });
+                    text(k.encode_utf16(), out);
+                    out.push_str(": ");
+                    write(item, out);
+                }
+                out.push('}');
+            }
+            (None, Value::String(s)) => text(s.encode_utf16(), out),
+            (None, Value::Number(n)) if n.is_f64() => {
+                out.push_str(&py_compat::repr_float(n.as_f64().unwrap_or(f64::NAN)));
+            }
+            (None, other) => out.push_str(&other.to_string()),
+        }
+    }
+    let mut out = String::new();
+    write(v, &mut out);
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -129,5 +185,16 @@ mod tests {
         for bad in ["", "{", "nan", "[1,]", "{\"a\":1} x"] {
             assert_eq!(loads(bad.as_bytes()), None, "{bad}");
         }
+    }
+
+    #[test]
+    fn writes_what_json_dumps_writes() {
+        // python: json.dumps of the same document
+        let doc = r#"{"é\ud83d": ["\u007f\"\\/\n\b", 1e-05, 1e+16, NaN, -Infinity, 100000000000000000000, -0.0], "x": {"a": null, "b": [true, {}, []]}, "s": "\ud800 😀"}"#;
+        let read = loads(doc.replace(r"\ud83d", "").as_bytes()).unwrap_or_default();
+        assert_eq!(
+            dumps(&read),
+            r#"{"\u00e9": ["\u007f\"\\/\n\b", 1e-05, 1e+16, NaN, -Infinity, 100000000000000000000, -0.0], "x": {"a": null, "b": [true, {}, []]}, "s": "\ud800 \ud83d\ude00"}"#
+        );
     }
 }

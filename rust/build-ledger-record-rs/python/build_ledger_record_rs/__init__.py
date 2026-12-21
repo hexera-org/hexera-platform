@@ -171,6 +171,7 @@ def facts_of(*, engineer=_UNSET, final_result=_UNSET, quality=_UNSET, seconds=_U
     return _native_facts_of(**{k: v for k, v in (('engineer', engineer), ('final_result', final_result), ('quality', quality), ('seconds', seconds), ) if v is not _UNSET})
 
 
+speed_of = _native.speed_of
 clean_facts = _native.clean_facts
 steps_of = _native.steps_of
 _native_steps_of = steps_of
@@ -184,4 +185,4 @@ tries_of = _native.tries_of
 count_words = _native.count_words
 summary_of = _native.summary_of
 
-__all__ = ['notes_of', 'status_of', 'parent_job_of', 'study_of', 'num', 'settings_of', 'measured_of', 'facts_of', 'clean_facts', 'steps_of', 'tries_of', 'count_words', 'summary_of']
+__all__ = ['notes_of', 'status_of', 'parent_job_of', 'study_of', 'num', 'settings_of', 'measured_of', 'facts_of', 'speed_of', 'clean_facts', 'steps_of', 'tries_of', 'count_words', 'summary_of']

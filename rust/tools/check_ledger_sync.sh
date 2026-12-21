@@ -36,6 +36,10 @@ UPDATE simulation_jobs SET dispatch_payload = dispatch_payload || '{"study": {"i
 INSERT INTO part_builds (id, session_id, owner_id, organization_id, number, job_id, status, engine, started_by, study_id, summary, final)
 VALUES ('0a8b0000-0000-4000-8000-000000000061', '0a5e0000-0000-4000-8000-000000000006', 'recorder-user',
         '0a000000-0000-4000-8000-000000000001', 7, NULL, 'passed', 'gmsh', 'opus', 'st-7', 'Passed.', true);
+-- s5's job was started again after its machine was lost: the line on its row stays while it runs
+UPDATE part_builds SET summary = 'The machine running build #1 was taken back; restarting it.' WHERE id = '0a8b0000-0000-4000-8000-000000000051';
+UPDATE simulation_jobs SET status = 'running', pipeline_dispatch_state = 'rerun_worker_lost', started_at = created_at + interval '9 minutes'
+ WHERE id = '0a10b000-0000-4000-8000-000000000005';
 SQL
   docker exec hexera-record-minio-1 sh -c 'rm -rf /data/mesh-artifacts/studies' 2>/dev/null || true
 }

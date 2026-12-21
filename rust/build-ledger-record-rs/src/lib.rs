@@ -690,6 +690,24 @@ fn facts_of_py(
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
+fn speed_of_inner(speed_sample: Option<Bound<'_, PyAny>>) -> Result<serde_json::Value, String> {
+    let speed_sample: Option<serde_json::Value> = match &speed_sample {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let out = port::speed_of(speed_sample)?;
+    Ok(out)
+}
+
+/// `speed_of`.
+#[pyfunction]
+#[pyo3(name = "speed_of", signature = (speed_sample))]
+fn speed_of_py(py: Python<'_>, speed_sample: Option<Bound<'_, PyAny>>) -> PyResult<Py<PyAny>> {
+    speed_of_inner(speed_sample)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
 fn clean_facts_inner(facts: Option<Bound<'_, PyAny>>) -> Result<serde_json::Value, String> {
     let facts: Option<serde_json::Value> = match &facts {
         None => None,
@@ -814,6 +832,7 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(crate::settings_of_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::measured_of_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::facts_of_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::speed_of_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::clean_facts_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::steps_of_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::tries_of_py, m)?)?;

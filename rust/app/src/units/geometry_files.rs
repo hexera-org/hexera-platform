@@ -92,6 +92,11 @@ pub async fn handle(route: &str, session_id: uuid::Uuid, req: Request) -> Respon
         };
         // ObjectNotFound is the 404; any other store failure is unhandled (the blameless 500)
         return match crate::storage::read_object(&check_key(session_id, file)).await {
+            Ok(raw) if file == "edge_health.json" => bytes(
+                health_shown(session_id, raw).await,
+                "application/json",
+                false,
+            ),
             Ok(raw) => bytes(raw, "application/json", false),
             Err(crate::storage::ReadError::NotFound) => refused(StatusCode::NOT_FOUND, missing),
             Err(e) => python_api::server_error("geometry_files", e.class()),
@@ -105,6 +110,31 @@ pub async fn handle(route: &str, session_id: uuid::Uuid, req: Request) -> Respon
         };
     }
     python_api::server_error("geometry_files", "a route no file is stored for")
+}
+
+/// `_health_shown`: the stored Health payload with an assembly's own findings left out; the bytes as they are for a
+/// single part, or when the check or the payload cannot be read.
+async fn health_shown(session_id: uuid::Uuid, raw: Vec<u8>) -> Vec<u8> {
+    let stored = crate::storage::read_object(&check_key(session_id, "scout.json")).await;
+    let filtered = || {
+        let check = crate::stored_json::loads(&stored.ok()?)?;
+        let check = if py_compat::truthy(&check) {
+            check
+        } else {
+            json!({})
+        };
+        let facts = crate::stored_json::dict(&check)?.get("facts").cloned();
+        let facts = facts.filter(py_compat::truthy).unwrap_or_else(|| json!({}));
+        let codes = fea_check_rs::port::own_codes(&facts).ok()?;
+        if codes.is_empty() {
+            return None;
+        }
+        let mut payload = crate::stored_json::loads(&raw)?;
+        crate::stored_json::dict(&payload)?;
+        let left_out = edge_health_rs::port::without_codes(&mut payload, codes).ok()?;
+        left_out.then(|| crate::stored_json::dumps(&payload).into_bytes())
+    };
+    filtered().unwrap_or(raw)
 }
 
 /// `FaceAtIn` as pydantic reads it, for the plain bodies: `point_m` three JSON numbers, `normal` absent, null or three
