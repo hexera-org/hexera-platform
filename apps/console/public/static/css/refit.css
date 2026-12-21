@@ -286,15 +286,18 @@
 /* THE LONG THIN BAR: upright at the right of the open canvas, beside the panel, most of the canvas tall; the numbers on
    its left at round ticks, the limit a mark across it, the name along its right. No box, no glow. */
 .viewer .v-legend.v-key.kb,#workbench .viewer .v-legend.v-key.kb{top:19%!important;bottom:21%!important;
-  right:calc(var(--rf-r,0px) + 30px)!important;left:auto;width:auto;max-height:none!important;padding:0;overflow:visible;border:0!important;background:none!important;box-shadow:none!important;
+  right:calc(var(--rf-r,0px) + 16px)!important;left:auto;width:auto;max-height:none!important;padding:0;overflow:visible;border:0!important;background:none!important;box-shadow:none!important;
   backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 .v-legend.v-key.kb .scale{display:grid;grid-template-columns:auto 4px auto;gap:0 7px;height:100%;margin:0}
 .v-legend.v-key.kb .bar{width:4px;height:100%;border-radius:2px}
 .v-legend.v-key.kb .bar i{left:-6px;right:-2px;height:1.5px;border-radius:0;background:var(--text);transform:translateY(50%)}
 .v-legend.v-key.kb .ticks{min-width:44px;font:11px/1 var(--mono);letter-spacing:.02em}
-.v-legend.v-key.kb .ticks span{color:var(--text-faint);white-space:nowrap}
+/* (the numbers sit over the part as often as beside it: a soft dark edge keeps them read on a light mesh) */
+.v-legend.v-key.kb .ticks span{color:var(--text-muted);white-space:nowrap;
+  text-shadow:0 0 4px rgba(0,0,0,.95),0 0 2px rgba(0,0,0,.95),0 0 1px #000}
+.v-legend.v-key.kb .kb-name{text-shadow:0 0 3px rgba(0,0,0,.7)}
 .v-legend.v-key.kb .ticks .end,.v-legend.v-key.kb .ticks .lim{color:var(--text-muted)}
 .v-legend.v-key.kb .ticks .lim{color:var(--text)}
-.v-legend.v-key.kb .ticks .lim::before{content:"limit";margin-right:8px;color:var(--text-faint);font:11px/1 var(--sans);letter-spacing:0}
+.v-legend.v-key.kb .ticks .lim::before{content:"limit";margin-right:8px;color:var(--text-muted);font:11px/1 var(--sans);letter-spacing:0}
 .v-legend.v-key.kb .kb-name{writing-mode:vertical-rl;align-self:start;color:var(--text-faint);font:11.5px/1 var(--sans);white-space:nowrap}
 .v-legend.v-key.kb .kb-name b{color:var(--text);font-weight:500}

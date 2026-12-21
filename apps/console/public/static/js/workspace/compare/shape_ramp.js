@@ -4,8 +4,9 @@
 // Boundaries: pure functions, no DOM, no vtk. Values are in the ramp's own terms: the distance from a perfect element,
 // so higher is always worse (flipFor turns a measure where lower is worse over).
 
-/** The stops from a perfect element (0) to the limit (1): dim stone, the calm stone, warming to amber AT the limit. */
-export const SHAPE_STOPS = [[0, [110, 109, 101]], [0.5, [175, 174, 162]], [1.0, [236, 180, 92]]];
+/** The stops from a perfect element (0) to the limit (1): dim stone, the calm stone, warming to amber as it nears the
+ *  limit and amber up to it (the stops the shape map always had; only the crimson AT the limit went). */
+export const SHAPE_STOPS = [[0, [110, 109, 101]], [0.5, [175, 174, 162]], [0.8, [236, 180, 92]], [1.0, [236, 180, 92]]];
 /** Past the limit: red from the first step past it, deepening to SHAPE_PAST at the far end. */
 export const SHAPE_PAST_AT = [226, 44, 44];
 export const SHAPE_PAST = [140, 14, 18];
