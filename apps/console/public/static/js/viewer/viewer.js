@@ -16,6 +16,8 @@ import { getSurface } from "../api/endpoints.js";
 import { attachWorkspace } from "./ws_viewer.js";
 // a limit as every screen writes it ("limit 0.10", "limit 70°"): 07's shared rule
 import { fmtValue } from "../workspace/measures/ramp.js";
+// THE ONE SHAPE RAMP, shared with Compare (approved 21 Dec: amber up to the limit, red only past it)
+import { rampPoints, colourOn } from "../workspace/compare/shape_ramp.js";
 import { headers } from "../api/client.js";
 import { acceptMesh } from "./dispute.js";
 import { bindMeshPick } from "./mesh_pick.js";
@@ -1170,21 +1172,16 @@ function initViewer(job,surf,uiCfg){
     /* the ramp in the theme's inks: dim stone below, the wireframe stone through the calm range,
        warming to amber as it nears the bar, crimson at the bar and a deep crimson past it. The
        colour is the surface's own - nothing is drawn on top of the mesh. */
-    const STOPS=[[0,[110,109,101]],[0.5,[175,174,162]],[0.8,[236,180,92]],[1.0,[226,44,44]]];
-    const PAST=[140,14,18];
+    /* (the stops are compare/shape_ramp.js's, the one ramp the Viewer and Compare share: amber up to the limit, red
+       only past it) */
     function ramp(m){const md=M[m],lim=md.limit||1,lo=md.floor||0;
       // a metric whose bar sits far above everything the mesh has (aspect ratio: checkMesh's
       // 1000 against layers at 10 to 50) spans its colours over the mesh's own range instead,
       // and the bar is drawn as a tick only when it falls inside that range
       const open=md.scale_to>0&&lim>md.scale_to;
       const hi=open?md.scale_to:Math.max(lim*1.3,md.max||0);
-      const span=open?(hi-lo):(lim-lo);
-      const pts=STOPS.map(([f,c])=>[lo+f*span,c]).concat(open?[]:[[hi,PAST]]);
-      const color=(v,out,o)=>{
-        if(!(v>lo)){out[o]=pts[0][1][0];out[o+1]=pts[0][1][1];out[o+2]=pts[0][1][2];return;}
-        let i=1;while(i<pts.length-1&&v>pts[i][0])i++;
-        const [a,ca]=pts[i-1],[b,cb]=pts[i],t=Math.min(1,Math.max(0,(v-a)/((b-a)||1)));
-        out[o]=ca[0]+(cb[0]-ca[0])*t;out[o+1]=ca[1]+(cb[1]-ca[1])*t;out[o+2]=ca[2]+(cb[2]-ca[2])*t;};
+      const pts=rampPoints(lo,lim,hi,open);
+      const color=(v,out,o)=>colourOn(pts,v,out,o);
       const pc=v=>(100*(v-lo)/((hi-lo)||1)).toFixed(1)+'%';
       const css='linear-gradient(0deg,'+pts.map(([v,c])=>`rgb(${c}) ${pc(v)}`).join(',')+')';
       // the same stops as fractions of the bar, for the colour bar a snapshot draws

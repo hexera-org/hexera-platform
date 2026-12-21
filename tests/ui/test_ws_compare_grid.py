@@ -183,14 +183,13 @@ def test_empty_one_failed_and_more_than_six(live):
     assert many == [6, "the first 6 of 8 ticked"], many
 
 
-def test_shape_ramp_mirrors_the_viewer():
+def test_shape_ramp_is_one_ramp_shared_with_the_viewer():
+    # ONE PLACE (approved 21 Dec): the Viewer builds its colours from compare/shape_ramp.js's rampPoints - it has no
+    # stops of its own to drift from Compare's
     viewer = (REPO / "apps/console/public/static/js/viewer/viewer.js").read_text()
-    mine = (REPO / "apps/console/public/static/js/workspace/compare/shape_ramp.js").read_text()
-    stops = lambda s: re.sub(r"\s", "", re.search(r"STOPS\s*=\s*(\[\[.*?\]\]\]);", s).group(1))   # noqa: E731
-    assert stops(viewer) == stops(mine)
-    past_v = re.search(r"const PAST=\[(.*?)\];", viewer).group(1).replace(" ", "")
-    past_m = re.search(r"SHAPE_PAST\s*=\s*\[(.*?)\];", mine).group(1).replace(" ", "")
-    assert past_v == past_m
+    assert 'import { rampPoints, colourOn } from "../workspace/compare/shape_ramp.js";' in viewer
+    assert "rampPoints(lo,lim,hi,open)" in viewer.replace(" ", "")
+    assert not re.search(r"const STOPS=\[\[", viewer) and "const PAST=" not in viewer
     # and the rule: 1.3 x the limit unless the mesh goes further, the bar from the floor
     assert "Math.max(lim*1.3,md.max||0)" in viewer.replace(" ", "")
 
