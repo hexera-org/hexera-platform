@@ -1,0 +1,78 @@
+/* Responsibility: the look of the v3 step panel (workspace/pipeline/step_panel.js): what sits under the chosen
+   stage's render in p3_step_selected - two quiet columns of small headings, rows of words and numbers, the sub-steps
+   as thin bars on one clock, the log in mono. Theme tokens only; status colour only on a pass, a miss or a warning. */
+.sp{container-type:inline-size;color:var(--text);font-family:var(--sans);font-size:13px;line-height:1.5;
+  font-variant-numeric:tabular-nums}
+.sp-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:36px;align-items:start}
+.sp-col{display:flex;flex-direction:column;gap:22px;min-width:0}
+@container (max-width:420px){.sp-cols{grid-template-columns:minmax(0,1fr);row-gap:22px}}
+
+.sp-top{display:flex;flex-direction:column;gap:6px;margin-bottom:22px}
+.sp-hero{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.sp-big{font-size:30px;line-height:1.1;font-weight:500;color:var(--text-bright);letter-spacing:-.01em}
+.sp-hero-w{color:var(--text-muted)}
+.sp-lead{margin:0;color:var(--text-muted);max-width:60ch}
+
+.sp-sec{min-width:0}
+.sp-h{display:flex;justify-content:space-between;gap:12px;margin:0 0 6px;font-size:11.5px;font-weight:400;
+  color:var(--text-faint);letter-spacing:.01em}
+.sp-aside{color:var(--text-faint);white-space:nowrap}
+
+.sp-row{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:3px 0;min-width:0}
+.sp-k{color:var(--text-muted);min-width:0;overflow-wrap:anywhere}
+.sp-v{color:var(--text);text-align:right;white-space:nowrap}
+.sp-note{color:var(--text-faint);font-size:12px}
+.sp-sub{color:var(--text-faint);font-size:12px;line-height:1.45;padding:0 0 2px}
+.sp-item{padding:2px 0}
+.sp-item + .sp-item{border-top:1px solid var(--divider)}
+.sp-txt{color:var(--text)}
+.sp-why{margin:0 0 6px;color:var(--text);line-height:1.6;max-width:62ch}
+.sp-src{color:var(--text-faint);font-size:12px;margin:-2px 0 6px}
+
+.sp-dot{display:inline-block;width:6px;height:6px;border-radius:50%;margin:0 7px 1px 0;vertical-align:middle}
+.sp-dot.is-ok{background:var(--ok)}
+.sp-dot.is-warn{background:var(--warn)}
+.sp-dot.is-bad{background:var(--danger)}
+
+.sp-place{display:block;width:100%;text-align:left;font:inherit;font-size:12px;color:var(--text-faint);
+  background:none;border:0;padding:1px 0 1px 12px;cursor:default}
+button.sp-place{cursor:pointer}
+button.sp-place:hover{color:var(--text)}
+button.sp-place:focus-visible{outline:1px solid var(--border-bright);outline-offset:2px;border-radius:3px}
+
+/* the sub-steps: each a row with its time, then a thin track; the bar sits where the step ran on the step's clock */
+.sp-step{padding:2px 0 6px}
+.sp-step > .sp-row{padding:2px 0 4px}
+.sp-track{position:relative;height:2px;background:var(--divider);border-radius:1px}
+.sp-fill{position:absolute;top:0;bottom:0;background:var(--text-muted);border-radius:1px;min-width:1px}
+.sp-fill.is-running{background:var(--live)}
+.sp-live{color:var(--text-bright)}
+
+.sp-log{font-family:var(--mono);font-size:11.5px;line-height:1.75;color:var(--text-muted)}
+.sp-line{display:flex;gap:12px;min-width:0}
+.sp-at{color:var(--text-faint);flex:none}
+.sp-line .sp-txt{color:var(--text-muted);overflow-wrap:anywhere}
+
+/* Opus review: each round its own block, what it saw and decided beside the numbers before and after */
+.sp-rounds{display:flex;flex-direction:column;gap:26px}
+.sp-round + .sp-round{border-top:1px solid var(--divider);padding-top:20px}
+.sp-round-h{display:flex;justify-content:space-between;margin:0 0 12px;font-size:14px;color:var(--text-bright)}
+.sp-round-h .sp-aside{font-size:12px}
+.sp-round .sp-col{gap:16px}
+.sp-ba{display:grid;grid-template-columns:minmax(0,1fr) auto 18px auto;column-gap:6px}
+.sp-ba .sp-arrow{color:var(--text-faint);text-align:center}
+.sp-was{color:var(--text-faint)}
+.sp-now{color:var(--text-bright)}
+.sp-arrow{color:var(--text-faint)}
+
+/* the files: a row is the link; the word Download shows on hover and focus */
+.sp-file{color:inherit;text-decoration:none;border-radius:4px;position:relative;padding:5px 0}
+.sp-file .sp-k{display:flex;flex-direction:column;color:var(--text)}
+.sp-file .sp-k .sp-sub{padding:0}
+a.sp-file:hover .sp-v, a.sp-file:focus-visible .sp-v{color:var(--text-bright)}
+.sp-dl{font-size:12px;color:var(--text-faint);margin-left:10px;white-space:nowrap}
+a.sp-file:hover .sp-dl{color:var(--text)}
+a.sp-file:focus-visible{outline:1px solid var(--border-bright);outline-offset:2px}
+
+.sp-fig{margin:4px 0 0}
+.sp-pic{display:block;width:100%;border-radius:6px;background:var(--surface-2)}
