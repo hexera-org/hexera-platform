@@ -63,7 +63,7 @@ def _open(live, sid: str, skin: dict, check: dict, overlay: dict | None = None) 
 
 
 def _tab(live, sid: str) -> dict:
-    """What the tab shows: its size beside the canvas, its words, and every answer control a person could see."""
+    """What the tab shows: its size on the part's right (beside the canvas, or floating over its right side since 21 Dec), its words, and every answer control a person could see."""
     return live.evaluate(f"""(() => {{
       const root = document.getElementById('gstage-{sid}'), panel = root.querySelector('.gc-panel');
       const seen = (el) => !!el && el.offsetParent !== null && el.getBoundingClientRect().width > 0
@@ -71,7 +71,7 @@ def _tab(live, sid: str) -> dict:
       const r = panel.getBoundingClientRect(), c = root.querySelector('.v-canvas').getBoundingClientRect();
       const answers = [...panel.querySelectorAll('input, select, textarea, button.gc-proceed, .rc-choice')]
         .filter((el) => seen(el)).map((el) => el.className || el.tagName);
-      return {{shown: seen(panel), width: r.width, beside: r.left >= c.right - 1, text: panel.innerText, answers, chatOpen: !document.getElementById('chat-input').disabled}};
+      return {{shown: seen(panel), width: r.width, beside: r.left >= c.right - 1 || (r.right <= c.right + 1 && r.left > c.left + c.width / 2), text: panel.innerText, answers, chatOpen: !document.getElementById('chat-input').disabled}};
     }})()""")
 
 
