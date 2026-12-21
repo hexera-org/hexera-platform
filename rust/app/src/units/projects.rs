@@ -23,7 +23,7 @@ mod finished_face;
 #[path = "geometry_files.rs"]
 mod geometry_files;
 #[path = "job_status.rs"]
-mod job_status;
+pub(super) mod job_status;
 #[path = "review_read.rs"]
 mod review_read;
 use crate::original;
@@ -215,6 +215,7 @@ pub async fn handle(route: &str, params: HashMap<String, String>, mut req: Reque
         | "GET /api/v1/simulation/{job_id}/repair/surfaces"
         | "GET /api/v1/simulation/{job_id}/repair/report.json"
         | "GET /api/v1/simulation/{job_id}/section.bin"
+        | "GET /api/v1/simulation/{job_id}/repair/report.html"
         | "GET /api/v1/simulation/{job_id}/report.html"
         | "GET /api/v1/simulation/{job_id}/surface.vtk" => match canonical_param(&params, "job_id")
         {
@@ -953,7 +954,9 @@ async fn stored_route(
         Credential::Refused(res) => return res,
         Credential::Proxy => unreachable_proxy(),
     };
-    let download = if route.ends_with("/report.html") {
+    let download = if route.ends_with("/repair/report.html") {
+        Some(job_status::repair_report_page(&principal, job).await)
+    } else if route.ends_with("/report.html") {
         Some(job_status::mesh_report(&principal, job).await)
     } else if route.ends_with("/surface.vtk") {
         Some(job_status::surface_vtk(&principal, job).await)

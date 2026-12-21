@@ -34,7 +34,13 @@ const NO_PART: &str = "This part was not found.";
 const FULL_ONLY: [&str; 3] = ["steps", "tries", "pictures"];
 pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) -> Response {
     // the routes with an `int` path parameter (`n`, `build`) judge it with the part's id
-    let (params, req, number) = if route.ends_with("/{n}") || route.ends_with("/{name}") {
+    let (route, req, spec) = match plot_spec(route, req).await {
+        Ok(read) => read,
+        Err(answer) => return answer,
+    };
+    let numbered =
+        route.ends_with("/{n}") || route.ends_with("/outputs") || route.ends_with("/{name}");
+    let (params, req, number) = if numbered {
         match int_path(route, params, req).await {
             Ok(checked) => checked,
             Err(answer) => return answer,
@@ -66,10 +72,133 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
         Credential::Refused(res) => return res,
         Credential::Proxy => unreachable_proxy(),
     };
-    match read(&principal, sid, number).await {
+    let answer = match (route, number) {
+        ("GET /api/v1/parts/{sid}/fields" | "POST /api/v1/parts/{sid}/series", _) => {
+            plotted(&principal, sid, spec).await
+        }
+        ("GET /api/v1/parts/{sid}/builds/{n}/outputs", Some(n)) => {
+            outputs(&principal, sid, n).await
+        }
+        _ => read(&principal, sid, number).await,
+    };
+    match answer {
         Ok((status, body)) => respond(status, &body),
         Err(e) => python_api::server_error("build_ledger_record", e),
     }
+}
+
+/// The body of `POST .../series` as `PlotSpec` keeps it. Read here only when every field has its own JSON type and the
+/// contract knows it: anything pydantic would convert or refuse is Python's, decided before anything is counted.
+async fn plot_spec(route: &str, req: Request) -> Result<(&str, Request, Option<Value>), Response> {
+    if route != "POST /api/v1/parts/{sid}/series" {
+        return Ok((route, req, None));
+    }
+    let (parts, body) = req.into_parts();
+    let Ok(bytes) = axum::body::to_bytes(body, 1024 * 1024).await else {
+        let detail = json!({ "detail": "body too large" });
+        return Err(respond(StatusCode::PAYLOAD_TOO_LARGE, &detail));
+    };
+    let spec = plain_spec(&parts.headers, &bytes);
+    let req = Request::from_parts(parts, axum::body::Body::from(bytes));
+    match spec {
+        Some(spec) => Ok((route, req, Some(spec))),
+        None => Err(to_python(req).await),
+    }
+}
+
+/// `PlotSpec.model_validate(body).model_dump()` of a body whose fields all have their own JSON type.
+fn plain_spec(headers: &axum::http::HeaderMap, body: &[u8]) -> Option<Value> {
+    let kind = headers.get("content-type")?.to_str().ok()?;
+    if !kind
+        .split(';')
+        .next()?
+        .trim()
+        .eq_ignore_ascii_case("application/json")
+    {
+        return None;
+    }
+    let given: Value = serde_json::from_slice(body).ok()?;
+    let given = given.as_object()?;
+    let mut out = json!({ "kind": null, "x": null, "y": null, "colour_by": null, "lines_by": null, "builds": [],
+                          "checks": true, "measure": null });
+    for (k, v) in given {
+        let fits = match k.as_str() {
+            "kind" => matches!(v.as_str(), Some("scatter" | "line" | "histogram" | "bar")),
+            "x" | "y" | "colour_by" | "lines_by" | "measure" => v.is_string() || v.is_null(),
+            "builds" => v.as_array()?.iter().all(Value::is_i64),
+            "checks" => v.is_boolean(),
+            _ => false,
+        };
+        if !fits {
+            return None;
+        }
+        out[k] = v.clone();
+    }
+    given.contains_key("kind").then_some(out)
+}
+
+/// `part_fields` (no `spec`) and `part_series`: what plots can use on this part, and one plot's points.
+async fn plotted(
+    p: &auth::Principal,
+    sid: uuid::Uuid,
+    spec: Option<Value>,
+) -> Result<(StatusCode, Value), String> {
+    if !studies::owns_part(p, sid).await? {
+        return Ok((StatusCode::NOT_FOUND, json!({ "detail": NO_PART })));
+    }
+    let builds = Value::Array(placed(sid, builds(sid).await?).await?);
+    let body = match spec {
+        Some(spec) => build_ledger_data_rs::port::series_of(spec, builds)?,
+        None => json!({ "fields": build_ledger_data_rs::port::fields_of(builds)? }),
+    };
+    Ok((StatusCode::OK, body))
+}
+
+/// `build_outputs`: this build's downloads, each with a fresh signed link.
+async fn outputs(
+    p: &auth::Principal,
+    sid: uuid::Uuid,
+    n: i64,
+) -> Result<(StatusCode, Value), String> {
+    let (status, build) = read(p, sid, Some(n)).await?;
+    if status != StatusCode::OK {
+        return Ok((status, build));
+    }
+    let out = if let Some(job) = build["job_id"].as_str().filter(|j| !j.is_empty()) {
+        let job = uuid::Uuid::parse_str(job).map_err(|e| e.to_string())?;
+        crate::units::projects::job_status::outputs(p, job).await?
+    } else if let Some(study) = build["study_id"].as_str().filter(|s| !s.is_empty()) {
+        study_outputs(study, n).await?
+    } else {
+        json!([])
+    };
+    Ok((StatusCode::OK, json!({ "outputs": out })))
+}
+
+/// `study_workers.study_outputs`, offered: a study build's downloads, as its worker kept them.
+async fn study_outputs(study: &str, n: i64) -> Result<Value, String> {
+    use crate::units::projects::job_status::{Stored, offered};
+    let key = format!("studies/{study}/b{n}/outputs.json");
+    let stored = crate::storage::read_object(&key).await.ok();
+    let Some(rec) = stored.and_then(|raw| crate::stored_json::loads(&raw)) else {
+        return Ok(json!([])); // no record: nothing was kept
+    };
+    let said = |v: Option<&Value>| v.filter(|v| truthy(v)).map_or_else(String::new, to_str);
+    let rec = mapping(Some(&rec)).ok_or("AttributeError: the record is not a dict")?;
+    let mut rows = Vec::new();
+    let kept = rec.get("outputs").filter(|o| truthy(o));
+    for r in kept.map_or(Ok(Vec::new()), py_compat::iterate)? {
+        let Some(r) = mapping(Some(&r)).filter(|r| r.get("storage_key").is_some_and(truthy)) else {
+            continue;
+        };
+        rows.push(Stored {
+            kind: said(r.get("artifact_type")),
+            key: said(r.get("logical_key")),
+            storage_key: said(r.get("storage_key")),
+            size: r.get("size_bytes").and_then(Value::as_i64),
+        });
+    }
+    offered(&said(rec.get("engine")), rows.into_iter())
 }
 
 /// `GET .../builds/{n}` and the study build picture: `sid` (read by `part_session`) and the `int`

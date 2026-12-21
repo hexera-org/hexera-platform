@@ -46,6 +46,7 @@ ROUTES = {
     "POST /api/v1/ws/chat-ticket": "/api/v1/ws/chat-ticket",
     "POST /api/v1/account/erasure": "/api/v1/account/erasure",
     "GET /api/v1/parts/{sid}/builds/{n}": "/api/v1/parts/{u}/builds/{i}",
+    "GET /api/v1/parts/{sid}/builds/{n}/outputs": "/api/v1/parts/{u}/builds/{i}/outputs",
     "GET /api/v1/parts/{sid}/studies/{study_id}/builds/{build}/pictures/{name}":
         "/api/v1/parts/{u}/studies/st-1/builds/{i}/pictures/p.png",
     "GET /api/v1/admin/repair/queue": "/api/v1/admin/repair/queue",

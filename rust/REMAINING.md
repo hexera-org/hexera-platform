@@ -89,11 +89,10 @@ What the remaining routes reach, in Python lines (2026-12-20): agents 32.7k, eng
 ADR-001 assigns to Rust is still mostly in Python behind these routes; the geometry core (engines 215k,
 cad 143k) stays Python by ADR-001.
 
-## Blocked by an owner decision (size; MAP.md "Owner decisions waiting")
+## The builds' own numbers and pictures (their unit, build-ledger-data-rs, passes)
 
-- `GET /api/v1/parts/{sid}/builds/{n}/outputs`, `/histogram`, `/spreads`, `/surface`, `/grid-surface`,
-  `/compare/{name}.png`, `GET /api/v1/parts/{sid}/fields`, `POST /api/v1/parts/{sid}/series` (build-ledger-data-rs).
-- `GET /api/v1/simulation/{job_id}/repair/report.html` (repair-report-rs).
+- `GET /api/v1/parts/{sid}/builds/{n}/histogram`, `/spreads`, `/surface`, `/grid-surface`, `/compare/{name}.png`:
+  each reads the build's stored files; next to wire. (`outputs`, `fields`, `series` and the repair report page are in Rust.)
 
 ## Multi-unit chains (no single blocker, long)
 

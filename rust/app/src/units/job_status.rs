@@ -686,11 +686,8 @@ pub async fn repair_surfaces(
     })))
 }
 
-/// `GET /{job_id}/repair/report.json`: the job's repair section, when a repair ran.
-pub async fn repair_report(
-    p: &Principal,
-    job: uuid::Uuid,
-) -> Result<Result<Value, Refused>, String> {
+/// `_repair_of`: the job's repair section, when a repair ran.
+async fn repair_of(p: &Principal, job: uuid::Uuid) -> Result<Result<Value, Refused>, String> {
     let Some((_, payload, fr)) = own_job(p, job).await? else {
         return Ok(Err((404, "Job not found".into())));
     };
@@ -698,6 +695,36 @@ pub async fn repair_report(
     if !section.get("ran").is_some_and(py_compat::truthy) {
         return Ok(Err((404, "This job has no repair report".into())));
     }
+    Ok(Ok(section))
+}
+
+/// `GET /{job_id}/repair/report.html`: the repair report page.
+pub async fn repair_report_page(
+    p: &Principal,
+    job: uuid::Uuid,
+) -> Result<Result<Download, Refused>, String> {
+    let section = match repair_of(p, job).await? {
+        Ok(section) => section,
+        Err(refused) => return Ok(Err(refused)),
+    };
+    let id = job.hyphenated().to_string();
+    let body = repair_report_rs::port::repair_report_html(section, id)?;
+    Ok(Ok(Download {
+        body: body.into_bytes(),
+        media_type: "text/html; charset=utf-8",
+        filename: format!("repair_report_{}.html", short(job)),
+    }))
+}
+
+/// `GET /{job_id}/repair/report.json`: the same section as data.
+pub async fn repair_report(
+    p: &Principal,
+    job: uuid::Uuid,
+) -> Result<Result<Value, Refused>, String> {
+    let section = match repair_of(p, job).await? {
+        Ok(section) => section,
+        Err(refused) => return Ok(Err(refused)),
+    };
     let mut out = Map::new();
     out.insert("job_id".into(), json!(job.hyphenated().to_string()));
     if let Value::Object(s) = section {
@@ -706,6 +733,74 @@ pub async fn repair_report(
         }
     }
     Ok(Ok(Value::Object(out)))
+}
+
+/// `builds.build_outputs` for a build a job made: its offered downloads, none for a cancelled run.
+pub async fn outputs(p: &Principal, job: uuid::Uuid) -> Result<Value, String> {
+    let col = |e: sqlx::Error| e.to_string();
+    let Some((status, _, fr)) = own_job(p, job).await? else {
+        return Ok(json!([]));
+    };
+    if status == "cancelled" {
+        return Ok(json!([]));
+    }
+    let engine = object(fr.as_ref()).and_then(|f| f.get("engine"));
+    let engine = engine
+        .filter(|e| py_compat::truthy(e))
+        .map_or_else(String::new, py_compat::to_str);
+    let pool = crate::db::pool().ok_or("database settings unreadable")?;
+    let rows = sqlx::query(
+        "SELECT artifacts.artifact_type::text AS artifact_type, artifacts.logical_key, artifacts.storage_key, artifacts.size_bytes \
+         FROM artifacts WHERE artifacts.job_id IN ($1)",
+    )
+    .bind(job)
+    .fetch_all(pool)
+    .await
+    .map_err(col)?;
+    let mut menu = Vec::new();
+    for r in &rows {
+        let kind: String = r.try_get("artifact_type").map_err(col)?;
+        let key: Option<String> = r.try_get("logical_key").map_err(col)?;
+        let size: Option<i64> = r.try_get("size_bytes").map_err(col)?;
+        let key = key.unwrap_or_default();
+        let storage_key: String = r.try_get("storage_key").map_err(col)?;
+        menu.push((
+            menu_rank(&kind, &key),
+            Stored {
+                kind,
+                key,
+                storage_key,
+                size,
+            },
+        ));
+    }
+    menu.sort_by_key(|(rank, _)| *rank);
+    offered(&engine, menu.into_iter().map(|(_, s)| s))
+}
+
+/// A stored file a build may offer.
+pub struct Stored {
+    pub kind: String,
+    pub key: String,
+    pub storage_key: String,
+    pub size: Option<i64>,
+}
+
+/// `builds._outputs`: the offered downloads among stored files, each with its label and a signed link.
+pub fn offered(engine: &str, stored: impl Iterator<Item = Stored>) -> Result<Value, String> {
+    let mut out = Vec::new();
+    for s in stored {
+        let kind = build_ledger_data_rs::port::output_kind(s.kind.clone(), s.key.clone())?;
+        if let Some(kind) = kind {
+            out.push(json!({
+                "kind": kind,
+                "label": artifact_label(&s.kind, engine, &s.key),
+                "bytes": s.size,
+                "url": signed_url(&s.storage_key, s.size)?,
+            }));
+        }
+    }
+    Ok(Value::Array(out))
 }
 
 /// A download answered as Python's `Response(content, media_type, headers)` with an attachment name.

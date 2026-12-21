@@ -1179,6 +1179,17 @@ const SPECS: &[(&str, Spec)] = &[
         },
     ),
     (
+        "GET /api/v1/parts/{sid}/builds/{n}/outputs",
+        Spec {
+            path: &[
+                field("sid", Kind::Uuid, Default::Required),
+                field("n", INT, Default::Required),
+            ],
+            query: NO_QUERY,
+            body: BodySpec::Absent,
+        },
+    ),
+    (
         "GET /api/v1/parts/{sid}/builds/{n}",
         Spec {
             path: &[

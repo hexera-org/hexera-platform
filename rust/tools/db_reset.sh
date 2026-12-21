@@ -70,6 +70,13 @@ put("sessions/0a5e0000-0000-4000-8000-000000000002/geometry_check/scout.json", j
 G1 = "sessions/0a5e0000-0000-4000-8000-000000000001/geometry_check/"
 put(G1 + "skin.json", b'{"faces": [1, 2],  "scale": 1e-05, "name": "\xc3\xa9l\xc3\xa9ment"}\n')
 put(G1 + "edge_health.json", b'{"open": [], "branching": [[3, 4]], "loose": 0}')
+# a study build's downloads as its worker keeps them (application/study_workers.keep_outputs), and a record that is no dict
+put("studies/st-5/b7/outputs.json", json.dumps({"engine": "gmsh", "outputs": [
+    {"artifact_type": "mesh_bundle", "logical_key": "bundle", "storage_key": "studies/st-5/b7/bundle.zip", "size_bytes": 1234567},
+    {"artifact_type": "mesh", "logical_key": "export_nastran", "storage_key": "studies/st-5/b7/part \u00e9.bdf", "size_bytes": None},
+    {"artifact_type": "viewer_data", "logical_key": "viewer_data", "storage_key": "studies/st-5/b7/v.json", "size_bytes": 5},
+    {"artifact_type": "signoff_report", "storage_key": "studies/st-5/b7/signoff.html", "size_bytes": 10}, {"artifact_type": "mesh"}, "x"]}).encode())
+put("studies/st-5/b8/outputs.json", b"[1, 2]")
 # an assembly whose stored Health payload still lists its own joins as places (s6), a single part with the same (s7),
 # and one whose payload holds what strict JSON cannot (s8)
 SPOTS = {"spots": [{"code": "bodies_overlap", "words": "parts pass into each other", "at_mm": [1.0, 2.5, -0.0]},

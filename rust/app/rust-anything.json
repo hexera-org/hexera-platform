@@ -47,7 +47,8 @@
         "GET /api/v1/geometry/{session_id}/check/shell-surface",
         "POST /api/v1/geometry/{session_id}/check/retry",
         "POST /api/v1/geometry/{session_id}/check/faces/at",
-        "POST /api/v1/simulation/{job_id}/faces/at"
+        "POST /api/v1/simulation/{job_id}/faces/at",
+        "GET /api/v1/simulation/{job_id}/repair/report.html"
       ],
       "switch": "RUST_ANYTHING_UNIT_PROJECTS"
     },
@@ -177,7 +178,10 @@
         "GET /api/v1/parts/{sid}/studies",
         "GET /api/v1/parts/{sid}/studies/{study_id}",
         "POST /api/v1/parts/{sid}/studies/{study_id}/stop",
-        "GET /api/v1/parts/{sid}/studies/{study_id}/builds/{build}/pictures/{name}"
+        "GET /api/v1/parts/{sid}/studies/{study_id}/builds/{build}/pictures/{name}",
+        "GET /api/v1/parts/{sid}/fields",
+        "POST /api/v1/parts/{sid}/series",
+        "GET /api/v1/parts/{sid}/builds/{n}/outputs"
       ],
       "switch": "RUST_ANYTHING_UNIT_BUILD_LEDGER_RECORD"
     }

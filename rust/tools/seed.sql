@@ -607,6 +607,18 @@ SELECT ('0a8b0000-0000-4000-8000-00000000003' || n)::uuid, '0a5e0000-0000-4000-8
        '0a000000-0000-4000-8000-000000000001', n, 'not_delivered', 'gmsh', 'opus', sid, rnd, 'as_set', 'Not delivered.', true,
        '2026-11-10 08:00:00+00', '2026-11-10 08:00:00+00'
   FROM (VALUES (4, 'st-4', 1), (5, 'st-4', 1), (6, 'st-4', 2), (7, 'st-5', 1), (8, 'st-5', 2), (9, 'st-gone', 1)) AS b(n, sid, rnd);
+-- what the plots draw: settings and measures, checks passed, failed and not measured, the same settings built twice
+UPDATE part_builds AS b SET status = v.status, facts = v.facts::jsonb, checks = v.checks::jsonb
+  FROM (VALUES
+    (4, 'passed', '{"base_size_mm": 4, "growth": 1.2, "cells": 812345, "worst_shape": 0.41, "seconds": 65.5, "my_own_fact": 3}',
+     '[{"name": "Worst shape", "field": "worst_shape", "op": ">=", "limit": 0.1, "value": 0.41, "result": "passed"}, {"name": "Cells", "field": "cells", "op": "<=", "limit": 2500000, "value": 812345, "result": "passed"}]'),
+    (5, 'concerns', '{"base_size_mm": 4, "growth": 1.2, "cells": 1500000.0, "worst_shape": 0.05, "volume_mesher": "hxt"}',
+     '[{"name": "Worst shape", "field": "worst_shape", "op": ">=", "limit": 0.1, "value": 0.05, "result": "failed"}, {"name": "Layers", "field": "layers_built", "op": ">=", "limit": 12345, "value": null, "result": "not_measured"}]'),
+    (6, 'not_reviewed', '{"base_size_mm": 2.5, "cells": 20000000, "worst_shape": 0.33, "growth": 1.1}', '[]'),
+    (7, 'passed', '{"base_size_mm": 2.5, "cells": 19000000, "worst_shape": 0.30, "growth": 1.1}',
+     '[{"name": "Worst shape", "field": "worst_shape", "op": ">=", "limit": 0.125, "value": 0.30, "result": "passed"}]'))
+    AS v(n, status, facts, checks)
+ WHERE b.session_id = '0a5e0000-0000-4000-8000-000000000003' AND b.number = v.n;
 INSERT INTO version_proposals (id, session_id, kind, status, study_id, payload, created_at, updated_at) VALUES
 ('vp-f1', '0a5e0000-0000-4000-8000-000000000003', 'family', 'skipped', 'st-4', '{"plan": [{"role": "wrong", "build": 4}]}', '2026-11-10 07:58:00+00', '2026-11-10 07:58:00+00'),
 ('vp-f2', '0a5e0000-0000-4000-8000-000000000003', 'family', 'done', 'st-4',

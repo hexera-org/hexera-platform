@@ -199,6 +199,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "build-ledger-data-rs"
+version = "0.1.0"
+dependencies = [
+ "ground-plane-rs",
+ "measured-setup-rs",
+ "mimalloc",
+ "num-bigint",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "unit-clarification-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "build-ledger-record-rs"
 version = "0.1.0"
 dependencies = [
@@ -1847,6 +1863,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "repair-plain-rs"
+version = "0.1.0"
+dependencies = [
+ "fancy-regex 0.14.0",
+ "mimalloc",
+ "py-re",
+ "pyo3",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "repair-report-rs"
+version = "0.1.0"
+dependencies = [
+ "measured-setup-rs",
+ "mimalloc",
+ "pyo3",
+ "repair-plain-rs",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "reqwest"
 version = "0.12.28"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1943,6 +1985,7 @@ dependencies = [
  "api-key-rs",
  "axum",
  "billing-service-rs",
+ "build-ledger-data-rs",
  "build-ledger-record-rs",
  "build-slots-rs",
  "chrono",
@@ -1968,6 +2011,7 @@ dependencies = [
  "regex",
  "repair-goal-rs",
  "repair-job-state-rs",
+ "repair-report-rs",
  "reqwest",
  "serde_json",
  "sha2",

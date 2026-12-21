@@ -34,17 +34,22 @@ FALLBACKS="$FALLBACKS" "$ROOT/.venv/bin/python" -I - <<'EOF'
 import hashlib, os, sys, urllib.error, urllib.request
 J1, J2 = "0a10b000-0000-4000-8000-000000000001", "0a10b000-0000-4000-8000-000000000002"
 J11 = "0a10b000-0000-4000-8000-000000000011"
+J6 = "0a10b000-0000-4000-8000-000000000006"
+PART = "/api/v1/parts/0a5e0000-0000-4000-8000-000000000003"
 S = "/api/v1/simulation/"
 PATHS = [S + J1 + "/report.html", S + J2 + "/report.html", S + J11 + "/report.html",
          S + J1 + "/surface.vtk", S + J2 + "/surface.vtk",
          S + J1 + "/signoff.html?check=nastran", S + J1 + "/signoff.html?check=abaqus",
          S + J1 + "/signoff.html?check=bogus", S + J2 + "/signoff.html?check=nastran",
-         S + J1 + "/section.bin"]
+         S + J1 + "/section.bin", S + J1 + "/repair/report.html", S + J6 + "/repair/report.html",
+         PART + "/fields", PART + "/builds/7/outputs", PART + "/builds/8/outputs"]
 PROXIED = [S + J1 + "/signoff.html", S + J1 + "/signoff.html?check=nastran&check=abaqus"]
-def ask(port, path, gzip):
+def ask(port, path, gzip, body=None):
     headers = {"X-User-Id": "recorder-user", "Accept-Encoding": "gzip" if gzip else "identity"}
+    if body is not None:
+        headers["Content-Type"] = "application/json"
     try:
-        r = urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{port}{path}", headers=headers))
+        r = urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{port}{path}", data=body, headers=headers))
     except urllib.error.HTTPError as e:
         r = e
     body = r.read()
@@ -60,6 +65,29 @@ for path in PATHS + PROXIED:
         print("SAME" if ok else "DIFF", "gzip" if gzip else "plain", rs[0], rs[5], path.replace(S, ""))
         if not ok:
             print("   python", py); print("   rust  ", rs)
+# plots: random bodies, most of them plots the workspace can draw (a body Rust leaves to Python is the same answer)
+import json, random
+r, drawn = random.Random(11), {}
+FIELDS = ["build", "base_size_mm", "growth", "volume_mesher", "cells", "worst_shape", "seconds", "status", "my_own_fact",
+          "engine", "layers_built", "nothing", "", None]
+for n in range(1500):
+    spec = {"kind": r.choice(["scatter", "line", "histogram", "bar"])}
+    for k in ("x", "y", "colour_by", "lines_by", "measure"):
+        if r.random() < 0.7:
+            spec[k] = r.choice(FIELDS)
+    if r.random() < 0.4:
+        spec["builds"] = [r.choice([1, 2, 4, 5, 6, 7, 8, 99, -1, 0]) for _ in range(r.randrange(5))]
+    if r.random() < 0.3:
+        spec["checks"] = r.random() < 0.5
+    if r.random() < 0.15:  # one thing out of place
+        spec[r.choice([*spec, "extra"])] = r.choice([None, 5, 4.0, "4", True, [], ["4"], [5.0], [True], [2 ** 70], {}, "pie", "\u00e9"])
+    raw = json.dumps(spec).encode()
+    py, rs = ask(18100, PART + "/series", False, raw), ask(18200, PART + "/series", False, raw)
+    drawn[py[0]] = drawn.get(py[0], 0) + 1
+    if py != rs:
+        bad += 1
+        print("DIFF plot", raw.decode(), "python", py, "rust", rs)
+print("SAME plots" if not bad else "plots", sorted(drawn.items()))
 # odd payloads: the worker writes them with plain json.dumps, and Python's json.loads reads them back
 import copy, io, json, random
 from minio import Minio

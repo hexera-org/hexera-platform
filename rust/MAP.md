@@ -29,7 +29,7 @@ skill (`whole-app.md`).
 | 2 | Map the service/geometry boundary | done 2026-12-19 (findings in HANDOFF.md) |
 | 3 | Research dependencies into `research/` | open |
 | 4 | Record the app (`app record --http`) | done 2026-12-20: 516 cases, original replays 516/516 |
-| 5 | Front door (`app front-door`), replay 100% | done: `rust/app` (axum), replays 1049/1049; fallback 8.1% (2026-12-21) |
+| 5 | Front door (`app front-door`), replay 100% | done: `rust/app` (axum), replays 1087/1087; fallback 8.0% (2026-12-21) |
 | 6 | Port units wave by wave | in progress (leaf files first) |
 | 7 | Lift, prove, cut over | open |
 
@@ -147,8 +147,8 @@ The analysis sees `src/meshpipeline` as one tangled unit, so file units need `--
 | `render/vtk_export.py` | `rust/vtk-export-rs` | **done + wired**: gate passed (152 recorded, coverage 100%) after patch 0013 (`binascii.Error` raised as itself); `surface_to_vtk`, served at `/surface.vtk` | |
 | `render/signoff_report.py` | `rust/signoff-report-rs` | **done + wired**: gate passed (305 recorded); `with_check`, served at `/signoff.html` | |
 | `contracts/repair_plain.py` | `rust/repair-plain-rs` | **done** (ported by a helper, gate re-run here): 589 recorded, held-out 17 + 50; `leaks`, `type_key`, `type_words`, `STATUS_WORDS` | `plain`, `a_or_an` kept until a ported route calls them |
-| `render/repair_report.py` | `rust/repair-report-rs` | **done** (2026-12-21): gate passed, 314/314 recorded; size 339 of 347 | `repair_report_html`. Unparked the same way; `GET .../repair/report.html` can now be wired |
-| `application/build_ledger_data.py` | `rust/build-ledger-data-rs` | **done** (2026-12-21): gate passed, 1864/1864 recorded, held-out 222 + 250 | The data behind the plots and panels. Unparked the same way; the builds routes that need it (outputs, fields, series, spreads, histogram) can now be wired |
+| `render/repair_report.py` | `rust/repair-report-rs` | **done** (2026-12-21): gate passed, 314/314 recorded; size 339 of 347 | `repair_report_html`. Unparked the same way; serves `GET .../repair/report.html` |
+| `application/build_ledger_data.py` | `rust/build-ledger-data-rs` | **done** (2026-12-21): gate passed, 1864/1864 recorded, held-out 222 + 250 | The data behind the plots and panels. Unparked the same way; serves builds `outputs`, `fields` and `series`; spreads and histogram are next |
 | `application/build_slots.py` | `rust/build-slots-rs` | **done + wired** (2026-12-21): gate passed, 1676/1676 recorded with messages compared; check_slots_and_health.sh (random records of every shape) agrees | `place`: which mesh of its family or study a build is, which try at it, and a rebuild's reason. The reads around it (`aplace`: the part's studies and its families' plans) are glue in `units/build_ledger_record.rs` |
 | `application/fea_check.py` | `rust/fea-check-rs` | **done + wired**: gate passed (4264 recorded); check_slots_and_health.sh | `body_count`, `has_solid`, `assembly_codes`, `problem_codes`. The other 19 exports wait for the intake |
 | `cad/edge_health.py` | `rust/edge-health-rs` | **done + wired**: gate passed (3378 recorded); check_slots_and_health.sh | `without_codes` (changes the payload in place), `counts_of`, `words`: the pure readers of a stored Health payload. Reading the CAD stays Python (ADR-001). `GET .../check/edge-health` leaves an assembly's own joins out with it |
