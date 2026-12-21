@@ -241,7 +241,7 @@ fn float_of(x: &Value) -> Result<f64, String> {
 }
 
 fn truthy(v: Option<&Value>) -> Result<bool, String> {
-    Ok(!str_or_empty(v.unwrap_or(&Value::Null))?.is_empty())
+    Ok(v.is_some_and(vocabulary_rs::port::truthy))
 }
 
 /// `seq[i]` of a value, raising as Python raises.

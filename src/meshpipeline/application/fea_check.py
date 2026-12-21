@@ -39,12 +39,12 @@ def stage_route(stored: dict | None, messages) -> str:
     keeps that stage, as the intake's route does (agents/intake/flow.route_of): a question that merely mentions the
     other analysis changes nothing; only the part check opened again does (it takes the confirmation away)."""
     from meshpipeline.application import purpose_map as pm
-    from meshpipeline.application.geometry_confirmation import _is_declaration, fea_declared
+    from meshpipeline.application.geometry_declaration import fea_declared, is_declaration
     from meshpipeline.contracts.intake_formats import THERMAL_CHECK
 
     if (stored or {}).get("check_mode") == THERMAL_CHECK:
         return STAGE_THERMAL
-    if any(isinstance(m, dict) and _is_declaration(m) for m in messages or ()):
+    if any(isinstance(m, dict) and is_declaration(m) for m in messages or ()):
         return STAGE_FEA if fea_declared(messages) else STAGE_FLOW
     reading = pm.reading_for(messages)
     if not reading.settled:

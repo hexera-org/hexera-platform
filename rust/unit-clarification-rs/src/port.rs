@@ -292,7 +292,7 @@ fn text(v: &Value) -> Result<String, String> {
 }
 
 fn truthy(v: &Value) -> Result<bool, String> {
-    Ok(!text(v)?.is_empty())
+    Ok(vocabulary_rs::port::truthy(v))
 }
 
 /// The bindings' single-key marker an object is, if it is one (`{"$tuple": [...]}`, `{"$num": "NaN"}`, ...).

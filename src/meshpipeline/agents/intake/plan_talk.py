@@ -1120,15 +1120,19 @@ def plain_face_rows(note: Mapping) -> list[dict] | None:
     (the one size). Its row, as the checklist will show it, is known now - so its reply need not wait for the
     reading. None for anything else (the reading's rows answer it)."""
     faces = [f for f in note.get("faces") or () if isinstance(f, Mapping)]
-    text = str(note.get("text") or "")
-    if not faces or not text.strip() or note.get("attachments"):
+    if not faces or not str(note.get("text") or "").strip() or note.get("attachments"):
         return None
     # NOTE-35: the reply says only what the run will do with these words - the run's own rule (engines/promises
     # .from_pick: one plain size, never words that say the whole mesh), so "2 mm overall" with a pick is never told
     # "set on the faces you picked" while the run sizes the whole mesh (dev, 11 Dec)
     from meshpipeline.engines.promises import from_pick
-    if from_pick(note) is None:
-        return None
+    return plain_face_rows_promised(note) if from_pick(note) is not None else None
+
+
+def plain_face_rows_promised(note: Mapping) -> list[dict] | None:
+    """`plain_face_rows` for a note the run's own rule (engines/promises.from_pick) makes a promise of."""
+    faces = [f for f in note.get("faces") or () if isinstance(f, Mapping)]
+    text = str(note.get("text") or "")
     sizes = _PLAIN_MM.findall(text)
     if len(sizes) != 1 or len(re.findall(r"\d+(?:[.,]\d+)?", text)) != 1 or _MORE_THAN_A_SIZE.search(
             _PLAIN_MM.sub(" ", text)):
@@ -1184,9 +1188,13 @@ def lines_mine(view: Mapping | None, text: str) -> list[str]:
                                          asks=(view or {}).get("asks"))][:MAX_SAID]
 
 
-__all__ = ["ASKS_RULE", "CHAT_TRUE_RULE", "ask_said", "asks_mine", "ASK", "ASKED_BEFORE", "ASK_LINE", "BOTH", "CLICK_RULE", "GO", "HOLD", "HOLD_LINE", "INTAKE", "KEPT_LINE", "NOTE", "QUESTION",
-           "QUESTION_RULE", "RULE", "WAITING", "about_the_mesh", "after_turn", "points_only", "waiting_ask",
-           "answers_another_question", "asked_last", "asks", "COUNT_RULE", "count_asks", "count_clash",
-           "count_line", "count_rows", "exact_go", "KEPT_RULE", "asks_of_the_mesh", "geometry_edit", "kept_reply", "took_nothing", "face_words", "fixed_reply", "lines_mine",
-           "mesh_question", "mine", "never_go", "none_found", "none_line", "pictures_of", "plain_face_rows", "plan_change", "plural", "reading",
-           "reply_for", "requirement_content", "row_place", "row_what", "which_one_line"]
+__all__ = ["ASK", "ASKED_BEFORE", "ASKS_RULE", "ASK_LINE", "BOTH", "CHAT_TRUE_RULE", "CLICK_RULE", "COUNT_RULE", "GO",
+           "HOLD", "HOLD_LINE", "INTAKE", "KEPT_LINE", "KEPT_RULE", "NOTE", "QUESTION", "QUESTION_RULE", "RULE",
+           "WAITING", "about_the_mesh", "after_turn", "answers_another_question", "ask_said", "asked_last", "asks",
+           "asks_mine", "asks_of_the_mesh", "context_statement", "cost_line", "cost_mine", "count_asks", "count_clash",
+           "count_line", "count_reached", "count_rows", "count_words", "exact_go", "face_words", "fixed_reply",
+           "geometry_edit", "goish", "kept_line", "kept_reply", "lines_mine", "mesh_question", "mine", "minutes_words",
+           "never_go", "none_found", "none_line", "over_count", "pictures_of", "plain_face_rows",
+           "plain_face_rows_promised", "plan_change", "plan_facts_line", "plural", "points_only", "reading",
+           "reply_for", "requirement_content", "row_place", "row_what", "target_cost_line", "took_nothing",
+           "usual_minutes", "waiting_ask", "which_one_line", "words_of"]

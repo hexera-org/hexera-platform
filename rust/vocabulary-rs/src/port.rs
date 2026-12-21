@@ -164,7 +164,7 @@ fn repr(v: &Value, top: bool) -> Result<String, String> {
 }
 
 /// Python truthiness of a value.
-fn truthy(v: &Value) -> bool {
+pub fn truthy(v: &Value) -> bool {
     match v {
         Value::Null => false,
         Value::Bool(b) => *b,

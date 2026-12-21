@@ -1,0 +1,253 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/agents/intake/plan_go.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "plan-go-rs",
+  "exports": [
+    {
+      "name": "compose_system",
+      "file": "src/meshpipeline/agents/intake/plan_go.py",
+      "line": 104,
+      "params": [],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "messages_for",
+      "file": "src/meshpipeline/agents/intake/plan_go.py",
+      "line": 108,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "last_line",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "recent",
+          "ts_type": "dict[] | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "label_of",
+      "file": "src/meshpipeline/agents/intake/plan_go.py",
+      "line": 118,
+      "params": [
+        {
+          "name": "answer",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "asks_advice",
+      "file": "src/meshpipeline/agents/intake/plan_go.py",
+      "line": 154,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "decided_data",
+      "file": "src/meshpipeline/agents/intake/plan_go.py",
+      "line": 284,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "carries",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "False",
+          "keyword_only": true
+        },
+        {
+          "name": "asked",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "False",
+          "keyword_only": true
+        },
+        {
+          "name": "consent",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\"",
+          "keyword_only": true
+        },
+        {
+          "name": "engine",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\"",
+          "keyword_only": true
+        },
+        {
+          "name": "last_line",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\"",
+          "keyword_only": true
+        },
+        {
+          "name": "analysis",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\"",
+          "keyword_only": true
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "settled_data",
+      "file": "src/meshpipeline/agents/intake/plan_go.py",
+      "line": 292,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "raw",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "label",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "carries",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "False",
+          "keyword_only": true
+        },
+        {
+          "name": "asked",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "False",
+          "keyword_only": true
+        },
+        {
+          "name": "consent",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\"",
+          "keyword_only": true
+        },
+        {
+          "name": "engine",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\"",
+          "keyword_only": true
+        },
+        {
+          "name": "last_line",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\"",
+          "keyword_only": true
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "Read",
+      "file": "src/meshpipeline/agents/intake/plan_go.py",
+      "line": 133,
+      "reason": "class: decorated with `@dataclass`, public class attribute `by`, public class attribute `raw`, public class attribute `reading`, public class attribute `why`"
+    },
+    {
+      "name": "read",
+      "file": "src/meshpipeline/agents/intake/plan_go.py",
+      "line": 162,
+      "reason": "async: calling it returns a coroutine, not its result"
+    },
+    {
+      "name": "decided",
+      "file": "src/meshpipeline/agents/intake/plan_go.py",
+      "line": 185,
+      "reason": "returns an instance of `Read`, which would cross as plain data, not as the class"
+    },
+    {
+      "name": "settled",
+      "file": "src/meshpipeline/agents/intake/plan_go.py",
+      "line": 217,
+      "reason": "returns an instance of `Read`, which would cross as plain data, not as the class"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold"
+}

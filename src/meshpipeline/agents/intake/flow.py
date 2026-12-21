@@ -235,10 +235,10 @@ def _plan_lead(head: str) -> bool:
 
 def latest_declaration(messages) -> str:
     """The stage's latest declaration in the conversation ("" when no part was confirmed)."""
-    from meshpipeline.application.geometry_confirmation import _is_declaration
+    from meshpipeline.application.geometry_declaration import is_declaration
 
     for m in reversed([m for m in messages or () if isinstance(m, dict)]):
-        if _is_declaration(m):
+        if is_declaration(m):
             return str(m.get("content") or "")
     return ""
 

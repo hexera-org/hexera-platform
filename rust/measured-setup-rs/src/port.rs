@@ -6,7 +6,7 @@
 
 use ground_plane_rs::port::{dict, digit, floor_of, ground_patch_name, type_name};
 use serde_json::{Map, Value, json};
-use vocabulary_rs::port::str_or_empty;
+use vocabulary_rs::port::{marker, str_or_empty};
 
 const ON_PLANE: f64 = 0.005;
 const REFERENCE_TOO_FAR: f64 = 100.0;
@@ -38,16 +38,24 @@ fn stripped(x: &Value, what: &str) -> Result<String, String> {
     }
 }
 
+/// `float(x)` where only TypeError and ValueError are caught: an int past a float's range is Python's OverflowError.
+pub fn float_caught(x: &Value) -> Result<Option<f64>, String> {
+    let big = x.as_object().and_then(marker).filter(|(k, _)| *k == "$int");
+    match (float(x), big) {
+        (None, Some(_)) => Err("OverflowError: int too large to convert to float".into()),
+        (got, _) => Ok(got),
+    }
+}
+
 /// `float(x)`: None when Python raises TypeError or ValueError (the callers catch both).
 pub fn float(x: &Value) -> Option<f64> {
     match x {
         Value::Bool(b) => Some(f64::from(u8::from(*b))),
         Value::Number(n) => n.as_f64(),
-        Value::Object(m) => match m.get("$num").and_then(Value::as_str)? {
-            "NaN" => Some(f64::NAN),
-            "Infinity" => Some(f64::INFINITY),
-            "-Infinity" => Some(f64::NEG_INFINITY),
-            "-0" => Some(-0.0),
+        Value::Object(m) => match marker(m)? {
+            ("$num", Value::String(s)) => s.parse().ok(),
+            // an int past a float's range is Python's OverflowError, which each caller answers for itself
+            ("$int", Value::String(s)) => s.parse().ok().filter(|f: &f64| f.is_finite()),
             _ => None,
         },
         Value::String(s) => {
@@ -234,7 +242,7 @@ fn reference_errors(args: &Value, confirmed: &Value) -> Result<Vec<String>, Stri
     let r = match ref_v {
         Value::Number(n) => n.as_f64().unwrap_or(0.0),
         Value::Object(_) => match float(ref_v) {
-            Some(x) if ref_v.get("$num").is_some() => x,
+            Some(x) => x,
             _ => return Ok(Vec::new()),
         },
         _ => return Ok(Vec::new()),

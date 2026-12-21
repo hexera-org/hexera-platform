@@ -34,7 +34,7 @@ import asyncio
 import json
 import logging
 import re
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 
 from meshpipeline.agents.intake import plan_talk as PT
 
@@ -164,6 +164,27 @@ async def read(text: str, *, carries: bool = False, asked: bool = False, consent
                timeout_s: float = TIMEOUT_S, analysis: str = "", recent: list[dict] | None = None) -> Read:
     """What one message at the plan step means (the module's docstring). `analysis`: the plan's FEA analysis key
     ("" when none is known); `recent`: the conversation's last lines, for the model. Never raises."""
+    known = decided(text, carries=carries, asked=asked, consent=consent, engine=engine, last_line=last_line,
+                    analysis=analysis)
+    if known is not None:
+        return known
+    raw = ""
+    slow = PT.requirement_content(text, carries=carries) and timeout_s == TIMEOUT_S
+    try:
+        raw = await asyncio.wait_for((ask_fn or _ask)(messages_for(text, last_line, recent),
+                                                      job_id=f"plan-go-{session_id}", user_id=user_id),
+                                     timeout=max(timeout_s, ADVICE_TIMEOUT_S) if slow else timeout_s)
+        label = label_of(raw)
+    except Exception as exc:  # noqa: BLE001 - a slow or failed model: the phrase reading decides (NOTE-18)
+        label = ""
+        logger.info("plan go: the model did not answer (%s, %s) - session=%s", RULE, type(exc).__name__, session_id)
+    return settled(text, raw, label, carries=carries, asked=asked, consent=consent, engine=engine,
+                   last_line=last_line)
+
+
+def decided(text: str, *, carries: bool = False, asked: bool = False, consent: str = "", engine: str = "",
+            last_line: str = "", analysis: str = "") -> Read | None:
+    """What the code alone says a message means; None when the model is asked."""
     code = PT.reading(text, carries=carries, asked=asked, consent=consent, engine=engine)
     n_words = len(PT.words_of(text).split())
     if code == PT.GO and _PLAIN_GO.match(PT.words_of(text)) and _safe_go(text, last_line):
@@ -190,16 +211,16 @@ async def read(text: str, *, carries: bool = False, asked: bool = False, consent
     plan_word = PT.plan_change(text)
     if not PT.words_of(text) or (plan_word and not advice):
         return Read(code, BY_CODE, why="no words" if not PT.words_of(text) else "a plan word")
-    raw = ""
-    try:
-        raw = await asyncio.wait_for((ask_fn or _ask)(messages_for(text, last_line, recent),
-                                                      job_id=f"plan-go-{session_id}", user_id=user_id),
-                                     timeout=max(timeout_s, ADVICE_TIMEOUT_S) if requirement and timeout_s == TIMEOUT_S
-                                     else timeout_s)
-        label = label_of(raw)
-    except Exception as exc:  # noqa: BLE001 - a slow or failed model: the phrase reading decides (NOTE-18)
-        label = ""
-        logger.info("plan go: the model did not answer (%s, %s) - session=%s", RULE, type(exc).__name__, session_id)
+    return None
+
+
+def settled(text: str, raw: str, label: str, *, carries: bool = False, asked: bool = False, consent: str = "",
+            engine: str = "", last_line: str = "") -> Read:
+    """What a message means once the model was asked: `raw` its answer ("" when it failed), `label` the one word read
+    in it ("" for none)."""
+    code = PT.reading(text, carries=carries, asked=asked, consent=consent, engine=engine)
+    requirement = PT.requirement_content(text, carries=carries)
+    plan_word = PT.plan_change(text)
     if requirement:
         # CHAT-llm2: "is 5 mm a sensible size here?" is a question about 5 mm, answered and never kept as a setting;
         # anything else with a number or a mesh word stays the requirement it was read as
@@ -260,5 +281,21 @@ async def read(text: str, *, carries: bool = False, asked: bool = False, consent
     return Read(other, BY_MODEL, raw=raw, why="other")
 
 
+def decided_data(text: str, *, carries: bool = False, asked: bool = False, consent: str = "", engine: str = "",
+                 last_line: str = "", analysis: str = "") -> dict | None:
+    """`decided` as its fields (the part rust/plan-go-rs ports)."""
+    got = decided(text, carries=carries, asked=asked, consent=consent, engine=engine, last_line=last_line,
+                  analysis=analysis)
+    return None if got is None else asdict(got)
+
+
+def settled_data(text: str, raw: str, label: str, *, carries: bool = False, asked: bool = False, consent: str = "",
+                 engine: str = "", last_line: str = "") -> dict:
+    """`settled` as its fields."""
+    return asdict(settled(text, raw, label, carries=carries, asked=asked, consent=consent, engine=engine,
+                          last_line=last_line))
+
+
 __all__ = ["BY_CODE", "BY_FALLBACK", "BY_MODEL", "LABELS", "PLAN_GO_PROMPT_BLOCKS", "RULE", "Read", "TIMEOUT_S",
-           "compose_system", "label_of", "messages_for", "read"]
+           "asks_advice", "compose_system", "decided", "decided_data", "label_of", "messages_for", "read", "settled",
+           "settled_data"]

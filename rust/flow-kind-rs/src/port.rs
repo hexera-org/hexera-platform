@@ -7,7 +7,7 @@
 use std::sync::OnceLock;
 
 use ground_plane_rs::port::{iterate, type_name};
-use measured_setup_rs::port::float;
+use measured_setup_rs::port::float_caught;
 use said_kind_rs::port::{Words, fold, get as field};
 use serde_json::{Value, json};
 use unit_clarification_rs::port::lower;
@@ -82,7 +82,7 @@ macro_rules! rx {
 // Python's values
 
 fn truthy(v: &Value) -> Result<bool, String> {
-    Ok(!str_or_empty(v)?.is_empty())
+    Ok(vocabulary_rs::port::truthy(v))
 }
 
 /// `v.get(key)`, null for a key that is not there; Python's AttributeError for what is no dict.
@@ -135,14 +135,7 @@ fn items(raw: &Value) -> Result<Vec<Value>, String> {
 
 /// `_num`: a float, or the default for what is none; an int past a float's range is Python's OverflowError.
 fn num(v: &Value, default: f64) -> Result<f64, String> {
-    let big = v
-        .get("$int")
-        .and_then(Value::as_str)
-        .and_then(|s| s.parse().ok());
-    if big.is_some_and(f64::is_infinite) {
-        return Err("OverflowError: int too large to convert to float".into());
-    }
-    Ok(float(v).or(big).unwrap_or(default))
+    Ok(float_caught(v)?.unwrap_or(default))
 }
 
 fn nums(raw: &Value) -> Result<Vec<f64>, String> {

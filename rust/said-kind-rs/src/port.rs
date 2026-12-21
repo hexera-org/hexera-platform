@@ -168,13 +168,14 @@ pub fn asks(kind: Value) -> Result<bool, String> {
 
 /// Characters a pattern may name beside ASCII, each with the ASCII one it is folded to: a capital for a word character
 /// (`\w`), a control character for any other. Folded text has no capitals of its own.
-const NAMED: [(char, char); 12] = [
+const NAMED: [(char, char); 13] = [
     ('µ', 'M'),
     ('μ', 'M'),
     ('Μ', 'M'),
     ('²', 'S'),
     ('³', 'C'),
     ('°', '\u{2}'),
+    ('±', '\u{E}'),
     ('–', '\u{3}'),
     ('—', '\u{4}'),
     ('×', '\u{5}'),
@@ -188,7 +189,7 @@ const NAMED: [(char, char); 12] = [
 pub fn fold(text: &str) -> String {
     let one = |c: char| match c {
         '\u{1C}'..='\u{1F}' => '\u{B}',
-        '\u{1}'..='\u{8}' => '\u{1}',
+        '\u{1}'..='\u{8}' | '\u{E}' => '\u{1}',
         c if c.is_ascii() => c.to_ascii_lowercase(),
         '\u{212A}' => 'k',
         '\u{17F}' => 's',
@@ -234,6 +235,14 @@ impl Words {
     pub fn spans(&self, folded: &str) -> Vec<(usize, usize)> {
         let all = self.0.find_iter(folded).filter_map(Result::ok);
         all.map(|m| (m.start(), m.end())).collect()
+    }
+
+    /// `rx.finditer(text)` with its groups: where each lies, in characters, the whole match first.
+    pub fn groups(&self, folded: &str) -> Vec<Vec<Option<(usize, usize)>>> {
+        let all = self.0.captures_iter(folded).filter_map(Result::ok);
+        let place = |g: fancy_regex::Match<'_>| (g.start(), g.end());
+        all.map(|c| c.iter().map(|g| g.map(place)).collect())
+            .collect()
     }
 }
 

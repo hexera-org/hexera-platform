@@ -143,7 +143,7 @@ fn mapping(v: &Value) -> Option<&Map<String, Value>> {
 }
 
 fn truthy(v: Option<&Value>) -> Result<bool, String> {
-    Ok(!str_or_empty(v.unwrap_or(&Value::Null))?.is_empty())
+    Ok(v.is_some_and(vocabulary_rs::port::truthy))
 }
 
 // ------------------------------------------------------------------------------------------------

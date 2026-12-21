@@ -9,7 +9,7 @@ use std::sync::OnceLock;
 use engine_text_rs::port::{compile, found, translate};
 use fancy_regex::Regex;
 use ground_plane_rs::port::{digit, iterate, type_name};
-use measured_setup_rs::port::float;
+use measured_setup_rs::port::{float, float_caught};
 use patch_names_rs::port::casefold;
 use said_kind_rs::port::{asks, get};
 use serde_json::{Map, Value, json};
@@ -93,7 +93,7 @@ fn space(c: char) -> bool {
 }
 
 fn truthy(v: &Value) -> Result<bool, String> {
-    Ok(!str_or_empty(v)?.is_empty())
+    Ok(vocabulary_rs::port::truthy(v))
 }
 
 /// `str(v)`.
@@ -216,21 +216,25 @@ fn unmarked(text: &str) -> String {
     while let Some((lead, _)) = lead_of(left) {
         left = left[lead.len()..].trim_start_matches(space);
     }
-    let mut rest = left.chars();
-    match rest.next() {
-        _ if left.len() == whole.len() => text.to_owned(),
-        None => String::new(),
-        Some(first) => {
-            // an upper case Unicode 15.0 does not have yet is none
-            let new = |c| get_general_category(c) == GeneralCategory::Unassigned;
-            let upper: String = first.to_uppercase().collect();
-            let upper = if upper.chars().any(new) {
-                first.to_string()
-            } else {
-                upper
-            };
-            upper + rest.as_str()
-        }
+    if left.len() == whole.len() {
+        return text.to_owned();
+    }
+    capital(left)
+}
+
+/// `text[:1].upper() + text[1:]`.
+pub fn capital(text: &str) -> String {
+    let mut rest = text.chars();
+    let Some(first) = rest.next() else {
+        return String::new();
+    };
+    // an upper case Unicode 15.0 does not have yet is none
+    let new = |c| get_general_category(c) == GeneralCategory::Unassigned;
+    let upper: String = first.to_uppercase().collect();
+    if upper.chars().any(new) {
+        text.to_owned()
+    } else {
+        upper + rest.as_str()
     }
 }
 
@@ -415,14 +419,7 @@ pub fn for_browser(message: Value) -> Result<Value, String> {
 
 /// `_num`: a finite float, or None. An int past a float's range is Python's OverflowError.
 fn finite(v: &Value) -> Result<Option<f64>, String> {
-    let big = v
-        .get("$int")
-        .and_then(Value::as_str)
-        .and_then(|s| s.parse().ok());
-    if big.is_some_and(f64::is_infinite) {
-        return Err("OverflowError: int too large to convert to float".into());
-    }
-    Ok(float(v).or(big).filter(|f| f.is_finite()))
+    Ok(float_caught(v)?.filter(|f| f.is_finite()))
 }
 
 /// `_ask`: what one mark asks.
@@ -568,8 +565,9 @@ fn beside(
     let mut got = Vec::new();
     for v in items(counts)? {
         if matches!(type_name(&v), "int" | "float") {
-            // a count past a float's range is Python's OverflowError; NaN is no count
-            let v = float(&v).map_or_else(|| finite(&v), |f| Ok(Some(f)))?;
+            // `v >= 1000` first: only a count, never a deep negative, can be past a float's range; NaN is no count
+            let below = str_or_empty(&v)?.starts_with('-');
+            let v = if below { None } else { float_caught(&v)? };
             got.extend(v.filter(|v| *v >= 1000.0).map(num));
         }
     }
@@ -659,7 +657,7 @@ pub fn user_turns(messages: Value) -> Result<Vec<Value>, String> {
 }
 
 /// `str.isdigit()` for one character: a decimal digit, or one of Unicode 15.0's other digits.
-fn is_digit(c: char) -> bool {
+pub fn is_digit(c: char) -> bool {
     digit(c).is_some()
         || matches!(c, '\u{B2}'..='\u{B3}' | '\u{B9}' | '\u{1369}'..='\u{1371}' | '\u{19DA}' | '\u{2070}' | '\u{2074}'..='\u{2079}' | '\u{2080}'..='\u{2089}' | '\u{2460}'..='\u{2468}' | '\u{2474}'..='\u{247C}' | '\u{2488}'..='\u{2490}' | '\u{24EA}' | '\u{24F5}'..='\u{24FD}' | '\u{24FF}' | '\u{2776}'..='\u{277E}' | '\u{2780}'..='\u{2788}' | '\u{278A}'..='\u{2792}' | '\u{10A40}'..='\u{10A43}' | '\u{10E60}'..='\u{10E68}' | '\u{11052}'..='\u{1105A}' | '\u{1F100}'..='\u{1F10A}')
 }
@@ -668,10 +666,13 @@ fn is_digit(c: char) -> bool {
 fn reading(told: &Value, key: &str) -> Result<Value, String> {
     match get(told, key) {
         Some(v) => v.cloned().ok_or_else(|| format!("KeyError: '{key}'")),
-        None => Err(format!(
-            "TypeError: '{}' object is not subscriptable",
-            type_name(told)
-        )),
+        None => Err(match type_name(told) {
+            "str" => "TypeError: string indices must be integers, not 'str'".into(),
+            t @ ("list" | "tuple") => {
+                format!("TypeError: {t} indices must be integers or slices, not str")
+            }
+            t => format!("TypeError: '{t}' object is not subscriptable"),
+        }),
     }
 }
 
@@ -709,6 +710,10 @@ pub fn capture_at(
             "ValueError: zip() argument 2 is {which} than argument 1"
         ));
     }
+    let mut files = Vec::new();
+    for (m, _, _) in &said {
+        files.push(carries(m)?);
+    }
     if let Some((turn, text)) = answered(&own)
         && !text.chars().all(space)
         && !skips(text)
@@ -734,14 +739,14 @@ pub fn capture_at(
             Some(_) => {}
         }
     }
-    for (i, (m, text, _)) in said.iter().enumerate() {
-        if !carries(m)?.is_empty() && !clicks.contains(&i) {
+    for (i, (_, text, _)) in said.iter().enumerate() {
+        if !files[i].is_empty() && !clicks.contains(&i) {
             picked.entry(i).or_insert(text);
         }
     }
     let mut notes = Vec::new();
     for (i, text) in picked {
-        let files = carries(said[i].0)?;
+        let files = &files[i];
         if !asks(reading(&told[i], "kind")?)? && !files.contains_key("attachments") {
             continue;
         }

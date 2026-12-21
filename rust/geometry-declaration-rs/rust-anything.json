@@ -1,0 +1,195 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/geometry_declaration.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "geometry-declaration-rs",
+  "exports": [
+    {
+      "name": "roles_reason_of",
+      "file": "src/meshpipeline/application/geometry_declaration.py",
+      "line": 47,
+      "params": [
+        {
+          "name": "messages",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "assignments",
+          "ts_type": "unknown",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "check_said_of",
+      "file": "src/meshpipeline/application/geometry_declaration.py",
+      "line": 68,
+      "params": [
+        {
+          "name": "messages",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "fea_declared",
+      "file": "src/meshpipeline/application/geometry_declaration.py",
+      "line": 77,
+      "params": [
+        {
+          "name": "messages",
+          "ts_type": "dict[] | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "thermal_declared",
+      "file": "src/meshpipeline/application/geometry_declaration.py",
+      "line": 85,
+      "params": [
+        {
+          "name": "messages",
+          "ts_type": "dict[] | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "is_declaration",
+      "file": "src/meshpipeline/application/geometry_declaration.py",
+      "line": 93,
+      "params": [
+        {
+          "name": "m",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "declared_case",
+      "file": "src/meshpipeline/application/geometry_declaration.py",
+      "line": 118,
+      "params": [
+        {
+          "name": "messages",
+          "ts_type": "dict[] | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "declared_unit",
+      "file": "src/meshpipeline/application/geometry_declaration.py",
+      "line": 155,
+      "params": [
+        {
+          "name": "messages",
+          "ts_type": "dict[] | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "with_declaration",
+      "file": "src/meshpipeline/application/geometry_declaration.py",
+      "line": 169,
+      "params": [
+        {
+          "name": "messages",
+          "ts_type": "dict[] | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "message",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "replace_declaration",
+      "file": "src/meshpipeline/application/geometry_declaration.py",
+      "line": 176,
+      "params": [
+        {
+          "name": "messages",
+          "ts_type": "dict[] | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "message",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "scaffold"
+}

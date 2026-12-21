@@ -30,7 +30,7 @@ fn space(c: char) -> bool {
 }
 
 pub fn truthy(v: &Value) -> Result<bool, String> {
-    Ok(!str_or_empty(v)?.is_empty())
+    Ok(vocabulary_rs::port::truthy(v))
 }
 
 /// `(v or "").strip()`: Python's AttributeError for a truthy value that is no str.

@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 
 from meshpipeline.contracts.element_words import HEX_WORDS
 
@@ -572,6 +572,22 @@ def choices_for(reply: str) -> list[dict]:
     """The buttons under an application question, by its exact words; [] for any other reply.
     `send` is what a click sends as the user's message; `soon` greys a "coming soon" choice
     (still clickable: it is meshed as for static stress, with a note)."""
+    own = own_choices(reply)
+    if own is not None:
+        return own
+    text = str(reply or "").strip()
+    # the part check that did not finish: run it again, or go on without it (application/geometry_hold)
+    from meshpipeline.application.geometry_hold import CHECK_FAILED_CHOICES, CHECK_FAILED_LINE
+    if text == CHECK_FAILED_LINE:
+        return [{"label": label, "send": send, "soon": False} for label, send in CHECK_FAILED_CHOICES]
+    # (no cell-count buttons: the count is the user's to state, never ours to ask - Areen, 14 Nov)
+    # the questionnaire's own steps (the CFD conditions, through-or-around): agents/intake/flow
+    from meshpipeline.agents.intake.flow import step_choices
+    return step_choices(text)
+
+
+def own_choices(reply: str) -> list[dict] | None:
+    """`choices_for` under this module's own questions; None for any other reply."""
     text = str(reply or "").strip()
     for question in QUESTIONS.values():
         if text == question or text.endswith("\n\n" + question):
@@ -584,14 +600,7 @@ def choices_for(reply: str) -> list[dict]:
         return [{"label": label + ("" if v1 else " (coming soon)"),
                  "send": label if v1 else f"{label} (coming soon)", "soon": not v1}
                 for _k, label, v1 in ANALYSES]
-    # the part check that did not finish: run it again, or go on without it (application/geometry_hold)
-    from meshpipeline.application.geometry_hold import CHECK_FAILED_CHOICES, CHECK_FAILED_LINE
-    if text == CHECK_FAILED_LINE:
-        return [{"label": label, "send": send, "soon": False} for label, send in CHECK_FAILED_CHOICES]
-    # (no cell-count buttons: the count is the user's to state, never ours to ask - Areen, 14 Nov)
-    # the questionnaire's own steps (the CFD conditions, through-or-around): agents/intake/flow
-    from meshpipeline.agents.intake.flow import step_choices
-    return step_choices(text)
+    return None
 
 
 #: THE HOLD LINE an FEA part is checked under (after the drawing mark, which the intake never
@@ -634,10 +643,47 @@ def solid_fea(reading: PurposeReading | None, messages: Sequence | None) -> bool
     return mesh_as_of(words).value not in (MESH_SHELL, MESH_MIXED)
 
 
-__all__ = ["ANALYSES", "ANALYSIS_KEYS", "ANALYSIS_LABELS", "ANALYSIS_QUESTION", "ASK_DOMAIN",
-           "ASK_THERMAL", "COMING_SOON", "DOMAIN_QUESTION", "ELECTRONICS_NOTE", "FEA_HOLD",
-           "HEAT_IN_SOLID_NOTE", "MESH_AS_SAID", "MESH_MIXED", "MESH_SHELL", "MESH_SOLID", "MeshAsReading",
-           "FEA_SOLID_HOLD", "PurposeReading", "ROUTES", "ROUTE_ELECTRONICS", "ROUTE_FEA",
-           "ROUTE_FLOW", "THERMAL_QUESTION", "V1_ANALYSES", "analysis_of", "choices_for",
-           "coming_soon_note", "fea_hold_text", "mesh_as_answer", "mesh_as_of", "question_asked", "question_for", "read_purpose",
-           "reading_for", "set_analysis_line", "solid_fea", "with_analysis"]
+# --------------------------------------------------------------- as plain data (rust/purpose-map-rs ports these) ----
+def read_purpose_data(text: str) -> dict:
+    """`read_purpose` as its fields."""
+    return asdict(read_purpose(text))
+
+
+def named_analysis_data(text: str) -> dict:
+    """`named_analysis` as its fields."""
+    return asdict(named_analysis(text))
+
+
+def reading_for_data(messages) -> dict:
+    """`reading_for` as its fields."""
+    return asdict(reading_for(messages))
+
+
+def mesh_as_of_data(text: str) -> dict:
+    """`mesh_as_of` as its fields."""
+    return asdict(mesh_as_of(text))
+
+
+def question_for_data(reading: dict, messages) -> str:
+    """`question_for` with the reading as its fields."""
+    return question_for(PurposeReading(**reading), messages)
+
+
+def fea_hold_text_data(reading: dict, *, solid: bool = False) -> str:
+    """`fea_hold_text` with the reading as its fields."""
+    return fea_hold_text(PurposeReading(**reading), solid=solid)
+
+
+def solid_fea_data(reading: dict | None, messages) -> bool:
+    """`solid_fea` with the reading as its fields."""
+    return solid_fea(None if reading is None else PurposeReading(**reading), messages)
+
+
+__all__ = ["ANALYSES", "ANALYSIS_KEYS", "ANALYSIS_LABELS", "ANALYSIS_QUESTION", "ASK_DOMAIN", "ASK_THERMAL", "COMING_SOON",
+           "DOMAIN_QUESTION", "ELECTRONICS_NOTE", "FEA_HOLD", "FEA_SOLID_HOLD", "HEAT_IN_SOLID_NOTE", "MESH_AS_SAID",
+           "MESH_MIXED", "MESH_SHELL", "MESH_SOLID", "MeshAsReading", "PurposeReading", "ROUTES", "ROUTE_ELECTRONICS",
+           "ROUTE_FEA", "ROUTE_FLOW", "THERMAL_QUESTION", "V1_ANALYSES", "analysis_of", "choices_for", "coming_soon_note",
+           "fea_hold_text", "fea_hold_text_data", "general_question", "mesh_as_answer", "mesh_as_of", "mesh_as_of_data",
+           "named_analysis", "named_analysis_data", "own_choices", "question_asked", "question_for", "question_for_data",
+           "read_purpose", "read_purpose_data", "reading_for", "reading_for_data", "set_analysis_line", "solid_fea",
+           "solid_fea_data", "solid_is_kept", "with_analysis"]

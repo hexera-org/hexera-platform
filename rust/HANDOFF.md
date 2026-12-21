@@ -122,5 +122,10 @@ step at a time through `rust/capped.sh`).
   spelling out Python's `\b` puts every pattern on fancy-regex's slow path (0.3 ms a message against 0.03).
 - The optimised tool (`cargo build --release` in the patched ra-src, LTO off) gives the same verdicts as the debug build and
   makes `bridge`, `record` and `diff` many times faster.
+- `literals` counts arguments as well as answers, and looks inside other ports' long word lists and message templates: take
+  test sentences from the repository's own tests only after varying the ones another port spells (a second inner space).
+- **Before the lift:** a value nested about 7000 deep ends the process (a stack overflow in the bindings or serde, found by the
+  review of user_notes) where Python's own limit answers with an error. The standalone app must bound the depth of a request
+  body and of stored JSON before it is parsed.
 - Compare numbers with `equal` (admission-token-rs) and a time with `compare` (engine-selection-rs): Python compares an int
   with a float exactly, not through f64.

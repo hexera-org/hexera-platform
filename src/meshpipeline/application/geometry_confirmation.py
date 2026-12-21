@@ -14,12 +14,26 @@ import re
 from types import SimpleNamespace
 from typing import Any
 
-#: How the confirmation announces itself in the conversation; the intake prompt block names it.
-CONFIRMED_MARK = "GEOMETRY CHECK (confirmed by the user):"
-#: How the declaration says why the openings have their roles, when the uploaded file declares them;
-#: the brief reads it back from here (application/intake_brief).
-ROLES_MARK = "Roles as the file declares them:"
-_ROLES_RE = re.compile(re.escape(ROLES_MARK) + r" ([^.]+)\.")
+from meshpipeline.application.geometry_declaration import (  # noqa: F401 - the readers keep their old address too
+    CHECK_MARK,
+    CHECK_RE,
+    CONFIRMED_MARK,
+    FEA_CASE,
+    FEA_CHECK,
+    FEA_LEAD,
+    ROLES_MARK,
+    THERMAL_CASE,
+    THERMAL_LEAD,
+    check_said_of,
+    declared_case,
+    declared_unit,
+    fea_declared,
+    is_declaration,
+    replace_declaration,
+    roles_reason_of,
+    thermal_declared,
+    with_declaration,
+)
 
 
 def declared_reason_kept(facts: dict, openings) -> str:
@@ -34,31 +48,6 @@ def declared_reason_kept(facts: dict, openings) -> str:
                 if isinstance(o, dict) and "id" in o}
     confirmed = {int(getattr(o, "id", -1)): getattr(o, "role", None) for o in (openings or [])}
     return reason if declared and confirmed == declared else ""
-
-
-_OPENINGS_RE = re.compile(r"Openings: ([^\n]*?)\.(?: |$)")
-_ROW_RE = re.compile(r"([^\s;(]+) \((inlet|outlet|wall)\)")
-
-
-def roles_reason_of(messages, assignments=None) -> str:
-    """The reason the latest declaration gives for its openings' roles, or ''. With `assignments`
-    (the brief's [{name, role}]), only while every declared opening is still there with its
-    declared role - a role changed in the chat afterwards is the user's, not the file's."""
-    for m in reversed(list(messages or [])):
-        if isinstance(m, dict) and _is_declaration(m):
-            text = str(m.get("content") or "")
-            found = _ROLES_RE.search(text)
-            if not found:
-                return ""
-            if assignments is not None:
-                rows = _OPENINGS_RE.search(text)
-                declared = dict(_ROW_RE.findall(rows.group(1))) if rows else {}
-                now = {str(a.get("name")): str(a.get("role") or a.get("type") or "")
-                       for a in assignments or [] if isinstance(a, dict)}
-                if not declared or any(now.get(n) != r for n, r in declared.items()):
-                    return ""
-            return found.group(1).strip()
-    return ""
 
 
 def renamed_openings_sentence(before, after) -> str:
@@ -172,13 +161,6 @@ def setup_said(body, proposal: dict | None) -> str:
     return out
 
 
-#: How the declaration says what the check told the user about the part (CHECK-1, CHECK-3); the brief reads it back
-#: for the plan card (application/intake_brief, `check_said_of`).
-CHECK_MARK = "The check told the user:"
-#: each line quoted whole, so the brief reads them back one by one whatever they say
-_CHECK_RE = re.compile(re.escape(CHECK_MARK) + r"((?: \"[^\"]+\")+)\.")
-
-
 def check_said(body, proposal: dict | None) -> str:
     """WHAT THE CHECK TOLD THE USER THAT THE PLAN MUST CARRY (CHECK-1, CHECK-3): a doubt about what they called
     the part (s10's "reducer" with two 96 mm ends) and what a fitting's flow region leaves out (s09's tee: its
@@ -197,15 +179,6 @@ def check_said(body, proposal: dict | None) -> str:
     return f"{CHECK_MARK} " + " ".join(f'"{x}"' for x in lines if x) + "." if any(lines) else ""
 
 
-def check_said_of(messages) -> list[str]:
-    """The lines the latest declaration carries from the check (`check_said`), in order, or []."""
-    for m in reversed(list(messages or [])):
-        if isinstance(m, dict) and _is_declaration(m):
-            found = _CHECK_RE.search(str(m.get("content") or ""))
-            return re.findall(r"\"([^\"]+)\"", found.group(1)) if found else []
-    return []
-
-
 def confirmed_check_said(session_id: str) -> list[str]:
     """What the check told the user about the part and they went on with (`check_said`), as the stored confirmation
     keeps it: its lines in order, read for the run's result ("Checked before meshing: ..."). [] when the check said
@@ -221,7 +194,7 @@ def confirmed_check_said(session_id: str) -> list[str]:
     except Exception:  # noqa: BLE001 - a line on the result is never worth a run
         return []
     said = str((record or {}).get("check_said") or "") if isinstance(record, dict) else ""
-    found = _CHECK_RE.search(said)
+    found = CHECK_RE.search(said)
     return re.findall(r"\"([^\"]+)\"", found.group(1)) if found else []
 
 
@@ -388,13 +361,6 @@ def assembly_sentence(body) -> str:
     return said
 
 
-#: HOW A THERMAL MODEL'S DECLARATION BEGINS, after the mark: the console says it was confirmed on
-#: the thermal model panel (render/geometry_form.js displayText mirrors this), and the intake reads
-#: the case from it (`declared_case`, `thermal_declared`).
-THERMAL_LEAD = "the thermal model"
-_THERMAL_CASE = "input_kind solid-assembly, for a conjugate heat-transfer solve."
-
-
 def thermal_confirmation_message(body) -> str:
     """The declaration of a whole thermal model (check_mode "thermal"), in an electronics-cooling
     engineer's words: the model by the file's name, its parts and the air among them as regions,
@@ -404,7 +370,7 @@ def thermal_confirmation_message(body) -> str:
     title = str(getattr(body, "part", "") or "").strip()
     parts = [f"{CONFIRMED_MARK} {THERMAL_LEAD}" + (f" “{title}”" if title else "")
              + ", read from the file: its parts and the air among them, each its own region, "
-             + _THERMAL_CASE]
+             + THERMAL_CASE]
     names = [str(n) for n in (getattr(body, "regions", None) or []) if str(n).strip()]
     said = ("Each part is its own solid region and the air among them is one more; together they "
             "fill the air box, so the model is meshed as it stands.")
@@ -426,15 +392,6 @@ def thermal_confirmation_message(body) -> str:
         parts.append("Lengths are in millimetres, fixed by the conversion of the uploaded file"
                      + (f": {reason}." if reason else "."))
     return " ".join(parts)
-
-
-#: HOW AN FEA PART'S DECLARATION BEGINS, after the mark: the part itself for structural analysis
-#: (application/purpose_map routed the words to the FEA path). The console says it was confirmed on
-#: the stage (render/geometry_form.js displayText), and the intake reads the case from it.
-FEA_LEAD = "a solid part for structural analysis (FEA)"
-#: The check mode a confirmation carries for an FEA part (set by the server, never the form).
-FEA_CHECK = "fea"
-_FEA_CASE = "input_kind solid-body: the part itself is meshed, with no fluid around it."
 
 
 #: How an assembly's parts are joined, said in its declaration (the stage's one question).
@@ -462,7 +419,7 @@ def fea_confirmation_message(body) -> str:
     structural analysis, how many bodies the file has, what the clean check found, its size and
     its unit. Nothing in it speaks of a fluid, openings, a flow axis or a far field."""
     part = str(getattr(body, "part", "") or "").strip()
-    parts = [f"{CONFIRMED_MARK} {FEA_LEAD}" + (f" ({part})" if part else "") + f", {_FEA_CASE}"]
+    parts = [f"{CONFIRMED_MARK} {FEA_LEAD}" + (f" ({part})" if part else "") + f", {FEA_CASE}"]
     bodies = getattr(body, "bodies", None)
     if isinstance(bodies, int) and bodies > 0:
         parts.append("One body." if bodies == 1 else f"{bodies} bodies.")
@@ -513,22 +470,6 @@ def fea_confirmation_message(body) -> str:
     parts.append("Every face of the part is kept as a named group in the delivered file, so you set "
                  "supports and loads in your own solver.")
     return " ".join(parts)
-
-
-def fea_declared(messages: list[dict] | None) -> bool:
-    """Whether the conversation's declaration (its latest one) is an FEA part's."""
-    for m in reversed(list(messages or [])):
-        if isinstance(m, dict) and _is_declaration(m):
-            return str(m.get("content", "")).startswith(f"{CONFIRMED_MARK} {FEA_LEAD}")
-    return False
-
-
-def thermal_declared(messages: list[dict] | None) -> bool:
-    """Whether the conversation's declaration is a whole thermal model's (its latest one)."""
-    for m in reversed(list(messages or [])):
-        if isinstance(m, dict) and _is_declaration(m):
-            return str(m.get("content", "")).startswith(f"{CONFIRMED_MARK} {THERMAL_LEAD}")
-    return False
 
 
 def confirmation_message(body) -> str:
@@ -788,104 +729,6 @@ def leak_closing_of(record) -> dict | None:
     if not 0.0 < size_mm < float("inf"):
         return None
     return {"close_up_to_m": size_mm / 1000.0, "rule": LEAK_RULE}
-
-
-def _is_declaration(m: dict) -> bool:
-    return m.get("role") == "assistant" and str(m.get("content", "")).startswith(CONFIRMED_MARK)
-
-
-_DECLARED = re.compile(
-    r"input_kind (body-surface|fluid-domain|solid-body|solid-assembly); the fluid flows (through|around) it\.")
-#: A thermal model's case, as `thermal_confirmation_message` states it.
-_THERMAL_DECLARED = re.compile(re.escape(_THERMAL_CASE))
-
-
-#: A user message that says what the file is or how the fluid moves - after the stage, a correction
-#: the stage's sentence no longer speaks for. These are the common words for it; a correction in any
-#: other words is the user's too, and is kept when the model quotes it (agents/intake/executor KIND-1).
-#: The air or fluid space by name ("the upload already includes the air box") and a box the user says
-#: not to add ("without adding another box") speak of what the file is (review on #465).
-_RESTATES = re.compile(
-    r"fluid[ -]?(?:volume|domain|region)|body[ -]?surface|solid[ -]?body|input[ _-]?kind|"
-    r"\b(?:air|water|gas|coolant)[ -]?(?:box|volume|domain|region|enclosure)\b|"
-    r"\b(?:another|second|extra|outer|own|new)\s+(?:air\s+|fluid\s+|flow\s+)?(?:box|far[ -]?field|enclosure)\b|"
-    r"\b(?:file|part|geometry|model|it|this)(?:'s| is| was)\s+(?:actually\s+|really\s+)?(?:the |a |an |just )?"
-    r"(?:wall|walls|solid|surface|skin|shell|fluid|hollow|filled)\b|"
-    r"\bnot the (?:fluid|wall|solid|surface)|\b(?:internal|external) (?:flow|cfd)\b|"
-    r"flows? (?:through|around|over|past|inside)", re.IGNORECASE)
-
-
-def declared_case(messages: list[dict] | None) -> tuple[str, str] | None:
-    """(purpose, input kind) as the user confirmed them on the stage - read back from this module's
-    own sentence: a fluid flowing through the part is internal CFD, around it external CFD, and an
-    assembly of solid parts with the fluid among them is conjugate heat transfer - the one purpose
-    a multi-region input is meshed for. None
-    when nothing was confirmed there, or when a later message of the user's speaks about what the
-    file is or how the fluid moves: the chat may have corrected the stage, and then the stage's
-    sentence is not the last word. What an engine the model proposes on its own must mesh."""
-    msgs = list(messages or [])
-    for i in range(len(msgs) - 1, -1, -1):
-        m = msgs[i]
-        if isinstance(m, dict) and _is_declaration(m):
-            text = str(m.get("content", ""))
-            found = _DECLARED.search(text)
-            # a whole thermal model says its case in its own words: an assembly of parts with the
-            # air among them, for a conjugate heat-transfer solve
-            thermal = found is None and text.startswith(f"{CONFIRMED_MARK} {THERMAL_LEAD}") \
-                and _THERMAL_DECLARED.search(text) is not None
-            # an FEA part says its case in its own words too: the solid part, for structural work
-            fea = found is None and text.startswith(f"{CONFIRMED_MARK} {FEA_LEAD}") and _FEA_CASE in text
-            if not found and not thermal and not fea:
-                return None
-            if any(isinstance(later, dict) and later.get("role") == "user"
-                   and _RESTATES.search(str(later.get("content", ""))) for later in msgs[i + 1:]):
-                return None
-            if thermal:
-                return "conjugate_heat_transfer", "solid-assembly"
-            if fea:
-                return "structural", "solid-body"
-            assert found is not None
-            kind, flow = found.groups()
-            if kind == "solid-assembly":
-                return "conjugate_heat_transfer", kind
-            return ("internal_cfd" if flow == "through" else "external_cfd"), kind
-    return None
-
-
-def declared_unit(messages: list[dict] | None) -> str:
-    """The file's unit as the user confirmed it on the stage (a LengthUnit value) - read back from
-    unit_sentence's own words in the latest declaration; "" when it states none."""
-    from meshpipeline.contracts.unit_plausibility import UNIT_WORDS
-
-    by_words = {words: unit.value for unit, words in UNIT_WORDS.items()}
-    for m in reversed(list(messages or [])):
-        if isinstance(m, dict) and _is_declaration(m):
-            found = re.search(r"The file is in (" + "|".join(map(re.escape, by_words)) + r")\b",
-                              str(m.get("content", "")))
-            return by_words[found.group(1)] if found else ""
-    return ""
-
-
-def with_declaration(messages: list[dict] | None, message: str) -> list[dict]:
-    """The conversation with this confirmation as its only one: an earlier confirmation is
-    replaced, not joined, so a retry or a change of mind leaves one declaration for the intake."""
-    kept = [m for m in (messages or []) if not _is_declaration(m)]
-    return [*kept, {"role": "assistant", "content": message}]
-
-
-def replace_declaration(messages: list[dict] | None, message: str) -> list[dict]:
-    """The conversation with its declaration re-worded WHERE IT STANDS - for a unit changed after
-    the confirmation, whose sizes are re-read but whose place in the conversation is unchanged.
-    Appended when there was none."""
-    out, done = [], False
-    for m in messages or []:
-        if _is_declaration(m):
-            if not done:
-                out.append({"role": "assistant", "content": message})
-                done = True
-            continue
-        out.append(m)
-    return out if done else [*out, {"role": "assistant", "content": message}]
 
 
 def confirmed_opening_names(session_id) -> tuple[str, ...]:

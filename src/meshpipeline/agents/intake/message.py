@@ -980,15 +980,15 @@ async def _restage(inbound: InboundMessage, db, *, locked, messages: list, sessi
     be queued (nothing else changed)."""
     from meshpipeline.application import geometry_hold as gh
     from meshpipeline.application import purpose_map as pm
-    from meshpipeline.application.geometry_confirmation import _is_declaration
+    from meshpipeline.application.geometry_declaration import is_declaration
 
-    kept = pm.with_analysis([m for m in messages if not _is_declaration(m)], analysis)
+    kept = pm.with_analysis([m for m in messages if not is_declaration(m)], analysis)
     interpretation = await gh.interpretation_payload(db, locked, inbound.owner_id, inbound.organization_id)
     gh.reopen_stage(str(inbound.session_id))
     if not gh.queue_naming(str(inbound.session_id), inbound.owner_id, gh.purpose_from(kept), interpretation):
         return None
     await session_repo.set_messages(db, inbound.session_id, pm.with_analysis(
-        [m for m in (getattr(locked, "messages", None) or []) if not _is_declaration(m)], analysis))
+        [m for m in (getattr(locked, "messages", None) or []) if not is_declaration(m)], analysis))
     await session_repo.set_intake_patches(db, inbound.session_id, [])
     if gate.get("approval"):
         approval = gate.get("approval")

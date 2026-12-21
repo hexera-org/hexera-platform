@@ -1,0 +1,70 @@
+{
+  "unit": "src/meshpipeline/application/purpose_map.py",
+  "files": 6,
+  "fingerprint": "755de34a8bfe383e",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
+    "src/meshpipeline/application/flow_kind.py": "0985f3c620ed2239dd011a08be3885eeec8bc4eb08709b9628ae7e98dd02356d",
+    "src/meshpipeline/application/purpose_map.py": "8e889d09410db8397abfa807218e0e2c06914f3e881488b97ddff5de7167bae8",
+    "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
+    "src/meshpipeline/contracts/element_words.py": "bb7a406201ff761710aae40545caa67f732c1331c538a26131c333087bffb2b5"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 10195,
+  "cases_hash": "9e6fb9972529e282",
+  "coverage": {
+    "lines": 361,
+    "reached": 352,
+    "files": [
+      {
+        "file": "src/meshpipeline/application/purpose_map.py",
+        "lines": 361,
+        "reached": 352,
+        "missed": "575-578, 580-582, 585-586"
+      }
+    ]
+  },
+  "generated": 10195,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/application/__init__.py",
+    "src/meshpipeline/application/flow_kind.py",
+    "src/meshpipeline/contracts/__init__.py",
+    "src/meshpipeline/contracts/element_words.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "purpose-map-rs",
+      "--messages",
+      "--inputs",
+      "purpose-map-rs/inputs.jsonl"
+    ],
+    "cwd": ".."
+  }
+}

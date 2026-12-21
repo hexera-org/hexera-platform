@@ -1,0 +1,389 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/purpose_map.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "purpose-map-rs",
+  "exports": [
+    {
+      "name": "analysis_of",
+      "file": "src/meshpipeline/application/purpose_map.py",
+      "line": 204,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "solid_is_kept",
+      "file": "src/meshpipeline/application/purpose_map.py",
+      "line": 293,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "mesh_as_answer",
+      "file": "src/meshpipeline/application/purpose_map.py",
+      "line": 325,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "question_asked",
+      "file": "src/meshpipeline/application/purpose_map.py",
+      "line": 435,
+      "params": [
+        {
+          "name": "messages",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "general_question",
+      "file": "src/meshpipeline/application/purpose_map.py",
+      "line": 455,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "with_analysis",
+      "file": "src/meshpipeline/application/purpose_map.py",
+      "line": 490,
+      "params": [
+        {
+          "name": "messages",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "analysis",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "set_analysis_line",
+      "file": "src/meshpipeline/application/purpose_map.py",
+      "line": 530,
+      "params": [
+        {
+          "name": "messages",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "own_choices",
+      "file": "src/meshpipeline/application/purpose_map.py",
+      "line": 589,
+      "params": [
+        {
+          "name": "reply",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[] | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "coming_soon_note",
+      "file": "src/meshpipeline/application/purpose_map.py",
+      "line": 618,
+      "params": [
+        {
+          "name": "analysis",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "read_purpose_data",
+      "file": "src/meshpipeline/application/purpose_map.py",
+      "line": 647,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "named_analysis_data",
+      "file": "src/meshpipeline/application/purpose_map.py",
+      "line": 652,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "reading_for_data",
+      "file": "src/meshpipeline/application/purpose_map.py",
+      "line": 657,
+      "params": [
+        {
+          "name": "messages",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "mesh_as_of_data",
+      "file": "src/meshpipeline/application/purpose_map.py",
+      "line": 662,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "question_for_data",
+      "file": "src/meshpipeline/application/purpose_map.py",
+      "line": 667,
+      "params": [
+        {
+          "name": "reading",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "messages",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "fea_hold_text_data",
+      "file": "src/meshpipeline/application/purpose_map.py",
+      "line": 672,
+      "params": [
+        {
+          "name": "reading",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "solid",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "False",
+          "keyword_only": true
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "solid_fea_data",
+      "file": "src/meshpipeline/application/purpose_map.py",
+      "line": 677,
+      "params": [
+        {
+          "name": "reading",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "messages",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "PurposeReading",
+      "file": "src/meshpipeline/application/purpose_map.py",
+      "line": 47,
+      "reason": "class: `@property` method `settled`, decorated with `@dataclass`, public class attribute `analysis`, public class attribute `ask`, public class attribute `heat_in_solid`, public class attribute `route`, public class attribute `topology`, public class attribute `why`"
+    },
+    {
+      "name": "MeshAsReading",
+      "file": "src/meshpipeline/application/purpose_map.py",
+      "line": 247,
+      "reason": "class: decorated with `@dataclass`, public class attribute `by`, public class attribute `unsure`, public class attribute `value`, public class attribute `why`"
+    },
+    {
+      "name": "mesh_as_of",
+      "file": "src/meshpipeline/application/purpose_map.py",
+      "line": 303,
+      "reason": "returns an instance of `MeshAsReading`, which would cross as plain data, not as the class"
+    },
+    {
+      "name": "read_purpose",
+      "file": "src/meshpipeline/application/purpose_map.py",
+      "line": 337,
+      "reason": "returns an instance of `PurposeReading`, which would cross as plain data, not as the class"
+    },
+    {
+      "name": "named_analysis",
+      "file": "src/meshpipeline/application/purpose_map.py",
+      "line": 419,
+      "reason": "returns an instance of `PurposeReading`, which would cross as plain data, not as the class"
+    },
+    {
+      "name": "reading_for",
+      "file": "src/meshpipeline/application/purpose_map.py",
+      "line": 535,
+      "reason": "returns an instance of `PurposeReading`, which would cross as plain data, not as the class"
+    },
+    {
+      "name": "question_for",
+      "file": "src/meshpipeline/application/purpose_map.py",
+      "line": 563,
+      "reason": "takes the reading's class; question_for_data is the ported part"
+    },
+    {
+      "name": "choices_for",
+      "file": "src/meshpipeline/application/purpose_map.py",
+      "line": 571,
+      "reason": "asks other modules too; own_choices is the ported part"
+    },
+    {
+      "name": "fea_hold_text",
+      "file": "src/meshpipeline/application/purpose_map.py",
+      "line": 630,
+      "reason": "takes the reading's class; fea_hold_text_data is the ported part"
+    },
+    {
+      "name": "solid_fea",
+      "file": "src/meshpipeline/application/purpose_map.py",
+      "line": 637,
+      "reason": "takes the reading's class; solid_fea_data is the ported part"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold"
+}

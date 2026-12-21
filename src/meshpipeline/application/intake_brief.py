@@ -553,9 +553,9 @@ def _params_words(params: Any) -> str | None:
 
 def _fea_declaration(messages: list) -> str:
     """The conversation's latest geometry declaration, "" when there is none."""
-    from meshpipeline.application.geometry_confirmation import _is_declaration
+    from meshpipeline.application.geometry_declaration import is_declaration
     for m in reversed(list(messages)):
-        if isinstance(m, dict) and _is_declaration(m):
+        if isinstance(m, dict) and is_declaration(m):
             return str(m.get("content") or "")
     return ""
 

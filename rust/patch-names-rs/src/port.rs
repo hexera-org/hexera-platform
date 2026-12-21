@@ -132,9 +132,6 @@ fn alpha(c: char) -> bool {
 
 /// `repr(value)`: the bracket-less `str()` of a one-item list.
 fn repr(v: &Value) -> Result<String, String> {
-    if let Some(digits) = v.get("$int").and_then(Value::as_str) {
-        return Ok(digits.to_owned());
-    }
     let list = str_or_empty(&json!([v]))?;
     Ok(list[1..list.len() - 1].to_owned())
 }
@@ -156,17 +153,8 @@ fn text_of(v: &Value) -> Result<String, String> {
     }
 }
 
-/// Python's type name, the bindings' float and big-int markers included.
-fn kind(v: &Value) -> &'static str {
-    match (v.get("$num"), v.get("$int")) {
-        (Some(_), _) => "float",
-        (_, Some(_)) => "int",
-        _ => type_name(v),
-    }
-}
-
 fn truthy(v: &Value) -> Result<bool, String> {
-    Ok(v.get("$int").is_some() || !str_or_empty(v)?.is_empty())
+    Ok(vocabulary_rs::port::truthy(v))
 }
 
 /// The first `n` characters.
@@ -177,28 +165,16 @@ fn head(s: &str, n: usize) -> String {
 /// `set(value)`: its items, Python's TypeError for a value that is not iterable or an item that is not hashable.
 fn py_set(v: &Value) -> Result<Vec<Value>, String> {
     fn hashable(v: &Value) -> Result<(), String> {
-        match (v, type_name(v)) {
-            (Value::Object(m), "tuple") => m["$tuple"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .try_for_each(hashable),
-            (Value::Object(m), _) if m.contains_key("$set") => {
-                Err("TypeError: unhashable type: 'set'".into())
-            }
-            (Value::Array(_) | Value::Object(_), t)
-                if v.get("$num").is_none() && v.get("$int").is_none() =>
-            {
-                Err(format!("TypeError: unhashable type: '{t}'"))
-            }
+        match type_name(v) {
+            "tuple" => iterate(v)?.iter().try_for_each(hashable),
+            t @ ("set" | "list" | "dict") => Err(format!("TypeError: unhashable type: '{t}'")),
             _ => Ok(()),
         }
     }
     let items = match v.get("$set").and_then(Value::as_array) {
         Some(items) => items.clone(),
-        None => {
-            iterate(v).map_err(|_| format!("TypeError: '{}' object is not iterable", kind(v)))?
-        }
+        None => iterate(v)
+            .map_err(|_| format!("TypeError: '{}' object is not iterable", type_name(v)))?,
     };
     items.iter().try_for_each(hashable)?;
     Ok(items)
@@ -667,7 +643,7 @@ pub fn rename_note(renames: Value) -> Result<String, String> {
     let m = dict(&renames).ok_or_else(|| {
         format!(
             "AttributeError: '{}' object has no attribute 'items'",
-            kind(&renames)
+            type_name(&renames)
         )
     })?;
     let pairs = m
@@ -680,7 +656,7 @@ pub fn rename_note(renames: Value) -> Result<String, String> {
 /// `Rename(**r)` / `Retype(**r)`: the fields in their declared order, Python's TypeErrors for anything else.
 fn fields_of(class: &str, fields: [&str; 3], r: &Value) -> Result<[String; 3], String> {
     let m = dict(r).ok_or_else(|| {
-        format!("TypeError: meshpipeline.contracts.patch_names.{class}() argument after ** must be a mapping, not {}", kind(r))
+        format!("TypeError: meshpipeline.contracts.patch_names.{class}() argument after ** must be a mapping, not {}", type_name(r))
     })?;
     if let Some(k) = m.keys().find(|k| !fields.contains(&k.as_str())) {
         return Err(format!(
@@ -715,7 +691,7 @@ pub fn declaration_note_data(
     notes: Value,
 ) -> Result<String, String> {
     let items = |v: &Value| {
-        iterate(v).map_err(|_| format!("TypeError: '{}' object is not iterable", kind(v)))
+        iterate(v).map_err(|_| format!("TypeError: '{}' object is not iterable", type_name(v)))
     };
     let renames = items(&renames)?
         .iter()
@@ -789,7 +765,7 @@ pub fn declaration_note_data(
                 return Err(format!(
                     "TypeError: sequence item {}: expected str instance, {} found",
                     parts.len(),
-                    kind(&other)
+                    type_name(&other)
                 ));
             }
         }

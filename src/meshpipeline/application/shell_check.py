@@ -849,10 +849,10 @@ KEPT_SOLID_PLAN = ("Walls too thick for a shell, and parts with no plate in them
 def declared_kept_solid(messages) -> bool:
     """Whether the latest geometry declaration settled a shell of a SOLID part (SHELL_HEAD; never a surface file, which
     has no thick region to keep)."""
-    from meshpipeline.application.geometry_confirmation import _is_declaration
+    from meshpipeline.application.geometry_declaration import is_declaration
 
     for m in reversed(list(messages or [])):
-        if isinstance(m, dict) and _is_declaration(m):
+        if isinstance(m, dict) and is_declaration(m):
             return SHELL_HEAD in str(m.get("content") or "")
     return False
 
@@ -860,10 +860,10 @@ def declared_kept_solid(messages) -> bool:
 def declared_shell(messages) -> bool:
     """Whether the conversation's latest geometry declaration settled a SHELL (plates only, no tetrahedra): a part
     meshed as a shell or a surface file (SURF-6) - never shell + solid, which has tetrahedra in its thick regions."""
-    from meshpipeline.application.geometry_confirmation import _is_declaration
+    from meshpipeline.application.geometry_declaration import is_declaration
 
     for m in reversed(list(messages or [])):
-        if isinstance(m, dict) and _is_declaration(m):
+        if isinstance(m, dict) and is_declaration(m):
             text = str(m.get("content") or "")
             return SHELL_HEAD in text or SURFACE_HEAD in text
     return False
@@ -912,10 +912,10 @@ def card_elements(declaration: str) -> str:
 def shell_summary(messages) -> str:
     """What a shell run's summary says it delivers: SHELL_SUMMARY, or its all-triangle form when the latest
     declaration settled triangles (SHSTAGE-8)."""
-    from meshpipeline.application.geometry_confirmation import _is_declaration
+    from meshpipeline.application.geometry_declaration import is_declaration
 
     for m in reversed(list(messages or [])):
-        if isinstance(m, dict) and _is_declaration(m):
+        if isinstance(m, dict) and is_declaration(m):
             return TRIA_SHELL_SUMMARY if card_elements(str(m.get("content") or "")) else SHELL_SUMMARY
     return SHELL_SUMMARY
 
