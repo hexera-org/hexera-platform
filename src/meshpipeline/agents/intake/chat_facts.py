@@ -5,7 +5,7 @@
 # Boundaries: words over the turn's state and the reply; it decides nothing about a run and stores nothing.
 # Collaborates with: agents/intake/agent.py (adds the block, applies the guards), contracts/user_notes.py
 #                    (the notes, word for word), contracts/mesh_units.py (the one units sentence),
-#                    application/run_facts.py (the delivered mesh's size), agents/intake/approval.py
+#                    application/run_facts.py (the delivered mesh's size), agents/intake/question.py
 #                    (what a question is).
 """THE CHAT SAYS WHAT WE KNOW, NOT WHAT A MODEL GUESSES (demo dry run, 2 Nov 2026).
 
@@ -26,6 +26,12 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from typing import Any
+
+from meshpipeline.agents.intake.question import is_question
+from meshpipeline.application.geometry_declaration import declared_unit, fea_declared
+from meshpipeline.contracts import user_notes as un
+from meshpipeline.contracts.mesh_units import export_units_words
 
 #: What the chat says of the size before any run has measured it.
 SIZE_NOT_COMPUTED = (
@@ -51,7 +57,6 @@ def counted_as(state: Mapping) -> str:
 
 
 def _fea_declared(state: Mapping) -> bool:
-    from meshpipeline.application.geometry_confirmation import fea_declared
     return fea_declared(list(state.get("messages") or []))
 
 
@@ -73,16 +78,12 @@ def size_fact(state: Mapping) -> str:
 
 
 def units_fact(state: Mapping) -> str:
-    from meshpipeline.application.geometry_confirmation import declared_unit
-    from meshpipeline.contracts.mesh_units import export_units_words
     return export_units_words(declared_unit(list(state.get("messages") or [])) or None)
 
 
 def facts_block(state: Mapping) -> str:
     """The section every chat turn's instructions end with: what the application knows, and the
     rule that the reply never states a size or a file unit these facts do not give."""
-    from meshpipeline.contracts import user_notes as un
-
     lines = [
         "\n\n## FACTS THE APPLICATION HOLDS - answer from these, never from general knowledge",
         f"- MESH SIZE: {size_fact(state)}",
@@ -102,8 +103,7 @@ def asks_about_last_run(state: Mapping, latest_user_msg: str) -> bool:
     attention, how big is it): the answer comes from the run's result, and no new run is set up."""
     if not state.get("previous_run"):
         return False
-    from meshpipeline.agents.intake import approval as ap
-    return ap.is_question(latest_user_msg)
+    return is_question(latest_user_msg)
 
 
 # #
@@ -184,13 +184,11 @@ _SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[A-Z*(\"'])")
 _LIST_ITEM = re.compile(r"^\s*(?:[-*•]|\d+[.)])\s+")
 
 
-def hold_to_facts(reply: str, state: Mapping) -> Held:
-    """THE REPLY HELD TO THE FACTS: every sentence (or list item) stating a mesh size the facts do
-    not back, or a file unit other than the delivered one, is taken out, and the fact is said once
-    in its place. A reply that states neither is returned as it is."""
+def held_data(reply: str, state: Mapping) -> dict[str, Any]:
+    """`hold_to_facts` as plain data: {"text", "dropped"}."""
     text = str(reply or "")
     if not text.strip():
-        return Held(text)
+        return {"text": text, "dropped": []}
     known = delivered_count(state)
     any_claim = any(not _backed(c, known) for c in _claims(text))
     dropped: list[str] = []
@@ -218,7 +216,7 @@ def hold_to_facts(reply: str, state: Mapping) -> Held:
             continue                     # the whole line was a claim: no empty line left behind
         kept_lines.append(" ".join(p.strip() if i else p.rstrip() for i, p in enumerate(kept_parts)))
     if not dropped:
-        return Held(text)
+        return {"text": text, "dropped": []}
     # a lead-in left with nothing to lead into ("A reasonable rough estimate is:")
     cleaned: list[str] = []
     for i, line in enumerate(kept_lines):
@@ -230,8 +228,16 @@ def hold_to_facts(reply: str, state: Mapping) -> Held:
     body = "\n".join(cleaned).strip()
     body = re.sub(r"\n{3,}", "\n\n", body)
     said = [s for s, on in ((size_fact(state), size_dropped), (units_fact(state), unit_dropped)) if on]
-    return Held("\n\n".join([*([body] if body else []), *said]), dropped)
+    return {"text": "\n\n".join([*([body] if body else []), *said]), "dropped": dropped}
+
+
+def hold_to_facts(reply: str, state: Mapping) -> Held:
+    """THE REPLY HELD TO THE FACTS: every sentence (or list item) stating a mesh size the facts do
+    not back, or a file unit other than the delivered one, is taken out, and the fact is said once
+    in its place. A reply that states neither is returned as it is."""
+    got = held_data(reply, state)
+    return Held(got["text"], got["dropped"])
 
 
 __all__ = ["SIZE_NOT_COMPUTED", "Held", "asks_about_last_run", "counted_as", "delivered_count",
-           "facts_block", "hold_to_facts", "size_fact", "units_fact"]
+           "facts_block", "held_data", "hold_to_facts", "size_fact", "units_fact"]

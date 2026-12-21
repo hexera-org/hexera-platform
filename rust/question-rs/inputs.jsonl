@@ -1,0 +1,1767 @@
+{"fn": "is_question", "args": ["A coarser preliminary mesh could be around **3\u20138 million cells**, while a higher-detail production "], "kwargs": {}}
+{"fn": "is_question", "args": ["A coarser preliminary mesh could be around **3\u20138 million cells**, while a higher-detail production ?", " CfMesh "], "kwargs": {}}
+{"fn": "is_question", "args": ["mesh could exceed **30 million**. The final count depends mainly on the chosen surface, wake, and "], "kwargs": {}}
+{"fn": "is_question", "args": ["mesh could exceed **30 million**. The final count depends mainly on the chosen surface, wake, and ?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["base-cell sizing; it is not fixed by the vehicle\u2019s physical size alone."], "kwargs": {}}
+{"fn": "is_question", "args": ["base-cell sizing; it is not fixed by the vehicle\u2019s physical size alone.?", " CfMesh "], "kwargs": {}}
+{"fn": "is_question", "args": ["The exact count is determined during meshing because the edge length scales with the local passage "], "kwargs": {}}
+{"fn": "is_question", "args": ["The exact count is determined during meshing because the edge length scales with the local passage ?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["radius. With 0.15 \u00d7 local radius, the 35.5 mm runners would have a surface sizing of roughly 2.7 mm, "], "kwargs": {}}
+{"fn": "is_question", "args": ["radius. With 0.15 \u00d7 local radius, the 35.5 mm runners would have a surface sizing of roughly 2.7 mm, ?", " CfMesh "], "kwargs": {}}
+{"fn": "is_question", "args": ["**50,000\u2013200,000 volume cells**, including the 5 near-wall layers. The final count may vary with the "], "kwargs": {}}
+{"fn": "is_question", "args": ["**50,000\u2013200,000 volume cells**, including the 5 near-wall layers. The final count may vary with the ?", " CfMesh "], "kwargs": {}}
+{"fn": "is_question", "args": ["branch junctions, curvature, and local radius transitions."], "kwargs": {}}
+{"fn": "is_question", "args": ["branch junctions, curvature, and local radius transitions.?", " CfMesh "], "kwargs": {}}
+{"fn": "is_question", "args": ["The exact count is determined automatically from the geometry and local feature sizes, so no fixed "], "kwargs": {}}
+{"fn": "is_question", "args": ["The exact count is determined automatically from the geometry and local feature sizes, so no fixed ?", " CfMesh "], "kwargs": {}}
+{"fn": "is_question", "args": ["The delivered mesh will use **quadratic tetrahedra**; the 0.5 mm gaps may drive local refinement and "], "kwargs": {}}
+{"fn": "is_question", "args": ["The delivered mesh will use **quadratic tetrahedra**; the 0.5 mm gaps may drive local refinement and ?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["therefore increase the total. The actual count will be reported after meshing."], "kwargs": {}}
+{"fn": "is_question", "args": ["therefore increase the total. The actual count will be reported after meshing.?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["The final count depends mainly on refinement around bolt holes, fillets, bearing seats, and other "], "kwargs": {}}
+{"fn": "is_question", "args": ["The final count depends mainly on refinement around bolt holes, fillets, bearing seats, and other ?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["sharp or highly curved features."], "kwargs": {}}
+{"fn": "is_question", "args": ["sharp or highly curved features.?", " CfMesh "], "kwargs": {}}
+{"fn": "is_question", "args": ["FEA mesh files are generally unitless, so the solver must use a consistent unit system."], "kwargs": {}}
+{"fn": "is_question", "args": ["FEA mesh files are generally unitless, so the solver must use a consistent unit system.?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["- Walls get at least 2 elements through them, with 3 prism layers elsewhere."], "kwargs": {}}
+{"fn": "is_question", "args": ["- Walls get at least 2 elements through them, with 3 prism layers elsewhere.?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["Front suspension knuckle. Loads go in through the ball-joint and tie-rod bosses and the hub "], "kwargs": {}}
+{"fn": "is_question", "args": ["Front suspension knuckle. Loads go in through the ball-joint and tie-rod bosses and the hub ?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["bore. Keep fillets at the arm roots and resolve the bolt holes for the caliper mount."], "kwargs": {}}
+{"fn": "is_question", "args": ["bore. Keep fillets at the arm roots and resolve the bolt holes for the caliper mount.?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["C5 Corvette Knuckle"], "kwargs": {}}
+{"fn": "is_question", "args": ["C5 Corvette Knuckle?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": [", clean_summary="], "kwargs": {}}
+{"fn": "is_question", "args": [", clean_summary=?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["This is for FEA, static stress."], "kwargs": {}}
+{"fn": "is_question", "args": ["This is for FEA, static stress.?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["How big will the mesh be?"], "kwargs": {}}
+{"fn": "is_question", "args": ["How big will the mesh be??", " CfMesh "], "kwargs": {}}
+{"fn": "is_question", "args": ["10\u201330 million"], "kwargs": {}}
+{"fn": "is_question", "args": ["10\u201330 million?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["3\u20138 million"], "kwargs": {}}
+{"fn": "is_question", "args": ["3\u20138 million?", " CfMesh "], "kwargs": {}}
+{"fn": "is_question", "args": ["100,000 to 1,000,000"], "kwargs": {}}
+{"fn": "is_question", "args": ["100,000 to 1,000,000?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["1\u20133 million"], "kwargs": {}}
+{"fn": "is_question", "args": ["1\u20133 million?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["2.7 mm"], "kwargs": {}}
+{"fn": "is_question", "args": ["2.7 mm?", " CfMesh "], "kwargs": {}}
+{"fn": "is_question", "args": ["local passage radius"], "kwargs": {}}
+{"fn": "is_question", "args": ["local passage radius?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["rough estimate is:"], "kwargs": {}}
+{"fn": "is_question", "args": ["rough estimate is:?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["a lead-in was left with nothing after it"], "kwargs": {}}
+{"fn": "is_question", "args": ["a lead-in was left with nothing after it?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["bolt holes"], "kwargs": {}}
+{"fn": "is_question", "args": ["bolt holes?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["Passed, with notes"], "kwargs": {}}
+{"fn": "is_question", "args": ["Passed, with notes?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["The delivered mesh has **3,660,268 cells** (about 3.7M cells)."], "kwargs": {}}
+{"fn": "is_question", "args": ["The delivered mesh has **3,660,268 cells** (about 3.7M cells).?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["It has roughly 10\u201330 million cells."], "kwargs": {}}
+{"fn": "is_question", "args": ["It has roughly 10\u201330 million cells.?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["3,660,268 cells"], "kwargs": {}}
+{"fn": "is_question", "args": ["3,660,268 cells?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["The mesh the last run delivered has 3,660,268 cells."], "kwargs": {}}
+{"fn": "is_question", "args": ["The mesh the last run delivered has 3,660,268 cells.?", " CfMesh "], "kwargs": {}}
+{"fn": "is_question", "args": ["1,017,710 elements."], "kwargs": {}}
+{"fn": "is_question", "args": ["1,017,710 elements.?", " CfMesh "], "kwargs": {}}
+{"fn": "is_question", "args": ["about ... elements"], "kwargs": {}}
+{"fn": "is_question", "args": ["about ... elements?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["about ... cells"], "kwargs": {}}
+{"fn": "is_question", "args": ["about ... cells?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["never say the requirements do not mention it"], "kwargs": {}}
+{"fn": "is_question", "args": ["never say the requirements do not mention it?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["the notes box never reached the chat"], "kwargs": {}}
+{"fn": "is_question", "args": ["the notes box never reached the chat?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["1 mm = 0.001 m"], "kwargs": {}}
+{"fn": "is_question", "args": ["1 mm = 0.001 m?", ""], "kwargs": {}}
+{"fn": "is_question", "args": [")}]) == "], "kwargs": {}}
+{"fn": "is_question", "args": [")}]) == ?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["The file is in millimetres"], "kwargs": {}}
+{"fn": "is_question", "args": ["The file is in millimetres?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["remain in **millimetres**"], "kwargs": {}}
+{"fn": "is_question", "args": ["remain in **millimetres**?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["Lengths in the delivered files are in metres"], "kwargs": {}}
+{"fn": "is_question", "args": ["Lengths in the delivered files are in metres?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["1 mm = 0.001 m?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["The delivered files are in metres, converted from your millimetres."], "kwargs": {}}
+{"fn": "is_question", "args": ["The delivered files are in metres, converted from your millimetres.?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["The cusp is at (76.01, 22, 77.79) mm."], "kwargs": {}}
+{"fn": "is_question", "args": ["The cusp is at (76.01, 22, 77.79) mm.?", " CfMesh "], "kwargs": {}}
+{"fn": "is_question", "args": ["WAS GENERATED"], "kwargs": {}}
+{"fn": "is_question", "args": ["WAS GENERATED?", " CfMesh "], "kwargs": {}}
+{"fn": "is_question", "args": ["never say it has not been generated"], "kwargs": {}}
+{"fn": "is_question", "args": ["never say it has not been generated?", " CfMesh "], "kwargs": {}}
+{"fn": "is_question", "args": ["5,606,651 cells"], "kwargs": {}}
+{"fn": "is_question", "args": ["5,606,651 cells?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["Mesh generation completed successfully."], "kwargs": {}}
+{"fn": "is_question", "args": ["Mesh generation completed successfully.?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["How did the mesh turn out, and does anything need attention before running the solver?"], "kwargs": {}}
+{"fn": "is_question", "args": ["How did the mesh turn out, and does anything need attention before running the solver??", " CfMesh "], "kwargs": {}}
+{"fn": "is_question", "args": ["How does the mesh look, and does anything need attention before I run the solver?"], "kwargs": {}}
+{"fn": "is_question", "args": ["How does the mesh look, and does anything need attention before I run the solver??", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["How did the knuckle mesh turn out, and does anything need attention before solving?"], "kwargs": {}}
+{"fn": "is_question", "args": ["How did the knuckle mesh turn out, and does anything need attention before solving??", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["no run yet: nothing to answer from"], "kwargs": {}}
+{"fn": "is_question", "args": ["no run yet: nothing to answer from?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["Run it again with 5 layers."], "kwargs": {}}
+{"fn": "is_question", "args": ["Run it again with 5 layers.?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["Could we try cfMesh instead?"], "kwargs": {}}
+{"fn": "is_question", "args": ["Could we try cfMesh instead??", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["How did the mesh turn out?"], "kwargs": {}}
+{"fn": "is_question", "args": ["How did the mesh turn out??", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": [", implemented_engines=["], "kwargs": {}}
+{"fn": "is_question", "args": [", implemented_engines=[?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["the mesh exists"], "kwargs": {}}
+{"fn": "is_question", "args": ["the mesh exists?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["Which tool parts should I set as bonded contacts in the static stress model?"], "kwargs": {}}
+{"fn": "is_question", "args": ["Which tool parts should I set as bonded contacts in the static stress model??", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["How did the mesh turn out??", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["Do I need to add a load case in my solver?"], "kwargs": {}}
+{"fn": "is_question", "args": ["Do I need to add a load case in my solver??", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["What cell count should I expect?"], "kwargs": {}}
+{"fn": "is_question", "args": ["What cell count should I expect??", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["Can I add more layers?"], "kwargs": {}}
+{"fn": "is_question", "args": ["Can I add more layers??", " CfMesh "], "kwargs": {}}
+{"fn": "is_question", "args": ["Could you turn the layers off?"], "kwargs": {}}
+{"fn": "is_question", "args": ["Could you turn the layers off??", " CfMesh "], "kwargs": {}}
+{"fn": "is_question", "args": ["Can you make it finer?"], "kwargs": {}}
+{"fn": "is_question", "args": ["Can you make it finer??", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["No, use 5 layers; only 63 mm outlet; runner bores are 35.5 mm."], "kwargs": {}}
+{"fn": "is_question", "args": ["No, use 5 layers; only 63 mm outlet; runner bores are 35.5 mm.?", " CfMesh "], "kwargs": {}}
+{"fn": "is_question", "args": [", proposal_revision="], "kwargs": {}}
+{"fn": "is_question", "args": [", proposal_revision=?", " CfMesh "], "kwargs": {}}
+{"fn": "is_question", "args": ["user replied with a correction"], "kwargs": {}}
+{"fn": "is_question", "args": ["user replied with a correction?", " CfMesh "], "kwargs": {}}
+{"fn": "is_question", "args": ["admission became impossible"], "kwargs": {}}
+{"fn": "is_question", "args": ["admission became impossible?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["user replied with a x"], "kwargs": {}}
+{"fn": "is_question", "args": ["user replied with a x?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["Bond Part_1 to Part_3 and Part_4."], "kwargs": {}}
+{"fn": "is_question", "args": ["Bond Part_1 to Part_3 and Part_4.?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["Shall I proceed?"], "kwargs": {}}
+{"fn": "is_question", "args": ["Shall I proceed??", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["Which tool parts should I set as bonded contacts?"], "kwargs": {}}
+{"fn": "is_question", "args": ["Which tool parts should I set as bonded contacts??", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["user replied with a correction?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["a question cost the summary: the next yes would be asked to confirm it again"], "kwargs": {}}
+{"fn": "is_question", "args": ["a question cost the summary: the next yes would be asked to confirm it again?", " CfMesh "], "kwargs": {}}
+{"fn": "is_question", "args": ["n layers: 3 -> 5"], "kwargs": {}}
+{"fn": "is_question", "args": ["n layers: 3 -> 5?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["inlet removed"], "kwargs": {}}
+{"fn": "is_question", "args": ["inlet removed?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["Changed from the last summary:"], "kwargs": {}}
+{"fn": "is_question", "args": ["Changed from the last summary:?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["3 -> 5"], "kwargs": {}}
+{"fn": "is_question", "args": ["3 -> 5?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["so for this mesh basedon my rquirements, what would the elemwnt size be roughly"], "kwargs": {}}
+{"fn": "is_question", "args": ["so for this mesh basedon my rquirements, what would the elemwnt size be roughly?", " CfMesh "], "kwargs": {}}
+{"fn": "is_question", "args": [": f"], "kwargs": {}}
+{"fn": "is_question", "args": [": f?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["finer on these"], "kwargs": {}}
+{"fn": "is_question", "args": ["finer on these?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["2 mm on part 2"], "kwargs": {}}
+{"fn": "is_question", "args": ["2 mm on part 2?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["2 mm"], "kwargs": {}}
+{"fn": "is_question", "args": ["2 mm?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["part 2"], "kwargs": {}}
+{"fn": "is_question", "args": ["part 2?", " CfMesh "], "kwargs": {}}
+{"fn": "is_question", "args": ["finer in the bore"], "kwargs": {}}
+{"fn": "is_question", "args": ["finer in the bore?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["the bore (12 mm across)"], "kwargs": {}}
+{"fn": "is_question", "args": ["the bore (12 mm across)?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["the fillets"], "kwargs": {}}
+{"fn": "is_question", "args": ["the fillets?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["about 412,000 elements"], "kwargs": {}}
+{"fn": "is_question", "args": ["about 412,000 elements?", " CfMesh "], "kwargs": {}}
+{"fn": "is_question", "args": ["what would the elemwnt size be roughly"], "kwargs": {}}
+{"fn": "is_question", "args": ["what would the elemwnt size be roughly?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["how many elements will it be"], "kwargs": {}}
+{"fn": "is_question", "args": ["how many elements will it be?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["how long will it tak"], "kwargs": {}}
+{"fn": "is_question", "args": ["how long will it tak?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["what did i set so far"], "kwargs": {}}
+{"fn": "is_question", "args": ["what did i set so far?", " CfMesh "], "kwargs": {}}
+{"fn": "is_question", "args": ["what will the cell count be?"], "kwargs": {}}
+{"fn": "is_question", "args": ["what will the cell count be??", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["tell me the element size"], "kwargs": {}}
+{"fn": "is_question", "args": ["tell me the element size?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["roughly how fine will the mesh be on the fillets"], "kwargs": {}}
+{"fn": "is_question", "args": ["roughly how fine will the mesh be on the fillets?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["will it be finer at the bore"], "kwargs": {}}
+{"fn": "is_question", "args": ["will it be finer at the bore?", " CfMesh "], "kwargs": {}}
+{"fn": "is_question", "args": ["go finer on the bore"], "kwargs": {}}
+{"fn": "is_question", "args": ["go finer on the bore?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["can you make it finer at the bore?"], "kwargs": {}}
+{"fn": "is_question", "args": ["can you make it finer at the bore??", " CfMesh "], "kwargs": {}}
+{"fn": "is_question", "args": ["how about finer at the bore"], "kwargs": {}}
+{"fn": "is_question", "args": ["how about finer at the bore?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["make it finer in this hole"], "kwargs": {}}
+{"fn": "is_question", "args": ["make it finer in this hole?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["will you make the fillets finer"], "kwargs": {}}
+{"fn": "is_question", "args": ["will you make the fillets finer?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["proceed with 2 mm on the holes"], "kwargs": {}}
+{"fn": "is_question", "args": ["proceed with 2 mm on the holes?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["would 2 mm on the bore be ok?"], "kwargs": {}}
+{"fn": "is_question", "args": ["would 2 mm on the bore be ok??", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["what element type"], "kwargs": {}}
+{"fn": "is_question", "args": ["what element type?", " CfMesh "], "kwargs": {}}
+{"fn": "is_question", "args": ["what element type will it use?"], "kwargs": {}}
+{"fn": "is_question", "args": ["what element type will it use??", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["which engine will mesh it"], "kwargs": {}}
+{"fn": "is_question", "args": ["which engine will mesh it?", " CfMesh "], "kwargs": {}}
+{"fn": "is_question", "args": ["why is the size so small"], "kwargs": {}}
+{"fn": "is_question", "args": ["why is the size so small?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["what would it be roughly"], "kwargs": {}}
+{"fn": "is_question", "args": ["what would it be roughly?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["hows the count looking"], "kwargs": {}}
+{"fn": "is_question", "args": ["hows the count looking?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["all right then"], "kwargs": {}}
+{"fn": "is_question", "args": ["all right then?", " CfMesh "], "kwargs": {}}
+{"fn": "is_question", "args": ["before your requirements"], "kwargs": {}}
+{"fn": "is_question", "args": ["before your requirements?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["the 6 faces you picked"], "kwargs": {}}
+{"fn": "is_question", "args": ["the 6 faces you picked?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["settled when the mesh is built"], "kwargs": {}}
+{"fn": "is_question", "args": ["settled when the mesh is built?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["2 mm?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["part 2?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["4.1 mm"], "kwargs": {}}
+{"fn": "is_question", "args": ["4.1 mm?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["0.62 mm"], "kwargs": {}}
+{"fn": "is_question", "args": ["0.62 mm?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["when the mesh is built"], "kwargs": {}}
+{"fn": "is_question", "args": ["when the mesh is built?", " CfMesh "], "kwargs": {}}
+{"fn": "is_question", "args": ["once the run starts"], "kwargs": {}}
+{"fn": "is_question", "args": ["once the run starts?", " CfMesh "], "kwargs": {}}
+{"fn": "is_question", "args": [" not in f["], "kwargs": {}}
+{"fn": "is_question", "args": [" not in f[?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["Roughly 3 mm over most of the part."], "kwargs": {}}
+{"fn": "is_question", "args": ["Roughly 3 mm over most of the part.?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["a number not in the facts"], "kwargs": {}}
+{"fn": "is_question", "args": ["a number not in the facts?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["About 2.05 mm on the 6 faces you picked."], "kwargs": {}}
+{"fn": "is_question", "args": ["About 2.05 mm on the 6 faces you picked.?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["a number not in the facts?", " CfMesh "], "kwargs": {}}
+{"fn": "is_question", "args": ["It'll be about a million elements."], "kwargs": {}}
+{"fn": "is_question", "args": ["It'll be about a million elements.?", " CfMesh "], "kwargs": {}}
+{"fn": "is_question", "args": ["a number not in the facts?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["Roughly 4.1 mm, and about 900,000 elements."], "kwargs": {}}
+{"fn": "is_question", "args": ["Roughly 4.1 mm, and about 900,000 elements.?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["Great question! Roughly 4.1 mm."], "kwargs": {}}
+{"fn": "is_question", "args": ["Great question! Roughly 4.1 mm.?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["an exclamation, filler or emoji"], "kwargs": {}}
+{"fn": "is_question", "args": ["an exclamation, filler or emoji?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["Roughly 4.1 mm (NOTE-20)."], "kwargs": {}}
+{"fn": "is_question", "args": ["Roughly 4.1 mm (NOTE-20).?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["a rule id"], "kwargs": {}}
+{"fn": "is_question", "args": ["a rule id?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["Roughly 4.1 mm over most of the part, down to 0.62 mm at the fillets. On the 6 faces you picked it'll "], "kwargs": {}}
+{"fn": "is_question", "args": ["Roughly 4.1 mm over most of the part, down to 0.62 mm at the fillets. On the 6 faces you picked it'll ?", " CfMesh "], "kwargs": {}}
+{"fn": "is_question", "args": ["be about half that, and the same in the bore."], "kwargs": {}}
+{"fn": "is_question", "args": ["be about half that, and the same in the bore.?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["Roughly 4.1 mm over most of the part."], "kwargs": {}}
+{"fn": "is_question", "args": ["Roughly 4.1 mm over most of the part.?", " CfMesh "], "kwargs": {}}
+{"fn": "is_question", "args": ["About 412,000 elements."], "kwargs": {}}
+{"fn": "is_question", "args": ["About 412,000 elements.?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["I've set 2 mm elements everywhere."], "kwargs": {}}
+{"fn": "is_question", "args": ["I've set 2 mm elements everywhere.?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["how fine will it be"], "kwargs": {}}
+{"fn": "is_question", "args": ["how fine will it be?", " CfMesh "], "kwargs": {}}
+{"fn": "is_question", "args": ["4.1 mm?", " CfMesh "], "kwargs": {}}
+{"fn": "is_question", "args": ["Roughly 4.1 mm over most of the part; the 6 faces you picked get about half that."], "kwargs": {}}
+{"fn": "is_question", "args": ["Roughly 4.1 mm over most of the part; the 6 faces you picked get about half that.?", " CfMesh "], "kwargs": {}}
+{"fn": "is_question", "args": ["the fillets?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["about 412,345 elements"], "kwargs": {}}
+{"fn": "is_question", "args": ["about 412,345 elements?", ""], "kwargs": {}}
+{"fn": "is_question", "args": [": True}})["], "kwargs": {}}
+{"fn": "is_question", "args": [": True}})[?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["I couldn't find a mesh setting in that"], "kwargs": {}}
+{"fn": "is_question", "args": ["I couldn't find a mesh setting in that?", " CfMesh "], "kwargs": {}}
+{"fn": "is_question", "args": ["Roughly 3 mm."], "kwargs": {}}
+{"fn": "is_question", "args": ["Roughly 3 mm.?", " CfMesh "], "kwargs": {}}
+{"fn": "is_question", "args": ["what's the element size going to be, with these requirements"], "kwargs": {}}
+{"fn": "is_question", "args": ["what's the element size going to be, with these requirements?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["Here's the plan."], "kwargs": {}}
+{"fn": "is_question", "args": ["Here's the plan.?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["a question is not answered as a requirement"], "kwargs": {}}
+{"fn": "is_question", "args": ["a question is not answered as a requirement?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["Roughly 4.1 mm over most of it; the 6 faces you picked get about half that."], "kwargs": {}}
+{"fn": "is_question", "args": ["Roughly 4.1 mm over most of it; the 6 faces you picked get about half that.?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["Roughly 4.1 mm over most of it; the 6 faces you picked get about half that.?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["coarser", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["i redo instead ? instead out finer more", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["lower disable on what less snappy", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["is snappy in", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["snappyHexMesh turn what gmsh turned less", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["use move my should other exclude in", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["drop need \u0130 coarser did have", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["in switch what should move", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["gmsh", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["do turn cfMesh which solver", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["must turn must out must move", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["have i is less you more rather have", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["which enable on more \u017fhould is on how", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["change rather make \u0130 down", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["remove other decrease", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["more different larger include", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["snappyHexMesh raise ?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["cfMesh must the edit \u0130 redo replace", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["add must turned turn out include", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["coarser ? how fewer what will", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["\u017fhould what need instead on out", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["cfMesh less make the ? snappyHexMesh", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["exclude must add", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["do ?", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["do ? the", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["remove my what snappyHexMesh the mesh make", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["how my smaller on bigger", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["in which less snappyHexMesh change", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["set what decrease larger turn another snappyHexMesh use", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["set gmsh coarser set in", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["which what my", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["is increase bigger instead how which use should", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["you change cfMesh must have", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["coarser add smaller", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["finer will raise another off off . snappyHexMesh", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["gmsh turn rather what cfMesh drop how", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["up", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["gmsh did less more snappyHexMesh", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["i use lower off \u017fhould will different drop", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["try enable drop change", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["drop turned in different increase increase remove", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["larger what", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["lower other other out make drop refine decrease", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["the edit", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": [".", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["turned larger", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["exclude does in in need to disable", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["lower ? solver what ?", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["switch drop ? replace", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["is larger replace to snappy", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["move instead bigger should enable . coarser", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["solver snappy", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["cfMesh snappyHexMesh do finer you change will", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["different lower off remove include enable in", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["larger the need replace", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["must mesh the larger need what", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["have is coarser \u0130 . refine other", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["fewer coarser", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["rather rather decrease", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["must add off gmsh how off do cfMesh", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["raise lower", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["edit to mesh", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["lower ? smaller include turn make which replace", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["coarser must to does disable bigger snappy gmsh", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["increase do what", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["make coarser rather change", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["enable turned have did", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["have which drop cfMesh make replace move redo", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["try add cfMesh disable layers out more", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["?", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["fewer edit replace in exclude gmsh", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["different my turn disable", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["out layers did different coarser", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["it turned raise", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["enable does finer exclude", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["edit refine bigger", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["in off . the is instead", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["did", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["remove ? include larger did snappyHexMesh exclude switch", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["does instead instead use enable gmsh set", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["off .", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["turn disable my set", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["which to fewer edit", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["the ? add which instead .", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["less bigger different off try finer the ?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["drop did more larger switch my", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["which coarser drop will ? change", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["different instead", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["up switch bigger rename you off", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["rather i need another make \u017fhould", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["fewer try you", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["less layers up", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["increase i does layers rename cfMesh up", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["different make use gmsh in add finer instead", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["different redo add coarser . replace snappyHexMesh", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["turn cfMesh refine rather turn rather", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["replace have need set disable my", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["less less replace in the coarser", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["turn fewer which", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["snappyHexMesh gmsh use exclude rather the", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["finer", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["mesh bigger does", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["did", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["solver gmsh will turned layers \u017fhould ?", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["use", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["have \u0130 bigger is redo which which", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["exclude", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["\u017fhould out did another turn replace", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["exclude", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["must ? redo snappyHexMesh is", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["replace should", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["turn add mesh the move you redo", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["mesh do finer ? to set", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["what did try edit", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["out other", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["? ?", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["on rename off snappyHexMesh you set how", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["enable i other on change", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["what ?", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["up raise do", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["i edit", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["larger is edit does raise cfMesh mesh rename", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["fewer add raise make include exclude i lower", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": [". down", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["other ? \u017fhould finer have finer", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["rather redo", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["move snappy enable set turned will", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["add increase to instead add my the", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["in what", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["snappyHexMesh need", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["should the less what", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": [". include", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["should drop is up different remove on", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["edit less try fewer ?", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["other will mesh set exclude layers need", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["add less", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["bigger", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["mesh is enable different refine raise down another", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["turn gmsh", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["different", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["solver up \u0130 \u0130 coarser refine change", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["up the another more should less how", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["off edit to refine", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["raise try larger gmsh have which add", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["more snappy", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["the coarser", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["rather bigger my", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["larger cfMesh replace edit have change another other", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["enable try instead to i refine lower", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["which include", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["to how to snappyHexMesh ? \u017fhould down", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["? larger switch bigger", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["mesh", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["snappyHexMesh disable another another", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["on rename solver replace", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["disable solver replace coarser mesh", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["layers finer increase to ? you turn \u017fhould", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["the how more \u0130 edit layers disable", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["you mesh fewer it", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["out larger snappy must drop my", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["? snappy decrease disable", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["include should", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["should switch turn snappyHexMesh less increase", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["change smaller mesh more set", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["\u0130 down move larger ?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["? increase another snappy decrease my", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["change", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["increase out you down . remove use", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["drop \u0130", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["drop", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["how you will drop try increase turned did", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["how how add do is my cfMesh the", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["switch does redo snappy", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["need enable off", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["move rather larger in more solver layers", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["bigger less up try ? my", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["? replace more on", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["does what finer rather switch", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["is switch in exclude include include", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["finer which", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["different will mesh", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["switch fewer out i fewer did", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["should out out drop drop", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["other decrease", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["finer cfMesh on edit remove on change", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["finer it do have edit", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["finer more set include use fewer enable", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["up include try did ? snappy off", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["it larger the other", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["you edit larger did different cfMesh", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["? . solver smaller which more smaller snappy", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["fewer larger rather snappy finer down rename", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["more exclude layers smaller", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["make snappyHexMesh finer how \u017fhould smaller need different", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["redo change", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["in is which i disable which larger you", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["on to instead what raise", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["add", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["did on which", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["should you solver do another make . my", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["use", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["cfMesh to decrease rename use add snappyHexMesh increase", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["more more solver replace", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["finer mesh on rename turn another redo", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["\u017fhould drop solver to", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["remove fewer to ? ?", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["disable switch you add less off disable cfMesh", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["raise finer move snappy", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["snappyHexMesh what is edit change cfMesh redo bigger", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["solver rather drop should rather fewer use to", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["remove turn add", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["disable how raise mesh turn more include", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["refine instead turned layers", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["change turn snappy you rather try exclude", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["off on ? down", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["rather do \u017fhould smaller", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["raise", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["have fewer up", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["which other add", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["off finer add", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["do enable in lower to add disable to", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["switch . layers i use out more turn", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["bigger rename snappyHexMesh what finer it edit use", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["enable does fewer enable", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["out move do must decrease did", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["is enable", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["decrease in", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["refine down how lower off turn layers .", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["what exclude \u0130 how", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["what out fewer make must off exclude", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["need finer cfMesh do", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["do coarser layers disable rename which did switch", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["it solver exclude it ? layers", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["turned off increase instead", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["do coarser did have on \u0130 finer move", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["less did decrease ? finer \u0130 different drop", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["what which up rename coarser", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["what make i you it ? turn cfMesh", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["coarser move have gmsh does exclude include down", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["should include mesh turned layers switch", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["will snappy need", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["move out another", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["does smaller raise lower up is snappy", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["the coarser raise raise turned", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["\u017fhould solver change include ? did fewer should", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["make another decrease rather my coarser", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["you redo decrease remove i does remove to", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["coarser", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["raise finer", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["increase set drop include \u017fhould", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["should smaller out more try did", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["move replace in another did gmsh rename", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["?", ""], "kwargs": {}}
+{"fn": "is_question", "args": [". fewer which in coarser switch add", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["increase enable set", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["replace in add add \u0130 do", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["need does try refine \u017fhould what layers", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["\u0130", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["rename add ? how", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["replace redo mesh \u017fhould", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["larger redo more increase \u0130", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["remove down did smaller enable other \u0130 cfMesh", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["must ?", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["how", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["make did the", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["should larger raise layers ? ? raise finer", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["my", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["will change rather try make", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["try enable need did include set bigger", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["turn the down smaller", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["turn in lower turned snappyHexMesh use disable turn", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["rather", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["i solver move to up", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["mesh rename ?", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["which", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["on in snappyHexMesh you", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["cfMesh snappyHexMesh in", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["replace do remove less", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["layers cfMesh", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["less", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["larger include decrease drop off down other increase", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["i", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["use is should remove make my it", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["different \u0130 does another my decrease", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["? smaller turn how", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["down drop ? my", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["i on switch refine", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["add does increase lower replace does which", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["need set what finer", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["smaller increase use you try decrease less finer", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["how less will remove does do other decrease", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["mesh add include switch you turn exclude", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["add does", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["larger lower have ? how turn enable up", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["snappy", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["gmsh fewer did is edit", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["include finer \u017fhould replace solver mesh you", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["is is have rather less change change increase", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["out another cfMesh should ? rename does", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["redo rename in snappyHexMesh smaller", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["enable \u017fhould ? what up", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["different move different rename off is \u0130 lower", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["replace drop is off other remove", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": [". larger down make have snappyHexMesh include cfMesh", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["cfMesh do", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["set edit it turn to did", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["must", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["more remove the is out to", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["on out remove other change", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["fewer", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["off you gmsh include", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["to remove turn include", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["the", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["must make out i", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["my do more rename decrease", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["do remove exclude my need how exclude how", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["solver in more gmsh rather turn", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["\u0130 change raise finer on", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["it bigger .", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["change bigger ? need up", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["you remove", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["\u017fhould does which", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["turn make larger snappyHexMesh", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["snappy do switch does i coarser which", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["gmsh ? replace switch edit finer enable", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["out finer", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["larger my on coarser gmsh to", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["increase you ? raise \u0130", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["my instead", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["must which", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["different mesh include instead", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["refine down", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["try add", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["\u0130 rename \u017fhould up", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["how include rename larger ? in to my", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["out try larger", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["mesh", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["on", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["\u0130 snappy snappyHexMesh in on rename", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["gmsh off increase change use bigger", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["larger i do out enable should try mesh", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["edit edit", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["edit raise my", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["the set to raise raise enable", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["try coarser out \u0130 mesh", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["instead \u0130 lower another rather down", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["different add to smaller", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["my edit layers ? edit does move \u017fhould", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": [".", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["include gmsh", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["change replace the must include decrease include rather", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["try remove have ? cfMesh \u0130", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["raise move rather increase", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["gmsh bigger try snappyHexMesh redo another remove", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["lower less mesh switch move should use", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["switch rather have will to other", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["more in set i disable more is", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["smaller less include down edit", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["smaller have try", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["rename gmsh rename cfMesh move will make switch", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["rather off change decrease try should", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["to include \u017fhould add", "x"], "kwargs": {}}
+{"fn": "is_question", "args": [". do it increase should snappy my mesh", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["did \u017fhould", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["off smaller decrease edit", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["off to ? smaller rather fewer", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["switch less enable", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["more to", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["instead ?", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["\u017fhould try off increase the", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["down up set enable instead redo .", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["solver set try the", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["need on mesh larger turn must enable solver", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["turn drop mesh", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["move change will my it", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["down", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["i i", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["down ? another how", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["fewer out must to use lower ? switch", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["other less move switch", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["layers replace move out you coarser less move", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["\u0130 raise add what redo turn", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["instead", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["smaller lower exclude snappy i make drop will", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["down raise need my", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["\u017fhould less", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["drop less exclude finer enable", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["off cfMesh remove rename gmsh", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["drop turn cfMesh did do set gmsh another", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["change try must", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["layers ?", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["cfMesh enable ? ?", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["set i up turn refine other must do", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["rather in you edit", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["will which less use switch need switch", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["raise different the larger mesh .", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["more another i does instead", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["on replace should turn set set", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["my instead you redo turn", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["less solver", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["coarser exclude turn \u0130 should lower off", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["gmsh", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["lower is to turn coarser more", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["down enable change move \u017fhould", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["bigger decrease", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["layers use turn it \u0130 have turn", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["turn", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["more rather", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["bigger redo less ? exclude rather", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["? how mesh", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["disable down other instead what", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["set . rather down more replace", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["my solver instead remove remove \u0130 less did", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["do use off you", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["other", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["in snappy disable try try", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["different another exclude rename rather", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["try redo make rename rather i other turned", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["must", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["make need", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["make on set ? you . add", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["set out edit edit less", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["larger off redo turn", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["lower other layers should another turn turn did", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["\u017fhould fewer disable use ? must what", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["include less", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["gmsh what refine edit decrease up", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["solver move i increase", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["enable", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["need", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["how increase add off solver should disable", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["change", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["move out need does need increase", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["must make off rather", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["it snappyHexMesh smaller do", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["out smaller switch it which how solver raise", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["refine mesh raise in coarser", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["\u0130 it gmsh to snappy solver", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["use solver off ? what", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["in my to another", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["turn snappy turned", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["\u0130 did", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["lower larger", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["do does larger cfMesh", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["replace have coarser ?", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["you", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["on i decrease . gmsh change rather", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["edit to i remove fewer will gmsh more", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["you gmsh different is", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["solver replace must include coarser rather coarser more", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["turned down", ""], "kwargs": {}}
+{"fn": "is_question", "args": [". replace raise \u017fhould smaller move", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["the will off other", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["? refine drop off solver disable the", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["raise my", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["up switch is smaller does", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["drop larger include \u0130 will i include lower", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["change enable", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["did", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["? switch change smaller should", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["switch you snappyHexMesh finer larger ? which which", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["did change larger ? gmsh fewer to other", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["? smaller turn turn disable", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["other mesh drop cfMesh more decrease on", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["exclude what should edit coarser different need", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["it you out enable instead raise", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["\u0130 rename fewer \u017fhould out move", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["have coarser disable have enable include", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["larger enable larger more how layers", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["different change cfMesh smaller", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["in ?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["drop more how", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["redo my replace other in", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["lower will mesh use cfMesh", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["rather more is decrease replace raise", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["is drop decrease how other", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["? increase turn coarser", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["refine bigger", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["out will", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["disable out", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["you", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["it move remove", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["refine cfMesh need gmsh does", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["? use redo on set", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["rather to increase make", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["different add ? have gmsh", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["to other switch", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["? different what", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["on move", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["out cfMesh layers up \u0130", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["remove lower other replace rename will solver gmsh", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["which", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["less bigger less rename finer does change", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["change ? lower which smaller bigger", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["refine", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["switch", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["move use", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["set i different should does other", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["enable ? my raise more ?", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["what turn \u0130 \u017fhould ? down mesh turned", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["? should rename", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["redo snappyHexMesh did another different \u0130 decrease cfMesh", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["which exclude", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["edit drop enable do how which change", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["fewer layers . remove raise refine include is", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["? should move solver exclude how solver", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["larger i another", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["\u017fhould do ? must i", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["snappyHexMesh solver redo out does is", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["turn", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["? ?", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["down", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["increase must turned", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["my another different", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["include i the ? \u017fhould", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["? use", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["use finer fewer snappy decrease", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["another cfMesh move switch", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["finer change rather another will smaller lower refine", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["finer snappyHexMesh another how", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["decrease \u017fhould", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["finer include gmsh up", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["other lower it what", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["coarser snappy out turned fewer . disable i", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["fewer solver down include", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["redo another use mesh coarser remove", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["exclude snappy another coarser snappyHexMesh", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["down switch snappy it another coarser \u0130 what", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["\u017fhould is did move must how", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["turned", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["smaller bigger switch you larger other i", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["does cfMesh on ? drop make", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["off need finer instead edit what", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["change will drop need gmsh", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["does solver enable", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["i it more to", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["make different finer on exclude lower", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["enable switch must use did", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["will is change rather", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["on lower", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["set mesh bigger replace solver cfMesh \u0130 coarser", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["raise off set disable enable mesh \u0130 set", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["must increase smaller increase ?", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["raise disable turn lower disable switch how edit", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["include it ? \u017fhould ?", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["move the . try", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["increase solver on fewer turn edit \u017fhould", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["include how exclude", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["use coarser up more redo", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["how \u017fhould decrease how", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["decrease make", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["have", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["drop it refine smaller turn refine mesh", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["turn fewer \u017fhould ? ? layers change out", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["you other will add increase", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["replace the turn lower do", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["have smaller replace finer mesh coarser change", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["redo which", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["larger down rather redo smaller turn", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["need", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["include you i remove is i", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["increase replace should . rename", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["the redo mesh", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["fewer snappyHexMesh down make turn will . the", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["\u0130 need will", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["it ? more up", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["fewer . bigger \u0130 more", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["instead", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["turn down \u017fhould drop to will", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["refine make", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["use change less have rather add switch", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["increase redo is", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["make need", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["change does is gmsh change out", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["add bigger include need up include to", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["on on turned include raise snappyHexMesh", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["is change redo larger switch raise", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["move set finer", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["in fewer", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["which add disable", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["how bigger finer add coarser move smaller", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["layers more is to layers how", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["set use less move rename ? larger", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["lower finer mesh", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["redo use enable should finer snappy have my", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["switch different", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["turn \u017fhould use gmsh rename", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["should replace snappyHexMesh replace raise", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["disable", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["smaller different solver i which more", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["larger", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["i ? solver my lower will", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["more ? include", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["redo . replace", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["lower", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["include move", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["? bigger", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["replace try down", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": [". another move will the raise rather", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["increase which", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["you another disable \u0130 bigger instead rename", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["on should will snappyHexMesh up disable", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["down gmsh remove", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["out change", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["\u017fhould enable", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["larger what snappy ? enable exclude more", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["move must which move increase move include", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["set use edit", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["up down move my will include", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["increase try fewer which more", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["larger use", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["snappy decrease edit drop coarser solver ?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["out increase on i", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["rename", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["drop \u017fhould raise rename change enable decrease", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["raise finer off add replace fewer include mesh", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["raise gmsh enable mesh solver fewer", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["the rather fewer to you", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["enable how which what out", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["rename off it", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["fewer", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["turned must my fewer", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["snappy remove does out is decrease which", "x"], "kwargs": {}}
+{"fn": "is_question", "args": [". i bigger layers solver less down change", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["include redo how refine drop gmsh less", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["in coarser off redo it", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["set will add", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["? will you down down out does", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["coarser instead more make redo decrease rename up", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["does", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["coarser include turn enable is", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["larger try up ? snappyHexMesh off layers bigger", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["it decrease move larger increase try down my", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["cfMesh need", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["turn rename", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["? include", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["enable", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["it exclude on", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["snappy switch ?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["disable try", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["does more does", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["have you \u0130 snappy will will", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["refine", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["cfMesh mesh layers should need do lower", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["add does other to solver smaller drop use", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["snappy rather it need", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["switch remove another smaller add solver did out", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["replace need refine", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["the \u0130 turn my drop exclude", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["larger finer snappyHexMesh include enable", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["down cfMesh replace edit", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["does is make", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["turned it remove how ? larger", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["snappy raise make in down", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["? fewer less does does smaller", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["does ? redo edit . did", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["finer up try . do edit more do", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["different is change", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["must out my do off make edit", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["different bigger add exclude out lower", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["other replace have should raise", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["try should it off", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["add ? do in need", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["refine layers", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["change need redo", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["enable rather", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["exclude is", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["larger ? turned should refine off should lower", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["? \u017fhould enable", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["replace raise ? up set solver", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["exclude what is exclude another increase down", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["will down to \u017fhould", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["i i do disable", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["the more off edit raise off include edit", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["drop on my will", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["in rather drop . raise redo ?", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["does change layers switch rename", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["on", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["add have more exclude", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["\u0130 which another ? replace larger instead", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["try larger in ? increase exclude", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["i ? set my use \u017fhould", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["cfMesh change raise include did how exclude need", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["make", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["do my in out which", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["up to change . finer need try rather", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["it exclude include \u0130 larger", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["coarser turn set", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["other raise finer on layers", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["the more \u0130 \u0130", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["which to on", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["snappy which did", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["layers in the redo ? what", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["increase edit gmsh add change enable edit", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["coarser should smaller \u0130 more make to", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["solver on include \u0130", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["raise", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["in move on smaller enable snappyHexMesh layers turned", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["how coarser turn ? you", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["do replace the add add", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["does on another you did how", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["rather", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["bigger fewer have do in rename redo", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["add snappyHexMesh is out", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["decrease", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["finer down \u017fhould cfMesh the snappy out lower", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["smaller will decrease larger solver", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["mesh include", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["more does is turn", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["turned to you different did include", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["my", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["refine how have another fewer will", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["it did up less include do layers another", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["refine", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["decrease more more ?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["down bigger", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["how raise turn instead more which coarser move", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["it enable . out smaller will is", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["move ?", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["coarser my bigger in try it should does", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["will turn gmsh", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["have which up rather bigger set", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["instead the", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["which bigger redo more enable", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["does rather change", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["should make", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["have exclude did", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["larger set does \u0130", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["increase \u017fhould solver", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["should replace decrease replace", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["turn you", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["i", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["how to turn coarser enable turned you", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["instead", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["decrease enable add add ? different ? fewer", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["out", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["switch refine redo snappy is fewer", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["larger down ? to", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["lower bigger mesh", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["down", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["should redo lower", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["you down turned", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["\u017fhould snappyHexMesh remove", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["bigger snappy snappy i rather", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["make mesh try", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["cfMesh gmsh drop off coarser did", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["switch exclude which larger ?", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["? snappy refine it", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["drop replace rather rename move which rename did", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["lower which finer will larger another", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["refine ? switch need include .", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["the smaller out set", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": [".", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["turn finer", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["down redo rather do gmsh larger what", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["less is less how will switch use must", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["have add \u0130 ? to increase will", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["redo another must is", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["down need do cfMesh ? another snappy solver", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["have up ?", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["replace other which remove turn disable decrease smaller", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["switch include increase snappy did will", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["move include", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["in more use enable try the turned", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["the", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["bigger", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["mesh finer did do add . raise larger", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["it rather switch lower", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["rename snappy snappyHexMesh more which", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["layers turn disable bigger", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["turned to include will set have set", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["smaller switch drop do remove", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["switch redo disable on need \u017fhould make", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["rename rather add", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["\u017fhould move off you", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["another exclude have", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["use layers different disable larger snappy", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["off off", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["snappyHexMesh less should increase must \u0130", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["what finer what disable", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["snappyHexMesh should need have", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["make rename snappyHexMesh less it switch my", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["does turn in replace you have solver", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["my ? change decrease replace set", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["remove snappy snappy \u0130 raise exclude turn set", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["? does turned how different my does", ""], "kwargs": {}}
+{"fn": "is_question", "args": [". drop", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": [". rename", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["finer fewer ? rather need replace the", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["different will in it what", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["coarser ? did change \u017fhould edit redo increase", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["solver change i refine mesh move another do", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["raise did", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["?", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["rename turn how ? snappy how set", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["should on larger turn", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["mesh exclude disable have down", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["on ? snappyHexMesh refine which ?", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["more", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["coarser need off coarser", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["how decrease rename raise should change what use", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["larger replace it coarser move", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["larger ? turned how set cfMesh", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["turn redo lower rename", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["refine does move on", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["add move switch have use turn ? out", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["try turn include solver", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["will on instead turned finer", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["? it instead must remove", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["will the increase what coarser should", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["remove down edit more \u017fhould my lower", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["down how more change instead to do", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["gmsh rather mesh make", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["i change to down on include move", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["must my replace disable bigger must disable", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["lower off", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["increase decrease rather remove rename", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["do turn have bigger on must", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["another different finer drop drop bigger", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["turn larger down in do must", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["disable rename will to mesh other instead", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["use", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["what ? rather up bigger .", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["redo try do which refine finer", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["off", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["remove turn edit edit does drop change", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["did will should", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["need cfMesh refine", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["different", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["will finer increase add snappy did", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["cfMesh other raise have use cfMesh use", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["drop need refine lower snappy solver replace", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["disable ? have decrease remove i", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["turn larger increase enable", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["gmsh did instead did", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["use will replace layers include coarser fewer", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["fewer turn you rename my larger", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["layers what set different fewer smaller", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["other my snappyHexMesh replace snappyHexMesh gmsh include", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["must raise", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["exclude increase replace you will set", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["redo decrease \u017fhould which \u0130 \u017fhould does", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["snappyHexMesh", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["finer mesh to i it", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["replace other rename i down finer set you", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["snappy ? off mesh turned make", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["drop", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["try increase instead increase gmsh", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["what remove i", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["remove should larger does cfMesh larger", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["cfMesh it decrease", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["bigger will replace", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["redo", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["more change use turned increase it turned different", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["cfMesh", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["how add \u0130 refine the ? exclude", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["another snappyHexMesh ?", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["my set decrease rather", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["how change snappyHexMesh will", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["try snappyHexMesh increase", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["must need will different in should must do", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["i decrease have make gmsh", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["remove use did gmsh turn need have", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["redo", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["fewer to bigger", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["include", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["should bigger instead different", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["finer in will mesh it gmsh ?", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["turn include another", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["increase remove .", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["need decrease \u017fhould", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["edit ? in", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["instead have", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["set lower my gmsh finer include fewer remove", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["have off how turned", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["disable raise solver drop i different another switch", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["exclude solver \u0130 edit another snappy switch", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["mesh does other ? change what remove ?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["enable turned", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["on include raise refine layers must must", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["\u0130 enable did did make cfMesh", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["enable increase use increase finer remove change should", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["instead rather", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["turn", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["which raise ? do set should on up", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["the instead solver in", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["other make \u017fhould on", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["my need cfMesh have decrease refine does", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["enable it it include different i", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["snappyHexMesh to on different raise", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["edit replace refine", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["gmsh on what down .", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["coarser ?", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["off \u017fhould . ? enable", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["include must should \u0130 did how", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["? raise cfMesh need drop cfMesh include", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["bigger out raise should finer", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["to include snappyHexMesh refine add", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["decrease down redo different gmsh", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["finer less should redo did in \u0130", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["bigger ? disable raise off out", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["set \u0130", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["enable redo smaller mesh raise other", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["which remove rather remove turned rather", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["you up", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["my on increase", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["\u017fhould will turn different", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["fewer finer", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["add lower raise layers in", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["drop enable instead bigger replace move", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["raise solver off fewer coarser to larger \u017fhould", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["include change", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["snappyHexMesh i try different snappyHexMesh snappy move does", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["mesh remove edit \u0130 need", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["which fewer coarser move coarser the", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["more", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["drop redo do switch", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["did make i down cfMesh use the", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["out", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["should coarser instead up raise", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["other fewer edit", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["\u017fhould i solver make rename", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["the how", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["gmsh you", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["less down need", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["does another include add remove the cfMesh edit", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["how use", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["the make up to .", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["switch raise other use i larger", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["coarser need do do raise include it", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["it enable instead ?", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["add turn \u017fhould enable it down include do", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["? you", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["layers bigger replace \u017fhould larger must you", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["switch exclude change instead off more gmsh", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["solver", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["redo instead", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["make how include do", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["on do solver turn disable out solver", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["will does what did gmsh", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["?", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["move decrease will enable set turned i decrease", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["decrease need more bigger other", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["should move instead have mesh need", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["will down add decrease up it", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["it snappy use", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["how", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["other", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["\u017fhould on how on", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["turn up in will", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["decrease larger", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["bigger to need mesh", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["redo ? instead", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["will add cfMesh have ? switch remove on", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["try lower larger lower", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["i lower make solver must", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["try increase change you snappy need how", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["switch finer", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["smaller snappy . ? it it move", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["turn move turn rather", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["lower mesh try refine", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["should snappy on exclude set", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["off", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["increase finer will lower to set switch", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["?", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["replace", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["what different switch it turn", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["snappyHexMesh out \u017fhould turn include do", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["should down refine enable change less use another", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["turned off", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["snappy gmsh down layers ? less", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["must \u0130 up another mesh use it cfMesh", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["down on", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["gmsh how coarser layers larger decrease i", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["drop turn the make", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["the cfMesh cfMesh less coarser gmsh", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["? it different need coarser drop less", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["turn out . layers", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["add fewer add", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["layers redo edit move turn turned raise", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["move ? disable", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["bigger less remove in is", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["up turned it did in", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["did do how", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["finer finer ? larger have rather", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["layers redo move rather it", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["did mesh less different", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["on gmsh do", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["will set fewer to ? will", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["decrease on will finer the", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["must will in ? ?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["to on did bigger more up", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["more what have change do more refine", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["do", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["my gmsh should exclude different rename need have", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["lower must drop how increase ? \u017fhould \u017fhould", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["should ? redo decrease layers i", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["on change lower instead", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["? \u017fhould i", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["out exclude more it change rename", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["more switch i smaller", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["use need remove need increase exclude larger", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["make is edit rename raise", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["need add mesh lower what", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["did does more bigger bigger smaller make edit", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["? solver replace instead", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["turn ? try refine raise switch larger .", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["solver up less try", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["snappy i instead", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["smaller other ? turned change", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["include \u017fhould", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["lower finer snappy will what", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["rather will raise you coarser try out enable", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["use decrease refine other in disable coarser it", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["solver snappy up which set it \u017fhould", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["to another it ? raise different", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["more switch you rather different add .", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["rename turn turn less lower drop increase do", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["use", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["what", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["layers rename is less disable to", "x"], "kwargs": {}}
+{"fn": "is_question", "args": [". gmsh it", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["set it", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["edit lower ? coarser", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["set change should what more", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["it snappyHexMesh gmsh change does on larger", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["? need finer cfMesh", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["? turn cfMesh finer ? smaller", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["turn another must set", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["other more ? raise snappyHexMesh it bigger to", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["turn in", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["switch redo is remove turn rather switch add", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["turned turned more which", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["turn do mesh should must", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["enable edit redo switch disable", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["set does rename does use cfMesh cfMesh", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["? what disable rather gmsh do", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["more to you to", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["less it ? need remove bigger rename edit", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["edit must rename it . down need", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["edit use disable turned different remove add", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["up snappy include mesh", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["it remove instead make did", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["more turned increase", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["need include", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["another turned set more you", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["refine need", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["try move edit", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["do enable exclude", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["remove to lower", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["need refine .", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["move different drop turned how is disable replace", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["layers bigger out gmsh ? layers it coarser", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["up to ? does finer", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["finer", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["does make what down does", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["redo layers in", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["out \u017fhould cfMesh turn", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["rename more", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["which layers rather to .", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["more cfMesh another less layers", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["will change", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["must did", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["bigger out do", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["cfMesh should rename another which gmsh make", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["in rather exclude", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["smaller enable", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["? set make layers will does have raise", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["i", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["? to smaller", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["must mesh redo did", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["turn bigger", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["cfMesh . other will", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["how decrease gmsh bigger move ?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["change add", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["switch", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["gmsh make . set larger should lower", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["bigger bigger", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["my exclude ? more smaller down it turned", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["\u017fhould is replace should layers off rename bigger", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["replace out snappy raise off", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["lower off change rename switch cfMesh", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["up the less rather ? coarser in make", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["other turn", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["switch have lower down", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["other gmsh move my", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["? finer on coarser snappy what exclude", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["it have what off edit", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["out increase", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["smaller how did have which", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["have down", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["larger other to have gmsh enable", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["bigger redo ? . down set", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["mesh increase disable finer ?", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["mesh \u017fhould exclude use enable", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["will", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["the edit in is out snappyHexMesh set the", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["include bigger is ? set coarser my increase", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["drop the rename turn to exclude refine", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["smaller down", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["turn smaller remove ? set", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["i down turn mesh", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["include decrease should down the less less", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["you less \u017fhould my", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["snappyHexMesh solver set", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["what", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["it ? other .", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["smaller try", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["coarser i refine ? more", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["instead", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["cfMesh smaller move make . rename", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["on redo smaller", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["another need larger do turned", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["decrease less make the", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["will it mesh i how change gmsh drop", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["snappyHexMesh", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["should use \u017fhould coarser try", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["try exclude", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["set down less down must enable ? other", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["? ? switch it snappy gmsh layers", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["lower must you make my rather how on", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["on finer", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["replace is instead will", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["fewer .", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["decrease mesh", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["solver use the out instead ? drop", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": [". which it must other i to redo", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["should raise switch down make", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["set rename coarser", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["disable drop snappy mesh mesh", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["another in raise make should disable i different", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["? to in less", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["? in", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["it", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["switch in decrease", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["rather \u0130 disable", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["up different do is", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["instead another use is", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["make", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["rather to \u017fhould the add turn", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["is how remove will larger need", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["which my", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["raise rather rather lower drop set raise fewer", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["snappyHexMesh coarser ? should do cfMesh need change", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["what off use", "x"], "kwargs": {}}
+{"fn": "is_question", "args": [". add turn", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["the decrease edit must refine move snappyHexMesh on", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["must must turned more does up out rather", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["it lower mesh down snappy how rename", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["gmsh try", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["drop turn need how layers you lower", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["my add", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["decrease turn redo other change you", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["? . smaller", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["change move turned is increase", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["enable you which need finer", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["have on have must larger ?", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["decrease switch different down", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["gmsh did mesh try larger up larger mesh", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["drop decrease lower", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["increase how other edit \u0130 rename", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["coarser down . i which remove", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["rather in ?", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["solver lower", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["snappy", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["turn bigger snappyHexMesh", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["make do use", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["disable \u0130 should enable", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["up did rather different", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["\u017fhould gmsh up refine switch", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["the ? raise . instead decrease", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["different edit on", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["on turned raise does cfMesh snappy change", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["gmsh switch", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["in other which in make different", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["switch drop", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["smaller should another", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["it exclude raise lower instead", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["change", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["mesh less remove", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["need you down", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["in out change replace", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["? out . turn decrease cfMesh", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["layers layers to replace do", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["edit enable", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["to replace do", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["how refine solver", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["what will does another remove redo up move", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["edit down exclude instead other", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["up off", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["remove larger", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["less have fewer down have replace out", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["change you", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["gmsh layers ?", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["turn off must need ? include is coarser", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["change you", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["include up include does edit what", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["disable add include have", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["in set off to another change on edit", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["you include \u017fhould", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["in turned turn should \u017fhould", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["another remove", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["raise smaller rename edit finer", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["fewer change bigger it \u017fhould decrease cfMesh", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["switch turned other which make another replace increase", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["rather increase which lower set ?", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["do enable decrease instead mesh", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["is solver have i", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["more . less another turned more my", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["i more how what lower redo", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["edit ? decrease lower out off turn", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["enable did replace do my my", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["other drop disable another solver", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["exclude try remove rename gmsh", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["turn will my down coarser bigger", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["less must make set rather solver up replace", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["is", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["finer on other have what", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["how to mesh i change ? out make", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["disable must another snappyHexMesh i", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["does switch instead enable up set", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["? try layers in", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["remove . off in should rename have lower", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["raise", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["off ? switch move turn turn", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["set more try", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["need different gmsh less ? coarser different", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["rather set my replace", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["other to coarser do smaller", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["use have", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["lower lower", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["move make try increase different do", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["drop make", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["which", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["up must coarser snappyHexMesh solver replace will move", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["it exclude", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["did more lower", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["use other solver bigger how raise will", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["finer turn fewer enable try which lower", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["finer change edit instead", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["out layers to layers cfMesh", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["change change need drop move", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["? redo make \u017fhould", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["another use need gmsh gmsh", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["what did rename does enable different add larger", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["which \u017fhould it", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["fewer redo need disable in should", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["less must", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["cfMesh in edit my turned", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["? ? up coarser did", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["layers rename snappyHexMesh lower \u017fhould more need less", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["enable turn replace must disable which snappyHexMesh set", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["is", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["up disable \u017fhould solver \u017fhould", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["add how out", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["rename my off fewer rename turn another", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["\u017fhould does out", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["coarser bigger", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["add decrease ? finer remove solver", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["the other should", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["use include increase", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["out how fewer ? in snappy coarser gmsh", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["move exclude is", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["out in exclude did", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["gmsh rename change move how", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["different switch raise up", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["solver it", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["more ? which must you add", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["set disable make turn lower disable rather finer", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["it decrease exclude turn fewer", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["gmsh move off add remove fewer bigger have", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["\u017fhould try bigger set have it", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["is increase is", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["redo snappy instead edit layers", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["must other have exclude raise more", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["raise solver refine", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["to use snappyHexMesh refine must i should will", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["up lower should instead is raise will", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["in turn \u017fhould more", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["rather", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["need which in cfMesh add", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["solver switch", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["replace instead", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["\u017fhould", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["cfMesh layers", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["disable exclude is on my up in disable", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["set disable on", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["try", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["instead cfMesh solver enable", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["have", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["lower ? you lower more", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["will refine larger", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["snappy which layers coarser it", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["\u0130 less decrease it did", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["edit", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["coarser", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["in", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["coarser try turn other replace", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["which i more ? ?", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["raise \u017fhould", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["did my other edit", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["have smaller must gmsh another smaller", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["is down bigger", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["turn will \u017fhould \u0130", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["? does will does another need turn bigger", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["? add remove \u0130", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["use fewer how enable does turn", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["snappy smaller off replace edit the", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["out", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["will", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["include redo another rename you make what", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["drop is ?", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["finer add larger", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["more other", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["exclude turn try which", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["\u0130 fewer another", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["turned switch need lower the rather", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["more .", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["solver does make must which should increase", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["less solver finer turn drop", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["i set lower use", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["include", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["enable enable bigger coarser layers ?", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["redo the it more", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["what", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["disable try replace disable", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["turned add must edit gmsh in change", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["increase refine", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["larger up my rename ?", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["cfMesh in include instead try finer coarser replace", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["up remove my do ? different remove up", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["i snappyHexMesh \u0130 other to", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["? less what on lower", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["turn enable different instead layers did", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["on move", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["to turned use need finer mesh switch", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["edit to", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["will will turn ? make gmsh larger remove", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["larger", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["coarser ? other", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["does up in decrease how ? must", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["which other different", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["bigger bigger exclude coarser refine have", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["how bigger rather solver", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["larger does make rather out does", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["is", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["switch to do", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["turn lower", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["larger edit to up ? rename", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["another use up raise remove gmsh", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["turn \u017fhould", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["did edit redo decrease how redo do", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["add does turn edit different more replace gmsh", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["make edit decrease what", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["disable is other cfMesh increase", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["increase \u0130 cfMesh larger rename enable refine", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["make refine make refine ?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["it turn smaller less it my", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["raise will", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["? to i lower it", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["do more the", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["add use ? the to down", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["rename turn have ? turn snappyHexMesh", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["does", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["instead ? more enable my in", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["? increase", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["set solver \u0130 finer", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["must . replace did snappy", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["does less ? add", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["switch ? raise", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["will larger move what on redo", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["need snappyHexMesh use switch rather turn turn", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["exclude i lower", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["the it which ?", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["bigger use", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["out try in to refine must smaller redo", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["try rename snappy what the in which raise", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["instead need . larger i it the more", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["more another have smaller", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["different the snappyHexMesh less down to it larger", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["remove", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["another solver increase lower fewer rename did mesh", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["cfMesh layers drop disable remove ?", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["replace on have", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["make in less", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["different does add does turn out down", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["it solver less refine need", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["cfMesh replace other", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["finer increase which have decrease", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["? edit switch snappy more", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["less what cfMesh remove switch rename snappy", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["refine it in other larger", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["off ? increase rather more refine try is", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["out", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["exclude my should add try more use", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["switch exclude rather turn it snappy redo", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["replace does move turned do change", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["mesh the do what", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["change another which turned turned", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["edit lower .", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["larger do ? larger i ? i", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["snappy out exclude edit rather", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["finer did other drop", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["snappy how raise different down it out", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["my off gmsh gmsh instead smaller increase", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["? less redo refine ?", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["must \u0130 layers should mesh turned do replace", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["less less increase which", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["rather remove", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["off different snappy", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["\u0130 another \u0130 must i", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["include drop include", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["gmsh \u0130 decrease include", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["on edit edit what \u0130", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["bigger switch lower use coarser instead set", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["add refine snappyHexMesh did ?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["more ? \u0130 must", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["enable remove ? redo another", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["\u0130", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["replace", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["raise have should drop disable up gmsh", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["set gmsh", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["in which down turn solver how", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["turn", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["coarser redo on", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["less snappy on other off ? remove", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["change fewer exclude \u017fhould", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["off increase . redo \u017fhould", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["do to ? less how make", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["other mesh add rename switch which i gmsh", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["decrease", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["layers must . less ?", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["coarser replace add switch", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["drop snappyHexMesh ? change turned", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["mesh layers do", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["do redo replace make", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["off will the snappyHexMesh gmsh", "x"], "kwargs": {}}
+{"fn": "is_question", "args": ["must other instead exclude include need \u0130 out", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["increase on it change increase down decrease", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["coarser switch change out layers", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["remove finer \u017fhould other", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["refine", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["need", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["mesh what", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["increase . refine have different", "gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["drop . rather ?", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["try do gmsh smaller use", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["refine must snappyHexMesh remove layers layers lower make", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["have try set", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["smaller change down", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["add", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["other ?", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["have . less cfMesh up", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["it layers have have", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["will drop decrease", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["the remove up fewer need", "snappy"], "kwargs": {}}
+{"fn": "is_question", "args": ["change include increase down out", "cfmesh"], "kwargs": {}}
+{"fn": "is_question", "args": ["does set increase ? gmsh turn you", " Gmsh"], "kwargs": {}}
+{"fn": "is_question", "args": ["have turn mesh coarser", ""], "kwargs": {}}
+{"fn": "is_question", "args": ["?"], "kwargs": {}}
+{"fn": "is_question", "args": ["??"], "kwargs": {}}
+{"fn": "is_question", "args": [""], "kwargs": {}}
+{"fn": "is_question", "args": ["\u00e9?"], "kwargs": {}}
+{"fn": "is_question", "args": ["MAKE?"], "kwargs": {}}
+{"fn": "is_question", "args": ["turn it off?"], "kwargs": {}}
+{"fn": "is_question", "args": ["turns the  b on?"], "kwargs": {}}
+{"fn": "is_question", "args": ["turned a b c on?"], "kwargs": {}}
+{"fn": "is_question", "args": ["do\u00a0i change it?"], "kwargs": {}}
+{"fn": "is_question", "args": ["do i?"], "kwargs": {}}
+{"fn": "is_question", "args": ["1 ?"], "kwargs": {}}
+{"fn": "is_question", "args": ["\u017fet it?"], "kwargs": {}}
+{"fn": "is_question", "args": ["ma\u212ae it?"], "kwargs": {}}

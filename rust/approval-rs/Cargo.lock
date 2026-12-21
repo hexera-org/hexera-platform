@@ -67,6 +67,7 @@ dependencies = [
  "num-bigint",
  "patch-names-rs",
  "pyo3",
+ "question-rs",
  "serde",
  "serde_json",
  "turn-rs",
@@ -504,6 +505,20 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn",
+]
+
+[[package]]
+name = "question-rs"
+version = "0.1.0"
+dependencies = [
+ "engine-text-rs",
+ "fancy-regex",
+ "mimalloc",
+ "patch-names-rs",
+ "pyo3",
+ "serde_json",
+ "unit-clarification-rs",
+ "vocabulary-rs",
 ]
 
 [[package]]

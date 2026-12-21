@@ -1,0 +1,165 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/agents/intake/chat_facts.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "chat-facts-rs",
+  "exports": [
+    {
+      "name": "counted_as",
+      "file": "src/meshpipeline/agents/intake/chat_facts.py",
+      "line": 52,
+      "params": [
+        {
+          "name": "state",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "delivered_count",
+      "file": "src/meshpipeline/agents/intake/chat_facts.py",
+      "line": 63,
+      "params": [
+        {
+          "name": "state",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "size_fact",
+      "file": "src/meshpipeline/agents/intake/chat_facts.py",
+      "line": 73,
+      "params": [
+        {
+          "name": "state",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "units_fact",
+      "file": "src/meshpipeline/agents/intake/chat_facts.py",
+      "line": 80,
+      "params": [
+        {
+          "name": "state",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "facts_block",
+      "file": "src/meshpipeline/agents/intake/chat_facts.py",
+      "line": 84,
+      "params": [
+        {
+          "name": "state",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "asks_about_last_run",
+      "file": "src/meshpipeline/agents/intake/chat_facts.py",
+      "line": 101,
+      "params": [
+        {
+          "name": "state",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "latest_user_msg",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "held_data",
+      "file": "src/meshpipeline/agents/intake/chat_facts.py",
+      "line": 187,
+      "params": [
+        {
+          "name": "reply",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "state",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "Held",
+      "file": "src/meshpipeline/agents/intake/chat_facts.py",
+      "line": 172,
+      "reason": "class: `@property` method `changed`, decorated with `@dataclass`, public class attribute `dropped`, public class attribute `text`"
+    },
+    {
+      "name": "hold_to_facts",
+      "file": "src/meshpipeline/agents/intake/chat_facts.py",
+      "line": 234,
+      "reason": "returns an instance of `Held`, which would cross as plain data, not as the class"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold"
+}

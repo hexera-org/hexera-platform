@@ -101,6 +101,7 @@ fn encoded_error(message: &str) -> Option<PyErr> {
             "enum",
             "logging",
             "meshpipeline.agents.intake",
+            "meshpipeline.agents.intake.question",
             "meshpipeline.application",
             "meshpipeline.application.approved_patch_contract",
             "meshpipeline.application.dispatch_contract",
@@ -114,7 +115,6 @@ fn encoded_error(message: &str) -> Option<PyErr> {
             "meshpipeline.persistence.repositories.job_repository",
             "meshpipeline.persistence.session",
             "meshpipeline.pipeline.repair_goal",
-            "re",
             "time",
             "uuid",
         ];
@@ -287,6 +287,7 @@ fn error(message: String) -> PyErr {
         "enum",
         "logging",
         "meshpipeline.agents.intake",
+        "meshpipeline.agents.intake.question",
         "meshpipeline.application",
         "meshpipeline.application.approved_patch_contract",
         "meshpipeline.application.dispatch_contract",
@@ -300,7 +301,6 @@ fn error(message: String) -> PyErr {
         "meshpipeline.persistence.repositories.job_repository",
         "meshpipeline.persistence.session",
         "meshpipeline.pipeline.repair_goal",
-        "re",
         "time",
         "uuid",
     ];

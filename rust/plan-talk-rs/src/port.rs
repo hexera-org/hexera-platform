@@ -339,7 +339,7 @@ pub fn whole(v: &Value) -> Result<BigInt, String> {
 }
 
 /// `float(n)`, or Python's error.
-fn as_float(n: &BigInt) -> Result<f64, String> {
+pub fn as_float(n: &BigInt) -> Result<f64, String> {
     let x: Option<f64> = n.to_string().parse().ok();
     let x = x.filter(|x| x.is_finite());
     x.ok_or_else(|| "OverflowError: int too large to convert to float".into())
@@ -365,7 +365,7 @@ pub fn int(n: &BigInt) -> Value {
 }
 
 /// `f"{n:,}"`.
-fn commas(n: &BigInt) -> String {
+pub fn commas(n: &BigInt) -> String {
     let all = n.to_string();
     let (sign, digits) = all
         .strip_prefix('-')

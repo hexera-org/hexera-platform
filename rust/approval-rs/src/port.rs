@@ -26,9 +26,6 @@ const AWAITING: &str = "awaiting_confirmation";
 const INVALIDATED: &str = "invalidated";
 const DISPATCHED: &str = "dispatched";
 const EXPECTED: &str = "expected_confirmation_msg_count";
-const CHANGE_WORDS: &str = "make change set switch increase decrease raise lower add remove drop refine finer coarser \
-    instead rather replace move rename turn enable disable include exclude more less fewer bigger smaller larger \
-    different another other try redo edit";
 const PROCEED_ASKS: [&str; 4] = [
     "Here's the plan. Tell me any mesh requirements here, then press Proceed on the card.",
     "Here's the repair plan. Press Proceed on the card to start it.",
@@ -157,39 +154,9 @@ fn verdict(why: &str) -> Value {
 // ------------------------------------------------------------------------------------------------
 // the user's answer
 
-fn asks_of_themselves(low: &str) -> bool {
-    static R: OnceLock<Regex> = OnceLock::new();
-    let pattern = r"\b(?:should|do|does|must)\s+i\b|\bi\s+(?:need|have)\s+to\b";
-    found(R.get_or_init(|| compile(&translate(pattern, false))), low)
-}
-
-fn turns_something(low: &str) -> bool {
-    static R: OnceLock<Regex> = OnceLock::new();
-    let pattern = r"\bturn(?:s|ed)?\s+(?:\w+\s+){0,2}(?:on|off|up|down)\b";
-    found(R.get_or_init(|| compile(&translate(pattern, false))), low)
-}
-
-/// Port of `is_question`: whether the answer to a summary only asks something about it.
+/// `is_question`, at the address approval.py keeps for it.
 pub fn is_question(message: String, engine: String) -> Result<bool, String> {
-    if !message.contains('?') {
-        return Ok(false);
-    }
-    let low = casefold(&message);
-    let mut words = low
-        .split(|c: char| !c.is_ascii_lowercase())
-        .filter(|w| !w.is_empty())
-        .peekable();
-    if words.peek().is_none()
-        || !engines_named_in(message, lower(engine.trim_matches(space)))?.is_empty()
-    {
-        return Ok(false);
-    }
-    if asks_of_themselves(&low) {
-        return Ok(true);
-    }
-    let turns = turns_something(&low);
-    let changes = |w: &str| CHANGE_WORDS.split(' ').any(|c| c == w) && (w != "turn" || turns);
-    Ok(!words.any(changes))
+    question_rs::port::is_question(message, engine)
 }
 
 /// Port of `classify`: the user's answer to a summary - "approve", "ambiguous", "question" or "correction".
