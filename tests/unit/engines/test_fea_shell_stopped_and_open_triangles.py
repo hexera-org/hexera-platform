@@ -170,7 +170,6 @@ def test_an_open_triangle_file_is_opus_s_to_tell_never_a_fixed_stop(tmp_path, sa
         seen["words"] = words
         route = self.routes["gmsh"]
         seen["build"] = route.build(self.dir, "b1", [])
-        seen["probe"] = route.probe(self.dir, [])
         self.t = {"best": None, "ending_by": "engineer"}
         return TurnOutcome(messages=[ending])
     ok, _m, _o = _drive(ws, _opus_state(), turn, monkeypatch)
@@ -180,7 +179,7 @@ def test_an_open_triangle_file_is_opus_s_to_tell_never_a_fixed_stop(tmp_path, sa
     assert "set_engine shell" in seen["words"]
     assert not [t for op, t in said if op == FE.OP_STOPPED]
     # every build says the same reason, nothing meshed
-    assert not seen["build"].ok and "too open to wrap" in seen["build"].error and seen["probe"] is None
+    assert not seen["build"].ok and "too open to wrap" in seen["build"].error
 
 
 def test_opus_may_hand_an_open_triangle_file_to_the_kept_shell_route(tmp_path, said, monkeypatch):

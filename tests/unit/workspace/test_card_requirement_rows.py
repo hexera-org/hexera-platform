@@ -51,15 +51,13 @@ def _card_rows(monkeypatch, purpose: str, s: dict) -> list:
     return put[0]
 
 
-def test_the_expected_count_row_follows_the_job(monkeypatch):
-    """engineer R3: the plan card's estimate says elements on an FEA solid and cells on a flow."""
+def test_the_card_never_says_an_expected_count(monkeypatch):
+    """No element estimate (Areen, 21 Dec): whatever a session still holds, the plan card says no expected count."""
     measured = {"expect_elements": (100000, 300000),
                 "expect_count": {"elements": 210000, "low": 150000, "high": 280000}}
-    assert ["Expected elements", "about 210,000 (likely 150,000 to 280,000)"] in _card_rows(monkeypatch, "fea", measured)
-    assert ["Expected cells", "about 210,000 (likely 150,000 to 280,000)"] in _card_rows(monkeypatch, "cfd", measured)
-    ranged = {"expect_elements": (100000, 300000)}
-    assert ["Expected elements", "about 100,000 to 300,000"] in _card_rows(monkeypatch, "fea", ranged)
-    assert ["Expected cells", "about 100,000 to 300,000"] in _card_rows(monkeypatch, "cfd", ranged)
+    for purpose in ("fea", "cfd"):
+        rows = _card_rows(monkeypatch, purpose, measured)
+        assert not [r for r in rows if str(r[0]).startswith("Expected")], rows
 
 
 def test_no_user_words_no_rows():
