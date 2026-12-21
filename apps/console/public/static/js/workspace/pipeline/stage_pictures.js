@@ -552,7 +552,9 @@ async function drawAll(jobs, opts) {
   for (const j of drawn) { if (j.stage.upAxis) { upAxis = j.stage.upAxis; break; } }
   if (!validBounds(all)) return jobs;
   const spec = { ...(opts.camera || cameraFor(all, { gather, upAxis })), sample: sampleOf(drawn.map((j) => j.stage)) };
-  const w = opts.width || W, h = opts.height || H, scale = opts.scale || Math.min(2, Math.max(1, window.devicePixelRatio || 1)) * 2;
+  // drawn at twice the screen's pixels (smooth edges once shown smaller), never more than ~4 million pixels a picture
+  const w = opts.width || W, h = opts.height || H;
+  const scale = opts.scale || Math.min(Math.min(2, Math.max(1, window.devicePixelRatio || 1)) * 2, Math.sqrt(4e6 / (w * h)));
   const C2 = C;
   for (const j of jobs) {
     if (!j.stage || j.draw === false) continue;
