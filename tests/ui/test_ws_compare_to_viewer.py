@@ -3,6 +3,8 @@
 #                 and a build picker row opens its build at once - each through the registry's one way (openInViewer):
 #                 the Viewer tab shown, that build's own mesh asked for and drawn, the build ticked and shown in the
 #                 picker. A build still building opens nothing (no mid-run mesh). The panel's data route answers too.
+#                 v3 (e3_compare_selected): the selected tile wears the crimson mark, the panel on the right says what
+#                 the mock's details record says (and nothing it does not), and Open in Viewer sits in that panel.
 # Boundaries: the page is the shipped one; ?mock=1 (the shipped mock layer) stands in for the server, and its
 #             __wsMock.calls says which mesh was asked for. Pictures go to SHOTS_DIR (default ~/ui/shots/G4).
 from __future__ import annotations
@@ -229,3 +231,116 @@ def test_a_selected_build_that_is_still_building_does_not_open(page, base_url):
     after = page.evaluate(STATE)
     assert after["show"] == "compare" and n not in after["surfaces"], after
     assert_clean(page, "a selected build still building")
+
+
+# ---------------------------------------------------------------- v3: the mark and the panel on the demo part
+
+PANEL = """(() => { const p = document.querySelector('.ws-cmpp');
+  const words = (e) => { const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), out = [];
+    while (w.nextNode()) { const x = w.currentNode.textContent.trim(); if (x) out.push(x); } return out.join(' '); };
+  const q = (s) => p.querySelector(s);
+  return { hidden: p.hidden, n: Number(p.dataset.n), title: q('.ws-cmpp-t b') && q('.ws-cmpp-t b').textContent,
+    status: q('.ws-cmpp-st') && q('.ws-cmpp-st').textContent, sub: q('.ws-cmpp-sub') && words(q('.ws-cmpp-sub')),
+    secs: [...p.querySelectorAll('.ws-cmpp-sec')].map((x) => x.dataset.sec),
+    measures: [...p.querySelectorAll('.ws-cmpp-m')].map((m) => m.dataset.key),
+    hist: [...p.querySelectorAll('.ws-cmpp-m')].map((m) => m.querySelectorAll('.ws-cmpp-hist i').length),
+    kv: [...p.querySelectorAll('.ws-cmpp-kv')].map((k) => k.dataset.k), differs: [...p.querySelectorAll('.ws-cmpp-df')].map((d) => d.dataset.key),
+    opus: q('[data-sec=verdict]') && words(q('[data-sec=verdict]')),
+    files: [...p.querySelectorAll('.ws-cmpp-f')].map((f) => f.getAttribute('href')),
+    download: q('.ws-cmpp-dl') && q('.ws-cmpp-dl').getAttribute('href'), open: !!q('.ws-cmp-open'),
+    loading: !!q('.ws-cmpp-note') }; })()"""
+
+
+def _panel_for(page, n: int) -> tuple[dict, dict]:
+    """The panel drawn for build n, and the details record the mock's route gives for it (against the other tiles)."""
+    page.wait_for(f"document.querySelector('.ws-cmpp:not([hidden])')?.dataset.n === '{n}' && "
+                  "!document.querySelector('.ws-cmpp .ws-cmpp-note')", timeout=30, what=f"#{n}'s panel")
+    tiles = page.evaluate("[...document.querySelectorAll('.ws-cmp-cell')].map((c) => Number(c.dataset.n))")
+    rec = page.evaluate(f"""(async () => {{ const api = await import('/static/js/api/workspace.js');
+      return api.buildDetails('mock-wing', {n}, {[t for t in tiles if t != n]}); }})()""")
+    return page.evaluate(PANEL), rec
+
+
+def test_v3_the_selected_tile_wears_the_crimson_mark_and_the_panel_says_the_mocks_details(page, base_url):
+    tiles, pick = _select(page, base_url)
+    mark = page.evaluate("""[...document.querySelectorAll('.ws-cmp-cell')].map((c) => [Number(c.dataset.n),
+      getComputedStyle(c, '::after').boxShadow.includes('rgb(210, 19, 25)')])""")
+    assert [n for n, on in mark if on] == [pick], mark
+    got, rec = _panel_for(page, pick)
+    assert got["hidden"] is False and got["open"], got
+    label = page.evaluate(f"(async () => (await import('/static/js/workspace/builds/picker.js')).rowLabel("
+                          f"(await import('/static/js/workspace/builds/picker.js')).groups(), {pick}))()")
+    assert got["title"] == label and got["status"] == rec["verdict"]["words"], (got, rec)
+    el = rec["elements"]
+    assert got["sub"] == f"{el['count']:,} elements · {el['nodes']:,} nodes", (got, el)
+    # every measure the record has, each with its histogram; the facts, differences and files it has, and no more
+    assert got["measures"] == [m["key"] for m in rec["measures"]], (got, rec)
+    assert got["hist"] == [len(m["bins"]) for m in rec["measures"]], got
+    assert got["kv"] == ["size", "time", "mesher"] and got["differs"] == [d["key"] for d in rec.get("differs", [])], got
+    assert got["files"] == [f["url"] for f in rec["files"]], got
+    assert got["download"] == next(f["url"] for f in rec["files"] if f["kind"] == "bundle"), got
+    # Opus's verdict only where the record has the review's notes: never for this one
+    assert "notes" not in rec.get("verdict", {}) and got["opus"] is None and "verdict" not in got["secs"], got
+    assert_clean(page, "the v3 panel")
+
+
+def test_v3_the_panel_shows_opus_only_for_the_build_it_reviewed(page, base_url):
+    tiles = _compare(page, base_url)
+    assert 14 in tiles, tiles
+    page.click(*_tile(page, 14))
+    got, rec = _panel_for(page, 14)
+    assert rec["verdict"]["notes"], rec
+    assert got["opus"] == "Opus " + " ".join(rec["verdict"]["notes"]) and got["secs"][-2:] == ["verdict", "files"], got
+    # Escape lets it go: the mark and the panel with it
+    page._send("Input.dispatchKeyEvent", {"type": "keyDown", "key": "Escape", "code": "Escape", "windowsVirtualKeyCode": 27})
+    page.settle(0.3)
+    assert page.evaluate("[document.querySelector('.ws-cmpp').hidden, document.querySelectorAll('.ws-cmp-cell[data-selected]').length]") == [True, 0]
+    assert_clean(page, "Opus in the panel")
+
+
+@pytest.mark.parametrize("w,h", [(1440, 900), (1920, 1080)])
+def test_v3_screens_with_a_mesh_selected(page, base_url, w, h):
+    tiles = _compare(page, base_url)
+    page._send("Emulation.setDeviceMetricsOverride", {"width": w, "height": h, "deviceScaleFactor": 1, "mobile": False})
+    page.settle(1.0)
+    page.click(*_tile(page, 14))
+    _panel_for(page, 14)
+    page.settle(1.0)
+    # nothing spills: the header, the tiles, the bar and the panel all inside the window, the bar under the tiles
+    got = page.evaluate("""(() => { const w = document.querySelector('.ws-cmp').getBoundingClientRect();
+      const out = [...document.querySelectorAll('.ws-cmp-h > *:not([hidden]), .ws-cmp-cell, .ws-cmpk, .ws-cmpp, .ws-cmpp-foot > *')]
+        .filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.left < w.left - 1 || r.right > w.right + 1 || r.bottom > w.bottom + 1); })
+        .map((e) => e.className);
+      const last = [...document.querySelectorAll('.ws-cmp-cell')].pop().getBoundingClientRect(), bar = document.querySelector('.ws-cmpk-bar').getBoundingClientRect();
+      const h = document.querySelector('.ws-cmp-h').getBoundingClientRect(), c = document.querySelector('.ws-cmp-cell').getBoundingClientRect();
+      return {out, under: bar.top > last.bottom, header: c.top >= h.bottom - 1,
+              panel: getComputedStyle(document.querySelector('.ws-cmpp')).backgroundColor}; })()""")
+    assert got == {"out": [], "under": True, "header": True, "panel": "rgb(17, 17, 16)"}, got
+    # THE HEADER IS ONE ROW (e3): every item on the title's line, in sentence case, the measure's name the one to give way
+    row = page.evaluate("""(() => { const h = document.querySelector('.ws-cmp-h'), t = document.querySelector('.ws-cmp-t').getBoundingClientRect();
+      const items = [...h.children].filter((e) => !e.hidden && e.getBoundingClientRect().width > 0);
+      const mid = (r) => r.top + r.height / 2;
+      return { one: items.every((e) => Math.abs(mid(e.getBoundingClientRect()) - mid(t)) < 4), height: Math.round(h.getBoundingClientRect().height),
+               title: document.querySelector('.ws-cmp-t').textContent, pick: document.querySelector('.ws-cmp-pick .bp-btn').textContent,
+               colour: document.querySelector('.ws-cmp-colour .ws-menu-l').textContent,
+               caps: getComputedStyle(document.querySelector('.ws-cmp-colour .ws-menu-b')).textTransform }; })()""")
+    assert row["one"] and row["height"] < 60, row   # one row (a second would be ~85 px)
+    assert row["title"] == "Compare" and row["pick"] == f"{len(tiles)} builds \u25be", row
+    assert row["colour"].startswith("Colour by ") and row["caps"] == "none", row
+    # every wing framed inside its narrowed tile (the click that selected one is not a camera move)
+    framed = page.evaluate("""(async () => { const reg = await import('/static/js/workspace/registry.js');
+      const s = reg.windowSpec('compare')._scene();
+      return [...document.querySelectorAll('.ws-cmp-cell')].map((c, i) => { const t = c.querySelector('.ws-cmp-view').getBoundingClientRect(), b = s.partBox(i);
+        return b.left >= t.left + t.width * 0.02 && b.right <= t.right - t.width * 0.02 && b.top >= t.top && b.bottom <= t.bottom; }); })()""")
+    assert all(framed), framed
+    out = _shot(page, f"v3_compare_selected_{w}x{h}")
+    # nothing left over between the tiles from the wider frame before the panel opened: every gap is one flat colour
+    from PIL import Image
+    im = Image.open(out).convert("RGB")
+    gaps = page.evaluate("""(() => { const c = [...document.querySelectorAll('.ws-cmp-cell')].map((e) => e.getBoundingClientRect());
+      return c.slice(1).filter((b, i) => Math.abs(b.top - c[i].top) < 2).map((b, i) => [c[c.indexOf(b) - 1].right + 1, b.top + 4, b.left - 1, b.bottom - 4]); })()""")
+    assert gaps, "no gap between tiles found"
+    for g in gaps:
+        px = im.crop(tuple(round(v) for v in g)).getdata()
+        assert max(max(c) for c in px) - min(min(c) for c in px) < 12, f"a part drawn in the gap between tiles at {g}"
+    assert_clean(page, f"Compare with a mesh selected at {w}x{h}")
