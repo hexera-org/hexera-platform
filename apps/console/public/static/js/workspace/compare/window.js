@@ -4,7 +4,9 @@
 // (both on by default), one key. A click on a cell SELECTS that mesh (Areen, V2 21 Dec; one selected build, marked
 // data-selected / aria-selected, said to whoever listens: the "hexera:compare-select" event and onSelect); Enter or
 // "Open in Viewer" opens the selected one alone in the Viewer (registry.openInViewer; a build still building never
-// opens). The builds Opus named (show({builds})) are shown until the user ticks.
+// opens). The builds Opus named (show({builds})) are shown until the user ticks. THE PANEL (v3 e3): the selected mesh's
+// details (deps.buildDetails, against the other builds on screen) in a column on the right, drawn by panel.js, with
+// Open in Viewer and Download; x or Escape closes it. A shape measure's shared key is the long thin bar of bar.js.
 // Boundaries: data comes only through the workspace API it is handed (gridSurface, listBuilds); the meshes are drawn
 // by grid.js in one WebGL context. Every state is drawn: nothing finished, one, loading, a build that will not
 // load (the others still show), and more than six ticked.
@@ -12,6 +14,8 @@
 import { decodePatches, faceValues, measuresOf, worstOf } from "./payload.js";
 import { flipFor, keyWindow, shapeRamp } from "./shape_ramp.js";
 import { mountScene } from "./grid.js";
+import { renderPanel } from "./panel.js";
+import { drawShapeBar, markSelected } from "./bar.js";
 import { mountMenu } from "../measures/menu.js";
 import { mountKey } from "../measures/key.js";
 import { colourValues, valueRange, unionRange, NO_VALUE, fmtValue, fmtCount } from "../measures/ramp.js";
@@ -42,7 +46,7 @@ export function pickBuilds(args, ctx) {
 export const columnsFor = (n) => (n <= 3 ? Math.max(n, 1) : n === 4 ? 2 : 3);
 
 /**
- * deps: { gridSurface(sid, n), listBuilds(sid), currentPart(), openWindow(id, args), loadVtk() }
+ * deps: { gridSurface(sid, n), listBuilds(sid), buildDetails(sid, n, vs), currentPart(), openWindow(id, args), loadVtk() }
  */
 export function compareWindow(deps) {
   let root = null, ctxNow = null, scene = null, run = 0, offBands = null, offPick = null, pick = null;
@@ -55,16 +59,18 @@ export function compareWindow(deps) {
   const state = { builds: [], lock: true, shared: true, measure: null, named: null, nums: "", selected: null };
   const selectFns = new Set();
   const label = (n) => picker.rowLabel(picker.groups(), n);
+  // a build's short name, as its tile says it: a family's mesh by its own name ("Mesh 14"), a single build as "Build 2"
+  const short = (n) => picker.meshLabel(picker.groups(), n) || label(n);
 
   function mount(el, ctx) {
     root = el; ctxNow = ctx;
     el.classList.add("ws-cmp");
     el.innerHTML = `
+      <div class="ws-cmp-main">
       <header class="ws-cmp-h">
         <span class="ws-cmp-t">Compare</span>
         <span class="ws-cmp-pick"></span>
         <span class="ws-cmp-note" hidden></span>
-        <button type="button" class="ws-cmp-open wsx-btn" hidden>Open in Viewer</button>
         <span class="ws-cmp-sp"></span>
         <span class="ws-cmp-colour"></span>
         <button type="button" class="ws-cmp-tg" data-t="lock" aria-pressed="true"><i></i>Lock cameras</button>
@@ -75,7 +81,9 @@ export function compareWindow(deps) {
         <div class="ws-cmp-gl"></div>
         <p class="ws-cmp-empty" hidden></p>
       </div>
-      <footer class="ws-cmp-key"></footer>`;
+      <footer class="ws-cmp-key"></footer>
+      </div>
+      <aside class="ws-cmpp" aria-label="The selected mesh" hidden></aside>`;
     el.querySelectorAll(".ws-cmp-tg").forEach((b) => {
       b.onclick = () => {
         const on = b.getAttribute("aria-pressed") !== "true";
@@ -88,9 +96,8 @@ export function compareWindow(deps) {
     // THE SELECTED MESH: a click on a cell picks it (bindSelect), Enter or the button opens it, Escape lets it go. The
     // window takes focus on a pick (never scrolled), so Enter is heard while it has it
     el.tabIndex = -1;
-    el.querySelector(".ws-cmp-open").onclick = () => openSelected();
     el.addEventListener("keydown", (e) => {
-      if (e.target && e.target.closest && e.target.closest("button, input, select, textarea, [role=checkbox], .bp-pop")) return;
+      if (e.target && e.target.closest && e.target.closest("button, a, input, select, textarea, [role=checkbox], .bp-pop")) return;
       if (e.key === "Enter" && state.selected != null) { e.preventDefault(); openSelected(); }
       else if (e.key === "Escape" && state.selected != null) { e.preventDefault(); select(null); }
     });
@@ -123,6 +130,7 @@ export function compareWindow(deps) {
     offPick = pick = null;
     root = null;
     state.selected = null;
+    detailsFor = "";
   }
 
   /* ---------------------------------------------------------------- the selected mesh */
@@ -141,8 +149,8 @@ export function compareWindow(deps) {
         if (me) c.dataset.selected = "true"; else delete c.dataset.selected;
         if (c.getAttribute("role") === "option") c.setAttribute("aria-selected", String(me));
       });
-      const b = q(".ws-cmp-open");
-      if (b) { b.hidden = next == null; if (next != null) b.setAttribute("aria-label", `Open ${label(next)} in Viewer`); }
+      panel(next);
+      markSelected(q(".ws-cmp-key"), next);
       if (focus && next != null && document.activeElement !== root) { try { root.focus({ preventScroll: true }); } catch { /* none */ } }
     }
     if (changed) {
@@ -152,6 +160,33 @@ export function compareWindow(deps) {
       try { window.dispatchEvent(new CustomEvent("hexera:compare-select", { detail })); } catch { /* no window */ }
     }
     return next;
+  }
+
+  /* THE PANEL: the selected mesh's details, read once per selection (and again when the builds beside it change, as
+     "differs from the others" is against them). Drawn at once with its name, then filled when the record comes. */
+  let detailsFor = "", detailsRun = 0;
+  function panel(n) {
+    const host = q(".ws-cmpp");
+    if (!host) return;
+    if (n == null) { host.hidden = true; host.innerHTML = ""; detailsFor = ""; root.classList.remove("has-panel"); return; }
+    const vs = state.builds.map((b) => b.n).filter((x) => x !== n);
+    const key = `${n}|${vs.join(",")}`;
+    if (key === detailsFor && !host.hidden) return;
+    detailsFor = key;
+    const my = ++detailsRun;
+    const row = picker.rows().find((r) => r.number === n);
+    const view = { n, label: label(n), name: short, details: null, error: false, canOpen: !(row && row.status === "building") };
+    const on = { open: () => openSelected(), close: () => select(null) };
+    host.hidden = false;
+    root.classList.add("has-panel");
+    renderPanel(host, view, on);
+    const part = (deps.currentPart && deps.currentPart()) || {};
+    const sid = (ctxNow && ctxNow.sid) || part.sid;
+    if (!deps.buildDetails || !sid) return;
+    Promise.resolve(deps.buildDetails(sid, n, vs)).catch(() => null).then((d) => {
+      if (my !== detailsRun || !root || state.selected !== n) return;
+      renderPanel(host, { ...view, details: d || null, error: !d }, on);
+    });
   }
 
   /* the selected mesh alone in the Viewer: the registry's one way, which never opens a build still building */
@@ -322,6 +357,7 @@ export function compareWindow(deps) {
       cellEls[i].querySelector(".ws-cmp-facts").textContent = bits.join(" · ") || "\u00a0";
     });
     root.classList.toggle("is-part", !m);
+    key.classList.toggle("is-bar", !!(m && m.family === "shape" && state.shared));
     if (!m) { state.builds.forEach((_, i) => scene.setColours(i, null)); scene.render(); return; }
 
     if (m.family === "shape") {
@@ -342,7 +378,11 @@ export function compareWindow(deps) {
         scene.setColours(i, rgb);
         if (!state.shared) shapeKey(cellEls[i].querySelector(".ws-cmp-ck"), m, fm, rp, true, raws[i]);
       });
-      if (state.shared) shapeKey(key, m, fm, shapeRamp(fm, sharedMax), false, rawAll);
+      if (state.shared) {
+        const marks = state.builds.map((b, i) => ({ n: b.n, worst: worstOf(vals[i], m.low) }));
+        drawShapeBar(key, { m, fm, rp: shapeRamp(fm, sharedMax), rawRange: rawAll, marks, selected: state.selected,
+          name: short });
+      }
     } else {
       const ranges = vals.map((v) => valueRange(v));
       const full = unionRange(ranges) || [0, 1];
