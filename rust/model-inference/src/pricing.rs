@@ -7,7 +7,7 @@ use crate::errors::CallError;
 use crate::settings::{self, ConfigError};
 
 /// (input, output, cached input) USD per 1M tokens.
-pub const PRICES: [(&str, (f64, f64, f64)); 14] = [
+pub const PRICES: [(&str, (f64, f64, f64)); 12] = [
     ("deepinfra:zai-org/GLM-5.2", (0.93, 3.00, 0.18)),
     (
         "deepinfra:Qwen/Qwen3-VL-235B-A22B-Instruct",
@@ -24,8 +24,6 @@ pub const PRICES: [(&str, (f64, f64, f64)); 14] = [
     ),
     ("deepinfra:deepseek-ai/DeepSeek-V3.2", (0.26, 0.38, 0.13)),
     ("deepinfra:zai-org/GLM-4.7-Flash", (0.06, 0.40, 0.01)),
-    ("deepseek:deepseek-v4-pro", (0.435, 0.87, 0.003625)),
-    ("deepseek:deepseek-v4-flash", (0.14, 0.28, 0.0028)),
     ("openai:gpt-6-astra", (10.00, 50.00, 1.00)),
     ("openai:gpt-5.6-sol", (4.00, 20.00, 0.40)),
     ("openai:gpt-5.6-terra", (2.00, 12.00, 0.20)),

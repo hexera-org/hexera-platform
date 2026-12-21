@@ -94,5 +94,5 @@ pub const CATALOG: &[(&str, bool, &[Criterion])] = &[
     ]),
 ];
 
-/// `registry.DEFAULT_ENGINE`.
-pub const DEFAULT_ENGINE: &str = "cfmesh";
+/// `registry.default_engine()`.
+pub const DEFAULT_ENGINE: &str = "bodyfit";

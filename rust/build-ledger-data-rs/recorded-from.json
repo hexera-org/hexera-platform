@@ -1,11 +1,11 @@
 {
   "unit": "src/meshpipeline/application/build_ledger_data.py",
   "files": 3,
-  "fingerprint": "1550897da30ce541",
+  "fingerprint": "a6ce8fbde38d75da",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
-    "src/meshpipeline/application/build_ledger_data.py": "f28ac143cc4d3ed27f42466cce930a54ab8d21e7371482a6420ab5e61f1330a8"
+    "src/meshpipeline/application/build_ledger_data.py": "9458d8e43c706d5d64d212cffa20448091ca7559e64af4a11dc49120ee233f55"
   },
   "closure": 2,
   "loosened": {
@@ -27,14 +27,14 @@
   "cases": 1864,
   "cases_hash": "16a96e1991fba79b",
   "coverage": {
-    "lines": 173,
-    "reached": 172,
+    "lines": 179,
+    "reached": 175,
     "files": [
       {
         "file": "src/meshpipeline/application/build_ledger_data.py",
-        "lines": 173,
-        "reached": 172,
-        "missed": "83"
+        "lines": 179,
+        "reached": 175,
+        "missed": "83, 127-129"
       }
     ]
   },

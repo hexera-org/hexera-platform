@@ -14,6 +14,8 @@ pub enum Py {
     Int(String),
     Float(f64),
     Str(String),
+    /// A `str` holding half of a surrogate pair, as UTF-16 units (`held` only).
+    Wide(Vec<u16>),
     List(Vec<Py>),
     Dict(Vec<(String, Py)>),
 }
@@ -37,6 +39,19 @@ const MAX_DEPTH: usize = 200;
 const MAX_INT_DIGITS: usize = 4000;
 
 pub fn loads(body: &[u8]) -> Loaded {
+    read(body, false)
+}
+
+/// `json.loads(body)` with the values `loads` leaves to Python kept too: `NaN`, the infinities, half of a surrogate
+/// pair. None where it raises, for a key holding such a half, and for a document nested past `MAX_DEPTH`.
+pub fn held(body: &[u8]) -> Option<Py> {
+    match read(body, true) {
+        Loaded::Value(v) => Some(v),
+        _ => None,
+    }
+}
+
+fn read(body: &[u8], hold: bool) -> Loaded {
     // `json.detect_encoding`: only the plain UTF-8 reading is modelled
     let bom = body.starts_with(&[0xef, 0xbb, 0xbf])
         || body.starts_with(&[0xff, 0xfe])
@@ -53,6 +68,7 @@ pub fn loads(body: &[u8]) -> Loaded {
         s: text.chars().collect(),
         exotic: false,
         too_deep: false,
+        hold,
     };
     let start = p.skip_ws(0);
     let parsed = match p.scan_once(start, 0) {
@@ -71,7 +87,7 @@ pub fn loads(body: &[u8]) -> Loaded {
     match parsed {
         _ if p.too_deep => Loaded::Python,
         Err((msg, pos)) => Loaded::Invalid { msg, pos },
-        Ok(_) if p.exotic => Loaded::Python,
+        Ok(_) if p.exotic && !hold => Loaded::Python,
         Ok(value) => Loaded::Value(value),
     }
 }
@@ -89,6 +105,8 @@ struct Parser {
     /// later in the document still answers as it does in Python.
     exotic: bool,
     too_deep: bool,
+    /// Keep a string holding half of a surrogate pair (`held`).
+    hold: bool,
 }
 
 fn ws(c: char) -> bool {
@@ -224,6 +242,7 @@ impl Parser {
         let begin = end - 1;
         let hex = |c: char| c.to_digit(16);
         let mut out = String::new();
+        let mut wide: Vec<u16> = Vec::new();
         loop {
             let mut next = end;
             let mut c = '\0';
@@ -299,10 +318,21 @@ impl Parser {
             match char::from_u32(unit) {
                 Some(ch) => out.push(ch),
                 // a lone surrogate: Python holds it in a str, Rust cannot
-                None => self.exotic = true,
+                None => {
+                    self.exotic = true;
+                    if self.hold {
+                        wide.extend(out.encode_utf16());
+                        wide.extend(u16::try_from(unit));
+                        out.clear();
+                    }
+                }
             }
         }
-        Ok((Py::Str(out), end))
+        if wide.is_empty() {
+            return Ok((Py::Str(out), end));
+        }
+        wide.extend(out.encode_utf16());
+        Ok((Py::Wide(wide), end))
     }
 
     /// `_parse_object_unicode`; `idx` is just past `{`.

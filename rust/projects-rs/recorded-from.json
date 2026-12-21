@@ -1,26 +1,28 @@
 {
   "unit": "src/meshpipeline/application/projects.py",
-  "files": 18,
-  "fingerprint": "d36bf77d75c428ae",
+  "files": 20,
+  "fingerprint": "83b2c804370ac92c",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
-    "src/meshpipeline/application/artifact_policy.py": "8bb13cef55b7c1e7df0f170e8e3d41c5d6e51d5d3e59dc6b4b2cbf17ad560e6d",
-    "src/meshpipeline/application/final_result.py": "198d5e7a5f274b5d67be8bc2895510219bfe4fb197b6270a5d4f1dc5b80c83b0",
-    "src/meshpipeline/application/projects.py": "ccd03e5f272509edea0dc0a81edba674d9525783ebb56312524e97ac86f76a25",
+    "src/meshpipeline/application/artifact_policy.py": "5976a8c0ecd451f5a86b51dc0a3a1387a5caa63aedf284f43b5b7e0ca1385078",
+    "src/meshpipeline/application/final_result.py": "e979e221d97afb94a76596513b7c6c8fdeed83302981ff669c6ca016f5f5568e",
+    "src/meshpipeline/application/projects.py": "6345a81dd946b2b22ce51c2804783884d3de56353160480cfc203a91aa33a931",
     "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
-    "src/meshpipeline/contracts/engineering_text.py": "9c1e217fa876df46c44e0b60880f1f8b4fa8e0baed8fba46be86f6dbfd1144ec",
+    "src/meshpipeline/contracts/engineering_text.py": "f16860009882968b97eae090e7244af2dcde2c3c3f338f5f471dfc443929df73",
+    "src/meshpipeline/contracts/failure_cause.py": "07ab5ad28b5f0d76963bec139caffd390249cd5498717c1776fc07baca07c125",
     "src/meshpipeline/contracts/review_outcome.py": "9376368c0139e66135937b098d686a374fbde8acaaa038486948d4432cf32295",
-    "src/meshpipeline/errors.py": "29bdcffa5d531481a95222e04e32aa2018b55f92a45666fcc292a7bd497cf7fb",
+    "src/meshpipeline/contracts/run_outcome.py": "81b2dd972efe44f50ba43e345021d14034cfda3bd3574e9d65a6e29b037671d6",
+    "src/meshpipeline/errors.py": "634996c0d4a4e40ec1f443c2b1ac505c98b5a7fb9ee396ca170fd50b8cfe7886",
     "src/meshpipeline/persistence/__init__.py": "d55cd182edfb64a02cd14bad881d84f4b06f4a3406fd6c33dab8cb718d337d48",
-    "src/meshpipeline/persistence/models.py": "8bbd4a2a38bb020575497c3bfe52f5703b11a86a0d79d1fce29ee7b5adcf7731",
+    "src/meshpipeline/persistence/models.py": "59b3c6fb0024a83505d20dd3ead9c0d1c48bd538322d2fd22c8f25e96c37627a",
     "src/meshpipeline/persistence/repositories/__init__.py": "79c90d7ae6ca53d3954d51cda62cbde9ceef0b44175eb7f428db69e2e33fb16a",
     "src/meshpipeline/persistence/repositories/project_repository.py": "62639bab8ec1ebcf64d4e06801f3cb3d710079dc7f3dfc0f446225780e388085",
     "src/meshpipeline/persistence/repositories/tenant_scope.py": "b6d29efbcae24fbd30e9c5ef84e9af6faa02dfb1d2f90bd9e4b37735ac54d42a",
-    "src/meshpipeline/persistence/session.py": "4e79715560ec9882fc14c95a373107e58e437a4626411ca77aa674ee17f52271",
+    "src/meshpipeline/persistence/session.py": "757db90879130dd9d06d91fa970ae1af8a6c7c9f58c16dc1624d4b084fdb0730",
     "src/meshpipeline/settings/__init__.py": "0976c40e07735e3c5005c3d35a36bc00379c957f3ecd97abf98beec3666a16ac",
     "src/meshpipeline/settings/env.py": "2b1a87c39e718506c23e8898a4ecf943af1d720d40a291c5d9ccaef81607dc0d",
-    "src/meshpipeline/settings/providers.py": "575d07cbe97239db3c41da364a6b0ec03ad21a4a7c1d1d3470e2ac384fd90bac"
+    "src/meshpipeline/settings/providers.py": "7e5c146cb4e5a6508f7ad9d2feba9bf06fada89921935b8d6c42c5f485248b04"
   },
   "closure": 2,
   "loosened": {
@@ -39,21 +41,21 @@
     "LC_MESSAGES": null,
     "LANG": "en_US.UTF-8"
   },
-  "cases": 592,
-  "cases_hash": "342df408d77433d7",
+  "cases": 1000,
+  "cases_hash": "417e8b678c82e2d3",
   "coverage": {
-    "lines": 133,
-    "reached": 42,
+    "lines": 135,
+    "reached": 53,
     "files": [
       {
         "file": "src/meshpipeline/application/projects.py",
-        "lines": 133,
-        "reached": 42,
-        "missed": "61-64, 66-70, 74-76, 80, 84, 90-106, 112, 114-119, 121-125, 127-134, 136-139, 141-148, 150-151, 153-160, 162-165, 171-176, 181-185, 192-194"
+        "lines": 135,
+        "reached": 53,
+        "missed": "79-81, 85, 89, 95-111, 117, 119-124, 126-130, 132-139, 141-144, 146-153, 155-156, 158-165, 167-170, 176-181, 186-190, 197-199"
       }
     ]
   },
-  "generated": 592,
+  "generated": 1000,
   "dropped": 0,
   "inapplicable": 0,
   "explored": [],
@@ -65,7 +67,9 @@
     "src/meshpipeline/application/final_result.py",
     "src/meshpipeline/contracts/__init__.py",
     "src/meshpipeline/contracts/engineering_text.py",
+    "src/meshpipeline/contracts/failure_cause.py",
     "src/meshpipeline/contracts/review_outcome.py",
+    "src/meshpipeline/contracts/run_outcome.py",
     "src/meshpipeline/errors.py",
     "src/meshpipeline/persistence/__init__.py",
     "src/meshpipeline/persistence/models.py",

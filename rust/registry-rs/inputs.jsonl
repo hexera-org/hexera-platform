@@ -218,872 +218,445 @@
 {"fn": "engine_label", "args": ["élan vital"], "kwargs": {"start": false, "article": "the"}}
 {"fn": "engine_label", "args": ["élan vital"], "kwargs": {"start": true, "article": "a"}}
 {"fn": "engine_label", "args": ["élan vital"], "kwargs": {"start": true, "article": "the"}}
-{"fn": "validate_engine_params", "args": ["bodyfit", {}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", null]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", null]}
-{"fn": "validate_engine_params", "args": ["gmsh", {}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", null]}
-{"fn": "validate_engine_params", "args": ["netgen", {}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {}]}
 {"fn": "resolve_engine_params", "args": ["netgen", null]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", null]}
-{"fn": "validate_engine_params", "args": ["snappy", {}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {}]}
 {"fn": "resolve_engine_params", "args": ["snappy", null]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", null]}
-{"fn": "validate_engine_params", "args": ["vmtk", {}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", null]}
-{"fn": "validate_engine_params", "args": ["", {}]}
 {"fn": "resolve_engine_params", "args": ["", {}]}
 {"fn": "resolve_engine_params", "args": ["", null]}
-{"fn": "validate_engine_params", "args": [" CFMESH ", {}]}
 {"fn": "resolve_engine_params", "args": [" CFMESH ", {}]}
 {"fn": "resolve_engine_params", "args": [" CFMESH ", null]}
-{"fn": "validate_engine_params", "args": ["nope", {}]}
 {"fn": "resolve_engine_params", "args": ["nope", {}]}
 {"fn": "resolve_engine_params", "args": ["nope", null]}
-{"fn": "validate_engine_params", "args": ["Gmsh", {}]}
 {"fn": "resolve_engine_params", "args": ["Gmsh", {}]}
 {"fn": "resolve_engine_params", "args": ["Gmsh", null]}
-{"fn": "validate_engine_params", "args": ["gmsh\n", {}]}
 {"fn": "resolve_engine_params", "args": ["gmsh\n", {}]}
 {"fn": "resolve_engine_params", "args": ["gmsh\n", null]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"element_order": "1"}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"element_order": "1"}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"element_order": " 2 "}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"element_order": " 2 "}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"element_order": "3"}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"element_order": "3"}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"element_order": 2}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"element_order": 2}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"element_order": 2.0}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"element_order": 2.0}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"element_order": 1e+16}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"element_order": 1e+16}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"element_order": true}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"element_order": true}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"element_order": null}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"element_order": null}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"element_order": 0}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"element_order": 0}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"element_order": ""}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"element_order": ""}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"element_order": ["1"]}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"element_order": ["1"]}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"element_order": {"a": 1}}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"element_order": {"a": 1}}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"narrow_gaps": "FULL"}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"narrow_gaps": "FULL"}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"narrow_gaps": "within_limit"}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"narrow_gaps": "within_limit"}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"narrow_gaps": "x"}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"narrow_gaps": "x"}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"narrow_gaps": "Within_Limit ", "extra": "1"}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"narrow_gaps": "Within_Limit ", "extra": "1"}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"wall_layers": "On"}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"wall_layers": "On"}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"wall_layers": "no"}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"wall_layers": "no"}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"wall_layers": "off", "bogus": 3}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"wall_layers": "off", "bogus": 3}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"fluid_topology": "External"}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"fluid_topology": "External"}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"fluid_topology": "sideways"}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"fluid_topology": "sideways"}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"fluid_topology": " internal\t"}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"fluid_topology": " internal\t"}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"zz": "1", "aa": "2"}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"zz": "1", "aa": "2"}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"element_order": "İ"}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"element_order": "İ"}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"element_order": "it's"}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"element_order": "it's"}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"element_order": "say \"hi\""}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"element_order": "say \"hi\""}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"element_order": "both ' and \""}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"element_order": "both ' and \""}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"element_order": "tab\there"}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"element_order": "tab\there"}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"element_order": "nlx"}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"element_order": "nlx"}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"element_order": " "}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"element_order": " "}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"element_order": "é​z"}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"element_order": "é​z"}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"wall_layers": 1.5}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"wall_layers": 1.5}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"wall_layers": -0.0}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"wall_layers": -0.0}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"wall_layers": 1e-07}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"wall_layers": 1e-07}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"wall_layers": 123456789012345678}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"wall_layers": 123456789012345678}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"wall_layers": [1, "a", null, true]}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"wall_layers": [1, "a", null, true]}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"wall_layers": {"k": [1.5, {"x": null}]}}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"wall_layers": {"k": [1.5, {"x": null}]}}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"élément": "1"}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"élément": "1"}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"it's": "x"}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"it's": "x"}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"\u0007bell": "1"}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"\u0007bell": "1"}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"😀": "1"}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"😀": "1"}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"wall_layers": "😀"}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"wall_layers": "😀"}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"narrow_gaps": ""}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"narrow_gaps": ""}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"narrow_gaps": "퟿"}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"narrow_gaps": "퟿"}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"narrow_gaps": "ΣΑΣ"}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"narrow_gaps": "ΣΑΣ"}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"narrow_gaps": 0.1}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"narrow_gaps": 0.1}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"narrow_gaps": 100.0}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"narrow_gaps": 100.0}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"narrow_gaps": 1e+22}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"narrow_gaps": 1e+22}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"narrow_gaps": 12345678.9}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"narrow_gaps": 12345678.9}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"element_order": "1"}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"element_order": "1"}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"element_order": " 2 "}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"element_order": " 2 "}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"element_order": "3"}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"element_order": "3"}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"element_order": 2}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"element_order": 2}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"element_order": 2.0}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"element_order": 2.0}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"element_order": 1e+16}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"element_order": 1e+16}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"element_order": true}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"element_order": true}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"element_order": null}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"element_order": null}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"element_order": 0}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"element_order": 0}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"element_order": ""}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"element_order": ""}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"element_order": ["1"]}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"element_order": ["1"]}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"element_order": {"a": 1}}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"element_order": {"a": 1}}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"narrow_gaps": "FULL"}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"narrow_gaps": "FULL"}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"narrow_gaps": "within_limit"}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"narrow_gaps": "within_limit"}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"narrow_gaps": "x"}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"narrow_gaps": "x"}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"narrow_gaps": "Within_Limit ", "extra": "1"}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"narrow_gaps": "Within_Limit ", "extra": "1"}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"wall_layers": "On"}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"wall_layers": "On"}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"wall_layers": "no"}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"wall_layers": "no"}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"wall_layers": "off", "bogus": 3}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"wall_layers": "off", "bogus": 3}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"fluid_topology": "External"}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"fluid_topology": "External"}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"fluid_topology": "sideways"}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"fluid_topology": "sideways"}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"fluid_topology": " internal\t"}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"fluid_topology": " internal\t"}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"zz": "1", "aa": "2"}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"zz": "1", "aa": "2"}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"element_order": "İ"}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"element_order": "İ"}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"element_order": "it's"}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"element_order": "it's"}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"element_order": "say \"hi\""}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"element_order": "say \"hi\""}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"element_order": "both ' and \""}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"element_order": "both ' and \""}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"element_order": "tab\there"}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"element_order": "tab\there"}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"element_order": "nlx"}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"element_order": "nlx"}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"element_order": " "}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"element_order": " "}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"element_order": "é​z"}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"element_order": "é​z"}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"wall_layers": 1.5}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"wall_layers": 1.5}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"wall_layers": -0.0}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"wall_layers": -0.0}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"wall_layers": 1e-07}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"wall_layers": 1e-07}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"wall_layers": 123456789012345678}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"wall_layers": 123456789012345678}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"wall_layers": [1, "a", null, true]}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"wall_layers": [1, "a", null, true]}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"wall_layers": {"k": [1.5, {"x": null}]}}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"wall_layers": {"k": [1.5, {"x": null}]}}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"élément": "1"}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"élément": "1"}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"it's": "x"}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"it's": "x"}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"\u0007bell": "1"}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"\u0007bell": "1"}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"😀": "1"}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"😀": "1"}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"wall_layers": "😀"}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"wall_layers": "😀"}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"narrow_gaps": ""}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"narrow_gaps": ""}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"narrow_gaps": "퟿"}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"narrow_gaps": "퟿"}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"narrow_gaps": "ΣΑΣ"}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"narrow_gaps": "ΣΑΣ"}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"narrow_gaps": 0.1}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"narrow_gaps": 0.1}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"narrow_gaps": 100.0}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"narrow_gaps": 100.0}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"narrow_gaps": 1e+22}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"narrow_gaps": 1e+22}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"narrow_gaps": 12345678.9}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"narrow_gaps": 12345678.9}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"element_order": "1"}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"element_order": "1"}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"element_order": " 2 "}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"element_order": " 2 "}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"element_order": "3"}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"element_order": "3"}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"element_order": 2}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"element_order": 2}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"element_order": 2.0}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"element_order": 2.0}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"element_order": 1e+16}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"element_order": 1e+16}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"element_order": true}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"element_order": true}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"element_order": null}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"element_order": null}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"element_order": 0}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"element_order": 0}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"element_order": ""}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"element_order": ""}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"element_order": ["1"]}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"element_order": ["1"]}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"element_order": {"a": 1}}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"element_order": {"a": 1}}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"narrow_gaps": "FULL"}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"narrow_gaps": "FULL"}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"narrow_gaps": "within_limit"}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"narrow_gaps": "within_limit"}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"narrow_gaps": "x"}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"narrow_gaps": "x"}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"narrow_gaps": "Within_Limit ", "extra": "1"}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"narrow_gaps": "Within_Limit ", "extra": "1"}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"wall_layers": "On"}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"wall_layers": "On"}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"wall_layers": "no"}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"wall_layers": "no"}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"wall_layers": "off", "bogus": 3}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"wall_layers": "off", "bogus": 3}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"fluid_topology": "External"}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"fluid_topology": "External"}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"fluid_topology": "sideways"}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"fluid_topology": "sideways"}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"fluid_topology": " internal\t"}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"fluid_topology": " internal\t"}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"zz": "1", "aa": "2"}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"zz": "1", "aa": "2"}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"element_order": "İ"}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"element_order": "İ"}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"element_order": "it's"}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"element_order": "it's"}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"element_order": "say \"hi\""}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"element_order": "say \"hi\""}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"element_order": "both ' and \""}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"element_order": "both ' and \""}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"element_order": "tab\there"}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"element_order": "tab\there"}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"element_order": "nlx"}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"element_order": "nlx"}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"element_order": " "}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"element_order": " "}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"element_order": "é​z"}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"element_order": "é​z"}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"wall_layers": 1.5}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"wall_layers": 1.5}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"wall_layers": -0.0}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"wall_layers": -0.0}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"wall_layers": 1e-07}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"wall_layers": 1e-07}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"wall_layers": 123456789012345678}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"wall_layers": 123456789012345678}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"wall_layers": [1, "a", null, true]}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"wall_layers": [1, "a", null, true]}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"wall_layers": {"k": [1.5, {"x": null}]}}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"wall_layers": {"k": [1.5, {"x": null}]}}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"élément": "1"}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"élément": "1"}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"it's": "x"}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"it's": "x"}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"\u0007bell": "1"}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"\u0007bell": "1"}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"😀": "1"}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"😀": "1"}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"wall_layers": "😀"}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"wall_layers": "😀"}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"narrow_gaps": ""}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"narrow_gaps": ""}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"narrow_gaps": "퟿"}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"narrow_gaps": "퟿"}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"narrow_gaps": "ΣΑΣ"}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"narrow_gaps": "ΣΑΣ"}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"narrow_gaps": 0.1}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"narrow_gaps": 0.1}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"narrow_gaps": 100.0}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"narrow_gaps": 100.0}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"narrow_gaps": 1e+22}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"narrow_gaps": 1e+22}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"narrow_gaps": 12345678.9}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"narrow_gaps": 12345678.9}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"element_order": "1"}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"element_order": "1"}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"element_order": " 2 "}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"element_order": " 2 "}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"element_order": "3"}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"element_order": "3"}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"element_order": 2}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"element_order": 2}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"element_order": 2.0}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"element_order": 2.0}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"element_order": 1e+16}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"element_order": 1e+16}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"element_order": true}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"element_order": true}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"element_order": null}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"element_order": null}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"element_order": 0}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"element_order": 0}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"element_order": ""}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"element_order": ""}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"element_order": ["1"]}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"element_order": ["1"]}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"element_order": {"a": 1}}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"element_order": {"a": 1}}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"narrow_gaps": "FULL"}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"narrow_gaps": "FULL"}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"narrow_gaps": "within_limit"}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"narrow_gaps": "within_limit"}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"narrow_gaps": "x"}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"narrow_gaps": "x"}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"narrow_gaps": "Within_Limit ", "extra": "1"}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"narrow_gaps": "Within_Limit ", "extra": "1"}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"wall_layers": "On"}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"wall_layers": "On"}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"wall_layers": "no"}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"wall_layers": "no"}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"wall_layers": "off", "bogus": 3}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"wall_layers": "off", "bogus": 3}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"fluid_topology": "External"}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"fluid_topology": "External"}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"fluid_topology": "sideways"}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"fluid_topology": "sideways"}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"fluid_topology": " internal\t"}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"fluid_topology": " internal\t"}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"zz": "1", "aa": "2"}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"zz": "1", "aa": "2"}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"element_order": "İ"}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"element_order": "İ"}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"element_order": "it's"}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"element_order": "it's"}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"element_order": "say \"hi\""}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"element_order": "say \"hi\""}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"element_order": "both ' and \""}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"element_order": "both ' and \""}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"element_order": "tab\there"}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"element_order": "tab\there"}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"element_order": "nlx"}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"element_order": "nlx"}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"element_order": " "}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"element_order": " "}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"element_order": "é​z"}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"element_order": "é​z"}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"wall_layers": 1.5}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"wall_layers": 1.5}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"wall_layers": -0.0}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"wall_layers": -0.0}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"wall_layers": 1e-07}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"wall_layers": 1e-07}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"wall_layers": 123456789012345678}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"wall_layers": 123456789012345678}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"wall_layers": [1, "a", null, true]}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"wall_layers": [1, "a", null, true]}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"wall_layers": {"k": [1.5, {"x": null}]}}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"wall_layers": {"k": [1.5, {"x": null}]}}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"élément": "1"}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"élément": "1"}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"it's": "x"}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"it's": "x"}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"\u0007bell": "1"}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"\u0007bell": "1"}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"😀": "1"}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"😀": "1"}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"wall_layers": "😀"}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"wall_layers": "😀"}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"narrow_gaps": ""}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"narrow_gaps": ""}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"narrow_gaps": "퟿"}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"narrow_gaps": "퟿"}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"narrow_gaps": "ΣΑΣ"}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"narrow_gaps": "ΣΑΣ"}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"narrow_gaps": 0.1}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"narrow_gaps": 0.1}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"narrow_gaps": 100.0}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"narrow_gaps": 100.0}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"narrow_gaps": 1e+22}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"narrow_gaps": 1e+22}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"narrow_gaps": 12345678.9}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"narrow_gaps": 12345678.9}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"element_order": "1"}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"element_order": "1"}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"element_order": " 2 "}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"element_order": " 2 "}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"element_order": "3"}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"element_order": "3"}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"element_order": 2}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"element_order": 2}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"element_order": 2.0}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"element_order": 2.0}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"element_order": 1e+16}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"element_order": 1e+16}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"element_order": true}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"element_order": true}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"element_order": null}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"element_order": null}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"element_order": 0}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"element_order": 0}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"element_order": ""}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"element_order": ""}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"element_order": ["1"]}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"element_order": ["1"]}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"element_order": {"a": 1}}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"element_order": {"a": 1}}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"narrow_gaps": "FULL"}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"narrow_gaps": "FULL"}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"narrow_gaps": "within_limit"}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"narrow_gaps": "within_limit"}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"narrow_gaps": "x"}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"narrow_gaps": "x"}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"narrow_gaps": "Within_Limit ", "extra": "1"}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"narrow_gaps": "Within_Limit ", "extra": "1"}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"wall_layers": "On"}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"wall_layers": "On"}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"wall_layers": "no"}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"wall_layers": "no"}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"wall_layers": "off", "bogus": 3}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"wall_layers": "off", "bogus": 3}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"fluid_topology": "External"}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"fluid_topology": "External"}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"fluid_topology": "sideways"}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"fluid_topology": "sideways"}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"fluid_topology": " internal\t"}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"fluid_topology": " internal\t"}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"zz": "1", "aa": "2"}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"zz": "1", "aa": "2"}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"element_order": "İ"}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"element_order": "İ"}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"element_order": "it's"}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"element_order": "it's"}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"element_order": "say \"hi\""}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"element_order": "say \"hi\""}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"element_order": "both ' and \""}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"element_order": "both ' and \""}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"element_order": "tab\there"}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"element_order": "tab\there"}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"element_order": "nlx"}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"element_order": "nlx"}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"element_order": " "}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"element_order": " "}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"element_order": "é​z"}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"element_order": "é​z"}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"wall_layers": 1.5}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"wall_layers": 1.5}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"wall_layers": -0.0}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"wall_layers": -0.0}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"wall_layers": 1e-07}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"wall_layers": 1e-07}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"wall_layers": 123456789012345678}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"wall_layers": 123456789012345678}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"wall_layers": [1, "a", null, true]}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"wall_layers": [1, "a", null, true]}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"wall_layers": {"k": [1.5, {"x": null}]}}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"wall_layers": {"k": [1.5, {"x": null}]}}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"élément": "1"}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"élément": "1"}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"it's": "x"}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"it's": "x"}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"\u0007bell": "1"}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"\u0007bell": "1"}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"😀": "1"}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"😀": "1"}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"wall_layers": "😀"}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"wall_layers": "😀"}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"narrow_gaps": ""}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"narrow_gaps": ""}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"narrow_gaps": "퟿"}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"narrow_gaps": "퟿"}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"narrow_gaps": "ΣΑΣ"}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"narrow_gaps": "ΣΑΣ"}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"narrow_gaps": 0.1}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"narrow_gaps": 0.1}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"narrow_gaps": 100.0}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"narrow_gaps": 100.0}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"narrow_gaps": 1e+22}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"narrow_gaps": 1e+22}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"narrow_gaps": 12345678.9}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"narrow_gaps": 12345678.9}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"element_order": "1"}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"element_order": "1"}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"element_order": " 2 "}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"element_order": " 2 "}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"element_order": "3"}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"element_order": "3"}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"element_order": 2}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"element_order": 2}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"element_order": 2.0}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"element_order": 2.0}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"element_order": 1e+16}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"element_order": 1e+16}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"element_order": true}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"element_order": true}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"element_order": null}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"element_order": null}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"element_order": 0}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"element_order": 0}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"element_order": ""}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"element_order": ""}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"element_order": ["1"]}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"element_order": ["1"]}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"element_order": {"a": 1}}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"element_order": {"a": 1}}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"narrow_gaps": "FULL"}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"narrow_gaps": "FULL"}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"narrow_gaps": "within_limit"}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"narrow_gaps": "within_limit"}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"narrow_gaps": "x"}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"narrow_gaps": "x"}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"narrow_gaps": "Within_Limit ", "extra": "1"}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"narrow_gaps": "Within_Limit ", "extra": "1"}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"wall_layers": "On"}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"wall_layers": "On"}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"wall_layers": "no"}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"wall_layers": "no"}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"wall_layers": "off", "bogus": 3}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"wall_layers": "off", "bogus": 3}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"fluid_topology": "External"}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"fluid_topology": "External"}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"fluid_topology": "sideways"}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"fluid_topology": "sideways"}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"fluid_topology": " internal\t"}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"fluid_topology": " internal\t"}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"zz": "1", "aa": "2"}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"zz": "1", "aa": "2"}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"element_order": "İ"}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"element_order": "İ"}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"element_order": "it's"}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"element_order": "it's"}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"element_order": "say \"hi\""}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"element_order": "say \"hi\""}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"element_order": "both ' and \""}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"element_order": "both ' and \""}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"element_order": "tab\there"}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"element_order": "tab\there"}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"element_order": "nlx"}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"element_order": "nlx"}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"element_order": " "}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"element_order": " "}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"element_order": "é​z"}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"element_order": "é​z"}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"wall_layers": 1.5}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"wall_layers": 1.5}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"wall_layers": -0.0}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"wall_layers": -0.0}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"wall_layers": 1e-07}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"wall_layers": 1e-07}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"wall_layers": 123456789012345678}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"wall_layers": 123456789012345678}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"wall_layers": [1, "a", null, true]}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"wall_layers": [1, "a", null, true]}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"wall_layers": {"k": [1.5, {"x": null}]}}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"wall_layers": {"k": [1.5, {"x": null}]}}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"élément": "1"}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"élément": "1"}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"it's": "x"}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"it's": "x"}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"\u0007bell": "1"}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"\u0007bell": "1"}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"😀": "1"}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"😀": "1"}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"wall_layers": "😀"}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"wall_layers": "😀"}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"narrow_gaps": ""}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"narrow_gaps": ""}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"narrow_gaps": "퟿"}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"narrow_gaps": "퟿"}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"narrow_gaps": "ΣΑΣ"}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"narrow_gaps": "ΣΑΣ"}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"narrow_gaps": 0.1}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"narrow_gaps": 0.1}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"narrow_gaps": 100.0}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"narrow_gaps": 100.0}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"narrow_gaps": 1e+22}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"narrow_gaps": 1e+22}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"narrow_gaps": 12345678.9}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"narrow_gaps": 12345678.9}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"element_order": "1"}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"element_order": "1"}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"element_order": " 2 "}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"element_order": " 2 "}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"element_order": "3"}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"element_order": "3"}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"element_order": 2}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"element_order": 2}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"element_order": 2.0}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"element_order": 2.0}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"element_order": 1e+16}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"element_order": 1e+16}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"element_order": true}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"element_order": true}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"element_order": null}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"element_order": null}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"element_order": 0}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"element_order": 0}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"element_order": ""}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"element_order": ""}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"element_order": ["1"]}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"element_order": ["1"]}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"element_order": {"a": 1}}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"element_order": {"a": 1}}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"narrow_gaps": "FULL"}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"narrow_gaps": "FULL"}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"narrow_gaps": "within_limit"}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"narrow_gaps": "within_limit"}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"narrow_gaps": "x"}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"narrow_gaps": "x"}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"narrow_gaps": "Within_Limit ", "extra": "1"}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"narrow_gaps": "Within_Limit ", "extra": "1"}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"wall_layers": "On"}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"wall_layers": "On"}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"wall_layers": "no"}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"wall_layers": "no"}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"wall_layers": "off", "bogus": 3}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"wall_layers": "off", "bogus": 3}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"fluid_topology": "External"}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"fluid_topology": "External"}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"fluid_topology": "sideways"}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"fluid_topology": "sideways"}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"fluid_topology": " internal\t"}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"fluid_topology": " internal\t"}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"zz": "1", "aa": "2"}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"zz": "1", "aa": "2"}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"element_order": "İ"}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"element_order": "İ"}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"element_order": "it's"}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"element_order": "it's"}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"element_order": "say \"hi\""}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"element_order": "say \"hi\""}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"element_order": "both ' and \""}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"element_order": "both ' and \""}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"element_order": "tab\there"}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"element_order": "tab\there"}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"element_order": "nlx"}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"element_order": "nlx"}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"element_order": " "}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"element_order": " "}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"element_order": "é​z"}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"element_order": "é​z"}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"wall_layers": 1.5}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"wall_layers": 1.5}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"wall_layers": -0.0}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"wall_layers": -0.0}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"wall_layers": 1e-07}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"wall_layers": 1e-07}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"wall_layers": 123456789012345678}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"wall_layers": 123456789012345678}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"wall_layers": [1, "a", null, true]}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"wall_layers": [1, "a", null, true]}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"wall_layers": {"k": [1.5, {"x": null}]}}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"wall_layers": {"k": [1.5, {"x": null}]}}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"élément": "1"}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"élément": "1"}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"it's": "x"}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"it's": "x"}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"\u0007bell": "1"}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"\u0007bell": "1"}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"😀": "1"}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"😀": "1"}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"wall_layers": "😀"}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"wall_layers": "😀"}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"narrow_gaps": ""}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"narrow_gaps": ""}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"narrow_gaps": "퟿"}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"narrow_gaps": "퟿"}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"narrow_gaps": "ΣΑΣ"}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"narrow_gaps": "ΣΑΣ"}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"narrow_gaps": 0.1}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"narrow_gaps": 0.1}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"narrow_gaps": 100.0}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"narrow_gaps": 100.0}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"narrow_gaps": 1e+22}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"narrow_gaps": 1e+22}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"narrow_gaps": 12345678.9}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"narrow_gaps": 12345678.9}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"element_order": "1"}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"element_order": "1"}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"element_order": " 2 "}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"element_order": " 2 "}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"element_order": "3"}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"element_order": "3"}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"element_order": 2}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"element_order": 2}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"element_order": 2.0}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"element_order": 2.0}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"element_order": 1e+16}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"element_order": 1e+16}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"element_order": true}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"element_order": true}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"element_order": null}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"element_order": null}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"element_order": 0}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"element_order": 0}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"element_order": ""}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"element_order": ""}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"element_order": ["1"]}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"element_order": ["1"]}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"element_order": {"a": 1}}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"element_order": {"a": 1}}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"narrow_gaps": "FULL"}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"narrow_gaps": "FULL"}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"narrow_gaps": "within_limit"}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"narrow_gaps": "within_limit"}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"narrow_gaps": "x"}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"narrow_gaps": "x"}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"narrow_gaps": "Within_Limit ", "extra": "1"}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"narrow_gaps": "Within_Limit ", "extra": "1"}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"wall_layers": "On"}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"wall_layers": "On"}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"wall_layers": "no"}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"wall_layers": "no"}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"wall_layers": "off", "bogus": 3}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"wall_layers": "off", "bogus": 3}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"fluid_topology": "External"}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"fluid_topology": "External"}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"fluid_topology": "sideways"}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"fluid_topology": "sideways"}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"fluid_topology": " internal\t"}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"fluid_topology": " internal\t"}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"zz": "1", "aa": "2"}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"zz": "1", "aa": "2"}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"element_order": "İ"}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"element_order": "İ"}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"element_order": "it's"}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"element_order": "it's"}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"element_order": "say \"hi\""}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"element_order": "say \"hi\""}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"element_order": "both ' and \""}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"element_order": "both ' and \""}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"element_order": "tab\there"}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"element_order": "tab\there"}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"element_order": "nlx"}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"element_order": "nlx"}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"element_order": " "}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"element_order": " "}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"element_order": "é​z"}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"element_order": "é​z"}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"wall_layers": 1.5}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"wall_layers": 1.5}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"wall_layers": -0.0}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"wall_layers": -0.0}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"wall_layers": 1e-07}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"wall_layers": 1e-07}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"wall_layers": 123456789012345678}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"wall_layers": 123456789012345678}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"wall_layers": [1, "a", null, true]}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"wall_layers": [1, "a", null, true]}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"wall_layers": {"k": [1.5, {"x": null}]}}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"wall_layers": {"k": [1.5, {"x": null}]}}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"élément": "1"}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"élément": "1"}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"it's": "x"}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"it's": "x"}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"\u0007bell": "1"}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"\u0007bell": "1"}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"😀": "1"}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"😀": "1"}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"wall_layers": "😀"}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"wall_layers": "😀"}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"narrow_gaps": ""}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"narrow_gaps": ""}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"narrow_gaps": "퟿"}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"narrow_gaps": "퟿"}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"narrow_gaps": "ΣΑΣ"}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"narrow_gaps": "ΣΑΣ"}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"narrow_gaps": 0.1}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"narrow_gaps": 0.1}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"narrow_gaps": 100.0}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"narrow_gaps": 100.0}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"narrow_gaps": 1e+22}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"narrow_gaps": 1e+22}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"narrow_gaps": 12345678.9}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"narrow_gaps": 12345678.9}]}
-{"fn": "validate_engine_params", "args": ["gmsh", "x"]}
 {"fn": "resolve_engine_params", "args": ["gmsh", "x"]}
-{"fn": "validate_engine_params", "args": ["bodyfit", "x"]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", "x"]}
-{"fn": "validate_engine_params", "args": ["gmsh", "ab"]}
 {"fn": "resolve_engine_params", "args": ["gmsh", "ab"]}
-{"fn": "validate_engine_params", "args": ["bodyfit", "ab"]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", "ab"]}
-{"fn": "validate_engine_params", "args": ["gmsh", []]}
 {"fn": "resolve_engine_params", "args": ["gmsh", []]}
-{"fn": "validate_engine_params", "args": ["bodyfit", []]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", []]}
-{"fn": "validate_engine_params", "args": ["gmsh", [1]]}
 {"fn": "resolve_engine_params", "args": ["gmsh", [1]]}
-{"fn": "validate_engine_params", "args": ["bodyfit", [1]]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", [1]]}
-{"fn": "validate_engine_params", "args": ["gmsh", ["element_order"]]}
 {"fn": "resolve_engine_params", "args": ["gmsh", ["element_order"]]}
-{"fn": "validate_engine_params", "args": ["bodyfit", ["element_order"]]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", ["element_order"]]}
-{"fn": "validate_engine_params", "args": ["gmsh", 0]}
 {"fn": "resolve_engine_params", "args": ["gmsh", 0]}
-{"fn": "validate_engine_params", "args": ["bodyfit", 0]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", 0]}
-{"fn": "validate_engine_params", "args": ["gmsh", 1]}
 {"fn": "resolve_engine_params", "args": ["gmsh", 1]}
-{"fn": "validate_engine_params", "args": ["bodyfit", 1]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", 1]}
-{"fn": "validate_engine_params", "args": ["gmsh", true]}
 {"fn": "resolve_engine_params", "args": ["gmsh", true]}
-{"fn": "validate_engine_params", "args": ["bodyfit", true]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", true]}
-{"fn": "validate_engine_params", "args": ["gmsh", false]}
 {"fn": "resolve_engine_params", "args": ["gmsh", false]}
-{"fn": "validate_engine_params", "args": ["bodyfit", false]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", false]}
-{"fn": "validate_engine_params", "args": ["gmsh", ""]}
 {"fn": "resolve_engine_params", "args": ["gmsh", ""]}
-{"fn": "validate_engine_params", "args": ["bodyfit", ""]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", ""]}
-{"fn": "validate_engine_params", "args": ["gmsh", [["a"]]]}
 {"fn": "resolve_engine_params", "args": ["gmsh", [["a"]]]}
-{"fn": "validate_engine_params", "args": ["bodyfit", [["a"]]]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", [["a"]]]}
 {"fn": "engines_producing_topology", "args": ["internal"]}
 {"fn": "engines_producing_topology", "args": ["external"]}
@@ -1097,217 +670,68 @@
 {"fn": "engines_reworking_a_kept_base", "args": ["internal_cfd"]}
 {"fn": "engines_reworking_a_kept_base", "args": [""]}
 {"fn": "engines_reworking_a_kept_base", "args": ["FEA"]}
-{"fn": "engines_allowing", "args": ["element_order", "1"]}
-{"fn": "engines_allowing", "args": ["element_order", "2"]}
-{"fn": "engines_allowing", "args": ["element_order", "full"]}
-{"fn": "engines_allowing", "args": ["element_order", "within_limit"]}
-{"fn": "engines_allowing", "args": ["element_order", "on"]}
-{"fn": "engines_allowing", "args": ["element_order", "off"]}
-{"fn": "engines_allowing", "args": ["element_order", "internal"]}
-{"fn": "engines_allowing", "args": ["element_order", "external"]}
-{"fn": "engines_allowing", "args": ["element_order", ""]}
-{"fn": "engines_allowing", "args": ["element_order", "x"]}
-{"fn": "engines_allowing", "args": ["element_order", "On"]}
-{"fn": "engines_allowing", "args": ["narrow_gaps", "1"]}
-{"fn": "engines_allowing", "args": ["narrow_gaps", "2"]}
-{"fn": "engines_allowing", "args": ["narrow_gaps", "full"]}
-{"fn": "engines_allowing", "args": ["narrow_gaps", "within_limit"]}
-{"fn": "engines_allowing", "args": ["narrow_gaps", "on"]}
-{"fn": "engines_allowing", "args": ["narrow_gaps", "off"]}
-{"fn": "engines_allowing", "args": ["narrow_gaps", "internal"]}
-{"fn": "engines_allowing", "args": ["narrow_gaps", "external"]}
-{"fn": "engines_allowing", "args": ["narrow_gaps", ""]}
-{"fn": "engines_allowing", "args": ["narrow_gaps", "x"]}
-{"fn": "engines_allowing", "args": ["narrow_gaps", "On"]}
-{"fn": "engines_allowing", "args": ["wall_layers", "1"]}
-{"fn": "engines_allowing", "args": ["wall_layers", "2"]}
-{"fn": "engines_allowing", "args": ["wall_layers", "full"]}
-{"fn": "engines_allowing", "args": ["wall_layers", "within_limit"]}
-{"fn": "engines_allowing", "args": ["wall_layers", "on"]}
-{"fn": "engines_allowing", "args": ["wall_layers", "off"]}
-{"fn": "engines_allowing", "args": ["wall_layers", "internal"]}
-{"fn": "engines_allowing", "args": ["wall_layers", "external"]}
-{"fn": "engines_allowing", "args": ["wall_layers", ""]}
-{"fn": "engines_allowing", "args": ["wall_layers", "x"]}
-{"fn": "engines_allowing", "args": ["wall_layers", "On"]}
-{"fn": "engines_allowing", "args": ["fluid_topology", "1"]}
-{"fn": "engines_allowing", "args": ["fluid_topology", "2"]}
-{"fn": "engines_allowing", "args": ["fluid_topology", "full"]}
-{"fn": "engines_allowing", "args": ["fluid_topology", "within_limit"]}
-{"fn": "engines_allowing", "args": ["fluid_topology", "on"]}
-{"fn": "engines_allowing", "args": ["fluid_topology", "off"]}
-{"fn": "engines_allowing", "args": ["fluid_topology", "internal"]}
-{"fn": "engines_allowing", "args": ["fluid_topology", "external"]}
-{"fn": "engines_allowing", "args": ["fluid_topology", ""]}
-{"fn": "engines_allowing", "args": ["fluid_topology", "x"]}
-{"fn": "engines_allowing", "args": ["fluid_topology", "On"]}
-{"fn": "engines_allowing", "args": ["x", "1"]}
-{"fn": "engines_allowing", "args": ["x", "2"]}
-{"fn": "engines_allowing", "args": ["x", "full"]}
-{"fn": "engines_allowing", "args": ["x", "within_limit"]}
-{"fn": "engines_allowing", "args": ["x", "on"]}
-{"fn": "engines_allowing", "args": ["x", "off"]}
-{"fn": "engines_allowing", "args": ["x", "internal"]}
-{"fn": "engines_allowing", "args": ["x", "external"]}
-{"fn": "engines_allowing", "args": ["x", ""]}
-{"fn": "engines_allowing", "args": ["x", "x"]}
-{"fn": "engines_allowing", "args": ["x", "On"]}
-{"fn": "engines_allowing", "args": ["", "1"]}
-{"fn": "engines_allowing", "args": ["", "2"]}
-{"fn": "engines_allowing", "args": ["", "full"]}
-{"fn": "engines_allowing", "args": ["", "within_limit"]}
-{"fn": "engines_allowing", "args": ["", "on"]}
-{"fn": "engines_allowing", "args": ["", "off"]}
-{"fn": "engines_allowing", "args": ["", "internal"]}
-{"fn": "engines_allowing", "args": ["", "external"]}
-{"fn": "engines_allowing", "args": ["", ""]}
-{"fn": "engines_allowing", "args": ["", "x"]}
-{"fn": "engines_allowing", "args": ["", "On"]}
 {"fn": "engine_names", "args": []}
-{"fn": "all_engine_names", "args": []}
 {"fn": "default_engine", "args": []}
 {"fn": "catalog_menu", "args": []}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"$object": {"$int": "5"}}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"$object": {"$int": "5"}}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"$object": {"$num": "NaN"}}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"$object": {"$num": "NaN"}}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"$object": {"$set": [1]}}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"$object": {"$set": [1]}}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"narrow_gaps": {"$object": {"$int": "5"}}}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"narrow_gaps": {"$object": {"$int": "5"}}}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"element_order": {"$object": {"$date": "x"}}}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"element_order": {"$object": {"$date": "x"}}}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"wall_layers": [{"$object": {"$tuple": [1]}}]}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"wall_layers": [{"$object": {"$tuple": [1]}}]}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"$object": {"$object": {"a": 1}}}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"$object": {"$object": {"a": 1}}}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"narrow_gaps": {"$object": {"$object": {}}}}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"narrow_gaps": {"$object": {"$object": {}}}}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"$object": {"$int": "5"}}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"$object": {"$int": "5"}}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"$object": {"$num": "NaN"}}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"$object": {"$num": "NaN"}}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"$object": {"$set": [1]}}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"$object": {"$set": [1]}}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"narrow_gaps": {"$object": {"$int": "5"}}}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"narrow_gaps": {"$object": {"$int": "5"}}}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"element_order": {"$object": {"$date": "x"}}}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"element_order": {"$object": {"$date": "x"}}}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"wall_layers": [{"$object": {"$tuple": [1]}}]}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"wall_layers": [{"$object": {"$tuple": [1]}}]}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"$object": {"$object": {"a": 1}}}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"$object": {"$object": {"a": 1}}}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"narrow_gaps": {"$object": {"$object": {}}}}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"narrow_gaps": {"$object": {"$object": {}}}}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"$object": {"$int": "5"}}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"$object": {"$int": "5"}}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"$object": {"$num": "NaN"}}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"$object": {"$num": "NaN"}}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"$object": {"$set": [1]}}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"$object": {"$set": [1]}}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"narrow_gaps": {"$object": {"$int": "5"}}}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"narrow_gaps": {"$object": {"$int": "5"}}}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"element_order": {"$object": {"$date": "x"}}}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"element_order": {"$object": {"$date": "x"}}}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"wall_layers": [{"$object": {"$tuple": [1]}}]}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"wall_layers": [{"$object": {"$tuple": [1]}}]}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"$object": {"$object": {"a": 1}}}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"$object": {"$object": {"a": 1}}}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"narrow_gaps": {"$object": {"$object": {}}}}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"narrow_gaps": {"$object": {"$object": {}}}}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"element_order": 1125899906842622.8}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"element_order": "\u001f2.5"}]}
-{"fn": "engines_allowing", "args": ["narrow_gaps", "1\u001c"]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"element_order": -562949953421312.2}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"element_order": "\u00851\u00a0"}]}
-{"fn": "validate_engine_params", "args": ["gmsh", [930628352727888.2]]}
-{"fn": "validate_engine_params", "args": ["gmsh", ["\u0663"]]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"element_order": 930628352727888.2}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"element_order": "\u00851\u00a0"}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"narrow_gaps": "Within_Limit ", "extra": 1125899906842622.8}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"narrow_gaps": "Within_Limit ", "extra": "\u001f2.5"}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"narrow_gaps": 1125899906842622.8}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"narrow_gaps": "\u0663"}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"element_order": 930628352727888.2}]}
 {"fn": "resolve_engine_params", "args": ["gmsh", {"element_order": "\u0663"}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"element_order": 930628352727888.2}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"wall_layers": {"k": ["\u00851\u00a0", {"x": null}]}}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"wall_layers": -562949953421312.2}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"wall_layers": "\u0663"}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", [930628352727888.2]]}
-{"fn": "validate_engine_params", "args": ["bodyfit", ["\u001f2.5"]]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", 1125899906842622.8]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", "\u0663"]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"wall_layers": 1125899906842622.8}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"wall_layers": "\u001f2.5"}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"element_order": [1125899906842622.8]}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"element_order": ["1\u001c"]}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"narrow_gaps": -562949953421312.2}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"element_order": 930628352727888.2}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"element_order": "\u001f2.5"}]}
-{"fn": "engines_allowing", "args": ["element_order", "\u001f2.5"]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"\u0007bell": -562949953421312.2}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"\u0007bell": "\u00851\u00a0"}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"element_order": 930628352727888.2}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"element_order": "\u00851\u00a0"}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"element_order": 930628352727888.2}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"element_order": "1\u001c"}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"element_order": 1125899906842622.8}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"element_order": "\u0663"}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"\ud83d\ude00": 1125899906842622.8}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"\ud83d\ude00": "\u00851\u00a0"}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"element_order": "1\u001c"}]}
-{"fn": "engines_allowing", "args": ["x", "1\u001c"]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"wall_layers": 1125899906842622.8}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"wall_layers": "\u0663"}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"narrow_gaps": "Within_Limit ", "extra": 1125899906842622.8}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"narrow_gaps": "Within_Limit ", "extra": "\u001f2.5"}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"narrow_gaps": -562949953421312.2}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"narrow_gaps": "\u0663"}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"zz": "1", "aa": 1125899906842622.8}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"zz": "1", "aa": "\u001f2.5"}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"wall_layers": [-562949953421312.2, "a", null, true]}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"wall_layers": ["\u0663", "a", null, true]}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"element_order": -562949953421312.2}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"element_order": "1\u001c"}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"narrow_gaps": -562949953421312.2}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"narrow_gaps": "1\u001c"}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"element_order": -562949953421312.2}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"element_order": "\u00851\u00a0"}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"narrow_gaps": 930628352727888.2}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"narrow_gaps": "\u00851\u00a0"}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"element_order": 930628352727888.2}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"element_order": "\u00851\u00a0"}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"\u00e9l\u00e9ment": -562949953421312.2}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"\u00e9l\u00e9ment": "\u001f2.5"}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"element_order": 930628352727888.2}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"element_order": "\u00851\u00a0"}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"narrow_gaps": 930628352727888.2}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"narrow_gaps": "\u0663"}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"zz": "1", "aa": -562949953421312.2}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"zz": "\u00851\u00a0", "aa": "2"}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"element_order": 1125899906842622.8}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"element_order": "\u0663"}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"wall_layers": -562949953421312.2}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"wall_layers": 930628352727888.2}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"wall_layers": "\u0663"}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"\u0007bell": 1125899906842622.8}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"\u0007bell": "\u001f2.5"}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"wall_layers": {"k": [1125899906842622.8, {"x": null}]}}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"wall_layers": {"k": ["\u0663", {"x": null}]}}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"element_order": 930628352727888.2}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"element_order": "\u001f2.5"}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"$object": {"$object": {"a": -562949953421312.2}}}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"$object": {"$object": {"a": "\u0663"}}}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"element_order": 1125899906842622.8}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"element_order": "\u00851\u00a0"}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"wall_layers": 930628352727888.2}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"element_order": 930628352727888.2}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"element_order": "\u00851\u00a0"}]}
-{"fn": "engines_allowing", "args": ["wall_layers", "\u00851\u00a0"]}
-{"fn": "validate_engine_params", "args": ["snappy", {"element_order": -562949953421312.2}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"element_order": "\u001f2.5"}]}
-{"fn": "validate_engine_params", "args": ["snapgrid", {"element_order": -562949953421312.2}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"element_order": 1125899906842622.8}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"element_order": "\u00851\u00a0"}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"narrow_gaps": -562949953421312.2}]}
@@ -1318,61 +742,911 @@
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"element_order": ["1\u001c"]}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"narrow_gaps": 930628352727888.2}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"narrow_gaps": "\u0663"}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"\u0007bell": 1125899906842622.8}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"\u0007bell": "\u0663"}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"narrow_gaps": 930628352727888.2}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"narrow_gaps": "\u001f2.5"}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"zz": "1", "aa": -562949953421312.2}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"zz": "1", "aa": "\u0663"}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"$object": {"$int": 930628352727888.2}}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"$object": {"$int": "1\u001c"}}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"wall_layers": "off", "bogus": -562949953421312.2}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"wall_layers": "off", "bogus": "\u00851\u00a0"}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"narrow_gaps": -562949953421312.2}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"narrow_gaps": "\u00851\u00a0"}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"element_order": 1125899906842622.8}]}
-{"fn": "validate_engine_params", "args": ["gmsh", {"element_order": "\u0663"}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"narrow_gaps": "Within_Limit ", "extra": -562949953421312.2}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"narrow_gaps": "Within_Limit ", "extra": "\u00851\u00a0"}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"\ud83d\ude00": 1125899906842622.8}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"\ud83d\ude00": "1\u001c"}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"wall_layers": {"k": [930628352727888.2, {"x": null}]}}]}
 {"fn": "resolve_engine_params", "args": ["netgen", {"wall_layers": {"k": ["\u0663", {"x": null}]}}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"wall_layers": "off", "bogus": -562949953421312.2}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"wall_layers": "off", "bogus": "\u00851\u00a0"}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"element_order": {"a": 930628352727888.2}}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"element_order": {"a": "\u001f2.5"}}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"\u0007bell": -562949953421312.2}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"\u0007bell": "\u00851\u00a0"}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"\u00e9l\u00e9ment": 1125899906842622.8}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"\u00e9l\u00e9ment": "\u0663"}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"wall_layers": [930628352727888.2, "a", null, true]}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"wall_layers": ["\u00851\u00a0", "a", null, true]}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"wall_layers": -562949953421312.2}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"wall_layers": "\u0663"}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"wall_layers": [-562949953421312.2, "a", null, true]}]}
-{"fn": "validate_engine_params", "args": ["snappy", {"wall_layers": ["1\u001c", "a", null, true]}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"wall_layers": "off", "bogus": 930628352727888.2}]}
 {"fn": "resolve_engine_params", "args": ["vmtk", {"wall_layers": "off", "bogus": "\u00851\u00a0"}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"element_order": 930628352727888.2}]}
-{"fn": "validate_engine_params", "args": ["cfmesh", {"element_order": "\u00851\u00a0"}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"narrow_gaps": 1125899906842622.8}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"narrow_gaps": "\u00851\u00a0"}]}
 {"fn": "resolve_engine_params", "args": ["bodyfit", {"wall_layers": "\u001f2.5"}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"wall_layers": {"k": [1125899906842622.8, {"x": null}]}}]}
 {"fn": "resolve_engine_params", "args": ["snapgrid", {"wall_layers": {"k": ["\u00851\u00a0", {"x": null}]}}]}
-{"fn": "validate_engine_params", "args": ["bodyfit", {"element_order": "\u0663"}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"wall_layers": "off", "bogus": 1125899906842622.8}]}
-{"fn": "validate_engine_params", "args": ["vmtk", {"wall_layers": "off", "bogus": "\u0663"}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"element_order": 1125899906842622.8}]}
 {"fn": "resolve_engine_params", "args": ["cfmesh", {"element_order": "\u0663"}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"\u00e9l\u00e9ment": 930628352727888.2}]}
 {"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"\u00e9l\u00e9ment": "\u0663"}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"wall_layers": "off", "bogus": -562949953421312.2}]}
-{"fn": "validate_engine_params", "args": ["snappy_multiregion", {"wall_layers": "off", "bogus": "1\u001c"}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"narrow_gaps": "Within_Limit ", "extra": -562949953421312.2}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"narrow_gaps": "Within_Limit ", "extra": "\u0663"}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"narrow_gaps": 930628352727888.2}]}
 {"fn": "resolve_engine_params", "args": ["snappy", {"narrow_gaps": "1\u001c"}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"wall_layers": 930628352727888.2}]}
-{"fn": "validate_engine_params", "args": ["netgen", {"wall_layers": "\u00851\u00a0"}]}
+{"fn": "engines_producing_topology", "args": ["{nae} has {count} items"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["gmsh.", {"element_order": true}], "kwargs": {}}
+{"fn": "engine_label", "args": ["1abc"], "kwargs": {"start": false, "article": ""}}
+{"fn": "engine_label", "args": [" GMSH "], "kwargs": {"start": false, "article": "the"}}
+{"fn": "engines_reworking_a_kept_base", "args": ["\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3emoji \ud83d\udc4d\ud83c\udffd \ud83d\udc4d\ud83c\udffd mix"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["ab\ud83d\ude00cns:key.path"], "kwargs": {}}
+{"fn": "default_engine", "args": ["\u00dcN\u00cfC\u00d6D\u00c9TRAILING."], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["./x/**/*.json?", null], "kwargs": {}}
+{"fn": "engine_label", "args": [" vmt k"], "kwargs": {"start": false, "article": "a"}}
+{"fn": "engine_label", "args": ["\u0130stanbul?"], "kwargs": {"start": true}}
+{"fn": "engine_label", "args": ["emoji \ud83d\udc4d\ud83c\udffd mix"], "kwargs": {"start": true, "article": "HELLO\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8"}}
+{"fn": "resolve_engine_params", "args": ["A", 0], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["STRASSEAB"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["snapgrid.", {"element_order": 1e+16}], "kwargs": {}}
+{"fn": "engine_label", "args": ["HELLOa:b:c"], "kwargs": {"start": false, "article": "a."}}
+{"fn": "engines_producing_topology", "args": ["tab\tseparated\u00fcn\u00efc\u00f6d\u00e9 x"], "kwargs": {}}
+{"fn": "default_engine", "args": ["\u00fcn\u00efc\u00f6d\u00e9trailing.?"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["gmsh.", {"element_order": null}], "kwargs": {}}
+{"fn": "engine_label", "args": ["\u2177 x x"], "kwargs": {"start": false, "article": "the"}}
+{"fn": "engine_label", "args": ["\u00c9LAN"], "kwargs": {"start": false, "article": ""}}
+{"fn": "engine_label", "args": ["\ud83d\ude00"], "kwargs": {"start": true, "article": ".leadine\u0301"}}
+{"fn": "engines_reworking_a_kept_base", "args": ["e\u0301."], "kwargs": {}}
+{"fn": "default_engine", "args": ["key_name-1\u0130stanbul x"], "kwargs": {}}
+{"fn": "default_engine", "args": ["Hello World  added  "], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["ab", {"narrow_gaps": 100.0}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["  PADDED  ", {"$undefined": true}], "kwargs": {}}
+{"fn": "default_engine", "args": [":."], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["cfmesh?", {"wall_layers": 123456789012345678}], "kwargs": {}}
+{"fn": "default_engine", "args": ["trailing"], "kwargs": {}}
+{"fn": "engine_label", "args": ["key_name-1?"], "kwargs": {"start": false}}
+{"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"fluid_topology": "sideway"}], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["\u0130stanbul{name} has {count} item"], "kwargs": {}}
+{"fn": "default_engine", "args": ["Hello World  padded   x"], "kwargs": {}}
+{"fn": "engine_label", "args": ["key_name-1"], "kwargs": {"start": false, "article": "\u0130stanbul"}}
+{"fn": "engines_reworking_a_kept_base", "args": ["  padded "], "kwargs": {}}
+{"fn": "engine_label", "args": ["a.b.c\ufeffbom."], "kwargs": {"start": true, "article": "{name} has {count} items:"}}
+{"fn": "engine_label", "args": ["CFMESH"], "kwargs": {"start": false, "article": "the"}}
+{"fn": "engines_producing_topology", "args": ["name} has {count} itemsHELLO"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["vmtk ", {}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["netgen?", {"narrow_gaps": 1e+22}], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["src/a/b.tsa..b "], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8HELLO x"], "kwargs": {}}
+{"fn": "engine_label", "args": ["  GMSH "], "kwargs": {"start": false, "article": "A."}}
+{"fn": "resolve_engine_params", "args": ["a,..b", []], "kwargs": {}}
+{"fn": "default_engine", "args": ["Worldhello Hello Worldhello"], "kwargs": {}}
+{"fn": "engine_label", "args": ["hello worldemoji \ud83d\udc4d\ud83c\udffd mix"], "kwargs": {"start": true, "article": ""}}
+{"fn": "engines_reworking_a_kept_base", "args": ["key_name-1key_name-1 "], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["thumbs"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["\ud83d\udc4d\ud83c\udffd mixa:b:c"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["sapgrid", {"element_order": null}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["cfmesh", {"narrow_gaps": "FULL."}], "kwargs": {}}
+{"fn": "default_engine", "args": ["\ud83d\ude00\u65e5\u672c-\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["multi- region"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": [",{name} has {count} items\ufeffbom"], "kwargs": {}}
+{"fn": "engine_label", "args": ["e\u0301."], "kwargs": {"start": false}}
+{"fn": "resolve_engine_params", "args": ["snappy_multiregion ", {"element_order": -562949953421312.2}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8{NAME} HAS {COUNT} ITEMS", {}], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["a:b:c "], "kwargs": {}}
+{"fn": "engine_label", "args": ["ab Cd"], "kwargs": {"start": false}}
+{"fn": "resolve_engine_params", "args": ["\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3 ", {"a": {"b": "c"}}], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["external x"], "kwargs": {}}
+{"fn": "engine_label", "args": ["\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8"], "kwargs": {"start": false, "article": "A"}}
+{"fn": "engines_producing_topology", "args": ["key_nam-e-1a..b"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["helloab\ud83d\ude00c"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["\u0130stanul{name} has {count} items"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["./X/**/*.JSON", true], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["A..B", 0], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["\ud83d\udc4d\ud83c\udffd mix"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": [".leading?"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["ta b\tseparated"], "kwargs": {}}
+{"fn": "default_engine", "args": ["\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8\ud83d\ude00."], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["a\ud83d\ude00b\ud83d\ude00c  padded  ?"], "kwargs": {}}
+{"fn": "engine_label", "args": ["msh"], "kwargs": {"start": true, "article": "A"}}
+{"fn": "default_engine", "args": ["./X/**/*.JSONA:B:C"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["a\u00a0b x"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": [" "], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["Hello Worldline1\nline2 Worldline1\nline2"], "kwargs": {}}
+{"fn": "engine_label", "args": ["trailing."], "kwargs": {"start": true, "article": ""}}
+{"fn": "resolve_engine_params", "args": ["bodyfit.", {"wall_layers": 123456789012345678}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["snappy", {"wall_layers": "OFF", "bogus": 3}], "kwargs": {}}
+{"fn": "engine_label", "args": ["aba:b:c x"], "kwargs": {"start": true}}
+{"fn": "engines_producing_topology", "args": ["atab\tseparated "], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["snappy_multiregion ", {"narrow_gaps": 1e+22}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["BODYFIT", {"$object": {"$num": "NaN"}}], "kwargs": {}}
+{"fn": "engine_label", "args": ["a.b.c\ufeffbom"], "kwargs": {"start": false, "article": "the"}}
+{"fn": "engine_label", "args": ["snappy_multiregion"], "kwargs": {"start": true, "article": "a\u00e9"}}
+{"fn": "engine_label", "args": ["trailing\u00e9."], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["\u0130stanbul{name} h as {count} items"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["\u00fcn\u00efc\u00f6d\u00e9  \u00e9padded  "], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["./x/**/*.json "], "kwargs": {}}
+{"fn": "default_engine", "args": ["\ufeffbom:."], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["nskey.path"], "kwargs": {}}
+{"fn": "engine_label", "args": ["G,msh"], "kwargs": {"start": false, "article": "the"}}
+{"fn": "engines_producing_topology", "args": ["src/a/b.ts\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3?"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["\ufeffBOMA.B.C"], "kwargs": {}}
+{"fn": "default_engine", "args": ["\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8./x/**/*.json "], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["bodyfit.", {"element_order": {"a": 1}}], "kwargs": {}}
+{"fn": "engine_label", "args": ["\ufeffbomHello Wo,rld"], "kwargs": {"start": false}}
+{"fn": "engines_reworking_a_kept_base", "args": ["ahello wrld"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["  PADDED  :"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["gmsh?", {"element_order": 2.0}], "kwargs": {}}
+{"fn": "engine_label", "args": ["a.b.c"], "kwargs": {"start": false, "article": "\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8a\ud83d\ude00b\ud83d\ude00c"}}
+{"fn": "engines_reworking_a_kept_base", "args": ["h\u00e9llo"], "kwargs": {}}
+{"fn": "engine_label", "args": ["  GMSH "], "kwargs": {"start": true, "article": "an."}}
+{"fn": "engines_producing_topology", "args": ["hELLO wORLD"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["vmtk?", {"wall_layers": [1, "a", null, true]}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["gmh", {"element_order": ""}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": [":", ["a x", 1]], "kwargs": {}}
+{"fn": "engine_label", "args": ["\u0130stanbul"], "kwargs": {"article": "sta."}}
+{"fn": "engines_reworking_a_kept_base", "args": ["lie1\nline2"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["A\ud83d\ude00B\ud83d\ude00CNS:KEY.PATH"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["gmsh x", {"narrow_gaps": "FULL"}], "kwargs": {}}
+{"fn": "engine_label", "args": ["Hello World"], "kwargs": {"start": false, "article": "the"}}
+{"fn": "default_engine", "args": ["hellohello?"], "kwargs": {}}
+{"fn": "default_engine", "args": ["\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3e\u0301?"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["HELLOtab\tseparated."], "kwargs": {}}
+{"fn": "engine_label", "args": ["\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8"], "kwargs": {"start": true, "article": "a"}}
+{"fn": "engines_reworking_a_kept_base", "args": ["emoji \ud83d\udc4d\ud83c\udffd mixline1\nline2 x"], "kwargs": {}}
+{"fn": "engine_label", "args": ["snappy_multiregion?"], "kwargs": {"start": false, "article": "the"}}
+{"fn": "engines_producing_topology", "args": ["abns:key.path "], "kwargs": {}}
+{"fn": "engine_label", "args": ["  GMSH "], "kwargs": {"article": "a\ud83d\ude00b\ud83d\ude00c"}}
+{"fn": "engine_label", "args": ["a\ud83d\ude00b\ud83d\ude00c."], "kwargs": {"article": "line1\nline2"}}
+{"fn": "default_engine", "args": ["emoji \ud83d\udc4d\ud83c\udffd \ud83d\udc4d\ud83c\udffd mixtrailing."], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["abcline1\nli\u00e9ne2"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["vmtk?", {"wall_layers": {"k": [1.5, {"x": null}]}}], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["stra\u00dfe\u0130stanbul?"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["\u00dcN\u00cfC\u00d6D\u00c9NS:KEY.PATH"], "kwargs": {}}
+{"fn": "engine_label", "args": ["netgen"], "kwargs": {"start": true, "article": "THE"}}
+{"fn": "engine_label", "args": ["\ufeff"], "kwargs": {"start": true, "article": "\ufeffbom "}}
+{"fn": "resolve_engine_params", "args": [" ", {}], "kwargs": {}}
+{"fn": "engine_label", "args": ["  padded  "], "kwargs": {"start": false, "article": "\u0131rmak \u0131l\u0131k \u0131rmak"}}
+{"fn": "engines_producing_topology", "args": [".LEADINGhello"], "kwargs": {}}
+{"fn": "engine_label", "args": ["\u00e9lan 2vital"], "kwargs": {"start": true, "article": "a"}}
+{"fn": "engine_label", "args": ["netgn"], "kwargs": {"start": false, "article": "the"}}
+{"fn": "resolve_engine_params", "args": ["gmsh.", {"fluid_topology": "sideways"}], "kwargs": {}}
+{"fn": "engine_label", "args": ["gmsh"], "kwargs": {"start": true, "article": "THE"}}
+{"fn": "engine_label", "args": ["KEY"], "kwargs": {"article": "abns:key.path"}}
+{"fn": "engines_producing_topology", "args": ["HELLOa\ud83d\ude00bc"], "kwargs": {}}
+{"fn": "default_engine", "args": [" x"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["gmsh?", false], "kwargs": {}}
+{"fn": "engine_label", "args": ["trailing. "], "kwargs": {"start": true}}
+{"fn": "engine_label", "args": ["\u00e9lan"], "kwargs": {"start": true, "article": "the x"}}
+{"fn": "default_engine", "args": ["{name} has {count} has itemsHello World"], "kwargs": {}}
+{"fn": "default_engine", "args": ["a\ud83d\ude00b\ud83d\ude00cstra\u00dfe."], "kwargs": {}}
+{"fn": "engine_label", "args": [":?"], "kwargs": {}}
+{"fn": "default_engine", "args": ["\u03a3\u038a\u03a3\u03a5 \u03a6\u039f\u03a3hello"], "kwargs": {}}
+{"fn": "engine_label", "args": [""], "kwargs": {"start": false, "article": "an x"}}
+{"fn": "engines_reworking_a_kept_base", "args": ["\u0301e\u0301"], "kwargs": {}}
+{"fn": "default_engine", "args": ["\ud83d\ude00e\u0301."], "kwargs": {}}
+{"fn": "engine_label", "args": ["a..b"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["stra\u00dfeab?"], "kwargs": {}}
+{"fn": "default_engine", "args": ["\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8.leading "], "kwargs": {}}
+{"fn": "engine_label", "args": ["ns:key.path?"], "kwargs": {"start": true}}
+{"fn": "resolve_engine_params", "args": ["bodyf\u00e9it", {"wall_layers": 1.5}], "kwargs": {}}
+{"fn": "default_engine", "args": ["./x/**/*.jsona\ud83d\ude00b\ud83d\ude00"], "kwargs": {}}
+{"fn": "default_engine", "args": ["stra\u00dfe\u0130stanb-ul"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["a\ud83d\ude00b\u00e9\ud83d\ude00c"], "kwargs": {}}
+{"fn": "engine_label", "args": [" vmtk"], "kwargs": {"start": false, "article": "\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3"}}
+{"fn": "default_engine", "args": ["\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3a\ud83d\ude00b\ud83d\ude00c."], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["Gmsh", {"$undefined": true}], "kwargs": {}}
+{"fn": "default_engine", "args": ["\u03c3\u03af\u03c3\u03c5\u03c6\u03bf\u03c3E\u0301"], "kwargs": {}}
+{"fn": "default_engine", "args": ["e\u0301e\u0301 "], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["World\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["netgen", ["a", 1]], "kwargs": {}}
+{"fn": "default_engine", "args": ["Hello World: "], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3abc", {"element_order": 2}], "kwargs": {}}
+{"fn": "engine_label", "args": [" \ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67 family"], "kwargs": {"start": false}}
+{"fn": "engines_reworking_a_kept_base", "args": ["emoji \ud83d\udc4d\ud83c\udffd\u00e9 mix"], "kwargs": {}}
+{"fn": "default_engine", "args": ["\ud83d\ude00{name} has {count} items?"], "kwargs": {}}
+{"fn": "engine_label", "args": ["hello world"], "kwargs": {"start": false, "article": "the"}}
+{"fn": "engines_reworking_a_kept_base", "args": ["HELLO\u0130stanbul."], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": [".leading."], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["gsh", {"$object": {"$num": "NaN"}}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["emoji \ud83d\udc4d\ud83c\udffd mix", {"a": {"b": "c."}}], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["h\u00e9llo h\u00e9llo w\u00f6rld"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["ABHELLO"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["ns:key.path x", true], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["abcab "], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": [".leadingHELLO."], "kwargs": {}}
+{"fn": "engine_label", "args": ["abce\u0301"], "kwargs": {"start": false, "article": "e x"}}
+{"fn": "engines_reworking_a_kept_base", "args": ["\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["snappy_multiregion?", {"wall_layers": 123456789012345678}], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["abkey_name-1?"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": [":a\ud83d\ude00b\ud83d\ude00c?"], "kwargs": {}}
+{"fn": "default_engine", "args": ["line1\nline2a x"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["stra\u00dfee\u0301?"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["A\ud83d\ude00B\ud83d\ude00C"], "kwargs": {}}
+{"fn": "default_engine", "args": ["\u65e5\u672c\u8a9e\u306e\u30c6\u00e9\u30ad\u30b9\u30c8\u00fcn\u00efc\u00f6d\u00e9"], "kwargs": {}}
+{"fn": "engine_label", "args": ["key_name-1?"], "kwargs": {"article": "a.b.c"}}
+{"fn": "engine_label", "args": ["\u00e9lan vital"], "kwargs": {"start": false, "article": ",the"}}
+{"fn": "engine_label", "args": ["hELLO wORLD"], "kwargs": {"article": ".leading"}}
+{"fn": "engine_label", "args": ["cd"], "kwargs": {"start": false, "article": "the"}}
+{"fn": "resolve_engine_params", "args": ["\u0130stanbul", "TA-NB"], "kwargs": {}}
+{"fn": "engine_label", "args": ["hex co\u00e9re"], "kwargs": {"start": false, "article": "a"}}
+{"fn": "engine_label", "args": ["a:b:c"], "kwargs": {"start": false, "article": "i\u0307STANBUL\ufeffBOM"}}
+{"fn": "engines_producing_topology", "args": ["tab\tsepartedemoji \ud83d\udc4d\ud83c\udffd mix"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["world hellohello world"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8\u00fcn\u00efc\u00f6d\u00e9."], "kwargs": {}}
+{"fn": "default_engine", "args": ["SRC/A/B.TSLINE1\nLINE2"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["hello."], "kwargs": {}}
+{"fn": "default_engine", "args": ["e\u0301\u0130stanbul x"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["\u03a3\u038a\u03a3\u03a5\u03a6\u03a3", {"a": {"b": "c"}}], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": [".leadinga.b"], "kwargs": {}}
+{"fn": "default_engine", "args": ["abca.b.c x"], "kwargs": {}}
+{"fn": "engine_label", "args": [" "], "kwargs": {"start": false, "article": "th-e"}}
+{"fn": "engines_reworking_a_kept_base", "args": ["src/a/b.tskey_name-1."], "kwargs": {}}
+{"fn": "engine_label", "args": ["snapgrid."], "kwargs": {"start": true, "article": "the"}}
+{"fn": "resolve_engine_params", "args": ["snappy.", {"narrow_gaps": 1e+22}], "kwargs": {}}
+{"fn": "engine_label", "args": ["GMSH"], "kwargs": {"start": false, "article": "the"}}
+{"fn": "engine_label", "args": ["hello?"], "kwargs": {"start": true}}
+{"fn": "default_engine", "args": ["hello\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3?"], "kwargs": {}}
+{"fn": "engine_label", "args": ["bo2dyfit"], "kwargs": {"start": false, "article": "an"}}
+{"fn": "engine_label", "args": ["x"], "kwargs": {"start": false, "article": "an."}}
+{"fn": "engines_reworking_a_kept_base", "args": ["2a"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["CFMESH", {"$object": {"$set": [1]}}], "kwargs": {}}
+{"fn": "default_engine", "args": ["a\ud83d\ude00b\ud83d\ude00cab x"], "kwargs": {}}
+{"fn": "default_engine", "args": ["line1\nline2hello world "], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["NETGEN", {"narrow_gaps": "within_limit"}], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["i\u0307STANBUL"], "kwargs": {}}
+{"fn": "engine_label", "args": ["Bodyfit"], "kwargs": {"article": "bo"}}
+{"fn": "engines_producing_topology", "args": ["keyname-1a..b"], "kwargs": {}}
+{"fn": "engine_label", "args": ["e\u0301"], "kwargs": {"article": "helloworld"}}
+{"fn": "resolve_engine_params", "args": ["snappy ", {"element_order": null}], "kwargs": {}}
+{"fn": "engine_label", "args": ["\u00d6lmesh2"], "kwargs": {"start": true, "article": "a"}}
+{"fn": "engines_reworking_a_kept_base", "args": ["a:b,:c"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["snappy_multire gion", {"narrow_gaps": 1e+22}], "kwargs": {}}
+{"fn": "default_engine", "args": ["\u65e5\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8\ud83d\ude00"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["snapgrid ", {"element_order": ["1"]}], "kwargs": {}}
+{"fn": "default_engine", "args": ["stra\u00dfe\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3."], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["snapgrid.", {"element_order": "it's"}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["snappy", false], "kwargs": {}}
+{"fn": "default_engine", "args": ["EMOJI \ud83d\udc4d\ud83c\udffd MIXTRAILING."], "kwargs": {}}
+{"fn": "default_engine", "args": ["line1\nline2\u0130stanbul?"], "kwargs": {}}
+{"fn": "default_engine", "args": ["E\u0301.LEADING"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["\u0915\u093f \u0663\u0664?"], "kwargs": {}}
+{"fn": "default_engine", "args": ["  paded  tab\tseparated"], "kwargs": {}}
+{"fn": "default_engine", "args": ["e\u0301Hello"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["ns:key.pathhello ns:key.pathhello world", {"$undefined": true}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["snapgrid?", {"narrow_gaps": "\u03a3\u0391\u03a3"}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["vmtk", {"wall_layers": ["\u0663", "a\u00e9", null, true]}], "kwargs": {}}
+{"fn": "engine_label", "args": ["vmtk"], "kwargs": {"start": true, "article": "?"}}
+{"fn": "default_engine", "args": ["a:b:ctab\tseparaed"], "kwargs": {}}
+{"fn": "engine_label", "args": [":"], "kwargs": {"start": false, "article": "aba"}}
+{"fn": "resolve_engine_params", "args": ["SNAPPY", {"wall_layers": 1e-07}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["gmsh.", {"element_order": " 2 "}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["snapgrid.", {"narrow_gaps": 0.1}], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["ABCLINE1\nLINE2"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["HELLOline1\nline2?"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["a:b:c", {"element_order": 2.0}], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["KEY_NAME-1"], "kwargs": {}}
+{"fn": "engine_label", "args": ["snappy"], "kwargs": {"start": true, "article": ",a"}}
+{"fn": "engine_label", "args": ["a..b"], "kwargs": {"start": false, "article": "   padded  "}}
+{"fn": "resolve_engine_params", "args": ["a.b.c", {"narrow_gaps": 12345678.9}], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["TRAILING.\u00dcN\u00cfC\u00d6D\u00c9"], "kwargs": {}}
+{"fn": "engine_label", "args": ["snapgrid"], "kwargs": {"start": true, "article": "\u0130stanbul"}}
+{"fn": "engines_producing_topology", "args": ["Hello Worl2d\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["CFMESH", {"narrow_gaps": "\u007f"}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["snappy", {"narrow_gaps": "Within_Limit ", "extra": "1 x"}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["vmtk", {"narrow_gaps": "\ud7ff\ue000."}], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["a:b:c x"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["a.b.c-src/a/b.ts"], "kwargs": {}}
+{"fn": "engine_label", "args": ["\u00fcn\u00efc\u00f6d\u00e9"], "kwargs": {"start": false, "article": "the"}}
+{"fn": "engines_reworking_a_kept_base", "args": ["ABCSTRASSE"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["tab\tseparated{name}2 has {count} items"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["a\u00fcn\u00efc\u00f6d\u00e9 "], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["\u0130stanbul./x/**/*.json."], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["a\ud83d\ude00b\ud83d\ude00chello."], "kwargs": {}}
+{"fn": "default_engine", "args": ["./x/**/.json"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["{name} {count} has {count} items"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": [":", {"a": "b."}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["bodyfit", {"narrow_gaps": "\u001f2.5"}], "kwargs": {}}
+{"fn": "default_engine", "args": ["./x/**/*.jsonsrc/a/b.ts."], "kwargs": {}}
+{"fn": "default_engine", "args": ["\u00dcN\u00cfC\u00d6D\u00c9A\ud83d\ude00B\ud83d\ude00C"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["  pad-ded  a.b.c"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["line1-\nline2hello world"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["abctab\tseparated x"], "kwargs": {}}
+{"fn": "default_engine", "args": ["\ud83d\ude00stra\u00dfe?"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["CFMESH", {"narrow_gaps": 12345678.9}], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["a.leading x"], "kwargs": {}}
+{"fn": "engine_label", "args": ["ne1\nl"], "kwargs": {"start": true, "article": "LINE1\nLINE2"}}
+{"fn": "resolve_engine_params", "args": ["a:b:ctraling.", {"$undefined": true}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"wall_layers": ["\u0663", "a", null, true]}], "kwargs": {}}
+{"fn": "default_engine", "args": ["hello\u03a3\u038a\u03a3-\u03a5\u03a6\u039f\u03a3"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["./x/**/*.jsonab\u00e9c"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3\ud83d\ude00 x"], "kwargs": {}}
+{"fn": "engine_label", "args": ["\u00df y"], "kwargs": {"start": false, "article": "a?"}}
+{"fn": "resolve_engine_params", "args": ["netgen.", {"element_order": 2.0}], "kwargs": {}}
+{"fn": "engine_label", "args": ["sn,apgrid"], "kwargs": {"start": true, "article": "an"}}
+{"fn": "engines_producing_topology", "args": [".leading\u00fcn\u00efc\u00f6d\u00e9?"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["snapy", {"element_order": "\u001f2.5"}], "kwargs": {}}
+{"fn": "engine_label", "args": ["a.b.c x"], "kwargs": {}}
+{"fn": "default_engine", "args": ["tab\tseparatedtab\tseparated?"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["snappy", {"wall_layers": [1, "a x", null, true]}], "kwargs": {}}
+{"fn": "default_engine", "args": ["emoji \ud83d\udc4d\ud83c\udffd mixemoji \ud83d\udc4d\ud83c\udffd mi x"], "kwargs": {}}
+{"fn": "default_engine", "args": ["ababc?"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": [":.", 0], "kwargs": {}}
+{"fn": "default_engine", "args": ["HELLOa:b:c x"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": [",abc", {"$undefined": true}], "kwargs": {}}
+{"fn": "engine_label", "args": ["\u00e9lan vital vital"], "kwargs": {"start": false, "article": "the"}}
+{"fn": "resolve_engine_params", "args": ["vmtk", {"wall_layers": "off", "bogus": "\u00851\u00a0."}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["gmsh x", {}], "kwargs": {}}
+{"fn": "engine_label", "args": ["ABA:B:C"], "kwargs": {"start": true}}
+{"fn": "engine_label", "args": ["  padded  "], "kwargs": {"start": true, "article": "line1\nline2"}}
+{"fn": "resolve_engine_params", "args": [".leading", {"a": "b "}], "kwargs": {}}
+{"fn": "engine_label", "args": ["a.b.c?"], "kwargs": {"article": "stra\u00dfe"}}
+{"fn": "engine_label", "args": [" "], "kwargs": {"start": false, "article": "an"}}
+{"fn": "resolve_engine_params", "args": ["snapgrid?", {"wall_layers": 1e-07}], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["WorldHELLO"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["a::cemoji \ud83d\udc4d\ud83c\udffd mix"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["A:B:CE\u0301"], "kwargs": {}}
+{"fn": "default_engine", "args": ["  PADDED  \u03c3\u03af\u03c3\u03c5\u03c6\u03bf\u03c2"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["emoji \ud83d\udc4d\ud83c\udffd mix\ufeffbom "], "kwargs": {}}
+{"fn": "engine_label", "args": ["\u00e9lan vital"], "kwargs": {"start": false, "article": "\ufeffbom"}}
+{"fn": "engines_producing_topology", "args": ["world ns:key.pathhello world"], "kwargs": {}}
+{"fn": "engine_label", "args": ["abce\u0301 "], "kwargs": {"start": false, "article": "e"}}
+{"fn": "engines_producing_topology", "args": ["abe\u0301"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["a\ud83d\ude00b\ud83d\ude00csrc/a/b.ts.", {"$undefined": true}], "kwargs": {}}
+{"fn": "default_engine", "args": [".leadingHELLO x"], "kwargs": {}}
+{"fn": "engine_label", "args": ["snappy"], "kwargs": {"start": false, "article": "t-he"}}
+{"fn": "resolve_engine_params", "args": ["snapgrid.", null], "kwargs": {}}
+{"fn": "engine_label", "args": ["x"], "kwargs": {"start": true, "article": "te"}}
+{"fn": "engines_producing_topology", "args": ["emoji \ud83d\udc4d\ud83c\udffd mixkey_name-1?"], "kwargs": {}}
+{"fn": "default_engine", "args": ["\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8./x/*/*.json"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["./x**/*.jsonabc"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["emoji \ud83d\udc4d\ud83c\udffd \ud83d\udc4d\ud83c\udffd mix\u00fcn\u00efc\u00f6d\u00e9"], "kwargs": {}}
+{"fn": "engine_label", "args": ["{count} {name} has {count} items"], "kwargs": {"start": true, "article": "hello world"}}
+{"fn": "resolve_engine_params", "args": ["snappy_multiregion", 0], "kwargs": {}}
+{"fn": "default_engine", "args": ["e\u0301a x"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["\u0130stanbul\u00fcn\u00efc\u00f6d\u00e9?"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["key_name-1tab\tseparated ", {"$undefined": true}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["e\u0301", {"a": "b."}], "kwargs": {}}
+{"fn": "engine_label", "args": ["\u00e9lan \u00e9lan vital"], "kwargs": {"start": true, "article": "a"}}
+{"fn": "default_engine", "args": ["\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3\ud83d\ude00?"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["A:B:CNS:KEY.PATH"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["cfmesh", "x"], "kwargs": {}}
+{"fn": "engine_label", "args": ["cfmesh?"], "kwargs": {"start": true, "article": "A"}}
+{"fn": "resolve_engine_params", "args": ["World\u00fcn\u00efc\u00f6d\u00e9 Hello World\u00fcn\u00efc\u00f6d\u00e9", true], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["netgen", {"element_order": "\u001f2.5 "}], "kwargs": {}}
+{"fn": "engine_label", "args": ["\u0130stanbula.b.c"], "kwargs": {"start": false, "article": "abc "}}
+{"fn": "engines_reworking_a_kept_base", "args": ["\ud83d\ude00helo"], "kwargs": {}}
+{"fn": "default_engine", "args": ["\u00dcN\u00cfC\u00d6D\u00c9STRASSE"], "kwargs": {}}
+{"fn": "default_engine", "args": ["\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8\u00fcn\u00efc\u00f6d\u00e9."], "kwargs": {}}
+{"fn": "engine_label", "args": ["gmsh"], "kwargs": {"start": true, "article": "A."}}
+{"fn": "engine_label", "args": ["snapgrid"], "kwargs": {"start": false, "article": "ab"}}
+{"fn": "resolve_engine_params", "args": ["gmsh", {"$undefined": true}], "kwargs": {}}
+{"fn": "default_engine", "args": ["abca.b.c-"], "kwargs": {}}
+{"fn": "engine_label", "args": ["\u2177x"], "kwargs": {"start": false, "article": "a"}}
+{"fn": "engine_label", "args": ["a.b.c\ufeffbom"], "kwargs": {"start": true, "article": ""}}
+{"fn": "default_engine", "args": ["\u00fcn\u00efc\u00f6d\u00e9stra\u00dfe "], "kwargs": {}}
+{"fn": "default_engine", "args": ["HELLOHELLO"], "kwargs": {}}
+{"fn": "default_engine", "args": ["a:b:ca..b."], "kwargs": {}}
+{"fn": "engine_label", "args": ["1abc"], "kwargs": {"start": false, "article": "the x"}}
+{"fn": "default_engine", "args": [":hello w2orld"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": [",gmsh", {"narrow_gaps": "1\u001c"}], "kwargs": {}}
+{"fn": "engine_label", "args": ["aHELLO"], "kwargs": {"article": "\u65e5\u672c\u8a9e\u306e \u30c6\u30ad\u30b9\u30c8"}}
+{"fn": "engines_producing_topology", "args": ["a,:b:cab"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u00fcn\u00efc\u00f6d\u00e9"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["bodyfit", {"element_order": "nl\u0085x x"}], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["\ud83d\udc4d\ud83c\udffd emoji \ud83d\udc4d\ud83c\udffd mixa:b:c"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["\u0663\u0664"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["line1line2"], "kwargs": {}}
+{"fn": "engine_label", "args": ["\u00e9lan"], "kwargs": {"start": false, "article": "a."}}
+{"fn": "engines_producing_topology", "args": ["hell"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["straeab"], "kwargs": {}}
+{"fn": "engine_label", "args": ["tab\tseparated"], "kwargs": {"start": false, "article": ""}}
+{"fn": "engines_reworking_a_kept_base", "args": ["hellons:key.path "], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": [",\ufeffboma.b.c"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["stra\u00dfe\u0130s-tanbul"], "kwargs": {}}
+{"fn": "default_engine", "args": ["hello\u00fcn\u00efc\u00f6d\u00e9?"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["atrailing.?"], "kwargs": {}}
+{"fn": "engine_label", "args": ["  GMSH  "], "kwargs": {"start": false, "article": "the"}}
+{"fn": "engines_producing_topology", "args": ["  padded  tab\tsparated"], "kwargs": {}}
+{"fn": "default_engine", "args": ["\ud83d\udc4d\ud83c\udffd HELLOemoji \ud83d\udc4d\ud83c\udffd mix"], "kwargs": {}}
+{"fn": "default_engine", "args": ["emoji 2\ud83d\udc4d\ud83c\udffd mix\ud83d\ude00"], "kwargs": {}}
+{"fn": "default_engine", "args": ["ae\u0301 x"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["a:b:c:?"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["  padded  \ufeffbom?"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["HELLOabc?"], "kwargs": {}}
+{"fn": "engine_label", "args": ["  padded  "], "kwargs": {"start": false, "article": "a"}}
+{"fn": "default_engine", "args": ["abtrailing. x"], "kwargs": {}}
+{"fn": "default_engine", "args": [" padded  \ud83d\ude00"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["\ufeffbom x"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["SNAPPY_MULTIREGION", {"element_order": true}], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["ahello world?"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["GMSH", {"element_order": {"a": 1}}], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["EMOJI \ud83d\udc4d\ud83c\udffd MIX"], "kwargs": {}}
+{"fn": "default_engine", "args": [".LEADINGLINE1\nLINE2"], "kwargs": {}}
+{"fn": "engine_label", "args": ["LLO"], "kwargs": {"start": false, "article": "HELLO "}}
+{"fn": "engines_producing_topology", "args": ["hello world world"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["leading\u00fcn\u00efc\u00f6d\u00e9"], "kwargs": {}}
+{"fn": "default_engine", "args": ["e\u0301./x/**/*.json x"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["./x/**\u00e9/*.json", true], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c82HELLO"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": [".leadinga..b."], "kwargs": {}}
+{"fn": "default_engine", "args": ["\u00fcn\u00efc\u00f6d\u00e9trailing. "], "kwargs": {}}
+{"fn": "default_engine", "args": ["\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8./x/**/*.json."], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["./x/**/*.json", {"wall_layers": "\ud83d\ude00"}], "kwargs": {}}
+{"fn": "engine_label", "args": ["vmtk"], "kwargs": {"start": true, "article": "a."}}
+{"fn": "resolve_engine_params", "args": ["snappy_multiregion ", {"element_order": ["1"]}], "kwargs": {}}
+{"fn": "default_engine", "args": ["./x/**/*.js,on"], "kwargs": {}}
+{"fn": "default_engine", "args": ["STRASSETAB\tSEPARATED"], "kwargs": {}}
+{"fn": "default_engine", "args": ["emoji \ud83d\udc4d\ud83c\udffd mixemoji mixemoji \ud83d\udc4d\ud83c\udffd mix"], "kwargs": {}}
+{"fn": "engine_label", "args": ["hello"], "kwargs": {"start": false, "article": "aba"}}
+{"fn": "engine_label", "args": ["line1\nli?"], "kwargs": {"start": true, "article": "line1\nline2"}}
+{"fn": "engines_producing_topology", "args": ["STRASSE"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["AHELLO WORLD"], "kwargs": {}}
+{"fn": "default_engine", "args": ["HELLO?"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["ab\u00fcn\u00efc\u00f6d\u00e9?"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["A.LEADING"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["src/a/b.ts "], "kwargs": {}}
+{"fn": "engine_label", "args": ["."], "kwargs": {"start": false, "article": "hello wor-ldtrailing."}}
+{"fn": "resolve_engine_params", "args": ["\u0131l\u0131k \u0131rmak", []], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["World", {"$undefined": true}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["SNAPPY", {"wall_layers": "On"}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["bodyfit", {"a": "b"}], "kwargs": {}}
+{"fn": "engine_label", "args": ["a\ud83d\ude00b\ud83d\ude00c"], "kwargs": {"article": "LINE1\nLINE2"}}
+{"fn": "resolve_engine_params", "args": ["snpgrid", {"wall_layers": -0.0}], "kwargs": {}}
+{"fn": "default_engine", "args": ["ABCTRAILING."], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["{NAME} HAS {COUNT} ITEMSEMOJI \ud83d\udc4d\ud83c\udffd MIX"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["Intern2al"], "kwargs": {}}
+{"fn": "engine_label", "args": ["cfmesh"], "kwargs": {"start": false, "article": "2"}}
+{"fn": "engines_producing_topology", "args": ["key_name-1 "], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["HELLOa\ud83d\ude00b\ud83d\ude00c."], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["E\u0301E\u0301"], "kwargs": {}}
+{"fn": "engine_label", "args": ["\u00e9la,n"], "kwargs": {"start": true, "article": "a"}}
+{"fn": "resolve_engine_params", "args": ["NETGEN", {}], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["HELLOsrc/a/b.ts."], "kwargs": {}}
+{"fn": "default_engine", "args": ["\u00dcN\u00cfC\u00d6D\u00c9"], "kwargs": {}}
+{"fn": "default_engine", "args": ["stra\u00dfetab\ts2eparated"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["vmt", {"narrow_gaps": 1125899906842622.8}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["snappy.", {"element_order": 2}], "kwargs": {}}
+{"fn": "default_engine", "args": ["a..bab?"], "kwargs": {}}
+{"fn": "default_engine", "args": ["a..bHELLO."], "kwargs": {}}
+{"fn": "default_engine", "args": ["./x/**/*.json."], "kwargs": {}}
+{"fn": "engine_label", "args": ["vmtk"], "kwargs": {"start": false, "article": "?"}}
+{"fn": "engines_producing_topology", "args": ["\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9line1\nline2"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["abcab x"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67 FAMILY", {"$undefined": true}], "kwargs": {}}
+{"fn": "default_engine", "args": ["\u0130stanbulsrc/a/b.ts."], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["x", "x x"], "kwargs": {}}
+{"fn": "default_engine", "args": ["e\u0301ab x"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["BODYFIT", {"narrow_gaps": 12345678.9}], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["src/a/b.ts\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3."], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3?", {"$undefined": true}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["snapgrid x", {"narrow_gaps": 100.0}], "kwargs": {}}
+{"fn": "engine_label", "args": ["odyfit"], "kwargs": {"start": true, "article": "an"}}
+{"fn": "default_engine", "args": ["\ufeffbom2:"], "kwargs": {}}
+{"fn": "engine_label", "args": [":TRAILING."], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8./x/**/*.json x"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["a:b:ce\u0301."], "kwargs": {}}
+{"fn": "engine_label", "args": ["\ud83d\ude00."], "kwargs": {"article": "\ud83d\ude00"}}
+{"fn": "default_engine", "args": ["hellstra\u00dfe"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["E\u0301hELLO wORLD"], "kwargs": {}}
+{"fn": "default_engine", "args": ["emoji \ud83d\udc4d\ud83c\udffd mixHello World x"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["HELLO WORLDHELLO"], "kwargs": {}}
+{"fn": "engine_label", "args": ["\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8"], "kwargs": {"start": false, "article": "a."}}
+{"fn": "engine_label", "args": ["gmsh"], "kwargs": {"start": false, "article": "an\u00e9"}}
+{"fn": "resolve_engine_params", "args": ["\u0915\u093f \u0663\u0664?", {"$undefined": true}], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["ata\u00e9b\tseparated"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["b", "x"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["netge n", {"wall_layers": {"k": [930628352727888.2, {"x": null}]}}], "kwargs": {}}
+{"fn": "default_engine", "args": ["akey_name-1?"], "kwargs": {}}
+{"fn": "engine_label", "args": ["SS Y"], "kwargs": {"start": false, "article": "the"}}
+{"fn": "engines_producing_topology", "args": ["ns:key.pathkey_name-1 "], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["NETGEN", {"narrow_gaps": "\u03a3\u0391\u03a3"}], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["st\u00e9ra\u00dfe\ud83d\ude00"], "kwargs": {}}
+{"fn": "engine_label", "args": ["cfmesh"], "kwargs": {"start": true, "article": "A."}}
+{"fn": "engines_reworking_a_kept_base", "args": ["hello "], "kwargs": {}}
+{"fn": "engine_label", "args": ["e\u0301"], "kwargs": {"start": true, "article": "a"}}
+{"fn": "engines_producing_topology", "args": ["./x/**/*.jsonHell World"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["./x/**/*.jsona:b:c "], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["\u0130stanbul", {"element_order": "both ' and \""}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["cfmesh", {"element_order": "t\u00e9ab\there"}], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": [" padded  padded  hello"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["vmtk?", {"element_order": "it's"}], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3s:key.path"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["\u0130stanbula "], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["{name} has {count} {count} items", {}], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": [":tab\tseparated "], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["?", {}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["gmsh", {"fluid_topology": "SIDEWAYS"}], "kwargs": {}}
+{"fn": "engine_label", "args": [" GMSH "], "kwargs": {"start": false, "article": "A"}}
+{"fn": "engine_label", "args": ["snappy_multiregion"], "kwargs": {"start": false, "article": "THE"}}
+{"fn": "resolve_engine_params", "args": ["HELLO WORLD", {"a": "b"}], "kwargs": {}}
+{"fn": "default_engine", "args": ["world"], "kwargs": {}}
+{"fn": "default_engine", "args": ["\u0130stanbulstra\u00dfe?"], "kwargs": {}}
+{"fn": "default_engine", "args": ["SRC/A/B.TSE\u0301"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["cfmesh?", {"wall_layers": "off", "bogus": "\u00851\u00a0"}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["mtk", {"wall_layers": "off", "bogus": 3}], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["e,\u0301\ufeffbom"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["asrc//b.ts"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3?"], "kwargs": {}}
+{"fn": "default_engine", "args": ["line1\nline2ns:key.pat,h"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3./x/*-*/*.json"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["\u00fcn\u00efcd\u00e9a:b:c"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["./X/**/*.JSON\u03c3\u03af\u03c3\u03c5\u03c6\u03bf\u03c2"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["e\u0301hllo"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["snapg2rid", {"element_order": 0}], "kwargs": {}}
+{"fn": "engine_label", "args": ["hex core"], "kwargs": {"start": true, "article": "a.b.c"}}
+{"fn": "resolve_engine_params", "args": ["netgen", {"element_order": "BOTH ' AND \""}], "kwargs": {}}
+{"fn": "engine_label", "args": ["src/a/b.ts "], "kwargs": {"start": true, "article": "/a"}}
+{"fn": "default_engine", "args": ["e\u0301emoji \ud83d\udc4d\ud83c\udffd mix."], "kwargs": {}}
+{"fn": "engine_label", "args": ["\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8?"], "kwargs": {"start": false, "article": "hello"}}
+{"fn": "engines_reworking_a_kept_base", "args": ["src/a/b.tskey_name-1 x"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["snappy", {"narrow_gaps": "wITHIN_lIMIT ", "extra": "1"}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["src/a/b.ts\ufeffbom.", 0], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["stra\u00dfe\u0130stabul"], "kwargs": {}}
+{"fn": "default_engine", "args": ["  \u00e9padded  \u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["cfmesh.", {"narrow_gaps": {"$object": {"$int": "5"}}}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["bodyfit", {"narrow_gaps": "x "}], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["a\ud801\udc00b \ud835\udc00bc."], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["\ud83d\ude00."], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["hello\u0130stanbul."], "kwargs": {}}
+{"fn": "engine_label", "args": ["\u00e9lan vital,"], "kwargs": {"start": true, "article": "a"}}
+{"fn": "resolve_engine_params", "args": ["./x/**/*.json x", null], "kwargs": {}}
+{"fn": "default_engine", "args": ["SRC/A/B.TS"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8{name} has {count} items", 0], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["snappy_multireion", {"element_order": 2}], "kwargs": {}}
+{"fn": "default_engine", "args": ["TRAILING.LINE1\nLINE2"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["{NAME} HAS {COUNT} ITEMSA.B.C"], "kwargs": {}}
+{"fn": "engine_label", "args": ["b"], "kwargs": {"start": false, "article": "\ufeffbom"}}
+{"fn": "engines_reworking_a_kept_base", "args": ["lin1\nline2a\ud83d\ude00b\ud83d\ude00c"], "kwargs": {}}
+{"fn": "engine_label", "args": [" hex core"], "kwargs": {"start": false, "article": "an"}}
+{"fn": "engines_reworking_a_kept_base", "args": ["  padded  a.b.c."], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["\ud83d\ude00emoji mix"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["Hello -World\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3"], "kwargs": {}}
+{"fn": "engine_label", "args": ["\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3 x"], "kwargs": {"start": false}}
+{"fn": "engines_reworking_a_kept_base", "args": ["EMOJI \ud83d\udc4d\ud83c\udffd MIX"], "kwargs": {}}
+{"fn": "engine_label", "args": ["  padded  "], "kwargs": {"article": "abns:key.path"}}
+{"fn": "engines_producing_topology", "args": ["trailing.a:b:c2"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["\ud83d\ude00{NAME} HAS {COUNT} ITEMS"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["GMSH", {"narrow_gaps": 100.0}], "kwargs": {}}
+{"fn": "engine_label", "args": ["X"], "kwargs": {"start": false, "article": "the"}}
+{"fn": "default_engine", "args": ["ABCi\u0307STANBUL"], "kwargs": {}}
+{"fn": "engine_label", "args": ["\u00d6lmesh x"], "kwargs": {"start": true, "article": "a"}}
+{"fn": "resolve_engine_params", "args": ["Hello World{name} has {count} items", {"narrow_gaps": 12345678.9}], "kwargs": {}}
+{"fn": "engine_label", "args": ["hex core"], "kwargs": {"start": true}}
+{"fn": "engines_reworking_a_kept_base", "args": ["\u0130stanbule\u0301 "], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": [".leadinga:b:c x"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["Hello World  padded  ?"], "kwargs": {}}
+{"fn": "engine_label", "args": ["  padded  "], "kwargs": {"start": false, "article": "A"}}
+{"fn": "engines_producing_topology", "args": ["stra\u00dfeab x"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["World\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3 Hello World\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["hello hello world", {}], "kwargs": {}}
+{"fn": "engine_label", "args": ["SNAPGRID"], "kwargs": {"start": true, "article": "A"}}
+{"fn": "engines_reworking_a_kept_base", "args": ["\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8HELLO?"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["gmsh x", {"narrow_gaps": "within_limit"}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["cfmesh", {"narrow_gaps": 930628352727888.2}], "kwargs": {}}
+{"fn": "default_engine", "args": [" padded  "], "kwargs": {}}
+{"fn": "default_engine", "args": ["a\ud83d\ude00b\ud83d\ude00c "], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["\u00dcN\u00cfC\u00d6D\u00c9A:B:C"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["SNAPPY_MULTIREGION", {"narrow_gaps": 12345678.9}], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["line1\nline"], "kwargs": {}}
+{"fn": "default_engine", "args": ["abc\u00fcn\u00efc\u00f6d-\u00e9"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["vtk", {"element_order": 0}], "kwargs": {}}
+{"fn": "engine_label", "args": [" "], "kwargs": {"start": true, "article": ""}}
+{"fn": "engines_reworking_a_kept_base", "args": ["\ufeffbom{\u00e9name} has {count} items"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["cfmesh x", {"element_order": "1"}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["s napgrid", {"element_order": "3"}], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["ta\u00e9b\tseparatedkey_name-1"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["stra\u00dfe\u0130stanbul."], "kwargs": {}}
+{"fn": "default_engine", "args": [".leading  padded  ."], "kwargs": {}}
+{"fn": "default_engine", "args": ["akey_name-1 x"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["tab\tseparatedke-y_name-1"], "kwargs": {}}
+{"fn": "engine_label", "args": ["trailing."], "kwargs": {"start": false, "article": "  padded   "}}
+{"fn": "engines_reworking_a_kept_base", "args": ["A:B:ChELLO wORLD"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["asrc/a/b.ts."], "kwargs": {}}
+{"fn": "default_engine", "args": ["ab\ud83d\ude00cns:key.path"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["snapgrid?", {"wall_layers": -562949953421312.2}], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["\u0130stanbul,"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["abtab\tseparated."], "kwargs": {}}
+{"fn": "engine_label", "args": ["x"], "kwargs": {"start": false, "article": " "}}
+{"fn": "resolve_engine_params", "args": ["cfmesh", {"$undefined": true}], "kwargs": {}}
+{"fn": "engine_label", "args": ["hello world"], "kwargs": {"start": false, "article": "a:b:c?"}}
+{"fn": "engine_label", "args": ["snapgrid"], "kwargs": {"start": true, "article": "he"}}
+{"fn": "engines_reworking_a_kept_base", "args": ["emoji \ud83d\udc4d\ud83c\udffd\u00e9 mixline1\nline2"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["snappy", {"fluid_topology": "Exter,nal"}], "kwargs": {}}
+{"fn": "default_engine", "args": ["\u00e9hello\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["\u0130stanbul?", "x"], "kwargs": {}}
+{"fn": "default_engine", "args": ["  padded "], "kwargs": {}}
+{"fn": "engine_label", "args": ["ab./x/**/*.json"], "kwargs": {"start": true, "article": "a"}}
+{"fn": "default_engine", "args": ["a:b:ctab\tseparated "], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["CFMESH", {"element_order": "\u0663"}], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67 family family"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["EXTERNAL_CFD"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["vmtk.", {"narrow_gaps": 1125899906842622.8}], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["{name} has {count} itms"], "kwargs": {}}
+{"fn": "default_engine", "args": ["aca.b.c"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["a\u00a0", {"$undefined": true}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["line1\nline2?", {"$undefined": true}], "kwargs": {}}
+{"fn": "engine_label", "args": ["emoji \ud83d\udc4d\ud83c\udffd mix"], "kwargs": {"start": true, "article": "hello world"}}
+{"fn": "default_engine", "args": ["e\u0301a "], "kwargs": {}}
+{"fn": "default_engine", "args": ["\u65e5\u672c\u8a9e\u30c6\u30ad\u30b9\u30c8"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["snappy_multiregion ", {"narrow_gaps": 100.0}], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["world a:b:chello world"], "kwargs": {}}
+{"fn": "default_engine", "args": ["src/a/b.tsine1\nline2"], "kwargs": {}}
+{"fn": "default_engine", "args": ["\ufeffboma..b "], "kwargs": {}}
+{"fn": "default_engine", "args": ["/x/**/*.jsona:b:c"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["bodyfit?", 1125899906842622.8], "kwargs": {}}
+{"fn": "engine_label", "args": ["openfam"], "kwargs": {"start": false, "article": "a"}}
+{"fn": "engines_producing_topology", "args": ["\ufeffboma x"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["ns:k,ey.pathkey_name-1"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": [".//**/*.json:"], "kwargs": {}}
+{"fn": "default_engine", "args": ["line1\nline2 "], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["src/a/b.ts?", true], "kwargs": {}}
+{"fn": "default_engine", "args": ["A..Bhello"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["ab\u00fcn\u00efc\u00f6 d\u00e9"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["bodyfit", {"narrow_gaps": "ULL"}], "kwargs": {}}
+{"fn": "engine_label", "args": ["a:b:c"], "kwargs": {"start": false, "article": ""}}
+{"fn": "engine_label", "args": ["\u01c5-x"], "kwargs": {"start": false, "article": "the"}}
+{"fn": "engine_label", "args": [":\u00e9"], "kwargs": {"article": ":"}}
+{"fn": "resolve_engine_params", "args": ["snappy ", {"wall_layers": {"k": [1.5, {"x": null}]}}], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["a\u00a0b,"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["BODYFIT", {"element_order": 0}], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["e  padded  "], "kwargs": {}}
+{"fn": "default_engine", "args": ["\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3a.b.c x"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["\ud83d\ude00Hello World "], "kwargs": {}}
+{"fn": "engine_label", "args": ["snappy."], "kwargs": {"start": true, "article": "a"}}
+{"fn": "resolve_engine_params", "args": ["LINE1\nLINE2", 0], "kwargs": {}}
+{"fn": "engine_label", "args": ["openfoam"], "kwargs": {"start": true, "article": "\u00e9A"}}
+{"fn": "resolve_engine_params", "args": ["ac", {"$undefined": true}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["vmtk.", {"narrow_gaps": "\u007f"}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["gmsh x", {"fluid_topology": " internal\t"}], "kwargs": {}}
+{"fn": "engine_label", "args": ["\u65e5\u672c"], "kwargs": {"start": false}}
+{"fn": "engines_producing_topology", "args": ["./X/**/*.JSON"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["a:b:c-ns:key.path"], "kwargs": {}}
+{"fn": "default_engine", "args": ["hello\u00fcn\u00efc\u00f6d\u00e9."], "kwargs": {}}
+{"fn": "default_engine", "args": ["\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3a..b x"], "kwargs": {}}
+{"fn": "engine_label", "args": ["X"], "kwargs": {"start": false, "article": ""}}
+{"fn": "engines_producing_topology", "args": ["ns:key2.path\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["hello.", "x"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["hello world", {"fluid_topology": " internal\t"}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["emoji \ud83d\udc4d\ud83c\udffd mix", {"a": {"b": ""}}], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["\ud83d\ude00hello x"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["bodyfit.", {"narrow_gaps": -562949953421312.2}], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["abtab\tseparated x"], "kwargs": {}}
+{"fn": "engine_label", "args": ["trailing. x"], "kwargs": {"start": false}}
+{"fn": "default_engine", "args": ["bomab"], "kwargs": {}}
+{"fn": "engine_label", "args": ["  padded  "], "kwargs": {"start": false, "article": "a\ud83d\ude00b x"}}
+{"fn": "default_engine", "args": ["emoji \ud83d\udc4d,\ud83c\udffd mixHello World"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["a..bta-b\tseparated"], "kwargs": {}}
+{"fn": "default_engine", "args": ["aline1\nline2 "], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["{name} has {count} temse\u0301"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["vmtk", {"element_order": "\u00851\u00a0?"}], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["hellokey_name-1?"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["ab\ufeffbom "], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["stra\u00dfe", {"wall_layers": "off", "bogus": 3}], "kwargs": {}}
+{"fn": "default_engine", "args": ["\ufeffBOM:"], "kwargs": {}}
+{"fn": "engine_label", "args": ["\u2177 x\u00e9"], "kwargs": {"start": true, "article": "the"}}
+{"fn": "resolve_engine_params", "args": ["snapgrid?", {"element_order": true}], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["ns:key.path?"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["KEY_NAME-1NS:KEY.PATH"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["Hello Wrlda\ud83d\ude00b\ud83d\ude00c"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["snappy_multiregion x", {"element_order": "nl\u0085x"}], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["\u0915\u093f \u0915\u093f \u0663\u0664"], "kwargs": {}}
+{"fn": "engine_label", "args": ["Bodyfit."], "kwargs": {"start": false, "article": "an"}}
+{"fn": "engines_reworking_a_kept_base", "args": ["key_name-1a\ud83d\ude00b\ud83d\ude00c x"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["a\ud83d\ude00b\ud83d\ude00cns:key.path x"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["\u00fcn\u00efc\u00f6d\u00e9abc."], "kwargs": {}}
+{"fn": "default_engine", "args": ["stra\u00dfeHEL-LO"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["vmtk", {"fluid_topology": "eXTERNAL"}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["\u0130stanbul\ufeffbom", {"wall_layers": "off", "bogus": 3}], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": [".leadi nghello"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": [":\u03a3\u038a\u03a3\u03a6\u039f\u03a3"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["src/a/b.tshello", {"$undefined": true}], "kwargs": {}}
+{"fn": "default_engine", "args": ["src/a/b.ts?"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["line1\nline2a\ud83d\ude00b\ud83d\ude00c?"], "kwargs": {}}
+{"fn": "engine_label", "args": ["  padded  "], "kwargs": {"start": false, "article": "e\u0301 x"}}
+{"fn": "engines_reworking_a_kept_base", "args": ["a:b :cHELLO"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["  padded  \u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["he,llo\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3"], "kwargs": {}}
+{"fn": "default_engine", "args": ["line1\nline2\u01302stanbul"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["a..b\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3 x"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["snapgrid", {"element_order": "both ' and"}], "kwargs": {}}
+{"fn": "engine_label", "args": ["a\u2160b \u216b"], "kwargs": {"start": false, "article": "the"}}
+{"fn": "engines_producing_topology", "args": ["  padded  :?"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["lin1\nline2"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["a..ba..c"], "kwargs": {}}
+{"fn": "engine_label", "args": ["\u00e9lan"], "kwargs": {"start": true, "article": "the "}}
+{"fn": "resolve_engine_params", "args": ["Hello World", {"narrow_gaps": "x"}], "kwargs": {}}
+{"fn": "default_engine", "args": ["./x/**/*.json "], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["a,.b.ce\u0301"], "kwargs": {}}
+{"fn": "engine_label", "args": ["\u2177 x"], "kwargs": {"start": true, "article": "the "}}
+{"fn": "resolve_engine_params", "args": ["netgen?", {"wall_layers": "\ud83d\ude00"}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["NETGEN", {"element_order": 2}], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["tab\tseparated x"], "kwargs": {}}
+{"fn": "engine_label", "args": ["key_nme-1"], "kwargs": {"start": true, "article": "a"}}
+{"fn": "default_engine", "args": ["\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8stra\u00dfe?"], "kwargs": {}}
+{"fn": "default_engine", "args": ["{name} has {coun} itemsa\ud83d\ude00b\ud83d\ude00c"], "kwargs": {}}
+{"fn": "default_engine", "args": ["\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3\ud83d\ude00."], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["gmsh?", []], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["Hello World\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8?"], "kwargs": {}}
+{"fn": "engine_label", "args": ["\u00e9hex core"], "kwargs": {"start": false, "article": "a"}}
+{"fn": "resolve_engine_params", "args": ["snappy", {"wall_layers": "of f", "bogus": 3}], "kwargs": {}}
+{"fn": "engine_label", "args": ["Bodyfit"], "kwargs": {"start": true, "article": "a\u00e9"}}
+{"fn": "resolve_engine_params", "args": ["CFMESH", {"wall_layers": {"k": [1.5, {"x": null}]}}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["CFMESH", {"element_order": 2.0}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["cfmesh", ["a", 1]], "kwargs": {}}
+{"fn": "default_engine", "args": ["worldhello world"], "kwargs": {}}
+{"fn": "engine_label", "args": ["gmsh "], "kwargs": {"start": false, "article": "the"}}
+{"fn": "engines_reworking_a_kept_base", "args": ["EMOJI \ud83d\udc4d\ud83c\udffd MIXA..B"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["./x/**/*.json\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3 x"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["./x/**/*.json:?"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["ABTAB\tSEPARATED"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["{NAME} HAS {COUNT} ITEMShello"], "kwargs": {}}
+{"fn": "engine_label", "args": ["\ud83d\udc4d\ud83c\udffd thumbs thumbs"], "kwargs": {"start": false}}
+{"fn": "engines_reworking_a_kept_base", "args": [":tab\tseparated,"], "kwargs": {}}
+{"fn": "engine_label", "args": ["vmtk "], "kwargs": {"start": false, "article": ""}}
+{"fn": "default_engine", "args": ["a:b:ca..b x"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["netgen", {"a": {"b": "c"}}], "kwargs": {}}
+{"fn": "engine_label", "args": ["x?"], "kwargs": {"start": true, "article": "an"}}
+{"fn": "engine_label", "args": ["LINE1\nLINE2"], "kwargs": {"start": true}}
+{"fn": "engine_label", "args": ["a"], "kwargs": {"start": false, "article": ""}}
+{"fn": "resolve_engine_params", "args": ["bodyfit", {"narrow_gaps": 930628352727888.2}], "kwargs": {}}
+{"fn": "default_engine", "args": ["trailing.abc x"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["VMTK", {"wall_layers": -562949953421312.2}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["snappy_multregion", {"element_order": {"a": 1}}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["snapgrid", {"element_order": "-3"}], "kwargs": {}}
+{"fn": "default_engine", "args": ["\u03a3\u03a3\u03a5\u03a6\u039f\u03a3\ud83d\ude00"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["HELLO WORLDLINE1\nLINE2"], "kwargs": {}}
+{"fn": "default_engine", "args": ["abcstanbul"], "kwargs": {}}
+{"fn": "engine_label", "args": ["snapgrid"], "kwargs": {"start": false, "article": "a "}}
+{"fn": "engines_reworking_a_kept_base", "args": ["a{name} has {count} items?"], "kwargs": {}}
+{"fn": "default_engine", "args": ["EMOJI \ud83d\udc4d\ud83c\udffd MIX"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["a\u2160b \u216b?"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["GMSH", [["a"]]], "kwargs": {}}
+{"fn": "default_engine", "args": ["stra\u00dfesrc/a/b.ts?"], "kwargs": {}}
+{"fn": "engine_label", "args": ["  GMSH "], "kwargs": {"article": "\ud83d\ude00a:b:c"}}
+{"fn": "resolve_engine_params", "args": ["cfm,esh", {"element_order": ""}], "kwargs": {}}
+{"fn": "default_engine", "args": ["\u00dcN\u00cfC\u00d6D\u00c9\ud83d\ude00"], "kwargs": {}}
+{"fn": "engine_label", "args": ["hello world"], "kwargs": {"start": false, "article": "hello"}}
+{"fn": "resolve_engine_params", "args": ["gm\u00e9sh", {"$object": {"$num": "NaN"}}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["v,mtk", {"element_order": "say \"hi\""}], "kwargs": {}}
+{"fn": "engine_label", "args": ["a\ud83d\ude00b\ud83d\ude00c"], "kwargs": {"start": true, "article": "a.b.c."}}
+{"fn": "engine_label", "args": ["HELLO?"], "kwargs": {"article": "a.b.c"}}
+{"fn": "resolve_engine_params", "args": ["netgen", true], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["hello wor,ld\ud83d\ude00"], "kwargs": {}}
+{"fn": "default_engine", "args": ["a\ud83d\ude00b\ud83d\ude00cemoji \ud83d\udc4d\ud83c\udffd"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": [".leading."], "kwargs": {}}
+{"fn": "engine_label", "args": ["bodyfit"], "kwargs": {"start": true, "article": "a "}}
+{"fn": "resolve_engine_params", "args": ["BODYFIT", {"narrow_gaps": "x"}], "kwargs": {}}
+{"fn": "engine_label", "args": ["Hello orld"], "kwargs": {"article": "  padded  "}}
+{"fn": "engines_producing_topology", "args": ["HELLOsrc//b.ts"], "kwargs": {}}
+{"fn": "default_engine", "args": ["E\u0301hello"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3\ud83d\ude00 "], "kwargs": {}}
+{"fn": "engine_label", "args": ["{name} has {count} items"], "kwargs": {"article": " HAS {OUNT"}}
+{"fn": "engine_label", "args": ["h-ello"], "kwargs": {"start": true, "article": "he"}}
+{"fn": "default_engine", "args": ["HLLO"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["g-msh", {"element_order": 0}], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["line1\nline2ns:key.path x"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["emoji \ud83d\udc4d\ud83c\udffd mixHELLO", {"element_order": 930628352727888.2}], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["  padded  a2.b.c"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["cfmesh", {"fluid_topology": "sideways."}], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["helloa\ud83d\ude00b\ud83d\ude00c?"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["stra\u00dfeHello"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["a:b:cHELLO x"], "kwargs": {}}
+{"fn": "engine_label", "args": ["tab\tseparated"], "kwargs": {"article": "rc/a/b.ts"}}
+{"fn": "engines_producing_topology", "args": ["A\u03c3\u03af\u03c3\u03c5\u03c6\u03bf\u03c2"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["snapgrid ", {"element_order": "nl\u0085x"}], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["  added  "], "kwargs": {}}
+{"fn": "default_engine", "args": ["\u00fcn\u00efc\u00f6d\u00e9\ud83d\ude00 "], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["line1\nine2"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["\u03c3\u03af\u03c3\u03c5\u03c6\u03bf\u03c3hello"], "kwargs": {}}
+{"fn": "engine_label", "args": ["abce\u0301"], "kwargs": {"start": false, "article": "A"}}
+{"fn": "engine_label", "args": ["./x/**/*.jsonemoji \ud83d\udc4d\ud83c\udffd mix"], "kwargs": {"start": true, "article": "s tra\u00dfe"}}
+{"fn": "engines_producing_topology", "args": ["E\u0301:"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["  padded     padded  "], "kwargs": {}}
+{"fn": "default_engine", "args": ["hellosrc/a/b.ts "], "kwargs": {}}
+{"fn": "engine_label", "args": ["HELLO"], "kwargs": {"start": true, "article": "ns:key.path"}}
+{"fn": "default_engine", "args": ["akey_name-"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["hello worldline1\n2line2"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["hello x", {"a": "b"}], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["Hello"], "kwargs": {}}
+{"fn": "engine_label", "args": ["\ud83d\ude00 "], "kwargs": {"start": false, "article": "aba"}}
+{"fn": "resolve_engine_params", "args": ["emoji \ud83d\udc4d\ud83c\udffd mix", ["", 1]], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["\ufeffbom./x/**/*.json."], "kwargs": {}}
+{"fn": "default_engine", "args": ["a:b:ca..b "], "kwargs": {}}
+{"fn": "default_engine", "args": ["A\ud83d\ude00B\ud83d\ude00C"], "kwargs": {}}
+{"fn": "default_engine", "args": ["line\nline2HELLO"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["AB\u03c3\u03af\u03c3\u03c5\u03c6\u03bf\u03c2"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["  padded :"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["./x/**/*.jsonemoji \ud83d\udc4d\ud83c\udffd mix "], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["  padded HELLO  HELLO"], "kwargs": {}}
+{"fn": "default_engine", "args": ["hello worl2d\ufeffbom"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8a.b.c?"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["a\ud83d\ude00b\ud83d\ude00chello "], "kwargs": {}}
+{"fn": "default_engine", "args": ["\u03c3\u03af\u03c3\u03c5\u03c6\u03bf\u03c3HELLO"], "kwargs": {}}
+{"fn": "engine_label", "args": ["  GMSH"], "kwargs": {"start": true, "article": "a"}}
+{"fn": "resolve_engine_params", "args": ["stra\u00dfe", {"wall_layers": 1e-07}], "kwargs": {}}
+{"fn": "default_engine", "args": ["ellostra\u00dfe"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["emoj \ud83d\udc4d\ud83c\udffd mix", "x"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": [":: "], "kwargs": {}}
+{"fn": "engine_label", "args": ["napgrid"], "kwargs": {"start": true, "article": "A"}}
+{"fn": "resolve_engine_params", "args": ["bom", null], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["cfmesh ", {"\u0007bell": "1"}], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["line1\nline2  padded line1\nline2  "], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["HELLO\u0130stanbul x"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["snappy_multiregion", {"narrow_gaps": ""}], "kwargs": {}}
+{"fn": "default_engine", "args": ["\ud83d\ude00{name} has {count}"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["a:b:ctrailing. x"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["tab\tseparatede\u0301 ", true], "kwargs": {}}
+{"fn": "engine_label", "args": ["   padded  "], "kwargs": {"start": false}}
+{"fn": "default_engine", "args": ["ab."], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["abhello world.", {"$undefined": true}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["{name} has {count} has items", null], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["snapgrid?", {"element_order": "it's"}], "kwargs": {}}
+{"fn": "engine_label", "args": ["a\ud83d\ude00b"], "kwargs": {"start": false, "article": "stra\u00dfe"}}
+{"fn": "engine_label", "args": ["\ud83d\ude00"], "kwargs": {"start": false, "article": "aba."}}
+{"fn": "engine_label", "args": ["Bodyfit"], "kwargs": {"start": true, "article": "2a"}}
+{"fn": "engines_reworking_a_kept_base", "args": ["abns:key.path."], "kwargs": {}}
+{"fn": "engine_label", "args": ["  padded   x"], "kwargs": {"start": false, "article": "\u0130stanbul"}}
+{"fn": "resolve_engine_params", "args": ["snapgrid?", {"element_order": 0}], "kwargs": {}}
+{"fn": "default_engine", "args": ["ABCKEY_NAME-1"], "kwargs": {}}
+{"fn": "default_engine", "args": ["hel-lohello"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b92\u30c8"], "kwargs": {}}
+{"fn": "engine_label", "args": ["hello world"], "kwargs": {"start": false, "article": "abc "}}
+{"fn": "resolve_engine_params", "args": ["bodyfit?", {"element_order": "both ' and \""}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["vmtk", []], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": [".leading:?"], "kwargs": {}}
+{"fn": "engine_label", "args": ["snappy"], "kwargs": {"start": true, "article": "A "}}
+{"fn": "engines_reworking_a_kept_base", "args": ["ns:key.patha..b?"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["a\u00b2bx\u00bd y\u2460"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["gmsh?", {"element_order": 1e+16}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["snapgri", {"element_order": null}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": [": x", {"a": "b"}], "kwargs": {}}
+{"fn": "default_engine", "args": ["hel\u00e9lo worldsrc/a/b.ts"], "kwargs": {}}
+{"fn": "engine_label", "args": ["x\u00e9"], "kwargs": {"start": false, "article": "A"}}
+{"fn": "engines_producing_topology", "args": ["ns:key.path?"], "kwargs": {}}
+{"fn": "engine_label", "args": ["  padded   "], "kwargs": {"start": false, "article": "a\ud83d\ude00b"}}
+{"fn": "engines_reworking_a_kept_base", "args": ["ine1\nline2a\ud83d\ude00b\ud83d\ude00c"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["netgen", {"element_order": "\u00851\u00a0."}], "kwargs": {}}
+{"fn": "default_engine", "args": ["{name} {count} has {count} items"], "kwargs": {}}
+{"fn": "engine_label", "args": ["bo"], "kwargs": {"article": "atab\tseparated"}}
+{"fn": "engines_producing_topology", "args": ["{NAME} HAS {COUNT} ITEMS"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["snappy_multirgion", {"wall_layers": 123456789012345678}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["gms", {"$object": {"$object": {"a": 1}}}], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["src/a/b.tshello orld"], "kwargs": {}}
+{"fn": "engine_label", "args": ["\u00c9LAN"], "kwargs": {"start": false, "article": "a "}}
+{"fn": "engine_label", "args": [" vmtk"], "kwargs": {"start": false, "article": "a x"}}
+{"fn": "engine_label", "args": ["a\u2160b \u216b"], "kwargs": {"article": "a.b.c"}}
+{"fn": "engine_label", "args": ["hello"], "kwargs": {"start": false, "article": "\u0915\u093f \u0663\u0664"}}
+{"fn": "engines_producing_topology", "args": ["\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8a,bc"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["cfmesh?", {"$object": {"$object": {"a": 1}}}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["a.b.c\u00fcn\u00efc\u00f6d\u00e9", {"narrow_gaps": "\u0663"}], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["\ufeffbomtrailing.?"], "kwargs": {}}
+{"fn": "engine_label", "args": [""], "kwargs": {"start": true, "article": "an x"}}
+{"fn": "engines_reworking_a_kept_base", "args": ["external_cfd."], "kwargs": {}}
+{"fn": "engine_label", "args": ["\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67"], "kwargs": {"start": false}}
+{"fn": "default_engine", "args": ["{count} {name} has {count} itemsns:key.path"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["HELO./x/**/*.json"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["a\ud83d\ude00b\ud83d\ude00c."], "kwargs": {}}
+{"fn": "default_engine", "args": ["\u0130stanbulHELLO?"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["2a:b:chello world"], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["..b\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["HELLO{name has {count} items"], "kwargs": {}}
+{"fn": "default_engine", "args": ["ab:c\u00fcn\u00efc\u00f6d\u00e9"], "kwargs": {}}
+{"fn": "engine_label", "args": ["hex core"], "kwargs": {"start": true, "article": "A."}}
+{"fn": "engines_producing_topology", "args": ["a:b,:c"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["bc"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["BODYFIT", false], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["a..b?"], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["netgen", {"narrow_gaps": "Within_Limit Within_Limit ", "extra": "1"}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["trailing.", {"a": {"b": "c"}}], "kwargs": {}}
+{"fn": "engine_label", "args": ["{name} has {count} itemsemoji \ud83d\udc4d\ud83c\udffd mix"], "kwargs": {"start": true, "article": ""}}
+{"fn": "resolve_engine_params", "args": ["TAB\tSEPARATED", {}], "kwargs": {}}
+{"fn": "resolve_engine_params", "args": ["tab\tseparated", ["A", 1]], "kwargs": {}}
+{"fn": "engine_label", "args": ["  GMSH "], "kwargs": {"article": "ab"}}
+{"fn": "engines_producing_topology", "args": ["a.b.c?"], "kwargs": {}}
+{"fn": "default_engine", "args": ["ab "], "kwargs": {}}
+{"fn": "engines_producing_topology", "args": ["A.B.CTAB\tSEPARATED"], "kwargs": {}}
+{"fn": "engine_label", "args": ["a.b.c\ufeffbom"], "kwargs": {"start": false, "article": "an"}}
+{"fn": "engines_reworking_a_kept_base", "args": ["a..ba.b.c."], "kwargs": {}}
+{"fn": "default_engine", "args": ["e,moji \ud83d\udc4d\ud83c\udffd mixtrailing."], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["  padded   "], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": [":e\u0301 x"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["\u0131l\u0131k"], "kwargs": {}}
+{"fn": "engines_reworking_a_kept_base", "args": ["a..b?"], "kwargs": {}}
+{"fn": "default_engine", "args": ["trailing ."], "kwargs": {}}
+{"fn": "engine_label", "args": ["LLO"], "kwargs": {"start": false, "article": "HELLO x"}}

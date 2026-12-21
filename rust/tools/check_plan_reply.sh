@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# rust/plan-reply-facts-rs tells the plan step's reply writer what happened; rust/plan-reply-check-rs holds its reply to
-# that. Every code point c is put inside and beside the words that decide, and random checklists, plans and replies made of
-# the modules' own words are read whole. The originals and the built ports must agree on each.
+# rust/plan-reply-facts-rs tells the plan step's reply writer what happened. Every code point c is put inside and beside
+# the words it reads, and random checklists and plans are read whole. The original and the built port must agree on each.
 # Seconds; FULL=1 reads every assigned code point and more random texts.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -9,17 +8,14 @@ cd "$ROOT"
 "$ROOT/.venv/bin/python" -I - <<'PY'
 import os
 import random
-import re
 import sys
 from multiprocessing import get_context
 sys.modules["dotenv"] = None
-sys.path[:0] = ["src", "rust/plan-reply-facts-rs/python", "rust/plan-reply-check-rs/python"]
-import plan_reply_check_rs
+sys.path[:0] = ["src", "rust/plan-reply-facts-rs/python"]
 import plan_reply_facts_rs
-from meshpipeline.agents.intake import plan_reply_check as K
 from meshpipeline.agents.intake import plan_reply_facts as Q
 
-PORT = {K: plan_reply_check_rs, Q: plan_reply_facts_rs}
+PORT = {Q: plan_reply_facts_rs}
 
 
 def same(calls):
@@ -36,29 +32,11 @@ def same(calls):
     return n, bad
 
 
-def fact(**k):
-    return {"message": {"words": "make it finer here", "faces_picked": [], "pictures": 0}, "applied": [], **k}
-
-
-HOLE = fact(applied=[{"what": "2 mm elements", "where": "the hole (22 mm across)", "place": "YOUR guess"}])
-PICKED = fact(applied=[{"what": "2 mm", "where": "Face 3 and Face 4", "place": "they clicked it"}], message={"faces_picked": ["Face 3", "Face 4"]})
-COUNT = fact(applied=[{"what": "x", "where": "the whole mesh", "place": "x", "count": {"bound": "at most", "number_as_typed": "800k"}}], count_may_not_hold="x")
-NOTHING = fact(sets_nothing={"what_happens": "x"})
-KEPT = fact(kept_for_the_run=True)
-NONE = fact(none_found=[{"words": "holes"}])
-ASKS = fact(asks_in_this_message=[{"what": "rows of prisms", "will_be": "NOT applied"}])
-
-
 def points(part):
     for cp in part:
         if 0xD800 <= cp < 0xE000:
             continue
         c = chr(cp)
-        for reply, f in ((f"2{c}mm at the h{c}le{c}, my g{c}ess", HOLE), (f"{c}2 mm on t{c}o faces", PICKED), (f"under{c}800k, {c}f it f{c}ts", COUNT),
-                         (f"It isn{c}t set{c}. “make{c}it finer”{c} no", NOTHING), (f"k{c}pt, {c}f it was applied{c}", KEPT), (f"no{c}holes{c}on this part, cl{c}ck", NONE),
-                         (f"can{c}t do r{c}ws or prisms{c}", ASKS)):
-            yield K, "check", (reply, f), {}
-        yield K, "check_answer", (f"s{c}x m{c}llions{c}, a dozen{c}", {"plan": f"m{c}llion"}), {}
         yield Q, "facts", ({"text": f"finer{c} at the{c}bore"}, {"rows": [{"size": f"{c}2 mm", "quote": f"finer{c} at", "parts_text": f"{c}bore"}]}), {}
         yield Q, "question_facts", (f"what{c}", {"rows": [{"size": f"{c}2 mm", "words": f"{c}a{c}"}]}, {"known": True}), {}
 
@@ -66,13 +44,6 @@ def points(part):
 def fuzz(seed):
     r = random.Random(seed)
     few = lambda *a: r.choice(a)
-    words = set()
-    for rx in list(vars(K).values()):
-        for one in (rx.values() if isinstance(rx, dict) else [rx]):
-            if isinstance(one, re.Pattern):
-                words |= set(re.findall(r"[a-z]{2,}", re.sub(r"\\[a-z]|\(\?[:!=<]+", " ", one.pattern)))
-    words = sorted(words) + ["2 mm", "0.5 mm", "800k", "Face 3", "Face 4", "faces", "I've", "I'll", "can't", "isn't", "the bore", "holes", "rows", "layers", "3", "two", ".", ",", "?", "“finer at the bore please”", "NOTE-19", "the result"] * 3
-    text = lambda k: " ".join(r.choice(words) for _ in range(r.randint(1, k)))
     asked = ["2 mm on the tray", "finer at the bore please", "use at most 800k elements", "remove the small holes", "it is cast aluminium", "5 boundary layers please", "how fine is it?", ""]
     faces = ([], [{"id": "Face_3", "label": "Face 3 · round Ø6 mm"}], [{"id": "Face_3"}, {"id": "Face_4"}])
     row = lambda: {k: few(*v) for k, v in {"size": ("2 mm", "finer", "coarser", "", 5), "quote": asked, "words": (*asked, None), "parts_text": ("the whole mesh", "the rest", "the bore", "the hole (22 mm across), a rib", "", None),
@@ -89,12 +60,6 @@ def fuzz(seed):
         yield Q, "facts", (note, view), nid
         yield Q, "asked_not_set", (note, view), nid
         yield Q, "question_facts", (note["text"], view, plan), {"faces": note["faces"], "pictures": few(0, 2)}
-        for fn, f in (("check", Q.facts(note, view, **nid)), ("check", few(HOLE, PICKED, COUNT, NOTHING, KEPT, NONE, ASKS)), ("check_answer", Q.question_facts(note["text"], view, plan))):
-            own = f.get("plain_version_that_is_exactly_right") or text(8)
-            ws = own.split(" ")
-            ws[r.randrange(len(ws))] = r.choice(words)
-            for reply in (text(10), own, " ".join(ws), own + " " + text(3)):
-                yield K, fn, (reply, f), {}
 
 
 def run(part):

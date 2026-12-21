@@ -157,7 +157,6 @@ def _method(name, positions, names, json_result):
 purpose_label = _native.purpose_label
 input_kind_label = _native.input_kind_label
 purpose_keys = _native.purpose_keys
-roles_for_purposes = _native.roles_for_purposes
 flow_topology = _native.flow_topology
 topology_of = _native.topology_of
 flow_kind_of = _native.flow_kind_of
@@ -172,4 +171,4 @@ def kinds_admitted_as(input_kind, required_mesh_kinds, *, topology=_UNSET, form=
 
 
 
-__all__ = ['purpose_label', 'input_kind_label', 'purpose_keys', 'roles_for_purposes', 'flow_topology', 'topology_of', 'flow_kind_of', 'kinds_admitted_as']
+__all__ = ['purpose_label', 'input_kind_label', 'purpose_keys', 'flow_topology', 'topology_of', 'flow_kind_of', 'kinds_admitted_as']

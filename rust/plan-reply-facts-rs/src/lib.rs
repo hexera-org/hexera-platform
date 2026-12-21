@@ -97,7 +97,6 @@ fn encoded_error(message: &str) -> Option<PyErr> {
 
         const IMPORTED_MODULES: &[&str] = &[
             "collections.abc",
-            "json",
             "meshpipeline.agents.intake",
             "meshpipeline.agents.intake.reply_rules",
             "meshpipeline.contracts",
@@ -268,7 +267,6 @@ fn error(message: String) -> PyErr {
     use pyo3::exceptions as e;
     const IMPORTED_MODULES: &[&str] = &[
         "collections.abc",
-        "json",
         "meshpipeline.agents.intake",
         "meshpipeline.agents.intake.reply_rules",
         "meshpipeline.contracts",
@@ -497,10 +495,6 @@ mod py_str {
         })
     }
 
-    pub fn one_last_reply(obj: &Bound<'_, PyAny>) -> PyResult<String> {
-        one(obj, "last_reply")
-    }
-
     pub fn one_note_id(obj: &Bound<'_, PyAny>) -> PyResult<String> {
         one(obj, "note_id")
     }
@@ -534,48 +528,6 @@ fn facts_py(
     #[pyo3(from_py_with = crate::py_str::one_note_id)] note_id: String,
 ) -> PyResult<Py<PyAny>> {
     facts_inner(note, view, note_id)
-        .map_err(crate::error)
-        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
-}
-
-fn compose_system_inner() -> Result<String, String> {
-    let out = port::compose_system()?;
-    Ok(out)
-}
-
-/// `compose_system`.
-#[pyfunction]
-#[pyo3(name = "compose_system", signature = ())]
-fn compose_system_py() -> PyResult<String> {
-    compose_system_inner().map_err(crate::error)
-}
-
-fn messages_for_inner(
-    note: Bound<'_, PyAny>,
-    view: Option<Bound<'_, PyAny>>,
-    note_id: String,
-    last_reply: String,
-) -> Result<Vec<serde_json::Value>, String> {
-    let note: serde_json::Value = crate::pyconv::FromPy::from_py(&note)?;
-    let view: Option<serde_json::Value> = match &view {
-        None => None,
-        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
-    };
-    let out = port::messages_for(note, view, note_id, last_reply)?;
-    Ok(out)
-}
-
-/// `messages_for`.
-#[pyfunction]
-#[pyo3(name = "messages_for", signature = (note, view, *, note_id=String::from(""), last_reply=String::from("")))]
-fn messages_for_py(
-    py: Python<'_>,
-    note: Bound<'_, PyAny>,
-    view: Option<Bound<'_, PyAny>>,
-    #[pyo3(from_py_with = crate::py_str::one_note_id)] note_id: String,
-    #[pyo3(from_py_with = crate::py_str::one_last_reply)] last_reply: String,
-) -> PyResult<Py<PyAny>> {
-    messages_for_inner(note, view, note_id, last_reply)
         .map_err(crate::error)
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
@@ -632,40 +584,6 @@ fn answer_plain_py(f: Bound<'_, PyAny>) -> PyResult<String> {
     answer_plain_inner(f).map_err(crate::error)
 }
 
-fn compose_answer_system_inner() -> Result<String, String> {
-    let out = port::compose_answer_system()?;
-    Ok(out)
-}
-
-/// `compose_answer_system`.
-#[pyfunction]
-#[pyo3(name = "compose_answer_system", signature = ())]
-fn compose_answer_system_py() -> PyResult<String> {
-    compose_answer_system_inner().map_err(crate::error)
-}
-
-fn answer_messages_inner(
-    f: Bound<'_, PyAny>,
-    last_reply: String,
-) -> Result<Vec<serde_json::Value>, String> {
-    let f: serde_json::Value = crate::pyconv::FromPy::from_py(&f)?;
-    let out = port::answer_messages(f, last_reply)?;
-    Ok(out)
-}
-
-/// `answer_messages`.
-#[pyfunction]
-#[pyo3(name = "answer_messages", signature = (f, *, last_reply=String::from("")))]
-fn answer_messages_py(
-    py: Python<'_>,
-    f: Bound<'_, PyAny>,
-    #[pyo3(from_py_with = crate::py_str::one_last_reply)] last_reply: String,
-) -> PyResult<Py<PyAny>> {
-    answer_messages_inner(f, last_reply)
-        .map_err(crate::error)
-        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
-}
-
 fn asked_not_set_inner(
     note: Bound<'_, PyAny>,
     view: Option<Bound<'_, PyAny>>,
@@ -691,19 +609,6 @@ fn asked_not_set_py(
     asked_not_set_inner(note, view, note_id).map_err(crate::error)
 }
 
-fn last_reply_of_inner(messages: Bound<'_, PyAny>) -> Result<String, String> {
-    let messages: serde_json::Value = crate::pyconv::FromPy::from_py(&messages)?;
-    let out = port::last_reply_of(messages)?;
-    Ok(out)
-}
-
-/// `last_reply_of`.
-#[pyfunction]
-#[pyo3(name = "last_reply_of", signature = (messages))]
-fn last_reply_of_py(messages: Bound<'_, PyAny>) -> PyResult<String> {
-    last_reply_of_inner(messages).map_err(crate::error)
-}
-
 #[cfg(feature = "python-module")]
 #[pymodule]
 #[pyo3(name = "_native")]
@@ -712,13 +617,8 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(crate::unpickled_error, m)?)?;
     m.add_function(wrap_pyfunction!(crate::replay_error, m)?)?;
     m.add_function(wrap_pyfunction!(crate::facts_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::compose_system_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::messages_for_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::question_facts_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::answer_plain_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::compose_answer_system_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::answer_messages_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::asked_not_set_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::last_reply_of_py, m)?)?;
     Ok(())
 }

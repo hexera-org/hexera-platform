@@ -153,3 +153,13 @@ Status: accepted (2026-12-20). The owner left the parked units to the original i
 agent never loosens a check itself (an earlier self-written allowance was rejected).
 Decision: no [[size]] entry is written. A unit over its size limit is made smaller (shared helpers folded, the
 unit cut along its own seams) or kept in Python, and stays listed in MAP.md until one of those happens.
+
+## ADR-015: Rust becomes the backend; `rust/` is only the workbench
+Status: accepted (2026-12-21, owner: "its not contained in rust as its actually supposed to replace the actual backend",
+and "make sure the replacements are faithful to the original python implementation").
+Decision: `rust/` exists only while the original and the port are compared side by side. At cut-over (`app lift`) the Rust
+code moves to the repository's main backend location, and what it replaces goes with the workbench: the Python modules,
+the PyO3 bindings, the recordings and the front door's proxy. A Python module goes only when its port's gate passes on the
+original as it then is, its exhaustive check agrees, and a reviewer who did not write it has looked for differences.
+Consequences: nothing may be built that needs `rust/` to stay. Geometry that stays Python (ADR-012) is a service the
+Rust backend calls, never the backend itself. Any change on main to a ported module is recorded and compared again.

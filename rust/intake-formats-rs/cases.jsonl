@@ -667,6 +667,250 @@
 {"fn": "check_mode_of", "args": ["one\r\ntwo threefour"], "ok": "", "post": true}
 {"fn": "check_mode_of", "args": ["café café"], "ok": "", "post": true}
 {"fn": "check_mode_of", "args": ["ΣΑΣ σας ς"], "ok": "", "post": true}
+{"fn": "generic_check", "args": ["  padded  key_name-1", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["a..b", ""], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["./x/**/*.json", "*/*."], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["日本語のテキスト", "./x/**/*.json"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["ΣΊΣΥΦΟΣ", "ΥΦ"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["", "a😀b😀c"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["hello", "src/a/b.ts"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["ΣΊΣΥΦΟΣ", "ΣΥΦ"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["abc{name} has {count} items", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["", "ans:key.path"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["./x/**/*.", "./x/**/*.json"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["emoji 👍🏽 mix", "hello world"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["  padded  ", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["a..b", "ΣΊΣΥΦΟΣ"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["abc", "a"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["ünïcödé", "É"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["  padded  "], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["helloline1\nline2", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["./x/**/*.jsonab", ".leadinga:b:c"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["﻿bom", ""], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["a.b.c", "line1\nline2"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["ünïcödé"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["abc"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["Hello Worlda.b.c", "﻿bom"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["", "./x/**/*.json"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["HELLO", "a.b.c"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["abc", "ABC"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["ns:key.path"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["line1\nline2", "ΣΊΣΥΦΟΣ"], "ok": true, "post": true}
+{"fn": "generic_check", "args": [".leading", "./x/**/*.jsona..b"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["a..ba.b.c", "a..b"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["trailing.src/a/b.ts", "a:b:cns:key.path"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["ab.leading", "straße"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["./x/**/*.json日本語のテキスト", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": [":", "hello"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["{name} has {count} items"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["ΣΊΣΥΦΟΣ", "key_name-1"], "ok": true, "post": true}
+{"fn": "generic_check", "args": [":", ".leadingemoji 👍🏽 mix"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["日本語のテキスト", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["a😀b😀c", "c"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["ünïcödé", ""], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["😀", "Hello World"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["é"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["hello﻿bom", "{name} has {count} items"], "ok": true, "post": true}
+{"fn": "generic_check", "args": [":a.b.c"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["a😀b😀c"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["hello world", ":"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["hello world", "{name} has {count} items"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["c", "abc"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["İstanbul"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["Hello World", "l"], "ok": true, "post": true}
+{"fn": "generic_check", "args": [".leading", "tab\tseparatedab"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["a.b.c", "trailing."], "ok": true, "post": true}
+{"fn": "generic_check", "args": [":", ":"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["a..b", "ns:key.path"], "ok": true, "post": true}
+{"fn": "generic_check", "args": [".", "a..b"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["straßeünïcödé"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["line1\nline2", ".leadingstraße"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["hello", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["  ", "  padded  "], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["a..b", "a..b"], "ok": true, "post": true}
+{"fn": "generic_check", "args": [":ns:key.path"], "ok": true, "post": true}
+{"fn": "generic_check", "args": [""], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["a..ba.b.c", "key_name-1"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["ns:key.path﻿bom", "key_name-1"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["{name} has {count} itemsİstanbul", "ΣΊΣΥΦΟΣ"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["abc", "ns:key.path"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["ünïcödé", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["a..b"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["ab\tseparate", "tab\tseparated😀"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["tab\tseparated", "ΣΊΣΥΦΟΣΣΊΣΥΦΟΣ"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["hello", "é"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["a..b", "a.b.c"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["emoji 👍🏽 mix", ":"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["trailing.", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["﻿bom", "key_name-1"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["emoji 👍🏽 mixa..b", "ünïcödé"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["ΣΊΣΥΦΟΣ﻿bom", "İstanbul"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["straße"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["ns:key.path", "line1\nline2"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["ns:key.path", "src/a/b.ts"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["😀", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["ΣΊΣΥΦΟΣtrailing.", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["emoji 👍🏽 mix", "oji "], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["src/a/b.ts"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["a.b.c", "b"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["line1\nline2", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["é", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["😀", "tab\tseparated"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["a..b", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["ab", "B"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["a😀b😀c", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["﻿bom", "a"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["İstanbul", "{name} has {count} items"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["b", "﻿bom"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["a😀b😀c", "﻿bom"], "ok": true, "post": true}
+{"fn": "generic_check", "args": [".leading", "ab"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["a:b:c", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["tab\tseparated.leading", ".leading"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["éa.b.c", "hello"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["a.b.c", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["bc", "abc"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["a", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["HELLO", "LL"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["emoji 👍🏽 mixİstanbul", "ünïcödé"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["./x/**/*.json", "Hello World"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["", "emoji 👍🏽 mixtab\tseparated"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["😀", "😀"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["HELLO", "ab:"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["straße", "./x/**/*.json"], "ok": true, "post": true}
+{"fn": "generic_check", "args": [".leading", "hello world"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["a😀b😀c", "emoji 👍🏽 mix"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["line1\nline2", "src/a/b.ts"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["trailing.a:b:c", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["straße", "a😀b😀c"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["", "hello"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["  padded  ", "a😀b😀c"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["key_name-1", "-1"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["", "﻿bomns:key.path"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["İstanbul", "İ"], "ok": true, "post": true}
+{"fn": "generic_check", "args": [".leading", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["key_name-1", "ünïcödé"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["😀", "ns:key.path"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["./x/**/*.json", "x/**/"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["./x/**/*.json"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["a😀b😀c", "a..b"], "ok": true, "post": true}
+{"fn": "generic_check", "args": [":c", ".leadinga:b:c"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["tem", "{name} has {count} items"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["straße", "tab\tseparatedünïcödé"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["hello", "emoji 👍🏽 mix"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["a..bünïcödé", "trailing."], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["İstanbul", "ta"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["ΣΊΣΥΦΟΣ"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["hello world", "emoji 👍🏽 mix"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["Hello World", "hello"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["日本語のテキスト", "HELLO"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["key_name-1", "a"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["key_name-1", "y"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["HELLO", "  padded  "], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["ünïcödé", "é"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["a..b", "abc日本語のテキスト"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["Hello World", "İstanbul"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["ns:key.path", ":key"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["ΣΊΣΥΦΟΣ", "./x/**/*.json"], "ok": true, "post": true}
+{"fn": "generic_check", "args": [".leadinghello", "é"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["﻿bom", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["a", "a"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["ad", ".leading"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["ns:key.path", "İstanbul"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["line1\nline2emoji 👍🏽 mix"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["./x/**/*.json./x/**/*.json", "abc"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["ΣΊΣΥΦΟΣ", "😀hello"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["ns:key.pathünïcödé", "a.b.c"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["./x/**/*.json", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["src/a/b.ts", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["HELLO", "Hello World"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["ΣΊΣΥΦΟΣ", "trailing.a:b:c"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["İstanbul", "日本語のテキスト"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["i", "emoji 👍🏽 mix"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["hello", "ünïcödé"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["tab\tseparated", "a:b:c"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["key_name-1", "😀"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["İstanbul", "😀a"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["b", "a.b.c"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["hello world", "Hello World"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["ΣΊΣΥΦΟΣ", "HELLO"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["İstanbul", "trailing."], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["tab\tseparated", "ab"], "ok": true, "post": true}
+{"fn": "generic_check", "args": [":.leading", "{name} has {count} items"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["{name} has {count} items", "ab"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["E", "tab\tseparated"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["key_name-1", "a.b.c"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["straße", "src/a/b.tshello world"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["straße", "abc"], "ok": true, "post": true}
+{"fn": "generic_check", "args": [":", "ünïcödé"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["a:b:cünïcödé", "straße./x/**/*.json"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["", "日本語のテキスト"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["ünïcödé﻿bom", "trailing."], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["./x/**/*.json{name} has {count} items", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["ΣΊΣΥΦΟΣ", "a..b"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["src/a/b.ts", "tab\tseparated"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["L", "hello world"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["ab", "ünïcödé"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["/a", "src/a/b.ts"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["İstanbul", "aabc"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["{name} has {count} items", "./x/**/*.jsonstraße"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["{name} has {count} items", "a..b"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["ΣΊΣΥΦΟΣ", "aba😀b😀c"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["./x/**/*.json", "trailing."], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["aa:b:c", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["a😀b😀c", "😀b"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["ünïcödé", "ΣΊΣΥΦΟΣ"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["nbu", "İstanbul"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["a.b.c﻿bom", "line1\nline2"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["emoji 👍🏽 mixemoji 👍🏽 mix", "{name} has {count} items"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["straßeabc", "C"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["日本語のテキストkey_name-1", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["HELLO", "a:b:c"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["a..b", "straße"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["ünïcödéé", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["héllo wörld", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["👍🏽 thumbs", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["日本語", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["İstanbul", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["straße", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["ılık ırmak", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["👨‍👩‍👧 family", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["a b", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["ΣΊΣΥΦΟΣ", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["a😀b", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["a²b x½ y①", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["aⅠb Ⅻ", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["a𐐀b 𝐀bc", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["कि ٣٤", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["Iı İi", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["K K k", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["ſ s S", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["x‍y 👨‍👩‍👧", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["a b c　d", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["١٢٣ ٤٥", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["𝟘𝟙 ²³", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["snake_case foo-bar o'neil", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["ǅungla Ǆ", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["one\r\ntwo threefour", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["café café", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["ΣΑΣ σας ς", {"$undefined": true}], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["  padded  key_name-1", "héllo wörld"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["  padded  key_name-1", "👍🏽 thumbs"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["  padded  key_name-1", "日本語"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["  padded  key_name-1", ""], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["  padded  key_name-1", "é"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["  padded  key_name-1", "İstanbul"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["  padded  key_name-1", "straße"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["  padded  key_name-1", "ılık ırmak"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["  padded  key_name-1", "👨‍👩‍👧 family"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["  padded  key_name-1", "a b"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["  padded  key_name-1", "ΣΊΣΥΦΟΣ"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["  padded  key_name-1", "a😀b"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["  padded  key_name-1", "﻿bom"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["  padded  key_name-1", "a²b x½ y①"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["  padded  key_name-1", "aⅠb Ⅻ"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["  padded  key_name-1", "a𐐀b 𝐀bc"], "ok": true, "post": true}
+{"fn": "generic_check", "args": ["  padded  key_name-1", "कि ٣٤"], "ok": true, "post": true}
 {"fn": "is_cad", "args": [0], "ok": false, "post": true}
 {"fn": "is_cad", "args": [true], "ok": false, "post": true}
 {"fn": "is_cad", "args": [[]], "ok": false, "post": true}
@@ -1343,3 +1587,207 @@
 {"fn": "refusal_suffix", "args": ["a..b"], "ok": ".b", "post": true,"from":{"source":"inputs","line":195,"file":"rust/intake-formats-rs/inputs.jsonl"}}
 {"fn": "refusal_suffix", "args": ["..."], "ok": "", "post": true,"from":{"source":"inputs","line":196,"file":"rust/intake-formats-rs/inputs.jsonl"}}
 {"fn": "capability_payload", "args": [], "ok": {"formats": [{"key": "stl", "label": "STL surface mesh", "suffixes": [".stl"], "media_type": "model/stl", "declares_units": false, "kind": "surface"}, {"key": "step", "label": "STEP solid (AP203/AP214)", "suffixes": [".step", ".stp"], "media_type": "model/step", "declares_units": true, "kind": "cad"}, {"key": "iges", "label": "IGES surface/solid", "suffixes": [".iges", ".igs"], "media_type": "model/iges", "declares_units": true, "kind": "cad"}, {"key": "vtp", "label": "VTK PolyData surface", "suffixes": [".vtp"], "media_type": "application/vnd.vtk.polydata", "declares_units": false, "kind": "surface"}, {"key": "brep", "label": "OpenCASCADE BREP solid", "suffixes": [".brep", ".brp"], "media_type": "", "declares_units": false, "kind": "cad"}, {"key": "ecxml", "label": "JEDEC JEP181 ECXML thermal model", "suffixes": [".ecxml", ".xml"], "media_type": "application/xml", "declares_units": true, "kind": "cad"}, {"key": "dxf", "label": "DXF drawing (its mesh entities)", "suffixes": [".dxf"], "media_type": "image/vnd.dxf", "declares_units": false, "kind": "surface"}, {"key": "obj", "label": "Wavefront OBJ mesh", "suffixes": [".obj"], "media_type": "model/obj", "declares_units": false, "kind": "surface"}, {"key": "ply", "label": "PLY mesh", "suffixes": [".ply"], "media_type": "", "declares_units": false, "kind": "surface"}, {"key": "off", "label": "OFF mesh", "suffixes": [".off"], "media_type": "", "declares_units": false, "kind": "surface"}, {"key": "3mf", "label": "3MF model", "suffixes": [".3mf"], "media_type": "model/3mf", "declares_units": true, "kind": "surface"}, {"key": "glb", "label": "glTF binary (GLB)", "suffixes": [".glb"], "media_type": "model/gltf-binary", "declares_units": false, "kind": "surface"}, {"key": "gltf", "label": "glTF (single file, embedded data)", "suffixes": [".gltf"], "media_type": "model/gltf+json", "declares_units": false, "kind": "surface"}, {"key": "vtk", "label": "VTK legacy mesh (surface or volume)", "suffixes": [".vtk"], "media_type": "", "declares_units": false, "kind": "surface"}, {"key": "vtu", "label": "VTK unstructured grid (surface or volume)", "suffixes": [".vtu"], "media_type": "", "declares_units": false, "kind": "surface"}, {"key": "msh", "label": "Gmsh or Fluent mesh", "suffixes": [".msh"], "media_type": "", "declares_units": false, "kind": "surface"}, {"key": "nastran", "label": "Nastran bulk data", "suffixes": [".bdf", ".nas"], "media_type": "", "declares_units": false, "kind": "surface"}, {"key": "abaqus", "label": "Abaqus input", "suffixes": [".inp"], "media_type": "", "declares_units": false, "kind": "surface"}, {"key": "medit", "label": "Medit mesh", "suffixes": [".mesh"], "media_type": "", "declares_units": false, "kind": "surface"}, {"key": "su2", "label": "SU2 mesh", "suffixes": [".su2"], "media_type": "", "declares_units": false, "kind": "surface"}, {"key": "dae", "label": "COLLADA model", "suffixes": [".dae"], "media_type": "model/vnd.collada+xml", "declares_units": true, "kind": "surface"}, {"key": "3dm", "label": "Rhino 3DM model (read as CAD)", "suffixes": [".3dm"], "media_type": "", "declares_units": true, "kind": "cad"}], "accept": ".3dm,.3mf,.bdf,.brep,.brp,.dae,.dxf,.ecxml,.glb,.gltf,.iges,.igs,.inp,.mesh,.msh,.nas,.obj,.off,.ply,.step,.stl,.stp,.su2,.vtk,.vtp,.vtu,.xml", "picker_accept": ".3dm,.3mf,.asm,.bdf,.brep,.brp,.catpart,.catproduct,.dae,.dxf,.ecxml,.f3d,.fcstd,.glb,.gltf,.iam,.iges,.igs,.inp,.ipt,.jt,.mesh,.msh,.nas,.obj,.off,.par,.ply,.prt,.psm,.sab,.sat,.scdoc,.sldasm,.sldprt,.step,.stl,.stp,.su2,.vtk,.vtp,.vtu,.x_b,.x_t,.xml", "native_cad": {".asm": "Hexera can't open Creo or Solid Edge files (.asm). Export a STEP from Creo or Solid Edge (Creo: File > Save As > Save a Copy, type STEP; Solid Edge: File > Save As, type STEP), then upload the STEP file: it keeps the exact surfaces and the units (STL also works, but loses the units).", ".catpart": "Hexera can't open CATIA files (.catpart). In CATIA, use File > Save As, type stp, then upload the STEP file: it keeps the exact surfaces and the units (STL also works, but loses the units).", ".catproduct": "Hexera can't open CATIA files (.catproduct). In CATIA, use File > Save As, type stp, then upload the STEP file: it keeps the exact surfaces and the units (STL also works, but loses the units).", ".f3d": "Hexera can't open Fusion 360 files (.f3d). In Fusion 360, use File > Export, type STEP (*.stp), then upload the STEP file: it keeps the exact surfaces and the units (STL also works, but loses the units).", ".fcstd": "Hexera can't open FreeCAD files (.fcstd). In FreeCAD, select the body and use File > Export, type STEP with colors (*.step *.stp), then upload the STEP file: it keeps the exact surfaces and the units (STL also works, but loses the units).", ".iam": "Hexera can't open Inventor files (.iam). In Inventor, use File > Export > CAD Format, type STEP (*.stp), then upload the STEP file: it keeps the exact surfaces and the units (STL also works, but loses the units).", ".ipt": "Hexera can't open Inventor files (.ipt). In Inventor, use File > Export > CAD Format, type STEP (*.stp), then upload the STEP file: it keeps the exact surfaces and the units (STL also works, but loses the units).", ".jt": "Hexera can't open JT files (.jt). Export a STEP from the CAD tool the JT came from, then upload the STEP file: it keeps the exact surfaces and the units (STL also works, but loses the units).", ".par": "Hexera can't open Solid Edge files (.par). In Solid Edge, use File > Save As, type STEP (*.stp), then upload the STEP file: it keeps the exact surfaces and the units (STL also works, but loses the units).", ".prt": "Hexera can't open Creo or NX files (.prt). Export a STEP from Creo or NX (Creo: File > Save As > Save a Copy, type STEP; NX: File > Export > STEP), then upload the STEP file: it keeps the exact surfaces and the units (STL also works, but loses the units).", ".psm": "Hexera can't open Solid Edge files (.psm). In Solid Edge, use File > Save As, type STEP (*.stp), then upload the STEP file: it keeps the exact surfaces and the units (STL also works, but loses the units).", ".sab": "Hexera can't open ACIS files (.sab). Open it in a CAD tool that reads ACIS (SpaceClaim, Inventor, Fusion 360 or Onshape) and export a STEP, then upload the STEP file: it keeps the exact surfaces and the units (STL also works, but loses the units).", ".sat": "Hexera can't open ACIS files (.sat). Open it in a CAD tool that reads ACIS (SpaceClaim, Inventor, Fusion 360 or Onshape) and export a STEP, then upload the STEP file: it keeps the exact surfaces and the units (STL also works, but loses the units).", ".scdoc": "Hexera can't open SpaceClaim files (.scdoc). In SpaceClaim, use File > Save As, type STEP (*.stp), then upload the STEP file: it keeps the exact surfaces and the units (STL also works, but loses the units).", ".sldasm": "Hexera can't open SolidWorks files (.sldasm). In SolidWorks, use File > Save As > STEP AP214 (*.step), then upload the STEP file: it keeps the exact surfaces and the units (STL also works, but loses the units).", ".sldprt": "Hexera can't open SolidWorks files (.sldprt). In SolidWorks, use File > Save As > STEP AP214 (*.step), then upload the STEP file: it keeps the exact surfaces and the units (STL also works, but loses the units).", ".x_b": "Hexera can't open Parasolid files (.x_b). Open it in a CAD tool that reads Parasolid (SolidWorks, NX, Solid Edge or Onshape) and export a STEP, then upload the STEP file: it keeps the exact surfaces and the units (STL also works, but loses the units).", ".x_t": "Hexera can't open Parasolid files (.x_t). Open it in a CAD tool that reads Parasolid (SolidWorks, NX, Solid Edge or Onshape) and export a STEP, then upload the STEP file: it keeps the exact surfaces and the units (STL also works, but loses the units)."}}, "post": true,"from":{"source":"inputs","line":197,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": ["", ""], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":198,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": ["", "a.stl"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":199,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": ["", "a.ecxml"], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":200,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": ["", "A.XML"], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":201,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": ["", "dir.x/a"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":202,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": ["", "a."], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":203,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": ["", "..ecxml"], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":204,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": ["", ".ecxml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":205,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": ["", "a.b.ecxml"], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":206,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": ["", "x/a.xml/"], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":207,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": ["", "a.xml/."], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":208,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": ["", "/"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":209,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": ["", "a/.."], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":210,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": ["", "é.ecxml"], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":211,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": ["", "a.ECXML "], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":212,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": ["", "a..xml"], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":213,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": ["", "K.xKl"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":214,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".stl", ""], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":215,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".stl", "a.stl"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":216,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".stl", "a.ecxml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":217,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".stl", "A.XML"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":218,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".stl", "dir.x/a"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":219,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".stl", "a."], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":220,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".stl", "..ecxml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":221,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".stl", ".ecxml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":222,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".stl", "a.b.ecxml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":223,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".stl", "x/a.xml/"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":224,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".stl", "a.xml/."], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":225,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".stl", "/"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":226,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".stl", "a/.."], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":227,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".stl", "é.ecxml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":228,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".stl", "a.ECXML "], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":229,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".stl", "a..xml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":230,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".stl", "K.xKl"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":231,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".STEP", ""], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":232,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".STEP", "a.stl"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":233,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".STEP", "a.ecxml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":234,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".STEP", "A.XML"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":235,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".STEP", "dir.x/a"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":236,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".STEP", "a."], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":237,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".STEP", "..ecxml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":238,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".STEP", ".ecxml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":239,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".STEP", "a.b.ecxml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":240,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".STEP", "x/a.xml/"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":241,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".STEP", "a.xml/."], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":242,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".STEP", "/"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":243,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".STEP", "a/.."], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":244,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".STEP", "é.ecxml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":245,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".STEP", "a.ECXML "], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":246,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".STEP", "a..xml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":247,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".STEP", "K.xKl"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":248,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".ecxml", ""], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":249,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".ecxml", "a.stl"], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":250,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".ecxml", "a.ecxml"], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":251,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".ecxml", "A.XML"], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":252,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".ecxml", "dir.x/a"], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":253,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".ecxml", "a."], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":254,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".ecxml", "..ecxml"], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":255,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".ecxml", ".ecxml"], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":256,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".ecxml", "a.b.ecxml"], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":257,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".ecxml", "x/a.xml/"], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":258,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".ecxml", "a.xml/."], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":259,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".ecxml", "/"], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":260,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".ecxml", "a/.."], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":261,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".ecxml", "é.ecxml"], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":262,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".ecxml", "a.ECXML "], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":263,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".ecxml", "a..xml"], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":264,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".ecxml", "K.xKl"], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":265,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".xml", ""], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":266,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".xml", "a.stl"], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":267,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".xml", "a.ecxml"], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":268,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".xml", "A.XML"], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":269,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".xml", "dir.x/a"], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":270,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".xml", "a."], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":271,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".xml", "..ecxml"], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":272,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".xml", ".ecxml"], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":273,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".xml", "a.b.ecxml"], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":274,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".xml", "x/a.xml/"], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":275,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".xml", "a.xml/."], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":276,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".xml", "/"], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":277,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".xml", "a/.."], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":278,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".xml", "é.ecxml"], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":279,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".xml", "a.ECXML "], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":280,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".xml", "a..xml"], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":281,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".xml", "K.xKl"], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":282,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".XML", ""], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":283,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".XML", "a.stl"], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":284,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".XML", "a.ecxml"], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":285,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".XML", "A.XML"], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":286,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".XML", "dir.x/a"], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":287,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".XML", "a."], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":288,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".XML", "..ecxml"], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":289,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".XML", ".ecxml"], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":290,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".XML", "a.b.ecxml"], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":291,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".XML", "x/a.xml/"], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":292,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".XML", "a.xml/."], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":293,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".XML", "/"], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":294,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".XML", "a/.."], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":295,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".XML", "é.ecxml"], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":296,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".XML", "a.ECXML "], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":297,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".XML", "a..xml"], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":298,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".XML", "K.xKl"], "kwargs": {}, "ok": false, "post": true,"from":{"source":"inputs","line":299,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".dxf", ""], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":300,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".dxf", "a.stl"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":301,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".dxf", "a.ecxml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":302,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".dxf", "A.XML"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":303,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".dxf", "dir.x/a"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":304,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".dxf", "a."], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":305,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".dxf", "..ecxml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":306,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".dxf", ".ecxml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":307,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".dxf", "a.b.ecxml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":308,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".dxf", "x/a.xml/"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":309,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".dxf", "a.xml/."], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":310,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".dxf", "/"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":311,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".dxf", "a/.."], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":312,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".dxf", "é.ecxml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":313,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".dxf", "a.ECXML "], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":314,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".dxf", "a..xml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":315,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".dxf", "K.xKl"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":316,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".x", ""], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":317,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".x", "a.stl"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":318,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".x", "a.ecxml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":319,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".x", "A.XML"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":320,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".x", "dir.x/a"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":321,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".x", "a."], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":322,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".x", "..ecxml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":323,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".x", ".ecxml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":324,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".x", "a.b.ecxml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":325,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".x", "x/a.xml/"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":326,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".x", "a.xml/."], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":327,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".x", "/"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":328,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".x", "a/.."], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":329,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".x", "é.ecxml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":330,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".x", "a.ECXML "], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":331,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".x", "a..xml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":332,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".x", "K.xKl"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":333,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".Step", ""], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":334,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".Step", "a.stl"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":335,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".Step", "a.ecxml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":336,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".Step", "A.XML"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":337,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".Step", "dir.x/a"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":338,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".Step", "a."], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":339,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".Step", "..ecxml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":340,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".Step", ".ecxml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":341,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".Step", "a.b.ecxml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":342,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".Step", "x/a.xml/"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":343,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".Step", "a.xml/."], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":344,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".Step", "/"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":345,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".Step", "a/.."], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":346,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".Step", "é.ecxml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":347,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".Step", "a.ECXML "], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":348,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".Step", "a..xml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":349,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".Step", "K.xKl"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":350,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": ["stl", ""], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":351,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": ["stl", "a.stl"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":352,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": ["stl", "a.ecxml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":353,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": ["stl", "A.XML"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":354,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": ["stl", "dir.x/a"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":355,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": ["stl", "a."], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":356,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": ["stl", "..ecxml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":357,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": ["stl", ".ecxml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":358,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": ["stl", "a.b.ecxml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":359,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": ["stl", "x/a.xml/"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":360,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": ["stl", "a.xml/."], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":361,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": ["stl", "/"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":362,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": ["stl", "a/.."], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":363,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": ["stl", "é.ecxml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":364,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": ["stl", "a.ECXML "], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":365,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": ["stl", "a..xml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":366,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": ["stl", "K.xKl"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":367,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".3mf", ""], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":368,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".3mf", "a.stl"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":369,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".3mf", "a.ecxml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":370,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".3mf", "A.XML"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":371,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".3mf", "dir.x/a"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":372,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".3mf", "a."], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":373,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".3mf", "..ecxml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":374,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".3mf", ".ecxml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":375,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".3mf", "a.b.ecxml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":376,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".3mf", "x/a.xml/"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":377,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".3mf", "a.xml/."], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":378,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".3mf", "/"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":379,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".3mf", "a/.."], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":380,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".3mf", "é.ecxml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":381,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".3mf", "a.ECXML "], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":382,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".3mf", "a..xml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":383,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".3mf", "K.xKl"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":384,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".pdf", ""], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":385,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".pdf", "a.stl"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":386,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".pdf", "a.ecxml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":387,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".pdf", "A.XML"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":388,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".pdf", "dir.x/a"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":389,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".pdf", "a."], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":390,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".pdf", "..ecxml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":391,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".pdf", ".ecxml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":392,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".pdf", "a.b.ecxml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":393,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".pdf", "x/a.xml/"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":394,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".pdf", "a.xml/."], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":395,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".pdf", "/"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":396,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".pdf", "a/.."], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":397,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".pdf", "é.ecxml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":398,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".pdf", "a.ECXML "], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":399,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".pdf", "a..xml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":400,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "generic_check", "args": [".pdf", "K.xKl"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":401,"file":"rust/intake-formats-rs/inputs.jsonl"}}

@@ -427,7 +427,7 @@ fi
 SECRET_BEARING=(POSTGRES_PASSWORD DATABASE_URL REDIS_PASSWORD MINIO_SECRET_KEY MESH_API_KEY
                 USER_TOKEN_SECRET LANGFUSE_SECRET_KEY TAVILY_API_KEY SENTRY_DSN
                 DEEPINFRA_API_KEY OPENAI_API_KEY ANTHROPIC_API_KEY
-                STRIPE_API_KEY STRIPE_WEBHOOK_SECRET ADMIN_API_KEY)
+                STRIPE_API_KEY STRIPE_WEBHOOK_SECRET ADMIN_API_KEY GEOMETRY_SERVICE_TOKEN)
 # The behaviour flags (deploy/gcp/behaviour_flags.txt). Each is stated once, in the deploy, for the API and the
 # workers alike, so API_EXTRA_ENV may not state one a second time (D5).
 BEHAVIOUR_FLAGS=()

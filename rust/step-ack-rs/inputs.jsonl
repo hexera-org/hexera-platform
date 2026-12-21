@@ -2189,7 +2189,255 @@
 {"fn": "before_plan_line", "args": ["a\n\n", ""], "kwargs": {}}
 {"fn": "before_stage_line", "args": ["a\n\n", "Okay."], "kwargs": {}}
 {"fn": "before_plan_line", "args": ["a\n\n", "Okay."], "kwargs": {}}
-{"fn": "defaulted_plain", "args": ["Static stress"], "kwargs": {}}
-{"fn": "defaulted_plain", "args": [""], "kwargs": {}}
-{"fn": "defaulted_plain", "args": ["\u00c9A"], "kwargs": {}}
 {"fn": "compose_system", "args": [], "kwargs": {}}
+{"fn": "facts", "args": ["22"], "kwargs": {"words": "ns:key.path", "route": "a\ud83d\ude00b\ud83d\ude00c", "flow": "\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8", "analysis": "\ud83d\ude00", "analysis_label": "line1\nline2", "the_file": "x"}}
+{"fn": "before_plan_line", "args": ["h\u00e9llo w\u00f6rld", "a:b:cab"], "kwargs": {}}
+{"fn": "before_plan_line", "args": ["a:b:c", "abc"], "kwargs": {}}
+{"fn": "plain", "args": [{"step": "purpose", "their_words": "no shells", "taken": {"route": "FEA", "analysis": "THERMAL OR THERMAL STRESS", "analysis_key": "thermal"}, "plain_version_that_is_exactly_right": "Okay, an FEA mesh for a thermal or thermal stress analysis."}], "kwargs": {}}
+{"fn": "before_plan_line", "args": ["HELLO.", "e\u0301"], "kwargs": {}}
+{"fn": "facts", "args": ["analysis"], "kwargs": {"words": "", "route": "flow", "flow": ".", "analysis": "", "analysis_label": "", "the_file": {"meshed_as": "shell", "no_closed_solid": true, "what_that_means": "x", "surface_reading": null}}}
+{"fn": "analysis_facts", "args": [[{"role": "assistant", "content": "What will you analyze?"}, {"role": "assistant", "content": "default"}, {"role": "user", "content": "modal please"}, {"role": "assistant", "content": "fatigue, 3 mm"}, {"role": "user", "content": "ok"}, {"role": "assistant", "content": "Static stress"}], {"request_txt": "The user will run a static stress analysis."}], "kwargs": {}}
+{"fn": "analysis_facts", "args": [[{"role": "assistant", "content": "x"}, {"role": "user", "content": "what is modal?"}, {"role": "user", "content": "GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA), x."}, {"role": "assistant x", "content": "Static stress"}], {"request_txt": "Buckling, thermal or thermal stress, Fatigue"}], "kwargs": {}}
+{"fn": "messages_for", "args": [["A", 1]], "kwargs": {}}
+{"fn": "facts", "args": ["FLOW_KIND"], "kwargs": {"words": "FEA shell mesh", "route": "electronics", "flow": "external", "analysis": "odd", "analysis_label": "Odd", "the_file": {}}}
+{"fn": "before_stage_line", "args": ["key_name-1", "\u0130stanbulab"], "kwargs": {}}
+{"fn": "analysis_facts", "args": [[{"role": "assistant", "content": "x"}, {"role": "user", "content": "thermal"}, {"role": "user", "content": "What will you analyze?"}, {"role": "user", "content": "default"}, {"role": "user", "content": "What will you analyze?"}], {"request_txt": "vibration (modal) analysis"}], "kwargs": {}}
+{"fn": "before_stage_line", "args": ["hello world", "{name} has {count} items"], "kwargs": {}}
+{"fn": "facts", "args": [".leading:"], "kwargs": {"words": "FEA shell mesh", "route": "x", "flow": "internal", "analysis": "", "analysis_label": "", "the_file": {"meshed_as": "shell"}}}
+{"fn": "messages_for", "args": [{"step": "purpose", "their_words": "stress", "taken": {"flow": "around the part", "analysis": "crash impact or crash", "analysis_key": "impact"}, "plain_version_that_is_exactly_right": ""}], "kwargs": {}}
+{"fn": "analysis_facts", "args": [[{"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA), x."}, {"role": "assistant", "content": "Buckling?"}], {"request_txt": ""}], "kwargs": {}}
+{"fn": "analysis_facts", "args": [[{"role": "assistant", "content": "What will you analyze?"}, {"role": "user", "content": "thermal"}, {"role": "user", "content": "What will you analyze? "}, {"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA), x."}, {"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA), x."}], {"request_txt": ""}], "kwargs": {}}
+{"fn": "before_stage_line", "args": ["hello\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8", "llo\u65e5\u672c\u8a9e\u306e\u30c6\u30ad"], "kwargs": {}}
+{"fn": "messages_for", "args": [{"step": "purpose", "their_words": "", "taken": {"flow": "through the part", "analysis": "modal", "analysis_key": "MODAL"}, "plain_version_that_is_exactly_right": ""}], "kwargs": {}}
+{"fn": "before_plan_line", "args": ["a.", "a"], "kwargs": {}}
+{"fn": "check", "args": ["\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3.", null], "kwargs": {}}
+{"fn": "before_stage_line", "args": ["\ufeffBOM", "e\u0301"], "kwargs": {}}
+{"fn": "check", "args": ["proceed mid-surface around inside vibration noted.", {"step": "flow_kind", "their_words": "stress", "taken": {}, "plain_version_that_is_exactly_right": ""}], "kwargs": {}}
+{"fn": "before_stage_line", "args": ["s,tra\u00dfe", ""], "kwargs": {}}
+{"fn": "analysis_facts", "args": [[{"role": "assistant", "content": "What will you analyze?"}, {"role": "user", "content": "I confirmed the geometry check. Go on."}, {"role": "assistant", "content": "default"}, {"role": "user", "content": "What will you analyze?"}, {"role": "user", "content": "What will you anayze?"}], {"request_txt": null}], "kwargs": {}}
+{"fn": "analysis_facts", "args": [["-a", 1], {"a": "b"}], "kwargs": {}}
+{"fn": "facts", "args": ["line1\nline2"], "kwargs": {"words": "ab", "route": "src/a/b.ts ", "flow": "{name} has {count} items\ufeffbom", "analysis": "a\ud83d\ude00b\ud83d\ude00c", "analysis_label": "line1\nline2", "the_file": "x"}}
+{"fn": "analysis_facts", "args": [[{"role": "assistant", "content": "What will you analyze?"}, {"role": "user.", "content": "what is modal?"}, "x"], {"request_txt": "The user will run a static stress analysis."}], "kwargs": {}}
+{"fn": "before_plan_line", "args": ["a\ud83d\ude00b\ud83d\ude00cab", "src/a/b.ts."], "kwargs": {}}
+{"fn": "before_plan_line", "args": ["e\u0301trailing.", "a"], "kwargs": {}}
+{"fn": "facts", "args": ["a\ud83d\ude00b\ud83d\ude00cab"], "kwargs": {"words": "\u0130t goes through", "route": "", "flow": "external", "analysis": "thermal", "analysis_label": "Thermal or thermal stress", "the_file": {}}}
+{"fn": "facts", "args": ["src/a/b.ts"], "kwargs": {"words": "stress", "route": "flow", "flow": "internal", "analysis": "static", "analysis_label": "Static stress", "the_file": 5}}
+{"fn": "plain", "args": [{"step": "flo_kind", "their_words": "stress", "taken": {"flow": "around the part"}, "plain_version_that_is_exactly_right": "Okay, flow around the part."}], "kwargs": {}}
+{"fn": "messages_for", "args": [{"step": "purpose", "their_words": "NO SHELLS", "taken": {"route": "FEA", "analysis": "thermal or thermal stress", "analysis_key": "thermal"}, "plain_version_that_is_exactly_right": "Okay, an FEA mesh for a thermal or thermal stress analysis."}], "kwargs": {}}
+{"fn": "analysis_facts", "args": [[{"role": "assistant", "content": "x"}, {"role": "USER", "content": "default"}, {"role": "user", "content": "what is modal?"}], {"request_txt": "Buckling, thermal or thermal stress, Fatigue"}], "kwargs": {}}
+{"fn": "messages_for", "args": [{"step": "analysis", "their_words": "no shells", "taken": {"analysis": "modal", "analysis_key": "modal"}, "plain_version_that_is_exactly_right": "Okay, a m odal analysis."}], "kwargs": {}}
+{"fn": "messages_for", "args": [{"step": "purpose", "their_words": "", "taken": {"route": "electronics cooling"}, "plain_version_that_is_exactly_right": "Okay, an electronics cooling case.?"}], "kwargs": {}}
+{"fn": "facts", "args": ["x"], "kwargs": {"words": "", "route": "fea", "flow": "internal", "analysis": "", "analysis_label": ".", "the_file": {"meshed_as": "shell"}}}
+{"fn": "before_plan_line", "args": ["one\r\ntwo\u2028three\u0085four", " "], "kwargs": {}}
+{"fn": "messages_for", "args": [{"step": "flow_kind", "their_words": "no shells", "taken": {}, "plain_version_that_is_exactly_right": " "}], "kwargs": {}}
+{"fn": "check", "args": ["Okay, a CFD mesh with the flow through the part.", {"step": "x", "their_words": "CFD, external aero over this", "taken": {}, "plain_version_that_is_exactly_right": ""}], "kwargs": {}}
+{"fn": "facts", "args": ["line1\nline2 x"], "kwargs": {"words": "\ud83d\ude00", "route": "\u0130stanbul", "flow": "trailing.a", "analysis": "a\u00b2b x\u00bd y\u2460", "analysis_label": "e\u0301"}}
+{"fn": "analysis_facts", "args": [[{"role": "ass\u00e9istant", "content": "What will you analyze?"}], {"request_txt": null}], "kwargs": {}}
+{"fn": "before_plan_line", "args": ["\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8", "\u00e9\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8"], "kwargs": {}}
+{"fn": "analysis_facts", "args": [[{"role": "assistant", "content": "What you analyze?"}], {"request_txt": "vibration (modal) analysis"}], "kwargs": {}}
+{"fn": "facts", "args": ["line1\nline2"], "kwargs": {"words": "\ud83d\ude00", "route": "\u0915\u093f \u0663\u0664", "flow": "trailing.a ", "analysis": "a:b:c", "analysis_label": "e\u0301"}}
+{"fn": "before_stage_line", "args": ["a:b:c", "I\u0131 I\u0131 \u0130i"], "kwargs": {}}
+{"fn": "messages_for", "args": [{"step": "flow_kind", "their_words": "no shells x", "taken": {"flow": "around the part"}, "plain_version_that_is_exactly_right": "Okay, flow around the part."}], "kwargs": {}}
+{"fn": "analysis_facts", "args": [[{"role": "assistant", "content": "x"}, {"role": "user", "content": "I confirmed the geometry check. Go on."}, {"role": "user", "content": "GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA), x."}, {"role": "user", "content": "I confirmed"}, {"role": "user", "content": "Static stress"}], {"request_txt": "vibration (modal) aalysis"}], "kwargs": {}}
+{"fn": "before_stage_line", "args": [".leading\ufeffbm", "Hello World"], "kwargs": {}}
+{"fn": "messages_for", "args": [{"step": "f\u00e9low_kind", "taken": {"flow": 2.5}}], "kwargs": {}}
+{"fn": "plain", "args": [{"step": "flow_kind", "their_words": "no shells", "taken": {}, "plain_version_that_is_exactly_right": "\u00e9"}], "kwargs": {}}
+{"fn": "analysis_facts", "args": [[{"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA), x."}, {"role": "user", "content": "I confirmed"}], null], "kwargs": {}}
+{"fn": "before_plan_line", "args": ["?", "stra\u00dfe"], "kwargs": {}}
+{"fn": "facts", "args": ["flow_kind"], "kwargs": {"words": "a modal one please", "route": "flow", "flow": "EXTERNAL", "analysis": "static", "analysis_label": "Static stress", "the_file": {"meshed_as": "solid", "no_closed_solid": 1}}}
+{"fn": "before_stage_line", "args": ["\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3", "a:b:c"], "kwargs": {}}
+{"fn": "before_plan_line", "args": ["", "a\ud83d\ude00b\ud83d\ude00c"], "kwargs": {}}
+{"fn": "messages_for", "args": [{"a": {"b": "C"}}], "kwargs": {}}
+{"fn": "before_stage_line", "args": ["src/a/b.t", "line1\nline2"], "kwargs": {}}
+{"fn": "plain", "args": [{"step": "analysis", "their_words": "mid-surface FEA", "taken": {"analysis": "i\u00e9mpact or crash", "analysis_key": "impact"}, "plain_version_that_is_exactly_right": "Okay, an impact or crash analysis."}], "kwargs": {}}
+{"fn": "facts", "args": ["line1\nline2"], "kwargs": {"words": "\ud83d\ude00", "route": "\u0915\u093f \u0663\u0664", "flow": "t2railing.a", "analysis": "a:b:c", "analysis_label": "e\u0301"}}
+{"fn": "before_stage_line", "args": ["\u0130stanbul", "\ud83d\ude00?"], "kwargs": {}}
+{"fn": "before_plan_line", "args": ["key_name-1.", "a:b:c"], "kwargs": {}}
+{"fn": "before_stage_line", "args": ["a:b:c", "SNAKE_CASE FOO-BAR O'NEIL"], "kwargs": {}}
+{"fn": "before_plan_line", "args": ["str\u00dfe", "e"], "kwargs": {}}
+{"fn": "plain", "args": [{"step": "purpose", "their_words": "shell every panel, kep thick regions solid", "taken": {}, "plain_version_that_is_exactly_right": ""}], "kwargs": {}}
+{"fn": "before_stage_line", "args": ["GEOMETRY CHECK (drawing your part):", " "], "kwargs": {}}
+{"fn": "facts", "args": ["analysis"], "kwargs": {"words": "shell every panel, keep thick regions solid", "route": "-fea", "flow": "external", "analysis": "static", "analysis_label": "Static stress", "the_file": {}}}
+{"fn": "analysis_facts", "args": [[{"role": "assistant", "content": "What will you analyze?"}, {"role": "assistant", "content": "fatigue, 3 3 mm"}, {"role": "user", "content": "I confirmed"}, {"role": "user", "content": "2 mm"}, {"role": "user", "content": "make it static"}, {"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA), x."}], {"request_txt": null}], "kwargs": {}}
+{"fn": "before_stage_line", "args": ["a\ud83d\ude00b", "stra\u00dfe"], "kwargs": {}}
+{"fn": "facts", "args": ["abc"], "kwargs": {"words": "stress", "route": "fea", "flow": "", "analysis": "modal", "analysis_label": "", "the_file": {}}}
+{"fn": "analysis_facts", "args": [[{"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA), x."}, {"role": "user", "content": "Buckling"}, {"role": "user", "content": "modal please"}, {"role": "user", "content": "I confirmed the geometry check. Go on."}, {"role": "user", "content": "make it static"}, {"role": "assistant", "content": "Proceed"}], {"request_txt": "Buckling, thermal or thermal stress, Fatigue"}], "kwargs": {}}
+{"fn": "plain", "args": [{"step": "flow_kind", "their_words": " x", "taken": {"flow": "around the part"}, "plain_version_that_is_exactly_right": "Okay, flow around the part."}], "kwargs": {}}
+{"fn": "before_plan_line", "args": ["ns:key.path", "stra\u00dfe"], "kwargs": {}}
+{"fn": "facts", "args": ["line1\nline2"], "kwargs": {"words": "", "route": "\u0130stanbul", "flow": "trailing.a", "analysis": "\ufeffbom", "analysis_label": "e\u0301"}}
+{"fn": "before_stage_line", "args": ["\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3", "snake_case foo-bar o'neil"], "kwargs": {}}
+{"fn": "before_plan_line", "args": ["a\n\n?", "Okay."], "kwargs": {}}
+{"fn": "before_plan_line", "args": ["arat", "abctab\tseparated x"], "kwargs": {}}
+{"fn": "before_plan_line", "args": ["ss", "stra\u00dfea\ud83d\ude00b\ud83d\ude00c"], "kwargs": {}}
+{"fn": "facts", "args": ["\ud83d\ude00"], "kwargs": {"words": "./x/**/*.json ", "route": "hello", "analysis_label": "O", "the_file": 0}}
+{"fn": "before_stage_line", "args": ["\ud835\udfd8\ud835\udfd9 \u00b2\u00b3 x", "ab"], "kwargs": {}}
+{"fn": "plain", "args": [{"step": "ANALYSIS", "their_words": "stress", "taken": {}, "plain_version_that_is_exactly_right": ""}], "kwargs": {}}
+{"fn": "plain", "args": [{"step": "purpose", "their_words": ".", "taken": {"route": "electronics cooling"}, "plain_version_that_is_exactly_right": "Okay, an electronics cooling case."}], "kwargs": {}}
+{"fn": "before_stage_line", "args": ["Hello World", "ab "], "kwargs": {}}
+{"fn": "analysis_facts", "args": [[{"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA), x."}, {"role": "assistant", "content": "go"}, {"role": "user", "content": "ok"}, {"role": "user", "content": "Proceed"}, {"role": "assistant", "content": "modal please"}, {"role": "user", "content": "thermal"}], {"request_txt": "Buckling, thermal or thermal stress, Fatigue"}], "kwargs": {}}
+{"fn": "before_stage_line", "args": [":", "\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8."], "kwargs": {}}
+{"fn": "check", "args": ["Okay, an FEA mesh for an impact or crash analysis analysis.", {"step": "purpose", "their_words": "", "taken": {"route": "FEA x", "analysis": "impact or crash", "analysis_key": "impact"}, "plain_version_that_is_exactly_right": "Okay, an FEA mesh for an impact or crash analysis."}], "kwargs": {}}
+{"fn": "messages_for", "args": [{"step": "purpose", "their_words": "CFD, external aero over this", "taken": {"route": "FEA", "analysis": "2modal", "analysis_key": "modal"}, "plain_version_that_is_exactly_right": "Okay, an FEA mesh for a modal analysis."}], "kwargs": {}}
+{"fn": "check", "args": ["Okay, flow around the part and heat.", []], "kwargs": {}}
+{"fn": "plain", "args": [{"step": "flow_kind", "their_words": "a modal one please", "taken": {}, "plain_version_that_is_exactly_right": " x"}], "kwargs": {}}
+{"fn": "plain", "args": [{"step": "flow_kind.", "their_words": "mid-surface FEA", "taken": {}, "plain_version_that_is_exactly_right": ""}], "kwargs": {}}
+{"fn": "before_stage_line", "args": ["a..b", "hELLO wORLD"], "kwargs": {}}
+{"fn": "check", "args": ["cooling.", {"step": "analysis", "their_words": "", "taken": {}, "plain_version_that_is_exactly_right": ""}], "kwargs": {}}
+{"fn": "facts", "args": ["flow_kind"], "kwargs": {"words": "trailing.", "route": "src/a/b.ts", "flow": "", "analysis": "ns:key.path", "analysis_label": "\u00fcn\u00efc\u00f6d\u00e9"}}
+{"fn": "before_stage_line", "args": ["a\ud83d\ude00b\ud83d\ude00ca..b x", "a:b:c"], "kwargs": {}}
+{"fn": "facts", "args": ["\u0130stanbul"], "kwargs": {"words": "ab ", "route": "{name} has {count} items", "analysis": "trailing."}}
+{"fn": "check", "args": ["CFD stress (a+b) heat", {"step": "purpose", "their_words": "a modal one please", "taken": {"route": "FEA", "analysis": "thermal or thermal stress", "analysis_key": "thermal"}, "plain_version_that_is_exactly_right": "Okay, an FEA mesh for a thermal or thermal stress analysis."}], "kwargs": {}}
+{"fn": "messages_for", "args": [{"step": "x", "their_words": "CFD, external CFD, aero over this", "taken": {}, "plain_version_that_is_exactly_right": ""}], "kwargs": {}}
+{"fn": "check", "args": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", {"step": "analysis", "their_words": "shell every panel, keep thick regions solid", "taken": {}, "plain_version_that_is_exactly_right": " x"}], "kwargs": {}}
+{"fn": "before_stage_line", "args": ["a:b:c x", "a\u00a0b"], "kwargs": {}}
+{"fn": "check", "args": [" padded  ", []], "kwargs": {}}
+{"fn": "analysis_facts", "args": [[{"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA), x."}, {"role": "user", "content": "fatigue, 3 mm"}, {"role": "user", "content": "make it static"}], {"request_txt": ""}], "kwargs": {}}
+{"fn": "before_stage_line", "args": ["\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8 x", "src/a/b.tsemoji \ud83d\udc4d\ud83c\udffd mix"], "kwargs": {}}
+{"fn": "analysis_facts", "args": [[{"role": "assistant", "content": "x"}, {"role": "assistant", "content": "fatigue, 3 mm"}, {"role": "assistant.", "content": "GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA), x."}, {"role": "assistant", "content": "I confirmed"}, {"role": "assistant", "content": "I confirmed"}, {"role": "assistant", "content": "Proceed"}], {"request_txt": null}], "kwargs": {}}
+{"fn": "check", "args": ["sr/a/b.ts", 0], "kwargs": {}}
+{"fn": "before_plan_line", "args": [" x", "a\u2160b \u216b"], "kwargs": {}}
+{"fn": "before_plan_line", "args": ["tab\tseparated", "emoji \ud83d\udc4d\ud83c\udffdmix"], "kwargs": {}}
+{"fn": "analysis_facts", "args": [[{"role": "assistant", "content": "x"}, {"role": "ASSISTANT", "content": "modal please"}, {"role": "assistant", "content": "thermal"}, {"role": "user", "content": "What will you analyze?"}], {"request_txt": ""}], "kwargs": {}}
+{"fn": "before_stage_line", "args": ["L", "\u0130stanbul"], "kwargs": {}}
+{"fn": "check", "args": ["Okay, an FEA shell mesh for a modal analysis - the file holds surfaces only - no closed solid analysis.", {"step": "purpose", "their_words": "\u0130t goes through", "taken": {"route": "FEA", "analysis": "modal", "analysis_key": "modal", "mesh": "shell", "why_shell": "the file holds surfaces only - no closed ,solid"}, "plain_version_that_is_exactly_right": "Okay, an FEA shell mesh for a modal analysis - the file holds surfaces only - no closed solid."}], "kwargs": {}}
+{"fn": "before_plan_line", "args": ["trailing.", "a:b:c."], "kwargs": {}}
+{"fn": "before_stage_line", "args": ["a\u00a0b\u2009c\u3000d", "ab x"], "kwargs": {}}
+{"fn": "facts", "args": ["analysis"], "kwargs": {"words": "FEA shell mesh", "route": "electronics", "flow": "?", "analysis": "impact", "analysis_label": "Impact or crash", "the_file": {"meshed_as": "shell", "no_closed_solid": true, "what_that_means": "x", "surface_reading": null}}}
+{"fn": "analysis_facts", "args": [[{"role": "assistant", "content": "What will you analyze?"}, {"role": "user", "content": "Static stress"}, {"role": "assistant", "content": " x"}, "x"], {"request_txt": ""}], "kwargs": {}}
+{"fn": "messages_for", "args": [{"step": "purpose", "their_words": "shell every panel, keep thick regions solid", "taken": {"flow": "ar2ound the part", "analysis": "static stress", "analysis_key": "static"}, "plain_version_that_is_exactly_right": ""}], "kwargs": {}}
+{"fn": "before_stage_line", "args": ["HELLO", "Okay."], "kwargs": {}}
+{"fn": "analysis_facts", "args": [[{"role": "assistant", "content": "What will you analyze?"}, {"role": "user", "content": "thermal"}, {"role": "user", "content": "modal please"}], {"request_txt": " x"}], "kwargs": {}}
+{"fn": "check", "args": ["part mid-surface cfd.", {"step": "analysis", "their_words": "", "taken": {"analysis": "impact or impact crash", "analysis_key": "impact"}, "plain_version_that_is_exactly_right": "Okay, an impact or crash analysis."}], "kwargs": {}}
+{"fn": "messages_for", "args": [{"step": "flow_kind", "their_words": "CFD, external aero over this", "taken": {"flow": "around the part"}, "plain_version_that_is_exactly_right": "Okay, flow around te part."}], "kwargs": {}}
+{"fn": "before_stage_line", "args": [":", "\ud83d\ude00 "], "kwargs": {}}
+{"fn": "analysis_facts", "args": [[{"role": "assistant", "content": "x"}, {"role": "user", "content": "GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA), x."}, {"role": "user", "content": "go"}, {"role": "user", "content": "Proceed."}, {"role": "user", "content": "make it static"}, {"role": "user", "content": "Static stress"}], {"request_txt": "vibration (modal) analysis"}], "kwargs": {}}
+{"fn": "facts", "args": ["line1\nline2"], "kwargs": {"words": "\ud83d\ude00", "route": "stra\u00dfe", "flow": "trailing.a", "analysis": "a:b:c", "analysis_label": "e"}}
+{"fn": "analysis_facts", "args": [{"a": "b"}, {"request_txt": ""}], "kwargs": {}}
+{"fn": "analysis_facts", "args": [[{"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA), x."}, {"role": "a2ssistant", "content": "Static stress"}], {"request_txt": "vibration (modal) analysis"}], "kwargs": {}}
+{"fn": "check", "args": ["CFD with fluid in mind through stress the internal.", {"step": "x.", "their_words": "no shells", "taken": {}, "plain_version_that_is_exactly_right": ""}], "kwargs": {}}
+{"fn": "analysis_facts", "args": [[{"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA), x."}, {"role": "user", "content": "default"}, {"role": "user", "content": "modal please"}, {"role": "user", "content": "What will you analyze?"}, {"role": "user", "content": "What will yo analyze?"}, {"role": "user", "content": "GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA), x."}], {"request_txt": ""}], "kwargs": {}}
+{"fn": "analysis_facts", "args": [[{"role": "assistant", "content": "What will you analyze?"}, {"role": "assistant", "content": "I confirmed"}, {"role": "user", "content": "What will analyze?"}], {"request_txt": "Buckling, thermal or thermal stress, Fatigue"}], "kwargs": {}}
+{"fn": "before_stage_line", "args": ["stra\u00dfe", "./x/* */*.jsonHELLO"], "kwargs": {}}
+{"fn": "plain", "args": [{"step": "analysis", "their_words": "shell panel, every panel, keep thick regions solid", "taken": {"analysis": "impact or crash", "analysis_key": "impact"}, "plain_version_that_is_exactly_right": "Okay, an impact or crash analysis."}], "kwargs": {}}
+{"fn": "analysis_facts", "args": [[{"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA), x."}, {"role": "assistant", "content": "I confirmed the geometry check. Go on."}, {"role": "assistant", "content": "I confirmed"}], {"request_txt": "The user will rn a static stress analysis."}], "kwargs": {}}
+{"fn": "facts", "args": ["flow_kind"], "kwargs": {"words": "e\u0301", "route": "\u0130stanbul", "flow": "trailing.a", "analysis": "a:b:c", "analysis_label": "e\u0301"}}
+{"fn": "before_plan_line", "args": ["\ufeffbom{name} has {count} items", "sra\u00dfe"], "kwargs": {}}
+{"fn": "before_plan_line", "args": ["Hello World", "ab?"], "kwargs": {}}
+{"fn": "plain", "args": [{"step": "analysis", "their_words": "CFD, external aero over this x", "taken": {"analysis": "impact or crash", "analysis_key": "impact"}, "plain_version_that_is_exactly_right": "Okay, an impact or crash analysis."}], "kwargs": {}}
+{"fn": "before_plan_line", "args": ["a..b", "ab"], "kwargs": {}}
+{"fn": "analysis_facts", "args": [[{"role": "assistant", "content": "What will you analyze?"}, {"role": "USER", "content": "make it static"}, {"role": "user", "content": "2 mm"}], {"request_txt": null}], "kwargs": {}}
+{"fn": "messages_for", "args": [{"step": "flow_kind", "their_words": "CFD, external aero over this", "taken": {"flow": "around part"}, "plain_version_that_is_exactly_right": "Okay, flow around the part."}], "kwargs": {}}
+{"fn": "before_stage_line", "args": ["a\n\n.", "Okay."], "kwargs": {}}
+{"fn": "analysis_facts", "args": [[{"role": "assistant", "content": "x"}, {"role": "ssistant", "content": "I confirmed the geometry check. Go on."}, {"role": "assistant", "content": "Buckling"}, {"role": "assistant", "content": "Proceed"}, {"role": "user", "content": "Buckling"}, {"role": "user", "content": "I confirmed the geometry check. Go on."}], {"request_txt": ""}], "kwargs": {}}
+{"fn": "check", "args": ["Okay, flow through the part", {"step": "flow_kind", "their_words": "FEA shell mesh?", "taken": {"flow": "through the part"}, "plain_version_that_is_exactly_right": "Okay, flow through the part."}], "kwargs": {}}
+{"fn": "analysis_facts", "args": [[{"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA), x."}, {"role": "user", "content": "what is modal?"}, {"role": "assistant", "content": ""}, {"role": "assistant", "content": "What will you analyze? "}], {"request_txt": "vibration (modal) analysis"}], "kwargs": {}}
+{"fn": "analysis_facts", "args": [[{"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA), x."}, {"role": "assistant", "content": "what is modal?"}, {"role": "assistant", "content": "modal please"}, {"role": "user", "content": "go"}, {"role": "user", "content": "go"}, {"role": "user", "content": "Static stress"}], {"request_txt": ""}], "kwargs": {}}
+{"fn": "before_plan_line", "args": ["ELL", "c"], "kwargs": {}}
+{"fn": "check", "args": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", {"step": "analysis", "their_words": "shell every panel, keep thick regions solid", "taken": {"analysis": "static stress", "analysis_key": "STATIC"}, "plain_version_that_is_exactly_right": "Okay, a static stress analysis."}], "kwargs": {}}
+{"fn": "analysis_facts", "args": [[{"role": "assistant", "content": "x"}, {"role": "USER", "content": "go"}, {"role": "assistant", "content": "fatigue, 3 mm"}], {"request_txt": null}], "kwargs": {}}
+{"fn": "analysis_facts", "args": [[{"role": "assistant", "content": "x"}, {"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA), x."}, {"role": "assistant", "content": "what is modal?"}, {"role": "user", "content": "ok x"}], {"request_txt": ""}], "kwargs": {}}
+{"fn": "before_stage_line", "args": ["hello?", "emoji \ud83d\udc4d\ud83c\udffd mix"], "kwargs": {}}
+{"fn": "analysis_facts", "args": [[{"role": "assistant", "content": "What will you analyze?"}, {"role": "user", "content": "go"}, {"role": "assistant", "content": "make it static"}, {"role": "user", "content": "default"}, {"role": "user", "content": "What wil2l you analyze?"}, {"role": "assistant", "content": "thermal"}], {"request_txt": ""}], "kwargs": {}}
+{"fn": "facts", "args": ["line1\nline2 x"], "kwargs": {"words": "\ud83d\ude00", "route": "\u0130stanbul", "flow": "trailing.a", "analysis": "\u0130stanbul", "analysis_label": "e\u0301"}}
+{"fn": "check", "args": ["HELLO ", []], "kwargs": {}}
+{"fn": "before_plan_line", "args": ["\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3", "\u00fcn\u00efc\u00f6d\u00e9\u0130stanbul "], "kwargs": {}}
+{"fn": "messages_for", "args": [[["2taken", {}]]], "kwargs": {}}
+{"fn": "plain", "args": [{"step": "analysis", "their_words": ".", "taken": {}, "plain_version_that_is_exactly_right": ""}], "kwargs": {}}
+{"fn": "analysis_facts", "args": [[{"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA), x."}, {"role": "assistant", "content": "What will you analyze?"}, {"role": "user", "content": "thermal"}, {"role": "assistant", "content": "go "}, {"role": "assistant", "content": "Proceed"}], {"request_txt": ""}], "kwargs": {}}
+{"fn": "facts", "args": ["line1\nline2"], "kwargs": {"words": "\ud83d\ude00", "route": "\u0130stanbul", "flow": "trailing.a", "analysis": "stra\u00dfe", "analysis_label": "E\u0301"}}
+{"fn": "plain", "args": [{"step": "purpose", "their_words": "a modal one please", "taken": {"route": "electronics cooling"}, "plain_version_that_is_exactly_right": "Okay, an electronics cooling case. x"}], "kwargs": {}}
+{"fn": "before_plan_line", "args": ["NS:KEY.PATHSRC/A/B.TS", "\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3hello"], "kwargs": {}}
+{"fn": "analysis_facts", "args": [{"a": {"b": "C"}}, 0], "kwargs": {}}
+{"fn": "before_plan_line", "args": ["trailng.", "tab\tseparated"], "kwargs": {}}
+{"fn": "before_stage_line", "args": ["hello world", "o "], "kwargs": {}}
+{"fn": "before_plan_line", "args": ["abc.", "\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8"], "kwargs": {}}
+{"fn": "messages_for", "args": [{"step": "purpose x", "their_words": "CFD, external aero over this", "taken": {"route": "CFD", "flow": "through the part"}, "plain_version_that_is_exactly_right": "Okay, a CFD mesh with the flow through the part."}], "kwargs": {}}
+{"fn": "analysis_facts", "args": [[{"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA), x."}, {"role": "user", "content": "I confirmed"}, {"role": "user", "content": "pROCEED"}, {"role": "user", "content": "what is modal?"}], {"request_txt": "The user will run a static stress analysis."}], "kwargs": {}}
+{"fn": "facts", "args": ["purpose"], "kwargs": {"words": "stress", "route": "flow", "flow": "", "analysis": "odd", "analysis_label": "2Odd", "the_file": {"meshed_as": "shell", "no_closed_solid": true, "what_that_means": "x", "surface_reading": null}}}
+{"fn": "check", "args": ["CFD stress (a+b) heat", {"step": "flow_kind", "their_words": "", "taken": {"flow": "around the part"}, "plain_version_that_is_exactly_right": "Okay, flow around the part."}], "kwargs": {}}
+{"fn": "before_plan_line", "args": ["a\u00a0b\u2009c\u3000d,", ""], "kwargs": {}}
+{"fn": "facts", "args": ["line1\nline2"], "kwargs": {"words": "a\u2160b \u216b", "route": "\u0130stanbul", "flow": "trailing.a", "analysis": "a:b:c ", "analysis_label": "e\u0301"}}
+{"fn": "facts", "args": ["purpose"], "kwargs": {"words": "CFD, external aero over this", "route": "fea", "flow": "internal", "analysis": "modal", "analysis_label": ",", "the_file": {"meshed_as": "solid", "no_closed_solid": 1}}}
+{"fn": "analysis_facts", "args": [[{"role": "assistant", "content": "What will you analyze?"}, {"role": "usr", "content": "default"}], {"request_txt": "The user will run a static stress analysis."}], "kwargs": {}}
+{"fn": "messages_for", "args": [{"step": "ANALYSIS", "their_words": "", "taken": {}, "plain_version_that_is_exactly_right": ""}], "kwargs": {}}
+{"fn": "facts", "args": [""], "kwargs": {"words": "\u0130t goes through", "route": "", "flow": "external", "analysis": "odd", "analysis_label": "Odd", "the_file": {"meshed_as": "shell", "surface_reading": {"$x": 1}}}}
+{"fn": "before_stage_line", "args": ["ab x\u00bd y\u2460", "ab"], "kwargs": {}}
+{"fn": "before_plan_line", "args": ["a\ud83d\ude00b\ud83d\ude00c", "A\ud83d\ude00B"], "kwargs": {}}
+{"fn": "check", "args": ["Okay, flow through the part shell.", {"step": "flow_kind", "their_words": "CFD, external aero over this", "taken": {"flow": "through the pa-rt"}, "plain_version_that_is_exactly_right": "Okay, flow through the part."}], "kwargs": {}}
+{"fn": "facts", "args": ["h\u00e9llo w\u00f6rld"], "kwargs": {"words": "\ud83d\ude00", "route": "\u0130stanbul", "flow": "trailing.a", "analysis": "a:b:c", "analysis_label": "e\u0301 "}}
+{"fn": "before_plan_line", "args": ["e\u0301trailing.", "tab\tseparated"], "kwargs": {}}
+{"fn": "before_plan_line", "args": ["tb\tseparated\ufeffbom", "arated\ufeffb"], "kwargs": {}}
+{"fn": "check", "args": ["shells around analysis plan internal 3 mid-surface around.", {"step": "flow_kind", "their_words": "no shells", "taken": {}, "plain_version_that_is_exactly_right": ""}], "kwargs": {}}
+{"fn": "check", "args": ["inside inside NOTE-19.", {"step": "analysis", "their_words": "shell every panel, keep thick regions solid", "taken": {"analysis": "modal", "analysis_key": "modal"}, "plain_version_that_is_exactly_right": "Okay, a modal anlysis."}], "kwargs": {}}
+{"fn": "plain", "args": [{"step": "analysis", "their_words": "FEA s\u00e9hell mesh", "taken": {"analysis": "thermal or thermal stress", "analysis_key": "thermal"}, "plain_version_that_is_exactly_right": "Okay, a thermal or thermal stress analysis."}], "kwargs": {}}
+{"fn": "analysis_facts", "args": [[{"role": "assistant", "content": "x"}, {"role": "user", "content": "ok"}], {"request_txt": ""}], "kwargs": {}}
+{"fn": "analysis_facts", "args": [[], {"a": "b "}], "kwargs": {}}
+{"fn": "before_plan_line", "args": ["a\n\n", "Hello Worldtrailing."], "kwargs": {}}
+{"fn": "check", "args": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", {"step": "analysis", "their_words": "mid-surface FEA", "taken": {"analysis": "impact or crash", "analysis_key": "impact x"}, "plain_version_that_is_exactly_right": "Okay, an impact or crash analysis."}], "kwargs": {}}
+{"fn": "before_stage_line", "args": ["one\r\ntwo\u2028three\u0085four", "one\r\ntwo\u2028three\u0085four"], "kwargs": {}}
+{"fn": "check", "args": ["", null], "kwargs": {}}
+{"fn": "before_plan_line", "args": ["\u0130stanbul", "tan"], "kwargs": {}}
+{"fn": "analysis_facts", "args": [[{"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA), x."}, {"role": "assistant", "content": " x"}], {"request_txt": null}], "kwargs": {}}
+{"fn": "facts", "args": ["flow_kind"], "kwargs": {"words": "\u0130t goes through", "route": "", "flow": "external", "analysis": "", "analysis_label": "", "the_file": {"meshed_as": "shell", "surface_reading": {"$x": 1}}}}
+{"fn": "analysis_facts", "args": [[{"role": "assistant", "content": "What will you a nalyze?"}, {"role": "user", "content": "modal please"}], {"request_txt": "Buckling, thermal or thermal stress, Fatigue"}], "kwargs": {}}
+{"fn": "facts", "args": ["x"], "kwargs": {"words": "", "route": "fea", "flow": "internal", "analysis": " ", "analysis_label": "", "the_file": {"meshed_as": "shell"}}}
+{"fn": "before_plan_line", "args": ["a..bemoji \ud83d\udc4d\ud83c\udffd mix", "stra\u00dfe "], "kwargs": {}}
+{"fn": "before_stage_line", "args": ["ahello", "src/a/b.tsemoji \ud83d\udc4d\ud83c\udffd mix"], "kwargs": {}}
+{"fn": "check", "args": ["\u0130stanbul\u00fcn\u00efc\u00f6d\u00e9", {"a": {"b": "C"}}], "kwargs": {}}
+{"fn": "analysis_facts", "args": [[{"role": "assistant", "content": "What will you analyze?"}, {"role": "assistant", "content": "modal please"}, {"role": "user", "content": ""}, {"role": "user", "content": "ok"}], {"request_txt": ""}], "kwargs": {}}
+{"fn": "check", "args": ["line\nline2", ["a", 1]], "kwargs": {}}
+{"fn": "facts", "args": ["x"], "kwargs": {"words": "key_name-1", "route": "tab\tseparated", "analysis": "\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8a.b.c", "analysis_label": "e\u0301", "the_file": []}}
+{"fn": "check", "args": ["crash", {"taken": {"route": "FEA?", "analysis": "", "mesh": "shell", "why_shell": 1}}], "kwargs": {}}
+{"fn": "analysis_facts", "args": [0, {"a": "b."}], "kwargs": {}}
+{"fn": "before_plan_line", "args": ["HELLO WORLD", "\ud83d\ude00"], "kwargs": {}}
+{"fn": "before_plan_line", "args": ["\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8hello world", ":line1\nline2"], "kwargs": {}}
+{"fn": "plain", "args": [{"step": "analysis", "taken": {"analysis": "a"}}], "kwargs": {}}
+{"fn": "check", "args": ["key_name-1", [",a", 1]], "kwargs": {}}
+{"fn": "facts", "args": ["\u017f s S"], "kwargs": {"words": "\ud83d\ude00", "route": "i\u0307STANBUL", "flow": "trailing.a", "analysis": "a:b:c", "analysis_label": "e\u0301"}}
+{"fn": "before_stage_line", "args": ["\u00fcn\u00efc\u00f6d\u00e9", "\u0130stanbul"], "kwargs": {}}
+{"fn": "plain", "args": [{"step": "analysis.", "their_words": "shell every panel, keep thick regions solid", "taken": {"analysis": "impact or crash", "analysis_key": "impact"}, "plain_version_that_is_exactly_right": "Okay, an impact or crash analysis."}], "kwargs": {}}
+{"fn": "before_plan_line", "args": ["b\ud83d\ude00c?", "a\ud83d\ude00b\ud83d\ude00c"], "kwargs": {}}
+{"fn": "analysis_facts", "args": [[{"role": "assistant", "content": "What will you analyze?"}, {"role": "assistant", "content": ""}, {"role": "user", "content": "ok"}, {"role": "assistant", "content": "Proceed"}, {"role": "assistant", "content": "I confirmed"}, {"role": "user", "content": "GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA), x."}], {"request_txt": ""}], "kwargs": {}}
+{"fn": "facts", "args": ["line1\nline2"], "kwargs": {"words": "\ud83d\ude00", "route": "\u0130stanbul", "flow": "trailing.a", "analysis": "a\u2160b \u216b", "analysis_label": "2e\u0301"}}
+{"fn": "before_stage_line", "args": ["tab\tseparated", "  padded  "], "kwargs": {}}
+{"fn": "facts", "args": ["{NAME} HAS {COUNT} ITEMS"], "kwargs": {"words": "stra\u00dfe", "route": "stra\u00dfe", "flow": "a\ud83d\ude00b\ud83d\ude00c", "analysis": "B\ud83d\ude00C"}}
+{"fn": "plain", "args": [{"step": "analysis", "their_words": "CFD, external aero over this", "taken": {"analysis": ",modal", "analysis_key": "modal"}, "plain_version_that_is_exactly_right": "Okay, a modal analysis."}], "kwargs": {}}
+{"fn": "before_stage_line", "args": ["abline1\nline2", "A:B:C"], "kwargs": {}}
+{"fn": "before_stage_line", "args": ["I", ".leading{name} has {count} items"], "kwargs": {}}
+{"fn": "analysis_facts", "args": [{"a": {"b": "C"}}, true], "kwargs": {}}
+{"fn": "analysis_facts", "args": [[{"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA), x."}, {"role": "user", "content": "make it static"}, {"role": "user", "content": "Buckling"}, {"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA), x."}, {"role": "user", "content": "I confirmed"}, {"role": "user.", "content": "Proceed"}], {"request_txt": "The user will run a static stress analysis."}], "kwargs": {}}
+{"fn": "before_stage_line", "args": [".leading./x/**/*json", "hello world"], "kwargs": {}}
+{"fn": "check", "args": ["proceed shell around analysis NOTE-19 shell shells Okay.", {"step": "anlysis", "their_words": "no shells", "taken": {"analysis": "impact or crash", "analysis_key": "impact"}, "plain_version_that_is_exactly_right": "Okay, an impact or crash analysis."}], "kwargs": {}}
+{"fn": "analysis_facts", "args": [[{"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA), x."}, {"role": "USER", "content": "I confirmed the geometry check. Go on."}, {"role": "user", "content": "go"}, {"role": "user", "content": "default"}, {"role": "user", "content": "Static stress"}, {"role": "assistant", "content": "I confirmed the geometry check. Go on."}], {"request_txt": ""}], "kwargs": {}}
+{"fn": "analysis_facts", "args": [[{"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA), x."}, {"role": "user", "content": "What will you analyze?"}, {"role": "user", "content": "what is modal?"}, {"role": "assistant", "content": "make it static?"}], {"request_txt": ""}], "kwargs": {}}
+{"fn": "plain", "args": [{"step": "purpose x", "their_words": "stress", "taken": {"flow": "around the part", "analysis": "static stress", "analysis_key": "static"}, "plain_version_that_is_exactly_right": ""}], "kwargs": {}}
+{"fn": "facts", "args": ["purpose"], "kwargs": {"words": "a modal one please", "route": "fea", "flow": "", "analysis": "impact", "analysis_label": "Impact or crash", "the_file": {"meshed_as": "shell2", "no_closed_solid": true, "what_that_means": "x", "surface_reading": null}}}
+{"fn": "facts", "args": ["i\u0307STANBUL"], "kwargs": {"words": "emoji \ud83d\udc4d\ud83c\udffd mix", "route": "e", "flow": "e\u0301", "analysis": "abcline1\nline2", "analysis_label": "{name} has {count} items", "the_file": null}}
+{"fn": "messages_for", "args": [{"step": "purpose", "their_words": "stress", "taken": {"flow": "through the part", "analysis": "thermal or thermal stress", "analysis_key": "THERMAL"}, "plain_version_that_is_exactly_right": ""}], "kwargs": {}}
+{"fn": "plain", "args": [{"step": "x", "their_words": "shell panel, keep thick regions solid", "taken": {}, "plain_version_that_is_exactly_right": ""}], "kwargs": {}}
+{"fn": "messages_for", "args": [{"step": "pupose", "their_words": "\u0130t goes through", "taken": {"route": "electronics cooling"}, "plain_version_that_is_exactly_right": "Okay, an electronics cooling case."}], "kwargs": {}}
+{"fn": "analysis_facts", "args": [[{"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA), x."}, {"role": "user", "content": ""}, {"role": "user", "content": "default"}], {"request_txt": "Buckling, thermal or thermal stress, Fatigue"}], "kwargs": {}}
+{"fn": "before_stage_line", "args": ["triling.", "hello"], "kwargs": {}}
+{"fn": "check", "args": ["Okay, flow through the part shell.", {"step": "purpose", "their_words": "a modal one please", "taken": {"route": "CFD", "flow": "around the part"}, "plain_version_that_is_exactly_right": "Okay, a CFD mesh with the flow around the part."}], "kwargs": {}}
+{"fn": "facts", "args": ["flow_kind"], "kwargs": {"words": "CFD, external aero over this", "route": "", "flow": "internal", "analysis": "impact", "analysis_label": "Impact or crash", "the_file": {"meshed_as": "solid", "no_closed_solid": 1}}}
+{"fn": "facts", "args": ["  padded  "], "kwargs": {"words": "\ud83d\ude00", "route": "\u0130stanbul", "flow": "trailing.a", "analysis": "a:b:c", "analysis_label": "\u0130stanbul"}}
+{"fn": "plain", "args": [{"step": "analysi2s", "their_words": "shell every panel, keep thick regions solid", "taken": {}, "plain_version_that_is_exactly_right": ""}], "kwargs": {}}
+{"fn": "facts", "args": ["\ud83d\udc4d\ud83c\udffd thumbs"], "kwargs": {"words": "\ud83d\ude00", "route": "\u0130stanbul", "flow": "trailing.a", "analysis": "a:b:c", "analysis_label": "e\u0301-"}}
+{"fn": "plain", "args": [{"step": "PURPOSE", "their_words": "shell every panel, keep thick regions solid", "taken": {}, "plain_version_that_is_exactly_right": ""}], "kwargs": {}}
+{"fn": "before_stage_line", "args": ["\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8", "b"], "kwargs": {}}
+{"fn": "before_stage_line", "args": ["a:b:c", "a"], "kwargs": {}}
+{"fn": "messages_for", "args": [{"step": "purpose", "their_words": "a modal one please", "taken": {"route": "CFD", "flow": "around the part"}, "plain_version_that_is_exactly_right": "Okay, a CFD mesh with the flow around the part. x"}], "kwargs": {}}
+{"fn": "facts", "args": [""], "kwargs": {"words": "\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3  padded   ", "route": "./x/**/*.json", "flow": "emoji \ud83d\udc4d\ud83c\udffd mix", "analysis": "\ud83d\ude00"}}
+{"fn": "messages_for", "args": [{"step": "purpose", "their_words": "\u0130 goes through", "taken": {"route": "CFD"}, "plain_version_that_is_exactly_right": "Okay, a CFD mesh."}], "kwargs": {}}
+{"fn": "before_stage_line", "args": ["I\u0131", "ab"], "kwargs": {}}
+{"fn": "facts", "args": ["a\ud801\udc00b \ud835\udc00bc"], "kwargs": {"words": "\ud83d\ude00", "route": "\u0130stanbul ", "flow": "trailing.a", "analysis": "a:b:c", "analysis_label": "e\u0301"}}
+{"fn": "before_stage_line", "args": ["CHECK (drawing your part):   \u00dftart", "Okay."], "kwargs": {}}
+{"fn": "facts", "args": ["purpose"], "kwargs": {"words": "\ud83d\ude00", "route": "\u0130stanbul", "flow": "trailing.a", "analysis": "a:b:c", "analysis_label": "e\u0301"}}
+{"fn": "analysis_facts", "args": [[{"role": "ssistant", "content": "x"}, {"role": "user", "content": "what is modal?"}, {"role": "user", "content": "Proceed"}, {"role": "user", "content": "GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA), x."}, {"role": "user", "content": "fatigue, 3 mm"}], {"request_txt": ""}], "kwargs": {}}
+{"fn": "before_stage_line", "args": ["a\u00dfe", "str\u00dfe"], "kwargs": {}}
+{"fn": "analysis_facts", "args": [[{"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA), x."}, {"role": "user", "content": "modal please"}, {"role": "user", "content": "Proceed"}, {"role": "user", "content": ""}, {"role": "user", "content": "thermal"}, {"role": "user", "content": "2 mm"}], {"request_txt": "The user will run a static stress analysis."}], "kwargs": {}}
+{"fn": "messages_for", "args": [{"step": "flow_kind", "their_words": " ", "taken": {}, "plain_version_that_is_exactly_right": ""}], "kwargs": {}}
+{"fn": "facts", "args": ["A"], "kwargs": {"words": "hello world", "flow": "\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3", "analysis_label": "a..b"}}
+{"fn": "check", "args": ["stress NOTE-19 thermal ?.", {"step": "flow_k,ind", "their_words": "mid-surface FEA", "taken": {"flow": "through the part"}, "plain_version_that_is_exactly_right": "Okay, flow through the part."}], "kwargs": {}}
+{"fn": "facts", "args": ["flow_kind"], "kwargs": {"words": "a modal one please", "route": "flow", "flow": "xternal", "analysis": "static", "analysis_label": "Static stress", "the_file": {"meshed_as": "solid", "no_closed_solid": 1}}}
+{"fn": "check", "args": ["", {"step": "flw_kind", "their_words": "mid-surface FEA", "taken": {}, "plain_version_that_is_exactly_right": ""}], "kwargs": {}}

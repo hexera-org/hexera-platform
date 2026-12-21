@@ -67,7 +67,11 @@ def registry_rs() -> list[str]:
                    f"descriptor: {s(sp.descriptor)}, params: &[{params}], accepts: &[{accepts}], delivers: {delivers}, "
                    f"topologies: {strs(topologies)}, reworks_kept_base_for: {strs(sp.reworks_kept_base_for)} }},")
     out += ["];", "",
-            "/// `registry.DEFAULT_ENGINE`.", f"pub const DEFAULT_ENGINE: &str = {s(registry.DEFAULT_ENGINE)};", "",
+            "/// `registry.default_engine()`.", f"pub const DEFAULT_ENGINE: &str = {s(registry.default_engine())};", "",
+            "/// `registry.default_engine('structural')`.",
+            f"pub const DEFAULT_FEA_ENGINE: &str = {s(registry.default_engine('structural'))};", "",
+            "/// `registry._OUTSIDE_CATALOG`: purposes the engineer's catalog does not describe, and their engine.",
+            f"pub const OUTSIDE_CATALOG: &[(&str, &str)] = &[{', '.join(f'({s(k)}, {s(v)})' for k, v in registry._OUTSIDE_CATALOG.items())}];", "",
             "/// `display_names.MESH_ENGINES` keys and `display_names.NAMED_ENGINES`.",
             "#[rustfmt::skip]", f"pub const MESH_ENGINES: &[&str] = {strs(display_names.MESH_ENGINES)};",
             f"pub const NAMED_ENGINES: &[&str] = {strs(sorted(display_names.NAMED_ENGINES))};", ""]
@@ -147,7 +151,7 @@ def quality_criteria_rs() -> list[str]:
             out.append(f"        ({s(c.key)}, {s(c.label)}, {s(c.op)}, {threshold(c.threshold)}, "
                        f"{str(bool(c.gating)).lower()}, {s(c.rationale)}, {s(c.evidence_url)}),")
         out.append("    ]),")
-    out += ["];", "", "/// `registry.DEFAULT_ENGINE`.", f"pub const DEFAULT_ENGINE: &str = {s(registry.DEFAULT_ENGINE)};", ""]
+    out += ["];", "", "/// `registry.default_engine()`.", f"pub const DEFAULT_ENGINE: &str = {s(registry.default_engine())};", ""]
     return out
 
 
@@ -181,9 +185,7 @@ def admission_rules_rs() -> list[str]:
         "    pub no_ground_words: S,",
         "    pub multiple_walls: bool,",
         "    pub single_wall_reason: S,",
-        "    pub parts_become_walls: bool,",
         "    pub names_from_source: bool,",
-        "    pub keeps_regions_from: &'static [S],",
         "    pub reads_formats: &'static [S],",
         "    pub limits: &'static [(S, &'static [(S, i64)])],",
         "    pub params: &'static [(S, S, &'static [S], bool)],",
@@ -206,10 +208,10 @@ def admission_rules_rs() -> list[str]:
         out.append(f"    Spec {{ name: {s(sp.name)}, capabilities: &[{caps}], forms: &[{forms}], contract: {contract}, "
                    f"symmetry: {b(sp.supports_symmetry_plane)}, ground: {b(sp.supports_ground_plane)}, "
                    f"no_ground_words: {s(sp.no_ground_words)}, multiple_walls: {b(sp.supports_multiple_wall_patches)}, "
-                   f"single_wall_reason: {s(sp.single_wall_patch_reason)}, parts_become_walls: {b(sp.parts_become_walls)}, "
-                   f"names_from_source: {b(sp.patch_names_from_source)}, keeps_regions_from: {strs(sp.keeps_regions_from)}, "
+                   f"single_wall_reason: {s(sp.single_wall_patch_reason)}, "
+                   f"names_from_source: {b(sp.patch_names_from_source)}, "
                    f"reads_formats: {strs(sp.reads_source_formats)}, limits: &[{limits}], params: &[{params}] }},")
-    out += ["];", "", "/// `registry.DEFAULT_ENGINE`.", f"pub const DEFAULT_ENGINE: &str = {s(registry.DEFAULT_ENGINE)};", "",
+    out += ["];", "", "/// `registry.default_engine()`.", f"pub const DEFAULT_ENGINE: &str = {s(registry.default_engine())};", "",
             "/// `purposes.PURPOSES`, in its order: key, requires_mesh_kind (and whether it is one str), flow_topology,",
             "/// boundary_roles.",
             "pub type Purpose = (S, &'static [S], bool, S, &'static [S]);",

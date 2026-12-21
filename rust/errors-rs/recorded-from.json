@@ -1,10 +1,12 @@
 {
   "unit": "src/meshpipeline/errors.py",
-  "files": 2,
-  "fingerprint": "3d0f1b9aa2c3521d",
+  "files": 4,
+  "fingerprint": "5c7b6bba076ef00d",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
-    "src/meshpipeline/errors.py": "29bdcffa5d531481a95222e04e32aa2018b55f92a45666fcc292a7bd497cf7fb"
+    "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
+    "src/meshpipeline/contracts/failure_cause.py": "07ab5ad28b5f0d76963bec139caffd390249cd5498717c1776fc07baca07c125",
+    "src/meshpipeline/errors.py": "634996c0d4a4e40ec1f443c2b1ac505c98b5a7fb9ee396ca170fd50b8cfe7886"
   },
   "closure": 2,
   "loosened": {
@@ -24,16 +26,16 @@
     "LANG": "en_US.UTF-8"
   },
   "cases": 400,
-  "cases_hash": "4826f5266d5b5849",
+  "cases_hash": "d54a52e3e4e87bb8",
   "coverage": {
-    "lines": 150,
-    "reached": 90,
+    "lines": 159,
+    "reached": 99,
     "files": [
       {
         "file": "src/meshpipeline/errors.py",
-        "lines": 150,
-        "reached": 90,
-        "missed": "56-60, 65, 72-76, 83, 111-112, 118-124, 126-136, 168, 172-176, 186-194, 322-328, 332-337"
+        "lines": 159,
+        "reached": 99,
+        "missed": "58-62, 67, 74-78, 85, 113-114, 120-126, 128-138, 170, 174-178, 188-196, 317-323, 327-332"
       }
     ]
   },
@@ -43,7 +45,9 @@
   "explored": [],
   "sources": true,
   "ran": [
-    "src/meshpipeline/__init__.py"
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/contracts/__init__.py",
+    "src/meshpipeline/contracts/failure_cause.py"
   ],
   "runtime": {
     "program": "python3",

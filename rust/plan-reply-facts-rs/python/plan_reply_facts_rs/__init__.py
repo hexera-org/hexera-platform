@@ -164,15 +164,6 @@ def facts(note, view, *, note_id=_UNSET):
     return _native_facts(**{k: v for k, v in (('note', note), ('view', view), ('note_id', note_id), ) if v is not _UNSET})
 
 
-compose_system = _native.compose_system
-messages_for = _native.messages_for
-_native_messages_for = messages_for
-
-
-def messages_for(note, view, *, note_id=_UNSET, last_reply=_UNSET):
-    return _native_messages_for(**{k: v for k, v in (('note', note), ('view', view), ('note_id', note_id), ('last_reply', last_reply), ) if v is not _UNSET})
-
-
 question_facts = _native.question_facts
 _native_question_facts = question_facts
 
@@ -182,15 +173,6 @@ def question_facts(text, view, plan, *, faces=_UNSET, pictures=_UNSET):
 
 
 answer_plain = _native.answer_plain
-compose_answer_system = _native.compose_answer_system
-answer_messages = _native.answer_messages
-_native_answer_messages = answer_messages
-
-
-def answer_messages(f, *, last_reply=_UNSET):
-    return _native_answer_messages(**{k: v for k, v in (('f', f), ('last_reply', last_reply), ) if v is not _UNSET})
-
-
 asked_not_set = _native.asked_not_set
 _native_asked_not_set = asked_not_set
 
@@ -199,6 +181,5 @@ def asked_not_set(note, view, *, note_id=_UNSET):
     return _native_asked_not_set(**{k: v for k, v in (('note', note), ('view', view), ('note_id', note_id), ) if v is not _UNSET})
 
 
-last_reply_of = _native.last_reply_of
 
-__all__ = ['facts', 'compose_system', 'messages_for', 'question_facts', 'answer_plain', 'compose_answer_system', 'answer_messages', 'asked_not_set', 'last_reply_of']
+__all__ = ['facts', 'question_facts', 'answer_plain', 'asked_not_set']

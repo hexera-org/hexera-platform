@@ -101,9 +101,6 @@ fn effort(name: &str, raw: &str) -> Result<String, ConfigError> {
 /// `settings/providers.py`: endpoints, credentials and the anthropic switches.
 #[derive(Clone)]
 pub struct Providers {
-    pub deepseek_api_key: String,
-    pub deepseek_base_url: String,
-    pub deepseek_model: String,
     pub deepinfra_api_key: String,
     pub deepinfra_base_url: String,
     pub openai_api_key: String,
@@ -127,7 +124,6 @@ pub struct Providers {
     pub deepinfra_connect_timeout: f64,
     pub deepinfra_read_timeout: f64,
     pub deepinfra_write_timeout: f64,
-    pub search_summarizer_model: String,
     pub search_summarizer_max_tokens: i64,
     pub search_summarizer_temperature: f64,
     pub web_search_enabled: bool,
@@ -187,9 +183,6 @@ fn valid_bucket_name(name: &str, var: &str) -> Result<String, ConfigError> {
 
 impl Providers {
     pub fn from_env() -> Result<Providers, ConfigError> {
-        let deepseek_api_key = strip(&optional_env("DEEPSEEK_API_KEY", ""));
-        let deepseek_base_url = optional_env("DEEPSEEK_BASE_URL", "https://api.deepseek.com/v1");
-        let deepseek_model = optional_env("DEEPSEEK_MODEL", "gpt-5.6-luna");
         let deepinfra_api_key = strip(&optional_env("DEEPINFRA_API_KEY", ""));
         let deepinfra_base_url =
             optional_env("DEEPINFRA_BASE_URL", "https://api.deepinfra.com/v1/openai");
@@ -264,7 +257,6 @@ impl Providers {
         let deepinfra_connect_timeout = env_float("DEEPINFRA_CONNECT_TIMEOUT", "15")?;
         let deepinfra_read_timeout = env_float("DEEPINFRA_READ_TIMEOUT", "60")?;
         let deepinfra_write_timeout = env_float("DEEPINFRA_WRITE_TIMEOUT", "30")?;
-        let search_summarizer_model = optional_env("SEARCH_SUMMARIZER_MODEL", "gpt-5.6-luna");
         let search_summarizer_max_tokens = env_int("SEARCH_SUMMARIZER_MAX_TOKENS", "700")?;
         let search_summarizer_temperature = env_float("SEARCH_SUMMARIZER_TEMPERATURE", "0.2")?;
         let web_search_enabled = lower(&optional_env("WEB_SEARCH_ENABLED", "true")) == "true";
@@ -294,9 +286,6 @@ impl Providers {
             env_int(name, default)?;
         }
         Ok(Providers {
-            deepseek_api_key,
-            deepseek_base_url,
-            deepseek_model,
             deepinfra_api_key,
             deepinfra_base_url,
             openai_api_key,
@@ -320,7 +309,6 @@ impl Providers {
             deepinfra_connect_timeout,
             deepinfra_read_timeout,
             deepinfra_write_timeout,
-            search_summarizer_model,
             search_summarizer_max_tokens,
             search_summarizer_temperature,
             web_search_enabled,
@@ -338,7 +326,6 @@ impl Providers {
     pub fn key_for(&self, provider: &str) -> Option<(&'static str, &str)> {
         match provider {
             "deepinfra" => Some(("DEEPINFRA_API_KEY", &self.deepinfra_api_key)),
-            "deepseek" => Some(("DEEPSEEK_API_KEY", &self.deepseek_api_key)),
             "openai" => Some(("OPENAI_API_KEY", &self.openai_api_key)),
             "anthropic" => Some(("ANTHROPIC_API_KEY", &self.anthropic_api_key)),
             _ => None,
@@ -347,7 +334,7 @@ impl Providers {
 }
 
 /// `LLM_PROVIDER_KEY_ENV`'s providers, sorted.
-pub const SUPPORTED_PROVIDERS: [&str; 4] = ["anthropic", "deepinfra", "deepseek", "openai"];
+pub const SUPPORTED_PROVIDERS: [&str; 3] = ["anthropic", "deepinfra", "openai"];
 
 // ---------------------------------------------------------------------------------------------
 // the route catalogue (settings/inventory.py ROUTE_MATRIX + settings/routes.py)
@@ -727,14 +714,6 @@ pub struct Settings {
     pub circuit: Circuit,
 }
 
-/// `not (x <= 0.0)`: NaN passes, as in Python.
-fn not_at_most_zero(x: f64) -> bool {
-    !matches!(
-        x.partial_cmp(&0.0),
-        Some(std::cmp::Ordering::Less | std::cmp::Ordering::Equal)
-    )
-}
-
 fn check_range(ok: bool, message: String) -> Result<(), ConfigError> {
     if ok { Ok(()) } else { Err(cfg(message)) }
 }
@@ -773,7 +752,6 @@ impl Settings {
 }
 
 fn load_builder() -> Result<Builder, ConfigError> {
-    let _model = optional_env("BUILDER_MODEL", "gpt-5.6-terra");
     let temperature = env_float("BUILDER_TEMPERATURE", "0.3")?;
     check_range(
         (0.0..=2.0).contains(&temperature),
@@ -795,7 +773,6 @@ fn load_builder() -> Result<Builder, ConfigError> {
     for (name, default) in [
         ("BUILDER_MAX_ROUNDS", "60"),
         ("BUILDER_RETRY_MAX_ROUNDS", "45"),
-        ("BUILDER_NULL_CHOICES_SLEEP", "15"),
         ("BUILDER_LOOP_TIMEOUT", "3600"),
     ] {
         env_int(name, default)?;
@@ -876,7 +853,6 @@ fn load_intake() -> Result<Intake, ConfigError> {
 }
 
 fn load_reviewer() -> Result<Reviewer, ConfigError> {
-    let _model = optional_env("REVIEWER_MODEL", "gpt-5.6-terra");
     let temperature = env_float("REVIEWER_TEMPERATURE", "0.7")?;
     let top_p = env_float("REVIEWER_TOP_P", "0.8")?;
     let top_k = env_int("REVIEWER_TOP_K", "20")?;
@@ -929,34 +905,6 @@ fn load_summarizer() -> Result<ModelRoute, ConfigError> {
 }
 
 fn load_planner() -> Result<Planner, ConfigError> {
-    env_int("MAX_SNAPPY_ATTEMPTS", "3")?;
-    bool_env("SNAPPY_THIN_LAYER_POLICY", "true")?;
-    let floor = env_float("SNAPPY_THIN_AREA_FLOOR", "0.002")?;
-    check_range(
-        (0.0..=1.0).contains(&floor),
-        format!(
-            "SNAPPY_THIN_AREA_FLOOR must be a fraction in 0.0..1.0, got {}",
-            py::str_float(floor)
-        ),
-    )?;
-    let razor = env_float("SNAPPY_RAZOR_CELL_FACTOR", "1.0")?;
-    check_range(
-        not_at_most_zero(razor),
-        format!(
-            "SNAPPY_RAZOR_CELL_FACTOR must be positive, got {}",
-            py::str_float(razor)
-        ),
-    )?;
-    let stack = env_float("SNAPPY_THIN_STACK_FACTOR", "2.0")?;
-    check_range(
-        not_at_most_zero(stack),
-        format!(
-            "SNAPPY_THIN_STACK_FACTOR must be positive, got {}",
-            py::str_float(stack)
-        ),
-    )?;
-    bool_env("SNAPPY_SEAL_CAVITIES", "true")?;
-    let _model = optional_env("PLANNER_MODEL", "gpt-5.6-terra");
     let temperature = env_float("PLANNER_TEMPERATURE", "0.3")?;
     check_range(
         (0.0..=2.0).contains(&temperature),
@@ -985,11 +933,6 @@ fn load_planner() -> Result<Planner, ConfigError> {
     check_range(
         max_tokens > 0,
         format!("PLANNER_MAX_TOKENS must be positive, got {max_tokens}"),
-    )?;
-    let total = env_int("PLANNER_TOTAL_TIMEOUT_SECONDS", "1800")?;
-    check_range(
-        total > 0,
-        format!("PLANNER_TOTAL_TIMEOUT_SECONDS must be a positive number of seconds, got {total}"),
     )?;
     let route = route_from_catalogue(
         "planner",

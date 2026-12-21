@@ -1,6 +1,6 @@
 [request]
 method = "GET"
-path = "/api/h%C3%A9llo%20w%C3%B6rld/simulation/0a10b000-0000-4000-8000-000000000001/signoff.html?check=bogus"
+path = "/api/h%C3%A9llo%20w%C3%B6rld/simulation/0a10b000-0000-4000-8000-000000000002/surface.vtk"
 
 [request.headers]
 X-User-Id = "recorder-user"

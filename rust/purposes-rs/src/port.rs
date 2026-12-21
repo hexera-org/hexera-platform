@@ -302,19 +302,6 @@ pub fn purpose_keys() -> Result<Value, String> {
     Ok(json!({"$tuple": PURPOSES.iter().map(|p| p.0).collect::<Vec<_>>()}))
 }
 
-/// Port of `roles_for_purposes` (`src/meshpipeline/engines/purposes.py:127`).
-pub fn roles_for_purposes(keys: Value) -> Result<Value, String> {
-    let mut seen: Vec<&str> = Vec::new();
-    for k in iterate(&keys)? {
-        for r in purpose(&k)?.1 {
-            if !seen.contains(r) {
-                seen.push(r);
-            }
-        }
-    }
-    Ok(json!({ "$tuple": seen }))
-}
-
 /// Port of `flow_topology` (`src/meshpipeline/engines/purposes.py:148`).
 pub fn flow_topology(purpose_key: String) -> Result<String, String> {
     let p = known(&purpose_key).ok_or_else(|| format!("KeyError: {}", repr_text(&purpose_key)))?;

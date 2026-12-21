@@ -199,5 +199,5 @@ async def rename_project(db, session_id: uuid.UUID, owner_id: str, raw_name, *,
     return await read_project(db, session_id, owner_id, organization_id=organization_id)
 
 
-__all__ = ["NAME_MAX", "PROJECTS_MAX", "RUNS_MAX", "clean_name", "file_title", "group", "list_projects",
+__all__ = ["mark", "NAME_MAX", "PROJECTS_MAX", "RUNS_MAX", "clean_name", "file_title", "group", "list_projects",
            "project_title", "read_project", "rename_project", "run_item"]

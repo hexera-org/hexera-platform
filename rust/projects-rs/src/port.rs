@@ -4,7 +4,8 @@
 
 #![forbid(unsafe_code)]
 
-use serde_json::Value;
+use serde_json::{Value, json};
+use turn_rs::port::capitalize;
 
 const NAME_MAX: usize = 120;
 
@@ -179,6 +180,58 @@ pub fn project_title(
         }
     }
     Ok("Untitled project".into())
+}
+
+/// `mark`'s status words.
+fn status_words(status: &str) -> String {
+    match status {
+        "succeeded" => "Ready".to_owned(),
+        "failed" => "Failed".to_owned(),
+        "running" => "Running".to_owned(),
+        "pending" | "queued" => "Queued".to_owned(),
+        "pending_review" => "Needs your review".to_owned(),
+        "cancelled" => "Cancelled".to_owned(),
+        other => capitalize(&other.replace('_', " ")),
+    }
+}
+
+/// Port of `mark`: how a run is marked - the mark's tone, the status word and what the mark means in words.
+pub fn mark(status: Option<String>, outcome: Option<String>) -> Result<Value, String> {
+    let status = status.unwrap_or_default();
+    let words = status_words(&status);
+    let (tone, verdict) = if status == "succeeded" {
+        // no outcome on a succeeded run: nobody's review is on record
+        let said = outcome.filter(|o| !o.is_empty());
+        match said.as_deref().unwrap_or("delivered_not_reviewed") {
+            "passed_with_notes" => ("warn", "Passed, with notes"),
+            "delivered_with_concerns" => ("warn", "Delivered with concerns"),
+            "asks_not_met" => (
+                "warn",
+                "Delivered, but not everything you asked for was met",
+            ),
+            "review_inconclusive" => ("warn", "Delivered, review not finished"),
+            "delivered_not_reviewed" => ("warn", "Delivered, not reviewed"),
+            _ => ("ok", "Passed"),
+        }
+    } else if status == "failed" && outcome.as_deref() == Some("wrong_problem") {
+        ("bad", "Failed: the mesh did not fit the request")
+    } else {
+        let live = matches!(
+            status.as_str(),
+            "running" | "pending" | "queued" | "pending_review"
+        );
+        (
+            if status == "failed" {
+                "bad"
+            } else if live {
+                "live"
+            } else {
+                ""
+            },
+            words.as_str(),
+        )
+    };
+    Ok(json!({ "tone": tone, "status_words": words, "verdict": verdict }))
 }
 
 #[cfg(test)]

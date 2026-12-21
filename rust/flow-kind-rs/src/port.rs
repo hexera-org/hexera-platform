@@ -26,6 +26,7 @@ const RULE_PICTURES: &str = "FLOW-3";
 const RULE_UNDECIDED: &str = "FLOW-4";
 const RULE_FILE: &str = "FLOW-5";
 const RULE_THROUGH_GUESS: &str = "FLOW-9";
+const RULE_OPUS: &str = "FLOW-10";
 const THROUGH_CASE: &str = "map_disagrees";
 const SHEET_SHARE: f64 = 0.005;
 const STRAIGHT: f64 = 0.95;
@@ -247,9 +248,12 @@ impl Said {
     }
 }
 
+fn space(c: char) -> bool {
+    c.is_whitespace() || ('\u{1C}'..='\u{1F}').contains(&c)
+}
+
 /// `" ".join(text.split())`.
 fn joined(text: &str) -> String {
-    let space = |c: char| c.is_whitespace() || ('\u{1C}'..='\u{1F}').contains(&c);
     let words: Vec<&str> = text.split(space).filter(|w| !w.is_empty()).collect();
     words.join(" ")
 }
@@ -749,6 +753,8 @@ struct Decision<'a> {
     rule: &'a str,
     reasons: Vec<String>,
     said_kind: &'a str,
+    /// Whether an undecided record carries the one question.
+    ask: bool,
 }
 
 /// `_record`.
@@ -756,7 +762,7 @@ fn record(d: Decision<'_>, geometry: Option<&Reading>, facts: &Value) -> Result<
     let flow = if is_flow(d.kind) { d.kind } else { d.best };
     let mut out = json!({
         "kind": d.kind, "flow": flow, "best_guess": d.best, "confidence": round2(d.confidence), "by": d.by,
-        "rule": d.rule, "reasons": d.reasons, "question": if d.kind == UNDECIDED { QUESTION } else { "" },
+        "rule": d.rule, "reasons": d.reasons, "question": if d.kind == UNDECIDED && d.ask { QUESTION } else { "" },
         "input_kind": input_kind_for(flow.to_owned(), facts.clone(), d.said_kind.to_owned())?,
     });
     if let Some(g) = geometry {
@@ -803,7 +809,13 @@ fn quote(words: &[String]) -> String {
 
 /// `_decide`: what the file declares, the user's stated words, the measured shape with the object named and the
 /// pictures weighed against it, else undecided with the one question.
-fn weigh(facts: &Value, words: &str, vision: &Value) -> Result<Value, String> {
+fn weigh(
+    facts: &Value,
+    words: &str,
+    vision: &Value,
+    opus: Option<&Value>,
+) -> Result<Value, String> {
+    let ask = opus.is_none();
     if get(facts, "check_mode")? == "thermal" || get(facts, "input_kind")? == "solid-assembly" {
         let file = Decision {
             kind: INTERNAL,
@@ -813,11 +825,13 @@ fn weigh(facts: &Value, words: &str, vision: &Value) -> Result<Value, String> {
             rule: RULE_FILE,
             reasons: vec!["the file itself declares its parts and the air among them".to_owned()],
             said_kind: "",
+            ask,
         };
         return record(file, None, facts);
     }
     let geo = shape(facts);
-    let said = read_words(words);
+    // on Opus's part nothing reads the words here
+    let said = read_words(if opus.is_some() { "" } else { words });
     let shaped = is_flow(&geo.kind);
     let way = match geo.kind.as_str() {
         INTERNAL => Some("flow through it"),
@@ -828,6 +842,41 @@ fn weigh(facts: &Value, words: &str, vision: &Value) -> Result<Value, String> {
         Some(way) => format!("the shape reads as {way}: {}", geo.reason),
         None => format!("the shape alone cannot tell: {}", geo.reason),
     };
+    // Opus read the user's words and set the flow: it wins, as the user's words do on the older route
+    let opus = opus
+        .filter(|o| truthy(o).unwrap_or(true))
+        .cloned()
+        .unwrap_or_else(|| json!({}));
+    let set_flow = str_or_empty(get(&opus, "flow")?)?;
+    if is_flow(&set_flow) {
+        let said = joined(&either(&opus, "flow_said", "said")?);
+        let said: String = said.chars().take(120).collect();
+        let why = either(&opus, "flow_why", "why")?;
+        let why = why.trim_matches(space);
+        let mut first = if said.is_empty() {
+            "the AI mesh engineer read it in your words".to_owned()
+        } else {
+            format!("you said {}", quote(&[said]))
+        };
+        if !why.is_empty() {
+            first += &format!(" ({why})");
+        }
+        let mut reasons = vec![first];
+        if shaped && geo.kind != set_flow {
+            reasons.push(format!("{geo_line}; your words win"));
+        }
+        let d = Decision {
+            kind: &set_flow,
+            best: &set_flow,
+            confidence: 0.95,
+            by: "opus",
+            rule: RULE_OPUS,
+            reasons,
+            said_kind: "",
+            ask,
+        };
+        return record(d, Some(&geo), facts);
+    }
     let mut best = if shaped {
         geo.kind.clone()
     } else {
@@ -846,6 +895,7 @@ fn weigh(facts: &Value, words: &str, vision: &Value) -> Result<Value, String> {
             rule: RULE_WORDS,
             reasons,
             said_kind: "",
+            ask,
         };
         record(d, Some(&geo), facts)
     };
@@ -917,6 +967,7 @@ fn weigh(facts: &Value, words: &str, vision: &Value) -> Result<Value, String> {
         rule,
         reasons,
         said_kind: &said_kind,
+        ask,
     };
     let mut out = record(d, Some(&geo), facts)?;
     if open && geo.case == THROUGH_CASE && best == INTERNAL {
@@ -926,13 +977,19 @@ fn weigh(facts: &Value, words: &str, vision: &Value) -> Result<Value, String> {
 }
 
 /// Port of `decide`: the flow kind, the flow to draw meanwhile, how sure, who decided and the reasons.
-pub fn decide(facts: Value, words: String, vision: Option<Value>) -> Result<Value, String> {
+pub fn decide(
+    facts: Value,
+    words: String,
+    vision: Option<Value>,
+    opus: Option<Value>,
+) -> Result<Value, String> {
+    let opus = opus.filter(|o| !o.is_null());
     let known = if is_dict(&facts) {
         facts.clone()
     } else {
         json!({})
     };
-    if let Ok(out) = weigh(&known, &words, &vision.unwrap_or_default()) {
+    if let Ok(out) = weigh(&known, &words, &vision.unwrap_or_default(), opus.as_ref()) {
         return Ok(out);
     }
     let best = if truthy(&facts)? {
@@ -948,6 +1005,7 @@ pub fn decide(facts: Value, words: String, vision: Option<Value>) -> Result<Valu
         rule: RULE_UNDECIDED,
         reasons: vec!["the part could not be read".to_owned()],
         said_kind: "",
+        ask: opus.is_none(),
     };
     record(unread, None, &known)
 }
@@ -955,7 +1013,7 @@ pub fn decide(facts: Value, words: String, vision: Option<Value>) -> Result<Valu
 /// Port of `answer`: the record once the user's words state the flow; words that say nothing leave it as it was.
 pub fn answer(record: Value, facts: Value, text: String) -> Result<Value, String> {
     if read_words(&text).tier == "said" {
-        decide(facts, text, None)
+        decide(facts, text, None, None)
     } else {
         Ok(record)
     }
@@ -969,12 +1027,12 @@ mod tests {
     fn the_users_words_win_over_the_shape() {
         let facts =
             json!({"flow_scout": "external", "body_kind": "single_solid", "size_mm": [1, 2, 3]});
-        let got = decide(facts.clone(), "the air flows through it".into(), None).unwrap();
+        let got = decide(facts.clone(), "the air flows through it".into(), None, None).unwrap();
         assert_eq!(
             (&got["kind"], &got["rule"]),
             (&json!("internal"), &json!("FLOW-1"))
         );
-        let got = decide(facts, String::new(), None).unwrap();
+        let got = decide(facts, String::new(), None, None).unwrap();
         assert_eq!(
             (&got["kind"], &got["confidence"]),
             (&json!("external"), &json!(0.8))
@@ -983,7 +1041,7 @@ mod tests {
 
     #[test]
     fn nothing_measured_asks_the_one_question() {
-        let got = decide(json!({"size_mm": 5}), String::new(), None).unwrap();
+        let got = decide(json!({"size_mm": 5}), String::new(), None, None).unwrap();
         assert_eq!(got["question"], QUESTION);
         assert_eq!(got["geometry"]["case"], "unread");
         assert_eq!(

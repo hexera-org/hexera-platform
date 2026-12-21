@@ -64,10 +64,15 @@ const SET_ANALYSES: [(&str, &str, &str, &str); 4] = [
     ("cfd", FLOW_ROUTE, "", "This is CFD."),
 ];
 const ANALYSIS_SET: &str = "analysis_set";
-const FEA_HOLD: &str = "checking your part. It goes on by itself once the check is done; anything I need from you, I'll ask here.";
+/// Beside `ANALYSIS_SET`: Opus read a route it does not mesh.
+const OPUS_OFF: &str = "opus_off";
+/// Beside `OPUS_OFF`: the 2D case Opus read.
+const DIMENSIONALITY_SET: &str = "dimensionality_set";
+const TWO_D: &str = "2D";
+const FEA_HOLD: &str = "checking your part. It goes on by itself once the check is done; anything it needs from you is asked here.";
 const FEA_SOLID_HOLD: &str = "checking your part.";
 const HEAT_IN_SOLID_NOTE: &str = concat!(
-    "Heat moving through a solid part is coming soon. For now I'll mesh it as for ",
+    "Heat moving through a solid part is coming soon. For now it is meshed as for ",
     "static stress: the same solid mesh, with every face named."
 );
 
@@ -631,6 +636,26 @@ pub fn with_analysis(messages: Value, analysis: String) -> Result<Vec<Value>, St
     Ok(out)
 }
 
+/// `_set_reading`: the route Opus kept on a user's message, with its plain line.
+fn set_reading(message: &Value, text: &str) -> Result<Option<(Reading, &'static str)>, String> {
+    let kept = str_or_empty(get(message, ANALYSIS_SET).flatten().unwrap_or(&Value::Null))?;
+    let found = SET_ANALYSES.into_iter().find(|(key, ..)| *key == kept);
+    Ok(found.map(|(_, route, topology, line)| {
+        let read = Reading {
+            route,
+            topology: topology.to_owned(),
+            analysis: if route == FEA_ROUTE {
+                analysis(text)
+            } else {
+                ""
+            },
+            why: "Opus read it in the user's words".to_owned(),
+            ..Reading::default()
+        };
+        (read, line)
+    }))
+}
+
 /// `_latest_word`: the latest message that settles the analysis by itself, with the plain line of one kept on it.
 fn latest_word(
     messages: &[(Value, String, String)],
@@ -640,22 +665,8 @@ fn latest_word(
         .filter(|(_, role, text)| role == "user" && !text.is_empty());
     let users: Vec<_> = users.collect();
     for (i, (message, _, text)) in users.iter().enumerate().rev() {
-        let kept = str_or_empty(get(message, ANALYSIS_SET).flatten().unwrap_or(&Value::Null))?;
-        if let Some((_, route, topology, line)) =
-            SET_ANALYSES.into_iter().find(|(key, ..)| *key == kept)
-        {
-            let read = Reading {
-                route,
-                topology: topology.to_owned(),
-                analysis: if route == FEA_ROUTE {
-                    analysis(text)
-                } else {
-                    ""
-                },
-                why: "Opus read it in the user's words".to_owned(),
-                ..Reading::default()
-            };
-            return Ok(Some((read, line)));
+        if let Some(kept) = set_reading(message, text)? {
+            return Ok(Some(kept));
         }
         if i == 0 {
             break;
@@ -730,6 +741,93 @@ pub fn reading_for_data(messages: Value) -> Result<Value, String> {
 }
 
 // ------------------------------------------------------------------------------------------------
+// Opus's route, before the plan step
+
+/// Port of `with_route_set`: the conversation with Opus's route kept on the user's latest message, and whether the part
+/// is its to mesh.
+pub fn with_route_set(
+    messages: Value,
+    analysis: String,
+    opus: bool,
+    dimensionality: String,
+) -> Result<Vec<Value>, String> {
+    let known = SET_ANALYSES.iter().any(|(key, ..)| *key == analysis);
+    let mut out = with_analysis(messages, analysis)?;
+    let users = |m: &Value| get(m, "role").flatten().and_then(Value::as_str) == Some("user");
+    let at = out.iter().rposition(users).filter(|_| known);
+    let two_d = dimensionality
+        .trim_matches(space)
+        .eq_ignore_ascii_case(TWO_D);
+    if let Some(Value::Object(row)) = at.map(|at| &mut out[at]) {
+        row.shift_remove(OPUS_OFF);
+        row.shift_remove(DIMENSIONALITY_SET);
+        if two_d {
+            row.insert(DIMENSIONALITY_SET.to_owned(), json!(TWO_D));
+        }
+        if two_d || !opus {
+            row.insert(OPUS_OFF.to_owned(), json!(true));
+        }
+    }
+    Ok(out)
+}
+
+/// `bool(message.get(key))`.
+fn holds(message: &Value, key: &str) -> bool {
+    get(message, key).flatten().is_some_and(truthy)
+}
+
+/// `_opus_set`: the user message carrying the route Opus set last, unless a later one asks for what Opus meshes.
+fn opus_set(messages: &Value) -> Result<Option<(Value, Reading)>, String> {
+    let mut users = said_by(messages)?;
+    users.retain(|(_, role, text)| role == "user" && !text.is_empty());
+    for (i, (message, _, text)) in users.iter().enumerate().rev() {
+        let Some((reading, _)) = set_reading(message, text)? else {
+            continue;
+        };
+        for (_, _, later) in users[i + 1..].iter().filter(|_| holds(message, OPUS_OFF)) {
+            // `_route_back_to_opus`: a flow named outright, or a solid mesh
+            if named(later)?.route == FLOW_ROUTE || mesh_as(later).0 == "solid" {
+                return Ok(None);
+            }
+        }
+        return Ok(Some((message.clone(), reading)));
+    }
+    Ok(None)
+}
+
+/// Port of `two_d_set`: whether the route Opus set last is a 2D case it handed to the kept 2D route.
+pub fn two_d_set(messages: Value) -> Result<bool, String> {
+    let kept = opus_set(&messages)?;
+    Ok(kept.is_some_and(|(message, _)| {
+        holds(&message, OPUS_OFF)
+            && get(&message, DIMENSIONALITY_SET)
+                .flatten()
+                .is_some_and(|d| d == TWO_D)
+    }))
+}
+
+/// Port of `opus_route_data`: which of Opus's routes the conversation is on, with the reading Opus kept.
+pub fn opus_route_data(messages: Value) -> Result<Value, String> {
+    let Some((message, reading)) = opus_set(&messages)? else {
+        let unsaid = Reading {
+            why: "nothing set by Opus yet".to_owned(),
+            ..Reading::default()
+        };
+        return Ok(json!({ "$tuple": ["unsaid", unsaid.data()] }));
+    };
+    let route = if holds(&message, OPUS_OFF) {
+        "off"
+    } else if reading.route == FEA_ROUTE {
+        "fea"
+    } else if reading.route == FLOW_ROUTE && !reading.topology.is_empty() {
+        "cfd"
+    } else {
+        "unsaid"
+    };
+    Ok(json!({ "$tuple": [route, reading.data()] }))
+}
+
+// ------------------------------------------------------------------------------------------------
 // what is said
 
 /// `PurposeReading(**reading)`: its fields, each its default when not given; Python's errors for any other.
@@ -757,19 +855,6 @@ fn key(v: &Value) -> Result<&str, String> {
         kind @ ("list" | "dict" | "set") => Err(format!("TypeError: unhashable type: '{kind}'")),
         _ => Ok(v.as_str().unwrap_or_default()),
     }
-}
-
-/// Port of `question_for_data`: the question to ask now, or "".
-pub fn question_for_data(reading: Value, messages: Value) -> Result<String, String> {
-    let fields = fields_of(&reading)?;
-    let settled = matches!(
-        fields["route"].as_str(),
-        Some(FLOW_ROUTE | FEA_ROUTE | ELECTRONICS_ROUTE)
-    );
-    if settled || !asked(&said_by(&messages)?).is_empty() {
-        return Ok(String::new());
-    }
-    Ok(question(key(&fields["ask"])?).to_owned())
 }
 
 /// Port of `own_choices`: the buttons under this module's own questions, None for any other reply.
@@ -801,7 +886,7 @@ fn soon_note(analysis: &Value) -> Result<String, String> {
         |(_, label, _)| Ok((*label).to_owned()),
     )?;
     let first = format!(
-        "{label} is coming soon. For now I'll mesh the part as for static stress: the same "
+        "{label} is coming soon. For now the part is meshed as for static stress: the same "
     );
     Ok(first + "solid mesh, with every face named, so you can set up the rest in your solver.")
 }
@@ -874,10 +959,19 @@ mod tests {
         );
         assert!(mesh_as("no tets please").2);
         let said = json!([{"role": "user", "content": "mesh it"}, {"role": "assistant", "content": QUESTIONS[1].1}]);
-        assert_eq!(question_asked(said.clone()).unwrap(), ASK_DOMAIN);
-        assert_eq!(
-            question_for_data(json!({"ask": "domain"}), said).unwrap(),
-            ""
-        );
+        assert_eq!(question_asked(said).unwrap(), ASK_DOMAIN);
+    }
+
+    #[test]
+    fn opus_hands_a_2d_case_over_until_a_later_message_asks_for_what_it_meshes() {
+        let said = json!([{"role": "user", "content": "a 2D airfoil"}]);
+        let kept = with_route_set(said, "cfd".into(), true, "2D".into()).unwrap();
+        assert!(two_d_set(json!(kept)).unwrap());
+        let later = [
+            kept,
+            vec![json!({"role": "user", "content": "make it a solid instead"})],
+        ]
+        .concat();
+        assert!(!two_d_set(json!(later)).unwrap());
     }
 }

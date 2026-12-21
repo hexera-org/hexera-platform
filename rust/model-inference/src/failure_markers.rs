@@ -53,22 +53,6 @@ fn roles() -> String {
     )
 }
 
-/// `marker_reason(role, category)`.
-pub fn marker_reason(role: &str, category: FailureCategory) -> Result<&'static str, CallError> {
-    let Some((_, _, is_rich)) = ROLE_VOCAB.iter().find(|x| x.0 == role) else {
-        return Err(CallError::key_error(&format!(
-            "no api_failure vocabulary for role {}; roles that emit markers: {}",
-            py_compat::repr_str(role),
-            roles()
-        )));
-    };
-    Ok(if *is_rich {
-        rich(category)
-    } else {
-        minimal(category)
-    })
-}
-
 /// `marker_for(role, category)`.
 pub fn marker_for(role: &str, category: FailureCategory) -> Result<String, CallError> {
     let Some((_, prefix, is_rich)) = ROLE_VOCAB.iter().find(|x| x.0 == role) else {
@@ -84,10 +68,6 @@ pub fn marker_for(role: &str, category: FailureCategory) -> Result<String, CallE
         minimal(category)
     };
     Ok(format!("<<API_FAILURE:{prefix}_{reason}>>"))
-}
-
-pub fn emits_markers(role: &str) -> bool {
-    ROLE_VOCAB.iter().any(|x| x.0 == role)
 }
 
 #[cfg(test)]
@@ -116,7 +96,7 @@ mod tests {
              'intake', 'planner', 'shell_fixer', 'visual_reviewer']\""
         );
         for c in FailureCategory::ALL {
-            assert!(marker_reason("builder", c).is_ok());
+            assert!(marker_for("builder", c).is_ok());
         }
     }
 }

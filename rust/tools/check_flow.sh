@@ -48,7 +48,7 @@ def talk(seed):
         return out
 
     ports = [{"name": "inlet", "type": "inlet"}, {"name": "outlet", "type": "outlet", "diameter_mm": 4}, {"name": "wall", "type": "wall"}]
-    one = """conditions_question latest_declaration route_of read_messages steps user_texts latest_user analysis_said analysis_defaulted flow_kind_of flow_conditions
+    one = """conditions_question latest_declaration route_of user_texts latest_user analysis_said flow_kind_of flow_conditions
         conditions_asked conditions_open conditions_ask_after_plan conditions_answered conditions_due cfd_declared repair_only owned plan_line""".split()
 
     def same(old, new, fn, *a, **k):
@@ -96,7 +96,7 @@ def run(part):
         c = chr(cp)
         said = [{"role": "user", "content": f"a{c}r at 5{c}m/s{c}, y{c}+ {c}1"}]
         for fn, *arg in (("flow_conditions", said), ("conditions_only", f"wall{c}functions{c}, 5 °{c}C oil {c}"), ("asks_something", f"{c}wh{c}t{c}is"),
-                         ("plain_step_answer", f"moda{c}{c}x{c}y"), ("step_of", f"Hm.{c}\n\nWhat will you analyze?{c}"), ("conditions_given", f"{c}k{c}ω low{c}re{c}")):
+                         ("plain_step_answer", f"moda{c}{c}x{c}y"), ("conditions_given", f"{c}k{c}ω low{c}re{c}")):
             n += 1
             a, b = getattr(P, fn)(*arg), getattr(R, fn)(*arg)
             if a != b:

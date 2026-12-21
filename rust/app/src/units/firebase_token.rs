@@ -213,6 +213,7 @@ fn truthy(v: &Py) -> bool {
         Py::Int(s) => s != "0",
         Py::Float(f) => *f != 0.0,
         Py::Str(s) => !s.is_empty(),
+        Py::Wide(units) => !units.is_empty(),
         Py::List(l) => !l.is_empty(),
         Py::Dict(d) => !d.is_empty(),
     }

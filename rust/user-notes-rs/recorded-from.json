@@ -1,12 +1,12 @@
 {
   "unit": "src/meshpipeline/contracts/user_notes.py",
   "files": 4,
-  "fingerprint": "850f47906183a717",
+  "fingerprint": "fcb189034d0c24a4",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
-    "src/meshpipeline/contracts/said_kind.py": "37d0035b729a6d0d2b53be31a99e7f9361f3620cbee58f70f25e6502b6e5bd6d",
-    "src/meshpipeline/contracts/user_notes.py": "9bbefbc3729b8cc2e0c78ab5293eadc86ed19ac3449b702ec10404c974b194a6"
+    "src/meshpipeline/contracts/said_kind.py": "b41dc87b4d7e5e7db94dbcf60fb058c865b41c189441f6a1a7fba0018f5a0832",
+    "src/meshpipeline/contracts/user_notes.py": "d017b8d7801fd7ad30a02e744bd9e63d9398bb4821850babd9f57e6378017c29"
   },
   "closure": 2,
   "loosened": {
@@ -25,21 +25,21 @@
     "LC_MESSAGES": null,
     "LANG": "en_US.UTF-8"
   },
-  "cases": 9312,
-  "cases_hash": "0cc786a8cd8a6401",
+  "cases": 9402,
+  "cases_hash": "e82fc85e4a49b59d",
   "coverage": {
-    "lines": 472,
-    "reached": 395,
+    "lines": 453,
+    "reached": 384,
     "files": [
       {
         "file": "src/meshpipeline/contracts/user_notes.py",
-        "lines": 472,
-        "reached": 395,
-        "missed": "136, 392-393, 410-411, 437-444, 493-500, 677-689, 727-734, 754-757, 759-768, 785-795, 800-809"
+        "lines": 453,
+        "reached": 384,
+        "missed": "144, 395-396, 413-414, 440-447, 496-503, 668-680, 732-735, 737-746, 763-773, 778-787"
       }
     ]
   },
-  "generated": 9312,
+  "generated": 9402,
   "dropped": 0,
   "inapplicable": 0,
   "explored": [],

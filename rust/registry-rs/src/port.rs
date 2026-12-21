@@ -10,7 +10,10 @@
 mod tables;
 
 use serde_json::{Map, Value};
-use tables::{CATALOG, DEFAULT_ENGINE, FLOW_WORDS, FORM_SHORT, MESH_ENGINES, NAMED_ENGINES, Spec};
+use tables::{
+    CATALOG, DEFAULT_ENGINE, DEFAULT_FEA_ENGINE, FLOW_WORDS, FORM_SHORT, MESH_ENGINES,
+    NAMED_ENGINES, OUTSIDE_CATALOG, Spec,
+};
 use unicode_general_category::{GeneralCategory as G, get_general_category as category};
 
 /// `str.isspace` for one character.
@@ -172,14 +175,15 @@ pub fn engine_names() -> Result<Vec<String>, String> {
     Ok(names(|_| true))
 }
 
-/// Port of `all_engine_names` (`src/meshpipeline/engines/registry.py:44`).
-pub fn all_engine_names() -> Result<Vec<String>, String> {
-    Ok(CATALOG.iter().map(|s| s.name.to_owned()).collect())
-}
-
 /// Port of `default_engine` (`src/meshpipeline/engines/registry.py:48`).
-pub fn default_engine() -> Result<String, String> {
-    Ok(DEFAULT_ENGINE.to_owned())
+pub fn default_engine(purpose: String) -> Result<String, String> {
+    let outside = OUTSIDE_CATALOG.iter().find(|(key, _)| *key == purpose);
+    let own = if purpose == "structural" {
+        DEFAULT_FEA_ENGINE
+    } else {
+        DEFAULT_ENGINE
+    };
+    Ok(outside.map_or(own, |(_, engine)| engine).to_owned())
 }
 
 /// Port of `engine_label` (`src/meshpipeline/engines/registry.py:76`).
@@ -261,46 +265,6 @@ pub fn catalog_menu() -> Result<String, String> {
     Ok(blocks.join("\n\n"))
 }
 
-/// Port of `validate_engine_params` (`src/meshpipeline/engines/registry.py:107`), with
-/// `EngineSpec.param_problems`.
-pub fn validate_engine_params(engine: String, given: Value) -> Result<Vec<String>, String> {
-    let s = spec(&engine)?;
-    // `for k in (given or {})`: a dict's keys, a list's items, a str's characters.
-    let kind = type_name(&given);
-    let keys: Vec<Value> = match (truthy(&given), &given) {
-        (false, _) => Vec::new(),
-        (_, Value::String(text)) => text.chars().map(|c| Value::String(c.into())).collect(),
-        (_, Value::Array(items)) => items.clone(),
-        _ => match dict(&given) {
-            Some(m) => m.keys().map(|k| Value::String(k.clone())).collect(),
-            None => return Err(format!("TypeError: '{kind}' object is not iterable")),
-        },
-    };
-    let mut problems = Vec::new();
-    for k in keys {
-        if k.is_array() || dict(&k).is_some() {
-            return Err(format!("TypeError: unhashable type: '{}'", type_name(&k)));
-        }
-        if !s.params.iter().any(|p| k.as_str() == Some(p.0)) {
-            let (k, name) = (repr(&k), repr_str(s.name));
-            problems.push(format!("unknown param {k} for engine {name}"));
-        }
-    }
-    for (key, ask, values, _, required) in s.params {
-        let (v, key) = (given_value(&given, key)?, repr_str(key));
-        if v.is_empty() && *required {
-            problems.push(format!(
-                "missing required param {key} - ask the user: {ask}"
-            ));
-        } else if !v.is_empty() && !values.contains(&v.as_str()) {
-            let listed: Vec<String> = values.iter().map(|x| repr_str(x)).collect();
-            let (listed, v) = (listed.join(", "), repr_str(&v));
-            problems.push(format!("param {key} must be one of [{listed}], got {v}"));
-        }
-    }
-    Ok(problems)
-}
-
 /// Port of `resolve_engine_params` (`src/meshpipeline/engines/registry.py:111`). Python also logs a
 /// warning for a non-empty value the engine does not declare; that line is the caller's to write.
 pub fn resolve_engine_params(engine: String, given: Option<Value>) -> Result<Value, String> {
@@ -329,12 +293,6 @@ pub fn engines_producing_topology(topo: String) -> Result<Vec<String>, String> {
 pub fn engines_reworking_a_kept_base(purpose: String) -> Result<Vec<String>, String> {
     let purpose = purpose.as_str();
     Ok(names(|s| s.reworks_kept_base_for.contains(&purpose)))
-}
-
-/// Port of `engines_allowing` (`src/meshpipeline/engines/registry.py:143`).
-pub fn engines_allowing(param_key: String, value: String) -> Result<Vec<String>, String> {
-    let allows = |p: &tables::Param| p.0 == param_key && p.2.contains(&value.as_str());
-    Ok(names(|s| s.params.iter().any(allows)))
 }
 
 #[cfg(test)]

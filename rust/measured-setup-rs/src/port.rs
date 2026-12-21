@@ -5,7 +5,7 @@
 #![forbid(unsafe_code)]
 
 use ground_plane_rs::port::{dict, digit, floor_of, ground_patch_name, type_name};
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 use vocabulary_rs::port::{marker, str_or_empty};
 
 const ON_PLANE: f64 = 0.005;

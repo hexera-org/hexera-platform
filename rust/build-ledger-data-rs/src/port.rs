@@ -768,8 +768,17 @@ pub fn series_of(spec: Value, builds: Value) -> Result<Value, String> {
         let mut p = json!({"build": out_int(int_of(n)?), "x": x, "y": y});
         p["c"] = value(b, &sget("colour_by")?)?;
         p["line"] = value(b, &sget("lines_by")?)?;
-        p["fails"] = json!(names(&checks, &["failed", "not_measured"])?);
-        let unmeasured = names(&checks, &["not_measured"])?;
+        let mut fails = names(&checks, &["failed", "not_measured"])?;
+        let mut unmeasured = names(&checks, &["not_measured"])?;
+        // a mesh delivered with concerns, or that nobody reviewed, never passes
+        let status = get(b, "status")?;
+        if with_checks && (status == "concerns" || status == "not_reviewed") {
+            fails.push("review".to_owned());
+            if status == "not_reviewed" {
+                unmeasured.push("review".to_owned());
+            }
+        }
+        p["fails"] = json!(fails);
         if !unmeasured.is_empty() {
             p["unmeasured"] = json!(unmeasured);
         }

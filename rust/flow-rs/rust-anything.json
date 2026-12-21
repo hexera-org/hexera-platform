@@ -9,7 +9,7 @@
     {
       "name": "conditions_question",
       "file": "src/meshpipeline/agents/intake/flow.py",
-      "line": 122,
+      "line": 107,
       "params": [
         {
           "name": "messages",
@@ -27,7 +27,7 @@
     {
       "name": "is_conditions_question",
       "file": "src/meshpipeline/agents/intake/flow.py",
-      "line": 134,
+      "line": 119,
       "params": [
         {
           "name": "text",
@@ -45,7 +45,7 @@
     {
       "name": "step_choices",
       "file": "src/meshpipeline/agents/intake/flow.py",
-      "line": 139,
+      "line": 124,
       "params": [
         {
           "name": "reply",
@@ -63,7 +63,7 @@
     {
       "name": "is_upload_greeting",
       "file": "src/meshpipeline/agents/intake/flow.py",
-      "line": 153,
+      "line": 138,
       "params": [
         {
           "name": "text",
@@ -81,7 +81,7 @@
     {
       "name": "plan_line",
       "file": "src/meshpipeline/agents/intake/flow.py",
-      "line": 160,
+      "line": 143,
       "params": [
         {
           "name": "messages",
@@ -105,27 +105,9 @@
       "uses_instanceof": false
     },
     {
-      "name": "step_of",
-      "file": "src/meshpipeline/agents/intake/flow.py",
-      "line": 179,
-      "params": [
-        {
-          "name": "text",
-          "ts_type": "unknown",
-          "optional": false,
-          "rest": false
-        }
-      ],
-      "returns": "tuple",
-      "is_async": false,
-      "is_generator": false,
-      "type_params": [],
-      "uses_instanceof": false
-    },
-    {
       "name": "latest_declaration",
       "file": "src/meshpipeline/agents/intake/flow.py",
-      "line": 231,
+      "line": 158,
       "params": [
         {
           "name": "messages",
@@ -143,7 +125,7 @@
     {
       "name": "route_of",
       "file": "src/meshpipeline/agents/intake/flow.py",
-      "line": 241,
+      "line": 168,
       "params": [
         {
           "name": "messages",
@@ -159,45 +141,9 @@
       "uses_instanceof": false
     },
     {
-      "name": "read_messages",
-      "file": "src/meshpipeline/agents/intake/flow.py",
-      "line": 252,
-      "params": [
-        {
-          "name": "messages",
-          "ts_type": "unknown[]",
-          "optional": false,
-          "rest": false
-        }
-      ],
-      "returns": "tuple[]",
-      "is_async": false,
-      "is_generator": false,
-      "type_params": [],
-      "uses_instanceof": false
-    },
-    {
-      "name": "steps",
-      "file": "src/meshpipeline/agents/intake/flow.py",
-      "line": 272,
-      "params": [
-        {
-          "name": "messages",
-          "ts_type": "unknown[]",
-          "optional": false,
-          "rest": false
-        }
-      ],
-      "returns": "string[]",
-      "is_async": false,
-      "is_generator": false,
-      "type_params": [],
-      "uses_instanceof": false
-    },
-    {
       "name": "stage_continue",
       "file": "src/meshpipeline/agents/intake/flow.py",
-      "line": 279,
+      "line": 181,
       "params": [],
       "returns": "string",
       "is_async": false,
@@ -208,18 +154,7 @@
     {
       "name": "analysis_buttons",
       "file": "src/meshpipeline/agents/intake/flow.py",
-      "line": 284,
-      "params": [],
-      "returns": "set",
-      "is_async": false,
-      "is_generator": false,
-      "type_params": [],
-      "uses_instanceof": false
-    },
-    {
-      "name": "purpose_buttons",
-      "file": "src/meshpipeline/agents/intake/flow.py",
-      "line": 289,
+      "line": 186,
       "params": [],
       "returns": "set",
       "is_async": false,
@@ -230,7 +165,7 @@
     {
       "name": "step_buttons",
       "file": "src/meshpipeline/agents/intake/flow.py",
-      "line": 296,
+      "line": 191,
       "params": [],
       "returns": "set",
       "is_async": false,
@@ -241,7 +176,7 @@
     {
       "name": "user_texts",
       "file": "src/meshpipeline/agents/intake/flow.py",
-      "line": 300,
+      "line": 195,
       "params": [
         {
           "name": "messages",
@@ -259,7 +194,7 @@
     {
       "name": "latest_user",
       "file": "src/meshpipeline/agents/intake/flow.py",
-      "line": 305,
+      "line": 200,
       "params": [
         {
           "name": "messages",
@@ -277,7 +212,7 @@
     {
       "name": "asks_something",
       "file": "src/meshpipeline/agents/intake/flow.py",
-      "line": 310,
+      "line": 205,
       "params": [
         {
           "name": "text",
@@ -295,7 +230,7 @@
     {
       "name": "analysis_said",
       "file": "src/meshpipeline/agents/intake/flow.py",
-      "line": 317,
+      "line": 212,
       "params": [
         {
           "name": "messages",
@@ -311,27 +246,9 @@
       "uses_instanceof": false
     },
     {
-      "name": "analysis_defaulted",
-      "file": "src/meshpipeline/agents/intake/flow.py",
-      "line": 354,
-      "params": [
-        {
-          "name": "messages",
-          "ts_type": "unknown[]",
-          "optional": false,
-          "rest": false
-        }
-      ],
-      "returns": "boolean",
-      "is_async": false,
-      "is_generator": false,
-      "type_params": [],
-      "uses_instanceof": false
-    },
-    {
       "name": "plain_step_answer",
       "file": "src/meshpipeline/agents/intake/flow.py",
-      "line": 386,
+      "line": 252,
       "params": [
         {
           "name": "text",
@@ -349,7 +266,7 @@
     {
       "name": "flow_kind_of",
       "file": "src/meshpipeline/agents/intake/flow.py",
-      "line": 402,
+      "line": 268,
       "params": [
         {
           "name": "messages",
@@ -367,7 +284,7 @@
     {
       "name": "flow_conditions",
       "file": "src/meshpipeline/agents/intake/flow.py",
-      "line": 422,
+      "line": 288,
       "params": [
         {
           "name": "messages",
@@ -393,7 +310,7 @@
     {
       "name": "conditions_given",
       "file": "src/meshpipeline/agents/intake/flow.py",
-      "line": 449,
+      "line": 315,
       "params": [
         {
           "name": "text",
@@ -411,7 +328,7 @@
     {
       "name": "conditions_only",
       "file": "src/meshpipeline/agents/intake/flow.py",
-      "line": 459,
+      "line": 325,
       "params": [
         {
           "name": "text",
@@ -429,7 +346,7 @@
     {
       "name": "conditions_changed_at_plan",
       "file": "src/meshpipeline/agents/intake/flow.py",
-      "line": 475,
+      "line": 341,
       "params": [
         {
           "name": "text",
@@ -453,7 +370,7 @@
     {
       "name": "conditions_asked",
       "file": "src/meshpipeline/agents/intake/flow.py",
-      "line": 497,
+      "line": 363,
       "params": [
         {
           "name": "messages",
@@ -471,7 +388,7 @@
     {
       "name": "conditions_open",
       "file": "src/meshpipeline/agents/intake/flow.py",
-      "line": 502,
+      "line": 368,
       "params": [
         {
           "name": "messages",
@@ -489,7 +406,7 @@
     {
       "name": "conditions_kept_at_plan",
       "file": "src/meshpipeline/agents/intake/flow.py",
-      "line": 508,
+      "line": 374,
       "params": [
         {
           "name": "text",
@@ -513,7 +430,7 @@
     {
       "name": "asked_after_plan",
       "file": "src/meshpipeline/agents/intake/flow.py",
-      "line": 515,
+      "line": 381,
       "params": [
         {
           "name": "messages",
@@ -537,7 +454,7 @@
     {
       "name": "conditions_ask_after_plan",
       "file": "src/meshpipeline/agents/intake/flow.py",
-      "line": 522,
+      "line": 388,
       "params": [
         {
           "name": "messages",
@@ -555,7 +472,7 @@
     {
       "name": "conditions_answered",
       "file": "src/meshpipeline/agents/intake/flow.py",
-      "line": 531,
+      "line": 402,
       "params": [
         {
           "name": "messages",
@@ -573,7 +490,7 @@
     {
       "name": "conditions_due",
       "file": "src/meshpipeline/agents/intake/flow.py",
-      "line": 546,
+      "line": 417,
       "params": [
         {
           "name": "messages",
@@ -591,7 +508,7 @@
     {
       "name": "cfd_declared",
       "file": "src/meshpipeline/agents/intake/flow.py",
-      "line": 561,
+      "line": 432,
       "params": [
         {
           "name": "messages",
@@ -609,7 +526,7 @@
     {
       "name": "stated_flow_kind",
       "file": "src/meshpipeline/agents/intake/flow.py",
-      "line": 619,
+      "line": 490,
       "params": [
         {
           "name": "facts",
@@ -633,7 +550,7 @@
     {
       "name": "geometry_flow_kind",
       "file": "src/meshpipeline/agents/intake/flow.py",
-      "line": 633,
+      "line": 504,
       "params": [
         {
           "name": "facts",
@@ -658,7 +575,7 @@
     {
       "name": "stage_flow",
       "file": "src/meshpipeline/agents/intake/flow.py",
-      "line": 642,
+      "line": 513,
       "params": [
         {
           "name": "record",
@@ -676,7 +593,7 @@
     {
       "name": "flow_kind_question_due",
       "file": "src/meshpipeline/agents/intake/flow.py",
-      "line": 648,
+      "line": 519,
       "params": [
         {
           "name": "messages",
@@ -700,7 +617,7 @@
     {
       "name": "fea_plan_due",
       "file": "src/meshpipeline/agents/intake/flow.py",
-      "line": 666,
+      "line": 537,
       "params": [
         {
           "name": "messages",
@@ -725,7 +642,7 @@
     {
       "name": "cfd_plan_due",
       "file": "src/meshpipeline/agents/intake/flow.py",
-      "line": 675,
+      "line": 546,
       "params": [
         {
           "name": "messages",
@@ -750,7 +667,7 @@
     {
       "name": "repair_only",
       "file": "src/meshpipeline/agents/intake/flow.py",
-      "line": 689,
+      "line": 560,
       "params": [
         {
           "name": "messages",
@@ -768,7 +685,7 @@
     {
       "name": "repair_plan_due",
       "file": "src/meshpipeline/agents/intake/flow.py",
-      "line": 697,
+      "line": 568,
       "params": [
         {
           "name": "messages",
@@ -793,7 +710,7 @@
     {
       "name": "plan_due",
       "file": "src/meshpipeline/agents/intake/flow.py",
-      "line": 703,
+      "line": 574,
       "params": [
         {
           "name": "messages",
@@ -818,7 +735,7 @@
     {
       "name": "owned",
       "file": "src/meshpipeline/agents/intake/flow.py",
-      "line": 709,
+      "line": 580,
       "params": [
         {
           "name": "messages",
@@ -836,7 +753,7 @@
     {
       "name": "return_line",
       "file": "src/meshpipeline/agents/intake/flow.py",
-      "line": 721,
+      "line": 596,
       "params": [
         {
           "name": "messages",
@@ -869,7 +786,7 @@
     {
       "name": "closed_with",
       "file": "src/meshpipeline/agents/intake/flow.py",
-      "line": 743,
+      "line": 617,
       "params": [
         {
           "name": "reply",
@@ -893,7 +810,7 @@
     {
       "name": "route_question",
       "file": "src/meshpipeline/agents/intake/flow.py",
-      "line": 753,
+      "line": 627,
       "params": [
         {
           "name": "text",
@@ -911,7 +828,7 @@
     {
       "name": "turn_mode",
       "file": "src/meshpipeline/agents/intake/flow.py",
-      "line": 789,
+      "line": 661,
       "params": [
         {
           "name": "messages",

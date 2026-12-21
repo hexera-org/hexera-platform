@@ -96,62 +96,86 @@ fn collapse_spaces(s: &str) -> String {
 /// One message as the original writes it: adjacent string literals Python joins.
 type Pieces = &'static [&'static str];
 
-const INTERNAL_MESSAGE: Pieces = &[
-    "Something went wrong on our side while processing your mesh job. This is not ",
-    "a problem with your geometry or request. Please try again in a few minutes - ",
-    "we apologise for the inconvenience.",
+const GO_AGAIN: Pieces = &[
+    "To go again, say so in this chat, with anything to change first; the new run starts when you press ",
+    "Proceed on its card.",
 ];
 
-/// `_USER_MESSAGES[fc]`, `None` for the two domain classes (they have their own sentences).
-fn user_message(fc: FailureClass) -> Option<Pieces> {
+/// `_USER_MESSAGES[fc]` and whether `GO_AGAIN` ends it, `None` for the two domain classes (they have their own sentences).
+fn user_message(fc: FailureClass) -> Option<(Pieces, bool)> {
     use FailureClass::*;
     Some(match fc {
-        ReviewEvidenceMissing => &[
-            "The review did not produce findings for all required quality criteria, so we could ",
-            "not verify your mesh. This is on our side, not a problem with your geometry or ",
-            "request. Please try again - we apologise for the inconvenience.",
-        ],
-        ProviderTransient => &[
-            "Some of our systems are temporarily experiencing issues, so we couldn't ",
-            "complete your mesh job right now. This is on our side, not a problem with ",
-            "your geometry or request. Please try again in a few minutes - we apologise ",
-            "for the inconvenience.",
-        ],
-        ProviderDown => &[
-            "Opus, which this pipeline depends on, is currently unavailable, ",
-            "so we couldn't complete your mesh job. This is on our side. Please try ",
-            "again shortly - we apologise for the inconvenience.",
-        ],
-        DependencyDown => &[
-            "We're having trouble reaching part of our infrastructure right now, so we ",
-            "couldn't complete your mesh job. This is a temporary issue on our side - ",
-            "please try again in a few minutes.",
-        ],
-        Resource => &[
-            "Your mesh job ran into a resource limit on our side before it could finish. ",
-            "This is not a problem with your request. Please try again shortly; if it ",
-            "keeps happening, let us know.",
-        ],
-        Internal => INTERNAL_MESSAGE,
-        NotAuthorized => &[
-            "That geometry isn't available on this account, so we couldn't start the mesh ",
-            "job. If you expected it to be here, please upload it again.",
-        ],
-        DataIntegrity => &[
-            "We couldn't confirm that the stored geometry is exactly the file you approved, ",
-            "so we stopped rather than mesh the wrong thing. This is on our side. Please ",
-            "upload the geometry again - we apologise for the inconvenience.",
-        ],
-        WorkerLost => &[
-            "The worker running this job was lost before it finished, so the run was marked ",
-            "failed. This is on our side, not your geometry or request - please try again: say ",
-            "\"run it again\" in this chat to start a new run.",
-        ],
-        NeverStarted => &[
-            "No worker picked this run up, so it never started and was marked failed. This is on ",
-            "our side, not your geometry or request - please try again: say \"run it again\" in ",
-            "this chat to start it again.",
-        ],
+        ReviewEvidenceMissing => (
+            &[
+                "The review did not produce findings for all required quality criteria, so the review could not ",
+                "verify the mesh. This is on our side, not a problem with your geometry or request. ",
+            ],
+            true,
+        ),
+        ProviderTransient => (
+            &[
+                "Some of our systems were temporarily experiencing issues, so the mesh job did not ",
+                "complete. This is on our side, not a problem with your geometry or request. ",
+            ],
+            true,
+        ),
+        ProviderDown => (
+            &[
+                "Opus, which this pipeline depends on, was unavailable, so the mesh job did not ",
+                "complete. This is on our side, not a problem with your geometry or request. ",
+            ],
+            true,
+        ),
+        DependencyDown => (
+            &[
+                "Part of our infrastructure could not be reached, so the mesh job did not complete. ",
+                "This is a temporary issue on our side, not a problem with your geometry or request. ",
+            ],
+            true,
+        ),
+        Resource => (
+            &[
+                "The mesh job ran into a resource limit on our side before it could finish. This is ",
+                "not a problem with your request; if it keeps happening, let us know. ",
+            ],
+            true,
+        ),
+        Internal => (
+            &[
+                "Something went wrong on our side while processing the mesh job. This is not a ",
+                "problem with your geometry or request. ",
+            ],
+            true,
+        ),
+        NotAuthorized => (
+            &[
+                "That geometry isn't available on this account, so we couldn't start the mesh ",
+                "job. If you expected it to be here, please upload it again.",
+            ],
+            false,
+        ),
+        DataIntegrity => (
+            &[
+                "We couldn't confirm that the stored geometry is exactly the file you approved, ",
+                "so we stopped rather than mesh the wrong thing. This is on our side. Please ",
+                "upload the geometry again - we apologise for the inconvenience.",
+            ],
+            false,
+        ),
+        WorkerLost => (
+            &[
+                "The worker running this job was lost before it finished, so the run was marked ",
+                "failed. This is on our side, not your geometry or request. ",
+            ],
+            true,
+        ),
+        NeverStarted => (
+            &[
+                "No worker picked this run up, so it never started and was marked failed. This is on ",
+                "our side, not your geometry or request. ",
+            ],
+            true,
+        ),
         UserInput | DomainRejected => return None,
     })
 }
@@ -189,10 +213,17 @@ pub fn user_message_for(fc: serde_json::Value, reason: String) -> Result<String,
             format!("{lead}: {r}. {next_step}")
         });
     }
-    Ok(member
+    // (a class the original does not know is said as an internal failure)
+    let said = member
         .and_then(user_message)
-        .unwrap_or(INTERNAL_MESSAGE)
-        .concat())
+        .or_else(|| user_message(FailureClass::Internal));
+    let (words, go_again) = said.unwrap_or_default();
+    Ok(words.concat()
+        + &if go_again {
+            GO_AGAIN.concat()
+        } else {
+            String::new()
+        })
 }
 
 /// Port of `failed_reason_for` (`src/meshpipeline/errors.py:311`).
@@ -268,13 +299,12 @@ mod tests {
 
     #[test]
     fn system_classes_ignore_the_reason() {
+        let said = user_message_for(json!("internal"), String::new()).unwrap();
+        assert!(said.ends_with("Proceed on its card."));
         assert_eq!(
             user_message_for(json!("internal"), "secret bucket".into()).unwrap(),
-            INTERNAL_MESSAGE.concat()
+            said
         );
-        assert_eq!(
-            user_message_for(json!(42), String::new()).unwrap(),
-            INTERNAL_MESSAGE.concat()
-        );
+        assert_eq!(user_message_for(json!(42), String::new()).unwrap(), said);
     }
 }

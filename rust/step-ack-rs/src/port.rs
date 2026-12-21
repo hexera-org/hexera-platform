@@ -146,7 +146,7 @@ fn of(table: &[(&str, &'static str)], key: &str) -> Option<&'static str> {
 fn says(pattern: &'static str, folded: &str) -> bool {
     static R: OnceLock<HashMap<&str, Words>> = OnceLock::new();
     let tables = SAYS.iter().chain(&ANALYSIS_SAYS).map(|(_, words)| *words);
-    let all = tables.chain([STEP_SAID, SHELL_SAID, DIGIT, flow::GO_ANSWER]);
+    let all = tables.chain([STEP_SAID, SHELL_SAID, DIGIT]);
     let rx = R.get_or_init(|| all.map(|p| (p, Words::new(p))).collect());
     rx.get(pattern).is_some_and(|words| words.found(folded))
 }
@@ -239,34 +239,8 @@ pub fn analysis_facts(messages: Value, submit_args: Value) -> Result<Option<Valu
     let carried = |label: &str| -> Result<bool, String> {
         Ok(lower(&str_or_empty(&at(&submit_args, "request_txt")?)?).contains(&lower(label)))
     };
-    let taken = |key: &str, label: &str| {
-        let none = String::new;
-        facts(
-            "analysis".to_owned(),
-            latest.clone(),
-            none(),
-            none(),
-            key.to_owned(),
-            label.to_owned(),
-            None,
-        )
-    };
-    if says(flow::GO_ANSWER, &fold(&latest))
-        && flow::analysis_defaulted(messages.clone())?
-        && flow::analysis_said(messages.clone())? == "static"
-    {
-        let label = LABELS[0].1;
-        if !carried(label)? {
-            return Ok(None);
-        }
-        let mut out = taken("static", label)?;
-        out["defaulted"] = json!(true);
-        out[PLAIN] = json!(defaulted_plain(label.to_owned())?);
-        return Ok(Some(out));
-    }
     let mut buttons = vec![json!(flow::stage_continue()?)];
     buttons.extend(iterate(&flow::analysis_buttons()?)?);
-    buttons.extend(iterate(&flow::purpose_buttons()?)?);
     if buttons.iter().any(|b| *b == latest) || flow::asks_something(json!(latest))? {
         return Ok(None);
     }
@@ -278,15 +252,17 @@ pub fn analysis_facts(messages: Value, submit_args: Value) -> Result<Option<Valu
     if label.is_empty() || !carried(label)? {
         return Ok(None);
     }
-    taken(&key, label).map(Some)
-}
-
-/// Port of `defaulted_plain`: the code's sentence when a go answered the analysis question.
-pub fn defaulted_plain(label: String) -> Result<String, String> {
-    Ok(format!(
-        "No analysis picked, so I've taken {}, the usual one.",
-        lower(&label)
-    ))
+    let none = String::new;
+    facts(
+        "analysis".to_owned(),
+        latest,
+        none(),
+        none(),
+        key,
+        label.to_owned(),
+        None,
+    )
+    .map(Some)
 }
 
 /// `_a`: the words with their article.

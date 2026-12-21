@@ -215,12 +215,17 @@ fn speed(speed_words: &str, fluid: &str, patches: &Value) -> Result<(Option<f64>
         if fluid != "air" {
             return Ok((
                 None,
-                "a Mach number needs the speed of sound, which we only have for air".into(),
+                "a Mach number needs the speed of sound, which is known here only for air".into(),
             ));
         }
         return Ok((Some(decimal(&m[1]) * SOUND_AIR), String::new()));
     }
-    let unread = || Ok((None, format!("{speed_words} is not a speed we can read")));
+    let unread = || {
+        Ok((
+            None,
+            format!("{speed_words} is not a speed that can be read"),
+        ))
+    };
     let Ok(Some(m)) =
         compiled(&VALUE, || translate(r"^(\d+(?:[.,]\d+)?)\s*(\S+)", false)).captures(&t)
     else {
@@ -262,7 +267,9 @@ fn speed(speed_words: &str, fluid: &str, patches: &Value) -> Result<(Option<f64>
         _ => {
             return Ok((
                 None,
-                format!("a mass flow needs the fluid's density, which we do not have for {fluid}"),
+                format!(
+                    "a mass flow needs the fluid's density, which is not known here for {fluid}"
+                ),
             ));
         }
     };
@@ -300,7 +307,7 @@ fn conditions_of(
     } else if nu.is_some() {
         String::new()
     } else {
-        format!("we have no viscosity for {fluid}")
+        format!("no viscosity is known for {fluid}")
     };
     let wall = if wall == "resolved" || wall == "functions" {
         wall

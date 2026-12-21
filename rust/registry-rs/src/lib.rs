@@ -100,6 +100,7 @@ fn encoded_error(message: &str) -> Option<PyErr> {
             "importlib.util",
             "logging",
             "meshpipeline.contracts.display_names",
+            "meshpipeline.engineer",
             "meshpipeline.engines",
             "meshpipeline.engines.base",
             "meshpipeline.engines.capability",
@@ -274,6 +275,7 @@ fn error(message: String) -> PyErr {
         "importlib.util",
         "logging",
         "meshpipeline.contracts.display_names",
+        "meshpipeline.engineer",
         "meshpipeline.engines",
         "meshpipeline.engines.base",
         "meshpipeline.engines.capability",
@@ -515,20 +517,12 @@ mod py_str {
         one(obj, "name")
     }
 
-    pub fn one_param_key(obj: &Bound<'_, PyAny>) -> PyResult<String> {
-        one(obj, "param_key")
-    }
-
     pub fn one_purpose(obj: &Bound<'_, PyAny>) -> PyResult<String> {
         one(obj, "purpose")
     }
 
     pub fn one_topo(obj: &Bound<'_, PyAny>) -> PyResult<String> {
         one(obj, "topo")
-    }
-
-    pub fn one_value(obj: &Bound<'_, PyAny>) -> PyResult<String> {
-        one(obj, "value")
     }
 }
 
@@ -544,28 +538,18 @@ fn engine_names_py() -> PyResult<Vec<String>> {
     engine_names_inner().map_err(crate::error)
 }
 
-fn all_engine_names_inner() -> Result<Vec<String>, String> {
-    let out = port::all_engine_names()?;
-    Ok(out)
-}
-
-/// `all_engine_names`.
-#[pyfunction]
-#[pyo3(name = "all_engine_names", signature = ())]
-fn all_engine_names_py() -> PyResult<Vec<String>> {
-    all_engine_names_inner().map_err(crate::error)
-}
-
-fn default_engine_inner() -> Result<String, String> {
-    let out = port::default_engine()?;
+fn default_engine_inner(purpose: String) -> Result<String, String> {
+    let out = port::default_engine(purpose)?;
     Ok(out)
 }
 
 /// `default_engine`.
 #[pyfunction]
-#[pyo3(name = "default_engine", signature = ())]
-fn default_engine_py() -> PyResult<String> {
-    default_engine_inner().map_err(crate::error)
+#[pyo3(name = "default_engine", signature = (purpose=String::from("")))]
+fn default_engine_py(
+    #[pyo3(from_py_with = crate::py_str::one_purpose)] purpose: String,
+) -> PyResult<String> {
+    default_engine_inner(purpose).map_err(crate::error)
 }
 
 fn engine_label_inner(name: String, start: bool, article: String) -> Result<String, String> {
@@ -594,25 +578,6 @@ fn catalog_menu_inner() -> Result<String, String> {
 #[pyo3(name = "catalog_menu", signature = ())]
 fn catalog_menu_py() -> PyResult<String> {
     catalog_menu_inner().map_err(crate::error)
-}
-
-fn validate_engine_params_inner(
-    engine: String,
-    given: Bound<'_, PyAny>,
-) -> Result<Vec<String>, String> {
-    let given: serde_json::Value = crate::pyconv::FromPy::from_py(&given)?;
-    let out = port::validate_engine_params(engine, given)?;
-    Ok(out)
-}
-
-/// `validate_engine_params`.
-#[pyfunction]
-#[pyo3(name = "validate_engine_params", signature = (engine, given))]
-fn validate_engine_params_py(
-    #[pyo3(from_py_with = crate::py_str::one_engine)] engine: String,
-    given: Bound<'_, PyAny>,
-) -> PyResult<Vec<String>> {
-    validate_engine_params_inner(engine, given).map_err(crate::error)
 }
 
 fn resolve_engine_params_inner(
@@ -668,21 +633,6 @@ fn engines_reworking_a_kept_base_py(
     engines_reworking_a_kept_base_inner(purpose).map_err(crate::error)
 }
 
-fn engines_allowing_inner(param_key: String, value: String) -> Result<Vec<String>, String> {
-    let out = port::engines_allowing(param_key, value)?;
-    Ok(out)
-}
-
-/// `engines_allowing`.
-#[pyfunction]
-#[pyo3(name = "engines_allowing", signature = (param_key, value))]
-fn engines_allowing_py(
-    #[pyo3(from_py_with = crate::py_str::one_param_key)] param_key: String,
-    #[pyo3(from_py_with = crate::py_str::one_value)] value: String,
-) -> PyResult<Vec<String>> {
-    engines_allowing_inner(param_key, value).map_err(crate::error)
-}
-
 #[cfg(feature = "python-module")]
 #[pymodule]
 #[pyo3(name = "_native")]
@@ -691,17 +641,14 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(crate::unpickled_error, m)?)?;
     m.add_function(wrap_pyfunction!(crate::replay_error, m)?)?;
     m.add_function(wrap_pyfunction!(crate::engine_names_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::all_engine_names_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::default_engine_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::engine_label_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::catalog_menu_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::validate_engine_params_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::resolve_engine_params_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::engines_producing_topology_py, m)?)?;
     m.add_function(wrap_pyfunction!(
         crate::engines_reworking_a_kept_base_py,
         m
     )?)?;
-    m.add_function(wrap_pyfunction!(crate::engines_allowing_py, m)?)?;
     Ok(())
 }

@@ -20,8 +20,9 @@ for cp in range(0x110000):
         continue
     c = chr(cp)
     probes = (
-        ("normalize_patches", ([{"name": "a" + c}, {"name": "A" + c.upper()}, {"name": "a" + c.casefold()},
-                                {"name": "a" + c.lower()}, {"name": c + "x" + c}],), {}),
+        ("normalize_declaration_data", ([{"name": "a" + c, "type": "inlet"}, {"name": "A" + c.upper(), "type": c + "all"},
+                                         {"name": c + "x" + c, "type": "encastr" + c}],), {}),
+        ("same_patch_name", ("a" + c, "A" + c.upper()), {}), ("case_name", (c + "x" + c,), {}),
         ("is_reserved", (c + "olid",), {}), ("is_reserved", ("processor1" + c,), {}),
         ("mesh_safe", ("",), {"fallback": c}), ("role_candidates", (c + "nlet",), {}),
         ("role_candidates", ("encastr" + c,), {}), ("is_ground_word", ("ground" + c + "plane",), {}),

@@ -1,11 +1,11 @@
 {
   "unit": "src/meshpipeline/render/signoff_report.py",
   "files": 3,
-  "fingerprint": "9a749cf54c45284f",
+  "fingerprint": "6a3c10b511b94318",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/render/__init__.py": "00bb0915aeddee5fd4e9a706c4356d47b77eb938ba41377950c08eff675a6b20",
-    "src/meshpipeline/render/signoff_report.py": "ba35dc0f3fc5ec01e5c1d09ad1271b3a7128d058fad1965c2808d531ce9b0524"
+    "src/meshpipeline/render/signoff_report.py": "25ec49d1993affb6a369df88c3550194ce03e0a88edbf1e507127a8a94004f49"
   },
   "closure": 2,
   "loosened": {
@@ -27,14 +27,14 @@
   "cases": 305,
   "cases_hash": "d3481b9c1c45dda6",
   "coverage": {
-    "lines": 276,
-    "reached": 42,
+    "lines": 275,
+    "reached": 41,
     "files": [
       {
         "file": "src/meshpipeline/render/signoff_report.py",
-        "lines": 276,
-        "reached": 42,
-        "missed": "29, 33, 41-49, 55-62, 66-71, 76, 85-105, 107-116, 126-129, 134-141, 147-157, 163-202, 209-233, 237-241, 244, 247-258, 292, 296-300, 304-316, 325-338, 340, 342-343, 359-364, 369-387, 389, 391-399"
+        "lines": 275,
+        "reached": 41,
+        "missed": "27, 31, 39-47, 53-60, 64-69, 74, 83-103, 105-114, 124-127, 132-139, 145-155, 161-200, 207-231, 235-239, 242, 245-256, 290, 294-298, 302-314, 323-336, 338, 340-341, 357-362, 367-385, 387, 389-397"
       }
     ]
   },

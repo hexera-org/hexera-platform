@@ -12,8 +12,8 @@ use serde_json::{Map, Value, json};
 use unicode_general_category::{GeneralCategory as G, get_general_category};
 
 const QUESTION: &str = concat!(
-    "Before meshing I need to know what one unit in your geometry means, because this file does ",
-    "not state it. Are the coordinates in millimetres, centimetres, metres, or inches?"
+    "Meshing needs to know what one unit in your geometry means, and this file does not state it. ",
+    "Are the coordinates in millimetres, centimetres, metres, or inches?"
 );
 const UNIT_WORD: &str =
     r"(?:millimet(?:er|re)s?|mm|centimet(?:er|re)s?|cm|met(?:er|re)s?|inch(?:es)?)";
@@ -572,7 +572,7 @@ fn reading(inference: &Option<Value>, take: &str, sure: bool) -> Result<String, 
         return Ok(format!("{words} "));
     }
     let how = match text(&get_in(&inf, "confidence")?)?.as_str() {
-        "medium" => " I am fairly, not fully, sure of that.",
+        "medium" => " That reading is fairly, not fully, sure.",
         "low" => " The shape alone does not settle it, so please check.",
         _ => "",
     };
@@ -588,16 +588,16 @@ fn question(
         return Ok(QUESTION.into());
     };
     let take = proposal.unwrap_or("mm");
-    // the original's own literal pieces
+    // the units a user can mean, the proposed one left out
+    let others = ["mm", "cm", "m", "in"].into_iter().filter(|u| *u != take);
+    let mut others: Vec<&str> = others.map(words_of).collect();
+    let last = others.pop().unwrap_or_default();
     Ok([
-        "This file does not say what one unit of its coordinates means, and I need to know ",
-        &format!(
-            "before meshing. {}{} I'll take {} - say ok, or ",
-            reading(inference, take, true)?,
-            size_hint(size.clone())?,
-            words_of(take)
-        ),
-        "name the unit: millimetres, centimetres, metres, or inches.",
+        "This file does not say what one unit of its coordinates means, and meshing needs it. ",
+        &reading(inference, take, true)?,
+        &size_hint(size.clone())?,
+        &format!(" The proposal is {}: is it that, or ", words_of(take)),
+        &format!("{} or {last}?", others.join(", ")),
     ]
     .concat())
 }
@@ -622,9 +622,9 @@ pub fn before_run_data(
     if size_mm.as_ref().is_none_or(Vec::is_empty)
         && let Some(p) = take
     {
-        body.push_str(&format!(" Or say ok to take {}.", words_of(p)));
+        body.push_str(&format!(" The proposal is {}.", words_of(p)));
     }
-    Ok(format!("One thing before I start the run. {body}"))
+    Ok(format!("One thing is open before the run starts. {body}"))
 }
 
 /// Port of `holding_data`: the question when the unit is the one thing the part check waits for.
@@ -636,20 +636,19 @@ pub fn holding_data(
     let take = opt_unit(&proposal)?.unwrap_or("mm");
     let Some(size) = size_mm.filter(|s| !s.is_empty()) else {
         return Ok(concat!(
-            "Your part is measured. I only need one thing before I go on: what unit is the file in - millimetres, ",
-            "centimetres, metres, or inches?"
+            "Your part is measured. One thing is open before the check goes on: what unit is the file in - ",
+            "millimetres, centimetres, metres, or inches?"
         )
         .into());
     };
     // the original's own literal pieces
     Ok([
-        "Your part is measured. I only need one thing before I go on: what unit the file is in, because it does not ",
-        &format!(
-            "say. {}{} Say ok for {}, or name the unit.",
-            reading(&inference, take, false)?,
-            size_hint(size)?,
-            words_of(take)
-        ),
+        "Your part is measured. One thing is open before the check goes on: what unit the file is in, because it ",
+        "does not say. ",
+        &reading(&inference, take, false)?,
+        &size_hint(size)?,
+        &format!(" The proposal is {}: is it that, or ", words_of(take)),
+        "another unit?",
     ]
     .concat())
 }

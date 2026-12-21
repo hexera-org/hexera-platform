@@ -166,5 +166,6 @@ def project_title(*, name, file, label):
     return _native_project_title(**{k: v for k, v in (('name', name), ('file', file), ('label', label), ) if v is not _UNSET})
 
 
+mark = _native.mark
 
-__all__ = ['file_title', 'clean_name', 'project_title']
+__all__ = ['file_title', 'clean_name', 'project_title', 'mark']

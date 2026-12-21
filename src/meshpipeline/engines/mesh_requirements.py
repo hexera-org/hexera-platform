@@ -69,6 +69,11 @@ from collections.abc import Iterable, Mapping, Sequence
 
 from meshpipeline.contracts import mesh_controls as _MC
 from meshpipeline.contracts.event_stream import StaleExecutionPublish
+from meshpipeline.contracts.run_outcome import (  # noqa: F401 - these keep their old address too
+    DEFAULT_LEAD,
+    DEFAULT_LEADS,
+    asks_missed_words,
+)
 from meshpipeline.contracts.solver_limits import AT_PART as _SOLVER_AT_PART
 
 logger = logging.getLogger(__name__)
@@ -2623,12 +2628,6 @@ def _check(arguments: str, notes: str, route: str = "") -> tuple[dict, list[str]
 
 UNREAD_WORDS = ("If your notes asked for element sizes or quality limits for the whole mesh, they were not applied "
                 "this run: the step that reads them gave no answer. This mesh is built to the rules' own sizes.")
-#: how a row nobody typed (`proposed`) is led on the result ("Default: ...", "Defaults, not typed by you: ..."); records
-#: from before 20 Dec led it "Our default", and every reader of the lead still takes that (DEFAULT_LEADS)
-DEFAULT_LEAD = "Default"
-DEFAULT_LEADS = (DEFAULT_LEAD, "Our default")
-
-
 def section(status: str, *, requirements: Mapping | None = None, dropped=None, not_applied=None, note: str = "",
             key: str = "", source: str = "") -> dict:
     """The reading as every route carries it: status "none" (no words, or the step off), "used" (the checked set,
@@ -3473,32 +3472,6 @@ def asks_tally(rep: Mapping | None) -> dict:
     missed = [r for r in rows if bucket(r) == NOT_MET]
     unchecked = sum(1 for r in missed if r.get("unchecked"))
     return {"total": len(rows), "missed": len(missed), **({"unchecked": unchecked} if unchecked else {})}
-
-
-def asks_missed_words(missed: int, total: int = 0, unchecked: int = 0) -> str:
-    """WORD-tmp1: the typed asks the built mesh missed, in the words the headline, the review line and the closing
-    message share: "1 of the 3 things you asked for was not met" ("2 things you asked for were not met" when the
-    total is not known). NOTE-33: asks the run could not check at all are said so ("the 2 things you asked for could
-    not be checked") - never a pass. "" with none missed. (apps/console/public/static/js/render/outcome.js asksWords says the same.)"""
-    n, of, u = int(missed or 0), int(total or 0), max(0, min(int(unchecked or 0), int(missed or 0)))
-    if n <= 0:
-        return ""
-    if u:
-        if u == n:
-            if of == n:
-                return ("the one thing you asked for could not be checked" if n == 1 else
-                        f"the {n} things you asked for could not be checked")
-            return f"{n} of the {of} things you asked for could not be checked" if of > n else \
-                f"{n} thing{'' if n == 1 else 's'} you asked for could not be checked"
-        miss = n - u
-        head = f"{miss} of the {of} things you asked for" if of >= n else f"{miss} thing{'' if miss == 1 else 's'} you asked for"
-        return f"{head} {'was' if miss == 1 else 'were'} not met and {u} could not be checked"
-    verb = "was" if n == 1 else "were"
-    if of == 1 and n == 1:
-        return "the one thing you asked for was not met"
-    if of >= n:
-        return f"{n} of the {of} thing{'' if of == 1 else 's'} you asked for {verb} not met"
-    return f"{n} thing{'' if n == 1 else 's'} you asked for {verb} not met"
 
 
 def report_words(rep: Mapping | None) -> list[str]:

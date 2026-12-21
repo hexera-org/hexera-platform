@@ -108,7 +108,7 @@ async fn answer(function: &str, res: reqwest::Response) -> Result<Value, Failed>
         ))
     };
     let raw = res.bytes().await.map_err(|_| unreadable())?;
-    let body: Value = serde_json::from_slice(&raw).map_err(|_| unreadable())?;
+    let body = crate::stored_json::loads(&raw).ok_or_else(unreadable)?;
     if status.is_success() {
         return Ok(body.get("result").cloned().unwrap_or(Value::Null));
     }

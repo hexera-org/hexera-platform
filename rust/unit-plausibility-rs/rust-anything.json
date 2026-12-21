@@ -27,7 +27,7 @@
     {
       "name": "length_in_data",
       "file": "src/meshpipeline/contracts/unit_plausibility.py",
-      "line": 500,
+      "line": 499,
       "params": [
         {
           "name": "metres",
@@ -51,7 +51,7 @@
     {
       "name": "expected_from_words_data",
       "file": "src/meshpipeline/contracts/unit_plausibility.py",
-      "line": 504,
+      "line": 503,
       "params": [
         {
           "name": "text",
@@ -69,7 +69,7 @@
     {
       "name": "expected_from_estimate_data",
       "file": "src/meshpipeline/contracts/unit_plausibility.py",
-      "line": 508,
+      "line": 507,
       "params": [
         {
           "name": "what",
@@ -93,7 +93,7 @@
     {
       "name": "suggest_data",
       "file": "src/meshpipeline/contracts/unit_plausibility.py",
-      "line": 512,
+      "line": 511,
       "params": [
         {
           "name": "longest_file_units",
@@ -132,7 +132,7 @@
     {
       "name": "proposed_unit_data",
       "file": "src/meshpipeline/contracts/unit_plausibility.py",
-      "line": 518,
+      "line": 517,
       "params": [
         {
           "name": "longest_file_units",
@@ -157,7 +157,7 @@
     {
       "name": "shape_kind_data",
       "file": "src/meshpipeline/contracts/unit_plausibility.py",
-      "line": 522,
+      "line": 521,
       "params": [
         {
           "name": "flow",
@@ -197,7 +197,7 @@
     {
       "name": "infer_unit_data",
       "file": "src/meshpipeline/contracts/unit_plausibility.py",
-      "line": 526,
+      "line": 525,
       "params": [
         {
           "name": "longest_file_units",
@@ -247,7 +247,7 @@
     {
       "name": "scale_concern_data",
       "file": "src/meshpipeline/contracts/unit_plausibility.py",
-      "line": 533,
+      "line": 532,
       "params": [
         {
           "name": "longest_m",

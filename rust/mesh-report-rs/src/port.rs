@@ -9,7 +9,10 @@
 
 #![forbid(unsafe_code)]
 
+use num_bigint::BigInt;
+use run_outcome_rs::port::asks_words;
 use std::sync::LazyLock;
+use turn_rs::port::{capitalize, known_case};
 
 use regex::Regex;
 use serde_json::{Map, Value};
@@ -31,8 +34,6 @@ static RULE_IDS: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 const OP: &str = "<=:at most|>=:at least|==:exactly|<:under|>:over|empty:none";
-const OUTCOME: &str =
-    "pass:Passed|concerns:Passed with notes|unmeasured:Not fully checked|fail:Failed";
 const SOLVER_OUT: &str = "pass:Pass|warnings:Warnings|fail:Fail|unmeasured:Not fully checked";
 const MET: &str = "<span class=\"ok\">Met</span>";
 const CELL_TYPES: [&str; 5] = ["hexahedra", "polyhedra", "prisms", "pyramids", "tetrahedra"];
@@ -307,69 +308,11 @@ fn esc(s: &str) -> String {
         .replace('\'', "&#x27;")
 }
 
-/// The title case of a first letter where it is not its upper case (Unicode 15, as CPython 3.12).
-fn title(c: char) -> String {
-    const SPECIAL: &str = "ßSs ﬀFf ﬁFi ﬂFl ﬃFfi ﬄFfl ﬅSt ﬆSt ﬓՄն ﬔՄե ﬕՄի ﬖՎն ﬗՄխ \u{587}Եւ ᾲᾺ\u{345} ᾴΆ\u{345} \
-                           ᾷ\u{391}\u{342}\u{345} ῂῊ\u{345} ῄΉ\u{345} ῇ\u{397}\u{342}\u{345} ῲῺ\u{345} ῴΏ\u{345} ῷ\u{3a9}\u{342}\u{345} ᾳᾼ ῃῌ ῳῼ";
-    let special = SPECIAL
-        .split(' ')
-        .find(|t| t.starts_with(c))
-        .map(|t| t[c.len_utf8()..].to_string());
-    let n = c as u32;
-    match n {
-        0x1C4..=0x1CC => {
-            char::from_u32(n - (n - 0x1C4) % 3 + 1).map_or(String::new(), String::from)
-        }
-        0x1F1..=0x1F3 => "ǲ".into(),
-        0x10D0..=0x10FA | 0x10FD..=0x10FF | 0x1FBC | 0x1FCC | 0x1FFC => c.into(),
-        0x1F80..=0x1FAF => char::from_u32(n | 8).map_or(String::new(), String::from),
-        _ => special.unwrap_or_else(|| old(c, c.to_uppercase().collect())),
-    }
-}
-
-/// `s.capitalize()`: the first character in title case, the rest in lower case (final sigma
-/// judged on the whole string).
-fn capitalize(s: &str) -> String {
-    // a character Unicode 15 leaves unassigned is neither cased nor case-ignorable there, as U+0378
-    let sub = |c: char| if new(c) { '\u{378}' } else { c };
-    let (lower, mut chars) = (
-        s.chars().map(sub).collect::<String>().to_lowercase(),
-        s.chars(),
-    );
-    let Some(first) = chars.next() else {
-        return String::new();
-    };
-    // `σ` and `ς` are both two bytes, so where each character's lower case starts does not
-    // depend on the final-sigma context
-    let len = |c: char| sub(c).to_lowercase().map(char::len_utf8).sum::<usize>();
-    let (mut at, mut out) = (len(first), title(first));
-    for c in chars {
-        out += &old(c, lower[at..at + len(c)].to_string());
-        at += len(c);
-    }
-    out
-}
-
-/// A character Unicode 15 (CPython 3.12) leaves unassigned.
-fn new(c: char) -> bool {
-    get_general_category(c) == G::Unassigned
-}
-
-/// A case mapping as Unicode 15 (CPython 3.12) has it: a character Unicode 15 leaves unassigned,
-/// or a newer mapping onto one, keeps the character as it is.
-fn old(c: char, mapped: String) -> String {
-    if new(c) || mapped.chars().any(new) {
-        c.into()
-    } else {
-        mapped
-    }
-}
-
 /// `s[:1].upper() + s[1:]`.
 fn upper_first(s: &str) -> String {
     let mut c = s.chars();
     c.next().map_or(String::new(), |f| {
-        old(f, f.to_uppercase().collect()) + c.as_str()
+        known_case(f, f.to_uppercase().collect()) + c.as_str()
     })
 }
 
@@ -625,31 +568,99 @@ fn str_or(v: &Value) -> String {
     if truthy(v) { to_str(v) } else { String::new() }
 }
 
-fn verdict(payload: &Value) -> (String, String) {
-    let fea = at(payload, &["surface", "fea"]);
+/// `_open_rows`: the limits a mesh did not meet, by their own labels.
+fn open_rows(rows: &[&Value], key: &str) -> String {
+    let labels = rows.iter().filter(|r| is_false(g(r, key)));
+    let labels: Vec<String> = labels
+        .map(|r| str_or(or(g(r, "label"), g(r, "key"))))
+        .filter(|l| !l.is_empty())
+        .collect();
+    only(
+        !labels.is_empty(),
+        format!("Not met: {}.", labels.join("; ")),
+    )
+}
+
+/// `_verdict`: (class, words, what is open), from the payload's own checks and its review mark.
+fn verdict(payload: &Value) -> (&'static str, String, String) {
+    let fea = m(at(payload, &["surface", "fea"]));
+    let unreviewed = str_or(g(payload, "not_reviewed"));
+    let unreviewed = strip(&unreviewed).to_owned();
     if truthy(fea) {
-        let outcome = str_or(g(m(g(fea, "check")), "outcome"));
-        let said = lookup(OUTCOME, &outcome).unwrap_or("Checked").to_string();
-        return (
-            pick(outcome.is_empty(), "unmeasured", &outcome).into(),
-            said,
-        );
+        let check = m(g(fea, "check"));
+        let words = str_or(g(check, "words"));
+        let words = strip(&words).to_owned();
+        let rows: Vec<&Value> = l(g(check, "rows")).iter().map(m).collect();
+        let detail = if words.is_empty() {
+            open_rows(&rows, "ok")
+        } else {
+            words.clone()
+        };
+        let outcome = str_or(g(check, "outcome"));
+        let (cls, said, open) = match outcome.as_str() {
+            "fail" => ("fail", "Failed", detail),
+            _ if is_false(g(fea, "reviewed")) || !unreviewed.is_empty() => (
+                "unmeasured",
+                "Delivered, not reviewed",
+                if words.is_empty() { unreviewed } else { words },
+            ),
+            "pass" => ("pass", "Passed", String::new()),
+            "concerns" => ("concerns", "Passed with notes", detail),
+            "note" => ("concerns", "Delivered with concerns", detail),
+            "" => ("unmeasured", "Not checked", detail),
+            _ => ("unmeasured", "Not fully checked", detail),
+        };
+        return (cls, said.to_owned(), open);
     }
     let q = m(g(payload, "quality"));
     let rows: Vec<&Value> = l(g(q, "criteria")).iter().map(m).collect();
+    let detail = open_rows(&rows, "passed");
+    let asks = l(g(m(g(payload, "asked")), "rows")).iter().map(m);
+    let asks: Vec<&Value> = asks.filter(|r| truthy(g(r, "asked"))).collect();
+    let missed: Vec<String> = asks
+        .iter()
+        .filter(|r| is_false(g(r, "met")))
+        .map(|r| format!("you asked {}", to_str(g(r, "asked"))))
+        .collect();
+    let ask_words = only(
+        !missed.is_empty(),
+        format!("Not met: {}.", missed.join("; ")),
+    );
+    let both = |a: &str, b: &str| {
+        [a, b]
+            .into_iter()
+            .filter(|w| !w.is_empty())
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    let opened = both(&detail, &ask_words);
     let failed = |r: &&Value| is_false(g(r, "passed"));
-    let (cls, said) = if is_false(g(q, "production_grade"))
+    let plain = |cls, said: &str, open: String| (cls, said.to_owned(), open);
+    if is_false(g(q, "production_grade"))
         || rows.iter().any(|r| truthy(g(r, "gating")) && failed(r))
     {
-        ("fail", "Failed")
-    } else if rows.iter().any(failed) {
-        ("concerns", "Passed with notes")
+        plain("fail", "Failed", opened)
+    } else if !unreviewed.is_empty() {
+        plain(
+            "unmeasured",
+            "Delivered, not reviewed",
+            both(&unreviewed, &opened),
+        )
+    } else if !missed.is_empty() {
+        let [n, of] = [missed.len(), asks.len()].map(BigInt::from);
+        let said = asks_words(&n, &of, &BigInt::ZERO);
+        plain("concerns", &format!("Delivered, but {said}"), opened)
+    } else if !detail.is_empty() {
+        plain("concerns", "Passed with notes", detail)
     } else if !rows.is_empty() {
-        ("pass", "Passed")
+        plain("pass", "Passed", String::new())
     } else {
-        ("unmeasured", "Checked")
-    };
-    (cls.into(), said.into())
+        plain(
+            "unmeasured",
+            "Not checked",
+            "No limit was measured on this mesh.".to_owned(),
+        )
+    }
 }
 
 /// `contracts.narration.wall_across`: the thinnest wall in elements across it, two figures.
@@ -915,60 +926,6 @@ fn cfd_limits(payload: &Value) -> R<String> {
     Ok(table(&["Check", "Measured", "Limit", "Result"], &rows, "limits") + &figures)
 }
 
-/// `_wrap`'s `mm(v)`: metres as millimetres to 3 figures.
-fn mm(v: &Value) -> R<String> {
-    Ok(match pynum(v) {
-        None => "not measured".into(),
-        Some(Num::Int(d)) => format!("{} mm", fmt_g(int_to_float(&format!("{d}000"))?, 3)),
-        Some(Num::Float(x)) => format!("{} mm", fmt_g(x * 1000.0, 3)),
-    })
-}
-
-fn wrap(payload: &Value) -> R<String> {
-    let w = m(g(payload, "wrap"));
-    if !truthy(w) {
-        return Ok(String::new());
-    }
-    let measures = "Wrap distance (gaps up to twice this are closed)=distance_m|Grid cube=cube_m|\
-        Largest distance from your CAD, where the wrap lies on it=max_on_cad_m|\
-        95th percentile distance, where the wrap lies on it=p95_on_cad_m|\
-        Largest distance from your CAD, anywhere=max_m|95th percentile distance, anywhere=p95_m|\
-        Bridged spots=bridged_spots|Largest distance of the wetted CAD from the wrap=cad_to_skin_max_m|\
-        CAD faces the flow cannot reach (left out)=dry_faces";
-    let mut rows = Vec::new();
-    for (words, k) in measures.split('|').filter_map(|m| m.split_once('=')) {
-        let v = g(w, k);
-        let shown = if matches!(k, "bridged_spots" | "dry_faces") {
-            num(v)
-        } else {
-            mm(v)?
-        };
-        rows.push(vec![words.into(), esc(&shown)]);
-    }
-    let mut spots = Vec::new();
-    for s in l(g(w, "spots")).iter().map(m) {
-        let mut at = Vec::new();
-        for c in l(g(s, "centre_m")) {
-            at.push(fmt_g(float(c)? * 1000.0, 4));
-        }
-        let area = float(or(g(s, "area_m2"), &Value::from(0.0)))? * 1e6;
-        let area = format!("{} mm²", fmt_g(area, 3));
-        spots.push(vec![
-            esc(&at.join(", ")),
-            eo(s, "patch"),
-            esc(&mm(g(s, "max_m"))?),
-            esc(&area),
-        ]);
-    }
-    let words = g(w, "words");
-    let lead = only(
-        truthy(words),
-        format!("<p>{}.</p>", esc(&capitalize(&str_or(words)))),
-    );
-    let head = ["Bridged at (x, y, z) mm", "Named", "Up to", "Area"];
-    Ok(lead + &table(&["Measure", "Value"], &rows, "figures") + &table(&head, &spots, "limits"))
-}
-
 fn places(fea: &Value) -> String {
     let mut out = String::new();
     for r in l(g(m(g(fea, "check")), "rows")).iter().map(m) {
@@ -1217,6 +1174,7 @@ header{border-bottom:2px solid var(--accent);padding-bottom:14px;margin-bottom:8
 .brand{font:600 11px/1 inherit;letter-spacing:.14em;color:var(--muted);text-transform:uppercase}
 h1{font-size:22px;margin:8px 0 4px;font-weight:600}
 .verdict{font-size:15px;font-weight:600;margin:6px 0 0}
+.open{margin:2px 0 0;color:var(--muted)}
 .verdict.pass{color:var(--ok)}.verdict.concerns,.verdict.unmeasured{color:var(--warn)}.verdict.fail{color:var(--no)}
 dl.keys{display:flex;flex-wrap:wrap;gap:0;margin:14px 0 0}
 dl.keys div{padding:0 18px 0 0;margin:0 18px 6px 0;border-right:1px solid var(--line)}
@@ -1250,7 +1208,7 @@ pub fn mesh_report_html(payload: Option<serde_json::Value>) -> Result<String, St
     let surface = m(g(p, "surface"));
     let (fea, thermal) = (m(g(surface, "fea")), m(g(surface, "thermal")));
     let is_fea = truthy(fea);
-    let (cls, said) = verdict(p);
+    let (cls, said, open_words) = verdict(p);
     let title = if is_fea {
         "FEA mesh"
     } else {
@@ -1264,10 +1222,7 @@ pub fn mesh_report_html(payload: Option<serde_json::Value>) -> Result<String, St
     let lead = RULE_IDS.replace_all(&lead, "");
     let lead = strip(&lead);
     // (`fea` is `{}` when it is not an FEA mesh: every FEA-only piece is then empty)
-    let (units, wrapped) = (
-        format!("<p class=\"units\">{}</p>", esc(&units(p))),
-        wrap(p)?,
-    );
+    let units = format!("<p class=\"units\">{}</p>", esc(&units(p)));
     let limits = if is_fea {
         fea_limits(fea)?
     } else {
@@ -1275,7 +1230,6 @@ pub fn mesh_report_html(payload: Option<serde_json::Value>) -> Result<String, St
     };
     let sections = [
         ("units", "Units", units),
-        ("wrap", "Wrapped surface", wrapped),
         ("limits", "Every limit", limits),
         ("places", "Places set aside, with coordinates", places(fea)),
         ("walls", "Through the walls", through_wall(fea)),
@@ -1303,7 +1257,10 @@ pub fn mesh_report_html(payload: Option<serde_json::Value>) -> Result<String, St
     if !lead.is_empty() {
         out += &format!("<p class=\"verdict concerns lead\">{}</p>", esc(lead));
     }
-    out += &format!("<p class=\"verdict {}\">{}</p>", esc(&cls), esc(&said));
+    out += &format!("<p class=\"verdict {}\">{}</p>", esc(cls), esc(&said));
+    if !open_words.is_empty() {
+        out += &format!("<p class=\"open\">{}</p>", esc(&open_words));
+    }
     if !summary.is_empty() {
         out += &format!("<p>{}</p>", esc(&summary));
     }

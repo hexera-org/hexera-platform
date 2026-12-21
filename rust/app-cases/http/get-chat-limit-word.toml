@@ -6,7 +6,7 @@ path = "/api/v1/chat?limit=x"
 X-User-Id = "recorder-user"
 
 [response]
-status = 422
+status = 404
 optional_headers = []
 
 [response.headers]

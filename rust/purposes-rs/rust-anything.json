@@ -9,7 +9,7 @@
     {
       "name": "purpose_label",
       "file": "src/meshpipeline/engines/purposes.py",
-      "line": 110,
+      "line": 106,
       "params": [
         {
           "name": "key",
@@ -27,7 +27,7 @@
     {
       "name": "input_kind_label",
       "file": "src/meshpipeline/engines/purposes.py",
-      "line": 115,
+      "line": 111,
       "params": [
         {
           "name": "key",
@@ -45,26 +45,8 @@
     {
       "name": "purpose_keys",
       "file": "src/meshpipeline/engines/purposes.py",
-      "line": 120,
+      "line": 116,
       "params": [],
-      "returns": "tuple",
-      "is_async": false,
-      "is_generator": false,
-      "type_params": [],
-      "uses_instanceof": false
-    },
-    {
-      "name": "roles_for_purposes",
-      "file": "src/meshpipeline/engines/purposes.py",
-      "line": 124,
-      "params": [
-        {
-          "name": "keys",
-          "ts_type": "unknown",
-          "optional": false,
-          "rest": false
-        }
-      ],
       "returns": "tuple",
       "is_async": false,
       "is_generator": false,
@@ -74,7 +56,7 @@
     {
       "name": "flow_topology",
       "file": "src/meshpipeline/engines/purposes.py",
-      "line": 146,
+      "line": 133,
       "params": [
         {
           "name": "purpose_key",
@@ -92,7 +74,7 @@
     {
       "name": "topology_of",
       "file": "src/meshpipeline/engines/purposes.py",
-      "line": 150,
+      "line": 137,
       "params": [
         {
           "name": "purpose_key",
@@ -110,7 +92,7 @@
     {
       "name": "flow_kind_of",
       "file": "src/meshpipeline/engines/purposes.py",
-      "line": 154,
+      "line": 141,
       "params": [
         {
           "name": "purpose_key",
@@ -128,7 +110,7 @@
     {
       "name": "kinds_admitted_as",
       "file": "src/meshpipeline/engines/purposes.py",
-      "line": 166,
+      "line": 153,
       "params": [
         {
           "name": "input_kind",

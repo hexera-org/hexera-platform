@@ -22,29 +22,27 @@ pub const ASK_LINE: &str = "To start the mesh, press Proceed on the card.";
 const ASKED_BEFORE: &str = "Start the mesh now?";
 const STILL_READING: &str =
     "Still reading that one. The list on the card will show it in a moment.";
-const READ_BEFORE_RUN: &str = "Kept. I'll read it before the mesh starts.";
-const READ_FAILED: &str =
-    "I couldn't read that one just now. It's kept, and it will be read again when the mesh starts.";
+const READ_BEFORE_RUN: &str = "Kept. It is read before the mesh starts.";
+const READ_FAILED: &str = "That one could not be read just now. It's kept, and it will be read again when the mesh starts.";
 const NOT_READ: &str = "That doesn't set anything on the mesh, so nothing on the plan changes.";
-const NOT_READ_MESH: &str =
-    "No mesh setting of ours matches that, so nothing on the plan changes for it.";
+const NOT_READ_MESH: &str = "No mesh setting matches that, so nothing on the plan changes for it.";
 const NOT_BY_MESHING: &str = concat!(
     "Removing or filling features changes the CAD itself, which meshing can't do, so the mesh follows ",
     "the part as it is."
 );
 const PICTURE_ONLY: &str = concat!(
-    "I've kept the picture. I don't read pictures myself, so tell me what you want there, for example ",
-    "\"1 mm here\", or click the spot on the model."
+    "The picture is kept. Pictures are not read here, so nothing is set from it; a size goes on the spot ",
+    "clicked on the model."
 );
 const PICTURE_NOTE: &str = concat!(
-    "I've kept the picture with your note, but I don't read pictures myself, so the place comes from ",
-    "your words or a face you click."
+    "The picture is kept with your note. Pictures are not read here, so the place comes from your ",
+    "words or a face you click."
 );
 pub const NO_CHECKLIST: &str =
     "It's read when the run starts, and the result says whether this mesher could apply it.";
-const CONFIRM_ON_RESULT: &str = "I'll confirm on the result whether this mesher could apply it.";
+const CONFIRM_ON_RESULT: &str = "The result says whether this mesher could apply it.";
 const CLICK_IF_ELSEWHERE: &str =
-    "That's my guess from your words; click it on the model if you meant another spot.";
+    "That place is a guess from your words; click it on the model if you meant another spot.";
 pub const COUNT_SETS_HOW_FINE: &str = "The count sets how fine the whole part is.";
 const EDGES_WHERE: &str = "the edges";
 const MAX_SAID: usize = 3;
@@ -794,9 +792,7 @@ pub fn kept_line(text: String, faces: Option<Value>) -> Result<String, String> {
     } else {
         format!(" on {}", faces_said(&picked)?)
     };
-    Ok(format!(
-        "I've kept {what}{place} for the mesh. {NO_CHECKLIST}"
-    ))
+    Ok(format!("Kept {what}{place} for the mesh. {NO_CHECKLIST}"))
 }
 
 /// `_and`: "a, b and c".
@@ -1004,9 +1000,9 @@ pub fn count_line(row: Value, total: bool) -> Result<String, String> {
         if total { " in total" } else { "" }
     );
     Ok(match py_str(&at_or(&c, "what")?)?.as_str() {
-        "ceiling" => format!("I'll keep it under {said}."),
-        "floor" => format!("I'll make it at least {said}."),
-        _ => format!("I'll aim for about {said}."),
+        "ceiling" => format!("The mesh stays under {said}."),
+        "floor" => format!("The mesh gets at least {said}."),
+        _ => format!("The mesh aims for about {said}."),
     })
 }
 
@@ -1055,28 +1051,6 @@ fn count_said_of(v: &Value) -> Result<String, String> {
 /// Port of `count_words`.
 pub fn count_words(n: Option<Value>) -> Result<String, String> {
     count_said_of(&n.unwrap_or_default())
-}
-
-/// Port of `minutes_words`: "8 minutes", "2.5 hours".
-pub fn minutes_words(m: Option<Value>) -> Result<String, String> {
-    let m = whole_or_0(&m.unwrap_or_default())?;
-    let m = as_float(&m)?.max(1.0);
-    Ok(if m < 90.0 {
-        format!("{m} minute{}", if m == 1.0 { "" } else { "s" })
-    } else {
-        format!("{:.1} hours", m / 60.0)
-    })
-}
-
-/// Port of `usual_minutes`.
-pub fn usual_minutes(side: Value) -> Result<Value, String> {
-    let usual = at(&side, "usual_minutes")?;
-    let minutes = if truthy(&usual) {
-        usual
-    } else {
-        at(&side, "minutes")?
-    };
-    whole_or_0(&minutes).map(|n| int(&n))
 }
 
 /// Port of `cost_mine`: the cost on the view when this message set something and it is worth saying.
@@ -1188,9 +1162,7 @@ fn why_not(t: &Value) -> Result<String, String> {
         }
     };
     Ok(if truthy(&at(t, "from_settings")?) {
-        format!(
-            "your saved meshing settings keep {held}, and a size comes before a count. Clear that size in "
-        ) + "your settings, or type a size here, to change it"
+        format!("your saved meshing settings keep {held}, and a size comes before a count")
     } else {
         format!("you asked for {held}, and your sizes come before the count")
     })
@@ -1571,8 +1543,8 @@ pub fn which_one(u: &Value) -> Result<String, String> {
         many(&text_at(u, "noun")?)
     );
     Ok(first
-        + "and I can't tell which one you mean, so I haven't set it "
-        + "anywhere yet. Click it on the model and send that again.")
+        + "and the words don't say which one, so it isn't set anywhere yet. "
+        + "A click on the one meant on the model places it.")
 }
 
 /// Port of `which_one_line`.
@@ -1592,10 +1564,8 @@ pub fn none_of(u: &Value) -> Result<String, String> {
     } else {
         format!(" (it has {has})")
     };
-    Ok(
-        format!("I couldn't find any {} on this part{has}", many(noun))
-            + ", so I haven't set that anywhere. Click the face you mean and send that again.",
-    )
+    Ok(format!("This part has no {}{has}", many(noun))
+        + ", so that isn't set anywhere. A click on the face meant places it.")
 }
 
 /// Port of `none_line`.
@@ -1636,19 +1606,6 @@ pub fn rows_of(
 pub fn mine(note: Value, view: Option<Value>, note_id: String) -> Result<Value, String> {
     let (rows, unsure) = rows_of(&note, &view.unwrap_or_default(), &note_id)?;
     Ok(json!({ "$tuple": [rows, unsure] }))
-}
-
-/// Port of `none_found`: this message names a kind of place the part has none of.
-pub fn none_found(note: Value, view: Option<Value>, note_id: String) -> Result<bool, String> {
-    let Some(view) = view.filter(|v| !v.is_null()) else {
-        return Ok(false);
-    };
-    for u in rows_of(&note, &view, &note_id)?.1 {
-        if !none_of(&u)?.is_empty() {
-            return Ok(true);
-        }
-    }
-    Ok(false)
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -1815,11 +1772,11 @@ fn not_set(a: &Value) -> Result<String, String> {
     let what = joined(&text_at(a, "what")?);
     Ok(match how.as_str() {
         "dropped" => format!(
-            "I can't use part of that: {}.",
+            "Part of that can't be used: {}.",
             if why.is_empty() { what } else { why }
         ),
         "not_here" => format!("“{what}” isn't used on this mesh: {why}."),
-        _ => format!("I can't set “{what}”: {why}."),
+        _ => format!("“{what}” can't be set: {why}."),
     })
 }
 
@@ -1867,10 +1824,7 @@ pub fn reply_for(note: Value, view: Option<Value>, note_id: String) -> Result<St
         return Ok(if faces.is_empty() {
             PICTURE_ONLY.to_owned()
         } else {
-            format!(
-                "Got {}. What do you want there? For example \"1 mm here\".",
-                faces_said(&faces)?
-            )
+            format!("Got {}. Nothing is set there yet.", faces_said(&faces)?)
         });
     }
     let Some(view) = view.filter(|v| !v.is_null()) else {
@@ -1915,7 +1869,7 @@ pub fn reply_for(note: Value, view: Option<Value>, note_id: String) -> Result<St
         done.push(format!("set {}", joined(&py_str(what)?)));
     }
     if !done.is_empty() {
-        out.push(format!("I've {}.", and(&done)));
+        out.push(format!("Done: {}.", and(&done)));
     }
     if sized.len() > MAX_SAID {
         out.push(format!(
@@ -1947,7 +1901,9 @@ pub fn reply_for(note: Value, view: Option<Value>, note_id: String) -> Result<St
             none
         } else {
             let what = row_words(u)?;
-            format!("I couldn't tell where “{what}” is. Click it on the model and send it again.")
+            format!(
+                "Where “{what}” is isn't clear, so it isn't set. A click on the model places it."
+            )
         });
     }
     let mut flow = quoting(&at(&view, "lines")?, &said, &at(&view, "asks")?)?;

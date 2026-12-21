@@ -61,9 +61,34 @@
       "uses_instanceof": false
     },
     {
+      "name": "generic_check",
+      "file": "src/meshpipeline/contracts/intake_formats.py",
+      "line": 205,
+      "params": [
+        {
+          "name": "suffix",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "filename",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
       "name": "is_cad",
       "file": "src/meshpipeline/contracts/intake_formats.py",
-      "line": 224,
+      "line": 232,
       "params": [
         {
           "name": "path_or_suffix",
@@ -81,7 +106,7 @@
     {
       "name": "is_surface",
       "file": "src/meshpipeline/contracts/intake_formats.py",
-      "line": 228,
+      "line": 236,
       "params": [
         {
           "name": "path_or_suffix",
@@ -99,7 +124,7 @@
     {
       "name": "refusal_suffix",
       "file": "src/meshpipeline/contracts/intake_formats.py",
-      "line": 304,
+      "line": 312,
       "params": [
         {
           "name": "filename",
@@ -117,7 +142,7 @@
     {
       "name": "unsupported_message",
       "file": "src/meshpipeline/contracts/intake_formats.py",
-      "line": 311,
+      "line": 319,
       "params": [
         {
           "name": "suffix",
@@ -135,7 +160,7 @@
     {
       "name": "capability_payload",
       "file": "src/meshpipeline/contracts/intake_formats.py",
-      "line": 324,
+      "line": 332,
       "params": [],
       "returns": "dict",
       "is_async": false,

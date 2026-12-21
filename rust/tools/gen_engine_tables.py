@@ -36,8 +36,8 @@ for name in sorted(registry.ENGINE_CATALOG):
     spec = registry.get_spec(name)
     axes = ", ".join(f"({s(a.name)}, {s(a.concern or '')})" for a in spec.review_rubric)
     out.append(f"    Engine {{ name: {s(name)}, deliverable: {s(spec.deliverable.label)}, rubric: &[{axes}] }},")
-out += ["];", "", "/// `registry.DEFAULT_ENGINE`: what `get_spec` answers for an empty name (it strips and lowers the rest).",
-        f"pub const DEFAULT_ENGINE: &str = {s(registry.DEFAULT_ENGINE)};", "",
+out += ["];", "", "/// `registry.default_engine()`: what `get_spec` answers for an empty name (it strips and lowers the rest).",
+        f"pub const DEFAULT_ENGINE: &str = {s(registry.default_engine())};", "",
         "/// `solver_limits.SOLVERS`: a sign-off check's key and the solver's name.",
         "pub const SOLVERS: &[(&str, &str)] = &[", *[f"    ({s(k)}, {s(v)})," for k, v in SOLVERS.items()], "];", "",
         "/// `signoff_delivery.SIGNOFF_LOGICAL_KEY`.", f"pub const SIGNOFF_LOGICAL_KEY: &str = {s(SIGNOFF_LOGICAL_KEY)};", ""]

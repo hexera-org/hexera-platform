@@ -159,20 +159,15 @@ is_conditions_question = _native.is_conditions_question
 step_choices = _native.step_choices
 is_upload_greeting = _native.is_upload_greeting
 plan_line = _native.plan_line
-step_of = _native.step_of
 latest_declaration = _native.latest_declaration
 route_of = _native.route_of
-read_messages = _native.read_messages
-steps = _native.steps
 stage_continue = _native.stage_continue
 analysis_buttons = _native.analysis_buttons
-purpose_buttons = _native.purpose_buttons
 step_buttons = _native.step_buttons
 user_texts = _native.user_texts
 latest_user = _native.latest_user
 asks_something = _native.asks_something
 analysis_said = _native.analysis_said
-analysis_defaulted = _native.analysis_defaulted
 plain_step_answer = _native.plain_step_answer
 flow_kind_of = _native.flow_kind_of
 flow_conditions = _native.flow_conditions
@@ -253,4 +248,4 @@ def turn_mode(messages, *, approval_live, plan_was_shown):
 
 
 
-__all__ = ['conditions_question', 'is_conditions_question', 'step_choices', 'is_upload_greeting', 'plan_line', 'step_of', 'latest_declaration', 'route_of', 'read_messages', 'steps', 'stage_continue', 'analysis_buttons', 'purpose_buttons', 'step_buttons', 'user_texts', 'latest_user', 'asks_something', 'analysis_said', 'analysis_defaulted', 'plain_step_answer', 'flow_kind_of', 'flow_conditions', 'conditions_given', 'conditions_only', 'conditions_changed_at_plan', 'conditions_asked', 'conditions_open', 'conditions_kept_at_plan', 'asked_after_plan', 'conditions_ask_after_plan', 'conditions_answered', 'conditions_due', 'cfd_declared', 'stated_flow_kind', 'geometry_flow_kind', 'stage_flow', 'flow_kind_question_due', 'fea_plan_due', 'cfd_plan_due', 'repair_only', 'repair_plan_due', 'plan_due', 'owned', 'return_line', 'closed_with', 'route_question', 'turn_mode']
+__all__ = ['conditions_question', 'is_conditions_question', 'step_choices', 'is_upload_greeting', 'plan_line', 'latest_declaration', 'route_of', 'stage_continue', 'analysis_buttons', 'step_buttons', 'user_texts', 'latest_user', 'asks_something', 'analysis_said', 'plain_step_answer', 'flow_kind_of', 'flow_conditions', 'conditions_given', 'conditions_only', 'conditions_changed_at_plan', 'conditions_asked', 'conditions_open', 'conditions_kept_at_plan', 'asked_after_plan', 'conditions_ask_after_plan', 'conditions_answered', 'conditions_due', 'cfd_declared', 'stated_flow_kind', 'geometry_flow_kind', 'stage_flow', 'flow_kind_question_due', 'fea_plan_due', 'cfd_plan_due', 'repair_only', 'repair_plan_due', 'plan_due', 'owned', 'return_line', 'closed_with', 'route_question', 'turn_mode']

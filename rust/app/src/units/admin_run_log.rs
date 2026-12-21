@@ -62,7 +62,9 @@ async fn store_read(job: &str, after: i64, limit: i64) -> Result<Vec<Value>, Str
         }
         for item in &raw {
             // a malformed record must not hide the readable ones
-            let Ok(Value::Object(rec)) = serde_json::from_str::<Value>(item) else {
+            let Some(rec) = crate::stored_json::loads(item.as_bytes())
+                .and_then(|v| crate::stored_json::dict(&v).cloned())
+            else {
                 continue;
             };
             let s = rec.get("seq").and_then(Value::as_i64).unwrap_or(0);

@@ -517,10 +517,6 @@ mod py_str {
         one(obj, "consumer")
     }
 
-    pub fn one_note_id(obj: &Bound<'_, PyAny>) -> PyResult<String> {
-        one(obj, "note_id")
-    }
-
     pub fn one_source(obj: &Bound<'_, PyAny>) -> PyResult<String> {
         one(obj, "source")
     }
@@ -879,30 +875,6 @@ fn merge_py(
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
-fn without_inner(
-    existing: Bound<'_, PyAny>,
-    note_id: String,
-    text: String,
-) -> Result<serde_json::Value, String> {
-    let existing: serde_json::Value = crate::pyconv::FromPy::from_py(&existing)?;
-    let out = port::without(existing, note_id, text)?;
-    Ok(out)
-}
-
-/// `without`.
-#[pyfunction]
-#[pyo3(name = "without", signature = (existing, note_id, text=String::from("")))]
-fn without_py(
-    py: Python<'_>,
-    existing: Bound<'_, PyAny>,
-    #[pyo3(from_py_with = crate::py_str::one_note_id)] note_id: String,
-    #[pyo3(from_py_with = crate::py_str::one_text)] text: String,
-) -> PyResult<Py<PyAny>> {
-    without_inner(existing, note_id, text)
-        .map_err(crate::error)
-        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
-}
-
 fn own_notes_inner(notes: Bound<'_, PyAny>) -> Result<Vec<serde_json::Value>, String> {
     let notes: serde_json::Value = crate::pyconv::FromPy::from_py(&notes)?;
     let out = port::own_notes(notes)?;
@@ -1062,7 +1034,6 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(crate::capture_at_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::clean_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::merge_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::without_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::own_notes_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::render_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::prompt_block_py, m)?)?;

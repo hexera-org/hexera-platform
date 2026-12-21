@@ -220,8 +220,6 @@ def count_line(row, *, total=_UNSET):
 
 count_clash = _native.count_clash
 count_words = _native.count_words
-minutes_words = _native.minutes_words
-usual_minutes = _native.usual_minutes
 cost_mine = _native.cost_mine
 count_reached = _native.count_reached
 target_cost_line = _native.target_cost_line
@@ -255,14 +253,6 @@ _native_mine = mine
 
 def mine(note, view, *, note_id=_UNSET):
     return _native_mine(**{k: v for k, v in (('note', note), ('view', view), ('note_id', note_id), ) if v is not _UNSET})
-
-
-none_found = _native.none_found
-_native_none_found = none_found
-
-
-def none_found(note, view, *, note_id=_UNSET):
-    return _native_none_found(**{k: v for k, v in (('note', note), ('view', view), ('note_id', note_id), ) if v is not _UNSET})
 
 
 points_only = _native.points_only
@@ -311,4 +301,4 @@ def took_nothing(note, view, *, note_id=_UNSET):
 
 plain_face_rows_promised = _native.plain_face_rows_promised
 
-__all__ = ['words_of', 'reading', 'asks', 'mesh_question', 'about_the_mesh', 'requirement_content', 'exact_go', 'plan_change', 'never_go', 'answers_another_question', 'goish', 'context_statement', 'asked_last', 'asks_of_the_mesh', 'geometry_edit', 'kept_reply', 'kept_line', 'count_asks', 'count_rows', 'count_line', 'count_clash', 'count_words', 'minutes_words', 'usual_minutes', 'cost_mine', 'count_reached', 'target_cost_line', 'cost_line', 'plan_facts_line', 'face_words', 'row_what', 'row_place', 'over_count', 'lines_mine', 'plural', 'which_one_line', 'none_line', 'mine', 'none_found', 'points_only', 'waiting_ask', 'after_turn', 'pictures_of', 'asks_mine', 'ask_said', 'fixed_reply', 'reply_for', 'took_nothing', 'plain_face_rows_promised']
+__all__ = ['words_of', 'reading', 'asks', 'mesh_question', 'about_the_mesh', 'requirement_content', 'exact_go', 'plan_change', 'never_go', 'answers_another_question', 'goish', 'context_statement', 'asked_last', 'asks_of_the_mesh', 'geometry_edit', 'kept_reply', 'kept_line', 'count_asks', 'count_rows', 'count_line', 'count_clash', 'count_words', 'cost_mine', 'count_reached', 'target_cost_line', 'cost_line', 'plan_facts_line', 'face_words', 'row_what', 'row_place', 'over_count', 'lines_mine', 'plural', 'which_one_line', 'none_line', 'mine', 'points_only', 'waiting_ask', 'after_turn', 'pictures_of', 'asks_mine', 'ask_said', 'fixed_reply', 'reply_for', 'took_nothing', 'plain_face_rows_promised']

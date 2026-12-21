@@ -1,0 +1,1 @@
+{"detail":"Hexera can't open '.stl\n' files. Accepted geometry formats: .3dm, .3mf, .bdf, .brep, .brp, .dae, .dxf, .ecxml, .glb, .gltf, .iges, .igs, .inp, .mesh, .msh, .nas, .obj, .off, .ply, .step, .stl, .stp, .su2, .vtk, .vtp, .vtu, .xml. From a CAD tool, export a STEP file and upload that: it keeps the exact surfaces and the units (STL also works, but loses the units)."}

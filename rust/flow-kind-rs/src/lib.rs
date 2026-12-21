@@ -504,6 +504,40 @@ mod py_str {
     }
 }
 
+fn words_reading_data_inner(text: String) -> Result<serde_json::Value, String> {
+    let out = port::words_reading_data(text)?;
+    Ok(out)
+}
+
+/// `words_reading_data`.
+#[pyfunction]
+#[pyo3(name = "words_reading_data", signature = (text))]
+fn words_reading_data_py(
+    py: Python<'_>,
+    #[pyo3(from_py_with = crate::py_str::one_text)] text: String,
+) -> PyResult<Py<PyAny>> {
+    words_reading_data_inner(text)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
+fn answer_reading_data_inner(text: String) -> Result<serde_json::Value, String> {
+    let out = port::answer_reading_data(text)?;
+    Ok(out)
+}
+
+/// `answer_reading_data`.
+#[pyfunction]
+#[pyo3(name = "answer_reading_data", signature = (text))]
+fn answer_reading_data_py(
+    py: Python<'_>,
+    #[pyo3(from_py_with = crate::py_str::one_text)] text: String,
+) -> PyResult<Py<PyAny>> {
+    answer_reading_data_inner(text)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
 fn topology_of_words_inner(text: String) -> Result<String, String> {
     let out = port::topology_of_words(text)?;
     Ok(out)
@@ -516,6 +550,21 @@ fn topology_of_words_py(
     #[pyo3(from_py_with = crate::py_str::one_text)] text: String,
 ) -> PyResult<String> {
     topology_of_words_inner(text).map_err(crate::error)
+}
+
+fn geometry_reading_data_inner(facts: Bound<'_, PyAny>) -> Result<serde_json::Value, String> {
+    let facts: serde_json::Value = crate::pyconv::FromPy::from_py(&facts)?;
+    let out = port::geometry_reading_data(facts)?;
+    Ok(out)
+}
+
+/// `geometry_reading_data`.
+#[pyfunction]
+#[pyo3(name = "geometry_reading_data", signature = (facts))]
+fn geometry_reading_data_py(py: Python<'_>, facts: Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+    geometry_reading_data_inner(facts)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
 fn contradiction_inner(
@@ -564,26 +613,32 @@ fn decide_inner(
     facts: Bound<'_, PyAny>,
     words: String,
     vision: Option<Bound<'_, PyAny>>,
+    opus: Option<Bound<'_, PyAny>>,
 ) -> Result<serde_json::Value, String> {
     let facts: serde_json::Value = crate::pyconv::FromPy::from_py(&facts)?;
     let vision: Option<serde_json::Value> = match &vision {
         None => None,
         Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
     };
-    let out = port::decide(facts, words, vision)?;
+    let opus: Option<serde_json::Value> = match &opus {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let out = port::decide(facts, words, vision, opus)?;
     Ok(out)
 }
 
 /// `decide`.
 #[pyfunction]
-#[pyo3(name = "decide", signature = (facts, *, words=String::from(""), vision=None))]
+#[pyo3(name = "decide", signature = (facts, *, words=String::from(""), vision=None, opus=None))]
 fn decide_py(
     py: Python<'_>,
     facts: Bound<'_, PyAny>,
     #[pyo3(from_py_with = crate::py_str::one_words)] words: String,
     vision: Option<Bound<'_, PyAny>>,
+    opus: Option<Bound<'_, PyAny>>,
 ) -> PyResult<Py<PyAny>> {
-    decide_inner(facts, words, vision)
+    decide_inner(facts, words, vision, opus)
         .map_err(crate::error)
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
@@ -613,55 +668,6 @@ fn answer_py(
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
-fn words_reading_data_inner(text: String) -> Result<serde_json::Value, String> {
-    let out = port::words_reading_data(text)?;
-    Ok(out)
-}
-
-/// `words_reading_data`.
-#[pyfunction]
-#[pyo3(name = "words_reading_data", signature = (text))]
-fn words_reading_data_py(
-    py: Python<'_>,
-    #[pyo3(from_py_with = crate::py_str::one_text)] text: String,
-) -> PyResult<Py<PyAny>> {
-    words_reading_data_inner(text)
-        .map_err(crate::error)
-        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
-}
-
-fn answer_reading_data_inner(text: String) -> Result<serde_json::Value, String> {
-    let out = port::answer_reading_data(text)?;
-    Ok(out)
-}
-
-/// `answer_reading_data`.
-#[pyfunction]
-#[pyo3(name = "answer_reading_data", signature = (text))]
-fn answer_reading_data_py(
-    py: Python<'_>,
-    #[pyo3(from_py_with = crate::py_str::one_text)] text: String,
-) -> PyResult<Py<PyAny>> {
-    answer_reading_data_inner(text)
-        .map_err(crate::error)
-        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
-}
-
-fn geometry_reading_data_inner(facts: Bound<'_, PyAny>) -> Result<serde_json::Value, String> {
-    let facts: serde_json::Value = crate::pyconv::FromPy::from_py(&facts)?;
-    let out = port::geometry_reading_data(facts)?;
-    Ok(out)
-}
-
-/// `geometry_reading_data`.
-#[pyfunction]
-#[pyo3(name = "geometry_reading_data", signature = (facts))]
-fn geometry_reading_data_py(py: Python<'_>, facts: Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
-    geometry_reading_data_inner(facts)
-        .map_err(crate::error)
-        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
-}
-
 #[cfg(feature = "python-module")]
 #[pymodule]
 #[pyo3(name = "_native")]
@@ -669,13 +675,13 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     let _ = crate::NATIVE.set(m.py(), m.clone().unbind());
     m.add_function(wrap_pyfunction!(crate::unpickled_error, m)?)?;
     m.add_function(wrap_pyfunction!(crate::replay_error, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::words_reading_data_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::answer_reading_data_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::topology_of_words_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::geometry_reading_data_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::contradiction_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::input_kind_for_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::decide_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::answer_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::words_reading_data_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::answer_reading_data_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::geometry_reading_data_py, m)?)?;
     Ok(())
 }

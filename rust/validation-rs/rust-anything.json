@@ -79,33 +79,9 @@
       "uses_instanceof": false
     },
     {
-      "name": "detect_semantic_loss",
-      "file": "src/meshpipeline/agents/intake/validation.py",
-      "line": 200,
-      "params": [
-        {
-          "name": "declared",
-          "ts_type": "dict",
-          "optional": false,
-          "rest": false
-        },
-        {
-          "name": "proposed",
-          "ts_type": "dict",
-          "optional": false,
-          "rest": false
-        }
-      ],
-      "returns": "string[]",
-      "is_async": false,
-      "is_generator": false,
-      "type_params": [],
-      "uses_instanceof": false
-    },
-    {
       "name": "check_engine_compatibility",
       "file": "src/meshpipeline/agents/intake/validation.py",
-      "line": 228,
+      "line": 198,
       "params": [
         {
           "name": "engine",
@@ -135,7 +111,7 @@
     {
       "name": "validate_submission",
       "file": "src/meshpipeline/agents/intake/validation.py",
-      "line": 523,
+      "line": 493,
       "params": [
         {
           "name": "args",
@@ -160,7 +136,7 @@
     {
       "name": "normalise_submission_data",
       "file": "src/meshpipeline/agents/intake/validation.py",
-      "line": 766,
+      "line": 736,
       "params": [
         {
           "name": "args",

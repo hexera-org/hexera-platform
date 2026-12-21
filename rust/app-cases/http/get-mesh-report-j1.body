@@ -8,6 +8,7 @@ header{border-bottom:2px solid var(--accent);padding-bottom:14px;margin-bottom:8
 .brand{font:600 11px/1 inherit;letter-spacing:.14em;color:var(--muted);text-transform:uppercase}
 h1{font-size:22px;margin:8px 0 4px;font-weight:600}
 .verdict{font-size:15px;font-weight:600;margin:6px 0 0}
+.open{margin:2px 0 0;color:var(--muted)}
 .verdict.pass{color:var(--ok)}.verdict.concerns,.verdict.unmeasured{color:var(--warn)}.verdict.fail{color:var(--no)}
 dl.keys{display:flex;flex-wrap:wrap;gap:0;margin:14px 0 0}
 dl.keys div{padding:0 18px 0 0;margin:0 18px 6px 0;border-right:1px solid var(--line)}
@@ -33,4 +34,4 @@ ol.coords{columns:2;column-gap:28px;font-variant-numeric:tabular-nums}
 footer{margin-top:32px;color:var(--faint);font-size:11px;border-top:1px solid var(--line);padding-top:10px}
 @media print{main{padding:0;max-width:none}nav{display:none}section{break-inside:auto}
   h2,h3{break-after:avoid;page-break-after:avoid}@page{margin:16mm 14mm}}
-</style></head><body><main><header><div class="brand">Hexera · Mesh report</div><h1>CFD mesh</h1><p class="verdict unmeasured">Checked</p><nav><a href="#units">Units</a></nav></header><section id="units"><h2>Units</h2><p class="units">Lengths in the delivered files are in metres (converted from your part&#x27;s own unit). Places and sizes shown on the check and in the result&#x27;s notes stay in millimetres, as measured on your part. Use consistent units for loads and materials in your solver (for example N, m, Pa).</p></section><footer>Made by Hexera from the delivered mesh. Every number here was measured on the files in your download.</footer></main></body></html>
+</style></head><body><main><header><div class="brand">Hexera · Mesh report</div><h1>CFD mesh</h1><p class="verdict unmeasured">Not checked</p><p class="open">No limit was measured on this mesh.</p><nav><a href="#units">Units</a></nav></header><section id="units"><h2>Units</h2><p class="units">Lengths in the delivered files are in metres (converted from your part&#x27;s own unit). Places and sizes shown on the check and in the result&#x27;s notes stay in millimetres, as measured on your part. Use consistent units for loads and materials in your solver (for example N, m, Pa).</p></section><footer>Made by Hexera from the delivered mesh. Every number here was measured on the files in your download.</footer></main></body></html>

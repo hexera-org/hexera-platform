@@ -119,28 +119,9 @@
       "uses_instanceof": false
     },
     {
-      "name": "capability_table",
-      "file": "src/meshpipeline/engines/capability.py",
-      "line": 262,
-      "params": [
-        {
-          "name": "specs",
-          "ts_type": "Mapping | undefined",
-          "optional": true,
-          "rest": false,
-          "default": "None"
-        }
-      ],
-      "returns": "dict",
-      "is_async": false,
-      "is_generator": false,
-      "type_params": [],
-      "uses_instanceof": false
-    },
-    {
       "name": "engine_words",
       "file": "src/meshpipeline/engines/capability.py",
-      "line": 273,
+      "line": 266,
       "params": [
         {
           "name": "name",
@@ -158,7 +139,7 @@
     {
       "name": "form_words",
       "file": "src/meshpipeline/engines/capability.py",
-      "line": 284,
+      "line": 277,
       "params": [
         {
           "name": "form",
@@ -184,7 +165,7 @@
     {
       "name": "flow_words",
       "file": "src/meshpipeline/engines/capability.py",
-      "line": 288,
+      "line": 281,
       "params": [
         {
           "name": "flow",
@@ -202,7 +183,7 @@
     {
       "name": "who_can",
       "file": "src/meshpipeline/engines/capability.py",
-      "line": 315,
+      "line": 308,
       "params": [
         {
           "name": "flow",
@@ -266,7 +247,7 @@
     {
       "name": "way_on",
       "file": "src/meshpipeline/engines/capability.py",
-      "line": 339,
+      "line": 332,
       "params": [
         {
           "name": "flow",

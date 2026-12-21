@@ -9,7 +9,7 @@
     {
       "name": "words_of",
       "file": "src/meshpipeline/agents/intake/plan_talk.py",
-      "line": 134,
+      "line": 136,
       "params": [
         {
           "name": "text",
@@ -27,7 +27,7 @@
     {
       "name": "reading",
       "file": "src/meshpipeline/agents/intake/plan_talk.py",
-      "line": 222,
+      "line": 224,
       "params": [
         {
           "name": "text",
@@ -77,7 +77,7 @@
     {
       "name": "asks",
       "file": "src/meshpipeline/agents/intake/plan_talk.py",
-      "line": 260,
+      "line": 262,
       "params": [
         {
           "name": "text",
@@ -95,7 +95,7 @@
     {
       "name": "mesh_question",
       "file": "src/meshpipeline/agents/intake/plan_talk.py",
-      "line": 274,
+      "line": 276,
       "params": [
         {
           "name": "text",
@@ -113,7 +113,7 @@
     {
       "name": "about_the_mesh",
       "file": "src/meshpipeline/agents/intake/plan_talk.py",
-      "line": 283,
+      "line": 285,
       "params": [
         {
           "name": "text",
@@ -131,7 +131,7 @@
     {
       "name": "requirement_content",
       "file": "src/meshpipeline/agents/intake/plan_talk.py",
-      "line": 290,
+      "line": 292,
       "params": [
         {
           "name": "text",
@@ -157,7 +157,7 @@
     {
       "name": "exact_go",
       "file": "src/meshpipeline/agents/intake/plan_talk.py",
-      "line": 301,
+      "line": 303,
       "params": [
         {
           "name": "text",
@@ -175,7 +175,7 @@
     {
       "name": "plan_change",
       "file": "src/meshpipeline/agents/intake/plan_talk.py",
-      "line": 306,
+      "line": 308,
       "params": [
         {
           "name": "text",
@@ -193,7 +193,7 @@
     {
       "name": "never_go",
       "file": "src/meshpipeline/agents/intake/plan_talk.py",
-      "line": 312,
+      "line": 314,
       "params": [
         {
           "name": "text",
@@ -211,7 +211,7 @@
     {
       "name": "answers_another_question",
       "file": "src/meshpipeline/agents/intake/plan_talk.py",
-      "line": 320,
+      "line": 322,
       "params": [
         {
           "name": "text",
@@ -235,7 +235,7 @@
     {
       "name": "goish",
       "file": "src/meshpipeline/agents/intake/plan_talk.py",
-      "line": 334,
+      "line": 336,
       "params": [
         {
           "name": "text",
@@ -261,7 +261,7 @@
     {
       "name": "context_statement",
       "file": "src/meshpipeline/agents/intake/plan_talk.py",
-      "line": 360,
+      "line": 362,
       "params": [
         {
           "name": "text",
@@ -287,7 +287,7 @@
     {
       "name": "asked_last",
       "file": "src/meshpipeline/agents/intake/plan_talk.py",
-      "line": 397,
+      "line": 399,
       "params": [
         {
           "name": "messages",
@@ -384,7 +384,7 @@
     {
       "name": "count_asks",
       "file": "src/meshpipeline/agents/intake/plan_talk.py",
-      "line": 534,
+      "line": 530,
       "params": [
         {
           "name": "text",
@@ -409,7 +409,7 @@
     {
       "name": "count_rows",
       "file": "src/meshpipeline/agents/intake/plan_talk.py",
-      "line": 579,
+      "line": 575,
       "params": [
         {
           "name": "note",
@@ -442,7 +442,7 @@
     {
       "name": "count_line",
       "file": "src/meshpipeline/agents/intake/plan_talk.py",
-      "line": 593,
+      "line": 589,
       "params": [
         {
           "name": "row",
@@ -468,7 +468,7 @@
     {
       "name": "count_clash",
       "file": "src/meshpipeline/agents/intake/plan_talk.py",
-      "line": 602,
+      "line": 598,
       "params": [
         {
           "name": "view",
@@ -492,7 +492,7 @@
     {
       "name": "count_words",
       "file": "src/meshpipeline/agents/intake/plan_talk.py",
-      "line": 621,
+      "line": 617,
       "params": [
         {
           "name": "n",
@@ -508,45 +508,9 @@
       "uses_instanceof": false
     },
     {
-      "name": "minutes_words",
-      "file": "src/meshpipeline/agents/intake/plan_talk.py",
-      "line": 630,
-      "params": [
-        {
-          "name": "m",
-          "ts_type": "number | undefined",
-          "optional": false,
-          "rest": false
-        }
-      ],
-      "returns": "string",
-      "is_async": false,
-      "is_generator": false,
-      "type_params": [],
-      "uses_instanceof": false
-    },
-    {
-      "name": "usual_minutes",
-      "file": "src/meshpipeline/agents/intake/plan_talk.py",
-      "line": 636,
-      "params": [
-        {
-          "name": "side",
-          "ts_type": "Mapping",
-          "optional": false,
-          "rest": false
-        }
-      ],
-      "returns": "int",
-      "is_async": false,
-      "is_generator": false,
-      "type_params": [],
-      "uses_instanceof": false
-    },
-    {
       "name": "cost_mine",
       "file": "src/meshpipeline/agents/intake/plan_talk.py",
-      "line": 640,
+      "line": 626,
       "params": [
         {
           "name": "view",
@@ -570,7 +534,7 @@
     {
       "name": "count_reached",
       "file": "src/meshpipeline/agents/intake/plan_talk.py",
-      "line": 661,
+      "line": 647,
       "params": [
         {
           "name": "t",
@@ -594,7 +558,7 @@
     {
       "name": "target_cost_line",
       "file": "src/meshpipeline/agents/intake/plan_talk.py",
-      "line": 689,
+      "line": 674,
       "params": [
         {
           "name": "after",
@@ -628,7 +592,7 @@
     {
       "name": "cost_line",
       "file": "src/meshpipeline/agents/intake/plan_talk.py",
-      "line": 707,
+      "line": 692,
       "params": [
         {
           "name": "cost",
@@ -654,7 +618,7 @@
     {
       "name": "plan_facts_line",
       "file": "src/meshpipeline/agents/intake/plan_talk.py",
-      "line": 716,
+      "line": 701,
       "params": [
         {
           "name": "f",
@@ -672,7 +636,7 @@
     {
       "name": "face_words",
       "file": "src/meshpipeline/agents/intake/plan_talk.py",
-      "line": 780,
+      "line": 765,
       "params": [
         {
           "name": "faces",
@@ -690,7 +654,7 @@
     {
       "name": "plural",
       "file": "src/meshpipeline/agents/intake/plan_talk.py",
-      "line": 857,
+      "line": 842,
       "params": [
         {
           "name": "noun",
@@ -708,7 +672,7 @@
     {
       "name": "which_one_line",
       "file": "src/meshpipeline/agents/intake/plan_talk.py",
-      "line": 863,
+      "line": 848,
       "params": [
         {
           "name": "u",
@@ -726,7 +690,7 @@
     {
       "name": "none_line",
       "file": "src/meshpipeline/agents/intake/plan_talk.py",
-      "line": 874,
+      "line": 859,
       "params": [
         {
           "name": "u",
@@ -742,41 +706,9 @@
       "uses_instanceof": false
     },
     {
-      "name": "none_found",
-      "file": "src/meshpipeline/agents/intake/plan_talk.py",
-      "line": 885,
-      "params": [
-        {
-          "name": "note",
-          "ts_type": "Mapping",
-          "optional": false,
-          "rest": false
-        },
-        {
-          "name": "view",
-          "ts_type": "Mapping | undefined",
-          "optional": false,
-          "rest": false
-        },
-        {
-          "name": "note_id",
-          "ts_type": "string",
-          "optional": true,
-          "rest": false,
-          "default": "\"\"",
-          "keyword_only": true
-        }
-      ],
-      "returns": "boolean",
-      "is_async": false,
-      "is_generator": false,
-      "type_params": [],
-      "uses_instanceof": false
-    },
-    {
       "name": "points_only",
       "file": "src/meshpipeline/agents/intake/plan_talk.py",
-      "line": 908,
+      "line": 888,
       "params": [
         {
           "name": "text",
@@ -794,7 +726,7 @@
     {
       "name": "waiting_ask",
       "file": "src/meshpipeline/agents/intake/plan_talk.py",
-      "line": 916,
+      "line": 896,
       "params": [
         {
           "name": "note",
@@ -826,7 +758,7 @@
     {
       "name": "after_turn",
       "file": "src/meshpipeline/agents/intake/plan_talk.py",
-      "line": 933,
+      "line": 913,
       "params": [
         {
           "name": "waiting",
@@ -858,7 +790,7 @@
     {
       "name": "pictures_of",
       "file": "src/meshpipeline/agents/intake/plan_talk.py",
-      "line": 954,
+      "line": 934,
       "params": [
         {
           "name": "note",
@@ -876,7 +808,7 @@
     {
       "name": "mine",
       "file": "src/meshpipeline/agents/intake/plan_talk.py",
-      "line": 968,
+      "line": 948,
       "params": [
         {
           "name": "note",
@@ -908,7 +840,7 @@
     {
       "name": "asks_mine",
       "file": "src/meshpipeline/agents/intake/plan_talk.py",
-      "line": 982,
+      "line": 961,
       "params": [
         {
           "name": "note",
@@ -948,7 +880,7 @@
     {
       "name": "ask_said",
       "file": "src/meshpipeline/agents/intake/plan_talk.py",
-      "line": 999,
+      "line": 978,
       "params": [
         {
           "name": "a",
@@ -966,7 +898,7 @@
     {
       "name": "fixed_reply",
       "file": "src/meshpipeline/agents/intake/plan_talk.py",
-      "line": 1011,
+      "line": 990,
       "params": [
         {
           "name": "note",
@@ -990,7 +922,7 @@
     {
       "name": "reply_for",
       "file": "src/meshpipeline/agents/intake/plan_talk.py",
-      "line": 1025,
+      "line": 1004,
       "params": [
         {
           "name": "note",
@@ -1022,7 +954,7 @@
     {
       "name": "took_nothing",
       "file": "src/meshpipeline/agents/intake/plan_talk.py",
-      "line": 1093,
+      "line": 1072,
       "params": [
         {
           "name": "note",
@@ -1054,7 +986,7 @@
     {
       "name": "plain_face_rows_promised",
       "file": "src/meshpipeline/agents/intake/plan_talk.py",
-      "line": 1132,
+      "line": 1111,
       "params": [
         {
           "name": "note",
@@ -1072,7 +1004,7 @@
     {
       "name": "row_place",
       "file": "src/meshpipeline/agents/intake/plan_talk.py",
-      "line": 1146,
+      "line": 1125,
       "params": [
         {
           "name": "row",
@@ -1090,7 +1022,7 @@
     {
       "name": "over_count",
       "file": "src/meshpipeline/agents/intake/plan_talk.py",
-      "line": 1164,
+      "line": 1143,
       "params": [
         {
           "name": "rows",
@@ -1108,7 +1040,7 @@
     {
       "name": "row_what",
       "file": "src/meshpipeline/agents/intake/plan_talk.py",
-      "line": 1180,
+      "line": 1159,
       "params": [
         {
           "name": "row",
@@ -1126,7 +1058,7 @@
     {
       "name": "lines_mine",
       "file": "src/meshpipeline/agents/intake/plan_talk.py",
-      "line": 1185,
+      "line": 1164,
       "params": [
         {
           "name": "view",

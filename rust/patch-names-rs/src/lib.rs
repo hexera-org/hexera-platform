@@ -651,21 +651,6 @@ fn is_ground_word_py(text: Bound<'_, PyAny>) -> PyResult<bool> {
     is_ground_word_inner(text).map_err(crate::error)
 }
 
-fn normalize_patches_inner(patches: Bound<'_, PyAny>) -> Result<serde_json::Value, String> {
-    let patches: serde_json::Value = crate::pyconv::FromPy::from_py(&patches)?;
-    let out = port::normalize_patches(patches)?;
-    Ok(out)
-}
-
-/// `normalize_patches`.
-#[pyfunction]
-#[pyo3(name = "normalize_patches", signature = (patches))]
-fn normalize_patches_py(py: Python<'_>, patches: Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
-    normalize_patches_inner(patches)
-        .map_err(crate::error)
-        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
-}
-
 fn normalize_declaration_data_inner(
     patches: Bound<'_, PyAny>,
     allowed_roles: Option<Bound<'_, PyAny>>,
@@ -747,7 +732,6 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(crate::canonical_role_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::role_hint_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::is_ground_word_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::normalize_patches_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::normalize_declaration_data_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::rename_note_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::declaration_note_data_py, m)?)?;

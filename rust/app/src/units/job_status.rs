@@ -15,6 +15,7 @@ use super::engine_tables::{
     DEFAULT_ENGINE, ENGINES, Engine, FEA_EXPORTS, FLOW_ENGINES, FLOW_EXPORTS,
 };
 use crate::auth::Principal;
+use crate::stored_json::dict;
 
 /// `cleanup.RERUN_MARK`: the reaper's mark on a job it started again.
 const RERUN_MARK: &str = "rerun_worker_lost";
@@ -45,10 +46,7 @@ fn opt_time(t: Option<DateTime<Utc>>) -> Value {
 }
 
 fn object(v: Option<&Value>) -> Option<&Map<String, Value>> {
-    match v {
-        Some(Value::Object(m)) => Some(m),
-        _ => None,
-    }
+    v.and_then(dict)
 }
 
 /// `registry.get_spec(engine)`: the name stripped and lowered, an empty one the default.
@@ -237,7 +235,7 @@ async fn viewer_data(job: uuid::Uuid, cancelled: bool) -> Result<Value, String> 
     let Ok(raw) = crate::storage::read_object(&key).await else {
         return Ok(json!({}));
     };
-    Ok(serde_json::from_slice::<Value>(&raw).unwrap_or_else(|_| json!({})))
+    Ok(crate::stored_json::loads(&raw).unwrap_or_else(|| json!({})))
 }
 
 /// The answer: `Ok(None)` is the 404 (not the caller's job).
@@ -594,8 +592,8 @@ pub async fn stored_payload(
         Ok(raw) => raw,
         Err(refused) => return Ok(Err(refused)),
     };
-    match serde_json::from_slice::<Value>(&raw) {
-        Ok(v) if !r.dict_only || matches!(v, Value::Object(_)) => Ok(Ok(v)),
+    match crate::stored_json::loads(&raw) {
+        Some(v) if !r.dict_only || dict(&v).is_some() => Ok(Ok(v)),
         _ => Ok(Err((500, r.corrupt.into()))),
     }
 }
@@ -624,10 +622,8 @@ async fn stored_up_axis(session_id: &str) -> Option<String> {
             // any other failure: the view opens z-up (`_up_axis_of` never breaks the read)
             Err(crate::storage::ReadError::Storage) => return None,
         };
-        let Ok(stored) = serde_json::from_slice::<Value>(&raw) else {
-            return None;
-        };
-        let Value::Object(stored) = stored else {
+        let stored = crate::stored_json::loads(&raw)?;
+        let Some(stored) = dict(&stored) else {
             continue;
         };
         let axis = if name == "confirmed.json" {
@@ -635,9 +631,8 @@ async fn stored_up_axis(session_id: &str) -> Option<String> {
         } else {
             match stored.get("proposal").filter(|p| py_compat::truthy(p)) {
                 None => None,
-                Some(Value::Object(prop)) => prop.get("up_axis").cloned(),
-                // `.get` on anything else raises, and the read says nothing about up
-                Some(_) => return None,
+                // `.get` on anything but a dict raises, and the read says nothing about up
+                Some(prop) => dict(prop)?.get("up_axis").cloned(),
             }
         };
         if let Some(Value::String(a)) = axis
@@ -655,9 +650,7 @@ pub async fn surface(p: &Principal, job: uuid::Uuid) -> Result<Result<Value, Ref
         Ok(d) => d,
         Err(refused) => return Ok(Err(refused)),
     };
-    let data = data
-        .as_object()
-        .ok_or("AttributeError: the viewer payload is not a dict")?;
+    let data = dict(&data).ok_or("AttributeError: the viewer payload is not a dict")?;
     let surface = match data.get("surface").filter(|s| py_compat::truthy(s)) {
         None => {
             return Ok(Err((
@@ -665,8 +658,7 @@ pub async fn surface(p: &Principal, job: uuid::Uuid) -> Result<Result<Value, Ref
                 "No renderable surface was delivered for this job".into(),
             )));
         }
-        Some(Value::Object(s)) => s,
-        Some(_) => return Err("AttributeError: the surface is not a dict".into()),
+        Some(s) => dict(s).ok_or("AttributeError: the surface is not a dict")?,
     };
     let mut out = Map::new();
     out.insert("job_id".into(), json!(job.hyphenated().to_string()));
@@ -702,7 +694,7 @@ pub async fn repair_surfaces(
         Ok(d) => d,
         Err(refused) => return Ok(Err(refused)),
     };
-    let d = data.as_object().cloned().unwrap_or_default();
+    let d = dict(&data).cloned().unwrap_or_default();
     if !d.get("original").is_some_and(py_compat::truthy) {
         return Ok(Err((404, "No repair view was stored for this job".into())));
     }
@@ -761,9 +753,7 @@ pub async fn mesh_report(
         Ok(d) => d,
         Err(refused) => return Ok(Err(refused)),
     };
-    let m = data
-        .as_object()
-        .ok_or("AttributeError: the viewer payload is not a dict")?;
+    let m = dict(&data).ok_or("AttributeError: the viewer payload is not a dict")?;
     if !m.get("surface").is_some_and(py_compat::truthy) {
         return Ok(Err((
             404,
@@ -787,9 +777,7 @@ pub async fn surface_vtk(
         Ok(d) => d,
         Err(refused) => return Ok(Err(refused)),
     };
-    let m = data
-        .as_object()
-        .ok_or("AttributeError: the viewer payload is not a dict")?;
+    let m = dict(&data).ok_or("AttributeError: the viewer payload is not a dict")?;
     let none = || {
         Ok(Err((
             404,
@@ -798,8 +786,7 @@ pub async fn surface_vtk(
     };
     let surface = match m.get("surface").filter(|s| py_compat::truthy(s)) {
         None => return none(),
-        Some(Value::Object(s)) => s,
-        Some(_) => return Err("AttributeError: the surface is not a dict".into()),
+        Some(s) => dict(s).ok_or("AttributeError: the surface is not a dict")?,
     };
     let kind = surface.get("kind");
     let delivered = kind == Some(&json!("polymesh"))
@@ -807,7 +794,9 @@ pub async fn surface_vtk(
     if !delivered {
         return none();
     }
-    match vtk_export_rs::port::surface_to_vtk(Value::Object(surface.clone())) {
+    match vtk_export_rs::port::surface_to_vtk(crate::stored_json::plain_texts(Value::Object(
+        surface.clone(),
+    ))) {
         Ok(body) => Ok(Ok(Download {
             body,
             media_type: "application/octet-stream",

@@ -6,7 +6,7 @@ path = "/api/v1/chat"
 X-User-Id = "other@example.com"
 
 [response]
-status = 200
+status = 404
 optional_headers = []
 
 [response.headers]

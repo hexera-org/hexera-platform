@@ -185,6 +185,9 @@
 {"name": "get-api-v1-parts-sid-builds-n", "method": "GET", "path": "/api/v1/parts/00000000-0000-4000-8000-000000000001/builds/1", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "get-api-v1-parts-sid-builds-n-bad-id", "method": "GET", "path": "/api/v1/parts/not-an-id/builds/not-an-id", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "get-builds-s1", "method": "GET", "path": "/api/v1/parts/0a5e0000-0000-4000-8000-000000000001/builds", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-builds-s3", "method": "GET", "path": "/api/v1/parts/0a5e0000-0000-4000-8000-000000000003/builds", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-build-s3-2", "method": "GET", "path": "/api/v1/parts/0a5e0000-0000-4000-8000-000000000003/builds/2", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-build-s3-3", "method": "GET", "path": "/api/v1/parts/0a5e0000-0000-4000-8000-000000000003/builds/3", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "get-builds-s7", "method": "GET", "path": "/api/v1/parts/0a5e0000-0000-4000-8000-000000000007/builds", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "get-builds-other-org", "method": "GET", "path": "/api/v1/parts/0b5e0000-0000-4000-8000-000000000001/builds", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "get-builds-upper", "method": "GET", "path": "/api/v1/parts/0A5E0000-0000-4000-8000-000000000001/builds", "headers": {"X-User-Id": "recorder-user"}}
@@ -451,6 +454,11 @@
 {"name": "put-repair-settings-owner-extra", "method": "PUT", "path": "/api/v1/organization/repair-settings", "headers": {"X-User-Id": "recorder@example.com", "Content-Type": "application/json"}, "body": "{\"auto_accept_repairs\": true, \"x\": 1}"}
 {"name": "post-upload-direct-bracket-step", "method": "POST", "path": "/api/v1/upload/direct", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"filename\": \"Bracket v2.STEP\", \"size_bytes\": 1048576}"}
 {"name": "post-upload-direct-stl", "method": "POST", "path": "/api/v1/upload/direct", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"filename\": \"fin.stl\", \"size_bytes\": 2}"}
+{"name": "post-upload-direct-step-space", "method": "POST", "path": "/api/v1/upload/direct", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"filename\": \"part.step \", \"size_bytes\": 10}"}
+{"name": "post-upload-direct-stl-newline", "method": "POST", "path": "/api/v1/upload/direct", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"filename\": \"part.stl\\n\", \"size_bytes\": 10}"}
+{"name": "post-upload-direct-stp-nbsp", "method": "POST", "path": "/api/v1/upload/direct", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"filename\": \"part.STP\\u00a0\", \"size_bytes\": 10}"}
+{"name": "post-upload-direct-step-tab-slash", "method": "POST", "path": "/api/v1/upload/direct", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"filename\": \"a.step\\t/\", \"size_bytes\": 10}"}
+{"name": "post-upload-direct-space-before-dot", "method": "POST", "path": "/api/v1/upload/direct", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"filename\": \"part .step\", \"size_bytes\": 10}"}
 {"name": "post-upload-direct-native-sldprt", "method": "POST", "path": "/api/v1/upload/direct", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"filename\": \"part.SLDPRT\", \"size_bytes\": 10}"}
 {"name": "post-upload-direct-creo-numbered", "method": "POST", "path": "/api/v1/upload/direct", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"filename\": \"pump.prt.12\", \"size_bytes\": 10}"}
 {"name": "post-upload-direct-unsupported-zip", "method": "POST", "path": "/api/v1/upload/direct", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"filename\": \"model.zip\", \"size_bytes\": 10}"}

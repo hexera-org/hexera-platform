@@ -14,6 +14,18 @@ from typing import Any
 from meshpipeline.application.artifact_policy import required_output_classes
 from meshpipeline.contracts import engineering_text
 from meshpipeline.contracts.review_outcome import ReviewExecution, ReviewVerdict
+from meshpipeline.contracts.run_outcome import (  # noqa: F401 - the kinds and the reading keep their old address too
+    GATE_CONCERN,
+    MEASURED_VERDICT,
+    NOT_REVIEWED,
+    OPUS_UNMET,
+    REVIEW_CONCERNS,
+    REVIEW_INCONCLUSIVE,
+    WRAPPED_SURFACE,
+    asks_missed_words,
+    asks_of,
+    review_outcome_of,
+)
 from meshpipeline.errors import FailureClass, user_message_for
 
 # v5: `requirement_caveats` - machine-measured requirement near-misses delivered WITH the
@@ -1275,7 +1287,6 @@ def _render_outcome(fr: FinalResult) -> str:
             asks = asks_of(record) if said_outcome == "asks_not_met" else None
             if asks:
                 # WORD-tmp1: the headline's own words, the count from the one tally
-                from meshpipeline.engines.mesh_requirements import asks_missed_words
                 verdict = f"delivered, but {asks_missed_words(asks['missed'], asks['total'], asks.get('unchecked', 0))}"
             elif measured is not None and measured.get("outcome") == "concerns" and GATE_CONCERN not in all_kinds:
                 # VER-new3: a limit missed is never "passed": the verdict says how many were not met (a check that
@@ -1535,8 +1546,6 @@ def _layers_planned(state: Mapping) -> bool:
         return False
 
 
-#: The caveat kind a delivery carries when its review did not finish.
-REVIEW_INCONCLUSIVE = "review_inconclusive"
 
 
 def _review_caveat_line(c: Mapping) -> str:
@@ -1576,10 +1585,6 @@ def review_inconclusive_caveat(outcome: RunOutcome) -> dict | None:
             "reruns": max(0, int(outcome.review_reruns or 0))}
 
 
-#: The caveat kind a delivery carries when its review CONCLUDED with points left open - findings
-#: that did not pass but do not make the mesh the wrong problem. The mesh is delivered with them
-#: listed; it is never reported as having passed.
-REVIEW_CONCERNS = "review_concerns"
 
 
 def _axis_concerns(engine: str, purpose: str) -> dict:
@@ -1624,10 +1629,6 @@ def _review_points(outcome: RunOutcome) -> list[dict]:
 # THE VERDICT BY MEASURED LIMITS (docs/RULES.md VER-1..4)
 # #
 
-#: The caveat kind that carries the measured verdict on a delivery the limits decided: the outcome,
-#: the VER rule, and each production limit missed as measured vs limit. Present on every such
-#: delivery, a clean pass included, so a persisted record says which authority decided it.
-MEASURED_VERDICT = "measured_verdict"
 
 #: The caveat kind that carries the AI reviewer's notes once the limits decide. Shown to the
 #: customer, labelled as notes; they never decide anything.
@@ -1737,27 +1738,6 @@ def _asks_of_manifest(manifest: Mapping | None) -> dict:
     q = (manifest or {}).get("quality") if isinstance(manifest, Mapping) else None
     rep = q.get("requirements") if isinstance(q, Mapping) else None
     return asks_tally(rep if isinstance(rep, Mapping) else None)
-
-
-def asks_of(fr: Mapping | None) -> dict | None:
-    """WORD-tmp1: {"missed", "total"} of the typed asks a delivered run's record carries, or None with none typed. A
-    record from before the tally counts its missed rows the user typed (a row labelled "Default" or, older, "Our
-    default" is nobody's ask: mesh_requirements.DEFAULT_LEADS), total unknown (0)."""
-    from meshpipeline.engines.mesh_requirements import DEFAULT_LEADS
-    if not isinstance(fr, Mapping):
-        return None
-    measured = next((c for c in fr.get("requirement_caveats") or []
-                     if isinstance(c, Mapping) and c.get("kind") == MEASURED_VERDICT), None)
-    if measured is None:
-        return None
-    got = measured.get("asks")
-    if isinstance(got, Mapping) and int(got.get("total") or 0) > 0:
-        return {"missed": int(got.get("missed") or 0), "total": int(got.get("total") or 0),
-                # NOTE-33: asks the run could not check, said so (asks_missed_words)
-                **({"unchecked": int(got["unchecked"])} if int(got.get("unchecked") or 0) else {})}
-    typed = [r for r in measured.get("missed") or [] if isinstance(r, Mapping)
-             and str(r.get("key") or "").startswith("asked_") and not str(r.get("label") or "").startswith(DEFAULT_LEADS)]
-    return {"missed": len(typed), "total": 0} if typed else None
 
 
 #: VER-7: the review axes a measured number settles, and the measured rows (verdict_limits keys, or
@@ -2017,9 +1997,6 @@ def cad_fidelity_record(outcome: RunOutcome, *, size_caveat: Mapping | None = No
 #: delivery says which gaps fell short and by how much.
 NARROW_PASSAGES = "narrow_passages"
 
-#: The caveat kind of a sound mesh a check refused, delivered because no retry or other engine could
-#: change the refusal (pipeline/engine_fallback.GATE_CONCERN, LAD-cfd-8).
-GATE_CONCERN = "gate_concern"
 
 
 def narrow_passage_caveat(outcome: RunOutcome) -> dict | None:
@@ -2088,11 +2065,6 @@ def part_needs_more_caveat(outcome: RunOutcome) -> dict | None:
 FLUID_GAP_NAMED = "fluid_gap_named"
 
 
-#: The caveat kind a delivery carries when its mesh was built on a WRAPPED wall the engine laid over the CAD (the hex
-#: core's wrapped wall, engines/bodyfit/wrapped_run, WRAP-6; the inside wrap's fluid wall, cad/alpha_wrap/inside_stage,
-#: WRAP-8). Both write {"wrap": {"wrapped": True, ...}} into the delivered mesh's quality record. A wall re-meshed from
-#: a clean triangle file (wrap.direct, LAD-cfd-tmp15) is no wrap and carries no note.
-WRAPPED_SURFACE = "wrapped_surface"
 MESH_WRAP_KEYS = ("rule", "reason", "inside", "sealed_gap_mm", "wall_to_file_p95_mm", "wall_to_file_max_mm",
                   "file_to_wall_max_mm", "sharp_edges_max_mm", "bare_spots", "words")
 WRAPPED_SURFACE_CLOSING = (
@@ -2364,7 +2336,6 @@ def measured_concerns_closing(fr: FinalResult) -> str:
     missed it says that first, in the headline's words - never only "the limits we aim for" over the user's own."""
     asks = asks_of(fr.to_dict())
     if asks and asks["missed"]:
-        from meshpipeline.engines.mesh_requirements import asks_missed_words
         w = asks_missed_words(asks["missed"], asks["total"], asks.get("unchecked", 0))
         return f"{_valid_words(fr)}, but {w}: each is listed above. Weigh them before you rely on the results. {GO_AGAIN}"
     return (f"{_valid_words(fr)}. The figures above are past the mesh's limits: weigh them before you rely on the "
@@ -2613,71 +2584,6 @@ def derive_terminal_status(outcome: RunOutcome, *, job_id: str, jlog) -> StatusD
     # Left: no validated mesh at all, a failed gate, or a valid mesh whose measured verdict could
     # not be worked out (measured_verdict logged why). Never the review: it only adds notes.
     return StatusDecision(JobStatus.failed, FailedReason.mesh_generation)
-
-
-#: What the API says about a finished run's review, in one word the console can show (review_outcome_of): "passed",
-#: "passed_with_notes", "asks_not_met", "delivered_with_concerns", "delivered_not_reviewed", "review_inconclusive",
-#: "wrong_problem". A delivered mesh whose review left points open is never "passed".
-#: "passed_with_notes": the measured limits decided and the mesh is valid with some figures past a
-#: limit - said "Passed, with notes" on the job and on the result screen alike
-#: "asks_not_met" (WORD-tmp1): a valid mesh delivered with something the user typed not met - never a pass; the
-#: count is the job's `review_asks` (asks_of)
-#: "delivered_not_reviewed" (R9 / application R16): a valid mesh nobody reviewed (a safety mesh Opus never looked at,
-#: a mesh on Opus's run another mesher built) - never "passed"
-#: the measured verdict's key that carries the plain line of a mesh nobody reviewed
-NOT_REVIEWED = "not_reviewed"
-#: the measured verdict's key that carries what Opus's own checker found not met on the mesh it delivered anyway
-#: (wave 7 end_to_end R1) - a delivery with concerns, never "passed"
-OPUS_UNMET = "opus_unmet"
-
-
-def review_outcome_of(fr: Mapping | None) -> str | None:
-    """The review outcome of a persisted final_result, or None when no review outcome applies.
-
-    A record the measured limits decided (it carries a measured_verdict caveat) is read from that
-    verdict ONLY: the review's verdict is never read for it. Records from before the limits
-    decided keep their review-led reading."""
-    if not isinstance(fr, Mapping):
-        return None
-    caveats = [c for c in (fr.get("requirement_caveats") or []) if isinstance(c, Mapping)]
-    kinds = {c.get("kind") for c in caveats}
-    status, verdict = fr.get("status"), fr.get("reviewer_verdict")
-    measured = next((c for c in caveats if c.get("kind") == MEASURED_VERDICT), None)
-    if GATE_CONCERN in kinds and status == TerminalStatus.succeeded.value:
-        # RESULT-1: a check refused this mesh and it was delivered because no retry could change that (LAD-cfd-8): a
-        # check did not pass, so it is never "passed", with notes or without (dev-areen windsor, 3 Dec)
-        return "delivered_with_concerns"
-    if measured is not None and status == TerminalStatus.succeeded.value:
-        # WORD-tmp1: A TYPED ASK MISSED IS NEVER A PASS (3 Dec: "Passed with notes." over a 3 mm cap broken on 55% of the
-        # elements) - "with notes" stays only for our own limits, a shell's aims and our proposals
-        asks = asks_of(fr)
-        if asks and asks["missed"]:
-            return "asks_not_met"
-        if measured.get(NOT_REVIEWED):
-            # R9 / application R16: nobody reviewed this mesh - never "passed", with notes or without
-            return "delivered_not_reviewed"
-        if measured.get(OPUS_UNMET):
-            # wave 7 end_to_end R1: Opus's own checker left a line open and Opus delivered anyway - concerns
-            return "delivered_with_concerns"
-        # WRAP-told: a mesh built on a wrapped surface is never a plain pass - it passes with its wrap note
-        return ("passed_with_notes" if measured.get("outcome") == "concerns" or WRAPPED_SURFACE in kinds
-                else "passed")
-    if status == TerminalStatus.succeeded.value:
-        if REVIEW_INCONCLUSIVE in kinds:
-            return "review_inconclusive"
-        if verdict == ReviewVerdict.failed.value or REVIEW_CONCERNS in kinds:
-            return "delivered_with_concerns"
-        if verdict == ReviewVerdict.passed.value:
-            return "passed_with_notes" if WRAPPED_SURFACE in kinds else "passed"
-        repair = fr.get("repair") if isinstance(fr.get("repair"), Mapping) else {}
-        if repair.get("choice") == "standalone":
-            return None                 # a repaired CAD file, no mesh: no mesh review applies
-        # A DELIVERED MESH WITH NO VERDICT AND NO MEASURED DECISION (console R2, server half): nobody's review is on
-        # record, so it is "delivered, not reviewed" - never empty, which a page could read as a pass
-        return "delivered_not_reviewed"
-    if fr.get("failure_category") == FailureCategory.review_rejected.value:
-        return "wrong_problem"
-    return None
 
 
 def review_concerns_of(fr: Mapping | None) -> list[str]:

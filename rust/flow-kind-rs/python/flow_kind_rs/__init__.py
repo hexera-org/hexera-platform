@@ -154,7 +154,10 @@ def _method(name, positions, names, json_result):
     call.__name__ = name
     return call
 
+words_reading_data = _native.words_reading_data
+answer_reading_data = _native.answer_reading_data
 topology_of_words = _native.topology_of_words
+geometry_reading_data = _native.geometry_reading_data
 contradiction = _native.contradiction
 input_kind_for = _native.input_kind_for
 decide = _native.decide
@@ -163,13 +166,10 @@ _UNSET = object()
 _native_decide = decide
 
 
-def decide(facts, *, words=_UNSET, vision=_UNSET):
-    return _native_decide(**{k: v for k, v in (('facts', facts), ('words', words), ('vision', vision), ) if v is not _UNSET})
+def decide(facts, *, words=_UNSET, vision=_UNSET, opus=_UNSET):
+    return _native_decide(**{k: v for k, v in (('facts', facts), ('words', words), ('vision', vision), ('opus', opus), ) if v is not _UNSET})
 
 
 answer = _native.answer
-words_reading_data = _native.words_reading_data
-answer_reading_data = _native.answer_reading_data
-geometry_reading_data = _native.geometry_reading_data
 
-__all__ = ['topology_of_words', 'contradiction', 'input_kind_for', 'decide', 'answer', 'words_reading_data', 'answer_reading_data', 'geometry_reading_data']
+__all__ = ['words_reading_data', 'answer_reading_data', 'topology_of_words', 'geometry_reading_data', 'contradiction', 'input_kind_for', 'decide', 'answer']

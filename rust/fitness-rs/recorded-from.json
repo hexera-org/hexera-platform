@@ -1,11 +1,11 @@
 {
   "unit": "src/meshpipeline/engines/fitness.py",
   "files": 7,
-  "fingerprint": "75267c370e4cbd02",
+  "fingerprint": "ca06a8c67e738090",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/cad/__init__.py": "22e4ababe6d0fe9a284fcc2d1af7f7a56bc98ba94536c73bed00625ad531b0b4",
-    "src/meshpipeline/cad/shape_traits.py": "1c6dd5d5acde0a8138c8147517a626a30da20eeedbd9caff44fe07ef10217f83",
+    "src/meshpipeline/cad/shape_traits.py": "75b034f98c6bdbbe673c40c1a596e421286c811dbe244330736c45540f8a74f5",
     "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
     "src/meshpipeline/contracts/quality_limits.py": "b597553948f729a5312e093417d758e2a83f9fca18e48b9defd1104f65f8b88b",
     "src/meshpipeline/engines/__init__.py": "fc267deb3a699bcdb0aa4c06c48c12badf4464017e97292383c249ec7b83f8b9",

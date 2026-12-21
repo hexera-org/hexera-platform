@@ -97,7 +97,6 @@ fn encoded_error(message: &str) -> Option<PyErr> {
 
         const IMPORTED_MODULES: &[&str] = &[
             "collections.abc",
-            "meshpipeline.agents.intake",
             "meshpipeline.agents.intake.approval",
             "meshpipeline.application",
             "meshpipeline.application.geometry_check",
@@ -275,7 +274,6 @@ fn error(message: String) -> PyErr {
     use pyo3::exceptions as e;
     const IMPORTED_MODULES: &[&str] = &[
         "collections.abc",
-        "meshpipeline.agents.intake",
         "meshpipeline.agents.intake.approval",
         "meshpipeline.application",
         "meshpipeline.application.geometry_check",
@@ -600,21 +598,6 @@ fn plan_line_py(
     plan_line_inner(messages, payload).map_err(crate::error)
 }
 
-fn step_of_inner(text: Bound<'_, PyAny>) -> Result<serde_json::Value, String> {
-    let text: serde_json::Value = crate::pyconv::FromPy::from_py(&text)?;
-    let out = port::step_of(text)?;
-    Ok(out)
-}
-
-/// `step_of`.
-#[pyfunction]
-#[pyo3(name = "step_of", signature = (text))]
-fn step_of_py(py: Python<'_>, text: Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
-    step_of_inner(text)
-        .map_err(crate::error)
-        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
-}
-
 fn latest_declaration_inner(messages: Bound<'_, PyAny>) -> Result<String, String> {
     let messages: serde_json::Value = crate::pyconv::FromPy::from_py(&messages)?;
     let out = port::latest_declaration(messages)?;
@@ -641,34 +624,6 @@ fn route_of_py(messages: Bound<'_, PyAny>) -> PyResult<String> {
     route_of_inner(messages).map_err(crate::error)
 }
 
-fn read_messages_inner(messages: Bound<'_, PyAny>) -> Result<Vec<serde_json::Value>, String> {
-    let messages: serde_json::Value = crate::pyconv::FromPy::from_py(&messages)?;
-    let out = port::read_messages(messages)?;
-    Ok(out)
-}
-
-/// `read_messages`.
-#[pyfunction]
-#[pyo3(name = "read_messages", signature = (messages))]
-fn read_messages_py(py: Python<'_>, messages: Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
-    read_messages_inner(messages)
-        .map_err(crate::error)
-        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
-}
-
-fn steps_inner(messages: Bound<'_, PyAny>) -> Result<Vec<String>, String> {
-    let messages: serde_json::Value = crate::pyconv::FromPy::from_py(&messages)?;
-    let out = port::steps(messages)?;
-    Ok(out)
-}
-
-/// `steps`.
-#[pyfunction]
-#[pyo3(name = "steps", signature = (messages))]
-fn steps_py(messages: Bound<'_, PyAny>) -> PyResult<Vec<String>> {
-    steps_inner(messages).map_err(crate::error)
-}
-
 fn stage_continue_inner() -> Result<String, String> {
     let out = port::stage_continue()?;
     Ok(out)
@@ -691,20 +646,6 @@ fn analysis_buttons_inner() -> Result<serde_json::Value, String> {
 #[pyo3(name = "analysis_buttons", signature = ())]
 fn analysis_buttons_py(py: Python<'_>) -> PyResult<Py<PyAny>> {
     analysis_buttons_inner()
-        .map_err(crate::error)
-        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
-}
-
-fn purpose_buttons_inner() -> Result<serde_json::Value, String> {
-    let out = port::purpose_buttons()?;
-    Ok(out)
-}
-
-/// `purpose_buttons`.
-#[pyfunction]
-#[pyo3(name = "purpose_buttons", signature = ())]
-fn purpose_buttons_py(py: Python<'_>) -> PyResult<Py<PyAny>> {
-    purpose_buttons_inner()
         .map_err(crate::error)
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
@@ -773,19 +714,6 @@ fn analysis_said_inner(messages: Bound<'_, PyAny>) -> Result<String, String> {
 #[pyo3(name = "analysis_said", signature = (messages))]
 fn analysis_said_py(messages: Bound<'_, PyAny>) -> PyResult<String> {
     analysis_said_inner(messages).map_err(crate::error)
-}
-
-fn analysis_defaulted_inner(messages: Bound<'_, PyAny>) -> Result<bool, String> {
-    let messages: serde_json::Value = crate::pyconv::FromPy::from_py(&messages)?;
-    let out = port::analysis_defaulted(messages)?;
-    Ok(out)
-}
-
-/// `analysis_defaulted`.
-#[pyfunction]
-#[pyo3(name = "analysis_defaulted", signature = (messages))]
-fn analysis_defaulted_py(messages: Bound<'_, PyAny>) -> PyResult<bool> {
-    analysis_defaulted_inner(messages).map_err(crate::error)
 }
 
 fn plain_step_answer_inner(text: Bound<'_, PyAny>) -> Result<bool, String> {
@@ -1237,20 +1165,15 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(crate::step_choices_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::is_upload_greeting_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::plan_line_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::step_of_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::latest_declaration_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::route_of_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::read_messages_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::steps_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::stage_continue_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::analysis_buttons_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::purpose_buttons_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::step_buttons_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::user_texts_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::latest_user_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::asks_something_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::analysis_said_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::analysis_defaulted_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::plain_step_answer_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::flow_kind_of_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::flow_conditions_py, m)?)?;

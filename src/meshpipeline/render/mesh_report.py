@@ -140,7 +140,7 @@ def _verdict(payload: Mapping) -> tuple[str, str, str]:
     if unreviewed:
         return "unmeasured", _NOT_REVIEWED, " ".join(w for w in (unreviewed, opened) if w)
     if missed:
-        from meshpipeline.engines.mesh_requirements import asks_missed_words
+        from meshpipeline.contracts.run_outcome import asks_missed_words
         return "concerns", f"Delivered, but {asks_missed_words(len(missed), len(asks))}", opened
     if detail:
         return "concerns", _NOTES, detail

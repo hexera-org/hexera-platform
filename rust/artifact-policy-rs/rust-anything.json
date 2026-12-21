@@ -9,7 +9,7 @@
     {
       "name": "required_output_classes",
       "file": "src/meshpipeline/application/artifact_policy.py",
-      "line": 35,
+      "line": 29,
       "params": [
         {
           "name": "engine",
@@ -34,7 +34,7 @@
     {
       "name": "is_required_class",
       "file": "src/meshpipeline/application/artifact_policy.py",
-      "line": 54,
+      "line": 48,
       "params": [
         {
           "name": "engine",
@@ -65,7 +65,7 @@
     {
       "name": "required_ready",
       "file": "src/meshpipeline/application/artifact_policy.py",
-      "line": 58,
+      "line": 52,
       "params": [
         {
           "name": "engine",
@@ -96,7 +96,7 @@
     {
       "name": "optional_warnings",
       "file": "src/meshpipeline/application/artifact_policy.py",
-      "line": 66,
+      "line": 60,
       "params": [
         {
           "name": "delivered_classes",

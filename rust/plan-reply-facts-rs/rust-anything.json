@@ -9,7 +9,7 @@
     {
       "name": "facts",
       "file": "src/meshpipeline/agents/intake/plan_reply_facts.py",
-      "line": 24,
+      "line": 23,
       "params": [
         {
           "name": "note",
@@ -39,60 +39,9 @@
       "uses_instanceof": false
     },
     {
-      "name": "compose_system",
-      "file": "src/meshpipeline/agents/intake/plan_reply_facts.py",
-      "line": 253,
-      "params": [],
-      "returns": "string",
-      "is_async": false,
-      "is_generator": false,
-      "type_params": [],
-      "uses_instanceof": false
-    },
-    {
-      "name": "messages_for",
-      "file": "src/meshpipeline/agents/intake/plan_reply_facts.py",
-      "line": 257,
-      "params": [
-        {
-          "name": "note",
-          "ts_type": "Mapping",
-          "optional": false,
-          "rest": false
-        },
-        {
-          "name": "view",
-          "ts_type": "Mapping | undefined",
-          "optional": false,
-          "rest": false
-        },
-        {
-          "name": "note_id",
-          "ts_type": "string",
-          "optional": true,
-          "rest": false,
-          "default": "\"\"",
-          "keyword_only": true
-        },
-        {
-          "name": "last_reply",
-          "ts_type": "string",
-          "optional": true,
-          "rest": false,
-          "default": "\"\"",
-          "keyword_only": true
-        }
-      ],
-      "returns": "dict[]",
-      "is_async": false,
-      "is_generator": false,
-      "type_params": [],
-      "uses_instanceof": false
-    },
-    {
       "name": "question_facts",
       "file": "src/meshpipeline/agents/intake/plan_reply_facts.py",
-      "line": 284,
+      "line": 269,
       "params": [
         {
           "name": "text",
@@ -138,7 +87,7 @@
     {
       "name": "answer_plain",
       "file": "src/meshpipeline/agents/intake/plan_reply_facts.py",
-      "line": 332,
+      "line": 317,
       "params": [
         {
           "name": "f",
@@ -148,43 +97,6 @@
         }
       ],
       "returns": "string",
-      "is_async": false,
-      "is_generator": false,
-      "type_params": [],
-      "uses_instanceof": false
-    },
-    {
-      "name": "compose_answer_system",
-      "file": "src/meshpipeline/agents/intake/plan_reply_facts.py",
-      "line": 411,
-      "params": [],
-      "returns": "string",
-      "is_async": false,
-      "is_generator": false,
-      "type_params": [],
-      "uses_instanceof": false
-    },
-    {
-      "name": "answer_messages",
-      "file": "src/meshpipeline/agents/intake/plan_reply_facts.py",
-      "line": 415,
-      "params": [
-        {
-          "name": "f",
-          "ts_type": "Mapping",
-          "optional": false,
-          "rest": false
-        },
-        {
-          "name": "last_reply",
-          "ts_type": "string",
-          "optional": true,
-          "rest": false,
-          "default": "\"\"",
-          "keyword_only": true
-        }
-      ],
-      "returns": "dict[]",
       "is_async": false,
       "is_generator": false,
       "type_params": [],
@@ -193,7 +105,7 @@
     {
       "name": "asked_not_set",
       "file": "src/meshpipeline/agents/intake/plan_reply_facts.py",
-      "line": 421,
+      "line": 350,
       "params": [
         {
           "name": "note",
@@ -217,24 +129,6 @@
         }
       ],
       "returns": "boolean",
-      "is_async": false,
-      "is_generator": false,
-      "type_params": [],
-      "uses_instanceof": false
-    },
-    {
-      "name": "last_reply_of",
-      "file": "src/meshpipeline/agents/intake/plan_reply_facts.py",
-      "line": 428,
-      "params": [
-        {
-          "name": "messages",
-          "ts_type": "unknown[]",
-          "optional": false,
-          "rest": false
-        }
-      ],
-      "returns": "string",
       "is_async": false,
       "is_generator": false,
       "type_params": [],

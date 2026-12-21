@@ -1,10 +1,8 @@
 //! The stored files of a session's geometry check that the stage reads as they are
 //! (`api/v1/geometry.py` `get_check_skin`, `get_check_edge_health`, `get_check_shell_surface`,
-//! `get_check_parts_picture`,
 //! `get_check_parts_model`): nothing about the CAD is read here, the bytes the worker stored are
 //! handed through. Behind the owner credential; the session must be the caller's
-//! (`_owned_session`). The skin and the edge health answer only where the geometry check is on
-//! (`GEOMETRY_CHECK_ENABLED`).
+//! (`_owned_session`).
 
 use axum::extract::Request;
 use axum::http::{HeaderValue, StatusCode, header};
@@ -13,23 +11,6 @@ use serde_json::json;
 
 use crate::auth::{self, Credential};
 use crate::python_api;
-
-/// `part_matches.CARD_PICTURES`: the console's card views, a shaded picture and its id picture each.
-const CARD_PICTURES: [&str; 4] = ["card_a", "card_a_ids", "card_b", "card_b_ids"];
-
-/// `settings/env.py` `bool_env`; `None` for a value that is no boolean (the app refuses to start).
-fn bool_env(name: &str, default: &str) -> Option<bool> {
-    let raw = python_api::optional_env(name, "");
-    let raw = match py_compat::strip(&raw).to_lowercase() {
-        s if s.is_empty() => py_compat::strip(default).to_lowercase(),
-        s => s,
-    };
-    match raw.as_str() {
-        "true" | "1" | "yes" | "on" => Some(true),
-        "false" | "0" | "no" | "off" => Some(false),
-        _ => None,
-    }
-}
 
 /// `geometry_check.check_object_key`.
 fn check_key(session_id: uuid::Uuid, name: &str) -> String {
@@ -69,12 +50,7 @@ async fn owned(p: &auth::Principal, session_id: uuid::Uuid) -> Result<bool, Stri
     .map_err(|e| e.to_string())
 }
 
-pub async fn handle(
-    route: &str,
-    session_id: uuid::Uuid,
-    name: Option<String>,
-    req: Request,
-) -> Response {
+pub async fn handle(route: &str, session_id: uuid::Uuid, req: Request) -> Response {
     let counted = crate::rate_limit::plan(&req);
     let headers = req.headers().clone();
     drop(req);
@@ -91,18 +67,6 @@ pub async fn handle(
     let checked = route.ends_with("/skin")
         || route.ends_with("/edge-health")
         || route.ends_with("/shell-surface");
-    if checked {
-        match bool_env("GEOMETRY_CHECK_ENABLED", "false") {
-            Some(true) => {}
-            Some(false) => {
-                return refused(
-                    StatusCode::NOT_FOUND,
-                    "The geometry check is not enabled on this deployment",
-                );
-            }
-            None => return python_api::server_error("geometry_files", "GEOMETRY_CHECK_ENABLED"),
-        }
-    }
     match owned(&p, session_id).await {
         Ok(true) => {}
         Ok(false) => return refused(StatusCode::NOT_FOUND, "Session not found"),
@@ -140,95 +104,7 @@ pub async fn handle(
             Err(_) => refused(StatusCode::NOT_FOUND, "No parts model for this session"),
         };
     }
-    let name = name.unwrap_or_default();
-    let found = if CARD_PICTURES.contains(&name.as_str()) {
-        crate::storage::read_object(&check_key(session_id, &format!("parts/{name}.png")))
-            .await
-            .ok()
-    } else {
-        None
-    };
-    match found {
-        Some(raw) => bytes(raw, "image/png", true),
-        None => refused(
-            StatusCode::NOT_FOUND,
-            "No such picture for this session's parts",
-        ),
-    }
-}
-
-/// The routes that read the switch before anything else, and what they answer with the check off.
-const OFF_FIRST: [&str; 4] = [
-    "/check",
-    "/check/plan-sizes",
-    "/check/thickness",
-    "/check/retry",
-];
-
-/// Whether this route answers here with the geometry check off: it is one of `OFF_FIRST` and the
-/// switch reads off. With it on, every one of them is Python's.
-pub fn off_first(route: &str) -> bool {
-    OFF_FIRST
-        .iter()
-        .any(|tail| route.ends_with(&format!("{{session_id}}{tail}")))
-        && bool_env("GEOMETRY_CHECK_ENABLED", "false") == Some(false)
-}
-
-/// `RetryIn | None` as pydantic reads it: no body, or an object whose `step` is absent, null,
-/// "scout" or "naming". Anything else is Python's to judge.
-fn retry_body_ok(headers: &axum::http::HeaderMap, body: &[u8]) -> bool {
-    if body.is_empty() {
-        return true;
-    }
-    let json_body = headers
-        .get("content-type")
-        .and_then(|v| v.to_str().ok())
-        .is_some_and(|v| {
-            v.split(';')
-                .next()
-                .is_some_and(|t| t.trim().eq_ignore_ascii_case("application/json"))
-        });
-    json_body
-        && matches!(
-            serde_json::from_slice::<serde_json::Value>(body),
-            Ok(serde_json::Value::Object(m)) if matches!(
-                m.get("step"),
-                None | Some(serde_json::Value::Null)
-            ) || matches!(m.get("step").and_then(serde_json::Value::as_str), Some("scout" | "naming"))
-        )
-}
-
-/// The answer with the check off (`get_check`: `{"status": "off"}`; the others' 404), after the
-/// credential, as every one of them reads the switch first.
-pub async fn while_off(route: &str, req: Request) -> Response {
-    let (parts, body) = req.into_parts();
-    let Ok(bytes) = axum::body::to_bytes(body, 16 * 1024 * 1024).await else {
-        return refused(StatusCode::PAYLOAD_TOO_LARGE, "body too large");
-    };
-    if route.ends_with("/check/retry") && !retry_body_ok(&parts.headers, &bytes) {
-        return super::to_python(Request::from_parts(parts, axum::body::Body::from(bytes))).await;
-    }
-    let req = Request::from_parts(parts, axum::body::Body::empty());
-    let counted = crate::rate_limit::plan(&req);
-    let headers = req.headers().clone();
-    drop(req);
-    if let Some(limited) = crate::rate_limit::enforce(counted).await {
-        return limited;
-    }
-    match auth::resolve(&headers).await {
-        Credential::Resolved(_) => {}
-        Credential::Refused(res) => return res,
-        Credential::Proxy => {
-            return python_api::server_error("geometry_files", "unexpected credential");
-        }
-    }
-    if route.ends_with("{session_id}/check") {
-        return python_api::json(StatusCode::OK, &json!({ "status": "off" }));
-    }
-    python_api::json_dumps(
-        StatusCode::NOT_FOUND,
-        &json!({ "detail": "The geometry check is not enabled on this deployment" }),
-    )
+    python_api::server_error("geometry_files", "a route no file is stored for")
 }
 
 /// `FaceAtIn` as pydantic reads it, for the plain bodies: `point_m` three JSON numbers, `normal` absent, null or three
@@ -348,16 +224,22 @@ pub async fn thickness(session_id: uuid::Uuid, req: Request) -> Response {
     .await
 }
 
-/// `GET /api/v1/geometry/{session_id}/check/plan-sizes` (`get_check_plan_sizes`) with the check on: each face's size
-/// from the plan the next run will mesh, computed by the geometry service (`plan_sizes.next_payload`).
+/// `GET /api/v1/geometry/{session_id}/check/plan-sizes` (`get_check_plan_sizes`): the route's own body, run by the
+/// geometry service for the caller; what it refuses (a part Opus plans, a part with no plan yet) is its 404.
 pub async fn plan_sizes(session_id: uuid::Uuid, req: Request) -> Response {
-    stage_view(
-        session_id,
-        req,
-        "plan_sizes",
-        "No planned sizes for this part yet.",
-    )
-    .await
+    let p = match owned_caller(session_id, req).await {
+        Ok(p) => p,
+        Err(res) => return res,
+    };
+    let args = json!({ "session_id": session_id.hyphenated().to_string(), "owner_id": p.owner_id,
+                       "organization_id": p.organization_id });
+    match crate::geometry::call("plan_sizes", &args).await {
+        Ok(got) => match got["refused"].as_str() {
+            Some(why) => refused(StatusCode::NOT_FOUND, why),
+            None => python_api::json(StatusCode::OK, &got),
+        },
+        Err(e) => python_api::server_error("geometry_files", e),
+    }
 }
 
 /// The prelude of a route the geometry service answers: the rate limit, the credential, then the session must be the
@@ -404,22 +286,9 @@ async fn stage_view(
     }
 }
 
-/// `GET /api/v1/geometry/{session_id}/check/model` (`get_check_model`): the "Your model" panel, drawn by the geometry
-/// service (`model_spec.view`, and `_panel_for`'s engineer rule). The caller has checked a service is configured.
-pub async fn model_panel(session_id: uuid::Uuid, req: Request) -> Response {
-    if let Err(res) = owned_caller(session_id, req).await {
-        return res;
-    }
-    let args = json!({ "session_id": session_id.hyphenated().to_string() });
-    match crate::geometry::call("model_panel", &args).await {
-        Ok(panel) => python_api::json(StatusCode::OK, &panel),
-        Err(e) => python_api::server_error("geometry_files", e),
-    }
-}
-
-/// `GET /api/v1/geometry/{session_id}/check` with the check on (`get_check`): the stage's main read, as the geometry
+/// `GET /api/v1/geometry/{session_id}/check` (`get_check`): the stage's main read, as the geometry
 /// service builds it for the caller (the stored check, its time box, the FEA view, the live line, the repair choice).
-/// The caller has checked a service is configured and the switch is on.
+/// The caller has checked a service is configured.
 pub async fn stage_check(session_id: uuid::Uuid, req: Request) -> Response {
     let p = match owned_caller(session_id, req).await {
         Ok(p) => p,

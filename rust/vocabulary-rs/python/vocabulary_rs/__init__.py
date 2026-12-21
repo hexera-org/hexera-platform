@@ -161,10 +161,9 @@ to_key = _native.to_key
 dimensionality_key = _native.dimensionality_key
 to_display = _native.to_display
 humanize = _native.humanize
-vocabulary_of = _native.vocabulary_of
 engines_named_in = _native.engines_named_in
 engine_spellings = _native.engine_spellings
 normalize_tool_args = _native.normalize_tool_args
 choices_text = _native.choices_text
 
-__all__ = ['purpose_choices', 'input_kind_choices', 'engine_choices', 'to_key', 'dimensionality_key', 'to_display', 'humanize', 'vocabulary_of', 'engines_named_in', 'engine_spellings', 'normalize_tool_args', 'choices_text']
+__all__ = ['purpose_choices', 'input_kind_choices', 'engine_choices', 'to_key', 'dimensionality_key', 'to_display', 'humanize', 'engines_named_in', 'engine_spellings', 'normalize_tool_args', 'choices_text']

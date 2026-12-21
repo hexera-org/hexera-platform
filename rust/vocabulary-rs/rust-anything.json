@@ -124,27 +124,9 @@
       "uses_instanceof": false
     },
     {
-      "name": "vocabulary_of",
-      "file": "src/meshpipeline/agents/intake/vocabulary.py",
-      "line": 137,
-      "params": [
-        {
-          "name": "field",
-          "ts_type": "string",
-          "optional": false,
-          "rest": false
-        }
-      ],
-      "returns": "string",
-      "is_async": false,
-      "is_generator": false,
-      "type_params": [],
-      "uses_instanceof": false
-    },
-    {
       "name": "engines_named_in",
       "file": "src/meshpipeline/agents/intake/vocabulary.py",
-      "line": 149,
+      "line": 137,
       "params": [
         {
           "name": "text",
@@ -169,7 +151,7 @@
     {
       "name": "engine_spellings",
       "file": "src/meshpipeline/agents/intake/vocabulary.py",
-      "line": 198,
+      "line": 186,
       "params": [
         {
           "name": "key",
@@ -187,7 +169,7 @@
     {
       "name": "normalize_tool_args",
       "file": "src/meshpipeline/agents/intake/vocabulary.py",
-      "line": 205,
+      "line": 193,
       "params": [
         {
           "name": "args",
@@ -205,7 +187,7 @@
     {
       "name": "choices_text",
       "file": "src/meshpipeline/agents/intake/vocabulary.py",
-      "line": 220,
+      "line": 208,
       "params": [
         {
           "name": "vocabulary",

@@ -17,9 +17,8 @@ use serde_json::{Map, Value, json};
 use vocabulary_rs::port::str_or_empty;
 
 const QUESTION: &str = concat!(
-    "Anything specific about this simulation we should know? For example, a region that ",
-    "needs finer cells, a layer count, an element type, or a solver you'll use. You can ",
-    "paste a spec. Say 'no' to skip."
+    "Anything specific about this simulation? For example, a region that needs finer cells, a ",
+    "layer count, an element type, or a solver you'll use. A spec can be pasted too; none is needed."
 );
 const SOURCE_CHAT: &str = "chat";
 /// `SYSTEM_LEADS`, and the mark the browser is told for each (`CHECK_MARKS`).
@@ -34,7 +33,7 @@ const ATTACHED_TEXT_MAX: usize = 40_000;
 const MAX_ANSWERS_CHARS: usize = 300;
 const MAX_COUNTS_BEFORE: usize = 6;
 /// The names in `CONSUMERS`: who reads the notes.
-const CONSUMERS: &str = "intake builder_workspace builder_model snappy_planner fea_ai fea_part_sizes mesh_requirements \
+const CONSUMERS: &str = "intake builder_workspace builder_model fea_ai fea_part_sizes mesh_requirements \
     snappy_part_levels reviewer delivery chat";
 const ATTACHMENT_KEYS: &str = "id kind name mime bytes pages chars cut width height text";
 const FACE_KEYS: &str = "id label sig";
@@ -249,8 +248,15 @@ fn own(messages: &Value) -> Result<Vec<(Value, bool, String)>, String> {
     Ok(out)
 }
 
+/// `_OLD_QUESTIONS`: the question as conversations stored before 20 Dec asked it.
+const OLD_QUESTION: &str = concat!(
+    "Anything specific about this simulation we should know? For example, a region that ",
+    "needs finer cells, a layer count, an element type, or a solver you'll use. You can ",
+    "paste a spec. Say 'no' to skip."
+);
+
 fn is_question(text: &str) -> bool {
-    text.trim_matches(space) == QUESTION
+    [QUESTION, OLD_QUESTION].contains(&text.trim_matches(space))
 }
 
 /// Port of `asked`: whether the application already asked its question in this conversation.
@@ -843,28 +849,6 @@ pub fn merge(existing: Value, new: Value) -> Result<Vec<Value>, String> {
     clean(json!(out))
 }
 
-/// Port of `without`: the notes without the one with this id (and these words), and whether it was there.
-pub fn without(existing: Value, note_id: String, text: String) -> Result<Value, String> {
-    let notes = cleaned(&existing)?;
-    let want = joined(&text);
-    let is = |n: &Map<String, Value>| {
-        field(n, "id") == note_id && (want.is_empty() || joined(field(n, "text")) == want)
-    };
-    let there = notes.iter().position(is);
-    let left: Vec<Value> = notes
-        .into_iter()
-        .enumerate()
-        .filter(|(i, _)| Some(*i) != there)
-        .map(|(_, n)| Value::Object(n))
-        .collect();
-    let left = if there.is_some() {
-        clean(json!(left))?
-    } else {
-        left
-    };
-    Ok(json!({ "$tuple": [left, there.is_some()] }))
-}
-
 // ------------------------------------------------------------------------------------------------
 // reading them (NOTE-2)
 
@@ -1056,7 +1040,12 @@ pub fn result_lines(remarks: Value, consumer: String) -> Result<Vec<String>, Str
     for r in items(&remarks)? {
         let said = py_str(&r)?;
         let said = said.trim_matches(space);
-        let own = ["From your ", "From the plan you accepted:", "Our default"];
+        let own = [
+            "From your ",
+            "From the plan you accepted:",
+            "Default",
+            "Our default",
+        ];
         if own.iter().any(|lead| said.starts_with(lead)) {
             out.push(said.to_owned());
         } else if !said.is_empty() {

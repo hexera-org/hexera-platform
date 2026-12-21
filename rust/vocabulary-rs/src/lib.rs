@@ -495,10 +495,6 @@ mod py_str {
         })
     }
 
-    pub fn one_field(obj: &Bound<'_, PyAny>) -> PyResult<String> {
-        one(obj, "field")
-    }
-
     pub fn one_key(obj: &Bound<'_, PyAny>) -> PyResult<String> {
         one(obj, "key")
     }
@@ -617,20 +613,6 @@ fn humanize_py(#[pyo3(from_py_with = crate::py_str::one_text)] text: String) -> 
     humanize_inner(text).map_err(crate::error)
 }
 
-fn vocabulary_of_inner(field: String) -> Result<String, String> {
-    let out = port::vocabulary_of(field)?;
-    Ok(out)
-}
-
-/// `vocabulary_of`.
-#[pyfunction]
-#[pyo3(name = "vocabulary_of", signature = (field))]
-fn vocabulary_of_py(
-    #[pyo3(from_py_with = crate::py_str::one_field)] field: String,
-) -> PyResult<String> {
-    vocabulary_of_inner(field).map_err(crate::error)
-}
-
 fn engines_named_in_inner(text: String, selected: String) -> Result<Vec<String>, String> {
     let out = port::engines_named_in(text, selected)?;
     Ok(out)
@@ -706,7 +688,6 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(crate::dimensionality_key_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::to_display_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::humanize_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::vocabulary_of_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::engines_named_in_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::engine_spellings_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::normalize_tool_args_py, m)?)?;

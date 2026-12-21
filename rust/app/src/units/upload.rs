@@ -97,8 +97,8 @@ async fn quota_refusal(
         .bind(owner_id)
         .execute(&mut *tx)
         .await?;
-    let per_owner = int_env("MAX_JOBS_PER_OWNER", "5").unwrap_or(5);
-    let concurrent = int_env("MAX_CONCURRENT_JOBS", "20").unwrap_or(20);
+    let per_owner = int_env("MAX_JOBS_PER_OWNER", "5").map_err(sqlx::Error::Protocol)?;
+    let concurrent = int_env("MAX_CONCURRENT_JOBS", "20").map_err(sqlx::Error::Protocol)?;
     let active = "simulation_jobs.status IN ('pending', 'queued', 'running')";
     let (mine,): (i64,) = sqlx::query_as(&format!(
         "SELECT count(*) FROM simulation_jobs WHERE simulation_jobs.owner_id = $1 AND {active}"
@@ -132,9 +132,7 @@ fn checked_name(filename: &str) -> Result<Result<(String, String), Value>, Strin
         named["$tuple"][0].as_str().unwrap_or(""),
         named["$tuple"][1].as_str().unwrap_or(""),
     );
-    let accepted = intake_formats_rs::port::is_cad(json!(suffix))?
-        || intake_formats_rs::port::is_surface(json!(suffix))?;
-    if !(accepted && suffix.starts_with('.') && suffix == suffix.to_lowercase()) {
+    if !intake_formats_rs::port::accepts(suffix) {
         let said = intake_formats_rs::port::refusal_suffix(cleaned.to_owned())?;
         if !said.is_empty() {
             return Ok(Err(

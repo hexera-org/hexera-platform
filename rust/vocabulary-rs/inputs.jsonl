@@ -1525,14 +1525,6 @@
 {"fn": "dimensionality_key", "args": [["3d"]]}
 {"fn": "dimensionality_key", "args": ["٣d"]}
 {"fn": "dimensionality_key", "args": ["K"]}
-{"fn": "vocabulary_of", "args": ["purpose"]}
-{"fn": "vocabulary_of", "args": [" input_kind "]}
-{"fn": "vocabulary_of", "args": ["engine"]}
-{"fn": "vocabulary_of", "args": ["mesh_engine"]}
-{"fn": "vocabulary_of", "args": ["selected_engine"]}
-{"fn": "vocabulary_of", "args": ["dimensionality"]}
-{"fn": "vocabulary_of", "args": [""]}
-{"fn": "vocabulary_of", "args": ["PURPOSE"]}
 {"fn": "engine_spellings", "args": ["bodyfit"]}
 {"fn": "engine_spellings", "args": ["cfmesh"]}
 {"fn": "engine_spellings", "args": ["gmsh"]}
@@ -2009,3 +2001,259 @@
 {"fn": "normalize_tool_args", "args": [{"engine": {"$tuple": [{"$x": 1}]}}]}
 {"fn": "to_key", "args": ["mesh_engine", {"$tuple": [{"$x": 1}]}]}
 {"fn": "to_key", "args": ["mesh_engine", {"a": {"$tuple": [{"$x": 1}]}}]}
+{"fn": "engines_named_in", "args": ["TETRAHEDRAL OR SHELL MESH ENGINE", ""], "kwargs": {}}
+{"fn": "to_key", "args": ["a..b?", true], "kwargs": {}}
+{"fn": "humanize", "args": ["trailing.: x"], "kwargs": {}}
+{"fn": "to_key", "args": ["input_kid", "bodyfit"], "kwargs": {}}
+{"fn": "to_key", "args": ["input_kid", "Snap-grid multi-region (ECXML)"], "kwargs": {}}
+{"fn": "engine_spellings", "args": ["ONE\r\nTWO\u2028THREE\u0085FOUR"], "kwargs": {}}
+{"fn": "engines_named_in", "args": ["multi-region (ECXML)", "snappy"], "kwargs": {}}
+{"fn": "dimensionality_key", "args": ["three-dimensional "], "kwargs": {}}
+{"fn": "choices_text", "args": ["HELLOhe-llo"], "kwargs": {}}
+{"fn": "humanize", "args": ["tab\tseparated x"], "kwargs": {}}
+{"fn": "engine_spellings", "args": ["helo worldkey_name-1"], "kwargs": {}}
+{"fn": "choices_text", "args": ["abcstra\u00dfe?"], "kwargs": {}}
+{"fn": "engines_named_in", "args": ["\u03a3\u0391\u03a3 \u03c3\u03b1\u03c2 \u03c2", {"$undefined": true}], "kwargs": {}}
+{"fn": "engine_spellings", "args": ["I\u0131- \u0130i"], "kwargs": {}}
+{"fn": "to_key", "args": ["stra\u00dfe", "body-surface"], "kwargs": {}}
+{"fn": "engines_named_in", "args": ["tetrahedral or shell mesh engine", "snappy?"], "kwargs": {}}
+{"fn": "to_key", "args": ["src/a/b.ts ", true], "kwargs": {}}
+{"fn": "choices_text", "args": ["LINE1\nLINE2A\ud83d\ude00B\ud83d\ude00C"], "kwargs": {}}
+{"fn": "to_display", "args": ["purpose", "snappy_mu,ltiregion"], "kwargs": {}}
+{"fn": "to_display", "args": ["mesh_engine.", "snapgrid"], "kwargs": {}}
+{"fn": "to_key", "args": ["nope", " sTRUCTURAL / fea "], "kwargs": {}}
+{"fn": "choices_text", "args": ["E\u0301A.B.C"], "kwargs": {}}
+{"fn": "choices_text", "args": ["a\u00a0"], "kwargs": {}}
+{"fn": "engine_spellings", "args": ["abc "], "kwargs": {}}
+{"fn": "choices_text", "args": ["stra\u00dfe\ufeffbom "], "kwargs": {}}
+{"fn": "engines_named_in", "args": ["ns:key.path", ""], "kwargs": {}}
+{"fn": "humanize", "args": ["./x/**/*.jsonsrc/a/b.ts?"], "kwargs": {}}
+{"fn": "to_key", "args": ["mesh_engine", "FLUIDDOMAIN"], "kwargs": {}}
+{"fn": "to_display", "args": ["nope", "bodfit"], "kwargs": {}}
+{"fn": "to_display", "args": ["npe", " Planar domain "], "kwargs": {}}
+{"fn": "to_display", "args": ["purpose", "bodyfitted"], "kwargs": {}}
+{"fn": "to_display", "args": ["\ud835\udfd8\ud835\udfd9, \u00b2\u00b3", []], "kwargs": {}}
+{"fn": "humanize", "args": ["fluid domain 3D solid-body snappyHexMesh"], "kwargs": {}}
+{"fn": "choices_text", "args": ["{NAME} HAS {COUNT} ITEMSLINE1\nLINE2"], "kwargs": {}}
+{"fn": "to_display", "args": ["\u0131rmak \u0131l\u0131k \u0131rmak", []], "kwargs": {}}
+{"fn": "choices_text", "args": ["Hello"], "kwargs": {}}
+{"fn": "choices_text", "args": ["\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3a\ud83d\ude00b\ud83d\ude00c x"], "kwargs": {}}
+{"fn": "normalize_tool_args", "args": [{"a": {"b": " c"}}], "kwargs": {}}
+{"fn": "choices_text", "args": ["World"], "kwargs": {}}
+{"fn": "choices_text", "args": ["HELLO\u00fcn\u00efc\u00f6d\u00e9 "], "kwargs": {}}
+{"fn": "engines_named_in", "args": ["src/a/b. ts", "/a/b"], "kwargs": {}}
+{"fn": "to_display", "args": ["input_kind ", "body fitted"], "kwargs": {}}
+{"fn": "normalize_tool_args", "args": [{"dimensionality": "\u00851,\u00a0"}], "kwargs": {}}
+{"fn": "to_display", "args": ["mesh_engine", "neten"], "kwargs": {}}
+{"fn": "to_display", "args": ["a..b\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3 x", {"a": "b"}], "kwargs": {}}
+{"fn": "engines_named_in", "args": ["tab\tseparated.", {"$undefined": true}], "kwargs": {}}
+{"fn": "humanize", "args": ["emoji \ud83d\udc4d\ud83c\udffd mi./x/**/*.json"], "kwargs": {}}
+{"fn": "to_key", "args": ["nope", "planar-domain."], "kwargs": {}}
+{"fn": "dimensionality_key", "args": [["3d."]], "kwargs": {}}
+{"fn": "to_display", "args": ["msh_engine", {"$tuple": ["x", "y"]}], "kwargs": {}}
+{"fn": "humanize", "args": ["gmsh Snap-grid multi-region (ECXML) CFMESH internal-flow cad fitted tetrahedral wall mesh with wall layers  tetrahedral or shell mesh   Body surface "], "kwargs": {}}
+{"fn": "engines_named_in", "args": ["trailing.", "tab\tseparated?"], "kwargs": {}}
+{"fn": "engine_spellings", "args": ["NS:KEY.PATHLINE1\nLINE2"], "kwargs": {}}
+{"fn": "choices_text", "args": ["\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8e\u0301."], "kwargs": {}}
+{"fn": "to_display", "args": ["MESH_ENGINE", "gmsh"], "kwargs": {}}
+{"fn": "to_key", "args": ["purose", "Solid assembly"], "kwargs": {}}
+{"fn": "to_key", "args": ["purpose x", "CAD FITTED"], "kwargs": {}}
+{"fn": "to_key", "args": ["HELLO", ["", 1]], "kwargs": {}}
+{"fn": "choices_text", "args": ["{nam} has {count} items"], "kwargs": {}}
+{"fn": "to_display", "args": ["helloa.b", {}], "kwargs": {}}
+{"fn": "engine_spellings", "args": ["tab\tseparatedstra\u00dfe?"], "kwargs": {}}
+{"fn": "engines_named_in", "args": ["B", "a\u00b2b y\u2460"], "kwargs": {}}
+{"fn": "dimensionality_key", "args": [["A", 1]], "kwargs": {}}
+{"fn": "humanize", "args": ["planar-domaintetrahedral or shell mesh body fitted 3D  even-layer cube mesh  mesher SNAP-GRID MULTI-REGION (ECXML) cfmesh"], "kwargs": {}}
+{"fn": "dimensionality_key", "args": ["\u0663D"], "kwargs": {}}
+{"fn": "to_key", "args": ["purpose", "  Solid assembly "], "kwargs": {}}
+{"fn": "engines_named_in", "args": ["HELLO.", "a:b:c"], "kwargs": {}}
+{"fn": "dimensionality_key", "args": ["\u212a "], "kwargs": {}}
+{"fn": "normalize_tool_args", "args": [{"a": {"b": "c?"}}], "kwargs": {}}
+{"fn": "to_key", "args": ["abc", "x?"], "kwargs": {}}
+{"fn": "engines_named_in", "args": ["tetrahedral mesh with wall layers.", "cfmesh."], "kwargs": {}}
+{"fn": "engines_named_in", "args": ["a..b", "abc\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3."], "kwargs": {}}
+{"fn": "engine_spellings", "args": ["TRAILING."], "kwargs": {}}
+{"fn": "dimensionality_key", "args": ["THREE-DIMENSIONAL"], "kwargs": {}}
+{"fn": "normalize_tool_args", "args": [["\u00e9a", 1]], "kwargs": {}}
+{"fn": "engines_named_in", "args": ["HELLO WORLDA\ud83d\ude00B\ud83d\ude00C", "{name} has {count} items"], "kwargs": {}}
+{"fn": "choices_text", "args": ["trailing.emoji \ud83d\udc4d\ud83c\udffd mix "], "kwargs": {}}
+{"fn": "dimensionality_key", "args": ["-D"], "kwargs": {}}
+{"fn": "humanize", "args": ["line1\nlin2e2\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3"], "kwargs": {}}
+{"fn": "choices_text", "args": ["HELLOtab\tseparated."], "kwargs": {}}
+{"fn": "to_key", "args": ["mesh_engine ", "SNAPPYHEXMESH MULTI-REGION"], "kwargs": {}}
+{"fn": "to_display", "args": ["hello:", ["a ", 1]], "kwargs": {}}
+{"fn": "dimensionality_key", "args": [{"extra": {"keep": "v1?"}, "value": false}], "kwargs": {}}
+{"fn": "normalize_tool_args", "args": [{"a": {"b": ""}}], "kwargs": {}}
+{"fn": "engines_named_in", "args": ["\ufeffbomabc?", "bomabc"], "kwargs": {}}
+{"fn": "to_key", "args": [": ", true], "kwargs": {}}
+{"fn": "choices_text", "args": ["\ud83d\udc4d\ud83c\udffd thumbs thumbs"], "kwargs": {}}
+{"fn": "choices_text", "args": [":b:c"], "kwargs": {}}
+{"fn": "engine_spellings", "args": ["HELLO WORLD./X/**/*.JSON"], "kwargs": {}}
+{"fn": "engines_named_in", "args": ["conjugate heat transfer", "snappy x"], "kwargs": {}}
+{"fn": "to_display", "args": ["purpose?", "STRUCTURAL / FEA"], "kwargs": {}}
+{"fn": "engines_named_in", "args": ["\u00fcn\u00ef\u00f6d\u00e9"], "kwargs": {}}
+{"fn": "dimensionality_key", "args": ["three-dimensinal"], "kwargs": {}}
+{"fn": "humanize", "args": ["snappy-x."], "kwargs": {}}
+{"fn": "engines_named_in", "args": ["line1\nline2?", "line2"], "kwargs": {}}
+{"fn": "choices_text", "args": ["\u0130stanbul.leading."], "kwargs": {}}
+{"fn": "dimensionality_key", "args": [{"extra": {"keep": "2v1"}, "value": 0}], "kwargs": {}}
+{"fn": "engines_named_in", "args": [" x", "bodyfit"], "kwargs": {}}
+{"fn": "choices_text", "args": ["a:b:cline1,\nline2"], "kwargs": {}}
+{"fn": "humanize", "args": ["World \u00fcn\u00efc\u00f6d\u00e9Hello World"], "kwargs": {}}
+{"fn": "humanize", "args": ["tetrahedral esh with wall layers cfmesh vmtk bodyfit"], "kwargs": {}}
+{"fn": "to_key", "args": ["ONE\r\nTWO\u2028THREE\u0085FOUR", 0], "kwargs": {}}
+{"fn": "normalize_tool_args", "args": [{"purpose": "External CFD", "input_kind": "fluid domain", "engine": "snappy hex mesh x", "dimensionality": "3d mesh", "x": 1}], "kwargs": {}}
+{"fn": "to_display", "args": ["input_kin", 1.5], "kwargs": {}}
+{"fn": "engines_named_in", "args": ["abc", "emoji \ud83d\udc4d\ud83c\udffd mix x"], "kwargs": {}}
+{"fn": "choices_text", "args": ["ABC\ufeffBOM"], "kwargs": {}}
+{"fn": "choices_text", "args": ["a\u00b2b x\u00bd ,y\u2460"], "kwargs": {}}
+{"fn": "to_display", "args": ["input_kind.", "snapped cube mesh"], "kwargs": {}}
+{"fn": "engines_named_in", "args": ["\u0130 cube mesh.", "src/a/b.ts"], "kwargs": {}}
+{"fn": "to_display", "args": ["nope.", "conjugate_heat_transfer"], "kwargs": {}}
+{"fn": "choices_text", "args": ["\u65e5\u672c\u8a9e-\u306e\u30c6\u30ad\u30b9\u30c8.leading"], "kwargs": {}}
+{"fn": "to_key", "args": ["PURPOSE", " tube mesh "], "kwargs": {}}
+{"fn": "engine_spellings", "args": ["helloa.bc"], "kwargs": {}}
+{"fn": "engine_spellings", "args": ["EMOJI \ud83d\udc4d\ud83c\udffd MIX  PADDED  "], "kwargs": {}}
+{"fn": "dimensionality_key", "args": ["3d MESH"], "kwargs": {}}
+{"fn": "engines_named_in", "args": ["the body-fitted mesh", "?"], "kwargs": {}}
+{"fn": "to_key", "args": ["a\u00b2b x\u00bd x\u00bd y\u2460", 0], "kwargs": {}}
+{"fn": "to_key", "args": [":\u00fcn\u00efc\u00f6d\u00e9", "hex-core"], "kwargs": {}}
+{"fn": "choices_text", "args": ["\u03c3\u03af\u03c3\u03c5\u03c6\u03bf\u03c2"], "kwargs": {}}
+{"fn": "to_display", "args": ["\ud83d\ude00-", {"n": 9007199254740993, "f": 1e+21, "t": 0.1, "neg": -7}], "kwargs": {}}
+{"fn": "engine_spellings", "args": ["A.B.C  PADDED  "], "kwargs": {}}
+{"fn": "to_display", "args": ["nop", "cfmesh"], "kwargs": {}}
+{"fn": "to_display", "args": ["\ufeffbomtab\tseparated", {"a": {"b": ""}}], "kwargs": {}}
+{"fn": "to_display", "args": ["nope", "structural\u00a0 x"], "kwargs": {}}
+{"fn": "engines_named_in", "args": ["e\u0301 x", "src/a/b.tstab\tseparated"], "kwargs": {}}
+{"fn": "engines_named_in", "args": ["tetrahedral  mesh with wall layers.", ""], "kwargs": {}}
+{"fn": "dimensionality_key", "args": [{"extra": {"keep": "V1"}, "value": 0}], "kwargs": {}}
+{"fn": "to_display", "args": ["nope", " tube "], "kwargs": {}}
+{"fn": "humanize", "args": ["a,.b.ctrailing."], "kwargs": {}}
+{"fn": "to_key", "args": ["PURPOSE", "snapgrid"], "kwargs": {}}
+{"fn": "humanize", "args": ["K \u212a k?"], "kwargs": {}}
+{"fn": "engines_named_in", "args": ["cfmesh internal_cf\u00e9d", "bodyfit"], "kwargs": {}}
+{"fn": "to_display", "args": ["noe", "Snap-grid multi-region (ECXML)"], "kwargs": {}}
+{"fn": "engines_named_in", "args": ["BODY FITTED . tube mesh hex core planar-domain", "-snappy"], "kwargs": {}}
+{"fn": "choices_text", "args": ["abc\ud83d\ude00?"], "kwargs": {}}
+{"fn": "humanize", "args": ["internal cfd HEX CORE BODY FITTED SNAPPED CUBE MESH "], "kwargs": {}}
+{"fn": "to_display", "args": ["INPUT_KIND", "netgen"], "kwargs": {}}
+{"fn": "dimensionality_key", "args": ["three-dimensionl"], "kwargs": {}}
+{"fn": "dimensionality_key", "args": [{"a": "b "}], "kwargs": {}}
+{"fn": "to_display", "args": ["purpose", "CUBE MESH,"], "kwargs": {}}
+{"fn": "to_display", "args": ["mesh_engine", "internal c fd"], "kwargs": {}}
+{"fn": "engines_named_in", "args": ["Gmsh or netgen?", "bodyfit"], "kwargs": {}}
+{"fn": "to_display", "args": ["tab\tseparated\ufeffbom?", {}], "kwargs": {}}
+{"fn": "humanize", "args": ["stra\u00dfea\ud83d\ude00b\ud83d\ude00c x"], "kwargs": {}}
+{"fn": "engines_named_in", "args": ["ns:key.path", "src/a/b.ts "], "kwargs": {}}
+{"fn": "engines_named_in", "args": ["\u0130stanbul", "./x/**/*.json"], "kwargs": {}}
+{"fn": "choices_text", "args": ["a\ud83d\ude00b\ud83d\ude00cab:c"], "kwargs": {}}
+{"fn": "engines_named_in", "args": ["cfmesh internal_c2fd", "bodyfit"], "kwargs": {}}
+{"fn": "choices_text", "args": ["{name} has {coun\u00e9t} items"], "kwargs": {}}
+{"fn": "humanize", "args": ["key_name-1 a"], "kwargs": {}}
+{"fn": "to_display", "args": ["", {"zebra": 1, "apple": 2, "10": 3, "2": 4, "\u00e9": 5, "Apple": 6}], "kwargs": {}}
+{"fn": "to_display", "args": ["input_kind", "structural fea"], "kwargs": {}}
+{"fn": "engine_spellings", "args": ["\u0130st,anbul"], "kwargs": {}}
+{"fn": "dimensionality_key", "args": [{"extra": {"keep": "v1?"}, "value": 0}], "kwargs": {}}
+{"fn": "choices_text", "args": ["\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8{NAME} HAS {COUNT} ITEMS"], "kwargs": {}}
+{"fn": "normalize_tool_args", "args": ["x x"], "kwargs": {}}
+{"fn": "engines_named_in", "args": ["./x/**/*.jsone\u0301", "{name} has {count} items"], "kwargs": {}}
+{"fn": "humanize", "args": ["\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3 padded  "], "kwargs": {}}
+{"fn": "humanize", "args": ["\u03c3\u03af\u03c3\u03c5\u03c6\u03bf\u03c2  PADDED  "], "kwargs": {}}
+{"fn": "to_key", "args": ["nope ", "INTERNAL CFD"], "kwargs": {}}
+{"fn": "dimensionality_key", "args": ["planar x"], "kwargs": {}}
+{"fn": "humanize", "args": [" Body surface  CADFITTE"], "kwargs": {}}
+{"fn": "dimensionality_key", "args": ["three-dimensional?"], "kwargs": {}}
+{"fn": "engines_named_in", "args": ["VMTK!.", ""], "kwargs": {}}
+{"fn": "normalize_tool_args", "args": [{"purpose": "External CF", "input_kind": "fluid domain", "engine": "snappy hex mesh", "dimensionality": "3d mesh", "x": 1}], "kwargs": {}}
+{"fn": "engine_spellings", "args": ["gms"], "kwargs": {}}
+{"fn": "dimensionality_key", "args": ["\u00851\u00a0 x"], "kwargs": {}}
+{"fn": "choices_text", "args": ["  PADDED  \u00dcN\u00cfC\u00d6D\u00c9"], "kwargs": {}}
+{"fn": "normalize_tool_args", "args": [{"purpose": "External CFD", "input_kind": "fluid domain?", "engine": "snappy hex mesh", "dimensionality": "3d mesh", "x": "\u001f2.5"}], "kwargs": {}}
+{"fn": "to_display", "args": ["nope", "gms"], "kwargs": {}}
+{"fn": "humanize", "args": ["a..ba:b:c\u00e9"], "kwargs": {}}
+{"fn": "choices_text", "args": ["\ud83d\ude00\u0130stanbul x"], "kwargs": {}}
+{"fn": "to_display", "args": ["mesh_engi,ne", "snappyHexMesh multi-region"], "kwargs": {}}
+{"fn": "choices_text", "args": ["e\u0301a..b "], "kwargs": {}}
+{"fn": "dimensionality_key", "args": [{"extra": {"keep": "V1"}}], "kwargs": {}}
+{"fn": "engines_named_in", "args": ["a..b", "{name} has {count} items"], "kwargs": {}}
+{"fn": "humanize", "args": ["a:b:ckey_,name-1"], "kwargs": {}}
+{"fn": "to_key", "args": ["nope ", "CONJUGATE HEAT TRANSFER"], "kwargs": {}}
+{"fn": "engines_named_in", "args": ["\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3", "\ufeffBOM"], "kwargs": {}}
+{"fn": "to_key", "args": ["nope", "solid-assemly"], "kwargs": {}}
+{"fn": "to_key", "args": ["INPUT_KIND", "vmtk"], "kwargs": {}}
+{"fn": "dimensionality_key", "args": ["\u0085\u00a0"], "kwargs": {}}
+{"fn": "humanize", "args": ["SNAPPY HEX MESH snappy SOLID BODY INTERNAL CFD snappy"], "kwargs": {}}
+{"fn": "choices_text", "args": ["line1\nline2e\u0301."], "kwargs": {}}
+{"fn": "engines_named_in", "args": ["a", " x"], "kwargs": {}}
+{"fn": "to_key", "args": ["inpu t_kind", " Body surface "], "kwargs": {}}
+{"fn": "engines_named_in", "args": ["abc\u00e9", "abc"], "kwargs": {}}
+{"fn": "humanize", "args": ["TETRAHEDRAL OR SHELL MESH Structural / FEA snappy_multiregion netgen netgen."], "kwargs": {}}
+{"fn": "engines_named_in", "args": ["a..b", "abc\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3?"], "kwargs": {}}
+{"fn": "engine_spellings", "args": ["HELLO./x/**/*.json x"], "kwargs": {}}
+{"fn": "normalize_tool_args", "args": [{"a": "b?"}], "kwargs": {}}
+{"fn": "engine_spellings", "args": ["ns:key.path."], "kwargs": {}}
+{"fn": "engines_named_in", "args": ["use cube mesh", "SNAPPY"], "kwargs": {}}
+{"fn": "to_display", "args": ["nope", 1125899906842622.8], "kwargs": {}}
+{"fn": "engines_named_in", "args": ["\ud83d\ude00", "\u00e9a"], "kwargs": {}}
+{"fn": "engine_spellings", "args": ["aa:b:c "], "kwargs": {}}
+{"fn": "engine_spellings", "args": ["a\u00a0b\u2009c\u3000d\u00e9"], "kwargs": {}}
+{"fn": "to_display", "args": ["", "x"], "kwargs": {}}
+{"fn": "engine_spellings", "args": ["tab\tseparated  padded2  "], "kwargs": {}}
+{"fn": "humanize", "args": ["e"], "kwargs": {}}
+{"fn": "dimensionality_key", "args": ["2 D"], "kwargs": {}}
+{"fn": "to_display", "args": ["meh_engine", "Fluid domain"], "kwargs": {}}
+{"fn": "to_key", "args": ["mes_engine", "Netgen"], "kwargs": {}}
+{"fn": "choices_text", "args": ["World\ud83d\ude00"], "kwargs": {}}
+{"fn": "dimensionality_key", "args": ["x "], "kwargs": {}}
+{"fn": "to_key", "args": ["INPUT_KIND", "body-surface"], "kwargs": {}}
+{"fn": "humanize", "args": ["\u03a3\u03a3\u03a5\u03a6\u039f\u03a3"], "kwargs": {}}
+{"fn": "to_key", "args": ["\u00fcn\u00efc\u00f6d\u00e9", "{cou"], "kwargs": {}}
+{"fn": "engines_named_in", "args": ["\u0130 cube mesh.", "snappy "], "kwargs": {}}
+{"fn": "choices_text", "args": [":a:b:c?"], "kwargs": {}}
+{"fn": "choices_text", "args": ["hellons:key.path?"], "kwargs": {}}
+{"fn": "to_key", "args": ["\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8  padded  ,", []], "kwargs": {}}
+{"fn": "humanize", "args": ["\u212aey vmtk 3D solid-body BODY-FITTE BODY FITTED"], "kwargs": {}}
+{"fn": "choices_text", "args": ["./x/**/*.json  padded   x"], "kwargs": {}}
+{"fn": "dimensionality_key", "args": ["2Da,l"], "kwargs": {}}
+{"fn": "engine_spellings", "args": ["emoji \ud83d\udc4d\ud83c\udffd ix"], "kwargs": {}}
+{"fn": "to_display", "args": ["purpose", "xternal CFD"], "kwargs": {}}
+{"fn": "humanize", "args": ["TU\u00e9BE MESH"], "kwargs": {}}
+{"fn": "choices_text", "args": ["I\u0131 I\u0131 \u0130i"], "kwargs": {}}
+{"fn": "to_display", "args": ["input_kind", "CFMSH"], "kwargs": {}}
+{"fn": "engines_named_in", "args": ["SNAPPYHEXMESH MULTI-REGION cube mesh, one per part \u212aey internal_cfd snap-grid SNAP-GRID HEXCORE", "SNAPPY"], "kwargs": {}}
+{"fn": "to_key", "args": ["mesh_engine", "snappyhexmesh multi-region"], "kwargs": {}}
+{"fn": "to_key", "args": ["\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8 x", []], "kwargs": {}}
+{"fn": "to_display", "args": ["ab", ""], "kwargs": {}}
+{"fn": "choices_text", "args": ["line1\nline2a..b."], "kwargs": {}}
+{"fn": "humanize", "args": ["SNAPPED CUBE MESH TETRAHEDRAL OR SHELL MESH SOLID ASSEMBLY planar domain cubemesh, one per region"], "kwargs": {}}
+{"fn": "to_key", "args": ["input_kind.", "SOLID ASSEMBLY"], "kwargs": {}}
+{"fn": "to_display", "args": ["PURPOSE", "Body surface"], "kwargs": {}}
+{"fn": "dimensionality_key", "args": [{"a": "b."}], "kwargs": {}}
+{"fn": "to_key", "args": ["purpose", "tetrahedral mesh wall layers"], "kwargs": {}}
+{"fn": "dimensionality_key", "args": [{"extra": {"keep": "v1."}, "value": false}], "kwargs": {}}
+{"fn": "engine_spellings", "args": ["ns:key.path\u00fcn\u00efc\u00f6d\u00e9 x"], "kwargs": {}}
+{"fn": "to_key", "args": ["nope", "cfMesh "], "kwargs": {}}
+{"fn": "to_display", "args": ["input_kind.", "tetrahedral mesh with wall layers"], "kwargs": {}}
+{"fn": "to_key", "args": ["\u03a3\u0391\u03a3 \u03c3\u03b1\u03c2 \u03c2", "x"], "kwargs": {}}
+{"fn": "humanize", "args": ["HELLOtab\tseparated "], "kwargs": {}}
+{"fn": "to_key", "args": ["purpose?", "BODY FITTED"], "kwargs": {}}
+{"fn": "choices_text", "args": ["INPUT_KIND"], "kwargs": {}}
+{"fn": "engines_named_in", "args": ["planar-domain tetrahedral or shell mesh body fitted 3D  even-layer cube mesh  mesher SNAP-GRID MULTI-REGION (ECXML) cfmesh", "snppy"], "kwargs": {}}
+{"fn": "engine_spellings", "args": ["i\u0307STANBULi\u0307STANBUL"], "kwargs": {}}
+{"fn": "humanize", "args": ["solid-body and fluid-domain."], "kwargs": {}}
+{"fn": "humanize", "args": ["emoji \ud83d\udc4d mix"], "kwargs": {}}
+{"fn": "choices_text", "args": ["\ud83d\ude00\u0130stanbul "], "kwargs": {}}
+{"fn": "dimensionality_key", "args": ["twod?"], "kwargs": {}}
+{"fn": "humanize", "args": ["ab\ud83d\ude00chello world"], "kwargs": {}}
+{"fn": "to_display", "args": ["input_kind.", " Structural / FEA "], "kwargs": {}}
+{"fn": "engines_named_in", "args": ["?", ".leading"], "kwargs": {}}
+{"fn": "humanize", "args": ["gmsh"], "kwargs": {}}
+{"fn": "to_key", "args": ["nope", "solid body."], "kwargs": {}}
+{"fn": "dimensionality_key", "args": ["twod x"], "kwargs": {}}
+{"fn": "dimensionality_key", "args": ["\u0663d "], "kwargs": {}}
+{"fn": "to_key", "args": ["hello:.", ["a", 1]], "kwargs": {}}
+{"fn": "engines_named_in", "args": ["a", "?"], "kwargs": {}}
+{"fn": "engine_spellings", "args": ["A.B.C"], "kwargs": {}}
+{"fn": "engines_named_in", "args": ["hello world x", "stra\u00dfe"], "kwargs": {}}
+{"fn": "humanize", "args": [" Conjugate heat transfer  INTERNAL CFD."], "kwargs": {}}

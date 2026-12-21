@@ -30,7 +30,6 @@
         "GET /api/v1/simulation/{job_id}/repair/surfaces",
         "GET /api/v1/simulation/{job_id}/repair/report.json",
         "GET /api/v1/simulation/{job_id}/section.bin",
-        "GET /api/v1/chat",
         "GET /api/v1/chat/attachments/{session_id}/{attachment_id}",
         "GET /api/v1/simulation/{job_id}/report.html",
         "GET /api/v1/simulation/{job_id}/surface.vtk",
@@ -38,7 +37,6 @@
         "GET /api/v1/geometry/{session_id}/check/skin",
         "GET /api/v1/geometry/{session_id}/check/edge-health",
         "GET /api/v1/geometry/{session_id}/check/parts/model",
-        "GET /api/v1/geometry/{session_id}/check/parts/{name}.png",
         "GET /api/v1/simulation/{job_id}/review",
         "POST /api/v1/simulation/{job_id}/cancel",
         "POST /api/v1/simulation/{job_id}/review/decision",
@@ -49,8 +47,7 @@
         "GET /api/v1/geometry/{session_id}/check/shell-surface",
         "POST /api/v1/geometry/{session_id}/check/retry",
         "POST /api/v1/geometry/{session_id}/check/faces/at",
-        "POST /api/v1/simulation/{job_id}/faces/at",
-        "GET /api/v1/geometry/{session_id}/check/model"
+        "POST /api/v1/simulation/{job_id}/faces/at"
       ],
       "switch": "RUST_ANYTHING_UNIT_PROJECTS"
     },

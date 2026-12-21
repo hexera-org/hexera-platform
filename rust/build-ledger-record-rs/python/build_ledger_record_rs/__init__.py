@@ -154,6 +154,7 @@ def _method(name, positions, names, json_result):
     call.__name__ = name
     return call
 
+notes_of = _native.notes_of
 status_of = _native.status_of
 parent_job_of = _native.parent_job_of
 study_of = _native.study_of
@@ -183,4 +184,4 @@ tries_of = _native.tries_of
 count_words = _native.count_words
 summary_of = _native.summary_of
 
-__all__ = ['status_of', 'parent_job_of', 'study_of', 'num', 'settings_of', 'measured_of', 'facts_of', 'clean_facts', 'steps_of', 'tries_of', 'count_words', 'summary_of']
+__all__ = ['notes_of', 'status_of', 'parent_job_of', 'study_of', 'num', 'settings_of', 'measured_of', 'facts_of', 'clean_facts', 'steps_of', 'tries_of', 'count_words', 'summary_of']

@@ -1,11 +1,11 @@
 {
   "unit": "src/meshpipeline/engines/ground_plane.py",
   "files": 3,
-  "fingerprint": "1ec4e8a70c28fdc7",
+  "fingerprint": "db5f3ac3f57333bc",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/engines/__init__.py": "fc267deb3a699bcdb0aa4c06c48c12badf4464017e97292383c249ec7b83f8b9",
-    "src/meshpipeline/engines/ground_plane.py": "af52210f8ff35e519511e0710de2eca68fa445b7254226734a3b4267197f0da0"
+    "src/meshpipeline/engines/ground_plane.py": "630d4dc7536df686b35b36b7067d7e9c5eb006d48adae12fed0bc5493fbb0123"
   },
   "closure": 2,
   "loosened": {
@@ -27,14 +27,14 @@
   "cases": 277,
   "cases_hash": "5f307f4a1fec5ef9",
   "coverage": {
-    "lines": 67,
-    "reached": 45,
+    "lines": 57,
+    "reached": 44,
     "files": [
       {
         "file": "src/meshpipeline/engines/ground_plane.py",
-        "lines": 67,
-        "reached": 45,
-        "missed": "43, 45-52, 56, 58-65, 97-98, 103-104"
+        "lines": 57,
+        "reached": 44,
+        "missed": "43, 45-52, 84-85, 90-91"
       }
     ]
   },

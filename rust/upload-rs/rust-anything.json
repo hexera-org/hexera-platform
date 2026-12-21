@@ -9,7 +9,7 @@
     {
       "name": "sanitised_upload_name",
       "file": "src/meshpipeline/api/v1/upload.py",
-      "line": 57,
+      "line": 78,
       "params": [
         {
           "name": "filename",
@@ -27,7 +27,7 @@
     {
       "name": "named_as_read",
       "file": "src/meshpipeline/api/v1/upload.py",
-      "line": 83,
+      "line": 104,
       "params": [
         {
           "name": "filename",

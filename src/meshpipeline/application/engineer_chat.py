@@ -206,15 +206,8 @@ UNSAID_LINE = ("\nWHAT THE MESH IS FOR IS NOT SET YET: no code reads it from the
 
 def _generic_upload(ref: Any) -> bool:
     """The upload is read by the generic part check (CAD or a triangle file): not a whole thermal model, nor a drawing."""
-    from pathlib import PurePath
-
-    from meshpipeline.contracts.intake_formats import INTAKE_FORMATS
-    suffix = (str(getattr(ref, "suffix_hint", "") or "")
-              or PurePath(str(getattr(ref, "original_filename", "") or "")).suffix).lower()
-    if not suffix:
-        return True
-    fmt = next((f for f in INTAKE_FORMATS if suffix in tuple(s.lower() for s in f.suffixes)), None)
-    return fmt is None or not str(getattr(fmt, "check_mode", "") or "")
+    from meshpipeline.contracts.intake_formats import generic_check
+    return generic_check(str(getattr(ref, "suffix_hint", "") or ""), str(getattr(ref, "original_filename", "") or ""))
 
 
 def _stage_says_solid(session) -> bool:

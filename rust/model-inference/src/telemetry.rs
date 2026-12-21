@@ -201,7 +201,7 @@ impl RedisInferenceTelemetrySink {
         Ok(slot.get_or_insert(c).clone())
     }
 
-    /// `recent(limit)` / `for_job(job_id, limit)`: the kept records, newest first.
+    /// The kept records of a feed, newest first.
     pub async fn read(&self, key: &str, limit: i64) -> Result<Vec<Value>, String> {
         let mut c = self.connection().await.map_err(|e| e.to_string())?;
         let raw: Vec<String> = redis::cmd("LRANGE")

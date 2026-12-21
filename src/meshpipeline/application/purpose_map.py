@@ -754,6 +754,12 @@ def mesh_as_of_data(text: str) -> dict:
     return asdict(mesh_as_of(text))
 
 
+def opus_route_data(messages) -> tuple[str, dict]:
+    """`opus_route` with the reading as its fields."""
+    route, reading = opus_route(messages)
+    return route, asdict(reading)
+
+
 def fea_hold_text_data(reading: dict, *, solid: bool = False) -> str:
     """`fea_hold_text` with the reading as its fields."""
     return fea_hold_text(PurposeReading(**reading), solid=solid)
@@ -770,7 +776,7 @@ __all__ = ["ANALYSES", "ANALYSIS_KEYS", "ANALYSIS_LABELS", "analysis_of", "ANALY
            "FEA_SOLID_HOLD", "general_question", "HEAT_IN_SOLID_NOTE", "mesh_as_answer", "mesh_as_of",
            "mesh_as_of_data", "MESH_AS_SAID", "MESH_MIXED", "MESH_SHELL", "MESH_SOLID", "MeshAsReading",
            "named_analysis", "named_analysis_data", "OPUS_CFD", "OPUS_FEA", "OPUS_NOT", "OPUS_OFF",
-           "opus_route", "OPUS_UNSAID", "own_choices", "PurposeReading", "question_asked",
+           "opus_route", "opus_route_data", "OPUS_UNSAID", "own_choices", "PurposeReading", "question_asked",
            "read_purpose", "read_purpose_data", "reading_for", "reading_for_data", "ROUTE_ELECTRONICS",
            "ROUTE_FEA", "ROUTE_FLOW", "ROUTES", "set_analysis_line", "solid_fea", "solid_fea_data",
            "solid_is_kept", "THERMAL_QUESTION", "TWO_D", "two_d_set", "V1_ANALYSES", "with_analysis",

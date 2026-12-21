@@ -4,7 +4,7 @@
 # form (one shape: upload_step_file.rs), keeps the route (credential, name, quota and session, the empty file, the
 # write-ahead intent, the object stored as minio-py stores it, the source transaction, the greeting) and asks the
 # geometry service (runtime/geometry_service.py, ADR-012) for the content check, digest and unit evidence of the
-# uploaded bytes (`upload_check`, the bytes as its body) and for the scout (`start_scout`). GEOMETRY_CHECK_ENABLED=true.
+# uploaded bytes (`upload_check`, the bytes as its body) and for the scout (`start_scout`).
 # Uploads: a STEP (unit declared), an STL from a caller with no organisation, a 6.8 MB STL (stored in two parts, as
 # minio-py stores it), an empty file, a non-geometry file, refused names, a file named without an extension, a form
 # with no `file` part, a JSON body; and three requests the front door leaves to Python (a form with a text field
@@ -19,8 +19,8 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 ENV_FILE="${HEXERA_RECORD_ENV:?set HEXERA_RECORD_ENV to the recording stack env file (rust/HANDOFF.md)}"
 LOGS="${CHECK_TMP:-${TMPDIR:-/tmp}}"
 SF_ENV="$(mktemp -p "$LOGS" upload-step-file-env.XXXX)"
-{ grep -v '^GEOMETRY_SERVICE_\|^GEOMETRY_CHECK_ENABLED=' "$ENV_FILE"; echo 'GEOMETRY_SERVICE_URL=http://127.0.0.1:18300'
-  echo 'GEOMETRY_SERVICE_TOKEN=test-geometry-token'; echo 'GEOMETRY_CHECK_ENABLED=true'; } > "$SF_ENV"
+{ grep -v '^GEOMETRY_SERVICE_' "$ENV_FILE"; echo 'GEOMETRY_SERVICE_URL=http://127.0.0.1:18300'
+  echo 'GEOMETRY_SERVICE_TOKEN=test-geometry-token'; } > "$SF_ENV"
 set -a; . "$SF_ENV"; . "$ROOT/rust/tools/record.env"; set +a
 export HEXERA_RECORD_ENV="$SF_ENV"
 # the 500 MB body is spooled by Starlette (and the front door) to TMPDIR: keep it on disk

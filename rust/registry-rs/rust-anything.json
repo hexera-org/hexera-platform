@@ -9,18 +9,7 @@
     {
       "name": "engine_names",
       "file": "src/meshpipeline/engines/registry.py",
-      "line": 40,
-      "params": [],
-      "returns": "string[]",
-      "is_async": false,
-      "is_generator": false,
-      "type_params": [],
-      "uses_instanceof": false
-    },
-    {
-      "name": "all_engine_names",
-      "file": "src/meshpipeline/engines/registry.py",
-      "line": 44,
+      "line": 37,
       "params": [],
       "returns": "string[]",
       "is_async": false,
@@ -31,8 +20,16 @@
     {
       "name": "default_engine",
       "file": "src/meshpipeline/engines/registry.py",
-      "line": 48,
-      "params": [],
+      "line": 45,
+      "params": [
+        {
+          "name": "purpose",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
       "returns": "string",
       "is_async": false,
       "is_generator": false,
@@ -42,7 +39,7 @@
     {
       "name": "engine_label",
       "file": "src/meshpipeline/engines/registry.py",
-      "line": 76,
+      "line": 80,
       "params": [
         {
           "name": "name",
@@ -76,33 +73,9 @@
     {
       "name": "catalog_menu",
       "file": "src/meshpipeline/engines/registry.py",
-      "line": 92,
+      "line": 96,
       "params": [],
       "returns": "string",
-      "is_async": false,
-      "is_generator": false,
-      "type_params": [],
-      "uses_instanceof": false
-    },
-    {
-      "name": "validate_engine_params",
-      "file": "src/meshpipeline/engines/registry.py",
-      "line": 107,
-      "params": [
-        {
-          "name": "engine",
-          "ts_type": "string",
-          "optional": false,
-          "rest": false
-        },
-        {
-          "name": "given",
-          "ts_type": "dict",
-          "optional": false,
-          "rest": false
-        }
-      ],
-      "returns": "string[]",
       "is_async": false,
       "is_generator": false,
       "type_params": [],
@@ -157,30 +130,6 @@
       "params": [
         {
           "name": "purpose",
-          "ts_type": "string",
-          "optional": false,
-          "rest": false
-        }
-      ],
-      "returns": "string[]",
-      "is_async": false,
-      "is_generator": false,
-      "type_params": [],
-      "uses_instanceof": false
-    },
-    {
-      "name": "engines_allowing",
-      "file": "src/meshpipeline/engines/registry.py",
-      "line": 143,
-      "params": [
-        {
-          "name": "param_key",
-          "ts_type": "string",
-          "optional": false,
-          "rest": false
-        },
-        {
-          "name": "value",
           "ts_type": "string",
           "optional": false,
           "rest": false

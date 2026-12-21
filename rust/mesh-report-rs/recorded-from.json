@@ -1,21 +1,22 @@
 {
   "unit": "src/meshpipeline/render/mesh_report.py",
-  "files": 13,
-  "fingerprint": "d8668bc27179c93e",
+  "files": 14,
+  "fingerprint": "e200f12fb48f4e35",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
     "src/meshpipeline/contracts/event_stream.py": "2f14f7912eb555a2f74ec4f304dddc59c00499575d349ab5b3805b6dc5b5a1e1",
     "src/meshpipeline/contracts/geometry_units.py": "fdd3c6b110e725b6d2f879dc7be5c69b875629874842cc202e2cef69ea1260f7",
-    "src/meshpipeline/contracts/mesh_controls.py": "00f7d83239b3b6d15e7491c93541786c6437fe6321383097b6fe9bbe60641beb",
+    "src/meshpipeline/contracts/mesh_controls.py": "eecbe784b4e80a02a51854fd424f785ee46ed293031dec810e24b985defe46f8",
     "src/meshpipeline/contracts/mesh_units.py": "9a99e946e7a4d6f668236c62136da28e6d194d694b635e4bbaf42f18d77437e1",
-    "src/meshpipeline/contracts/narration.py": "79719276631ad2eee25c5387b354a6809cd51badc5fde812c9350c642f6675e0",
+    "src/meshpipeline/contracts/narration.py": "9257296ecb5fa65886b74c7e002f8f4a24378e033471f7b5c71fb8f8ef6d4514",
     "src/meshpipeline/contracts/quality_limits.py": "b597553948f729a5312e093417d758e2a83f9fca18e48b9defd1104f65f8b88b",
-    "src/meshpipeline/contracts/solver_limits.py": "9af7d44e0030aa0482bcc185210f418fb2ce2ffc121ccbde9b06029f13d6ab14",
+    "src/meshpipeline/contracts/run_outcome.py": "81b2dd972efe44f50ba43e345021d14034cfda3bd3574e9d65a6e29b037671d6",
+    "src/meshpipeline/contracts/solver_limits.py": "d44b0571bdcbc330efeb947f3160e6f43d7a456c56391a5401d6f6ba95e7adf9",
     "src/meshpipeline/engines/__init__.py": "fc267deb3a699bcdb0aa4c06c48c12badf4464017e97292383c249ec7b83f8b9",
-    "src/meshpipeline/engines/mesh_requirements.py": "073a0076a5b34f095e6d2a00b8e6bf07ee4d2e95373bfdaff6a8d7aed00eeba6",
+    "src/meshpipeline/engines/mesh_requirements.py": "26916b394f8f9f1ca9c30b1c11e98bd220c2e124f7e7d8d4f5138dfa38140499",
     "src/meshpipeline/render/__init__.py": "00bb0915aeddee5fd4e9a706c4356d47b77eb938ba41377950c08eff675a6b20",
-    "src/meshpipeline/render/mesh_report.py": "a33a9d075c5174fb14609cb25e09192db6a747c64413e9520cdb5570638bd3d0"
+    "src/meshpipeline/render/mesh_report.py": "8792b9f8b0c6d2389cbbc0ade6db100c516357d070d48d087ec55f96029abafd"
   },
   "closure": 2,
   "loosened": {
@@ -35,16 +36,16 @@
     "LANG": "en_US.UTF-8"
   },
   "cases": 381,
-  "cases_hash": "83110378d9dff41a",
+  "cases_hash": "f680a4b775db4a68",
   "coverage": {
-    "lines": 323,
-    "reached": 323,
+    "lines": 331,
+    "reached": 327,
     "files": [
       {
         "file": "src/meshpipeline/render/mesh_report.py",
-        "lines": 323,
-        "reached": 323,
-        "missed": ""
+        "lines": 331,
+        "reached": 327,
+        "missed": "119, 121, 125, 141"
       }
     ]
   },
@@ -62,6 +63,7 @@
     "src/meshpipeline/contracts/mesh_units.py",
     "src/meshpipeline/contracts/narration.py",
     "src/meshpipeline/contracts/quality_limits.py",
+    "src/meshpipeline/contracts/run_outcome.py",
     "src/meshpipeline/contracts/solver_limits.py",
     "src/meshpipeline/engines/__init__.py",
     "src/meshpipeline/engines/mesh_requirements.py",

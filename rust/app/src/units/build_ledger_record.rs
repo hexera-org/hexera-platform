@@ -32,15 +32,6 @@ use crate::python_api::{self, json_dumps as respond};
 const NO_PART: &str = "This part was not found.";
 /// `_FULL_ONLY`: the fields the list leaves out.
 const FULL_ONLY: [&str; 3] = ["steps", "tries", "pictures"];
-/// `build_ledger_record.STATUS_WORDS`.
-const STATUS_WORDS: [(&str, &str); 5] = [
-    ("building", "Building"),
-    ("passed", "Passed"),
-    ("notes", "Passed with notes"),
-    ("not_delivered", "Not delivered"),
-    ("stopped", "Stopped"),
-];
-
 pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) -> Response {
     // the routes with an `int` path parameter (`n`, `build`) judge it with the part's id
     let (params, req, number) = if route.ends_with("/{n}") || route.ends_with("/{name}") {
@@ -712,7 +703,7 @@ fn to_build(r: &Ledger, numbers: &HashMap<uuid::Uuid, i64>) -> Result<Map<String
     } else {
         r.status.clone()
     };
-    let words = STATUS_WORDS
+    let words = rules::STATUS_WORDS
         .iter()
         .find(|(k, _)| *k == status)
         .map_or(status.as_str(), |(_, w)| *w)
@@ -833,8 +824,10 @@ fn prefetch_soon(builds: &[Value]) {
                 .map_or_else(String::new, to_str);
             let status = b.get("status").and_then(Value::as_str).unwrap_or("");
             let n = b.get("number").and_then(Value::as_i64)?;
-            (job.is_empty() && !study.is_empty() && matches!(status, "passed" | "notes"))
-                .then_some((study, n))
+            (job.is_empty()
+                && !study.is_empty()
+                && matches!(status, "passed" | "notes" | "concerns" | "not_reviewed"))
+            .then_some((study, n))
         })
         .filter(|(s, n)| {
             !known()
@@ -868,7 +861,7 @@ async fn view_or_remake(study: &str, n: i64) -> Result<(), String> {
         crate::storage::get_bytes(&mark_key)
             .await
             .ok()
-            .and_then(|b| serde_json::from_slice(&b).ok())
+            .and_then(|b| crate::stored_json::loads(&b))
             .unwrap_or_default()
     } else {
         Value::Null

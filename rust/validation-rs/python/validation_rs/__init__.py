@@ -156,8 +156,7 @@ def _method(name, positions, names, json_result):
 
 preview_admission = _native.preview_admission
 check_engine_compatibility = _native.check_engine_compatibility
-detect_semantic_loss = _native.detect_semantic_loss
 validate_submission = _native.validate_submission
 normalise_submission_data = _native.normalise_submission_data
 
-__all__ = ['preview_admission', 'check_engine_compatibility', 'detect_semantic_loss', 'validate_submission', 'normalise_submission_data']
+__all__ = ['preview_admission', 'check_engine_compatibility', 'validate_submission', 'normalise_submission_data']

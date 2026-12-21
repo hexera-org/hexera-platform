@@ -154,9 +154,10 @@ def _method(name, positions, names, json_result):
     call.__name__ = name
     return call
 
-canonical_payload = _native.canonical_payload
 fingerprint = _native.fingerprint
 approved_request_digest = _native.approved_request_digest
+revision_of = _native.revision_of
+canonical_payload = _native.canonical_payload
 required_output_classes = _native.required_output_classes
 approved_intent_canonical_data = _native.approved_intent_canonical_data
 
@@ -168,9 +169,6 @@ def approved_intent_canonical_data(*, engine, purpose, input_kind, dimensionalit
     return _native_approved_intent_canonical_data(**{k: v for k, v in (('engine', engine), ('purpose', purpose), ('input_kind', input_kind), ('dimensionality', dimensionality), ('patches', patches), ('engine_params', engine_params), ('request_txt', request_txt), ('source_identity', source_identity), ('interpretation_identity', interpretation_identity), ('requested_mesh_fidelity', requested_mesh_fidelity), ('effective_mesh_fidelity', effective_mesh_fidelity), ('mesh_fidelity_source', mesh_fidelity_source), ('fidelity_policy_version', fidelity_policy_version), ('geometry', geometry), ('geometry_revision_id', geometry_revision_id), ('requested_extents', requested_extents), ('reference_length_m', reference_length_m), ('requirements_strict', requirements_strict), ('flow_axis', flow_axis), ) if v is not _UNSET})
 
 
-verify_approved_intent = _native.verify_approved_intent
-execution_fidelity_for = _native.execution_fidelity_for
-revision_of = _native.revision_of
 issue_at = _native.issue_at
 _native_issue_at = issue_at
 
@@ -187,13 +185,5 @@ def verify_for_submit_at(pending, token, *, session_id, owner_id, revision, subm
     return _native_verify_for_submit_at(**{k: v for k, v in (('pending', pending), ('token', token), ('session_id', session_id), ('owner_id', owner_id), ('revision', revision), ('submitted_canonical', submitted_canonical), ('selection', selection), ('now', now), ) if v is not _UNSET})
 
 
-verify_for_confirm_at = _native.verify_for_confirm_at
-_native_verify_for_confirm_at = verify_for_confirm_at
 
-
-def verify_for_confirm_at(pending, token, *, selection, now):
-    return _native_verify_for_confirm_at(**{k: v for k, v in (('pending', pending), ('token', token), ('selection', selection), ('now', now), ) if v is not _UNSET})
-
-
-
-__all__ = ['canonical_payload', 'fingerprint', 'approved_request_digest', 'required_output_classes', 'approved_intent_canonical_data', 'verify_approved_intent', 'execution_fidelity_for', 'revision_of', 'issue_at', 'verify_for_submit_at', 'verify_for_confirm_at']
+__all__ = ['fingerprint', 'approved_request_digest', 'revision_of', 'canonical_payload', 'required_output_classes', 'approved_intent_canonical_data', 'issue_at', 'verify_for_submit_at']

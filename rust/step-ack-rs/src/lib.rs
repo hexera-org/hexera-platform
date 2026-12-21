@@ -517,10 +517,6 @@ mod py_str {
         one(obj, "flow")
     }
 
-    pub fn one_label(obj: &Bound<'_, PyAny>) -> PyResult<String> {
-        one(obj, "label")
-    }
-
     pub fn one_reply(obj: &Bound<'_, PyAny>) -> PyResult<String> {
         one(obj, "reply")
     }
@@ -598,20 +594,6 @@ fn analysis_facts_py(
     analysis_facts_inner(messages, submit_args)
         .map_err(crate::error)
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
-}
-
-fn defaulted_plain_inner(label: String) -> Result<String, String> {
-    let out = port::defaulted_plain(label)?;
-    Ok(out)
-}
-
-/// `defaulted_plain`.
-#[pyfunction]
-#[pyo3(name = "defaulted_plain", signature = (label))]
-fn defaulted_plain_py(
-    #[pyo3(from_py_with = crate::py_str::one_label)] label: String,
-) -> PyResult<String> {
-    defaulted_plain_inner(label).map_err(crate::error)
 }
 
 fn plain_inner(f: Bound<'_, PyAny>) -> Result<String, String> {
@@ -709,7 +691,6 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(crate::replay_error, m)?)?;
     m.add_function(wrap_pyfunction!(crate::facts_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::analysis_facts_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::defaulted_plain_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::plain_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::compose_system_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::messages_for_py, m)?)?;

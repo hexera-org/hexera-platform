@@ -4,7 +4,7 @@
 # API alone (the CAD read in process) and against the Rust front door, which keeps the route (body, credential, name,
 # the caller's intent and its state, the store's stat, the discard, the adoption transaction, the greeting) and asks
 # the geometry service (runtime/geometry_service.py, ADR-012) for the bytes' checks and unit evidence
-# (`upload_evidence`) and for the scout (`start_scout`). GEOMETRY_CHECK_ENABLED=true, so the scout is queued.
+# (`upload_evidence`) and for the scout (`start_scout`).
 # Compared per step: status and body (the presigned URL's query and expires_at blanked: signed at the second it is
 # made; ids numbered by first appearance), the rows written (chat_sessions, geometry_sources,
 # geometry_interpretations, source_object_cleanups, all columns but their timestamps, ids numbered), whether each
@@ -17,8 +17,8 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 ENV_FILE="${HEXERA_RECORD_ENV:?set HEXERA_RECORD_ENV to the recording stack env file (rust/HANDOFF.md)}"
 LOGS="${CHECK_TMP:-${TMPDIR:-/tmp}}"
 UF_ENV="$(mktemp -p "$LOGS" upload-finalize-env.XXXX)"
-{ grep -v '^GEOMETRY_SERVICE_\|^GEOMETRY_CHECK_ENABLED=' "$ENV_FILE"; echo 'GEOMETRY_SERVICE_URL=http://127.0.0.1:18300'
-  echo 'GEOMETRY_SERVICE_TOKEN=test-geometry-token'; echo 'GEOMETRY_CHECK_ENABLED=true'; } > "$UF_ENV"
+{ grep -v '^GEOMETRY_SERVICE_' "$ENV_FILE"; echo 'GEOMETRY_SERVICE_URL=http://127.0.0.1:18300'
+  echo 'GEOMETRY_SERVICE_TOKEN=test-geometry-token'; } > "$UF_ENV"
 set -a; . "$UF_ENV"; . "$ROOT/rust/tools/record.env"; set +a
 export HEXERA_RECORD_ENV="$UF_ENV"
 FALLBACKS="$LOGS/upload-finalize-fallbacks.log"

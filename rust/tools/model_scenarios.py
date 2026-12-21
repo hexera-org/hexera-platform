@@ -34,11 +34,11 @@ profiles = {
     "openai": {
         "INTAKE_MAX_ATTEMPTS": "2", "INTAKE_TIMEOUT": "1.0",
     },
-    # every protocol: chat completions (deepinfra streamed, deepseek not), anthropic for the reviewer,
+    # every protocol: chat completions (deepinfra, streamed for the builder, not for intake), anthropic for the reviewer,
     # planner, summarizer and the chat writer
     "mixed": {
         "BUILDER_PROVIDER": "deepinfra", "BUILDER_MODEL": "zai-org/GLM-5.2",
-        "INTAKE_PROVIDER": "deepseek", "INTAKE_MODEL": "deepseek-v4-flash", "INTAKE_MAX_ATTEMPTS": "2",
+        "INTAKE_PROVIDER": "deepinfra", "INTAKE_MODEL": "deepseek-ai/DeepSeek-V4-Flash", "INTAKE_MAX_ATTEMPTS": "2",
         "VISUAL_REVIEWER_PROVIDER": "anthropic", "VISUAL_REVIEWER_MODEL": "claude-opus-5-5",
         "PLANNER_PROVIDER": "anthropic", "PLANNER_MODEL": "claude-opus-5-5",
         "SEARCH_SUMMARIZER_PROVIDER": "anthropic", "SEARCH_SUMMARIZER_MODEL": "claude-opus-5-5",
@@ -363,7 +363,8 @@ scenario("mixed_shell_fixer_stream_text", "mixed", [
     call("call_shell_fixer", {"messages": CONV, "tools": TOOLS, "job_id": "j7"}, [c_stream([
         c_chunk({"role": "assistant", "content": "No change "}), c_chunk({"content": "needed."}),
         c_chunk({}, finish="stop")])])])
-scenario("mixed_intake_deepseek", "mixed", [
+# the cache-hit count under the name DeepSeek's own API used is no longer read
+scenario("mixed_intake_cache_hit_name", "mixed", [
     call("call_intake_model", {"messages": CONV, "tools": TOOLS}, [
         chat("Hi.", usage={"prompt_tokens": 70, "completion_tokens": 4, "total_tokens": 74,
                            "prompt_cache_hit_tokens": 64}, reasoning="")])])
@@ -750,14 +751,18 @@ config_checks = [
     {"WEB_SEARCH_PROVIDER": "tavily"},
     {"WEB_SEARCH_PROVIDER": "bing"},
     {"BUILDER_MODEL": "gpt-9-unpriced", "PLANNER_PROVIDER": "deepseek", "PLANNER_MODEL": "deepseek-v4-pro"},
+    {"PLANNER_PROVIDER": "deepinfra", "PLANNER_MODEL": "zai-org/GLM-5.2"},
     {"MODEL_DOMAIN_BUDGETS": "openai:default:gpt-5.6-terra=12; deepseek:default:x=4"},
+    {"MODEL_DOMAIN_BUDGETS": "openai:default:gpt-5.6-terra=12; deepinfra:default:x=4"},
     {"MODEL_DOMAIN_BUDGETS": "openai:gpt=3"},
     {"MODEL_DOMAIN_BUDGETS": "openai:default:gpt-5.6-luna=0"},
     {"MODEL_PRICE_OVERRIDES": "openai:gpt-6-astra=1,2"},
     {"MODEL_PRICE_OVERRIDES": "acme:model=1,2,3"},
     {"MODEL_PRICE_OVERRIDES": "openai:gpt-9-unpriced=1,2,3", "BUILDER_MODEL": "gpt-9-unpriced"},
     {"MINIO_BUCKET": "Bad_Bucket"},
-    {"SNAPPY_THIN_LAYER_POLICY": "maybe"},
+    # names Python no longer reads: a stale value changes nothing
+    {"SNAPPY_THIN_LAYER_POLICY": "maybe", "SNAPPY_THIN_AREA_FLOOR": "9", "SNAPPY_SEAL_CAVITIES": "maybe",
+     "MAX_SNAPPY_ATTEMPTS": "x", "PLANNER_TOTAL_TIMEOUT_SECONDS": "0", "BUILDER_NULL_CHOICES_SLEEP": "x"},
     {"INTAKE_STANDBY_PROVIDER": "openai", "INTAKE_STANDBY_MODEL": "gpt-5.6-luna"},
     # the decision cache's mode and the model each step is keyed by (runtime/composition._route_model)
     {"AI_DECISION_CACHE": " Record "},

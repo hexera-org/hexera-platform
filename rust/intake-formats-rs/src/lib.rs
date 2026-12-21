@@ -97,6 +97,20 @@ fn encoded_error(message: &str) -> Option<PyErr> {
 
         const IMPORTED_MODULES: &[&str] = &["dataclasses", "enum", "pathlib", "re"];
         const ORIGINAL_PACKAGES: &[&str] = &["meshpipeline"];
+        /// The module as the unit's own imports load it (`binascii` through `base64`, `json.decoder`
+        /// through `json`): each imported module is imported, then `sys.modules` is read again. The
+        /// class's module itself is never imported, so error text reaches only what the original loads.
+        fn through_imports<'py>(py: Python<'py>, module: &str) -> Option<Bound<'py, PyAny>> {
+            for imported in IMPORTED_MODULES {
+                let _ = py.import(*imported);
+            }
+            py.import("sys")
+                .ok()?
+                .getattr("modules")
+                .ok()?
+                .get_item(module)
+                .ok()
+        }
         let builtins = py.import("builtins").ok()?;
         let text = pyconv::to_py(py, encoded)
             .ok()?
@@ -115,7 +129,7 @@ fn encoded_error(message: &str) -> Option<PyErr> {
                     {
                         py.import(module).ok()?.into_any()
                     }
-                    Err(_) => return None,
+                    Err(_) => through_imports(py, module)?,
                 };
                 target.getattr(name).ok()?.cast_into::<PyType>().ok()?
             }
@@ -247,6 +261,20 @@ fn error(message: String) -> PyErr {
     use pyo3::exceptions as e;
     const IMPORTED_MODULES: &[&str] = &["dataclasses", "enum", "pathlib", "re"];
     const ORIGINAL_PACKAGES: &[&str] = &["meshpipeline"];
+    /// The module as the unit's own imports load it (`binascii` through `base64`, `json.decoder`
+    /// through `json`): each imported module is imported, then `sys.modules` is read again. The
+    /// class's module itself is never imported, so error text reaches only what the original loads.
+    fn through_imports<'py>(py: Python<'py>, module: &str) -> Option<Bound<'py, PyAny>> {
+        for imported in IMPORTED_MODULES {
+            let _ = py.import(*imported);
+        }
+        py.import("sys")
+            .ok()?
+            .getattr("modules")
+            .ok()?
+            .get_item(module)
+            .ok()
+    }
     /// The class made without running its `__init__`, for a constructor that takes other arguments
     /// than the message (or none): `__new__` keeps the message as the exception's `args`. A class
     /// whose own `__str__` reads what its `__init__` would have set is raised through a subclass of
@@ -312,7 +340,7 @@ fn error(message: String) -> PyErr {
                     {
                         py.import(module).ok()?.into_any()
                     }
-                    Err(_) => return None,
+                    Err(_) => through_imports(py, module)?,
                 }
             };
             let class = target_mod.getattr(name).ok()?;
@@ -510,6 +538,21 @@ fn check_mode_of_py(
     check_mode_of_inner(key).map_err(crate::error)
 }
 
+fn generic_check_inner(suffix: String, filename: String) -> Result<bool, String> {
+    let out = port::generic_check(suffix, filename)?;
+    Ok(out)
+}
+
+/// `generic_check`.
+#[pyfunction]
+#[pyo3(name = "generic_check", signature = (suffix, filename=String::from("")))]
+fn generic_check_py(
+    #[pyo3(from_py_with = crate::py_str::one_suffix)] suffix: String,
+    #[pyo3(from_py_with = crate::py_str::one_filename)] filename: String,
+) -> PyResult<bool> {
+    generic_check_inner(suffix, filename).map_err(crate::error)
+}
+
 fn is_cad_inner(path_or_suffix: Bound<'_, PyAny>) -> Result<bool, String> {
     let path_or_suffix: serde_json::Value = crate::pyconv::FromPy::from_py(&path_or_suffix)?;
     let out = port::is_cad(path_or_suffix)?;
@@ -588,6 +631,7 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(crate::staged_name_for_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::declares_units_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::check_mode_of_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::generic_check_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::is_cad_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::is_surface_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::refusal_suffix_py, m)?)?;

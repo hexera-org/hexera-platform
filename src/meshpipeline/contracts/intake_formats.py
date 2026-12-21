@@ -7,7 +7,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from enum import Enum
-from pathlib import PurePosixPath
+from pathlib import PurePath, PurePosixPath
 
 
 class GeometryKind(str, Enum):
@@ -200,6 +200,14 @@ def check_mode_of(key: str) -> str:
     key this product does not know)."""
     fmt = format_for_key(str(key or ""))
     return fmt.check_mode if fmt is not None else ""
+
+
+def generic_check(suffix: str, filename: str = "") -> bool:
+    """Whether an upload is read by the generic part check (CAD or a triangle file), not a whole thermal model or a
+    drawing: by its stored suffix, else its file name's; a file this product does not know is."""
+    suffix = (str(suffix or "") or PurePath(str(filename or "")).suffix).lower()
+    fmt = next((f for f in INTAKE_FORMATS if suffix in f.suffixes), None)
+    return fmt is None or not fmt.check_mode
 
 
 def _suffix_of(path_or_suffix) -> str:

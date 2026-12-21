@@ -38,19 +38,18 @@ const PLAN_SAID: &str = r"\bproceed\b|\bhere['’]?s the plan\b|\bsay go\b";
 const TASK: &str = concat!(
     "The engineer has just told you the flow conditions for their CFD mesh, and the plan card comes ",
     "right after your words (the app adds its own line about the plan: never mention the plan, Proceed ",
-    "or what comes next). In ONE short sentence, say back the conditions you took - exactly the values ",
-    "in `taken`: the fluid (with its temperature when it has one), the speed, the wall treatment - in ",
-    "their natural short form ('air at 20 °C, 40 m/s, with wall functions'). Use those values as given, ",
-    "never your own reading of their words. If how is 'from_earlier_words', they gave them earlier in ",
-    "the chat: say these are what you took from what they said. If from_their_words is empty, you took ",
-    "their words as an OK to the proposal: say so in a few words. For each item in not_taken add a short ",
-    "sentence saying plainly that part isn't used, and why, in everyday words. If sizing is there, say ",
-    "in a few words that the cells at the wall keep the mesher's own size, and why. Never ask a ",
-    "question.\n",
+    "or what comes next). In ONE short sentence, say back the conditions taken - exactly the values in ",
+    "`taken`: the fluid (with its temperature when it has one), the speed, the wall treatment - in their ",
+    "natural short form ('air at 20 °C, 40 m/s, with wall functions'). Use those values as given, never ",
+    "your own reading of their words. If how is 'from_earlier_words', they gave them earlier in the ",
+    "chat: say these are taken from what they said. If from_their_words is empty, their words were taken ",
+    "as an OK to the proposal: say so in a few words. For each item in not_taken add a short sentence ",
+    "saying plainly that part isn't used, and why, in everyday words. If sizing is there, say in a few ",
+    "words that the cells at the wall keep the mesher's own size, and why. Never ask a question.\n",
 );
 const EXAMPLES: &str = concat!(
     "Examples (the facts differ each time; never copy their numbers):\n",
-    "They: 'Air at 20 °C, 40 m/s, wall functions is fine.' -> 'I'm using air at 20 °C, 40 m/s, with wall ",
+    "They: 'Air at 20 °C, 40 m/s, wall functions is fine.' -> 'Using air at 20 °C, 40 m/s, with wall ",
     "functions.'\n",
     "They: 'water, 3 m/s, resolve the wall' (through a pipe) -> 'Water at 20 °C, 3 m/s at the inlet, ",
     "with a resolved wall (y⁺ ≈ 1).'\n",
@@ -78,11 +77,6 @@ fn py_str(v: &Value) -> Result<String, String> {
     }
     let list = str_or_empty(&json!([v]))?;
     Ok(list[1..list.len() - 1].to_owned())
-}
-
-/// `repr(s)` of a str.
-fn repr(s: &str) -> Result<String, String> {
-    py_str(&json!([s])).map(|list| list[1..list.len() - 1].to_owned())
 }
 
 /// `v.get(key)`, null for a key that is not there; Python's AttributeError for what is no mapping.
@@ -341,11 +335,11 @@ fn sentence(f: &Value) -> Result<String, String> {
         text_at(&t, "wall")?
     );
     let mut out = if index(f, "how")? == EARLIER {
-        format!("From what you said, I'm using {values}.")
+        format!("From what you said: {values}.")
     } else if !truthy(&at(f, "from_their_words")?) && index(f, "how")? == TYPED {
-        format!("I took that as an OK to {values}.")
+        format!("Taken as an OK to {values}.")
     } else {
-        format!("I'm using {values}.")
+        format!("Using {values}.")
     };
     for n in each(at(f, "not_taken")?)? {
         let why = index(&n, "why")?;
@@ -360,14 +354,14 @@ fn sentence(f: &Value) -> Result<String, String> {
         let sized = !another && why.contains("temperature") && within(AT_20, &index(&t, "fluid")?)?;
         let words = text_at(&n, "words")?;
         out += &if another {
-            format!(" I took {}, not {words}.", text_at(&t, "speed")?)
+            format!(" The speed is {}, not {words}.", text_at(&t, "speed")?)
         } else if sized {
             let fluid = text_at(&t, "fluid")?;
             format!(" The mesh is sized for {fluid}, so the {words} you gave isn't used.")
         } else if why.contains("temperature") {
             format!(" The mesh doesn't use a temperature, so {words} isn't used.")
         } else {
-            format!(" I couldn't read “{words}” as a flow condition, so it isn't used.")
+            format!(" “{words}” isn't read as a flow condition, so it isn't used.")
         };
     }
     let sizing = at(f, "sizing")?;
@@ -518,16 +512,19 @@ fn names(key: &str, text: &str) -> bool {
             .match_indices(key)
             .any(|(at, _)| edge(at) && edge(at + key.len()));
     }
-    let mut words = String::new();
+    let edge = translate(r"\b", true);
+    let mut words = edge.clone();
     for c in key.chars() {
         match c {
-            'ı' => words.push('i'),
-            'ſ' => words.push('s'),
+            'ı' => words += &translate("i", true),
+            'ſ' => words += &translate("s", true),
             c if r"\.+*?()|[]{}^$#&-~".contains(c) => words.extend(['\\', c]),
-            c => words.push(c),
+            c if c.is_ascii() => words += &translate(&c.to_string(), true),
+            // a letter outside ASCII matches its other cases too: re.IGNORECASE reads a str by Unicode
+            c => words += &format!("(?i:{c})"),
         }
     }
-    found(&compile(&translate(&format!(r"\b{words}\b"), true)), text)
+    found(&compile(&(words + &edge)), text)
 }
 
 #[cfg(test)]
@@ -569,7 +566,7 @@ mod tests {
         let f = taken(json!([]), json!(["speed"]));
         assert_eq!(
             plain(f.clone()).as_deref(),
-            Ok("I'm using air at 20 °C, 40 m/s, with wall functions.")
+            Ok("Using air at 20 °C, 40 m/s, with wall functions.")
         );
         assert_eq!(
             check(plain(f.clone()).unwrap(), f.clone()).as_deref(),
@@ -580,7 +577,7 @@ mod tests {
         assert!(
             plain(taken(json!([]), json!([])))
                 .unwrap()
-                .starts_with("I took that as an OK")
+                .starts_with("Taken as an OK")
         );
     }
 }

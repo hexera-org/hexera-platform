@@ -158,7 +158,6 @@ flow_of = _native.flow_of
 ladder_order = _native.ladder_order
 engines_for = _native.engines_for
 engines_covering = _native.engines_covering
-capability_table = _native.capability_table
 engine_words = _native.engine_words
 form_words = _native.form_words
 
@@ -188,4 +187,4 @@ def way_on(flow, form, *, able=_UNSET, takers=_UNSET, exclude=_UNSET, specs=_UNS
 
 
 
-__all__ = ['flow_of', 'ladder_order', 'engines_for', 'engines_covering', 'capability_table', 'engine_words', 'form_words', 'flow_words', 'who_can', 'way_on']
+__all__ = ['flow_of', 'ladder_order', 'engines_for', 'engines_covering', 'engine_words', 'form_words', 'flow_words', 'who_can', 'way_on']

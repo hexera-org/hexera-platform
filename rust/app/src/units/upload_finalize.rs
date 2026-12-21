@@ -25,7 +25,8 @@ const NOT_ARRIVED: &str = "The file has not reached storage. Send it to the uplo
 const LOOKUP_DOWN: &str = "The upload could not be looked up - finish it again in a moment.";
 const NOT_RECORDED: &str = "The upload could not be recorded - finish it again in a moment. The file is kept, so it does not need to be sent again.";
 /// `api/v1/upload.py` `UPLOAD_ACKNOWLEDGEMENT` (`without_tool_names` leaves it as it is).
-const UPLOAD_ACKNOWLEDGEMENT: &str = "Got your part. Say what you need, or click faces or bodies on it and tell me what to do with them.";
+const PART_RECEIVED: &str = "Got your part.";
+const UPLOAD_ACKNOWLEDGEMENT: &str = "Got your part. Say what you need, or click faces or bodies on it and write what is to be done with them.";
 
 /// `_Scope`: one upload as its owner names it.
 pub(super) struct Scope {
@@ -252,12 +253,12 @@ async fn finalize(
     Ok((
         StatusCode::OK,
         json!({ "session_id": session_id.to_string(), "step_filename": checked.filename,
-                "intake_greeting": greeting, "trace": [] }),
+                "intake_greeting": greeting }),
     ))
 }
 
 /// After the source is committed: the geometry check, scouted on the worker from the moment the bytes are safe
-/// (`_enqueue_geometry_check`, behind GEOMETRY_CHECK_ENABLED, never raises: the upload stands whatever the queue
+/// (`_enqueue_geometry_check`, never raises: the upload stands whatever the queue
 /// does), then the greeting stored as the session's first assistant message. The greeting said.
 pub(super) async fn scout_and_greet(
     pool: &sqlx::PgPool,
@@ -274,30 +275,35 @@ pub(super) async fn scout_and_greet(
             "{route}: the geometry check could not be started - session_id={session_id}: {e}"
         );
     }
-    let greeting = greeting();
-    if !greeting.is_empty() {
-        // `SessionRepository.append_message`, its own transaction; a failure is a note, not a lost upload
-        let appended = sqlx::query(
-            "UPDATE chat_sessions SET messages = messages || jsonb_build_array(jsonb_build_object('role', 'assistant', \
-             'content', $2::text)), updated_at = now() WHERE chat_sessions.id = $1",
-        )
-        .bind(session_id)
-        .bind(greeting)
-        .execute(pool)
-        .await;
-        if let Err(e) = appended {
-            eprintln!("{route}: failed to persist greeting to session: {e}");
-        }
+    let greeting = greeting(
+        source["suffix_hint"].as_str().unwrap_or_default(),
+        source["original_filename"].as_str().unwrap_or_default(),
+    );
+    // `SessionRepository.append_message`, its own transaction; a failure is a note, not a lost upload
+    let appended = sqlx::query(
+        "UPDATE chat_sessions SET messages = messages || jsonb_build_array(jsonb_build_object('role', 'assistant', \
+         'content', $2::text)), updated_at = now() WHERE chat_sessions.id = $1",
+    )
+    .bind(session_id)
+    .bind(greeting)
+    .execute(pool)
+    .await;
+    if let Err(e) = appended {
+        eprintln!("{route}: failed to persist greeting to session: {e}");
     }
     greeting
 }
 
-/// `icfg.INTAKE_GREETING_ON_UPLOAD`: `optional_env(..., "true").lower() == "true"`.
-fn greeting() -> &'static str {
-    if python_api::optional_env("INTAKE_GREETING_ON_UPLOAD", "true").to_lowercase() == "true" {
-        UPLOAD_ACKNOWLEDGEMENT
+/// `upload.upload_greeting`: what the chat says of a new part - the short line on a file Opus owns from the upload on
+/// (`engineer_chat.owns` of a session with nothing said yet, which its file alone decides), the longer one on a file no
+/// Opus path reads (a whole thermal model).
+fn greeting(suffix: &str, filename: &str) -> &'static str {
+    // (a file that cannot be judged is Opus's)
+    let opus = intake_formats_rs::port::generic_check(suffix.to_owned(), filename.to_owned());
+    if opus.unwrap_or(true) {
+        PART_RECEIVED
     } else {
-        ""
+        UPLOAD_ACKNOWLEDGEMENT
     }
 }
 
@@ -527,10 +533,12 @@ async fn replay(
             "This upload was already finished.",
         ));
     };
+    // `PurePath(filename).suffix`: the file name's own
+    let said = greeting("", filename);
     Ok((
         StatusCode::OK,
         json!({ "session_id": session_id.to_string(), "step_filename": filename,
-                "intake_greeting": greeting(), "trace": [] }),
+                "intake_greeting": said }),
     ))
 }
 

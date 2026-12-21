@@ -45,7 +45,7 @@
     {
       "name": "series_of",
       "file": "src/meshpipeline/application/build_ledger_data.py",
-      "line": 98,
+      "line": 101,
       "params": [
         {
           "name": "spec",
@@ -69,7 +69,7 @@
     {
       "name": "limits_of",
       "file": "src/meshpipeline/application/build_ledger_data.py",
-      "line": 131,
+      "line": 140,
       "params": [
         {
           "name": "builds",
@@ -93,7 +93,7 @@
     {
       "name": "spread_of",
       "file": "src/meshpipeline/application/build_ledger_data.py",
-      "line": 154,
+      "line": 163,
       "params": [
         {
           "name": "builds",
@@ -123,7 +123,7 @@
     {
       "name": "histogram_of",
       "file": "src/meshpipeline/application/build_ledger_data.py",
-      "line": 190,
+      "line": 199,
       "params": [
         {
           "name": "surface",
@@ -147,7 +147,7 @@
     {
       "name": "output_kind",
       "file": "src/meshpipeline/application/build_ledger_data.py",
-      "line": 224,
+      "line": 233,
       "params": [
         {
           "name": "artifact_type",

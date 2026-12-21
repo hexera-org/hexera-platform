@@ -315,6 +315,11 @@ fn accepted_suffixes() -> Vec<&'static str> {
     s
 }
 
+/// `suffix in ACCEPTED_SUFFIXES`: the exact suffix, neither stripped nor lowered (`is_cad` and `is_surface` do both).
+pub fn accepts(suffix: &str) -> bool {
+    accepted_suffixes().contains(&suffix)
+}
+
 /// `sorted(NATIVE_CAD_SUFFIXES)`.
 fn native_suffixes() -> Vec<&'static str> {
     let mut s: Vec<&str> = NATIVE_CAD_FORMATS
@@ -395,6 +400,32 @@ pub fn check_mode_of(key: String) -> Result<String, String> {
         .find(|f| f.key == key)
         .map_or("", |f| f.check_mode)
         .to_owned())
+}
+
+/// `PurePath(filename).suffix`.
+fn suffix_of_name(filename: &str) -> &str {
+    let name = filename
+        .split('/')
+        .rfind(|part| !part.is_empty() && *part != ".")
+        .unwrap_or_default();
+    match name.rfind('.') {
+        Some(at) if at > 0 && at + 1 < name.len() => &name[at..],
+        _ => "",
+    }
+}
+
+/// Port of `generic_check`: an upload read by the generic part check, not a whole thermal model or a drawing.
+pub fn generic_check(suffix: String, filename: String) -> Result<bool, String> {
+    let suffix = if suffix.is_empty() {
+        suffix_of_name(&filename)
+    } else {
+        &suffix
+    }
+    .to_lowercase();
+    let format = INTAKE_FORMATS
+        .iter()
+        .find(|f| f.suffixes.contains(&suffix.as_str()));
+    Ok(format.is_none_or(|f| f.check_mode.is_empty()))
 }
 
 /// Port of `is_cad` (`src/meshpipeline/contracts/intake_formats.py:224`).

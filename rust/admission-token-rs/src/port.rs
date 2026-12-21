@@ -5,7 +5,6 @@
 
 #![forbid(unsafe_code)]
 
-use admission_rules_rs::port::py_int;
 use engine_selection_rs::port::{expired, state};
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
@@ -16,7 +15,6 @@ use vocabulary_rs::port::str_or_empty;
 
 const TOKEN_TTL_S: f64 = 900.0;
 const SELECTED: &str = "selected";
-const APPROVED_INTENT_SCHEMA_VERSION: f64 = 5.0;
 const FIDELITY_POLICY_VERSION: &str = "3tier-v1";
 const TIERS: [&str; 3] = ["draft", "standard", "max"];
 const DEFAULT_TIER: &str = "standard";
@@ -496,23 +494,6 @@ pub fn approved_intent_canonical_data(
     Ok(Value::Object(out))
 }
 
-/// Port of `verify_approved_intent`: whether a stored canonical is this version's and still its fingerprint.
-pub fn verify_approved_intent(
-    stored_canonical: Value,
-    stored_fingerprint: String,
-) -> Result<bool, String> {
-    let version = get_in(&stored_canonical, "schema_version")?;
-    Ok(version.as_f64() == Some(APPROVED_INTENT_SCHEMA_VERSION)
-        && fingerprint(stored_canonical)? == stored_fingerprint)
-}
-
-/// Port of `execution_fidelity_for`.
-pub fn execution_fidelity_for(stored_canonical: Value) -> Result<String, String> {
-    let eff = get_in(&stored_canonical, "effective_mesh_fidelity")?;
-    let tier = if truthy(&eff)? { tier(&eff)? } else { None };
-    Ok(tier.unwrap_or(DEFAULT_TIER).to_owned())
-}
-
 // ------------------------------------------------------------------------------------------------
 // the preview token
 
@@ -601,26 +582,6 @@ pub fn verify_for_submit_at(
             "preview_selected_admission on the EXACT payload you are submitting ",
             "(patches included)"
         )
-    } else {
-        selection_binding(&pending, &selection, now)?
-    };
-    Ok(verdict(why))
-}
-
-/// Port of `verify_for_confirm_at`.
-pub fn verify_for_confirm_at(
-    pending: Option<Value>,
-    token: String,
-    selection: Option<Value>,
-    now: f64,
-) -> Result<Value, String> {
-    let (pending, selection) = (pending.unwrap_or_default(), selection.unwrap_or_default());
-    let why = if !truthy(&pending)? || token.is_empty() {
-        "no approved snapshot to confirm - submit the requirements first"
-    } else if get_in(&pending, "token")? != token.as_str() {
-        "that snapshot is stale (the requirements changed) - re-confirm the current one"
-    } else if get_in(&pending, "verdict")? != "supported" || get_in(&pending, "mode")? != SELECTED {
-        "the current snapshot is not an admissible, submitted selection"
     } else {
         selection_binding(&pending, &selection, now)?
     };

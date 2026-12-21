@@ -18,17 +18,22 @@ use serde_json::{Value, json};
 use unit_clarification_rs::port::lower;
 use vocabulary_rs::port::{str_or_empty, truthy};
 
-const EXTERNAL_LEAD: &str = "For the flow around it, I've assumed";
-const INTERNAL_LEAD: &str = "For the flow through it, I've assumed";
-const EXTERNAL_TAKEN: &str = "For the flow around it, I'm using";
-const INTERNAL_TAKEN: &str = "For the flow through it, I'm using";
-const LEADS: [&str; 6] = [
+const EXTERNAL_LEAD: &str = "For the flow around it, the plan assumes";
+const INTERNAL_LEAD: &str = "For the flow through it, the plan assumes";
+const EXTERNAL_TAKEN: &str = "For the flow around it, the plan uses";
+const INTERNAL_TAKEN: &str = "For the flow through it, the plan uses";
+/// The question's leads, then the earlier ones a stored conversation still holds.
+const LEADS: [&str; 10] = [
     EXTERNAL_LEAD,
     INTERNAL_LEAD,
     EXTERNAL_TAKEN,
     INTERNAL_TAKEN,
     "What flows around it, and how fast?",
     "What flows through it, and how fast?",
+    "For the flow around it, I've assumed",
+    "For the flow through it, I've assumed",
+    "For the flow around it, I'm using",
+    "For the flow through it, I'm using",
 ];
 /// `CONDITIONS_CHOICES`: a button says what its click sends.
 pub const CONDITIONS_CHOICES: [&str; 2] = ["OK", "Resolve the wall (y⁺ ≈ 1)"];
@@ -52,12 +57,6 @@ const PURPOSE_QUESTIONS: [&str; 2] = [
         "part's own strength, stress or vibration (FEA)?"
     ),
 ];
-const PURPOSE_SENDS: [&str; 4] = [
-    "A fluid flowing through or around the part (CFD)",
-    "The part's strength, stress or vibration (FEA)",
-    "Cooling with air or liquid",
-    "Heat moving through a solid part",
-];
 const ANALYSIS_QUESTION: &str = "What will you analyze?";
 const ANALYSIS_KEYS: [&str; 7] = [
     "static",
@@ -69,25 +68,10 @@ const ANALYSIS_KEYS: [&str; 7] = [
     "fatigue",
 ];
 const STAGE_CONTINUE: &str = "I confirmed the geometry check. Go on.";
-const GREETINGS: [&str; 2] = [
-    "Got your part. Say what you need, or click faces or bodies on it and tell me what to do with them.",
-    "Geometry received. What are you meshing this for?",
-];
-const DRAWING_MARK: &str = "GEOMETRY CHECK (drawing your part):";
+const GREETING: &str = "Got your part. Say what you need, or click faces or bodies on it and write what is to be done with them.";
 const CONFIRMED_MARK: &str = "GEOMETRY CHECK (confirmed by the user):";
-const READING_FIRST_SAID: &str =
-    "Reading your last requirement first; the run starts as soon as it's read.";
-const PLAN_LINE: &str =
-    "Here's the plan. Tell me any mesh requirements here, then press Proceed on the card.";
+const PLAN_LINE: &str = "Here's the plan. Press Proceed on the card to start it.";
 const REPAIR_PLAN_LINE: &str = "Here's the repair plan. Press Proceed on the card to start it.";
-/// The plan step's shorter lines: the one go question, now and as it was, and what answers a wait, an OK and a go.
-const PLAN_SAID: [&str; 5] = [
-    "To start the mesh, press Proceed on the card.",
-    "Start the mesh now?",
-    "OK, I won't start yet. Tell me when you're ready, or add anything else you want first.",
-    "OK, I'll keep those. Press Proceed when you're ready.",
-    "Press Proceed on the card to start it.",
-];
 const NOTHING_CHANGED: &str = "Nothing in the setup changed with your last message.";
 const ASKS: &str =
     r"^\s*(what|why|how|which|when|where|who|can|could|does|do|is|are|will|should|would)\b";
@@ -212,8 +196,10 @@ pub fn conditions_question(messages: Value) -> Result<String, String> {
     } else {
         WALL_FUNCTIONS
     };
-    let proposal = format!(" {} at {}{inlet}, with {wall}", got.fluid, got.speed);
-    Ok([lead, &proposal, " - OK, or tell me what to change."].concat())
+    Ok(format!(
+        "{lead} {} at {}{inlet}, with {wall}.",
+        got.fluid, got.speed
+    ))
 }
 
 /// `is_conditions_question` of a stripped text.
@@ -239,9 +225,9 @@ pub fn step_choices(reply: Value) -> Result<Vec<Value>, String> {
         .collect())
 }
 
-/// Port of `is_upload_greeting`: the upload's greeting, today's or an earlier one.
+/// Port of `is_upload_greeting`.
 pub fn is_upload_greeting(text: Value) -> Result<bool, String> {
-    Ok(GREETINGS.contains(&text_of(&text)?.as_str()))
+    Ok(text_of(&text)? == GREETING)
 }
 
 /// `plan_line`: a "Repair CAD only" plan's never asks for mesh requirements.
@@ -274,76 +260,6 @@ fn ends_with(t: &str, line: &str) -> bool {
     before.is_some_and(|b| b.is_empty() || b.ends_with("\n\n"))
 }
 
-/// `_plan_lead`: the plan's own lead lines, what changed or a coming-soon note.
-fn plan_lead(head: &str) -> Result<bool, String> {
-    if head.is_empty() || head.starts_with("Changed from the ") || head.starts_with(NOTHING_CHANGED)
-    {
-        return Ok(true);
-    }
-    for key in ANALYSIS_KEYS {
-        if purpose::coming_soon_note(key.to_owned())? == head {
-            return Ok(true);
-        }
-    }
-    Ok(false)
-}
-
-/// `step_of`: the step or steps one assistant message is.
-fn step(text: &Value) -> Result<Vec<&'static str>, String> {
-    let t = text_of(text)?;
-    let t = t.as_str();
-    if t.is_empty() {
-        return Ok(Vec::new());
-    }
-    let alone = if GREETINGS.contains(&t) {
-        "purpose"
-    } else if t.starts_with(DRAWING_MARK) {
-        "stage"
-    } else if t.starts_with(CONFIRMED_MARK) {
-        "confirmed"
-    } else if t == READING_FIRST_SAID {
-        "reading_notes"
-    } else if PLAN_SAID.contains(&t) {
-        "plan"
-    } else if LEADS.iter().any(|lead| t.starts_with(lead)) {
-        "flow_conditions"
-    } else {
-        ""
-    };
-    if !alone.is_empty() {
-        return Ok(vec![alone]);
-    }
-    if asks_conditions(t) {
-        return Ok(vec!["answer", "flow_conditions"]);
-    }
-    let lines = PURPOSE_QUESTIONS
-        .map(|q| (q, "purpose_clarify"))
-        .into_iter()
-        .chain(FLOW_KIND_ASKED.map(|q| (q, "flow_kind")))
-        .chain([
-            (ANALYSIS_QUESTION, "analysis"),
-            (PLAN_LINE, "plan"),
-            (REPAIR_PLAN_LINE, "plan"),
-        ]);
-    for (line, step) in lines {
-        if ends_with(t, line) {
-            let head = t[..t.len() - line.len()].trim_matches(space);
-            let whole = head.is_empty() || (step == "plan" && plan_lead(head)?);
-            return Ok(if whole {
-                vec![step]
-            } else {
-                vec!["answer", step]
-            });
-        }
-    }
-    Ok(vec!["answer"])
-}
-
-/// Port of `step_of`.
-pub fn step_of(text: Value) -> Result<Value, String> {
-    Ok(json!({ "$tuple": step(&text)? }))
-}
-
 fn declared(messages: &[Value]) -> Result<String, String> {
     for m in messages.iter().rev() {
         if stage::is_declaration(m.clone())? {
@@ -374,39 +290,6 @@ pub fn route_of(messages: Value) -> Result<String, String> {
     Ok(if fea { "fea" } else { "cfd" }.to_owned())
 }
 
-/// `read_messages`: each message with the steps it is, none for a user's.
-fn read(messages: &Value) -> Result<Vec<(Value, Vec<&'static str>)>, String> {
-    let (mut out, mut said) = (Vec::new(), String::new());
-    for m in dicts(messages)? {
-        if role(&m) != "assistant" {
-            if role(&m) == "user" {
-                said = content(&m)?;
-            }
-            out.push((m, Vec::new()));
-            continue;
-        }
-        let words = content(&m)?;
-        let mut got = step(&json!(words))?;
-        if got == ["answer", "plan"] && !asks(&said) && !words.contains('?') {
-            got = vec!["plan"];
-        }
-        out.push((m, got));
-    }
-    Ok(out)
-}
-
-/// Port of `read_messages`.
-pub fn read_messages(messages: Value) -> Result<Vec<Value>, String> {
-    let row = |(m, steps): (Value, Vec<&str>)| json!({ "$tuple": [m, { "$tuple": steps }] });
-    Ok(read(&messages)?.into_iter().map(row).collect())
-}
-
-/// Port of `steps`: the conversation read back as steps, in order.
-pub fn steps(messages: Value) -> Result<Vec<String>, String> {
-    let all = read(&messages)?.into_iter().flat_map(|(_, steps)| steps);
-    Ok(all.map(str::to_owned).collect())
-}
-
 // ------------------------------------------------------------------------------------------------
 // the user's words
 
@@ -423,11 +306,6 @@ fn analysis_sends() -> Result<Vec<String>, String> {
 /// Port of `analysis_buttons`.
 pub fn analysis_buttons() -> Result<Value, String> {
     analysis_sends().map(set)
-}
-
-/// Port of `purpose_buttons`.
-pub fn purpose_buttons() -> Result<Value, String> {
-    Ok(set(PURPOSE_SENDS.map(str::to_owned).to_vec()))
 }
 
 fn is_step_button(t: &str) -> bool {
@@ -475,10 +353,7 @@ pub fn asks_something(text: Value) -> Result<bool, String> {
 fn analysis(messages: &[Value]) -> Result<String, String> {
     let mut picked = String::new();
     for said in users(messages)? {
-        let button = PURPOSE_SENDS.contains(&said.as_str())
-            || is_step_button(&said)
-            || said == STAGE_CONTINUE;
-        if button || asks(&said) {
+        if is_step_button(&said) || said == STAGE_CONTINUE || asks(&said) {
             continue;
         }
         let got = purpose::analysis_of(said.clone())?;
@@ -489,7 +364,7 @@ fn analysis(messages: &[Value]) -> Result<String, String> {
             picked = got;
         }
     }
-    if picked.is_empty() && (defaulted(messages)? || stage::fea_declared(some(messages))?) {
+    if picked.is_empty() && stage::fea_declared(some(messages))? {
         picked = "static".to_owned();
     }
     Ok(picked)
@@ -498,29 +373,6 @@ fn analysis(messages: &[Value]) -> Result<String, String> {
 /// Port of `analysis_said`.
 pub fn analysis_said(messages: Value) -> Result<String, String> {
     analysis(&dicts(&messages)?)
-}
-
-/// `analysis_defaulted`: the open analysis question was answered with a go and nothing else.
-fn defaulted(messages: &[Value]) -> Result<bool, String> {
-    let (mut asked, mut took) = (false, false);
-    for m in messages {
-        let text = content(m)?;
-        let text = text.trim_matches(space);
-        if role(m) == "assistant" && text.ends_with(ANALYSIS_QUESTION) {
-            asked = true;
-        } else if role(m) == "user" && asked {
-            if !purpose::analysis_of(text.to_owned())?.is_empty() && !asks(text) {
-                return Ok(false);
-            }
-            took |= rx!(GO_ANSWER).found(&fold(text)) || text == STAGE_CONTINUE;
-        }
-    }
-    Ok(took)
-}
-
-/// Port of `analysis_defaulted`.
-pub fn analysis_defaulted(messages: Value) -> Result<bool, String> {
-    defaulted(&dicts(&messages)?)
 }
 
 /// `plain_step_answer`: only the answer to a standard step, nothing else for the model to read.
@@ -583,8 +435,10 @@ pub fn condition_words(messages: &[Value]) -> Result<Vec<String>, String> {
     let other = analysis_sends()?;
     let mut out = users(messages)?;
     out.retain(|t| {
-        let button = PURPOSE_SENDS.contains(&t.as_str()) || FLOW_KIND_SENDS.contains(&t.as_str());
-        !button && !other.contains(t) && t != STAGE_CONTINUE && !asks(t)
+        !FLOW_KIND_SENDS.contains(&t.as_str())
+            && !other.contains(t)
+            && t != STAGE_CONTINUE
+            && !asks(t)
     });
     Ok(out)
 }
@@ -757,7 +611,9 @@ pub fn asked_after_plan(messages: Value, at: i64) -> Result<bool, String> {
 }
 
 fn ask_after(messages: &[Value]) -> Result<bool, String> {
-    Ok(is_cfd(messages)? && !only_repairs(messages)? && !asked(messages)? && !answered(messages)?)
+    let due =
+        is_cfd(messages)? && !only_repairs(messages)? && !purpose::two_d_set(json!(messages))?;
+    Ok(due && !asked(messages)? && !answered(messages)?)
 }
 
 /// Port of `conditions_ask_after_plan`: the conditions question follows this plan.
@@ -830,8 +686,10 @@ fn flow_words(messages: &Value) -> Result<Vec<String>, String> {
             }
         }
         asked = false;
-        let skip = PURPOSE_SENDS.contains(&t.as_str()) || CONDITIONS_CHOICES.contains(&t.as_str());
-        let skip = skip || other.contains(&t) || t == STAGE_CONTINUE || asks(&t);
+        let skip = CONDITIONS_CHOICES.contains(&t.as_str())
+            || other.contains(&t)
+            || t == STAGE_CONTINUE
+            || asks(&t);
         if FLOW_KIND_SENDS.contains(&t.as_str()) || !skip {
             out.push(t);
         }
@@ -945,6 +803,10 @@ pub fn plan_due(messages: Value, approval_live: bool) -> Result<bool, String> {
 }
 
 fn owns(messages: &[Value]) -> Result<bool, String> {
+    // a 2D case Opus handed over is the intake's own model's: the questionnaire's plans are 3D
+    if purpose::two_d_set(json!(messages))? {
+        return Ok(false);
+    }
     if declared(messages)?.is_empty() {
         return Ok(purpose_of(messages)?["route"] == "");
     }
@@ -968,8 +830,7 @@ pub fn return_line(messages: Value, approval_live: bool, silent: bool) -> Result
         return Ok(String::new());
     }
     if stage::fea_declared(some(&messages))? {
-        let open = analysis(&messages)?.is_empty();
-        return Ok(if open { ANALYSIS_QUESTION } else { "" }.to_owned());
+        return Ok(String::new());
     }
     if is_cfd(&messages)? && !answered(&messages)? {
         return conditions_question(json!(messages));
@@ -1026,11 +887,6 @@ pub fn turn_mode(
             && !rx!(OK_WORDS).found(&fold(&latest))
             && !gives_only(&latest);
         if read_first { "read_then_plan" } else { "plan" }
-    } else if stage::fea_declared(some(&messages))?
-        && analysis(&messages)?.is_empty()
-        && !approval_live
-    {
-        "answer"
     } else {
         "free"
     };
@@ -1046,15 +902,15 @@ mod tests {
     }
 
     #[test]
-    fn a_conversation_is_read_back_as_its_steps() {
+    fn a_confirmed_flow_is_planned_from_the_users_own_conditions() {
         let part = "the file is a tube, input_kind body-surface; the fluid flows through it.";
         let all = json!([
-            said("assistant", GREETINGS[0]),
+            said("assistant", GREETING),
             said("user", "CFD, water at 3 m/s"),
             said("assistant", &format!("{CONFIRMED_MARK} {part}")),
             said("user", STAGE_CONTINUE),
         ]);
-        assert_eq!(steps(all.clone()).unwrap(), ["purpose", "confirmed"]);
+        assert_eq!(is_upload_greeting(json!(GREETING)), Ok(true));
         assert_eq!(turn_mode(all.clone(), false, false).as_deref(), Ok("plan"));
         let got = flow_conditions(all, true).unwrap();
         assert_eq!(

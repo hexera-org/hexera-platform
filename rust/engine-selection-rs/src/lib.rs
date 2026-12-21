@@ -98,7 +98,6 @@ fn encoded_error(message: &str) -> Option<PyErr> {
         const IMPORTED_MODULES: &[&str] = &[
             "meshpipeline.agents.intake",
             "meshpipeline.agents.intake.turn",
-            "meshpipeline.contracts.engineering_text",
             "meshpipeline.engines.registry",
             "re",
             "time",
@@ -270,7 +269,6 @@ fn error(message: String) -> PyErr {
     const IMPORTED_MODULES: &[&str] = &[
         "meshpipeline.agents.intake",
         "meshpipeline.agents.intake.turn",
-        "meshpipeline.contracts.engineering_text",
         "meshpipeline.engines.registry",
         "re",
         "time",
@@ -499,10 +497,6 @@ mod py_str {
         })
     }
 
-    pub fn one_current(obj: &Bound<'_, PyAny>) -> PyResult<String> {
-        one(obj, "current")
-    }
-
     pub fn one_engine(obj: &Bound<'_, PyAny>) -> PyResult<String> {
         one(obj, "engine")
     }
@@ -519,20 +513,12 @@ mod py_str {
         one(obj, "new_id")
     }
 
-    pub fn one_note(obj: &Bound<'_, PyAny>) -> PyResult<String> {
-        one(obj, "note")
-    }
-
     pub fn one_owner_id(obj: &Bound<'_, PyAny>) -> PyResult<String> {
         one(obj, "owner_id")
     }
 
     pub fn one_quote(obj: &Bound<'_, PyAny>) -> PyResult<String> {
         one(obj, "quote")
-    }
-
-    pub fn one_reason(obj: &Bound<'_, PyAny>) -> PyResult<String> {
-        one(obj, "reason")
     }
 
     pub fn one_revision(obj: &Bound<'_, PyAny>) -> PyResult<String> {
@@ -642,6 +628,71 @@ fn user_leans_to_py(
     user_leans_to_inner(engine, user_texts).map_err(crate::error)
 }
 
+fn quote_is_from_user_inner(quote: String, latest_user_message: String) -> Result<bool, String> {
+    let out = port::quote_is_from_user(quote, latest_user_message)?;
+    Ok(out)
+}
+
+/// `quote_is_from_user`.
+#[pyfunction]
+#[pyo3(name = "quote_is_from_user", signature = (quote, latest_user_message))]
+fn quote_is_from_user_py(
+    #[pyo3(from_py_with = crate::py_str::one_quote)] quote: String,
+    #[pyo3(from_py_with = crate::py_str::one_latest_user_message)] latest_user_message: String,
+) -> PyResult<bool> {
+    quote_is_from_user_inner(quote, latest_user_message).map_err(crate::error)
+}
+
+fn user_named_engine_inner(
+    engine: String,
+    quote: String,
+    latest_user_message: String,
+) -> Result<bool, String> {
+    let out = port::user_named_engine(engine, quote, latest_user_message)?;
+    Ok(out)
+}
+
+/// `user_named_engine`.
+#[pyfunction]
+#[pyo3(name = "user_named_engine", signature = (engine, quote, latest_user_message))]
+fn user_named_engine_py(
+    #[pyo3(from_py_with = crate::py_str::one_engine)] engine: String,
+    #[pyo3(from_py_with = crate::py_str::one_quote)] quote: String,
+    #[pyo3(from_py_with = crate::py_str::one_latest_user_message)] latest_user_message: String,
+) -> PyResult<bool> {
+    user_named_engine_inner(engine, quote, latest_user_message).map_err(crate::error)
+}
+
+fn leaves_it_to_us_inner(engine: String, message: String) -> Result<bool, String> {
+    let out = port::leaves_it_to_us(engine, message)?;
+    Ok(out)
+}
+
+/// `leaves_it_to_us`.
+#[pyfunction]
+#[pyo3(name = "leaves_it_to_us", signature = (engine, message))]
+fn leaves_it_to_us_py(
+    #[pyo3(from_py_with = crate::py_str::one_engine)] engine: String,
+    #[pyo3(from_py_with = crate::py_str::one_message)] message: String,
+) -> PyResult<bool> {
+    leaves_it_to_us_inner(engine, message).map_err(crate::error)
+}
+
+fn engine_chosen_in_inner(text: String, with_words: bool) -> Result<String, String> {
+    let out = port::engine_chosen_in(text, with_words)?;
+    Ok(out)
+}
+
+/// `engine_chosen_in`.
+#[pyfunction]
+#[pyo3(name = "engine_chosen_in", signature = (text, *, with_words=false))]
+fn engine_chosen_in_py(
+    #[pyo3(from_py_with = crate::py_str::one_text)] text: String,
+    with_words: bool,
+) -> PyResult<String> {
+    engine_chosen_in_inner(text, with_words).map_err(crate::error)
+}
+
 fn state_at_inner(sel: Option<Bound<'_, PyAny>>, now: f64) -> Result<String, String> {
     let sel: Option<serde_json::Value> = match &sel {
         None => None,
@@ -735,41 +786,6 @@ fn select_from_structured_input_at_py(
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
-fn quote_is_from_user_inner(quote: String, latest_user_message: String) -> Result<bool, String> {
-    let out = port::quote_is_from_user(quote, latest_user_message)?;
-    Ok(out)
-}
-
-/// `quote_is_from_user`.
-#[pyfunction]
-#[pyo3(name = "quote_is_from_user", signature = (quote, latest_user_message))]
-fn quote_is_from_user_py(
-    #[pyo3(from_py_with = crate::py_str::one_quote)] quote: String,
-    #[pyo3(from_py_with = crate::py_str::one_latest_user_message)] latest_user_message: String,
-) -> PyResult<bool> {
-    quote_is_from_user_inner(quote, latest_user_message).map_err(crate::error)
-}
-
-fn user_named_engine_inner(
-    engine: String,
-    quote: String,
-    latest_user_message: String,
-) -> Result<bool, String> {
-    let out = port::user_named_engine(engine, quote, latest_user_message)?;
-    Ok(out)
-}
-
-/// `user_named_engine`.
-#[pyfunction]
-#[pyo3(name = "user_named_engine", signature = (engine, quote, latest_user_message))]
-fn user_named_engine_py(
-    #[pyo3(from_py_with = crate::py_str::one_engine)] engine: String,
-    #[pyo3(from_py_with = crate::py_str::one_quote)] quote: String,
-    #[pyo3(from_py_with = crate::py_str::one_latest_user_message)] latest_user_message: String,
-) -> PyResult<bool> {
-    user_named_engine_inner(engine, quote, latest_user_message).map_err(crate::error)
-}
-
 fn confirm_at_inner(
     sel: Option<Bound<'_, PyAny>>,
     session_id: String,
@@ -823,21 +839,6 @@ fn confirm_at_py(
     )
     .map_err(crate::error)
     .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
-}
-
-fn leaves_it_to_us_inner(engine: String, message: String) -> Result<bool, String> {
-    let out = port::leaves_it_to_us(engine, message)?;
-    Ok(out)
-}
-
-/// `leaves_it_to_us`.
-#[pyfunction]
-#[pyo3(name = "leaves_it_to_us", signature = (engine, message))]
-fn leaves_it_to_us_py(
-    #[pyo3(from_py_with = crate::py_str::one_engine)] engine: String,
-    #[pyo3(from_py_with = crate::py_str::one_message)] message: String,
-) -> PyResult<bool> {
-    leaves_it_to_us_inner(engine, message).map_err(crate::error)
 }
 
 fn confirm_by_assent_at_inner(
@@ -997,36 +998,6 @@ fn switch_by_words_at_py(
     .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
-fn engine_chosen_in_inner(text: String, with_words: bool) -> Result<String, String> {
-    let out = port::engine_chosen_in(text, with_words)?;
-    Ok(out)
-}
-
-/// `engine_chosen_in`.
-#[pyfunction]
-#[pyo3(name = "engine_chosen_in", signature = (text, *, with_words=false))]
-fn engine_chosen_in_py(
-    #[pyo3(from_py_with = crate::py_str::one_text)] text: String,
-    with_words: bool,
-) -> PyResult<String> {
-    engine_chosen_in_inner(text, with_words).map_err(crate::error)
-}
-
-fn note_chooses_engine_inner(note: String, current: String) -> Result<String, String> {
-    let out = port::note_chooses_engine(note, current)?;
-    Ok(out)
-}
-
-/// `note_chooses_engine`.
-#[pyfunction]
-#[pyo3(name = "note_chooses_engine", signature = (note, current))]
-fn note_chooses_engine_py(
-    #[pyo3(from_py_with = crate::py_str::one_note)] note: String,
-    #[pyo3(from_py_with = crate::py_str::one_current)] current: String,
-) -> PyResult<String> {
-    note_chooses_engine_inner(note, current).map_err(crate::error)
-}
-
 fn verify_confirmed_at_inner(
     sel: Option<Bound<'_, PyAny>>,
     engine: String,
@@ -1058,37 +1029,6 @@ fn verify_confirmed_at_py(
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
-fn proposal_reason_inner(engine: String, reason: Bound<'_, PyAny>) -> Result<String, String> {
-    let reason: serde_json::Value = crate::pyconv::FromPy::from_py(&reason)?;
-    let out = port::proposal_reason(engine, reason)?;
-    Ok(out)
-}
-
-/// `proposal_reason`.
-#[pyfunction]
-#[pyo3(name = "proposal_reason", signature = (engine, reason))]
-fn proposal_reason_py(
-    #[pyo3(from_py_with = crate::py_str::one_engine)] engine: String,
-    reason: Bound<'_, PyAny>,
-) -> PyResult<String> {
-    proposal_reason_inner(engine, reason).map_err(crate::error)
-}
-
-fn render_selection_statement_inner(engine: String, reason: String) -> Result<String, String> {
-    let out = port::render_selection_statement(engine, reason)?;
-    Ok(out)
-}
-
-/// `render_selection_statement`.
-#[pyfunction]
-#[pyo3(name = "render_selection_statement", signature = (engine, reason=String::from("")))]
-fn render_selection_statement_py(
-    #[pyo3(from_py_with = crate::py_str::one_engine)] engine: String,
-    #[pyo3(from_py_with = crate::py_str::one_reason)] reason: String,
-) -> PyResult<String> {
-    render_selection_statement_inner(engine, reason).map_err(crate::error)
-}
-
 #[cfg(feature = "python-module")]
 #[pymodule]
 #[pyo3(name = "_native")]
@@ -1102,23 +1042,20 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(crate::names_another_engine_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::user_chose_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::user_leans_to_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::quote_is_from_user_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::user_named_engine_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::leaves_it_to_us_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::engine_chosen_in_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::state_at_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::propose_at_py, m)?)?;
     m.add_function(wrap_pyfunction!(
         crate::select_from_structured_input_at_py,
         m
     )?)?;
-    m.add_function(wrap_pyfunction!(crate::quote_is_from_user_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::user_named_engine_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::confirm_at_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::leaves_it_to_us_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::confirm_by_assent_at_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::choose_listed_at_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::switch_by_words_at_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::engine_chosen_in_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::note_chooses_engine_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::verify_confirmed_at_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::proposal_reason_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::render_selection_statement_py, m)?)?;
     Ok(())
 }

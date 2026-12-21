@@ -47,7 +47,7 @@ def status_of(job_status: Any, final_result: Mapping | None) -> str:
     s = str(getattr(job_status, "value", job_status) or "")
     if s == "succeeded":
         fr = final_result if isinstance(final_result, Mapping) else {}
-        from meshpipeline.application.final_result import review_outcome_of
+        from meshpipeline.contracts.run_outcome import review_outcome_of
         outcome = review_outcome_of(fr)
         if outcome in CONCERN_OUTCOMES:
             return "concerns"
@@ -74,7 +74,7 @@ def notes_of(final_result: Mapping | None) -> list[str]:
     """What a "Passed with notes" build has open, plainly: each measured limit past its mark (the measured verdict's
     missed rows, by label), a surface that was wrapped, a mesh held under the cells the part needs."""
     fr = final_result if isinstance(final_result, Mapping) else {}
-    from meshpipeline.application.final_result import MEASURED_VERDICT, WRAPPED_SURFACE
+    from meshpipeline.contracts.run_outcome import MEASURED_VERDICT, WRAPPED_SURFACE
     out: list[str] = []
     for c in fr.get("requirement_caveats") or []:
         if not isinstance(c, Mapping):
@@ -342,7 +342,7 @@ def summary_of(status: str, facts: Mapping, final_result: Mapping | None = None)
     if num(facts.get("worst_shape")) is not None:
         line += f"; worst shape {float(facts['worst_shape']):.2f}"
     if status == "concerns":
-        from meshpipeline.application.final_result import review_outcome_of
+        from meshpipeline.contracts.run_outcome import review_outcome_of
         open_ = CONCERN_OUTCOMES.get(str(review_outcome_of(fr) or ""), "")
         return line + (f"; {open_}." if open_ else "; with concerns.")
     if status == "notes":

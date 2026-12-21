@@ -1,12 +1,12 @@
 {
   "unit": "src/meshpipeline/contracts/repair_plain.py",
   "files": 6,
-  "fingerprint": "946984051371cf89",
+  "fingerprint": "d41b82db5ea9f8e6",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
     "src/meshpipeline/contracts/event_stream.py": "2f14f7912eb555a2f74ec4f304dddc59c00499575d349ab5b3805b6dc5b5a1e1",
-    "src/meshpipeline/contracts/narration.py": "79719276631ad2eee25c5387b354a6809cd51badc5fde812c9350c642f6675e0",
+    "src/meshpipeline/contracts/narration.py": "9257296ecb5fa65886b74c7e002f8f4a24378e033471f7b5c71fb8f8ef6d4514",
     "src/meshpipeline/contracts/quality_limits.py": "b597553948f729a5312e093417d758e2a83f9fca18e48b9defd1104f65f8b88b",
     "src/meshpipeline/contracts/repair_plain.py": "3f5162b66894e7e23346248630e0a4ec4d68fe5433c14ad2edc138269e28f286"
   },

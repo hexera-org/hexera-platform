@@ -294,20 +294,6 @@ impl Router {
                     2,
                 )
             }
-            "deepseek" => {
-                if p.deepseek_api_key.is_empty() {
-                    return Err(configuration("DEEPSEEK_API_KEY", "deepseek"));
-                }
-                (
-                    Sdk::OpenAi,
-                    &p.deepseek_base_url,
-                    &p.deepseek_api_key,
-                    5.0,
-                    600.0,
-                    "600".to_owned(),
-                    2,
-                )
-            }
             "openai" => {
                 if p.openai_api_key.is_empty() {
                     return Err(configuration("OPENAI_API_KEY", "openai"));
@@ -341,7 +327,7 @@ impl Router {
                     "ValueError",
                     format!(
                         "no adapter for provider {} (route target {}). Configured providers: \
-                         anthropic, deepinfra, deepseek, openai.",
+                         anthropic, deepinfra, openai.",
                         py_compat::repr_str(other),
                         target.label()
                     ),

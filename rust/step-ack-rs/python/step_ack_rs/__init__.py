@@ -165,7 +165,6 @@ def facts(step, *, words, route=_UNSET, flow=_UNSET, analysis=_UNSET, analysis_l
 
 
 analysis_facts = _native.analysis_facts
-defaulted_plain = _native.defaulted_plain
 plain = _native.plain
 compose_system = _native.compose_system
 messages_for = _native.messages_for
@@ -173,4 +172,4 @@ check = _native.check
 before_stage_line = _native.before_stage_line
 before_plan_line = _native.before_plan_line
 
-__all__ = ['facts', 'analysis_facts', 'defaulted_plain', 'plain', 'compose_system', 'messages_for', 'check', 'before_stage_line', 'before_plan_line']
+__all__ = ['facts', 'analysis_facts', 'plain', 'compose_system', 'messages_for', 'check', 'before_stage_line', 'before_plan_line']

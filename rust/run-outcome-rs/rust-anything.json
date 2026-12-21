@@ -1,0 +1,82 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/contracts/run_outcome.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "run-outcome-rs",
+  "exports": [
+    {
+      "name": "asks_of",
+      "file": "src/meshpipeline/contracts/run_outcome.py",
+      "line": 55,
+      "params": [
+        {
+          "name": "fr",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "review_outcome_of",
+      "file": "src/meshpipeline/contracts/run_outcome.py",
+      "line": 75,
+      "params": [
+        {
+          "name": "fr",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "asks_missed_words",
+      "file": "src/meshpipeline/contracts/run_outcome.py",
+      "line": 124,
+      "params": [
+        {
+          "name": "missed",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "total",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "0"
+        },
+        {
+          "name": "unchecked",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "0"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "scaffold"
+}

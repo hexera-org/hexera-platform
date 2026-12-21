@@ -96,6 +96,16 @@
 {"fn": "status_of", "args": [{"extra": {"keep": "v1"}, "value": false}, {"a": "b"}], "ok": "building", "post": true}
 {"fn": "status_of", "args": [{"extra": {"keep": "v1"}, "value": 0}, {"a": "b"}], "ok": "building", "post": true}
 {"fn": "status_of", "args": [[3, 1, 2], {"a": "b"}], "ok": "building", "post": true}
+{"fn": "notes_of", "args": [true], "ok": [], "post": true}
+{"fn": "notes_of", "args": [["a", 1]], "ok": [], "post": true}
+{"fn": "notes_of", "args": [[]], "ok": [], "post": true}
+{"fn": "notes_of", "args": [{"a": "b"}], "ok": [], "post": true}
+{"fn": "notes_of", "args": [0], "ok": [], "post": true}
+{"fn": "notes_of", "args": [null], "ok": [], "post": true}
+{"fn": "notes_of", "args": [{"$undefined": true}], "ok": [], "post": true}
+{"fn": "notes_of", "args": [{}], "ok": [], "post": true}
+{"fn": "notes_of", "args": [{"a": {"b": "c"}}], "ok": [], "post": true}
+{"fn": "notes_of", "args": ["x"], "ok": [], "post": true}
 {"fn": "parent_job_of", "args": [{"$undefined": true}, "src/a/b.ts"], "ok": null, "post": true}
 {"fn": "parent_job_of", "args": [{"$undefined": true}, "a..ba"], "ok": null, "post": true}
 {"fn": "parent_job_of", "args": [[], {"$undefined": true}], "ok": null, "post": true}
@@ -1317,7 +1327,7 @@
 {"fn": "summary_of", "args": ["aⅠb Ⅻ", ["a", 1], {"$undefined": true}], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
 {"fn": "summary_of", "args": ["a𐐀b 𝐀bc", ["a", 1], {"$undefined": true}], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
 {"fn": "summary_of", "args": ["कि ٣٤", ["a", 1], {"$undefined": true}], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
-{"fn": "status_of", "args": ["succeeded", null], "ok": "passed", "post": true,"from":{"source":"inputs","line":1,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
+{"fn": "status_of", "args": ["succeeded", null], "ok": "not_reviewed", "post": true,"from":{"source":"inputs","line":1,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
 {"fn": "status_of", "args": ["failed", null], "ok": "not_delivered", "post": true,"from":{"source":"inputs","line":2,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
 {"fn": "status_of", "args": ["cancelled", null], "ok": "stopped", "post": true,"from":{"source":"inputs","line":3,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
 {"fn": "status_of", "args": ["running", null], "ok": "building", "post": true,"from":{"source":"inputs","line":4,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
@@ -1332,33 +1342,33 @@
 {"fn": "status_of", "args": [["succeeded"], null], "ok": "building", "post": true,"from":{"source":"inputs","line":13,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
 {"fn": "status_of", "args": [{"value": "succeeded"}, null], "ok": "building", "post": true,"from":{"source":"inputs","line":14,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
 {"fn": "status_of", "args": [{"$num": "NaN"}, null], "ok": "building", "post": true,"from":{"source":"inputs","line":15,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
-{"fn": "status_of", "args": ["succeeded", null], "ok": "passed", "post": true,"from":{"source":"inputs","line":16,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
-{"fn": "status_of", "args": ["succeeded", {}], "ok": "passed", "post": true,"from":{"source":"inputs","line":17,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
-{"fn": "status_of", "args": ["succeeded", []], "ok": "passed", "post": true,"from":{"source":"inputs","line":18,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
-{"fn": "status_of", "args": ["succeeded", "x"], "ok": "passed", "post": true,"from":{"source":"inputs","line":19,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
-{"fn": "status_of", "args": ["succeeded", {"requirement_caveats": ["mesh is coarse near the inlet"]}], "ok": "notes", "post": true,"from":{"source":"inputs","line":20,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
-{"fn": "status_of", "args": ["succeeded", {"requirement_caveats": []}], "ok": "passed", "post": true,"from":{"source":"inputs","line":21,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
-{"fn": "status_of", "args": ["succeeded", {"mesh_size": {"held": true}}], "ok": "notes", "post": true,"from":{"source":"inputs","line":22,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
-{"fn": "status_of", "args": ["succeeded", {"mesh_size": {"held": 0}}], "ok": "passed", "post": true,"from":{"source":"inputs","line":23,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
-{"fn": "status_of", "args": ["succeeded", {"mesh_size": {"held": {"$num": "NaN"}}}], "ok": "notes", "post": true,"from":{"source":"inputs","line":24,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
-{"fn": "status_of", "args": ["succeeded", {"mesh_size": {"held": {"$num": "-0"}}}], "ok": "passed", "post": true,"from":{"source":"inputs","line":25,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
-{"fn": "status_of", "args": ["succeeded", {"mesh_size": {"held": ""}}], "ok": "passed", "post": true,"from":{"source":"inputs","line":26,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
-{"fn": "status_of", "args": ["succeeded", {"mesh_size": [1]}], "ok": "passed", "post": true,"from":{"source":"inputs","line":27,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
-{"fn": "status_of", "args": ["succeeded", {"mesh_size": "held"}], "ok": "passed", "post": true,"from":{"source":"inputs","line":28,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
-{"fn": "status_of", "args": ["succeeded", {"lead": "Opus suggests a finer wall"}], "ok": "notes", "post": true,"from":{"source":"inputs","line":29,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
-{"fn": "status_of", "args": ["succeeded", {"lead": {"$set": []}}], "ok": "passed", "post": true,"from":{"source":"inputs","line":30,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
-{"fn": "status_of", "args": ["succeeded", {"lead": {"$bytes": []}}], "ok": "passed", "post": true,"from":{"source":"inputs","line":31,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
-{"fn": "status_of", "args": ["succeeded", {"lead": {"$bytes": [1]}}], "ok": "notes", "post": true,"from":{"source":"inputs","line":32,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
-{"fn": "status_of", "args": ["succeeded", {"lead": {"$tuple": []}}], "ok": "passed", "post": true,"from":{"source":"inputs","line":33,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
-{"fn": "status_of", "args": ["succeeded", {"lead": {"$tuple": [0]}}], "ok": "notes", "post": true,"from":{"source":"inputs","line":34,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
-{"fn": "status_of", "args": ["succeeded", {"lead": {"$int": "1267650600228229401496703205376"}}], "ok": "notes", "post": true,"from":{"source":"inputs","line":35,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
-{"fn": "status_of", "args": ["succeeded", {"lead": 0.0}], "ok": "passed", "post": true,"from":{"source":"inputs","line":36,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
-{"fn": "status_of", "args": ["succeeded", {"lead": {}}], "ok": "passed", "post": true,"from":{"source":"inputs","line":37,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
-{"fn": "status_of", "args": ["succeeded", {"$dict": [[1, "a"], ["lead", 1]]}], "ok": "notes", "post": true,"from":{"source":"inputs","line":38,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
-{"fn": "status_of", "args": ["succeeded", {"$dict": [[1, "a"], ["lead", 0]]}], "ok": "passed", "post": true,"from":{"source":"inputs","line":39,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
-{"fn": "status_of", "args": ["succeeded", {"$tuple": ["lead", 1]}], "ok": "passed", "post": true,"from":{"source":"inputs","line":40,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
-{"fn": "status_of", "args": ["succeeded", {"$object": {"$set": [1]}}], "ok": "passed", "post": true,"from":{"source":"inputs","line":41,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
-{"fn": "status_of", "args": ["succeeded", {"mesh_size": {"held": false, "cells": 3400000}, "requirement_caveats": null, "lead": null, "engine": "gmsh"}], "ok": "passed", "post": true,"from":{"source":"inputs","line":42,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
+{"fn": "status_of", "args": ["succeeded", null], "ok": "not_reviewed", "post": true,"from":{"source":"inputs","line":16,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
+{"fn": "status_of", "args": ["succeeded", {}], "ok": "not_reviewed", "post": true,"from":{"source":"inputs","line":17,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
+{"fn": "status_of", "args": ["succeeded", []], "ok": "not_reviewed", "post": true,"from":{"source":"inputs","line":18,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
+{"fn": "status_of", "args": ["succeeded", "x"], "ok": "not_reviewed", "post": true,"from":{"source":"inputs","line":19,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
+{"fn": "status_of", "args": ["succeeded", {"requirement_caveats": ["mesh is coarse near the inlet"]}], "ok": "not_reviewed", "post": true,"from":{"source":"inputs","line":20,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
+{"fn": "status_of", "args": ["succeeded", {"requirement_caveats": []}], "ok": "not_reviewed", "post": true,"from":{"source":"inputs","line":21,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
+{"fn": "status_of", "args": ["succeeded", {"mesh_size": {"held": true}}], "ok": "not_reviewed", "post": true,"from":{"source":"inputs","line":22,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
+{"fn": "status_of", "args": ["succeeded", {"mesh_size": {"held": 0}}], "ok": "not_reviewed", "post": true,"from":{"source":"inputs","line":23,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
+{"fn": "status_of", "args": ["succeeded", {"mesh_size": {"held": {"$num": "NaN"}}}], "ok": "not_reviewed", "post": true,"from":{"source":"inputs","line":24,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
+{"fn": "status_of", "args": ["succeeded", {"mesh_size": {"held": {"$num": "-0"}}}], "ok": "not_reviewed", "post": true,"from":{"source":"inputs","line":25,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
+{"fn": "status_of", "args": ["succeeded", {"mesh_size": {"held": ""}}], "ok": "not_reviewed", "post": true,"from":{"source":"inputs","line":26,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
+{"fn": "status_of", "args": ["succeeded", {"mesh_size": [1]}], "ok": "not_reviewed", "post": true,"from":{"source":"inputs","line":27,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
+{"fn": "status_of", "args": ["succeeded", {"mesh_size": "held"}], "ok": "not_reviewed", "post": true,"from":{"source":"inputs","line":28,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
+{"fn": "status_of", "args": ["succeeded", {"lead": "Opus suggests a finer wall"}], "ok": "not_reviewed", "post": true,"from":{"source":"inputs","line":29,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
+{"fn": "status_of", "args": ["succeeded", {"lead": {"$set": []}}], "ok": "not_reviewed", "post": true,"from":{"source":"inputs","line":30,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
+{"fn": "status_of", "args": ["succeeded", {"lead": {"$bytes": []}}], "ok": "not_reviewed", "post": true,"from":{"source":"inputs","line":31,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
+{"fn": "status_of", "args": ["succeeded", {"lead": {"$bytes": [1]}}], "ok": "not_reviewed", "post": true,"from":{"source":"inputs","line":32,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
+{"fn": "status_of", "args": ["succeeded", {"lead": {"$tuple": []}}], "ok": "not_reviewed", "post": true,"from":{"source":"inputs","line":33,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
+{"fn": "status_of", "args": ["succeeded", {"lead": {"$tuple": [0]}}], "ok": "not_reviewed", "post": true,"from":{"source":"inputs","line":34,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
+{"fn": "status_of", "args": ["succeeded", {"lead": {"$int": "1267650600228229401496703205376"}}], "ok": "not_reviewed", "post": true,"from":{"source":"inputs","line":35,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
+{"fn": "status_of", "args": ["succeeded", {"lead": 0.0}], "ok": "not_reviewed", "post": true,"from":{"source":"inputs","line":36,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
+{"fn": "status_of", "args": ["succeeded", {"lead": {}}], "ok": "not_reviewed", "post": true,"from":{"source":"inputs","line":37,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
+{"fn": "status_of", "args": ["succeeded", {"$dict": [[1, "a"], ["lead", 1]]}], "ok": "not_reviewed", "post": true,"from":{"source":"inputs","line":38,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
+{"fn": "status_of", "args": ["succeeded", {"$dict": [[1, "a"], ["lead", 0]]}], "ok": "not_reviewed", "post": true,"from":{"source":"inputs","line":39,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
+{"fn": "status_of", "args": ["succeeded", {"$tuple": ["lead", 1]}], "ok": "not_reviewed", "post": true,"from":{"source":"inputs","line":40,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
+{"fn": "status_of", "args": ["succeeded", {"$object": {"$set": [1]}}], "ok": "not_reviewed", "post": true,"from":{"source":"inputs","line":41,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
+{"fn": "status_of", "args": ["succeeded", {"mesh_size": {"held": false, "cells": 3400000}, "requirement_caveats": null, "lead": null, "engine": "gmsh"}], "ok": "not_reviewed", "post": true,"from":{"source":"inputs","line":42,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
 {"fn": "parent_job_of", "args": [null, ""], "ok": null, "post": true,"from":{"source":"inputs","line":43,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
 {"fn": "parent_job_of", "args": [{}, "7f3e2a10-0000-4000-8000-000000000001"], "ok": null, "post": true,"from":{"source":"inputs","line":44,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
 {"fn": "parent_job_of", "args": [[], "7f3e2a10-0000-4000-8000-000000000001"], "ok": null, "post": true,"from":{"source":"inputs","line":45,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
@@ -1808,8 +1818,8 @@
 {"fn": "clean_facts", "args": [{"$bytes": [930628352727888.2]}], "error": "TypeError: 'float' object cannot be interpreted as an integer","from":{"source":"inputs","line":489,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
 {"fn": "clean_facts", "args": [{"$bytes": ["٣"]}], "error": "TypeError: 'str' object cannot be interpreted as an integer","from":{"source":"inputs","line":490,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
 {"fn": "count_words", "args": [1125899906842622.8], "ok": "1125899906.8 M", "post": true,"from":{"source":"inputs","line":491,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
-{"fn": "status_of", "args": ["succeeded", {"$dict": [[1, "a"], ["lead", 930628352727888.2]]}], "ok": "notes", "post": true,"from":{"source":"inputs","line":492,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
-{"fn": "status_of", "args": ["succeeded", {"$dict": [["٣", "a"], ["lead", 0]]}], "ok": "passed", "post": true,"from":{"source":"inputs","line":493,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
+{"fn": "status_of", "args": ["succeeded", {"$dict": [[1, "a"], ["lead", 930628352727888.2]]}], "ok": "not_reviewed", "post": true,"from":{"source":"inputs","line":492,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
+{"fn": "status_of", "args": ["succeeded", {"$dict": [["٣", "a"], ["lead", 0]]}], "ok": "not_reviewed", "post": true,"from":{"source":"inputs","line":493,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
 {"fn": "study_of", "args": [{"study": {"id": "é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀", "worker_mode": -562949953421312.2}}], "ok": {"id": "é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀"}, "post": true,"from":{"source":"inputs","line":494,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
 {"fn": "study_of", "args": [{"study": {"id": "é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀", "worker_mode": "1 "}}], "ok": {"id": "é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀"}, "post": true,"from":{"source":"inputs","line":495,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
 {"fn": "summary_of", "args": ["passed", 1125899906842622.8, null], "error": "AttributeError: 'float' object has no attribute 'get'", "post": true,"from":{"source":"inputs","line":496,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
@@ -1874,12 +1884,12 @@
 {"fn": "facts_of", "args": [], "kwargs": {"engineer": {"controls": [{"op": "size", "where": "all", "size_mm": 2.5}, {"op": "size", "where": ["wall", "All "], "size_mm": 1}, {"op": "size", "where": "inlet", "size_mm": 0.5}, {"op": "graded_size"}, {"op": "expression_size", "expr": "x"}, {"op": "growth", "rate": 1.2}, {"op": "layers", "count": 5, "first_mm": 0.01, "growth": 1.2, "total_mm": "٣"}, {"op": "count_target", "count": null, "elements": 2000000}, {"op": "elements", "kind": "tet", "order": 2}, {"op": "volume_mesher", "algorithm": "hxt"}, {"op": "growth", "rate": 1.15}], "numbers": {"elements": 3400000, "nodes": 620000, "quality": {"min": 0.23, "inverted": 0, "under_limit": 12}, "under_floor": null, "size_mm": {"min": 0.1, "median": 1.2, "max": 5.0}, "growth": {"max": 1.4}}, "summary": {"elements": 1, "nodes": 2, "quality": {"min": 0.5, "inverted": 3, "under_limit": 1}, "size_everywhere_mm": {"min": 1, "median": 2, "max": 3}, "layers": {"all": 5}, "cfd": {"coverage_pct": 92.5, "layer_cover_pct": 80, "y_plus_max": 5.2, "y_plus_min": 0.4, "first_layer_mm": 0.01}, "through_wall": [{"min": 3}, {"cells": 2}, {"min": null, "cells": 4}, "x", {"min": "a"}]}, "delivered": "t2", "tries": [{"id": "t1"}, {"id": "t2"}]}, "final_result": {"mesh_size": {"cells": 3500000, "held": false}, "cad_fidelity": {"mesh_to_cad_max_mm": 0.04, "max_mm": 0.1}, "engine": "gmsh"}, "quality": {"max_non_ortho": 65.2, "max_skewness": 3.1, "cells": 3600000}, "seconds": 1234.56}, "ok": {"base_size_mm": 1, "growth": 1.15, "layers": 5, "first_layer_mm": 0.01, "layer_growth": 1.2, "count_target": 2000000, "element_kind": "tet", "element_order": 2, "volume_mesher": "hxt", "local_sizes": 3, "cells": 3400000, "nodes": 620000, "worst_shape": 0.23, "inverted": 0, "under_floor": 12, "size_min_mm": 0.1, "size_median_mm": 1.2, "size_max_mm": {"$float": "5.0"}, "growth_max": 1.4, "layers_built": 5, "layer_cover_pct": 92.5, "y_plus_est_max": 5.2, "y_plus_est_min": 0.4, "first_layer_built_mm": 0.01, "cells_across_min": 2, "max_non_ortho": 65.2, "max_skewness": 3.1, "cad_gap_max_mm": 0.04, "seconds": 1234.6}, "post": true,"from":{"source":"inputs","line":555,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
 {"fn": "parent_job_of", "args": [{"user_dispute": {"of_job_id": "None"}}, 1125899906842622.8], "ok": "None", "post": true,"from":{"source":"inputs","line":556,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
 {"fn": "parent_job_of", "args": [{"user_dispute": {"of_job_id": "None"}}, "\u001f2.5"], "ok": "None", "post": true,"from":{"source":"inputs","line":557,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
-{"fn": "status_of", "args": ["succeeded", {"lead": 930628352727888.2}], "ok": "notes", "post": true,"from":{"source":"inputs","line":558,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
-{"fn": "status_of", "args": ["succeeded", {"lead": "٣"}], "ok": "notes", "post": true,"from":{"source":"inputs","line":559,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
+{"fn": "status_of", "args": ["succeeded", {"lead": 930628352727888.2}], "ok": "not_reviewed", "post": true,"from":{"source":"inputs","line":558,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
+{"fn": "status_of", "args": ["succeeded", {"lead": "٣"}], "ok": "not_reviewed", "post": true,"from":{"source":"inputs","line":559,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
 {"fn": "num", "args": [1125899906842622.8], "ok": 1125899906842622.8, "post": true,"from":{"source":"inputs","line":560,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
 {"fn": "num", "args": ["\u001f2.5"], "ok": null, "post": true,"from":{"source":"inputs","line":561,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
-{"fn": "status_of", "args": ["succeeded", {"$dict": [[-562949953421312.2, "a"], ["lead", 1]]}], "ok": "notes", "post": true,"from":{"source":"inputs","line":562,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
-{"fn": "status_of", "args": ["succeeded", {"$dict": [["1 ", "a"], ["lead", 1]]}], "ok": "notes", "post": true,"from":{"source":"inputs","line":563,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
+{"fn": "status_of", "args": ["succeeded", {"$dict": [[-562949953421312.2, "a"], ["lead", 1]]}], "ok": "not_reviewed", "post": true,"from":{"source":"inputs","line":562,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
+{"fn": "status_of", "args": ["succeeded", {"$dict": [["1 ", "a"], ["lead", 1]]}], "ok": "not_reviewed", "post": true,"from":{"source":"inputs","line":563,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
 {"fn": "study_of", "args": [{"study": {"id": 123, "round": 930628352727888.2}}], "ok": {"id": "123"}, "post": true,"from":{"source":"inputs","line":564,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
 {"fn": "study_of", "args": [{"study": {"id": "1 ", "round": 0}}], "ok": {"id": "1 ", "round": 0}, "post": true,"from":{"source":"inputs","line":565,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}
 {"fn": "measured_of", "args": [null, {"cfd": {"coverage_pct": true, "layer_cover_pct": 930628352727888.2}}], "ok": {"layer_cover_pct": 930628352727888.2}, "post": true,"from":{"source":"inputs","line":566,"file":"rust/build-ledger-record-rs/inputs.jsonl"}}

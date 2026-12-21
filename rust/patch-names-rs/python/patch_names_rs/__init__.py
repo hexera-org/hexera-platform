@@ -180,7 +180,6 @@ role_candidates = _native.role_candidates
 canonical_role = _native.canonical_role
 role_hint = _native.role_hint
 is_ground_word = _native.is_ground_word
-normalize_patches = _native.normalize_patches
 normalize_declaration_data = _native.normalize_declaration_data
 _native_normalize_declaration_data = normalize_declaration_data
 
@@ -192,4 +191,4 @@ def normalize_declaration_data(patches, *, allowed_roles=_UNSET, ground_name=_UN
 rename_note = _native.rename_note
 declaration_note_data = _native.declaration_note_data
 
-__all__ = ['is_mesh_safe', 'is_reserved', 'mesh_safe', 'unreserved', 'case_name', 'same_patch_name', 'role_candidates', 'canonical_role', 'role_hint', 'is_ground_word', 'normalize_patches', 'normalize_declaration_data', 'rename_note', 'declaration_note_data']
+__all__ = ['is_mesh_safe', 'is_reserved', 'mesh_safe', 'unreserved', 'case_name', 'same_patch_name', 'role_candidates', 'canonical_role', 'role_hint', 'is_ground_word', 'normalize_declaration_data', 'rename_note', 'declaration_note_data']

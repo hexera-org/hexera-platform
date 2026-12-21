@@ -14,6 +14,7 @@ pyo3 = { version = "0.30", features = ["extension-module", "abi3-py39"] }
 serde = "1"
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip", "unbounded_depth"] }
 mimalloc = { version = "0.1", features = ["local_dynamic_tls"] }
+run-outcome-rs = { path = "../run-outcome-rs", default-features = false }
 fancy-regex = "0.14"
 num-bigint = "0.4"
 unicode-general-category = "=0.6.0"

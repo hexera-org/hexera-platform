@@ -223,27 +223,9 @@
       "uses_instanceof": false
     },
     {
-      "name": "normalize_patches",
-      "file": "src/meshpipeline/contracts/patch_names.py",
-      "line": 415,
-      "params": [
-        {
-          "name": "patches",
-          "ts_type": "unknown",
-          "optional": false,
-          "rest": false
-        }
-      ],
-      "returns": "tuple",
-      "is_async": false,
-      "is_generator": false,
-      "type_params": [],
-      "uses_instanceof": false
-    },
-    {
       "name": "rename_note",
       "file": "src/meshpipeline/contracts/patch_names.py",
-      "line": 424,
+      "line": 415,
       "params": [
         {
           "name": "renames",
@@ -261,7 +243,7 @@
     {
       "name": "normalize_declaration_data",
       "file": "src/meshpipeline/contracts/patch_names.py",
-      "line": 472,
+      "line": 463,
       "params": [
         {
           "name": "patches",
@@ -295,7 +277,7 @@
     {
       "name": "declaration_note_data",
       "file": "src/meshpipeline/contracts/patch_names.py",
-      "line": 484,
+      "line": 475,
       "params": [
         {
           "name": "renames",

@@ -12,7 +12,6 @@ use fancy_regex::Regex;
 use num_bigint::BigInt;
 use patch_names_rs::port::casefold;
 use serde_json::{Map, Value, json};
-use unicode_general_category::{GeneralCategory as G, get_general_category};
 use unit_clarification_rs::port::{self as uc, lower};
 use vocabulary_rs::port::{engines_named_in, str_or_empty};
 
@@ -21,7 +20,6 @@ const CONFIRMED_TTL_S: f64 = 3600.0;
 const NO_SELECTION: &str = "no_selection";
 const PROPOSED: &str = "proposed_selection";
 const CONFIRMED: &str = "confirmed_selection";
-const REASON_MAX_CHARS: usize = 160;
 
 const ASSENT: &str = "yes y yep yeah yup sure ok okay fine go ahead goahead agree agreed confirm confirmed correct right \
     proceed select use keep choose pick alright absolutely definitely certainly affirmative";
@@ -100,15 +98,6 @@ fn space(c: char) -> bool {
 
 fn listed(words: &str, w: &str) -> bool {
     words.split(' ').any(|x| x == w)
-}
-
-/// `str.islower()` of one character: Lowercase as Unicode 15.0 has it (Rust's tables are newer).
-fn islower(c: char) -> bool {
-    match get_general_category(c) {
-        G::LowercaseLetter => true,
-        G::Unassigned => false,
-        _ => c.is_lowercase(),
-    }
 }
 
 /// `(engine or "").strip().lower()`.
@@ -540,15 +529,6 @@ pub fn engine_chosen_in(text: String, with_words: bool) -> Result<String, String
     })
 }
 
-/// Port of `note_chooses_engine`.
-pub fn note_chooses_engine(note: String, current: String) -> Result<String, String> {
-    let engine = engine_chosen_in(note, false)?;
-    if engine.is_empty() || engine == key_of(&current) {
-        return Ok(String::new());
-    }
-    Ok(format!("Use {}", label(&engine, "")?))
-}
-
 // ------------------------------------------------------------------------------------------------
 // the selection
 
@@ -908,42 +888,6 @@ pub fn verify_confirmed_at(
 
 // ------------------------------------------------------------------------------------------------
 // the question
-
-/// Port of `proposal_reason`: the model's one-line reason as the question prints it, or "".
-pub fn proposal_reason(engine: String, reason: Value) -> Result<String, String> {
-    let plain = engineering_text_rs::port::plain(str_or_empty(&reason)?)?;
-    let text = one_spaced(&plain);
-    let text = sub(
-        reason_lead(),
-        text.trim_matches([' ', '.', ';', ':', ',', '-', '–', '—']),
-        |_| String::new(),
-    );
-    if text.is_empty() || text.chars().count() > REASON_MAX_CHARS || text.contains('?') {
-        return Ok(String::new());
-    }
-    if !engines_named_in(text.clone(), key_of(&engine))?.is_empty() {
-        return Ok(String::new());
-    }
-    let mut cs = text.chars();
-    match (cs.next(), cs.clone().next()) {
-        (Some(a), Some(b)) if a.is_uppercase() && islower(b) => {
-            Ok(lower(&a.to_string()) + cs.as_str())
-        }
-        _ => Ok(text),
-    }
-}
-
-/// Port of `render_selection_statement`: the one engine question.
-pub fn render_selection_statement(engine: String, reason: String) -> Result<String, String> {
-    let shown = label(&engine, "a")?;
-    let why = proposal_reason(engine, json!(reason))?;
-    let opening = if why.is_empty() {
-        format!("I'd mesh this with {shown}.")
-    } else {
-        format!("I'd mesh this with {shown}: {why}.")
-    };
-    Ok(format!("{opening} OK, or do you use a different mesher?"))
-}
 
 #[cfg(test)]
 mod tests {

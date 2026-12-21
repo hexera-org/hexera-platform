@@ -5,32 +5,28 @@
 #![forbid(unsafe_code)]
 
 use std::cmp::Ordering;
-use std::sync::OnceLock;
 
 use admission_rules_rs::port::py_int;
 use admission_token_rs::port::{
     approved_intent_canonical_data, canonical_payload, equal, fingerprint, num, py_float, truthy,
 };
 use engine_selection_rs::port::{compare, expired, state};
-use engine_text_rs::port::{compile, found, translate};
-use fancy_regex::Regex;
 use num_bigint::BigInt;
-use patch_names_rs::port::casefold;
 use serde_json::{Map, Value, json};
 use turn_rs::port::py_str;
 use unit_clarification_rs::port::{self as uc, get_in, items_of, lower, py_type};
-use vocabulary_rs::port::{engine_spellings, engines_named_in, str_or_empty};
+use vocabulary_rs::port::{engine_spellings, str_or_empty};
 
 const APPROVAL_TTL_S: f64 = 1800.0;
 const AWAITING: &str = "awaiting_confirmation";
 const INVALIDATED: &str = "invalidated";
 const DISPATCHED: &str = "dispatched";
 const EXPECTED: &str = "expected_confirmation_msg_count";
-const PROCEED_ASKS: [&str; 4] = [
-    "Here's the plan. Tell me any mesh requirements here, then press Proceed on the card.",
+/// `PROCEED_ASKS`, and the plan line as it was said before 20 Dec.
+const PROCEED_ASKS: [&str; 3] = [
+    "Here's the plan. Press Proceed on the card to start it.",
     "Here's the repair plan. Press Proceed on the card to start it.",
-    "Here's the plan. Tell me any mesh requirements here, then say go or press Proceed.",
-    "Here's the repair plan. Say go or press Proceed.",
+    "Here's the plan. Tell me any mesh requirements here, then press Proceed on the card.",
 ];
 const ENGINEER_REQUEST: &str = concat!(
     "The mesh the AI mesh engineer planned with the user in the chat, as on the card the user pressed ",
@@ -264,7 +260,7 @@ pub fn engineer_payload(
         "domain": domain.chars().take(120).collect::<String>(), "request_txt": ENGINEER_REQUEST,
         "review_brief_txt": ENGINEER_BRIEF, "dimensionality": "3D", "mesh_fidelity": "standard",
         "engine_source": "suggested_confirmed", "purpose": purpose, "input_kind": kind, "mesh_engine": engine,
-        "engine_params": if flow { json!({}) } else { json!({ "element_order": "2" }) },
+        "engine_params": {},
         "patches": patches,
     });
     if flow {
@@ -295,7 +291,6 @@ pub fn verify_at(
     owner_id: String,
     session_id: String,
     selection: Option<Value>,
-    user_msg_count: i64,
     now: f64,
 ) -> Result<Value, String> {
     let (approval, selection) = (approval.unwrap_or_default(), selection.unwrap_or_default());
@@ -309,18 +304,11 @@ pub fn verify_at(
     } else if !is("owner", &owner_id)? || !is("session", &session_id)? {
         "that configuration belongs to a different session or owner"
     } else if expired(&approval, now)? {
-        "that summary has expired - I will re-check and show you a fresh one"
+        "the plan's approval expired"
     } else if state(&selection, now)? != "confirmed_selection" {
-        "the engine selection behind that summary is no longer confirmed"
+        "the engine behind the plan is no longer confirmed"
     } else if !equal(&get(&approval, "selection_id")?, &get(&selection, "id")?) {
-        "the engine changed after that summary was shown"
-    } else if py_int(&held(&approval, EXPECTED)?.unwrap_or(json!(-1)))?
-        != BigInt::from(user_msg_count)
-    {
-        concat!(
-            "that summary is stale - you have said something else since, so I will ",
-            "re-check and show you a fresh one"
-        )
+        "the engine changed after the plan was shown"
     } else {
         ""
     };
@@ -766,19 +754,18 @@ mod tests {
             "b none, up stream 5"
         );
         let sel = json!({"id": "e", "state": "confirmed_selection", "expires_at": 99});
-        let snap = json!({"status": AWAITING, "owner": "o", "session": "s", "expires_at": 50, "selection_id": "e", EXPECTED: 3});
-        let go = |n: i64, now: f64| {
+        let snap = json!({"status": AWAITING, "owner": "o", "session": "s", "expires_at": 50, "selection_id": "e"});
+        let go = |now: f64| {
             verify_at(
                 Some(snap.clone()),
                 "o".into(),
                 "s".into(),
                 Some(sel.clone()),
-                n,
                 now,
             )
             .unwrap()
         };
-        assert_eq!(go(3, 50.0), verdict(""));
-        assert!(go(4, 50.0) != verdict("") && go(3, 50.5) != verdict(""));
+        assert_eq!(go(50.0), verdict(""));
+        assert!(go(50.5) != verdict(""));
     }
 }

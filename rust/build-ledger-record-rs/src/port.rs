@@ -15,8 +15,9 @@ use unicode_general_category::{GeneralCategory as Gc, get_general_category};
 
 // ------------------------------------------------------------------------------------ constants
 #[rustfmt::skip]
-const STATUS_WORDS: [(&str, &str); 5] = [
+pub const STATUS_WORDS: [(&str, &str); 7] = [
     ("building", "Building"), ("passed", "Passed"), ("notes", "Passed with notes"),
+    ("concerns", "Delivered with concerns"), ("not_reviewed", "Delivered, not reviewed"),
     ("not_delivered", "Not delivered"), ("stopped", "Stopped"),
 ];
 #[rustfmt::skip]
@@ -494,6 +495,58 @@ fn either<'a>(a: Option<Dict<'a>>, b: Option<Dict<'a>>) -> Dict<'a> {
     a.or(b).unwrap_or_default()
 }
 
+/// `final_result.review_outcome_of` of a record, "" when none applies.
+fn outcome_of(final_result: Option<&Value>) -> Result<String, String> {
+    let known = final_result.filter(|fr| Dict::of(fr).is_some()).cloned();
+    Ok(run_outcome_rs::port::review_outcome_of(known)?.unwrap_or_default())
+}
+
+/// `_held`: a mesh held under the cells the part needs.
+fn held(fr: &Dict<'_>) -> bool {
+    Dict::or_empty(fr.get("mesh_size")).truthy("held")
+}
+
+fn notes(fr: &Dict<'_>) -> Result<Vec<String>, String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut add = |note: String| {
+        if !out.contains(&note) {
+            out.push(note);
+        }
+    };
+    for c in &iterate_or_empty(fr.get("requirement_caveats"))? {
+        let Some(c) = Dict::of(c) else { continue };
+        let kind = c.get("kind").and_then(Value::as_str).unwrap_or_default();
+        if kind == "measured_verdict" {
+            for r in &iterate_or_empty(c.get("missed"))? {
+                let label =
+                    Dict::of(r).map_or(Ok(String::new()), |r| str_or_empty(r.get("label")))?;
+                let label = label.trim_matches(is_space);
+                if !label.is_empty() {
+                    add(label.to_owned());
+                }
+            }
+        } else if kind == "wrapped_surface" {
+            add("built on a wrapped surface".to_owned());
+        }
+    }
+    if held(fr) {
+        let size = Dict::or_empty(fr.get("mesh_size"));
+        let need = count_words(size.get("needs_cells").cloned().unwrap_or(Value::Null))?;
+        let need = if need.is_empty() {
+            need
+        } else {
+            format!("{need} ")
+        };
+        add(format!("held under the {need}cells the part needs"));
+    }
+    Ok(out)
+}
+
+/// Port of `notes_of`: what a "Passed with notes" build has open.
+pub fn notes_of(final_result: Option<Value>) -> Result<Vec<String>, String> {
+    notes(&Dict::or_empty(final_result.as_ref()))
+}
+
 // --------------------------------------------------------------------------------------- port
 /// Port of `status_of` (`src/meshpipeline/application/build_ledger_record.py:34`).
 pub fn status_of(
@@ -514,11 +567,12 @@ pub fn status_of(
     Ok(match s {
         "succeeded" => {
             let fr = Dict::or_empty(final_result.as_ref());
-            let held = Dict::or_empty(fr.get("mesh_size")).truthy("held");
-            if fr.truthy("requirement_caveats") || held || fr.truthy("lead") {
-                "notes"
-            } else {
-                "passed"
+            match outcome_of(final_result.as_ref())?.as_str() {
+                "delivered_with_concerns" | "asks_not_met" => "concerns",
+                "passed_with_notes" => "notes",
+                "passed" if held(&fr) => "notes",
+                "passed" => "passed",
+                _ => "not_reviewed",
             }
         }
         "failed" => "not_delivered",
@@ -917,9 +971,11 @@ pub fn summary_of(
         "building" => return Ok(String::new()),
         _ => {}
     }
-    let mut line = lookup(&STATUS_WORDS, &status)
-        .unwrap_or(&status)
-        .to_string();
+    let mut line = match status.as_str() {
+        "not_reviewed" | "concerns" => "Delivered",
+        _ => lookup(&STATUS_WORDS, &status).unwrap_or(&status),
+    }
+    .to_string();
     let f = Dict::of(&facts).ok_or_else(|| attr_error(&facts, "get"))?;
     let cells = count_words(f.get("cells").cloned().unwrap_or(Value::Null))?;
     if !cells.is_empty() {
@@ -928,7 +984,21 @@ pub fn summary_of(
     if let Some(w) = f.get("worst_shape").and_then(number) {
         line += &format!("; worst shape {:.2}", to_float(w)?);
     }
-    Ok(line + ".")
+    Ok(line
+        + &match status.as_str() {
+            "concerns" => match outcome_of(final_result.as_ref())?.as_str() {
+                "delivered_with_concerns" => "; a check or the review left points open.",
+                "asks_not_met" => "; not everything asked for was met.",
+                _ => "; with concerns.",
+            }
+            .to_owned(),
+            "notes" => match notes(&fr)? {
+                open if open.is_empty() => ".".to_owned(),
+                open => format!("; open: {}.", open.join(", ")),
+            },
+            "not_reviewed" => "; not reviewed.".to_owned(),
+            _ => ".".to_owned(),
+        })
 }
 
 #[cfg(test)]

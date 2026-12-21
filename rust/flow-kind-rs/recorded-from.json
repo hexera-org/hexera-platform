@@ -1,11 +1,11 @@
 {
   "unit": "src/meshpipeline/application/flow_kind.py",
   "files": 3,
-  "fingerprint": "c95cdc58205e26d5",
+  "fingerprint": "a0f717a046a098c8",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
-    "src/meshpipeline/application/flow_kind.py": "0985f3c620ed2239dd011a08be3885eeec8bc4eb08709b9628ae7e98dd02356d"
+    "src/meshpipeline/application/flow_kind.py": "74116decfdae0ce19d2c3e0eb47af6c5a6e83cd5194c838b22c61969435eee21"
   },
   "closure": 2,
   "loosened": {
@@ -24,21 +24,21 @@
     "LC_MESSAGES": null,
     "LANG": "en_US.UTF-8"
   },
-  "cases": 6057,
-  "cases_hash": "62e65197e4cbcf64",
+  "cases": 6957,
+  "cases_hash": "2c1bf00e8500103b",
   "coverage": {
-    "lines": 322,
-    "reached": 322,
+    "lines": 335,
+    "reached": 335,
     "files": [
       {
         "file": "src/meshpipeline/application/flow_kind.py",
-        "lines": 322,
-        "reached": 322,
+        "lines": 335,
+        "reached": 335,
         "missed": ""
       }
     ]
   },
-  "generated": 6057,
+  "generated": 6957,
   "dropped": 0,
   "inapplicable": 0,
   "explored": [],

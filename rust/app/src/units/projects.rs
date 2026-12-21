@@ -8,7 +8,7 @@ use axum::extract::{Request, State};
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use chrono::{DateTime, Timelike, Utc};
-use py_compat::{Mapping, to_str, truthy};
+use py_compat::{to_str, truthy};
 use serde_json::{Map, Value, json};
 use sqlx::Row;
 
@@ -56,7 +56,6 @@ pub async fn handle(route: &str, params: HashMap<String, String>, mut req: Reque
         route,
         "GET /api/v1/projects"
             | "GET /api/v1/simulation"
-            | "GET /api/v1/chat"
             | "PATCH /api/v1/projects/{session_id}"
             | "GET /api/v1/simulation/{job_id}/signoff.html"
     ) {
@@ -69,7 +68,6 @@ pub async fn handle(route: &str, params: HashMap<String, String>, mut req: Reque
         return match (route, v.uuid("session_id"), v.uuid("job_id")) {
             ("GET /api/v1/projects", _, _) => list(req, limit).await,
             ("GET /api/v1/simulation", _, _) => list_runs(req, limit, cursor).await,
-            ("GET /api/v1/chat", _, _) => list_chats(req, limit, cursor).await,
             (_, Some(session_id), _) => {
                 let name = v.str("name").unwrap_or_default().to_owned();
                 one(session_id, Some(name), req).await
@@ -146,39 +144,20 @@ pub async fn handle(route: &str, params: HashMap<String, String>, mut req: Reque
         _ => params,
     };
     if route.starts_with("POST /api/v1/geometry/{session_id}/check/retry") {
-        if auth::needs_python(req.headers())
-            || canonical_param(&params, "session_id").is_none()
-            || !geometry_files::off_first(route)
-        {
-            return to_python(req).await;
-        }
-        return geometry_files::while_off(route, req).await;
+        return to_python(req).await;
     }
     if route.starts_with("GET /api/v1/geometry/{session_id}") {
         if auth::needs_python(req.headers()) {
             return to_python(req).await;
         }
-        if route.ends_with("{session_id}/check/model") {
-            // the "Your model" panel is drawn by the geometry service (ADR-012); without one it is Python's
-            let Some(session_id) = canonical_param(&params, "session_id") else {
-                return to_python(req).await;
-            };
-            if !crate::geometry::configured() {
-                return to_python(req).await;
-            }
-            return geometry_files::model_panel(session_id, req).await;
-        }
-        let off_first = route.ends_with("{session_id}/check")
+        let by_service = route.ends_with("{session_id}/check")
             || route.ends_with("/plan-sizes")
             || route.ends_with("/thickness");
-        if off_first {
+        if by_service {
             let Some(session_id) = canonical_param(&params, "session_id") else {
                 return to_python(req).await;
             };
-            if geometry_files::off_first(route) {
-                return geometry_files::while_off(route, req).await;
-            }
-            // with the check on: the thickness through the geometry service (ADR-012) when one is deployed
+            // through the geometry service (ADR-012) when one is deployed
             if route.ends_with("/thickness") && crate::geometry::configured() {
                 return geometry_files::thickness(session_id, req).await;
             }
@@ -193,7 +172,7 @@ pub async fn handle(route: &str, params: HashMap<String, String>, mut req: Reque
         let Some(session_id) = canonical_param(&params, "session_id") else {
             return to_python(req).await;
         };
-        return geometry_files::handle(route, session_id, params.get("name").cloned(), req).await;
+        return geometry_files::handle(route, session_id, req).await;
     }
     if route == "POST /api/v1/simulation/{job_id}/review/decision"
         || route == "POST /api/v1/simulation/{job_id}/review/run"
@@ -457,92 +436,9 @@ fn py_int(v: &Value) -> Result<i64, String> {
     }
 }
 
-/// `final_result.asks_of`: `Some(missed)` when the record carries typed asks.
-fn asks_missed(fr: &Map<String, Value>) -> Result<Option<i64>, String> {
-    let caveats = match get(fr, "requirement_caveats") {
-        Value::Array(a) => a.as_slice(),
-        _ => &[],
-    };
-    let measured = caveats
-        .iter()
-        .filter_map(Value::as_object)
-        .find(|c| get(c, "kind") == "measured_verdict");
-    let Some(measured) = measured else {
-        return Ok(None);
-    };
-    if let Some(got) = Mapping::of(get(measured, "asks")) {
-        let total = py_int(got.get("total").unwrap_or(&Value::Null))?;
-        if total > 0 {
-            return Ok(Some(py_int(got.get("missed").unwrap_or(&Value::Null))?));
-        }
-    }
-    let missed = match get(measured, "missed") {
-        Value::Array(a) => a.as_slice(),
-        _ => &[],
-    };
-    let typed = missed
-        .iter()
-        .filter_map(Value::as_object)
-        .filter(|r| {
-            let key = get(r, "key");
-            let label = get(r, "label");
-            (if truthy(key) {
-                to_str(key)
-            } else {
-                String::new()
-            })
-            .starts_with("asked_")
-                && !(if truthy(label) {
-                    to_str(label)
-                } else {
-                    String::new()
-                })
-                .starts_with("Our default")
-        })
-        .count();
-    Ok((typed > 0).then(|| i64::try_from(typed).unwrap_or(i64::MAX)))
-}
-
-/// `final_result.review_outcome_of`.
-pub(crate) fn review_outcome_of(fr: &Map<String, Value>) -> Result<Option<&'static str>, String> {
-    let caveats: Vec<&Map<String, Value>> = match get(fr, "requirement_caveats") {
-        v if !truthy(v) => Vec::new(),
-        Value::Array(a) => a.iter().filter_map(Value::as_object).collect(),
-        _ => Vec::new(),
-    };
-    let has = |kind: &str| caveats.iter().any(|c| get(c, "kind") == kind);
-    let succeeded = get(fr, "status") == "succeeded";
-    let verdict = get(fr, "reviewer_verdict");
-    let measured = caveats
-        .iter()
-        .find(|c| get(c, "kind") == "measured_verdict");
-    if has("gate_concern") && succeeded {
-        return Ok(Some("delivered_with_concerns"));
-    }
-    if let Some(measured) = measured.filter(|_| succeeded) {
-        if asks_missed(fr)?.is_some_and(|m| m != 0) {
-            return Ok(Some("asks_not_met"));
-        }
-        let notes = get(measured, "outcome") == "concerns" || has("wrapped_surface");
-        return Ok(Some(if notes { "passed_with_notes" } else { "passed" }));
-    }
-    if succeeded {
-        if has("review_inconclusive") {
-            return Ok(Some("review_inconclusive"));
-        }
-        if verdict == "failed" || has("review_concerns") {
-            return Ok(Some("delivered_with_concerns"));
-        }
-        if verdict == "passed" {
-            return Ok(Some(if has("wrapped_surface") {
-                "passed_with_notes"
-            } else {
-                "passed"
-            }));
-        }
-        return Ok(None);
-    }
-    Ok((get(fr, "failure_category") == "review_rejected").then_some("wrong_problem"))
+/// `final_result.review_outcome_of` of a stored record.
+pub(crate) fn review_outcome_of(fr: &Map<String, Value>) -> Result<Option<String>, String> {
+    final_result_rs::port::review_outcome_of(Some(Value::Object(fr.clone())))
 }
 
 /// `api/v1/simulation.py` `mesh_kind_of` for a lean run row.
@@ -572,71 +468,6 @@ pub(crate) fn mesh_kind(purpose: Option<&str>, fr: &Map<String, Value>) -> Optio
     })
 }
 
-const WITH_NOTES: [&str; 4] = [
-    "passed_with_notes",
-    "delivered_with_concerns",
-    "review_inconclusive",
-    "asks_not_met",
-];
-
-fn status_words(s: &str) -> Option<&'static str> {
-    Some(match s {
-        "succeeded" => "Ready",
-        "failed" => "Failed",
-        "running" => "Running",
-        "pending" | "queued" => "Queued",
-        "pending_review" => "Needs your review",
-        "cancelled" => "Cancelled",
-        _ => return None,
-    })
-}
-
-/// `s.replace("_", " ").capitalize()`.
-fn capitalized(s: &str) -> String {
-    let s = s.replace('_', " ");
-    let mut chars = s.chars();
-    match chars.next() {
-        Some(first) => first
-            .to_uppercase()
-            .chain(chars.flat_map(char::to_lowercase))
-            .collect(),
-        None => String::new(),
-    }
-}
-
-/// `projects.mark`.
-fn mark(status: &str, outcome: Option<&str>) -> (String, String, String) {
-    let words = status_words(status).map_or_else(|| capitalized(status), str::to_owned);
-    let (tone, verdict) = if status == "succeeded" {
-        let tone = if outcome.is_some_and(|o| WITH_NOTES.contains(&o)) {
-            "warn"
-        } else {
-            "ok"
-        };
-        let verdict = match outcome.unwrap_or("") {
-            "passed_with_notes" => "Passed, with notes",
-            "delivered_with_concerns" => "Delivered with concerns",
-            "asks_not_met" => "Delivered, but not everything you asked for was met",
-            "review_inconclusive" => "Delivered, review not finished",
-            _ => "Passed",
-        };
-        (tone, verdict.to_owned())
-    } else {
-        let tone = match status {
-            "failed" => "bad",
-            "running" | "pending" | "queued" | "pending_review" => "live",
-            _ => "",
-        };
-        let verdict = if status == "failed" && outcome == Some("wrong_problem") {
-            "Failed: the mesh did not fit the request".to_owned()
-        } else {
-            words.clone()
-        };
-        (tone, verdict)
-    };
-    (tone.to_owned(), words, verdict)
-}
-
 fn kind_words(kind: Option<&str>) -> &'static str {
     match kind.unwrap_or("") {
         "cfd_external" => "CFD external",
@@ -662,12 +493,12 @@ fn run_item(r: &sqlx::postgres::PgRow) -> Result<Value, String> {
     let purpose: Option<String> = r.try_get("purpose").map_err(col)?;
     let outcome = review_outcome_of(fr)?;
     let kind = mesh_kind(purpose.as_deref(), fr);
-    let (tone, words, verdict) = mark(&status, outcome);
+    let mark = projects_rs::port::mark(Some(status.clone()), outcome.clone())?;
     Ok(json!({
         "id": r.try_get::<String, _>("id").map_err(col)?,
         "status": status,
         "review_outcome": outcome,
-        "tone": tone, "status_words": words, "verdict": verdict,
+        "tone": mark["tone"], "status_words": mark["status_words"], "verdict": mark["verdict"],
         "mesh_kind": kind,
         "kind_words": kind_words(kind),
         "created_at": iso(r.try_get("created_at").map_err(col)?),
@@ -1192,100 +1023,6 @@ async fn stored_route(
         ),
         Err(e) => python_api::server_error("job_status", e),
     }
-}
-
-/// `GET /api/v1/chat` (`api/v1/chat.py` `list_sessions`): the caller's conversations, one page,
-/// newest first by creation (`session_repository.list_for_owner`, `listing.page`).
-async fn list_chats(req: Request, limit: i64, cursor: Option<String>) -> Response {
-    let before = match cursor.as_deref().filter(|c| !c.is_empty()) {
-        None => None,
-        Some(c) => match super::pagination::canonical_cursor(c) {
-            Some(b) => Some(b),
-            None => return to_python(req).await,
-        },
-    };
-    if auth::needs_python(req.headers()) {
-        return to_python(req).await;
-    }
-    let counted = crate::rate_limit::plan(&req);
-    let headers = req.headers().clone();
-    drop(req);
-    if let Some(limited) = crate::rate_limit::enforce(counted).await {
-        return limited;
-    }
-    let principal = match auth::resolve(&headers).await {
-        Credential::Resolved(p) => p,
-        Credential::Refused(res) => return res,
-        Credential::Proxy => unreachable_proxy(),
-    };
-    match chats_page(&principal, limit, before).await {
-        Ok(body) => respond(StatusCode::OK, &body),
-        Err(e) => python_api::server_error("projects", e),
-    }
-}
-
-/// `len(row.messages or [])`: a list's items, a dict's keys, a string's characters.
-fn message_count(v: Option<&Value>) -> usize {
-    match v {
-        Some(Value::Array(a)) => a.len(),
-        Some(Value::Object(m)) => m.len(),
-        Some(Value::String(s)) => s.chars().count(),
-        _ => 0,
-    }
-}
-
-async fn chats_page(
-    p: &auth::Principal,
-    limit: i64,
-    before: Option<(DateTime<Utc>, uuid::Uuid)>,
-) -> Result<Value, String> {
-    let bounded = pagination_rs::port::clamp_limit(limit)?;
-    let pool = crate::db::pool().ok_or("database settings unreadable")?;
-    let (where_, arg) = scope("chat_sessions", p);
-    let base = format!(
-        "SELECT chat_sessions.id, chat_sessions.domain, chat_sessions.job_id, chat_sessions.messages, \
-         chat_sessions.created_at, chat_sessions.updated_at FROM chat_sessions WHERE {where_}"
-    );
-    let order = " ORDER BY chat_sessions.created_at DESC, chat_sessions.id DESC";
-    let rows = match before {
-        None => sqlx::query(&format!("{base}{order} LIMIT $2")).bind(arg).bind(bounded + 1).fetch_all(pool).await,
-        Some((t, id)) => {
-            sqlx::query(&format!("{base} AND (chat_sessions.created_at, chat_sessions.id) < ($2, $3::uuid){order} LIMIT $4"))
-                .bind(arg)
-                .bind(t)
-                .bind(id)
-                .bind(bounded + 1)
-                .fetch_all(pool)
-                .await
-        }
-    }
-    .map_err(|e| e.to_string())?;
-    let has_more = i64::try_from(rows.len()).unwrap_or(i64::MAX) > bounded;
-    let window = &rows[..rows
-        .len()
-        .min(usize::try_from(bounded).unwrap_or(usize::MAX))];
-    let col = |e: sqlx::Error| e.to_string();
-    let mut items = Vec::with_capacity(window.len());
-    for r in window {
-        let messages: Option<Value> = r.try_get("messages").map_err(col)?;
-        items.push(json!({
-            "id": r.try_get::<uuid::Uuid, _>("id").map_err(col)?.hyphenated().to_string(),
-            "task_label": r.try_get::<Option<String>, _>("domain").map_err(col)?,
-            "job_id": r.try_get::<Option<uuid::Uuid>, _>("job_id").map_err(col)?.map(|j| j.hyphenated().to_string()),
-            "message_count": message_count(messages.as_ref()),
-            "created_at": iso(r.try_get("created_at").map_err(col)?),
-            "updated_at": iso(r.try_get("updated_at").map_err(col)?),
-        }));
-    }
-    let next_cursor = match window.last() {
-        Some(last) if has_more => {
-            let t: DateTime<Utc> = last.try_get("created_at").map_err(col)?;
-            let id: uuid::Uuid = last.try_get("id").map_err(col)?;
-            Value::String(super::pagination::cursor_for(t, id)?)
-        }
-        _ => Value::Null,
-    };
-    Ok(json!({ "items": items, "next_cursor": next_cursor }))
 }
 
 /// `chat_attachments._SERVED`: the types a kept file is served as; anything else is plain text.

@@ -531,9 +531,12 @@ dependencies = [
  "ground-plane-rs",
  "measured-setup-rs",
  "mimalloc",
+ "num-bigint",
+ "num-traits",
  "pyo3",
  "serde",
  "serde_json",
+ "unicode-general-category",
  "vocabulary-rs",
 ]
 

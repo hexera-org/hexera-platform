@@ -525,10 +525,6 @@ mod py_str {
         one(obj, "session_id")
     }
 
-    pub fn one_stored_fingerprint(obj: &Bound<'_, PyAny>) -> PyResult<String> {
-        one(obj, "stored_fingerprint")
-    }
-
     pub fn one_token(obj: &Bound<'_, PyAny>) -> PyResult<String> {
         one(obj, "token")
     }
@@ -556,6 +552,45 @@ mod py_str {
     pub fn optional_purpose(obj: &Bound<'_, PyAny>) -> PyResult<Option<String>> {
         optional(obj, "purpose")
     }
+}
+
+fn fingerprint_inner(canonical: Bound<'_, PyAny>) -> Result<String, String> {
+    let canonical: serde_json::Value = crate::pyconv::FromPy::from_py(&canonical)?;
+    let out = port::fingerprint(canonical)?;
+    Ok(out)
+}
+
+/// `fingerprint`.
+#[pyfunction]
+#[pyo3(name = "fingerprint", signature = (canonical))]
+fn fingerprint_py(canonical: Bound<'_, PyAny>) -> PyResult<String> {
+    fingerprint_inner(canonical).map_err(crate::error)
+}
+
+fn approved_request_digest_inner(request_txt: Bound<'_, PyAny>) -> Result<String, String> {
+    let request_txt: serde_json::Value = crate::pyconv::FromPy::from_py(&request_txt)?;
+    let out = port::approved_request_digest(request_txt)?;
+    Ok(out)
+}
+
+/// `approved_request_digest`.
+#[pyfunction]
+#[pyo3(name = "approved_request_digest", signature = (request_txt))]
+fn approved_request_digest_py(request_txt: Bound<'_, PyAny>) -> PyResult<String> {
+    approved_request_digest_inner(request_txt).map_err(crate::error)
+}
+
+fn revision_of_inner(messages: Bound<'_, PyAny>) -> Result<String, String> {
+    let messages: serde_json::Value = crate::pyconv::FromPy::from_py(&messages)?;
+    let out = port::revision_of(messages)?;
+    Ok(out)
+}
+
+/// `revision_of`.
+#[pyfunction]
+#[pyo3(name = "revision_of", signature = (messages))]
+fn revision_of_py(messages: Bound<'_, PyAny>) -> PyResult<String> {
+    revision_of_inner(messages).map_err(crate::error)
 }
 
 fn canonical_payload_inner(
@@ -605,32 +640,6 @@ fn canonical_payload_py(
     )
     .map_err(crate::error)
     .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
-}
-
-fn fingerprint_inner(canonical: Bound<'_, PyAny>) -> Result<String, String> {
-    let canonical: serde_json::Value = crate::pyconv::FromPy::from_py(&canonical)?;
-    let out = port::fingerprint(canonical)?;
-    Ok(out)
-}
-
-/// `fingerprint`.
-#[pyfunction]
-#[pyo3(name = "fingerprint", signature = (canonical))]
-fn fingerprint_py(canonical: Bound<'_, PyAny>) -> PyResult<String> {
-    fingerprint_inner(canonical).map_err(crate::error)
-}
-
-fn approved_request_digest_inner(request_txt: Bound<'_, PyAny>) -> Result<String, String> {
-    let request_txt: serde_json::Value = crate::pyconv::FromPy::from_py(&request_txt)?;
-    let out = port::approved_request_digest(request_txt)?;
-    Ok(out)
-}
-
-/// `approved_request_digest`.
-#[pyfunction]
-#[pyo3(name = "approved_request_digest", signature = (request_txt))]
-fn approved_request_digest_py(request_txt: Bound<'_, PyAny>) -> PyResult<String> {
-    approved_request_digest_inner(request_txt).map_err(crate::error)
 }
 
 fn required_output_classes_inner(engine: Bound<'_, PyAny>) -> Result<Vec<String>, String> {
@@ -794,51 +803,6 @@ fn approved_intent_canonical_data_py(
     .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
-fn verify_approved_intent_inner(
-    stored_canonical: Bound<'_, PyAny>,
-    stored_fingerprint: String,
-) -> Result<bool, String> {
-    let stored_canonical: serde_json::Value = crate::pyconv::FromPy::from_py(&stored_canonical)?;
-    let out = port::verify_approved_intent(stored_canonical, stored_fingerprint)?;
-    Ok(out)
-}
-
-/// `verify_approved_intent`.
-#[pyfunction]
-#[pyo3(name = "verify_approved_intent", signature = (stored_canonical, stored_fingerprint))]
-fn verify_approved_intent_py(
-    stored_canonical: Bound<'_, PyAny>,
-    #[pyo3(from_py_with = crate::py_str::one_stored_fingerprint)] stored_fingerprint: String,
-) -> PyResult<bool> {
-    verify_approved_intent_inner(stored_canonical, stored_fingerprint).map_err(crate::error)
-}
-
-fn execution_fidelity_for_inner(stored_canonical: Bound<'_, PyAny>) -> Result<String, String> {
-    let stored_canonical: serde_json::Value = crate::pyconv::FromPy::from_py(&stored_canonical)?;
-    let out = port::execution_fidelity_for(stored_canonical)?;
-    Ok(out)
-}
-
-/// `execution_fidelity_for`.
-#[pyfunction]
-#[pyo3(name = "execution_fidelity_for", signature = (stored_canonical))]
-fn execution_fidelity_for_py(stored_canonical: Bound<'_, PyAny>) -> PyResult<String> {
-    execution_fidelity_for_inner(stored_canonical).map_err(crate::error)
-}
-
-fn revision_of_inner(messages: Bound<'_, PyAny>) -> Result<String, String> {
-    let messages: serde_json::Value = crate::pyconv::FromPy::from_py(&messages)?;
-    let out = port::revision_of(messages)?;
-    Ok(out)
-}
-
-/// `revision_of`.
-#[pyfunction]
-#[pyo3(name = "revision_of", signature = (messages))]
-fn revision_of_py(messages: Bound<'_, PyAny>) -> PyResult<String> {
-    revision_of_inner(messages).map_err(crate::error)
-}
-
 fn issue_at_inner(
     session_id: String,
     owner_id: String,
@@ -956,39 +920,6 @@ fn verify_for_submit_at_py(
     .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
-fn verify_for_confirm_at_inner(
-    pending: Option<Bound<'_, PyAny>>,
-    token: String,
-    selection: Option<Bound<'_, PyAny>>,
-    now: f64,
-) -> Result<serde_json::Value, String> {
-    let pending: Option<serde_json::Value> = match &pending {
-        None => None,
-        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
-    };
-    let selection: Option<serde_json::Value> = match &selection {
-        None => None,
-        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
-    };
-    let out = port::verify_for_confirm_at(pending, token, selection, now)?;
-    Ok(out)
-}
-
-/// `verify_for_confirm_at`.
-#[pyfunction]
-#[pyo3(name = "verify_for_confirm_at", signature = (pending, token, *, selection, now))]
-fn verify_for_confirm_at_py(
-    py: Python<'_>,
-    pending: Option<Bound<'_, PyAny>>,
-    #[pyo3(from_py_with = crate::py_str::one_token)] token: String,
-    selection: Option<Bound<'_, PyAny>>,
-    now: f64,
-) -> PyResult<Py<PyAny>> {
-    verify_for_confirm_at_inner(pending, token, selection, now)
-        .map_err(crate::error)
-        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
-}
-
 #[cfg(feature = "python-module")]
 #[pymodule]
 #[pyo3(name = "_native")]
@@ -996,19 +927,16 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     let _ = crate::NATIVE.set(m.py(), m.clone().unbind());
     m.add_function(wrap_pyfunction!(crate::unpickled_error, m)?)?;
     m.add_function(wrap_pyfunction!(crate::replay_error, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::canonical_payload_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::fingerprint_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::approved_request_digest_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::revision_of_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::canonical_payload_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::required_output_classes_py, m)?)?;
     m.add_function(wrap_pyfunction!(
         crate::approved_intent_canonical_data_py,
         m
     )?)?;
-    m.add_function(wrap_pyfunction!(crate::verify_approved_intent_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::execution_fidelity_for_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::revision_of_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::issue_at_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::verify_for_submit_at_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::verify_for_confirm_at_py, m)?)?;
     Ok(())
 }

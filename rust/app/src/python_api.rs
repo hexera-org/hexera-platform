@@ -1,6 +1,7 @@
 //! What every response of the Python API carries, shared by the Rust routes so each answers as
 //! the original does (`api/app.py` middleware, `settings/env.py` readers).
 
+use crate::stored_json::Marked;
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 
@@ -80,6 +81,17 @@ pub fn dumps(v: &serde_json::Value) -> String {
 pub fn render(v: &serde_json::Value, floats: Floats) -> String {
     fn write(v: &serde_json::Value, out: &mut String, floats: Floats) {
         use serde_json::Value;
+        match crate::stored_json::marked(v) {
+            // pydantic-core's null; `json.dumps` writes the name (a response refuses it first: `json_with`)
+            Some(Marked::NonFinite(name)) => {
+                return out.push_str(match floats {
+                    Floats::Pydantic => "null",
+                    Floats::Dumps => name,
+                });
+            }
+            Some(Marked::Int(digits)) => return out.push_str(digits),
+            Some(Marked::HalfPair) | None => {}
+        }
         match v {
             Value::Number(n) if n.is_f64() => {
                 let x = n.as_f64().unwrap_or(f64::NAN);
@@ -131,6 +143,9 @@ pub fn json_dumps(status: StatusCode, body: &serde_json::Value) -> Response {
 }
 
 fn json_with(status: StatusCode, body: &serde_json::Value, floats: Floats) -> Response {
+    if crate::stored_json::unsendable(body, matches!(floats, Floats::Pydantic)) {
+        return server_error("a response body", "ValueError: a value JSON cannot carry");
+    }
     let mut res = (
         status,
         [(header::CONTENT_TYPE, "application/json")],

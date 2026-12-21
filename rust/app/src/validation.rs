@@ -421,6 +421,7 @@ fn to_json(v: &Py) -> Option<Value> {
         },
         Py::Float(x) => Value::Number(serde_json::Number::from_f64(*x)?),
         Py::Str(s) => json!(s),
+        Py::Wide(_) => return None,
         Py::List(items) => Value::Array(items.iter().map(to_json).collect::<Option<_>>()?),
         Py::Dict(pairs) => {
             let mut m = Map::new();
@@ -483,6 +484,7 @@ fn lax_int(input: &Py) -> Result<LaxInt, ()> {
                 Ok((Some(n), n.to_string()))
             }
         }
+        Py::Wide(_) => return Err(()),
         Py::Str(s) => {
             let t = s.trim();
             // near Python's 4300-digit limit the size rules are not modelled
@@ -624,6 +626,7 @@ fn judge(f: &Field, input: &Py, loc: &Value) -> Judged {
                         _ => Err(PARSING),
                     }
                 }
+                Py::Wide(_) => return Err(()),
                 Py::None | Py::List(_) | Py::Dict(_) => Err(TYPE),
             };
             match got {
@@ -1111,7 +1114,6 @@ const SPECS: &[(&str, Spec)] = &[
             &[field("name", TEXT, Default::Str(""))],
         ),
     ),
-    ("GET /api/v1/chat", query(PAGE)),
     ("GET /api/v1/simulation", query(PAGE)),
     ("GET /api/v1/credits/history", query(PAGE)),
     ("GET /api/v1/api-keys", query(PAGE)),

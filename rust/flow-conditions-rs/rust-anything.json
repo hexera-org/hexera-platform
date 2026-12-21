@@ -113,7 +113,7 @@
     {
       "name": "sentence",
       "file": "src/meshpipeline/contracts/flow_conditions.py",
-      "line": 148,
+      "line": 150,
       "params": [
         {
           "name": "fluid_words",
@@ -166,7 +166,7 @@
     {
       "name": "accepted",
       "file": "src/meshpipeline/contracts/flow_conditions.py",
-      "line": 158,
+      "line": 160,
       "params": [
         {
           "name": "request_txt",
@@ -184,7 +184,7 @@
     {
       "name": "without",
       "file": "src/meshpipeline/contracts/flow_conditions.py",
-      "line": 169,
+      "line": 171,
       "params": [
         {
           "name": "request_txt",
@@ -202,7 +202,7 @@
     {
       "name": "read",
       "file": "src/meshpipeline/contracts/flow_conditions.py",
-      "line": 184,
+      "line": 186,
       "params": [
         {
           "name": "request_txt",

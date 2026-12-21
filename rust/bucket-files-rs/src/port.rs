@@ -39,11 +39,6 @@ fn repr_str(points: &[u32]) -> String {
     out
 }
 
-/// `repr(s)` for a Rust `str`.
-fn repr_text(s: &str) -> String {
-    repr_str(&s.chars().map(u32::from).collect::<Vec<_>>())
-}
-
 /// `repr(b)` for `bytes`.
 fn repr_bytes(b: &[u8]) -> String {
     let q = if b.contains(&b'\'') && !b.contains(&b'"') {
@@ -162,32 +157,6 @@ fn dict<'a>(v: &'a Value) -> Option<Vec<(Value, &'a Value)>> {
                 .collect(),
         ),
         _ => None,
-    }
-}
-
-/// The items of a list, tuple or set.
-fn items(v: &Value) -> Option<&Vec<Value>> {
-    match (marker(v), v) {
-        (Some(("$tuple" | "$set", Value::Array(a))), _) | (None, Value::Array(a)) => Some(a),
-        _ => None,
-    }
-}
-
-/// `type(v).__name__`.
-fn type_name(v: &Value) -> &'static str {
-    match (marker(v).map(|m| m.0), v) {
-        (Some("$tuple"), _) => "tuple",
-        (Some("$set"), _) => "set",
-        (Some("$bytes"), _) => "bytes",
-        (Some("$int"), _) => "int",
-        (Some("$num"), _) => "float",
-        (Some("$utf16" | "$codepoints"), _) | (None, Value::String(_)) => "str",
-        (None, Value::Number(n)) if n.is_f64() => "float",
-        (None, Value::Number(_)) => "int",
-        (None, Value::Null) => "NoneType",
-        (None, Value::Bool(_)) => "bool",
-        (None, Value::Array(_)) => "list",
-        _ => "dict",
     }
 }
 

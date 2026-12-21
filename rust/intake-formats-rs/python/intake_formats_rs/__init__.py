@@ -157,10 +157,11 @@ def _method(name, positions, names, json_result):
 staged_name_for = _native.staged_name_for
 declares_units = _native.declares_units
 check_mode_of = _native.check_mode_of
+generic_check = _native.generic_check
 is_cad = _native.is_cad
 is_surface = _native.is_surface
 refusal_suffix = _native.refusal_suffix
 unsupported_message = _native.unsupported_message
 capability_payload = _native.capability_payload
 
-__all__ = ['staged_name_for', 'declares_units', 'check_mode_of', 'is_cad', 'is_surface', 'refusal_suffix', 'unsupported_message', 'capability_payload']
+__all__ = ['staged_name_for', 'declares_units', 'check_mode_of', 'generic_check', 'is_cad', 'is_surface', 'refusal_suffix', 'unsupported_message', 'capability_payload']

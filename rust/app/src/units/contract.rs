@@ -178,7 +178,15 @@ pub fn shaped(item: &Value, shape: Shape, what: &str) -> Result<Value, String> {
 }
 
 pub const OPS: &[&str] = &["<=", ">=", "<", ">", "=="];
-pub const BUILD_STATUS: &[&str] = &["building", "passed", "notes", "not_delivered", "stopped"];
+pub const BUILD_STATUS: &[&str] = &[
+    "building",
+    "passed",
+    "notes",
+    "concerns",
+    "not_reviewed",
+    "not_delivered",
+    "stopped",
+];
 pub const WORKER_MODES: &[&str] = &["as_set", "fix", "free"];
 
 fn null() -> Value {

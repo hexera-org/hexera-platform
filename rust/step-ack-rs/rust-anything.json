@@ -96,27 +96,9 @@
       "uses_instanceof": false
     },
     {
-      "name": "defaulted_plain",
-      "file": "src/meshpipeline/agents/intake/step_ack.py",
-      "line": 140,
-      "params": [
-        {
-          "name": "label",
-          "ts_type": "string",
-          "optional": false,
-          "rest": false
-        }
-      ],
-      "returns": "string",
-      "is_async": false,
-      "is_generator": false,
-      "type_params": [],
-      "uses_instanceof": false
-    },
-    {
       "name": "plain",
       "file": "src/meshpipeline/agents/intake/step_ack.py",
-      "line": 149,
+      "line": 136,
       "params": [
         {
           "name": "f",
@@ -134,7 +116,7 @@
     {
       "name": "compose_system",
       "file": "src/meshpipeline/agents/intake/step_ack.py",
-      "line": 209,
+      "line": 196,
       "params": [],
       "returns": "string",
       "is_async": false,
@@ -145,7 +127,7 @@
     {
       "name": "messages_for",
       "file": "src/meshpipeline/agents/intake/step_ack.py",
-      "line": 213,
+      "line": 200,
       "params": [
         {
           "name": "f",
@@ -163,7 +145,7 @@
     {
       "name": "check",
       "file": "src/meshpipeline/agents/intake/step_ack.py",
-      "line": 222,
+      "line": 209,
       "params": [
         {
           "name": "reply",
@@ -187,7 +169,7 @@
     {
       "name": "before_stage_line",
       "file": "src/meshpipeline/agents/intake/step_ack.py",
-      "line": 323,
+      "line": 310,
       "params": [
         {
           "name": "reply",
@@ -211,7 +193,7 @@
     {
       "name": "before_plan_line",
       "file": "src/meshpipeline/agents/intake/step_ack.py",
-      "line": 335,
+      "line": 322,
       "params": [
         {
           "name": "reply",

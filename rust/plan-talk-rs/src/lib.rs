@@ -876,37 +876,6 @@ fn count_words_py(n: Option<Bound<'_, PyAny>>) -> PyResult<String> {
     count_words_inner(n).map_err(crate::error)
 }
 
-fn minutes_words_inner(m: Option<Bound<'_, PyAny>>) -> Result<String, String> {
-    let m: Option<serde_json::Value> = match &m {
-        None => None,
-        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
-    };
-    let out = port::minutes_words(m)?;
-    Ok(out)
-}
-
-/// `minutes_words`.
-#[pyfunction]
-#[pyo3(name = "minutes_words", signature = (m))]
-fn minutes_words_py(m: Option<Bound<'_, PyAny>>) -> PyResult<String> {
-    minutes_words_inner(m).map_err(crate::error)
-}
-
-fn usual_minutes_inner(side: Bound<'_, PyAny>) -> Result<serde_json::Value, String> {
-    let side: serde_json::Value = crate::pyconv::FromPy::from_py(&side)?;
-    let out = port::usual_minutes(side)?;
-    Ok(out)
-}
-
-/// `usual_minutes`.
-#[pyfunction]
-#[pyo3(name = "usual_minutes", signature = (side))]
-fn usual_minutes_py(py: Python<'_>, side: Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
-    usual_minutes_inner(side)
-        .map_err(crate::error)
-        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
-}
-
 fn cost_mine_inner(
     view: Option<Bound<'_, PyAny>>,
     rows: Bound<'_, PyAny>,
@@ -1135,31 +1104,6 @@ fn mine_py(
     mine_inner(note, view, note_id)
         .map_err(crate::error)
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
-}
-
-fn none_found_inner(
-    note: Bound<'_, PyAny>,
-    view: Option<Bound<'_, PyAny>>,
-    note_id: String,
-) -> Result<bool, String> {
-    let note: serde_json::Value = crate::pyconv::FromPy::from_py(&note)?;
-    let view: Option<serde_json::Value> = match &view {
-        None => None,
-        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
-    };
-    let out = port::none_found(note, view, note_id)?;
-    Ok(out)
-}
-
-/// `none_found`.
-#[pyfunction]
-#[pyo3(name = "none_found", signature = (note, view, *, note_id=String::from("")))]
-fn none_found_py(
-    note: Bound<'_, PyAny>,
-    view: Option<Bound<'_, PyAny>>,
-    #[pyo3(from_py_with = crate::py_str::one_note_id)] note_id: String,
-) -> PyResult<bool> {
-    none_found_inner(note, view, note_id).map_err(crate::error)
 }
 
 fn points_only_inner(text: String) -> Result<bool, String> {
@@ -1407,8 +1351,6 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(crate::count_line_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::count_clash_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::count_words_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::minutes_words_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::usual_minutes_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::cost_mine_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::count_reached_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::target_cost_line_py, m)?)?;
@@ -1423,7 +1365,6 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(crate::which_one_line_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::none_line_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::mine_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::none_found_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::points_only_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::waiting_ask_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::after_turn_py, m)?)?;

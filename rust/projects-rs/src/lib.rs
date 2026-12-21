@@ -105,6 +105,20 @@ fn encoded_error(message: &str) -> Option<PyErr> {
             "uuid",
         ];
         const ORIGINAL_PACKAGES: &[&str] = &["meshpipeline"];
+        /// The module as the unit's own imports load it (`binascii` through `base64`, `json.decoder`
+        /// through `json`): each imported module is imported, then `sys.modules` is read again. The
+        /// class's module itself is never imported, so error text reaches only what the original loads.
+        fn through_imports<'py>(py: Python<'py>, module: &str) -> Option<Bound<'py, PyAny>> {
+            for imported in IMPORTED_MODULES {
+                let _ = py.import(*imported);
+            }
+            py.import("sys")
+                .ok()?
+                .getattr("modules")
+                .ok()?
+                .get_item(module)
+                .ok()
+        }
         let builtins = py.import("builtins").ok()?;
         let text = pyconv::to_py(py, encoded)
             .ok()?
@@ -123,7 +137,7 @@ fn encoded_error(message: &str) -> Option<PyErr> {
                     {
                         py.import(module).ok()?.into_any()
                     }
-                    Err(_) => return None,
+                    Err(_) => through_imports(py, module)?,
                 };
                 target.getattr(name).ok()?.cast_into::<PyType>().ok()?
             }
@@ -263,6 +277,20 @@ fn error(message: String) -> PyErr {
         "uuid",
     ];
     const ORIGINAL_PACKAGES: &[&str] = &["meshpipeline"];
+    /// The module as the unit's own imports load it (`binascii` through `base64`, `json.decoder`
+    /// through `json`): each imported module is imported, then `sys.modules` is read again. The
+    /// class's module itself is never imported, so error text reaches only what the original loads.
+    fn through_imports<'py>(py: Python<'py>, module: &str) -> Option<Bound<'py, PyAny>> {
+        for imported in IMPORTED_MODULES {
+            let _ = py.import(*imported);
+        }
+        py.import("sys")
+            .ok()?
+            .getattr("modules")
+            .ok()?
+            .get_item(module)
+            .ok()
+    }
     /// The class made without running its `__init__`, for a constructor that takes other arguments
     /// than the message (or none): `__new__` keeps the message as the exception's `args`. A class
     /// whose own `__str__` reads what its `__init__` would have set is raised through a subclass of
@@ -328,7 +356,7 @@ fn error(message: String) -> PyErr {
                     {
                         py.import(module).ok()?.into_any()
                     }
-                    Err(_) => return None,
+                    Err(_) => through_imports(py, module)?,
                 }
             };
             let class = target_mod.getattr(name).ok()?;
@@ -482,6 +510,14 @@ mod py_str {
     pub fn optional_name(obj: &Bound<'_, PyAny>) -> PyResult<Option<String>> {
         optional(obj, "name")
     }
+
+    pub fn optional_outcome(obj: &Bound<'_, PyAny>) -> PyResult<Option<String>> {
+        optional(obj, "outcome")
+    }
+
+    pub fn optional_status(obj: &Bound<'_, PyAny>) -> PyResult<Option<String>> {
+        optional(obj, "status")
+    }
 }
 
 fn file_title_inner(file: Option<String>) -> Result<String, String> {
@@ -531,6 +567,27 @@ fn project_title_py(
     project_title_inner(name, file, label).map_err(crate::error)
 }
 
+fn mark_inner(
+    status: Option<String>,
+    outcome: Option<String>,
+) -> Result<serde_json::Value, String> {
+    let out = port::mark(status, outcome)?;
+    Ok(out)
+}
+
+/// `mark`.
+#[pyfunction]
+#[pyo3(name = "mark", signature = (status, outcome))]
+fn mark_py(
+    py: Python<'_>,
+    #[pyo3(from_py_with = crate::py_str::optional_status)] status: Option<String>,
+    #[pyo3(from_py_with = crate::py_str::optional_outcome)] outcome: Option<String>,
+) -> PyResult<Py<PyAny>> {
+    mark_inner(status, outcome)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
 #[cfg(feature = "python-module")]
 #[pymodule]
 #[pyo3(name = "_native")]
@@ -541,5 +598,6 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(crate::file_title_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::clean_name_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::project_title_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::mark_py, m)?)?;
     Ok(())
 }

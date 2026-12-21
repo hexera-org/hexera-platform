@@ -281,8 +281,8 @@ pub const ENGINES: &[Engine] = &[
     },
 ];
 
-/// `registry.DEFAULT_ENGINE`: what `get_spec` answers for an empty name (it strips and lowers the rest).
-pub const DEFAULT_ENGINE: &str = "cfmesh";
+/// `registry.default_engine()`: what `get_spec` answers for an empty name (it strips and lowers the rest).
+pub const DEFAULT_ENGINE: &str = "bodyfit";
 
 /// `solver_limits.SOLVERS`: a sign-off check's key and the solver's name.
 pub const SOLVERS: &[(&str, &str)] = &[

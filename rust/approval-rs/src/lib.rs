@@ -104,6 +104,7 @@ fn encoded_error(message: &str) -> Option<PyErr> {
             "meshpipeline.agents.intake.question",
             "meshpipeline.application",
             "meshpipeline.application.approved_patch_contract",
+            "meshpipeline.application.card_press",
             "meshpipeline.application.dispatch_contract",
             "meshpipeline.application.geometry_confirmation",
             "meshpipeline.application.geometry_materializer",
@@ -290,6 +291,7 @@ fn error(message: String) -> PyErr {
         "meshpipeline.agents.intake.question",
         "meshpipeline.application",
         "meshpipeline.application.approved_patch_contract",
+        "meshpipeline.application.card_press",
         "meshpipeline.application.dispatch_contract",
         "meshpipeline.application.geometry_confirmation",
         "meshpipeline.application.geometry_materializer",
@@ -776,7 +778,6 @@ fn verify_at_inner(
     owner_id: String,
     session_id: String,
     selection: Option<Bound<'_, PyAny>>,
-    user_msg_count: i64,
     now: f64,
 ) -> Result<serde_json::Value, String> {
     let approval: Option<serde_json::Value> = match &approval {
@@ -787,39 +788,24 @@ fn verify_at_inner(
         None => None,
         Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
     };
-    let out = port::verify_at(
-        approval,
-        owner_id,
-        session_id,
-        selection,
-        user_msg_count,
-        now,
-    )?;
+    let out = port::verify_at(approval, owner_id, session_id, selection, now)?;
     Ok(out)
 }
 
 /// `verify_at`.
 #[pyfunction]
-#[pyo3(name = "verify_at", signature = (approval, *, owner_id, session_id, selection, user_msg_count, now))]
+#[pyo3(name = "verify_at", signature = (approval, *, owner_id, session_id, selection, now))]
 fn verify_at_py(
     py: Python<'_>,
     approval: Option<Bound<'_, PyAny>>,
     #[pyo3(from_py_with = crate::py_str::one_owner_id)] owner_id: String,
     #[pyo3(from_py_with = crate::py_str::one_session_id)] session_id: String,
     selection: Option<Bound<'_, PyAny>>,
-    user_msg_count: i64,
     now: f64,
 ) -> PyResult<Py<PyAny>> {
-    verify_at_inner(
-        approval,
-        owner_id,
-        session_id,
-        selection,
-        user_msg_count,
-        now,
-    )
-    .map_err(crate::error)
-    .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+    verify_at_inner(approval, owner_id, session_id, selection, now)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
 fn defer_inner(approval: Option<Bound<'_, PyAny>>) -> Result<Option<serde_json::Value>, String> {

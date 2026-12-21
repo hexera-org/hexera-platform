@@ -21,13 +21,9 @@ const DESCRIPTIVE: &str = "body-fitted|body fitted|cube mesh|cube mesh, one per 
 // ------------------------------------------------------------------------------------------------
 // Python's text rules (CPython 3.12, Unicode 15.0)
 
-fn category(c: char) -> G {
-    get_general_category(c)
-}
-
 /// `str.isalnum`: a letter or a number (every L* and N* category, and only those, is named so).
 fn alnum(c: char) -> bool {
-    let name = format!("{:?}", category(c));
+    let name = format!("{:?}", get_general_category(c));
     name.ends_with("Letter") || name.ends_with("Number")
 }
 
@@ -49,7 +45,7 @@ fn strip(s: &str) -> &str {
 /// here, as nothing this module compares or reads holds a sigma.
 fn lower(s: &str) -> String {
     s.chars()
-        .flat_map(|c| match category(c) {
+        .flat_map(|c| match get_general_category(c) {
             G::Unassigned => vec![c],
             _ => c.to_lowercase().collect(),
         })
@@ -64,18 +60,15 @@ fn fold(s: &str) -> String {
 /// `str.isprintable` for one character: not a control, format, surrogate, private, unassigned or separator one
 /// (the space excepted).
 fn printable(c: char) -> bool {
-    let name = format!("{:?}", category(c));
+    let name = format!("{:?}", get_general_category(c));
     let hidden = ["Control", "Format", "Surrogate", "PrivateUse", "Unassigned"];
     c == ' ' || !(name.ends_with("Separator") || hidden.contains(&name.as_str()))
 }
 
 /// `repr(str)`.
 fn repr_str(s: &str) -> String {
-    let q = if s.contains('\'') && !s.contains('"') {
-        '"'
-    } else {
-        '\''
-    };
+    let double = s.contains('\'') && !s.contains('"');
+    let q = if double { '"' } else { '\'' };
     let mut out = String::from(q);
     for c in s.chars() {
         match c {
@@ -220,10 +213,7 @@ fn keys_of(vocabulary: &str) -> Result<Option<Vec<String>>, String> {
                 .filter_map(|k| k.as_str().map(str::to_owned))
                 .collect()
         }
-        INPUT_KIND => dn::INPUT_KINDS
-            .iter()
-            .map(|(k, _)| (*k).to_owned())
-            .collect(),
+        INPUT_KIND => dn::INPUT_KINDS.iter().map(|k| k.0.to_owned()).collect(),
         ENGINE => registry_rs::port::engine_names()?,
         _ => return Ok(None),
     }))
@@ -385,18 +375,6 @@ pub fn humanize(text: String) -> Result<String, String> {
         });
     }
     Ok(out.into_iter().collect())
-}
-
-/// Port of `vocabulary_of`: which vocabulary a declared field's value is named in, or "".
-pub fn vocabulary_of(field: String) -> Result<String, String> {
-    let name = strip(&field);
-    Ok(if name == PURPOSE || name == INPUT_KIND {
-        name.to_owned()
-    } else if ENGINE_ARGS.contains(&name) {
-        ENGINE.to_owned()
-    } else {
-        String::new()
-    })
 }
 
 /// `(?=\s+(?:mesher|engine|route|one)\b|\s*(?:[.,;:!?)]|$))` at `at`.

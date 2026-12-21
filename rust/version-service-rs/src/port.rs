@@ -2141,7 +2141,8 @@ pub fn family_table(members: Value, dims: i64) -> Result<Value, String> {
         let worst = num(get(&facts, "worst_shape")?)?;
         let under = num(get(&facts, "under_floor")?)?;
         let status = to_str(&or(attr(&build, "status"), s("")));
-        let delivered = !matches!(build, P::Nil) && (status == "passed" || status == "notes");
+        let delivered = !matches!(build, P::Nil)
+            && ["passed", "notes", "concerns", "not_reviewed"].contains(&status.as_str());
         cells_of.push(cells);
         rows.push(dict_p([
             ("role", role),

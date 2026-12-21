@@ -9,10 +9,9 @@ use sqlx::Row;
 const TRACE_LINES_MAX: usize = 5_000;
 
 fn as_dict(v: Option<&Value>) -> Map<String, Value> {
-    match v {
-        Some(Value::Object(m)) => m.clone(),
-        _ => Map::new(),
-    }
+    v.and_then(crate::stored_json::dict)
+        .cloned()
+        .unwrap_or_default()
 }
 
 /// `str.splitlines()`: the line boundaries Python's `str` knows.
@@ -69,7 +68,7 @@ async fn trace_view(trace: Option<&Value>) -> Result<Map<String, Value>, String>
             Ok(raw) => {
                 let text = String::from_utf8_lossy(&raw);
                 for line in splitlines(&text).into_iter().take(TRACE_LINES_MAX) {
-                    if let Ok(v) = serde_json::from_str::<Value>(line) {
+                    if let Some(v) = crate::stored_json::loads(line.as_bytes()) {
                         lines.push(v);
                     }
                 }
@@ -114,7 +113,7 @@ pub async fn read(job: uuid::Uuid) -> Result<Option<Value>, String> {
     let Ok(raw) = crate::storage::read_object(&key).await else {
         return Ok(None);
     };
-    let Ok(report) = serde_json::from_slice::<Value>(&raw) else {
+    let Some(report) = crate::stored_json::loads(&raw) else {
         return Ok(None);
     };
     let report = as_dict(Some(&report));

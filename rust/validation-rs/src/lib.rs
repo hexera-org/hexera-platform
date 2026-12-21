@@ -638,26 +638,6 @@ fn check_engine_compatibility_py(
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
-fn detect_semantic_loss_inner(
-    declared: Bound<'_, PyAny>,
-    proposed: Bound<'_, PyAny>,
-) -> Result<Vec<String>, String> {
-    let declared: serde_json::Value = crate::pyconv::FromPy::from_py(&declared)?;
-    let proposed: serde_json::Value = crate::pyconv::FromPy::from_py(&proposed)?;
-    let out = port::detect_semantic_loss(declared, proposed)?;
-    Ok(out)
-}
-
-/// `detect_semantic_loss`.
-#[pyfunction]
-#[pyo3(name = "detect_semantic_loss", signature = (declared, proposed))]
-fn detect_semantic_loss_py(
-    declared: Bound<'_, PyAny>,
-    proposed: Bound<'_, PyAny>,
-) -> PyResult<Vec<String>> {
-    detect_semantic_loss_inner(declared, proposed).map_err(crate::error)
-}
-
 fn validate_submission_inner(
     args: Bound<'_, PyAny>,
     up_axis: Option<String>,
@@ -701,7 +681,6 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(crate::replay_error, m)?)?;
     m.add_function(wrap_pyfunction!(crate::preview_admission_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::check_engine_compatibility_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::detect_semantic_loss_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::validate_submission_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::normalise_submission_data_py, m)?)?;
     Ok(())

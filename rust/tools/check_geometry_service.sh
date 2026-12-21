@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The geometry service (rust/DECISIONS.md ADR-012) end to end: POST /api/v1/geometry/{session}/check/faces/at and
-# POST /api/v1/simulation/{job}/faces/at (a finished run's face pick), GET .../check/thickness and .../check/plan-sizes (with the check on; wall_map.payload, plan_sizes.next_payload) and
-# GET .../check/model (the "Your model" panel, model_spec.view) and GET .../check (the stage's main read) asked of
+# POST /api/v1/simulation/{job}/faces/at (a finished run's face pick), GET .../check/thickness and .../check/plan-sizes (wall_map.payload, plan_sizes.next_payload) and
+# GET .../check (the stage's main read; .../check/model, which Python no longer has, is a 404 from both) asked of
 # the Python API alone (face_pick.face_at in process) and of the Rust front door, which asks the geometry service
 # (runtime/geometry_service.py) for the same function. A face map is built from a 10 mm cube's triangles and kept for
 # s5 (no run yet); s6 has none (404), s1's run started (409), another tenant's session is not found. Answers must be
@@ -12,7 +12,7 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 ENV_FILE="${HEXERA_RECORD_ENV:?set HEXERA_RECORD_ENV to the recording stack env file (rust/HANDOFF.md)}"
 LOGS="${CHECK_TMP:-${TMPDIR:-/tmp}}"
 GS_ENV="$(mktemp -p "$LOGS" geometry-service-env.XXXX)"
-{ grep -v '^GEOMETRY_SERVICE_\|^GEOMETRY_CHECK_ENABLED=' "$ENV_FILE"; echo 'GEOMETRY_SERVICE_URL=http://127.0.0.1:18300'; echo 'GEOMETRY_SERVICE_TOKEN=test-geometry-token'; echo 'GEOMETRY_CHECK_ENABLED=true'; } > "$GS_ENV"
+{ grep -v '^GEOMETRY_SERVICE_' "$ENV_FILE"; echo 'GEOMETRY_SERVICE_URL=http://127.0.0.1:18300'; echo 'GEOMETRY_SERVICE_TOKEN=test-geometry-token'; } > "$GS_ENV"
 set -a; . "$GS_ENV"; . "$ROOT/rust/tools/record.env"; set +a
 export HEXERA_RECORD_ENV="$GS_ENV"
 FALLBACKS="$LOGS/geometry-service-fallbacks.log"
@@ -25,7 +25,7 @@ done
 
 "$ROOT/rust/tools/db_reset.sh"
 rm -f "$FALLBACKS"
-# the "Your model" panel (GET .../check/model): s8 (structural, 3D) and s2 (structural, 2D) on the FEA route, by the
+# the stage of a kept model spec: s8 (structural, 3D) and s2 (structural, 2D) on the FEA route, by the
 # part check's confirmation; s8 is the AI mesh engineer's solid (the word reader's verdicts are not said), s2 is not
 docker exec -i hexera-record-postgres-1 psql -q -v ON_ERROR_STOP=1 -U meshpipeline -d meshpipeline >/dev/null <<'SQL'
 UPDATE chat_sessions SET messages = '[{"role": "user", "content": "Static load on the fin plate, steel, 3 mm wall"},

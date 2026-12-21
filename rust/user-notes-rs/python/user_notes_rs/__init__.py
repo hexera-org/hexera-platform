@@ -189,7 +189,6 @@ def capture_at(messages, quotes, *, turns, at):
 
 clean = _native.clean
 merge = _native.merge
-without = _native.without
 own_notes = _native.own_notes
 render = _native.render
 _native_render = render
@@ -234,4 +233,4 @@ def result_lines(remarks, *, consumer=_UNSET):
 
 
 
-__all__ = ['system_written', 'without_lead', 'asked', 'answer', 'answers_now', 'is_skip', 'carried', 'shown', 'check_mark', 'for_browser', 'mark_of', 'counts_said', 'make_at', 'said', 'clicked_among', 'user_turns', 'capture_at', 'clean', 'merge', 'without', 'own_notes', 'render', 'prompt_block', 'context_block', 'chat_block', 'says_internal_ids', 'given_remark', 'result_lines']
+__all__ = ['system_written', 'without_lead', 'asked', 'answer', 'answers_now', 'is_skip', 'carried', 'shown', 'check_mark', 'for_browser', 'mark_of', 'counts_said', 'make_at', 'said', 'clicked_among', 'user_turns', 'capture_at', 'clean', 'merge', 'own_notes', 'render', 'prompt_block', 'context_block', 'chat_block', 'says_internal_ids', 'given_remark', 'result_lines']

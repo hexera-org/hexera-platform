@@ -6,7 +6,10 @@
 
 use ground_plane_rs::port::{iterate, type_name};
 use measured_setup_rs::port::float;
+use num_bigint::BigInt;
+use num_traits::FromPrimitive;
 use serde_json::{Map, Value, json};
+use unicode_general_category::{GeneralCategory as G, get_general_category};
 use vocabulary_rs::port::marker;
 
 const MAX_TURNS: usize = 12;
@@ -34,8 +37,8 @@ const DEFAULT_NUDGE: &str = concat!(
     "do not tell them a value cannot be defaulted - every value can. Choose the sensible default ",
     "yourself: for a choice between named candidates, the first one you listed unless the ",
     "geometry says otherwise; for a number, the engine's own default or the value you already ",
-    "proposed. Say which in ONE short plain line ('I'll use the left opening as the second ",
-    "inlet.') - never call it an assumption in the reply - carry it into request_txt as ",
+    "proposed. Say which in ONE short plain line ('The left opening is the second inlet.'), ",
+    "with no 'I' or 'we' - never call it an assumption in the reply - carry it into request_txt as ",
     "'assumed, not stated by the user', and continue with the next thing you genuinely need - or ",
     "call submit_requirements if nothing required is missing. The two standing exceptions hold: ",
     "the ENGINE is settled by the application, never defaulted by you (if the open question was the engine, ",
@@ -324,6 +327,209 @@ pub fn assess_budget_data(
     }))
 }
 
+/// The text Python's `int()` reads, as ASCII: any script's digits and spaces as the ASCII ones.
+fn int_text(text: &str) -> String {
+    let one = |c: char| match ground_plane_rs::port::digit(c) {
+        _ if c < '\u{7F}' => c,
+        Some(d) => char::from(b'0' + d),
+        None if c.is_whitespace() => ' ',
+        None => c,
+    };
+    text.chars().map(one).collect()
+}
+
+/// `int(text)` of an ASCII text: None for no int, Python's error for one past its digit limit.
+fn int_of(text: &str) -> Result<Option<BigInt>, String> {
+    let body = text.trim_matches([' ', '\t', '\n', '\r', '\u{b}', '\u{c}']);
+    let digits = body.strip_prefix(['+', '-']).unwrap_or(body);
+    let shaped = digits.starts_with(|c: char| c.is_ascii_digit())
+        && digits.chars().all(|c| c.is_ascii_digit() || c == '_')
+        && !digits.ends_with('_')
+        && !digits.contains("__");
+    let clean = digits.replace('_', "");
+    if shaped && clean.len() > 4300 {
+        return Err(format!(
+            "ValueError: Exceeds the limit (4300 digits) for integer string conversion: value has {} digits; use \
+             sys.set_int_max_str_digits() to increase the limit",
+            clean.len()
+        ));
+    }
+    let n: Option<BigInt> = clean.parse().ok().filter(|_| shaped);
+    Ok(n.map(|n| if body.starts_with('-') { -n } else { n }))
+}
+
+/// `repr(b"...")`.
+fn repr_bytes(bytes: &[u8]) -> String {
+    let quote = if bytes.contains(&b'\'') && !bytes.contains(&b'"') {
+        '"'
+    } else {
+        '\''
+    };
+    let one = |b: &u8| match *b {
+        b'\t' => "\\t".to_owned(),
+        b'\n' => "\\n".to_owned(),
+        b'\r' => "\\r".to_owned(),
+        b'\\' => "\\\\".to_owned(),
+        b if char::from(b) == quote => format!("\\{quote}"),
+        b' '..=b'~' => char::from(*b).to_string(),
+        b => format!("\\x{b:02x}"),
+    };
+    format!(
+        "b{quote}{}{quote}",
+        bytes.iter().map(one).collect::<String>()
+    )
+}
+
+/// The code points of a `str` holding half of a surrogate pair (`$utf16` / `$codepoints`), None of anything else.
+pub fn lone(v: &Value) -> Option<Vec<u32>> {
+    let (kind, held) = marker(v.as_object()?)?;
+    let ints = held
+        .as_array()?
+        .iter()
+        .map(|u| u.as_u64().and_then(|u| u32::try_from(u).ok()));
+    let points: Vec<u32> = ints.collect::<Option<_>>()?;
+    match kind {
+        "$codepoints" => Some(points),
+        "$utf16" => {
+            let units = points.into_iter().filter_map(|u| u16::try_from(u).ok());
+            let read = char::decode_utf16(units);
+            Some(
+                read.map(|r| r.map_or_else(|e| e.unpaired_surrogate().into(), u32::from))
+                    .collect(),
+            )
+        }
+        _ => None,
+    }
+}
+
+/// `repr(s)` of a `str` given as code points: half a pair is escaped.
+fn repr_points(points: &[u32]) -> String {
+    let has = |c: char| points.contains(&u32::from(c));
+    let quote = if has('\'') && !has('"') { '"' } else { '\'' };
+    let one = |p: &u32| match char::from_u32(*p) {
+        None => format!("\\u{p:04x}"),
+        Some(c) if c == quote => format!("\\{c}"),
+        Some(c @ ('\'' | '"')) => c.to_string(),
+        Some(c) => {
+            let shown =
+                vocabulary_rs::port::str_or_empty(&json!([c.to_string()])).unwrap_or_default();
+            shown
+                .get(2..shown.len().saturating_sub(2))
+                .unwrap_or_default()
+                .to_owned()
+        }
+    };
+    let body: String = points.iter().map(one).collect();
+    format!("{quote}{body}{quote}")
+}
+
+/// `int(v)`: the value (unbounded), or Python's error with its class.
+pub fn py_int(v: &Value) -> Result<BigInt, String> {
+    let from_float = |f: f64| match BigInt::from_f64(f.trunc()) {
+        Some(n) => Ok(n),
+        None if f.is_nan() => Err("ValueError: cannot convert float NaN to integer".to_owned()),
+        None => Err("OverflowError: cannot convert float infinity to integer".to_owned()),
+    };
+    let no_int = |repr: String| {
+        let repr: String = repr.chars().take(200).collect();
+        format!("ValueError: invalid literal for int() with base 10: {repr}")
+    };
+    if let Some(points) = lone(v) {
+        return Err(no_int(repr_points(&points)));
+    }
+    match (type_name(v), v) {
+        ("bool", _) => Ok(BigInt::from(u8::from(v == &Value::Bool(true)))),
+        ("float", _) => from_float(float(v).unwrap_or(f64::NAN)),
+        ("int", Value::Object(m)) => {
+            let digits = marker(m).and_then(|(_, n)| n.as_str());
+            digits
+                .and_then(|n| n.parse().ok())
+                .ok_or_else(|| no_int(String::new()))
+        }
+        ("int", _) => v.to_string().parse().map_err(|_| no_int(v.to_string())),
+        (_, Value::String(s)) => match int_of(&int_text(s))? {
+            Some(n) => Ok(n),
+            None => Err(no_int(
+                vocabulary_rs::port::str_or_empty(&json!([v]))
+                    .map(|l| l[1..l.len() - 1].to_owned())?,
+            )),
+        },
+        ("bytes", Value::Object(m)) => {
+            let held = marker(m)
+                .and_then(|(_, a)| a.as_array())
+                .into_iter()
+                .flatten();
+            let bytes: Vec<u8> = held
+                .filter_map(|b| u8::try_from(b.as_u64()?).ok())
+                .collect();
+            let text = std::str::from_utf8(&bytes).ok().filter(|t| t.is_ascii());
+            text.map_or(Ok(None), int_of)?
+                .ok_or_else(|| no_int(repr_bytes(&bytes)))
+        }
+        (kind, _) => Err(format!(
+            "TypeError: int() argument must be a string, a bytes-like object or a real number, not '{kind}'"
+        )),
+    }
+}
+
+/// A character Unicode 15 (CPython 3.12) leaves unassigned.
+pub fn unknown_letter(c: char) -> bool {
+    get_general_category(c) == G::Unassigned
+}
+
+/// A case mapping as Unicode 15 (CPython 3.12) has it: a character Unicode 15 leaves unassigned,
+/// or a newer mapping onto one, keeps the character as it is.
+pub fn known_case(c: char, mapped: String) -> String {
+    if unknown_letter(c) || mapped.chars().any(unknown_letter) {
+        c.into()
+    } else {
+        mapped
+    }
+}
+
+/// The title case of a first letter where it is not its upper case (Unicode 15, as CPython 3.12).
+fn title(c: char) -> String {
+    const SPECIAL: &str = "ßSs ﬀFf ﬁFi ﬂFl ﬃFfi ﬄFfl ﬅSt ﬆSt ﬓՄն ﬔՄե ﬕՄի ﬖՎն ﬗՄխ \u{587}Եւ ᾲᾺ\u{345} ᾴΆ\u{345} \
+                           ᾷ\u{391}\u{342}\u{345} ῂῊ\u{345} ῄΉ\u{345} ῇ\u{397}\u{342}\u{345} ῲῺ\u{345} ῴΏ\u{345} ῷ\u{3a9}\u{342}\u{345} ᾳᾼ ῃῌ ῳῼ";
+    let special = SPECIAL
+        .split(' ')
+        .find(|t| t.starts_with(c))
+        .map(|t| t[c.len_utf8()..].to_string());
+    let n = c as u32;
+    match n {
+        0x1C4..=0x1CC => {
+            char::from_u32(n - (n - 0x1C4) % 3 + 1).map_or(String::new(), String::from)
+        }
+        0x1F1..=0x1F3 => "ǲ".into(),
+        0x10D0..=0x10FA | 0x10FD..=0x10FF | 0x1FBC | 0x1FCC | 0x1FFC => c.into(),
+        0x1F80..=0x1FAF => char::from_u32(n | 8).map_or(String::new(), String::from),
+        _ => special.unwrap_or_else(|| known_case(c, c.to_uppercase().collect())),
+    }
+}
+
+/// `s.capitalize()`: the first character in title case, the rest in lower case (final sigma
+/// judged on the whole string).
+pub fn capitalize(s: &str) -> String {
+    // a character Unicode 15 leaves unassigned is neither cased nor case-ignorable there, as U+0378
+    let sub = |c: char| if unknown_letter(c) { '\u{378}' } else { c };
+    let (lower, mut chars) = (
+        s.chars().map(sub).collect::<String>().to_lowercase(),
+        s.chars(),
+    );
+    let Some(first) = chars.next() else {
+        return String::new();
+    };
+    // `σ` and `ς` are both two bytes, so where each character's lower case starts does not
+    // depend on the final-sigma context
+    let len = |c: char| sub(c).to_lowercase().map(char::len_utf8).sum::<usize>();
+    let (mut at, mut out) = (len(first), title(first));
+    for c in chars {
+        out += &known_case(c, lower[at..at + len(c)].to_string());
+        at += len(c);
+    }
+    out
+}
+
 /// A whole number as its digits, whatever type of number holds it.
 fn digits(v: &Value) -> Option<String> {
     match (type_name(v), v) {
@@ -422,5 +628,23 @@ mod tests {
             &json!(9007199254740993_i64),
             &json!(9007199254740992.0)
         ));
+    }
+
+    #[test]
+    fn ints_are_read_as_python_reads_them() {
+        let read = |v: Value| py_int(&v).map(|n| n.to_string());
+        assert_eq!(read(json!(" 1_0 ")).as_deref(), Ok("10"));
+        assert_eq!(read(json!({ "$bytes": [32, 45, 51] })).as_deref(), Ok("-3"));
+        assert_eq!(read(json!(-2.9)).as_deref(), Ok("-2"));
+        let why = "ValueError: invalid literal for int() with base 10: ";
+        assert_eq!(read(json!("1__0")), Err(format!("{why}'1__0'")));
+        assert_eq!(
+            read(json!({ "$bytes": [200, 39] })),
+            Err(format!("{why}b\"\\xc8'\""))
+        );
+        assert_eq!(
+            read(json!("x".repeat(300))).unwrap_err().len(),
+            why.len() + 200
+        );
     }
 }

@@ -1,5 +1,5 @@
 //! `protocols/chat_completions.py`, `messages.py` and `streaming.py`: the OpenAI chat-completions wire
-//! format as deepinfra and deepseek serve it, streamed or not.
+//! format as deepinfra serves it, streamed or not.
 
 use serde_json::{Map, Value, json};
 
@@ -51,9 +51,6 @@ fn usage_from(response: &Value) -> Usage {
     let mut cached = 0;
     if let Some(d) = get(u, "prompt_tokens_details").filter(|d| !d.is_null()) {
         cached = py_int(get(d, "cached_tokens"));
-    }
-    if cached == 0 {
-        cached = py_int(get(u, "prompt_cache_hit_tokens"));
     }
     Usage::new(
         py_int(get(u, "prompt_tokens")),

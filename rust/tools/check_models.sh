@@ -60,10 +60,9 @@ for _ in $(seq 1 50); do (exec 3<>/dev/tcp/127.0.0.1/"$FAKE_PORT") 2>/dev/null &
 python3 -I "$ROOT/rust/tools/model_scenarios.py" > "$OUT/scenarios.json"
 # the whole configuration both sides see: made-up keys, every provider pointed at the fake
 BASE=(PATH=/usr/bin:/bin HOME="$HOME"
-      OPENAI_API_KEY=test-key DEEPINFRA_API_KEY=test-key DEEPSEEK_API_KEY=test-key ANTHROPIC_API_KEY=test-key
+      OPENAI_API_KEY=test-key DEEPINFRA_API_KEY=test-key ANTHROPIC_API_KEY=test-key
       OPENAI_BASE_URL="http://127.0.0.1:$FAKE_PORT/openai/v1"
       DEEPINFRA_BASE_URL="http://127.0.0.1:$FAKE_PORT/deepinfra/v1/openai"
-      DEEPSEEK_BASE_URL="http://127.0.0.1:$FAKE_PORT/deepseek/v1"
       ANTHROPIC_BASE_URL="http://127.0.0.1:$FAKE_PORT/anthropic"
       CIRCUIT_FAILURE_THRESHOLD=2 CIRCUIT_RECOVERY_SECONDS=1
       REDIS_URL=redis://127.0.0.1:6379/9 REDIS_KEY_PREFIX=modelcheck:)

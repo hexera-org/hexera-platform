@@ -34,7 +34,6 @@ from meshpipeline.api.v1.router import router  # noqa: E402
 ROUTES = {
     "GET /api/v1/projects": "/api/v1/projects",
     "PATCH /api/v1/projects/{session_id}": "/api/v1/projects/{u}",
-    "GET /api/v1/chat": "/api/v1/chat",
     "GET /api/v1/simulation": "/api/v1/simulation",
     "GET /api/v1/simulation/{job_id}/signoff.html": "/api/v1/simulation/{u}/signoff.html",
     "GET /api/v1/credits/history": "/api/v1/credits/history",
@@ -563,7 +562,7 @@ async def main(dest):
         cases.append(case)
 
     int_queries = {
-        "GET /api/v1/projects": ["limit"], "GET /api/v1/chat": ["limit"], "GET /api/v1/simulation": ["limit"],
+        "GET /api/v1/projects": ["limit"], "GET /api/v1/simulation": ["limit"],
         "GET /api/v1/credits/history": ["limit"], "GET /api/v1/api-keys": ["limit"],
         "GET /api/v1/admin/ops/activity": ["limit"], "GET /api/v1/admin/ops/organizations": ["limit"],
         "GET /api/v1/admin/ops/jobs/{job_id}/run-log": ["after", "limit"],
@@ -573,7 +572,7 @@ async def main(dest):
         "POST /api/v1/admin/billing/meter/sweep": ["limit"],
     }
     for route, ints in int_queries.items():
-        texts = ["cursor"] if route in ("GET /api/v1/chat", "GET /api/v1/simulation", "GET /api/v1/credits/history",
+        texts = ["cursor"] if route in ("GET /api/v1/simulation", "GET /api/v1/credits/history",
                                         "GET /api/v1/api-keys") else []
         for q in query_cases(ints, (), texts):
             await judge(route, path_for(route), q, None, "")

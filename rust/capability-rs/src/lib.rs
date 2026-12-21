@@ -99,6 +99,7 @@ fn encoded_error(message: &str) -> Option<PyErr> {
             "collections.abc",
             "importlib",
             "meshpipeline.contracts.display_names",
+            "meshpipeline.contracts.failure_cause",
             "meshpipeline.contracts.intake_formats",
             "meshpipeline.engines.purposes",
             "meshpipeline.engines.registry",
@@ -271,6 +272,7 @@ fn error(message: String) -> PyErr {
         "collections.abc",
         "importlib",
         "meshpipeline.contracts.display_names",
+        "meshpipeline.contracts.failure_cause",
         "meshpipeline.contracts.intake_formats",
         "meshpipeline.engines.purposes",
         "meshpipeline.engines.registry",
@@ -609,24 +611,6 @@ fn engines_covering_py(
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
-fn capability_table_inner(specs: Option<Bound<'_, PyAny>>) -> Result<serde_json::Value, String> {
-    let specs: Option<serde_json::Value> = match &specs {
-        None => None,
-        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
-    };
-    let out = port::capability_table(specs)?;
-    Ok(out)
-}
-
-/// `capability_table`.
-#[pyfunction]
-#[pyo3(name = "capability_table", signature = (specs=None))]
-fn capability_table_py(py: Python<'_>, specs: Option<Bound<'_, PyAny>>) -> PyResult<Py<PyAny>> {
-    capability_table_inner(specs)
-        .map_err(crate::error)
-        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
-}
-
 fn engine_words_inner(name: String) -> Result<String, String> {
     let out = port::engine_words(name)?;
     Ok(out)
@@ -776,7 +760,6 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(crate::ladder_order_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::engines_for_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::engines_covering_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::capability_table_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::engine_words_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::form_words_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::flow_words_py, m)?)?;

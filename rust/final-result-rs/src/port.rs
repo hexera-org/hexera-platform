@@ -1727,54 +1727,6 @@ fn normal_cells() -> i128 {
         .map_or(8_000_000, |p| p.v)
 }
 
-/// `engines/mesh_requirements.asks_missed_words(missed, total, unchecked)`, over exact ints.
-fn asks_missed_words(missed: &BigInt, total: &BigInt, unchecked: &BigInt) -> String {
-    let (n, of) = (missed, total);
-    let (zero, one) = (BigInt::from(0), BigInt::from(1));
-    let u = unchecked.min(missed).max(&zero).clone();
-    let s_ = |k: &BigInt| if *k == one { "" } else { "s" };
-    if *n <= zero {
-        return String::new();
-    }
-    if u != zero {
-        if u == *n {
-            if of == n {
-                return if *n == one {
-                    "the one thing you asked for could not be checked".into()
-                } else {
-                    format!("the {n} things you asked for could not be checked")
-                };
-            }
-            return if of > n {
-                format!("{n} of the {of} things you asked for could not be checked")
-            } else {
-                format!("{n} thing{} you asked for could not be checked", s_(n))
-            };
-        }
-        let miss = n - &u;
-        let head = if of >= n {
-            format!("{miss} of the {of} things you asked for")
-        } else {
-            format!("{miss} thing{} you asked for", s_(&miss))
-        };
-        return format!(
-            "{head} {} not met and {u} could not be checked",
-            if miss == one { "was" } else { "were" }
-        );
-    }
-    let verb = if *n == one { "was" } else { "were" };
-    if *of == one && *n == one {
-        return "the one thing you asked for was not met".into();
-    }
-    if of >= n {
-        return format!(
-            "{n} of the {of} thing{} you asked for {verb} not met",
-            s_(of)
-        );
-    }
-    format!("{n} thing{} you asked for {verb} not met", s_(n))
-}
-
 /// `engines/verdict_limits.words(row)` for a list row (`op == "empty"`).
 fn list_row_words(row: &Value) -> R<String> {
     let said = mget(row, "said");
@@ -1837,45 +1789,11 @@ fn attempts_account(record: &Value) -> R<Vec<String>> {
     Ok(out)
 }
 
-static PLAIN_WHY: LazyLock<Regex> = LazyLock::new(|| {
-    py(
-        r"^the (\w+) check refused attempt \d+'s sound mesh, and no retry or other engine could change that(?: \([\w-]+\))?(.*)$",
-        false,
-    )
-});
 static RULE_PAREN: LazyLock<Regex> =
     LazyLock::new(|| py(r"\s*\((?:rule )?[A-Z]{2,}[\w-]*-\d+[a-z]?\)", false));
 
-fn check_words(gate: &str) -> String {
-    let known = [
-        ("layer_stack", "the boundary-layer check"),
-        ("wall_function_layer", "the wall-layer check"),
-        ("quality_floor", "the cell-shape check"),
-        ("solvability", "the trial solve"),
-        ("cad_fidelity", "the check against your CAD"),
-        ("port_areas", "the openings check"),
-        ("measured_limits", "the quality limits"),
-    ];
-    match lookup(&known, gate) {
-        Some(w) => w.to_string(),
-        None if gate.is_empty() => "one of our checks".into(),
-        None => format!("the {} check", gate.replace('_', " ")),
-    }
-}
-
 fn plain_why(why: &str) -> String {
-    let mut why = why.to_string();
-    if let Ok(Some(c)) = PLAIN_WHY.captures(&why) {
-        why = format!(
-            concat!(
-                "{} did not pass on it, and another try with the same settings would not have ",
-                "changed that{}"
-            ),
-            check_words(&group(&c, 1)),
-            group(&c, 2)
-        );
-    }
-    sub_str(&RULE_PAREN, &why, "")
+    sub_str(&RULE_PAREN, why, "")
 }
 
 fn meshes_built(record: &Value) -> R<usize> {
@@ -1903,7 +1821,6 @@ fn delivered_note(record: &Value) -> R<String> {
     }
     let picked = mget(record, "delivered_from");
     let picked = if is_map(picked) { picked } else { &NULL };
-    let you_get = |c: &str| c.replacen("you would get ", "you get ", 1);
     if truthy(picked) {
         let why_raw = mget(picked, "why");
         let why = plain_why(&if truthy(why_raw) {
@@ -1911,35 +1828,16 @@ fn delivered_note(record: &Value) -> R<String> {
         } else {
             "it measured best of this run's meshes".into()
         });
-        let mut kind = Vec::new();
-        for sw in &switches {
-            if s_or(mget(sw, "to")) == by {
-                for c in items_of(mget(sw, "changes"))? {
-                    let c = s(&c);
-                    if !strip(&c).is_empty() {
-                        kind.push(c);
-                    }
-                }
-            }
-        }
-        let refused =
-            truthy(mget(picked, "refused")) || s_or(why_raw).contains(" check refused attempt ");
-        if refused && kind.is_empty() && meshes_built(record)? <= 1 {
+        let raw = s_or(why_raw);
+        let rules_why = raw.is_empty() || raw.contains("would not have changed that");
+        if truthy(mget(picked, "refused")) && rules_why && meshes_built(record)? <= 1 {
             return Ok(String::new());
         }
-        let mut text = format!(
+        return Ok(format!(
             "This is the mesh from attempt {}, built with {}: {why}.",
             s(mget(picked, "attempt")),
             engine_label(&by, false, "a")
-        );
-        if !kind.is_empty() {
-            let said: Vec<String> = kind.iter().map(|c| you_get(c)).collect();
-            text += &format!(
-                " It is another kind of mesh than the one approved: {}.",
-                said.join("; ")
-            );
-        }
-        return Ok(text);
+        ));
     }
     let (Some(first), Some(last)) = (switches.first(), switches.last()) else {
         return Ok(String::new());
@@ -1947,26 +1845,12 @@ fn delivered_note(record: &Value) -> R<String> {
     if by != s_or(mget(last, "to")) {
         return Ok(String::new());
     }
-    let mut changes = Vec::new();
-    for sw in &switches {
-        for c in items_of(mget(sw, "changes"))? {
-            let c = s(&c);
-            if !strip(&c).is_empty() {
-                changes.push(you_get(&c));
-            }
-        }
-    }
-    let head = format!(
-        "The first engine, {}, could not mesh this shape ({}), so this mesh was built with {} - same boundaries, same units, same settings you approved",
+    Ok(format!(
+        "The first engine, {}, could not mesh this shape ({}), so this mesh was built with {} - same boundaries, same units, same settings you approved.",
         engine_label(&s(mget(first, "from")), false, "the"),
         s(mget(first, "reason")),
         engine_label(&s(mget(last, "to")), false, "a")
-    );
-    Ok(if changes.is_empty() {
-        format!("{head}.")
-    } else {
-        format!("{head}, but {}.", changes.join("; "))
-    })
+    ))
 }
 
 // ---- engines/cell_census ---------------------------------------------------------------------
@@ -2102,132 +1986,33 @@ fn wrap_mm_of(m: f64) -> String {
     }
 }
 
-/// `cfd_wrap._mm(m)`: a TypeError or ValueError reads as an unmeasured distance.
-fn wrap_mm(m: &Value) -> R<String> {
-    match py_float(m) {
-        Ok(f) => Ok(wrap_mm_of(f)),
-        Err(e) if e.starts_with("TypeError") || e.starts_with("ValueError") => {
-            Ok("an unmeasured distance".into())
-        }
-        Err(e) => Err(e),
-    }
-}
-
 fn wrap_caveat_lines(c: &Value) -> R<Vec<String>> {
-    if mget(c, "source") == "mesh" {
-        let mut lines =
-            vec!["  - The mesh was built on a wrapped surface laid over your CAD, not on your exact faces.".to_string()];
-        let words = strip(&s_or(mget(c, "words")));
-        if !words.is_empty() {
-            lines.push(format!("    {words}"));
-            return Ok(lines);
-        }
-        let mut changed = Vec::new();
-        for (key, said) in [
-            ("sealed_gap_mm", "gaps narrower than about {} were closed"),
-            ("sharp_edges_max_mm", "sharp edges were rounded by up to {}"),
-            (
-                "wall_to_file_max_mm",
-                "the wall sits up to {} from your CAD at the worst point",
-            ),
-        ] {
-            let v = mget(c, key);
-            if truthy(v) {
-                changed.push(said.replace("{}", &wrap_mm_of(py_float(v)? / 1000.0)));
-            }
-        }
-        if !changed.is_empty() {
-            lines.push(format!("    What changed: {}.", changed.join("; ")));
-        }
+    let mut lines = vec![
+        "  - The mesh was built on a wrapped surface laid over your CAD, not on your exact faces."
+            .to_string(),
+    ];
+    let words = strip(&s_or(mget(c, "words")));
+    if !words.is_empty() {
+        lines.push(format!("    {words}"));
         return Ok(lines);
     }
-    let words = strip(&s_or(mget(c, "words")));
-    let words = if words.is_empty() {
-        "Meshed on a wrapped surface".to_string()
-    } else {
-        words
-    };
-    let first: String = words.chars().next().map(upper).unwrap_or_default();
-    let mut lines = vec![format!("  - {first}{}.", tail(&words))];
-    let names: Vec<String> = items_of(mget(c, "after"))?
-        .iter()
-        .filter(|e| truthy(e))
-        .map(|e| engine_label(&s(e), false, ""))
-        .collect();
-    let reason = strip(&s_or(mget(c, "reason")));
-    if !names.is_empty() {
-        let why = if reason.is_empty() {
-            String::new()
-        } else {
-            format!(" ({reason})")
-        };
-        lines.push(format!(
-            "    Why: {} could not mesh the surface as drawn{why}.",
-            names.join(", ")
-        ));
-    }
-    let d = mget(c, "distance_m");
-    let gap = 2.0 * if truthy(d) { py_float(d)? } else { 0.0 };
-    if gap > 0.0 {
-        lines.push(format!(
-            "    The wrap closed only gaps narrower than {} and left out faces the flow cannot reach (faces that cross, doubled faces, the inside of overlapping shells).",
-            wrap_mm_of(gap)
-        ));
-    }
-    let spots = items_of(mget(c, "spots"))?;
-    for sp in spots.iter().take(3) {
-        if !is_map(sp) {
-            continue;
-        }
-        let mut at = Vec::new();
-        for v in items_of(mget(sp, "centre_m"))? {
-            at.push(fmt_g(py_float(&v)? * 1000.0, 4));
-        }
-        lines.push(format!(
-            "    Bridged at ({}) mm on {}: the wrap lies up to {} from your CAD there.",
-            at.join(", "),
-            s(mget(sp, "patch")),
-            wrap_mm(mget(sp, "max_m"))?
-        ));
-    }
-    let bridged = int_or0(mget(c, "bridged_spots"))?;
-    let spots_v = mget(c, "spots");
-    let shown = if truthy(spots_v) { py_len(spots_v)? } else { 0 };
-    let more = &bridged.big - BigInt::from(shown.min(3));
-    if more > BigInt::from(0) {
-        lines.push(format!(
-            "    ...and {more} more bridged spot{}, listed in the mesh report.",
-            if more == BigInt::from(1) { "" } else { "s" }
-        ));
-    }
-    for m in items_of(mget(c, "openings_moved"))? {
-        if is_map(&m) && truthy(mget(&m, "opening")) {
-            lines.push(format!(
-                "    CONCERN - {}: no wrap distance tried kept the way to this opening open (it narrows below what the wrap can draw, or leads only into a dead end), so the opening is placed on the wrap's wall nearest where it is drawn, {} from it, with the same area. Check the flow there before trusting results near it.",
-                s(mget(&m, "opening")),
-                wrap_mm(mget(&m, "moved_m"))?
-            ));
+    let mut changed = Vec::new();
+    for (key, said) in [
+        ("sealed_gap_mm", "gaps narrower than about {} were closed"),
+        ("sharp_edges_max_mm", "sharp edges were rounded by up to {}"),
+        (
+            "wall_to_file_max_mm",
+            "the wall sits up to {} from your CAD at the worst point",
+        ),
+    ] {
+        let v = mget(c, key);
+        if truthy(v) {
+            changed.push(said.replace("{}", &wrap_mm_of(py_float(v)? / 1000.0)));
         }
     }
-    for d in items_of(mget(c, "done"))? {
-        if is_map(&d) && truthy(mget(&d, "engine")) {
-            let reason = mget(&d, "reason");
-            let why = if truthy(reason) {
-                format!(" ({})", s(reason))
-            } else {
-                String::new()
-            };
-            lines.push(format!(
-                "    {} could not mesh the wrapped surface{why}; {} took over.",
-                engine_label(&s(mget(&d, "engine")), true, "the"),
-                engine_label(&s_or(mget(c, "engine")), false, "the")
-            ));
-        }
+    if !changed.is_empty() {
+        lines.push(format!("    What changed: {}.", changed.join("; ")));
     }
-    if truthy(mget(c, "degraded")) {
-        lines.push("    DEGRADED: this is a tetrahedral mesh without wall layers, the rung's last step. Use it for a first look; near-wall results (shear, heat transfer) need the layered mesh a fixed CAD gives.".into());
-    }
-    lines.push("    Every face of the wrap is named after the nearest face of your CAD, so your boundaries keep their names.".into());
     Ok(lines)
 }
 
@@ -2300,12 +2085,12 @@ fn note_lines(c: &Value) -> R<Vec<String>> {
     }
     let mut lines = vec![match x {
         Some(x) => format!(
-            "{head} has about {} cells across it. Our floor is {}, and 20 to 40 is common practice.",
+            "{head} has about {} cells across it. The floor is {}, and 20 to 40 is common practice.",
             fmt_f(x, 1),
             fmt_g(floor, 6)
         ),
         None => format!(
-            "{head} has fewer cells across it than our floor of {}.",
+            "{head} has fewer cells across it than the floor of {}.",
             fmt_g(floor, 6)
         ),
     }];
@@ -2323,20 +2108,20 @@ fn note_lines(c: &Value) -> R<Vec<String>> {
         let (n, l) = (needed.unwrap_or(0.0), limit.unwrap_or(0.0));
         if PInt::from_text(float_int_text(l)).v != normal_cells() {
             lines.push(format!(
-                "    Our full rule for every gap would need about {} M cells, more than the {} M you asked for, so this mesh puts as many cells in the gaps as that allows.",
+                "    The full rule for every gap would need about {} M cells, more than the {} M you asked for, so this mesh puts as many cells in the gaps as that allows.",
                 fmt_f(n / 1e6, 0),
                 fmt_g(l / 1e6, 3)
             ));
         } else {
             lines.push(format!(
-                "    Our full rule for every gap would need about {} M cells, more than the {} M one job can build, so this mesh puts as many cells in the gaps as that limit allows. Ask for about {} M cells in your notes and it is meshed on a bigger machine.",
+                "    The full rule for every gap would need about {} M cells, more than the {} M one job can build, so this mesh puts as many cells in the gaps as that limit allows. A mesh of about {} M cells is meshed on a bigger machine.",
                 fmt_f(n / 1e6, 0),
                 fmt_f(l / 1e6, 0),
                 fmt_f(n / 1e6, 0)
             ));
         }
     }
-    lines.push("    The mesh is sound - no broken cells - so it is delivered. If the flow in that gap matters to you, ask for a finer mesh there.".into());
+    lines.push("    The mesh is sound - no broken cells - so it is delivered. If the flow in that gap matters to you, a finer mesh there resolves it.".into());
     Ok(lines)
 }
 
@@ -2353,6 +2138,7 @@ fn result_lines(remarks: &[String]) -> Vec<String> {
         .map(|r| {
             if r.starts_with("From your ")
                 || r.starts_with(PLAN_LEAD)
+                || r.starts_with("Default")
                 || r.starts_with("Our default")
             {
                 r
@@ -2428,6 +2214,10 @@ const OVER_CELL_LIMIT: &str = "over_cell_limit";
 const PART_NEEDS_MORE: &str = "part_needs_more";
 const FLUID_GAP_NAMED: &str = "fluid_gap_named";
 const WRAPPED_SURFACE: &str = "wrapped_surface";
+/// The measured verdict's key for the plain line of a mesh nobody reviewed.
+const NOT_REVIEWED: &str = "not_reviewed";
+/// The measured verdict's key for what Opus's own checker found not met.
+const OPUS_UNMET: &str = "opus_unmet";
 const PHYSICAL_SCALE: &str = "physical_scale";
 const CAD_FIDELITY: &str = "cad_fidelity";
 const DOMAIN_EXTENT: &str = "domain_extent";
@@ -2633,112 +2423,11 @@ pub fn review_outcome_of(fr: Option<serde_json::Value>) -> Result<Option<String>
     outcome_of(&fr).map(|o| o.map(str::to_string))
 }
 
-fn outcome_of(fr: &Value) -> R<Option<&'static str>> {
-    if !is_map(fr) {
-        return Ok(None);
-    }
-    let caveats: Vec<Value> = items_of(mget(fr, "requirement_caveats"))?
-        .into_iter()
-        .filter(is_map)
-        .collect();
-    let mut kinds = Kinds::default();
-    for c in &caveats {
-        kinds.add(mget(c, "kind"))?;
-    }
-    let (status, verdict) = (mget(fr, "status"), mget(fr, "reviewer_verdict"));
-    let succeeded = status == "succeeded";
-    let measured = caveats.iter().find(|c| mget(c, "kind") == MEASURED_VERDICT);
-    if kinds.has(GATE_CONCERN) && succeeded {
-        return Ok(Some("delivered_with_concerns"));
-    }
-    if let (Some(m), true) = (measured, succeeded) {
-        if let Some(asks) = asks_tally(fr)?
-            && asks.0.truthy()
-        {
-            return Ok(Some("asks_not_met"));
-        }
-        return Ok(Some(
-            if mget(m, "outcome") == "concerns" || kinds.has(WRAPPED_SURFACE) {
-                "passed_with_notes"
-            } else {
-                "passed"
-            },
-        ));
-    }
-    if succeeded {
-        if kinds.has(REVIEW_INCONCLUSIVE) {
-            return Ok(Some("review_inconclusive"));
-        }
-        if verdict == "failed" || kinds.has(REVIEW_CONCERNS) {
-            return Ok(Some("delivered_with_concerns"));
-        }
-        if verdict == "passed" {
-            return Ok(Some(if kinds.has(WRAPPED_SURFACE) {
-                "passed_with_notes"
-            } else {
-                "passed"
-            }));
-        }
-        return Ok(None);
-    }
-    Ok((mget(fr, "failure_category") == "review_rejected").then_some("wrong_problem"))
-}
-
-/// `asks_of(fr)` as (missed, total, unchecked if said).
-fn asks_tally(fr: &Value) -> R<Option<(PInt, PInt, Option<PInt>)>> {
-    if !is_map(fr) {
-        return Ok(None);
-    }
-    let caveats = items_of(mget(fr, "requirement_caveats"))?;
-    let Some(measured) = caveats
-        .iter()
-        .find(|c| is_map(c) && mget(c, "kind") == MEASURED_VERDICT)
-    else {
-        return Ok(None);
-    };
-    let got = mget(measured, "asks");
-    if is_map(got) && int_or0(mget(got, "total"))?.v > 0 {
-        let missed = int_or0(mget(got, "missed"))?;
-        let total = int_or0(mget(got, "total"))?;
-        let unchecked = if int_or0(mget(got, "unchecked"))?.truthy() {
-            Some(py_int(mget(got, "unchecked"))?)
-        } else {
-            None
-        };
-        return Ok(Some((missed, total, unchecked)));
-    }
-    let mut typed = 0;
-    for r in items_of(mget(measured, "missed"))? {
-        if is_map(&r)
-            && s_or(mget(&r, "key")).starts_with("asked_")
-            && !s_or(mget(&r, "label")).starts_with("Our default")
-        {
-            typed += 1;
-        }
-    }
-    Ok((typed > 0).then(|| (PInt::of(typed), PInt::of(0), None)))
-}
-
-fn int_value(p: &PInt) -> Value {
-    if (-(1_i128 << 53)..=(1_i128 << 53)).contains(&p.v) && p.text.len() < 40 {
-        json!(i64::try_from(p.v).unwrap_or(0))
-    } else {
-        json!({"$int": p.text})
-    }
-}
+use run_outcome_rs::port::{asks_tally, asks_words, outcome_of};
 
 /// `asks_of(fr)`.
 pub fn asks_of(fr: Option<serde_json::Value>) -> Result<Option<serde_json::Value>, String> {
-    let fr = fr.unwrap_or(Value::Null);
-    Ok(asks_tally(&fr)?.map(|(missed, total, unchecked)| {
-        let mut out = Map::new();
-        out.insert("missed".into(), int_value(&missed));
-        out.insert("total".into(), int_value(&total));
-        if let Some(u) = unchecked {
-            out.insert("unchecked".into(), int_value(&u));
-        }
-        Value::Object(out)
-    }))
+    run_outcome_rs::port::asks_of(fr)
 }
 
 /// `review_concerns_of(fr)`.
@@ -2775,6 +2464,9 @@ pub fn review_concerns_of(fr: Option<serde_json::Value>) -> Result<Vec<String>, 
                 if is_map(&r) {
                     out.push(plan_said(&row_words(&r)?));
                 }
+            }
+            for said in items_of(mget(c, OPUS_UNMET))? {
+                out.push(s(&said));
             }
         }
     }
@@ -2904,6 +2596,7 @@ fn plan_said(text: &str) -> String {
     let mut t = text.to_string();
     if !t.contains("(from your flow conditions)")
         && !t.contains("the proposal you accepted")
+        && !t.contains(", the default)")
         && !t.contains(", our default)")
     {
         return t;
@@ -3266,7 +2959,7 @@ fn narrow_passage_lines(c: &Value) -> R<Vec<String>> {
     }
     let mut lines = vec![format!("{first}.")];
     lines.push(format!(
-        "    They have about {} cells across them. Our floor is {}, and 20 to 40 is common practice.",
+        "    They have about {} cells across them. The floor is {}, and 20 to 40 is common practice.",
         x.map_or("too few".into(), |x| fmt_f(x, 1)),
         fmt_g(floor, 6)
     ));
@@ -3299,7 +2992,7 @@ fn narrow_passage_lines(c: &Value) -> R<Vec<String>> {
         };
         let narrowest = narrow.map_or(String::new(), |n| format!(", the narrowest {n} across{at}"));
         lines.push(format!(
-            "    The mesh plan found {} narrow place(s){narrowest}. We aim for {} cells across every gap.",
+            "    The mesh plan found {} narrow place(s){narrowest}. The rule is {} cells across every gap.",
             fmt_f(sp, 0),
             fmt_g(aim, 6)
         ));
@@ -3312,15 +3005,14 @@ fn narrow_passage_lines(c: &Value) -> R<Vec<String>> {
                 "."
             };
             lines.push(format!(
-                "    To get {} cells across all of them, ask for about {} million cells in your notes{bigger}",
+                "    {} cells across all of them takes about {} million cells{bigger}",
                 fmt_g(aim, 6),
                 fmt_g(n / 1e6, 3)
             ));
         }
-        _ => {
-            lines.push("    If the flow in these gaps matters to you, ask for a finer mesh.".into())
-        }
+        _ => lines.push("    A finer mesh resolves these gaps.".into()),
     }
+    lines.push(format!("    {GO_AGAIN}"));
     Ok(lines)
 }
 
@@ -3456,7 +3148,7 @@ fn caveat_lines(c: &Value, kind: &Value, kinds: &Kinds, all_kinds: &Kinds) -> R<
                 lines.push("  - The mesh is not a believable size for what it is. Check the unit of the file.".into());
             } else {
                 lines.push(format!("  - {words}"));
-                lines.push("    Every check on the mesh itself passed, but a mesh at the wrong scale gives wrong results. If the unit is wrong, say which one the file is in and run it again.".into());
+                lines.push("    Every check on the mesh itself passed, but a mesh at the wrong scale gives wrong results. If the unit is wrong, that is the thing to change. ".to_string() + GO_AGAIN);
             }
         }
         WRAPPED_SURFACE => lines.extend(wrap_caveat_lines(c)?),
@@ -3472,7 +3164,7 @@ fn caveat_lines(c: &Value, kind: &Value, kinds: &Kinds, all_kinds: &Kinds) -> R<
                 }
             }
             if !lines.is_empty() {
-                lines.push("    The mesh is sound and every boundary you named is there. If these spots matter for your analysis, ask for a finer mesh there.".into());
+                lines.push("    The mesh is sound and every boundary you named is there. If these spots matter for your analysis, a finer mesh there follows the CAD more closely.".into());
             }
         }
         GATE_CONCERN => {
@@ -3480,7 +3172,7 @@ fn caveat_lines(c: &Value, kind: &Value, kinds: &Kinds, all_kinds: &Kinds) -> R<
             let words = if truthy(words) {
                 s(words)
             } else {
-                "one of our checks refused this mesh".into()
+                "a check refused this mesh".into()
             };
             lines.push(format!("  - {words}."));
             if truthy(get(c, "more")?) {
@@ -3547,30 +3239,28 @@ fn closing(fr: &Fr, kinds: &Kinds) -> R<Option<String>> {
     ]);
     let tell = |t: &str| {
         format!(
-            "{}{t} before you rely on the results, or tell me what to change for a new run.",
+            "{}{t} before you rely on the results. {GO_AGAIN}",
             fr.valid_words()
         )
     };
     Ok(if kinds.has(GATE_CONCERN) {
-        Some("The mesh is valid, but the check above did not pass, and another try with the same settings would not have changed that, so it is delivered as it is. Weigh it before you rely on the results, or tell me what to change for a new run.".into())
+        Some(format!(
+            "The mesh is valid, but the check above did not pass, so it is delivered as it is. Weigh it before you rely on the results. {GO_AGAIN}"
+        ))
     } else if core.has(MEASURED_VERDICT) {
         let asks = asks_tally(&fr.record())?;
         Some(match asks {
-            Some((missed, total, unchecked)) if missed.truthy() => {
-                let w = asks_missed_words(
-                    &missed.big,
-                    &total.big,
-                    &unchecked.map_or_else(|| BigInt::from(0), |u| u.big),
-                );
+            Some((missed, total, unchecked)) if missed != BigInt::from(0) => {
+                let w = asks_words(&missed, &total, &unchecked);
                 tell(&format!(", but {w}: each is listed above. Weigh them"))
             }
-            _ => tell(". The figures above are past the limits we aim for: weigh them"),
+            _ => tell(". The figures above are past the mesh's limits: weigh them"),
         })
     } else if core.is(&[DOMAIN_EXTENT]) {
         Some("Every mesh-quality check passed; only the margins above fell short of the request. Rebuild with relaxed constraints if they matter for your analysis.".into())
     } else if core.is(&[REVIEW_INCONCLUSIVE]) {
         Some(format!(
-            "{}, but the review did not finish. Look it over yourself before you rely on it, or say \"run it again\" for a new run.",
+            "{}, but the review did not finish. Look it over yourself before you rely on it. {GO_AGAIN}",
             fr.valid_words()
         ))
     } else if core.has(REVIEW_CONCERNS) && !core.has("layer_coverage") {
@@ -3763,7 +3453,7 @@ fn render_success(fr: &Fr) -> R<String> {
             FLUID_GAP_NAMED,
         ]);
         if kinds.has(WRAPPED_SURFACE) && !core.any() {
-            lines.push("The mesh passed every automatic check. It follows the wrap, not your exact CAD: for a mesh on your exact surface, close the gaps and remove the crossing faces in the CAD, then run it again.".into());
+            lines.push("The mesh passed every automatic check. It follows the wrap, not your exact CAD: for a mesh on your exact surface, close the gaps and remove the crossing faces in the CAD, then upload the fixed file.".into());
         }
         if let Some(close) = closing(fr, &kinds)? {
             lines.push(close);
@@ -3826,6 +3516,7 @@ fn render_success(fr: &Fr) -> R<String> {
             "passed_with_notes" => "passed, with notes".to_string(),
             "asks_not_met" => "delivered, but not everything you asked for was met".into(),
             "delivered_with_concerns" => "delivered with concerns".into(),
+            "delivered_not_reviewed" => "delivered, not reviewed".into(),
             _ => "passed".into(),
         };
         let asks = if said_outcome == "asks_not_met" {
@@ -3834,14 +3525,7 @@ fn render_success(fr: &Fr) -> R<String> {
             None
         };
         if let Some((missed, total, unchecked)) = asks {
-            verdict = format!(
-                "delivered, but {}",
-                asks_missed_words(
-                    &missed.big,
-                    &total.big,
-                    &unchecked.map_or_else(|| BigInt::from(0), |u| u.big)
-                )
-            );
+            verdict = format!("delivered, but {}", asks_words(&missed, &total, &unchecked));
         } else if let Some(m) =
             measured.filter(|m| mget(m, "outcome") == "concerns" && !all_kinds.has(GATE_CONCERN))
         {
@@ -3863,6 +3547,11 @@ fn render_success(fr: &Fr) -> R<String> {
             if !marks.is_empty() {
                 verdict = marks;
             }
+        }
+        // a mesh nobody reviewed is said so beside any verdict, once
+        let unreviewed = s_or(measured.map_or(&NULL, |m| mget(m, NOT_REVIEWED)));
+        if !unreviewed.is_empty() && !fr.lead.join("\n").contains(&unreviewed) {
+            verdict = format!("{verdict}. {unreviewed}");
         }
         lines.push(format!("Verdict: {verdict}"));
     } else if fr.verdict == Some("passed") {
@@ -3943,18 +3632,24 @@ fn category_meta(cat: &str) -> (&'static str, bool, bool) {
     }
 }
 
-/// `errors.user_message_for(_CATEGORY_CLASS[cat])` for the categories errors.py owns.
-fn class_message(cat: &str) -> Option<&'static str> {
+/// `failure_cause.GO_AGAIN`: the one way on after a run that ended.
+const GO_AGAIN: &str = "To go again, say so in this chat, with anything to change first; the new run starts when you press Proceed on its card.";
+
+/// `errors.user_message_for(_CATEGORY_CLASS[cat])` for the categories errors.py owns, without its way on.
+fn class_message(cat: &str) -> Option<(&'static str, bool)> {
     match cat {
-        "input_rejected" => Some(
+        "input_rejected" => Some((
             "This geometry cannot be meshed as it is - the problem is in the geometry file, not our systems. Fix the geometry and upload it again.",
-        ),
-        "worker_lost" => Some(
-            "The worker running this job was lost before it finished, so the run was marked failed. This is on our side, not your geometry or request - please try again: say \"run it again\" in this chat to start a new run.",
-        ),
-        "never_started" => Some(
-            "No worker picked this run up, so it never started and was marked failed. This is on our side, not your geometry or request - please try again: say \"run it again\" in this chat to start it again.",
-        ),
+            false,
+        )),
+        "worker_lost" => Some((
+            "The worker running this job was lost before it finished, so the run was marked failed. This is on our side, not your geometry or request. ",
+            true,
+        )),
+        "never_started" => Some((
+            "No worker picked this run up, so it never started and was marked failed. This is on our side, not your geometry or request. ",
+            true,
+        )),
         _ => None,
     }
 }
@@ -3966,10 +3661,7 @@ fn render_outcome(fr: &Fr) -> R<String> {
     if fr.status == "cancelled" {
         let lines = [
             CANCELLED_MESSAGE,
-            concat!(
-                "No mesh was delivered. When you are ready, say \"run it again\" in this ",
-                "chat, or tell me what to change first."
-            ),
+            &format!("No mesh was delivered. {GO_AGAIN}"),
         ];
         return Ok(lines.join("\n"));
     }
@@ -3980,10 +3672,10 @@ fn render_outcome(fr: &Fr) -> R<String> {
     };
     let (headline, retry_ok, user_change) = category_meta(cat);
     let mut lines = vec!["Mesh generation did not complete successfully.".to_string()];
-    if let Some(msg) = class_message(cat) {
+    if let Some((msg, again)) = class_message(cat) {
         lines.push(NO_DOWNLOAD.into());
         lines.push(if fr.detail.is_empty() {
-            msg.to_string()
+            format!("{msg}{}", if again { GO_AGAIN } else { "" })
         } else {
             fr.detail.clone()
         });
@@ -3993,7 +3685,7 @@ fn render_outcome(fr: &Fr) -> R<String> {
         lines.push(fr.detail.clone());
         lines.push(NO_DOWNLOAD.into());
         if fr.retry_skipped {
-            lines.push("We did not try again: another attempt would hit the same problem.".into());
+            lines.push("Not tried again: another attempt would hit the same problem.".into());
         }
         if !fr.next_step.is_empty() {
             lines.push(fr.next_step.clone());
@@ -4002,7 +3694,7 @@ fn render_outcome(fr: &Fr) -> R<String> {
     }
     lines.push(headline.into());
     lines.push(if cat == "delivery_failed" {
-        "The mesh was built and reviewed, but the required output could not be stored, so no download is available. This is our fault, not your geometry's.".into()
+        "The mesh was built, but the required output could not be stored, so no download is available. This is our fault, not your geometry's.".into()
     } else {
         NO_DOWNLOAD.into()
     });
@@ -4013,9 +3705,11 @@ fn render_outcome(fr: &Fr) -> R<String> {
         ));
     }
     if user_change {
-        lines.push("A change to the request is needed before this can be meshed. Tell me what to change in this chat and I will set up a new run.".into());
+        lines.push(format!(
+            "A change to the request is needed before this can be meshed. {GO_AGAIN}"
+        ));
     } else if retry_ok {
-        lines.push("You can run it again from this chat: say \"run it again\", or tell me what to change first.".into());
+        lines.push(GO_AGAIN.into());
     }
     Ok(lines.join("\n"))
 }
@@ -4027,7 +3721,6 @@ mod tests {
     #[test]
     fn every_pattern_compiles() {
         for r in [
-            &PLAIN_WHY,
             &RULE_PAREN,
             &VERDICT_TOKEN,
             &PROCESS_WORDS,
@@ -4067,6 +3760,28 @@ mod tests {
     }
 
     #[test]
+    fn typed_asks_are_the_shared_record_readers() {
+        // python: asks_of(fr), review_outcome_of(fr) of these records
+        let record = |asks: Value| json!({ "status": "succeeded", "requirement_caveats": [{ "kind": "measured_verdict", "outcome": "pass", "asks": asks }] });
+        let missed = record(json!({ "missed": 1, "total": 3, "unchecked": 2 }));
+        let met = record(json!({ "missed": 0, "total": 3 }));
+        assert_eq!(
+            asks_of(Some(missed.clone())),
+            Ok(Some(json!({ "missed": 1, "total": 3, "unchecked": 2 })))
+        );
+        assert_eq!(
+            review_outcome_of(Some(missed)),
+            Ok(Some("asks_not_met".into()))
+        );
+        assert_eq!(
+            asks_of(Some(met.clone())),
+            Ok(Some(json!({ "missed": 0, "total": 3 })))
+        );
+        assert_eq!(review_outcome_of(Some(met)), Ok(Some("passed".into())));
+        assert_eq!(asks_of(None), Ok(None));
+    }
+
+    #[test]
     fn python_str_methods() {
         assert_eq!(capitalize("ßtandard"), "Sstandard");
         assert_eq!(capitalize("ǆx"), "ǅx");
@@ -4096,28 +3811,13 @@ mod tests {
     fn big_counts_stay_exact() {
         let big = BigInt::from(10).pow(40);
         assert_eq!(
-            asks_missed_words(&big, &big, &BigInt::from(0)),
+            asks_words(&big, &big, &BigInt::from(0)),
             format!("{big} of the {big} things you asked for were not met")
         );
         assert_eq!(parse_float("\u{ff10}.\u{ff10}1"), Some(0.01));
         assert_eq!(parse_float("\u{1c}1.5"), None);
     }
 
-    #[test]
-    fn asks_words() {
-        assert_eq!(
-            asks_missed_words(&BigInt::from(1), &BigInt::from(3), &BigInt::from(0)),
-            "1 of the 3 things you asked for was not met"
-        );
-        assert_eq!(
-            asks_missed_words(&BigInt::from(2), &BigInt::from(0), &BigInt::from(0)),
-            "2 things you asked for were not met"
-        );
-        assert_eq!(
-            asks_missed_words(&BigInt::from(3), &BigInt::from(4), &BigInt::from(1)),
-            "2 of the 4 things you asked for were not met and 1 could not be checked"
-        );
-    }
     #[test]
     fn ints_read_as_python() {
         assert_eq!(float_int_text(2f64.powi(70)), "1180591620717411303424");

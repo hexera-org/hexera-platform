@@ -9,7 +9,7 @@
     {
       "name": "status_of",
       "file": "src/meshpipeline/application/build_ledger_record.py",
-      "line": 34,
+      "line": 42,
       "params": [
         {
           "name": "job_status",
@@ -31,9 +31,27 @@
       "uses_instanceof": false
     },
     {
+      "name": "notes_of",
+      "file": "src/meshpipeline/application/build_ledger_record.py",
+      "line": 73,
+      "params": [
+        {
+          "name": "final_result",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
       "name": "parent_job_of",
       "file": "src/meshpipeline/application/build_ledger_record.py",
-      "line": 50,
+      "line": 94,
       "params": [
         {
           "name": "payload",
@@ -58,7 +76,7 @@
     {
       "name": "study_of",
       "file": "src/meshpipeline/application/build_ledger_record.py",
-      "line": 65,
+      "line": 109,
       "params": [
         {
           "name": "payload",
@@ -76,7 +94,7 @@
     {
       "name": "num",
       "file": "src/meshpipeline/application/build_ledger_record.py",
-      "line": 88,
+      "line": 126,
       "params": [
         {
           "name": "v",
@@ -94,7 +112,7 @@
     {
       "name": "settings_of",
       "file": "src/meshpipeline/application/build_ledger_record.py",
-      "line": 108,
+      "line": 146,
       "params": [
         {
           "name": "controls",
@@ -112,7 +130,7 @@
     {
       "name": "measured_of",
       "file": "src/meshpipeline/application/build_ledger_record.py",
-      "line": 145,
+      "line": 183,
       "params": [
         {
           "name": "numbers",
@@ -137,7 +155,7 @@
     {
       "name": "facts_of",
       "file": "src/meshpipeline/application/build_ledger_record.py",
-      "line": 190,
+      "line": 228,
       "params": [
         {
           "name": "engineer",
@@ -181,7 +199,7 @@
     {
       "name": "clean_facts",
       "file": "src/meshpipeline/application/build_ledger_record.py",
-      "line": 217,
+      "line": 255,
       "params": [
         {
           "name": "facts",
@@ -199,7 +217,7 @@
     {
       "name": "steps_of",
       "file": "src/meshpipeline/application/build_ledger_record.py",
-      "line": 237,
+      "line": 275,
       "params": [
         {
           "name": "stages",
@@ -233,7 +251,7 @@
     {
       "name": "tries_of",
       "file": "src/meshpipeline/application/build_ledger_record.py",
-      "line": 259,
+      "line": 297,
       "params": [
         {
           "name": "engineer",
@@ -251,7 +269,7 @@
     {
       "name": "count_words",
       "file": "src/meshpipeline/application/build_ledger_record.py",
-      "line": 277,
+      "line": 315,
       "params": [
         {
           "name": "n",
@@ -269,7 +287,7 @@
     {
       "name": "summary_of",
       "file": "src/meshpipeline/application/build_ledger_record.py",
-      "line": 289,
+      "line": 327,
       "params": [
         {
           "name": "status",

@@ -17,6 +17,12 @@ use tables::{CATALOG, FLOW_KINDS, FLOW_WORDS, FORM_SHORT, FORM_WORDS, GEOMETRY_F
 use tables::{PURPOSE_FLOWS, Spec};
 use unicode_general_category::{GeneralCategory as G, get_general_category as category};
 
+/// `failure_cause.GO_AGAIN`: the one way on after a run that ended.
+const GO_AGAIN: &str = concat!(
+    "To go again, say so in this chat, with anything to change first; the new run starts when you press ",
+    "Proceed on its card."
+);
+
 /// `repr(s)` for a `str` given as code points (a lone surrogate is one too); `str.isprintable`
 /// decides what is escaped.
 fn repr_str(points: &[u32]) -> String {
@@ -573,21 +579,6 @@ pub fn engines_covering(
     Ok(out)
 }
 
-/// Port of `capability_table` (`src/meshpipeline/engines/capability.py:262`).
-pub fn capability_table(specs: Option<Value>) -> Result<Value, String> {
-    let cat = catalog(specs.as_ref())?;
-    let mut rows = Vec::new();
-    for (key, entry) in sorted_items(cat.iter().map(|(k, e)| (k.clone(), e)).collect())? {
-        for flow in FLOW_KINDS {
-            for form in GEOMETRY_FORMS {
-                let can = accepts(entry, flow, form)? == Some(true);
-                rows.push(json!([{ "$tuple": [key, flow, form] }, can]));
-            }
-        }
-    }
-    Ok(json!({ "$dict": rows }))
-}
-
 /// Port of `engine_words` (`src/meshpipeline/engines/capability.py:273`).
 pub fn engine_words(name: String) -> Result<String, String> {
     display_names_rs::port::display_name("mesh_engine".into(), name)
@@ -806,10 +797,7 @@ pub fn way_on(
     let (can, other) = able_and_takers(&flow, &form, able, takers, exclude, specs)?;
     if let Some(first) = can.into_iter().next() {
         let first = engine_words(first)?;
-        return Ok(format!(
-            "Say \"use {first}\" to mesh it with {first}, or tell me what to change in {}",
-            "this chat."
-        ));
+        return Ok(format!("{first} can mesh it. {GO_AGAIN}"));
     }
     if other.iter().any(|(k, _)| k.as_str() == Some("cad")) {
         let what = if flow == "internal" {
@@ -829,7 +817,7 @@ pub fn way_on(
             "Upload {alt} of the part in this chat - that file can be meshed."
         ));
     }
-    Ok("Tell me what to change in this chat.".into())
+    Ok(GO_AGAIN.into())
 }
 
 #[cfg(test)]

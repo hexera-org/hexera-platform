@@ -156,21 +156,30 @@ def _method(name, positions, names, json_result):
 
 analysis_of = _native.analysis_of
 solid_is_kept = _native.solid_is_kept
+mesh_as_of_data = _native.mesh_as_of_data
 mesh_as_answer = _native.mesh_as_answer
+read_purpose_data = _native.read_purpose_data
+named_analysis_data = _native.named_analysis_data
 question_asked = _native.question_asked
 general_question = _native.general_question
 with_analysis = _native.with_analysis
 set_analysis_line = _native.set_analysis_line
-own_choices = _native.own_choices
-coming_soon_note = _native.coming_soon_note
-read_purpose_data = _native.read_purpose_data
-named_analysis_data = _native.named_analysis_data
 reading_for_data = _native.reading_for_data
-mesh_as_of_data = _native.mesh_as_of_data
-question_for_data = _native.question_for_data
-fea_hold_text_data = _native.fea_hold_text_data
+with_route_set = _native.with_route_set
 
 _UNSET = object()
+_native_with_route_set = with_route_set
+
+
+def with_route_set(messages, analysis, *, opus=_UNSET, dimensionality=_UNSET):
+    return _native_with_route_set(**{k: v for k, v in (('messages', messages), ('analysis', analysis), ('opus', opus), ('dimensionality', dimensionality), ) if v is not _UNSET})
+
+
+two_d_set = _native.two_d_set
+opus_route_data = _native.opus_route_data
+own_choices = _native.own_choices
+coming_soon_note = _native.coming_soon_note
+fea_hold_text_data = _native.fea_hold_text_data
 _native_fea_hold_text_data = fea_hold_text_data
 
 
@@ -180,4 +189,4 @@ def fea_hold_text_data(reading, *, solid=_UNSET):
 
 solid_fea_data = _native.solid_fea_data
 
-__all__ = ['analysis_of', 'solid_is_kept', 'mesh_as_answer', 'question_asked', 'general_question', 'with_analysis', 'set_analysis_line', 'own_choices', 'coming_soon_note', 'read_purpose_data', 'named_analysis_data', 'reading_for_data', 'mesh_as_of_data', 'question_for_data', 'fea_hold_text_data', 'solid_fea_data']
+__all__ = ['analysis_of', 'solid_is_kept', 'mesh_as_of_data', 'mesh_as_answer', 'read_purpose_data', 'named_analysis_data', 'question_asked', 'general_question', 'with_analysis', 'set_analysis_line', 'reading_for_data', 'with_route_set', 'two_d_set', 'opus_route_data', 'own_choices', 'coming_soon_note', 'fea_hold_text_data', 'solid_fea_data']

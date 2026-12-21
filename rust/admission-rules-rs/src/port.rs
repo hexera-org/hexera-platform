@@ -46,15 +46,14 @@ fn upper(s: &str) -> String {
         get_general_category(c) == G::Unassigned
             || ['\u{264}', '\u{19B}', '\u{A7D3}', '\u{A7D5}'].contains(&c)
     };
-    s.chars()
-        .flat_map(|c| {
-            if keep(c) {
-                vec![c]
-            } else {
-                c.to_uppercase().collect()
-            }
-        })
-        .collect()
+    let up = |c: char| {
+        if keep(c) {
+            vec![c]
+        } else {
+            c.to_uppercase().collect()
+        }
+    };
+    s.chars().flat_map(up).collect()
 }
 
 /// `str(v or "")`.
@@ -80,70 +79,7 @@ fn iterate(v: &Value) -> Result<Vec<Value>, String> {
     uc::iterate(v).ok_or_else(|| format!("TypeError: '{}' object is not iterable", type_name(v)))
 }
 
-/// `int(v)`: the value (unbounded), or Python's error with its class.
-pub fn py_int(v: &Value) -> Result<BigInt, String> {
-    let not_int = || {
-        format!(
-            "TypeError: int() argument must be a string, a bytes-like object or a real number, not '{}'",
-            type_name(v)
-        )
-    };
-    match (marker(v), v) {
-        (None, Value::Bool(b)) => Ok(BigInt::from(u8::from(*b))),
-        (None, Value::Number(n)) => match (n.as_i64(), n.as_u64()) {
-            (Some(i), _) => Ok(i.into()),
-            (_, Some(u)) => Ok(u.into()),
-            _ => from_float(n.as_f64().unwrap_or(f64::NAN)),
-        },
-        (Some(("$num", Value::String(s))), _) => from_float(match s.as_str() {
-            "Infinity" => f64::INFINITY,
-            "-Infinity" => f64::NEG_INFINITY,
-            "-0" => -0.0,
-            _ => f64::NAN,
-        }),
-        (Some(("$int", Value::String(s))), _) => s.parse().map_err(|_| not_int()),
-        (None, Value::String(s)) => {
-            let t = s.trim();
-            let (neg, body) = match t.strip_prefix(['+', '-']) {
-                Some(rest) => (t.starts_with('-'), rest),
-                None => (false, t),
-            };
-            let ok = !body.is_empty()
-                && !body.starts_with('_')
-                && !body.ends_with('_')
-                && !body.contains("__");
-            let digits: Option<String> = body
-                .chars()
-                .filter(|c| *c != '_')
-                .map(|c| ground_plane_rs::port::digit(c).map(|d| char::from(b'0' + d)))
-                .collect();
-            match digits.filter(|_| ok) {
-                Some(d) if d.len() > 4300 => Err(format!(
-                    "ValueError: Exceeds the limit (4300 digits) for integer string conversion: value has {} digits; use \
-                     sys.set_int_max_str_digits() to increase the limit",
-                    d.len()
-                )),
-                Some(d) => {
-                    let n: BigInt = d.parse().map_err(|_| not_int())?;
-                    Ok(if neg { -n } else { n })
-                }
-                None => Err(format!(
-                    "ValueError: invalid literal for int() with base 10: {}",
-                    repr(v)?
-                )),
-            }
-        }
-        _ => Err(not_int()),
-    }
-}
-
-fn from_float(f: f64) -> Result<BigInt, String> {
-    if f.is_nan() {
-        return Err("ValueError: cannot convert float NaN to integer".into());
-    }
-    BigInt::from_f64(f.trunc())
-        .ok_or_else(|| "OverflowError: cannot convert float infinity to integer".into())
-}
+pub use turn_rs::port::{lone, py_int};
 
 /// `float(v)`, or Python's error.
 fn py_float(v: &Value) -> Result<f64, String> {
@@ -180,19 +116,14 @@ fn join(items: &[Value], sep: &str) -> Result<String, String> {
 
 /// `sorted({...})` of the given strs.
 fn sorted_unique<'a>(items: impl Iterator<Item = &'a str>) -> Vec<String> {
-    items
-        .map(str::to_owned)
-        .collect::<std::collections::BTreeSet<_>>()
-        .into_iter()
-        .collect()
+    let set: std::collections::BTreeSet<&str> = items.collect();
+    set.into_iter().map(str::to_owned).collect()
 }
 
 /// `d.get(key)` of a dict's items.
 fn get(items: &[(Value, Value)], key: &str) -> Value {
-    items
-        .iter()
-        .find(|(k, _)| k.as_str() == Some(key))
-        .map_or(Value::Null, |(_, x)| x.clone())
+    let held = items.iter().find(|(k, _)| k.as_str() == Some(key));
+    held.map_or(Value::Null, |(_, x)| x.clone())
 }
 
 /// `capability._join(items, last)`.
@@ -213,11 +144,8 @@ fn strs(items: &[&str]) -> Vec<String> {
 /// `(evidence.surface_analysis or {})`, as the dict it must be when it is truthy.
 fn facts(ev: &Evidence) -> Result<Option<Vec<(Value, Value)>>, String> {
     let v = ev.surface.clone().unwrap_or(Value::Null);
-    Ok(if truthy(&v)? {
-        items_of(&v)
-    } else {
-        Some(Vec::new())
-    })
+    let none = !truthy(&v)?;
+    Ok(if none { Some(Vec::new()) } else { items_of(&v) })
 }
 
 /// `facts.get(key)`.
@@ -225,105 +153,23 @@ fn fact(ev: &Evidence, key: &str) -> Result<Value, String> {
     uc::get_in(&ev.surface.clone().unwrap_or(Value::Null), key)
 }
 
-fn region_source(ev: &Evidence) -> Result<String, String> {
-    text(&fact(ev, "region_source")?)
-}
-
-fn region_staged(sp: &Spec, ev: &Evidence) -> Result<bool, String> {
-    let source = region_source(ev)?;
-    Ok(source.is_empty() || sp.keeps_regions_from.contains(&source.as_str()))
-}
-
-/// `_region_count`: `int(facts["region_count"])`, or None when the facts hold none.
-fn region_count(ev: &Evidence, sp: Option<&Spec>) -> Result<Option<BigInt>, String> {
-    let v = ev.surface.clone().unwrap_or(Value::Null);
-    let items = facts(ev)?;
-    let held = match (&items, &v) {
-        (Some(items), _) => items
-            .iter()
-            .any(|(k, _)| k.as_str() == Some("region_count")),
-        (None, Value::String(s)) => s.contains("region_count"),
-        (None, Value::Array(_)) => iterate(&v)?.iter().any(|x| x == "region_count"),
-        (None, _) if marker(&v).is_some_and(|(k, _)| k == "$tuple") => {
-            iterate(&v)?.iter().any(|x| x == "region_count")
-        }
-        (None, _) => {
-            return Err(format!(
-                "TypeError: argument of type '{}' is not iterable",
-                type_name(&v)
-            ));
-        }
-    };
-    if !held {
-        return Ok(None);
-    }
-    let staged = sp.map(|sp| region_staged(sp, ev)).transpose()?;
-    let value = match items {
-        Some(items) => items
-            .into_iter()
-            .find(|(k, _)| k.as_str() == Some("region_count"))
-            .map_or(Value::Null, |(_, x)| x),
-        None if v.is_string() => {
-            return Err("TypeError: string indices must be integers, not 'str'".into());
-        }
-        None => {
-            return Err(format!(
-                "TypeError: {} indices must be integers or slices, not str",
-                type_name(&v)
-            ));
-        }
-    };
-    let n = py_int(&value)?;
-    Ok(Some(if staged == Some(false) {
-        n.min(BigInt::from(1))
-    } else {
-        n
-    }))
-}
-
-fn region_names(ev: &Evidence) -> Result<Vec<Value>, String> {
-    let names = fact(ev, "region_names")?;
-    let names = if truthy(&names)? {
-        iterate(&names)?
-    } else {
-        Vec::new()
-    };
-    names.iter().map(|n| py_str(n).map(Value::String)).collect()
-}
-
 fn same(a: &Value, b: &Value) -> Result<bool, String> {
     patch_names_rs::port::same_patch_name(a.clone(), b.clone())
 }
 
-/// The items of `xs` no item of `ys` is the same patch name as: `same(x, y)`, or `same(y, x)` with `flip`.
-fn unmatched(xs: &[Value], ys: &[Value], flip: bool) -> Result<Vec<Value>, String> {
+/// The items of `xs` no item of `ys` is the same patch name as.
+fn unmatched(xs: &[Value], ys: &[Value]) -> Result<Vec<Value>, String> {
     let mut out = Vec::new();
     for x in xs {
         let mut hit = false;
         for y in ys {
-            hit = if flip { same(y, x)? } else { same(x, y)? };
-            if hit {
-                break;
-            }
+            hit = hit || same(x, y)?;
         }
         if !hit {
             out.push(x.clone());
         }
     }
     Ok(out)
-}
-
-fn unmatched_walls(ev: &Evidence, walls: &[Value]) -> Result<Vec<Value>, String> {
-    let available = region_names(ev)?;
-    if available.is_empty() {
-        Ok(Vec::new())
-    } else {
-        unmatched(walls, &available, false)
-    }
-}
-
-fn unassigned_regions(ev: &Evidence, walls: &[Value]) -> Result<Vec<Value>, String> {
-    unmatched(&region_names(ev)?, walls, true)
 }
 
 fn topology(purpose: &str) -> Result<String, String> {
@@ -348,108 +194,33 @@ fn limits_for(sp: &Spec, topology: &str) -> Vec<(&'static str, i64)> {
 }
 
 fn wall_limit(sp: &Spec, ev: &Evidence) -> Result<Option<i64>, String> {
-    Ok(limits_for(sp, &topology(&ev.purpose)?)
-        .into_iter()
-        .find(|(r, _)| *r == "wall")
-        .map(|(_, n)| n))
+    let limits = limits_for(sp, &topology(&ev.purpose)?);
+    Ok(limits.iter().find(|(r, _)| *r == "wall").map(|(_, n)| *n))
 }
 
-fn too_many(limit: Option<i64>, walls: usize) -> bool {
-    limit.is_some_and(|l| i64::try_from(walls).is_ok_and(|w| w > l))
+fn more_walls_than_it_delivers(sp: &Spec, ev: &Evidence, walls: &[Value]) -> Result<bool, String> {
+    let over = |limit: i64| i64::try_from(walls.len()).is_ok_and(|n| n > limit);
+    Ok(!sp.multiple_walls || wall_limit(sp, ev)?.is_some_and(over))
 }
 
-fn supplies_fewer_regions(sp: &Spec, ev: &Evidence, walls: &[Value]) -> Result<bool, String> {
-    if !sp.multiple_walls || too_many(wall_limit(sp, ev)?, walls.len()) {
-        return Ok(true);
-    }
-    let Some(count) = region_count(ev, Some(sp))? else {
-        return Ok(false);
-    };
-    if count < BigInt::from(walls.len()) || !unmatched_walls(ev, walls)?.is_empty() {
-        return Ok(true);
-    }
-    Ok(sp.parts_become_walls
-        && region_staged(sp, ev)?
-        && !unassigned_regions(ev, walls)?.is_empty())
-}
-
-fn wall_patch_cause(sp: &Spec, ev: &Evidence, walls: &[Value]) -> Result<String, String> {
+/// `_wall_patch_cause`: whose limit it is, in the engine's own words.
+fn wall_patch_cause(sp: &Spec, ev: &Evidence) -> Result<String, String> {
     let name = sp.name;
     if !sp.multiple_walls {
-        let reason = if sp.single_wall_reason.is_empty() {
-            String::new()
-        } else {
-            format!("{} ", sp.single_wall_reason)
-        };
-        return Ok(pieces!(
-            format!("{name} delivers one wall patch for the body. "),
-            reason
+        let reason = sp.single_wall_reason;
+        let gap = if reason.is_empty() { "" } else { " " };
+        return Ok(format!(
+            "{name} delivers one wall patch for the body. {reason}{gap}"
         ));
     }
     let limit = wall_limit(sp, ev)?;
-    if let Some(l) = limit.filter(|_| too_many(limit, walls.len())) {
-        let es = if l == 1 { "" } else { "es" };
-        return Ok(pieces!(
-            format!("{name} delivers {l} wall patch{es} in "),
-            format!(
-                "{} flow - everything that is not an opening ",
-                topology(&ev.purpose)?
-            ),
-            "is one wall. "
-        ));
-    }
-    let offered = || -> Result<String, String> {
-        let names = region_names(ev)?;
-        join(&names[..names.len().min(8)], ", ")
-    };
-    if !region_staged(sp, ev)? && region_count(ev, None)?.unwrap_or_default() > BigInt::from(1) {
-        return Ok(pieces!(
-            format!("Your CAD file names its parts ({}), but ", offered()?),
-            format!("{name} meshes a CAD file as one surface, so the parts reach it as one "),
-            "body. An STL export whose parts are separate named solids keeps them apart. "
-        ));
-    }
-    let count = region_count(ev, None)?;
-    if count.as_ref().is_some_and(|c| *c <= BigInt::from(1)) {
-        return Ok(pieces!(
-            "Your geometry is one region with no component names, so nothing downstream can ",
-            format!("tell the parts apart - {name} itself can keep named regions separate when "),
-            "the file distinguishes them. "
-        ));
-    }
-    let offered = offered()?;
-    if let Some(c) = count.clone().filter(|c| *c < BigInt::from(walls.len())) {
-        return Ok(pieces!(
-            format!("Your geometry distinguishes {c} regions ({offered}), fewer than the "),
-            format!("{} wall patches you declared. ", walls.len())
-        ));
-    }
-    let missing = unmatched_walls(ev, walls)?;
-    let unassigned = if sp.parts_become_walls {
-        unassigned_regions(ev, walls)?
-    } else {
-        Vec::new()
-    };
-    if missing.is_empty() && !unassigned.is_empty() {
-        return Ok(pieces!(
-            format!("Your geometry names its parts {offered}; the walls you declared cover "),
-            format!(
-                "{} of them, so ",
-                region_names(ev)?.len() - unassigned.len()
-            ),
-            format!(
-                "{} would become a patch nobody approved. Add a wall patch ",
-                join(&unassigned, ", ")?
-            ),
-            "for each of those parts too, if they are meant to be kept apart. "
-        ));
-    }
+    let es = if limit == Some(1) { "" } else { "es" };
+    let limit = limit.map_or("None".to_owned(), |l| l.to_string());
+    let topology = topology(&ev.purpose)?;
     Ok(pieces!(
-        format!("Your geometry names its parts {offered}, which does not include "),
-        format!(
-            "{}. Patches are written under the names the file carries. ",
-            join(&missing, ", ")?
-        )
+        format!("{name} delivers {limit} wall patch{es} in "),
+        format!("{topology} flow - everything that is not an opening "),
+        "is one wall. "
     ))
 }
 
@@ -458,16 +229,9 @@ fn wall_patch_cause(sp: &Spec, ev: &Evidence, walls: &[Value]) -> Result<String,
 
 /// `registry.get_spec(name)`.
 pub fn spec(name: &str) -> Result<&'static Spec, String> {
-    let key: String = name
-        .trim_matches(space)
-        .chars()
-        .map(|c| lower(&c.to_string()))
-        .collect();
-    let key = if key.is_empty() {
-        DEFAULT_ENGINE
-    } else {
-        key.as_str()
-    };
+    let letters = name.trim_matches(space).chars();
+    let key: String = letters.map(|c| lower(&c.to_string())).collect();
+    let key = if key.is_empty() { DEFAULT_ENGINE } else { &key };
     if let Some(sp) = CATALOG.iter().find(|s| s.name == key) {
         return Ok(sp);
     }
@@ -882,7 +646,7 @@ fn admit_declared(sp: &Spec, ev: &Evidence) -> Result<Vec<Value>, String> {
             walls.push(patch.clone());
         }
     }
-    if walls.len() > 1 && supplies_fewer_regions(sp, ev, &walls)? {
+    if walls.len() > 1 && more_walls_than_it_delivers(sp, ev, &walls)? {
         out.push(declared(
             "multiple_wall_patches_unsupported",
             "patches",
@@ -893,7 +657,7 @@ fn admit_declared(sp: &Spec, ev: &Evidence) -> Result<Vec<Value>, String> {
                     join(&walls, ", ")?
                 ),
                 "cannot be delivered here. ",
-                wall_patch_cause(sp, ev, &walls)?,
+                wall_patch_cause(sp, ev)?,
                 "Declare ONE wall patch for the whole body to proceed."
             ),
             Value::Null,
@@ -905,10 +669,10 @@ fn admit_declared(sp: &Spec, ev: &Evidence) -> Result<Vec<Value>, String> {
         let own: Vec<Value> = ev.source.iter().map(|n| json!(n)).collect();
         let names: Vec<Value> = ev.patches.iter().map(|(n, _)| n.clone()).collect();
         let mut unknown = false;
-        for d in unmatched(&names, &own, false)? {
+        for d in unmatched(&names, &own)? {
             unknown |= !same(&d, &json!("wall"))?;
         }
-        let dropped = !unmatched(&own, &names, false)?.is_empty();
+        let dropped = !unmatched(&own, &names)?.is_empty();
         if unknown || dropped {
             let word = if ev.source.iter().all(|n| n.starts_with("domain_")) {
                 "domain sides"
@@ -924,8 +688,8 @@ fn admit_declared(sp: &Spec, ev: &Evidence) -> Result<Vec<Value>, String> {
                         "This mesher keeps the file's {} {word} as separate patches ",
                         own.len()
                     ),
-                    format!("({listed}). I can set each one's role (inlet, outlet or "),
-                    "wall); merging or renaming them isn't possible with it."
+                    format!("({listed}). Each one's role (inlet, outlet or wall) can be "),
+                    "set; merging or renaming them isn't possible with it."
                 ),
                 json!(own),
                 json!(names),

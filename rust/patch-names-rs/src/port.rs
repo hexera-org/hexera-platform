@@ -9,7 +9,7 @@ use std::collections::{HashMap, HashSet};
 
 use ground_plane_rs::port::{dict, type_name};
 use measured_setup_rs::port::iterate;
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 use unicode_general_category::{GeneralCategory as G, get_general_category};
 use vocabulary_rs::port::str_or_empty;
 
@@ -556,16 +556,6 @@ fn settle_names(
         }
     }
     Ok((out, renames))
-}
-
-/// Port of `normalize_patches`: names only. The new list and the renames made ({typed: new}).
-pub fn normalize_patches(patches: Value) -> Result<Value, String> {
-    let Value::Array(list) = &patches else {
-        return Ok(json!({ "$tuple": [patches, {}] }));
-    };
-    let (out, renames) = settle_names(list, &vec![String::new(); list.len()], None)?;
-    let made: Map<String, Value> = renames.into_iter().map(|(t, n, _)| (t, json!(n))).collect();
-    Ok(json!({ "$tuple": [out, made] }))
 }
 
 /// Port of `normalize_declaration_data`: `normalize_declaration` with the GroundRule given by its name.

@@ -578,7 +578,7 @@ async fn step_file(
     Ok((
         StatusCode::OK,
         json!({ "session_id": session_id.to_string(), "step_filename": checked.filename,
-                "intake_greeting": greeting, "trace": [] }),
+                "intake_greeting": greeting }),
     ))
 }
 

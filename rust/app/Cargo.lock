@@ -9,6 +9,28 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
+name = "admission-rules-rs"
+version = "0.1.0"
+dependencies = [
+ "capability-rs",
+ "display-names-rs",
+ "ground-plane-rs",
+ "measured-setup-rs",
+ "mimalloc",
+ "num-bigint",
+ "num-traits",
+ "patch-names-rs",
+ "purposes-rs",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "unicode-general-category",
+ "unit-clarification-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "aho-corasick"
 version = "1.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -183,6 +205,7 @@ dependencies = [
  "mimalloc",
  "pyo3",
  "regex",
+ "run-outcome-rs",
  "serde",
  "serde_json",
  "unicode-general-category",
@@ -205,6 +228,18 @@ name = "bytes"
 version = "1.12.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
+
+[[package]]
+name = "capability-rs"
+version = "0.1.0"
+dependencies = [
+ "display-names-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "unicode-general-category",
+]
 
 [[package]]
 name = "cc"
@@ -274,6 +309,17 @@ dependencies = [
  "pin-project-lite",
  "tokio",
  "tokio-util",
+]
+
+[[package]]
+name = "consent-rs"
+version = "0.1.0"
+dependencies = [
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "unicode-general-category",
 ]
 
 [[package]]
@@ -437,6 +483,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "engine-text-rs"
+version = "0.1.0"
+dependencies = [
+ "display-names-rs",
+ "fancy-regex 0.16.2",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "unicode-general-category",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "equivalent"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -485,15 +545,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "fancy-regex"
+version = "0.16.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "998b056554fbe42e03ae0e152895cd1a7e1002aec800fdc6635d20270260c46f"
+dependencies = [
+ "bit-set",
+ "regex-automata",
+ "regex-syntax",
+]
+
+[[package]]
 name = "final-result-rs"
 version = "0.1.0"
 dependencies = [
- "fancy-regex",
+ "fancy-regex 0.14.0",
  "mimalloc",
  "num-bigint",
  "py-compat",
  "py-re",
  "pyo3",
+ "run-outcome-rs",
  "serde",
  "serde_json",
  "unicode-general-category",
@@ -639,6 +711,17 @@ checksum = "85649ca51fd72272d7821adaf274ad91c288277713d9c18820d8499a7ff69e9a"
 dependencies = [
  "typenum",
  "version_check",
+]
+
+[[package]]
+name = "geometry-units-rs"
+version = "0.1.0"
+dependencies = [
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "vocabulary-rs",
 ]
 
 [[package]]
@@ -1131,6 +1214,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "measured-setup-rs"
+version = "0.1.0"
+dependencies = [
+ "ground-plane-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "unicode-general-category",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "memchr"
 version = "2.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1141,10 +1237,13 @@ name = "mesh-report-rs"
 version = "0.1.0"
 dependencies = [
  "mimalloc",
+ "num-bigint",
  "pyo3",
  "regex",
+ "run-outcome-rs",
  "serde",
  "serde_json",
+ "turn-rs",
  "unicode-general-category",
 ]
 
@@ -1285,6 +1384,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "patch-names-rs"
+version = "0.1.0"
+dependencies = [
+ "ground-plane-rs",
+ "measured-setup-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "unicode-general-category",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "pem-rfc7468"
 version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1379,6 +1492,7 @@ dependencies = [
  "pyo3",
  "serde",
  "serde_json",
+ "turn-rs",
 ]
 
 [[package]]
@@ -1772,6 +1886,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "run-outcome-rs"
+version = "0.1.0"
+dependencies = [
+ "admission-rules-rs",
+ "ground-plane-rs",
+ "mimalloc",
+ "num-bigint",
+ "pyo3",
+ "said-kind-rs",
+ "serde",
+ "serde_json",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "run_api"
 version = "0.1.0"
 dependencies = [
@@ -1868,6 +1997,22 @@ name = "ryu"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9774ba4a74de5f7b1c1451ed6cd5285a32eddb5cccb8cc655a4e50009e06477f"
+
+[[package]]
+name = "said-kind-rs"
+version = "0.1.0"
+dependencies = [
+ "engine-text-rs",
+ "fancy-regex 0.16.2",
+ "ground-plane-rs",
+ "mimalloc",
+ "patch-names-rs",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "unicode-general-category",
+ "vocabulary-rs",
+]
 
 [[package]]
 name = "scopeguard"
@@ -2524,6 +2669,23 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e421abadd41a4225275504ea4d6566923418b7f05506fbc9c0fe86ba7396114b"
 
 [[package]]
+name = "turn-rs"
+version = "0.1.0"
+dependencies = [
+ "consent-rs",
+ "ground-plane-rs",
+ "measured-setup-rs",
+ "mimalloc",
+ "num-bigint",
+ "num-traits",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "unicode-general-category",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "typenum"
 version = "1.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2561,6 +2723,38 @@ name = "unicode-properties"
 version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "993ad287eb20e8ba755312801cfe1413e0f25d604075863acaddca10b04c1833"
+
+[[package]]
+name = "unit-clarification-rs"
+version = "0.1.0"
+dependencies = [
+ "consent-rs",
+ "fancy-regex 0.16.2",
+ "geometry-units-rs",
+ "ground-plane-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "unicode-general-category",
+ "unit-plausibility-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "unit-plausibility-rs"
+version = "0.1.0"
+dependencies = [
+ "geometry-units-rs",
+ "ground-plane-rs",
+ "measured-setup-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "unicode-general-category",
+ "vocabulary-rs",
+]
 
 [[package]]
 name = "untrusted"

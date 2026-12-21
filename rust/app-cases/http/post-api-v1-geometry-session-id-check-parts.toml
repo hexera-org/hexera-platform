@@ -8,10 +8,11 @@ Content-Type = "application/json"
 X-User-Id = "recorder-user"
 
 [response]
-status = 404
+status = 405
 optional_headers = []
 
 [response.headers]
+allow = "GET"
 content-type = "application/json"
 referrer-policy = "strict-origin-when-cross-origin"
 x-content-type-options = "nosniff"

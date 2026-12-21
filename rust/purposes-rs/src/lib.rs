@@ -554,21 +554,6 @@ fn purpose_keys_py(py: Python<'_>) -> PyResult<Py<PyAny>> {
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
-fn roles_for_purposes_inner(keys: Bound<'_, PyAny>) -> Result<serde_json::Value, String> {
-    let keys: serde_json::Value = crate::pyconv::FromPy::from_py(&keys)?;
-    let out = port::roles_for_purposes(keys)?;
-    Ok(out)
-}
-
-/// `roles_for_purposes`.
-#[pyfunction]
-#[pyo3(name = "roles_for_purposes", signature = (keys))]
-fn roles_for_purposes_py(py: Python<'_>, keys: Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
-    roles_for_purposes_inner(keys)
-        .map_err(crate::error)
-        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
-}
-
 fn flow_topology_inner(purpose_key: String) -> Result<String, String> {
     let out = port::flow_topology(purpose_key)?;
     Ok(out)
@@ -648,7 +633,6 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(crate::purpose_label_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::input_kind_label_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::purpose_keys_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::roles_for_purposes_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::flow_topology_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::topology_of_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::flow_kind_of_py, m)?)?;

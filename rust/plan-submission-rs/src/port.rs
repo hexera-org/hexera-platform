@@ -270,11 +270,7 @@ fn quotes(messages: &Value) -> Result<Vec<String>, String> {
     static R: OnceLock<[Words; 2]> = OnceLock::new();
     let [specific, ok] = R.get_or_init(|| [flow::SPECIFIC_WORDS, flow::OK_WORDS].map(Words::new));
     let mut skip = vec![flow::stage_continue()?];
-    for buttons in [
-        flow::purpose_buttons()?,
-        flow::analysis_buttons()?,
-        flow::step_buttons()?,
-    ] {
+    for buttons in [flow::analysis_buttons()?, flow::step_buttons()?] {
         for b in iterate(&buttons)? {
             skip.push(py_str(&b)?);
         }
@@ -643,7 +639,7 @@ pub fn cfd_submission(
             }
             let wide = at(p, "diameter_mm")?;
             let wide = if truthy(&wide) {
-                format!(", {:.0} mm across", number(&wide)?)
+                format!(", {:.0} mm across", number(&wide)?).replace("NaN", "nan")
             } else {
                 String::new()
             };

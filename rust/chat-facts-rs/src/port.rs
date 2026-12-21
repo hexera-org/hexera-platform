@@ -12,7 +12,7 @@ use ground_plane_rs::port::iterate;
 use measured_setup_rs::port::float;
 use mesh_units_rs::port::export_units_words;
 use num_bigint::BigInt;
-use plan_talk_rs::port::{as_float, at, at_or, commas, int, text_at, whole_or_0};
+use plan_talk_rs::port::{as_float, at, at_or, commas, int, whole_or_0};
 use question_rs::port::is_question;
 use said_kind_rs::port::{Words, fold};
 use serde_json::{Value, json};
@@ -124,9 +124,9 @@ pub fn size_fact(state: Value) -> Result<String, String> {
         Some(n) => format!("The mesh the last run delivered has {} {what}.", commas(&n)),
         None => [
             "The mesh's size is not computed yet: the run works it out from your measured part when it starts, ",
-            "and its estimate then shows in the run box (\"I expect about ... ",
+            "and its estimate of how many ",
             &what,
-            "\"). I do not guess it beforehand.",
+            " then shows in the run box. It is not guessed beforehand.",
         ]
         .concat(),
     })

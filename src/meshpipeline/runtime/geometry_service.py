@@ -39,17 +39,20 @@ def _wall_map(args: dict):
 
 
 async def _plan_sizes(args: dict):
-    """`plan_sizes.next_payload(session_id, session)` as the route calls it, with the session read by id: the backend
-    has checked it is the caller's (`_owned_session`) before it asks."""
+    """`api/v1/geometry.get_check_plan_sizes`, for the caller the backend resolved and found owns the session: the route's
+    own body, called with its arguments; a refusal of it is {"refused": its words} (always a 404)."""
     import uuid
 
-    from meshpipeline.application import plan_sizes
-    from meshpipeline.persistence.repositories.session_repository import SessionRepository
-    from meshpipeline.persistence.session import get_db
-    sid = str(args["session_id"])
-    async with get_db() as db:
-        session = await SessionRepository().get_internal(db, uuid.UUID(sid))
-    return await plan_sizes.next_payload(sid, session)
+    from fastapi import HTTPException
+
+    from meshpipeline.api.v1.geometry import get_check_plan_sizes
+    try:
+        return await get_check_plan_sizes(uuid.UUID(str(args["session_id"])), str(args["owner_id"]),
+                                          str(args["organization_id"]))
+    except HTTPException as refused:
+        if refused.status_code != 404:
+            raise
+        return {"refused": str(refused.detail)}
 
 
 #: job -> its mid-faces, read once per delivered run, as api/v1/simulation.py keeps them (the viewer payload is large)
@@ -198,8 +201,8 @@ async def _upload_evidence(args: dict):
 
 
 def _start_scout(args: dict):
-    """`api/v1/upload._enqueue_geometry_check` as the upload calls it once the source is committed: behind
-    GEOMETRY_CHECK_ENABLED, `geometry_check.start_scout` (the pending marker, then the queued scout; never raises)."""
+    """`api/v1/upload._enqueue_geometry_check` as the upload calls it once the source is committed: whose part it is from
+    the upload on, then `geometry_check.start_scout` (the pending marker, then the queued scout; never raises)."""
     from meshpipeline.api.v1 import upload as _multipart
     _multipart._enqueue_geometry_check(str(args["session_id"]), str(args["owner_id"]), source_payload=args["source"],
                                        interpretation_payload=args.get("interpretation"))

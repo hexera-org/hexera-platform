@@ -54,7 +54,7 @@ macro_rules! pieces {
 fn revise_question() -> String {
     pieces!(
         "Which would you like to revise: the engine, the purpose, the input kind, the dimensionality, ",
-        "or the patches? Ask me to list the compatible engines and I will.",
+        "or the patches?",
     )
 }
 
@@ -342,8 +342,8 @@ pub fn preview_admission(
         .collect();
     if !missing.is_empty() {
         let say = pieces!(
-            format!("To check this I still need: {}. ", missing.join(", ")),
-            "Which is it? I will not guess a value.",
+            format!("To check this, still needed: {}. ", missing.join(", ")),
+            "No value is guessed for it.",
         );
         return Ok(
             json!({"verdict": "incomplete", "selected_engine": none_if_empty(&eng),
@@ -488,59 +488,6 @@ fn by_name(d: &Value) -> Result<Vec<(String, String)>, String> {
         }
     }
     Ok(out)
-}
-
-/// Port of `detect_semantic_loss`.
-pub fn detect_semantic_loss(declared: Value, proposed: Value) -> Result<Vec<String>, String> {
-    let mut losses = Vec::new();
-    for f in ["engine", "purpose", "input_kind", "dimensionality"] {
-        let (d, p) = (field(&declared, f)?, field(&proposed, f)?);
-        let plain = |v: &Value| lower(strip(&to_str(v)));
-        if truthy(&d) && truthy(&p) && plain(&d) != plain(&p) {
-            losses.push(format!("{f} changed from {} to {}", repr(&d), repr(&p)));
-        }
-    }
-    let (d_patches, p_patches) = (by_name(&declared)?, by_name(&proposed)?);
-    if p_patches.len() < d_patches.len() {
-        let names: BTreeSet<&str> = d_patches.iter().map(|(n, _)| n.as_str()).collect();
-        let names: Vec<&str> = names.into_iter().collect();
-        losses.push(pieces!(
-            format!(
-                "patch count dropped from {} to {} ",
-                d_patches.len(),
-                p_patches.len()
-            ),
-            format!("(declared: {})", names.join(", ")),
-        ));
-    }
-    for (name, role) in &d_patches {
-        match p_patches.iter().find(|(n, _)| n == name) {
-            None => losses.push(format!(
-                "declared patch {} was dropped or merged away",
-                quoted(name)
-            )),
-            Some((_, now)) if !now.is_empty() && !role.is_empty() && now != role => {
-                losses.push(format!(
-                    "patch {} role changed from {} to {}",
-                    quoted(name),
-                    quoted(role),
-                    quoted(now)
-                ));
-            }
-            Some(_) => {}
-        }
-    }
-    let now = field(&proposed, "engine_params")?;
-    let now = if truthy(&now) { now } else { json!({}) };
-    for k in each(&field(&declared, "engine_params")?)? {
-        if !contains(&now, &k)? {
-            losses.push(format!(
-                "declared engine parameter {} was removed",
-                repr(&k)
-            ));
-        }
-    }
-    Ok(losses)
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -955,8 +902,8 @@ fn admission_message(r: &Value, purpose: &str, dim: &str) -> Result<String, Stri
         }
         msg.push_str(&if served {
             pieces!(
-                " To proceed, change the engine, the purpose, or the input geometry - or ask me to ",
-                "recommend an engine for this and I will.",
+                " To proceed, change the engine, the purpose, or the input geometry; an implemented engine ",
+                "meshes this purpose.",
             )
         } else {
             format!(
@@ -972,8 +919,8 @@ fn admission_message(r: &Value, purpose: &str, dim: &str) -> Result<String, Stri
         }
         msg.push_str(&if supported {
             pieces!(
-                " To proceed, change the engine or the dimensionality - or ask me to recommend one ",
-                "that meshes this and I will.",
+                " To proceed, change the engine or the dimensionality; an implemented engine meshes ",
+                "this dimensionality.",
             )
         } else {
             format!(" No implemented engine meshes {dim} yet.")

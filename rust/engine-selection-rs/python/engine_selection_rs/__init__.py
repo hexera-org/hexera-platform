@@ -160,9 +160,20 @@ short_siblings = _native.short_siblings
 names_another_engine = _native.names_another_engine
 user_chose = _native.user_chose
 user_leans_to = _native.user_leans_to
-state_at = _native.state_at
+quote_is_from_user = _native.quote_is_from_user
+user_named_engine = _native.user_named_engine
+leaves_it_to_us = _native.leaves_it_to_us
+engine_chosen_in = _native.engine_chosen_in
 
 _UNSET = object()
+_native_engine_chosen_in = engine_chosen_in
+
+
+def engine_chosen_in(text, *, with_words=_UNSET):
+    return _native_engine_chosen_in(**{k: v for k, v in (('text', text), ('with_words', with_words), ) if v is not _UNSET})
+
+
+state_at = _native.state_at
 _native_state_at = state_at
 
 
@@ -186,8 +197,6 @@ def select_from_structured_input_at(engine, *, session_id, owner_id, revision, n
     return _native_select_from_structured_input_at(**{k: v for k, v in (('engine', engine), ('session_id', session_id), ('owner_id', owner_id), ('revision', revision), ('now', now), ('new_id', new_id), ) if v is not _UNSET})
 
 
-quote_is_from_user = _native.quote_is_from_user
-user_named_engine = _native.user_named_engine
 confirm_at = _native.confirm_at
 _native_confirm_at = confirm_at
 
@@ -196,7 +205,6 @@ def confirm_at(sel, *, session_id, owner_id, revision, quote, latest_user_messag
     return _native_confirm_at(**{k: v for k, v in (('sel', sel), ('session_id', session_id), ('owner_id', owner_id), ('revision', revision), ('quote', quote), ('latest_user_message', latest_user_message), ('user_msg_count', user_msg_count), ('now', now), ) if v is not _UNSET})
 
 
-leaves_it_to_us = _native.leaves_it_to_us
 confirm_by_assent_at = _native.confirm_by_assent_at
 _native_confirm_by_assent_at = confirm_by_assent_at
 
@@ -221,15 +229,6 @@ def switch_by_words_at(sel, *, session_id, owner_id, revision, latest_user_messa
     return _native_switch_by_words_at(**{k: v for k, v in (('sel', sel), ('session_id', session_id), ('owner_id', owner_id), ('revision', revision), ('latest_user_message', latest_user_message), ('now', now), ('new_id', new_id), ) if v is not _UNSET})
 
 
-engine_chosen_in = _native.engine_chosen_in
-_native_engine_chosen_in = engine_chosen_in
-
-
-def engine_chosen_in(text, *, with_words=_UNSET):
-    return _native_engine_chosen_in(**{k: v for k, v in (('text', text), ('with_words', with_words), ) if v is not _UNSET})
-
-
-note_chooses_engine = _native.note_chooses_engine
 verify_confirmed_at = _native.verify_confirmed_at
 _native_verify_confirmed_at = verify_confirmed_at
 
@@ -238,7 +237,5 @@ def verify_confirmed_at(sel, engine, *, session_id, owner_id, now):
     return _native_verify_confirmed_at(**{k: v for k, v in (('sel', sel), ('engine', engine), ('session_id', session_id), ('owner_id', owner_id), ('now', now), ) if v is not _UNSET})
 
 
-proposal_reason = _native.proposal_reason
-render_selection_statement = _native.render_selection_statement
 
-__all__ = ['plain_assent', 'declines', 'short_siblings', 'names_another_engine', 'user_chose', 'user_leans_to', 'state_at', 'propose_at', 'select_from_structured_input_at', 'quote_is_from_user', 'user_named_engine', 'confirm_at', 'leaves_it_to_us', 'confirm_by_assent_at', 'choose_listed_at', 'switch_by_words_at', 'engine_chosen_in', 'note_chooses_engine', 'verify_confirmed_at', 'proposal_reason', 'render_selection_statement']
+__all__ = ['plain_assent', 'declines', 'short_siblings', 'names_another_engine', 'user_chose', 'user_leans_to', 'quote_is_from_user', 'user_named_engine', 'leaves_it_to_us', 'engine_chosen_in', 'state_at', 'propose_at', 'select_from_structured_input_at', 'confirm_at', 'confirm_by_assent_at', 'choose_listed_at', 'switch_by_words_at', 'verify_confirmed_at']

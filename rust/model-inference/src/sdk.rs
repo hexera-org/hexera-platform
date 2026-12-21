@@ -1,7 +1,7 @@
 //! The provider HTTP exchange the Python layer gets from its SDK clients, reproduced over reqwest
 //! (ADR-004: no SDK). What is reproduced is what reaches the provider or the caller:
 //!
-//! - the openai client (`openai` 1.109, used for openai, deepinfra and deepseek): POST to
+//! - the openai client (`openai` 1.109, used for openai and deepinfra): POST to
 //!   `<base_url>/<path>`, `Authorization: Bearer`, the `x-stainless-retry-count` and
 //!   `x-stainless-read-timeout` headers, and its OWN retry loop (2 retries on 408/409/429/5xx, timeouts
 //!   and connection errors; `retry-after-ms`/`retry-after` up to 60 s honoured, else 0.5 s doubling to

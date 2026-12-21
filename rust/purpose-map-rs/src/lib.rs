@@ -503,6 +503,10 @@ mod py_str {
         one(obj, "analysis")
     }
 
+    pub fn one_dimensionality(obj: &Bound<'_, PyAny>) -> PyResult<String> {
+        one(obj, "dimensionality")
+    }
+
     pub fn one_reply(obj: &Bound<'_, PyAny>) -> PyResult<String> {
         one(obj, "reply")
     }
@@ -540,6 +544,23 @@ fn solid_is_kept_py(
     solid_is_kept_inner(text).map_err(crate::error)
 }
 
+fn mesh_as_of_data_inner(text: String) -> Result<serde_json::Value, String> {
+    let out = port::mesh_as_of_data(text)?;
+    Ok(out)
+}
+
+/// `mesh_as_of_data`.
+#[pyfunction]
+#[pyo3(name = "mesh_as_of_data", signature = (text))]
+fn mesh_as_of_data_py(
+    py: Python<'_>,
+    #[pyo3(from_py_with = crate::py_str::one_text)] text: String,
+) -> PyResult<Py<PyAny>> {
+    mesh_as_of_data_inner(text)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
 fn mesh_as_answer_inner(value: Bound<'_, PyAny>) -> Result<String, String> {
     let value: serde_json::Value = crate::pyconv::FromPy::from_py(&value)?;
     let out = port::mesh_as_answer(value)?;
@@ -551,6 +572,40 @@ fn mesh_as_answer_inner(value: Bound<'_, PyAny>) -> Result<String, String> {
 #[pyo3(name = "mesh_as_answer", signature = (value))]
 fn mesh_as_answer_py(value: Bound<'_, PyAny>) -> PyResult<String> {
     mesh_as_answer_inner(value).map_err(crate::error)
+}
+
+fn read_purpose_data_inner(text: String) -> Result<serde_json::Value, String> {
+    let out = port::read_purpose_data(text)?;
+    Ok(out)
+}
+
+/// `read_purpose_data`.
+#[pyfunction]
+#[pyo3(name = "read_purpose_data", signature = (text))]
+fn read_purpose_data_py(
+    py: Python<'_>,
+    #[pyo3(from_py_with = crate::py_str::one_text)] text: String,
+) -> PyResult<Py<PyAny>> {
+    read_purpose_data_inner(text)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
+fn named_analysis_data_inner(text: String) -> Result<serde_json::Value, String> {
+    let out = port::named_analysis_data(text)?;
+    Ok(out)
+}
+
+/// `named_analysis_data`.
+#[pyfunction]
+#[pyo3(name = "named_analysis_data", signature = (text))]
+fn named_analysis_data_py(
+    py: Python<'_>,
+    #[pyo3(from_py_with = crate::py_str::one_text)] text: String,
+) -> PyResult<Py<PyAny>> {
+    named_analysis_data_inner(text)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
 fn question_asked_inner(messages: Bound<'_, PyAny>) -> Result<String, String> {
@@ -615,6 +670,75 @@ fn set_analysis_line_py(messages: Bound<'_, PyAny>) -> PyResult<String> {
     set_analysis_line_inner(messages).map_err(crate::error)
 }
 
+fn reading_for_data_inner(messages: Bound<'_, PyAny>) -> Result<serde_json::Value, String> {
+    let messages: serde_json::Value = crate::pyconv::FromPy::from_py(&messages)?;
+    let out = port::reading_for_data(messages)?;
+    Ok(out)
+}
+
+/// `reading_for_data`.
+#[pyfunction]
+#[pyo3(name = "reading_for_data", signature = (messages))]
+fn reading_for_data_py(py: Python<'_>, messages: Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+    reading_for_data_inner(messages)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
+fn with_route_set_inner(
+    messages: Bound<'_, PyAny>,
+    analysis: String,
+    opus: bool,
+    dimensionality: String,
+) -> Result<Vec<serde_json::Value>, String> {
+    let messages: serde_json::Value = crate::pyconv::FromPy::from_py(&messages)?;
+    let out = port::with_route_set(messages, analysis, opus, dimensionality)?;
+    Ok(out)
+}
+
+/// `with_route_set`.
+#[pyfunction]
+#[pyo3(name = "with_route_set", signature = (messages, analysis, *, opus=true, dimensionality=String::from("")))]
+fn with_route_set_py(
+    py: Python<'_>,
+    messages: Bound<'_, PyAny>,
+    #[pyo3(from_py_with = crate::py_str::one_analysis)] analysis: String,
+    opus: bool,
+    #[pyo3(from_py_with = crate::py_str::one_dimensionality)] dimensionality: String,
+) -> PyResult<Py<PyAny>> {
+    with_route_set_inner(messages, analysis, opus, dimensionality)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
+fn two_d_set_inner(messages: Bound<'_, PyAny>) -> Result<bool, String> {
+    let messages: serde_json::Value = crate::pyconv::FromPy::from_py(&messages)?;
+    let out = port::two_d_set(messages)?;
+    Ok(out)
+}
+
+/// `two_d_set`.
+#[pyfunction]
+#[pyo3(name = "two_d_set", signature = (messages))]
+fn two_d_set_py(messages: Bound<'_, PyAny>) -> PyResult<bool> {
+    two_d_set_inner(messages).map_err(crate::error)
+}
+
+fn opus_route_data_inner(messages: Bound<'_, PyAny>) -> Result<serde_json::Value, String> {
+    let messages: serde_json::Value = crate::pyconv::FromPy::from_py(&messages)?;
+    let out = port::opus_route_data(messages)?;
+    Ok(out)
+}
+
+/// `opus_route_data`.
+#[pyfunction]
+#[pyo3(name = "opus_route_data", signature = (messages))]
+fn opus_route_data_py(py: Python<'_>, messages: Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+    opus_route_data_inner(messages)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
 fn own_choices_inner(reply: String) -> Result<Option<Vec<serde_json::Value>>, String> {
     let out = port::own_choices(reply)?;
     Ok(out)
@@ -644,89 +768,6 @@ fn coming_soon_note_py(
     #[pyo3(from_py_with = crate::py_str::one_analysis)] analysis: String,
 ) -> PyResult<String> {
     coming_soon_note_inner(analysis).map_err(crate::error)
-}
-
-fn read_purpose_data_inner(text: String) -> Result<serde_json::Value, String> {
-    let out = port::read_purpose_data(text)?;
-    Ok(out)
-}
-
-/// `read_purpose_data`.
-#[pyfunction]
-#[pyo3(name = "read_purpose_data", signature = (text))]
-fn read_purpose_data_py(
-    py: Python<'_>,
-    #[pyo3(from_py_with = crate::py_str::one_text)] text: String,
-) -> PyResult<Py<PyAny>> {
-    read_purpose_data_inner(text)
-        .map_err(crate::error)
-        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
-}
-
-fn named_analysis_data_inner(text: String) -> Result<serde_json::Value, String> {
-    let out = port::named_analysis_data(text)?;
-    Ok(out)
-}
-
-/// `named_analysis_data`.
-#[pyfunction]
-#[pyo3(name = "named_analysis_data", signature = (text))]
-fn named_analysis_data_py(
-    py: Python<'_>,
-    #[pyo3(from_py_with = crate::py_str::one_text)] text: String,
-) -> PyResult<Py<PyAny>> {
-    named_analysis_data_inner(text)
-        .map_err(crate::error)
-        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
-}
-
-fn reading_for_data_inner(messages: Bound<'_, PyAny>) -> Result<serde_json::Value, String> {
-    let messages: serde_json::Value = crate::pyconv::FromPy::from_py(&messages)?;
-    let out = port::reading_for_data(messages)?;
-    Ok(out)
-}
-
-/// `reading_for_data`.
-#[pyfunction]
-#[pyo3(name = "reading_for_data", signature = (messages))]
-fn reading_for_data_py(py: Python<'_>, messages: Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
-    reading_for_data_inner(messages)
-        .map_err(crate::error)
-        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
-}
-
-fn mesh_as_of_data_inner(text: String) -> Result<serde_json::Value, String> {
-    let out = port::mesh_as_of_data(text)?;
-    Ok(out)
-}
-
-/// `mesh_as_of_data`.
-#[pyfunction]
-#[pyo3(name = "mesh_as_of_data", signature = (text))]
-fn mesh_as_of_data_py(
-    py: Python<'_>,
-    #[pyo3(from_py_with = crate::py_str::one_text)] text: String,
-) -> PyResult<Py<PyAny>> {
-    mesh_as_of_data_inner(text)
-        .map_err(crate::error)
-        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
-}
-
-fn question_for_data_inner(
-    reading: Bound<'_, PyAny>,
-    messages: Bound<'_, PyAny>,
-) -> Result<String, String> {
-    let reading: serde_json::Value = crate::pyconv::FromPy::from_py(&reading)?;
-    let messages: serde_json::Value = crate::pyconv::FromPy::from_py(&messages)?;
-    let out = port::question_for_data(reading, messages)?;
-    Ok(out)
-}
-
-/// `question_for_data`.
-#[pyfunction]
-#[pyo3(name = "question_for_data", signature = (reading, messages))]
-fn question_for_data_py(reading: Bound<'_, PyAny>, messages: Bound<'_, PyAny>) -> PyResult<String> {
-    question_for_data_inner(reading, messages).map_err(crate::error)
 }
 
 fn fea_hold_text_data_inner(reading: Bound<'_, PyAny>, solid: bool) -> Result<String, String> {
@@ -774,18 +815,20 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(crate::replay_error, m)?)?;
     m.add_function(wrap_pyfunction!(crate::analysis_of_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::solid_is_kept_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::mesh_as_of_data_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::mesh_as_answer_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::read_purpose_data_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::named_analysis_data_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::question_asked_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::general_question_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::with_analysis_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::set_analysis_line_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::reading_for_data_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::with_route_set_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::two_d_set_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::opus_route_data_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::own_choices_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::coming_soon_note_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::read_purpose_data_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::named_analysis_data_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::reading_for_data_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::mesh_as_of_data_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::question_for_data_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::fea_hold_text_data_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::solid_fea_data_py, m)?)?;
     Ok(())

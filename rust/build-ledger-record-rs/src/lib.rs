@@ -100,10 +100,25 @@ fn encoded_error(message: &str) -> Option<PyErr> {
             "math",
             "meshpipeline.application.change_request",
             "meshpipeline.contracts.narration",
+            "meshpipeline.contracts.run_outcome",
             "meshpipeline.contracts.workspace",
             "typing",
         ];
         const ORIGINAL_PACKAGES: &[&str] = &["meshpipeline"];
+        /// The module as the unit's own imports load it (`binascii` through `base64`, `json.decoder`
+        /// through `json`): each imported module is imported, then `sys.modules` is read again. The
+        /// class's module itself is never imported, so error text reaches only what the original loads.
+        fn through_imports<'py>(py: Python<'py>, module: &str) -> Option<Bound<'py, PyAny>> {
+            for imported in IMPORTED_MODULES {
+                let _ = py.import(*imported);
+            }
+            py.import("sys")
+                .ok()?
+                .getattr("modules")
+                .ok()?
+                .get_item(module)
+                .ok()
+        }
         let builtins = py.import("builtins").ok()?;
         let text = pyconv::to_py(py, encoded)
             .ok()?
@@ -122,7 +137,7 @@ fn encoded_error(message: &str) -> Option<PyErr> {
                     {
                         py.import(module).ok()?.into_any()
                     }
-                    Err(_) => return None,
+                    Err(_) => through_imports(py, module)?,
                 };
                 target.getattr(name).ok()?.cast_into::<PyType>().ok()?
             }
@@ -257,10 +272,25 @@ fn error(message: String) -> PyErr {
         "math",
         "meshpipeline.application.change_request",
         "meshpipeline.contracts.narration",
+        "meshpipeline.contracts.run_outcome",
         "meshpipeline.contracts.workspace",
         "typing",
     ];
     const ORIGINAL_PACKAGES: &[&str] = &["meshpipeline"];
+    /// The module as the unit's own imports load it (`binascii` through `base64`, `json.decoder`
+    /// through `json`): each imported module is imported, then `sys.modules` is read again. The
+    /// class's module itself is never imported, so error text reaches only what the original loads.
+    fn through_imports<'py>(py: Python<'py>, module: &str) -> Option<Bound<'py, PyAny>> {
+        for imported in IMPORTED_MODULES {
+            let _ = py.import(*imported);
+        }
+        py.import("sys")
+            .ok()?
+            .getattr("modules")
+            .ok()?
+            .get_item(module)
+            .ok()
+    }
     /// The class made without running its `__init__`, for a constructor that takes other arguments
     /// than the message (or none): `__new__` keeps the message as the exception's `args`. A class
     /// whose own `__str__` reads what its `__init__` would have set is raised through a subclass of
@@ -326,7 +356,7 @@ fn error(message: String) -> PyErr {
                     {
                         py.import(module).ok()?.into_any()
                     }
-                    Err(_) => return None,
+                    Err(_) => through_imports(py, module)?,
                 }
             };
             let class = target_mod.getattr(name).ok()?;
@@ -472,6 +502,22 @@ mod py_str {
     pub fn one_status(obj: &Bound<'_, PyAny>) -> PyResult<String> {
         one(obj, "status")
     }
+}
+
+fn notes_of_inner(final_result: Option<Bound<'_, PyAny>>) -> Result<Vec<String>, String> {
+    let final_result: Option<serde_json::Value> = match &final_result {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let out = port::notes_of(final_result)?;
+    Ok(out)
+}
+
+/// `notes_of`.
+#[pyfunction]
+#[pyo3(name = "notes_of", signature = (final_result))]
+fn notes_of_py(final_result: Option<Bound<'_, PyAny>>) -> PyResult<Vec<String>> {
+    notes_of_inner(final_result).map_err(crate::error)
 }
 
 fn status_of_inner(
@@ -760,6 +806,7 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     let _ = crate::NATIVE.set(m.py(), m.clone().unbind());
     m.add_function(wrap_pyfunction!(crate::unpickled_error, m)?)?;
     m.add_function(wrap_pyfunction!(crate::replay_error, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::notes_of_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::status_of_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::parent_job_of_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::study_of_py, m)?)?;

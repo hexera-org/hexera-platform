@@ -7885,3 +7885,36 @@
 {"fn": "classify", "args": ["1 ?"], "kwargs": {}}
 {"fn": "classify", "args": ["\u017fet it?"], "kwargs": {}}
 {"fn": "classify", "args": ["ma\u212ae it?"], "kwargs": {}}
+{"fn": "invalidate_at", "args": [0, "\u017f s -S"], "kwargs": {"now": {"$num": "-Infinity"}}}
+{"fn": "rearm_at", "args": ["x"], "kwargs": {"user_msg_count": 6, "now": 7.25, "new_id": ""}}
+{"fn": "revivable_at", "args": [{"id": "n1", "owner": "o", "session": "s", "selection_id": "e1", "payload": {"mesh_engine": "snappy"}, "status": "awaiting_cofirmation", "expires_at": {"$num": "Infinity"}, "expected_confirmation_msg_count": 4, "created_at": 1.0}], "kwargs": {"user_msg_count": 4, "now": 100.0}}
+{"fn": "engineer_payload", "args": ["key_name-1"], "kwargs": {"through": true, "input_kind": "a x"}}
+{"fn": "revivable_at", "args": [{"id": "n1", "owner": "o", "session": "s", "selection_id": "1", "payload": {"mesh_engine": "snappy"}, "status": "awaiting_confirmation", "expires_at": 900.0, "expected_confirmation_msg_count": 4, "created_at": 1.0, "job_id": "j", "dispatched_at": 1, "approved_at": 2, "invalidated_reason": "r"}], "kwargs": {"user_msg_count": 4, "now": 100.0}}
+{"fn": "repair_goal_for", "args": [{"a": {"b": "c x"}}, null], "kwargs": {"bypass_allowed": false, "chosen": "tab\tseparateda.b.c"}}
+{"fn": "is_question", "args": ["a\u2160b\u216b", "ns:key.patha"], "kwargs": {}}
+{"fn": "is_question", "args": ["src/a/b.ts./x/**/*.json", "a:b:c"], "kwargs": {}}
+{"fn": "part_reopened", "args": [{"id": "n1", "owner": "o", "session": "s", "selection_id": "e1", "payload": {"mesh_engine": "snappy"}, "status": "APPROVED", "expires_at": 900.0, "expected_confirmation_msg_count": 4, "created_at": 1.0}], "kwargs": {}}
+{"fn": "defer", "args": [{"id": "n1", "owner": "o", "session": "s", "selection_id": "e1", "payload": {"mesh_engine": "snappy"}, "status": "awaiting_co2nfirmation", "expires_at": "x", "expected_confirmation_msg_count": 4, "created_at": 1.0}], "kwargs": {}}
+{"fn": "rearm_at", "args": [{"id": "n1", "owner": "o", "session": "s", "selection_id": "e1", "payload": {"mesh_engine": "snappy"}, "status": "awaiting_confirmation", "expires_at": null, "expected_confirmation_msg_count": 4, "created_at": 1.0}], "kwargs": {"user_msg_count": 42, "now": 0.0, "new_id": "trailing.src/a/b.ts"}}
+{"fn": "engineer_payload", "args": ["\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3."], "kwargs": {"patches": [null, {"a": "b"}]}}
+{"fn": "ends_with_proceed_ask", "args": [{"a": {"b": "c "}}], "kwargs": {}}
+{"fn": "accepted_line", "args": ["ab", null, {"$undefined": true}], "kwargs": {}}
+{"fn": "builder_payload", "args": [{"id": "n1", "owner": null, "session": "s", "selection_id": "e1 x", "payload": {"mesh_engine": "snappy"}, "status": "awaiting_confirmation", "expires_at": 900.0, "expected_confirmation_msg_count": 4, "created_at": 1.0}], "kwargs": {}}
+{"fn": "invalidate_at", "args": [{}, "A.B.CLINE1\nLINE2"], "kwargs": {"now": 0.0}}
+{"fn": "revivable_at", "args": [""], "kwargs": {"user_msg_count": 0, "now": 1000000.0}}
+{"fn": "dispatched_card", "args": [{"extra": {"keep": "v1 x"}, "value": 0}], "kwargs": {}}
+{"fn": "engineer_payload", "args": ["a\ud83d\ude00b\ud83d\ude00c"], "kwargs": {"domain": "./x/**/*.json", "patches": [{"a": {"b": "c "}}, true], "through": true}}
+{"fn": "create_at", "args": [], "kwargs": {"owner_id": "./x/**/*.json", "session_id": "s", "selection_id": "HELLO", "token_id": "\ufeffboma\ud83d\ude00b\ud83d\ude00c", "canonical": [], "fingerprint": "stra\u00e9\u00dfe", "payload": true, "summary": "\u03a3\u0391\u03a3 \u03c3\u03b1\u03c2 \u03c2", "proposal_revision": "\u0130stanbul", "proposal_msg_count": 42, "intent_canonical": [], "now": -1.0, "new_id": "a:b:c"}}
+{"fn": "rearm_at", "args": [{"id": "n1", "owner": "o", "session": "s", "selection_id": "e1", "payload": {"mesh_engine": "snappy"}, "status": "INVALIDATED", "expires_at": 900.0, "expected_confirmation_msg_count": 4, "created_at": 1.0, "invalidated_reason": null, "invalidated_at": 5}], "kwargs": {"user_msg_count": 6, "now": 7.25, "new_id": "z"}}
+{"fn": "invalidate_at", "args": [0, "iI i\u0307I"], "kwargs": {"now": {"$num": "-Infinity"}}}
+{"fn": "verify_at", "args": [{"id": "n1", "owner": "o", "session": null, "selection_id": "e1", "payload": {"mesh_engine": "SNAPPY"}, "status": "awaiting_confirmation", "expires_at": 900.0, "expected_confirmation_msg_count": 4, "created_at": 1.0}], "kwargs": {"owner_id": "o", "session_id": "s", "selection": {"id": "e1", "engine": "snappy", "state": "confirmed_selection", "expires_at": 900.0}, "user_msg_count": 3, "now": 100.0}}
+{"fn": "engine_provenance_event", "args": [["a2", 1]], "kwargs": {}}
+{"fn": "builder_payload", "args": [{"id": "n1", "owner": "o", "session": "s", "selection_id": "e1 x", "payload": {}, "status": "awaiting_confirmation", "expires_at": 900.0, "expected_confirmation_msg_count": 4, "created_at": 1.0}], "kwargs": {}}
+{"fn": "revive", "args": [{"id": "n1", "owner": "o", "session": "s", "selection_id": null, "payload": {"mesh_engine": "snappy"}, "status": "awaiting_confirmation", "expires_at": 900.0, "expected_confirmation_msg_count": 4, "created_at": 1.0}], "kwargs": {"user_msg_count": -2147483648}}
+{"fn": "create_at", "args": [], "kwargs": {"owner_id": "tab\tseparatedkey_name-1", "session_id": "key_name-1", "selection_id": "\ufeffbom", "token_id": "\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8", "canonical": null, "fingerprint": "key_name-1key_name-1", "payload": ["a", 1], "summary": "\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8.", "proposal_revision": "", "proposal_msg_count": 2147483647, "intent_fingerprint": "e\u0301", "now": {"$num": "-Infinity"}, "new_id": "src/a/b.ts\ud83d\ude00"}}
+{"fn": "engineer_payload", "args": ["\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3"], "kwargs": {"through": false, "input_kind": "\u00e9a"}}
+{"fn": "changes_between", "args": [{"mesh_engine": "snappy", "purpose": "external_cfd", "input_kind": "body-surface", "dimensionality": "3D", "mesh_fidelity": true, "patches": [{"name": "a", "type": "wall"}], "engine_params": {"wall_layers": 3, "a_b": true}, "request_txt": "mesh it", "requested_extents": {"upstream": 5.0, "down_stream": 10}, "reference_length_m": 1.5, "flow_axis": "+x"}, {"$undefined": true}], "kwargs": {}}
+{"fn": "repair_goal_for", "args": [{"repair_goal": "STANDALONE"}, {}], "kwargs": {"bypass_allowed": true, "chosen": "standalone"}}
+{"fn": "builder_payload", "args": [{"a": {"b": "C"}}], "kwargs": {}}
+{"fn": "create_at", "args": [], "kwargs": {"owner_id": "\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3", "session_id": "\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8", "selection_id": "a", "token_id": "ab  padded  ", "canonical": "x", "fingerprint": "key_name-1", "payload": {"a": "b"}, "summary": "tab\tseparated", "proposal_revision": "hello?", "proposal_msg_count": -1, "now": 2147483648.0, "new_id": "x"}}
+{"fn": "create_at", "args": [], "kwargs": {"owner_id": "./x/**/*.json", "session_id": "s?", "selection_id": "HELLO", "token_id": "\ufeffboma\ud83d\ude00b\ud83d\ude00c", "canonical": [], "fingerprint": "stra\u00dfe", "payload": true, "summary": "e\u0301\ud83d\ude00", "proposal_revision": "\u0130stanbul", "proposal_msg_count": -9223372036854775808, "intent_canonical": [], "now": -1.0, "new_id": "a:b:c"}}

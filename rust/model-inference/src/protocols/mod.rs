@@ -1,5 +1,5 @@
 //! `adapters/model_inference/protocols/`: which wire protocol a provider speaks, and the three that
-//! exist - chat completions (deepinfra, deepseek), OpenAI Responses (openai) and Anthropic Messages
+//! exist - chat completions (deepinfra), OpenAI Responses (openai) and Anthropic Messages
 //! (anthropic). Each makes ONE attempt against one target and reads its own answer back.
 
 pub mod anthropic;
@@ -67,20 +67,15 @@ pub enum Protocol {
 /// `protocol_for(provider)`.
 pub fn protocol_for(provider: &str) -> Result<Protocol, CallError> {
     match provider {
-        "deepinfra" | "deepseek" => Ok(Protocol::ChatCompletions),
+        "deepinfra" => Ok(Protocol::ChatCompletions),
         "openai" => Ok(Protocol::Responses),
         "anthropic" => Ok(Protocol::AnthropicMessages),
         _ => Err(CallError::key_error(&format!(
             "no wire protocol registered for provider {}; providers that have one: ['anthropic', \
-             'deepinfra', 'deepseek', 'openai']",
+             'deepinfra', 'openai']",
             py_compat::repr_str(provider)
         ))),
     }
-}
-
-/// `registered()`.
-pub fn registered() -> Vec<&'static str> {
-    vec!["anthropic", "deepinfra", "deepseek", "openai"]
 }
 
 impl Protocol {

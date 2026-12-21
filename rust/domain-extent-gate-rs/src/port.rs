@@ -41,11 +41,6 @@ fn repr_str(points: &[u32]) -> String {
     out
 }
 
-/// `repr(s)` for a Rust `str`.
-fn repr_text(s: &str) -> String {
-    repr_str(&s.chars().map(u32::from).collect::<Vec<_>>())
-}
-
 /// `repr(b)` for `bytes`.
 fn repr_bytes(b: &[u8]) -> String {
     let q = if b.contains(&b'\'') && !b.contains(&b'"') {

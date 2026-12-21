@@ -9,7 +9,7 @@
     {
       "name": "topology_of_words",
       "file": "src/meshpipeline/application/flow_kind.py",
-      "line": 129,
+      "line": 139,
       "params": [
         {
           "name": "text",
@@ -27,7 +27,7 @@
     {
       "name": "contradiction",
       "file": "src/meshpipeline/application/flow_kind.py",
-      "line": 326,
+      "line": 336,
       "params": [
         {
           "name": "facts",
@@ -58,7 +58,7 @@
     {
       "name": "input_kind_for",
       "file": "src/meshpipeline/application/flow_kind.py",
-      "line": 346,
+      "line": 356,
       "params": [
         {
           "name": "flow",
@@ -89,7 +89,7 @@
     {
       "name": "decide",
       "file": "src/meshpipeline/application/flow_kind.py",
-      "line": 390,
+      "line": 401,
       "params": [
         {
           "name": "facts",
@@ -112,6 +112,14 @@
           "rest": false,
           "default": "None",
           "keyword_only": true
+        },
+        {
+          "name": "opus",
+          "ts_type": "dict | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
         }
       ],
       "returns": "dict",
@@ -123,7 +131,7 @@
     {
       "name": "answer",
       "file": "src/meshpipeline/application/flow_kind.py",
-      "line": 463,
+      "line": 493,
       "params": [
         {
           "name": "record",
@@ -153,7 +161,7 @@
     {
       "name": "words_reading_data",
       "file": "src/meshpipeline/application/flow_kind.py",
-      "line": 472,
+      "line": 502,
       "params": [
         {
           "name": "text",
@@ -171,7 +179,7 @@
     {
       "name": "answer_reading_data",
       "file": "src/meshpipeline/application/flow_kind.py",
-      "line": 477,
+      "line": 507,
       "params": [
         {
           "name": "text",
@@ -189,7 +197,7 @@
     {
       "name": "geometry_reading_data",
       "file": "src/meshpipeline/application/flow_kind.py",
-      "line": 482,
+      "line": 512,
       "params": [
         {
           "name": "facts",

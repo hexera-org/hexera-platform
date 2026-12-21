@@ -431,7 +431,7 @@ def profile_cases(m: Minter, profile: str, gate_key: str):
             sign_in("org-name-nul", m.token(new1), organization_name="a\u0000b"),
             sign_in("name-nul", m.token(c("new-1", "new1@example.com", name="N\u0000ul"))),
         ]
-        for n in range(8):
+        for n in range(2000):
             token = m.malleated(c("mall-1", "mall@example.com", verified=False, name="Mal", nonce=n))
             if token:
                 out.append(sign_in("malleated", token))

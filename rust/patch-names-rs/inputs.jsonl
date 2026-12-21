@@ -4572,7 +4572,6 @@
 {"fn": "normalize_declaration_data", "args": [[{"name": "car wall", "type": "wall"}, {"name": "Inlet-1", "type": "velocity inlet"}, {"name": "2nd outlet", "type": "pressure outlet"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car wall", "type": "wall"}, {"name": "Inlet-1", "type": "velocity inlet"}, {"name": "2nd outlet", "type": "pressure outlet"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car wall", "type": "wall"}, {"name": "Inlet-1", "type": "velocity inlet"}, {"name": "2nd outlet", "type": "pressure outlet"}]]}
-{"fn": "normalize_patches", "args": [[{"name": "car wall", "type": "wall"}, {"name": "Inlet-1", "type": "velocity inlet"}, {"name": "2nd outlet", "type": "pressure outlet"}]]}
 {"fn": "normalize_declaration_data", "args": [[{"name": "body", "type": "wall"}, {"name": "far field", "type": "far field"}, {"name": "ground plane", "type": "wall"}]], "kwargs": {"allowed_roles": null, "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "body", "type": "wall"}, {"name": "far field", "type": "far field"}, {"name": "ground plane", "type": "wall"}]], "kwargs": {"allowed_roles": null, "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "body", "type": "wall"}, {"name": "far field", "type": "far field"}, {"name": "ground plane", "type": "wall"}]], "kwargs": {"allowed_roles": ["fixed", "load", "contact", "free"], "ground_name": null}}
@@ -4584,7 +4583,6 @@
 {"fn": "normalize_declaration_data", "args": [[{"name": "body", "type": "wall"}, {"name": "far field", "type": "far field"}, {"name": "ground plane", "type": "wall"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "body", "type": "wall"}, {"name": "far field", "type": "far field"}, {"name": "ground plane", "type": "wall"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "body", "type": "wall"}, {"name": "far field", "type": "far field"}, {"name": "ground plane", "type": "wall"}]]}
-{"fn": "normalize_patches", "args": [[{"name": "body", "type": "wall"}, {"name": "far field", "type": "far field"}, {"name": "ground plane", "type": "wall"}]]}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car", "type": "no-slip wall"}, {"name": "ground", "type": "Ground Plane"}, {"name": "domain", "type": "farfield"}]], "kwargs": {"allowed_roles": null, "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car", "type": "no-slip wall"}, {"name": "ground", "type": "Ground Plane"}, {"name": "domain", "type": "farfield"}]], "kwargs": {"allowed_roles": null, "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car", "type": "no-slip wall"}, {"name": "ground", "type": "Ground Plane"}, {"name": "domain", "type": "farfield"}]], "kwargs": {"allowed_roles": ["fixed", "load", "contact", "free"], "ground_name": null}}
@@ -4596,7 +4594,6 @@
 {"fn": "normalize_declaration_data", "args": [[{"name": "car", "type": "no-slip wall"}, {"name": "ground", "type": "Ground Plane"}, {"name": "domain", "type": "farfield"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car", "type": "no-slip wall"}, {"name": "ground", "type": "Ground Plane"}, {"name": "domain", "type": "farfield"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car", "type": "no-slip wall"}, {"name": "ground", "type": "Ground Plane"}, {"name": "domain", "type": "farfield"}]]}
-{"fn": "normalize_patches", "args": [[{"name": "car", "type": "no-slip wall"}, {"name": "ground", "type": "Ground Plane"}, {"name": "domain", "type": "farfield"}]]}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car", "type": "wall"}, {"name": "floor", "type": "wall"}, {"name": "road", "type": "wall"}]], "kwargs": {"allowed_roles": null, "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car", "type": "wall"}, {"name": "floor", "type": "wall"}, {"name": "road", "type": "wall"}]], "kwargs": {"allowed_roles": null, "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car", "type": "wall"}, {"name": "floor", "type": "wall"}, {"name": "road", "type": "wall"}]], "kwargs": {"allowed_roles": ["fixed", "load", "contact", "free"], "ground_name": null}}
@@ -4608,7 +4605,6 @@
 {"fn": "normalize_declaration_data", "args": [[{"name": "car", "type": "wall"}, {"name": "floor", "type": "wall"}, {"name": "road", "type": "wall"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car", "type": "wall"}, {"name": "floor", "type": "wall"}, {"name": "road", "type": "wall"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car", "type": "wall"}, {"name": "floor", "type": "wall"}, {"name": "road", "type": "wall"}]]}
-{"fn": "normalize_patches", "args": [[{"name": "car", "type": "wall"}, {"name": "floor", "type": "wall"}, {"name": "road", "type": "wall"}]]}
 {"fn": "normalize_declaration_data", "args": [[{"name": "ground", "type": "wall"}, {"name": "ground", "type": "wall"}]], "kwargs": {"allowed_roles": null, "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "ground", "type": "wall"}, {"name": "ground", "type": "wall"}]], "kwargs": {"allowed_roles": null, "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "ground", "type": "wall"}, {"name": "ground", "type": "wall"}]], "kwargs": {"allowed_roles": ["fixed", "load", "contact", "free"], "ground_name": null}}
@@ -4620,7 +4616,6 @@
 {"fn": "normalize_declaration_data", "args": [[{"name": "ground", "type": "wall"}, {"name": "ground", "type": "wall"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "ground", "type": "wall"}, {"name": "ground", "type": "wall"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "ground", "type": "wall"}, {"name": "ground", "type": "wall"}]]}
-{"fn": "normalize_patches", "args": [[{"name": "ground", "type": "wall"}, {"name": "ground", "type": "wall"}]]}
 {"fn": "normalize_declaration_data", "args": [[{"name": "Ground", "type": "wall"}, {"name": "ground", "type": "wall"}, {"name": "GROUND", "type": "symmetry"}]], "kwargs": {"allowed_roles": null, "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "Ground", "type": "wall"}, {"name": "ground", "type": "wall"}, {"name": "GROUND", "type": "symmetry"}]], "kwargs": {"allowed_roles": null, "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "Ground", "type": "wall"}, {"name": "ground", "type": "wall"}, {"name": "GROUND", "type": "symmetry"}]], "kwargs": {"allowed_roles": ["fixed", "load", "contact", "free"], "ground_name": null}}
@@ -4632,7 +4627,6 @@
 {"fn": "normalize_declaration_data", "args": [[{"name": "Ground", "type": "wall"}, {"name": "ground", "type": "wall"}, {"name": "GROUND", "type": "symmetry"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "Ground", "type": "wall"}, {"name": "ground", "type": "wall"}, {"name": "GROUND", "type": "symmetry"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "Ground", "type": "wall"}, {"name": "ground", "type": "wall"}, {"name": "GROUND", "type": "symmetry"}]]}
-{"fn": "normalize_patches", "args": [[{"name": "Ground", "type": "wall"}, {"name": "ground", "type": "wall"}, {"name": "GROUND", "type": "symmetry"}]]}
 {"fn": "normalize_declaration_data", "args": [[{"name": "ground", "type": "farfield"}, {"name": "floor", "type": "wall"}]], "kwargs": {"allowed_roles": null, "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "ground", "type": "farfield"}, {"name": "floor", "type": "wall"}]], "kwargs": {"allowed_roles": null, "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "ground", "type": "farfield"}, {"name": "floor", "type": "wall"}]], "kwargs": {"allowed_roles": ["fixed", "load", "contact", "free"], "ground_name": null}}
@@ -4644,7 +4638,6 @@
 {"fn": "normalize_declaration_data", "args": [[{"name": "ground", "type": "farfield"}, {"name": "floor", "type": "wall"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "ground", "type": "farfield"}, {"name": "floor", "type": "wall"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "ground", "type": "farfield"}, {"name": "floor", "type": "wall"}]]}
-{"fn": "normalize_patches", "args": [[{"name": "ground", "type": "farfield"}, {"name": "floor", "type": "wall"}]]}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car wall", "type": "wall"}, {"name": "car-wall", "type": "wall"}, {"name": "car_wall", "type": "wall"}, {"name": "Car Wall", "type": "wall"}]], "kwargs": {"allowed_roles": null, "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car wall", "type": "wall"}, {"name": "car-wall", "type": "wall"}, {"name": "car_wall", "type": "wall"}, {"name": "Car Wall", "type": "wall"}]], "kwargs": {"allowed_roles": null, "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car wall", "type": "wall"}, {"name": "car-wall", "type": "wall"}, {"name": "car_wall", "type": "wall"}, {"name": "Car Wall", "type": "wall"}]], "kwargs": {"allowed_roles": ["fixed", "load", "contact", "free"], "ground_name": null}}
@@ -4656,7 +4649,6 @@
 {"fn": "normalize_declaration_data", "args": [[{"name": "car wall", "type": "wall"}, {"name": "car-wall", "type": "wall"}, {"name": "car_wall", "type": "wall"}, {"name": "Car Wall", "type": "wall"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car wall", "type": "wall"}, {"name": "car-wall", "type": "wall"}, {"name": "car_wall", "type": "wall"}, {"name": "Car Wall", "type": "wall"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car wall", "type": "wall"}, {"name": "car-wall", "type": "wall"}, {"name": "car_wall", "type": "wall"}, {"name": "Car Wall", "type": "wall"}]]}
-{"fn": "normalize_patches", "args": [[{"name": "car wall", "type": "wall"}, {"name": "car-wall", "type": "wall"}, {"name": "car_wall", "type": "wall"}, {"name": "Car Wall", "type": "wall"}]]}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car_wall", "type": "wall"}, {"name": "car wall", "type": "wall"}]], "kwargs": {"allowed_roles": null, "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car_wall", "type": "wall"}, {"name": "car wall", "type": "wall"}]], "kwargs": {"allowed_roles": null, "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car_wall", "type": "wall"}, {"name": "car wall", "type": "wall"}]], "kwargs": {"allowed_roles": ["fixed", "load", "contact", "free"], "ground_name": null}}
@@ -4668,7 +4660,6 @@
 {"fn": "normalize_declaration_data", "args": [[{"name": "car_wall", "type": "wall"}, {"name": "car wall", "type": "wall"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car_wall", "type": "wall"}, {"name": "car wall", "type": "wall"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car_wall", "type": "wall"}, {"name": "car wall", "type": "wall"}]]}
-{"fn": "normalize_patches", "args": [[{"name": "car_wall", "type": "wall"}, {"name": "car wall", "type": "wall"}]]}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car wall", "type": "wall"}, {"name": "car_wall", "type": "wall"}]], "kwargs": {"allowed_roles": null, "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car wall", "type": "wall"}, {"name": "car_wall", "type": "wall"}]], "kwargs": {"allowed_roles": null, "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car wall", "type": "wall"}, {"name": "car_wall", "type": "wall"}]], "kwargs": {"allowed_roles": ["fixed", "load", "contact", "free"], "ground_name": null}}
@@ -4680,7 +4671,6 @@
 {"fn": "normalize_declaration_data", "args": [[{"name": "car wall", "type": "wall"}, {"name": "car_wall", "type": "wall"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car wall", "type": "wall"}, {"name": "car_wall", "type": "wall"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car wall", "type": "wall"}, {"name": "car_wall", "type": "wall"}]]}
-{"fn": "normalize_patches", "args": [[{"name": "car wall", "type": "wall"}, {"name": "car_wall", "type": "wall"}]]}
 {"fn": "normalize_declaration_data", "args": [[{"name": "Außenhaut", "type": "wall"}, {"name": "AUSSENHAUT", "type": "wall"}, {"name": "aussenhaut", "type": "wall"}]], "kwargs": {"allowed_roles": null, "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "Außenhaut", "type": "wall"}, {"name": "AUSSENHAUT", "type": "wall"}, {"name": "aussenhaut", "type": "wall"}]], "kwargs": {"allowed_roles": null, "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "Außenhaut", "type": "wall"}, {"name": "AUSSENHAUT", "type": "wall"}, {"name": "aussenhaut", "type": "wall"}]], "kwargs": {"allowed_roles": ["fixed", "load", "contact", "free"], "ground_name": null}}
@@ -4692,7 +4682,6 @@
 {"fn": "normalize_declaration_data", "args": [[{"name": "Außenhaut", "type": "wall"}, {"name": "AUSSENHAUT", "type": "wall"}, {"name": "aussenhaut", "type": "wall"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "Außenhaut", "type": "wall"}, {"name": "AUSSENHAUT", "type": "wall"}, {"name": "aussenhaut", "type": "wall"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "Außenhaut", "type": "wall"}, {"name": "AUSSENHAUT", "type": "wall"}, {"name": "aussenhaut", "type": "wall"}]]}
-{"fn": "normalize_patches", "args": [[{"name": "Außenhaut", "type": "wall"}, {"name": "AUSSENHAUT", "type": "wall"}, {"name": "aussenhaut", "type": "wall"}]]}
 {"fn": "normalize_declaration_data", "args": [[{"name": "outer", "type": "wall"}, {"name": "outer_patch", "type": "wall"}, {"name": "Outer", "type": "wall"}]], "kwargs": {"allowed_roles": null, "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "outer", "type": "wall"}, {"name": "outer_patch", "type": "wall"}, {"name": "Outer", "type": "wall"}]], "kwargs": {"allowed_roles": null, "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "outer", "type": "wall"}, {"name": "outer_patch", "type": "wall"}, {"name": "Outer", "type": "wall"}]], "kwargs": {"allowed_roles": ["fixed", "load", "contact", "free"], "ground_name": null}}
@@ -4704,7 +4693,6 @@
 {"fn": "normalize_declaration_data", "args": [[{"name": "outer", "type": "wall"}, {"name": "outer_patch", "type": "wall"}, {"name": "Outer", "type": "wall"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "outer", "type": "wall"}, {"name": "outer_patch", "type": "wall"}, {"name": "Outer", "type": "wall"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "outer", "type": "wall"}, {"name": "outer_patch", "type": "wall"}, {"name": "Outer", "type": "wall"}]]}
-{"fn": "normalize_patches", "args": [[{"name": "outer", "type": "wall"}, {"name": "outer_patch", "type": "wall"}, {"name": "Outer", "type": "wall"}]]}
 {"fn": "normalize_declaration_data", "args": [[{"name": "solid", "type": "fixed"}, {"name": "FoamFile", "type": "load"}, {"name": "processor0", "type": "free"}, {"name": "thinZone3", "type": "contact"}]], "kwargs": {"allowed_roles": null, "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "solid", "type": "fixed"}, {"name": "FoamFile", "type": "load"}, {"name": "processor0", "type": "free"}, {"name": "thinZone3", "type": "contact"}]], "kwargs": {"allowed_roles": null, "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "solid", "type": "fixed"}, {"name": "FoamFile", "type": "load"}, {"name": "processor0", "type": "free"}, {"name": "thinZone3", "type": "contact"}]], "kwargs": {"allowed_roles": ["fixed", "load", "contact", "free"], "ground_name": null}}
@@ -4716,7 +4704,6 @@
 {"fn": "normalize_declaration_data", "args": [[{"name": "solid", "type": "fixed"}, {"name": "FoamFile", "type": "load"}, {"name": "processor0", "type": "free"}, {"name": "thinZone3", "type": "contact"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "solid", "type": "fixed"}, {"name": "FoamFile", "type": "load"}, {"name": "processor0", "type": "free"}, {"name": "thinZone3", "type": "contact"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "solid", "type": "fixed"}, {"name": "FoamFile", "type": "load"}, {"name": "processor0", "type": "free"}, {"name": "thinZone3", "type": "contact"}]]}
-{"fn": "normalize_patches", "args": [[{"name": "solid", "type": "fixed"}, {"name": "FoamFile", "type": "load"}, {"name": "processor0", "type": "free"}, {"name": "thinZone3", "type": "contact"}]]}
 {"fn": "normalize_declaration_data", "args": [[{"name": "inlet", "type": "inlet"}, {"name": "inlet", "type": "Inlet"}, {"name": "INLET", "type": "outlet"}]], "kwargs": {"allowed_roles": null, "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "inlet", "type": "inlet"}, {"name": "inlet", "type": "Inlet"}, {"name": "INLET", "type": "outlet"}]], "kwargs": {"allowed_roles": null, "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "inlet", "type": "inlet"}, {"name": "inlet", "type": "Inlet"}, {"name": "INLET", "type": "outlet"}]], "kwargs": {"allowed_roles": ["fixed", "load", "contact", "free"], "ground_name": null}}
@@ -4728,7 +4715,6 @@
 {"fn": "normalize_declaration_data", "args": [[{"name": "inlet", "type": "inlet"}, {"name": "inlet", "type": "Inlet"}, {"name": "INLET", "type": "outlet"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "inlet", "type": "inlet"}, {"name": "inlet", "type": "Inlet"}, {"name": "INLET", "type": "outlet"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "inlet", "type": "inlet"}, {"name": "inlet", "type": "Inlet"}, {"name": "INLET", "type": "outlet"}]]}
-{"fn": "normalize_patches", "args": [[{"name": "inlet", "type": "inlet"}, {"name": "inlet", "type": "Inlet"}, {"name": "INLET", "type": "outlet"}]]}
 {"fn": "normalize_declaration_data", "args": [[{"name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "type": "wall"}, {"name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab", "type": "wall"}, {"name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "type": "wall"}]], "kwargs": {"allowed_roles": null, "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "type": "wall"}, {"name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab", "type": "wall"}, {"name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "type": "wall"}]], "kwargs": {"allowed_roles": null, "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "type": "wall"}, {"name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab", "type": "wall"}, {"name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "type": "wall"}]], "kwargs": {"allowed_roles": ["fixed", "load", "contact", "free"], "ground_name": null}}
@@ -4740,7 +4726,6 @@
 {"fn": "normalize_declaration_data", "args": [[{"name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "type": "wall"}, {"name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab", "type": "wall"}, {"name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "type": "wall"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "type": "wall"}, {"name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab", "type": "wall"}, {"name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "type": "wall"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "type": "wall"}, {"name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab", "type": "wall"}, {"name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "type": "wall"}]]}
-{"fn": "normalize_patches", "args": [[{"name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "type": "wall"}, {"name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab", "type": "wall"}, {"name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "type": "wall"}]]}
 {"fn": "normalize_declaration_data", "args": [[{"name": "x", "type": "wall"}, {"name": "x_2", "type": "wall"}, {"name": "X", "type": "wall"}, {"name": "x ", "type": "wall"}]], "kwargs": {"allowed_roles": null, "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "x", "type": "wall"}, {"name": "x_2", "type": "wall"}, {"name": "X", "type": "wall"}, {"name": "x ", "type": "wall"}]], "kwargs": {"allowed_roles": null, "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "x", "type": "wall"}, {"name": "x_2", "type": "wall"}, {"name": "X", "type": "wall"}, {"name": "x ", "type": "wall"}]], "kwargs": {"allowed_roles": ["fixed", "load", "contact", "free"], "ground_name": null}}
@@ -4752,7 +4737,6 @@
 {"fn": "normalize_declaration_data", "args": [[{"name": "x", "type": "wall"}, {"name": "x_2", "type": "wall"}, {"name": "X", "type": "wall"}, {"name": "x ", "type": "wall"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "x", "type": "wall"}, {"name": "x_2", "type": "wall"}, {"name": "X", "type": "wall"}, {"name": "x ", "type": "wall"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "x", "type": "wall"}, {"name": "x_2", "type": "wall"}, {"name": "X", "type": "wall"}, {"name": "x ", "type": "wall"}]]}
-{"fn": "normalize_patches", "args": [[{"name": "x", "type": "wall"}, {"name": "x_2", "type": "wall"}, {"name": "X", "type": "wall"}, {"name": "x ", "type": "wall"}]]}
 {"fn": "normalize_declaration_data", "args": [[{"name": "opening", "type": "opening"}, {"name": "pressure", "type": "pressure"}, {"name": "exit", "type": "exit"}]], "kwargs": {"allowed_roles": null, "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "opening", "type": "opening"}, {"name": "pressure", "type": "pressure"}, {"name": "exit", "type": "exit"}]], "kwargs": {"allowed_roles": null, "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "opening", "type": "opening"}, {"name": "pressure", "type": "pressure"}, {"name": "exit", "type": "exit"}]], "kwargs": {"allowed_roles": ["fixed", "load", "contact", "free"], "ground_name": null}}
@@ -4764,7 +4748,6 @@
 {"fn": "normalize_declaration_data", "args": [[{"name": "opening", "type": "opening"}, {"name": "pressure", "type": "pressure"}, {"name": "exit", "type": "exit"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "opening", "type": "opening"}, {"name": "pressure", "type": "pressure"}, {"name": "exit", "type": "exit"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "opening", "type": "opening"}, {"name": "pressure", "type": "pressure"}, {"name": "exit", "type": "exit"}]]}
-{"fn": "normalize_patches", "args": [[{"name": "opening", "type": "opening"}, {"name": "pressure", "type": "pressure"}, {"name": "exit", "type": "exit"}]]}
 {"fn": "normalize_declaration_data", "args": [[{"name": "in", "role": "velocity inlet"}, {"name": "out", "role": "outlet", "type": ""}, {"name": "w", "type": "Wall", "role": "Wall"}, {"name": "w2", "type": "wall", "role": " wall "}, {"name": "w3", "type": "  ", "role": "  "}, {"name": "w4", "role": "symmetry", "type": null}, {"name": "w5", "type": 5, "role": "inlet"}, {"name": "w6", "type": "inlet", "role": "outlet"}]], "kwargs": {"allowed_roles": null, "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "in", "role": "velocity inlet"}, {"name": "out", "role": "outlet", "type": ""}, {"name": "w", "type": "Wall", "role": "Wall"}, {"name": "w2", "type": "wall", "role": " wall "}, {"name": "w3", "type": "  ", "role": "  "}, {"name": "w4", "role": "symmetry", "type": null}, {"name": "w5", "type": 5, "role": "inlet"}, {"name": "w6", "type": "inlet", "role": "outlet"}]], "kwargs": {"allowed_roles": null, "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "in", "role": "velocity inlet"}, {"name": "out", "role": "outlet", "type": ""}, {"name": "w", "type": "Wall", "role": "Wall"}, {"name": "w2", "type": "wall", "role": " wall "}, {"name": "w3", "type": "  ", "role": "  "}, {"name": "w4", "role": "symmetry", "type": null}, {"name": "w5", "type": 5, "role": "inlet"}, {"name": "w6", "type": "inlet", "role": "outlet"}]], "kwargs": {"allowed_roles": ["fixed", "load", "contact", "free"], "ground_name": null}}
@@ -4776,7 +4759,6 @@
 {"fn": "normalize_declaration_data", "args": [[{"name": "in", "role": "velocity inlet"}, {"name": "out", "role": "outlet", "type": ""}, {"name": "w", "type": "Wall", "role": "Wall"}, {"name": "w2", "type": "wall", "role": " wall "}, {"name": "w3", "type": "  ", "role": "  "}, {"name": "w4", "role": "symmetry", "type": null}, {"name": "w5", "type": 5, "role": "inlet"}, {"name": "w6", "type": "inlet", "role": "outlet"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "in", "role": "velocity inlet"}, {"name": "out", "role": "outlet", "type": ""}, {"name": "w", "type": "Wall", "role": "Wall"}, {"name": "w2", "type": "wall", "role": " wall "}, {"name": "w3", "type": "  ", "role": "  "}, {"name": "w4", "role": "symmetry", "type": null}, {"name": "w5", "type": 5, "role": "inlet"}, {"name": "w6", "type": "inlet", "role": "outlet"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "in", "role": "velocity inlet"}, {"name": "out", "role": "outlet", "type": ""}, {"name": "w", "type": "Wall", "role": "Wall"}, {"name": "w2", "type": "wall", "role": " wall "}, {"name": "w3", "type": "  ", "role": "  "}, {"name": "w4", "role": "symmetry", "type": null}, {"name": "w5", "type": 5, "role": "inlet"}, {"name": "w6", "type": "inlet", "role": "outlet"}]]}
-{"fn": "normalize_patches", "args": [[{"name": "in", "role": "velocity inlet"}, {"name": "out", "role": "outlet", "type": ""}, {"name": "w", "type": "Wall", "role": "Wall"}, {"name": "w2", "type": "wall", "role": " wall "}, {"name": "w3", "type": "  ", "role": "  "}, {"name": "w4", "role": "symmetry", "type": null}, {"name": "w5", "type": 5, "role": "inlet"}, {"name": "w6", "type": "inlet", "role": "outlet"}]]}
 {"fn": "normalize_declaration_data", "args": [[{"type": "wall", "name": "z", "role": "wall", "extra": [1, 2]}, {"role": "inlet", "name": "y", "bc": {"u": 1}}]], "kwargs": {"allowed_roles": null, "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"type": "wall", "name": "z", "role": "wall", "extra": [1, 2]}, {"role": "inlet", "name": "y", "bc": {"u": 1}}]], "kwargs": {"allowed_roles": null, "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"type": "wall", "name": "z", "role": "wall", "extra": [1, 2]}, {"role": "inlet", "name": "y", "bc": {"u": 1}}]], "kwargs": {"allowed_roles": ["fixed", "load", "contact", "free"], "ground_name": null}}
@@ -4788,7 +4770,6 @@
 {"fn": "normalize_declaration_data", "args": [[{"type": "wall", "name": "z", "role": "wall", "extra": [1, 2]}, {"role": "inlet", "name": "y", "bc": {"u": 1}}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"type": "wall", "name": "z", "role": "wall", "extra": [1, 2]}, {"role": "inlet", "name": "y", "bc": {"u": 1}}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"type": "wall", "name": "z", "role": "wall", "extra": [1, 2]}, {"role": "inlet", "name": "y", "bc": {"u": 1}}]]}
-{"fn": "normalize_patches", "args": [[{"type": "wall", "name": "z", "role": "wall", "extra": [1, 2]}, {"role": "inlet", "name": "y", "bc": {"u": 1}}]]}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car wall", "type": "wall", "interchangeable_with": ["car-wall", "Car Wall", "other", 5, null]}]], "kwargs": {"allowed_roles": null, "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car wall", "type": "wall", "interchangeable_with": ["car-wall", "Car Wall", "other", 5, null]}]], "kwargs": {"allowed_roles": null, "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car wall", "type": "wall", "interchangeable_with": ["car-wall", "Car Wall", "other", 5, null]}]], "kwargs": {"allowed_roles": ["fixed", "load", "contact", "free"], "ground_name": null}}
@@ -4800,7 +4781,6 @@
 {"fn": "normalize_declaration_data", "args": [[{"name": "car wall", "type": "wall", "interchangeable_with": ["car-wall", "Car Wall", "other", 5, null]}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car wall", "type": "wall", "interchangeable_with": ["car-wall", "Car Wall", "other", 5, null]}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car wall", "type": "wall", "interchangeable_with": ["car-wall", "Car Wall", "other", 5, null]}]]}
-{"fn": "normalize_patches", "args": [[{"name": "car wall", "type": "wall", "interchangeable_with": ["car-wall", "Car Wall", "other", 5, null]}]]}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car wall", "type": "wall"}, {"name": "car2", "type": "wall", "interchangeable_with": ["car wall", " car wall ", "car", "2nd"]}]], "kwargs": {"allowed_roles": null, "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car wall", "type": "wall"}, {"name": "car2", "type": "wall", "interchangeable_with": ["car wall", " car wall ", "car", "2nd"]}]], "kwargs": {"allowed_roles": null, "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car wall", "type": "wall"}, {"name": "car2", "type": "wall", "interchangeable_with": ["car wall", " car wall ", "car", "2nd"]}]], "kwargs": {"allowed_roles": ["fixed", "load", "contact", "free"], "ground_name": null}}
@@ -4812,7 +4792,6 @@
 {"fn": "normalize_declaration_data", "args": [[{"name": "car wall", "type": "wall"}, {"name": "car2", "type": "wall", "interchangeable_with": ["car wall", " car wall ", "car", "2nd"]}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car wall", "type": "wall"}, {"name": "car2", "type": "wall", "interchangeable_with": ["car wall", " car wall ", "car", "2nd"]}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car wall", "type": "wall"}, {"name": "car2", "type": "wall", "interchangeable_with": ["car wall", " car wall ", "car", "2nd"]}]]}
-{"fn": "normalize_patches", "args": [[{"name": "car wall", "type": "wall"}, {"name": "car2", "type": "wall", "interchangeable_with": ["car wall", " car wall ", "car", "2nd"]}]]}
 {"fn": "normalize_declaration_data", "args": [[{"name": "ok", "type": "wall", "interchangeable_with": "car wall"}, {"name": "x y", "type": "wall"}]], "kwargs": {"allowed_roles": null, "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "ok", "type": "wall", "interchangeable_with": "car wall"}, {"name": "x y", "type": "wall"}]], "kwargs": {"allowed_roles": null, "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "ok", "type": "wall", "interchangeable_with": "car wall"}, {"name": "x y", "type": "wall"}]], "kwargs": {"allowed_roles": ["fixed", "load", "contact", "free"], "ground_name": null}}
@@ -4824,7 +4803,6 @@
 {"fn": "normalize_declaration_data", "args": [[{"name": "ok", "type": "wall", "interchangeable_with": "car wall"}, {"name": "x y", "type": "wall"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "ok", "type": "wall", "interchangeable_with": "car wall"}, {"name": "x y", "type": "wall"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "ok", "type": "wall", "interchangeable_with": "car wall"}, {"name": "x y", "type": "wall"}]]}
-{"fn": "normalize_patches", "args": [[{"name": "ok", "type": "wall", "interchangeable_with": "car wall"}, {"name": "x y", "type": "wall"}]]}
 {"fn": "normalize_declaration_data", "args": [[{"name": "", "type": "wall"}, {"name": "   ", "type": "inlet"}, {"type": "outlet"}, {"name": 5, "type": "wall"}, "string patch", 7, null, ["a"], {"name": "ok name", "type": "wall"}]], "kwargs": {"allowed_roles": null, "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "", "type": "wall"}, {"name": "   ", "type": "inlet"}, {"type": "outlet"}, {"name": 5, "type": "wall"}, "string patch", 7, null, ["a"], {"name": "ok name", "type": "wall"}]], "kwargs": {"allowed_roles": null, "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "", "type": "wall"}, {"name": "   ", "type": "inlet"}, {"type": "outlet"}, {"name": 5, "type": "wall"}, "string patch", 7, null, ["a"], {"name": "ok name", "type": "wall"}]], "kwargs": {"allowed_roles": ["fixed", "load", "contact", "free"], "ground_name": null}}
@@ -4836,7 +4814,6 @@
 {"fn": "normalize_declaration_data", "args": [[{"name": "", "type": "wall"}, {"name": "   ", "type": "inlet"}, {"type": "outlet"}, {"name": 5, "type": "wall"}, "string patch", 7, null, ["a"], {"name": "ok name", "type": "wall"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "", "type": "wall"}, {"name": "   ", "type": "inlet"}, {"type": "outlet"}, {"name": 5, "type": "wall"}, "string patch", 7, null, ["a"], {"name": "ok name", "type": "wall"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "", "type": "wall"}, {"name": "   ", "type": "inlet"}, {"type": "outlet"}, {"name": 5, "type": "wall"}, "string patch", 7, null, ["a"], {"name": "ok name", "type": "wall"}]]}
-{"fn": "normalize_patches", "args": [[{"name": "", "type": "wall"}, {"name": "   ", "type": "inlet"}, {"type": "outlet"}, {"name": 5, "type": "wall"}, "string patch", 7, null, ["a"], {"name": "ok name", "type": "wall"}]]}
 {"fn": "normalize_declaration_data", "args": [[{"name": "ground", "type": "Ground"}, {"name": "car", "type": "floor"}]], "kwargs": {"allowed_roles": null, "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "ground", "type": "Ground"}, {"name": "car", "type": "floor"}]], "kwargs": {"allowed_roles": null, "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "ground", "type": "Ground"}, {"name": "car", "type": "floor"}]], "kwargs": {"allowed_roles": ["fixed", "load", "contact", "free"], "ground_name": null}}
@@ -4848,7 +4825,6 @@
 {"fn": "normalize_declaration_data", "args": [[{"name": "ground", "type": "Ground"}, {"name": "car", "type": "floor"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "ground", "type": "Ground"}, {"name": "car", "type": "floor"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "ground", "type": "Ground"}, {"name": "car", "type": "floor"}]]}
-{"fn": "normalize_patches", "args": [[{"name": "ground", "type": "Ground"}, {"name": "car", "type": "floor"}]]}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car", "type": "floor"}, {"name": "body", "type": "road"}]], "kwargs": {"allowed_roles": null, "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car", "type": "floor"}, {"name": "body", "type": "road"}]], "kwargs": {"allowed_roles": null, "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car", "type": "floor"}, {"name": "body", "type": "road"}]], "kwargs": {"allowed_roles": ["fixed", "load", "contact", "free"], "ground_name": null}}
@@ -4860,7 +4836,6 @@
 {"fn": "normalize_declaration_data", "args": [[{"name": "car", "type": "floor"}, {"name": "body", "type": "road"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car", "type": "floor"}, {"name": "body", "type": "road"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car", "type": "floor"}, {"name": "body", "type": "road"}]]}
-{"fn": "normalize_patches", "args": [[{"name": "car", "type": "floor"}, {"name": "body", "type": "road"}]]}
 {"fn": "normalize_declaration_data", "args": [[{"name": "my ground", "type": "wall"}, {"name": "floor", "type": "wall"}]], "kwargs": {"allowed_roles": null, "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "my ground", "type": "wall"}, {"name": "floor", "type": "wall"}]], "kwargs": {"allowed_roles": null, "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "my ground", "type": "wall"}, {"name": "floor", "type": "wall"}]], "kwargs": {"allowed_roles": ["fixed", "load", "contact", "free"], "ground_name": null}}
@@ -4872,7 +4847,6 @@
 {"fn": "normalize_declaration_data", "args": [[{"name": "my ground", "type": "wall"}, {"name": "floor", "type": "wall"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "my ground", "type": "wall"}, {"name": "floor", "type": "wall"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "my ground", "type": "wall"}, {"name": "floor", "type": "wall"}]]}
-{"fn": "normalize_patches", "args": [[{"name": "my ground", "type": "wall"}, {"name": "floor", "type": "wall"}]]}
 {"fn": "normalize_declaration_data", "args": [[{"name": "ﬁxedWalls", "type": "wall"}, {"name": "fixedwalls", "type": "wall"}]], "kwargs": {"allowed_roles": null, "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "ﬁxedWalls", "type": "wall"}, {"name": "fixedwalls", "type": "wall"}]], "kwargs": {"allowed_roles": null, "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "ﬁxedWalls", "type": "wall"}, {"name": "fixedwalls", "type": "wall"}]], "kwargs": {"allowed_roles": ["fixed", "load", "contact", "free"], "ground_name": null}}
@@ -4884,7 +4858,6 @@
 {"fn": "normalize_declaration_data", "args": [[{"name": "ﬁxedWalls", "type": "wall"}, {"name": "fixedwalls", "type": "wall"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "ﬁxedWalls", "type": "wall"}, {"name": "fixedwalls", "type": "wall"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "ﬁxedWalls", "type": "wall"}, {"name": "fixedwalls", "type": "wall"}]]}
-{"fn": "normalize_patches", "args": [[{"name": "ﬁxedWalls", "type": "wall"}, {"name": "fixedwalls", "type": "wall"}]]}
 {"fn": "normalize_declaration_data", "args": [[{"name": "Ꭰ", "type": "wall"}, {"name": "ꭰ", "type": "wall"}, {"name": "ı", "type": "wall"}, {"name": "I", "type": "wall"}, {"name": "İ", "type": "wall"}, {"name": "i̇", "type": "wall"}]], "kwargs": {"allowed_roles": null, "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "Ꭰ", "type": "wall"}, {"name": "ꭰ", "type": "wall"}, {"name": "ı", "type": "wall"}, {"name": "I", "type": "wall"}, {"name": "İ", "type": "wall"}, {"name": "i̇", "type": "wall"}]], "kwargs": {"allowed_roles": null, "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "Ꭰ", "type": "wall"}, {"name": "ꭰ", "type": "wall"}, {"name": "ı", "type": "wall"}, {"name": "I", "type": "wall"}, {"name": "İ", "type": "wall"}, {"name": "i̇", "type": "wall"}]], "kwargs": {"allowed_roles": ["fixed", "load", "contact", "free"], "ground_name": null}}
@@ -4896,7 +4869,6 @@
 {"fn": "normalize_declaration_data", "args": [[{"name": "Ꭰ", "type": "wall"}, {"name": "ꭰ", "type": "wall"}, {"name": "ı", "type": "wall"}, {"name": "I", "type": "wall"}, {"name": "İ", "type": "wall"}, {"name": "i̇", "type": "wall"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "Ꭰ", "type": "wall"}, {"name": "ꭰ", "type": "wall"}, {"name": "ı", "type": "wall"}, {"name": "I", "type": "wall"}, {"name": "İ", "type": "wall"}, {"name": "i̇", "type": "wall"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "Ꭰ", "type": "wall"}, {"name": "ꭰ", "type": "wall"}, {"name": "ı", "type": "wall"}, {"name": "I", "type": "wall"}, {"name": "İ", "type": "wall"}, {"name": "i̇", "type": "wall"}]]}
-{"fn": "normalize_patches", "args": [[{"name": "Ꭰ", "type": "wall"}, {"name": "ꭰ", "type": "wall"}, {"name": "ı", "type": "wall"}, {"name": "I", "type": "wall"}, {"name": "İ", "type": "wall"}, {"name": "i̇", "type": "wall"}]]}
 {"fn": "normalize_declaration_data", "args": [[{"name": "σ", "type": "wall"}, {"name": "ς", "type": "wall"}, {"name": "Σ", "type": "wall"}]], "kwargs": {"allowed_roles": null, "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "σ", "type": "wall"}, {"name": "ς", "type": "wall"}, {"name": "Σ", "type": "wall"}]], "kwargs": {"allowed_roles": null, "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "σ", "type": "wall"}, {"name": "ς", "type": "wall"}, {"name": "Σ", "type": "wall"}]], "kwargs": {"allowed_roles": ["fixed", "load", "contact", "free"], "ground_name": null}}
@@ -4908,7 +4880,6 @@
 {"fn": "normalize_declaration_data", "args": [[{"name": "σ", "type": "wall"}, {"name": "ς", "type": "wall"}, {"name": "Σ", "type": "wall"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "σ", "type": "wall"}, {"name": "ς", "type": "wall"}, {"name": "Σ", "type": "wall"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "σ", "type": "wall"}, {"name": "ς", "type": "wall"}, {"name": "Σ", "type": "wall"}]]}
-{"fn": "normalize_patches", "args": [[{"name": "σ", "type": "wall"}, {"name": "ς", "type": "wall"}, {"name": "Σ", "type": "wall"}]]}
 {"fn": "normalize_declaration_data", "args": [[{"name": "Straße", "type": "wall"}, {"name": "strasse", "type": "wall"}, {"name": "STRASSE", "type": "wall"}, {"name": "Strasse", "type": "wall"}]], "kwargs": {"allowed_roles": null, "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "Straße", "type": "wall"}, {"name": "strasse", "type": "wall"}, {"name": "STRASSE", "type": "wall"}, {"name": "Strasse", "type": "wall"}]], "kwargs": {"allowed_roles": null, "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "Straße", "type": "wall"}, {"name": "strasse", "type": "wall"}, {"name": "STRASSE", "type": "wall"}, {"name": "Strasse", "type": "wall"}]], "kwargs": {"allowed_roles": ["fixed", "load", "contact", "free"], "ground_name": null}}
@@ -4920,7 +4891,6 @@
 {"fn": "normalize_declaration_data", "args": [[{"name": "Straße", "type": "wall"}, {"name": "strasse", "type": "wall"}, {"name": "STRASSE", "type": "wall"}, {"name": "Strasse", "type": "wall"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "Straße", "type": "wall"}, {"name": "strasse", "type": "wall"}, {"name": "STRASSE", "type": "wall"}, {"name": "Strasse", "type": "wall"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "Straße", "type": "wall"}, {"name": "strasse", "type": "wall"}, {"name": "STRASSE", "type": "wall"}, {"name": "Strasse", "type": "wall"}]]}
-{"fn": "normalize_patches", "args": [[{"name": "Straße", "type": "wall"}, {"name": "strasse", "type": "wall"}, {"name": "STRASSE", "type": "wall"}, {"name": "Strasse", "type": "wall"}]]}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car", "type": "Velocity Inlet"}, {"name": "x", "type": "velocity  inlet"}, {"name": "y", "type": "encastré"}, {"name": "z", "type": "ENCASTRÉ"}]], "kwargs": {"allowed_roles": null, "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car", "type": "Velocity Inlet"}, {"name": "x", "type": "velocity  inlet"}, {"name": "y", "type": "encastré"}, {"name": "z", "type": "ENCASTRÉ"}]], "kwargs": {"allowed_roles": null, "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car", "type": "Velocity Inlet"}, {"name": "x", "type": "velocity  inlet"}, {"name": "y", "type": "encastré"}, {"name": "z", "type": "ENCASTRÉ"}]], "kwargs": {"allowed_roles": ["fixed", "load", "contact", "free"], "ground_name": null}}
@@ -4932,7 +4902,6 @@
 {"fn": "normalize_declaration_data", "args": [[{"name": "car", "type": "Velocity Inlet"}, {"name": "x", "type": "velocity  inlet"}, {"name": "y", "type": "encastré"}, {"name": "z", "type": "ENCASTRÉ"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car", "type": "Velocity Inlet"}, {"name": "x", "type": "velocity  inlet"}, {"name": "y", "type": "encastré"}, {"name": "z", "type": "ENCASTRÉ"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car", "type": "Velocity Inlet"}, {"name": "x", "type": "velocity  inlet"}, {"name": "y", "type": "encastré"}, {"name": "z", "type": "ENCASTRÉ"}]]}
-{"fn": "normalize_patches", "args": [[{"name": "car", "type": "Velocity Inlet"}, {"name": "x", "type": "velocity  inlet"}, {"name": "y", "type": "encastré"}, {"name": "z", "type": "ENCASTRÉ"}]]}
 {"fn": "normalize_declaration_data", "args": [[{"name": "load face", "type": "bolt load"}, {"name": "fix", "type": "fixed support"}, {"name": "touch", "type": "bonded contact"}, {"name": "rest", "type": "traction free"}]], "kwargs": {"allowed_roles": null, "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "load face", "type": "bolt load"}, {"name": "fix", "type": "fixed support"}, {"name": "touch", "type": "bonded contact"}, {"name": "rest", "type": "traction free"}]], "kwargs": {"allowed_roles": null, "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "load face", "type": "bolt load"}, {"name": "fix", "type": "fixed support"}, {"name": "touch", "type": "bonded contact"}, {"name": "rest", "type": "traction free"}]], "kwargs": {"allowed_roles": ["fixed", "load", "contact", "free"], "ground_name": null}}
@@ -4944,7 +4913,6 @@
 {"fn": "normalize_declaration_data", "args": [[{"name": "load face", "type": "bolt load"}, {"name": "fix", "type": "fixed support"}, {"name": "touch", "type": "bonded contact"}, {"name": "rest", "type": "traction free"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "load face", "type": "bolt load"}, {"name": "fix", "type": "fixed support"}, {"name": "touch", "type": "bonded contact"}, {"name": "rest", "type": "traction free"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "load face", "type": "bolt load"}, {"name": "fix", "type": "fixed support"}, {"name": "touch", "type": "bonded contact"}, {"name": "rest", "type": "traction free"}]]}
-{"fn": "normalize_patches", "args": [[{"name": "load face", "type": "bolt load"}, {"name": "fix", "type": "fixed support"}, {"name": "touch", "type": "bonded contact"}, {"name": "rest", "type": "traction free"}]]}
 {"fn": "normalize_declaration_data", "args": [[{"name": "hot", "type": "external"}, {"name": "in", "type": "supply"}, {"name": "out", "type": "return"}, {"name": "pipe", "type": "heated wall"}]], "kwargs": {"allowed_roles": null, "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "hot", "type": "external"}, {"name": "in", "type": "supply"}, {"name": "out", "type": "return"}, {"name": "pipe", "type": "heated wall"}]], "kwargs": {"allowed_roles": null, "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "hot", "type": "external"}, {"name": "in", "type": "supply"}, {"name": "out", "type": "return"}, {"name": "pipe", "type": "heated wall"}]], "kwargs": {"allowed_roles": ["fixed", "load", "contact", "free"], "ground_name": null}}
@@ -4956,7 +4924,6 @@
 {"fn": "normalize_declaration_data", "args": [[{"name": "hot", "type": "external"}, {"name": "in", "type": "supply"}, {"name": "out", "type": "return"}, {"name": "pipe", "type": "heated wall"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "hot", "type": "external"}, {"name": "in", "type": "supply"}, {"name": "out", "type": "return"}, {"name": "pipe", "type": "heated wall"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "hot", "type": "external"}, {"name": "in", "type": "supply"}, {"name": "out", "type": "return"}, {"name": "pipe", "type": "heated wall"}]]}
-{"fn": "normalize_patches", "args": [[{"name": "hot", "type": "external"}, {"name": "in", "type": "supply"}, {"name": "out", "type": "return"}, {"name": "pipe", "type": "heated wall"}]]}
 {"fn": "normalize_declaration_data", "args": [[{"name": "x", "type": "symmetry plane"}, {"name": "y", "type": "front and back"}, {"name": "z", "type": "mirror"}]], "kwargs": {"allowed_roles": null, "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "x", "type": "symmetry plane"}, {"name": "y", "type": "front and back"}, {"name": "z", "type": "mirror"}]], "kwargs": {"allowed_roles": null, "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "x", "type": "symmetry plane"}, {"name": "y", "type": "front and back"}, {"name": "z", "type": "mirror"}]], "kwargs": {"allowed_roles": ["fixed", "load", "contact", "free"], "ground_name": null}}
@@ -4968,7 +4935,6 @@
 {"fn": "normalize_declaration_data", "args": [[{"name": "x", "type": "symmetry plane"}, {"name": "y", "type": "front and back"}, {"name": "z", "type": "mirror"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "x", "type": "symmetry plane"}, {"name": "y", "type": "front and back"}, {"name": "z", "type": "mirror"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "x", "type": "symmetry plane"}, {"name": "y", "type": "front and back"}, {"name": "z", "type": "mirror"}]]}
-{"fn": "normalize_patches", "args": [[{"name": "x", "type": "symmetry plane"}, {"name": "y", "type": "front and back"}, {"name": "z", "type": "mirror"}]]}
 {"fn": "normalize_declaration_data", "args": [[{"name": "p", "type": "unknown"}, {"name": "q", "type": " inlet "}, {"name": "r", "type": "INLET"}, {"name": "s", "type": "Inlet"}]], "kwargs": {"allowed_roles": null, "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "p", "type": "unknown"}, {"name": "q", "type": " inlet "}, {"name": "r", "type": "INLET"}, {"name": "s", "type": "Inlet"}]], "kwargs": {"allowed_roles": null, "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "p", "type": "unknown"}, {"name": "q", "type": " inlet "}, {"name": "r", "type": "INLET"}, {"name": "s", "type": "Inlet"}]], "kwargs": {"allowed_roles": ["fixed", "load", "contact", "free"], "ground_name": null}}
@@ -4980,7 +4946,6 @@
 {"fn": "normalize_declaration_data", "args": [[{"name": "p", "type": "unknown"}, {"name": "q", "type": " inlet "}, {"name": "r", "type": "INLET"}, {"name": "s", "type": "Inlet"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "p", "type": "unknown"}, {"name": "q", "type": " inlet "}, {"name": "r", "type": "INLET"}, {"name": "s", "type": "Inlet"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "p", "type": "unknown"}, {"name": "q", "type": " inlet "}, {"name": "r", "type": "INLET"}, {"name": "s", "type": "Inlet"}]]}
-{"fn": "normalize_patches", "args": [[{"name": "p", "type": "unknown"}, {"name": "q", "type": " inlet "}, {"name": "r", "type": "INLET"}, {"name": "s", "type": "Inlet"}]]}
 {"fn": "normalize_declaration_data", "args": [[{"name": "wall", "type": "wall"}, {"name": "Wall", "type": "wall"}, {"name": "wall_2", "type": "wall"}, {"name": "wall 2", "type": "wall"}]], "kwargs": {"allowed_roles": null, "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "wall", "type": "wall"}, {"name": "Wall", "type": "wall"}, {"name": "wall_2", "type": "wall"}, {"name": "wall 2", "type": "wall"}]], "kwargs": {"allowed_roles": null, "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "wall", "type": "wall"}, {"name": "Wall", "type": "wall"}, {"name": "wall_2", "type": "wall"}, {"name": "wall 2", "type": "wall"}]], "kwargs": {"allowed_roles": ["fixed", "load", "contact", "free"], "ground_name": null}}
@@ -4992,7 +4957,6 @@
 {"fn": "normalize_declaration_data", "args": [[{"name": "wall", "type": "wall"}, {"name": "Wall", "type": "wall"}, {"name": "wall_2", "type": "wall"}, {"name": "wall 2", "type": "wall"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "wall", "type": "wall"}, {"name": "Wall", "type": "wall"}, {"name": "wall_2", "type": "wall"}, {"name": "wall 2", "type": "wall"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "wall", "type": "wall"}, {"name": "Wall", "type": "wall"}, {"name": "wall_2", "type": "wall"}, {"name": "wall 2", "type": "wall"}]]}
-{"fn": "normalize_patches", "args": [[{"name": "wall", "type": "wall"}, {"name": "Wall", "type": "wall"}, {"name": "wall_2", "type": "wall"}, {"name": "wall 2", "type": "wall"}]]}
 {"fn": "normalize_declaration_data", "args": [[{"name": "road", "type": "wall"}, {"name": "ground", "type": "symmetry"}]], "kwargs": {"allowed_roles": null, "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "road", "type": "wall"}, {"name": "ground", "type": "symmetry"}]], "kwargs": {"allowed_roles": null, "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "road", "type": "wall"}, {"name": "ground", "type": "symmetry"}]], "kwargs": {"allowed_roles": ["fixed", "load", "contact", "free"], "ground_name": null}}
@@ -5004,7 +4968,6 @@
 {"fn": "normalize_declaration_data", "args": [[{"name": "road", "type": "wall"}, {"name": "ground", "type": "symmetry"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "road", "type": "wall"}, {"name": "ground", "type": "symmetry"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "road", "type": "wall"}, {"name": "ground", "type": "symmetry"}]]}
-{"fn": "normalize_patches", "args": [[{"name": "road", "type": "wall"}, {"name": "ground", "type": "symmetry"}]]}
 {"fn": "normalize_declaration_data", "args": [[{"name": "defaultFaces", "type": "wall"}, {"name": "defaultFaces_patch", "type": "wall"}, {"name": "default faces", "type": "wall"}]], "kwargs": {"allowed_roles": null, "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "defaultFaces", "type": "wall"}, {"name": "defaultFaces_patch", "type": "wall"}, {"name": "default faces", "type": "wall"}]], "kwargs": {"allowed_roles": null, "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "defaultFaces", "type": "wall"}, {"name": "defaultFaces_patch", "type": "wall"}, {"name": "default faces", "type": "wall"}]], "kwargs": {"allowed_roles": ["fixed", "load", "contact", "free"], "ground_name": null}}
@@ -5016,7 +4979,6 @@
 {"fn": "normalize_declaration_data", "args": [[{"name": "defaultFaces", "type": "wall"}, {"name": "defaultFaces_patch", "type": "wall"}, {"name": "default faces", "type": "wall"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "defaultFaces", "type": "wall"}, {"name": "defaultFaces_patch", "type": "wall"}, {"name": "default faces", "type": "wall"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "defaultFaces", "type": "wall"}, {"name": "defaultFaces_patch", "type": "wall"}, {"name": "default faces", "type": "wall"}]]}
-{"fn": "normalize_patches", "args": [[{"name": "defaultFaces", "type": "wall"}, {"name": "defaultFaces_patch", "type": "wall"}, {"name": "default faces", "type": "wall"}]]}
 {"fn": "normalize_declaration_data", "args": [[]], "kwargs": {"allowed_roles": null, "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[]], "kwargs": {"allowed_roles": null, "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[]], "kwargs": {"allowed_roles": ["fixed", "load", "contact", "free"], "ground_name": null}}
@@ -5028,7 +4990,6 @@
 {"fn": "normalize_declaration_data", "args": [[]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[]]}
-{"fn": "normalize_patches", "args": [[]]}
 {"fn": "normalize_declaration_data", "args": ["not a list"], "kwargs": {"allowed_roles": null, "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": ["not a list"], "kwargs": {"allowed_roles": null, "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": ["not a list"], "kwargs": {"allowed_roles": ["fixed", "load", "contact", "free"], "ground_name": null}}
@@ -5040,7 +5001,6 @@
 {"fn": "normalize_declaration_data", "args": ["not a list"], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": ["not a list"], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": ["not a list"]}
-{"fn": "normalize_patches", "args": ["not a list"]}
 {"fn": "normalize_declaration_data", "args": [null], "kwargs": {"allowed_roles": null, "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [null], "kwargs": {"allowed_roles": null, "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [null], "kwargs": {"allowed_roles": ["fixed", "load", "contact", "free"], "ground_name": null}}
@@ -5052,7 +5012,6 @@
 {"fn": "normalize_declaration_data", "args": [null], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [null], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [null]}
-{"fn": "normalize_patches", "args": [null]}
 {"fn": "normalize_declaration_data", "args": [5], "kwargs": {"allowed_roles": null, "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [5], "kwargs": {"allowed_roles": null, "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [5], "kwargs": {"allowed_roles": ["fixed", "load", "contact", "free"], "ground_name": null}}
@@ -5064,7 +5023,6 @@
 {"fn": "normalize_declaration_data", "args": [5], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [5], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [5]}
-{"fn": "normalize_patches", "args": [5]}
 {"fn": "normalize_declaration_data", "args": [{"patches": []}], "kwargs": {"allowed_roles": null, "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [{"patches": []}], "kwargs": {"allowed_roles": null, "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [{"patches": []}], "kwargs": {"allowed_roles": ["fixed", "load", "contact", "free"], "ground_name": null}}
@@ -5076,7 +5034,6 @@
 {"fn": "normalize_declaration_data", "args": [{"patches": []}], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [{"patches": []}], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [{"patches": []}]}
-{"fn": "normalize_patches", "args": [{"patches": []}]}
 {"fn": "normalize_declaration_data", "args": [{"$tuple": [{"name": "x y", "type": "wall"}]}], "kwargs": {"allowed_roles": null, "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [{"$tuple": [{"name": "x y", "type": "wall"}]}], "kwargs": {"allowed_roles": null, "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [{"$tuple": [{"name": "x y", "type": "wall"}]}], "kwargs": {"allowed_roles": ["fixed", "load", "contact", "free"], "ground_name": null}}
@@ -5088,7 +5045,6 @@
 {"fn": "normalize_declaration_data", "args": [{"$tuple": [{"name": "x y", "type": "wall"}]}], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [{"$tuple": [{"name": "x y", "type": "wall"}]}], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [{"$tuple": [{"name": "x y", "type": "wall"}]}]}
-{"fn": "normalize_patches", "args": [{"$tuple": [{"name": "x y", "type": "wall"}]}]}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car wall", "type": "wall"}, {"name": "Inlet-1", "type": "velocity inlet"}, {"name": "2nd outlet", "type": "pressure outlet"}]], "kwargs": {"allowed_roles": ["wall", "farfield", "symmetry", "empty"], "ground_name": null}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car wall", "type": "wall"}, {"name": "Inlet-1", "type": "velocity inlet"}, {"name": "2nd outlet", "type": "pressure outlet"}]], "kwargs": {"allowed_roles": ["wall", "farfield", "symmetry", "empty"], "ground_name": "ground"}}
 {"fn": "normalize_declaration_data", "args": [[{"name": "car wall", "type": "wall"}, {"name": "Inlet-1", "type": "velocity inlet"}, {"name": "2nd outlet", "type": "pressure outlet"}]], "kwargs": {"allowed_roles": ["wall", "farfield", "symmetry", "empty"], "ground_name": "Ground"}}
@@ -5499,3 +5455,88 @@
 {"fn": "rename_note", "args": [{"it's": "its"}]}
 {"fn": "rename_note", "args": [{"$num": "NaN"}]}
 {"fn": "rename_note", "args": [{"$tuple": [1]}]}
+{"fn": "declaration_note_data", "args": [[], [{"nav": "emoji \ud83d\udc4d\ud83c\udffd mix", "\ud83d\ude00": "ab"}, {}], ["{name} has {count} items", "a\ud83d\ude00b\ud83d\ude00c?", "abc"]], "kwargs": {}}
+{"fn": "normalize_declaration_data", "args": [[{"name": "\u03c3", "type": "wall"}, {"name": "\u03c2", "type": "wall"}, {"name": "\u03a3", "type": "WALL"}]], "kwargs": {"allowed_roles": ["wall", "farfield", "symmetry", "empty"], "ground_name": "\u1e9e"}}
+{"fn": "is_reserved", "args": [{"a": "b x"}], "kwargs": {}}
+{"fn": "mesh_safe", "args": ["\ud801\udc28."], "kwargs": {}}
+{"fn": "unreserved", "args": ["trailing.hello x"], "kwargs": {}}
+{"fn": "is_ground_word", "args": ["\ufb02-ow"], "kwargs": {}}
+{"fn": "case_name", "args": ["--- x"], "kwargs": {"fallback": "_"}}
+{"fn": "same_patch_name", "args": ["inlet", "OUTLET"], "kwargs": {}}
+{"fn": "mesh_safe", "args": ["2ND"], "kwargs": {"fallback": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}}
+{"fn": "same_patch_name", "args": [["a", 1], {"a": {"b": "c?"}}], "kwargs": {}}
+{"fn": "mesh_safe", "args": [null], "kwargs": {"fallback": ".leadin\u00e9g"}}
+{"fn": "normalize_declaration_data", "args": [[{"name": "car", "type": "Velocity Inlet"}, {"name": "x", "type": "velocity  inlet"}, {"name": "2y", "type": "encastr\u00e9"}, {"name": "z", "type": "ENCASTR\u00c9"}]], "kwargs": {"allowed_roles": ["wall", "farfield", "symmetry", "empty"], "ground_name": null}}
+{"fn": "declaration_note_data", "args": [[{}], [{"2": "hello world", "10": "a.b.chello world"}], ["hllo world", "helloabc"]], "kwargs": {}}
+{"fn": "is_reserved", "args": ["\ud801\udc28-"], "kwargs": {}}
+{"fn": "is_reserved", "args": ["elvin"], "kwargs": {}}
+{"fn": "is_ground_word", "args": ["processor "], "kwargs": {}}
+{"fn": "role_hint", "args": [" exit", {"wall": 1, "inlet": 2}], "kwargs": {}}
+{"fn": "normalize_declaration_data", "args": ["\u00e9x"], "kwargs": {"allowed_roles": [], "ground_name": "\ud83d\ude00a..b"}}
+{"fn": "case_name", "args": ["\u0345."], "kwargs": {}}
+{"fn": "is_mesh_safe", "args": ["\u00c9buche"], "kwargs": {}}
+{"fn": "unreserved", "args": ["emoji \ud83d\udc4d\ud83c\udffd mix2{name} has {count} items"], "kwargs": {}}
+{"fn": "mesh_safe", "args": [null], "kwargs": {"fallback": "A:B:C"}}
+{"fn": "declaration_note_data", "args": [[{"b": "helo"}, {"\u00fcn\u00ef": "abc"}], null, []], "kwargs": {}}
+{"fn": "is_reserved", "args": ["\ufb05?"], "kwargs": {}}
+{"fn": "role_hint", "args": ["remote load", [["wall x"]]], "kwargs": {}}
+{"fn": "is_ground_word", "args": ["\u03c2 x"], "kwargs": {}}
+{"fn": "mesh_safe", "args": ["car wall"], "kwargs": {"fallback": "key_name-1"}}
+{"fn": "is_ground_word", "args": ["SYMMETRY PLANE"], "kwargs": {}}
+{"fn": "mesh_safe", "args": [null], "kwargs": {"fallback": "  paded  hello world"}}
+{"fn": "normalize_declaration_data", "args": [[{"name": "car", "type": "Velocity Inlet"}, {"name": "x", "type": "velocity  inlet"}, {"name": "y", "type": "encastr\u00e9"}, {"name": "Z", "type": "ENCASTR\u00c9"}]], "kwargs": {"allowed_roles": ["inlet", "outlet", "wall", "external", "symmetry", "empty"], "ground_name": null}}
+{"fn": "mesh_safe", "args": ["--- x"], "kwargs": {"fallback": "boundary"}}
+{"fn": "declaration_note_data", "args": [[{"2": ":", "title": "hello world", "\ud83d\ude00": "emoji \ud83d\udc4d\ud83c\udffd mixhello"}, {}, {"\ud83d\ude00": "hello world", "nav": "a.b.c"}], [], ["./x/**/*.json", "  padded  "]], "kwargs": {}}
+{"fn": "case_name", "args": [{"a": "b?"}], "kwargs": {"fallback": "  padded  emoji \ud83d\udc4d\ud83c\udffd mix"}}
+{"fn": "is_ground_word", "args": ["\ud83d\ude00 x"], "kwargs": {}}
+{"fn": "same_patch_name", "args": [{"extra": {"keep": "v1?"}, "value": null}, null], "kwargs": {}}
+{"fn": "is_reserved", "args": [{"a": {"b": "C"}}], "kwargs": {}}
+{"fn": "declaration_note_data", "args": [[], [{}, {}], ["\ufeffbom  padded  ", "He\u00e9llo World"]], "kwargs": {}}
+{"fn": "is_mesh_safe", "args": ["bottomEmptyFaces x"], "kwargs": {}}
+{"fn": "case_name", "args": ["\ud83d\ude00"], "kwargs": {"fallback": "\ufeffboma:b:c"}}
+{"fn": "unreserved", "args": ["hello x"], "kwargs": {}}
+{"fn": "is_mesh_safe", "args": ["processor0 x"], "kwargs": {}}
+{"fn": "role_hint", "args": ["road urface", {"$num": "NaN"}], "kwargs": {}}
+{"fn": "is_mesh_safe", "args": ["x-."], "kwargs": {}}
+{"fn": "mesh_safe", "args": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx."], "kwargs": {}}
+{"fn": "case_name", "args": ["\ua7b5"], "kwargs": {"fallback": "2x"}}
+{"fn": "normalize_declaration_data", "args": [[{"name": "Stra\u00dfe", "type": "wall"}, {"name": "strasse", "type": "wall"}, {"name": "STRASSE", "type": "wall"}, {"name": "Strasse", "type": "wall"}]], "kwargs": {"allowed_roles": {"a": {"b": "c"}}}}
+{"fn": "case_name", "args": [""], "kwargs": {}}
+{"fn": "normalize_declaration_data", "args": [[{"name": "", "type": "wall"}, {"name": "   ", "type": "inlet"}, {"type": "outlet"}, {"name": 5, "type": "wall"}, "string patch", 7, null, ["a"], {"name": "ok name", "type": "wall"}]], "kwargs": {"allowed_roles": {"a": {"b": "c"}}, "ground_name": "line1\nline2"}}
+{"fn": "mesh_safe", "args": ["\ufb01xedWalls?"], "kwargs": {}}
+{"fn": "mesh_safe", "args": ["2nd"], "kwargs": {"fallback": "\u01c5 x"}}
+{"fn": "is_mesh_safe", "args": ["outlet x"], "kwargs": {}}
+{"fn": "unreserved", "args": ["a..b\u00fcn\u00efc\u00f6d\u00e9 x"], "kwargs": {}}
+{"fn": "role_hint", "args": ["free stream", ["inlet", "outlet", "wall", "external", "symmetry", "empty"]], "kwargs": {}}
+{"fn": "case_name", "args": [true], "kwargs": {"fallback": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}}
+{"fn": "role_candidates", "args": ["groundwall "], "kwargs": {}}
+{"fn": "same_patch_name", "args": ["\u00c9", "patch"], "kwargs": {}}
+{"fn": "is_reserved", "args": ["_X"], "kwargs": {}}
+{"fn": "same_patch_name", "args": [{"a": "b"}, {"a": ""}], "kwargs": {}}
+{"fn": "rename_note", "args": [{"title": "hello world", "\ud83d\ude00": "a", "10": "ns:k-ey.path"}], "kwargs": {}}
+{"fn": "role_candidates", "args": ["front and"], "kwargs": {}}
+{"fn": "normalize_declaration_data", "args": [[{"name": "\u13a0", "type": "wall"}, {"name": "\uab70", "type": "wall"}, {"name": "\u0131", "type": "wall"}, {"name": "I", "type": "wall"}, {"name": "\u0130", "type": "wall"}, {"name": "i\u0307", "type": "wall"}]], "kwargs": {"allowed_roles": {}}}
+{"fn": "same_patch_name", "args": [0, ["", 1]], "kwargs": {}}
+{"fn": "rename_note", "args": [{"\ud83d\ude00": "\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8", "home": "\ufeffbom."}], "kwargs": {}}
+{"fn": "case_name", "args": ["?"], "kwargs": {"fallback": "boundary"}}
+{"fn": "unreserved", "args": ["a..bns:key,.path"], "kwargs": {}}
+{"fn": "case_name", "args": [" "], "kwargs": {"fallback": "\u01c5"}}
+{"fn": "same_patch_name", "args": [{}, "Au\u00dfenhaut"], "kwargs": {}}
+{"fn": "role_hint", "args": ["far field wall", ["wall", "farfiel", "symmetry", "empty"]], "kwargs": {}}
+{"fn": "case_name", "args": ["x x"], "kwargs": {"fallback": "x"}}
+{"fn": "case_name", "args": ["St2ra\u00dfe"], "kwargs": {}}
+{"fn": "role_candidates", "args": ["symmetry.plane "], "kwargs": {}}
+{"fn": "is_ground_word", "args": ["SOLID "], "kwargs": {}}
+{"fn": "canonical_role", "args": ["free/stream x", {"$tuple": ["fixed", "load", "contact", "free"]}], "kwargs": {}}
+{"fn": "case_name", "args": [null], "kwargs": {"fallback": "stra\u00dfe,"}}
+{"fn": "is_ground_word", "args": ["uter"], "kwargs": {}}
+{"fn": "mesh_safe", "args": ["solid part?"], "kwargs": {}}
+{"fn": "rename_note", "args": [{"10": "\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8", "a.b": "abc x"}], "kwargs": {}}
+{"fn": "canonical_role", "args": ["velocity inflow", ["fixed", "load", "contact", "fee"]], "kwargs": {}}
+{"fn": "same_patch_name", "args": [{"a": "b"}, "x."], "kwargs": {}}
+{"fn": "role_candidates", "args": ["satic pressure outlet"], "kwargs": {}}
+{"fn": "is_mesh_safe", "args": ["outer wal,l"], "kwargs": {}}
+{"fn": "declaration_note_data", "args": [[], [{"2": "emoji \ud83d\udc4d\ud83c\udffd mix"}], []], "kwargs": {}}
+{"fn": "rename_note", "args": [{"b": "  PADDED  .LEADING"}], "kwargs": {}}
+{"fn": "unreserved", "args": ["car_wall "], "kwargs": {}}
+{"fn": "case_name", "args": [["a", 1]], "kwargs": {"fallback": "ns:key.path"}}

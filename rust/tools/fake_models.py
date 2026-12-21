@@ -3,7 +3,7 @@
 completions and Responses APIs, answered from a script, every request logged.
 
 Stdlib only. Run: fake_models.py <port>. Provider paths (by suffix, so any base URL prefix works):
-  .../chat/completions   (OpenAI chat completions: DeepInfra, DeepSeek)
+  .../chat/completions   (OpenAI chat completions: DeepInfra)
   .../responses          (OpenAI Responses)
   .../v1/messages        (Anthropic Messages)
 

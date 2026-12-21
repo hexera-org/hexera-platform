@@ -1,5 +1,5 @@
 //! `adapters/model_inference/call_kwargs.py`: a role's neutral sampling intent, and its translation into
-//! the chat-completions parameters deepinfra and deepseek accept.
+//! the chat-completions parameters deepinfra accepts.
 
 use serde_json::{Map, Value, json};
 
@@ -103,15 +103,14 @@ pub fn spec_for(role: &str, s: &Settings) -> Result<SamplingSpec, CallError> {
     Ok(spec)
 }
 
-/// `kwargs_for(target, spec)` for deepinfra and deepseek: the body fields, `extra_body` merged in.
+/// `kwargs_for(target, spec)` for deepinfra: the body fields, `extra_body` merged in.
 pub fn kwargs_for(
     target: &RouteTarget,
     spec: &SamplingSpec,
 ) -> Result<Map<String, Value>, CallError> {
-    if !matches!(target.provider.as_str(), "deepinfra" | "deepseek") {
+    if target.provider != "deepinfra" {
         return Err(CallError::key_error(&format!(
-            "no call-kwargs builder for provider {}; providers that have one: ['deepinfra', \
-             'deepseek']",
+            "no call-kwargs builder for provider {}; providers that have one: ['deepinfra']",
             py_compat::repr_str(&target.provider)
         )));
     }

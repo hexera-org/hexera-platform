@@ -6,7 +6,7 @@ path = "/api/v1/geometry/not-an-id/check/model/read"
 X-User-Id = "recorder-user"
 
 [response]
-status = 422
+status = 404
 optional_headers = []
 
 [response.headers]

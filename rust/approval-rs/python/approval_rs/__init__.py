@@ -187,8 +187,8 @@ verify_at = _native.verify_at
 _native_verify_at = verify_at
 
 
-def verify_at(approval, *, owner_id, session_id, selection, user_msg_count, now):
-    return _native_verify_at(**{k: v for k, v in (('approval', approval), ('owner_id', owner_id), ('session_id', session_id), ('selection', selection), ('user_msg_count', user_msg_count), ('now', now), ) if v is not _UNSET})
+def verify_at(approval, *, owner_id, session_id, selection, now):
+    return _native_verify_at(**{k: v for k, v in (('approval', approval), ('owner_id', owner_id), ('session_id', session_id), ('selection', selection), ('now', now), ) if v is not _UNSET})
 
 
 defer = _native.defer
