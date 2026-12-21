@@ -19,8 +19,10 @@
 .sp-aside{color:var(--text-faint);white-space:nowrap}
 
 .sp-row{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:3px 0;min-width:0}
-.sp-k{color:var(--text-muted);min-width:0;overflow-wrap:anywhere}
-.sp-v{color:var(--text);text-align:right;white-space:nowrap}
+.sp-k{color:var(--text-muted);flex:0 1 auto}
+.sp-v{color:var(--text);text-align:right;flex:0 1 auto}
+.sp-n{white-space:nowrap}
+.sp-step .sp-v{white-space:nowrap}
 .sp-note{color:var(--text-faint);font-size:12px}
 .sp-sub{color:var(--text-faint);font-size:12px;line-height:1.45;padding:0 0 2px}
 .sp-item{padding:2px 0}
@@ -51,7 +53,7 @@ button.sp-place:focus-visible{outline:1px solid var(--border-bright);outline-off
 .sp-log{font-family:var(--mono);font-size:11.5px;line-height:1.75;color:var(--text-muted)}
 .sp-line{display:flex;gap:12px;min-width:0}
 .sp-at{color:var(--text-faint);flex:none}
-.sp-line .sp-txt{color:var(--text-muted);overflow-wrap:anywhere}
+.sp-line .sp-txt{color:var(--text-muted);overflow-wrap:break-word;min-width:0}
 
 /* Opus review: each round its own block, what it saw and decided beside the numbers before and after */
 .sp-rounds{display:flex;flex-direction:column;gap:26px}
@@ -59,7 +61,8 @@ button.sp-place:focus-visible{outline:1px solid var(--border-bright);outline-off
 .sp-round-h{display:flex;justify-content:space-between;margin:0 0 12px;font-size:14px;color:var(--text-bright)}
 .sp-round-h .sp-aside{font-size:12px}
 .sp-round .sp-col{gap:16px}
-.sp-ba{display:grid;grid-template-columns:minmax(0,1fr) auto 18px auto;column-gap:6px}
+.sp-ba{display:grid;grid-template-columns:minmax(min-content,1fr) auto 16px auto;column-gap:6px}
+.sp-ba .sp-v{white-space:nowrap}
 .sp-ba .sp-arrow{color:var(--text-faint);text-align:center}
 .sp-was{color:var(--text-faint)}
 .sp-now{color:var(--text-bright)}

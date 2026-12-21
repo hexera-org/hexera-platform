@@ -84,7 +84,8 @@ function commandValue(v) {
       if (/_mm$/.test(k)) parts.push(k === "size_mm" ? mm(x) : `${words(k).toLowerCase()} ${mm(x)}`);
       else if (k === "count") parts.push(num(x));
       else parts.push(`${words(k).toLowerCase()} ${num(x)}`);
-    } else if (typeof x === "string") parts.push(k === "kind" || k === "algorithm" || k === "method" || k === "engine"
+    } else if (k === "unit" && typeof x === "string") parts.push(`in ${x}`);
+    else if (typeof x === "string") parts.push(k === "kind" || k === "algorithm" || k === "method" || k === "engine"
       || k === "direction" ? x : `${words(k).toLowerCase()} ${x}`);
     else if (Array.isArray(x) && x.every((y) => typeof y === "string" || isNum(y))) parts.push(x.join(", "));
     else if (typeof x === "boolean") parts.push(`${words(k).toLowerCase()} ${yes(x)}`);
@@ -114,7 +115,8 @@ function sec(title, aside, ...body) {
 function row(label, value, note, mark) {
   if (!has(value) && value !== 0) return null;
   const r = h("div", "sp-row", h("span", "sp-k", label),
-    h("span", "sp-v", mark ? dot(mark) : null, String(value), note ? h("span", "sp-note", ` ${note}`) : null));
+    h("span", "sp-v", h("span", mark || String(value).length <= 18 ? "sp-n" : "", mark ? dot(mark) : null, String(value)),
+      note ? h("span", "sp-note", ` ${note}`) : null));
   r.dataset.k = label;
   return r;
 }
@@ -147,7 +149,7 @@ function stepsSection(steps, graph) {
     const running = s.status === "running";
     if (running && secs === null && a !== null && now !== null && now >= a) secs = now - a;
     return { s, a, secs, running };
-  }).filter((r) => r.s && (r.s.label || r.s.key));
+  }).filter((r) => r.s && (r.s.label || r.s.key) && !(r.secs === 0 && !r.running));
   if (!rows.length) return null;
   const timed = rows.every((r) => r.a !== null && r.secs !== null);
   let t0 = 0, total = 0;
@@ -214,12 +216,7 @@ function summary(n) {
       const c = list(d.checks || n.checks).filter((x) => isNum(x.passed) && isNum(x.of));
       return c.length ? `${c.reduce((s, x) => s + x.passed, 0)} of ${c.reduce((s, x) => s + x.of, 0)} checks pass` : "";
     }
-    case "review": {
-      const r = list(d.rounds), last = r[r.length - 1];
-      return last && obj(last.decided).action ? words(last.decided.action) : obj(n.decision).action
-        ? words(n.decision.action) : "";
-    }
-    default: return "";
+    default: return "";        // (Opus's review hands on a decision, said in the round itself, not a number)
   }
 }
 /** What came in: each wire into this step, said as the step before it hands it over. */
@@ -242,7 +239,7 @@ function checksSection(checks, title = "Checks") {
     const val = has(x.value) ? num(x.value) : x.result === "not_judged" ? "not judged"
       : x.of > 1 ? `${num(x.passed)} of ${num(x.of)}` : "";
     const r = row(x.name, val || (x.result === "passed" ? "passed" : x.result === "failed" ? "failed" : ""),
-      [lim, BY[x.by]].filter(Boolean).join(" \u00b7 "), markOf(x.of > 1 ? (x.passed === x.of) : x.result));
+      [lim, BY[x.by] && !String(x.name).toLowerCase().includes(BY[x.by]) ? BY[x.by] : ""].filter(Boolean).join(" \u00b7 "), markOf(x.of > 1 ? (x.passed === x.of) : x.result));
     return r;
   }));
 }
@@ -353,8 +350,10 @@ function repair(n, graph) {
       p.status && p.status !== "fixed" ? "warn" : null),
       sub([p.why, ...placeWords, p.over_allowed ? "over the allowed change" : ""].filter(Boolean).join(" \u00b7 ")));
   });
-  const ratio = (r) => (isNum(r) ? `${(r - 1) * 100 >= 0 ? "+" : "\u2212"}${num(Math.abs((r - 1) * 100))} %` : "");
+  const ratio = (r) => (r === 1 ? "no change" : isNum(r) ? `${(r - 1) * 100 >= 0 ? "+" : "\u2212"}${num(Math.abs((r - 1) * 100))} %` : "");
+  const log = list(n.log).filter((l) => !(l && !l.at && l.text === d.summary));
   return {
+    log,
     a: [sec("Changed", changes.length ? plural(changes.length, "change") : "", changes),
         sec("Problems", isNum(c.found) && isNum(c.fixed) ? `${num(c.fixed)} of ${num(c.found)} fixed` : "", problems)],
     b: [sec("Same part?", "", row("Largest change", mm(d.max_change_mm),
@@ -410,7 +409,7 @@ function volume(n, graph) {
   const kinds = Object.entries(obj(d.kinds)).filter(([, v]) => isNum(v));
   const ORDER = { 1: "linear", 2: "quadratic" };
   return {
-    a: [sec("Why this tool", why.length ? "Opus" : "", why), has(ch.build_note) && why.length ? sub(ch.build_note) : null],
+    a: [sec("Why this tool", why.length ? "Opus" : "", why)],
     b: [sec("In and out", "", inRows(n, graph), row("Mesher", mesher), row("Threads", num(d.threads)),
             elemCmd ? row("Elements asked", commandValue(elemCmd)) : null,
             kinds.length === 1 ? row("Out", `${num(kinds[0][1])} ${ORDER[d.order] ? `${ORDER[d.order]} ` : ""}${kinds[0][0]}`)
@@ -468,7 +467,7 @@ const ROUND_ROWS = [
   ["Elements", (x) => num(x.elements)],
   ["Nodes", (x) => num(x.nodes)],
   ["Sizes", (x) => (isNum(obj(x.size_mm).min) && isNum(obj(x.size_mm).max)
-    ? `${num(x.size_mm.min)} \u2013 ${num(x.size_mm.max)} mm` : "")],
+    ? `${num(x.size_mm.min)}\u2013${num(x.size_mm.max)} mm` : "")],
   ["Growth", (x) => num(obj(x.growth).max)],
   ["Gap to CAD", (x) => mm(obj(x.gap_to_cad).max)],
 ];
@@ -490,7 +489,8 @@ function changedRows(changed) {
     const was = c.was ? commandValue(c.was) : "";
     const w = where(obj(c.value).where) || (isNum(c.faces) ? `on ${plural(c.faces, "face")}` : "");
     const el = h("div", "sp-item", h("div", "sp-row", h("span", "sp-k", [words(c.key), w].filter(Boolean).join(" ")),
-      h("span", "sp-v", was ? [h("span", "sp-was", was), h("span", "sp-arrow", " \u2192 "), now] : now)),
+      h("span", "sp-v", was ? [h("span", "sp-was sp-n", was), h("span", "sp-arrow", " \u2192 "),
+                               h("span", "sp-n", now)] : now)),
       quote(c.note, c.sources));
     el.dataset.change = c.key || "";
     return el;
@@ -538,7 +538,7 @@ function exportKind(n, graph, opts) {
   const rows = files.map((f) => {
     const name = has(f.label) ? f.label : f.name;
     const label = h("span", "sp-k", h("span", "", name), has(f.name) && f.name !== name ? h("span", "sp-sub", f.name) : null);
-    const size = h("span", "sp-v", bytes(f.bytes));
+    const size = h("span", "sp-v sp-n", bytes(f.bytes));
     if (!f.url) return h("div", "sp-row sp-file", label, size);
     const a = h("a", "sp-row sp-file", label, size, h("span", "sp-dl", "Download"));
     a.href = f.url;
@@ -567,8 +567,9 @@ function exportKind(n, graph, opts) {
     return a;
   });
   return {
-    a: [sec("Files", files.length ? `${plural(files.length, "file")}${total ? ` \u00b7 ${bytes(total)}` : ""}` : "", rows),
-        sec("Asked for", "", row("Formats", list(d.formats).map((x) => `.${x}`).join(", ")))],
+    top: [sec("Files", files.length ? `${plural(files.length, "file")}${total ? ` \u00b7 ${bytes(total)}` : ""}` : "", rows),
+        ],
+    a: [sec("Asked for", "", row("Formats", list(d.formats).map((x) => `.${x}`).join(", ")))],
     b: [sec("In and out", "", inRows(n, graph))],
   };
 }
@@ -608,7 +609,7 @@ export function stepPanel(node, graph, opts = {}) {
   // a step whose kind draws no checks of its own still shows them (the family's step draws its own)
   if (!["quality", "fix"].includes(n.kind) && !(n.finished && !n.detail) && list(n.checks).length && n.kind !== "check")
     parts.b.push(checksSection(n.checks));
-  parts.b.push(logSection(n.log));
+  parts.b.push(logSection(parts.log || n.log));
   const top = list(parts.top).flat(Infinity).filter((x) => x instanceof Node);
   const a = list(parts.a).flat(Infinity).filter((x) => x instanceof Node);
   const b = list(parts.b).flat(Infinity).filter((x) => x instanceof Node);
