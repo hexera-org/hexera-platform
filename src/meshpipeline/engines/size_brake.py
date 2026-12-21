@@ -78,9 +78,8 @@ def background_cells(workspace) -> int:
     return sum(int(a) * int(b) * int(c) for a, b, c in _HEX_BLOCK.findall(text))
 
 
-#: The rule behind the brake: it measures what the case was priced at, and never stops a run its
-#: re-plan cannot make smaller (cfMesh: release_band).
-BRAKE_RULE = "RUN-8"
+# RUN-8: The rule behind the brake: it measures what the case was priced at, and never stops a run its
+# re-plan cannot make smaller (cfMesh: release_band).
 
 
 def case_budget(workspace) -> int | None:
@@ -294,7 +293,7 @@ def release_band(workspace, ceiling: int) -> tuple[int, int] | None:
     return (low, int(ceiling)) if low <= int(ceiling) else None
 
 
-__all__ = ["BRAKE_RULE", "CASTELLATED_WALL", "castellated_layer_cells", "layer_counts_of", "PLAN_CELLS_FILE",
+__all__ = ["CASTELLATED_WALL", "castellated_layer_cells", "layer_counts_of", "PLAN_CELLS_FILE",
            "CFMESH_COUNTS", "RELEASE_RULE", "RELEASE_SHARE", "TRIPS_FILE",
            "note_trip", "release_band",
            "SIZE_BRAKE_MARGIN", "SIZE_BRAKE_LAYER_MARGIN", "SNAPPY_COUNTS",

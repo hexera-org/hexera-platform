@@ -176,3 +176,32 @@ def test_each_opus_route_end_to_end_trips_no_wire(route, tmp_path):
     out = got.stdout + got.stderr
     assert "opus tripwire" not in out, out[-4000:]
     assert got.returncode == 0, out[-4000:]
+
+
+def test_the_plan_step_reply_writer_trips_on_an_opus_part():
+    """plan_reply.say is the shared entry of every plan-step reply (requirement_said, _question_said, and
+    api/v1/chat._after_the_check, which re-reads the row after a wait): an Opus part reaching it trips."""
+    from tests.unit.agents.intake import kept_part as KP
+
+    from meshpipeline.agents.intake import plan_reply as PR
+    from meshpipeline.application import engineer_chat as EC
+    opus = KP.session(messages=[{"role": "user", "content": "which mesher will you use?"}])
+    assert EC.owns(opus)                     # an upload and nothing set: Opus's part
+    with pytest.raises(OR.OpusTripwire, match=r"plan_reply\.say"):
+        asyncio.run(PR.say(opus, words="which mesher will you use?", did=[], plain="-", owner_id="alice",
+                           where="checking_moved_on"))
+    OR.FIRED.clear()
+
+
+def test_the_integration_tier_raises_on_a_wire_too():
+    """Wave 10 decision 9: the integration tier drives kept paths against a real database (intake approval, message
+    concurrency, dispute idempotency), so its conftest turns the tripwire on and fails a swallowed trip at teardown, as
+    this tier's does. Read from the source: that conftest refuses to load in a process the unit stubs ran in."""
+    import ast
+    tree = ast.parse((ROOT / "tests" / "integration" / "conftest.py").read_text())
+    fixture = next((n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "_opus_tripwire_raises"),
+                   None)
+    assert fixture is not None, "tests/integration/conftest.py has no tripwire fixture"
+    assert any("autouse" in ast.unparse(d) for d in fixture.decorator_list)
+    body = ast.unparse(fixture)
+    assert "TRIPWIRE_RAISES = True" in body and "FIRED" in body and "fail(" in body

@@ -192,9 +192,6 @@ class JobPublisher:
     def check(self, statement: str, *, ok: bool, detail: str = "") -> None:
         self.emit(E.check(self.agent, statement, ok=ok, detail=detail))
 
-    def action(self, actions: list[str]) -> None:
-        self.emit(E.action(self.agent, actions))
-
     def search(self, query: str) -> None:
         self.emit(E.search(self.agent, query))
 
@@ -232,10 +229,6 @@ class JobPublisher:
 
     def meshed(self, cells: int | None = None, op_id: str = "", unit: str = "") -> None:
         self._emit_keyed(E.meshed(self.agent, cells, unit), op_id)
-
-    def plan(self, cells: int | None = None, layers: int | None = None,
-             refinements: list[str] | None = None, op_id: str = "") -> None:
-        self._emit_keyed(E.plan(self.agent, cells, layers, refinements), op_id)
 
     def mesh_stage(self, key: str, label: str, op_id: str = "") -> None:
         self._emit_keyed(E.mesh_stage(self.agent, key, label), op_id)

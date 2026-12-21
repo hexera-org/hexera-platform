@@ -194,8 +194,8 @@ def test_only_a_ranking_on_the_measured_geometry_overrides_the_models_capable_pi
 
     from meshpipeline.agents.intake import measured_choice as mc
     # (ranked over the kept 2D route's engines: with every implemented engine the runner-up was VMTK, 3D-only)
-    flow_only = mc.rank(path="", purpose="internal_cfd", input_kind="fluid-domain", form="",
-                        engines=["cfmesh", "gmsh"], measure=False)
+    flow_only = mc.rank(purpose="internal_cfd", input_kind="fluid-domain", form="",
+                        engines=["cfmesh", "gmsh"])
     assert flow_only is not None and not mc.measured(flow_only)
     other = next(e for e in flow_only.ranking if e != flow_only.engine)
     kept = dataclasses.replace(flow_only, traits={**dict(flow_only.traits), "notes": ["measured on the worker"]})

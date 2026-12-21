@@ -92,8 +92,18 @@ def test_the_router_sends_the_sound_mesh_to_another_attempt_while_one_is_left(tm
     from meshpipeline.pipeline.graph import route_after_executor
     ws, man = _attempt(tmp_path, 1)
     c = TB.retry_caveat(ws, man, engine="cfmesh")
+    from tests.unit.agents.intake import kept_part as KP
+
+    from meshpipeline.pipeline import opus_run
+    # the rule ladder's retry is a kept route's: a 2D external flow round a section on cfMesh, with its upload, the
+    # owner read by opus_run.owner_of (re-audit 8 tests ROUTE 23) - Opus's run never reaches this rule
     state = {"executor_success": True, "requirement_caveats": [c], "retry_count": 1, "engine": "cfmesh",
-             "openfoam_workspace": str(ws)}
+             "openfoam_workspace": str(ws), "job_id": "j", "purpose": "external_cfd", "input_kind": "body-surface",
+             "dimensionality": "2D", "geometry": {"ref": KP.upload_ref("section.step")},
+             "intake_patches": [{"name": "body", "type": "wall"}, {"name": "farfield", "type": "farfield"},
+                                {"name": "frontAndBack", "type": "empty"}]}
+    assert opus_run.owner_of(state) == opus_run.OWNER_KEPT
+    state[opus_run.RUN_OWNER] = opus_run.OWNER_KEPT
     assert route_after_executor(state) == "node_classifier"
     # no attempt left: the mesh goes on to review and delivery, with the CAD check's note only
     spent = {**state, "retry_count": bcfg.MAX_BUILDER_RETRIES + 1}

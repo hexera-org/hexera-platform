@@ -128,33 +128,6 @@ def store():
     object_storage.set_object_store(None)
 
 
-@pytest.fixture()
-def collection_enabled(monkeypatch):
-    # An OPT-IN enabled process for the suites whose subject is capture. Retention is a product
-    # mode, decided once per process by settings/modes.py and frozen onto polcfg.MODES; production
-    # never re-reads it, and nothing here makes it do so. This replaces the frozen object with one
-    # built the same way, differing in the single field the test needs, and monkeypatch puts the
-    # original back.
-    #
-    # It is deliberately NOT autouse and NOT session-scoped. The shipped default stays disabled -
-    # a run that keeps nothing is the privacy-preserving default - so only a test that asks for
-    # this fixture sees collection at all.
-    #
-    # Writing `polcfg.DATA_COLLECTION_ENABLED = True` is what the capture suites used to do. That
-    # name does not exist on the policy module: the value lives on MODES, so the assignment created
-    # an attribute nobody reads and the process stayed disabled. Every capture assertion then found
-    # zero durable operations.
-    import meshpipeline.settings.policy as polcfg
-    from meshpipeline.settings.modes import ProductModes
-
-    monkeypatch.setattr(
-        polcfg, "MODES",
-        ProductModes(data_collection_enabled=True,
-                     trace_disclosure=polcfg.MODES.trace_disclosure))
-    return polcfg.MODES
-
-
-
 @pytest.fixture(autouse=True)
 def _a_card_was_pressed(request):
     """NOTHING STARTS WITHOUT THE CARD'S PROCEED (contracts/start_gate, CHAT-card1): this tier tests what comes after the
@@ -170,3 +143,24 @@ def _a_card_was_pressed(request):
     yield
     for n, f in held.items():
         setattr(start_gate, n, f)
+
+
+@pytest.fixture(autouse=True)
+def _opus_tripwire_raises():
+    """THE TRIPWIRE (pipeline/opus_run.never_on_opus) raises in this tier too, as in tests/unit/conftest.py (wave 10
+    decision 9): an older path kept for the kept routes reached on an Opus part fails the test, and a trip a call
+    site's own `except Exception` swallowed is still caught at teardown (opus_run.FIRED). A test that trips one on
+    purpose clears FIRED."""
+    from meshpipeline.pipeline import opus_run
+
+    before = opus_run.TRIPWIRE_RAISES
+    opus_run.TRIPWIRE_RAISES = True
+    opus_run.FIRED.clear()
+    try:
+        yield
+    finally:
+        opus_run.TRIPWIRE_RAISES = before
+        fired = list(opus_run.FIRED)
+        opus_run.FIRED.clear()
+    if fired:
+        pytest.fail(f"opus tripwire fired on an Opus part: {fired}")

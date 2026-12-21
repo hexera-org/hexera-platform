@@ -435,8 +435,7 @@ def _area(mesh: ShellMesh, f: F.Findings, region: F.Region, dec: D.Decision, too
 
 async def run(mesh: ShellMesh, cad, *, geometry: str, notes: str = "", settings: LoopSettings | None = None,
               toolbox: ToolBox | None = None, call: D.Call | None = None, job_id: str = "", user_id: str = "",
-              out_dir: str | Path | None = None, cad_display: P.CadDisplay | None = None,
-              clock: Callable[[], float] = time.monotonic, labels_of: Callable[[ShellMesh], list[str]] | None = None,
+              out_dir: str | Path | None = None, clock: Callable[[], float] = time.monotonic,
               tell: Callable[[str], None] | None = None) -> LoopResult:
     """AILOOP-6: the loop. Never raises for a region; returns the best mesh seen and the record. AILOOP-11: inside
     its time (settings.budget_s, every model round and tool call bounded by what is left) and its model calls
@@ -453,10 +452,9 @@ async def run(mesh: ShellMesh, cad, *, geometry: str, notes: str = "", settings:
 
     def find(m: ShellMesh) -> F.Findings:
         # areas set aside are ranked too, so they never hide the next ones
-        return F.find(m, cad=cad, max_regions=s.max_regions + len(done),
-                      labels=labels_of(m) if labels_of else None)
+        return F.find(m, cad=cad, max_regions=s.max_regions + len(done))
 
-    disp = cad_display if cad_display is not None else P.cad_display(cad)
+    disp = P.cad_display(cad)
     f = find(mesh)
     first_summary = dict(f.summary)
     validity = _validity(mesh)

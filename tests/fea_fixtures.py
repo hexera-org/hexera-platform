@@ -74,9 +74,6 @@ def _fillet(shape, edges, r):
 # The three parts of the FEA audit (design section 1, ~/fea_audit/make_cad.py), drawn the same way.
 
 #: L bracket: base 80 x 40 x 8, upright 8 x 40 x 60, inside fillet 6, two 8.5 mm bolt holes
-AUDIT_BRACKET = {"thickness": 8.0, "fillet_radius": 6.0, "hole_radius": 4.25, "holes": 2}
-
-
 def audit_l_bracket():
     shape = _fuse(_box(0, 0, 0, 80, 40, 8), _box(0, 0, 0, 8, 40, 60))
     inner = _edges_where(shape, lambda b: abs(b[0] - 8) < 1e-3 and abs(b[3] - 8) < 1e-3
@@ -88,17 +85,11 @@ def audit_l_bracket():
 
 
 #: plate with a hole: 200 x 100 x 5, a 20 mm hole in the middle (d/W = 0.2)
-AUDIT_PLATE = {"thickness": 5.0, "hole_radius": 10.0}
-
-
 def audit_plate_with_hole():
     return _cut(_box(0, 0, 0, 200, 100, 5), _cyl(100, 50, -1, 10, 7))
 
 
 #: cantilever: a 300 x 20 x 20 bar
-AUDIT_CANTILEVER = {"thickness": 20.0}
-
-
 def audit_cantilever():
     return _box(0, 0, 0, 300, 20, 20)
 
@@ -129,9 +120,6 @@ def bracket(fillet: float | None = 4.0):
 
 #: a stepped shaft along z: 40 mm diameter for 60 mm, then 24 mm diameter for 40 mm, the shoulder's
 #: inside corner filleted at 2 mm, and a round-bottomed groove of 3 mm radius round the big part
-SHAFT = {"thickness": 24.0, "shoulder_fillet": 2.0, "groove_radius": 3.0}
-
-
 def stepped_shaft():
     from OCP.BRepPrimAPI import BRepPrimAPI_MakeTorus
     from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt
@@ -146,9 +134,6 @@ def stepped_shaft():
 
 
 #: a bar with a V notch: 100 x 20 x 30 mm, a 60 degree V cut 10 mm deep across its top
-VNOTCH = {"angle": 60.0, "length": 20.0}
-
-
 def v_notched_bar():
     import math
 
@@ -283,16 +268,6 @@ def gapped_blocks(size: float = 10.0, gap: float = 0.2):
     """Two cubes of `size` mm along x with a `gap` mm slot between them (x = size .. size + gap): parts
     that face each other across a small gap and never touch (a weld the CAD does not draw)."""
     return _compound(_box(0, 0, 0, size, size, size), _box(size + gap, 0, 0, size, size, size))
-
-
-def corner_blocks(size: float = 50.0):
-    """Three blocks of `size` mm section: a bar Part_1 (x 0..4 size), Part_2 continuing it (x 4..6 size)
-    and Part_3 on top of the bar's second half (x 2..4 size, y size..2 size). Part_1 shares a face with
-    each; Part_2 and Part_3 meet only along the line x = 4 size, y = size. Bonded, all three are one mesh,
-    and the measurement also finds that line contact and ties it (PLAN-fea-18) - across nodes the two
-    parts already share."""
-    a = size
-    return _compound(_box(0, 0, 0, 4 * a, a, a), _box(4 * a, 0, 0, 2 * a, a, a), _box(2 * a, a, 0, 2 * a, a, a))
 
 
 def doubled_block():
@@ -625,15 +600,6 @@ def pin_in_bracket():
     bracket = _cut(_box(0, 0, 0, w, d, h), _cyl(w / 2, d / 2, -1, PIN["r_hole"], h + 2))
     pin = _cyl(w / 2, d / 2, -5, PIN["r_pin"], PIN["length"])
     return _compound(bracket, pin)
-
-
-def off_and_bonded_blocks(size: float = 100.0):
-    """Three blocks of `size` mm: Part_1 = A, a cube at the origin; Part_2 = B, a cube beside it along x
-    (they touch over x = size); Part_3 = C on top of A along y (they touch over y = size), 0.9 of A's
-    length - so C stops a tenth of the size short of B and never meets it, not even along an edge (parts
-    meeting along a line are joined too, PLAN-fea-18)."""
-    return _compound(_box(0, 0, 0, size, size, size), _box(size, 0, 0, size, size, size),
-                     _box(0, size, 0, 0.9 * size, size, size))
 
 
 def runout_block(short: float = 0.02):

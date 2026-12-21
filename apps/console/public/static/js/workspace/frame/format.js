@@ -1,20 +1,7 @@
-// Responsibility: Say the workspace's numbers in plain words: a build's age and step times, a cell count, a status's
+// Responsibility: Say the workspace's numbers in plain words: a build's step times, a cell count, a status's
 //                 colour role, an engine's short name, a field's value with its unit.
 // Boundaries: pure functions of their arguments (and the clock passed in); no DOM, no network.
 import { engineLabel } from "../../core/run_format.js";
-
-/** "2 min", "1 h", "yesterday", "5 d", "3 w" - how long ago an ISO time was. */
-export function ageWords(iso, now = Date.now()) {
-  const t = Date.parse(iso || "");
-  if (!isFinite(t)) return "";
-  const s = Math.max(0, (now - t) / 1000);
-  if (s < 60) return "now";
-  if (s < 3600) return `${Math.floor(s / 60)} min`;
-  if (s < 86400) return `${Math.floor(s / 3600)} h`;
-  if (s < 2 * 86400) return "yesterday";
-  if (s < 14 * 86400) return `${Math.floor(s / 86400)} d`;
-  return `${Math.floor(s / (7 * 86400))} w`;
-}
 
 /** A step's time as the run box says it: "48 s", "2 min 10 s", "6 min 02 s", "1 h 4 min". */
 export function stepTime(seconds) {

@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 
 import pytest
+from conftest import seed_builds
 
 pytestmark = pytest.mark.ui
 
@@ -40,7 +41,7 @@ HARNESS = r"""
   const cc = root.querySelector('#t-cc'), work = root.querySelector('.t-work'), facts = root.querySelector('.t-facts');
   const controls = root.querySelector('.t-controls');
   const T = window.__T = {
-    cards: {}, windows: {}, panels: {}, pushes: {}, ctx: {}, sent: [], pressed: [], opened: [], intercepts: [],
+    cards: {}, windows: {}, panels: {}, pushes: {}, ctx: {}, sent: [], pressed: [], opened: [], before: [],
     turnFns: [], calls: [], downloads: [], api: {},
   };
   const reg = T.reg = {
@@ -72,14 +73,14 @@ HARNESS = r"""
     chat: {
       /* the card's Proceed: a press (composer.pressCard), never words in the user's name */
       press(context) { T.pressed.push(context || {}); return Promise.resolve(true); },
-      interceptSend(fn) { T.intercepts.push(fn); },
+      beforeSend(fn) { T.before.push(fn); },
       onTurnState(fn) { T.turnFns.push(fn); },
       controlsHost() { return controls; },
       turnRunning() { return false; },
     },
   };
-  /* the user types and sends: interceptors first, as the composer does */
-  T.type = (text) => { for (const f of T.intercepts) if (f(text)) return; T.sent.push({ text }); };
+  /* the user types and sends: the before-send notices first, as the composer does; the words always go */
+  T.type = (text) => { for (const f of T.before) f(); T.sent.push({ text }); };
   T.idle = () => { for (const f of T.turnFns) f('idle'); };
   /* as the frame draws a card (registry.drawCard + stage._cardEl): its box, its kind, and data-button presses going to
      the three buttons B1 answers itself, Proceed pressed with the card's ref as context (frame/index.js) */
@@ -159,6 +160,7 @@ SHOTS = os.environ.get("WS_SHOTS")
 
 def setup(live) -> None:
     assert live.evaluate(HARNESS) is True
+    seed_builds(live)
     live.wait_for("document.querySelector('link[href=\"/static/css/ws_studies.css\"]').sheet", what="the study styles")
 
 
@@ -229,19 +231,19 @@ def test_a_two_round_study_plays_in_time_order_with_no_card_moving(live):
     assert cards["h1"] == "Study · Best shape under 20 M · round 1 · 4 workers", cards
     assert cards["h2"] == "Study · Best shape under 20 M · round 2 · 3 workers", cards
     assert cards["rows1"] == [
-        "#9 Passed 3.4 M · worst shape 0.21 · y+ estimate 0.90",
-        "#10 Passed with notes 6.1 M · worst shape 0.12 · y+ estimate 1.00",
-        "#11 Passed 2.9 M · worst shape 0.19 · y+ estimate 1.10",
-        "#12 Not delivered layers collapsed at the trailing edge",
+        "Build 9 Passed 3.4 M · worst shape 0.21 · y+ estimate 0.90",
+        "Build 10 Passed with notes 6.1 M · worst shape 0.12 · y+ estimate 1.00",
+        "Build 11 Passed 2.9 M · worst shape 0.19 · y+ estimate 1.10",
+        "Build 12 Not delivered layers collapsed at the trailing edge",
     ], cards
-    assert cards["rows2"][1] == "#14 Passed 3.4 M · worst shape 0.23 · y+ estimate 0.90", cards
-    assert cards["foot1"] == cards["foot2"] == "Best #14 · 7 of 8 builds used", cards
+    assert cards["rows2"][1] == "Build 14 Passed 3.4 M · worst shape 0.23 · y+ estimate 0.90", cards
+    assert cards["foot1"] == cards["foot2"] == "Best Build 14 · 7 of 8 builds used", cards
     # status colour on the word only, by its meaning
     assert [w[1].split()[-1] for w in cards["words"]] == ["ws-st-ok", "ws-st-warn", "ws-st-ok", "ws-st-bad"], cards
     assert cards["startFolded"] and cards["start"].startswith("Start a study?"), cards
     assert cards["start"].endswith("Approved Show the study"), cards
     assert cards["end"].startswith("Study ended · Best shape under 20 M"), cards
-    assert "Best #14 Worst shape 0.23 at 3.4 M" in cards["end"], cards
+    assert "Best Build 14 Worst shape 0.23 at 3.4 M" in cards["end"], cards
     assert "Highest worst shape that passes every limit." in cards["end"], cards
     assert "7 of 8 builds used" in cards["end"], cards
     for w in (1280, 1440, 1920, 2560):
@@ -259,7 +261,7 @@ def test_working_rows_show_the_step_the_bar_and_the_minutes(live):
                segs: r.querySelectorAll('.ws-sw-bar i').length,
                foot: document.querySelector('.ws-sw-foot').textContent };
     })()""")
-    assert row["text"] == "#10 Filling the volume 5 min", row
+    assert row["text"] == "Build 10 Filling the volume 5 min", row
     assert (row["segs"], row["on"], row["now"]) == (5, 2, 1), row
     assert row["foot"] == "4 of 8 builds used", row
     for w in (1280, 1440, 1920, 2560):
@@ -318,7 +320,7 @@ def test_the_study_panel_says_the_facts_and_the_window_lists_the_rounds(live):
     setup(live)
     got = live.evaluate("""(async () => {
       const T = window.__T, ev = T.twoRoundStudy();
-      await T.play(ev.slice(0, 12)); await T.settle();       // round 1 finished, best #9, still running
+      await T.play(ev.slice(0, 12)); await T.settle();       // round 1 finished, best Build 9, still running
       const when = T.panels.study.when({});
       const el = T.mountPanel('study'); await T.settle();
       const live1 = el.innerText.replace(/\\s+/g, ' ').trim();
@@ -332,10 +334,10 @@ def test_the_study_panel_says_the_facts_and_the_window_lists_the_rounds(live):
     assert got["live1"] == ("STUDY Best shape under 20 M Running Aim Worst shape, as high as possible "
                             "Limits Cells ≤ 20 M y+ estimate ≤ 1.00 Cells across ≥ 3 "
                             "Vary Base size 2–8 mm Growth 1.1–1.3 Budget 4 of 8 builds used "
-                            "Best so far #9 · 0.21 at 3.4 M Highest worst shape that passes every limit."), got
-    assert "Ended" in got["ended"] and "Best #14 · 0.23 at 3.4 M" in got["ended"] and "7 of 8 builds" in got["ended"], got
+                            "Best so far Build 9 · 0.21 at 3.4 M Highest worst shape that passes every limit."), got
+    assert "Ended" in got["ended"] and "Best Build 14 · 0.23 at 3.4 M" in got["ended"] and "7 of 8 builds" in got["ended"], got
     assert got["opened"][-1] == ["study", {"study": "st_41a"}], got
-    assert got["win"].startswith("Best shape under 20 M Ended · 7 of 8 builds used Best #14 · Worst shape 0.23"), got
+    assert got["win"].startswith("Best shape under 20 M Ended · 7 of 8 builds used Best Build 14 · Worst shape 0.23"), got
     assert "ROUND 1 4 builds" in got["win"] and "ROUND 2 3 builds" in got["win"], got
     for w in (1280, 1440, 1920, 2560):
         shot(live, "study_window_panel", w)
@@ -400,7 +402,7 @@ def test_the_leads_round_card_3_s_late_updates_ours_in_place(live):
     })()""")
     assert got["shown"] == 1 and got["same"] and got["at"], got
     # later worker pushes still reach the one card
-    assert got["rows"][0] == "#9 Passed 3.4 M · worst shape 0.21 · y+ estimate 0.90", got
+    assert got["rows"][0] == "Build 9 Passed 3.4 M · worst shape 0.21 · y+ estimate 0.90", got
 
 
 def test_the_leads_round_card_first_and_ours_never_drawn(live):
@@ -450,7 +452,7 @@ def test_a_reload_puts_the_leads_round_cards_where_the_history_has_them(live):
     })()""")
     assert got["order"] == ["msg:Find the best shape under 20 M", "start", "round 1",
                             "msg:#9 and #11 are best; searching", "round 2", "end", "msg:Done: #14 is the best."], got
-    assert got["twins"] == 0 and got["row"] == "#14 Passed 3.4 M · worst shape 0.23 · y+ estimate 0.90", got
+    assert got["twins"] == 0 and got["row"] == "Build 14 Passed 3.4 M · worst shape 0.23 · y+ estimate 0.90", got
 
 
 def test_the_panel_has_a_loading_and_an_error_state(live):
@@ -484,3 +486,23 @@ def test_long_names_are_cut_with_a_tooltip(live):
     })()""")
     assert got["cut"] is True and got["tip"].endswith("at ten chords · round 1 · 4 workers"), got
     assert got["within"] is True, got
+
+
+def test_an_end_with_no_best_says_only_that_no_best_was_named(live):
+    """Wave 10 decision 7: `best` is Opus's pick, and a study the user stopped (or one Opus ended without naming a best)
+    has none even when builds passed. The end card says only what the record says, never "No build passed"."""
+    setup(live)
+    got = live.evaluate("""(async () => {
+      const { renderEndCard } = await import('/static/js/workspace/chat/end_card.js');
+      const T = window.__T, study = T.twoRoundStudy().filter((e) => e.status === 'study').at(-1).study;
+      const out = {};
+      for (const status of ['stopped', 'ended']) {
+        const el = document.createElement('div'); document.body.appendChild(el);
+        renderEndCard(el, { ...study, status, best: null }, {});
+        out[status] = el.innerText.replace(/\\s+/g, ' ').trim(); el.remove();
+      }
+      return out;
+    })()""")
+    for status, text in got.items():
+        assert "No best build was named." in text, (status, text)
+        assert "passed" not in text.lower(), (status, text)

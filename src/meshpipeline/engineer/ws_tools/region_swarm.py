@@ -74,8 +74,8 @@ def _said(pairs: list[dict[str, Any]], reworks: list[dict[str, Any]]) -> list[di
      "element_mm": {"type": "number", "description": "the element size round the areas, when you measured it"}},
     ["base", "regions", "card_numbers"],
     {"base": 7, "name": "Fix the two bad corners", "card_numbers": ["worst_shape", "cells"], "regions": [
-        {"name": "fillet F7", "where": {"faces": ["F7"]}, "note": "slivers along E7", "tool": "improve_quality"},
-        {"name": "hole F12", "where": {"point": [40, 12, 5], "radius_mm": 4}, "tool": "remesh_size",
+        {"name": "the fillet", "where": {"faces": ["F7"]}, "note": "slivers along its edge", "tool": "improve_quality"},
+        {"name": "the large hole", "where": {"point": [40, 12, 5], "radius_mm": 4}, "tool": "remesh_size",
          "args": {"size_mm": 0.6}}]}))
 def plan_region_swarm(session, args: dict[str, Any]) -> dict[str, Any]:
     def go() -> dict[str, Any]:
@@ -100,9 +100,11 @@ def plan_region_swarm(session, args: dict[str, Any]) -> dict[str, Any]:
                                f"{len(regions) + 1} or more")
         n = int(base["number"])
         out = LEAD.propose(
-            sid, name=str(args.get("name") or f"Fix {len(regions)} areas of #{n}"), aim=args.get("aim") or None,
+            # (the study's name and plan are read by the user, who names builds the picker's way: no "#n" here;
+            # the base's number is in the study's meta, for Opus)
+            sid, name=str(args.get("name") or f"Fix {len(regions)} areas of one mesh"), aim=args.get("aim") or None,
             limits=list(args.get("limits") or []), vary=[], worker_mode="fix",
-            plan=(f"Try each of the {len(regions)} areas on its own copy of #{n} at once, then join the kept fixes "
+            plan=(f"Try each of the {len(regions)} areas on its own copy of the mesh at once, then join the kept fixes "
                   + ("in one build" if len(passes) == 1 else f"in {len(passes)} builds, one after another")),
             budget=budget, card_numbers=list(args.get("card_numbers") or []), engine_name=base.get("engine") or None,
             kind="region_swarm", meta={"base": n, "regions": regions})
@@ -157,8 +159,8 @@ def trials_started(study: dict[str, Any]) -> None:
          "where": _WHERE, "args": TL.REWORK_ARGS}, "required": ["tool", "where"]}},
      "in_order": {"type": "boolean"}, "element_mm": {"type": "number"}, "why": {"type": "string"}},
     ["base", "reworks"],
-    {"base": 7, "reworks": [{"region": "fillet F7", "build": 9, "tool": "improve_quality", "where": {"faces": ["F7"]}},
-                            {"region": "hole F12", "build": 10, "tool": "remesh_size",
+    {"base": 7, "reworks": [{"region": "the fillet", "build": 9, "tool": "improve_quality", "where": {"faces": ["F7"]}},
+                            {"region": "the large hole", "build": 10, "tool": "remesh_size",
                              "where": {"point": [40, 12, 5], "radius_mm": 4}, "args": {"size_mm": 0.6}}],
      "why": "the two kept fixes in one build"}))
 def join_reworks(session, args: dict[str, Any]) -> dict[str, Any]:
@@ -193,7 +195,7 @@ def join_reworks(session, args: dict[str, Any]) -> dict[str, Any]:
                           "nothing else.")}
         why = str(args.get("why") or ("Joining " + ", ".join(RS.label(r, i) for i, r in zip(passes[0], first,
                                                                                               strict=True))
-                                      + f" on #{n}"))
+                                      + " on the base mesh"))     # (shown in the study window: no "#n")
         out = LEAD.start_round(session, study, [brief], why)
         out["joined"] = [RS.label(r, i) for i, r in zip(passes[0], first, strict=True)]
         out["margin_mm"] = round(margin, 4)

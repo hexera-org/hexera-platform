@@ -114,8 +114,7 @@ def test_a_mesh_finished_before_gives_what_its_files_hold_and_says_the_rest():
     shape, size = got["measures"]
     assert [b["count"] for b in shape["bins"]] == [1, 3, 6] and shape["bins"][0]["band"] == "past" and shape["past"] == 1
     assert size["n"] == 3 and size["where"] == "surface" and size["unit"] == "mm" and size["bins"][0]["from"] >= 0.9
-    assert got["note"] == ("Made before largest angle and growth between neighbours were counted: mesh again to see "
-                           "them.")
+    assert got["note"] == "Made before largest angle and growth between neighbours were counted."
     # a thinned grid's faces stand for many: its sizes are not the mesh's
     assert [m["measure"] for m in PS.spreads_of({"quality_fields": {**qf, "thinned": True}})["measures"]] == ["scaled_jacobian"]
     assert PS.spreads_of({})["measures"] == [] and PS.spreads_of(None)["default"] is None

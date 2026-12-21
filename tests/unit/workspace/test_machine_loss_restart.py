@@ -20,6 +20,7 @@ from meshpipeline.adapters.pipeline_execution import lost_talk
 from meshpipeline.adapters.pipeline_execution.geometry_running import RUNNING_TALK_KEY_TEMPLATE
 from meshpipeline.application import study_service as SS
 from meshpipeline.application import study_workers as SW
+from meshpipeline.contracts.failure_cause import GO_AGAIN
 
 SID = "33333333-3333-4333-8333-333333333333"
 
@@ -78,7 +79,7 @@ def eng():
     e.store = SS.use_memory()
     SS.configure(ledger=e.ledger, pusher=lambda sid, status, body: e.pushes.append((status, body)),
                  hooks=lambda name, *a: e.hooks.append((name, *a)), starter=starter,
-                 owner=lambda sid: ("u1", None), history=lambda engine, purpose: None, pool=16, clock=e.clock)
+                 owner=lambda sid: ("u1", None), pool=16, clock=e.clock)
     old = SW.use_runner(runner)
     yield e
     SW.use_runner(old)
@@ -133,7 +134,7 @@ def test_the_user_reads_the_line_in_the_run_block_and_opus_gets_it_as_a_fact(eng
     _kill_mid_build(eng, st, 1)
     _lose_the_beat(eng)
     SS.sweep_lost()
-    line = "The machine running build #1 was taken back; restarting it."
+    line = "The machine running this build was taken back; restarting it."
     said = [b["worker"]["doing"] for s, b in eng.pushes if s == "worker" and b["worker"]["build"] == 1]
     assert said[-1] == line                                   # the run block's worker line
     assert SS.dump(SS.get_study(st.id))["rounds"][0]["workers"][0]["doing"] == line
@@ -153,6 +154,9 @@ def test_a_build_lost_again_after_its_restart_ends_plainly_instead_of_looping(en
     w = _worker(st, 1)
     assert w["state"] == "failed" and w["status"] == "not_delivered" and "taken back again" in w["doing"]
     assert eng.ledger.rows[1]["status"] == "not_delivered"    # never "Building" on a build no worker owns
+    # the one way on (contracts/failure_cause.GO_AGAIN), never a way of its own ("Start it again")
+    assert w["doing"].endswith(GO_AGAIN) and eng.ledger.rows[1]["summary"].endswith(GO_AGAIN)
+    assert "Start it again" not in w["doing"]
     assert [s for s in eng.started if s[1] == 1] == [(st.id, 1, 1), (st.id, 1, 2)]
     assert eng.hooks.count(("study_round_done", st.id, 1)) == 1
 
@@ -319,7 +323,7 @@ def test_a_re_run_single_build_says_its_number_and_keeps_the_line_for_opus(monke
         return row
     monkeypatch.setattr(build_repository.BuildRepository, "get_by_job", get_by_job)
     line = asyncio.run(cleanup.lost_build_note(Session, "job-1"))
-    assert line == "The machine running build #4 was taken back; restarting it."
+    assert line == "The machine running this build was taken back; restarting it."
     assert row.summary == line and commits
 
 
@@ -340,8 +344,94 @@ async def test_the_reaper_tells_the_run_block_the_build_s_number(monkeypatch):
     from meshpipeline.application.maintenance import cleanup
 
     async def note(session_factory, job_id):
-        return "The machine running build #4 was taken back; restarting it."
+        return "The machine running this build was taken back; restarting it."
     monkeypatch.setattr(cleanup, "lost_build_note", note)
     result, _updates, events = await _reap(monkeypatch, [_lost()], _Launcher())
     assert result["rerun"] == ["job-lost"]
-    assert [e[2] for e in events if e[0] == "note"] == ["The machine running build #4 was taken back; restarting it."]
+    assert [e[2] for e in events if e[0] == "note"] == ["The machine running this build was taken back; restarting it."]
+
+
+class LineRedis(FakeRedis):
+    """FakeRedis plus the line talk_order keeps (lists) and the commands it and the claim use."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.lists: dict[str, list[str]] = {}
+        self.lock = __import__("threading").Lock()
+
+    def hexists(self, key, field):
+        return 1 if field in self.h.get(key, {}) else 0
+
+    def delete(self, key):
+        self.kv.pop(key, None)
+
+    def rpush(self, key, value):
+        with self.lock:
+            self.lists.setdefault(key, []).append(value)
+
+    def expire(self, key, seconds):
+        pass
+
+    def lrange(self, key, a, b):
+        with self.lock:
+            return list(self.lists.get(key, []))
+
+    def lrem(self, key, count, value):
+        with self.lock:
+            self.lists[key] = [v for v in self.lists.get(key, []) if v != value]
+
+
+def test_a_re_asked_lost_turn_keeps_its_place_ahead_of_a_later_turn_waiting(monkeypatch):
+    """Decision 9 (wave 9): turn A's machine is lost while a later turn B of the same chat waits in the line. B used to
+    drop A after GONE_S and run; A's attempt 2 then ran beside or after B. Now A holds its place through the sweep and
+    until its attempt 2 has run, and B starts only after it."""
+    import threading
+    import time
+
+    from meshpipeline.adapters.pipeline_execution import talk_order
+    r = LineRedis()
+    monkeypatch.setattr(talk_order, "_default_client", lambda: r)
+    monkeypatch.setattr(talk_order, "_prefix", lambda: "")
+    monkeypatch.setattr(lost_talk, "_prefix", lambda: "")
+    monkeypatch.setattr(talk_order, "GONE_S", 0.2)
+    monkeypatch.setattr(talk_order, "POLL_S", 0.02)
+    a_id = talk_order.talk_task_id("s1", "A")
+    for key in ("A", "B"):
+        talk_order.join("s1", key)
+    # A ran on a machine that was then lost: its claim is recorded, its running mark is gone
+    r.hset(lost_talk.CLAIMS_KEY, a_id, json.dumps({"kwargs": {"session_id": "s1", "key": "A"}, "attempt": 1}))
+    order: list[str] = []
+
+    def turn_b():
+        with talk_order.in_order("s1", "B"):
+            order.append("B")
+
+    b = threading.Thread(target=turn_b)
+    b.start()
+    time.sleep(0.6)                                    # three GONE_S: A's claim keeps its place
+    assert not order and "A" in r.lrange(talk_order._line("s1"), 0, -1)
+    asked: list = []
+    got = lost_talk.sweep(enqueue=lambda kw, at, t: asked.append(at), give_up=lambda kw: None,
+                          client_factory=lambda: r, prefix="")
+    assert got["retried"] == [a_id] and asked == [2]
+    time.sleep(0.6)                                    # re-asked, waiting for a worker: still held
+    assert not order and "A" in r.lrange(talk_order._line("s1"), 0, -1)
+    # attempt 2 starts (its own claim and running mark), answers, and leaves the line; only then does B run
+    r.set(RUNNING_TALK_KEY_TEMPLATE.format(task_id=a_id), "1")
+    with lost_talk.claimed(a_id, {"key": "A"}, 2, client_factory=lambda: r, prefix=""), \
+            talk_order.in_order("s1", "A"):
+        assert not r.exists(lost_talk.REASKED_KEY_TEMPLATE.format(task_id=a_id))
+        time.sleep(0.3)
+        order.append("A")
+    b.join(timeout=5)
+    assert order == ["A", "B"]
+
+
+def test_a_turn_lost_twice_stops_holding_the_line():
+    r = LineRedis()
+    a_id = "engineer-talk-s1-A"
+    r.hset(lost_talk.CLAIMS_KEY, a_id, json.dumps({"kwargs": {"session_id": "s1", "key": "A"}, "attempt": 2}))
+    assert lost_talk.holds_place(r, a_id, prefix="")
+    lost_talk.sweep(enqueue=lambda *a: pytest.fail("asked a third time"), give_up=lambda kw: None,
+                    client_factory=lambda: r, prefix="")
+    assert not lost_talk.holds_place(r, a_id, prefix="")

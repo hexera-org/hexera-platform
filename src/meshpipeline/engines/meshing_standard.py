@@ -48,7 +48,6 @@ logger = logging.getLogger(__name__)
 
 RULE_READ = "STD-1"
 RULE_MERGE = "STD-2"
-RULE_NOTHING = "STD-3"
 #: the pipeline state field and the dispatch argument that carry the standard into a run
 STATE_KEY = "meshing_standard"
 #: the source the standard's text is shown to the model under (contracts/user_notes.SOURCE_SETTINGS)
@@ -309,7 +308,6 @@ def checked(arguments: str, text: str, *, route: str = "", key: str = "", source
 # the standard's design intent, handed to the run's AI steps as guidance (STD-6)
 # #
 
-RULE_GUIDANCE = "STD-6"
 #: how a line of the standard that is no setting is told, in the three places lines are told
 GUIDANCE_WORDS = MR.GUIDANCE_WORDS
 GUIDANCE_LEAD = MR.GUIDANCE_LEAD
@@ -672,8 +670,7 @@ def _follow_global(req: dict, glob: float | None) -> None:
         _set_size(row, req, k * glob, MR._size_words(field, k * glob, k, "x_global", k))
 
 
-#: a saved standard applies to the kinds of mesh it is written for (docs/RULES.md)
-KINDS_RULE = "STD-5"
+# STD-5: a saved standard applies to the kinds of mesh it is written for (docs/RULES.md)
 #: STD-5: how the kinds of mesh a standard speaks to are said, and this run's kind
 _KIND_WORDS = {"shell": "shell", "solid": "solid", "cfd": "flow (CFD)"}
 
@@ -741,8 +738,7 @@ def _not_here_words(req: Mapping, not_here: list[dict], route: str, *, everythin
             f"not applied to {this}: {asked}.")
 
 
-#: the rule a line naming only the run's own kind of mesh is kept quiet under
-KIND_HERE_RULE = "STD-5b"
+# STD-5b: the rule a line naming only the run's own kind of mesh is kept quiet under
 #: STD-5b: the words that only name the kind of FEA mesh ("Shell mesh.", "solid tets"), and the words round them
 _KIND_ONLY = {"shell": frozenset("shell shells midsurface mid surface surfaces 2d plate plates".split()),
               "solid": frozenset("solid solids tet tets tetra tetrahedra tetrahedral tetrahedron 3d volume".split())}
@@ -1208,7 +1204,7 @@ def stage_decisions(sec: Mapping | None, stage_name: str = "notes") -> list[dict
              "words": got["words"]}]
 
 
-__all__ = ["ELSEWHERE_WORDS", "MAX_CHARS", "OFF_WORDS", "PICKS", "QUADS", "RULE_MERGE", "RULE_NOTHING", "RULE_READ",
+__all__ = ["ELSEWHERE_WORDS", "MAX_CHARS", "OFF_WORDS", "PICKS", "QUADS", "RULE_MERGE", "RULE_READ",
            "RULE_STAGE", "SAVE_WAIT_S", "SOURCE", "STAGE_KEY", "STATE_KEY", "TRIANGLES", "UNREAD_WORDS", "checked",
            "switch_chosen", "switch_of",
            "decide", "decide_and_base", "decisions", "elements_of", "kept_reading", "key_of", "lines", "merge", "messages", "pick_of",

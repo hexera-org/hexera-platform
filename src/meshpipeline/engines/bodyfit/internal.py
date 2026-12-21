@@ -834,8 +834,7 @@ def plan_case(ws: Path, state, rec: dict, fluid: dict, commands: dict | None = N
 
     def stack(h: float) -> dict:
         if lay_cmd is None:
-            return P.layer_plan(None, h, ruler, "the inlet's hydraulic diameter",
-                                cap_rel=min(IP.TET_FIRST_CAP_REL, IP.TOP_FIT_REL), top_rel=IP.TOP_FIT_REL)
+            return P.layer_plan(h)
         # THE ENGINEER'S STACK: what it set, the rest the default stack's on this wall cell (the last layer
         # LAST_LAYER_REL of it)
         n = int(lay_cmd["count"]) if lay_cmd.get("count") is not None else P.DEFAULT_LAYERS

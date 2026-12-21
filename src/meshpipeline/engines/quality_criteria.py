@@ -27,13 +27,6 @@ def evaluate(engine: str, measurements: dict) -> list[dict]:
     return rows
 
 
-def production_grade(engine: str, measurements: dict) -> tuple[bool, dict | None]:
-    for row in evaluate(engine, measurements):
-        if row["gating"] and row["passed"] is False:
-            return False, row
-    return True, None
-
-
 #: Gating criteria that CANNOT be measured after the build. `rc` and `timed_out` describe the native
 #: process, which has already exited by the time a manifest is written, so they read as
 #: not-evaluated there (see write_manifest). The build judge gates them before finalize runs; the

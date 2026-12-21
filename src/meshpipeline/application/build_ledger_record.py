@@ -14,8 +14,6 @@ from typing import Any
 
 from meshpipeline.contracts.workspace import ENGINEER_FILE
 
-RULE = "WS-A1"
-
 #: the contract's status words (contracts/workspace.BuildStatus)
 STATUS_WORDS = {"building": "Building", "passed": "Passed", "notes": "Passed with notes",
                 "concerns": "Delivered with concerns", "not_reviewed": "Delivered, not reviewed",
@@ -365,6 +363,6 @@ def summary_of(status: str, facts: Mapping, final_result: Mapping | None = None)
     return line + ("; not reviewed." if status == "not_reviewed" else ".")
 
 
-__all__ = ["CONCERN_OUTCOMES", "ENGINEER_FILE", "NOT_REVIEWED_OUTCOMES", "RULE", "STATUS_WORDS", "STEP_NAMES", "clean_facts", "count_words", "facts_of", "speed_of",
+__all__ = ["CONCERN_OUTCOMES", "ENGINEER_FILE", "NOT_REVIEWED_OUTCOMES", "STATUS_WORDS", "STEP_NAMES", "clean_facts", "count_words", "facts_of", "speed_of",
            "measured_of", "notes_of", "num", "parent_job_of", "settings_of", "status_of", "steps_of", "study_of",
            "summary_of", "tries_of"]

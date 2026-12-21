@@ -24,6 +24,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from meshpipeline.application.study_store import MemoryStudyStore, StudyStore, now_iso
+from meshpipeline.contracts.failure_cause import GO_AGAIN
 from meshpipeline.engineer.routes.base import STALL_S
 from meshpipeline.settings import study as cfg
 
@@ -51,11 +52,13 @@ LOST_AFTER_BEATS = 3
 #: machine (a mesh that runs it out of memory), and a third machine would go the same way - so the second loss ends
 #: the build plainly as Not delivered instead of looping.
 MAX_LOSS_RESTARTS = 1
-#: what the user reads in the run block, and Opus in the build's facts, when a lost build is started again
-LOST_LINE = "The machine running build #{n} was taken back; restarting it."
-#: ...and when it was lost again after its restart
-LOST_TWICE = ("The machine running build #{n} was taken back again after its restart, so it was not delivered. "
-              "Start it again if it is still wanted.")
+#: what the user reads in the run block, and Opus in the build's facts, when a lost build is started again. It is said
+#: under the build it is about (its run block, its row), so it says "this build": user text never names a build by
+#: its ledger number (wave 10; the picker's name is the console's, and Opus has the row's number)
+LOST_LINE = "The machine running this build was taken back; restarting it."
+#: ...and when it was lost again after its restart: the one way on is the one every not-delivered run ends with
+#: (contracts/failure_cause.GO_AGAIN, wave 10 decision 6)
+LOST_TWICE = f"The machine running this build was taken back again after its restart, so it was not delivered. {GO_AGAIN}"
 
 
 class StudyError(Exception):
@@ -77,7 +80,6 @@ class _Ports:
         self.pusher: Callable[[str, str, dict[str, Any]], Any] | None = None
         self.hooks: Callable[..., list] | None = None
         self.owner: Callable[[str], tuple[str, str | None]] | None = None
-        self.history: Callable[[str, str], dict | None] | None = None
         self.pool: int | None = None
         self.clock: Callable[[], datetime] = lambda: datetime.now(UTC)
 
@@ -86,7 +88,7 @@ _ports = _Ports()
 
 
 def configure(**kw: Any) -> None:
-    """Set the engine's ports (store, ledger, starter, pusher, hooks, owner, history, pool, clock). None = default."""
+    """Set the engine's ports (store, ledger, starter, pusher, hooks, owner, pool, clock). None = default."""
     for k, v in kw.items():
         if not hasattr(_ports, k):
             raise TypeError(f"no such port: {k}")
@@ -234,16 +236,8 @@ def _push_worker(st: Mapping[str, Any], w: Mapping[str, Any]) -> None:
 
 
 # ================================================================================================== the estimate
-#: which kind of job an engine's history is kept under (engines/mesh_history keys by engine and purpose)
-_PURPOSE = {"gmsh": "fea", "tetwild": "fea", "netgen": "fea", "hexcore": "cfd", "bodyfit": "cfd", "snappy": "cfd",
-            "cfmesh": "cfd", "shell": "fea"}
-
-
-def _history(engine: str, purpose: str) -> dict | None:
-    if _ports.history is not None:
-        return _ports.history(engine, purpose)
-    from meshpipeline.engines import mesh_history
-    return mesh_history.estimate(engine, purpose)
+# (wave 9, contracts R3: no engine-wide history - engines/mesh_history is written only by the older builder, under keys
+# a study never reads, so the estimate times builds from this part's own ledger alone)
 
 
 def _past_builds(session_id: str) -> list[Any]:
@@ -260,10 +254,10 @@ def _get(b: Any, key: str) -> Any:
 
 def estimate(session_id: str, *, builds: int, engine: str | None) -> dict:
     """How long `builds` builds take in the pool, as facts: {"seconds", "at_once"} plus how it was worked out. A study
-    takes about (rounds) x (the slowest build of a round, the engine's 90th percentile) + one lead turn between rounds.
-    The workers' own Opus turns around a build are not in the figure: their time is not recorded apart from the
-    build's (settings/study.LEAD_TURN_S), and the basis says so. With no timing for the engine anywhere, "seconds" is left out (never made
-    up) and "basis" says so."""
+    takes about (rounds) x (the slowest build of a round: the 90th percentile of this part's own timed builds of the
+    engine) + one lead turn between rounds. The workers' own Opus turns around a build are not in the figure: their
+    time is not recorded apart from the build's (settings/study.LEAD_TURN_S), and the basis says so. With no timed
+    build of the engine on this part, "seconds" is left out (never made up) and "basis" says so."""
     n = max(0, int(builds))
     at_once = max(1, min(n, _pool())) if n else 0
     out: dict[str, Any] = {"at_once": at_once, "builds": n, "pool": _pool()}
@@ -271,16 +265,10 @@ def estimate(session_id: str, *, builds: int, engine: str | None) -> dict:
     eng = engine or (str(_get(past[-1], "engine") or "") if past else "")
     per: float | None = None
     basis = ""
-    if eng:
-        hist = _history(eng, _PURPOSE.get(eng, "fea"))
-        if hist and hist.get("p90_s"):
-            per = float(hist["p90_s"])
-            basis = f"{eng}: the slowest tenth of {int(hist.get('n') or 0)} past builds took {int(per)} s or more"
-    if per is None:
-        mine = [float(_get(b, "seconds")) for b in past if not eng or _get(b, "engine") == eng]
-        if mine:
-            per = float(max(mine)) if len(mine) < 3 else float(statistics.quantiles(mine, n=10)[-1])
-            basis = f"this part's {len(mine)} past build{'s' if len(mine) != 1 else ''}, the slowest about {int(per)} s"
+    mine = [float(_get(b, "seconds")) for b in past if not eng or _get(b, "engine") == eng]
+    if mine:
+        per = float(max(mine)) if len(mine) < 3 else float(statistics.quantiles(mine, n=10)[-1])
+        basis = f"this part's {len(mine)} past build{'s' if len(mine) != 1 else ''}, the slowest about {int(per)} s"
     if not n:
         out["seconds"] = 0
         out["basis"] = "no builds"
@@ -615,7 +603,7 @@ def _machine_lost(st: Mapping[str, Any], n: int, seen: Mapping[str, Any]) -> boo
     build = int(seen["build"])
     restarts = int(seen.get("lost") or 0)
     again = restarts < MAX_LOSS_RESTARTS and st.get("status") == "running"
-    line = LOST_LINE.format(n=build)
+    line = LOST_LINE
     stamp = _now()
     took = {"now": False}
 
@@ -639,15 +627,15 @@ def _machine_lost(st: Mapping[str, Any], n: int, seen: Mapping[str, Any]) -> boo
     logger.warning("study %s: build #%s lost its machine (beat %s, attempt %s) - %s", st.get("id"), build,
                    seen.get("beat"), attempt_of(seen), "restarted from the start" if again else "not delivered")
     if not again:
-        words = (LOST_TWICE.format(n=build) if restarts >= MAX_LOSS_RESTARTS
-                 else f"The machine running build #{build} was taken back after its study ended.")
+        words = (LOST_TWICE if restarts >= MAX_LOSS_RESTARTS
+                 else "The machine running this build was taken back after its study ended.")
         worker_finished(st["id"], build, ok=False, status="not_delivered", reason=words)
         _finish_ledger(st, build, status="not_delivered", summary=f"Not delivered: {words}")
         return True
     rnd = next((r for r in _store().rounds(str(st["id"])) if r["n"] == int(n)), None)
     w = _find(rnd, build) if rnd else None
     if w is not None:
-        _push_worker(st, w)               # the run block's line: "The machine running build #N was taken back; ..."
+        _push_worker(st, w)               # the run block's line: "The machine running this build was taken back; ..."
     # OPUS IS TOLD THE SAME, as a fact: the build's row (still "building" - it is) carries the line, and the part's
     # facts say a changed build again on the lead's next turn (engineer/ws_tools/part_facts)
     _finish_ledger(st, build, summary=line)

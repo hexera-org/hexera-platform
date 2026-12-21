@@ -8,10 +8,10 @@ from __future__ import annotations
 import asyncio
 import uuid
 from contextlib import asynccontextmanager
-from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from tests.unit.agents.intake import kept_part as KP
 
 from meshpipeline.agents.intake import consent as C
 from meshpipeline.agents.intake import plan_go as PG
@@ -141,9 +141,23 @@ def test_the_planned_sizes_are_the_checks_own_and_absent_ones_say_when(monkeypat
 
 # never "I couldn't find a mesh setting in that" for words that ask
 
-def _session(messages, notes):
-    return SimpleNamespace(id=uuid.UUID("bbbbcccc-2222-4222-b222-bbbbbbbbbbbb"), job_id=None, messages=messages,
-                           user_notes=notes, intake_gate={"approval": {"status": "awaiting", "expires_at": 4e9}})
+def _routed(messages):
+    """The conversation on a kept route's part (re-audit 8 tests ROUTE 13): Opus read the user's first message on the
+    upload and handed the part over (set_route, opus_meshes false), and the stage settled a shell - the kept FEA shell
+    route, the only one whose plan step these word rules still serve (engineer_chat.owns, the real check, says not
+    Opus's)."""
+    msgs = list(messages)
+    first = next(i for i, m in enumerate(msgs) if m.get("role") == "user")
+    return [*KP.opus_off(msgs[:first + 1]), *msgs[first + 1:]]
+
+
+def _session(monkeypatch, messages, notes):
+    KP.settle_a_shell(monkeypatch)
+    row = KP.session(sid=uuid.UUID("bbbbcccc-2222-4222-b222-bbbbbbbbbbbb"), messages=messages, user_notes=notes,
+                     intake_gate={"approval": {"status": "awaiting", "expires_at": 4e9}})
+    row.messages = messages          # the conversation the repository appends to, as the session row's own
+    KP.assert_kept(row)
+    return row
 
 
 def test_a_kept_message_that_asks_and_set_nothing_is_answered_as_a_question(monkeypatch):
@@ -155,9 +169,9 @@ def test_a_kept_message_that_asks_and_set_nothing_is_answered_as_a_question(monk
         return {"text": plain, "source": PR.SOURCE_FALLBACK, "why": "refused"}
     monkeypatch.setattr(PR, "say", _plain)
     text = "what's the element size going to be, with these requirements"
-    msgs = [{"role": "assistant", "content": "Here's the plan."}, {"role": "user", "content": text}]
+    msgs = _routed([{"role": "assistant", "content": "Here's the plan."}, {"role": "user", "content": text}])
     notes = [{"text": text, "source": "chat", "turn": 1}]
-    s = _session(msgs, notes)
+    s = _session(monkeypatch, msgs, notes)
     assert PT.reply_for(notes[0], _done(), note_id="n1") == PT.NOT_READ_MESH     # what was said on d9d6183b
     repo = MagicMock()
     repo.get_for_owner = AsyncMock(return_value=s)

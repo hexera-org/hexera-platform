@@ -45,7 +45,11 @@ const RUNS_SQL: &str = "SELECT simulation_jobs.id::text, simulation_jobs.status:
     'reviewer_verdict', simulation_jobs.final_result -> 'reviewer_verdict', 'requirement_caveats', simulation_jobs.final_result -> 'requirement_caveats', \
     'failure_category', simulation_jobs.final_result -> 'failure_category', 'purpose', simulation_jobs.final_result -> 'purpose', \
     'mesh_size', simulation_jobs.final_result -> 'mesh_size') AS final, geometry_sources.original_filename AS file, \
-    coalesce(chat_sessions.domain, nullif(simulation_jobs.dispatch_payload ->> 'domain', '')) AS label, part_builds.number AS build_number \
+    coalesce(chat_sessions.domain, nullif(simulation_jobs.dispatch_payload ->> 'domain', '')) AS label, part_builds.number AS build_number, \
+    CASE WHEN part_builds.number IS NOT NULL AND part_builds.study_id IS NULL THEN \
+    (SELECT count(*) FROM part_builds AS other WHERE other.session_id = part_builds.session_id AND other.study_id IS NULL AND other.number <= part_builds.number) + \
+    (SELECT count(DISTINCT other.study_id) FROM part_builds AS other WHERE other.session_id = part_builds.session_id AND other.study_id IS NOT NULL \
+    AND other.number < part_builds.number) END AS build_k \
     FROM simulation_jobs LEFT OUTER JOIN geometry_sources ON geometry_sources.id = simulation_jobs.geometry_source_id \
     LEFT OUTER JOIN chat_sessions ON chat_sessions.job_id = simulation_jobs.id LEFT OUTER JOIN part_builds ON part_builds.job_id = simulation_jobs.id \
     WHERE {scope} ORDER BY simulation_jobs.created_at DESC, simulation_jobs.id DESC LIMIT $2";
@@ -495,6 +499,7 @@ fn run_item(r: &sqlx::postgres::PgRow) -> Result<Value, String> {
     let outcome = review_outcome_of(fr)?;
     let kind = mesh_kind(purpose.as_deref(), fr);
     let mark = projects_rs::port::mark(Some(status.clone()), outcome.clone())?;
+    let k: Option<i64> = r.try_get("build_k").map_err(col)?;
     Ok(json!({
         "id": r.try_get::<String, _>("id").map_err(col)?,
         "status": status,
@@ -508,6 +513,7 @@ fn run_item(r: &sqlx::postgres::PgRow) -> Result<Value, String> {
         "failed_reason": r.try_get::<Option<String>, _>("failed_reason").map_err(col)?,
         "is_rerun": r.try_get::<Option<bool>, _>("is_rerun").map_err(col)?.unwrap_or(false),
         "build_number": r.try_get::<Option<i32>, _>("build_number").map_err(col)?,
+        "build_name": k.filter(|k| *k != 0).map(|k| format!("Build {k}")),
         "label": r.try_get::<Option<String>, _>("label").map_err(col)?,
     }))
 }

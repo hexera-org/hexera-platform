@@ -1,15 +1,14 @@
 # Responsibility: Say what the FEA stage shows for a part - its size, its unit, how many bodies the
-# file has and what the clean check found - and, for an assembly, its parts, where they touch or
-# pass into each other, and the one question how they are connected. Also say which stage a
-# session's check opens on, from what the user said the mesh is for.
+# file has and what the clean check found - and, for an assembly, its parts and where they touch or
+# pass into each other. Also say which stage a session's check opens on, from what the user said
+# the mesh is for.
 # Boundaries: pure over the stored check's facts and the conversation; it stores nothing and
 # meshes nothing. The unit box and its suggestion stay the generic check's (api/v1/geometry).
 # It also serves what the measurement found (cad/fea_measure, FEA build step 3) - the thinnest wall
 # and the stress hot spots - for the stage to show, and re-reads that record in a confirmed unit.
-# Collaborates with: application/purpose_map.py (the route), api/v1/geometry.py (serves the view,
-# takes the connection answer), apps/console/public/static/js/render/fea_form.js (draws it), cad/fea_measure.py and
-# cad/fea_assembly.py (the record), application/geometry_check.py (measures and stores it),
-# application/pipeline_run.py (reads the stored answer into the run).
+# Collaborates with: application/purpose_map.py (the route), api/v1/geometry.py (serves the view),
+# apps/console/public/static/js/render/fea_form.js (draws it), cad/fea_measure.py and
+# cad/fea_assembly.py (the record), application/geometry_check.py (measures and stores it).
 from __future__ import annotations
 
 from meshpipeline.cad import fea_pairs as FP
@@ -913,11 +912,6 @@ def parts_words(asm: dict | None) -> str:
     return f"{len(parts)} parts: {shown}{more}"
 
 
-#: The stage is sent EVERY hot spot the record holds (all of them, up to cad/fea_features.
-#: MAX_HOT_SPOTS): a hot spot the stage leaves out looks the same as one never found (Areen's F1
-#: car, 21 Oct: a rear-wing corner had no tag while its mirror twin had one). The stage draws a
-#: long list as small marks and the panel groups it by type.
-SHOWN_HOT_SPOTS = None
 #: What the stage needs of a hot spot: what it is, how big, where, and whether it is capped.
 _SHOWN_KEYS = ("id", "type", "shape", "radius_mm", "angle_deg", "length_mm", "depth_mm", "faces",
                "at_mm", "capped")
@@ -945,7 +939,9 @@ def measure_view(facts: dict | None) -> dict | None:
         # beside blade tips 0.12-0.27 mm thick): a face the taper rule leaves unread, by its median wall
         thick.update(min_mm=tap["min_mm"], face=tap.get("face"), at_mm=tap.get("at_mm"))
     counts = {str(k): int(v) for k, v in (rec.get("counts") or {}).items()}
-    shown = spots if SHOWN_HOT_SPOTS is None else spots[:SHOWN_HOT_SPOTS]
+    # (the stage is sent EVERY hot spot the record holds, up to cad/fea_features.MAX_HOT_SPOTS: a hot spot the stage
+    # leaves out looks the same as one never found - 21 Oct, a rear-wing corner had no tag while its mirror twin had one)
+    shown = spots
     return {"measured": True, "basis": rec.get("basis"), "thickness_min_mm": thick.get("min_mm"),
             "thickness_face": thick.get("face"), "thickness_at_mm": thick.get("at_mm"),
             "hot_spots": shown, "counts": counts, "more": max(0, sum(counts.values()) - len(shown)),
@@ -982,7 +978,7 @@ def in_unit(record: dict | None, scale_to_m: float | None) -> dict | None:
 
 
 __all__ = ["TRY_ANYWAY", "assembly_codes", "problem_codes", "declared_clean", "has_solid", "warnings", "CONNECTION_OPTIONS", "DEFAULT_CONNECTION", "NOT_SOLID", "NOT_SOLID_REASONS",
-           "SHOWN_HOT_SPOTS", "GAP_JOIN_QUESTION", "DEFAULT_GAP_JOINS", "gap_words",
+           "GAP_JOIN_QUESTION", "DEFAULT_GAP_JOINS", "gap_words",
            "pair_rows", "joint_counts", "joint_phrases", "joints_words", "FLOW_ONLY_KEYS", "without_flow_openings",
            "STAGE_FEA", "STAGE_FLOW", "STAGE_THERMAL", "WAY_OUT_SOLID", "WAY_OUT_SOLID_OPUS", "UNREAD_WAY_OUT_OPUS", "assembly_view",
            "SIZING_OUT_OF_TIME", "SIZING_WORKER_GONE", "blocker", "body_count", "sewn_body_count", "clean_details", "clean_line", "clean_words", "fea_view",

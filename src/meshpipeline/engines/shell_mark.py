@@ -623,8 +623,9 @@ def quality_kept_words(n_tri: int, n_knot: int, at_hole: bool) -> str:
     tried = "rows, " + ("rings round the hole, " if at_hole else "") + "and smoothing"
     why = (f"none of the ways tried ({tried}) gave fewer than the {' and '.join(had)} there" if had else
            "the elements there are already all four-sided and regular")
-    return (f"Nothing was changed at the mark: {why}. To change it, try asking for a finer size there, or mark a "
-            "wider area")
+    # (a plain fact on the kept route: no ask to type - re-audit 8 fea D16)
+    return (f"Nothing was changed at the mark: {why}. A finer size there or a wider marked area is what could change "
+            "it")
 
 
 #: VER-shmark5: "better quality here" - the steps tried in turn (rows first, a hole's zone, smoothing last); the first
@@ -1054,8 +1055,8 @@ def rows_with_facts(rows: list[dict], fx: Mapping | None) -> list[dict]:
                 said = ("Only smoothed: the elements there were evened out"
                         + (f" (corners {b0:.0f} -> {b1:.0f} degrees off square on average)" if b0 is not None
                            and b1 is not None else "")
-                        + ", but no way tried gave fewer triangles there. To change more, try asking for a finer "
-                          "size there, or mark a wider area")
+                        + ", but no way tried gave fewer triangles there. A finer size there or a wider marked "
+                          "area is what could change more")
                 r.update(status="partly", said=said)
             elif kind in ("finer", "coarser") and r.get("status") in ("done", "partly"):
                 short = short_words(kind, before, after, done.get("asked_mm") or done.get("size_mm"),

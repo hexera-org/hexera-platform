@@ -173,15 +173,5 @@ def repair_submission(messages, *, engine, engine_params):
     return _native_repair_submission(**{k: v for k, v in (('messages', messages), ('engine', engine), ('engine_params', engine_params), ) if v is not _UNSET})
 
 
-cfd_case = _native.cfd_case
-cfd_submission = _native.cfd_submission
-_native_cfd_submission = cfd_submission
 
-
-def cfd_submission(messages, case, *, engine, engine_params):
-    return _native_cfd_submission(**{k: v for k, v in (('messages', messages), ('case', case), ('engine', engine), ('engine_params', engine_params), ) if v is not _UNSET})
-
-
-with_conditions_sentence = _native.with_conditions_sentence
-
-__all__ = ['fea_part_words', 'fea_submission', 'repair_submission', 'cfd_case', 'cfd_submission', 'with_conditions_sentence']
+__all__ = ['fea_part_words', 'fea_submission', 'repair_submission']

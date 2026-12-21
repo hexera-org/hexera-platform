@@ -149,8 +149,19 @@ class TestTheBestSoundMeshIsDelivered:
         a1, a2 = self._ws(tmp_path, "attempt_1"), self._ws(tmp_path, "attempt_2")
         note = {"kind": rp.RESOLUTION_SHORT, "cells_across": 8.1, "floor": 12.0,
                 "cells": 2_500_000, "cell_limit": 8_000_000}
+        from tests.unit.agents.intake import kept_part as KP
+
+        from meshpipeline.pipeline import opus_run
+        # LAD-cfd-3 is the kept routes' rule ladder: a kept 2D external flow round a section on cfMesh, with its
+        # upload, the owner read by opus_run.owner_of (re-audit 8 tests ROUTE 23); Opus's run never reaches it
         state = {"executor_success": True, "retry_count": bcfg.MAX_BUILDER_RETRIES + 1,
-                 "job_id": "j", "engine": "snappy", "openfoam_workspace": a2,
+                 "job_id": "j", "engine": "cfmesh", "openfoam_workspace": a2,
+                 "purpose": "external_cfd", "input_kind": "body-surface", "dimensionality": "2D",
+                 "geometry": {"ref": KP.upload_ref("section.step")},
+                 "intake_patches": [{"name": "body", "type": "wall"}, {"name": "farfield", "type": "farfield"},
+                                    {"name": "frontAndBack", "type": "empty"}],
                  "requirement_caveats": [note],
                  "sound_attempts": [self._row(1, a1, 9.5), self._row(2, a2, 8.1)]}
+        assert opus_run.owner_of(state) == opus_run.OWNER_KEPT
+        state[opus_run.RUN_OWNER] = opus_run.OWNER_KEPT
         assert route_after_executor(state) == "node_deliver_sound"

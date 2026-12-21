@@ -1,7 +1,7 @@
 // Responsibility: A running study's Stop beside the chat box (spec F2), shown only while a study runs and Opus has no
 // turn going: while Opus answers, the composer's own Send is Stop (shell/composer.js syncSend), and a message sent then
 // waits its turn on the server (DESIGN "Console", 20 Dec). Also labels the next message with what it was about.
-// Boundaries: it talks to the chat only through the registry's `chat` (turnRunning, onTurnState, interceptSend,
+// Boundaries: it talks to the chat only through the registry's `chat` (turnRunning, onTurnState, beforeSend,
 // controlsHost) and to a study through api/workspace.js; it draws only its one button.
 
 /* deps: {chat, stopStudy(sid, id), currentPart(), getContext(), labelNext(context) -> marks the next user bubble drawn
@@ -27,9 +27,8 @@ export function mountControls(deps) {
   }
 
   // every message goes at once (the server keeps the order); it is labelled with what it was about
-  chat.interceptSend(() => {
+  chat.beforeSend(() => {
     if (deps.labelNext) deps.labelNext(deps.getContext ? deps.getContext() : {});
-    return false;
   });
   chat.onTurnState(() => sync());
 

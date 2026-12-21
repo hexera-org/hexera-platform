@@ -199,7 +199,7 @@ def test_a_delivery_whose_open_points_are_all_layers_offers_fewer_layers_optiona
 
 def test_the_review_never_rebuilds():
     from meshpipeline.pipeline.graph import route_after_reviewer
-    base = {"job_id": "j", "reviewer_verdict": "FAIL", "retry_count": 1, "executor_success": True}
+    base = _state(retry_count=1)                # a kept 2D run: the older reviewer's routing is the kept routes'
     assert route_after_reviewer({**base, "reviewer_axis_findings": CRM_FINDINGS}) == "__end__"
     asks = [dict(CRM_FINDINGS[1], improve=True)]
     for attempt in (0, 1, 2, 3):

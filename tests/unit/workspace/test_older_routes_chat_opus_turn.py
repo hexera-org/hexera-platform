@@ -160,8 +160,7 @@ async def _intake_turn(part, monkeypatch, *, becomes: str):
 
     async def node_intake(state):
         part.mesh_as = becomes                       # (the turn settles the route)
-        return {"messages": [{"role": "assistant", "content": "Here's the plan. Press Proceed."}],
-                "then_ask": "Air at 20 m/s - OK?"}
+        return {"messages": [{"role": "assistant", "content": "Here's the plan. Press Proceed."}]}
     monkeypatch.setattr(intake_agent, "node_intake", node_intake)
     monkeypatch.setattr(msg, "persist_turn", AsyncMock())
     monkeypatch.setattr(chat, "_brief", AsyncMock(return_value=None))
@@ -174,7 +173,7 @@ async def test_a_part_that_becomes_opus_s_in_the_plan_turn_gets_opus_s_plan_and_
     monkeypatch.setattr(EC, "owed", lambda sid: {"key": "k0", "status": "done"})      # (Opus has spoken before)
     got = await _intake_turn(part, monkeypatch, becomes="solid")
     assert got.engineer_reply == "k1" and got.reply == "" and part.asked[0]["first"] is True
-    assert part.taken == ["Here's the plan. Press Proceed.", "Air at 20 m/s - OK?"]
+    assert part.taken == ["Here's the plan. Press Proceed."]
 
 
 async def test_on_a_kept_route_the_intake_s_plan_reply_stays(part, monkeypatch):

@@ -340,16 +340,6 @@ pub fn evaluate(engine: String, measurements: Value) -> Result<Vec<Value>, Strin
     Ok(rows)
 }
 
-/// Port of `production_grade` (`src/meshpipeline/engines/quality_criteria.py:30`).
-pub fn production_grade(engine: String, measurements: Value) -> Result<Value, String> {
-    for row in evaluate(engine, measurements)? {
-        if row["gating"] == true && row["passed"] == false {
-            return Ok(json!({ "$tuple": [false, row] }));
-        }
-    }
-    Ok(json!({"$tuple": [true, null]}))
-}
-
 /// `sum()` so far, as CPython 3.12 keeps it: an exact int, or a float with the compensation
 /// term of its Neumaier summation (floats are compensated, ints added to a float are not).
 #[derive(Clone, Copy)]

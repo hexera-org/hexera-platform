@@ -1,11 +1,11 @@
 {
   "unit": "src/meshpipeline/contracts/mesh_purpose.py",
   "files": 3,
-  "fingerprint": "7ec68e6c588c41dc",
+  "fingerprint": "bc2f2beb59b5e5c8",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
-    "src/meshpipeline/contracts/mesh_purpose.py": "32c9ee15766451bdbe7cae85e6ac8d1f9832b029ee7cbb7568aae3e014134bfa"
+    "src/meshpipeline/contracts/mesh_purpose.py": "0354e7a9862e1963761e28da32df56e5aa80f9558a69fca63e7e25fdf5f652bd"
   },
   "closure": 2,
   "loosened": {
@@ -27,13 +27,13 @@
   "cases": 46,
   "cases_hash": "a0d444cd9488021c",
   "coverage": {
-    "lines": 14,
-    "reached": 14,
+    "lines": 13,
+    "reached": 13,
     "files": [
       {
         "file": "src/meshpipeline/contracts/mesh_purpose.py",
-        "lines": 14,
-        "reached": 14,
+        "lines": 13,
+        "reached": 13,
         "missed": ""
       }
     ]

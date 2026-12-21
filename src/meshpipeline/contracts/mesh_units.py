@@ -43,7 +43,6 @@ _WORDS = {LengthUnit.metre: ("metres", "m"), LengthUnit.millimetre: ("millimetre
 
 #: NOTE-spec13: the consistent unit sets a solver deck is written in, said with the unit of its lengths
 UNIT_SETS = {"mm": "N, mm, t, MPa (density in t/mm3, g = 9810 mm/s2)", "m": "N, m, kg, Pa (g = 9.81 m/s2)"}
-RULE_UNIT_SET = "NOTE-spec13"
 
 
 def files_unit(record: Mapping[str, Any] | None) -> str:

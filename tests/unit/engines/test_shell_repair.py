@@ -116,8 +116,8 @@ def test_a_line_within_its_allowance_asks_nothing_of_the_mend():
 
 
 def test_protected_faces_ride_with_the_limits_and_bands_are_counted_apart():
-    lim = sq.with_protect(sq.with_edges(LIM, (0.9, 0.8, None, None)), {3, 7}, [1, 2])
-    assert lim.protect == frozenset({3, 7}) and lim.protect_nodes == frozenset({1, 2})
+    lim = sq.with_protect(sq.with_edges(LIM, (0.9, 0.8, None, None)), {3, 7})
+    assert lim.protect == frozenset({3, 7})
     assert sq.with_edges(lim, (1.0, 0.9, None, None)).protect == lim.protect
     xyz, q = _grid(2)
     xyz2 = xyz.copy()

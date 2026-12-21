@@ -337,6 +337,10 @@ async def accept(inbound: InboundMessage, *, session_repo, db_factory, logger,
         # NO WORD RULE BEFORE OPUS (clean-out rule 3): on the engineer's session a typed message is Opus's to read -
         # "yes" after a delivered run included (it answers Opus's own question there)
         opus = await opus_reads(inbound, locked, gate=gate, messages=messages)
+        if not opus:
+            # THE KEPT ROUTES' WORD RULES START HERE (the bare yes below, then _settle's): never on an Opus part
+            await asyncio.to_thread(_opus_run.never_on_opus, "the intake's word rules (intake/message.accept: the "
+                                    "bare yes, then _settle)", locked)
         nothing = None if opus else yes_with_nothing_pending(inbound.content, gate, run, messages)
         if nothing is not None:
             # A BARE YES WITH NO PLAN AWAITING IT never reaches the model: after a run refused at dispatch it wrote
@@ -416,7 +420,7 @@ async def _settle(inbound: InboundMessage, db, *, gate: dict, locked, messages: 
         if opus == OPUS_EARLY:
             return await _opus_early(inbound, db, locked=locked, messages=messages, logger=logger)
         return _to_engineer()
-    await asyncio.to_thread(_opus_run.never_on_opus, "the intake's word rules (intake/message._settle)", locked)
+    # (the tripwire for everything below is accept's, at the shared entry, before the bare yes)
     changed = await _settle_unit_change(inbound, db, locked=locked, messages=messages,
                                         session_repo=session_repo, logger=logger,
                                         gate=gate)
@@ -442,26 +446,7 @@ async def _settle(inbound: InboundMessage, db, *, gate: dict, locked, messages: 
         answers, still = PT.after_turn(gate.pop(PT.WAITING, None), text=inbound.content, faces=bool(inbound.faces))
         if still:
             gate[PT.WAITING] = still
-        from meshpipeline.agents.intake import flow as _flow
-        if not (inbound.attachments or inbound.faces) and _flow.conditions_kept_at_plan(inbound.content, messages):
-            # CFDREQ-37 (rulebook 122): "OK" TO THE CONDITIONS THE PLAN ASSUMED keeps them and starts nothing - the
-            # plan stands, one turn further on (the card's Proceed starts it). The plan line already stands above the
-            # question, so the answer is one short line of its own, never that line again
-            gate["approval"] = {**(ap.defer(approval) or {}), "expires_at": time.time() + ap.APPROVAL_TTL_S}
-            await session_repo.set_intake_gate(db, inbound.session_id, gate)
-            await session_repo.append_message(db, inbound.session_id, "assistant", PT.KEPT_LINE)
-            logger.info("intake message: OK to the assumed flow conditions - kept (CFDREQ-37) - session=%s",
-                        inbound.session_id)
-            return MessageOutcome(
-                status=MessageStatus.approval_deferred, reply=PT.KEPT_LINE, awaiting_confirmation=True)
-        if not (inbound.attachments or inbound.faces) and _flow.conditions_changed_at_plan(inbound.content, messages):
-            # CFDREQ-37: FLOW CONDITIONS TYPED AT THE PLAN CARD ("make it 50 m/s", the "Resolve the wall" button)
-            # redo the plan with them - the card, the plan's conditions sentence and the run then carry what was
-            # typed, and the new plan's message says it back - never a note kept beside the old sentence
-            talk, intent = PT.INTAKE, ap.CORRECTION_INTENT
-            logger.info("intake message: flow conditions at the plan step - the plan is redone with them (CFDREQ-37) "
-                        "- session=%s", inbound.session_id)
-        elif _ours(inbound.content, messages):
+        if _ours(inbound.content, messages):
             talk = PT.INTAKE
         else:
             # "GO" READ ROBUSTLY: code decides the safe cases; the intake's model is asked one small question for
@@ -655,10 +640,6 @@ async def _settle(inbound: InboundMessage, db, *, gate: dict, locked, messages: 
         # scale is known: the naming re-reads every measurement in that unit, and the stage
         # confirms nothing without it. Until then the intake answers as it always did.
         return MessageOutcome(status=MessageStatus.proceed)
-    asked = await _settle_cfd_conditions(inbound, db, messages=messages,
-                                         session_repo=session_repo, logger=logger)
-    if asked is not None:
-        return asked
     stated = await _settle_stated_flow(inbound, db, messages=messages,
                                        session_repo=session_repo, logger=logger, locked=locked)
     if stated is not None:
@@ -835,7 +816,8 @@ async def _restage(inbound: InboundMessage, db, *, locked, messages: list, sessi
     kept = pm.with_analysis([m for m in messages if not is_declaration(m)], analysis)
     interpretation = await gh.interpretation_payload(db, locked, inbound.owner_id, inbound.organization_id)
     gh.reopen_stage(str(inbound.session_id))
-    if not gh.queue_naming(str(inbound.session_id), inbound.owner_id, gh.purpose_from(kept), interpretation):
+    if not gh.queue_naming(str(inbound.session_id), inbound.owner_id,
+                           gh.purpose_from(kept, opus=not say), interpretation):
         return None
     await session_repo.set_messages(db, inbound.session_id, pm.with_analysis(
         [m for m in (getattr(locked, "messages", None) or []) if not is_declaration(m)], analysis))
@@ -951,22 +933,6 @@ REMARK_NO_STAGE = ("This part cannot be shown again here, so its openings cannot
                    "marked on the picture.")
 
 
-async def _settle_cfd_conditions(inbound: InboundMessage, db, *, messages: list,
-                                 session_repo, logger) -> MessageOutcome | None:
-    """THE CFD ROUTE'S ONE QUESTION (agents/intake/flow FLOW_QUESTION), asked by the application in
-    fixed words once a flow part is confirmed on the stage: what flows and how fast, with the wall
-    treatment, as one proposal with its buttons. Skipped when the user already named a fluid and its
-    speed; asked once."""
-    from meshpipeline.agents.intake import flow
-
-    if not flow.conditions_due(messages):
-        return None
-    reply = flow.conditions_question(messages)
-    await session_repo.append_message(db, inbound.session_id, "assistant", reply)
-    logger.info("intake message: a flow part - the conditions asked - session=%s", inbound.session_id)
-    return MessageOutcome(status=MessageStatus.purpose_question, reply=reply)
-
-
 async def _settle_stated_flow(inbound: InboundMessage, db, *, messages: list,
                               session_repo, logger, locked=None) -> MessageOutcome | None:
     """THROUGH OR AROUND, SAID WHILE THE STAGE WAITS ON PROCEED (FLOW-1, FLOW-4): the answer to the
@@ -1074,7 +1040,8 @@ async def _part_check_bookkeeping(db, locked, *, owner_id: str, organization_id:
     if not unit_known and uc.needs_confirmation(locked) and not (route == pm.ROUTE_FEA or _stage_settles_unit(sid)):
         return False
     interpretation = await gh.interpretation_payload(db, locked, owner_id, organization_id)
-    return bool(gh.queue_naming(sid, owner_id, gh.purpose_from(messages), interpretation))
+    # (Opus's part: the route line Opus set, never a word pattern's reading of a later message - purpose_map R1)
+    return bool(gh.queue_naming(sid, owner_id, gh.purpose_from(messages, opus=True), interpretation))
 
 
 async def ask_flow_kind(session_id: uuid.UUID, owner_id: str, *, facts: dict, session_repo, db_factory,
@@ -1795,10 +1762,6 @@ async def persist_turn(inbound: InboundMessage, result: dict, *, session_repo,
         _reply = _reply_of(result) if not result.get("api_failure") else ""
         if _reply.strip():
             await session_repo.append_message(db, inbound.session_id, "assistant", _reply)
-            _then = str(result.get("then_ask") or "").strip()
-            if _then:
-                # CFDREQ-37: the conditions the plan assumed, asked as one more message under the plan's
-                await session_repo.append_message(db, inbound.session_id, "assistant", _then)
         for key, setter in _REQUIREMENT_WRITES:
             value = result.get(key)
             if value:

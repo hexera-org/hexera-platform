@@ -1,10 +1,15 @@
 # Responsibility: Verify the slot fields of the builds list (wave 8, lead decision 2): a family's rows carry their slot,
 #   try and name from the family's plan, a rebuild is the same slot with try + 1 and its round's why, a study's rows are
 #   its meshes in number order, a single build has none, and the endpoint sends them (with null on a row the records
-#   do not place).
+#   do not place); and the picker's name of every build (Build k, Build k · Medium) is the console's, never "#n".
 from __future__ import annotations
 
+import asyncio
+import json
 import uuid
+from pathlib import Path
+
+import pytest
 
 from meshpipeline.application import build_slots as BS
 
@@ -97,3 +102,44 @@ def test_the_builds_list_sends_the_slots(monkeypatch, fake_ledger):
     assert got == [(1, 0, 1, "coarse", None), (2, 1, 1, "medium", None), (3, 2, 1, "fine", None),
                    (4, None, None, None, None), (5, 1, 2, "medium", "medium missed a pass")]
     assert {r["study_kind"] for r in rows} == {"family"}
+
+
+# ------------------------------------------------------------------------ the picker's names (wave 10)
+#: a single mesh, a family (with a rebuild and a row its plan has not placed) and studies: the names the console's
+#: picker gives (tests/ui/test_build_picker.py pins picker.js rowLabel to the same file)
+PICKER_CASES = json.loads((Path(__file__).resolve().parents[2] / "fixtures" / "build_picker" / "picker_names.json")
+                          .read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("case", sorted(PICKER_CASES))
+def test_the_server_names_every_build_the_pickers_way(case):
+    c = PICKER_CASES[case]
+    got = BS.picker_names(c["rows"], c["studies"])
+    assert {str(k): v for k, v in got.items()} == c["names"]
+    assert not any("#" in v for v in got.values())
+
+
+def test_a_build_that_cannot_be_named_is_the_build_never_its_number():
+    assert BS.said({}, 14) == "the build" and BS.said({}, 14, start=True) == "The build"
+    assert BS.said({14: "Build 3"}, "14") == "Build 3"
+    assert BS.picker_names([], ()).get(14, "") == ""
+
+
+def test_a_reason_written_for_opus_reaches_the_window_without_the_ledger_number():
+    assert BS.this_build("build #4 kept no mesh") == "this build kept no mesh"
+    assert BS.this_build("Build #12 has no mesh") == "This build has no mesh"
+    assert BS.this_build("its mesh could not be read") == "its mesh could not be read"
+
+
+def test_the_names_are_read_for_a_part_and_are_empty_when_the_ledger_cannot_answer(monkeypatch):
+    from meshpipeline.application import build_ledger as BL
+
+    async def rows(_sid, **_k):
+        return [_row(1), _row(2)]
+    monkeypatch.setattr(BL, "alist_builds", rows)
+    assert asyncio.run(BS.anames(SID)) == {1: "Build 1", 2: "Build 2"}
+
+    async def down(_sid, **_k):
+        raise RuntimeError("ledger down")
+    monkeypatch.setattr(BL, "alist_builds", down)
+    assert asyncio.run(BS.anames(SID)) == {}

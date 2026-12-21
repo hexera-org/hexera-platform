@@ -280,14 +280,15 @@ def rerun_eligible(job, now: datetime) -> bool:
     return True
 
 
-#: THE RUN BLOCK'S LINE when the job is a build of a part (the Builds list's #n), and the same fact for Opus: the build's
+#: THE RUN BLOCK'S LINE when the job is a build of a part, and the same fact for Opus: the build's
 #: row carries it as its summary while it runs again (engineer/ws_tools/part_facts says a changed build on the next
 #: turn); the run's end writes its own summary over it. The same words as a study build's (study_service.LOST_LINE).
-LOST_BUILD_LINE = "The machine running build #{n} was taken back; restarting it."
+#: Said under the build it is about, so "this build", never its ledger number (wave 10).
+LOST_BUILD_LINE = "The machine running this build was taken back; restarting it."
 
 
 async def lost_build_note(session_factory, job_id) -> str:
-    """The line for a re-run job that is a part's build, with its number, kept on the build's row for Opus; "" when
+    """The line for a re-run job that is a part's build, kept on the build's row for Opus; "" when
     the job is no build of a part (the plain RERUN_NOTE is said instead). Never raises."""
     try:
         from meshpipeline.persistence.repositories.build_repository import BuildRepository
@@ -295,7 +296,7 @@ async def lost_build_note(session_factory, job_id) -> str:
             row = await BuildRepository().get_by_job(db, job_id)
             if row is None or getattr(row, "number", None) is None:
                 return ""
-            line = LOST_BUILD_LINE.format(n=int(row.number))
+            line = LOST_BUILD_LINE
             if getattr(row, "status", "") == "building":
                 row.summary = line
                 await db.commit()

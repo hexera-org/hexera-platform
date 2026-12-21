@@ -18,6 +18,20 @@ REGIONS = [{"name": "fluid", "type": "fluid", "solids": [0]},
            {"name": "solid", "type": "solid", "solids": [1]}]
 
 
+def _cht(**over) -> dict:
+    """The run the case's result is routed on (re-audit 8 tests ROUTE 23): a kept conjugate heat-transfer case on
+    multi-region snappyHexMesh from an ECXML model, the owner read by opus_run.owner_of - never a kind-less state."""
+    from tests.unit.agents.intake import kept_part as KP
+
+    from meshpipeline.engines.registry import resolve_engine_params
+    from meshpipeline.pipeline import opus_run
+    s = {"job_id": "j", "engine": ENGINE, "purpose": "conjugate_heat_transfer", "input_kind": "solid-assembly",
+         "dimensionality": "3D", "intake_patches": [], "engine_params": resolve_engine_params(ENGINE, {}),
+         "geometry": {"local_path": "/x/board.step", "ref": KP.upload_ref("board.ecxml")}}
+    assert opus_run.owner_of(s) == opus_run.OWNER_KEPT
+    return {**s, opus_run.RUN_OWNER: opus_run.OWNER_KEPT, **over}
+
+
 @pytest.fixture(autouse=True)
 def measured_regions(monkeypatch):
     monkeypatch.setattr(MR, "_single_region_check_mesh",
@@ -83,8 +97,8 @@ def _finalize_and_gate(ws, *, engine_params=None, gates=None):
         executor_success = bool(ok)
     else:
         failed, feedback = "finalize", result.get("output", "")
-    route = route_after_executor({"executor_success": executor_success, "retry_count": 99,
-                                  "solvability_failed": False})
+    route = route_after_executor(_cht(executor_success=executor_success, retry_count=99,
+                                      solvability_failed=False))
     return {
         "finalize_success": bool(result["success"]),
         "finalize_output": result.get("output", ""),

@@ -52,7 +52,11 @@ async def drive(workspace, state, *, job_id: str, publish: ExecutionEventPublish
     from meshpipeline.contracts.mesh_execution import note_native_pass, note_native_payload
     from meshpipeline.engines.runtime import get_engine
     from meshpipeline.engines.snapgrid import runner as R
+    from meshpipeline.pipeline import opus_run
 
+    # (the ECXML snap-grid run is a kept route: Opus owns no thermal model - its driver runs before the builder's own
+    # tripwire, so the wire is here)
+    opus_run.never_on_opus("the snap-grid driver (engines/snapgrid/driver.drive)", state)
     ws = Path(workspace)
     src = R.find_source(source_path)
     if src is None:

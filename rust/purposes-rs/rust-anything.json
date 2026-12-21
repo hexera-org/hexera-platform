@@ -54,7 +54,7 @@
       "uses_instanceof": false
     },
     {
-      "name": "flow_topology",
+      "name": "topology_of",
       "file": "src/meshpipeline/engines/purposes.py",
       "line": 133,
       "params": [
@@ -72,7 +72,7 @@
       "uses_instanceof": false
     },
     {
-      "name": "topology_of",
+      "name": "flow_kind_of",
       "file": "src/meshpipeline/engines/purposes.py",
       "line": 137,
       "params": [
@@ -90,27 +90,9 @@
       "uses_instanceof": false
     },
     {
-      "name": "flow_kind_of",
-      "file": "src/meshpipeline/engines/purposes.py",
-      "line": 141,
-      "params": [
-        {
-          "name": "purpose_key",
-          "ts_type": "string",
-          "optional": false,
-          "rest": false
-        }
-      ],
-      "returns": "string",
-      "is_async": false,
-      "is_generator": false,
-      "type_params": [],
-      "uses_instanceof": false
-    },
-    {
       "name": "kinds_admitted_as",
       "file": "src/meshpipeline/engines/purposes.py",
-      "line": 153,
+      "line": 149,
       "params": [
         {
           "name": "input_kind",

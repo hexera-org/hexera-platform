@@ -22,9 +22,6 @@ REPAIR = True
 REPAIR_ROUNDS = 2
 #: a corner is tried at these shares of its star's mean edge, in 8 directions in the star's plane
 STEPS = (0.25, 0.1)
-#: SHMESH-83: when no one corner will do, a corner and a free node beside it move together (each at fewer spots)
-PAIRS = False
-PAIR_STEPS = (0.2,)
 #: a node moves in a plane only when the elements round it lie in one (within this many degrees): a node on a fold
 #: between two planes never moves
 FLAT_DEG = 1.0
@@ -166,43 +163,14 @@ def repair_quads(xyz: np.ndarray, Q: np.ndarray, T: np.ndarray, q_face: list[int
             # --- move one of its corners
             free = [v for v in conn[qi] if movable[v] and not pinned[v]
                     and not any(e in used for e in at_node[v])]
-            spots: dict[int, np.ndarray | None] = {}
             for v in free:
                 why["free"] = why.get("free", 0) + 1
-                spots[v] = _spots(X, conn, at_node, v, project, on_face, on_line)
-                if spots[v] is None:
-                    continue
-                sv = spots[v]
+                sv = _spots(X, conn, at_node, v, project, on_face, on_line)
                 if sv is None:
                     continue
                 got = _best_spots(X, conn, at_node, [v], [sv], lines, qi, why)
                 if got is not None and (best is None or got[0] > best[0]):
                     best = (got[0], "move", ([v], got[1]))
-            if best is None and PAIRS:
-                # --- no one corner will do: a corner and a free node beside it (a corner of an element round it)
-                pair_spots: dict[int, np.ndarray | None] = {}
-                for v in free:
-                    if spots.get(v) is None:
-                        continue
-                    if v not in pair_spots:
-                        pair_spots[v] = _spots(X, conn, at_node, v, project, on_face, on_line, PAIR_STEPS)
-                    # (the nodes an edge joins to v: the quad's own neighbours of v and the ones out from it)
-                    near = sorted({w for e in at_node[v] for k, w in enumerate(conn[e])
-                                   if w != v and v in (conn[e][k - 1], conn[e][(k + 1) % len(conn[e])])
-                                   and movable[w] and not pinned[w] and not any(x in used for x in at_node[w])})
-                    for w in near:
-                        if w in free and w < v:
-                            continue                  # (each pair of the quad's own corners once)
-                        if w not in pair_spots:
-                            pair_spots[w] = _spots(X, conn, at_node, w, project, on_face, on_line, PAIR_STEPS)
-                        if pair_spots[v] is None or pair_spots[w] is None:
-                            continue
-                        pv, pw = pair_spots[v], pair_spots[w]
-                        if pv is None or pw is None:
-                            continue
-                        got = _best_spots(X, conn, at_node, [v, w], [pv, pw], lines, qi)
-                        if got is not None and (best is None or got[0] > best[0]):
-                            best = (got[0], "move", ([v, w], got[1]))
             # --- re-pair with the element across one of its edges
             if not any(pinned[v] for v in conn[qi]):
                 for k in _sides(conn[qi]):
@@ -274,8 +242,8 @@ def _flat(X: np.ndarray, conn: list[tuple[int, ...]], star: list[int]) -> bool:
     return bool(nrm) and all(abs(float(a @ nrm[0])) >= math.cos(math.radians(FLAT_DEG)) for a in nrm)
 
 
-def _spots(X, conn, at_node, v, project, on_face, on_line, steps=STEPS) -> np.ndarray | None:
-    """Where node v may be tried (k, 3): `steps` of its star's mean edge in 8 directions in the star's plane, and where
+def _spots(X, conn, at_node, v, project, on_face, on_line) -> np.ndarray | None:
+    """Where node v may be tried (k, 3): STEPS of its star's mean edge in 8 directions in the star's plane, and where
     each quad round it would be a parallelogram (and half-way there), laid back by `project` on a curved face or a
     straight CAD edge; None when v may not move (a node on a fold between two planes never moves in a plane)."""
     star = at_node[v]
@@ -306,7 +274,7 @@ def _spots(X, conn, at_node, v, project, on_face, on_line, steps=STEPS) -> np.nd
         return None
     e1 /= float(np.linalg.norm(e1))
     e2 = np.cross(nrm, e1)
-    cands = [p0 + s * h * (dx * e1 + dy * e2) for s in steps
+    cands = [p0 + s * h * (dx * e1 + dy * e2) for s in STEPS
              for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1), (0.7071, 0.7071), (0.7071, -0.7071),
                             (-0.7071, 0.7071), (-0.7071, -0.7071))]
     for c in elems:

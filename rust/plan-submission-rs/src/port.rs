@@ -492,61 +492,6 @@ fn signed(v: Value) -> Value {
     if zero { json!({ "$num": "-0" }) } else { v }
 }
 
-/// Port of `cfd_case`: what the CFD plan is built from, None when the declaration does not carry what a plan needs.
-pub fn cfd_case(messages: Value, intake_patches: Value) -> Result<Option<Value>, String> {
-    let text = flow::latest_declaration(messages)?;
-    let Some(kind) = first!(KIND, &text) else {
-        return Ok(None);
-    };
-    let case = |purpose: &str, patches: Vec<Value>, extra: Map<String, Value>| {
-        Ok(Some(
-            json!({ "purpose": purpose, "input_kind": group(&kind, 1), "patches": patches, "extra": extra }),
-        ))
-    };
-    if group(&kind, 2) == "through" {
-        let given = items(&intake_patches)?
-            .into_iter()
-            .filter(|p| get(p, "").is_some())
-            .collect();
-        let patches = with_openings(given, &text)?;
-        let has = |role: &str| {
-            patches
-                .iter()
-                .any(|p| get(p, "type").flatten().is_some_and(|t| t == role))
-        };
-        if !has("inlet") || !has("outlet") {
-            return Ok(None);
-        }
-        return case("internal_cfd", patches, Map::new());
-    }
-    let Some(axis) = first!(AXIS, &text) else {
-        return Ok(None);
-    };
-    let mut names = vec![("wall", "wall")];
-    if text.contains("The part stands on the ground.") {
-        names.push(("ground", "wall"));
-    }
-    names.push(("farfield", "farfield"));
-    let patches = names
-        .into_iter()
-        .map(|(name, kind)| json!({ "name": name, "type": kind }));
-    let mut extra = Map::new();
-    extra.insert("flow_axis".to_owned(), json!(group(&axis, 1)));
-    if let (Some(length), Some(margins)) = (first!(REFERENCE, &text), first!(MARGINS, &text)) {
-        let length = number(&json!(group(&length, 1)))? / 1000.0;
-        extra.insert("reference_length_m".to_owned(), json!(length));
-        let mut extents = Map::new();
-        for (i, side) in ["upstream", "downstream", "lateral", "vertical"]
-            .into_iter()
-            .enumerate()
-        {
-            extents.insert(side.to_owned(), number_in(group(&margins, i + 1))?);
-        }
-        extra.insert("requested_extents".to_owned(), Value::Object(extents));
-    }
-    case("external_cfd", patches.collect(), extra)
-}
-
 /// `_left_to_proposal`: the plan's words for what the user left to the proposal, "" for nothing.
 fn left_to_proposal(got: &Value) -> String {
     let parts = [
@@ -580,160 +525,6 @@ fn sentence(got: &Value, internal: bool, patches: &Value) -> Result<String, Stri
     )
 }
 
-/// Port of `cfd_submission`: the CFD plan's arguments, from the declaration and the conditions given or accepted.
-pub fn cfd_submission(
-    messages: Value,
-    case: Value,
-    engine: String,
-    engine_params: Value,
-) -> Result<Value, String> {
-    let part = part_of(&messages)?;
-    let external = index(&case, "purpose")? == "external_cfd";
-    let got = flow::flow_conditions(messages.clone(), true)?;
-    let what = part.phrase("the part");
-    let band = if got["wall"] == "resolved" {
-        "y⁺ ≈ 1"
-    } else {
-        "y⁺ 30–300"
-    };
-    let patches = index(&case, "patches")?;
-    let all = iterate(&patches)?;
-    let mut names = Vec::new();
-    for p in &all {
-        names.push(py_str(&at(p, "name")?)?);
-    }
-    let mut request = if external {
-        "External flow around "
-    } else {
-        "Internal flow through "
-    }
-    .to_owned();
-    request += &format!("{what}, confirmed by the user on the geometry stage. ");
-    let mut rest = String::new();
-    if external {
-        let x = index(&case, "extra")?;
-        rest += &format!(
-            " The flow travels along {}.",
-            py_str(&index(&x, "flow_axis")?)?
-        );
-        let e = at(&x, "requested_extents")?;
-        if truthy(&e) {
-            let length = general(&index(&x, "reference_length_m")?)?;
-            let side = |key: &str| general(&index(&e, key)?);
-            rest += &format!(
-                " Far-field margins in reference lengths of {length} m: {} upstream, ",
-                side("upstream")?
-            );
-            rest += &format!(
-                "{} downstream, {} to each side, ",
-                side("downstream")?,
-                side("lateral")?
-            );
-            rest += &format!("{} above.", side("vertical")?);
-        }
-    } else {
-        let mut ports = Vec::new();
-        for p in &all {
-            if !matches!(at(p, "type")?.as_str(), Some("inlet" | "outlet")) {
-                continue;
-            }
-            let wide = at(p, "diameter_mm")?;
-            let wide = if truthy(&wide) {
-                format!(", {:.0} mm across", number(&wide)?).replace("NaN", "nan")
-            } else {
-                String::new()
-            };
-            ports.push(format!(
-                "{} ({}{wide})",
-                py_str(&index(p, "name")?)?,
-                py_str(&index(p, "type")?)?
-            ));
-        }
-        rest += &format!(" Openings: {}.", ports.join("; "));
-    }
-    let left = left_to_proposal(&got);
-    let left = if left.is_empty() { left } else { left + " " };
-    request += &format!(
-        "{}{rest} {left}{OWN_WORDS}",
-        sentence(&got, !external, &patches)?
-    );
-    let review = [
-        format!(
-            "The fluid region is meshed whole. Every boundary patch is present: {}. ",
-            names.join(", ")
-        ),
-        format!("Near-wall prism layers cover the walls for {band}. "),
-        "Cell sizes grade smoothly from the walls into the ".to_owned(),
-        if external {
-            "flow and out to the far field, which encloses the body without clipping it."
-        } else {
-            "core of the passage, with the openings resolved."
-        }
-        .to_owned(),
-    ]
-    .concat();
-    let domain = format!(
-        "{} {} flow",
-        part.named("part"),
-        if external { "external" } else { "internal" }
-    );
-    let kinds = [&index(&case, "purpose")?, &index(&case, "input_kind")?];
-    let texts = [domain, request, review];
-    let mut out = submission(texts, patches, kinds, &[], (engine, &engine_params))?;
-    out.extend(spread(&index(&case, "extra")?)?);
-    if !external && all.iter().any(|p| get(p, "near_mm").flatten().is_some()) {
-        out.insert("port_details_note".to_owned(), json!("captured"));
-    }
-    with_quotes(out, &messages)
-}
-
-/// Port of `with_conditions_sentence`: a summary redone in the model's own words keeps the conditions the conversation
-/// answered; `args` itself when there is nothing to add.
-pub fn with_conditions_sentence(messages: Value, args: Value) -> Result<Value, String> {
-    let declared = flow::cfd_declared(messages.clone())?;
-    let request = str_or_empty(&at(&args, "request_txt")?)?;
-    if !declared || !flow::conditions_answered(messages.clone())? {
-        return Ok(args);
-    }
-    let patches = items(&at(&args, "patches")?)?
-        .into_iter()
-        .filter(|p| get(p, "").is_some());
-    let patches = json!(patches.collect::<Vec<_>>());
-    let got = flow::flow_conditions(messages.clone(), true)?;
-    let mut request = request;
-    if let Some(stored) = fc::read(request.clone(), Some(patches.clone()))? {
-        let plain = |v: &Value| -> Result<String, String> {
-            let text = py_str(v)?;
-            let words: Vec<&str> = text.split(space).filter(|w| !w.is_empty()).collect();
-            Ok(lower(&words.join(" ")))
-        };
-        let said = |key: &str| truthy(&got[key]);
-        let stale = (said("said_fluid")
-            && json!(fc::fluid_key(str_or_empty(&got["fluid"])?)?) != stored["fluid"])
-            || (said("said_speed") && plain(&got["speed"])? != plain(&stored["speed_words"])?)
-            || (said("said_wall") && got["wall"] != stored["wall"]);
-        if !stale {
-            return Ok(args);
-        }
-        request = fc::without(request)?;
-    }
-    let internal = flow::flow_kind_of(messages)? == "internal";
-    let left = left_to_proposal(&got);
-    let left = if left.is_empty() {
-        left
-    } else {
-        format!(" {left}")
-    };
-    let text = format!(
-        "{} {}{left}",
-        request.trim_end_matches(space),
-        sentence(&got, internal, &patches)?
-    );
-    let mut out = spread(&args)?;
-    out.insert("request_txt".to_owned(), json!(text.trim_matches(space)));
-    Ok(Value::Object(out))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -758,14 +549,15 @@ mod tests {
     }
 
     #[test]
-    fn an_internal_flow_takes_its_openings_from_the_declaration() {
-        let said = concat!(
-            "the file is a tube, input_kind body-surface; the fluid flows through it. ",
-            "Openings: in (inlet), 40 mm across at (0, 0, 0) mm; out (outlet), 5 x 6 mm."
+    fn a_repair_plan_makes_no_mesh() {
+        let all = declared("a solid part (bracket), x. Repair: x (repair_goal standalone).");
+        let got = repair_submission(all, "Gmsh".into(), json!({})).unwrap();
+        assert_eq!(got["repair_goal"], "standalone");
+        assert!(
+            got["request_txt"]
+                .as_str()
+                .unwrap()
+                .contains("No mesh is made.")
         );
-        let patches = json!([{"name": "in", "type": "inlet"}, {"name": "out", "type": "outlet"}]);
-        let case = cfd_case(declared(said), patches).unwrap().unwrap();
-        assert_eq!(case["patches"][0]["diameter_mm"], 40.0);
-        assert_eq!(case["patches"][1]["height_mm"], 6.0);
     }
 }

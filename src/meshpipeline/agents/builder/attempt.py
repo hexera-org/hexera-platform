@@ -168,7 +168,7 @@ def _context_files(workspace: Path, state, source_path: str) -> tuple[str, str]:
                    "reference_length_typed": state.get("reference_length_typed")},
         input_kind=str(state.get("input_kind") or ""),
         # STD-6: the team's saved design intent first, then the run's own notes (user_notes.txt, the snappy planner's)
-        user_notes=list(_guidance_notes(state)),
+        user_notes=_workspace_notes(state),
         leak_closing=state.get("leak_closing") or None,
     )
 
@@ -188,6 +188,16 @@ def _opening(workspace: Path, state, *, engine: str, source_path: str) -> list:
     if note:
         _append_to_opening(messages, note)
     return messages
+
+
+def _workspace_notes(state) -> list:
+    """The notes written into the attempt's workspace (user_notes.txt). NONE ON OPUS'S RUN (clean-out re-audit 8,
+    reviewer_render FIX 1; wave 9 decision 4): no step of Opus's attempts reads that file - Opus reads the user's
+    words in its chat, the rules plan reads none - and a file there made the design receipt say "Your notes were read
+    as guidance" when nothing had read them (contracts/mesh_design._notes_rows). An empty list removes a carried
+    file."""
+    from meshpipeline.pipeline import opus_run
+    return [] if opus_run.owns(state) else list(_guidance_notes(state))
 
 
 def _guidance_notes(state) -> list:

@@ -1,7 +1,8 @@
 # Responsibility: Review 3's must-fix items for messages sent during a run, proven: each is kept in its own slot, so two
 # sent close together and one sent while the record is saved all survive; a message the run did not build gets its
-# own run when the job ends - the finished mesh handed over first, then a change run with it, the user told so - and
-# a stopped run, or a change run that cannot start, says so plainly; a message kept after the run's end starts its run
+# own run when the job ends - the finished mesh handed over first, then (on Opus's run) Opus is asked about it and the
+# change run its plan starts builds it, or (on a kept route's run) it waits on the card, the user told so - and a
+# stopped run says so plainly; a message kept after the run's end starts its run
 # from the talk worker; each is built once.
 # Boundaries: an in-memory object store (with a slow round trip, and the real store's create-if-absent); the job's row
 # and the chat as stand-ins; real gmsh builds on a synthetic part with recorded model replies for the end-to-end run.
@@ -140,21 +141,52 @@ def test_a_slot_the_record_does_not_hold_is_never_emptied(tmp_path):
 
 # ------------------------------------------------------------- 2. the job's end: hand over, then the change run
 def _job(status, owner="u1"):
+    """The job as its row holds it: the kept FEA shell route's run (its upload, the shell the route meshes)."""
+    from tests.unit.agents.intake import kept_part as KP
+
     from meshpipeline.persistence.models import JobStatus
     return SimpleNamespace(id="jobA", status=getattr(JobStatus, status), owner_id=owner,
-                           dispatch_payload={"session_id": SID, "job_id": "jobA", "owner_id": owner})
+                           dispatch_payload={"session_id": SID, "job_id": "jobA", "owner_id": owner,
+                                             "purpose": "structural", "fea_mesh_as": "shell",
+                                             "geometry": {"ref": KP.upload_ref("bracket.step", owner_id=owner)}})
 
 
-def _wired(monkeypatch, job, *, fails=None, opus_row=None):
-    """The job's end wired to stand-ins. `opus_row`: the session row when the part is Opus's; None (the default here)
-    is a route with no Opus path, whose card holds the messages as sent (Opus's own path:
-    tests/unit/application/test_older_routes_followup_opus.py)."""
+def _kept_row(owner="u1"):
+    """The job's session: its upload, and Opus's set_route kept the bracket off Opus (a shell model): the real
+    engineer_chat.owns says not Opus's, so the kept card holds the messages as sent."""
+    import uuid
+
+    from tests.unit.agents.intake import kept_part as KP
+    row = KP.session(sid=uuid.UUID(SID), owner_id=owner, job_id="jobA", purpose="structural",
+                     messages=KP.opus_off([{"role": "user", "content": "a shell model of this bracket"}]))
+    KP.assert_kept(row)
+    return row
+
+
+def _opus_row(owner="u1"):
+    """The job's session on Opus's FEA solid: its upload, Opus's set_route on a structural solid (the real
+    engineer_chat.owns says Opus's part)."""
+    import uuid
+
+    from tests.unit.agents.intake import kept_part as KP
+
+    from meshpipeline.application import engineer_chat as EC
+    from meshpipeline.application import purpose_map as pm
+    row = KP.session(sid=uuid.UUID(SID), owner_id=owner, job_id="jobA", purpose="structural", dimensionality="3D",
+                     messages=pm.with_route_set([{"role": "user", "content": "Mesh it at 4 mm everywhere."}], "fea"))
+    assert EC.owns(row)
+    return row
+
+
+def _wired(monkeypatch, job, *, row=None, keys=()):
+    """The job's end wired to stand-ins: the job's row, its session row (`row`; the kept shell route's by default) read
+    by the real engineer_followup._opus_session / _session_row, and Opus's queue (`keys`: the turns it queues)."""
+    from meshpipeline.application import engineer_chat as EC
     from meshpipeline.application import engineer_followup as EF
-    started, kept = [], []
-
-    async def opus_session(_db, _sid):
-        return opus_row
-    monkeypatch.setattr(EF, "_opus_session", opus_session)
+    from meshpipeline.persistence.repositories.session_repository import SessionRepository
+    row = row if row is not None else _kept_row(job.owner_id)
+    kept, asked = [], []
+    queue = list(keys)
 
     @asynccontextmanager
     async def db():
@@ -163,16 +195,19 @@ def _wired(monkeypatch, job, *, fails=None, opus_row=None):
     async def get(_db, _id):
         return job
 
-    async def start(_db, parent, notes):
-        if fails:
-            raise fails
-        started.append([n["id"] for n in notes])
-        return "jobB"
+    async def get_internal(_self, _db, sid):
+        return row if sid == row.id else None
+
+    def ask(session, **kw):
+        asked.append(kw)
+        return queue.pop(0) if queue else ""
 
     async def keep(_db, sid, owner, text, extra=None):
         kept.append((sid, owner, text, extra))
     monkeypatch.setattr(EF, "_job", get)
-    return EF, db, start, keep, started, kept
+    monkeypatch.setattr(SessionRepository, "get_internal", get_internal)
+    monkeypatch.setattr(EC, "ask", ask)
+    return EF, db, keep, kept, asked
 
 
 async def _noop():
@@ -197,10 +232,10 @@ def test_the_jobs_end_hands_the_mesh_over_and_puts_the_change_on_the_card_once(t
     from meshpipeline.engineer import record as REC
     store = _Store()
     _left_in_the_record(tmp_path, store, _note("make it 2 mm instead", "m7"))
-    EF, db, start, keep, started, kept = _wired(monkeypatch, _job("succeeded"))
+    EF, db, keep, kept, asked = _wired(monkeypatch, _job("succeeded"))
     got = asyncio.run(EF.after_run("jobA", db_factory=db, store=store, keep=keep))
     # NOTHING STARTS BY ITSELF (Areen, 18 Dec): the change waits on the card for its Proceed, and the user is told so
-    assert started == [] and got["card"] is True
+    assert asked == [] and got["card"] is True
     line = ("Here's the mesh. The change you sent while it was building is on the card: “make it 2 mm instead”. "
             "Press Proceed to start it.")
     assert kept == [(SID, "u1", line, {"followup_of": "jobA", "followup": ["m7"]})]
@@ -216,17 +251,17 @@ def test_the_jobs_end_hands_the_mesh_over_and_puts_the_change_on_the_card_once(t
 def test_a_run_with_nothing_left_starts_nothing(tmp_path, monkeypatch):
     store = _Store()
     _a_record(tmp_path, store)
-    EF, db, start, keep, started, kept = _wired(monkeypatch, _job("succeeded"))
+    EF, db, keep, kept, asked = _wired(monkeypatch, _job("succeeded"))
     assert asyncio.run(EF.after_run("jobA", db_factory=db, store=store, keep=keep)) == {}
-    assert started == [] and kept == []
+    assert asked == [] and kept == []
 
 
 def test_a_stopped_run_builds_nothing_and_says_so(tmp_path, monkeypatch):
     store = _Store()
     _left_in_the_record(tmp_path, store, _note("finer holes", "m8"))
-    EF, db, start, keep, started, kept = _wired(monkeypatch, _job("cancelled"))
+    EF, db, keep, kept, asked = _wired(monkeypatch, _job("cancelled"))
     asyncio.run(EF.after_run("jobA", db_factory=db, store=store, keep=keep))
-    assert started == []
+    assert asked == []
     assert kept[0][2] == ("The run was stopped, so the change you sent while it was building was not made. It is on "
                           "the card: “finer holes”. Press Proceed to start it.")
 
@@ -236,9 +271,9 @@ def test_a_question_sent_during_the_run_puts_nothing_on_the_card(tmp_path, monke
     store = _Store()
     _left_in_the_record(tmp_path, store, {**_note("how long is left?", "m8"), "about": "question"})
     assert REC.leftovers(SID, store=store)[0]["about"] == "question"
-    EF, db, start, keep, started, kept = _wired(monkeypatch, _job("succeeded"))
+    EF, db, keep, kept, asked = _wired(monkeypatch, _job("succeeded"))
     assert asyncio.run(EF.after_run("jobA", db_factory=db, store=store, keep=keep)) == {}
-    assert kept == [] and started == []
+    assert kept == [] and asked == []
 
 
 def test_a_message_kept_after_the_runs_end_goes_on_the_card_from_the_talk(tmp_path, monkeypatch):
@@ -329,14 +364,23 @@ def test_a_late_message_hands_the_first_mesh_over_then_the_pressed_change_run_bu
     assert q["engineer"]["report"] == "Done: 4 mm everywhere." and said[-1] == "Done: 4 mm everywhere."
     assert not any("2 mm" in line for line in said)
 
-    # THE JOB ENDS: the message is on the card, the user told so; nothing has started
+    # THE JOB ENDS: the run is Opus's FEA solid, so its leftover message goes to Opus (a turn nobody typed, whose plan
+    # is the card); no code card, no canned line; nothing has started
     from meshpipeline.application import engineer_followup as EF
-    _EF, db, _start, keep, _started, kept = _wired(monkeypatch, _job("succeeded"))
-    asyncio.run(EF.after_run("jobA", db_factory=db, store=store, keep=keep))
-    assert kept[0][2].startswith("Here's the mesh. The change you sent while it was building is on the card: ")
-    # ITS PROCEED: the card's own messages are the change run's notes (card_press -> engineer_followup.start_change)
+    from meshpipeline.pipeline import opus_run
+    job = _job("succeeded")
+    job.dispatch_payload = {**job.dispatch_payload, "fea_mesh_as": "", "dimensionality": "3D"}
+    assert opus_run.owns(job.dispatch_payload)
+    _EF, db, keep, kept, asked = _wired(monkeypatch, job, row=_opus_row(), keys=["kOpus"])
+    assert asyncio.run(EF.after_run("jobA", db_factory=db, store=store, keep=keep)) == {"asked": "kOpus"}
+    assert len(asked) == 1 and asked[0]["kind"] == EF.RUN_ENDED_KIND and kept == [] and _card() is None
+    # ITS PROCEED: the messages Opus was asked about are the change run's notes (Opus's plan card ->
+    # engineer_followup.start_change)
     from meshpipeline.contracts import user_notes as UN
-    payloads = [[UN.make(n["words"], source=UN.SOURCE_CONSOLE, change_of="jobA") for n in _card()["data"]["notes"]]]
+    ids = EF.asked(SID, "jobA", store=store)["notes"]
+    payloads = [[UN.make(n["words"], source=UN.SOURCE_CONSOLE, change_of="jobA")
+                 for n in REC.leftovers(SID, store=store) if n["id"] in ids]]
+    assert [n["text"] for n in payloads[0]] == ["make it 2 mm instead"]
 
     # THE CHANGE RUN (the next version) builds it
     eng2 = Recorded(_plan_build_report(2.0, "2 mm", "Now 2 mm everywhere. Engine: gmsh."))

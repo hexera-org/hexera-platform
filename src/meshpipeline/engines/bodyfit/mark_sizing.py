@@ -1,4 +1,4 @@
-# Responsibility: FINER, COARSER OR A SIZE ON A FACE PICKED ON THE FINISHED MESH, ON THE HEX-CORE / BODY-FITTED ENGINE (docs/RULES.md VER-mark7): the picked place carried in the plan (Opus's face sizes, engineer/routes/hexcore._write_marks), the wall's own CAD faces that lie on it found on the first wall mesh (match), and the wall meshed again with the size there - finer or a size by a size that grows back to the wall's own cells at the wall's rate, coarser by a size that grows from the neighbours' cells to the size asked inside the face (sizer) - every other face as it was.
+# Responsibility: A SIZE IN MM ON A FACE, ALONG AN EDGE OR FACES MESHED AS ONE, ON THE HEX-CORE / BODY-FITTED ENGINE (docs/RULES.md VER-mark7): the place carried in the plan (Opus's face sizes, engineer/routes/hexcore._write_marks), the wall's own CAD faces that lie on it found on the first wall mesh (match), and the wall meshed again with the size there - a size under the cells there by a size that grows back to the wall's own cells at the wall's rate, coarser by a size that grows from the neighbours' cells to the size asked inside the face (sizer) - every other face as it was.
 # Boundaries: pure numpy beside gmsh's own calls; it reads the picked places cfd_picked resolved (picked_<n>.stl, metres) and the plan; it chooses no engine and tells nothing itself - the driver's ask lines say what was planned and cfd_requirements' report measures what was built there (CFDREQ-35).
 # Collaborates with: engineer/routes/hexcore._write_marks (the marks in the plan), engines/bodyfit/bodyfit_mesh.surface and internal_mesh.surface (match + sizer), engines/cfd_picked (resolve / framed / measure).
 """A SIZE ON A PICKED FACE, ON THE BODY-FITTED ENGINE (VER-mark7).
@@ -8,13 +8,12 @@ where it lies: the first wall mesh's triangles on a gmsh face are tested against
 triangles; a face whose triangles mostly lie on them is the picked face. The wall is then meshed again with a size
 callback on top of the engine's own sizes:
 
-- finer / a size under the face's cells: min(engine size, target + rate x distance to the picked place) - the target on
+- a size under the face's cells: min(engine size, target + rate x distance to the picked place) - the target on
   the face, growing back to the engine's cells at the wall's own rate (no jump at the face's edge);
-- coarser / a size over them: on the picked faces only, max(engine size, min(target, edge size + rate x distance to
+- a size over them: on the picked faces only, max(engine size, min(target, edge size + rate x distance to
   the face's rim)) - the neighbours' cells at the rim, growing to the target inside; MeshSizeMax raised to it.
 
-A relative ask (finer, coarser) is a factor on the cells the face had on the first wall mesh (its median edge), so
-"finer" is always finer than it was there and "coarser" always coarser, whatever the curvature had made them.
+Every size is Opus's own, in mm (the plan's marks carry "what": "size" with "mm", or AS_ONE).
 """
 from __future__ import annotations
 
@@ -36,37 +35,6 @@ MAX_POINTS = 20_000
 COVER_SHARE = 0.6
 #: ...within this share of the wall cell of it (the CAD tessellation and the wall mesh differ by their chords)
 NEAR_SHARE = 0.25
-#: finer / coarser with no factor read
-FINER, COARSER = 0.5, 2.0
-#: VER-mark13: a wall triangle in a spot's ball is on the picked faces within this many of the picked points' spacing
-SPOT_SPACINGS = 3.0
-
-
-def layer_marks(ws, first_m) -> list[dict]:
-    """VER-mark10 built: the marks (engines/mark_rework's asks of this run) that ask a thinner first layer, as the wall
-    stage's layer_marks - {id, ordinal, centre_m, radius_m, factor (of the plan's first layer)}; [] with none (never
-    raises: an ask not planned here is still met or told after the mesher)."""
-    try:
-        from meshpipeline.application.mark_asks import asks_of
-        from meshpipeline.engines import mark_rework as MRW
-        out = []
-        for mk in MRW.read_asks(ws):
-            r = float(mk.get("radius_m") or 0.0)
-            if r <= 0 or not mk.get("center_m"):
-                continue
-            for a in asks_of(mk.get("ask")):
-                if a.get("kind") != "layers":
-                    continue
-                f = (float(a["first_factor"]) if a.get("first_factor") else
-                     float(a["first_mm"]) * 1e-3 / float(first_m) if a.get("first_mm") and first_m else None)
-                if f is not None and 0.0 < f < 1.0:
-                    out.append({"id": str(mk.get("local_id") or f"mark_{mk.get('ordinal')}"),
-                                "ordinal": mk.get("ordinal"), "centre_m": [float(x) for x in mk["center_m"]],
-                                "radius_m": r, "factor": f})
-        return out
-    except Exception:  # noqa: BLE001
-        logger.warning("layer marks not planned", exc_info=True)
-        return []
 
 
 def _tree(pts: np.ndarray):
@@ -106,11 +74,6 @@ def match(marks: list[dict], per: Mapping[int, np.ndarray], X: np.ndarray, h_mm:
             continue
         tree = _tree(pts)
         tol = max(NEAR_SHARE * float(h_mm), 1e-9)
-        if m.get("spot_m"):
-            got = _spot_on_wall(m, rec, pts, tree, per, X, tol, surfaces)
-            if got is not None:
-                out.append(got)
-                continue
         hit = []
         for s, T in per.items():
             if surfaces is not None and s not in surfaces:
@@ -124,14 +87,14 @@ def match(marks: list[dict], per: Mapping[int, np.ndarray], X: np.ndarray, h_mm:
         if hit and m.get("what") == AS_ONE:
             out.append(rec)       # faces meshed as one: the surfaces found are all it needs (compound)
             continue
+        if hit and not m.get("mm"):
+            out.append(rec)       # a place with no size: nothing to hold there
+            continue
         if hit:
             T = np.vstack([per[s] for s in hit])
             before = float(np.median(_edges(X, T)))
             rec["before_mm"] = before
-            if m.get("mm"):
-                target = float(m["mm"])
-            else:
-                target = float(m.get("factor") or (FINER if m.get("what") == "finer" else COARSER)) * before
+            target = float(m["mm"])
             rec["target_mm"] = target
             rec["kind"] = "finer" if target < before else "coarser"
             rec["pts_mm"] = pts
@@ -151,14 +114,6 @@ def match(marks: list[dict], per: Mapping[int, np.ndarray], X: np.ndarray, h_mm:
                 rec["replaces_edge"] = bool(target > rec["before_mm"])
                 out.append(rec)
                 continue
-            spot = m.get("spot_m")
-            if spot:
-                # VER-mark13: only the spot - the face's points inside its ball (its centre when none is), and the
-                # ball for a coarser ask
-                c, r = np.asarray(spot[:3], float) * 1000.0, float(spot[3]) * 1000.0
-                inside = pts[np.linalg.norm(pts - c, axis=1) <= r]
-                rec["pts_mm"] = inside if len(inside) else c[None, :]
-                rec["ball_mm"] = [*c.tolist(), r]
             rim = []
             for s in hit:
                 tt = per[s]
@@ -168,50 +123,6 @@ def match(marks: list[dict], per: Mapping[int, np.ndarray], X: np.ndarray, h_mm:
             rec["rim_mm"] = np.vstack(rim) if rim else np.zeros((0, 3))
         out.append(rec)
     return out
-
-
-def _spacing(pts: np.ndarray, tree) -> float:
-    """The picked points' typical spacing (median distance to the nearest other point, on a sample)."""
-    if len(pts) < 2 or tree is None:
-        return 0.0
-    q = pts[:: max(1, len(pts) // 2000)]
-    return float(np.median(tree.query(q, k=2)[0][:, 1]))
-
-
-def _spot_on_wall(m: Mapping, rec: dict, pts: np.ndarray, tree, per: Mapping[int, np.ndarray], X: np.ndarray,
-                  tol: float, surfaces: set[int] | None) -> dict | None:
-    """VER-mark13 on the wall as meshed: a spot is the wall's own triangles inside its ball that lie on the picked faces
-    (within a few of the picked points' spacing), whatever gmsh face they are on. The internal route's wall is one gmsh
-    face over many CAD faces, so no gmsh face was "covered" by the picked one and the face test found nothing (the bent
-    pipe's spot, 10 Dec). None when no wall triangle is there (the caller then tries the picked faces as a whole)."""
-    spot = m["spot_m"]
-    c, r = np.asarray(spot[:3], float) * 1000.0, float(spot[3]) * 1000.0
-    reach = max(tol, SPOT_SPACINGS * _spacing(pts, tree))
-    hit, cents, tris = [], [], []
-    for s, T in per.items():
-        if (surfaces is not None and s not in surfaces) or not len(T):
-            continue
-        cen = X[T].mean(axis=1)
-        inb = np.linalg.norm(cen - c, axis=1) <= r
-        if not inb.any():
-            continue
-        on = np.zeros(len(T), bool)
-        on[inb] = _nearest(tree, pts, cen[inb]) <= reach
-        if on.any():
-            hit.append(int(s))
-            cents.append(cen[on])
-            tris.append(T[on])
-    if not hit:
-        return None
-    tt = np.vstack(tris)
-    before = float(np.median(_edges(X, tt)))
-    target = float(m["mm"]) if m.get("mm") else float(
-        m.get("factor") or (FINER if m.get("what") == "finer" else COARSER)) * before
-    return {**rec, "surfaces": hit, "before_mm": before, "target_mm": target,
-            "kind": "finer" if target < before else "coarser",
-            # the spot's own wall triangles, corners and centres: the size is the target on them, grown from them
-            "pts_mm": np.vstack([*cents, X[np.unique(tt)]]), "ball_mm": [*c.tolist(), r],
-            "rim_mm": np.zeros((0, 3)), "spot": True}
 
 
 class Sizer:
@@ -224,29 +135,18 @@ class Sizer:
         self.fine = [(m["target_mm"], m["pts_mm"], _tree(m["pts_mm"])) for m in matched
                      if m.get("surfaces") and m.get("kind") == "finer"]
         self.coarse: dict[int, tuple[float, np.ndarray, object]] = {}
-        #: VER-mark13: a coarser spot - per surface, (target, ball centre, radius): coarser inside the ball only
-        self.coarse_ball: dict[int, list[tuple[float, np.ndarray, float]]] = {}
         for m in matched:
-            if m.get("surfaces") and m.get("kind") == "coarser" and m.get("ball_mm"):
-                b = m["ball_mm"]
-                for s in m["surfaces"]:
-                    self.coarse_ball.setdefault(int(s), []).append((float(m["target_mm"]), np.asarray(b[:3], float),
-                                                                    float(b[3])))
-                continue
             if m.get("surfaces") and m.get("kind") == "coarser" and len(m.get("rim_mm", ())):
                 rim = np.asarray(m["rim_mm"], float)
                 for s in m["surfaces"]:
                     self.coarse[int(s)] = (float(m["target_mm"]), rim, _tree(rim))
 
-        self.all_balls = [b for bs in self.coarse_ball.values() for b in bs]
-
     @property
     def active(self) -> bool:
-        return bool(self.fine or self.coarse or self.coarse_ball)
+        return bool(self.fine or self.coarse)
 
     def largest(self) -> float:
-        return max([t for t, _r, _k in self.coarse.values()]
-                   + [t for bs in self.coarse_ball.values() for t, _c, _r in bs], default=0.0)
+        return max([t for t, _r, _k in self.coarse.values()], default=0.0)
 
     def __call__(self, dim, tag, x, y, z, lc):
         lc = float(lc)
@@ -260,13 +160,6 @@ class Sizer:
             target, rim, tree = self.coarse[int(tag)]
             d = float(_nearest(tree, rim, q)[0])
             lc = max(lc, min(target, lc + self.rate * d))
-        # a coarser spot: on its wall faces in the ball, and on the curves in the ball - the wall's triangles are held to
-        # the sizes of their curves, so a spot at a rim stayed as fine as its rim (the bent pipe's inlet, 10 Dec)
-        balls = self.coarse_ball.get(int(tag), ()) if dim == 2 else self.all_balls if dim < 2 else ()
-        for target, c, r in balls:
-            inside = r - float(np.linalg.norm(q[0] - c))
-            if inside > 0:
-                lc = max(lc, min(target, lc + self.rate * inside))
         return lc
 
 
@@ -425,5 +318,5 @@ def built(matched: list[dict], per: Mapping[int, np.ndarray], X: np.ndarray) -> 
     return out
 
 
-__all__ = ["COVER_SHARE", "FINER", "COARSER", "MAX_POINTS", "NEAR_SHARE", "PLAN_KEY", "RULE", "Sizer", "built",
+__all__ = ["COVER_SHARE", "MAX_POINTS", "NEAR_SHARE", "PLAN_KEY", "RULE", "Sizer", "built",
            "match"]

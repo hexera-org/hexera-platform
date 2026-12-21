@@ -2175,21 +2175,10 @@ def _restate(record: dict, plan: dict) -> dict:
         # NOTE-7, 8: what was read from the notes for the whole mesh, and what was not applied
         from meshpipeline.engines import mesh_requirements as MR
         plan["words"] = [*plan["words"], *MR.words(plan["requirements"])]
-    if plan.get("by_choice_failed"):
-        plan["words"] = [*plan["words"], BY_CHOICE_WORDS[str(plan["by_choice_failed"])]]
     said = (plan.get("ask") or plan.get("held") or {}).get("words")
     if said:
         plan["words"] = [*plan["words"], said]           # RUN-18: held under the size built without asking, or asked
     return plan
-
-
-#: PLAN-fea-29/30: what is said when the plan the user's choices made could not be built valid
-BY_CHOICE_WORDS = {
-    "sizes": ("The sizes you asked for could not be built as a valid mesh on any pass, so this mesh is the rules' "
-              "own plan instead; your sizes were not applied."),
-    "count": ("The element count you asked for could not be built as a valid mesh on any pass, so this mesh is the "
-              "rules' own plan instead; your count was not applied."),
-}
 
 
 #: PLAN-fea-13: THE FILL RATE BY COMPLEXITY - elements per second of one native gmsh pass, at the
@@ -2241,8 +2230,8 @@ MEMORY_BASE_MB = 450.0
 BYTES_PER_ELEMENT = 5100.0
 MEMORY_MARGIN = 1.25
 #: PLAN-fea-13: NO GUESSED TIME LIMIT (Areen, 24 Oct). The mesher runs until it is done, and is
-#: stopped only when it has shown NO SIGN OF LIFE for the stall window (engines/gmsh/gmsh_runner
-#: FEA_STALL_WINDOW_S: no new output, no new step, no CPU burned - sandbox/liveness), or at the hard
+#: stopped only when it has shown NO SIGN OF LIFE for the stall window (contracts/native_time
+#: STALL_WINDOW_S: no new output, no new step, no CPU burned - sandbox/liveness), or at the hard
 #: ceiling of the machine it runs on.
 #: THE CLOUD RUN JOB'S WALL: Cloud Run stops every run of the mesh job at its task timeout (deploy/gcp
 #: MESH_TIMEOUT_SECONDS), a platform limit no setting here removes; less JOB_MARGIN_S for the hand-back.
@@ -2297,40 +2286,6 @@ def planned_seconds(plan: dict, rate: float | None = None) -> float | None:
     amount = float((plan.get("estimate") or {}).get("elements") or 0)
     rate = rate if rate is not None else min(FILL_RATES.values())
     return amount / rate if rate and amount > 0 else None
-
-
-def planned_work(plan: dict, *, rate: float | None = None, cls: str = "", ceiling_s: float) -> dict:
-    """The pass's planned work, and how it is watched (PLAN-fea-13): the planned time at the part's
-    slow fill rate is FOR THE RECORD ONLY - the mesher is stopped only after the stall window with no
-    progress, or at `ceiling_s` (the wall of the machine it runs on: ceiling_for)."""
-    from meshpipeline.engines.gmsh.gmsh_runner import stall_window
-
-    amount = float((plan.get("estimate") or {}).get("elements") or 0)
-    rate = rate if rate is not None else min(FILL_RATES.values())
-    planned_s = amount / rate if rate and amount > 0 else None
-    return {"where": "fea.gmsh", "unit": "elements", "amount": amount or None, "rate": rate, "class": cls,
-            "planned_s": planned_s, "ceiling_s": int(ceiling_s), "stall_window_s": int(stall_window())}
-
-
-#: LAD-fea-15: A PASS'S BUDGET IS SIZED FROM ITS ESTIMATE - this many times its planned time at the part's
-#: slow fill rate (PLAN-fea-13), never under BUDGET_FLOOR_S, never over the machine's wall. Calibrated on the
-#: corpus (docs/RULES.md LAD-fea-15): on this code, the slowest pass that built a mesh took under 3 times its
-#: planned time at the fastest rate (1,500 a second), so no such pass is cut by it. A pass past it is the part's
-#: slowness, not ours (a 20-hour wall let one surface grind for hours, 1 Nov).
-BUDGET_FACTOR = 5.0
-BUDGET_FLOOR_S = 3600.0
-
-
-def pass_work(plan: dict, *, rate: float, cls: str, machine: dict | None) -> dict:
-    """planned_work with LAD-fea-15's budget as its ceiling: `budget` is True when the budget, not the
-    machine's wall, is what stops the pass."""
-    wall = ceiling_for(None, machine)
-    planned = planned_seconds(plan, rate)
-    budget = min(wall, max(BUDGET_FLOOR_S, BUDGET_FACTOR * planned)) if planned else wall
-    work = planned_work(plan, rate=rate, cls=cls, ceiling_s=budget)
-    work["budget"] = bool(budget < wall)
-    work["wall_s"] = int(wall)
-    return work
 
 
 def write_plan(ws: Path, plan: dict) -> None:
@@ -2488,16 +2443,23 @@ async def solid_instead(ws: Path, state, *, why: str, job_id: str, publish, run,
     except Exception:  # noqa: BLE001 - the words are a courtesy; the hand-over is the out
         logger.warning("fea driver: the solid-instead line was not said - job_id=%s", job_id, exc_info=True)
     # decision 3 (20 Dec): the hand-off is recorded on the run, so the run is Opus's from here (pipeline/opus_run.owns)
-    from meshpipeline.pipeline.opus_run import note_handoff
-    note_handoff(ws, mesh_as="solid", by=SOLID_INSTEAD, why=why)
-    return await FE.drive(ws, {**(state or {}), "fea_mesh_as": "solid", SOLID_INSTEAD: why}, job_id=job_id,
-                          publish=publish, run=run, source_path=source_path)
+    from meshpipeline.pipeline.opus_run import HANDOFF_KEY, note_handoff
+    handoff = {"mesh_as": "solid", "by": SOLID_INSTEAD, "why": why}
+    note_handoff(ws, **handoff)
+    # (carried on the state Opus gets now too, so owns reads Opus's from its first line - wave 9 decision 2)
+    return await FE.drive(ws, {**(state or {}), "fea_mesh_as": "solid", SOLID_INSTEAD: why, HANDOFF_KEY: handoff},
+                          job_id=job_id, publish=publish, run=run, source_path=source_path)
 
 
 async def drive(workspace, state, *, job_id: str, publish: ExecutionEventPublisher,
                 run: BuilderDriverRun, source_path: str = ""):
     from meshpipeline.contracts.failure_cause import FailureCause
 
+    # THE TRIPWIRE AT THE ENTRY (wave 9 decision 2): every path below - the surface and closed-skin runs, which read
+    # the notes' requirements, as much as the shell and shell + solid routes - is a kept route. Opus's own shell
+    # hand-off arrives carrying its HANDOFF_KEY (engines/fea_engineer), so owns reads the shell route's there.
+    from meshpipeline.pipeline import opus_run as _OR
+    _OR.never_on_opus("the kept shell / shell + solid route (fea_driver.drive)", state)
     ws = Path(workspace)
     # RUN-11: where the run's time goes, step by step (engines/fea_times)
     TIMES.start(ws)
@@ -2583,13 +2545,6 @@ async def drive(workspace, state, *, job_id: str, publish: ExecutionEventPublish
                                 "value": (surfaced.get("surface") or {}).get("thickness_mm"),
                                 "inputs": {"solids": seen.get("closed")}, "words": SR.closed_skin_words(surfaced)}])
                 return await _deliver_surface(ws, surfaced, job_id=job_id, run=run, target=target, asked=asked)
-    if mesh_as_of(state) == "solid":
-        # R1 (20 Dec): past the surface runs above, a solid is Opus's (as driver_for routes it); the rules solid
-        # path is gone - this driver keeps the surface, shell and shell + solid routes
-        from meshpipeline.engines import fea_engineer as FE
-        return await FE.drive(ws, state, job_id=job_id, publish=publish, run=run, source_path=source_path)
-    from meshpipeline.pipeline import opus_run as _OR
-    _OR.never_on_opus("the kept shell / shell + solid route (fea_driver.drive)", state)
     # MESH-8 FOR A SINGLE PART: its skins left out, its faces still named for the CAD faces they came from
     skins = await asyncio.to_thread(open_single_skins, ws)
     from meshpipeline.contracts import narration as _N
@@ -2913,4 +2868,4 @@ def driver_for(state):
 __all__ = ["SOLID_INSTEAD", "solid_instead", "solid_instead_words", "rate_on", "WHOLE_RUN_SPEEDUP", "speedup_on", "shell_run_limits", "shell_env", "FEA_USUAL_FILL_RATES", "run_plan", "MIXED_GATE", "SHELL_RUN_LIMIT_S", "mesh_as_of", "tell_mesh_as", "shell_pass", "connection_of", "element_target", "target_plan", "prepare_assembly", "BYTES_PER_ELEMENT", "MESH_JOB_MEMORY_GIB", "limit_facts", "memory_elements", "FILL_RATES", "FLOOR_STEPS", "WORKSPACE_BYTES_PER_ELEMENT", "memory_need", "MESH_JOB_LIMIT_S", "VM_CEILING_S", "attempt_left_s", "ceiling_for", "planned_seconds", "choose_plan",
            "complexity", "element_limit", "fill_rate", "BUILD_FAILED", "NO_SOURCE", "applies", "drive",
            "driver_for", "SOLIDIFY_LIMIT_S", "SOLIDIFY_RULE", "solidify_unfinished_words",
-           "make_plan", "measure_staged", "planned_work", "write_plan"]
+           "make_plan", "measure_staged", "write_plan"]

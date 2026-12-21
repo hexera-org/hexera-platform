@@ -710,9 +710,11 @@ def test_a_flexible_count_missed_is_not_met_on_the_result(tmp_path):
 def test_the_count_row_says_why_from_the_plan():
     from meshpipeline.engines import cfd_requirements as CR
     req = {"cells": {"target": 500_000.0}}
+    # no measured plan count on the kept 2D route (decision 11): a row with no reason of its own says no sizing
+    # estimate, even one left in a row
     slip = CR._count_row("cells:target", req, 204_012, {"estimate": 500_000})
-    assert slip["delivered"].endswith("the cells were sized for about 500,000, and the mesher made fewer")
-    short = CR._count_row("cells:target", req, 204_012, {"estimate": 210_000, "why": "your wall cell size (5 mm) "
+    assert slip["met"] is False and "sized for about" not in slip["delivered"]
+    short = CR._count_row("cells:target", req, 204_012, {"why": "your wall cell size (5 mm) "
                                                          "makes about 210,000 cells, so it was kept"})
     assert short["delivered"].endswith("so it was kept") and short["met"] is False
 
@@ -745,11 +747,11 @@ def test_hex_core_internal_plan_sizes_to_the_count(factor):
     if factor < 1:
         # coarser stops at the 12 across the resolution gate holds - said, with the count it keeps
         assert got["cells_across"] == IP.CELLS_ACROSS_MIN and got["estimated_cells"] < base["estimated_cells"]
-        assert "fewer cells would leave under 12 across" in got["count_why"], got.get("count_why")
+        assert "fewer cells would leave under the floor of 12 across" in got["count_why"], got.get("count_why")
         return
     assert MR.count_met(got["estimated_cells"], target), (got["estimated_cells"], target)
     if factor > 1:
-        assert got["cells_across"] > base["cells_across"] and "times finer than our rules" in got["notes"][-1]
+        assert got["cells_across"] > base["cells_across"] and "times finer than the sizing rule" in got["notes"][-1]
         assert "count_why" not in got
     # nothing asked: the plan is the rules' own, byte for byte
     again = IP.make_sizes(**kw)

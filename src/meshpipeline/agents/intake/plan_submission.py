@@ -1,5 +1,5 @@
-# Responsibility: Build the plan the application submits itself - the submit_requirements arguments for an FEA part, a flow part or a repair-only part, from what the user confirmed and said - and run the turn that submits it.
-# Owns: the case a plan is built from, its request, review brief and domain words, the conditions sentence kept in a redone summary, and ScriptedPlanTurn.
+# Responsibility: Build the plan the application submits itself - the submit_requirements arguments for an FEA part or a repair-only part, from what the user confirmed and said - and run the turn that submits it.
+# Owns: the case a plan is built from, its request, review brief and domain words, and ScriptedPlanTurn.
 # Boundaries: pure over the conversation, except ScriptedPlanTurn, which only ever calls the intake executor's own tools (every gate - selection, admission token, validation, approval - still applies). It stores nothing.
 # Collaborates with: agents/intake/flow.py (what the conversation says), agents/intake/agent.py (runs the turn), agents/intake/executor.py (its tools).
 """THE PLAN, BY THE APPLICATION. The questionnaire (agents/intake/flow) knows what was confirmed and answered; this module writes
@@ -12,7 +12,6 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from meshpipeline.agents.intake import flow
-from meshpipeline.contracts import flow_conditions as _FC
 
 _SIZE = re.compile(r"Part size: (\d+) x (\d+) x (\d+) mm")
 _UNIT = re.compile(r"The file is in ([a-z]+)")
@@ -95,8 +94,8 @@ def fea_submission(messages, *, engine: str, engine_params: dict) -> dict:
 
 #: THE REPAIR-ONLY CASE. The run meshes nothing (graph: a standalone repair ends at node_repair_deliver), but a plan
 #: still crosses the same engine, admission and approval gates as every other. The solid-part shape is the one that
-#: needs nothing a mesh asks for - no openings, patches, far field or flow conditions - so a part confirmed on the
-#: flow stage is planned the same way, and the customer is asked none of it.
+#: needs nothing a mesh asks for - no openings, patches or far field - so a part confirmed on the flow stage is
+#: planned the same way, and the customer is asked none of it.
 REPAIR_CASE = {"purpose": "structural", "input_kind": "solid-body", "patches": [], "extra": {},
                "repair_only": True}
 
@@ -122,166 +121,8 @@ def repair_submission(messages, *, engine: str, engine_params: dict) -> dict:
     return out
 
 
-_AXIS = re.compile(r"The fluid travels along ([+-][xyz])\.")
-_REF = re.compile(r"Reference length: (\d+(?:\.\d+)?) mm")
-_MARGINS = re.compile(r"Far-field margins in reference lengths: ([\d.]+) upstream, ([\d.]+) downstream, "
-                      r"([\d.]+) to each side, ([\d.]+) above\.")
-_KIND = re.compile(r"input_kind (body-surface|fluid-domain|solid-body); the fluid flows (through|around) it\.")
 
 
-_OPENINGS = re.compile(r"Openings: ([^\n]*?)\.(?: |$)")
-_OPENING_ROW = re.compile(r"^([^\s;(]+) \((inlet|outlet)\)")
-_ACROSS = re.compile(r"(\d+(?:\.\d+)?) mm across")
-_CENTRE_BODY = re.compile(r"round a (\d+(?:\.\d+)?) mm centre body")
-_WIDE = re.compile(r", (\d+(?:\.\d+)?) x (\d+(?:\.\d+)?) mm")
-_AT = re.compile(r"at \((-?\d+(?:\.\d+)?), (-?\d+(?:\.\d+)?), (-?\d+(?:\.\d+)?)\) mm")
-
-
-def _with_declared_openings(patches: list[dict], declaration: str) -> list[dict]:
-    """A plan REDONE for an internal flow (CFDREQ-37: conditions typed at the plan card) is built from the patches the
-    first plan stored, which keep only each opening's name and role; its size and place are the stage's, written in
-    the declaration ("inlet (inlet), 40 mm across at (0, 0, 0) mm"). Each inlet or outlet with neither is given them
-    back from there, by name - so the redone plan binds the openings exactly as the first one did."""
-    rows = flow.found(_OPENINGS, declaration)
-    if not rows:
-        return patches
-    said: dict[str, dict] = {}
-    for row in rows.group(1).split("; "):
-        head = _OPENING_ROW.match(row.strip())
-        if not head:
-            continue
-        got: dict = {}
-        if (m := flow.found(_ACROSS, row)):
-            got["diameter_mm"] = float(m.group(1))
-            if (c := flow.found(_CENTRE_BODY, row)):
-                got["inner_diameter_mm"] = float(c.group(1))
-        elif (m := flow.found(_WIDE, row)):
-            got.update(width_mm=float(m.group(1)), height_mm=float(m.group(2)))
-        if (m := flow.found(_AT, row)):
-            got["near_mm"] = [float(v) for v in m.groups()]
-        said[head.group(1)] = got
-    out = []
-    for p in patches:
-        known = any(p.get(k) for k in ("diameter_mm", "area_mm2", "width_mm", "near_mm"))
-        extra = said.get(str(p.get("name"))) if p.get("type") in ("inlet", "outlet") and not known else None
-        out.append({**p, **extra} if extra else p)
-    return out
-
-
-def cfd_case(messages, intake_patches) -> dict | None:
-    """What the CFD plan is built from: the purpose, the kind, the patches and (external flow) the
-    far field, all as the user confirmed them on the stage. None when the declaration does not carry
-    what a plan needs (a flow direction left open, an internal flow with no opening) - the model then
-    reads the conversation, as it always did."""
-    text = _declaration(messages)
-    kind = flow.found(_KIND, text)
-    if not kind:
-        return None
-    if kind.group(2) == "through":
-        patches = _with_declared_openings([dict(p) for p in intake_patches or () if isinstance(p, dict)], text)
-        if not any(p.get("type") == "inlet" for p in patches) or not any(p.get("type") == "outlet" for p in patches):
-            return None
-        return {"purpose": "internal_cfd", "input_kind": kind.group(1), "patches": patches, "extra": {}}
-    axis, ref, margins = flow.found(_AXIS, text), flow.found(_REF, text), flow.found(_MARGINS, text)
-    if not axis:
-        return None
-    patches = [{"name": "wall", "type": "wall"}, {"name": "farfield", "type": "farfield"}]
-    if "The part stands on the ground." in text:
-        patches.insert(1, {"name": "ground", "type": "wall"})
-    extra: dict = {"flow_axis": axis.group(1)}
-    if ref and margins:
-        extra.update(reference_length_m=float(ref.group(1)) / 1000.0, requested_extents=dict(zip(
-            ("upstream", "downstream", "lateral", "vertical"), (float(v) for v in margins.groups()), strict=True)))
-    return {"purpose": "external_cfd", "input_kind": kind.group(1), "patches": patches, "extra": extra}
-
-
-def cfd_submission(messages, case: dict, *, engine: str, engine_params: dict) -> dict:
-    """The CFD plan's submit_requirements arguments, written by the application from the stage's
-    declaration and the conditions the user gave (or accepted). Nothing is invented: a value the
-    user left to the proposal is said to be the proposal; their own words are kept as notes."""
-    part = fea_part_words(messages)
-    ext = case["purpose"] == "external_cfd"
-    got = flow.flow_conditions(messages)
-    what, where = _part_phrase(part, "the part")
-    band = "y⁺ ≈ 1" if got["wall"] == "resolved" else "y⁺ 30–300"
-    left = [w for w, said in (("the fluid", got["said_fluid"]), ("its speed", got["said_speed"]),
-                              ("the wall treatment", got["said_wall"])) if not said]
-    names = ", ".join(str(p.get("name")) for p in case["patches"])
-    ports = ""
-    if not ext:
-        ports = " Openings: " + "; ".join(
-            f"{p['name']} ({p['type']}" + (f", {float(p['diameter_mm']):.0f} mm across" if p.get("diameter_mm") else "")
-            + ")" for p in case["patches"] if p.get("type") in ("inlet", "outlet")) + "."
-    far = ""
-    if ext:
-        x = case["extra"]
-        far = f" The flow travels along {x['flow_axis']}."
-        if x.get("requested_extents"):
-            e = x["requested_extents"]
-            far += (f" Far-field margins in reference lengths of {x['reference_length_m']:g} m: {e['upstream']:g} upstream, "
-                    f"{e['downstream']:g} downstream, {e['lateral']:g} to each side, {e['vertical']:g} above.")
-    # CFDREQ-8: the conditions as ONE sentence the run reads back (contracts/flow.flow_conditions) - the first layer is
-    # sized from them, or the sentence says why it keeps the mesher's own sizing
-    said = _FC.sentence(got["fluid"], got["speed"], got["wall"], internal=not ext, patches=case["patches"],
-                        wall_said=bool(got["said_wall"]))
-    request = (f"{'External' if ext else 'Internal'} flow {'around' if ext else 'through'} {what}{where}, confirmed "
-               f"by the user on the geometry stage. {said}{ports}{far} "
-               + (f"{_FC.ACCEPTED_LEAD} {', '.join(left)}. " if left else "")
-               + "The user's own words are kept as notes, word for word.")
-    review = (f"The fluid region is meshed whole. Every boundary patch is present: {names}. Near-wall prism "
-              f"layers cover the walls for {band}. Cell sizes grade smoothly from the walls into the "
-              + ("flow and out to the far field, which encloses the body without clipping it." if ext
-                 else "core of the passage, with the openings resolved."))
-    domain = " ".join(f"{part['name'] or 'part'} {'external' if ext else 'internal'} flow".split()[:8])
-    out = {"domain": domain[:80], "request_txt": request, "review_brief_txt": review,
-           "patches": case["patches"], "dimensionality": "3D",
-           "purpose": _display("PURPOSE", case["purpose"]), "input_kind": _display("INPUT_KIND", case["input_kind"]),
-           "mesh_engine": engine, "engine_source": "suggested_confirmed", "engine_params": dict(engine_params),
-           **case["extra"]}
-    if not ext and any("near_mm" in p for p in case["patches"]):
-        out["port_details_note"] = "captured"
-    quotes = _quotes(messages)
-    if quotes:
-        out["user_note_quotes"] = quotes
-    return out
-
-
-def with_conditions_sentence(messages, args: dict) -> dict:
-    """CFDREQ-8: A SUMMARY REDONE IN THE MODEL'S OWN WORDS KEEPS THE CONDITIONS. The application's plan carries the
-    conditions as one fixed sentence the run reads back (contracts/flow.flow_conditions); a note at the plan card ("use
-    snappyHexMesh") had the model submit a new summary in its own words, the sentence was gone, and the run sized
-    the layers as if no conditions step had been answered (job 9a7fcd14: relative layers, no conditions row). When
-    the conversation answered the conditions and the request carries no such sentence, it is added - the user's own
-    answer, as cfd_submission writes it. `args` itself otherwise."""
-    msgs = [m for m in messages or () if isinstance(m, dict)]
-    request = str(args.get("request_txt") or "")
-    if not flow.cfd_declared(msgs) or not flow.conditions_answered(msgs):
-        return args
-    patches = [p for p in args.get("patches") or () if isinstance(p, dict)]
-    got = flow.flow_conditions(msgs)
-    stored = _FC.read(request, patches)
-    if stored is not None:
-        # CFDREQ-37: a summary that carries the conditions keeps them - unless what the user said last differs (a
-        # summary the model redid in its own words after "make it 50 m/s" copied the old sentence): what was typed
-        # gets built, so the sentence is rewritten with it
-        stale = ((got["said_fluid"] and _FC.fluid_key(got["fluid"]) != stored["fluid"])
-                 or (got["said_speed"] and " ".join(got["speed"].split()).lower()
-                     != " ".join(str(stored["speed_words"]).split()).lower())
-                 or (got["said_wall"] and got["wall"] != stored["wall"]))
-        if not stale:
-            return args
-        request = _FC.without(request)
-    said = _FC.sentence(got["fluid"], got["speed"], got["wall"], internal=flow.flow_kind_of(msgs) == "internal",
-                        patches=patches, wall_said=bool(got["said_wall"]))
-    return {**args, "request_txt": f"{request.rstrip()} {said}{_left_to_proposal(got)}".strip()}
-
-
-def _left_to_proposal(got: dict) -> str:
-    """The plan's words for what the user left to the proposal (cfd_submission's own clause, which the run reads: an
-    accepted wall treatment is no ask of theirs - engines/cfd_requirements.with_conditions, CFDREQ-8)."""
-    left = [w for w, said in (("the fluid", got["said_fluid"]), ("its speed", got["said_speed"]),
-                              ("the wall treatment", got["said_wall"])) if not said]
-    return f" {_FC.ACCEPTED_LEAD} {', '.join(left)}." if left else ""
 
 
 def _engine_defaults(engine: str) -> dict:
@@ -296,7 +137,7 @@ def _engine_defaults(engine: str) -> dict:
 #: names (the engine is chosen, never asked) - never the admission check or the submission, which put
 #: a step in front of the user
 READ_ONLY_TOOLS = frozenset({"web_search", "recommend_compatible_engines", "propose_engine_selection",
-                             "confirm_engine_selection", "look_up_mesh"})
+                             "look_up_mesh"})
 
 
 @dataclass
@@ -311,7 +152,6 @@ class ScriptedPlanTurn:
     messages: list
     model: Any
     mode: str = flow.MODE_FREE
-    intake_patches: list = field(default_factory=list)
     active: bool = False
     rounds: int = 0
     handed_back: bool = False
@@ -334,7 +174,7 @@ class ScriptedPlanTurn:
             return dict(REPAIR_CASE)
         if fea_declared(self.messages):
             return {"purpose": "structural", "input_kind": "solid-body", "patches": [], "extra": {}}
-        return cfd_case(self.messages, self.intake_patches)
+        return None             # no 3D flow is planned here (wave 11, lead decision 1)
 
     def next_call(self, last_result: str) -> tuple[str, dict] | None:
         """The application's next tool call (name, arguments), from the last tool result; None when the
@@ -346,8 +186,7 @@ class ScriptedPlanTurn:
             return None
         last = self.used[-1] if self.used else ""
         if not last:
-            return "propose_engine_selection", {
-                "engine": _vocab_display("gmsh" if case["purpose"] == "structural" else "snappy")}
+            return "propose_engine_selection", {"engine": _vocab_display("gmsh")}
         if (last == "propose_engine_selection" and "Engines that can:" in last_result
                 and self.used.count("propose_engine_selection") < 2):
             able = last_result.split("Engines that can:", 1)[1].split(".")[0].split(",")[0].strip()
@@ -371,9 +210,7 @@ class ScriptedPlanTurn:
             params = _engine_defaults(engine)
             args = (repair_submission(self.messages, engine=_vocab_display(engine), engine_params=params)
                     if case.get("repair_only") else
-                    fea_submission(self.messages, engine=_vocab_display(engine), engine_params=params)
-                    if case["purpose"] == "structural" else
-                    cfd_submission(self.messages, case, engine=_vocab_display(engine), engine_params=params))
+                    fea_submission(self.messages, engine=_vocab_display(engine), engine_params=params))
             return "submit_requirements", {**args, "preview_token": token}
         return None
 
@@ -426,5 +263,5 @@ def _vocab_display(engine_or_key: str) -> str:
     return _vocab.to_display(_vocab.ENGINE, engine_or_key)
 
 
-__all__ = ["READ_ONLY_TOOLS", "REPAIR_CASE", "ScriptedPlanTurn", "cfd_case", "cfd_submission", "fea_part_words",
-           "fea_submission", "repair_submission", "with_conditions_sentence"]
+__all__ = ["READ_ONLY_TOOLS", "REPAIR_CASE", "ScriptedPlanTurn", "fea_part_words",
+           "fea_submission", "repair_submission"]

@@ -35,7 +35,7 @@ def test_the_deadline_comes_from_the_durable_claim_anchor():
     anchor = _at(600)
     created_long_ago = datetime.now(UTC) - timedelta(days=7)
     d = pb.decide_start(_Own(anchor), created_long_ago)
-    assert d.may_start, "a run was refused on created_at despite a live durable anchor"
+    assert not d.exhausted, "a run was refused on created_at despite a live durable anchor"
     assert abs(d.deadline_epoch - anchor.timestamp()) < 1e-6
 
 
@@ -46,18 +46,18 @@ def test_created_at_is_only_the_degenerate_fallback():
 
 def test_no_ownership_still_anchors_from_created_at():
     d = pb.decide_start(None, datetime.now(UTC))
-    assert d.may_start and d.deadline_epoch > 0
+    assert not d.exhausted and d.deadline_epoch > 0
 
 
 # the verdict, incl. boundary
 
 def test_a_run_well_inside_its_budget_may_start():
-    assert pb.decide_start(_Own(_at(3600)), None).may_start
+    assert pb.decide_start(_Own(_at(3600)), None).exhausted is False
 
 
 def test_a_run_past_its_budget_is_refused():
     d = pb.decide_start(_Own(_at(-1)), None)
-    assert d.exhausted and d.reason == "pipeline_timed_out" and not d.may_start
+    assert d.exhausted and d.reason == "pipeline_timed_out"
 
 
 def test_the_boundary_is_the_final_permitted_instant():

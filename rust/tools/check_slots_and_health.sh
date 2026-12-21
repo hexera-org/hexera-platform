@@ -48,10 +48,14 @@ def run(seed):
     spot = lambda: few(part(code=code, words=lambda: few(*edge_health.SPOT_WORDS.values(), "x", None, 5)), None, "x", 5, [1])
     counts = lambda: part(open=lambda: few(0, 1, 2, 20437, -1234, None, "7", 2.9), branching=lambda: few(0, 1, 5), loose_faces=lambda: few(0, 1, 10 ** 22), check_spots=lambda: few(0, 1, 3))
     payload = lambda: part(spots=lambda: few(some(spot, 6), some(spot, 6), None, "ab", {}), counts=lambda: few(counts(), counts(), None, [], 5), edges=lambda: {"n": 1})
+    slotted = lambda: {**build(), **part(study_kind=lambda: few("family", "family", "study", None), slot=lambda: few(0, 1, 2, None, 3.0), slot_name=lambda: few("coarse", "medium", "", None, "ß", 5))} | {"try": few(1, 2, 3, None, "2", 0)}
+    names = lambda: build_slots.picker_names([b for b in some(slotted, 7) if not isinstance(b["number"], str)])
     n, bad = 0, []
     for _ in range(6000):
         f, p = facts(), payload()
-        for py, rs, fn, args in ((build_slots, build_slots_rs, "place", (some(build, 7), some(study, 4), {i: plan() for i in r.sample(["f1", "f2", "s1", "7"], r.randint(0, 3))})),
+        for py, rs, fn, args in ((build_slots, build_slots_rs, "picker_names", (some(slotted, 8), some(study, 3))), (build_slots, build_slots_rs, "said", (names(), num())),
+                                 (build_slots, build_slots_rs, "this_build", (few("build #4", "Build #12, rebuild #3", "build #٣a", None, "a build #7²"),)),
+                                 (build_slots, build_slots_rs, "place", (some(build, 7), some(study, 4), {i: plan() for i in r.sample(["f1", "f2", "s1", "7"], r.randint(0, 3))})),
                                  *((fea_check, fea_check_rs, fn, (f,)) for fn in ("body_count", "has_solid", "assembly_codes", "problem_codes")),
                                  (edge_health, edge_health_rs, "without_codes", (p, [c for c in some(code, 3) if isinstance(c, str)])), (edge_health, edge_health_rs, "counts_of", (p,)), (edge_health, edge_health_rs, "words", (counts(),))):
             n += 1

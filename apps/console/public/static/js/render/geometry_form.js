@@ -255,7 +255,7 @@ export function airRegionHtml(p) {
  *  stage_inputs set_stage_openings) and what the file is, the reference length, the leaks, the holes' and the air
  *  region's answers (set_stage_inputs); reopen_part_check for through or around once confirmed. */
 export const SAID_IN_CHAT = "input, select, button, textarea";
-export const SET_BY_OPUS = "Set by Opus from the chat.";
+export const SET_BY_OPUS = "Opus sets this from the chat.";
 export const PLAN_ON_CARD = "What the part check read. Opus's plan on the card is what the run uses.";
 export function chatOnly(root, on) {
   if (!root) return;
@@ -273,6 +273,8 @@ export function chatOnly(root, on) {
   });
   // nothing on the panel says "click" or "type" on Opus's part: the add hint goes with the button
   root.querySelectorAll(".gc-tools").forEach((el) => { el.hidden = !!on; });
+  // ...and "No openings found." says no more than that: its "Add one below" points at the button that went with it
+  root.querySelectorAll(".gc-none-add").forEach((el) => { el.hidden = !!on; });
   // NO FIXED ANSWERS ON OPUS'S PART (console R1): the older route's answers to the holes (INS-23) and the air region
   // (AIR-tmp4) are not drawn under Opus's statement - the server sends none there, and any served are hidden here
   root.querySelectorAll(".gc-perf-a, .gc-air-a").forEach((el) => {
@@ -325,7 +327,7 @@ export function formHtml(p) {
     ${rows ? `<div class="fea-sub-h gc-open-h">Openings <span class="fea-spot-n gc-open-n">${shownOpenings}</span></div>
       <table class="gc-table">${tableHead()}<tbody>${rows}</tbody></table>
       <div class="gc-closed-note"${closed ? "" : " hidden"}>${closed ? esc(closedWords(closed, !shownOpenings)) : ""}</div>`
-           : `<div class="gc-note">No openings found. Add one below if the fluid flows through this part.</div>`}
+           : `<div class="gc-note gc-none">No openings found.<span class="gc-none-add"> Add one below if the fluid flows through this part.</span></div>`}
     ${p.fitting_note ? `<div class="gc-note gc-fitting">${esc(p.fitting_note)}</div>` : ""}
     <div class="gc-tools"><button class="gc-add v-btn" type="button">Add an opening</button><span class="gc-tools-hint">then click the part where it is</span></div>
     ${leaksHtml(p)}

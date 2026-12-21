@@ -2226,7 +2226,7 @@ def _narrow_passage_lines(c: Mapping) -> list[str]:
     lines = [first + "."]
     lines.append("    They have about "
                  + (f"{x:.1f}" if x is not None else "too few")
-                 + f" cells across them. The floor is {floor:g}, and 20 to 40 is common practice.")
+                 + f" cells across them. The floor is {floor:g}.")     # (no fixed "common practice" range: wave 9)
     way = "    The flow can go round these gaps"
     if main_w:
         way += f": its main way through is at least {main_w} across"

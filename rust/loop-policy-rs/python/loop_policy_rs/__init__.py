@@ -162,8 +162,8 @@ _UNSET = object()
 _native_engine_nudge_at = engine_nudge_at
 
 
-def engine_nudge_at(reply, *, selection, latest_user_msg, revision=_UNSET, user_msg_count=_UNSET, now):
-    return _native_engine_nudge_at(**{k: v for k, v in (('reply', reply), ('selection', selection), ('latest_user_msg', latest_user_msg), ('revision', revision), ('user_msg_count', user_msg_count), ('now', now), ) if v is not _UNSET})
+def engine_nudge_at(reply, *, selection, latest_user_msg, revision=_UNSET, now):
+    return _native_engine_nudge_at(**{k: v for k, v in (('reply', reply), ('selection', selection), ('latest_user_msg', latest_user_msg), ('revision', revision), ('now', now), ) if v is not _UNSET})
 
 
 without_engine_sentences = _native.without_engine_sentences

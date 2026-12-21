@@ -634,6 +634,12 @@ fn verdict(payload: &Value) -> (&'static str, String, String) {
             .join(" ")
     };
     let opened = both(&detail, &ask_words);
+    // the lines Opus's own checker left open
+    let unmet = l(g(payload, "opus_unmet")).iter().map(str_or);
+    let unmet: Vec<String> = unmet
+        .map(|w| strip(&w).to_owned())
+        .filter(|w| !w.is_empty())
+        .collect();
     let failed = |r: &&Value| is_false(g(r, "passed"));
     let plain = |cls, said: &str, open: String| (cls, said.to_owned(), open);
     if is_false(g(q, "production_grade"))
@@ -650,6 +656,9 @@ fn verdict(payload: &Value) -> (&'static str, String, String) {
         let [n, of] = [missed.len(), asks.len()].map(BigInt::from);
         let said = asks_words(&n, &of, &BigInt::ZERO);
         plain("concerns", &format!("Delivered, but {said}"), opened)
+    } else if !unmet.is_empty() {
+        let open = both(&unmet.join(" "), &detail);
+        plain("concerns", "Delivered with concerns", open)
     } else if !detail.is_empty() {
         plain("concerns", "Passed with notes", detail)
     } else if !rows.is_empty() {

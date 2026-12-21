@@ -1,6 +1,6 @@
-# Responsibility: THE ASKS AT A MARK THAT ARE MET ON THE BUILT MESH ITSELF, ON EVERY OPENFOAM ROUTE (docs/RULES.md VER-mark8..VER-mark11): better cell shapes there (a named measure, or "clumped, spread them out"), a look there (fix what is past a limit, else say what was measured), more layers or a thinner first layer on the marked walls - each done on the cells at the mark only, every other point of the mesh left exactly where it was, kept only when the whole mesh still passes its check and the measure there is better; else the mesh as built is kept and that is said with the numbers.
+# Responsibility: THE ASKS AT A MARK THAT ARE MET ON THE BUILT MESH ITSELF, ON THE KEPT cfMesh FLOW ROUTE (docs/RULES.md VER-mark8..VER-mark11): better cell shapes there (a named measure, or "clumped, spread them out"), a look there (fix what is past a limit, else say what was measured), more layers or a thinner first layer on the marked walls - each done on the cells at the mark only, every other point of the mesh left exactly where it was, kept only when the whole mesh still passes its check and the measure there is better; else the mesh as built is kept and that is said with the numbers.
 # Boundaries: moves the free points at a mark itself (smooth: each move kept only when it betters the named measure there) and runs OpenFOAM's refineWallLayer (splits the wall's first cells) in a scratch copy, and adopts the result only after measuring it (engines/cfd_cell_measures, checkMesh). It reads mark_asks.json (written before meshing by engines/cfd_requirements) and writes mark_results.json; it never changes an engine's plan and never fails a run.
-# Collaborates with: engines/cfd_requirements.read_for_attempt (write_asks), the OpenFOAM-family finalize steps and snappy/native._measure (rework, before the mesh is checked), application/final_result (mark_results in the result).
+# Collaborates with: engines/cfd_requirements.read_for_attempt (write_asks), engines/cfmesh/native and cfmesh/finalize (rework, before the mesh is checked), application/final_result (mark_results in the result). Opus's flow engines (hex core, snappy, Netgen) never call it: Opus reads a mark's words itself and sizes the faces there.
 """THE ASKS MET ON THE BUILT MESH, AT THE MARK (VER-mark8..VER-mark11).
 
 VER-mark8  "Fix the skewness / non-orthogonality / aspect ratio / Jacobian here", "these cells are clumped, spread them
@@ -32,7 +32,6 @@ logger = logging.getLogger(__name__)
 RULE_QUALITY = "VER-mark8"
 RULE_LOOK = "VER-mark9"
 RULE_LAYERS = "VER-mark10"
-RULE_KEEP = "VER-mark11"
 
 FILE = "mark_asks.json"
 RESULTS = "mark_results.json"
@@ -98,25 +97,6 @@ def write_asks(ws, notes, picked: Mapping | None = None, req: Mapping | None = N
         (ws / FILE).write_text(json.dumps(out, indent=1))
     else:
         (ws / FILE).unlink(missing_ok=True)
-    return out
-
-
-def payload(ws) -> list[str]:
-    """VER-mark26: what the mesh runner must be sent for the marks' step beside the mesher - the asks (FILE) and each
-    mark's picked surface (constant/triSurface/<picked>.stl) - as workspace-relative paths that exist; [] with no
-    mark. A remote route that declares its payload adds these: left out, the step beside the mesher found no ask and
-    the worker that finalizes, which has no OpenFOAM, said the thinner first layer asked at a spot "did not run"
-    while the wall stage had built it there (c07, dev-areen 10 Dec: 2.46 -> 1.60 mm at the spot, row "not done")."""
-    ws = Path(ws)
-    if not (ws / FILE).is_file():
-        return []
-    out = [FILE]
-    for mk in read_asks(ws):
-        name = str(mk.get("picked") or "")
-        rel = f"constant/triSurface/{name}.stl"
-        if name and "/" not in name and "\\" not in name and ".." not in name and (ws / rel).is_file() \
-                and rel not in out:
-            out.append(rel)
     return out
 
 
@@ -561,64 +541,20 @@ def _first_layer(case: Path, m: dict, cc: np.ndarray, sel: np.ndarray, walls: li
     return float(np.median(np.concatenate(hs))) if hs and sum(len(x) for x in hs) else None
 
 
-def _first_layer_at(m: dict, cc: np.ndarray, walls: list[dict], centre, radius: float,
-                    under: float) -> tuple[float | None, float | None]:
-    """(the first cell's height on the layered wall faces inside the mark's ring, on those beyond twice its radius) -
-    medians, metres; a face is layered when its first cell is under `under`."""
-    from meshpipeline.engines import cfd_cell_measures as CM
-    if centre is None or radius <= 0:
-        return None, None
-    Cf, Sf = CM._faces(m)
-    c = np.asarray(centre, float)
-    at, rest = [], []
-    for w in walls:
-        f = np.arange(w["start"], w["start"] + w["n"])
-        n = Sf[f] / np.maximum(np.linalg.norm(Sf[f], axis=1), 1e-300)[:, None]
-        h = 2.0 * np.abs(np.einsum("ij,ij->i", Cf[f] - cc[m["owner"][f]], n))
-        d = np.linalg.norm(Cf[f] - c, axis=1)
-        lay = h < under
-        at.append(h[lay & (d <= radius)])
-        rest.append(h[lay & (d > 2.0 * radius)])
-    a, r = np.concatenate(at) if at else np.zeros(0), np.concatenate(rest) if rest else np.zeros(0)
-    return (float(np.median(a)) if len(a) else None), (float(np.median(r)) if len(r) else None)
-
-
-def _layers(case: Path, sel: np.ndarray, m: dict, cc: np.ndarray, ask: Mapping, plan: Mapping, bashrc: str) -> dict:
-    """VER-mark10: the first cells on the marked walls split (refineWallLayer -useSet), at the plan's growth; kept only
+def _layers(case: Path, sel: np.ndarray, m: dict, cc: np.ndarray, ask: Mapping, bashrc: str) -> dict:
+    """VER-mark10: the first cells on the marked walls split (refineWallLayer -useSet), at DEFAULT_GROWTH; kept only
     when the mesh passes its checks as before."""
     from meshpipeline.engines import cfd_cell_measures as CM
     walls = [b for b in _boundary(case) if b["type"] == "wall"]
     if not walls:
         return {"kept": False, "why": "there is no wall there to grow layers on"}
-    g = float(plan.get("growth") or DEFAULT_GROWTH)
-    have = int(plan.get("layers") or 0)
     if ask.get("layers"):
-        k = int(ask["layers"]) - have if have else int(ask["layers"]) - 1
+        k = int(ask["layers"]) - 1
     elif ask.get("layers_more"):
         k = int(ask["layers_more"])
     else:
         k = 0
-    frac = 1.0 / (1.0 + g)
-    built = _layer_built(case, ask, plan)
-    if built is not None and (ask.get("first_mm") or ask.get("first_factor")):
-        # VER-mark10 built: the wall stage rebuilt the layers there with the thinner first layer - measured here on
-        # the delivered mesh against the plan's own first layer there (no split on top of it)
-        # measured the same way at the mark and on the rest of the wall (its layered faces), so the bias of the
-        # measure on a curved wall is the same on both
-        under = LAYERED_BAND * float(built["plan_first_mm"]) * 1e-3
-        at, rest = _first_layer_at(m, cc, walls, ask.get("center_m"), float(ask.get("radius_m") or 0.0), under)
-        before = {"first_layer_m": rest, "where": "the rest of the wall", **({"layers": have} if have else {})}
-        after = {"first_layer_m": at, "cells": int(sel.sum()), **({"layers": have} if have else {})}
-        if at and rest and at < rest / THINNER_MIN:
-            out = {"kept": True, "before": before, "after": after, "rebuilt": True}
-            want = float(ask["first_mm"]) * 1e-3 if ask.get("first_mm") else None
-            if want and at > FIRST_MM_REACH * want:
-                # VER-mark26: a first layer in mm is done only when it was reached there; else partly, with both numbers
-                out["short"] = f"{want * 1e3:.3g} mm was asked; {at * 1e3:.3g} mm is as thin as the layers there were built"
-            return out
-        return {"kept": False, "before": before, "tried": after,
-                "why": "the layers were rebuilt there with a thinner first layer, but the delivered mesh's first "
-                       "layer there is not thinner than on the rest of the wall"}
+    frac = 1.0 / (1.0 + DEFAULT_GROWTH)
     if ask.get("first_mm") or ask.get("first_factor"):
         h0 = _first_layer(case, m, cc, sel, walls)
         want = float(ask["first_mm"]) * 1e-3 if ask.get("first_mm") else (h0 or 0) * float(ask["first_factor"])
@@ -630,9 +566,9 @@ def _layers(case: Path, sel: np.ndarray, m: dict, cc: np.ndarray, ask: Mapping, 
                                           "is not made on the built mesh", "before": {"first_layer_m": h0}}
     if k <= 0:
         return {"kept": False, "why": "the wall there already has that many layers or more; layers are not removed "
-                                      "from the built mesh", "before": {"layers": have}}
+                                      "from the built mesh"}
     k_done = min(k, MAX_SPLITS)
-    before = {"first_layer_m": _first_layer(case, m, cc, sel, walls), "layers": have or None, "cells": int(sel.sum())}
+    before = {"first_layer_m": _first_layer(case, m, cc, sel, walls), "layers": None, "cells": int(sel.sum())}
     ok0, failed0 = _checks(case, bashrc)
     tmp = _scratch(case)
     try:
@@ -657,7 +593,7 @@ def _layers(case: Path, sel: np.ndarray, m: dict, cc: np.ndarray, ask: Mapping, 
         # the walls as the split mesh numbers its faces (the split moves every patch's first face)
         walls2 = [b for b in _boundary(tmp) if b["type"] == "wall"]
         after = {"first_layer_m": _first_layer(tmp, cur_m, cc_cur, cur_sel, walls2),
-                 "layers": (have + k_done) if have else None, "cells": int(cur_sel.sum())}
+                 "layers": None, "cells": int(cur_sel.sum())}
         if (ask.get("first_mm") or ask.get("first_factor")) and not (
                 before.get("first_layer_m") and after.get("first_layer_m")
                 and after["first_layer_m"] < before["first_layer_m"]):
@@ -678,47 +614,6 @@ def _layers(case: Path, sel: np.ndarray, m: dict, cc: np.ndarray, ask: Mapping, 
 # the step
 # #
 
-#: VER-mark10: a first layer is thinner when it is under the one it had by at least this factor
-THINNER_MIN = 1.15
-#: VER-mark26: a first layer asked in mm is reached when the one built at the mark is within this factor of it
-FIRST_MM_REACH = 1.25
-#: ...measured on the layered faces (at the mark and on the rest of the wall, alike): those whose first cell is under
-#: this many of the plan's first layer (a hex core's wall also holds cut cubes with no layer, 16 mm on a 2.5 mm stack)
-LAYERED_BAND = 2.0
-
-
-def _layer_built(case: Path, ask: Mapping, plan: Mapping) -> dict | None:
-    """The wall stage's record of this mark's layers rebuilt with a thinner first layer (bodyfit_mesh.LAYER_MARKS_FILE,
-    in the workspace - `plan["ws"]` - or the case), when it built some there; None otherwise."""
-    for d in (plan.get("ws"), case, Path(case).parent):
-        if not d:
-            continue
-        try:
-            rows = json.loads((Path(d) / LAYER_MARKS_FILE).read_text())
-        except (OSError, ValueError):
-            continue
-        for r in rows if isinstance(rows, list) else ():
-            if (str(r.get("ordinal")) == str(ask.get("ordinal")) and r.get("nodes") and r.get("plan_first_mm")
-                    and r.get("built_first_mm") and float(r["built_first_mm"]) < float(r["plan_first_mm"])):
-                return r
-    return None
-
-
-#: the wall stage's record of the marks' first layers (engines/bodyfit/bodyfit_mesh.LAYER_MARKS_FILE)
-LAYER_MARKS_FILE = "bodyfit_layer_marks.json"
-
-
-def _plan_layers(ws: Path) -> dict:
-    for name in ("bodyfit_spec.json",):
-        try:
-            d = json.loads((ws / name).read_text())
-            return {"layers": int(d.get("layers") or 0), "growth": float(d.get("layer_growth") or d.get("growth")
-                                                                         or DEFAULT_GROWTH)}
-        except (OSError, ValueError, TypeError):
-            continue
-    return {}
-
-
 def _words_of(r: Mapping) -> str:
     b, a = r.get("before") or {}, r.get("after") or {}
     metric = r.get("metric") or ""
@@ -726,11 +621,6 @@ def _words_of(r: Mapping) -> str:
         name = metric.replace("_", " ")
         return (f"{name} at the mark: worst {b[metric]['worst']:.3g} -> {a[metric]['worst']:.3g}, "
                 f"95% of cells {b[metric]['p95']:.3g} -> {a[metric]['p95']:.3g}, over {b.get('cells', 0):,} cells")
-    if r.get("kind") == "layers" and r.get("rebuilt") and b.get("first_layer_m") and a.get("first_layer_m"):
-        n = int(a.get("layers") or b.get("layers") or 0)
-        return (f"first layer at the mark {b['first_layer_m'] * 1e3:.3g} -> {a['first_layer_m'] * 1e3:.3g} mm; "
-                f"{f'{n} layers' if n else 'the same number of layers'} kept; graded back to the rest of the wall, "
-                f"which keeps its {b['first_layer_m'] * 1e3:.3g} mm")
     if r.get("kind") == "layers" and b.get("first_layer_m") and a.get("first_layer_m"):
         k = int(r.get("splits") or 0)
         more = (f"layers there {b['layers']} -> {a['layers']}" if b.get("layers") and a.get("layers") else
@@ -753,8 +643,7 @@ def _measured(r: Mapping) -> list[dict]:
 
 
 def _wall_edges(case: Path, m: dict, sel: np.ndarray) -> float | None:
-    """The median edge of the wall faces of the cells at the mark (metres) - the wall cell there, as the wall stage
-    measures its triangles."""
+    """The median edge of the wall faces of the cells at the mark (metres) - the wall cell there."""
     P, V, first, size, own = m["points"], m["verts"], m["start"], m["size"], m["owner"]
     lens = []
     for w in (b for b in _boundary(case) if b["type"] == "wall"):
@@ -767,53 +656,20 @@ def _wall_edges(case: Path, m: dict, sel: np.ndarray) -> float | None:
     return float(np.median(np.concatenate(lens))) if lens else None
 
 
-def _stage_before(ws: Path, local_id: str) -> dict:
-    """The wall stage's own record of a picked place (engines/bodyfit/mark_sizing.built): the cells it had on the first
-    wall mesh, the target and the cells built - {} on an engine that keeps none."""
-    # the external wall stage keeps it in bodyfit_surface.json ("marks"), the internal one in bodyfit_isurface.json
-    # ("marks_found": the internal rows read no "before" at all and said "not reached" on a spot made 0.63x, 10 Dec)
-    for name in STAGE_RECORDS:
-        try:
-            rec = json.loads((ws / name).read_text())
-        except (OSError, ValueError):
-            continue
-        for key in ("marks", "marks_found"):
-            got = next((dict(r) for r in rec.get(key) or () if str(r.get("id")) == str(local_id)), None)
-            if got:
-                return got
-    return {}
-
-
-#: the wall stages' records of the picked places (external, internal)
-STAGE_RECORDS = ("bodyfit_surface.json", "bodyfit_isurface.json")
-
-
 def _sized(ws: Path, case: Path, mk: Mapping, a: Mapping, m: dict, sel: np.ndarray) -> dict:
     """A size asked at a mark (finer, coarser, a size) is made by the engine; here it is measured on the delivered
-    mesh: the wall cell at the mark, against the cells it had (the wall stage's first mesh) and the target."""
+    mesh: the wall cell at the mark, against the size typed. The cells it had there before are not kept on these
+    meshes, so a finer or coarser ask with no size says the cell measured and that it was not shown to be reached."""
     after = _wall_edges(case, m, sel)
-    st = _stage_before(ws, str(mk.get("local_id") or ""))
-    before = float(st["before_mm"]) * 1e-3 if st.get("before_mm") else None
-    target = (float(a["size_mm"]) * 1e-3 if a.get("kind") == "size" and a.get("size_mm") else
-              (float(st["target_mm"]) * 1e-3 if st.get("target_mm") else None))
-    row: dict[str, Any] = {"before": {"wall_cell_m": before}, "after": {"wall_cell_m": after}, "target_m": target}
+    kind = a.get("kind")
+    target = float(a["size_mm"]) * 1e-3 if kind == "size" and a.get("size_mm") else None
+    row: dict[str, Any] = {"before": {"wall_cell_m": None}, "after": {"wall_cell_m": after}, "target_m": target}
     if after is None:
         row.update(status="not_done", said="no wall of the mesh lies at the spot you marked, so no size was set there")
         return row
-    kind = a.get("kind")
-    if kind == "size" and target:
-        ok = after <= 1.15 * target and after >= target / 1.6
-    elif kind == "coarser":
-        ok = before is not None and after > 1.15 * before
-    else:
-        ok = before is not None and after < before / 1.15
-    reach = f"{after * 1e3:.3g} mm" + (f" (it was {before * 1e3:.3g} mm)" if before else "")
-    if ok:
-        row.update(status="done", said=f"wall cells at the mark now {reach}" +
-                   (f", {target * 1e3:.3g} mm asked" if kind == "size" and target else ""))
-    elif before is not None and ((kind == "coarser" and after > before) or (kind != "coarser" and after < before)):
-        row.update(status="partly", said=f"wall cells at the mark now {reach}; not all the way to what was asked "
-                                         "(the part's curvature and the cells around it hold them there)")
+    reach = f"{after * 1e3:.3g} mm"
+    if target and target / 1.6 <= after <= 1.15 * target:
+        row.update(status="done", said=f"wall cells at the mark now {reach}, {target * 1e3:.3g} mm asked")
     else:
         row.update(status="not_done", said=f"wall cells at the mark are {reach}; the size asked was not reached there")
     return row
@@ -839,11 +695,10 @@ def rework(ws, *, bashrc: str | None = None, case=None) -> list[dict]:
     results: list[dict] = []
     try:
         rc = _bashrc(bashrc)
-        plan = _plan_layers(ws)
         for mk, a in jobs:
             # VER-mark11: one mark's step that fails leaves the mesh as it was there and the other marks still run
             try:
-                row = _one(ws, case, mk, a, rc, plan)
+                row = _one(ws, case, mk, a, rc)
             except Exception as exc:  # noqa: BLE001
                 logger.warning("mark rework stopped at mark %s", mk.get("ordinal"), exc_info=True)
                 row = {"ordinal": mk.get("ordinal"), "kind": a.get("kind"), "status": "not_done",
@@ -860,17 +715,16 @@ def rework(ws, *, bashrc: str | None = None, case=None) -> list[dict]:
     return results
 
 
-#: VER-mark8..11: the rows whose step changed the cells of the built mesh (a layer split, points moved); a layer the wall
-#: stage rebuilt before the fill ("rebuilt") was measured here, not changed here
+#: VER-mark8..11: the rows whose step changed the cells of the built mesh (a layer split, points moved)
 def changed_mesh(rows: list[dict]) -> bool:
-    return any(isinstance(r, Mapping) and r.get("kept") and not r.get("rebuilt") for r in rows or ())
+    return any(isinstance(r, Mapping) and r.get("kept") for r in rows or ())
 
 
 def rework_beside_mesher(ws, *, bashrc: str) -> bool:
     """VER-mark8..11 WHERE THE MESHER RAN: the marks' asks met on the built mesh in the mesh runner, which carries
-    OpenFOAM - the worker that finalizes carries none, so a step left to it never runs (a hex core's "make the first
-    layer thinner here" came back unchanged after a full rebuild, 10 Dec). Every OpenFOAM route's runner calls this
-    before its last check; the finalize's call then reads the rows kept here. True when the mesh changed (its check
+    OpenFOAM - the worker that finalizes carries none, so a step left to it never runs (a "make the first layer
+    thinner here" came back unchanged after a full rebuild, 10 Dec). The cfMesh runner calls this before its last
+    check; the finalize's call then reads the rows kept here. True when the mesh changed (its check
     and figures must be taken again). Never raises."""
     try:
         return changed_mesh(rework(ws, bashrc=bashrc))
@@ -879,8 +733,7 @@ def rework_beside_mesher(ws, *, bashrc: str) -> bool:
         return False
 
 
-def _not_run(case: Path, m: dict, cc: np.ndarray, sel: np.ndarray, a: Mapping,
-             plan: Mapping) -> tuple[str, dict | None]:
+def _not_run(case: Path, m: dict, cc: np.ndarray, sel: np.ndarray, a: Mapping) -> tuple[str, dict | None]:
     """VER-mark26: what is said when the step that changes the cells at a mark cannot run here (no OpenFOAM where the
     mesh is finished) - for a layer ask, the first layer as it stands at the mark, measured, so the row still carries
     numbers; (words, the "before" figures or None)."""
@@ -892,15 +745,13 @@ def _not_run(case: Path, m: dict, cc: np.ndarray, sel: np.ndarray, a: Mapping,
         h0 = _first_layer(case, m, cc, sel, walls) if walls else None
     except Exception:  # noqa: BLE001 - the words without the figure
         h0 = None
-    n = int(plan.get("layers") or 0)
     if not h0:
         return plain + "; the layers there were kept as they were", None
-    kept = f"{n} layers" if n else "the layers"
-    return (plain + f"; the first layer there is still {h0 * 1e3:.3g} mm and {kept} were kept as they were",
-            {"first_layer_m": h0, **({"layers": n} if n else {})})
+    return (plain + f"; the first layer there is still {h0 * 1e3:.3g} mm and the layers were kept as they were",
+            {"first_layer_m": h0})
 
 
-def _one(ws: Path, case: Path, mk: dict, a: dict, rc: str, plan: dict) -> dict:
+def _one(ws: Path, case: Path, mk: dict, a: dict, rc: str) -> dict:
     """One mark's ask on the built mesh: the row mark_results.json keeps for it."""
     from meshpipeline.engines import cfd_cell_measures as CM
 
@@ -938,12 +789,8 @@ def _one(ws: Path, case: Path, mk: dict, a: dict, rc: str, plan: dict) -> dict:
             metric = past[0]
         row.update(metric=metric, before=st, after=st)
     lay = {**a, "ordinal": mk.get("ordinal"), "center_m": mk.get("center_m"), "radius_m": mk.get("radius_m")}
-    # VER-mark26: layers the wall stage already built thinner at the mark are measured on the delivered mesh, which
-    # needs no OpenFOAM - so a worker without it still says what was built there, with its numbers
-    built_here = (a["kind"] == "layers" and bool(a.get("first_mm") or a.get("first_factor"))
-                  and _layer_built(case, lay, {**plan, "ws": str(ws)}) is not None)
-    if not Path(rc).exists() and not built_here:
-        said, before = _not_run(case, m, cc, sel, a, plan)
+    if not Path(rc).exists():
+        said, before = _not_run(case, m, cc, sel, a)
         row.update(status="not_done", said=said, **({"before": before} if before else {}))
         row["measured"] = _measured(row)
         return row
@@ -952,7 +799,7 @@ def _one(ws: Path, case: Path, mk: dict, a: dict, rc: str, plan: dict) -> dict:
             got = _improve(case, sel, m, fig, row["metric"], rc)
             row.update(rule=RULE_QUALITY if a["kind"] == "quality" else RULE_LOOK, **got)
         else:
-            got = _layers(case, sel, m, cc, lay, {**plan, "ws": str(ws)}, rc)
+            got = _layers(case, sel, m, cc, lay, rc)
             row.update(rule=RULE_LAYERS, **got)
     except Exception as exc:  # noqa: BLE001 - VER-mark11: the cells there stay as built; what was measured is said
         logger.warning("mark rework step failed at mark %s", mk.get("ordinal"), exc_info=True)
@@ -967,5 +814,5 @@ def _one(ws: Path, case: Path, mk: dict, a: dict, rc: str, plan: dict) -> dict:
     return row
 
 
-__all__ = ["FILE", "LIMITS", "RESULTS", "RULE_KEEP", "RULE_LAYERS", "RULE_LOOK", "RULE_QUALITY", "changed_mesh",
+__all__ = ["FILE", "LIMITS", "RESULTS", "RULE_LAYERS", "RULE_LOOK", "RULE_QUALITY", "changed_mesh",
            "read_asks", "read_results", "region", "rework", "rework_beside_mesher", "write_asks"]

@@ -29,7 +29,6 @@ face's and solid's origins, `unfused` (the touching pairs no fuse joined) and `j
 """
 from __future__ import annotations
 
-import logging
 import math
 import tempfile
 import time
@@ -40,8 +39,6 @@ from typing import Any
 import numpy as np
 
 from meshpipeline.cad import bounded_steps as BS
-
-logger = logging.getLogger(__name__)
 
 RULE = "PLAN-fea-35"
 MODULE = "meshpipeline.cad.assembly_join"

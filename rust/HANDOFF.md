@@ -24,7 +24,7 @@ step at a time through `rust/capped.sh`).
   Export `rust/tools/record.env` with the stack env when replaying through the front door (ADR-011).
 - Wiring loop: write glue in `rust/app/src/units/<unit>.rs`, then with the stack env exported
   (`set -a; . stack.env; set +a`) run `$RA app wire . <unit>-rs --skip-gate [--route ...all routes of that unit...]`.
-- Status: replay 1157/1157 through the front door, fallback 7.8% (1157 cases, 2026-12-21, main at 1558759f0). Replay the build with
+- Status: replay 1157/1157 through the front door, fallback 7.8% (1157 cases, 2026-12-21, main at 2d3d5732a). Replay the build with
   `rust-anything app replay . --build "$PWD/rust/app/target/debug/run_api"` (without `--build` it replays the original). Routes in Rust and units: see MAP.md. Shared app
   modules: python_api, rate_limit, auth, db, audit, queue (Celery producer, round-trip proven), storage (presign),
   original (proxy: streams bodies, splices WebSockets). Checks: check_rate_limit.sh, check_websocket.py,
@@ -70,7 +70,8 @@ step at a time through `rust/capped.sh`).
 ## Merging main into this branch
 
 1. Merge, then compare every definition on main with the branch (a moved or split Python function must carry main's change).
-2. `rust-anything map .` lists the units whose original changed. For each, in dependency order: `refresh` when a signature
+2. (`$S`-style helpers are not kept: compare definition by definition, take main's text wherever the branch still holds the common
+   ancestor's, and decide only the rest.) `rust-anything map .` lists the units whose original changed. For each, in dependency order: `refresh` when a signature
    changed, `record --again`, port the change, `build`, `diff`, `gate`. A crate whose original is gone is deleted with its check.
 3. Regenerate what is generated: `rust/tools/gen_engine_specs.py`, `gen_engine_tables.py`, `gen_python_routes.py`,
    `gen_export_columns.py`. Then compare every wired route with Python's route list (a route main removed must leave the app too).
@@ -116,12 +117,6 @@ at most 20 path dependencies, counting those of dependencies.
   an unverified email change, a signed-in user could change their Firebase email to someone else's and be
   answered as that tenant; today only the console's own `emailVerified` check stops it. Fix in both languages
   (require `token.email == user.email`, or `email_verified`), as its own change after the port.
-
-- `api/v1/chat._while_running_reply` reads the running job with `get_internal(job_id)`, not `get_for_owner` (added on main with
-  #620; `tests/unit/architecture/test_tenant_scoped_reads.py` fails for it on main). The id comes from the caller's own session
-  today, so nothing is reachable; scope the read all the same.
-
-## Checks to run after changing a Python original (2026-12-20)
 
 - `rust-anything map .` (about a minute) lists every port whose original changed, imports included. Moving code out of
   `engines/base.py` made seven recordings stale (registry, vocabulary and others import it); the gates of those crates

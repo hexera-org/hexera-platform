@@ -292,11 +292,10 @@ export async function faceOnMesh(jobId, point, normal, patch = "") {
   return d && d.id ? d : null;
 }
 
-/** Flag findings, or accept an unreviewed mesh against a stated bar. `mode` distinguishes
- *  them; both re-review the same mesh and return the new job. */
-export async function disputeReview(jobId, { flags = [], comment = "", mode } = {}) {
-  const body = { flags, comment: String(comment).slice(0, 2000) };
-  if (mode) body.mode = mode;
+/** Accept a mesh against the bar the user states (POST /simulation/{id}/dispute, mode "accept", no flags): the same
+ *  mesh is re-reviewed against it; answers the new job. */
+export async function acceptReview(jobId, comment = "") {
+  const body = { comment: String(comment).slice(0, 2000), mode: "accept" };
   const r = await apiFetch(`/api/v1/simulation/${jobId}/dispute`,
     { method: "POST", headers: headers(), body: JSON.stringify(body) });
   if (!r.ok) throw new Error((await r.text()).slice(0, 200));

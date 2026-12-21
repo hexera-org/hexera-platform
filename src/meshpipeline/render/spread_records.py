@@ -242,8 +242,10 @@ def spreads_of(surface: Mapping | None) -> dict:
             gone += ["wall layer thickness", "growth along the wall layers"]
         elif not flow and "max_angle" not in records and "solid_aspect" not in records:
             gone.insert(0, "largest angle")
+        # (the plain fact only: on Opus's part only its card starts a run, so no line tells the user to mesh again -
+        # re-audit 8 reviewer_render FIX 3)
         note = (f"Made before {gone[0] if len(gone) == 1 else ', '.join(gone[:-1]) + ' and ' + gone[-1]} "
-                f"{'was' if len(gone) == 1 else 'were'} counted: mesh again to see {'it' if len(gone) == 1 else 'them'}.")
+                f"{'was' if len(gone) == 1 else 'were'} counted.")
     return {"default": next((k for k in DEFAULTS if k in records), order[0] if order else None),
             "measures": measures, "note": note if measures else "Its elements were not measured, so there is nothing to plot."}
 

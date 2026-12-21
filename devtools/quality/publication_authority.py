@@ -65,7 +65,6 @@ PLAIN = "EventPublisher"                    # the ungated contract
 GATED = "ExecutionEventPublisher"           # the ownership-checked contract
 ADAPTER = "InternalEmitter"                 # the adapter publishing to itself
 TERMINAL = "TerminalAuthority"
-MAINTENANCE = "MaintenanceAuthority"
 INTAKE = "IntakeRequestPath"           # the API request path; no claim exists to check
 FORWARDED = "CallerDetermined"              # a shared helper; its authority is its callers'
 NOT_A_PUBLISHER = "NotAPublisher"
@@ -337,7 +336,7 @@ class _Resolver:
                 if not (isinstance(node, ast.Assign) and len(node.targets) == 1
                         and isinstance(node.targets[0], ast.Name)
                         and node.targets[0].id == name
-                        and isinstance(node.value, (ast.Attribute, ast.Name, ast.BoolOp))):
+                        and isinstance(node.value, (ast.Attribute, ast.Name, ast.BoolOp, ast.IfExp))):
                     continue
                 auth, rtype, _root = self.resolve(node.value, fn, self._enclosing_class)
                 if auth not in (UNRESOLVED,):
@@ -402,6 +401,8 @@ class _Resolver:
             return None
         seen: dict[str, str] = {}
         for dotted, call, fnstack, _ccls in _callers_of(owner.name):
+            if not _may_reach(call, dotted, self.f, owner):
+                continue
             arg = None
             for kw in call.keywords:
                 if kw.arg == param:
@@ -460,6 +461,8 @@ class _Resolver:
             out[auth]["roots"].add(root_label)
 
         for dotted, call, fnstack, ccls in _callers_of(lookup):
+            if not _may_reach(call, dotted, self.f, owner, lookup):
+                continue
             arg = None
             for kw in call.keywords:
                 if kw.arg == param:
@@ -544,7 +547,8 @@ class _Resolver:
     def _loop_binding(self, fn, name: str) -> str:
         for scope in (list(fn) if isinstance(fn, list) else [fn] if fn else []):
             for node in ast.walk(scope):
-                if not isinstance(node, (ast.For, ast.AsyncFor)):
+                # a `for` statement's target, or a comprehension's (`any(p.search(s) for p in PATTERNS)`)
+                if not isinstance(node, (ast.For, ast.AsyncFor, ast.comprehension)):
                     continue
                 targets = (node.target.elts if isinstance(node.target, ast.Tuple)
                            else [node.target])
@@ -621,6 +625,21 @@ class _Resolver:
             if len(seen) == 1:
                 auth, rtype = next(iter(seen.items()))
                 return (auth, rtype, "or-default")
+            return (UNRESOLVED, "", "")
+
+        if isinstance(recv, ast.IfExp):
+            # `A if cond else B` (or `... else None`): one authority when every non-None branch agrees
+            agree: dict[str, str] = {}
+            for operand in (recv.body, recv.orelse):
+                if isinstance(operand, ast.Constant) and operand.value is None:
+                    continue
+                auth, rtype, _root = self.resolve(operand, fn, cls)
+                if auth in (UNRESOLVED, FORWARDED):
+                    return (UNRESOLVED, "", "")
+                agree.setdefault(auth, rtype)
+            if len(agree) == 1:
+                auth, rtype = next(iter(agree.items()))
+                return (auth, rtype, "if-else")
             return (UNRESOLVED, "", "")
 
         if isinstance(recv, ast.Subscript):
@@ -731,6 +750,31 @@ def _callers_of(name: str) -> list:
             if what[0] == "module" and what[1].rsplit(".", 1)[-1] == name and local != name:
                 out.extend(_call_index().get(local, []))
     return out
+
+
+def _may_reach(call: ast.Call, caller: str, target_facts: ModuleFacts, target, called_as: str = "") -> bool:
+    """Whether `call` (in module `caller`) can be a call of the function `target` defined in `target_facts`'s module
+    (`called_as`: the name it is called by when not its own, a class for its __init__).
+    Callers are indexed by simple name, so another module's own `_say` is not a caller of this one: a bare name from
+    another module reaches it only when imported from it, `self.x(...)` never reaches a module-level function, and
+    `mod.x(...)` reaches it only when `mod` is this module."""
+    target_dotted = "meshpipeline." + target_facts.path[:-3].replace("/", ".")
+    if target_facts.path.endswith("__init__.py"):
+        return True
+    top_level = target in getattr(target_facts.tree, "body", ())
+    names = (_index().get(caller) or ModuleFacts("", ast.Module(body=[], type_ignores=[]))).names
+    f = call.func
+    if isinstance(f, ast.Name):
+        if caller == target_dotted:
+            return True
+        return names.get(f.id) == ("module", f"{target_dotted}.{called_as or target.name}")
+    if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name):
+        if top_level and f.value.id in ("self", "cls"):
+            return False
+        bound = names.get(f.value.id)
+        if bound and bound[0] == "module" and bound[1] in _index() and bound[1] != target_dotted:
+            return False
+    return True
 
 
 def _param_position(fn, name: str) -> tuple[int | None, bool]:

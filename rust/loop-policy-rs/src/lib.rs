@@ -571,44 +571,27 @@ fn engine_nudge_at_inner(
     selection: Option<Bound<'_, PyAny>>,
     latest_user_msg: String,
     revision: Option<String>,
-    user_msg_count: Option<i64>,
     now: f64,
 ) -> Result<Option<String>, String> {
     let selection: Option<serde_json::Value> = match &selection {
         None => None,
         Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
     };
-    let out = port::engine_nudge_at(
-        reply,
-        selection,
-        latest_user_msg,
-        revision,
-        user_msg_count,
-        now,
-    )?;
+    let out = port::engine_nudge_at(reply, selection, latest_user_msg, revision, now)?;
     Ok(out)
 }
 
 /// `engine_nudge_at`.
 #[pyfunction]
-#[pyo3(name = "engine_nudge_at", signature = (reply, *, selection, latest_user_msg, revision=None, user_msg_count=None, now))]
+#[pyo3(name = "engine_nudge_at", signature = (reply, *, selection, latest_user_msg, revision=None, now))]
 fn engine_nudge_at_py(
     #[pyo3(from_py_with = crate::py_str::one_reply)] reply: String,
     selection: Option<Bound<'_, PyAny>>,
     #[pyo3(from_py_with = crate::py_str::one_latest_user_msg)] latest_user_msg: String,
     #[pyo3(from_py_with = crate::py_str::optional_revision)] revision: Option<String>,
-    user_msg_count: Option<i64>,
     now: f64,
 ) -> PyResult<Option<String>> {
-    engine_nudge_at_inner(
-        reply,
-        selection,
-        latest_user_msg,
-        revision,
-        user_msg_count,
-        now,
-    )
-    .map_err(crate::error)
+    engine_nudge_at_inner(reply, selection, latest_user_msg, revision, now).map_err(crate::error)
 }
 
 fn without_engine_sentences_inner(reply: String) -> Result<Option<String>, String> {

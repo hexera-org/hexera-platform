@@ -15,9 +15,8 @@ from meshpipeline.agents.intake import engine_selection as P
 import engine_selection_rs as R
 
 TWO = [("declines", ("cfmesh", "yes{c}don{c}t want c{c}mesh")), ("quote_is_from_user", ("go{c}O{c}n", "well go {c}o{c}N ok")),
-       ("plain_assent", ("gmsh", "y{c}s{c} ple{c}se")), ("names_another_engine", ("gmsh", "use{c}cf{c}mesh{c}")),
-       ("user_named_engine", ("gmsh", "use{c}gmsh{c}", "please use{c}gm{c}sh now")),
-       ("leaves_it_to_us", ("gmsh", "I don{c}t {c}now{c}your call"))]
+       ("plain_assent", ("gmsh", "y{c}s{c} ple{c}se")),
+       ("user_named_engine", ("gmsh", "use{c}gmsh{c}", "please use{c}gm{c}sh now"))]
 ONE = [("engine_chosen_in", ("mesh it w{c}th VMT{c}{c}", True))]
 
 

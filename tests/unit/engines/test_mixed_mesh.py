@@ -348,74 +348,19 @@ def test_a_wall_s_reach_is_the_length_it_bends_over_from_its_joints(name, lo, hi
         assert sorted(round(r) for r in reach.values()) == [33, 76]
 
 
-@pytest.mark.parametrize("name", ["box_corners", "casting_ribs_block", "stiff_panel_mount"])
-def test_parts_whose_walls_are_too_thick_for_shells_are_meshed_solid(name, tmp_path, monkeypatch):
-    """MIXED-8 AS A GATE (REACH_GATE True, the rule before SHELL-23): the box (4 mm walls reaching 5 to 6.7 walls: its
-    back wall read +23% mixed), the casting (3 mm ribs reaching 6.7 walls: a mode -6.8%) and the stiffened panel (3 mm,
-    7.8 to 8.3 walls) stop before any meshing, and say why in plain words."""
-    from tests import fea_fixtures as fx
-
-    monkeypatch.setattr(mr, "REACH_GATE", True)
-    from tests.unit.engines import test_mixed_families as fam
-
-    step = fx.write_step(fam._family(name)[0], tmp_path / "part.step")
-    rec: dict = {}
-    with pytest.raises(mr._Stop) as stop:
-        mr.build(step, tmp_path / "mixed", mm_per_unit=1.0, rec=rec)
-    assert str(stop.value).startswith("Walls too thick for shells: ")
-    assert rec["recommended"] is False and rec["recommend_why"] == str(stop.value)
-    assert rec["too_thick"] and "split" not in rec
-    assert not (tmp_path / "mixed" / "shell_trimmed.brep").exists()
-
-
-def test_a_wall_too_thick_for_shells_is_kept_solid_and_the_rest_still_shell(monkeypatch):
-    """MIXED-8 AS A GATE (REACH_GATE True): the 12 mm lip of a 2 mm plate reaches 6 walls from its corner (12 mm above
-    the plate); it is kept solid with the block (two solid regions), and the plate, reaching far past 10 walls, is
-    still shell, cut two walls in from both."""
-    from meshpipeline.cad import midsurface as ms
-    from meshpipeline.cad import mixed_split as mx
-
-    monkeypatch.setattr(mr, "REACH_GATE", True)
-
-    shape = _plate_lip_block()
-    rec, surface, reach = _reach(shape)
-    bad, share, stop = mr.too_thick(rec, reach)
-    assert len(bad) == 1 and stop == "" and share > mr.MIXED_AUTO_SHARE
-    lip = {m["id"]: m for m in rec["mids"]}[bad[0]]
-    assert reach[bad[0]] == pytest.approx(12.0, abs=1.0) and lip["thickness_mm"] == pytest.approx(2.0)
-    ok, why = mr.recommend(rec, reach)
-    assert ok and why.endswith(" 1 wall too thick for shells (under 10 times its thickness from a joint) kept solid "
-                               "with them.")
-    kept = [(f, float({m["id"]: m for m in rec["mids"]}[o]["thickness_mm"]), 0.0)
-            for f, o in zip(ms._faces(surface), rec["surface_faces"], strict=True)]
-    faces = ms._faces(shape)
-    thick = [faces[k] for k, r in enumerate(rec["faces"]) if r["role"] in ("thick", "solid")]
-    order, walls, marks = mr.kept_solid(rec, kept, thick, bad)
-    assert len(walls) == len(kept) - sum(o in bad for o in rec["surface_faces"]) and len(marks) > len(thick)
-    sp = mx.split_body(mx._solids(shape)[0], walls, marks, scale=1.0)
-    assert sp.ok, sp.why
-    assert sp.cores == 2
-    # the lip (2 x 12 x 100) and the block are in the solid; no shell face is left on the lip
-    assert sp.solid_volume > 20 * 20 * 15 + 2 * 12 * 100
-    assert all(rec["surface_faces"][order[k]] not in bad for k in sp.shell_from)
-    assert (sp.solid_volume + sp.shell_volume) / sp.body_volume == pytest.approx(1.0, abs=0.02)
-    # with nothing too thick, the split's input is as it was
-    assert mr.kept_solid(rec, kept, thick, []) == (list(range(len(kept))), kept, thick)
-
-
 def test_short_walls_are_shell_in_the_mixed_mesh_and_said():
     """SHELL-23: MIXED-8 is advice. A wall that reaches under 10 of its walls from a joint is meshed as shell with the
     rest - never kept solid with the thick regions - and one line says shell theory is less exact there."""
     from meshpipeline.cad import midsurface as ms
     from meshpipeline.cad import mixed_split as mx
 
-    assert mr.REACH_GATE is False
     rec = {"bodies": [{"body": "Part_1", "verdict": "mixed", "volume_mm3": 1000.0, "mid_volume_ratio": 0.8,
                        "solid_regions": [{"faces": ["Face_7"]}]}],
            "sewn": [{"open_edges": 0}],
            "mids": [{"id": "Mid_1", "thickness_mm": 2.0, "shell": True, "area_mm2": 350.0},
                     {"id": "Mid_2", "thickness_mm": 2.0, "shell": True, "area_mm2": 50.0}]}
-    assert mr.too_thick(rec, {"Mid_1": 60.0, "Mid_2": 12.0}) == (["Mid_2"], pytest.approx(0.8), "")
+    assert mr.too_thick(rec, {"Mid_1": 60.0, "Mid_2": 12.0}) == ["Mid_2"]
+    assert mr.too_thick(rec, {"Mid_1": 15.0, "Mid_2": 12.0}) == ["Mid_2", "Mid_1"]      # shortest first
     assert mr.recommend(rec, {"Mid_1": 60.0, "Mid_2": 12.0}) == (True, (
         "Thin walls meshed as shell (80% of the part, 2 mm thick); 1 thick region kept solid and joined to them. 1 wall "
         "reaches under 10 times its thickness from a joint: shell theory is less exact there."))
@@ -423,45 +368,18 @@ def test_short_walls_are_shell_in_the_mixed_mesh_and_said():
     ok, why = mr.recommend(rec, {"Mid_1": 15.0, "Mid_2": 12.0})
     assert ok and why.endswith(" 2 walls reach under 10 times their thickness from a joint: shell theory is less exact "
                                "there.")
-    assert mr.words({"made": True, "counts": {}, "too_thick": ["Mid_2"], "reach_gate": False}).endswith(
+    assert mr.words({"made": True, "counts": {}, "too_thick": ["Mid_2"]}).endswith(
         " 1 wall reaches under 10 times its thickness from a joint: shell theory is less exact there.")
     # on the part: the 12 mm lip of a 2 mm plate (6 walls from its corner) stays a shell wall of the split - one
     # solid region, the block - where the gate kept it solid with the block (two)
     shape = _plate_lip_block()
     rec, surface, reach = _reach(shape)
-    bad, _share, stop = mr.too_thick(rec, reach)
-    assert len(bad) == 1 and stop == ""
+    bad = mr.too_thick(rec, reach)
+    assert len(bad) == 1
     kept = [(f, float({m["id"]: m for m in rec["mids"]}[o]["thickness_mm"]), 0.0)
             for f, o in zip(ms._faces(surface), rec["surface_faces"], strict=True)]
     faces = ms._faces(shape)
     thick = [faces[k] for k, r in enumerate(rec["faces"]) if r["role"] in ("thick", "solid")]
-    order, walls, marks = mr.kept_solid(rec, kept, thick, [])
-    sp = mx.split_body(mx._solids(shape)[0], walls, marks, scale=1.0)
+    sp = mx.split_body(mx._solids(shape)[0], kept, thick, scale=1.0)
     assert sp.ok and sp.cores == 1, sp.why
-    assert any(rec["surface_faces"][order[k]] in bad for k in sp.shell_from)       # the lip is in the shell
-
-
-def test_too_thick_words_and_shares(monkeypatch):
-    """MIXED-8 AS A GATE (REACH_GATE True) on a record: one of two walls too thick, the other holding enough of the
-    part, stays mixed; both too thick, the part is solid with the shortest wall named."""
-    monkeypatch.setattr(mr, "REACH_GATE", True)
-    rec = {"bodies": [{"body": "Part_1", "verdict": "mixed", "volume_mm3": 1000.0, "mid_volume_ratio": 0.8,
-                       "solid_regions": [{"faces": ["Face_7"]}]}],
-           "sewn": [{"open_edges": 0}],
-           "mids": [{"id": "Mid_1", "thickness_mm": 2.0, "shell": True, "area_mm2": 350.0},
-                    {"id": "Mid_2", "thickness_mm": 2.0, "shell": True, "area_mm2": 50.0},
-                    {"id": "Mid_3", "thickness_mm": 9.0, "shell": False, "area_mm2": 10.0}]}
-    assert mr.recommend(rec, {"Mid_1": 60.0, "Mid_2": 30.0})[0]
-    bad, share, stop = mr.too_thick(rec, {"Mid_1": 60.0, "Mid_2": 12.0})
-    assert bad == ["Mid_2"] and share == pytest.approx(0.7) and stop == ""
-    assert mr.recommend(rec, {"Mid_1": 60.0, "Mid_2": 12.0}) == (True, (
-        "Thin walls meshed as shell (70% of the part, 2 mm thick); 1 thick region kept solid and joined to them. 1 wall "
-        "too thick for shells (under 10 times its thickness from a joint) kept solid with them."))
-    bad, share, stop = mr.too_thick(rec, {"Mid_1": 15.0, "Mid_2": 12.0})
-    assert bad == ["Mid_2", "Mid_1"] and share == 0.0
-    assert stop == ("Walls too thick for shells: 2 of its 2 thin walls reach less than 10 times their thickness from "
-                    "the nearest joint or thick region (the shortest, 2 mm thick, reaches 12 mm: 6.0 times). A shell "
-                    "that short bends too much at its joint, so the part is meshed as a solid.")
-    assert mr.recommend(rec, {"Mid_1": 15.0, "Mid_2": 12.0}) == (False, stop)
-    # without the reach, MIXED-8 is not read (the record alone says nothing of it)
-    assert mr.recommend(rec)[0]
+    assert any(rec["surface_faces"][k] in bad for k in sp.shell_from)       # the lip is in the shell

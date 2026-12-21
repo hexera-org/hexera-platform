@@ -14,7 +14,6 @@ GROUND_ROLE = "wall"
 #: The axis the ground lies across when nothing says which way is up: a file drawn +z up, whose
 #: floor is the box's z-min face.
 VERTICAL_AXIS = 2
-FLOOR_RULE = "INS-9"
 #: The floor's place answers to INS-9 (docs/RULES.md).
 #: The floor of a +z-up file: (axis, side) of the far-field box face the ground is.
 DEFAULT_FLOOR = (VERTICAL_AXIS, "min")

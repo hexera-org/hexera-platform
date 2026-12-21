@@ -12,8 +12,6 @@ from __future__ import annotations
 
 import re
 
-RULE = "CHAT-N2"
-
 #: what follows "hex" or "brick" when it names a part or a feature, never the element
 _PART_AFTER = (r"(?![- ]?(?:nuts?|bolts?|heads?|keys?|sockets?|screws?|bars?|stock|shafts?|standoffs?|spacers?|caps?|"
                r"drives?|wrench\w*|bits?|holes?|pockets?|bosses|boss|recess\w*|walls?|work|layers?|patterns?|"

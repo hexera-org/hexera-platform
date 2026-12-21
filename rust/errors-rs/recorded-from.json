@@ -1,11 +1,11 @@
 {
   "unit": "src/meshpipeline/errors.py",
   "files": 4,
-  "fingerprint": "5c7b6bba076ef00d",
+  "fingerprint": "e0687ee776b74111",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
-    "src/meshpipeline/contracts/failure_cause.py": "07ab5ad28b5f0d76963bec139caffd390249cd5498717c1776fc07baca07c125",
+    "src/meshpipeline/contracts/failure_cause.py": "5be10995fac282a7494f633b0e1e9b0fac820fd47de4f83b455e8d38f4fcf7a3",
     "src/meshpipeline/errors.py": "634996c0d4a4e40ec1f443c2b1ac505c98b5a7fb9ee396ca170fd50b8cfe7886"
   },
   "closure": 2,

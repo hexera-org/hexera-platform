@@ -151,3 +151,27 @@ def test_a_checker_that_always_complains_still_ends_within_the_caps_and_keeps_th
     misses = {b: s.s["builds"][b]["scores"]["A1"] for b in t["builds"] if s.s["builds"][b].get("scores")}
     assert misses[out.delivered] == min(misses.values())
     assert t["decisions"] and all(d.get("why") for d in t["decisions"])
+
+
+def test_a_question_asked_after_a_build_hands_over_the_best_mesh_as_not_reviewed(tmp_path):
+    """clean-out re-audit 8, end_to_end R2 (wave 9 decision 4): Opus builds, then asks the user a question before it
+    decides on the build. The best mesh is handed over, and it is recorded and said as NOT reviewed (the delivery's
+    files then never say "reviewed"), with the mesher that built it."""
+    from meshpipeline.engines import fea_engineer as FE
+    cad = SP.two_blocks(tmp_path)
+    eng = Recorded([
+        reply(("set_size", {"where": ["all"], "size_mm": 6.0, "sources": {"size_mm": derived("6 mm")}}),
+              ("state_plan", {"message": "Blocks at about 6 mm.", "acceptance": [
+                  {"id": "A1", "says": "blocks about 6 mm", "kind": "asked",
+                   "measure": {"what": "element_size", "where": ["all"]}, "target": 6.0, "tolerance_pct": 30}]}),
+              ("build", {})),
+        reply(("ask_user", {"question": "Should the blocks be finer at their corners or left as they are?"})),
+    ], when_empty=reply(("report", {"message": "Delivered."})))
+    s = session(tmp_path, cad, eng, checker_passes())
+    out = asyncio.run(s.turn("mesh the blocks"))
+    assert out.asked and out.delivered == "b1"
+    assert "Should the blocks be finer at their corners or left as they are?" in out.messages
+    assert s.t["unreviewed"]["build"] == "b1" and "not reviewed" in out.messages[-1]
+    assert s.reviewed("b1") is False
+    floor = FE.delivery_floor(s, out.delivered, "report")
+    assert floor["reviewed"] is False and floor["unreviewed"]["build"] == "b1"

@@ -1529,7 +1529,14 @@ pub fn shape(row: Value, latest: bool) -> Result<Value, String> {
 }
 
 /// Port of `version_card` (`src/meshpipeline/application/version_service.py:657`).
-pub fn version_card(pid: String, payload: Value, prev: Option<Value>) -> Result<Value, String> {
+pub fn version_card(
+    pid: String,
+    payload: Value,
+    prev: Option<Value>,
+    names: Option<Value>,
+) -> Result<Value, String> {
+    let names = names.filter(|n| truthy(&from_value(n.clone())));
+    let names = names.unwrap_or_else(|| json!({}));
     let payload = from_value(payload);
     let prev = prev.map_or(P::Nil, from_value);
     let num = number_words(item(&payload, "major")?, item(&payload, "minor")?);
@@ -1547,7 +1554,11 @@ pub fn version_card(pid: String, payload: Value, prev: Option<Value>) -> Result<
         vec![s("Version"), P::Str(format!("v{num}{follows}"))],
         vec![
             s("From"),
-            P::Str(format!("Build #{}", to_str(item(&payload, "build")?))),
+            P::Str(build_slots_rs::port::said(
+                names,
+                to_value(item(&payload, "build")?),
+                true,
+            )?),
         ],
     ];
     if truthy(get(&payload, "note")?) {

@@ -171,7 +171,6 @@ def test_a_stale_worker_publishes_no_success_after_losing_the_fence(
         async def _rec(self, name):
             self._seen.append(name)
 
-        async def aaction(self, *_a, **_k): await self._rec("action")
         async def ameshed(self, *_a, **_k): await self._rec("meshed")
         async def ameshing(self, *_a, **_k): await self._rec("meshing")
         async def awarn(self, *_a, **_k): await self._rec("warn")

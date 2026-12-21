@@ -29,10 +29,6 @@ def _check(quote, *, parts=(), confidence=0.4, notes=None):
     return entries, dropped, unsure
 
 
-def test_the_rule_id_is_cited():
-    assert PW.ONE_PLACE_RULE == "NOTE-21"
-
-
 @pytest.mark.parametrize("parts,confidence", [((), 0.4), ([h["id"] for h in HOLES], 0.9)])
 def test_one_hole_named_and_eleven_on_the_part_sets_nothing_and_waits_for_a_click(parts, confidence):
     # our own hole tie (the reader unsure) and a reader sure of all eleven: neither spreads it

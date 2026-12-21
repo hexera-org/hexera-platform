@@ -340,7 +340,7 @@ def test_a_main_way_failure_says_so_with_its_own_figures():
 
 
 def test_no_rebuild_is_started_when_even_the_cheapest_one_is_over_the_limit():
-    from meshpipeline.contracts.failure_cause import describe, retry_can_help
+    from meshpipeline.contracts.failure_cause import GO_AGAIN, describe, retry_can_help
     over = {"cells_across": 6.0, "needed": 12, "cells": 4_000_000, "cell_limit": 8_000_000,
             "rebuild_cells": 16_000_000}
     assert not retry_can_help("under_resolved", over)
@@ -349,7 +349,8 @@ def test_no_rebuild_is_started_when_even_the_cheapest_one_is_over_the_limit():
         "without the figures the retry stays"
     what, nxt = describe("under_resolved", over)
     assert "at least about 16 million cells, more than the 8 million one job may build" in what
-    assert "another mesher" in nxt and "run it again" not in nxt
+    # wave 11 (lead decision 8): the fact, then the one way on - no "another mesher" advice
+    assert nxt == GO_AGAIN and "another mesher" not in nxt and "run it again" not in nxt
 
 
 def test_the_delivered_note_states_the_gaps_and_the_way_round_them():

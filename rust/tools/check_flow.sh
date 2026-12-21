@@ -43,13 +43,11 @@ def talk(seed):
         if rng.random()<.6: out.append({"role":"assistant","content":pm.UPLOAD_ACKNOWLEDGEMENT})
         for _ in range(rng.randint(0,7)):
             if rng.random()<.5: out.append({"role":"user","content":c(*U)})
-            else: out.append({"role":"assistant","content":c(decl(),decl(),PROCEED_ASK,REPAIR_PROCEED_ASK,"Sure.\n\n"+PROCEED_ASK,"Changed from the last summary: x.\n\n"+PROCEED_ASK,pm.ANALYSIS_QUESTION,"Hm.\n\n"+pm.ANALYSIS_QUESTION,P.FLOW_KIND_QUESTION,"x\n\n"+P.FLOW_KIND_QUESTION,P.EXTERNAL_LEAD+" air at 20 °C at 10 m/s, with x","Yes.\n\n"+P.INTERNAL_TAKEN+" water",PT.ASK_LINE,PT.HOLD_LINE,pm.DOMAIN_QUESTION,"hello",None,"GEOMETRY CHECK (drawing your part): x")})
+            else: out.append({"role":"assistant","content":c(decl(),decl(),PROCEED_ASK,REPAIR_PROCEED_ASK,"Sure.\n\n"+PROCEED_ASK,"Changed from the last summary: x.\n\n"+PROCEED_ASK,pm.ANALYSIS_QUESTION,"Hm.\n\n"+pm.ANALYSIS_QUESTION,P.FLOW_KIND_QUESTION,"x\n\n"+P.FLOW_KIND_QUESTION,P.EARLIER_LEADS[0]+" air at 20 °C at 10 m/s, with x","Yes.\n\n"+P.EARLIER_LEADS[3]+" water",PT.ASK_LINE,PT.HOLD_LINE,pm.DOMAIN_QUESTION,"hello",None,"GEOMETRY CHECK (drawing your part): x")})
             if rng.random()<.03: out.append(c(None,5,"x",{"role":"tool","content":"t"},{}))
         return out
 
-    ports = [{"name": "inlet", "type": "inlet"}, {"name": "outlet", "type": "outlet", "diameter_mm": 4}, {"name": "wall", "type": "wall"}]
-    one = """conditions_question latest_declaration route_of user_texts latest_user analysis_said flow_kind_of flow_conditions
-        conditions_asked conditions_open conditions_ask_after_plan conditions_answered conditions_due cfd_declared repair_only owned plan_line""".split()
+    one = "latest_declaration route_of user_texts latest_user analysis_said flow_kind_question_due repair_only owned plan_line".split()
 
     def same(old, new, fn, *a, **k):
         nonlocal n
@@ -67,22 +65,14 @@ def talk(seed):
         m, live = convo(), c(True, False)
         for fn in one:
             same(P, R, fn, m)
-        for fn in ("fea_plan_due", "cfd_plan_due", "repair_plan_due", "plan_due", "return_line"):
+        for fn in ("fea_plan_due", "repair_plan_due", "plan_due", "return_line"):
             same(P, R, fn, m, approval_live=live)
-        same(P, R, "turn_mode", m, approval_live=live, plan_was_shown=c(True, False))
-        same(P, R, "conditions_changed_at_plan", c(*U), m)
-        same(P, R, "conditions_kept_at_plan", c(*U), m)
+        same(P, R, "turn_mode", m, approval_live=live)
+        for m1 in m:
+            same(P, R, "is_conditions_question", m1.get("content") if isinstance(m1, dict) else m1)
         same(P, R, "geometry_flow_kind", {"flow_kind": {"kind": "undecided", "flow": "internal"}, "openings": []}, m)
-        same(PP, RP, "cfd_case", m, ports)
-        try:
-            case = PP.cfd_case(m, ports)
-        except Exception:  # noqa: BLE001
-            case = None
-        if case:
-            same(PP, RP, "cfd_submission", m, case, engine="cfMesh", engine_params={"a": 1})
         same(PP, RP, "fea_submission", m, engine="Gmsh", engine_params={})
         same(PP, RP, "repair_submission", m, engine="Gmsh", engine_params={})
-        same(PP, RP, "with_conditions_sentence", m, {"request_txt": "Mesh it.", "patches": ports})
     return n, bad
 
 
@@ -94,9 +84,8 @@ def run(part):
         if 0xD800 <= cp < 0xE000:
             continue
         c = chr(cp)
-        said = [{"role": "user", "content": f"a{c}r at 5{c}m/s{c}, y{c}+ {c}1"}]
-        for fn, *arg in (("flow_conditions", said), ("conditions_only", f"wall{c}functions{c}, 5 °{c}C oil {c}"), ("asks_something", f"{c}wh{c}t{c}is"),
-                         ("plain_step_answer", f"moda{c}{c}x{c}y"), ("conditions_given", f"{c}k{c}ω low{c}re{c}")):
+        for fn, *arg in (("asks_something", f"{c}wh{c}t{c}is"),
+                         ("plain_step_answer", f"moda{c}{c}x{c}y")):
             n += 1
             a, b = getattr(P, fn)(*arg), getattr(R, fn)(*arg)
             if a != b:

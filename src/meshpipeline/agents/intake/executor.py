@@ -23,7 +23,6 @@ INTAKE_CATEGORIES = {
     "web_search": "research",
     "recommend_compatible_engines": "recommendation",
     "propose_engine_selection": "selection",
-    "confirm_engine_selection": "selection",
     "preview_selected_admission": "admission",
     "submit_requirements": "submission",
     # CHAT-llm13: what the delivered mesh is at a place (read only)
@@ -428,7 +427,6 @@ class IntakeExecutionState:
     #: (agent.py), and a proposal of an engine the user did not name is refused while it stands.
     admission_refusal: dict | None = None
     # Application-rendered terminals, resolved after the whole ordered batch.
-    selection_prompt: str | None = None
     #: THE NOTES QUESTION (contracts/user_notes, NOTE-1): asked once, by the application, in place
     #: of the first summary when the user has not said anything specific yet.
     notes_prompt: str | None = None
@@ -562,18 +560,14 @@ class IntakeToolExecutor:
         except Exception:  # noqa: BLE001 - unknown is +z up, never a refusal
             return ""
 
-    def _staged_upload(self) -> str:
-        # The session's upload as a local file (staged, or fetched back from its stored source), or ''.
-        return measured_choice.staged_upload(str(self.state.session_id or ""),
-                                             self.state.source_ref)
 
     def _geometry_form(self) -> str:
         # WHAT KIND OF FILE the user uploaded - a CAD solid or a surface mesh - asked of the one
-        # reading (measured_choice.upload_form: the staged file first, then the source's name).
+        # reading (measured_choice.upload_form: the check's reading, then the source's name - a turn never fetches the
+        # upload, API-NO-CAD).
         # Every engine check below asks the engine whether it takes THIS file for the flow; ''
         # (no upload, or a name that says nothing) claims nothing, and nothing is refused on it.
-        return measured_choice.upload_form(self._staged_upload(), self.state.source_ref,
-                                           str(self.state.session_id or ""))
+        return measured_choice.upload_form(self.state.source_ref, str(self.state.session_id or ""))
 
     def _with_measured_locations(self, patches):
         # near_mm from the confirmed openings (geometry_confirmation.confirmed_port_locations), never over one sent
@@ -882,7 +876,7 @@ class IntakeToolExecutor:
         own_reason = ""
         if not chosen_by_user and (es.state_of(sel) != es.CONFIRMED or stale):
             fmt = measured_choice.source_format_of(
-                self._staged_upload(), getattr(st.source_ref, "suffix_hint", ""),
+                getattr(st.source_ref, "suffix_hint", ""),
                 getattr(st.source_ref, "original_filename", ""))
             native = measured_choice.own_format_engines(self._engines, fmt)
             if native and case:
@@ -978,7 +972,6 @@ class IntakeToolExecutor:
             st.selection = {**st.selection, "state": es.CONFIRMED, "via": es.VIA_FEA_PATH,
                             "confirmed_revision": st.revision,
                             "expires_at": es.time.time() + es.CONFIRMED_TTL_S}
-            st.selection_prompt = None
             logger.info("Intake: engine selection CONFIRMED for an FEA part - %s on the FEA path - "
                         "job_id=%s", eng, self._job_id)
             from meshpipeline.application.shell_check import declared_shell, shell_summary
@@ -1020,7 +1013,6 @@ class IntakeToolExecutor:
         st.selection = {**st.selection, "state": es.CONFIRMED, "via": es.VIA_AUTO,
                         "confirmed_revision": st.revision,
                         "expires_at": es.time.time() + es.CONFIRMED_TTL_S}
-        st.selection_prompt = None
         logger.info("Intake: engine selection CONFIRMED automatically engine=%s (model said %s) - "
                     "job_id=%s", eng, model_pick, self._job_id)
         shown = _vocab.to_display(_vocab.ENGINE, eng)
@@ -1035,36 +1027,7 @@ class IntakeToolExecutor:
                      "evidence - the plan card names it. Gather what is still missing and call "
                      "preview_selected_admission and submit_requirements."))
 
-    async def _do_confirm_engine_selection(self, args: dict) -> IntakeToolResult:
-        st = self.state
-        quote = str(args.get("user_agreed_verbatim") or "").strip()
-        if (es.state_of(st.selection) == es.CONFIRMED and st.selection
-                and st.selection.get("confirmed_revision") == st.revision):
-            # Already confirmed from this very message - by the user's plain yes, read by the
-            # application before the model ran (agent.py), or by their own naming of it. The
-            # call changes nothing and is not a fault; refusing it as "already confirmed" sent
-            # the model back to ask the user a question they had just answered.
-            return IntakeToolResult(tool="confirm_engine_selection", accepted=True,
-                                    content=self._confirmed_text(st.selection["engine"]))
-        new_sel, reason = es.confirm(
-            st.selection, session_id=st.session_id, owner_id=st.owner_id, revision=st.revision,
-            quote=quote, latest_user_message=st.latest_user_msg,
-            user_msg_count=st.user_msg_count)
-        if new_sel is None:
-            logger.warning("Intake: engine selection confirm rejected - %s - job_id=%s",
-                           reason, self._job_id)
-            return IntakeToolResult(tool="confirm_engine_selection", accepted=False,
-                                    content=f"Not confirmed: {reason}.")
-        st.selection = new_sel
-        logger.info("Intake: engine selection CONFIRMED engine=%s - job_id=%s",
-                    st.selection["engine"], self._job_id)
-        return IntakeToolResult(tool="confirm_engine_selection", accepted=True, advanced=True,
-                                content=self._confirmed_text(st.selection["engine"]))
 
-    @staticmethod
-    def _confirmed_text(engine: str) -> str:
-        return (f"Confirmed: the user selected {_vocab.to_display(_vocab.ENGINE, engine)}. You "
-                "may now gather the remaining requirements and call preview_selected_admission.")
 
     async def _do_preview_selected_admission(self, args: dict) -> IntakeToolResult:
         st = self.state
@@ -1252,9 +1215,6 @@ class IntakeToolExecutor:
                 "about anything specific for this simulation, in its own words - do not ask it or "
                 "paraphrase it. Nothing was saved. After their answer, re-run "
                 "preview_selected_admission and call submit_requirements again."))
-        # CFDREQ-8: a summary the model redid in its own words keeps the conditions the user answered
-        from meshpipeline.agents.intake.plan_submission import with_conditions_sentence
-        args = with_conditions_sentence(st.conversation, args)
         st.submit_args = args
         st.user_notes = notes
         logger.info("Intake: submit_requirements AUTHORIZED - domain=%r notes=%d - job_id=%s",

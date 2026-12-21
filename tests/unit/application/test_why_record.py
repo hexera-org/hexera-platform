@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 
 import pytest
+from tests.unit.decision_replay import replay
 
 from meshpipeline.application import review_delivery as rd
 from meshpipeline.application import run_reproducibility, why_record
@@ -101,10 +102,10 @@ def test_the_guard_entries_replay_from_their_recorded_inputs():
         dr.Entry(stage=dr.STAGE_GUARD, decided="after_trip", value="ran_out_of_time",
                  rule="TIME-3", inputs={"replays": 1, "allowed": 1},
                  source=dr.SOURCE_GUARD_CLOCK).as_dict()]
-    assert dr.replay(entries) == []
+    assert replay(entries) == []
     # a record whose guard is not the one its planned work gives is caught
     bad = [{**entries[0], "value": 2400}]
-    assert dr.replay(bad) and "TIME-2" in dr.replay(bad)[0]
+    assert replay(bad) and "TIME-2" in replay(bad)[0]
 
 
 @pytest.mark.parametrize("kind,to", [("never", "cfmesh"), ("review", "cfmesh"), ("engine", "snappy"),
@@ -113,7 +114,7 @@ def test_a_switch_whose_facts_do_not_fit_its_reason_has_no_rule(kind, to):
     entry = {"stage": "switch", "value": to, "rule": "SW-2",
              "inputs": {"why": "this engine could not build a mesh", "kind": kind,
                         "from": "snappy", "to": to}}
-    assert dr.replay([entry]), "a move the rule would not make passed its replay"
+    assert replay([entry]), "a move the rule would not make passed its replay"
 
 
 # #
@@ -147,7 +148,7 @@ def test_the_delivered_attempt_names_the_fact_that_decided_and_replays(winner, l
     entry = why_record.delivered_entry({"engine_ladder": {"delivered_from": account}})
     why = _round_trip(dr.record([entry]))
     assert why["decisions"][0]["value"] == winner.attempt
-    assert dr.replay(why["decisions"]) == []
+    assert replay(why["decisions"]) == []
     _cites_only_rules_in_force(why)
 
 
@@ -155,7 +156,7 @@ def test_a_single_valid_mesh_is_delivered_by_del_0():
     entry = why_record.delivered_entry({"executor_success": True, "executor_failed_gate": "",
                                         "retry_count": 1, "engine": "cfmesh"})
     assert entry is not None and entry.rule == "DEL-0" and entry.value == 1
-    assert dr.replay([entry.as_dict()]) == []
+    assert replay([entry.as_dict()]) == []
 
 
 def test_a_run_with_no_valid_mesh_records_no_delivery():
@@ -199,7 +200,7 @@ def test_a_run_records_why_for_every_decision_and_the_record_replays(tmp_path):
     stages = [(d["stage"], d["value"], d["rule"]) for d in why["decisions"]]
     assert stages == [("engine_pick", "snappy", "ENG-4"), ("switch", "cfmesh", "SW-2"),
                       ("delivered", 2, "DEL-5")]
-    assert dr.replay(why["decisions"]) == []
+    assert replay(why["decisions"]) == []
     _cites_only_rules_in_force(why)
     assert why["sentences"][0].startswith("Engine snappy, rule ENG-4: it ranked first")
     assert "passed 14 of 19" in why["sentences"][0]
@@ -211,7 +212,7 @@ def test_a_tampered_record_fails_its_replay(tmp_path):
     why = _round_trip(why_record.build("job-why", _final_state(tmp_path)))
     why["decisions"][0]["rule"] = "ENG-8"
     why["decisions"][2]["inputs"]["candidates"][0]["rank"][4] = 1
-    problems = dr.replay(why["decisions"])
+    problems = replay(why["decisions"])
     assert len(problems) == 2, problems
 
 
@@ -228,7 +229,7 @@ def test_an_engine_that_reads_the_upload_itself_is_recorded_by_eng_7(tmp_path):
                               "order_recommended": "snapgrid"}
     why = why_record.build("job-why", state)
     assert why["decisions"][0]["rule"] == "ENG-7"
-    assert dr.replay(why["decisions"]) == []
+    assert replay(why["decisions"]) == []
 
 
 def test_a_decision_cited_elsewhere_joins_the_record(tmp_path):
@@ -236,7 +237,7 @@ def test_a_decision_cited_elsewhere_joins_the_record(tmp_path):
             inputs={"tier": "standard"})
     why = why_record.build("job-cited", _final_state(tmp_path))
     assert why["decisions"][-1]["stage"] == "plan"
-    assert dr.replay(why["decisions"]) == []
+    assert replay(why["decisions"]) == []
 
 
 def test_the_reproducibility_record_carries_the_why_section(tmp_path):

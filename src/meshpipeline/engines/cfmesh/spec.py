@@ -202,7 +202,7 @@ SPEC = EngineSpec(
         ),
         # NO `topology` param: it is redundant with the user's PURPOSE (external_cfd IS
         # external flow), and asking both admits a submission where the two disagree.
-        # Topology is DERIVED from the purpose (engines.purposes.flow_topology). The one optional
+        # Topology is DERIVED from the purpose (engines.purposes.topology_of). The one optional
         # choice: fewer cells across the narrowest gaps when the cell limit cannot hold the rule
         # (engines/gap_sizing).
         intake_params=(NARROW_GAPS_PARAM_SPEC,),

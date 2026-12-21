@@ -6,14 +6,12 @@ import types
 from pathlib import Path
 
 import pytest
+from tests.unit.agents.intake import kept_part as KP
 
 import meshpipeline.agents.reviewer.visual as visual
 from meshpipeline.agents.reviewer.eligibility import Eligibility, evaluate_eligibility
 from meshpipeline.contracts.evidence_ledger import EvidenceLedger, EvidenceStatus
-
-# The approved upload these records describe - identity, never a workspace path.
-_GEOMETRY_SOURCE = {'source_id': '11111111-1111-4111-8111-111111111111', 'owner_id': 'o', 'object_key': 'sources/11111111-1111-4111-8111-111111111111', 'sha256': '1cf0557a718c367ab1cb8e34e7a86a191fbc5f1ff9f1b64f4466c8d2784ba4b8', 'size_bytes': 512, 'original_filename': 'wing.step', 'suffix_hint': '.step'}
-
+from meshpipeline.pipeline import opus_run
 
 REPO = Path(__file__).parents[4]
 
@@ -24,12 +22,16 @@ def _drive(monkeypatch, tmp_path, **overrides):
     # record replaced it - so the diagnostic sink is silenced at its source instead.
     monkeypatch.setattr("meshpipeline.capture.logger.TrainingLogger",
                         lambda *a, **k: types.SimpleNamespace(log=lambda *a, **k: None))
+    # a kept route's run, by its kind and its upload: a 2D flow on cfMesh's native 2D workflow (the older reviewer
+    # judges only a kept run; engines/cfd_engineer.applies is False on 2D), read as kept by the real check
     state = {
-        "job_id": "j", "engine": "cfmesh", "purpose": "", "openfoam_workspace": str(tmp_path),
-        "mesh_manifest": {}, "engine_params": {}, "retry_count": 0, "geometry_source": _GEOMETRY_SOURCE,
+        "job_id": "j", "engine": "cfmesh", "purpose": "external_cfd", "dimensionality": "2D",
+        "openfoam_workspace": str(tmp_path), "mesh_manifest": {}, "engine_params": {}, "retry_count": 0,
+        "geometry": {"ref": KP.upload_ref("wing.step")},
         "request_txt": "r", "review_brief_txt": "b", "user_id": "u",
     }
     state.update(overrides)
+    assert opus_run.owner_of(state) == opus_run.OWNER_KEPT
     return asyncio.run(visual.node_reviewer(state))
 
 

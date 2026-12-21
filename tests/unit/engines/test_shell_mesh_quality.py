@@ -552,69 +552,6 @@ def test_the_standing_record_shows_each_line_apart():
     assert got["past_outer_share"] == {"A": 0.12, "B": 0.28}
 
 
-def test_narrow_along_needs_the_switch_and_both_typed_edges(monkeypatch):
-    # SHMESH-51o63 (lab): only with NARROW_ALONG on and a shortest and longest edge typed
-    from meshpipeline.engines.gmsh import shell_adapter as sa
-
-    plan = {"stretch": 3.6, "low_mm": 15.0, "high_mm": 45.0}
-    monkeypatch.setattr(sa, "NARROW_ALONG", False)
-    assert sa._along(plan) is None
-    monkeypatch.setattr(sa, "NARROW_ALONG", True)
-    assert sa._along(plan) == (3.6, 15.0, 45.0)
-    assert sa._along({**plan, "low_mm": None}) is None
-    rows = [{"size_mm": 30.0, "wall_mm": 8.0, "rule": "SHMESH-1"}]
-    facts = [{"width": 6.0, "box_width": 0.0, "area": 600.0, "bend": None}]
-    got = sa._narrow_faces(rows, facts, 1.0, 100.0, along=sa._along(plan))
-    assert got is not None and rows[0]["size_mm"] == pytest.approx(21.6, rel=0.02)
-
-
-def test_a_stretched_face_is_judged_in_the_ranked_order():
-    # SHMESH-51o65: solver limits, then elements past an outer line (fewer: better, whatever the in-band counts do),
-    # then an in-band rise only where it takes a line met at today's sizing to missed, then triangles
-    import types
-
-    from meshpipeline.engines.gmsh import shell_adapter as sa
-
-    lim = types.SimpleNamespace(aims=(("quad", "max_angle", "<=", 135.0, 150.0, 0.01),))
-    k3 = ("max_angle", "<=", 135.0)
-    key_in, key_out = (*k3, "in"), (*k3, "out")
-    base = {"trias": 4, "solver": 0, key_in: 3, key_out: 2}
-    met, missed = {k3: True}, {k3: False}
-    assert sa._narrow_worse(dict(base), base, met, met) is None
-    assert sa._narrow_worse({**base, "solver": 1}, base, met, met)[0] == "a"
-    assert sa._narrow_worse({**base, key_out: 3}, base, met, met)[0] == "b"
-    # fewer past the outer line: better, the in-band rise and the triangles do not count
-    assert sa._narrow_worse({**base, key_out: 0, key_in: 90, "trias": 9}, base, missed, met) is None
-    assert sa._narrow_worse({**base, key_in: 9}, base, missed, met)[0] == "c"
-    assert sa._narrow_worse({**base, key_in: 9}, base, missed, missed) is None
-    assert sa._narrow_worse({**base, "trias": 5}, base, met, met)[0] == "d"
-    assert sa._whole_met({key_in: 10, key_out: 0}, 1000, lim) == {k3: True}
-    assert sa._whole_met({key_in: 11, key_out: 0}, 1000, lim) == {k3: False}
-
-
-def test_mid_faces_sharing_an_edge_are_neighbours():
-    from meshpipeline.engines.gmsh import shell_adapter as sa
-    from meshpipeline.engines.shell_mesh import ShellMesh
-
-    xyz = np.array([[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], [2, 0, 0], [2, 1, 0], [3, 3, 0]], dtype=float)
-    mesh = ShellMesh(xyz=xyz, quads=np.array([[0, 1, 2, 3], [1, 4, 5, 2]]), trias=np.array([[5, 6, 4]]),
-                     wall=np.ones(3), mid=["Mid_1", "Mid_2", "Mid_3"], part=["Part_1"] * 3)
-    nb = sa._mid_neighbours(mesh)
-    assert nb["Mid_1"] == {"Mid_2"} and nb["Mid_2"] == {"Mid_1", "Mid_3"}
-
-
-def test_narrow_along_stands_aside_where_the_stamped_strip_rules_own_the_faces(monkeypatch):
-    # SHMESH-51o68: a surface file (or STAMPED_ALL on) - the stamped-sheet strip rules size its narrow faces
-    from meshpipeline.engines.gmsh import shell_adapter as sa
-
-    monkeypatch.setattr(sa, "NARROW_ALONG", True)
-    plan = {"stretch": 3.6, "low_mm": 15.0, "high_mm": 45.0}
-    assert sa._along(plan, {"source": "solid"}) == (3.6, 15.0, 45.0)
-    assert sa._along(plan, {"source": "surface"}) is None
-    monkeypatch.setattr(sa, "STAMPED_ALL", True, raising=False)
-    assert sa._along(plan, {"source": "solid"}) is None
-
-
 # ------------------------------------------------------------------ SHMESH-31b: the spot plan held ----------------
 def _tapered_quads(n: int, gap: float = 10.0) -> tuple[np.ndarray, np.ndarray]:
     # n quads on one face, far apart, each tapered more than the one before (past Nastran's taper, worse and worse)
@@ -900,13 +837,13 @@ def test_rings_under_the_shortest_edge_go_back_only_where_worse_in_the_ranked_or
     assert sa._ul_worse(vw4, vb, whole, 43000, lim) == [3]
 
 
-def test_the_one_ring_trial_asks_the_shared_pricing_by_name(monkeypatch):
-    # SHMESH-31f's _affords_trial where the tree has it (the integration tree); else the trial starts, as before
+def test_the_one_ring_trial_asks_the_shared_pricing(monkeypatch):
+    # SHMESH-31f: the one-ring trial starts only when _affords_trial says the time owed to the spot pass is kept
     from meshpipeline.engines.gmsh import shell_adapter as sa
 
-    monkeypatch.delitem(sa.__dict__, "_affords_trial", raising=False)
-    assert sa._trial_ok(3, {"limits": []}) is True
     seen = []
-    monkeypatch.setitem(sa.__dict__, "_affords_trial", lambda past_n, req: seen.append(past_n) or False)
+    monkeypatch.setattr(sa, "_affords_trial", lambda past_n, req: seen.append(past_n) or False)
     assert sa._trial_ok(5, {"limits": []}) is False and seen == [5]
-    assert "SHMESH-31f" in sa._trial_why()
+    monkeypatch.setattr(sa, "_affords_trial", lambda past_n, req: True)
+    assert sa._trial_ok(0, None) is True
+    assert sa._trial_why() == sa.TRIAL_KEPT_WHY and "SHMESH-31f" in sa._trial_why()

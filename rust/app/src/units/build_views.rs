@@ -122,19 +122,19 @@ async fn build(sid: uuid::Uuid, n: i64) -> Result<Option<Value>, String> {
 /// `_mesh_of`: where build `n`'s mesh is, or why it has none.
 async fn mesh(sid: uuid::Uuid, n: i64) -> Served<Mesh> {
     let Some(b) = build(sid, n).await? else {
-        return Err(missing(format!("There is no build #{n} on this part.")));
+        return Err(missing("There is no such build on this part.".into()));
     };
     match Mesh::of(&b)? {
         Some(m) => Ok(m),
-        None if text(&b, "status") == "building" => Err(missing(format!(
-            "Build #{n} is still building: its mesh is shown when it ends."
-        ))),
-        None => Err(no_mesh(n)),
+        None if text(&b, "status") == "building" => Err(missing(
+            "This build is still building: its mesh is shown when it ends.".into(),
+        )),
+        None => Err(no_mesh()),
     }
 }
 
-fn no_mesh(n: i64) -> Refusal {
-    missing(format!("Build #{n} delivered no mesh to show."))
+fn no_mesh() -> Refusal {
+    missing("This build delivered no mesh to show.".into())
 }
 
 // ------------------------------------------------------------------------------------- the payloads
@@ -213,17 +213,18 @@ async fn payload(m: &Mesh, wait: Duration) -> Result<Option<Value>, Unread> {
 }
 
 /// `_surface_of`: the view's surface, or the refusal in words. (A surface that is no dict is the caller's to refuse.)
-async fn surface_of(m: &Mesh, n: i64) -> Served<Value> {
+async fn surface_of(m: &Mesh) -> Served<Value> {
     let got = match payload(m, REMAKE_WAIT).await {
         Ok(got) => got,
         Err(Unread::BeingMade) => {
-            return Err(unavailable(&format!(
-                "The 3D view of build #{n} is being made from its mesh. Try again in a minute."
-            )));
+            return Err(unavailable(
+                "The 3D view of this build is being made from its mesh. Try again in a minute.",
+            ));
         }
         Err(Unread::NotMade(why)) => {
+            let why = build_slots_rs::port::this_build(json!(why), "this build".into())?;
             return Err(missing(format!(
-                "The 3D view of build #{n} could not be made: {why}. Its downloads have the full mesh."
+                "The 3D view of this build could not be made: {why}. Its downloads have the full mesh."
             )));
         }
         Err(Unread::Store(e)) => {
@@ -232,7 +233,7 @@ async fn surface_of(m: &Mesh, n: i64) -> Served<Value> {
         }
     };
     let surface = got.and_then(|d| dict(&d)?.get("surface").cloned());
-    surface.filter(truthy).ok_or_else(|| no_mesh(n))
+    surface.filter(truthy).ok_or_else(no_mesh)
 }
 
 /// `{"job_id", "build", **view}` without the place index, which is the chat's own.
@@ -249,7 +250,7 @@ fn headed(m: &Mesh, n: i64, view: &Map<String, Value>) -> Map<String, Value> {
 /// `build_surface`: the stored view, which way is up, and its groups.
 pub(super) async fn surface(sid: uuid::Uuid, n: i64) -> Served<Value> {
     let m = mesh(sid, n).await?;
-    let surface = surface_of(&m, n).await?;
+    let surface = surface_of(&m).await?;
     let surface = dict(&surface).ok_or_else(|| "the surface is not a dict".to_owned())?;
     let mut out = headed(&m, n, surface);
     if let Some(up) = job_status::stored_up_axis(&sid.to_string()).await {
@@ -300,7 +301,7 @@ pub(super) async fn grid(sid: uuid::Uuid, n: i64) -> Served<Value> {
     let grid = match kept {
         Some(grid) => grid,
         None => {
-            let surface = surface_of(&m, n).await?;
+            let surface = surface_of(&m).await?;
             made(&m, &key, &surface).await.map_err(|e| {
                 eprintln!("workspace grid unreadable for {}: {e}", m.label());
                 unavailable(STORE_DOWN)
@@ -349,9 +350,9 @@ pub(super) async fn picture(sid: uuid::Uuid, n: i64, name: &str) -> Served<Respo
         unavailable(STORE_DOWN)
     })?;
     let Some(png) = png.filter(|p| !p.is_empty()) else {
-        return Err(missing(format!(
-            "That comparison picture of build #{n} is not there any more. Ask Opus to compare again."
-        )));
+        return Err(missing(
+            "That comparison picture is not there any more. Ask Opus to compare again.".into(),
+        ));
     };
     let mut res = (StatusCode::OK, Body::from(png)).into_response();
     let h = res.headers_mut();
@@ -404,7 +405,7 @@ async fn spreads_for(b: &Value) -> Served<Value> {
     let no_job = text(b, "job_id").is_empty();
     let none = |note: String| json!({"build": n, "default": null, "measures": [], "note": note});
     if status == "building" {
-        return Ok(none(format!("Build #{n} is still building.")));
+        return Ok(none("This build is still building.".into()));
     }
     // (a study build's counts are looked for whatever its status)
     let place = if no_job {
@@ -425,11 +426,9 @@ async fn spreads_for(b: &Value) -> Served<Value> {
     };
     let Some(got) = got else {
         return Ok(none(if no_job && !study.is_empty() && delivered(&status) {
-            format!(
-                "Build #{n} was made in a study before its elements were counted, so there is nothing to plot."
-            )
+            "This build was made in a study before its elements were counted, so there is nothing to plot.".into()
         } else {
-            format!("Build #{n} has no mesh to plot.")
+            "This build has no mesh to plot.".into()
         }));
     };
     let mut out = Map::new();
@@ -441,7 +440,7 @@ async fn spreads_for(b: &Value) -> Served<Value> {
 /// `builds._build`: the part's build `n`, or the list's own words that there is none.
 async fn listed(sid: uuid::Uuid, n: i64) -> Served<Value> {
     let found = build(sid, n).await?;
-    found.ok_or_else(|| missing(format!("This part has no build #{n}.")))
+    found.ok_or_else(|| missing(super::NO_BUILD.into()))
 }
 
 /// `build_spreads`.
@@ -495,7 +494,7 @@ pub(super) async fn histogram(
     let mut all = iterate(&kept["measures"])?.into_iter();
     all.find(|m| m["measure"] == measure).ok_or_else(|| {
         let words = measure.replace('_', " ");
-        missing(format!("Build #{n} has no measured spread of {words}."))
+        missing(format!("This build has no measured spread of {words}."))
     })
 }
 

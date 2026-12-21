@@ -121,10 +121,58 @@ def test_an_older_route_says_its_way_on_when_the_check_brings_nothing(live):
     assert live.evaluate("window.__sent") == [], "words were sent in the user's name"
     chat = live.evaluate("document.getElementById('cc').innerText")
     assert "Confirmed" not in chat, chat
-    # (no magic word to type: any message is the way on)
-    assert "Send any message to carry on." in chat and not re.search(r"\b(Say|Type|Tell)\b", chat), chat
+    # (no magic word to type: the plain fact, then the server's own way on, word for word - wave 11 console D4)
+    from meshpipeline.contracts.failure_cause import GO_AGAIN
+    assert "Send any message" not in chat and not re.search(r"\b(Say|Type|Tell)\b", chat), chat
+    assert "the plan did not come back. " + GO_AGAIN in chat.replace("\n", " "), chat
     assert live.evaluate("document.getElementById('chat-input').disabled") is False
     assert_clean(live, "a lost turn after the check, on an older route")
+
+
+@pytest.mark.parametrize("opus", [True, False])
+def test_a_refused_check_on_opus_part_says_the_fact_never_waiting_on_an_answer(live, opus):
+    """Wave 11 (console R1, decision 9): the stage's facts refused for a reason that does not clear by itself. On Opus's
+    part the chat asks nothing (confirmFn is quiet), so the panel says the refusal as the plain fact, never "Waiting on
+    your answer in the chat."; a kept route keeps its line and asks in the chat."""
+    sid = f"or-refused-{int(opus)}"
+    why = "The openings are not named yet."
+    check = {"status": "ready", "named": True, "skin": True, "pictures": [], "route": "flow",
+             "proposal": PROPOSAL, "opus": opus}
+    live.evaluate("""(async () => {
+      const SKIN = __SKIN__, CHECK = __CHECK__;
+      const json = (v, status = 200) => Promise.resolve(new Response(JSON.stringify(v), {status, headers: {'Content-Type': 'application/json'}}));
+      const real = window.fetch.bind(window);
+      window.__sent = []; window.__refused = 0;
+      window.fetch = (u, o) => {
+        const url = String(u);
+        if (url.includes('/geometry/__S__/check/skin')) return json(SKIN);
+        if (url.includes('/geometry/__S__/check/confirm')) { window.__refused += 1; return json({detail: '__WHY__'}, 409); }
+        if (url.includes('/geometry/__S__/check')) return json(CHECK);
+        if (url.includes('/chat/message')) { window.__sent.push(JSON.parse(o.body).content);
+          return json({session_id: '__S__', reply: '', choices: []}); }
+        if (url.includes('/chat/card/')) return json({card: null, part_reading: null});
+        return real(u, o);
+      };
+      const st = await import('/static/js/core/state.js');
+      st.set.sessionId('__S__');
+      const C = await import('/static/js/shell/composer.js');
+      C.enableInput();
+      C.watchGeometryCheck('__S__');
+    })()""".replace("__SKIN__", json.dumps(_skin())).replace("__CHECK__", json.dumps(check))
+       .replace("__WHY__", why).replace("__S__", sid), timeout=60)
+    live.wait_for("window.__refused > 0", timeout=90, what="the facts to be sent and refused")
+    live.wait_for("[...document.querySelectorAll('.gc-info')].some((e) => e.textContent.trim())", timeout=30,
+                  what="the panel's line")
+    got = live.evaluate("""({info: [...document.querySelectorAll('.gc-info')].map((e) => e.textContent.trim()).filter(Boolean),
+      chat: [...document.querySelectorAll('#cc > .im')].map((e) => e.innerText.trim()), sent: window.__sent})""")
+    assert got["sent"] == [], got
+    if opus:
+        assert got["info"] == [why], got
+        assert not any("Waiting on your answer" in t for t in got["info"]) and got["chat"] == [], got
+    else:
+        assert got["info"] == ["Waiting on your answer in the chat."], got
+        assert any(why in t for t in got["chat"]), got
+    assert_clean(live, "a refused check")
 
 
 def test_a_turn_that_names_a_run_after_the_check_starts_nothing(live):
@@ -174,7 +222,7 @@ def test_the_flow_panel_shows_what_opus_sets_and_takes_none_of_it_on_its_part(li
     # set_stage_inputs): the flow, its direction, the ground, the far field, the file kind, the reference length, adding
     # an opening - none is taken on the panel
     assert got["said"] >= 9 and got["saidOff"] == got["said"], got
-    assert got["titles"] == ["Set by Opus from the chat."], got
+    assert got["titles"] == ["Opus sets this from the chat."], got
     assert got["axis"] == "+x", got                       # still shown, as the check measured it
     assert got["kept"] == 3 and got["keptOff"] == 3 and got["addHint"] is False, got
     assert_clean(live, "the flow panel on Opus's part")
@@ -282,6 +330,24 @@ def test_the_far_field_box_drawn_is_the_one_set_never_five_lengths_from_the_page
     src = live.evaluate("(async () => (await (await fetch('/static/js/viewer/geometry_stage.js')).text()))()")
     assert "|| 5" not in src, "no far-field length is picked by the page"
     assert_clean(live, "the far field drawn")
+
+
+def test_no_openings_on_opus_part_points_at_no_button_that_is_not_there(live):
+    """Wave 11 (console D2): on Opus's part the "Add an opening" button is hidden (chatOnly), so "No openings found."
+    says only that; a kept route keeps the way to add one below it."""
+    out = live.evaluate("""(async () => {
+      const F = await import('/static/js/render/geometry_form.js');
+      const P = {...__P__, flow: 'internal', openings: []};
+      const said = (opus) => { const d = document.createElement('div'); d.innerHTML = F.formHtml(P);
+        document.body.appendChild(d); F.chatOnly(d, opus);
+        const n = d.querySelector('.gc-none'), add = d.querySelector('.gc-add');
+        const out = {note: n ? n.innerText.trim() : null, button: !!(add && add.offsetParent)}; d.remove(); return out; };
+      return {opus: said(true), older: said(false)};
+    })()""".replace("__P__", json.dumps(PROPOSAL)))
+    assert out["opus"] == {"note": "No openings found.", "button": False}, out
+    assert out["older"] == {"note": "No openings found. Add one below if the fluid flows through this part.",
+                            "button": True}, out
+    assert_clean(live, "no openings, on Opus's part and on a kept route")
 
 
 def test_this_is_acceptable_goes_to_the_chat_on_opus_part(live):
@@ -533,7 +599,9 @@ def test_a_reloaded_run_page_reads_the_owner_from_the_history(page, base_url, op
     sid = page._send("Page.addScriptToEvaluateOnNewDocument", {"source": _stub(cfg)})["identifier"]
     try:
         page.open(f"{base_url}/ui?job={job}", ready="!!document.querySelector('#cc .proc')")
-        page.wait_for("document.getElementById('chat-input').placeholder === 'Message Opus'", timeout=40,
+        # the box says who answers: Opus on its part, Hexera on a kept route (wave 11 console D5)
+        prompt = "Message Opus" if opus else "Message Hexera"
+        page.wait_for(f"document.getElementById('chat-input').placeholder === '{prompt}'", timeout=40,
                       what="the box open for the next word")
         page.settle(0.5)
         got = page.evaluate("""(async () => ({opus: (await import('/static/js/core/state.js')).get.opus(),
@@ -671,3 +739,24 @@ def test_an_fea_check_that_measured_nothing_is_never_passed_and_opus_floor_note_
     assert got["note"]["cls"] == "notes" and got["note"]["head"] == "Passed with notes.", got
     assert got["unreviewed"]["cls"] == "warn" and got["unreviewed"]["head"] == "Delivered, not reviewed.", got
     assert got["pass"]["head"] == "Passed.", got
+
+
+def test_the_box_says_message_opus_only_on_opus_part(live):
+    """Wave 11 (console D5, decision 10): the chat box says "Message Opus" only while Opus owns the part, and follows the
+    owner as the server says it; a kept route (or no part yet) says "Message Hexera"; a run's own prompt is left alone."""
+    got = live.evaluate("""(async () => {
+      const st = await import('/static/js/core/state.js');
+      const C = await import('/static/js/shell/composer.js');
+      const box = () => document.getElementById('chat-input').placeholder;
+      st.set.sessionId('or-prompt-1'); C.enableInput(); const kept = box();
+      C.noteOwner({opus: true}); const opus = box();
+      C.noteOwner({brief: {purpose: 'structural', mesh_as: 'shell'}}); const back = box();
+      C.noteOwner({brief: {mesh_plan: {engineer: true}}}); const card = box();
+      st.set.sessionId('or-prompt-2'); const other = box();
+      st.set.sessionId('or-prompt-1'); const again = box();
+      C.setPlaceholder(C.RUN_GOING); C.noteOwner({opus: false}); const run = box();
+      return {kept, opus, back, card, other, again, run};
+    })()""")
+    assert got == {"kept": "Message Hexera", "opus": "Message Opus", "back": "Message Hexera", "card": "Message Opus",
+                   "other": "Message Hexera", "again": "Message Opus", "run": "Generating the mesh…"}, got
+    assert_clean(live, "the box's prompt following the owner")

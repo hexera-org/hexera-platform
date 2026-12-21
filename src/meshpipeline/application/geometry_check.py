@@ -488,6 +488,14 @@ def read_opus_stage(session_id: str) -> dict | None:
         return {}
 
 
+def _kept_wire(what: str, session_id: str) -> None:
+    """pipeline/opus_run.never_on_opus by the session row, at a kept entry guarded only by the OPUS_STAGE marker
+    (read_opus_stage None): the marker is kept in step with engineer_chat.owns, and the wire says when it was not
+    (application R6, wave 9). Never raises in a deployed process."""
+    from meshpipeline.pipeline import opus_run as OR
+    OR.never_on_opus(what, session_id)
+
+
 def keep_opus_stage(session_id: str, stage: dict | None) -> bool:
     """Store what Opus set for the stage (a dict, {} for "Opus's part, nothing set"), or remove it (None: no Opus path
     owns the part). True when stored as asked. Never raises."""
@@ -520,6 +528,8 @@ def restage(session_id: str) -> dict | None:
     if _is_thermal(facts) or not isinstance(stored.get("vision"), dict) or not stored.get("vision"):
         return None
     opus = read_opus_stage(session_id)
+    if opus is None:
+        _kept_wire("the stage drawn again from the user's words (geometry_check.restage)", session_id)
     proposal = _proposal(facts, stored.get("vision"), words="" if opus is not None else
                          str(stored.get("purpose_text") or ""), opus=opus)
     stamp_flow_kind(facts, proposal["flow_kind"])
@@ -558,6 +568,7 @@ def naming_words(session_id: str, purpose_text: str) -> str:
     which _opus_route_said reads the route from - never the user's own words: Opus reads those, the naming models see
     the geometry alone. Off Opus's part the words as given. Never raises."""
     if read_opus_stage(session_id) is None:
+        _kept_wire("the user's words handed to the naming (geometry_check.naming_words)", session_id)
         return str(purpose_text or "")
     from meshpipeline.application.purpose_map import SET_ANALYSES
     lines = [ln.strip() for ln in str(purpose_text or "").splitlines() if ln.strip()]
@@ -2606,7 +2617,7 @@ def _scout_triangles(local_path: Path, work: Path, interp_ref, ref,
         scale, note = float(file_scale), ""
     else:
         scale = scale_to_metres(LengthUnit.millimetre)
-        note = "a triangle file carries no unit; sizes assume millimetres until the intake confirms"
+        note = "a triangle file carries no unit; sizes assume millimetres until the unit is confirmed"
     gp.mark(gp.MEASURING)
     # THE SKIN FIRST: the stage can show the part while it is measured (the same file either way)
     skin = write_mesh_skin(local_path, work / "skin.stl", scale_to_m=scale)
@@ -2866,10 +2877,10 @@ def _prepared_coordinates(path: Path, interp_ref, ref):
             mostly = _stated_mostly(path)
             if mostly is not None:
                 unit = mostly.unit
-                note = f"{mostly.detail}; sizes are read as the file states them until the intake confirms"
+                note = f"{mostly.detail}; sizes are read as the file states them until the unit is confirmed"
             else:
                 unit = LengthUnit.millimetre
-                note = "the file does not say its unit; sizes assume millimetres until the intake confirms"
+                note = "the file does not say its unit; sizes assume millimetres until the unit is confirmed"
         interp = GeometryInterpretation(
             interpretation_id="unconfirmed", owner_id=ref.owner_id, geometry_source_id=ref.source_id,
             unit=unit, scale_to_metres=scale_to_metres(unit), basis=ResolutionBasis.file_declared,
@@ -2878,7 +2889,9 @@ def _prepared_coordinates(path: Path, interp_ref, ref):
 
 
 #: The words every assumed-unit note ends with: what a confirmed unit removes from the notes.
-UNIT_ASSUMED_NOTE_END = "until the intake confirms"
+UNIT_ASSUMED_NOTE_END = "until the unit is confirmed"
+#: ... and the ending notes stored before 21 Dec carry (application R10, wave 9): still removed by a confirmed unit
+UNIT_ASSUMED_NOTE_ENDS = (UNIT_ASSUMED_NOTE_END, "until the intake confirms")
 
 
 def _stated_mostly(path: Path):
@@ -3033,7 +3046,8 @@ def _name_after_wait(*, session_id: str, owner_id: str, purpose_text: str, inter
             facts = _rescaled(facts, k)
             facts["unit_assumed"] = False
             facts["scale_to_m"] = float(interp_ref.scale_to_metres)
-            facts["notes"] = [n for n in facts.get("notes", []) if UNIT_ASSUMED_NOTE_END not in n]
+            facts["notes"] = [n for n in facts.get("notes", [])
+                              if not any(end in n for end in UNIT_ASSUMED_NOTE_ENDS)]
             # THE SKIN FOLLOWS THE FACTS: the stage places the pins at the corrected centroids on
             # the stored skin, so the skin is re-read in the same unit. The pictures show shape
             # only and stay as they are.
@@ -3055,6 +3069,10 @@ def _name_after_wait(*, session_id: str, owner_id: str, purpose_text: str, inter
     # ON A PART OPUS OWNS (the OPUS_STAGE marker) the route is the one ownership stands on (naming_is_fea), never a
     # second word reading of the naming's own; off it, the user's words (application/purpose_map)
     opus = read_opus_stage(session_id)
+    if opus is None:
+        # (every kept reading below: the route, shell or solid, the shell check, the rule sizing, the names, the
+        # flow kind and setup from the words, the shape traits)
+        _kept_wire("the naming's word readings (geometry_check._name_after_wait)", session_id)
     if naming_is_fea(session_id, purpose_text, opus):
         # AN FEA PART has no openings, no flow and no far field to name: the stage shows the part,
         # its size and unit, its bodies and the clean check, all measured. No model names anything.
@@ -3268,7 +3286,7 @@ def size_fea_plan(session_id: str, stored: dict, interpretation: dict | None, *,
                     kept = work / PO.PLANS_FILE
                     told: dict = {}
                     options = PO.bounded(canonical.path, to_metres=float(prepared.to_metres), budget_s=budget,
-                                         plans_out=kept, told=told)
+                                         plans_out=kept, told=told, owner=session_id)
                     if options:
                         got = {"sized": True, **options}
                     elif told.get("out_of_time"):

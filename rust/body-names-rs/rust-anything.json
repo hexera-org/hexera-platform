@@ -9,7 +9,7 @@
     {
       "name": "readable",
       "file": "src/meshpipeline/contracts/body_names.py",
-      "line": 24,
+      "line": 23,
       "params": [
         {
           "name": "name",
@@ -27,7 +27,7 @@
     {
       "name": "number",
       "file": "src/meshpipeline/contracts/body_names.py",
-      "line": 34,
+      "line": 33,
       "params": [
         {
           "name": "bid",
@@ -45,7 +45,7 @@
     {
       "name": "name_in",
       "file": "src/meshpipeline/contracts/body_names.py",
-      "line": 40,
+      "line": 39,
       "params": [
         {
           "name": "bid",
@@ -69,7 +69,7 @@
     {
       "name": "said",
       "file": "src/meshpipeline/contracts/body_names.py",
-      "line": 51,
+      "line": 50,
       "params": [
         {
           "name": "bid",
@@ -102,7 +102,7 @@
     {
       "name": "listed",
       "file": "src/meshpipeline/contracts/body_names.py",
-      "line": 63,
+      "line": 62,
       "params": [
         {
           "name": "ids",
@@ -135,7 +135,7 @@
     {
       "name": "is_id_said",
       "file": "src/meshpipeline/contracts/body_names.py",
-      "line": 71,
+      "line": 70,
       "params": [
         {
           "name": "name",
@@ -153,7 +153,7 @@
     {
       "name": "of_spec",
       "file": "src/meshpipeline/contracts/body_names.py",
-      "line": 77,
+      "line": 76,
       "params": [
         {
           "name": "spec",
@@ -171,7 +171,7 @@
     {
       "name": "of_rows",
       "file": "src/meshpipeline/contracts/body_names.py",
-      "line": 84,
+      "line": 83,
       "params": [
         {
           "name": "rows",

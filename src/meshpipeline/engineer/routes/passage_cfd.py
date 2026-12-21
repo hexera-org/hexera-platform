@@ -34,8 +34,6 @@ class PassageCfd(FoamCfd):
     staged_record = ""
     #: the staged folders the plan reads besides the workspace's own files
     staged_dirs: tuple[str, ...] = ()
-    #: the ops this mesher has a setting for (every other command gets a plain "not applied" row)
-    ops: tuple[str, ...] = ()
 
     def job_words(self) -> str:
         return (f"This is INTERNAL flow on {self.makes.split(':')[0]}, the mesher the user asked for: the fluid fills "
@@ -238,14 +236,6 @@ def main(argv: list[str]) -> int:
     Path(job["out"]).mkdir(parents=True, exist_ok=True)
     if verb == "measure":
         _measure(job)
-        return 0
-    if verb == "scene":
-        from meshpipeline.engineer.routes.gmsh_fea import _scene
-        _scene(job)
-        return 0
-    if verb == "fine":
-        from meshpipeline.engineer.routes.gmsh_fea import _fine
-        _fine(job)
         return 0
     return 2
 

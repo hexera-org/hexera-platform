@@ -9,7 +9,7 @@
     {
       "name": "flow_of",
       "file": "src/meshpipeline/engines/capability.py",
-      "line": 191,
+      "line": 175,
       "params": [
         {
           "name": "purpose",
@@ -27,7 +27,7 @@
     {
       "name": "ladder_order",
       "file": "src/meshpipeline/engines/capability.py",
-      "line": 225,
+      "line": 209,
       "params": [
         {
           "name": "flow",
@@ -52,7 +52,7 @@
     {
       "name": "engines_for",
       "file": "src/meshpipeline/engines/capability.py",
-      "line": 234,
+      "line": 218,
       "params": [
         {
           "name": "flow",
@@ -84,7 +84,7 @@
     {
       "name": "engines_covering",
       "file": "src/meshpipeline/engines/capability.py",
-      "line": 254,
+      "line": 238,
       "params": [
         {
           "name": "engines",
@@ -121,7 +121,7 @@
     {
       "name": "engine_words",
       "file": "src/meshpipeline/engines/capability.py",
-      "line": 266,
+      "line": 250,
       "params": [
         {
           "name": "name",
@@ -139,7 +139,7 @@
     {
       "name": "form_words",
       "file": "src/meshpipeline/engines/capability.py",
-      "line": 277,
+      "line": 261,
       "params": [
         {
           "name": "form",
@@ -165,7 +165,7 @@
     {
       "name": "flow_words",
       "file": "src/meshpipeline/engines/capability.py",
-      "line": 281,
+      "line": 265,
       "params": [
         {
           "name": "flow",
@@ -183,7 +183,7 @@
     {
       "name": "who_can",
       "file": "src/meshpipeline/engines/capability.py",
-      "line": 308,
+      "line": 292,
       "params": [
         {
           "name": "flow",
@@ -247,7 +247,7 @@
     {
       "name": "way_on",
       "file": "src/meshpipeline/engines/capability.py",
-      "line": 332,
+      "line": 316,
       "params": [
         {
           "name": "flow",

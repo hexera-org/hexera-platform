@@ -94,10 +94,6 @@ _PROTECTED_PATHS = frozenset({
 })
 
 
-
-# What each tool means to the PERSON watching. Tool names are the LLM's vocabulary;
-# the user is owed the action, not the API. This lives beside the tool declarations
-
 def _confined(workspace: Path, rel: str) -> Path | None:
     target = (workspace / rel).resolve()
     return target if target.is_relative_to(workspace.resolve()) else None

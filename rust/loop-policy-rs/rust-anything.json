@@ -9,7 +9,7 @@
     {
       "name": "repeats_a_question",
       "file": "src/meshpipeline/agents/intake/loop_policy.py",
-      "line": 61,
+      "line": 60,
       "params": [
         {
           "name": "candidate",
@@ -33,7 +33,7 @@
     {
       "name": "user_raised_the_engine",
       "file": "src/meshpipeline/agents/intake/loop_policy.py",
-      "line": 89,
+      "line": 88,
       "params": [
         {
           "name": "text",
@@ -51,7 +51,7 @@
     {
       "name": "engine_nudge_at",
       "file": "src/meshpipeline/agents/intake/loop_policy.py",
-      "line": 102,
+      "line": 101,
       "params": [
         {
           "name": "reply",
@@ -82,14 +82,6 @@
           "keyword_only": true
         },
         {
-          "name": "user_msg_count",
-          "ts_type": "int | undefined",
-          "optional": true,
-          "rest": false,
-          "default": "None",
-          "keyword_only": true
-        },
-        {
           "name": "now",
           "ts_type": "number",
           "optional": false,
@@ -106,7 +98,7 @@
     {
       "name": "without_engine_sentences",
       "file": "src/meshpipeline/agents/intake/loop_policy.py",
-      "line": 151,
+      "line": 144,
       "params": [
         {
           "name": "reply",

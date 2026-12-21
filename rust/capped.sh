@@ -5,6 +5,7 @@
 # Usage: rust/capped.sh rust-anything gate rust/<crate>
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-export PATH="$ROOT/.venv/bin:$PATH" CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-4}"
+# (no incremental caches: across 90 crates they grow past 50 GB and save seconds)
+export PATH="$ROOT/.venv/bin:$PATH" CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-4}" CARGO_INCREMENTAL="${CARGO_INCREMENTAL:-0}"
 exec systemd-run --user --scope -q -p "CPUQuota=${CAP_CPU:-400%}" -p "MemoryMax=${CAP_MEM:-6G}" -p MemorySwapMax=0 \
   -- nice -n 15 "$@"

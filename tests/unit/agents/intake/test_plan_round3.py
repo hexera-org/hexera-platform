@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import asyncio
 import time
-from types import SimpleNamespace
 
 import pytest
 from tests.unit.agents.intake import kept_part
@@ -267,21 +266,37 @@ def test_a_face_and_a_size_is_answered_without_waiting_for_the_reading(monkeypat
     assert seen and seen[0]["rows"][0]["size"] == "1 mm"
 
 
-def test_the_flow_routes_two_readings_run_side_by_side(monkeypatch):
-    """BEFORE: the parts reading and the flow reader's reading ran one after the other (0.3 + 0.3 s stubbed).
-    AFTER: side by side (about 0.3 s)."""
+class _Store:
+    """The object store as the worker reads it: what was put under each key, ObjectNotFound for anything else."""
+
+    def __init__(self, objects=None):
+        self.objects = dict(objects or {})
+
+    def get_bytes(self, *, object_key):
+        from meshpipeline.contracts.object_storage import ObjectNotFound
+        if object_key not in self.objects:
+            raise ObjectNotFound(object_key)
+        return self.objects[object_key]
+
+    def download_file(self, **_k):
+        return None
+
+
+def _flow_reading(monkeypatch, store: _Store) -> dict:
+    """The worker's reading of a kept 2D flow's notes: a two-element wing section (main element and flap, two solids:
+    geometry_check._keep_flow_parts keeps them for the CFD route's checklist), the parts reading and the flow reader's
+    reading each stubbed to 0.3 s. Returns what run_reading stored and how long it took."""
     from meshpipeline.application import geometry_check as GC
     from meshpipeline.cad import part_words as PW
     from meshpipeline.contracts import object_storage as OS
-    store: dict = {}
+    kept: dict = {}
+    monkeypatch.setattr(OS, "get_object_store", lambda: store)
     monkeypatch.setattr(GC, "read_check", lambda sid: {})
-    monkeypatch.setattr(GC, "read_opus_stage", lambda sid: None)        # a kept part: no Opus stage marker
-    monkeypatch.setattr(PM, "parts_seen", lambda check: {"route": PM.ROUTE_CFD, "table": [{"id": "Part_1"}],
-                                                         "pictures": []})
-    monkeypatch.setattr(PM, "_route_ask", lambda route: ("c", "p", True))
-    monkeypatch.setattr(OS, "get_object_store", lambda: SimpleNamespace(download_file=lambda **_k: None))
-    monkeypatch.setattr(PM, "_read", lambda sid, name: store.get(name))
-    monkeypatch.setattr(PM, "_write", lambda sid, name, payload: store.__setitem__(name, payload))
+    monkeypatch.setattr(PM, "parts_seen", lambda check: {"route": PM.ROUTE_CFD, "pictures": [],
+                                                         "table": [{"id": "Part_1"}, {"id": "Part_2"}]})
+    monkeypatch.setattr(PM, "_route_ask", lambda route: ("c", "p"))
+    monkeypatch.setattr(PM, "_read", lambda sid, name: kept.get(name))
+    monkeypatch.setattr(PM, "_write", lambda sid, name, payload: kept.__setitem__(name, payload))
 
     async def _ask(*_a, **_k):
         await asyncio.sleep(0.3)
@@ -294,9 +309,31 @@ def test_the_flow_routes_two_readings_run_side_by_side(monkeypatch):
     monkeypatch.setattr(PM, "read_notes", _notes)
     t0 = time.monotonic()
     got = PM.run_reading(session_id="s1", key="k1", user_notes=[{"text": "2 mm on the inlet"}])
-    took = time.monotonic() - t0
-    assert got["status"] == "done" and store[PM.MATCHES]["notes"] == {"status": "used"}
-    assert took < 0.5, took                                # before: >= 0.6 s
+    return {"got": got, "kept": kept, "took": time.monotonic() - t0}
+
+
+def test_the_flow_routes_two_readings_run_side_by_side(monkeypatch):
+    """BEFORE: the parts reading and the flow reader's reading ran one after the other (0.3 + 0.3 s stubbed).
+    AFTER: side by side (about 0.3 s). A kept part: the store holds no Opus stage marker for the session (the real
+    read_opus_stage reads None), as on every part no Opus path owns."""
+    from meshpipeline.application import geometry_check as GC
+    out = _flow_reading(monkeypatch, _Store())
+    assert GC.read_opus_stage("s1") is None, "the fixture is a part Opus owns"
+    assert out["got"]["status"] == "done" and out["kept"][PM.MATCHES]["notes"] == {"status": "used"}
+    assert out["took"] < 0.5, out["took"]                  # before: >= 0.6 s
+
+
+def test_on_a_part_opus_owns_now_the_queued_reading_reads_nothing(monkeypatch):
+    """The same reading queued while the part was on the kept route, after the part became Opus's (the OPUS_STAGE
+    marker stored, geometry_check.keep_opus_stage): nothing is read, costed or stored - Opus reads the words itself."""
+    import json
+
+    from meshpipeline.application import geometry_check as GC
+    store = _Store({GC.check_object_key("s1", GC.OPUS_STAGE): json.dumps({}).encode()})
+    out = _flow_reading(monkeypatch, store)
+    assert GC.read_opus_stage("s1") == {}
+    assert out["got"] == {"status": "none"} and out["kept"] == {}
+    assert out["took"] < 0.2, out["took"]
 
 
 def test_the_send_looks_for_the_landed_reading_four_times_a_second():

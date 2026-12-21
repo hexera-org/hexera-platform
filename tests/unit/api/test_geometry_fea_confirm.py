@@ -213,6 +213,7 @@ async def test_a_said_shell_serves_the_shell_and_confirms_it(stage):
     assert "Meshed as: a shell" in out["message"]
     record = json.loads(store.objects[f"sessions/{SID}/geometry_check/confirmed.json"])
     assert record["fea_mesh_as"] == "shell" and record["fea_mesh_as_picked"] == "shell (words)"
+    assert "fea_shell_elements_by" not in record          # (wave 11, api D1: written once, read by nothing - gone)
     assert shell_check.confirmed_choice(str(SID))[0] == "shell"
 
 
@@ -335,7 +336,7 @@ async def test_a_surface_file_with_no_thickness_said_still_proceeds(stage):
     _surface_file(store, _SHEET)
     served = await route.get_check(SID, "alice", "org-1")
     assert served["fea"]["shell"]["label"] == "This file is a surface, not a solid. It is meshed as a shell."
-    assert served["fea"]["shell"]["reason"].startswith("No thickness given yet.")
+    assert served["fea"]["shell"]["reason"].startswith("No thickness given yet")
     out = await route.confirm_check(SID, route.ConfirmIn(unit="mm"), "alice", "org-1")
     assert "It is meshed as a shell." in out["message"]
     record = json.loads(store.objects[f"sessions/{SID}/geometry_check/confirmed.json"])

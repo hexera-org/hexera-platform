@@ -5,6 +5,7 @@
 import { aimWords, esc, limitWords, studyStateWords, usedWords, valueWords, varyWords, named } from "./words.js";
 import { bestWorker } from "./store.js";
 import { workerRowHtml, stepsHtml } from "./swarm.js";
+import { buildName, nameHtml } from "../builds/picker.js";
 
 /** The panel's HTML for one study. */
 export function panelHtml(study, fields) {
@@ -22,7 +23,7 @@ export function panelHtml(study, fields) {
     const val = aimKey ? valueWords(aimKey, best.value, fields) : "";
     const cells = w && w.numbers && w.numbers.cells !== undefined && aimKey !== "cells"
       ? ` at ${valueWords("cells", w.numbers.cells, fields)}` : "";
-    bestHtml = `<button type="button" class="ws-link ws-build" data-build="${esc(best.build)}">#${esc(best.build)}</button>`
+    bestHtml = `<button type="button" class="ws-link ws-build" data-build="${esc(best.build)}">${nameHtml(best.build)}</button>`
       + (val ? ` · ${esc(val)}${esc(cells)}` : "");
   }
   const budget = usedWords(study);
@@ -90,7 +91,7 @@ export function windowHtml(study, fields, now = Date.now()) {
     : `<p class="ws-quiet ws-empty">No builds yet. The first round starts after Proceed.</p>`;
   const used = usedWords(study);
   const best = study.best && study.best.build !== undefined && study.best.build !== null
-    ? `Best${study.status === "ended" ? "" : " so far"} #${study.best.build}`
+    ? `Best${study.status === "ended" ? "" : " so far"} ${buildName(study.best.build)}`
       + (study.aim && study.aim.field ? ` · ${named(study.aim.field, study.best.value, fields)}` : "") : "";
   return `<div class="ws-studywin" data-study="${esc(study.id)}">
     <div class="ws-win-h"><div class="ws-win-t" title="${esc(study.name || "")}">${esc(study.name || "Study")}</div>

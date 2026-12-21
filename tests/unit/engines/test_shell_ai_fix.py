@@ -221,3 +221,13 @@ def test_the_runs_outer_stop_follows_the_loop_up_to_its_own_room(tmp_path):
     # the shell's own cap (base 100, cap 200) moved out by the loop's room only
     assert sa.outer_end(900.0, 100.0, 200.0 + 780.0, tmp_path) == 1_500.0 + sa.END_MARGIN_S
     assert sa.outer_end(900.0, 100.0, 200.0, tmp_path) == 1_100.0
+
+
+def test_a_loop_that_stopped_before_any_area_never_says_nothing_needed_tidying():
+    # re-audit 8 fea D6: an outage (or the call limit) before the first area is no review - the line says the mesh was
+    # not tidied and why; "nothing needed tidying" stays for a loop that ended on its own with nothing to look at
+    for stop in ("the AI could not answer", "model call limit reached", "time budget spent"):
+        lines = SAF.result_lines({"events": [], "stop": stop}, 1200, 1200)
+        assert "nothing needed tidying" not in " ".join(lines)
+        assert lines == ["Tidying the mesh: the mesh was not tidied, no area was looked at.", SAF.STOP_WORDS[stop]]
+    assert SAF.result_lines({"events": []}, 1200, 1200) == ["Tidying the mesh: nothing needed tidying."]

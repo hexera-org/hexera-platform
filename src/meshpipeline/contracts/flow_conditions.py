@@ -20,8 +20,6 @@ import math
 import re
 from collections.abc import Iterable, Mapping
 
-RULE = "CFDREQ-8"
-
 #: the two wall treatments' words, exactly as the question and the plan say them
 WALL_FUNCTIONS = "wall functions (y⁺ 30–300)"
 WALL_RESOLVED = "a resolved wall (y⁺ ≈ 1)"
@@ -196,6 +194,6 @@ def read(request_txt: str, patches: Iterable[Mapping] | None = None) -> dict | N
     return out
 
 
-__all__ = ["ACCEPTED_LEAD", "DEFAULT_WORDS", "OLD_DEFAULT_WORDS", "LEFT_ALL", "FLOWS", "FLUIDS", "MASS_FLOWS", "NU", "PROPOSED_WORDS", "RHO", "RULE", "SPEED", "SPEEDS",
+__all__ = ["ACCEPTED_LEAD", "DEFAULT_WORDS", "OLD_DEFAULT_WORDS", "LEFT_ALL", "FLOWS", "FLUIDS", "MASS_FLOWS", "NU", "PROPOSED_WORDS", "RHO", "SPEED", "SPEEDS",
            "WALL_FUNCTIONS", "WALL_RESOLVED", "WALL_WORDS", "WALL_Y_PLUS", "accepted", "conditions", "fluid_key", "read",
            "sentence", "sizing_words", "speed_ms", "without"]

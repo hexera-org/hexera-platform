@@ -2,11 +2,18 @@
 from meshpipeline.engines.quality_criteria import (  # noqa: E402
     criteria_for,
     evaluate,
-    production_grade,
     render_defaults_block,
     render_report,
 )
 from meshpipeline.engines.registry import engine_names  # noqa: E402
+
+
+def production_grade(engine: str, measurements: dict) -> tuple[bool, dict | None]:
+    # the gate as engines/manifest reads the rows (the first failing gating row, in declared order); the shipped twin
+    # had no caller and went in wave 9 (contracts D8)
+    failing = next((r for r in evaluate(engine, measurements) if r["gating"] and r["passed"] is False), None)
+    return failing is None, failing
+
 
 _CLEAN_SNAPPY = {"timed_out": False, "rc": 0, "wall_faces": 227461,
                  "fatal": [], "skew_fraction": 3e-6}

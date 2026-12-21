@@ -39,22 +39,49 @@ SOLID_INSTEAD_KEY = "fea_solid_instead"
 def kind_owns(state: Mapping | None) -> bool:
     """The kind test both halves of the one ownership check read: every CFD run Opus takes
     (engines/cfd_engineer.applies, whichever mesher) and every FEA solid (engines/fea_driver: a structural 3D part
-    meshed as a solid). Shell, shell + solid, 2D and multi-region (ECXML thermal) runs keep their own routes. Raises
-    what the predicates raise (owns says what an unreadable payload means)."""
+    meshed as a solid). A KEPT run is one whose kind is a kept route (_kept_kind: a shell or shell + solid, a 2D case,
+    an ECXML thermal / electronics model's multi-region run, a drawing or thermal-model file). Anything else - an
+    uploaded run with no purpose or flow kind, or a kind no route names - is Opus's once there is an upload (wave 9
+    decision 3, parity with engineer_chat.owns' unknown owner: _unknown_owner), never the kept route's by default.
+    Raises what the predicates raise (owns says what an unreadable payload means)."""
     s = state or {}
     from meshpipeline.engines import cfd_engineer as CE
     if CE.applies(s):
         return True
     from meshpipeline.engines import fea_driver as FD
-    return bool(FD.applies(s) and FD.mesh_as_of(s) == "solid")
+    if FD.applies(s):
+        return FD.mesh_as_of(s) == "solid"
+    if _kept_kind(s):
+        return False
+    return _unknown_owner(s)
+
+
+#: the purposes and flow kinds that are kept routes whatever else the run carries: the ECXML thermal / electronics
+#: model's coupled fluid + solid run (engines/purposes "conjugate_heat_transfer", flow kind "multi-region")
+_KEPT_PURPOSES = ("conjugate_heat_transfer",)
+_KEPT_FLOW_KINDS = ("multi-region",)
+
+
+def _kept_kind(state: Mapping) -> bool:
+    """The run's kind names a kept route: a 2D case (plane stress, a 2D flow), a shell or shell + solid
+    (fea_mesh_as / a shell model), or the multi-region thermal run. The file kinds Opus has no path for (a whole
+    thermal model) are _unknown_owner's."""
+    if str(state.get("dimensionality") or "").strip().upper() == "2D":
+        return True
+    if str(state.get("purpose") or "").strip() in _KEPT_PURPOSES:
+        return True
+    if str(state.get("flow_topology") or "").strip().lower() in _KEPT_FLOW_KINDS:
+        return True
+    from meshpipeline.engines import fea_driver as FD
+    return FD.mesh_as_of(state) in ("shell", "mixed")
 
 
 def owns(state: Mapping | None) -> bool:
     """The run is Opus's. Read in this order, so one answer holds for the whole run: a recorded mid-run hand-off
     (HANDOFF_KEY: a solid is Opus's, a shell the shell route's); else the owner recorded at the run's start
     (RUN_OWNER, pipeline/engine_select.node_engine_select); else the kind (kind_owns) read from the payload - so a run
-    that fails, or whose mesh a check refuses, before Opus delivered is still Opus's, never the rule ladder's. Never
-    raises: a payload that cannot be read is logged and read as UNKNOWN IS OPUS'S once the run has an upload (wave 6
+    that fails, or whose mesh a check refuses, before Opus delivered is still Opus's, never the rule ladder's; an
+    uploaded run with no purpose or flow kind is Opus's (kind_owns, wave 9 decision 3). Never raises: a payload that cannot be read is logged and read as UNKNOWN IS OPUS'S once the run has an upload (wave 6
     decision 4, mirroring application/engineer_chat._unknown_owner; _unknown_owner below). The start records the
     answer once, so the run never flips between the two."""
     s = state or {}

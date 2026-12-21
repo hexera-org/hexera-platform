@@ -59,7 +59,7 @@ REF_SAME = 0.02
 
 #: SETUP-tmp8 in the run: a job that reaches the plan with no flow axis (no confirmed set-up) took +x, whatever the
 #: body's shape - a hull drawn along z was meshed with its flow across it. Now a long or flat body (geometry_fields.
-#: long_axis) flows along its length there; any other keeps +x. geometry_fields.LONG_AXIS_ON = [False]: +x as before.
+#: long_axis) flows along its length there; any other keeps +x.
 RULE_FLOW_LINE = "SETUP-tmp8"
 #: the way to change it, for the engineer who reads the plan (engineer/tools set_flow); never words for the user to type
 CHANGE_FLOW_WORDS = "the engineer's set_flow changes it"
@@ -78,7 +78,7 @@ def flow_axis_said(ff: dict, bmin, bmax, state=None) -> tuple[str, str]:
         ext = size["xyz".index(letter)] if letter in "xyz" else 0.0
         return declared, (f"The flow runs along {declared} as set before the run (the body is {P._mm(ext)} along it); "
                           f"{CHANGE_FLOW_WORDS}")
-    got = GF.long_axis(size) if GF.LONG_AXIS_ON[0] else None
+    got = GF.long_axis(size)
     if got:
         from meshpipeline.engines.ground_plane import floor_of, ground_patch_name
         if ground_patch_name((state or {}).get("intake_patches") or []):
@@ -188,9 +188,6 @@ def plan_case(ws: Path, state, *, wrap_reason: str = "") -> dict | None:
     margins = FF.margins_from(None, ff.get("requested_extents"), flat=flat)
     ruler = FF.ruler_of(bmin, bmax, flow_axis, ref_m)
     ruler_from = flat_words if flat else reference_length_words(ff, bmin, bmax, ax)
-    # the layers keep the length their Reynolds number was always read on: a rotor's diameter is no wall length
-    ruler_layers = FF.ruler_of(bmin, bmax, flow_axis, ff.get("reference_length_m"))
-    layers_from = reference_length_words(ff, bmin, bmax, ax)
     dmin, dmax = FF.far_field_box(bmin, bmax, margins, flow_axis=flow_axis,
                                   reference_length_m=ref_m,
                                   up_axis=ff.get("up_axis") or (state or {}).get("up_axis"))
@@ -241,7 +238,7 @@ def plan_case(ws: Path, state, *, wrap_reason: str = "") -> dict | None:
                                 wake_m=P.wake_size(ruler, hh), growth_rate=rate, edge_m=edge_m,
                                 curve_triangles=curve_tris(hh))
     h, _est, coarse_words = P.fit_budget(wall_m=h, budget=budget, estimate=estimate)
-    lay = P.layer_plan(None, h, ruler_layers, layers_from)
+    lay = P.layer_plan(h)
     wake = P.wake_size(ruler, h)
     far = P.far_size(ruler, h, span)
     names = _names(state.get("intake_patches") or [])
@@ -277,11 +274,6 @@ def plan_case(ws: Path, state, *, wrap_reason: str = "") -> dict | None:
                      "attempt_lifted": ""}}
     (ws / "geom_box.json").write_text(json.dumps({"domain_min": list(dmin), "domain_max": list(dmax)}))
     _review_stl(ws, tris, names["wall_name"], names["far_name"], dmin, dmax, ground)
-    # VER-mark10 built: a thinner first layer asked at a mark - the layers rebuilt there (mark_sizing.layer_marks)
-    from meshpipeline.engines.bodyfit import mark_sizing as MKS_L
-    lay_marks = MKS_L.layer_marks(ws, plan.get("first_m"))
-    if lay_marks:
-        plan["layer_marks"] = lay_marks
     return P.write_spec(ws, plan)
 
 

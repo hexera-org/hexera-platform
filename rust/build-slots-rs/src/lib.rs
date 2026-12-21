@@ -100,6 +100,7 @@ fn encoded_error(message: &str) -> Option<PyErr> {
             "collections.abc",
             "logging",
             "meshpipeline.application",
+            "re",
             "typing",
         ];
         const ORIGINAL_PACKAGES: &[&str] = &["meshpipeline"];
@@ -270,6 +271,7 @@ fn error(message: String) -> PyErr {
         "collections.abc",
         "logging",
         "meshpipeline.application",
+        "re",
         "typing",
     ];
     const ORIGINAL_PACKAGES: &[&str] = &["meshpipeline"];
@@ -455,6 +457,51 @@ fn unpickled_error(py: Python<'_>, kind: &str, text: &str) -> Py<PyAny> {
         .unbind()
 }
 
+mod py_str {
+    use pyo3::prelude::*;
+    use pyo3::types::PyString;
+
+    fn lone(obj: &Bound<'_, PyAny>) -> bool {
+        obj.is_instance_of::<PyString>() && obj.extract::<String>().is_err()
+    }
+
+    fn refused(name: &str) -> PyErr {
+        pyo3::exceptions::PyTypeError::new_err(format!(
+            "argument '{name}': str holds a lone surrogate, which a Rust String cannot hold"
+        ))
+    }
+
+    #[allow(dead_code)]
+    fn one(obj: &Bound<'_, PyAny>, name: &str) -> PyResult<String> {
+        obj.extract::<String>()
+            .map_err(|e| if lone(obj) { refused(name) } else { e })
+    }
+
+    #[allow(dead_code)]
+    fn optional(obj: &Bound<'_, PyAny>, name: &str) -> PyResult<Option<String>> {
+        if obj.is_none() {
+            Ok(None)
+        } else {
+            one(obj, name).map(Some)
+        }
+    }
+
+    #[allow(dead_code)]
+    fn list(obj: &Bound<'_, PyAny>, name: &str) -> PyResult<Vec<String>> {
+        obj.extract::<Vec<String>>().map_err(|e| {
+            let holds_lone = !obj.is_instance_of::<PyString>()
+                && obj
+                    .try_iter()
+                    .is_ok_and(|items| items.flatten().any(|x| lone(&x)));
+            if holds_lone { refused(name) } else { e }
+        })
+    }
+
+    pub fn one_say(obj: &Bound<'_, PyAny>) -> PyResult<String> {
+        one(obj, "say")
+    }
+}
+
 fn place_inner(
     builds: Bound<'_, PyAny>,
     studies: Bound<'_, PyAny>,
@@ -481,6 +528,62 @@ fn place_py(
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
+fn picker_names_inner(
+    rows: Bound<'_, PyAny>,
+    studies: Option<Bound<'_, PyAny>>,
+) -> Result<serde_json::Value, String> {
+    let rows: serde_json::Value = crate::pyconv::FromPy::from_py(&rows)?;
+    let studies: Option<serde_json::Value> = match &studies {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let out = port::picker_names(rows, studies)?;
+    Ok(out)
+}
+
+/// `picker_names`.
+#[pyfunction]
+#[pyo3(name = "picker_names", signature = (rows, studies=None))]
+fn picker_names_py(
+    py: Python<'_>,
+    rows: Bound<'_, PyAny>,
+    #[pyo3(from_py_with = crate::pyconv::given)] studies: Option<Bound<'_, PyAny>>,
+) -> PyResult<Py<PyAny>> {
+    picker_names_inner(rows, studies)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
+fn said_inner(names: Bound<'_, PyAny>, n: Bound<'_, PyAny>, start: bool) -> Result<String, String> {
+    let names: serde_json::Value = crate::pyconv::FromPy::from_py(&names)?;
+    let n: serde_json::Value = crate::pyconv::FromPy::from_py(&n)?;
+    let out = port::said(names, n, start)?;
+    Ok(out)
+}
+
+/// `said`.
+#[pyfunction]
+#[pyo3(name = "said", signature = (names, n, *, start=false))]
+fn said_py(names: Bound<'_, PyAny>, n: Bound<'_, PyAny>, start: bool) -> PyResult<String> {
+    said_inner(names, n, start).map_err(crate::error)
+}
+
+fn this_build_inner(text: Bound<'_, PyAny>, say: String) -> Result<String, String> {
+    let text: serde_json::Value = crate::pyconv::FromPy::from_py(&text)?;
+    let out = port::this_build(text, say)?;
+    Ok(out)
+}
+
+/// `this_build`.
+#[pyfunction]
+#[pyo3(name = "this_build", signature = (text, say=String::from("this build")))]
+fn this_build_py(
+    text: Bound<'_, PyAny>,
+    #[pyo3(from_py_with = crate::py_str::one_say)] say: String,
+) -> PyResult<String> {
+    this_build_inner(text, say).map_err(crate::error)
+}
+
 #[cfg(feature = "python-module")]
 #[pymodule]
 #[pyo3(name = "_native")]
@@ -489,5 +592,8 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(crate::unpickled_error, m)?)?;
     m.add_function(wrap_pyfunction!(crate::replay_error, m)?)?;
     m.add_function(wrap_pyfunction!(crate::place_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::picker_names_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::said_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::this_build_py, m)?)?;
     Ok(())
 }

@@ -98,7 +98,6 @@ fn encoded_error(message: &str) -> Option<PyErr> {
         const IMPORTED_MODULES: &[&str] = &[
             "collections.abc",
             "dataclasses",
-            "meshpipeline.agents.intake.flow",
             "meshpipeline.application.flow_kind",
             "meshpipeline.application.geometry_hold",
             "meshpipeline.contracts.element_words",
@@ -270,7 +269,6 @@ fn error(message: String) -> PyErr {
     const IMPORTED_MODULES: &[&str] = &[
         "collections.abc",
         "dataclasses",
-        "meshpipeline.agents.intake.flow",
         "meshpipeline.application.flow_kind",
         "meshpipeline.application.geometry_hold",
         "meshpipeline.contracts.element_words",
@@ -657,17 +655,17 @@ fn with_analysis_py(
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
-fn set_analysis_line_inner(messages: Bound<'_, PyAny>) -> Result<String, String> {
+fn set_analysis_line_inner(messages: Bound<'_, PyAny>, opus: bool) -> Result<String, String> {
     let messages: serde_json::Value = crate::pyconv::FromPy::from_py(&messages)?;
-    let out = port::set_analysis_line(messages)?;
+    let out = port::set_analysis_line(messages, opus)?;
     Ok(out)
 }
 
 /// `set_analysis_line`.
 #[pyfunction]
-#[pyo3(name = "set_analysis_line", signature = (messages))]
-fn set_analysis_line_py(messages: Bound<'_, PyAny>) -> PyResult<String> {
-    set_analysis_line_inner(messages).map_err(crate::error)
+#[pyo3(name = "set_analysis_line", signature = (messages, *, opus=false))]
+fn set_analysis_line_py(messages: Bound<'_, PyAny>, opus: bool) -> PyResult<String> {
+    set_analysis_line_inner(messages, opus).map_err(crate::error)
 }
 
 fn reading_for_data_inner(messages: Bound<'_, PyAny>) -> Result<serde_json::Value, String> {

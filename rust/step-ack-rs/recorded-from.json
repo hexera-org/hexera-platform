@@ -1,21 +1,20 @@
 {
   "unit": "src/meshpipeline/agents/intake/step_ack.py",
-  "files": 13,
-  "fingerprint": "e39df86e515e3c62",
+  "files": 12,
+  "fingerprint": "b82f1ad82002cc76",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/agents/__init__.py": "5cd9206ff2bfd4e01a7364758d798e890014445ffc8bafc3ae94f0c0a44c2d42",
     "src/meshpipeline/agents/intake/__init__.py": "3ddb8da793fcda7da956a80fe8a56771b6e56a9e17330867a06e97e9d5fb5d89",
-    "src/meshpipeline/agents/intake/flow.py": "82e55aab82009363d92a622e194cbaae06d306bb1206db59d1c1b38aa5a12e0b",
-    "src/meshpipeline/agents/intake/reply_rules.py": "3638ee5f38f787d7ded2c4395274a022720a114d89b370f3b8a83eb039b8ef33",
+    "src/meshpipeline/agents/intake/flow.py": "f130c4d7a0e99ed8d3b626cccd09dc6533cd4f3733846784d7e5828e9af5b1c5",
+    "src/meshpipeline/agents/intake/reply_rules.py": "18b03b39b68fca9773ede4b382f63491692e4a0edc4f5d76118c42d6325f4938",
     "src/meshpipeline/agents/intake/step_ack.py": "7814a44914a8bd5a5652b7093e7c69c98cc4fb06ae16867059170e333e2b1a9f",
     "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
-    "src/meshpipeline/application/flow_kind.py": "74116decfdae0ce19d2c3e0eb47af6c5a6e83cd5194c838b22c61969435eee21",
-    "src/meshpipeline/application/geometry_hold.py": "cb65ccfe80357d69e0db26a246d36965d8daeb70295707da9c0df6c507096a26",
-    "src/meshpipeline/application/purpose_map.py": "679f78ae10fc73111dbc299a2e5b26adfd4802f2661bf822904e76fe88f31f61",
+    "src/meshpipeline/application/flow_kind.py": "53198ef5600f5acd1e68ecfd2e35aa6aacbca52d9d1ff52190bbc3d32bce9663",
+    "src/meshpipeline/application/geometry_hold.py": "e56565d1f86970d2c40de0ec3082b3c1ce78e36c8d935279df9be9e05c15249f",
+    "src/meshpipeline/application/purpose_map.py": "5ff59f0b7e8de56aa8e6c5d7dcfe2774abce8d4337802cd39816b1d4340d1a87",
     "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
-    "src/meshpipeline/contracts/element_words.py": "c904dd798429d0c514006ebc94724d903143be8e9306f0680f6930e581af43bc",
-    "src/meshpipeline/contracts/flow_conditions.py": "25fca96874d173ebad93da32297bd5d2932ddb60d0181e870123ab9f6c3fb01b"
+    "src/meshpipeline/contracts/element_words.py": "f1522c4d13c0b476953c2921d888190504f9bbfd112fb4da8ac996cb345281e3"
   },
   "closure": 2,
   "loosened": {
@@ -64,8 +63,7 @@
     "src/meshpipeline/application/geometry_hold.py",
     "src/meshpipeline/application/purpose_map.py",
     "src/meshpipeline/contracts/__init__.py",
-    "src/meshpipeline/contracts/element_words.py",
-    "src/meshpipeline/contracts/flow_conditions.py"
+    "src/meshpipeline/contracts/element_words.py"
   ],
   "runtime": {
     "program": "python3",

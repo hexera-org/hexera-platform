@@ -687,8 +687,14 @@ fn latest_word(
     Ok(None)
 }
 
-/// Port of `set_analysis_line`: the plain line of a kept analysis while it is the latest word on it.
-pub fn set_analysis_line(messages: Value) -> Result<String, String> {
+/// Port of `set_analysis_line`: the plain line of a kept analysis while it is the latest word on it; on Opus's part
+/// (`opus`) the route Opus set last, whatever a later message names.
+pub fn set_analysis_line(messages: Value, opus: bool) -> Result<String, String> {
+    if opus {
+        let kept = opus_set(&messages)?.map(|(message, _)| set_reading(&message, ""));
+        let line = kept.transpose()?.flatten();
+        return Ok(line.map_or("", |(_, line)| line).to_owned());
+    }
     let latest = latest_word(&said_by(&messages)?)?;
     Ok(latest.map_or("", |(_, line)| line).to_owned())
 }

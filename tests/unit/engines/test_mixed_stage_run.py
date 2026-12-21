@@ -59,7 +59,7 @@ def test_walls_short_for_their_thickness_are_still_meshed_and_said(tmp_path, mon
     ws = _stage(fam._family("box_corners")[0], tmp_path / "ws")
     rec = asyncio.run(FD.shell_pass(ws, {"fea_mesh_as": "mixed"}, job_id="j", run=_Run()))
     assert rec["made"] is True, rec.get("why")
-    assert len(rec["too_thick"]) == 5 and rec["reach_gate"] is False
+    assert len(rec["too_thick"]) == 5
     assert rec["words"].endswith(" 5 walls reach under 10 times their thickness from a joint: shell theory is less "
                                  "exact there.")
     assert all((ws / f).stat().st_size > 0 for f in mixed_run.FILES)

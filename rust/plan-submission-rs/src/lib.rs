@@ -102,7 +102,6 @@ fn encoded_error(message: &str) -> Option<PyErr> {
             "meshpipeline.application",
             "meshpipeline.application.geometry_confirmation",
             "meshpipeline.application.shell_check",
-            "meshpipeline.contracts",
             "meshpipeline.contracts.model_inference",
             "meshpipeline.engines.registry",
             "re",
@@ -278,7 +277,6 @@ fn error(message: String) -> PyErr {
         "meshpipeline.application",
         "meshpipeline.application.geometry_confirmation",
         "meshpipeline.application.shell_check",
-        "meshpipeline.contracts",
         "meshpipeline.contracts.model_inference",
         "meshpipeline.engines.registry",
         "re",
@@ -577,80 +575,6 @@ fn repair_submission_py(
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
-fn cfd_case_inner(
-    messages: Bound<'_, PyAny>,
-    intake_patches: Bound<'_, PyAny>,
-) -> Result<Option<serde_json::Value>, String> {
-    let messages: serde_json::Value = crate::pyconv::FromPy::from_py(&messages)?;
-    let intake_patches: serde_json::Value = crate::pyconv::FromPy::from_py(&intake_patches)?;
-    let out = port::cfd_case(messages, intake_patches)?;
-    Ok(out)
-}
-
-/// `cfd_case`.
-#[pyfunction]
-#[pyo3(name = "cfd_case", signature = (messages, intake_patches))]
-fn cfd_case_py(
-    py: Python<'_>,
-    messages: Bound<'_, PyAny>,
-    intake_patches: Bound<'_, PyAny>,
-) -> PyResult<Py<PyAny>> {
-    cfd_case_inner(messages, intake_patches)
-        .map_err(crate::error)
-        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
-}
-
-fn cfd_submission_inner(
-    messages: Bound<'_, PyAny>,
-    case: Bound<'_, PyAny>,
-    engine: String,
-    engine_params: Bound<'_, PyAny>,
-) -> Result<serde_json::Value, String> {
-    let messages: serde_json::Value = crate::pyconv::FromPy::from_py(&messages)?;
-    let case: serde_json::Value = crate::pyconv::FromPy::from_py(&case)?;
-    let engine_params: serde_json::Value = crate::pyconv::FromPy::from_py(&engine_params)?;
-    let out = port::cfd_submission(messages, case, engine, engine_params)?;
-    Ok(out)
-}
-
-/// `cfd_submission`.
-#[pyfunction]
-#[pyo3(name = "cfd_submission", signature = (messages, case, *, engine, engine_params))]
-fn cfd_submission_py(
-    py: Python<'_>,
-    messages: Bound<'_, PyAny>,
-    case: Bound<'_, PyAny>,
-    #[pyo3(from_py_with = crate::py_str::one_engine)] engine: String,
-    engine_params: Bound<'_, PyAny>,
-) -> PyResult<Py<PyAny>> {
-    cfd_submission_inner(messages, case, engine, engine_params)
-        .map_err(crate::error)
-        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
-}
-
-fn with_conditions_sentence_inner(
-    messages: Bound<'_, PyAny>,
-    args: Bound<'_, PyAny>,
-) -> Result<serde_json::Value, String> {
-    let messages: serde_json::Value = crate::pyconv::FromPy::from_py(&messages)?;
-    let args: serde_json::Value = crate::pyconv::FromPy::from_py(&args)?;
-    let out = port::with_conditions_sentence(messages, args)?;
-    Ok(out)
-}
-
-/// `with_conditions_sentence`.
-#[pyfunction]
-#[pyo3(name = "with_conditions_sentence", signature = (messages, args))]
-fn with_conditions_sentence_py(
-    py: Python<'_>,
-    messages: Bound<'_, PyAny>,
-    args: Bound<'_, PyAny>,
-) -> PyResult<Py<PyAny>> {
-    with_conditions_sentence_inner(messages, args)
-        .map_err(crate::error)
-        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
-}
-
 #[cfg(feature = "python-module")]
 #[pymodule]
 #[pyo3(name = "_native")]
@@ -661,8 +585,5 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(crate::fea_part_words_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::fea_submission_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::repair_submission_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::cfd_case_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::cfd_submission_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::with_conditions_sentence_py, m)?)?;
     Ok(())
 }

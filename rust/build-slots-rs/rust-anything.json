@@ -9,7 +9,7 @@
     {
       "name": "place",
       "file": "src/meshpipeline/application/build_slots.py",
-      "line": 28,
+      "line": 29,
       "params": [
         {
           "name": "builds",
@@ -31,6 +31,88 @@
         }
       ],
       "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "picker_names",
+      "file": "src/meshpipeline/application/build_slots.py",
+      "line": 150,
+      "params": [
+        {
+          "name": "rows",
+          "ts_type": "Record<string, unknown>[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "studies",
+          "ts_type": "Record<string, unknown>[]",
+          "optional": true,
+          "rest": false,
+          "default": "()"
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "said",
+      "file": "src/meshpipeline/application/build_slots.py",
+      "line": 204,
+      "params": [
+        {
+          "name": "names",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "n",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "start",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "False",
+          "keyword_only": true
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "this_build",
+      "file": "src/meshpipeline/application/build_slots.py",
+      "line": 221,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "say",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"this build\""
+        }
+      ],
+      "returns": "string",
       "is_async": false,
       "is_generator": false,
       "type_params": [],

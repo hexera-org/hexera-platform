@@ -521,7 +521,7 @@ FLOW = [
           {"question": {"type": "string"}, "readings": {"type": "array", "items": {"type": "string"}},
            "highlight": {"type": "array", "items": {"type": "string"}},
            "proposed_engine": {"type": "string"}}, ["question"],
-          {"question": "Finer at the fillet F7 or at the hole F12?", "readings": ["the fillet F7", "the hole F12"],
+          {"question": "Finer at the fillet or at the large hole?", "readings": ["the fillet", "the large hole"],
            "highlight": ["F7", "F12"]}),
 ]
 

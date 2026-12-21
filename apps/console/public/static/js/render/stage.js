@@ -119,6 +119,9 @@ export function attHtml(rows,faces,sid){
 /* cards drawn live from their push this page, by kind|ref|round: the reply that lists them does not draw them twice */
 const _livePushed=new Set();
 const cardKey=(c)=>`${c&&c.kind}|${c&&c.ref}|${c&&c.round!=null?c.round:''}`;
+/** The run box's header line when its step log could not be read back (stepsMissing). */
+export const STEPS_MISSING = 'steps incomplete: reload the page to see them all';
+
 export const Stage = {
   // The conversation, empty: before there is a part the work area beside it holds the place to drop one
   // (viewer/start_view.js), and the examples of what to say stand here until the first line does.
@@ -158,7 +161,9 @@ export const Stage = {
     // the repair lane and a repair-only run's shape are the run's own
     this._rr=null;this._repairOnly=false;
     // a change to a delivered mesh names its box so (changeRun)
-    this._changeRun=false;},
+    this._changeRun=false;
+    // the run's step log could not be read back (stepsMissing): said in its box's header, never as a chat bubble
+    this._stepsMissing=false;},
   col(){return document.getElementById('cc');},
   /* THE CONVERSATION FOLLOWS THE NEWEST LINE ONLY WHILE THE READER IS AT IT. Scrolled up to read, it stays where
      they put it however the run updates; back at the bottom, it follows again. `force` is for what the user just
@@ -569,6 +574,9 @@ export const Stage = {
     Run.waiting(started?'':text);this.drawLive();},
   // The Cancel control is shown ONLY for a run this page is attached to live. A replayed run
   // renders the same card, and a control that could stop nothing must not be on it.
+  /* THE RUN'S STEP LOG COULD NOT BE READ BACK (main.js replay): the steps in this box are incomplete. Said in the box's
+     own header when the run ends (wave 9: a run's missing steps show in its run block, never as an assistant bubble) */
+  stepsMissing(){this.ensureProc();this._stepsMissing=true;},
   showCancel(){const b=this.proc?.querySelector('#proc-cancel');if(b)b.hidden=false;},
 
   // THE RUN'S CLOCK IS THE SERVER'S. It counts from when the job was created, not from when this
@@ -1367,10 +1375,11 @@ export const Stage = {
       if(orb)orb.innerHTML='<circle class="end-ring" cx="12" cy="12" r="10"/>'+(END_GLYPH[end]||END_GLYPH.pass);
       // ONE STATEMENT OF THE ENDING: the title says it; the clock beside it is the run's one total time
       this.proc.querySelector('.proc-title').textContent=this._repairOnly?(data.pass?repairTitle:cancelled?'Run cancelled':'Repair failed')
-        :concerns?'Mesh ready, with concerns':asks?`Mesh ready, but ${missed}`:notes?'Mesh ready, with notes':data.pass?'Mesh ready'
+        :concerns?'Mesh ready, with concerns':asks?`Mesh ready, but ${missed}`:unreviewed?'Mesh ready, not reviewed':notes?'Mesh ready, with notes':data.pass?'Mesh ready'
         // a change to a delivered mesh that did not come through: that mesh is still there, as it was
         :this._changeRun?(cancelled?'Change cancelled':'Change not made'):cancelled?'Run cancelled':'Run failed';
-      this.proc.querySelector('#proc-sub').textContent=cancelled&&data.cancelReason?`reason: ${data.cancelReason}`:'';
+      this.proc.querySelector('#proc-sub').textContent=cancelled&&data.cancelReason?`reason: ${data.cancelReason}`
+        :this._stepsMissing?STEPS_MISSING:'';
       this.proc.dataset.attempts=att;
       // a cancelled change is said in its one line: nothing ran, so no step rows each saying "Not reached."
       if(this._changeRun&&cancelled&&this.tl){this.tl.style.display='none';this.proc.classList.add('proc-oneline');}
@@ -1389,7 +1398,7 @@ export const Stage = {
     // it, and no second persona announces it.
     // A message of several lines is the backend's structured account (final_result.render_message):
     // drawn as a summary with its detail folded away. A one-line ending stays a plain chat line.
-    if(data.text&&String(data.text).includes('\n'))this.outcome(data.text,{concerns,notes,asks,change:this._changeRun,
+    if(data.text&&String(data.text).includes('\n'))this.outcome(data.text,{concerns,notes,asks,unreviewed,change:this._changeRun,
       engineer:data.leadBy==='mesh_engineer'});
     else if(data.text)this.chat('assistant',data.text);
 

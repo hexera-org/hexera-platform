@@ -8,12 +8,14 @@ from pathlib import Path
 
 import pytest
 from tests.engine_workspaces import build_workspace, engine_names
+from tests.unit.agents.intake import kept_part
 
 from meshpipeline.application import job_service as js
 from meshpipeline.application import review_seed as RS
 from meshpipeline.artifact_keys import review_seed_key
 from meshpipeline.contracts import object_storage as OS
 from meshpipeline.errors import FailureClass
+from meshpipeline.pipeline import opus_run
 
 JOB = str(uuid.uuid4())
 PARENT = str(uuid.uuid4())
@@ -42,6 +44,15 @@ class _Store:
 
 async def _anoop(_v=None) -> None:
     return None
+
+
+def _kept() -> dict:
+    """The run's initial state as the only caller (pipeline_run) passes it: the kept FEA shell route's bracket, with its
+    upload (the older reviewer's second look is a kept route's; an Opus run's dispute goes to Opus)."""
+    state = {"purpose": "structural", "dimensionality": "3D", "fea_mesh_as": "shell", "engine": "gmsh",
+             "geometry": {"ref": kept_part.upload_ref("bracket.step")}}
+    assert opus_run.owner_of(state) == opus_run.OWNER_KEPT
+    return state
 
 
 def _dispute():
@@ -89,7 +100,7 @@ def two_workers(tmp_path, monkeypatch):
 async def test_a_second_look_on_a_worker_that_never_had_the_mesh_is_seeded_from_the_object_store(two_workers):
     b = two_workers["b"]
     assert js.final_attempt_workspace(PARENT) is None, "worker B must start without the parent's workspace"
-    state: dict = {}
+    state = _kept()
     await js.seed_dispute_run(state, _dispute(), job_id=JOB, jlog=_Log(), publish=_anoop)
     restored = Path(state["openfoam_workspace"])
     assert restored == (b / PARENT / "generation_1" / "attempt_2"), restored
@@ -106,7 +117,7 @@ async def test_a_second_look_on_a_worker_that_never_had_the_mesh_is_seeded_from_
 async def test_a_worker_that_still_has_the_mesh_never_fetches_it(two_workers, monkeypatch):
     import meshpipeline.settings.runtime as rtcfg
     monkeypatch.setattr(rtcfg, "WORKSPACE_BASE", str(two_workers["a"]))
-    state: dict = {}
+    state = _kept()
     await js.seed_dispute_run(state, _dispute(), job_id=JOB, jlog=_Log(), publish=_anoop)
     assert Path(state["openfoam_workspace"]) == two_workers["parent_ws"]
     assert two_workers["store"].downloads == []
@@ -133,10 +144,10 @@ async def test_a_mesh_kept_nowhere_ends_the_second_look_told_never_as_our_failur
     monkeypatch.setattr(rtcfg, "WORKSPACE_BASE", str(tmp_path))
     OS.set_object_store(_Store())                       # the store is there; the seed is not (purged, or older)
     try:
-        state: dict = {}
+        state = _kept()
         with pytest.raises(js.DisputeMaterialGone) as ei:
             await js.seed_dispute_run(state, _dispute(), job_id=JOB, jlog=_Log(), publish=_anoop)
-        assert state == {}
+        assert state == _kept()
         gone = ei.value
         assert gone.failure_class is FailureClass.USER_INPUT and not gone.failure_class.is_system
     finally:
@@ -167,7 +178,7 @@ async def test_a_store_that_cannot_be_reached_is_said_as_ours_and_retryable(tmp_
     OS.set_object_store(_Down())
     try:
         with pytest.raises(js._SystemFailure) as ei:
-            await js.seed_dispute_run({}, _dispute(), job_id=JOB, jlog=_Log(), publish=_anoop)
+            await js.seed_dispute_run(_kept(), _dispute(), job_id=JOB, jlog=_Log(), publish=_anoop)
     finally:
         OS.set_object_store(None)
     assert not isinstance(ei.value, js.DisputeMaterialGone)

@@ -192,6 +192,9 @@ async def _refuse(state, job_id: str, engine: str, rejections: list, *, analysis
             "engine": _engine_label(engine),
             "facts": {"codes": codes, "phases": sorted({r.phase for r in rejections}), "flow": flow, "form": form},
             "attempt": int(state.get("retry_count", 0) or 0)}}
+    if not owned:
+        # (the kept route's refusal below: the ladder's takers, its move on, the fixed who-can lines)
+        opus_run.never_on_opus("the kept route's admission refusal and offer (geometry_admission._refuse)", state)
     able: list[str] = []
     moves_on = False
     if by_design:

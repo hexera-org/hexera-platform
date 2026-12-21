@@ -9,9 +9,11 @@ import json
 import uuid
 
 import pytest
+from tests.unit.agents.intake import kept_part
 
 from meshpipeline.application import job_service as js
 from meshpipeline.errors import SystemFailure
+from meshpipeline.pipeline import opus_run
 
 JOB = str(uuid.uuid4())
 PARENT = str(uuid.uuid4())
@@ -46,6 +48,15 @@ def _acollect(sink):
     async def _c(v):
         sink.append(v)
     return _c
+
+
+def _kept(**over) -> dict:
+    """The run's initial state as the only caller (pipeline_run) passes it: a kept 2D flow with its upload (the
+    older reviewer's second look is a kept route's; an Opus run's dispute goes to Opus)."""
+    state = {"purpose": "external_cfd", "dimensionality": "2D", "engine": "gmsh",
+             "geometry": {"ref": kept_part.upload_ref("section.step")}, **over}
+    assert opus_run.owner_of(state) == opus_run.OWNER_KEPT
+    return state
 
 
 def _dispute(**kw):
@@ -95,7 +106,7 @@ def test_a_parent_without_engine_params_is_warned_not_refused(parent):
 # seeding
 
 async def test_the_state_inherits_the_parents_mesh_engine_and_regime(parent):
-    state: dict = {}
+    state = _kept()
     await js.seed_dispute_run(state, _dispute(), job_id=JOB, jlog=_Log(), publish=_anoop)
     assert state["openfoam_workspace"] == str(parent)
     assert state["engine"] == "gmsh"
@@ -108,23 +119,23 @@ async def test_the_state_inherits_the_parents_mesh_engine_and_regime(parent):
 
 
 async def test_the_parent_mesh_is_marked_as_having_passed_its_gates(parent):
-    state: dict = {}
+    state = _kept()
     await js.seed_dispute_run(state, _dispute(), job_id=JOB, jlog=_Log(), publish=_anoop)
     assert state["executor_success"] is True
 
 
 async def test_the_parents_request_is_inherited_only_when_absent(parent):
-    fresh: dict = {}
+    fresh = _kept()
     await js.seed_dispute_run(fresh, _dispute(), job_id=JOB, jlog=_Log(), publish=_anoop)
     assert fresh["request_txt"] == "mesh the wing"
 
-    kept: dict = {"request_txt": "the user's own new words"}
+    kept = _kept(request_txt="the user's own new words")
     await js.seed_dispute_run(kept, _dispute(), job_id=JOB, jlog=_Log(), publish=_anoop)
     assert kept["request_txt"] == "the user's own new words"
 
 
 async def test_the_workspace_pointer_stays_inside_the_workspace_root(parent, tmp_path):
-    state: dict = {}
+    state = _kept()
     await js.seed_dispute_run(state, _dispute(), job_id=JOB, jlog=_Log(), publish=_anoop)
     from pathlib import Path
     assert Path(state["openfoam_workspace"]).resolve().is_relative_to(tmp_path.resolve())
@@ -150,7 +161,7 @@ async def test_the_capture_is_keyed_so_a_replay_does_not_duplicate_it(parent, mo
     monkeypatch.setattr(cl, "TrainingLogger", _TL)
 
     for _ in range(2):
-        await js.seed_dispute_run({}, _dispute(), job_id=JOB, jlog=_Log(), publish=_anoop)
+        await js.seed_dispute_run(_kept(), _dispute(), job_id=JOB, jlog=_Log(), publish=_anoop)
     assert [e[1] for e in logged] == ["dispute-context", "dispute-context"], (
         "the capture is not keyed by a stable operation id, so a replay writes a new record")
     assert logged[0][2]["parent_engine"] == "gmsh"
@@ -169,17 +180,17 @@ async def test_no_capture_is_written_when_the_parent_cannot_be_reviewed(tmp_path
     monkeypatch.setattr(rtcfg, "WORKSPACE_BASE", str(tmp_path))
 
     with pytest.raises(SystemFailure):
-        await js.seed_dispute_run({}, _dispute(), job_id=JOB, jlog=_Log(), publish=_anoop)
+        await js.seed_dispute_run(_kept(), _dispute(), job_id=JOB, jlog=_Log(), publish=_anoop)
     assert logged == [], "a capture recorded a dispute that never resolved"
 
 
 async def test_a_failed_resolution_writes_no_state_key(tmp_path, monkeypatch):
     import meshpipeline.settings.runtime as rtcfg
     monkeypatch.setattr(rtcfg, "WORKSPACE_BASE", str(tmp_path))
-    state: dict = {}
+    state = _kept()
     with pytest.raises(SystemFailure):
         await js.seed_dispute_run(state, _dispute(), job_id=JOB, jlog=_Log(), publish=_anoop)
-    assert state == {}, "a half-seeded state was left behind for a dispute that did not resolve"
+    assert state == _kept(), "a half-seeded state was left behind for a dispute that did not resolve"
 
 
 async def test_a_capture_failure_never_stops_the_dispute(parent, monkeypatch):
@@ -188,7 +199,7 @@ async def test_a_capture_failure_never_stops_the_dispute(parent, monkeypatch):
     class _Boom:
         def __init__(self, job_id): raise RuntimeError("capture down")
     monkeypatch.setattr(cl, "TrainingLogger", _Boom)
-    state: dict = {}
+    state = _kept()
     log = _Log()
     await js.seed_dispute_run(state, _dispute(), job_id=JOB, jlog=log, publish=_anoop)
     assert state["engine"] == "gmsh" and log.warnings
@@ -196,7 +207,7 @@ async def test_a_capture_failure_never_stops_the_dispute(parent, monkeypatch):
 
 async def test_the_user_is_told_how_many_regions_were_flagged(parent):
     announced: list = []
-    await js.seed_dispute_run({}, _dispute(), job_id=JOB, jlog=_Log(), publish=_acollect(announced))
+    await js.seed_dispute_run(_kept(), _dispute(), job_id=JOB, jlog=_Log(), publish=_acollect(announced))
     assert announced == [2]
 
 
@@ -212,3 +223,13 @@ def test_the_orchestrator_no_longer_seeds_the_dispute_itself():
     assert "dispute_context" not in src, "the run writes the dispute capture again"
     assert "mesh_mode" not in src, "the run reads the parent manifest itself again"
     assert "seed_dispute_run" in src
+
+
+async def test_an_opus_runs_state_trips_the_second_look_seed(parent):
+    """The same seed on an Opus FEA solid's state (a dispute that should have gone to Opus) trips the wire."""
+    state = {"purpose": "structural", "dimensionality": "3D", "engine": "gmsh",
+             "geometry": {"ref": kept_part.upload_ref("bracket.step")}}
+    assert opus_run.owner_of(state) == opus_run.OWNER_OPUS
+    with pytest.raises(opus_run.OpusTripwire, match="second-look seed"):
+        await js.seed_dispute_run(state, _dispute(), job_id=JOB, jlog=_Log(), publish=_anoop)
+    opus_run.FIRED.clear()

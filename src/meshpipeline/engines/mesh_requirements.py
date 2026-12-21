@@ -81,12 +81,8 @@ logger = logging.getLogger(__name__)
 RULE_READ = "NOTE-7"
 RULE_NOT_APPLIED = "NOTE-8"
 RULE_NOTHING = "NOTE-9"
-RULE_FLOW = "NOTE-10"          # the flow fields of the same reading (a count, layers, a size at the walls or in a place)
-RULE_KIND_WORDS = "NOTE-11"
 RULE_TOLD = "NOTE-12"           # every ask is told back: applied, nearest, not applied, or not a mesh setting
 TOOL = "mesh_requirements"
-CONSUMER = "mesh_requirements"
-STEP = "mesh_requirements"
 #: the reading as the workspace keeps it, for the steps that mesh in a process of their own (engines/shell_run,
 #: engines/mixed_run): written when the notes ask for something, removed when they do not
 FILE = "mesh_requirements.json"
@@ -159,7 +155,6 @@ MAX_ALLOWED_PERCENT = 50.0
 #: breaks it) or "flexible" (a target: it may go outside it where that keeps what the analyst wants more, and the
 #: result tells how many elements are outside and by how much, never "not met"). Unstated: STRICT_DEFAULT
 STRICTNESS = ("hard", "flexible")
-STRICT_RULE = "NOTE-14"
 #: what a strictness sentence may be about: one limit (a size field, a quality measure, the count) or a group of them
 STRICT_GROUPS = ("minimums", "maximums", "sizes", "quality", "angles", "counts", "all")
 #: the requirement rows a strictness can be on: the sizes that bound the elements, every quality limit, the counts
@@ -843,7 +838,6 @@ _SAID_QUADS = re.compile(
     re.I)
 
 
-RULE_NOMINAL = "NOTE-27"
 #: NOTE-27: A SIZE NAMED AS THE ELEMENT SIZE FOR THE WHOLE MESH - "nominal element size", "target element size",
 #: "average element size", "typical element length", "global mesh size" - is the global size, whatever field the model
 #: put it in; with no bound word (min, max, shortest, ...) beside it
@@ -894,7 +888,6 @@ def _nominal_sizes(entries: list[dict], notes: str, taken: Sequence[str] = ()) -
     return out
 
 
-RULE_PREFERS_QUADS = "NOTE-28"
 #: NOTE-28: THE WORDS THAT PREFER QUADS - quads as much as possible, a triangle where it fits better: "mostly
 #: quads", "quad-dominant", "quads preferred", "quads where possible", "a few triangles", "triangles where needed /
 #: where they fit better / where a quad can't be well shaped". Read as quads (the Quads choice), never triangles only
@@ -1202,12 +1195,11 @@ def flow_sizes_picked_faces(engine: str) -> bool:
     return str(engine or "").strip().lower() in ("cfmesh", "bodyfit")
 
 
-#: NOTE-31: a whole-mesh word that only counts the user's own pick ("everything I've selected here", "all the faces I
-#: picked", "all of these", "the whole selection") is THE PICK, never the whole mesh. dev, 11 Dec: "on everything ive
-#: sslected here, mesh at 0.5mm" sent with 5 faces picked was read as the whole mesh for its "everything", the faces
-#: were never tied to it, and the part came out at 0.5 mm everywhere (606,418 elements for a 5 mm ask). No number may
-#: stand between the two words: "the whole part at 5 mm and these at 1 mm" is two asks, and stays so.
-RULE_ALL_OF_THE_PICK = "NOTE-31"
+# NOTE-31: a whole-mesh word that only counts the user's own pick ("everything I've selected here", "all the faces I
+# picked", "all of these", "the whole selection") is THE PICK, never the whole mesh. dev, 11 Dec: "on everything ive
+# sslected here, mesh at 0.5mm" sent with 5 faces picked was read as the whole mesh for its "everything", the faces
+# were never tied to it, and the part came out at 0.5 mm everywhere (606,418 elements for a 5 mm ask). No number may
+# stand between the two words: "the whole part at 5 mm and these at 1 mm" is two asks, and stays so.
 _PICK_WORD = (r"(?:s+e?l+e?ct\w*|pick(?:ed|s)?|click(?:ed)?|chosen?|highlight(?:ed)?|marked|tagged|these|those|"
               r"selection)")
 _ALL_OF_THE_PICK = re.compile(
@@ -1223,11 +1215,10 @@ def says_whole_mesh(quote) -> bool:
     return bool(_WHOLE.search(words)) and not _ONLY_THERE.search(words) and not _ALL_OF_THE_PICK.search(words)
 
 
-#: NOTE-43 (11 Dec, F13): WORDS TYPED WITH A PICK THAT SIZE THE BODY the picked faces lie on - "this part at 3 mm",
-#: "these two bodies", the body's own name ("the block") - the one way a size typed with faces picked reaches more than
-#: those faces. Anything else typed with a pick ("all of these at 3mm") is for the faces only, on one part or many: the
-#: bodies the faces lie on keep the whole mesh's size. Words naming faces ("this part's faces") stay the faces'.
-RULE_BODY_WORDS = "NOTE-43"
+# NOTE-43 (11 Dec, F13): WORDS TYPED WITH A PICK THAT SIZE THE BODY the picked faces lie on - "this part at 3 mm",
+# "these two bodies", the body's own name ("the block") - the one way a size typed with faces picked reaches more than
+# those faces. Anything else typed with a pick ("all of these at 3mm") is for the faces only, on one part or many: the
+# bodies the faces lie on keep the whole mesh's size. Words naming faces ("this part's faces") stay the faces'.
 _BODY_WORDS = re.compile(r"\b(?:th(?:is|at|ese|ose)|the|whole|entire|both|each|every|all(?:\s+of)?(?:\s+the)?)\s+"
                          r"(?:(?:whole|entire|two|three|four)\s+)?(?:parts?|bod(?:y|ies)|components?|solids?|pieces?)\b",
                          re.I)
@@ -1873,12 +1864,16 @@ def _later(earlier: str, quote: str) -> None:
 
 def counts_before_in(block: str) -> list[float]:
     """NOTE-60: the counts a rendered note's context line gives (contracts/user_notes COUNTS_BEFORE_MARK)."""
-    from meshpipeline.contracts.user_notes import COUNTS_BEFORE_MARK
+    from meshpipeline.contracts.user_notes import COUNTS_BEFORE_MARK, OLD_COUNTS_BEFORE_MARK
 
-    at = str(block or "").find(COUNTS_BEFORE_MARK)
-    if at < 0:
+    block = str(block or "")
+    for mark in (COUNTS_BEFORE_MARK, OLD_COUNTS_BEFORE_MARK):     # notes files rendered before 21 Dec carry the old mark
+        at = block.find(mark)
+        if at >= 0:
+            break
+    else:
         return []
-    line = block[at + len(COUNTS_BEFORE_MARK):].split("]", 1)[0]
+    line = block[at + len(mark):].split("]", 1)[0]
     return [float(v.replace(",", "")) for v in re.findall(r"\d[\d,]*", line)]
 
 
@@ -2637,12 +2632,11 @@ def section(status: str, *, requirements: Mapping | None = None, dropped=None, n
             "source": source}
 
 
-#: NOTE-44 (11 Dec, F04): AN ELEMENT COUNT IS NOT A SIZE. The model spec's reader may turn "about 300k elements" into a
-#: size for the whole mesh (2.5 mm); taken, that size froze every size of the plan (the count only moves sizes the
-#: user did not set, PLAN-fea-29), was told as a second ask the user never made, and built 170,258 of the 300,000.
-#: A spec size whose own words hold no length and are the words of a count the reading already holds is not taken:
-#: the count sizes the mesh (PLAN-fea-27), re-aimed once on the built count (PLAN-fea-31).
-RULE_COUNT_NOT_SIZE = "NOTE-44"
+# NOTE-44 (11 Dec, F04): AN ELEMENT COUNT IS NOT A SIZE. The model spec's reader may turn "about 300k elements" into a
+# size for the whole mesh (2.5 mm); taken, that size froze every size of the plan (the count only moves sizes the
+# user did not set, PLAN-fea-29), was told as a second ask the user never made, and built 170,258 of the 300,000.
+# A spec size whose own words hold no length and are the words of a count the reading already holds is not taken:
+# the count sizes the mesh (PLAN-fea-27), re-aimed once on the built count (PLAN-fea-31).
 
 
 def count_made_size(quote: str, rows) -> bool:
@@ -3434,11 +3428,10 @@ def line(row: Mapping) -> str:
     return f"{asked}: {tail if row.get('delivered') is not None else None}."
 
 
-#: NOTE-33: EVERY ASK ENDS IN EXACTLY ONE OF THREE: met; met differently (the next best, a setting not measured, a
-#: shell's aim, a limit said flexible, finer than asked with its why - each said how, with its number); not met (said
-#: why - measured and missed, not applied, or not checked at all). There is no fourth bucket: "applied as a setting"
-#: is met differently, never met, and never silently nothing.
-RULE_THREE_WAYS = "NOTE-33"
+# NOTE-33: EVERY ASK ENDS IN EXACTLY ONE OF THREE: met; met differently (the next best, a setting not measured, a
+# shell's aim, a limit said flexible, finer than asked with its why - each said how, with its number); not met (said
+# why - measured and missed, not applied, or not checked at all). There is no fourth bucket: "applied as a setting"
+# is met differently, never met, and never silently nothing.
 MET, DIFFERENTLY, NOT_MET = "met", "met_differently", "not_met"
 #: what a row of a report that could not be worked out says (engines/fea_requirements.unchecked)
 UNCHECKED_WORDS = "could not be checked on the built mesh"
@@ -3854,7 +3847,7 @@ async def decide(state: Mapping, *, route: str = "", job_id: str = "", run=None,
     return got if got is not None else without("invalid", "it gave no reading")
 
 
-__all__ = ["NO_SETTING_MATCHES", "not_applied_line", "CONSUMER", "FILE", "KINDS", "KIND_WORDS", "PREFERRED_WORDS", "kind_in_words",
+__all__ = ["NO_SETTING_MATCHES", "not_applied_line", "FILE", "KINDS", "KIND_WORDS", "PREFERRED_WORDS", "kind_in_words",
            "prefers_quads", "MAX_LIVE", "asked_rows", "change_of", "not_applied_words", "finish_report", "limit_row", "line", "live_words",
            "pct", "report_words", "share_words", "summary", "MEASURES", "RULE_NOTHING", "RULE_NOT_APPLIED", "RULE_READ", "SHAPES", "SIZES", "SYSTEM",
            "TOOL", "UNITS_MM", "UNREAD_WORDS", "check", "decide", "decisions", "empty", "is_empty", "limit_words",

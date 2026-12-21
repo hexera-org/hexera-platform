@@ -33,8 +33,6 @@ WASHER_MAX = 36
 #: near-square (each row's width its arc length round), at most WASHER_ROWS rows
 WASHER_RING = (1.4, 2.0)
 WASHER_ROWS = 2
-#: SHMESH-51o25: a washer's rows no narrower than the user's shortest edge where a wider ring fits their longest
-RING_AT_LOW = False
 #: a ring squeezed by an edge or another hole may shrink to WASHER_SHRUNK times the hole's diameter; past that the hole
 #: has no washer
 WASHER_SHRUNK = 1.25
@@ -122,7 +120,7 @@ class Washer:
     corners: list = field(default_factory=list)  # SHMESH-45f: a square (four-sided) hole's corners, in loop order
     side_counts: list = field(default_factory=list)
     in_box: bool = False            # SHMESH-48h: a square ring drawn in a free box of a gridded face
-    in_grid: bool = False           # SHMESH-48k: a square ring made of cells of the grid (no imprint)
+    in_grid: bool = False           # (never set since SHMESH-48k's square grid went: shell_adapter still reads it)
     seam: list = field(default_factory=list)  # SHMESH-49e: where its O-grid cuts the hole (the redraw starts it there)
     ring: int = 0                   # after the imprint: the ring's circle
     annulus: int = 0                # ... the surface between hole and ring
@@ -207,12 +205,6 @@ def _flat(gmsh, t: int) -> bool:
 #: CURVED_POINTS points each put on the face), drawn into the face with a fuzzy tolerance of twice the spline's own
 #: largest gap from the face; the ring's nodes stay on the face (ring_mesh)
 CURVED_WASHERS = True
-#: SHMESH-142: A ROUND HOLE OF SPLINE PIECES IN A FLAT FACE TAKES A WASHER. Its rim is not one exact circle (CIRCLE_TOL)
-#: but lies within CURVED_TOL of one: its ring is laid onto the face as a curved face's is. Why: on a customer part two
-#: holes of 20-25 mm drawn as 4-5 B-splines had no ring ("not round: not a four-sided hole of straight edges").
-#: Off: on that part the one hole it found round then failed its ring ("hole and ring nodes do not face each other")
-#: and the face beside it came out with 20 mm triangles
-SPLINE_ROUND_WASHERS = False
 CURVED_TOL = 0.02
 CURVED_POINTS = 48
 
@@ -714,17 +706,6 @@ def _count(r_mm: float, hole_mm: float, face_mm: float, low_mm: float | None = N
             if high_mm is not None:
                 ratio = min(ratio, 0.98 * high_mm * n / (2 * math.pi * r_mm), 1 + rows * 0.98 * high_mm / r_mm)
             if low_mm is not None and (ratio - 1) * r_mm / rows < low_mm:
-                # SHMESH-51o25: a row no narrower than the user's shortest edge (EDGE_MARGIN over it where that
-                # fits) - the ring wider than the face's size gives - where its outer elements stay under their
-                # longest edge and its quads square enough: on the real column 50 one-ring holes of 17.4 mm took rows
-                # 4.0 mm wide (the face's size round them) and 400 elements came out under the user's 5 mm
-                if RING_AT_LOW:
-                    for m_ in (EDGE_MARGIN, 1.0):
-                        up = 1 + rows * m_ * low_mm / r_mm
-                        if (up <= WASHER_RING[1] and (high_mm is None or 2 * math.pi * r_mm * up / n <= 0.98 * high_mm)
-                                and m_ * low_mm <= (0.98 * high_mm if high_mm is not None else math.inf)
-                                and 2 * math.pi * r_mm * up / n <= BOLT_ASPECT * m_ * low_mm):
-                            return n, rows, up
                 if rows < WASHER_ROWS:
                     continue
                 break
@@ -1244,13 +1225,7 @@ def plan_washers(gmsh, tag_of: dict[int, int], size_mm: dict[int, float], hole_s
                 no(info, "shared with another face")
                 continue
             got = _circle_of(gmsh, cl) if flat else _circle_curved(gmsh, cl)
-            spline_round = False
-            if got is None and flat and SPLINE_ROUND_WASHERS:
-                # SHMESH-142: a round hole of spline pieces in a flat face (a mid-surface's rims often are) is not one
-                # exact circle, but its rim lies within CURVED_TOL of one - its ring is laid as a curved face's is
-                got = _circle_curved(gmsh, cl)
-                spline_round = got is not None
-            if not flat or spline_round:
+            if not flat:
                 info["curved"] = True
             if got is None and not flat:
                 info["loop"] = _loop_kind(gmsh, cl)
@@ -1367,8 +1342,8 @@ def plan_washers(gmsh, tag_of: dict[int, int], size_mm: dict[int, float], hole_s
                                 n=cnt, rows=rows, out_mm=2 * math.pi * ratio * r * mm / cnt, info=info,
                                 radii=radii, plain=plain if (radii or kept) else (), kept=kept,
                                 even_under=float(low_mm) / mm if (low_mm and EVEN_UNDER_LOW) else 0.0,
-                                curved=not flat or spline_round,
-                                tol=CURVED_TOL if (not flat or spline_round) else 0.0))
+                                curved=not flat,
+                                tol=CURVED_TOL if not flat else 0.0))
     # SHMESH-51: alike holes of one face take one plan - two rings only when every one of them has room for two (a row
     # of bolt holes with one roomier hole gave that one a bigger box than its neighbours', and the grid broke)
     for w in found:
@@ -2384,8 +2359,6 @@ BOX_FREE = 1.0
 SNAP = 0.75
 #: SHMESH-48i: near lines are made one only where one place keeps every ring on them inside its box
 SNAP_LIMITS = True
-#: SHMESH-48k: a square hole along the frame takes its ring as cells of the grid (else a free box, SHMESH-48h)
-SQUARE_GRID = False
 CELL_MIN = 0.4
 #: SHMESH-48m: lines kept apart (no one place suits both) move apart to this many CELL_MIN, inside their limits
 GAP_MIN = 1.05
@@ -2426,17 +2399,8 @@ BAND_AIMS = (("quad", "min_angle_quad", ">=", 40.0, 30.0, 0.0), ("quad", "max_an
              ("quad", "aspect", "<=", 4.0, 6.0, 0.0))
 #: ... of which at most BAND_SPARE quads may stand between a target and its outer limit (none past one)
 BAND_SPARE = 2
-#: ... a side with 2 (4) segments more than n/4 + 2 (a count the grid holds, e.g. a strip's) takes a second row inside:
-#: a kite at its corner's ring node for each pair; its new nodes smoothed BAND_SMOOTH times. OFF: as placed, the inner
-#: row's quads come out folded (Jacobian under 0, angles to 173 degrees) - not yet a usable template
-BAND_TWO = False
-BAND_SMOOTH = 4
 #: ... and the sides ask the grid for n/4 + 2 (off: the band takes the counts the grid gives)
 BAND_WISH = True
-#: SHMESH-48s: a side 2 segments over n/4 + 2 takes them in a corner block (4 quads, 2 new nodes) at one of its ends.
-#: OFF: taking both extra segments at one corner pulls the ring's quarter half a side off its middle (webreal: quads
-#: to 33 / 150 degrees, Jacobian 0.56) - every such box was refused; the step belongs in the middle or in the grid
-BAND_STEP = False
 
 
 def _boxed(r_mm: float, hole_mm: float, h_mm: float, low_mm: float | None = None,
@@ -2636,8 +2600,8 @@ def _cluster(values: list[tuple[float, str]], tol: float,
         return (limits or {}).get(kind, (-math.inf, math.inf))
 
     def close() -> None:
-        # (SHMESH-48k: a "pin" - where a square ring of the grid meets its box - holds a line where it is, as an edge
-        # does, but the line is still drawn)
+        # (a "pin" - an outline piece's end, SHMESH-48o - holds a line where it is, as an edge does, but the line is
+        # still drawn)
         edges = [x for x, k in group if k == "edge"]
         pins = [x for x, k in group if k == "pin"]
         at = float(np.mean(edges or pins or [x for x, _k in group]))
@@ -3152,32 +3116,17 @@ def box_band(gmsh, w: Washer, index: np.ndarray, xyz: np.ndarray, mm: float, lim
     if len(cidx) != 4:
         raise ValueError("the box's corners are not four nodes")
     gaps = [(cidx[(k + 1) % 4] - cidx[k]) % N for k in range(4)]
-    # each side's extra segments over n/4 + 2, in pairs: one kite each in a row inside (two rows, BAND_TWO)
+    # each side's extra segments over n/4 + 2, in pairs (one row takes none: the counts must suit, or the split below)
     fans = [(g - m - 2) // 2 for g in gaps]
-    # SHMESH-48s: a side 2 segments over (its count held by the grid beside it) takes them at one of its corners: that
-    # corner's block takes 3 of the side's segments (and 1 of the other side's) in 4 quads round 2 new nodes - the
-    # two-to-one step on that side alone. big[c] = the side (c, or c - 1) whose 3 segments corner c takes.
-    big: dict[int, int] = {}
-    if BAND_STEP and any(fans) and all(f in (0, 1) for f in fans):
-        for s in range(4):
-            if fans[s]:
-                c_ = s if s not in big else (s + 1) % 4
-                if c_ in big:
-                    big = {}
-                    break
-                big[c_] = s
-        else:
-            fans = [0, 0, 0, 0]
     corner = [1, 1, 1, 1]                   # SHMESH-51d: segments each corner takes of both its sides (1 kite, 2 block)
     arc_n = [m, m, m, m]                    # ... and each side's share of the ring
-    if BAND_UNEQUAL and not big and (any(g - m - 2 for g in gaps)) and w.boxed2:
+    if BAND_UNEQUAL and (any(g - m - 2 for g in gaps)) and w.boxed2:
         got_u = _band_split(gaps, n)
         if got_u is not None:
             corner, arc_n = got_u
             fans = [0, 0, 0, 0]
     if corner == [1, 1, 1, 1] and arc_n == [m, m, m, m] and (
-            any(g - m - 2 < 0 or (g - m - 2) % 2 for g in gaps) or any(f > 0 for f in fans) and (
-            not BAND_TWO or any(f > 2 for f in fans))):
+            any(g - m - 2 < 0 or (g - m - 2) % 2 for g in gaps) or any(f > 0 for f in fans)):
         raise ValueError(f"its box sides carry {gaps} segments, not {m + 2} (or {m + 2} + 2 a kite) each")
 
     def off(x: float) -> float:
@@ -3191,77 +3140,28 @@ def box_band(gmsh, w: Washer, index: np.ndarray, xyz: np.ndarray, mm: float, lim
     quads: list[list[int]] = []
     new: list[np.ndarray] = []
     base = len(xyz)
-    if not any(fans):
-        # one row: the ring's quarter to the side's middle, a kite at each corner (its tip the corner); a corner in
-        # `big` a block of 4 quads round 2 new nodes taking 3 segments of its big side (SHMESH-48s)
-        def add1(p_: np.ndarray) -> int:
-            new.append(p_)
-            return base + len(new) - 1
+    # one row: the ring's quarter to the side's middle, a kite at each corner (its tip the corner)
 
-        start = [3 if big.get(k) == k else corner[k] for k in range(4)]            # segments corner k takes of side k
-        end = [3 if big.get((k + 1) % 4) == k else corner[(k + 1) % 4] for k in range(4)]  # ... corner k + 1 of side k
-        for k in range(4):
-            apex, C = arcs[k][0], sides[k][0]
-            if k not in big and corner[k] == 2:
-                # SHMESH-51d: a block - 2 segments of each side round one new node X near the corner, 3 quads
-                nxt, prv = sides[k], sides[k - 1]
-                X = add1((xyz[apex] + xyz[nxt[1]] + xyz[prv[-2]] + xyz[C]) / 4.0)
-                quads += [[apex, nxt[2], nxt[1], X], [X, nxt[1], C, prv[-2]], [apex, X, prv[-2], prv[-3]]]
-            elif k not in big:
-                quads.append([apex, sides[k][1], C, sides[k - 1][-2]])
-            else:
-                if big[k] == k:
-                    one, three = sides[k - 1][-2], sides[k][1:4]                    # (prev side 1, this side 3)
-                else:
-                    one, three = sides[k][1], sides[k - 1][-2:-5:-1]               # (this side 1, prev side 3)
-                X = add1(xyz[one] + xyz[three[0]] - xyz[C])
-                Y = add1(0.25 * (xyz[one] + xyz[three[0]] - xyz[C] + xyz[three[1]] + xyz[three[2]] + xyz[apex]))
-                quads += [[one, C, three[0], X], [X, three[0], three[1], Y], [Y, three[1], three[2], apex],
-                          [apex, one, X, Y]]
-            for j in range(arc_n[k]):
-                t0 = start[k]
-                quads.append([arcs[k][j], arcs[k][j + 1], sides[k][t0 + j + 1], sides[k][t0 + j]])
-            if start[k] + arc_n[k] + end[k] != gaps[k]:
-                raise ValueError("its box side's segments did not add up")
-    else:
-        # two rows: an inner row of new nodes (a node on each corner's diagonal, then each side's), the ring to it
-        # with a kite at a ring node for each pair of extra segments, it to the box with a kite at each corner
-        def add(p_: np.ndarray) -> int:
-            new.append(p_)
-            return base + len(new) - 1
+    def add1(p_: np.ndarray) -> int:
+        new.append(p_)
+        return base + len(new) - 1
 
-        corner_mid = [add(0.5 * (xyz[arcs[k][0]] + xyz[sides[k][0]])) for k in range(4)]
-        inner: list[list[int]] = []
-        for k in range(4):
-            M = gaps[k] - 2
-            row = [corner_mid[k]]
-            for i in range(1, M):
-                tau = i / M
-                pa = xyz[arcs[k][0]] + tau * (xyz[arcs[k][-1]] - xyz[arcs[k][0]])
-                ra = pa - c
-                ra = ra / max(float(np.linalg.norm(ra)), 1e-300) * float(w.R) * mm
-                row.append(add(0.5 * (c + ra) + 0.5 * xyz[sides[k][i + 1]]))
-            row.append(corner_mid[(k + 1) % 4])
-            inner.append(row)
-        for k in range(4):
-            quads.append([corner_mid[k], sides[k][1], sides[k][0], sides[k - 1][-2]])
-            for i in range(gaps[k] - 2):
-                quads.append([inner[k][i], inner[k][i + 1], sides[k][i + 2], sides[k][i + 1]])
-            # the kites stand on the ring nodes at the side's corners, where the band is widest (the first corner
-            # round, then the second)
-            at = ({0, m} if fans[k] == 2 else {0}) if fans[k] else set()
-            p = 0
-            if 0 in at:
-                quads.append([arcs[k][0], inner[k][2], inner[k][1], inner[k][0]])
-                p = 2
-            for j in range(m):
-                quads.append([arcs[k][j], arcs[k][j + 1], inner[k][p + 1], inner[k][p]])
-                p += 1
-                if j + 1 in at:
-                    quads.append([arcs[k][j + 1], inner[k][p + 2], inner[k][p + 1], inner[k][p]])
-                    p += 2
-            if p != gaps[k] - 2:
-                raise ValueError("its inner row did not close")
+    start = corner                                                             # segments corner k takes of side k
+    end = [corner[(k + 1) % 4] for k in range(4)]                             # ... corner k + 1 of side k
+    for k in range(4):
+        apex, C = arcs[k][0], sides[k][0]
+        if corner[k] == 2:
+            # SHMESH-51d: a block - 2 segments of each side round one new node X near the corner, 3 quads
+            nxt, prv = sides[k], sides[k - 1]
+            X = add1((xyz[apex] + xyz[nxt[1]] + xyz[prv[-2]] + xyz[C]) / 4.0)
+            quads += [[apex, nxt[2], nxt[1], X], [X, nxt[1], C, prv[-2]], [apex, X, prv[-2], prv[-3]]]
+        else:
+            quads.append([apex, sides[k][1], C, sides[k - 1][-2]])
+        for j in range(arc_n[k]):
+            t0 = start[k]
+            quads.append([arcs[k][j], arcs[k][j + 1], sides[k][t0 + j + 1], sides[k][t0 + j]])
+        if start[k] + arc_n[k] + end[k] != gaps[k]:
+            raise ValueError("its box side's segments did not add up")
     Q = np.array(quads, dtype=np.int64)
     if new:
         xyz = np.vstack([xyz, np.array(new)])
@@ -3275,13 +3175,6 @@ def box_band(gmsh, w: Washer, index: np.ndarray, xyz: np.ndarray, mm: float, lim
             for v_ in range(base, len(xyz)):
                 m_ = xyz[sorted(nb[v_])].mean(axis=0)
                 xyz[v_] = m_ - float((m_ - c) @ nrm) * nrm
-    if big:
-        # (the corner blocks' quads wound as the ring's quarter quads are)
-        nrm_ = w.normal / max(float(np.linalg.norm(w.normal)), 1e-300)
-        sgn = np.cross(xyz[Q[:, 1]] - xyz[Q[:, 0]], xyz[Q[:, 3]] - xyz[Q[:, 0]]) @ nrm_
-        ref = np.sign(sgn[[i for i, q in enumerate(quads) if q[0] in ring and q[1] in ring][0]])
-        flip = np.sign(sgn) != ref
-        Q[flip] = Q[flip][:, ::-1]
     meas = SQ.quad_measures(xyz, Q, extra=True)
     if SQ._quad_past(meas).any():
         raise ValueError("a quad past the solver's own limits")
@@ -3324,18 +3217,6 @@ def _face_plan(gmsh, t: int, ws: list[Washer], h_mm: float, mm: float, hole_size
                                            rows_fit=True)
              for w in ws]
     square_uv = {id(w): np.array([uv(q) for q in _frame_points(w)[0]]) for w in ws if w.corners}
-    # SHMESH-48k: a square hole whose sides run along the frame takes its ring as cells of the grid itself - its box
-    # the ring's outer square, the four strips cut by lines from the hole's corners (no free box paved round it)
-    in_grid: dict[int, np.ndarray] = {}
-    if SQUARE_GRID:
-        tan_par = math.tan(math.radians(PARALLEL_DEG))
-        for j, w in enumerate(ws):
-            if not w.corners:
-                continue
-            pq = np.array([uv(x) for x in w.corners])
-            d = np.roll(pq, -1, axis=0) - pq
-            if all(min(abs(a), abs(b)) <= tan_par * max(abs(a), abs(b)) for a, b in d):
-                in_grid[j] = pq
     vals: dict[str, list[tuple[float, str]]] = {"u": [], "v": []}
     pins: list[tuple[float, float]] = []        # (the outline pins as points, SHMESH-48p)
     lo = np.array([math.inf, math.inf])
@@ -3364,13 +3245,8 @@ def _face_plan(gmsh, t: int, ws: list[Washer], h_mm: float, mm: float, hole_size
                 vals["v"].append((float(e_[1]), "pin"))
                 pins.append((float(e_[0]), float(e_[1])))
     boxes = []
-    for j, (w, p) in enumerate(zip(ws, plans, strict=True)):
+    for w, p in zip(ws, plans, strict=True):
         cu, cv = uv(w.centre)
-        if j in in_grid:
-            pq, wd = in_grid[j], w.R - w.r
-            boxes.append([float(pq[:, 0].min()) - wd, float(pq[:, 0].max()) + wd, float(pq[:, 1].min()) - wd,
-                          float(pq[:, 1].max()) + wd])
-            continue
         if w.corners:
             q = square_uv[id(w)]
             boxes.append([float(q[:, 0].min()) - BOX_FREE * h, float(q[:, 0].max()) + BOX_FREE * h,
@@ -3430,10 +3306,6 @@ def _face_plan(gmsh, t: int, ws: list[Washer], h_mm: float, mm: float, hole_size
     for j, bx in enumerate(boxes):
         vals["u"] += [(bx[0], str(4 * j)), (bx[1], str(4 * j + 1))]
         vals["v"] += [(bx[2], str(4 * j + 2)), (bx[3], str(4 * j + 3))]
-    for pq in in_grid.values():
-        # (lines that end on such a box near where a hole side meets it end there: no sliver between them)
-        vals["u"] += [(float(pq[:, 0].min()), "pin"), (float(pq[:, 0].max()), "pin")]
-        vals["v"] += [(float(pq[:, 1].min()), "pin"), (float(pq[:, 1].max()), "pin")]
     # SHMESH-48i: where each box side may go when near lines are made one - no nearer its ring than the room
     # check below asks, no further than SNAP from where it was, an O-grid box no longer or shorter than its
     # elements allow (each side half the slack)
@@ -3442,14 +3314,7 @@ def _face_plan(gmsh, t: int, ws: list[Washer], h_mm: float, mm: float, hole_size
     if SNAP_LIMITS:
         for j, (w, p, bx) in enumerate(zip(ws, plans, boxes, strict=True)):
             cu, cv = uv(w.centre)
-            grow_sq = None
-            if j in in_grid:
-                # the ring's row no narrower than 0.6 of its width, no wider than 1.4 face sizes
-                pq, wd = in_grid[j], w.R - w.r
-                inner = [float(pq[:, 0].min()), float(pq[:, 0].max()), float(pq[:, 1].min()), float(pq[:, 1].max())]
-                need = 0.6 * wd
-                grow_sq = max(0.0, min(SNAP * h, 1.4 * h - wd))
-            elif w.corners:
+            if w.corners:
                 q = square_uv[id(w)]
                 inner = [float(q[:, 0].min()), float(q[:, 0].max()), float(q[:, 1].min()),
                          float(q[:, 1].max())]
@@ -3462,8 +3327,6 @@ def _face_plan(gmsh, t: int, ws: list[Washer], h_mm: float, mm: float, hole_size
             for ax_i in (0, 1):
                 lo_s, hi_s = 2 * ax_i, 2 * ax_i + 1
                 grow_, shrink_ = SNAP * h, SNAP * h
-                if grow_sq is not None:
-                    grow_ = grow_sq
                 if p is not None:
                     side = bx[hi_s] - bx[lo_s]
                     grow_ = min(grow_, max(0.0, 0.5 * (1.5 * h * p[0] / 4 - side)))
@@ -3504,7 +3367,7 @@ def _face_plan(gmsh, t: int, ws: list[Washer], h_mm: float, mm: float, hole_size
                                              bx[hi_s] + min(grow_, kite_grow.get(hi_s, grow_)))
     return {"h": h, "loops": loops, "outer": outer, "frame": (o, u, v), "uv": uv, "plans": plans,
             "square_uv": square_uv, "vals": vals, "lo": lo, "hi": hi, "boxes": boxes, "limits": limits,
-            "in_grid": in_grid, "pins": pins}
+            "pins": pins}
 
 
 #: SHMESH-47c: faces joined along their grids' lines (a channel's web and flanges, and the narrow flat strips between
@@ -3516,9 +3379,6 @@ JOIN = True
 JOIN_COS = 1.0 - 1e-9
 #: SHMESH-47d: a face beside another face with holes splits their shared edges where its lines meet them first
 JOIN_BESIDE = True
-#: ... and through narrow flat strips between them (off: on the lab parts it put triangles in gridded faces and past
-#: Nastran on one; the real channel has none)
-JOIN_STRIPS = False
 #: SHMESH-51m: where two joined faces' boxes both stand right beside their joint, a box side's line that would land on
 #: the joint inside the other face's two-ring bolt box column lands on a node of that box's side instead (its last
 #: piece, from its box's corner to the joint, slanted), so the chain the joint makes beside that box takes whole
@@ -3613,7 +3473,7 @@ def _joint_nodes(gmsh, members: list[int], plan: dict[int, dict], frame_of: dict
             if v_a is None:
                 continue
             for j, (w, p) in enumerate(zip(plan[f_a]["ws"], plan[f_a]["plans"], strict=True)):
-                if w.corners or j in plan[f_a]["in_grid"] or not w.boxed2 or p is not None:
+                if w.corners or not w.boxed2 or p is not None:
                     continue
                 got = beside(f_a, j, v_a)
                 if got is None or not (ends[0] - eps <= got[0] and got[1] <= ends[1] + eps):
@@ -3631,7 +3491,7 @@ def _joint_nodes(gmsh, members: list[int], plan: dict[int, dict], frame_of: dict
         cols: dict[int, list[tuple[int, tuple[float, float, float, float]]]] = {}
         for f in adj:
             for j, w in enumerate(plan[f]["ws"]):
-                if w.corners or j in plan[f]["in_grid"]:
+                if w.corners:
                     continue
                 got = beside(f, j, vj[f])       # type: ignore[arg-type]
                 if got is not None and ends[0] - eps <= got[0] and got[1] <= ends[1] + eps:
@@ -3777,25 +3637,6 @@ def _straight(gmsh, c: int) -> tuple[np.ndarray, np.ndarray] | None:
     return a, b
 
 
-def _bridge(gmsh, f: int, axis: np.ndarray, cos_par: float) -> list[int] | None:
-    """SHMESH-47c: a flat face of one loop of four straight edges, two of them along the axis (a strip between
-    joined faces): those two edges, else None."""
-    if gmsh.model.getType(2, f) != "Plane":
-        return None
-    _l, loops = _curve_loops(gmsh, f)
-    if len(loops) != 1 or len(loops[0]) != 4:
-        return None
-    along = []
-    for c in (abs(int(x)) for x in loops[0]):
-        seg = _straight(gmsh, c)
-        if seg is None:
-            return None
-        d = seg[1] - seg[0]
-        if abs(float(d @ axis)) >= cos_par * max(float(np.linalg.norm(d)), 1e-300):
-            along.append(c)
-    return along if len(along) == 2 else None
-
-
 def _at_s(seg: tuple[np.ndarray, np.ndarray], axis: np.ndarray, s: float, eps: float) -> np.ndarray | None:
     """The point of a straight edge where the axis coordinate is s, when it lies inside the edge (eps from its ends)."""
     a, b = seg
@@ -3907,10 +3748,10 @@ def _join_faces(gmsh, by_face: dict[int, list[Washer]], tag_of: dict[int, int], 
                 mm: float, hole_size, low_mm: float | None, high_mm: float | None, no_cut: frozenset,
                 cuts: set[int] | None, join_out: dict[int, set[int]] | None, frames: dict[int, tuple], aims=()
                 ) -> dict[int, tuple]:
-    """SHMESH-47c: groups of faces to grid joined along straight edges that run along their frames (directly, or
-    through flat four-sided strips, _bridge): the box sides across the frame of every face of a group are made one
+    """SHMESH-47c: groups of faces to grid joined along straight edges that run along their frames: the box sides
+    across the frame of every face of a group are made one
     (_cluster with each side's limits, SHMESH-48i) at one place along the group's axis, every face takes a line at
-    every such place, each strip is cut straight across there and every joint split there - in one cut, before any
+    every such place and every joint is split there - in one cut, before any
     face is gridded, so the faces' own lines end on the joints' points and no joint is cut on one side only. Returns
     {face (sewn index): (its lines across its frame, {box side: where})}; `tag_of`, the washers' faces and holes
     follow the cut."""
@@ -3950,19 +3791,18 @@ def _join_faces(gmsh, by_face: dict[int, list[Washer]], tag_of: dict[int, int], 
         t0 = next((t for t in sorted(plan) if tag_of[t] not in done), None)
         if t0 is None:
             break
-        if not (JOIN_STRIPS or _needs_join(gmsh, t0, plan[t0], by_face, tag_of, set(plan))):
+        if not _needs_join(gmsh, t0, plan[t0], by_face, tag_of, set(plan)):
             done.add(tag_of[t0])
             continue
         axis = plan[t0]["frame"][1]
         members: list[int] = [t0]
-        bridges: dict[int, list[int]] = {}
         terminals: set[int] = set()
         junctions: set[int] = set()
         seen = {t0}
         queue = [t0]
         while queue:
             f = queue.pop(0)
-            curves = plan[f]["outer"] if f in plan else bridges[f]
+            curves = plan[f]["outer"]
             for c in curves:
                 seg = _straight(gmsh, c)
                 if seg is None:
@@ -3981,15 +3821,10 @@ def _join_faces(gmsh, by_face: dict[int, list[Washer]], tag_of: dict[int, int], 
                         members.append(n)
                         queue.append(n)
                         continue
-                    along = (_bridge(gmsh, n, axis, cos_par) if JOIN_STRIPS and n in tag_of and n not in by_face
-                             else None)
-                    if along is not None:
-                        bridges[n] = along
-                        queue.append(n)
-                    elif n in tag_of:
+                    if n in tag_of:
                         terminals.add(n)
         done |= {tag_of[f] for f in members}
-        if len(members) < 2 and not bridges:
+        if len(members) < 2:
             if JOIN_BESIDE:
                 got = _split_beside(gmsh, t0, plan[t0], by_face, tag_of, set(plan))
                 if got is not None:
@@ -4015,11 +3850,6 @@ def _join_faces(gmsh, by_face: dict[int, list[Washer]], tag_of: dict[int, int], 
                 if kind in plan[f]["limits"]:
                     a, b = plan[f]["limits"][kind]
                     lim[key] = (off + a, off + b) if sg > 0 else (off - b, off - a)
-        for along in bridges.values():
-            for c in along:
-                seg = _straight(gmsh, c)
-                if seg is not None:
-                    vals += [(float(seg[0] @ axis), "edge"), (float(seg[1] @ axis), "edge")]
         out = _cluster(vals, SNAP * h, lim if SNAP_LIMITS else None, GAP_MIN * CELL_MIN * h,
                        _tiny([w for f in members for w in plan[f]["ws"]], h))
         places = [at for at, _e, sides in out if sides]
@@ -4032,13 +3862,13 @@ def _join_faces(gmsh, by_face: dict[int, list[Washer]], tag_of: dict[int, int], 
             xs = sorted(x for x in ((at - off) * sg for at in places)
                         if lo_x + 1e-6 * hf < x < hi_x - 1e-6 * hf and not any(abs(x - e) <= 1e-3 * hf for e in own))
             joint[tag_of[f]] = (xs, moved, plan[f]["frame"])
-        # the cut: each strip straight across at every place, every other joint split there
+        # the cut: every joint split at every place
         eps = 1e-6 * h
         # (SHMESH-51m: a box side landing beside another face's two-ring bolt box moves on to a node of its side)
         snap: dict[tuple[int, float], float | None] = {}
         if JOINT_NODE and any(w.boxed2 for f in members for w in plan[f]["ws"]):
-            snap, jbends, jmoved = _joint_nodes(gmsh, members, plan, frame_of, out, big, axis, junctions - {
-                c for along in bridges.values() for c in along}, h, mm, low_mm, high_mm, aims,
+            snap, jbends, jmoved = _joint_nodes(gmsh, members, plan, frame_of, out, big, axis, junctions, h, mm,
+                low_mm, high_mm, aims,
                 terminals={f for f in terminals if f not in by_face})
             for f, mv in jmoved.items():
                 xs_, moved_, fr_ = joint[tag_of[f]][:3]
@@ -4046,26 +3876,19 @@ def _join_faces(gmsh, by_face: dict[int, list[Washer]], tag_of: dict[int, int], 
                 joint[tag_of[f]] = (xs_, moved_, fr_)
             for f, lst in jbends.items():
                 joint[tag_of[f]] = (*joint[tag_of[f]][:3], lst)
-        segs: list[tuple[int, int]] = []
         points: list[tuple[int, int]] = []
-        strip_edges = {c for along in bridges.values() for c in along}
         for s in places:
-            for along in bridges.values():
-                ends = [_at_s(sg_, axis, s, eps) for sg_ in (_straight(gmsh, c) for c in along) if sg_ is not None]
-                if len(ends) == 2 and ends[0] is not None and ends[1] is not None:
-                    segs.append((1, occ.addLine(occ.addPoint(*[float(x) for x in ends[0]]),
-                                                occ.addPoint(*[float(x) for x in ends[1]]))))
-            for c in sorted(junctions - strip_edges):
+            for c in sorted(junctions):
                 seg = _straight(gmsh, c)
                 s_at = snap.get((c, s), s)
                 p = _at_s(seg, axis, s_at, eps) if seg is not None and s_at is not None else None
                 if p is not None:
                     points.append((0, occ.addPoint(*[float(x) for x in p])))
-        if not segs and not points:
+        if not points:
             continue
-        objects = sorted(set(members) | set(bridges) | terminals)
+        objects = sorted(set(members) | terminals)
         owner = {f: tag_of[f] for f in objects}
-        _o, omap = occ.fragment([(2, f) for f in objects], segs + points)
+        _o, omap = occ.fragment([(2, f) for f in objects], points)
         occ.synchronize()
         for f, got in zip(objects, omap[:len(objects)], strict=True):
             k = tag_of.pop(f)
@@ -4074,22 +3897,15 @@ def _join_faces(gmsh, by_face: dict[int, list[Washer]], tag_of: dict[int, int], 
                 tag_of[x] = k
             _remap_washers(gmsh, by_face.get(f, []), new)
         refresh()
-        drawn ={c for got in omap[len(objects):len(objects) + len(segs)] for d, c in got if d == 1}
-        _remove_loose(gmsh, drawn)
-        have = {c for _d, c in gmsh.model.getEntities(1)}
-        if cuts is not None:
-            cuts.update(drawn & have)
-        loose = [(0, p) for got in omap[len(objects) + len(segs):] for d, p in got
+        loose = [(0, p) for got in omap[len(objects):] for d, p in got
                  if d == 0 and not len(gmsh.model.getAdjacencies(0, p)[0])]
         if loose:
             occ.remove(loose)
             occ.synchronize()
         if join_out is not None:
-            # the strips cut with the group: no triangle there on a first mesh, else the group's faces are not
-            # gridded (SHMESH-47b)
-            strips = {owner[f] for f in bridges}
+            # (each member named: the strips cut with a group, SHMESH-47b, are gone with the strips' join)
             for f in members:
-                join_out.setdefault(owner[f], set()).update(strips)
+                join_out.setdefault(owner[f], set())
     for fp_ in plan.values():
         frames.setdefault(tag_of[fp_["ws"][0].face], fp_["frame"])
     return joint
@@ -4229,13 +4045,7 @@ def block_faces(gmsh, washers: list[Washer], tag_of: dict[int, int], size_mm: di
                 bx = boxes[j]
                 R = p[2] * w.r if p is not None else w.R
                 room = min(cu - bx[0], bx[1] - cu, cv - bx[2], bx[3] - cv)
-                if j in fp["in_grid"]:
-                    # a square ring of the grid: its row no narrower than 0.6 of its width (48k)
-                    pq = fp["in_grid"][j]
-                    R, room = 0.6 * (w.R - w.r) - 0.4 * h - eps, min(
-                        float(pq[:, 0].min()) - bx[0], bx[1] - float(pq[:, 0].max()),
-                        float(pq[:, 1].min()) - bx[2], bx[3] - float(pq[:, 1].max()))
-                elif w.corners:
+                if w.corners:
                     # a square ring's room: from its outer corners to the box's sides
                     q = square_uv[id(w)]
                     R, room = 0.0, min(float(q[:, 0].min()) - bx[0], bx[1] - float(q[:, 0].max()),
@@ -4274,8 +4084,7 @@ def block_faces(gmsh, washers: list[Washer], tag_of: dict[int, int], size_mm: di
             two_here = any(w.boxed2 for w in ws) or tag_of.get(t) in own_bolt
             owned = [j for j, (w, p) in enumerate(zip(ws, plans, strict=True))
                      if BOX_OWNS_SIDES and STOP_AT_BOXES and FREE_BAND and p is None and not w.corners
-                     and (w.boxed2 or ((two_here or (BOLT_OWN_JOINED and jt is not None)) and w.info.get("bolt")))
-                     and j not in fp["in_grid"]]
+                     and (w.boxed2 or ((two_here or (BOLT_OWN_JOINED and jt is not None)) and w.info.get("bolt")))]
             for j in owned:
                 ws[j].owns = True
 
@@ -4440,21 +4249,7 @@ def block_faces(gmsh, washers: list[Washer], tag_of: dict[int, int], size_mm: di
                                                            occ.addPoint(*at_(i_, x, y_prev)))))
                             out.append((1, occ.addLine(occ.addPoint(*at_(i_, x, y_prev)),
                                                        occ.addPoint(*at_(i_, x_new, y_e)))))
-                for j_, (w, p, cs) in enumerate(zip(ws, plans, corners_of, strict=True)):
-                    if j_ in fp["in_grid"]:
-                        # SHMESH-48k: each hole side carried on past its corner to the box (a pinwheel of four
-                        # strips, every corner square)
-                        pq, bx_ = fp["in_grid"][j_], boxes[j_]
-                        for i_ in range(4):
-                            a_, b_ = pq[i_], pq[(i_ + 1) % 4]
-                            d_ = b_ - a_
-                            if abs(d_[0]) >= abs(d_[1]):
-                                end = (bx_[1] if d_[0] > 0 else bx_[0], b_[1])
-                            else:
-                                end = (b_[0], bx_[3] if d_[1] > 0 else bx_[2])
-                            out.append((1, occ.addLine(occ.addPoint(*(o + b_[0] * u + b_[1] * v)),
-                                                       occ.addPoint(*(o + end[0] * u + end[1] * v)))))
-                        continue
+                for w, p, cs in zip(ws, plans, corners_of, strict=True):
                     if w.corners:
                         continue            # (a square ring is drawn in its box after the grid)
                     R = p[2] * w.r if p is not None else w.R
@@ -4677,40 +4472,7 @@ def block_faces(gmsh, washers: list[Washer], tag_of: dict[int, int], size_mm: di
                 if s_ not in loops_new:
                     loops_new[s_] = _curve_loops(gmsh, s_)[1]
                 return loops_new[s_]
-            for j_, w in enumerate(ws):
-                if j_ in fp["in_grid"]:
-                    # SHMESH-48k: its ring is cells of the grid: each hole side keeps its count, each line from a
-                    # corner to the box is the ring's one row
-                    pq = fp["in_grid"][j_]
-                    tol = 1e-6 * max(1.0, float(w.R))
-                    sides_ = [(o + pq[i_][0] * u + pq[i_][1] * v, o + pq[(i_ + 1) % 4][0] * u + pq[(i_ + 1) % 4][1] * v)
-                              for i_ in range(4)]
-                    found = 0
-                    for c in curves:
-                        a_, b_ = _samples(gmsh, c, 1)
-                        for i_, (s0, s1) in enumerate(sides_):
-                            d_ = s1 - s0
-                            on = all(float(np.linalg.norm(s0 + np.clip(float((x - s0) @ d_) / float(d_ @ d_), 0, 1)
-                                                          * d_ - x)) <= tol for x in (a_, b_))
-                            if on:
-                                preset[c] = w.side_counts[i_]
-                                found += 1
-                                break
-                            # the line on past the side's far corner: from that corner to the box
-                            if min(float(np.linalg.norm(a_ - s1)), float(np.linalg.norm(b_ - s1))) <= tol and abs(
-                                    abs(float((b_ - a_) @ d_)) - float(np.linalg.norm(b_ - a_)) * float(
-                                        np.linalg.norm(d_))) <= tol * float(np.linalg.norm(d_)) and float(
-                                    np.linalg.norm(b_ - a_)) > tol:
-                                preset[c] = w.rows
-                                found += 1
-                                if cuts is not None:
-                                    cuts.add(c)
-                                break
-                    if found < 8:
-                        raise ValueError("a square ring of the grid did not come out as four strips")
-                    w.in_grid = True
-                    w.info["kind"] = "square ring in a gridded face"
-                    continue
+            for w in ws:
                 if w.corners:
                     # SHMESH-48h: the square hole now sits in its box's cell: the ring is drawn there (imprint)
                     cell = next(((s, cl) for s in new for cl in [[abs(int(c)) for c in x]
@@ -4806,7 +4568,7 @@ def block_faces(gmsh, washers: list[Washer], tag_of: dict[int, int], size_mm: di
             ogrid[:] = [w for w in ogrid if w not in ws]
             boxed[:] = [w for w in boxed if w not in ws]
             for w in ws:
-                w.ring, w.annulus, w.hole_after, w.in_grid = 0, 0, [], False
+                w.ring, w.annulus, w.hole_after = 0, 0, []
             no(f"its grid failed ({type(exc).__name__}: {exc})"[:200])
     return ogrid, boxed, preset, holes, why
 
@@ -5050,9 +4812,6 @@ POLAR_SQUARE = True
 #: SHMESH-49h: each box side bowed out by this many degrees at its ends: a square box's corner splits into two 45 degree
 #: O-grid corners, on the quad-angle line (split into triangles by the clean-up); bowed, 45 plus this
 POLAR_BOW = 12.0
-#: SHMESH-49i: spokes run on inside the bolt circle's inner ring to a central hole (off: that band is one paved ring - a
-#: count running from the central hole to the rim could not keep both its ends inside the user's edges)
-POLAR_INNER_SPOKES = False
 POLAR_ROUND = 0.02
 POLAR_EVEN = 1.5
 POLAR_GAP = 3.0
@@ -5077,39 +4836,26 @@ class Band:
     n_in: int = 0
 
 
-#: SHMESH-49l: the band inside a bolt circle (round a central opening) meshed in rings of quads, the count dropping
-#: from the ring's to the opening's in one row of 3-to-1 groups (none: paved by gmsh). Off: the 3-to-1 quads come out
-#: with a taper of 0.50-0.57 against Nastran's 0.5 and the clean-up splits them (60-104 triangles on a look-alike plate)
-POLAR_BAND = False
-#: SHMESH-51o10: ... but where the opening can take the ring's own count (its segments no shorter than BAND_EQUAL_MIN
-#: of the plate's size), the band is meshed in rings of that count, no drop and no 3-to-1 group (a real round plate's
-#: band round a 325 mm bore was paved, 17 to 23 triangles)
+#: SHMESH-49l / 51o10: the band inside a bolt circle (round a central opening) is meshed in rings of quads where the
+#: opening can take the ring's own count (its segments no shorter than BAND_EQUAL_MIN of the plate's size); else it is
+#: paved by gmsh (a real round plate's band round a 325 mm bore was paved, 17 to 23 triangles). (The count dropping in
+#: one row of 3-to-1 groups, POLAR_BAND, was off - its quads came out past Nastran's taper - and is gone, wave 9.)
 POLAR_BAND_EQUAL = True
 BAND_EQUAL_MIN = 0.5
 BAND_SMOOTH = 5
-BAND_AB_DEPTH = 0.65
-BAND_AB_SPREAD = 0.25
 
 
 def band_counts(gmsh, band: Band, known: dict[int, int], size_mm: float, mm: float) -> int | None:
-    """SHMESH-49l: the count round the band's opening (set on its curves), the ring's count less two for each 3-to-1
-    group so the opening's elements come out near the ring's in length; None when the ring is not all counted."""
+    """SHMESH-49l: the count round the band's opening (set on its curves): the ring's own, where the opening's segments
+    stay long enough (SHMESH-51o10); None when the ring is not all counted or they would not."""
     if any(c not in known for c in band.outer):
         return None
     n_out = sum(known[c] for c in band.outer)
     lengths_in = [float(gmsh.model.occ.getMass(1, c)) for c in band.inner]
-    if POLAR_BAND_EQUAL and sum(lengths_in) * mm / max(n_out, 1) >= BAND_EQUAL_MIN * size_mm:
-        # SHMESH-51o10: the ring's own count on the opening - rings of quads, no 3-to-1 group
-        n_in = n_out
-    elif not POLAR_BAND:
+    if not (POLAR_BAND_EQUAL and sum(lengths_in) * mm / max(n_out, 1) >= BAND_EQUAL_MIN * size_mm):
         return None
-    else:
-        r_out = float(np.mean([np.linalg.norm(_samples(gmsh, c, 4) - band.centre, axis=1).mean() for c in band.outer]))
-        want = n_out * band.r_in / max(r_out, 1e-300)
-        n_in = n_out - 2 * max(0, round((n_out - want) / 2))
-        n_in = max(n_in, n_out - 2 * (n_out // 3), 8)
-        if (n_out - n_in) % 2:
-            n_in -= 1
+    # SHMESH-51o10: the ring's own count on the opening - rings of quads, no 3-to-1 group
+    n_in = n_out
     lengths = [float(gmsh.model.occ.getMass(1, c)) for c in band.inner]
     spread = _spread(n_in, lengths) if len(band.inner) > 1 else [n_in]
     if spread is None:
@@ -5122,9 +4868,9 @@ def band_counts(gmsh, band: Band, known: dict[int, int], size_mm: float, mm: flo
 
 def band_mesh(gmsh, band: Band, index: np.ndarray, xyz: np.ndarray, mm: float, h_mm: float
               ) -> tuple[np.ndarray, np.ndarray]:
-    """SHMESH-49l: the band's own quads - rings from the bolt circle's inner ring in to the opening, one row of 3-to-1
-    groups (four quads round two inner nodes each) spread round it. Returns (new points, quads in xyz indices: the
-    new points numbered after xyz). ValueError when the counts or the quads do not come out."""
+    """SHMESH-49l: the band's own quads - rings of the one count (band_counts) from the bolt circle's inner ring in to
+    the opening. Returns (new points, quads in xyz indices: the new points numbered after xyz). ValueError when the
+    counts or the quads do not come out."""
     def ring_nodes(curves: list[int]) -> np.ndarray:
         got: set[int] = set()
         for c in curves:
@@ -5135,7 +4881,7 @@ def band_mesh(gmsh, band: Band, index: np.ndarray, xyz: np.ndarray, mm: float, h
     C = band.centre * mm
     n = band.normal / max(float(np.linalg.norm(band.normal)), 1e-300)
     outer, inner = ring_nodes(band.outer), ring_nodes(band.inner)
-    if len(inner) != band.n_in or len(outer) < len(inner) or (len(outer) - len(inner)) % 2:
+    if len(inner) != band.n_in or len(outer) != len(inner):
         raise ValueError(f"the band's rings carry {len(outer)} and {len(inner)} nodes")
     e1 = xyz[outer[0]] - C
     e1 = e1 - float(e1 @ n) * n
@@ -5150,19 +4896,10 @@ def band_mesh(gmsh, band: Band, index: np.ndarray, xyz: np.ndarray, mm: float, h
 
     outer, a_out, r_out = polar(outer)
     inner, a_in, _r_in = polar(inner)
-    n_out, n_in = len(outer), len(inner)
-    groups = (n_out - n_in) // 2
-    # the outer segments that start a 3-to-1 group: spread evenly round the ring
-    starts = sorted({int(round(g * n_out / groups)) % n_out for g in range(groups)}) if groups else []
-    if len(starts) != groups or any((b - a) % n_out < 3 for a, b in zip(starts, starts[1:] + starts[:1], strict=True)
-                                    if groups > 1):
-        raise ValueError("the band's 3-to-1 groups do not fit round its ring")
+    n_out = n_in = len(outer)
     rows = max(2, int(round(float(np.mean(r_out) - band.r_in * mm) / h_mm)))
-    t_row = rows // 2                   # the transition between ring t_row and ring t_row + 1
-    # the angles each ring's nodes sit at: the ring's own above the transition, the kept ones below it, eased to the
-    # opening's own at the opening
-    kept = [j for j in range(n_out) if not any((j - s0) % n_out in (1, 2) for s0 in starts)]
-    a_kept = a_out[kept]
+    t_row = rows // 2                   # the rings above it at the ring's own angles, below it eased to the opening's
+    a_kept = a_out
     shift = int(np.argmin(np.abs(((a_in - a_kept[0] + math.pi) % (2 * math.pi)) - math.pi)))
     inner, a_in = np.roll(inner, -shift), np.roll(a_in, -shift)
     a_in_u = a_kept + ((a_in - a_kept + math.pi) % (2 * math.pi) - math.pi)
@@ -5182,21 +4919,11 @@ def band_mesh(gmsh, band: Band, index: np.ndarray, xyz: np.ndarray, mm: float, h
     for i in range(1, t_row + 1):
         f = i / rows
         rings.append(add(at((1 - f) * r_out + f * r_in, a_out)))
-    depth = (t_row + BAND_AB_DEPTH) / rows
-    mid_r = (1 - depth) * r_out + depth * r_in
-    ab = {}
-    for s0 in starts:
-        # the group's two inner nodes spread over its span and set low in the row (top side to bottom about 1.5 to
-        # 3: a middle quad at the outer nodes' own angles came out tapered past the solver's limits)
-        j0, j1, j2, j3 = ((s0 + q) % n_out for q in range(4))
-        span = (a_out[j3] - a_out[j0]) % (2 * math.pi)
-        aa = np.array([a_out[j0] + BAND_AB_SPREAD * span, a_out[j0] + (1 - BAND_AB_SPREAD) * span])
-        ab[s0] = add(at(np.array([mid_r[j1], mid_r[j2]]), aa))
     lower: list[np.ndarray] = []
     for i in range(t_row + 1, rows):
         f = (i - t_row - 1) / max(rows - t_row - 1, 1)
         ang = (1 - f) * a_kept + f * a_in_u
-        r_here = (1 - i / rows) * r_out[kept] + i / rows * r_in
+        r_here = (1 - i / rows) * r_out + i / rows * r_in
         lower.append(add(at(r_here, ang)))
     lower.append(inner)
     quads: list[list[int]] = []
@@ -5205,18 +4932,8 @@ def band_mesh(gmsh, band: Band, index: np.ndarray, xyz: np.ndarray, mm: float, h
         for j in range(n_out):
             quads.append([up[j], up[(j + 1) % n_out], dn[(j + 1) % n_out], dn[j]])
     up, dn = rings[t_row], lower[0]
-    pos = {j: q for q, j in enumerate(kept)}
-    j = 0
-    while j < n_out:
-        if j in ab:
-            a_, b_ = ab[j]
-            o0, o1, o2, o3 = (up[(j + q) % n_out] for q in range(4))
-            i0, i1 = dn[pos[j]], dn[pos[(j + 3) % n_out]]
-            quads += [[o0, o1, a_, i0], [o1, o2, b_, a_], [o2, o3, i1, b_], [a_, b_, i1, i0]]
-            j += 3
-        else:
-            quads.append([up[j], up[(j + 1) % n_out], dn[pos[(j + 1) % n_out]], dn[pos[j]]])
-            j += 1
+    for j in range(n_out):
+        quads.append([up[j], up[(j + 1) % n_out], dn[(j + 1) % n_out], dn[j]])
     for i in range(len(lower) - 1):
         up, dn = lower[i], lower[i + 1]
         for q in range(n_in):
@@ -5367,7 +5084,6 @@ def polar_faces(gmsh, washers: list[Washer], tag_of: dict[int, int], size_mm: di
         if r2 > Ro or r1 < Ri:
             no("the washers' sectors run past the plate")
             continue
-        start = Ri if Ri > 0 and not inner_shared and POLAR_INNER_SPOKES else r1
         # SHMESH-49b: a washer's strip is bounded by two lines parallel to its radial line, b each side, from the
         # bolt circle's inner ring out to the rim: as wide (2b) at the rim as at its box, so its quarter count fits all
         # the way along (radial spokes fanned out: the arcs at the rim came out 1.2 times the box). SHMESH-49d: inside
@@ -5384,9 +5100,8 @@ def polar_faces(gmsh, washers: list[Washer], tag_of: dict[int, int], size_mm: di
                                                                                   0.98 * high_mm)
             arc = 2 * r1 * math.asin(min(1.0, b / r1))
             q = max(n0 // 4, math.ceil(arc * mm / seg_hi - 1e-9))
-            # (and inside the inner ring, where the sides turn radial, the arc at the central hole stays over the
-            # user's shortest edge)
-            inner_arc = 2 * start * math.asin(min(1.0, b / r1)) * mm / q
+            # (and the arc at the bolt circle's inner ring stays over the user's shortest edge)
+            inner_arc = 2 * r1 * math.asin(min(1.0, b / r1)) * mm / q
             if q > n0 // 4 or inner_arc < float(low_mm or 0.0):
                 if min(2 * math.pi * w.r * mm / (4 * q) for w in ws) < float(low_mm or 0.0) or 4 * q > WASHER_MAX \
                         or inner_arc < float(low_mm or 0.0):
@@ -5408,7 +5123,7 @@ def polar_faces(gmsh, washers: list[Washer], tag_of: dict[int, int], size_mm: di
         def sector_corners(a: float, r1=r1, r2=r2, b=b, on=on) -> list[np.ndarray]:
             return [on(r, a, sg * b) for r, sg in ((r1, -1), (r2, -1), (r2, 1), (r1, 1))]
 
-        def tools(C=C, Ri=Ri, Ro=Ro, ang=ang, n_face=n_face, r1=r1, r2=r2, spokes=spokes, start=start, on=on,
+        def tools(C=C, Ri=Ri, Ro=Ro, ang=ang, n_face=n_face, r1=r1, r2=r2, spokes=spokes, on=on,
                   use_o=use_o, R_of=R_of, sector_corners=sector_corners, e1=e1, e2=e2) -> list[tuple[int, int]]:
             out = []
             centre_pt = occ.addPoint(*[float(x) for x in C])
@@ -5450,11 +5165,6 @@ def polar_faces(gmsh, washers: list[Washer], tag_of: dict[int, int], size_mm: di
                 else:
                     out.append((1, occ.addLine(occ.addPoint(*[float(x) for x in bend]),
                                                occ.addPoint(*[float(x) for x in on(Ro * 1.02, a, off)]))))
-                if start < r1 - 1e-9:
-                    # inside the inner ring: radial, through the bend, in to the central hole
-                    u_ = (bend - C) / max(float(np.linalg.norm(bend - C)), 1e-300)
-                    out.append((1, occ.addLine(occ.addPoint(*[float(x) for x in C + 0.98 * start * u_]),
-                                               occ.addPoint(*[float(x) for x in bend]))))
             for a, w in ang:
                 R = R_of[id(w)]
                 if not use_o:
@@ -5529,7 +5239,7 @@ def polar_faces(gmsh, washers: list[Washer], tag_of: dict[int, int], size_mm: di
             cells_out.update(new)
         _remove_loose(gmsh, {c for got in omap[1:] for d, c in got if d == 1})
         curves = sorted({abs(int(c)) for s in new for _d, c in gmsh.model.getBoundary([(2, s)], oriented=False)})
-        if bands_out is not None and (POLAR_BAND or POLAR_BAND_EQUAL) and Ri > 0 and not inner_shared and start >= r1 - 1e-9:
+        if bands_out is not None and POLAR_BAND_EQUAL and Ri > 0 and not inner_shared:
             # SHMESH-49l: the band round the central opening, meshed in rings (band_mesh) once its ring is counted
             for s_ in new:
                 bl = [abs(int(c)) for _d, c in gmsh.model.getBoundary([(2, s_)], oriented=False)]

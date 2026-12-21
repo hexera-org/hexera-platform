@@ -89,7 +89,7 @@ export function createRunProgress(now = () => Date.now()) {
     lane(agent, at) { touch(at); const k = LANE_STEP[agent]; if (!k) return;
       const s = start(k, at); s.doing = LANE_DOING[agent] || STEPS[idx(k)][1]; },
     waiting(text) { waitingText = text || ""; },
-    /** the engine lane's own words: "Mesh engine: cfMesh - it did best in our lab on shapes like this one" */
+    /** the engine lane's own words: "Mesh engine: <engine> - <why>" (contracts/display_names.MESH_ENGINE_WHY) */
     engine(text, at) {
       // it names the engine and starts nothing: which step runs is the rows' to say (render/stage.js, lane)
       touch(at); const s = step("engine");

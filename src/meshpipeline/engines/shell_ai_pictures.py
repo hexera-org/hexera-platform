@@ -25,8 +25,6 @@ from meshpipeline.engines.shell_mesh import ShellMesh
 
 logger = logging.getLogger(__name__)
 
-RULE = "AILOOP-2"
-
 PANEL_PX = 720
 DPI = 100
 QUAD_RGB = np.array([0.72, 0.77, 0.84])

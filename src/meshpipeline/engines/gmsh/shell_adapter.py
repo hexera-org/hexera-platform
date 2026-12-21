@@ -109,26 +109,15 @@ FACE_WATCH_LEVEL = 6
 FACE_WATCH_TRIPS = 10
 FACE_WATCH_POLL = 2.0
 FACE_LADDER = ("curve", "delaunay", "meshadapt", "coarser", "finer", "bspline")
-#: ... the curve rung: a curve gmsh named meshed CURVE_FINER times finer (each further trip naming it, again)
-CURVE_FINER = 2.0
-#: ... OFF: meshed finer by a transfinite count, the named curve's other face failed in turn (s22: the dome after
-#: its fillet; the test sheet: a 236 mm2 face beside the held one) - to be made as a local size, not a count
-CURVE_RUNG = False
-CURVE_MIN = 8
+#: ... (the curve rung, FACE_LADDER[0], is not taken: meshed finer by a transfinite count, the named curve's other
+#: face failed in turn - s22: the dome after its fillet; the test sheet: a 236 mm2 face beside the held one)
 LADDER_ALGO = {"delaunay": 5, "meshadapt": 1}
 LADDER_SIZE = {"coarser": 1.5, "finer": 0.67}
-#: SHMESH-72: a face SHMESH-11 re-made as a B-spline that stops gmsh again is not re-made again, and the re-making is
-#: held to one budget for the whole shell mesh (RESPLINE_BUDGET_S, every guarded path included; a re-make whose fuse
-#: back runs past REBUILD_WATCH_S stops the child): past either, the failing face is left out of the mesh and said,
+#: SHMESH-72: a face SHMESH-11 re-made as a B-spline past the limits SHMESH-11c/11e set (RESPLINE_BUDGET_S on each
+#: guarded path's own clock; a re-make whose fuse back runs past REBUILD_WATCH_S stops the child): past either, the failing face is left out of the mesh and said,
 #: at most FACE_OUT_MAX faces (then the mesh is given up, as before). A curved stamped lab panel re-made 49, 35, 74,
 #: 70, 47 (49 again, its area moved 1.2% by the fuse) until the 15-minute stop
 REMADE_ONCE = True
-#: ... and a face re-made once that stops gmsh again is left out at once (False: re-made again, as before, until the
-#: limits SHMESH-11c/11e set; only past them is it left out. On: 2 flat-plate bar faces and 4 of 28 board parts
-#: that meshed before were left out and given up)
-REMADE_EARLY = False
-#: ... the re-making budget for the whole shell mesh (False: each guarded path's own, as before)
-REMAKE_RUN_BUDGET = False
 REBUILD_WATCH_S = 45.0
 FACE_OUT_MAX = 8
 #: SHMESH-74: a mesh with faces left out is never told as a plain pass: past FACE_OUT_SHARE of the part's area or
@@ -138,7 +127,7 @@ FACE_OUT_SHARE = 0.02
 FACE_OUT_GIVE_UP = 0.25
 FACE_OUT_MANY = 2
 #: this shell mesh's faces treated otherwise (keys: centre, area): "level" [(key, rung)], "out" [key], "remade" [key]
-_FACE_FATE: dict = {"level": [], "out": [], "remade": [], "t0": None, "remake_s": 0.0, "ladder_spent": False, "out_path": [], "curves": []}
+_FACE_FATE: dict = {"level": [], "out": [], "remade": [], "t0": None, "remake_s": 0.0, "ladder_spent": False, "out_path": []}
 _WATCH_DIR: list = [None]
 #: SHMESH-11b: an analytic face (a cylinder, a cone) whose boundary gmsh's 2D mesher cannot recover ("impossible to
 #: recover the edge") is re-made as a B-spline (the same surface, exactly, without its period) and the mesh made
@@ -217,37 +206,6 @@ LC_PRECISION = 1e-3
 #: least STRIP_LONG times its ends
 MAP_STRIPS = True
 STRETCH_MAX = 5.0
-#: SHMESH-101: under the user's aspect target, a mapped strip one element across is stretched along it to
-#: STRIP_AIM_SHARE of that target (not ASPECT_SHARE = 0.9 of it): its quads measured past the target on skewed and
-#: tapered strips (round 6 census: 99.5% of the elements held by a structure were in mapped strips). Never under a
-#: shortest edge the user typed; at most STRIP_AIM_ADD_MAX elements added a mesh (the strips past it keep the plan,
-#: told); never on a face sized in a named place (SHMESH-52)
-#: OFF since round 13 (rule row "candidate"): on the public board (173 parts, base 4c2c9122 side by side) the finer
-#: counts stayed in the delivered mesh on 12 parts (3 better on some row, 2 worse, no part to pass) and were safe only
-#: through the keep check below, a whole second mesh on 42 parts that cost 2,622 of the branch's 3,919 extra seconds
-STRIP_AIM_RULE = "SHMESH-101"
-STRIP_AIM = False
-STRIP_AIM_SHARE = 0.6
-STRIP_AIM_ADD_MAX = 20000
-#: SHMESH-101 (round 7): a strip narrower than the shortest edge, planned to be closed (SHMESH-60) but left open (its
-#: closing refused), was mapped along at the neighbours' size: aspect about G / its width. Such strips are meshed
-#: again, in one more pass while time is left, as open strips: one row across, along max(edge floor, STRIP_AIM_SHARE
-#: x the aspect target x the width). The edge floor is the user's shortest edge when they TYPED one (it holds; a strip
-#: it keeps past the target is told, with the edge that would clear it); when the shortest edge is our own default
-#: (BAND x the global size), the floor is STRIP_FLOOR_SHARE of the global size (told). OFF since round 13 with the
-#: rest of SHMESH-101: it never acted on the public board (0 of 173 parts), so it has no measured gain
-STRIP_OPEN = False
-STRIP_OPEN_PASSES = 1
-STRIP_FLOOR_SHARE = 0.2
-#: SHMESH-101 (round 8): the finer strip counts are kept on a part only where no quality row of it is worse with them
-#: than in the mesh as planned (that mesh made again with STRIP_AIM off, SHMESH-76's candidates, when time allows);
-#: else the part keeps the plan, told (round 7: 12 parts worse on some row, 6 past the noise floor). Round 9: the
-#: same check on SHMESH-36's #435 mesh when that is kept (_aim_check_classic); the round 8 re-count is removed
-STRIP_AIM_KEEP = True
-AIM_OFF_NAME = "without the finer strip counts (SHMESH-101)"
-_OPEN_STRIPS: list = []     # (centre, area) of the strips whose closing was refused in this shell mesh
-_OPEN_PASSES: list = [0]    # (the passes made again for them in this shell mesh)
-MAP_FLAT = False
 STRETCH_FLAT = 1.0
 STRIP_ALIKE = 0.05
 STRIP_LONG = 1.5
@@ -263,30 +221,12 @@ TRIAL_OWES_ALL_SPOTS = True
 #: narrower than it, is held at shell_plan.FEATURE_RATIO times the feature and grown from there
 FEATURE_SIZES = True
 FEATURE_EDGES = True
-#: SHMESH-51o63 (lab, off): under a shortest edge the user typed, a face narrower than it has one element across and,
-#: along it, elements as long as the user's aspect target allows (the plan's stretch times its width, never over their
-#: longest edge); a CAD edge shorter than it is graded from the plan's stretch times its length, not FEATURE_RATIO times
-NARROW_ALONG = False
-#: SHMESH-51o65: with NARROW_ALONG, a face keeps its stretched size only where it and the faces sharing an edge with it
-#: are no worse on any line than with today's sizing (elements past an outer line, past a target beyond the line's
-#: allowance, triangles, past the solver's limits): one mesh with today's sizing to compare, the faces that are worse
-#: sent back together, once
-NARROW_KEEP = True
-#: (the mid-faces, by name, whose stretched size went back: set by _narrow_kept_path for one mesh)
-NARROW_SKIP: frozenset[str] = frozenset()
-#: (faces: measured on the 80 lab parts, free-meshed narrow faces gave 4,300 more triangles and 3 parts past Nastran's
-#: limits for the same parts inside the list; off until narrow faces of more than four sides are mapped)
-FEATURE_FACES = False
 #: SHMESH-37: a sheet drawn as many CAD patches is sized by the sheet (shell_plan.SHEET_SMOOTH_DEG) - on surface
-#: files (record "source": "surface", PR #434's route, not on main); on extracted mid-surfaces too only with
-#: SHEET_REGIONS_ALL (a change to the rules' own mesh: off until signed off)
+#: files (record "source": "surface", PR #434's route, not on main); not on extracted mid-surfaces
 SHEET_REGIONS = True
-SHEET_REGIONS_ALL = False
 #: SHMESH-31: how many times faces holding elements past the solver's own limits under the user's sizes are meshed
 #: again at our own (finer) sizes there
 OWN_SIZE_RETRIES = 2
-#: SHMESH-31c: the passes the steps may add (half, a quarter, an eighth before h0)
-SPOT_STEP_PASSES = 2
 #: SHMESH-31b: past SPOTS_MAX boxes the worst spots are kept (by how far their elements are past the solver's limits),
 #: the rest left to the clean-up and told - a face's boxes were joined into one box the size of the face: on a flange
 #: (fr014) 305 elements past made 77 boxes, joined to 8 face-wide ones meshed at 0.5 mm (global 3.2): 875,000 elements
@@ -315,23 +255,11 @@ SPOT_OWN: bool | str = False
 #: SHMESH-31b: the spot plan is priced before gmsh (each box's two largest extents over its size squared) and kept to
 #: this many times the mesh it re-makes, worst spots first
 SPOT_PLAN_MULT = 3.0
-#: SHMESH-31b (lab): a spot's size never under the user's shortest edge less its tolerance. Off: the solver's limits
-#: come before the user's edge lines, and fr014's elements past them sit on strips and fillets that only the face's
-#: own size (0.5 mm against a 1.28 mm floor) clears
-SPOT_FLOOR = False
 #: SHMESH-31b: a spot pass (and a trial of SHMESH-36 / SHMESH-45) runs under the time left to the shell mesh's
 #: deadline (MESH_DEADLINE_S) less this margin for what must follow it (the record, the mesh sent back); past it the
 #: best mesh so far is kept and told. A fixed 40% of the deadline (360 s) stopped fr014's spot pass, which takes
 #: 374-388 s on C15 and would have finished
 TIME_MARGIN_S = 30.0
-#: SHMESH-31c: a spot is refined in steps - its first pass at half the size there, a spot still past after it at a
-#: quarter, and so on down to the face's own rules' size (h0) - never straight to h0: on a flange meshed at 3.2 mm
-#: (fr014) h0 is 0.5 mm (half a 1 mm wall, SHMESH-2's own size), 6.4 times finer, and the spot pass tripled the mesh
-#: (52,600 -> 158,100 elements) to clear 890 elements past Nastran's limits. Off: every spot at h0, as before.
-#: Off (lab only) while a spot pass re-meshes the whole part: each step is a whole mesh more (fr014 330 s), and a
-#: step that clears nothing costs one more pass where h0 straight away gave the same mesh (sh0010: 2 passes a path
-#: for 1, the same 2,060 elements; sh0011: 4 for 2)
-SPOT_STEPS = False
 #: SHMESH-36: a mesh left past a limit is set against #435's steps' mesh, the better kept; FORCE_CLASSIC (lab only):
 #: #435's steps alone. With #437 in the tree "#435's steps" are #435's plus #437's local fuse-back (SHMESH-30,
 #: LOCAL_REBUILD, left on by _classic): the mesh the tree makes without this PR's steps
@@ -343,11 +271,6 @@ COUNT_CURVATURE = True
 FLANKS = True
 FLANK_SHARED = 2.0
 FLANK_BENDS = 2
-#: SHMESH-27/31: a face narrower than the floor takes the floor under the user's size (as with no notes) - every
-#: such face when True; else only those holding elements a first mesh left past the solver's own limits (SHMESH-31).
-#: All of them: fr014 inside Nastran's limits, but the welded tube frames' 0.5 mm corner faces at the floor left 16
-#: quads past Q4_IAMAX/IAMIN/TAPER on each of sh0109, sh0110, sh0113 (none before)
-SLIVER_FLOOR = False
 #: SHMESH-34: under the user's sizes, how far element centres stand off curved faces is measured and told (at most
 #: CHORD_SAMPLES elements a face are read)
 CHORD_REPORT = True
@@ -363,7 +286,6 @@ MEND = True
 MEND_CYCLES = 3
 #: ... in which an edge over the user's longest edge (under their shortest) costs as an element in a band does
 MEND_LONG = True
-MEND_SHORT = False
 #: SHMESH-28e: under the user's shortest edge (on a mid-surface extracted from a solid: the stamped steps' SHORT_FIRST
 #: and SHORT_SUPPRESS hold a surface file), after the mend under the user's lines, our own elements under it are
 #: mended in a pass of their own (shell_quality.mend with a ShortGate): the part's own short edges skipped (both ends
@@ -371,7 +293,7 @@ MEND_SHORT = False
 #: it); each change kept only where, face by face, no count gets worse - valid, the solver's limits, every user line
 #: and its outer limit, the edge lines, the triangles - and the elements under the shortest edge fall; no merge or
 #: re-cut on a grid, a mapped strip or a ring's face; each cycle priced on the run's one clock (SHMESH-31g / 31f).
-#: MEND_SHORT (the whole mend weighing the shortest edge) put 5,024 more merges on 136 board parts and +1,122
+#: The whole mend weighing the shortest edge (tried) put 5,024 more merges on 136 board parts and +1,122
 #: triangles where the passes were the same; 54% of the triangles added landed on faces whose every short element is
 #: forced, 9% on faces that came to meet the line
 SHORT_MEND = True
@@ -388,7 +310,6 @@ SLIDE_EDGES = True
 SLIDE_ENDS = 0.01
 #: ... but not at the corners of a mapped strip (a mapped grid cannot grade), and no strip is left free for one
 FEATURE_AT_STRIPS = True
-FEATURE_UNMAP = False
 #: SHMESH-60 (under the user's shortest edge): a four-sided strip narrower than the user's shortest edge (a stamped
 #: part's fillet, a narrow flank, a run-out's sliver) is mapped with one row across - its long sides alike within
 #: NARROW_ALIKE (a fillet round a bead's end has unequal arcs), its ends no longer than its long sides - and then
@@ -412,10 +333,6 @@ ONE_ROW_ALIKE = True
 FEW_ROWS = 2.5
 #: ... and with long sides more unequal than NARROW_ALIKE, when one count fits both inside the user's edges
 UNEQUAL_FEASIBLE = True
-#: SHMESH-69: a strip tapering to a point is mapped as a three-cornered transfinite face. OFF: on a domed run-out
-#: lab part (s21) the tapers came out as quads but the flats beside them took the tapers' counts and paved with
-#: triangles (7.4% -> 12.4%)
-TAPERS = False
 #: SHMESH-70: the mend never makes an edge over the user's longest edge (times 1 + LONG_BAND; 0: as written)
 LONG_GUARD = True
 LONG_BAND = 0.0
@@ -426,9 +343,6 @@ TRANSITIONS = True
 #: meeting four, six quads) as well as three-to-one ones, placed where the coarse and fine sides' nodes stay in
 #: step, as placed or smoothed; the best judged is kept (off: SHMESH-73's three-to-one steps spread by count)
 STEP_PATTERNS = True
-#: SHMESH-90: a step whose own edges come out under the user's shortest edge is refused (off: a mapped strip's
-#: structure stands above the user's edge targets; on: the edge targets are held, the strip paved)
-STEP_OWN_LOW = False
 #: SHMESH-90 per strip (SHMESH-76's split, as SHMESH-77's per face): the steps kept on the strips where they and
 #: their neighbours carry no more triangles than without the steps
 STEP_PER_STRIP = True
@@ -446,10 +360,6 @@ GRIDS_FREED_BESIDE = True
 YIELD_COUNTS = True
 #: SHMESH-76: the newer strip steps (SHMESH-73, SHMESH-75) are kept only where the mesh with them stands no worse
 NO_WORSE = True
-#: SHMESH-73: a planned step that cannot be made sends the pass round again with that face free (no step counts).
-#: OFF: on the lab the paving to a failed step's counts was better than the face free (s01 38 -> 48 triangles,
-#: s10 5 -> 54 short-edge elements); SHMESH-76 already drops the steps where they make a line worse
-STEP_RETRY = False
 #: SHMESH-78: a face of more than four curves that turns at exactly four vertices (CORNER_TURN or more) and runs on
 #: smoothly at the rest (under SMOOTH_TURN) is mapped on those four corners
 CORNER_MERGE = True
@@ -465,7 +375,6 @@ TRI_BLOCKS = True
 #: three-sided and reaches the three-block rule (before: "its two other sides share a corner", paved)
 DEGENERATE_CORNER = True
 _TRI_PLAN: dict = {}          # surface tag -> (three chains of curves, their counts, the three corner vertices)
-_STEP_FAILED: list = []     # (centre, area) of the faces whose step failed in this shell mesh
 #: SHMESH-77: under the user's sizes a four-sided face is mapped whenever one count per pair of opposite sides keeps
 #: every segment inside the user's edges, the shortest edge given LOW_BAND (whatever the ratio of the sides)
 FIT_MAP = True
@@ -484,25 +393,11 @@ _AIMS_NOW: list = [()]
 _YIELDED = [0]
 #: SHMESH-75: this mesh's few-row strips in a count conflict and what became of them (sizes and counts only)
 _STRIP_LOG: list = []
-#: SHMESH-101 census (measuring only, with shell_quality_passes.CENSUS on): fact index of each mapped strip ->
-#: its width, the length SHMESH-101 aims for, its count along and the line that set that count (quality.strip_census)
-_STRIP_WHY: dict = {}
-#: round 10 census (measuring only, with shell_quality_passes.CENSUS on): fact index of each face narrower than its
-#: size -> its width, kind and, across each curve, its neighbour and how they meet (quality.sliver_geo)
-_SLIVER_GEO: dict = {}
-#: SHMESH-78/79 census (measuring only, CENSUS on): fact index of each face mapped on its corners -> the rule that
-#: mapped it, its corner angles, its sides' lengths and planned counts (quality.corner_census)
-_CORNER_WHY: dict = {}
 #: the record of why each four-sided face was left free by _map_strips (quality.free_why; sizes, counts, angles)
 _FREE_WHY: dict = {}
 _YIELD_OFF = [False]
-#: SHMESH-60..69 on extracted mid-surfaces too (off: on the 80-part flat-plate bar they lost 11 lines on 6 parts and
-#: ran 2 to 5 times slower on a few; they are on for surface files, where stamped sheets come)
-STAMPED_ALL = False
 #: SHMESH-60: a strip to be closed is sized as the faces it joins (no grading from it)
 CLOSING_SIZE = True
-#: SHMESH-66: under the user's shortest edge the relaxing aims at it too
-RELAX_SHORT = False
 #: SHMESH-67: the short edges mended first with no new triangle; then the mend weighs the user's lines alone
 SHORT_FIRST = True
 #: SHMESH-68: a strip is closed only where no element round it comes out past a limit of the user's list (solver
@@ -590,14 +485,6 @@ class _Regrid(Exception):
 class _Redraw(Exception):
     """SHMESH-48l2: holes drawn again (SHMESH-45k one circle, 49c O-grid seams) as soon as the rings were built, on a
     pass that could end no other way: the clean-up of a mesh the redraw throws away is not made."""
-
-
-class _Restep(Exception):
-    """SHMESH-73: planned steps that could not be made: the pass is made again with those faces free."""
-
-
-class _Reopen(Exception):
-    """SHMESH-101: narrow strips whose closing was refused: the pass is made again with them meshed as open strips."""
 
 
 class _Unmap(Exception):
@@ -712,13 +599,6 @@ GUARD_OWN = True
 #: all made went to one ring with the long plate beside it, whose two rings left the triangles)
 GUARD_PER_FACE = True
 GUARD_MAPPED = 0.99
-#: SHMESH-51o4: a trial starts with the holes drawn again so far still drawn (a hole's circle is the CAD's whatever its
-#: rings) instead of from the CAD - off (SHMESH-51o5): on the real column the long plate's trial alone came out with 44
-#: triangles this way and 38 from the CAD (the freed cells' keys a redraw lets go stayed kept)
-GUARD_CARRY = False
-#: ... and the other bodies' grids left out and back kept so (off: on a lab part it changed the trial's own result -
-#: bodies of a column are joined, a face's rings change the counts through its joints)
-GUARD_CARRY_GRIDS = False
 #: SHMESH-51o5: a trial switches to one ring only faces whose own triangles drop with it
 GUARD_OWN_GAIN = True
 #: ... a face is a candidate only with triangles of its own within GUARD_NEAR two-ring outer radii of its two-ring holes
@@ -828,20 +708,12 @@ def _own_gain(t_two: Counter, t_one: Counter, mids: list[str], e_two: Counter | 
 
 def _guard_carry(sn: dict, faces: list[int], keys: set[int], body_of) -> tuple[set, dict, dict, set, set]:
     """SHMESH-51o4: what a one-ring trial of the guard starts from (no_cut, refused, compare, kept, unmap): the
-    run's state when the mesh before it was made, less what touches the bodies of the faces it changes. With
-    GUARD_CARRY the other bodies' grids left out, grids back and their figures are kept (each restart had found them
-    again: 8 to 9 passes, about 130 s on a real column); without, only the bolt-ring keys, as SHMESH-51b starts again."""
-    hit = {body_of(int(f)) for f in faces}
-
-    def away(k: int) -> bool:
-        f_ = _face_of_key(int(k))
-        b_ = body_of(f_)
-        return GUARD_CARRY_GRIDS and b_ is not None and None not in hit and b_ not in hit
-
-    no_cut = {f for f in set(sn["no_cut"]) if f < 0 or away(f)} | set(keys)
-    refused = {k: v for k, v in dict(sn["refused"]).items() if k < 0 or away(k)}
-    compare = {k: dict(v) for k, v in dict(sn.get("compare") or {}).items() if away(k) and k in no_cut}
-    kept = {k for k in set(sn.get("kept") or ()) if away(k)}
+    run's state when the mesh before it was made, less what touches the bodies of the faces it changes: only the
+    bolt-ring keys, as SHMESH-51b starts again (no other body's grids, figures or kept faces are carried)."""
+    no_cut = {f for f in set(sn["no_cut"]) if f < 0} | set(keys)
+    refused = {k: v for k, v in dict(sn["refused"]).items() if k < 0}
+    compare: dict = {}
+    kept: set = set()
     unmap = _keys_kept(set(sn["unmap"]), set(faces), body_of) if GATHER else set()
     return no_cut, refused, compare, kept, unmap
 
@@ -1004,30 +876,6 @@ def _arc_radius(gmsh, curve: int) -> float | None:
     return 1.0 / float(k[0]) if len(k) and float(k[0]) > 0 else None
 
 
-#: SHMESH-51o16: a narrow strip one cell from a two-ring bolt box's side takes the box's count along it (the real
-#: column's 12-hole plate: four end boxes' 56 mm sides sat in a class held at 6 by such a strip's count, their bands
-#: came out with 3 degree corners and were refused, and the four holes fell to one ring). OFF: on the real column the
-#: strip holding 6 (47 x 4.2 mm) stood two and three cells out, so it never fired there, and on a 50-hole look-alike
-#: the strips it did change sent holes to one ring five rounds running (92 to 188 s, the same mesh)
-STRIP_TAKES_BOX = False
-
-
-def _box_facing(gmsh, wish: dict[int, int], long: set[int]) -> dict[int, int]:
-    """SHMESH-51o16: {curve: count} - each single curve facing a two-ring bolt box's side across one four-sided cell,
-    with the box's count for that side (a curve two boxes face with two counts is left out)."""
-    out: dict[int, set[int]] = {}
-    for c in sorted(long & set(wish)):
-        for s_ in (int(x) for x in gmsh.model.getAdjacencies(1, c)[0]):
-            got = ST._four_sided(gmsh, s_)
-            if got is None:
-                continue
-            sides = got[0]
-            for i in range(4):
-                if sides[i] == [c] and len(sides[(i + 2) % 4]) == 1:
-                    out.setdefault(sides[(i + 2) % 4][0], set()).add(int(wish[c]))
-    return {c: next(iter(v)) for c, v in out.items() if len(v) == 1}
-
-
 def _free_other(gmsh, t: int, mm: float, size: float) -> None:
     """free_why for a face that is not four-sided: its sides (mm, in loop order where gmsh gives it), the turn at each
     corner, its smallest radius of curvature and its size - which rule could map it (corners from the curves)."""
@@ -1066,14 +914,14 @@ def _degenerate(gmsh, c: int) -> bool:
             and float(gmsh.model.occ.getMass(1, int(c))) <= 1e-9)
 
 
-def _no_step(tag_of: dict[int, int], facts: list[dict], keys: list | None = None) -> frozenset:
-    """SHMESH-73: the surface tags of this pass whose step failed before (by centre and area, within a millionth);
-    with `keys`, those faces (SHMESH-77's faces not to fit-map)."""
+def _no_step(tag_of: dict[int, int], facts: list[dict], keys: list) -> frozenset:
+    """The surface tags of this pass that are the faces `keys` names (by centre and area, within a millionth): the
+    steps left out (_STEP_EXCLUDE), SHMESH-77's faces not to fit-map."""
     got = set()
     for t, k in tag_of.items():
         c = np.asarray(facts[k]["centroid"], dtype=float)
         a = float(facts[k]["area"])
-        for c_, a_ in (_STEP_FAILED if keys is None else keys):
+        for c_, a_ in keys:
             if (float(np.linalg.norm(c - c_)) <= 1e-6 * max(1.0, float(np.abs(c).max()))
                     and abs(a - a_) <= 1e-6 * max(a, a_, 1e-12)):
                 got.add(t)
@@ -1113,149 +961,14 @@ def _corner_turns(gmsh, t: int, sides) -> list[float]:
     return turns
 
 
-def _aspect_target(sizing: dict | None) -> float | None:
-    """SHMESH-101: the quad aspect target in force - the user's (their stretch over ASPECT_SHARE), else the usual
-    target the passes aim at (_AIMS_NOW), else None."""
-    if sizing is not None and sizing.get("stretch") is not None:
-        return max(1.0, float(sizing["stretch"]) / SR.ASPECT_SHARE)
-    got = [float(t_) for sh_, k_, _op, t_, _o, _s in _AIMS_NOW[0] if sh_ == "quad" and k_ == "aspect"]
-    return min(got) if got else None
-
-
-def _strip_edge_floor(sizing: dict | None) -> tuple[float | None, bool]:
-    """SHMESH-101: (the shortest edge mm a narrow strip's elements along it keep, whether the user typed it). Typed,
-    it holds. Our own default (BAND x the global size): STRIP_FLOOR_SHARE x the global size, never over it."""
-    s_ = sizing or {}
-    low_ = s_.get("low_mm")
-    if low_ is None:
-        return None, False
-    if s_.get("low_typed", True):
-        return float(low_), True
-    g_ = s_.get("global_mm")
-    g_ = float(g_) if g_ is not None else float(low_) / SR.BAND[0]
-    return min(float(low_), STRIP_FLOOR_SHARE * g_), False
-
-
-def _sliver_census(gmsh, tag_of: dict[int, int], rows: list[dict], mm: float, structured: set[int]) -> None:
-    """Round 10 census (measuring only, CENSUS on): each face narrower than its size (width = 2 area / perimeter) -
-    its width, size and surface kind; across each of its curves the faces there, and for one neighbour the angle
-    between their normals at the curve's middle, the distance from the face's own middle to the neighbour's surface
-    (0: one surface the CAD split) and the curve's kind - into _SLIVER_GEO. Never costs the mesh."""
-    for t, k in sorted(tag_of.items()):
-        try:
-            curves = sorted({abs(c) for _d, c in gmsh.model.getBoundary([(2, t)], oriented=False)})
-            per = sum(float(gmsh.model.occ.getMass(1, c)) for c in curves) * mm
-            area = float(gmsh.model.occ.getMass(2, t)) * mm * mm
-            w = 2.0 * area / max(per, 1e-300)
-            size = float(rows[k]["size_mm"])
-            if not curves or w >= size:
-                continue
-            lo, hi = gmsh.model.getParametrizationBounds(2, t)
-            mid = [0.5 * (lo[0] + hi[0]), 0.5 * (lo[1] + hi[1])]
-            p_t = np.asarray(gmsh.model.getValue(2, t, mid), dtype=float)
-            nbs = []
-            for c in curves:
-                up = [int(f) for f in gmsh.model.getAdjacencies(1, c)[0] if int(f) != t]
-                L = float(gmsh.model.occ.getMass(1, c)) * mm
-                one: dict = {"len_mm": round(L, 3), "faces": len(up) + 1}
-                if len(up) == 1 and up[0] in tag_of:
-                    n = up[0]
-                    a_, b_ = gmsh.model.getParametrizationBounds(1, c)
-                    q = np.asarray(gmsh.model.getValue(1, c, [0.5 * (a_[0] + b_[0])]), dtype=float)
-                    nr = []
-                    for f in (t, n):
-                        uv = gmsh.model.getParametrization(2, f, list(q))
-                        v = np.asarray(gmsh.model.getNormal(f, list(uv)), dtype=float)
-                        nr.append(v / max(float(np.linalg.norm(v)), 1e-300))
-                    on = np.asarray(gmsh.model.getClosestPoint(2, n, list(p_t))[0], dtype=float)
-                    kn = tag_of[n]
-                    one.update({"nb": int(kn), "dot": round(abs(float(nr[0] @ nr[1])), 5),
-                                "off_mm": round(float(np.linalg.norm(on - p_t)) * mm, 4),
-                                "nb_w": abs(float(rows[kn]["wall_mm"]) - float(rows[k]["wall_mm"]))
-                                > 0.01 * float(rows[k]["wall_mm"]),
-                                "nb_struct": n in structured, "nb_place": "place" in rows[kn],
-                                "nb_kind": gmsh.model.getType(2, n)})
-                nbs.append(one)
-            _SLIVER_GEO[k] = {"w_mm": round(w, 3), "size_mm": round(size, 3), "kind": gmsh.model.getType(2, t),
-                              "struct": t in structured, "place": "place" in rows[k], "curves": nbs}
-        except Exception as exc:  # noqa: BLE001 - measuring only
-            _SLIVER_GEO[k] = {"failed": f"{type(exc).__name__}: {str(exc)[:120]}"}
-
-
-def _strip_census(k: int, sizing: dict | None, la: tuple, lb: tuple, n_a: int, n_b: int, steps: list,
-                  aim_how: str, mm: float) -> None:
-    """SHMESH-101 census (measuring only, CENSUS on): a mapped strip's width, the length SHMESH-101 aims for, the count
-    along it, and which line set that count (the last of `steps` to change it; the plan's own reason, `aim_how`,
-    when none did) - into _STRIP_WHY. Never costs the mesh."""
-    try:
-        tgt_ = _aspect_target(sizing)
-        seg_w = max(lb) / max(1, n_b)
-        aim_w = max(1.0, STRIP_AIM_SHARE * tgt_) * seg_w if tgt_ is not None else None
-        want_ = max(1, math.ceil(max(la) / aim_w - 1e-9)) if aim_w else None
-        why_n = "plan"
-        for (_s0, n0), (s1, n1) in zip(steps, steps[1:], strict=False):
-            if n1 != n0:
-                why_n = s1
-        if want_ is None:
-            why_n = "no aspect target in force"
-        elif n_a >= want_:
-            why_n = "met its aim"
-        elif why_n == "plan":
-            why_n = aim_how if aim_how != "aimed" else "aim no shorter than the plan's"
-        _STRIP_WHY[k] = {"w_mm": round(seg_w * mm, 3), "len_mm": round(max(la) * mm, 2),
-                         "aim_mm": round(aim_w * mm, 3) if aim_w else None, "want": want_, "n": int(n_a),
-                         "n_b": int(n_b), "why": why_n, "aim_how": aim_how,
-                         "steps": [[s_, int(v_)] for s_, v_ in steps]}
-    except Exception as exc:  # noqa: BLE001 - measuring only
-        _STRIP_WHY[k] = {"failed": f"{type(exc).__name__}: {str(exc)[:120]}"}
-
-
-def _rows_worse(a: dict, b: dict, past_more: int = 0) -> list[str]:
-    """SHMESH-101 (round 8): the quality rows on which mesh record `a` is worse than `b`, in plain words - a row `b`
-    meets that `a` misses, or more elements past it (beyond, then outside); `past_more` > 0: `a` has that many more
-    elements past the solver's own limits."""
-    theirs = {r.get("id"): r for r in ((b.get("requirements") or {}).get("rows") or [])}
-    out = []
-    for r in (a.get("requirements") or {}).get("rows") or []:
-        o = theirs.get(r.get("id"))
-        if o is None:
-            continue
-        name = str(r.get("name") or r.get("field") or r.get("id"))
-        if not SR.missed(o) and SR.missed(r):
-            out.append(f"{name} not met")
-            continue
-        for key in ("beyond", "outside"):
-            x, y = r.get(key), o.get(key)
-            if isinstance(x, (int, float)) and isinstance(y, (int, float)) and x != y:
-                if x > y:
-                    out.append(f"{name}: {int(x)} element(s) past against {int(y)}")
-                break
-    if past_more > 0:
-        out.append(f"{past_more} more element(s) past the solver's own limits")
-    return out
-
-
-def _time_for_pass() -> bool:
-    """SHMESH-101: another whole pass fits before the run's clock: what this run has spent so far, once more."""
-    end = _RUN.get("end")
-    if end is None:
-        return True
-    now = time.monotonic()
-    spent = now - float(_FACE_FATE.get("t0") or now)
-    return float(end) - now > 1.25 * spent + 30.0
-
-
 def _map_strips(gmsh, tag_of: dict[int, int], rows: list[dict], mm: float,
-                sizing: dict | None = None, fine_at: dict[int, float] | None = None,
+                sizing: dict | None = None,
                 counts_out: dict[int, int] | None = None, held: set[int] | frozenset = frozenset(),
-                prefer: dict[int, int] | None = None,
                 narrow_out: dict | None = None,
                 not_thin: set[int] | frozenset = frozenset(),
                 transitions_out: dict | None = None,
                 no_step: set[int] | frozenset = frozenset(),
-                no_fit: set[int] | frozenset = frozenset(),
-                aim_out: dict | None = None,
-                keep_open: set[int] | frozenset = frozenset()) -> dict[int, tuple[tuple[int, ...], float]]:
+                no_fit: set[int] | frozenset = frozenset()) -> dict[int, tuple[tuple[int, ...], float]]:
     """SHMESH-16: every narrow four-sided strip (a bend, a flange, a strip between holes: its two long sides alike in
     length, its two ends alike, the long sides at least STRIP_LONG times the ends) is meshed as a mapped grid of
     quads - its planned size across it, and along it the size of the faces beside its long sides, at most
@@ -1270,10 +983,6 @@ def _map_strips(gmsh, tag_of: dict[int, int], rows: list[dict], mm: float,
     low: Any = (sizing or {}).get("low_mm")
     high: Any = (sizing or {}).get("high_mm")
     nout: dict = narrow_out if narrow_out is not None else {}
-    from meshpipeline.engines.gmsh import shell_quality_passes as QP_
-    cen_on = bool(QP_.CENSUS)
-    _STRIP_WHY.clear()
-    _CORNER_WHY.clear()
 
     def even(n: int, length: float) -> int:
         if not n % 2 or (low is not None and length * mm / (n + 1) < low):
@@ -1375,50 +1084,6 @@ def _map_strips(gmsh, tag_of: dict[int, int], rows: list[dict], mm: float,
         return min(ok, key=lambda m: (abs(m - n), -m))
     refused: list[tuple] = []     # SHMESH-73: few-row strips one count could not map
 
-    def taper(t: int, k: int) -> bool:
-        """SHMESH-69: a strip that tapers to a point (a fillet running out at a run-out: three corners, its other
-        vertices smooth, its short side under FEW_ROWS of its size, its two long sides alike within NARROW_ALIKE and
-        at least twice the short side) is one or a few rows of quads along it, closing in one triangle a row at
-        its tip (gmsh's three-cornered transfinite face), not paved."""
-        got = _taper_sides(gmsh, t)
-        if got is None:
-            return False
-        tip, l1, l2, end = got
-        len_of = {c: float(gmsh.model.occ.getMass(1, c)) for c in (*l1, *l2, *end)}
-        L1, L2, E = sum(len_of[c] for c in l1), sum(len_of[c] for c in l2), sum(len_of[c] for c in end)
-        across = size_of[t]
-        if (E >= FEW_ROWS * across or min(L1, L2) < 2.0 * E
-                or abs(L1 - L2) > NARROW_ALIKE * max(L1, L2) or len(end) != 1):
-            return False
-        beside = [size_of[s_] for c in (*l1, *l2) for s_ in gmsh.model.getAdjacencies(1, c)[0]
-                  if s_ != t and s_ in size_of]
-        along = min(beside) if beside else across
-        if high is not None:
-            along = min(along, 0.98 * high / mm)
-        n_a = max(1, math.ceil(max(L1, L2) / along - 1e-9))
-        n_b = max(1, math.ceil(E / across - 1e-9))
-        if low is not None:
-            n_b = min(n_b, max(1, int(math.floor(E * mm / low + 1e-9))))
-        spreads = []
-        for chain_ in (l1, l2):
-            sp = ST._spread(n_a, [len_of[c] for c in chain_]) if len(chain_) > 1 else [n_a]
-            if sp is None:
-                return False
-            spreads.append(sp)
-        want = {c: m for chain_, sp in zip((l1, l2), spreads, strict=True) for c, m in zip(chain_, sp, strict=True)}
-        want[end[0]] = n_b
-        if any(count.get(c, m) != m for c, m in want.items()):
-            return False
-        count.update(want)
-        pts = [abs(int(p_)) for _d, p_ in gmsh.model.getBoundary([(1, end[0])], oriented=False)]
-        corner_tags[t] = [tip, *pts]
-        out[t] = (tuple(l1 + l2), max(L1, L2) / n_a)
-        if cen_on:
-            # (map census, measuring only)
-            _CORNER_WHY[int(k)] = {"rule": "SHMESH-69 taper", "corners": 3, "sides_mm": [round(x_ * mm, 2) for x_ in
-                                                                                       (L1, L2, E)],
-                                   "counts": [n_a, n_a, n_b]}
-        return True
     def tri_plan(t: int, cl: list, at: list, verts: list, turns_: list) -> bool:
         """SHMESH-79: counts for a three-cornered face's sides (even sum, each under the other two), inside the edges."""
         m_ = len(cl)
@@ -1483,11 +1148,6 @@ def _map_strips(gmsh, tag_of: dict[int, int], rows: list[dict], mm: float,
                 plan[c] = x_
         count.update(plan)
         _TRI_PLAN[t] = (chains_, n_, [verts[i] for i in at])
-        if cen_on:
-            # (SHMESH-79 census, measuring only)
-            _CORNER_WHY[int(tag_of[t])] = {"rule": "SHMESH-79", "corners": 3, "corners_deg": [round(x_, 1) for x_ in inner_],
-                                           "sides_mm": [round(x_ * mm, 2) for x_ in L], "counts": list(n_),
-                                           "curves": len(cl)}
         return True
 
     def corner_four(t: int) -> bool:
@@ -1587,12 +1247,6 @@ def _map_strips(gmsh, tag_of: dict[int, int], rows: list[dict], mm: float,
         corner_tags[t] = [verts[i] for i in at]
         out[t] = (tuple(chains_[0] + chains_[2]), max(L[0], L[2]) / ns[0])
         _CORNER_MERGED[0] += 1
-        if cen_on:
-            # (SHMESH-78 census, measuring only)
-            _CORNER_WHY[int(tag_of[t])] = {"rule": "SHMESH-78", "corners": 4, "corners_deg": [round(x_, 1) for x_ in inner],
-                                           "sides_mm": [round(x_ * mm, 2) for x_ in L],
-                                           "counts": [ns[0], ns[1], ns[0], ns[1]], "aspect": round(aspect_, 2),
-                                           "curves": len(cl), "chain_curves": [len(ch) for ch in chains_]}
         return True
 
     for t, k in sorted(tag_of.items()):
@@ -1614,7 +1268,7 @@ def _map_strips(gmsh, tag_of: dict[int, int], rows: list[dict], mm: float,
         # SHMESH-27: under the user's sizes a flat strip narrower than its size (one element across) is mapped too
         user_flat = flat and sizing is not None and FEATURE_SIZES
         n_bd = len(gmsh.model.getBoundary([(2, t)], oriented=False))
-        if (rows[k]["rule"] == "SHMESH-15" or (flat and not MAP_FLAT and not user_flat) or n_bd != 4):
+        if (rows[k]["rule"] == "SHMESH-15" or (flat and not user_flat) or n_bd != 4):
             if n_bd == 4:
                 _FREE_WHY[t] = {"why": "a plate's own face (SHMESH-15)" if rows[k]["rule"] == "SHMESH-15"
                                 else "flat, and flat faces are not strip-mapped here"}
@@ -1734,7 +1388,7 @@ def _map_strips(gmsh, tag_of: dict[int, int], rows: list[dict], mm: float,
                      strip_long=STRIP_LONG, panel_mm=round(plan_rules.PANEL_WALLS * rows[k]["wall_mm"], 2))
                 continue
         across = size_of[t]
-        if user_flat and not MAP_FLAT and max(lb) >= across and thin is None:
+        if user_flat and max(lb) >= across and thin is None:
             why_("flat and wider than its size")
             continue
         beside = [size_of[s] for c in a for s in gmsh.model.getAdjacencies(1, c)[0] if s != t and s in size_of]
@@ -1744,27 +1398,6 @@ def _map_strips(gmsh, tag_of: dict[int, int], rows: list[dict], mm: float,
             along_t = min(beside) if beside else size_of[t]
             if high is not None:
                 along_t = min(along_t, 0.98 * high / mm)
-            open_aim = None
-            if (STRIP_OPEN and t in keep_open and aim_out is not None
-                    and "SHMESH-52" not in str(rows[k].get("rule", ""))):
-                # SHMESH-101: its closing was refused in an earlier pass: an open strip, one row across, its elements
-                # along it aimed at STRIP_AIM_SHARE of the aspect target of its own width (not the neighbours' size)
-                target_ = _aspect_target(sizing)
-                floor_, typed_ = _strip_edge_floor(sizing)
-                if target_ is not None and floor_ is not None:
-                    w_ = max(lb)
-                    aim_ = max(floor_ / mm, STRIP_AIM_SHARE * target_ * w_)
-                    if aim_ < along_t * (1.0 - 1e-9):
-                        add_ = math.ceil(max(la) / aim_ - 1e-9) - math.ceil(max(la) / along_t - 1e-9)
-                        if aim_out.get("added", 0) + add_ <= STRIP_AIM_ADD_MAX:
-                            open_aim = (aim_, w_ * mm, floor_, typed_, target_, add_)
-                            along_t = aim_
-                        else:
-                            aim_out["over"] = aim_out.get("over", 0) + 1
-            if fine_at:
-                near = min((fine_at.get(p, math.inf) for c in sides for p in ends[c]), default=math.inf)
-                if near * plan_rules.GROWTH < along_t * mm:
-                    continue
             n_a = max(1, math.ceil(max(la) / along_t - 1e-9))
             if EVEN:
                 n_a = even(n_a, max(la))
@@ -1776,88 +1409,25 @@ def _map_strips(gmsh, tag_of: dict[int, int], rows: list[dict], mm: float,
             for c in b:
                 count[c] = 1
             out[t] = (tuple(a), max(la) / n_a)
-            if cen_on:
-                # (map census, measuring only)
-                _CORNER_WHY[int(k)] = {"rule": "SHMESH-60 narrow" + (" open" if open_aim is not None else ""),
-                                       "corners": 4, "sides_mm": [round(x_ * mm, 2) for x_ in (*la, *lb)],
-                                       "counts": [n_a, n_a, 1, 1],
-                                       "corners_deg": [round(180.0 - x_, 1) for x_ in _corner_turns(gmsh, t, sides)]}
-            if open_aim is not None and aim_out is not None:
-                # (an open strip: not closed after meshing; what it did, for the notes and the record)
-                aim_, w_mm, floor_, typed_, target_, add_ = open_aim
-                aim_out["open"] = aim_out.get("open", 0) + 1
-                aim_out["strips"] = aim_out.get("strips", 0) + 1
-                if n_a < math.ceil(max(la) / aim_ - 1e-9):
-                    aim_out["open_held"] = aim_out.get("open_held", 0) + 1   # (a side counted already: kept)
-                else:
-                    aim_out["added"] = aim_out.get("added", 0) + max(0, add_)
-                aim_out["finest_mm"] = min(aim_out.get("finest_mm", math.inf), max(la) / n_a * mm)
-                if max(la) / n_a * mm < float(low) * (1.0 - 1e-9):
-                    aim_out["under_default"] = aim_out.get("under_default", 0) + 1
-                    aim_out["floor_mm"] = floor_
-                if floor_ > target_ * w_mm:
-                    # (no element along it meets the aspect target without going under that floor)
-                    key_ = "typed_blocks" if typed_ else "floor_blocks"
-                    aim_out[key_] = aim_out.get(key_, 0) + int(n_a)
-                    aim_out[key_ + "_narrowest_mm"] = min(aim_out.get(key_ + "_narrowest_mm", math.inf), w_mm)
-                    aim_out[key_ + "_target"] = target_
-                continue
             nout[t] = (tuple(a), tuple(b), float(max(lb) * mm))
             continue
         stretch = STRETCH_FLAT if flat and not user_flat else STRETCH_MAX
         if sizing is not None and sizing.get("stretch") is not None:
             stretch = min(stretch, max(1.0, float(sizing["stretch"])))
         along = min([stretch * across] + beside)
-        # (census: why SHMESH-101's aim is or is not this strip's plan)
-        aim_how = "no sizing"
         if sizing is None:
             along = max(along, across)
         else:
             # SHMESH-24: a strip narrower than the user's size has one element across it, as wide as the strip:
             # its length is held to the user's aspect ratio of THAT width, and under their longest edge
             seg = max(lb) / max(1, math.ceil(max(lb) / across - 1e-9))
-            aim_how = "no aspect target typed"
             if sizing.get("stretch") is not None and SR.STRIP_ASPECT:
                 along = min(along, max(1.0, float(sizing["stretch"])) * seg)
-                aim_how = ("wider than its size" if max(lb) > across * (1.0 + 1e-9) else
-                           "a user-sized face (SHMESH-52)" if "SHMESH-52" in str(rows[k].get("rule", "")) else
-                           "rule off" if not (STRIP_AIM and aim_out is not None) else "aimed")
-                if STRIP_AIM and aim_out is not None and max(lb) <= across * (1.0 + 1e-9) \
-                        and "SHMESH-52" not in str(rows[k].get("rule", "")):
-                    # SHMESH-101: a strip one element across (narrower than the size) aims its elements at
-                    # STRIP_AIM_SHARE of the user's aspect target along it, not at the target itself: a quad of a
-                    # skewed or tapered strip made at 0.9 x the target measured past it. Never under the user's
-                    # shortest edge (SHMESH-63 below), and the elements it adds held to STRIP_AIM_ADD_MAX a mesh
-                    aim = max(1.0, STRIP_AIM_SHARE * float(sizing["stretch"]) / SR.ASPECT_SHARE) * seg
-                    if low is not None and aim < low / mm * (1.0 - 1e-9):
-                        aim_how = ("clamped up to the shortest edge (typed)" if sizing.get("low_typed", True)
-                                   else "clamped up to the shortest edge (default 0.5 G)")
-                    if low is not None:
-                        aim = max(aim, low / mm)
-                    if aim < along * (1.0 - 1e-9):
-                        add = math.ceil(max(la) / aim - 1e-9) - math.ceil(max(la) / along - 1e-9)
-                        if aim_out.get("added", 0) + add <= STRIP_AIM_ADD_MAX:
-                            along = aim
-                            aim_out["strips"] = aim_out.get("strips", 0) + 1
-                            aim_out["added"] = aim_out.get("added", 0) + max(0, add)
-                            aim_out["finest_mm"] = min(aim_out.get("finest_mm", math.inf), aim * mm)
-                        else:
-                            aim_out["over"] = aim_out.get("over", 0) + 1
-                            aim_how = "the 20,000 added cap"
             if high is not None:
                 along = min(along, 0.98 * high / mm)
             along = max(along, min(across, seg))
-        if fine_at:
-            # SHMESH-27: a mapped grid cannot grade. A strip with a smaller piece of the CAD at one of its corners
-            # (sized more than one growth step under the strip's own elements) stays free, and grades down to it:
-            # mapped, a tube corner's 10 mm elements fanned out of a 0.5 mm face at its end (sh0110)
-            near = min((fine_at.get(p, math.inf) for c in sides for p in ends[c]), default=math.inf)
-            if near * plan_rules.GROWTH < min(along, max(lb) / max(1, math.ceil(max(lb) / across - 1e-9))) * mm:
-                why_("a finer piece of the CAD at a corner (a grid cannot grade)", corner_size_mm=round(near, 3))
-                continue
         n_b = max(1, math.ceil(max(lb) / across - 1e-9))
         n_a = max(1, math.ceil(max(la) / along - 1e-9))
-        steps_: list = [("plan", n_a)]        # (census: each line that sets the count along, and the count it set)
         if low is not None and STRIP_LOW:
             # SHMESH-63: never more segments than leave each over the user's shortest edge where fewer can (a 1.5 mm
             # bend's 2.36 mm arc held to a tenth of a 4 mm size off the arc took 2 rows of 1.18 mm; one row stands
@@ -1867,23 +1437,10 @@ def _map_strips(gmsh, tag_of: dict[int, int], rows: list[dict], mm: float,
             if high is not None and UNEQUAL_FEASIBLE:
                 # (and never so few that the long side's segments pass the user's longest edge)
                 n_a = max(n_a, int(math.ceil(max(la) * mm / (0.98 * high) - 1e-9)))
-            steps_.append(("the shortest edge's count cap (SHMESH-63)", n_a))
         if EVEN:
             n_a, n_b = even(n_a, min(la) if UNEQUAL_FEASIBLE else max(la)), even(n_b, min(lb) if UNEQUAL_FEASIBLE else max(lb))
-            steps_.append(("made even", n_a))
-        k_p = {prefer[c] for c in a if c in prefer} if prefer else set()
-        if len(k_p) == 1:
-            # SHMESH-51o16: a strip whose long side faces a two-ring bolt box's side across one cell takes the box's
-            # count along it where that count keeps its segments inside the user's edges and its stretch
-            k_ = k_p.pop()
-            if ((high is None or max(la) * mm / k_ <= 0.98 * high) and (low is None or min(la) * mm / k_ >= low)
-                    and max(la) / k_ <= stretch * across + 1e-12):
-                n_a = k_
-                steps_.append(("the bolt box's count (prefer)", n_a))
         n_a = yielded(t, a, la, n_a, max(1, math.ceil(max(la) / along - 1e-9)))
-        steps_.append(("yielded to a few-row neighbour (yielded)", n_a))
         n_a = count.get(a[0], count.get(a[1], n_a))
-        steps_.append(("a neighbour strip's count taken over", n_a))
         n_b = count.get(b[0], count.get(b[1], n_b))
         if any(count.get(c, n_a) != n_a for c in a) or any(count.get(c, n_b) != n_b for c in b):
             why_("a side already counted otherwise", wants=[n_a, n_b])
@@ -1909,12 +1466,6 @@ def _map_strips(gmsh, tag_of: dict[int, int], rows: list[dict], mm: float,
             count[c] = n_b
         out[t] = (tuple(a), max(la) / n_a)
         _FREE_WHY.pop(t, None)
-        if cen_on:
-            # (census: the count along against SHMESH-101's aim, and the line that set it)
-            _strip_census(int(k), sizing, la, lb, n_a, n_b, steps_, aim_how, mm)
-            _CORNER_WHY[int(k)] = {"rule": "SHMESH-16 general" + (" fit" if fits else ""), "corners": 4,
-                                   "sides_mm": [round(x_ * mm, 2) for x_ in (*la, *lb)], "counts": [n_a, n_a, n_b, n_b],
-                                   "corners_deg": [round(180.0 - x_, 1) for x_ in _corner_turns(gmsh, t, sides)]}
         if thin is None and FIT_MAP and sizing is not None and (
                 abs(la[0] - la[1]) > NARROW_ALIKE * max(la) or abs(lb[0] - lb[1]) > NARROW_ALIKE * max(lb)
                 or min(la) < STRIP_LONG * max(lb)):
@@ -1982,8 +1533,7 @@ def _map_strips(gmsh, tag_of: dict[int, int], rows: list[dict], mm: float,
     if chains:
         for t, k in sorted(tag_of.items()):
             if t not in out and t not in nout and rows[k]["rule"] != "SHMESH-15" and t not in not_thin:
-                if not (TAPERS and taper(t, k)):
-                    chain(t)
+                chain(t)
     for t_ in (*out, *(narrow_out or {}), *(transitions_out or {})):
         _FREE_WHY.pop(t_, None)
     for c, n in sorted(count.items()):
@@ -1997,9 +1547,6 @@ def _map_strips(gmsh, tag_of: dict[int, int], rows: list[dict], mm: float,
         if transitions_out:
             counts_out.update({c: count[c] for v_ in transitions_out.values() for c in (v_[0], v_[1], *v_[2])
                                if c in count})
-    if cen_on:
-        for t_ in out:
-            _CORNER_WHY.setdefault(int(tag_of[t_]), {"rule": "unlogged"})
     for t in sorted(out):
         if t in corner_tags:
             gmsh.model.mesh.setTransfiniteSurface(t, cornerTags=corner_tags[t])
@@ -2492,22 +2039,6 @@ def _same_face(k1: tuple, k2: tuple, loose: bool = False) -> bool:
     return float(np.linalg.norm(c1 - c2)) <= scale and abs(a1 - a2) <= 1e-6 * max(a1, a2, 1e-12)
 
 
-def _curves_finer(gmsh, mm: float, size_mm: dict[int, float]) -> dict[int, int]:
-    """SHMESH-71: the curves of this model a trip named (by centre and length, within a millionth), each with its
-    segments: CURVE_FINER times those its length takes at the smaller size of its faces, per trip naming it, at least
-    CURVE_MIN."""
-    got: dict[int, int] = {}
-    for _d, c in gmsh.model.getEntities(1):
-        L = float(gmsh.model.occ.getMass(1, c))
-        key = (np.asarray(gmsh.model.occ.getCenterOfMass(1, c), dtype=float), L)
-        times = sum(1 for k_ in _FACE_FATE["curves"] if _same_face(key, k_))
-        if times:
-            sz = min((size_mm[s_] for s_ in gmsh.model.getAdjacencies(1, c)[0] if s_ in size_mm), default=None)
-            base = max(1, int(np.ceil(L * mm / sz))) if sz else CURVE_MIN
-            got[int(c)] = max(CURVE_MIN, int(np.ceil(base * CURVE_FINER ** times)))
-    return got
-
-
 def _fate_rung(fact: dict) -> str | None:
     """SHMESH-71: the ladder rung a face is on in this shell mesh (None: as the rules plan it)."""
     key = _fate_key(fact)
@@ -2677,9 +2208,6 @@ def _step_reset() -> None:
     _UNFINISHED_WHY.clear()
     _STEP_LOG.clear()
     _STEP_NOW[0] = "meshing the faces"
-    _STEP_FAILED.clear()
-    _OPEN_STRIPS.clear()
-    _OPEN_PASSES[0] = 0
 
 
 #: SHMESH-100: THE TIME LEFT GOES TO QUALITY - a mesh made with a measured figure past its limit in force (the user's
@@ -3069,7 +2597,7 @@ def mesh_shell(brep: Path | str, record: dict, *, mm_per_unit: float = 1.0, log:
     import multiprocessing as mp
     import tempfile
 
-    _FACE_FATE.update(level=[], out=[], remade=[], t0=time.monotonic(), remake_s=0.0, ladder_spent=False, out_path=[], curves=[])
+    _FACE_FATE.update(level=[], out=[], remade=[], t0=time.monotonic(), remake_s=0.0, ladder_spent=False, out_path=[])
     if MESH_DEADLINE_S <= 0 or "fork" not in mp.get_all_start_methods():
         return _mesh_shell(brep, record, mm_per_unit=mm_per_unit, log=log, target=target, correction=correction,
                            requirements=requirements)
@@ -3134,21 +2662,14 @@ def _mesh_shell_watched(brep, record, *, mm_per_unit, log, target, correction, r
             # SHMESH-71/72: a face held gmsh (or a re-make of it ran on): one rung down its ladder, or left out
             kind, (c_, a_) = back[1][:2]
             key = (np.asarray(c_, dtype=float), float(a_))
-            named = back[1][2] if len(back[1]) > 2 else []
             trips += 1
             if kind == "rebuild":
                 _FACE_FATE["out"].append(key)
                 continue
             now = [r_ for k_, r_ in _FACE_FATE["level"] if _same_face(key, k_, loose=True)]
             rung = (now[-1] if now else 0) + 1
-            if rung == 1 and not (named and CURVE_RUNG):
-                rung = 2                    # (no curve named: the curve rung has nothing to mesh finer)
-            if named and CURVE_RUNG and rung <= 2:
-                # SHMESH-71: the curves gmsh named are meshed finer in the next child (finer again if named again)
-                for cc, ll in named:
-                    ck = (np.asarray(cc, dtype=float), float(ll))
-                    _FACE_FATE["curves"].append(ck)
-                rung = 1 if not now else 2
+            if rung == 1:
+                rung = 2                    # (the curve rung is not taken)
             took = time.monotonic() - t_child
             left = float(_CLOCK["allowed"]) - (time.monotonic() - started)
             if rung > len(FACE_LADDER) or _FACE_FATE["ladder_spent"] or left < 2.0 * took:
@@ -4187,8 +3708,8 @@ def too_small_words(box: tuple | list, mm: float, size_mm: float) -> str:
     span = max(float(box[3]) - float(box[0]), float(box[4]) - float(box[1]), float(box[5]) - float(box[2])) * mm
     fits = max(span / 10.0, 1e-6)
     return (f"the part is only {span:.3g} mm across and every face of it is smaller than one {size_mm:.3g} mm "
-            f"element: ask for an element size under about {fits:.2g} mm (a tenth of the part), or, if the part "
-            "should be larger, check the unit the file was read in")
+            f"element: an element size under about {fits:.2g} mm (a tenth of the part) would fit it, and a part that "
+            "should be larger points to the unit the file was read in")
 
 
 class _PastLimit(ValueError):
@@ -4427,9 +3948,9 @@ PLAIN_NAME = "the plain mesh (every stamped step off)"
 
 def _plain_applies(record: dict) -> bool:
     """SHMESH-76p: whether a plain mesh can differ from this part's stamped one - the stamped steps are on for it (a
-    surface file, or STAMPED_ALL) and some STAMPED_SWITCHES member is on."""
+    surface file) and some STAMPED_SWITCHES member is on."""
     g_ = globals()
-    return bool(PLAIN_JOINS and (STAMPED_ALL or (record or {}).get("source") == "surface") and not _STAMPED_OFF_NOW[0]
+    return bool(PLAIN_JOINS and (record or {}).get("source") == "surface" and not _STAMPED_OFF_NOW[0]
                 and any(g_[n_] for n_ in STAMPED_SWITCHES))
 #: SHMESH-31h: the longest spot pass this shell mesh measured, seconds (None: none yet); reset with the run's clock
 _SPOT_COST: dict[str, float | None] = {"s": None}
@@ -4684,66 +4205,11 @@ def _mesh_shell_timed(brep: Path | str, record: dict, *, mm_per_unit: float = 1.
             "why": why, "standing": {this["mesh"]: list(s_new), that["mesh"]: list(s_old)},
             "by_line": _by_line(this, that)}
     if keep_old:
-        old_c, applied_c, old_c_n = _aim_check_classic(classic_path, old, applied_old, old_n, kept)
-        if applied_c is not applied_old:
-            # (#435's mesh as planned stands against this PR's mesh again: SHMESH-36's own order)
-            s_n2 = _standing(applied, past_n, applied_c, requirements)
-            keep_old = _standing(applied_c, old_c_n, applied, requirements) < s_n2
-            if MIXED_BY_SHARE and s_n2[0] == _standing(applied_c, old_c_n, applied, requirements)[0] and \
-                    _each_worse(applied, applied_c):
-                keep_old = _mixed_key(applied_c, requirements) < _mixed_key(applied, requirements)
-            kept["kept"] = that["mesh"] if keep_old else this["mesh"]
-            kept["strip_aim_check"]["then"] = kept["kept"]
-        old, applied_old, old_n = old_c, applied_c, old_c_n
-    if keep_old:
         mesh, applied = old, applied_old
         applied["quality"]["classic"] = True
     applied["kept"] = kept
     _record_short_edge(brep, mm_per_unit, mesh, applied)
     return mesh, applied
-
-
-def _aim_check_classic(classic_path, old: ShellMesh, applied_old: dict, old_n: int, kept: dict):
-    """SHMESH-101 (round 9): #435's mesh, when SHMESH-36 keeps it, never passed SHMESH-76's candidates, so the keep
-    check there never saw its finer strip counts (round 8: cen_s0163, aspect 1,400 -> 2,868 past, no record). The same
-    check here: when the finer counts acted on it, it is made again with them off, and the finer counts are kept only
-    where no quality row is worse with them; else that mesh is kept, told. Recorded in kept["strip_aim_check"]."""
-    sa_ = ((applied_old.get("quality") or {}).get("structure") or {}).get("strip_aim") or {}
-    if not (STRIP_AIM_KEEP and sa_.get("strips")):
-        return old, applied_old, old_n
-    chk: dict = {"mesh": "#435's steps " + AIM_OFF_NAME}
-    kept["strip_aim_check"] = chk
-    # (and in the mesh's own record, which the run's record keeps: quality.structure.strip_aim_check)
-    applied_old.setdefault("quality", {}).setdefault("structure", {})["strip_aim_check"] = chk
-    if _RUN.get("cut") or not _affords(_RUN.get("first_s")):
-        chk["made"] = "not started: no time left for a whole mesh more"
-        return old, applied_old, old_n
-    g_ = globals()
-
-    def plain_path():
-        saved = g_["STRIP_AIM"]
-        g_["STRIP_AIM"] = False
-        try:
-            return classic_path()
-        finally:
-            g_["STRIP_AIM"] = saved
-
-    t_c = time.monotonic()
-    try:
-        other, applied_o, other_n = _bounded(plain_path, _limit())
-    except (ValueError, _Periodic) as exc:
-        chk["made"] = f"failed ({type(exc).__name__})"
-        return old, applied_old, old_n
-    chk["seconds"] = round(time.monotonic() - t_c, 1)
-    worse = _rows_worse(applied_old, applied_o, old_n - other_n)
-    chk.update(kept=bool(worse), worse=worse[:6])
-    if not worse:
-        return old, applied_old, old_n
-    other.notes.append("The finer counts along narrow strips were tried and left as planned on this part: with them, "
-                       f"{'; '.join(worse[:3])} ({STRIP_AIM_RULE}).")
-    applied_o["quality"].setdefault("structure", {})["strip_aim_left"] = worse[:6]
-    applied_o["quality"]["structure"]["strip_aim_check"] = chk
-    return other, applied_o, other_n
 
 
 #: SHMESH-48l2: a pass whose only outcome is a redraw stops once its rings are built (False: made whole, as before)
@@ -4949,15 +4415,11 @@ def _stated(mesh: ShellMesh, rows: list[dict], facts: list[dict], mm: float) -> 
     return out
 
 
-#: SHMESH-161: a chain of free curves that does not close (a crack the mesh sews shut) is checked as a rim too
-RIM_OPEN_CHAINS = False
-
-
 def _rim_loops(gmsh, mm: float) -> list[dict]:
     """SHMESH-146: the model's free loops - its curves on one face only, joined at shared points - each as
     {"points": (n, 3) mm along its curves, "faces": the faces its curves bound}. A seam (a curve its one face runs
     twice: a cylinder's) and a curve of no length (a cone's apex) are no rims. SHMESH-161: nor a chain of free curves
-    that does not close on itself (RIM_OPEN_CHAINS off) - a crack between faces that touch, which the mesh sews shut
+    that does not close on itself - a crack between faces that touch, which the mesh sews shut
     (la_air_sk: one such chain on its end wall made every mesh "lose a hole", and the whole clean quad route was refused
     for it); a hole's rim and a sheet's edge always close."""
     free = []
@@ -4992,7 +4454,7 @@ def _rim_loops(gmsh, mm: float) -> list[dict]:
         for p in pts_:
             e_ = ends.setdefault(root(c), {})
             e_[p] = e_.get(p, 0) + 1
-    open_ = {r_ for r_, e_ in ends.items() if any(k_ % 2 for k_ in e_.values())} if not RIM_OPEN_CHAINS else set()
+    open_ = {r_ for r_, e_ in ends.items() if any(k_ % 2 for k_ in e_.values())}
     loops: dict[int, dict] = {}
     for c in free:
         if root(c) in open_:
@@ -5167,7 +4629,7 @@ def _structure(requirements: dict | None) -> str | None:
     if _whole_clean(requirements):
         # (SHMESH-116: the washers may stay - "washers": rings round holes, nothing else structured)
         # (SHMESH-120: in the model the washers always stay - rings round bolt holes AND rows everywhere else)
-        return "washers" if (SQQ.WHOLE_WASHERS or SQQ.IN_MODEL) else "free"
+        return "washers" if SQQ.IN_MODEL else "free"
     return SR.structure_of(requirements)
 
 
@@ -5191,7 +4653,7 @@ def _structured_off():
 
 #: SHMESH-60..69: the stamped-sheet steps' switches, all put off by _stamped_off
 STAMPED_SWITCHES = ("NARROW_COLLAPSE", "FLANK_LOW", "SHORT_SUPPRESS", "STRIP_LOW", "REPAIR_AFTER_MEND",
-                    "ONE_ROW_ALIKE", "YIELD_COUNTS", "FIT_MAP", "CORNER_MERGE", "TRI_BLOCKS", "CLOSING_SIZE", "RELAX_SHORT", "SHORT_FIRST", "TAPERS", "UNEQUAL_FEASIBLE",
+                    "ONE_ROW_ALIKE", "YIELD_COUNTS", "FIT_MAP", "CORNER_MERGE", "TRI_BLOCKS", "CLOSING_SIZE", "SHORT_FIRST", "UNEQUAL_FEASIBLE",
                     "CLOSE_GUARD", "CLOSE_CUT_MENDS", "LONG_GUARD", "TRANSITIONS")
 _STAMPED_OFF_NOW = [False]
 
@@ -5241,7 +4703,7 @@ def _yield_both(brep, record, **kw):
                    plain=bool(choose and _plain_applies(record)))
     try:
         with _so_far_named("all on (the first path)"):
-            mesh, applied, past_n = _narrow_kept_path(brep, record, **kw)
+            mesh, applied, past_n = _guarded_path(brep, record, **kw)
     finally:
         _CHOOSE.update(armed=False, first=False, reserve=0.0)
     tight = bool(_CHOOSE.get("tight"))
@@ -5270,7 +4732,7 @@ def _yield_remake(brep, record, kw: dict, recipe: tuple, name: str):
     try:
         g_.update(off)
         with _so_far_named(name), (_stamped_off() if plain else contextlib.nullcontext()):
-            return _narrow_kept_path(brep, record, **{**kw, "log": None})
+            return _guarded_path(brep, record, **{**kw, "log": None})
     finally:
         if yield_off:
             _YIELD_OFF[0] = False
@@ -5348,16 +4810,10 @@ def _yield_rest(brep, record, kw: dict, mesh, applied, past_n, last_s: float, ti
     # then on fewer triangles
     for name, off in (("without the steps", {"TRANSITIONS": False}),
                       ("without the steps, the fit-mapping off on its faces past a line", {"TRANSITIONS": False}),
-                      ("without the steps and the fit-mapping", {"TRANSITIONS": False, "FIT_MAP": False}),
-                      (AIM_OFF_NAME, {"STRIP_AIM": False})):
+                      ("without the steps and the fit-mapping", {"TRANSITIONS": False, "FIT_MAP": False})):
         q_ = best[2]["quality"]
         per_face = "on its faces" in name
-        aim_try = name == AIM_OFF_NAME
-        if aim_try:
-            # SHMESH-101 (round 8): the mesh as planned, without the finer strip counts, when they acted
-            sa_ = (q_.get("structure") or {}).get("strip_aim") or {}
-            acted = bool(STRIP_AIM_KEEP and sa_.get("strips"))
-        elif per_face:
+        if per_face:
             # (SHMESH-77 judged per face: the fit faces whose own elements were past a line, free; the rest kept)
             acted = bool(q_.get("fit_bad"))
         else:
@@ -5369,12 +4825,6 @@ def _yield_rest(brep, record, kw: dict, mesh, applied, past_n, last_s: float, ti
             continue
         yield_off = True
         _fit_ex = [(np.asarray(c_, dtype=float), float(a_)) for c_, a_ in q_["fit_bad"]] if per_face else []
-        if aim_try:
-            # (the mesh kept so far, made again exactly, with only the finer strip counts off)
-            r_b = recipes.get(best[0], ({}, False, None, None, False))
-            off = {**r_b[0], "STRIP_AIM": False}
-            yield_off = bool(r_b[1])
-            _fit_ex = list(r_b[2] or [])
         saved = {n_: g_[n_] for n_ in off}
         _YIELD_OFF[0] = yield_off
         if per_face or _fit_ex:
@@ -5383,13 +4833,9 @@ def _yield_rest(brep, record, kw: dict, mesh, applied, past_n, last_s: float, ti
         try:
             g_.update(off)
             with _so_far_named(name):
-                other, applied_o, other_n = _narrow_kept_path(brep, record, **{**kw, "log": None})
+                other, applied_o, other_n = _guarded_path(brep, record, **{**kw, "log": None})
         except (ValueError, _Periodic) as exc:
             logger.info("shell mesh: no mesh %s to compare (%s)", name, exc)
-            if aim_try:
-                # (SHMESH-101 round 9: a keep check that made no mesh is recorded, never silent)
-                skipped.append({"mesh": name, "price_s": round(time.monotonic() - t_c, 1),
-                                "why": f"failed ({type(exc).__name__})"})
             continue
         finally:
             _YIELD_OFF[0] = False
@@ -5411,15 +4857,6 @@ def _yield_rest(brep, record, kw: dict, mesh, applied, past_n, last_s: float, ti
         recipes[name] = (dict(off), yield_off, list(_fit_ex) if (per_face or _fit_ex) else None, None, False)
         first_secs[name] = float(last_s)
         take = theirs < mine
-        if aim_try:
-            # SHMESH-101 (round 8): the finer counts are kept only where no row of the part is worse with them than
-            # in the mesh as planned; else the part's strips are left as planned, and told
-            worse_rows = _rows_worse(a_b, applied_o, p_b - other_n)
-            take = bool(worse_rows)
-            if take:
-                other.notes.append("The finer counts along narrow strips were tried and left as planned on this part: "
-                                   f"with them, {'; '.join(worse_rows[:3])} ({STRIP_AIM_RULE}).")
-                applied_o["quality"].setdefault("structure", {})["strip_aim_left"] = worse_rows[:6]
         tried.append({"mesh": name, "against": best[0], "kept": take, "this": list(theirs),
                       "that": list(mine), "this_did": did(applied_o["quality"]), "that_did": did(a_b["quality"]),
                       "seconds": round(last_s, 1)})
@@ -5461,7 +4898,7 @@ def _yield_rest(brep, record, kw: dict, mesh, applied, past_n, last_s: float, ti
             try:
                 g_["TRANSITIONS"] = False
                 with _so_far_named(name):
-                    other, applied_o, other_n = _narrow_kept_path(brep, record, **{**kw, "log": None})
+                    other, applied_o, other_n = _guarded_path(brep, record, **{**kw, "log": None})
             except (ValueError, _Periodic) as exc:
                 logger.info("shell mesh: no mesh with the fit kept where it pays (%s)", exc)
                 other = None
@@ -5505,7 +4942,7 @@ def _yield_rest(brep, record, kw: dict, mesh, applied, past_n, last_s: float, ti
             t_c = time.monotonic()
             try:
                 with _so_far_named(name):
-                    other, applied_o, other_n = _narrow_kept_path(brep, record, **{**kw, "log": None})
+                    other, applied_o, other_n = _guarded_path(brep, record, **{**kw, "log": None})
             except (ValueError, _Periodic) as exc:
                 logger.info("shell mesh: no mesh with the steps kept where they pay (%s)", exc)
                 other = None
@@ -5826,7 +5263,7 @@ def _tri_rounds(got_w: tuple, brep, record: dict, **kw) -> tuple:
             cf_ = ((got_n[1].get("quality") or {}).get("structure") or {}).get("clean_free") or {}
             for k_ in ("as_triangles_faces", "as_rows_faces", "rows_zipped", "as_triangles_refused",
                        "as_triangles_detail", "rows_not_zipped", "strip_faces", "strip_seen", "strip_detail",
-                       "strip_not_triangles", "count_from_size", "strips_meshed", "strips_not_meshed",
+                       "strip_not_triangles", "strips_meshed", "strips_not_meshed",
                        "features", "feature_steps", "features_off", "strips_released", "strips_made"):
                 if cf_.get(k_):
                     rounds[-1][k_] = cf_[k_]
@@ -6151,155 +5588,6 @@ def _by_line(this: dict, that: dict) -> dict:
         past = sum(int(x.get("beyond") or 0) for x in c["lines"])
         share[c["mesh"]] = float(f"{past / max(int(c['elements']), 1):.4g}")
     return {"lines": lines, "mixed": bool(this_better and that_better), "past_outer_share": share}
-
-
-@contextlib.contextmanager
-def _narrow_set(on: bool, skip: frozenset[str] = frozenset()):
-    """SHMESH-51o65: NARROW_ALONG and NARROW_SKIP for one mesh, put back after."""
-    g = globals()
-    saved = (g["NARROW_ALONG"], g["NARROW_SKIP"])
-    g["NARROW_ALONG"], g["NARROW_SKIP"] = on, frozenset(skip)
-    try:
-        yield
-    finally:
-        g["NARROW_ALONG"], g["NARROW_SKIP"] = saved
-
-
-def _mid_neighbours(mesh: ShellMesh) -> dict[str, set[str]]:
-    """SHMESH-51o65: per mid-face, the mid-faces sharing a mesh edge with it."""
-    owner: dict[tuple[int, int], set[str]] = {}
-    for c, m in zip(list(mesh.quads) + list(mesh.trias), mesh.mid, strict=True):
-        k = len(c)
-        for i in range(k):
-            a, b = int(c[i]), int(c[(i + 1) % k])
-            owner.setdefault((a, b) if a < b else (b, a), set()).add(str(m))
-    out: dict[str, set[str]] = {}
-    for ms_ in owner.values():
-        for m in ms_:
-            out.setdefault(m, set()).update(ms_ - {m})
-    return out
-
-
-def _group_lines(mesh: ShellMesh, group: set[str], lim) -> dict:
-    """SHMESH-51o65: the elements of the mid-faces `group` on each line - triangles, past the solver's limits, and per
-    user line (key, op, target) those past its target and past its outer line, quads and triangles together."""
-    mids = np.array([str(m) for m in mesh.mid])
-    nq = len(mesh.quads)
-    sel = np.isin(mids, sorted(group))
-    qs, ts = sel[:nq], sel[nq:]
-    Q, T = mesh.quads[qs], mesh.trias[ts]
-    out: dict = {"trias": int(len(T))}
-    mq = shell_quality.quad_measures(mesh.xyz, Q, extra=lim.extra) if len(Q) else {}
-    mt = shell_quality.tria_measures(mesh.xyz, T, extra=lim.extra) if len(T) else {}
-    out["solver"] = int((shell_quality._quad_past(mq).sum() if len(Q) else 0)
-                        + (shell_quality._tria_past(mt).sum() if len(T) else 0))
-    for row_shape, key, op, target, outer, _share in lim.aims:
-        m = mq if row_shape == "quad" else mt
-        if key not in m:
-            continue
-        v = np.asarray(m[key])
-        for name, lv in (("in", target), ("out", outer)):
-            if lv is None:
-                continue
-            n_ = int(((v < lv) if op == ">=" else (v > lv)).sum())
-            out[(key, op, target, name)] = out.get((key, op, target, name), 0) + n_
-    return out
-
-
-def _whole_met(whole: dict, n_all: int, lim) -> dict:
-    """SHMESH-51o65: per user line (key, op, target), whether the whole mesh meets it - nothing past its outer line and
-    at most its allowance past its target."""
-    out = {}
-    for _s, key, op, target, _o, sh in lim.aims:
-        k = (key, op, target)
-        # (the band keys are k + ("out",) / k + ("in",): past the outer line, past the target only)
-        out[k] = whole.get(k + ("out",), 0) == 0 and whole.get(k + ("in",), 0) <= float(sh or 0.0) * n_all
-    return out
-
-
-def _narrow_worse(a: dict, b: dict, met_a: dict, met_b: dict) -> tuple[str, str] | None:
-    """SHMESH-51o65, in the ranked order: (the step, why) on which the stretched group `a` is worse than the same group
-    at today's sizing `b`, or None (no worse, or better at a step before it):
-    a - more elements past the solver's limits (fewer: better, the comparison stops);
-    b - more past an outer line, summed over the lines (fewer: better, stops - whatever the in-band counts do);
-    c - more past a target on a line the whole mesh meets at today's sizing and misses stretched;
-    d - more triangles."""
-    if a.get("solver", 0) != b.get("solver", 0):
-        return ("a", "more past the solver's limits") if a.get("solver", 0) > b.get("solver", 0) else None
-    out_a = sum(v for k, v in a.items() if isinstance(k, tuple) and k[3] == "out")
-    out_b = sum(v for k, v in b.items() if isinstance(k, tuple) and k[3] == "out")
-    if out_a != out_b:
-        return ("b", f"more past an outer line ({out_b} -> {out_a})") if out_a > out_b else None
-    for k in sorted((x for x in a if isinstance(x, tuple) and x[3] == "in"), key=str):
-        if a.get(k, 0) > b.get(k, 0) and met_b.get(k[:3]) and not met_a.get(k[:3]):
-            return "c", f"{k[0]} line met with today's sizing, missed stretched"
-    if a.get("trias", 0) > b.get("trias", 0):
-        return "d", f"more triangles ({b.get('trias', 0)} -> {a.get('trias', 0)})"
-    return None
-
-
-#: SHMESH-51o65: no comparison mesh where the stretched faces hold under this share of the elements
-NARROW_KEEP_SHARE = 0.01
-
-
-def _narrow_kept_path(brep: Path | str, record: dict, *, mm_per_unit: float = 1.0, log: list | None = None,
-                      target: dict | None = None, correction: float = 1.0,
-                      requirements: dict | None = None) -> tuple[ShellMesh, dict, int]:
-    """SHMESH-51o65: _guarded_path; with NARROW_ALONG and NARROW_KEEP, the mesh with faces stretched along is set face
-    by face against one mesh with today's sizing (none where the stretched faces hold under NARROW_KEEP_SHARE of the
-    elements). Each stretched face's group - it and the faces sharing an edge with it - is judged in the ranked order
-    (_narrow_worse). Faces worse at steps a-c go back to today's sizing together in one more mesh (those worse on
-    triangles alone with them); where every face is, today's mesh stands. Faces worse on triangles alone earn no
-    mesh of their own: the stretched mesh stands where its triangles are not more than today's, else today's."""
-    kw: dict[str, Any] = {"mm_per_unit": mm_per_unit, "log": log, "target": target, "correction": correction,
-                          "requirements": requirements}
-    mesh, applied, past_n = _guarded_path(brep, record, **kw)
-    along_rec = (applied.get("sizing") or {}).get("narrow_along") or {}
-    faces = list(along_rec.get("faces") or [])
-    if not (NARROW_ALONG and NARROW_KEEP and faces and requirements):
-        return mesh, applied, past_n
-    # (the share counted on the faces narrower than the shortest edge: a face beside a short CAD edge is stretched
-    # only round that edge)
-    held = int(np.isin(np.array([str(m) for m in mesh.mid]), list(along_rec.get("narrow_faces") or [])).sum())
-    rec: dict[str, Any] = {"rule": "SHMESH-51o65", "stretched": len(faces), "elements_stretched": held}
-    if held < NARROW_KEEP_SHARE * mesh.n_elements:
-        applied["quality"]["narrow_kept"] = {**rec, "kept": "stretched", "meshes": 1,
-                                             "why": "the stretched faces hold too few elements to compare"}
-        return mesh, applied, past_n
-    lim = SR.limits_in_force(requirements)
-    with _narrow_set(False):
-        base, applied_b, past_b = _guarded_path(brep, record, **{**kw, "log": None})
-    nb = _mid_neighbours(mesh)
-    for m, v in _mid_neighbours(base).items():
-        nb.setdefault(m, set()).update(v)
-    whole_a = _group_lines(mesh, {str(m) for m in mesh.mid}, lim)
-    whole_b = _group_lines(base, {str(m) for m in base.mid}, lim)
-    met_a, met_b = _whole_met(whole_a, mesh.n_elements, lim), _whole_met(whole_b, base.n_elements, lim)
-    back: dict[str, str] = {}
-    tri_only: dict[str, str] = {}
-    for f in faces:
-        group = {f} | nb.get(f, set())
-        got = _narrow_worse(_group_lines(mesh, group, lim), _group_lines(base, group, lim), met_a, met_b)
-        if got is not None:
-            (tri_only if got[0] == "d" else back)[f] = f"{got[0]}: {got[1]}"
-    rec.update(back=len(back), triangles_only=len(tri_only), why=dict(sorted({**back, **tri_only}.items())[:40]),
-               meshes=2)
-    if back and len(back) + len(tri_only) == len(faces):
-        out = (base, applied_b, past_b)
-        rec["kept"] = "today's sizing"
-    elif back:
-        with _narrow_set(True, frozenset(back) | frozenset(tri_only)):
-            out = _guarded_path(brep, record, **{**kw, "log": None})
-        rec["kept"] = "stretched, some faces back"
-        rec["meshes"] = 3
-    elif tri_only and whole_a["trias"] > whole_b["trias"]:
-        out = (base, applied_b, past_b)
-        rec["kept"] = "today's sizing (more triangles stretched)"
-    else:
-        out = (mesh, applied, past_n)
-        rec["kept"] = "stretched"
-    out[1]["quality"]["narrow_kept"] = rec
-    return out
 
 
 #: SHMESH-36b: when each mesh has more elements past an outer limit than the other on some line of the user's, the
@@ -6666,12 +5954,6 @@ def _mesh_path_made(brep: Path | str, record: dict, *, mm_per_unit: float = 1.0,
                     elif seated_now:
                         redraw_pass = False
                 continue
-            except _Restep:
-                passes.append(["steps freed", round(time.monotonic() - t_pass, 1)])
-                continue
-            except _Reopen:
-                passes.append(["narrow strips left open meshed again (SHMESH-101)", round(time.monotonic() - t_pass, 1)])
-                continue
             except _Unmap as u:
                 refusal_log.extend({"pass": len(passes) + 1, "cell_freed_first": True, **t_}
                                    for t_ in getattr(u, "told", None) or [])
@@ -6690,9 +5972,6 @@ def _mesh_path_made(brep: Path | str, record: dict, *, mm_per_unit: float = 1.0,
                     return mesh, applied, past_n
                 key_p = _fate_key(_faces_and_facts(Path(brep), float(mm_per_unit))[p.face]) if REMADE_ONCE else None
                 why_out = None
-                if (REMADE_EARLY and key_p is not None
-                        and any(_same_face(key_p, k_, loose=True) for k_ in _FACE_FATE["remade"])):
-                    why_out = "re-made once, it stopped gmsh again"
                 if resplined >= RESPLINE_MAX:
                     if not REMADE_ONCE:
                         raise ValueError(f"gmsh could not mesh {resplined + 1} periodic faces") from p
@@ -6705,12 +5984,10 @@ def _mesh_path_made(brep: Path | str, record: dict, *, mm_per_unit: float = 1.0,
                                          "B-spline; the shell mesh is given up (SHMESH-11c)") from p
                     why_out = "faces failed one after another"
                 # SHMESH-11e: each re-made face costs a whole mesh again; past the budget the mesh stops and says why
-                # (SHMESH-72: one budget for the whole shell mesh, every guarded path included)
                 if REMADE_ONCE:
                     # (SHMESH-72: the re-making's own time - this failed attempt, and each fuse back - over the run)
                     _FACE_FATE["remake_s"] += time.monotonic() - t_pass
-                spent = float(_FACE_FATE["remake_s"]) if REMADE_ONCE and REMAKE_RUN_BUDGET else (
-                    time.monotonic() - started)
+                spent = time.monotonic() - started
                 if spent > RESPLINE_BUDGET_S and why_out is None:
                     if not REMADE_ONCE:
                         raise ValueError(f"gmsh stopped on a face again after {resplined} face(s) re-made and "
@@ -6824,7 +6101,7 @@ def _mesh_path_made(brep: Path | str, record: dict, *, mm_per_unit: float = 1.0,
             spot_left = spot_trimmed = 0
             spot_stopped = spot_late = False
             first_n = float(mesh.n_elements)            # (SHMESH-31b: the runaway guard against the first mesh)
-            readd, went_h0 = True, False
+            readd = True
             reserve, deferred = 0.0, False
             grown = 0.0                     # (SHMESH-31j: how much the last kept spot pass grew the mesh; 0: none yet)
             if past and requirements and OWN_SIZE_RETRIES:
@@ -6833,8 +6110,7 @@ def _mesh_path_made(brep: Path | str, record: dict, *, mm_per_unit: float = 1.0,
                 reserve = _choose_reserve(applied)
                 deferred = bool(_CHOOSE.get("defer"))
             # (SHMESH-36's #435 steps have no spot pass, OWN_SIZE_RETRIES 0: the steps add none to them either)
-            for step_ in range(1, 1 + (OWN_SIZE_RETRIES + (SPOT_STEP_PASSES if SPOT_STEPS and OWN_SIZE_RETRIES else 0))
-                               if requirements else 0):
+            for step_ in range(1, 1 + OWN_SIZE_RETRIES if requirements else 0):
                 # SHMESH-31: elements past the solver's own limits under the user's sizes: round each of them the
                 # mesh is made again at our rules' own size for its face (finer), graded back to the user's; the
                 # mesh with fewer past is kept
@@ -6847,8 +6123,8 @@ def _mesh_path_made(brep: Path | str, record: dict, *, mm_per_unit: float = 1.0,
                 # (SHMESH-31c: each spot carries its step - the spots found now take this pass's, the earlier keep theirs)
                 # (SHMESH-31e: a box whose reach holds an element still past grows to it; the new spots join tight)
                 if readd:
-                    own = _grown(own, past) + [tuple(b[:3]) + (step_ if SPOT_STEPS else 0,
-                                                               float(b[3]) if len(b) > 3 else 0.0, False) for b in past]
+                    own = _grown(own, past) + [tuple(b[:3]) + (0, float(b[3]) if len(b) > 3 else 0.0, False)
+                                               for b in past]
                 readd = True
                 t_pass = time.monotonic()
                 n_from = float(mesh.n_elements)
@@ -6904,11 +6180,6 @@ def _mesh_path_made(brep: Path | str, record: dict, *, mm_per_unit: float = 1.0,
                 past2 = applied2.pop("_past_spots", [])
                 n2 = applied2.pop("_past_n", 0)
                 if not _finer_kept(applied2, n2, applied, past_n):
-                    if SPOT_STEPS and not went_h0:
-                        # SHMESH-31c: a step that cleared nothing: every spot goes to the face's own size, as before
-                        own = [tuple(b[:3]) + (0,) + tuple(b[4:]) for b in own]
-                        readd, went_h0 = False, True
-                        continue
                     if step_ == 1:
                         spots_dropped = True            # (SHMESH-31i: nothing this spot pass made was kept)
                     break
@@ -7020,11 +6291,7 @@ def _mesh_path_made(brep: Path | str, record: dict, *, mm_per_unit: float = 1.0,
                     refused.update({k: {"kind": "bolt rings", "why": "its own triangles fewer with one ring",
                                         "then": "one ring on this face"} for k in keys_g})
                     unmapped, before_guard = 0, None
-                    if GUARD_CARRY:
-                        brep, reseated, redrawn, redraw_pass, asked, seated_now = sn["seat"]
-                    else:
-                        brep, reseated, redrawn, redraw_pass, asked, seated_now = (unseated, 0, [], redraw_off, [],
-                                                                                   [])
+                    brep, reseated, redrawn, redraw_pass, asked, seated_now = (unseated, 0, [], redraw_off, [], [])
                     continue
                 if not won:
                     mesh, applied, past_n = b_mesh, b_applied, b_n
@@ -7081,9 +6348,7 @@ def _mesh_path_made(brep: Path | str, record: dict, *, mm_per_unit: float = 1.0,
                     refused.update({k: {"kind": "bolt rings", "why": "its two rings left triangles",
                                         "then": "one ring tried, the mesh with fewer triangles kept"} for k in keys_g})
                     unmapped, before_guard = 0, None
-                    if not GUARD_CARRY:
-                        brep, reseated, redrawn, redraw_pass, asked, seated_now = (unseated, 0, [], redraw_off, [],
-                                                                                   [])
+                    brep, reseated, redrawn, redraw_pass, asked, seated_now = (unseated, 0, [], redraw_off, [], [])
                     continue
             return mesh, applied, past_n
 
@@ -7136,7 +6401,7 @@ def _classic():
     switches, so with #437 in the tree the mesh compared is #435's steps plus #437's - exactly the mesh the tree
     makes without SHMESH-27..29 and 31..37."""
     g = globals()
-    names = ("FEATURE_SIZES", "MEND", "SLIDE_EDGES", "SHEET_REGIONS", "SHEET_REGIONS_ALL", "OWN_SIZE_RETRIES",
+    names = ("FEATURE_SIZES", "MEND", "SLIDE_EDGES", "SHEET_REGIONS", "OWN_SIZE_RETRIES",
              "ALGO_SWITCH", "COUNT_CURVATURE", "CHORD_REPORT", "CLASSIC_CHECK", "FORCE_CLASSIC")
     saved = {n: g[n] for n in names}
     saved_sr = (SR.HOLE_PER_TURN, SR.CHORD_SHARE)
@@ -7145,7 +6410,7 @@ def _classic():
         # SHMESH-39..42 are not #435's steps either: the candidate is the mesh without them
         ST.WASHERS = ST.MAPPED = ST.BLOCKS = False
         g["PLANE_ALGORITHM"] = None
-        g.update(FEATURE_SIZES=False, MEND=False, SLIDE_EDGES=False, SHEET_REGIONS=False, SHEET_REGIONS_ALL=False,
+        g.update(FEATURE_SIZES=False, MEND=False, SLIDE_EDGES=False, SHEET_REGIONS=False,
                  OWN_SIZE_RETRIES=0, ALGO_SWITCH=None, COUNT_CURVATURE=False, CHORD_REPORT=False,
                  CLASSIC_CHECK=False, FORCE_CLASSIC=False)
         SR.HOLE_PER_TURN, SR.CHORD_SHARE = SR.SHAPE_PER_TURN, math.inf
@@ -7178,7 +6443,7 @@ def _plan_rows(brep: Path, record: dict, owners: list[str], mm: float) -> tuple[
     rows = []
     widths = [min(f["width"], f["box_width"]) if f["box_width"] > 0 else f["width"] for f in facts]
     sheet = None
-    if SHEET_REGIONS_ALL or (SHEET_REGIONS and record.get("source") == "surface"):
+    if SHEET_REGIONS and record.get("source") == "surface":
         # SHMESH-37: a sheet drawn as many patches is sized by the sheet
         sheet = _sheet_widths(Path(brep), facts, owners, record, mm)
         widths = [max(w, s) for w, s in zip(widths, sheet["widths"], strict=True)]
@@ -7204,7 +6469,7 @@ def _plan_sizes(rows: list[dict], facts: list[dict], mm: float, *, record: dict,
     sizes (SHMESH-27/35), each applied to `rows` in place. `interior_of(bent)`: the faces held along their sides
     (_interior_faces), asked only when a narrow face needs it. The one count of a shell plan: the mesh plans with it
     (_mesh_once_core) and the part check's estimate counts with it (planned_elements), so the two never disagree.
-    Returns {"planned", "counted", "sz", "rule_size", "sizing", "places", "narrow", "along_skip"}."""
+    Returns {"planned", "counted", "sz", "rule_size", "sizing", "places", "narrow"}."""
     # SHMESH-20: a plan far past what a shell mesh is made in within the time allowed stops before gmsh starts, and
     # says so (a ship's 3 m slotted hull, sh0048: about 3 million planned, over an hour of gmsh)
     kept = (requirements or {}).get("parent_plan")
@@ -7241,24 +6506,21 @@ def _plan_sizes(rows: list[dict], facts: list[dict], mm: float, *, record: dict,
             # under a global 8 mm came out 4.08 mm, NOTE-17)
             sizing["low_mm"] = min(float(sizing["low_mm"]), 0.5 * float(places["finest_mm"]))
     # SHMESH-27 (the user's sizes only): a face narrower than their size is sized to its own width
-    # (SHMESH-51o65: the faces whose stretched size went back keep today's sizing)
-    along_skip = frozenset(k for k, o in enumerate(owners) if o in NARROW_SKIP)
     narrow = (_narrow_faces(rows, facts, mm, planned, interior_of(_bent(facts, rows)) if FLANKS else None,
                             slivers={b[0] for b in own_spots},
-                            low_mm=(sizing or {}).get("low_mm") if FLANK_LOW else None,
-                            along=_along(sizing, record), along_skip=along_skip)
+                            low_mm=(sizing or {}).get("low_mm") if FLANK_LOW else None)
               if sizing is not None and FEATURE_SIZES else None)
     if narrow is not None:
         planned = narrow["planned"]
     return {"planned": planned, "counted": counted, "sz": sz, "rule_size": rule_size, "sizing": sizing,
-            "places": places, "narrow": narrow, "along_skip": along_skip}
+            "places": places, "narrow": narrow}
 
 
 @contextlib.contextmanager
 def _as_meshed(record: dict):
     """The switches one mesh of `record` runs under (_mesh_once: the stamped-sheet steps off on a mid-surface
     extracted from a solid), for a count made outside a mesh."""
-    if not STAMPED_ALL and (record or {}).get("source") != "surface" and not _STAMPED_OFF_NOW[0]:
+    if (record or {}).get("source") != "surface" and not _STAMPED_OFF_NOW[0]:
         with _stamped_off():
             yield
     else:
@@ -7327,10 +6589,10 @@ def planned_elements(inputs: dict, *, requirements: dict | None = None, target: 
 def _mesh_once(*args, **kwargs) -> tuple[ShellMesh, dict]:
     """One mesh (_mesh_once_core, every argument passed on as given). SHMESH-60..69: the stamped-sheet steps are on
     for surface files (a stamped sheet comes as its skin); on a mid-surface extracted from a solid they are off - the
-    mesh is the rules' own, as before (STAMPED_ALL). Forwarded whole, never argument by argument: a parameter another
+    mesh is the rules' own, as before. Forwarded whole, never argument by argument: a parameter another
     step adds to _mesh_once_core reaches it (a named list here once dropped the bolt rings' ul_state)."""
     record = kwargs["record"] if "record" in kwargs else args[1]
-    if not STAMPED_ALL and record.get("source") != "surface" and not _STAMPED_OFF_NOW[0]:
+    if record.get("source") != "surface" and not _STAMPED_OFF_NOW[0]:
         with _stamped_off():
             return _mesh_once_core(*args, **kwargs)
     return _mesh_once_core(*args, **kwargs)
@@ -7350,9 +6612,6 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
     finer than the user's, graded back out. `spot_budget` (SHMESH-31b): the elements the boxes may plan, worst first."""
     _YIELDED[0] = 0
     _STRIP_LOG.clear()
-    _STRIP_WHY.clear()
-    _SLIVER_GEO.clear()
-    _CORNER_WHY.clear()
     _FREE_WHY.clear()
     _FIT_MAPPED[0] = 0
     _FIT_FACES.clear()
@@ -7383,7 +6642,7 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
                              interior_of=lambda bent_: _interior_faces(Path(brep), bent_))
     planned, counted, sz = sized_plan["planned"], sized_plan["counted"], sized_plan["sz"]
     rule_size, sizing, places = sized_plan["rule_size"], sized_plan["sizing"], sized_plan["places"]
-    narrow, along_skip = sized_plan["narrow"], sized_plan["along_skip"]
+    narrow = sized_plan["narrow"]
     # VER-shmark1: the spots marked by a click, each sized in its ball (never on its faces)
     spot_places = [p_ for p_ in (places or {}).get("places") or [] if p_.get("spot") and p_.get("set_mm")]
     for k_l, f_l in enumerate(facts):
@@ -7498,8 +6757,6 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
         # delivered mesh has lost
         rim_loops = _rim_loops(gmsh, mm) if RIM_CHECK else []
         rungs = {t: _fate_rung(facts[k]) for t, k in tag_of.items()}
-        fine_curves = (_curves_finer(gmsh, mm, {t: float(rows[k]["size_mm"]) for t, k in tag_of.items()})
-                       if _FACE_FATE["curves"] else {})
         for t, rung in sorted(rungs.items()):
             if rung == "bspline" and "spline" not in gmsh.model.getType(2, t).lower():
                 # SHMESH-71: the ladder's B-spline rung - the face re-made (SHMESH-11's path)
@@ -7741,7 +6998,7 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
                 skip={w.annulus for w in rings} | {w.box for w in rings if w.box})
             _SLOT_WHY[0] = dict(slot_why)
         cut_rings: list[dict] = []
-        if ((SF.CUT_RINGS or SF.STRIP_HOLES) and whole_clean and SQQ.IN_MODEL and kind != "triangles"
+        if (SF.STRIP_HOLES and whole_clean and SQQ.IN_MODEL and kind != "triangles"
                 and structure not in ("free", "no_washers")):
             # SHMESH-162: a round hole too close to an edge for a whole ring - the washer step refused it - takes a
             # ring cut by that edge (its outer row there the edge itself, the strip beside it meeting it node to node)
@@ -7785,27 +7042,21 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
 
         # SHMESH-27: an edge of the CAD shorter than the size of the faces it bounds is graded down to
         short_edges = (_short_edges(gmsh, tag_of, rows, mm,
-                                    low_mm=(sizing or {}).get("low_mm") if SHORT_SUPPRESS else None,
-                                    along=_along(sizing, record), along_skip=along_skip)
+                                    low_mm=(sizing or {}).get("low_mm") if SHORT_SUPPRESS else None)
                        if narrow is not None else None)
         # SHMESH-16: narrow four-sided strips (bends, flanges) are mapped, their elements stretched along them
         strip_counts: dict[int, int] = {}
         thin_strips: dict[int, tuple] = {}
         strip_steps: dict[int, tuple] = {}     # SHMESH-73: strips whose rows step between two counts
-        strip_aim: dict = {}                   # SHMESH-101: the strips aimed finer along, and what it added
-        mapped = (_map_strips(gmsh, tag_of, rows, mm, sizing, aim_out=strip_aim,
-                              keep_open=_no_step(tag_of, facts, _OPEN_STRIPS) if _OPEN_STRIPS else frozenset(),
-                              fine_at=short_edges["fine_at"] if short_edges and FEATURE_UNMAP else None,
+        mapped = (_map_strips(gmsh, tag_of, rows, mm, sizing,
                               counts_out=strip_counts,
                               held=frozenset(box_wish_long & set(box_wish)) if ST.BOX_HOLDS else frozenset(),
-                              prefer=_box_facing(gmsh, box_wish, box_wish_long) if STRIP_TAKES_BOX else None,
                               narrow_out=thin_strips if (NARROW_COLLAPSE and sizing is not None
                                                          and sizing.get("low_mm") is not None) else None,
                               not_thin=_structured_faces(gmsh, tag_of, rings, grid_cells, cut_curves,
                                                          grid_faces_made | polar_faces_made),
                               transitions_out=strip_steps,
-                              no_step=((_no_step(tag_of, facts) if _STEP_FAILED else frozenset())
-                                       | (_no_step(tag_of, facts, _STEP_EXCLUDE) if _STEP_EXCLUDE else frozenset())),
+                              no_step=_no_step(tag_of, facts, _STEP_EXCLUDE) if _STEP_EXCLUDE else frozenset(),
                               no_fit=_no_step(tag_of, facts, _FIT_EXCLUDE) if _FIT_EXCLUDE else frozenset())
                   if MAP_STRIPS and kind != "triangles" and not (whole_clean and SQQ.IN_MODEL) else {})
         # SHMESH-60: the strips narrower than the user's shortest edge that are closed after meshing; their ends are
@@ -8165,17 +7416,12 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
             grading = binned
         for h, curves in sorted(grading.items()):
             grow(curves, h / mm)
-        spot_floor = _low_tolerant(sizing, requirements) if SPOT_FLOOR else None
         priced = 0.0
         for spot in own_spots:
             # SHMESH-31: the face's own rules' size inside a box round elements past the solver's limits, graded out
             k, lo, hi = spot[0], spot[1], spot[2]
             h0 = rule_size[k]
-            if spot_floor is not None:
-                h0 = max(h0, float(spot_floor))          # (SHMESH-31b: never under the user's shortest edge allowed)
             here = min(rows[k]["size_mm"], rows[k].get("curve_mm", rows[k]["size_mm"]))
-            if len(spot) > 3 and spot[3]:
-                h0 = max(h0, here / 2.0 ** int(spot[3]))  # (SHMESH-31c: its step - half, a quarter, ... down to h0)
             if h0 >= here:
                 continue
             # SHMESH-31d: one new size round the elements; SHMESH-31e: a grown box its elements' longest edge
@@ -8289,13 +7535,13 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
                                                square_cells, band_of)
                 if whole_clean:
                     # SHMESH-116: every face, the narrow strips too, but a washer's ring and box (their curves pinned);
-                    # only the curves gmsh asked finer and the washers' stay pinned
+                    # only the washers' curves stay pinned
                     ring_faces_c = {w.annulus for w in rings} | {w.box for w in rings if w.box} | cut_ann
                     clean_cand = sorted(t for t in tag_of if t not in ring_faces_c)
-                    clean_pinned = set(fine_curves) | set(washer_curves)
+                    clean_pinned = set(washer_curves)
                 elif SQQ.REGION:
                     # SHMESH-114: the free faces meshed again together; the curves another step counted stay pinned
-                    clean_pinned = set(fixed) | set(fine_curves)
+                    clean_pinned = set(fixed)
                 else:
                     clean_even, _bumped, clean_uneven = SQQ.even_curves(gmsh, clean_cand, fixed, floors)
                     fixed |= {abs(int(c)) for t in clean_even
@@ -8331,16 +7577,8 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
             holes_counted = _hole_counts(gmsh, tag_of, rows, mm, (sizing or {}).get("low_mm"), even=in_model,
                                          curves_out=held_counts,
                                          skip={int(c) for cs_h in edge_sized.values() for c in cs_h})
-        for c_f, n_f in sorted(fine_curves.items()):
-            # SHMESH-71: the curve rung - a curve gmsh named meshed finer (its two faces mesh to it)
-            # (SHMESH-121: an even count in the model's quad mesh, which halves it)
-            gmsh.model.mesh.setTransfiniteCurve(c_f, n_f + (n_f % 2 if in_model else 0) + 1)
         _watch_tags(tag_of, facts, {t: float(facts[k]["area"]) * mm * mm / float(rows[k]["size_mm"]) ** 2
                                     for t, k in tag_of.items() if float(rows[k].get("size_mm") or 0) > 0})
-        from meshpipeline.engines.gmsh import shell_quality_passes as QP_c
-        if QP_c.CENSUS:
-            # (round 10 census, measuring only: the faces narrower than their size and how they meet their neighbours)
-            _sliver_census(gmsh, tag_of, rows, mm, set(mapped) | set(grids) | {w.annulus for w in rings})
         _generate(gmsh, tag_of)
         if clean_faces:
             # SHMESH-110: the free faces meshed again as quasi-structured quads, each kept only where cleaner
@@ -8348,7 +7586,7 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
             if in_model:
                 # SHMESH-120: the whole part meshed again in the model by the quad mesher; the washers' rings kept
                 # out of it (their curves held at their counts), every other count a step set held too
-                held_c = set(washer_curves) | set(fine_curves) | set(held_counts) | set(coarse_at)
+                held_c = set(washer_curves) | set(held_counts) | set(coarse_at)
                 # SHMESH-139: A SIZE TYPED IN ONE PLACE STANDS ASIDE. The quad mesher sizes a face from its curves'
                 # counts, not from the sizes asked inside it (an area asked 3 mm came out 5.5 mm, a picked hole edge
                 # asked 1 mm 29 mm): a face sized in one place (an area, a picked face) or bordering a picked edge is
@@ -8411,9 +7649,7 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
                     raise _WholeRefused({"why": {"no time left for the quad re-mesh": 1}})
                 try:
                     ann_ = {w.annulus for w in rings} | cut_ann
-                    small_ = (SQQ.small_faces(gmsh, [t for t in clean_faces if t not in ann_],
-                                              {t: float(rows[tag_of[t]]["size_mm"]) / mm for t in clean_faces})
-                              if SQQ.IN_MODEL_SMALL else set())
+                    small_: set = set()
                     if _ASIDE_FACES[0]:
                         # SHMESH-153: the faces round a hole the quad mesher meshed over, meshed after it
                         small_ = set(small_) | {t for t in clean_faces
@@ -8723,12 +7959,11 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
                 else:
                     go_ = bad_holes if isinstance(hole_rounds, int) and hole_rounds < ST.BOLT_HOLE_ROUNDS and bad_holes and all(why_cut.get(kg, {}).get("why", "").startswith("its free cells") for kg in hurt) else []  # noqa: E501
                 if go_:
-                    pending = _NoCut(set(), {}, holes=[[float(x) for x in w.centre] + (
-                        [1.0] if ST.KEEP_BOX and KEEP_BOX_BAND else []) for w in go_],
+                    pending = _NoCut(set(), {}, holes=[[float(x) for x in w.centre] for w in go_],
                                      hole_faces=[int(w.owner) for w in go_])
             if hurt and pending is None:
                 _grid_first(hurt, why_cut, _two_faces(washers, boxed + gridded), set(grid_faces_made),
-                            no_cut, _one_for_grid(washers), _under_faces(washers))
+                            no_cut, under=_under_faces(washers))
                 pending = _NoCut(hurt, why_cut)
             if pending is not None and not GATHER:
                 raise pending
@@ -8917,7 +8152,6 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
             quads.append(quads_r)
             q_face += [tag_of[t_r]] * len(quads_r)
         steps_made: list[int] = []
-        steps_failed: list[int] = []
         step_why: list[dict] = []
         for t_s, sides_s in sorted(strip_steps.items()):
             # SHMESH-73: the stepped strips' own rows, in place of gmsh's paving (kept where they will not do)
@@ -8926,7 +8160,6 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
                                                       high, (sizing or {}).get("low_mm"))
             except ValueError as exc:
                 logger.info("shell mesh: a stepped strip kept gmsh's paving (%s)", exc)
-                steps_failed.append(t_s)
                 step_why.append({"strip": int(t_s), "made": False, "why": str(exc)[:120]})
                 continue
             step_why.append({"strip": int(t_s), "made": True, "quads": int(len(quads_s)), **kept_s})
@@ -8936,12 +8169,6 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
             xyz = np.vstack([xyz, pts_s])
             quads.append(quads_s)
             q_face += [tag_of[t_s]] * len(quads_s)
-        if STEP_RETRY and steps_failed:
-            # (its paving to the step's counts is worse than its free mesh: the pass again, those faces free)
-            for t_s in steps_failed:
-                f_s = facts[tag_of[t_s]]
-                _STEP_FAILED.append((np.asarray(f_s["centroid"], dtype=float), float(f_s["area"])))
-            raise _Restep()
         band_done: set[int] = set()
         for t_b, bd in sorted(band_of.items()):
             try:
@@ -9043,18 +8270,6 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
                     on_line[v] = False
                     vertex_edges.pop(int(v), None)
         band_made = ((np.vstack(band_quads), np.array(xyz)) if BAND_GUARD and band_quads else None)
-        xyz_made = np.array(xyz) if EDGE_GUARD else None  # (SHMESH-51o26: every node where the mesh was made)
-        if BAND_PINNED and band_nodes:
-            # SHMESH-51k: a band's nodes stay where the band put them (as a ring's do): it was checked there against
-            # the solver's limits, the quad lines and the user's longest edge, and the relaxing and mending after it
-            # moved its box's side nodes (cut lines, free to move in the face's plane) - on the real column a corner
-            # kite of a 56 mm box made at 14.4 mm came out 16.02 mm, over the 15 mm line, and its hole was sent to one
-            # ring for it
-            at_b = np.fromiter(sorted(band_nodes), dtype=np.int64)
-            movable[at_b] = False
-            on_line[at_b] = False
-            node_kind[at_b] = shell_quality.AT_VERTEX
-            node_edge[at_b] = -1
         if log is not None:
             log.extend(gmsh.logger.get())
         if _FIT_FACES:
@@ -9115,17 +8330,6 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
             on_line[at_n] = False
             node_kind[at_n] = shell_quality.AT_VERTEX
             node_edge[at_n] = -1
-    if STRIP_OPEN and closing and sizing is not None and _aspect_target(sizing) is not None:
-        # SHMESH-101: strips planned to close whose closing was refused keep the neighbours' size along a width under
-        # the shortest edge; while time is left, the pass is made again with them meshed as open strips
-        shut_ = set(narrow_closed)
-        open_now = [t for t in closing if len(thin_strips[t]) == 3 and tag_of[t] not in shut_]
-        if open_now and _OPEN_PASSES[0] < STRIP_OPEN_PASSES and _time_for_pass():
-            _OPEN_PASSES[0] += 1
-            for t in open_now:
-                f_o = facts[tag_of[t]]
-                _OPEN_STRIPS.append((np.asarray(f_o["centroid"], dtype=float), float(f_o["area"])))
-            raise _Reopen()
     # SHMESH-84: the user's edge lines go with the limits in force (the relaxing and the mend count them apart)
     lim = shell_quality.with_edges(lim, ((sizing or {}).get("low_mm"), _low_tolerant(sizing, requirements),
                                          (sizing or {}).get("high_mm"), _high_tolerant(sizing, requirements)))
@@ -9144,9 +8348,7 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
                             {tag_of[t] for t in set(mapped) if t in tag_of}, pinned)
     # SHMESH-86b: and the mend spends no allowance on those faces, nor on a washer's or band's own
     held_faces = structured | ({q_face[i] for i in np.flatnonzero(pinned[Q].any(axis=1))} if len(Q) else set())
-    held_q = np.isin(np.asarray(q_face, dtype=np.int64), np.fromiter(sorted(held_faces), dtype=np.int64)) if len(Q) \
-        else np.zeros(0, dtype=bool)
-    lim = shell_quality.with_protect(lim, held_faces, np.unique(Q[held_q]).tolist() if len(Q) else ())
+    lim = shell_quality.with_protect(lim, held_faces)
     repaired = {"moved": 0, "repaired": 0}
     shell_repair.BAND_OFFERED[0] = 0        # (SHMESH-176: what the band alone offers this mesh's repair)
     merged = 0
@@ -9171,13 +8373,6 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
         project = _slider(project, on_line, line_a, line_b)
         movable = movable | on_line
     lim_relax = lim
-    if RELAX_SHORT and lim.aims and (sizing or {}).get("low_mm") is not None:
-        # SHMESH-66: the relaxing aims at the user's shortest edge too (an element with an edge under it weighs as one
-        # in a band): a node moves to lengthen a short edge where nothing gets worse - no element is cut or merged
-        # for it (the mend's merges turned quads into triangles to do the same)
-        low_r = float((sizing or {})["low_mm"])
-        lim_relax = shell_quality.InForce(hard=lim.hard, aims=tuple(lim.aims) + (
-            ("quad", "min_edge", ">=", low_r, None, 0.0), ("tria", "min_edge", ">=", low_r, None, 0.0)))
     # SHMESH-21k: the mesh's pieces (an assembly's bodies share no node): the clean-up steps run piece by piece
     parts = BP.node_parts(len(xyz), Q, T) if BP.PER_PART else None
     if RELAX_ROUNDS and _post_step("easing the nodes into place", optional=True):
@@ -9347,8 +8542,7 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
                 kinds_short if (short_cost and not asked_ignore) else node_kind,
                 node_edge, vertex_edges, limits=lim,
                 quads_too=kind != "triangles", triangles_too=kind != "quads",
-                edges=((ignore if (asked_ignore or short_cost) else None) if ignore
-                       else ((sizing or {}).get("low_mm") if MEND_SHORT else None),
+                edges=((ignore if (asked_ignore or short_cost) else None) if ignore else None,
                        (sizing or {}).get("high_mm") if MEND_LONG else None),
                 suppress=ignore if (asked_ignore or short_cost) else None,
                 movable=movable if MEND_MOVES else None, project=project, hard_long=long_hard),
@@ -9408,40 +8602,6 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
                 break
             xyz = np.array(xyz)
             xyz[nodes_] = at_made[nodes_]
-    high_e = (sizing or {}).get("high_mm")
-    if EDGE_GUARD and xyz_made is not None and high_e is not None:
-        # SHMESH-51o26: the user's longest edge on every delivered element - an element the relaxing and mending left
-        # with an edge over it has its moved nodes put back where the mesh made them, one node at a time, where that
-        # brings no element past the solver's limits (an independent read of the real column's deck found two
-        # elements to 17 mm on faces no check judged)
-        for _ in range(EDGE_GUARD_ROUNDS):
-            put = 0
-            for els in (Q, T):
-                if not len(els):
-                    continue
-                ed = np.linalg.norm(xyz[els] - xyz[np.roll(els, -1, axis=1)], axis=2).max(axis=1)
-                for e in np.flatnonzero(ed > float(high_e)):
-                    for v_ in els[e]:
-                        v_ = int(v_)
-                        if v_ >= len(xyz_made) or not np.linalg.norm(xyz[v_] - xyz_made[v_]) > 0.0:
-                            continue
-                        near_q = Q[(Q == v_).any(axis=1)] if len(Q) else Q
-                        near_t = T[(T == v_).any(axis=1)] if len(T) else T
-                        before = (int(shell_quality._quad_past(shell_quality.quad_measures(xyz, near_q)).sum())
-                                  if len(near_q) else 0) + (int(shell_quality._tria_past(
-                                      shell_quality.tria_measures(xyz, near_t)).sum()) if len(near_t) else 0)
-                        keep = xyz[v_].copy()
-                        xyz = np.array(xyz)
-                        xyz[v_] = xyz_made[v_]
-                        after = (int(shell_quality._quad_past(shell_quality.quad_measures(xyz, near_q)).sum())
-                                 if len(near_q) else 0) + (int(shell_quality._tria_past(
-                                     shell_quality.tria_measures(xyz, near_t)).sum()) if len(near_t) else 0)
-                        if after > before:
-                            xyz[v_] = keep
-                        else:
-                            put += 1
-            if not put:
-                break
     # SHMESH-80: and once more on what every step left
     Q, T, q_face, t_face, _twins = shell_quality.drop_twins(Q, T, q_face, t_face)
     # SHMESH-51o34: why each node may or may not move, kept through the renumbering (the record tells it per triangle
@@ -9606,9 +8766,8 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
             bad_b = [w for w in boxed if w.radii and int(w.owner) in hurt_p and int(w.owner) in grid_faces_made
                      and w.info.get("box_band") != "made" and _round_left(hole_rounds, int(w.owner))]
             why_b = {id(w): "its band was not made (" + str(w.info.get("box_band"))[:80] + ")" for w in bad_b}
-            # (SHMESH-51j: the holes that keep their box - a fault in their rings; with KEEP_BOX_BAND a band not made too:
-            # its box cell is then paved round one ring, its sides and every line of its face as they were)
-            ring_b: set[int] = {id(w) for w in bad_b} if ST.KEEP_BOX and KEEP_BOX_BAND else set()
+            # (SHMESH-51j: the holes that keep their box - a fault in their rings)
+            ring_b: set[int] = set()
             cell_keys_b: list = []          # (SHMESH-51o28: grid cells beside boxes freed first)
             cell_told_b: list[dict] = []
             if GATHER and BOX_BLAME:
@@ -9689,7 +8848,7 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
                     rest = {k for k in hurt_p if k >= 0 and k not in {int(w.owner) for w in bad_b}}
                     why_x = {k: dict(why_p[k]) for k in rest}
                     _grid_first(rest, why_x, _two_faces(washers, boxed + gridded), set(grid_faces_made), no_cut,
-                                _one_for_grid(washers), _under_faces(washers))
+                                under=_under_faces(washers))
                     extra_k = {k for k in rest if k < 0 and -k - 1 >= UNDER_LOW_KEY}
                 raise _NoCut(extra_k, {k: why_x[k] for k in extra_k},
                              holes=[[float(x) for x in w.centre] + ([1.0] if id(w) in ring_b else []) for w in bad_b],
@@ -9732,38 +8891,9 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
             if keys_f:
                 raise _Unmap(set(), keys=keys_f, told=told_f)
         _grid_first(hurt_p, why_p, _two_faces(washers, boxed + gridded), set(grid_faces_made), no_cut,
-                    _one_for_grid(washers), _under_faces(washers))
+                    under=_under_faces(washers))
         if hurt_p:
             raise _NoCut(hurt_p, {k: why_p[k] for k in hurt_p})
-    if judge_faces and UNDER_LOW_CHECK and not seam_due and lim.aims:
-        # SHMESH-51o57: a hole whose two rings were planned under the user's flexible shortest edge keeps them only
-        # where every element of its rings is inside every one of the user's targets and the solver's limits - else
-        # that hole alone goes back to one ring (on fr020 such rings took quads outside the corner targets, 4 to 27
-        # and 0 to 26 on the part); its alike holes keep theirs
-        under_w = [w for w in rings if w.radii and w.info.get("rings_under_shortest_edge")]
-        if under_w:
-            qc_ = xyz[Q].mean(axis=1) if len(Q) else np.zeros((0, 3))
-            tc_ = xyz[T].mean(axis=1) if len(T) else np.zeros((0, 3))
-            qk_u, tk_u = np.asarray(q_face, dtype=np.int64), np.asarray(t_face, dtype=np.int64)
-            bad_u = []
-            for w in under_w:
-                sel_q = (qk_u == int(w.owner)) & (np.linalg.norm(qc_ - w.centre, axis=1) < UNDER_LOW_REACH * w.R) if len(Q) else []
-                sel_t = (tk_u == int(w.owner)) & (np.linalg.norm(tc_ - w.centre, axis=1) < UNDER_LOW_REACH * w.R) if len(T) else []
-                out_ = 0
-                if len(Q) and np.any(sel_q):
-                    mq_ = shell_quality.quad_measures(xyz, Q[sel_q], extra=lim.extra)
-                    out_ += int((shell_quality.aim_score(mq_, "quad", lim, int(np.sum(sel_q))) > 0).sum())
-                    out_ += int(shell_quality._quad_past(mq_).sum())
-                if len(T) and np.any(sel_t):
-                    mt_ = shell_quality.tria_measures(xyz, T[sel_t], extra=lim.extra)
-                    out_ += int((shell_quality.aim_score(mt_, "tria", lim, int(np.sum(sel_t))) > 0).sum()) + int(
-                        np.sum(sel_t))       # (a triangle in a ring is no ring)
-                if out_:
-                    bad_u.append(w)
-            if bad_u:
-                raise _NoCut(set(), {}, holes=[[float(x) for x in w.centre] for w in bad_u],
-                             hole_faces=[int(w.owner) for w in bad_u],
-                             hole_why=["its rings under the shortest edge left elements outside a target"] * len(bad_u))
     if (judge_faces and UNDER_LOW_COMPARE and ul_state is not None and not seam_due and lim.aims
             and not _edge_hard(requirements)[0]):
         # (only with the shortest edge flexible: a hard one plans no ring under it, SHMESH-51o52)
@@ -10067,15 +9197,6 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
         quality["strip_yield"] = int(_YIELDED[0])
     if _STRIP_LOG:
         quality["strip_log"] = [dict(r_) for r_ in _STRIP_LOG[:60]]
-    if _SLIVER_GEO:
-        # (round 10 census, measuring only: CENSUS on)
-        quality["sliver_geo"] = {str(k_): dict(v_) for k_, v_ in _SLIVER_GEO.items()}
-    if _STRIP_WHY:
-        # (SHMESH-101 census, measuring only: CENSUS on)
-        quality["strip_census"] = {str(k_): dict(v_) for k_, v_ in _STRIP_WHY.items()}
-    if _CORNER_WHY:
-        # (SHMESH-78/79 census, measuring only: CENSUS on)
-        quality["corner_census"] = {str(k_): dict(v_) for k_, v_ in _CORNER_WHY.items()}
     if _FIT_MAPPED[0]:
         quality["fit_mapped"] = int(_FIT_MAPPED[0])
     if fit_bad:
@@ -10135,18 +9256,17 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
             # SHMESH-114/115: the regions, their curves, the features held, and each region's first and new mesh
             quality["structure"]["clean_free"].update(
                 {k_: clean_done.get(k_) for k_ in ("regions", "regions_kept", "free_curves", "pinned_curves",
-                                                   "hole_rims", "bend_faces", "caps", "crash_faces", "misfit_faces", "changed_faces", "refused_again",
+                                                   "hole_rims", "crash_faces", "misfit_faces", "changed_faces", "refused_again",
                     "counts", "long", "detail", "route", "tries", "measures", "first", "settled", "small_faces", "redo_past", "repaired",
-                    "stops", "stops_s", "curves_off", "topology_optimisation", "vt_chains", "vt_curves", "aside_faces",
+                    "stops", "stops_s", "curves_off", "topology_optimisation", "aside_faces",
                     "biggest_faces", "as_triangles_faces", "as_rows_faces", "rows_zipped", "as_triangles_refused",
                     "as_triangles_detail", "rows_not_zipped", "strip_faces", "strip_seen", "strip_detail",
-                    "strip_not_triangles", "count_from_size", "strips_meshed", "strips_not_meshed",
+                    "strip_not_triangles", "strips_meshed", "strips_not_meshed",
                     "features", "feature_steps", "features_off", "strips_released", "strips_made", "untangled",
-                    "cut_rings", "ring_curves_early", "sliver_ends")
+                    "cut_rings", "sliver_ends")
                  if clean_done.get(k_) is not None})
-            quality["structure"]["clean_free"]["switches"] = {"region": True, "whole": whole_clean, "washers": bool(whole_clean and SQQ.WHOLE_WASHERS),
-                                                              "topo": SQQ.REGION_TOPO,
-                                                              "shrink": SQQ.REGION_SHRINK, "bend_cap": SQQ.BEND_CAP}
+            quality["structure"]["clean_free"]["switches"] = {"region": True, "whole": whole_clean,
+                                                              "topo": SQQ.REGION_TOPO, "shrink": SQQ.REGION_SHRINK}
     if _COUNT_ASKED[0] and SQQ.CLEAN_FREE:
         quality["structure"]["clean_route"] = COUNT_TODAY_WORDS         # (SHMESH-139)
     if zero_kept:
@@ -10158,29 +9278,6 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
     if grids or mapped:
         mesh.notes.append(f"Mapped quads (a regular grid) on {len(grids) + len(mapped)} of {len(tag_of) - len(rings)} "
                           "face(s): every face with four sides (SHMESH-40).")
-    if strip_aim.get("strips"):
-        # SHMESH-101: told in plain words, with what it added
-        opened = (f" ({strip_aim['open']} of them narrower than the shortest edge and left open, not closed)"
-                  if strip_aim.get("open") else "")
-        under = ("" if not strip_aim.get("under_default") else
-                 f" {strip_aim['under_default']} of them went under the shortest edge we chose for you (you typed "
-                 f"none), down to no less than {strip_aim['floor_mm']:.3g} mm.")
-        mesh.notes.append(f"{strip_aim['strips']} narrow strip(s) were meshed finer along than the plan{opened}, down "
-                          f"to {strip_aim['finest_mm']:.3g} mm, so their elements keep their shape: about "
-                          f"{strip_aim.get('added', 0)} element(s) more ({STRIP_AIM_RULE}).{under}")
-    for blk_k, blk_who in (("typed_blocks", "your shortest edge"), ("floor_blocks", "our lowest edge")):
-        if strip_aim.get(blk_k):
-            # SHMESH-101: what the shortest edge kept past the aspect target, and the edge that would clear it
-            w_n = float(strip_aim[blk_k + "_narrowest_mm"])
-            t_n = float(strip_aim[blk_k + "_target"])
-            mesh.notes.append(f"{strip_aim[blk_k]} element(s) on narrow strips (narrowest {w_n:.3g} mm wide) stay past "
-                              f"the aspect target {t_n:.3g}: {blk_who} is kept. A shortest edge of {t_n * w_n:.3g} mm "
-                              f"or less would let them meet it ({STRIP_AIM_RULE}).")
-        quality.setdefault("structure", {})["strip_aim"] = {k_: (round(v_, 4) if isinstance(v_, float) else v_)
-                                                           for k_, v_ in strip_aim.items()}
-    if strip_aim.get("over"):
-        mesh.notes.append(f"{strip_aim['over']} more narrow strip(s) kept the plan's length along them: meshing them "
-                          f"finer too would have added over {STRIP_AIM_ADD_MAX} elements ({STRIP_AIM_RULE}).")
     under_h = [h for h in hole_lines if h.get("rings_under_shortest_edge") and h.get("planned_rows", 0) >= 2]
     if under_h and (sizing or {}).get("low_mm") is not None:
         # SHMESH-51o59: the two rings let under the user's flexible shortest edge, and the short edges they bring
@@ -10269,24 +9366,6 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
                     f"Your CAD has {short_edges['edges']} edge(s) and {len(narrow['widths'])} face(s) smaller than "
                     f"the element size you asked for (the smallest is {smallest:g} mm). The mesh is finer around "
                     "them, so the elements there keep a good shape (SHMESH-27).")
-            if NARROW_ALONG and _stamped_owns(record) and sizing.get("low_mm") is not None:
-                # SHMESH-51o68: the stamped strip rules size the narrow faces here
-                sizing["narrow_along"] = {"rule": "SHMESH-51o63", "faces": [], "narrow_faces": [],
-                                          "stood_aside": "the stamped-sheet strip rules (SHMESH-60..69) size the "
-                                                         "narrow faces of this part"}
-            if _along(sizing, record) is not None and narrow is not None and short_edges is not None:
-                # SHMESH-51o63/65: the mid-faces sized as long along as the aspect target allows (a face narrower than
-                # the shortest edge, or one beside a CAD edge shorter than it), and those that went back
-                along_k = (set(narrow.get("along_faces") or ()) | set(short_edges.get("along_faces") or ()))
-                sizing["narrow_along"] = {"rule": "SHMESH-51o63",
-                                          "faces": sorted({str(owners[k]) for k in along_k if k < len(owners)}),
-                                          "narrow_faces": sorted({str(owners[k]) for k in narrow.get("along_faces")
-                                                                  or () if k < len(owners)}),
-                                          # (SHMESH-51o68: which rule sized each face narrower than the shortest edge)
-                                          "sized_by": {str(owners[k]): "SHMESH-51o63 (one across, stretched along)"
-                                                       for k in sorted(narrow.get("along_faces") or ())
-                                                       if k < len(owners)},
-                                          "back": sorted(NARROW_SKIP)}
             flanks = sorted((narrow or {}).get("flank_faces") or [])
             if flanks:
                 sizing["flanks"] = {"rule": "SHMESH-35", "faces": len(flanks), "across": plan_rules.FLANK_ACROSS}
@@ -10336,10 +9415,6 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
 
 
 #: SHMESH-51: a refused face's bolt rings are kept in the faces refused as -k-1 (a quality line unmet), or as
-#: SHMESH-51k: a band's nodes are not moved after it is made (relaxing, mending): it was checked where it was made -
-#: off since SHMESH-51l: held fast, its box's side nodes could not even out the cells beside it, and on the real column
-#: a 12-hole plate's next passes went otherwise and 6 of its 12 bands came out past the solver's limits
-BAND_PINNED = False
 #: SHMESH-51o82: a free cell's last open curve evens its count (an all-quad cell needs an even sum) by one segment
 #: more - unless that takes its segments under the user's shortest edge: then one fewer where that stays inside their
 #: longest edge, else the count stays (gmsh closes the cell with one triangle). Traced on the look-alike plate w7_0:
@@ -10385,12 +9460,6 @@ def _band_bad(xyz: np.ndarray, quads: np.ndarray, at_made: np.ndarray, high_mm: 
         bad = bad | ((_min_edges(at_made, quads) >= lo) & (_min_edges(xyz, quads) < lo))
     return bad
 BAND_GUARD_ROUNDS = 8
-#: SHMESH-51o26: every delivered element held to the user's longest edge by putting back nodes the tidying moved
-EDGE_GUARD = False
-EDGE_GUARD_ROUNDS = 4
-#: SHMESH-51j: a two-ring bolt hole whose band was not made keeps its box too (one ring inside, its cell paved) - off:
-#: on the lab's webY8 the paved box cell came out past the solver's limits and SHMESH-51b lost the web's grid
-KEEP_BOX_BAND = False
 #: -k-1-BOLT_GRID_KEY (one ring so the face keeps its grid, SHMESH-51b)
 BOLT_GRID_KEY = 1 << 30
 #: SHMESH-51o67: SHMESH-51's bolt-ring check in the ranked order - rings go back for their face's elements past the
@@ -10399,11 +9468,6 @@ BOLT_CHECK_RANKED = True
 #: SHMESH-51o57: ... and -k-1-UNDER_LOW_KEY (the face's rings planned under the user's flexible shortest edge go back
 #: to the edges, before any other hole of the face gives up its second ring)
 UNDER_LOW_KEY = 1 << 29
-#: SHMESH-51o57: each hole with rings under the shortest edge checked on its own ring elements
-UNDER_LOW_CHECK = False  # (SHMESH-51o60: the face comparison alone - the filter cost fr020 two passes)
-#: ... over the rings and the row of elements beside them (on fr020 the quads outside the corner targets sat just out
-#: of the rings: 27 of 30 between 1 and 1.5 ring radii)
-UNDER_LOW_REACH = 1.5
 #: SHMESH-51o58: the final word - a face keeps its rings under the shortest edge only where no line of it is worse
 #: than the same face with those holes on one ring
 UNDER_LOW_COMPARE = True
@@ -10493,28 +9557,24 @@ def _ul_worse(vw: np.ndarray, vb: np.ndarray, whole: np.ndarray, n_all: int, lim
 
 
 def _trial_ok(past_n: int, requirements: dict | None) -> bool:
-    """SHMESH-31f by name: whether an optional whole mesh of the one-ring trial may start - the clean-up stream's
-    _affords_trial (the time owed to the solver-limit pass set aside first) where the tree has it; else True."""
-    f = globals().get("_affords_trial")
-    if not callable(f):
-        return True
-    if not f(int(past_n or 0), requirements):
+    """SHMESH-31f: whether an optional whole mesh of the one-ring trial may start - the clean-up stream's
+    _affords_trial (the time owed to the solver-limit pass set aside first)."""
+    if not _affords_trial(int(past_n or 0), requirements):
         return False
-    lim_f, run = globals().get("_limit"), globals().get("_RUN")
-    if TRIAL_OWES_ALL_SPOTS and past_n and requirements and callable(lim_f) and isinstance(run, dict):
+    if TRIAL_OWES_ALL_SPOTS and past_n and requirements:
         # SHMESH-51o78: every spot pass the mesh may still take (OWN_SIZE_RETRIES) is set aside before the trial, not
         # one: on the portal frame s0054 the one-ring trial (256 s) took the time of the second spot pass, and one pass
         # left 5 triangles past Nastran's limits
-        lim = lim_f()
-        price = float(run.get("first_s") or 0.0)
+        lim = _limit()
+        price = float(_RUN.get("first_s") or 0.0)
         if lim is not None and lim < price * (1 + max(1, int(OWN_SIZE_RETRIES))):
             return False
     return True
 
 
 def _trial_why() -> str:
-    """SHMESH-31f by name: what a trial not started records."""
-    return str(globals().get("TRIAL_KEPT_WHY", "not tried: time kept for the solver-limit pass (SHMESH-31f)"))
+    """SHMESH-31f: what a trial not started records."""
+    return TRIAL_KEPT_WHY
 
 
 def _under_faces(washers: list) -> set[int]:
@@ -11050,25 +10110,8 @@ def _two_faces(washers: list, placed: list) -> set[int]:
     return {int(w.owner) for w in (washers if BOLT_FIRST_ANY else placed) if w.boxed2}
 
 
-#: SHMESH-51o14: a face whose bolt holes were held to one ring for its grid on this pass (SHMESH-51b's retry at
-#: planning) and whose grid is refused after meshing all the same keeps them at one ring in its free mesh (its bolt
-#: key with its face's), as a face 51b named after meshing does: the real column's plate E (and its twin) was refused
-#: its grid with one ring round its holes, took two rings back in its free face on the next pass and ended with 12
-#: triangles where one ring had 10 (its twin 12 to 6)
-#: SHMESH-51o51: OFF - the owner's order puts two rings (structure) before the triangle count: a face whose grid is
-#: refused with its holes at one ring now meshes free with two rings where they fit, as any free face does (on the
-#: real column the two 6-hole plates kept one ring on all 22 holes for 2 triangles each)
-ONE_KEPT_FREE = False    # (SHMESH-51o51: on again with SHMESH-51o56)
-
-
-def _one_for_grid(washers: list) -> set[int]:
-    """SHMESH-51o14: the sewn faces with bolt holes held to one ring for their grid on this pass."""
-    return {int(w.owner) for w in washers if w.info.get("one_ring") == "one ring so its face keeps its grid"
-            and w.info.get("bolt")} if ONE_KEPT_FREE else set()
-
-
 def _grid_first(hurt: set[int], why: dict[int, dict], two: set[int], made: set[int], no_cut,
-                one_kept: set[int] | None = None, under: set[int] | None = None) -> None:
+                under: set[int] | None = None) -> None:
     """SHMESH-51b: in a set of faces refused their grids, each gridded face holding two-ring bolt holes gives up the
     second ring first (its key -k-1-BOLT_GRID_KEY in place of k), unless it already has."""
     if not ST.BOLT_GRID_FIRST:
@@ -11090,13 +10133,6 @@ def _grid_first(hurt: set[int], why: dict[int, dict], two: set[int], made: set[i
             hurt.add(kb_)
             why[kb_] = {k_: v_ for k_, v_ in why.get(kp, {}).items() if k_ != "grid_figures"}
             why[kb_].update(kind="bolt rings in a grid", then="one ring so its face keeps its grid")
-    for kp in sorted(hurt & (one_kept or set()) & made):
-        # (SHMESH-51o14: its holes already on one ring for this grid: the face goes free, its holes keep one ring)
-        kb_ = -(kp + BOLT_GRID_KEY) - 1
-        if kb_ not in no_cut and kb_ not in hurt:
-            hurt.add(kb_)
-            why[kb_] = {k_: v_ for k_, v_ in why.get(kp, {}).items() if k_ != "grid_figures"}
-            why[kb_].update(kind="bolt rings in a grid", then="one ring kept in its free mesh (held for its grid)")
 
 
 def _bolt_refused(no_cut) -> dict[int, str]:
@@ -11250,35 +10286,12 @@ def _min_jac(mesh: ShellMesh) -> np.ndarray:
     return np.concatenate([q, t])
 
 
-def _stamped_owns(record: dict | None) -> bool:
-    """SHMESH-51o68: whether the stamped-sheet strip rules (SHMESH-60..69: a strip narrower than the shortest edge
-    mapped one row across and closed) size this part's narrow faces - a surface file, or every part with STAMPED_ALL
-    on. Where they do, narrow-along stands aside."""
-    return bool((record or {}).get("source") == "surface" or globals().get("STAMPED_ALL") is True)
-
-
-def _along(sizing: dict | None, record: dict | None = None) -> tuple[float, float, float] | None:
-    """SHMESH-51o63: (the plan's stretch, the user's shortest edge, their longest edge, mm) when NARROW_ALONG is on and
-    the user typed both; else None (SHMESH-51o68: and None where the stamped strip rules own the narrow faces)."""
-    if not NARROW_ALONG or not sizing or _stamped_owns(record):
-        return None
-    st, lo, hi = sizing.get("stretch"), sizing.get("low_mm"), sizing.get("high_mm")
-    if st is None or lo is None or hi is None:
-        return None
-    return float(st), float(lo), float(hi)
-
-
 def _narrow_faces(rows: list[dict], facts: list[dict], mm: float, planned: float,
                   interior: set[int] | None = None, slivers: frozenset[int] | set[int] = frozenset(),
-                  low_mm: float | None = None,
-                  along: tuple[float, float, float] | None = None,
-                  along_skip: frozenset[int] | set[int] = frozenset()) -> dict | None:
-    """SHMESH-27, faces: under the user's sizes every face narrower than 1 / FEATURE_FACE_RATIO of its size (its
-    strip width: twice its area over its perimeter) is sized to FEATURE_FACE_RATIO times its own width, never under
-    the floor, in place - a 0.3 mm step strip at a 3 mm size was one row of elements ten times as long as wide. With
-    FEATURE_FACES off, only a face narrower than the floor itself (half its wall: a sliver strip) is - every one with
-    SLIVER_FLOOR, else those in `slivers` (SHMESH-31: faces a first mesh left elements past the solver's limits on):
-    it takes the floor, as our own rules size it, so the sliver merge (SHMESH-12) closes it as it does with no notes
+                  low_mm: float | None = None) -> dict | None:
+    """SHMESH-27, faces: under the user's sizes a face narrower than the floor itself (half its wall: a sliver strip)
+    that is in `slivers` (SHMESH-31: faces a first mesh left elements past the solver's limits on) is sized to
+    FEATURE_FACE_RATIO times its own width, never under the floor, in place: it takes the floor, as our own rules size it, so the sliver merge (SHMESH-12) closes it as it does with no notes
     (fr014's 0.28 mm step strips at 3.2 mm: 137 triangles past Nastran's T3_IAMAX; none with no notes). Returns
     {"was": the rows changed as they were, "widths": their widths, "planned", "flank_faces"}; None (rows untouched)
     when the finer plan would pass SHMESH-20's most elements.
@@ -11289,18 +10302,8 @@ def _narrow_faces(rows: list[dict], facts: list[dict], mm: float, planned: float
     new: dict[int, float] = {}
     widths: dict[int, float] = {}
     flank_faces: set[int] = set()
-    along_faces: set[int] = set()
     for k, (f, r) in enumerate(zip(facts, rows, strict=True)):
         width = min(f["width"], f["box_width"]) if f["box_width"] > 0 else f["width"]
-        if along is not None and 0 < width < along[1] and k not in along_skip:
-            # SHMESH-51o63: narrower than the user's shortest edge - one element across, as long along as their
-            # aspect target allows (stretch, low, high = along)
-            h = min(along[0] * width, 0.98 * along[2], float(r["size_mm"]))
-            h = max(h, plan_rules.FLOOR_WALLS * r["wall_mm"])
-            if h < float(r["size_mm"]):
-                new[k], widths[k] = plan_rules._r(h), width
-            along_faces.add(k)
-            continue
         if interior is not None and k in interior and not (
                 f["bend"] is not None and 0 < f["bend"] < plan_rules.PANEL_WALLS * r["wall_mm"]):
             # SHMESH-61: never so many across that an element comes out under the user's shortest edge (2 across a
@@ -11314,8 +10317,7 @@ def _narrow_faces(rows: list[dict], facts: list[dict], mm: float, planned: float
                 new[k], widths[k] = h, width
                 flank_faces.add(k)
                 continue
-        if not FEATURE_FACES and (not (SLIVER_FLOOR or k in slivers)
-                                  or width >= plan_rules.FLOOR_WALLS * r["wall_mm"]):
+        if k not in slivers or width >= plan_rules.FLOOR_WALLS * r["wall_mm"]:
             continue
         h = plan_rules.feature_size(width, size=r["size_mm"], wall=r["wall_mm"], ratio=plan_rules.FEATURE_FACE_RATIO)
         if h is not None:
@@ -11330,8 +10332,7 @@ def _narrow_faces(rows: list[dict], facts: list[dict], mm: float, planned: float
         if rows[k].get("curve_mm", 0.0) >= h:
             rows[k].pop("curve_mm", None)
         rows[k]["rule"] = f"{rows[k]['rule']}+SHMESH-27"
-    return {"was": was, "widths": widths, "planned": planned + extra, "flank_faces": flank_faces,
-            "along_faces": along_faces}
+    return {"was": was, "widths": widths, "planned": planned + extra, "flank_faces": flank_faces}
 
 
 #: SHMESH-51o64: under a shortest edge the user typed, the record says how many elements are under it and why - a
@@ -11629,57 +10630,6 @@ def _structured_faces(gmsh, tag_of: dict[int, int], rings: list, grid_cells: set
         if k in made or any(abs(int(c)) in cut_curves for _d, c in gmsh.model.getBoundary([(2, t)], oriented=False)):
             out.add(int(t))
     return out
-
-
-def _taper_sides(gmsh, t: int) -> tuple[int, list[int], list[int], list[int]] | None:
-    """SHMESH-69: a face of one loop with exactly three corners (the loop turns by at least MAP_CORNER[0] there; at
-    every other vertex it runs on within ST.SMOOTH_DEG): (its tip - the corner between its two longest sides -, the
-    curves of one long side from the tip, of the other, of the short side). None otherwise."""
-    _l, loops = ST._curve_loops(gmsh, t)
-    if len(loops) != 1:
-        return None
-    cl = [abs(int(c)) for c in loops[0]]
-    m = len(cl)
-    if m < 3 or len(set(cl)) != m:
-        return None
-    pts = {c: [abs(int(p)) for _d, p in gmsh.model.getBoundary([(1, c)], oriented=True)] for c in cl}
-    if any(len(v) != 2 or v[0] == v[1] for v in pts.values()):
-        return None
-    corner_at: list[int | None] = []
-    for j in range(m):
-        a, b = cl[j], cl[(j + 1) % m]
-        sh = set(pts[a]) & set(pts[b])
-        if len(sh) != 1:
-            return None
-        p = sh.pop()
-        xp = np.asarray(gmsh.model.getValue(0, p, []), dtype=float)
-        ea, eb = ST._ends(gmsh, a), ST._ends(gmsh, b)
-        da = ea[2] if np.linalg.norm(ea[0] - xp) <= np.linalg.norm(ea[1] - xp) else ea[3]
-        db = eb[2] if np.linalg.norm(eb[0] - xp) <= np.linalg.norm(eb[1] - xp) else eb[3]
-        cos = float(da @ db) / max(float(np.linalg.norm(da) * np.linalg.norm(db)), 1e-300)
-        turn = 180.0 - math.degrees(math.acos(max(-1.0, min(1.0, cos))))
-        if turn <= ST.SMOOTH_DEG:
-            corner_at.append(None)
-        elif turn >= ST.MAP_CORNER[0]:
-            corner_at.append(p)
-        else:
-            return None
-    at = [j for j in range(m) if corner_at[j] is not None]
-    if len(at) != 3:
-        return None
-    sides = []
-    for i in range(3):
-        start, stop = at[i] + 1, at[(i + 1) % 3] + 1
-        sides.append(([cl[(start + q) % m] for q in range((stop - start) % m or m)], corner_at[at[i]],
-                      corner_at[at[(i + 1) % 3]]))
-    length = [sum(float(gmsh.model.occ.getMass(1, c)) for c in sd[0]) for sd in sides]
-    e = int(np.argmin(length))
-    end, (l1, l2) = sides[e], (sides[(e + 1) % 3], sides[(e + 2) % 3])
-    # the tip: the corner the two long sides share (l1 starts at end's last corner, l2 ends at end's first)
-    tip = l1[2]
-    if tip is None or tip != l2[1]:
-        return None
-    return int(tip), list(reversed(l1[0])), list(l2[0]), list(end[0])
 
 
 def _tri_blocks(gmsh, t: int, plan: tuple, index: np.ndarray, xyz: np.ndarray, fact: dict, mm: float, limits,
@@ -12013,9 +10963,7 @@ def _step_grade(X: np.ndarray, Qa: np.ndarray, limits, high_mm: float | None, lo
                 own: set | None = None) -> tuple | str:
     """SHMESH-90: a stepped strip's quads judged - the reason when one is past the solver's own limits, past an outer
     limit of the user's list or over their longest edge (with `own`, the strip's side segments as node pairs: an edge
-    of its own making - its sides' segments are as the curves were counted, the paving's too), or, with STEP_OWN_LOW,
-    when an edge of its own making is under the user's shortest edge (a transition in a strip under twice it across
-    makes such edges); else (quads between a target and its outer limit, quads with an edge under the user's
+    of its own making - its sides' segments are as the curves were counted, the paving's too); else (quads between a target and its outer limit, quads with an edge under the user's
     shortest edge, the worst of the solver's own figures as a share of its limit)."""
     long_own = 0.0
     if own is not None:
@@ -12023,8 +10971,6 @@ def _step_grade(X: np.ndarray, Qa: np.ndarray, limits, high_mm: float | None, lo
         ln_ = np.linalg.norm(X[e0[:, 0]] - X[e0[:, 1]], axis=1)
         mine = np.array([(min(u_, w_), max(u_, w_)) not in own for u_, w_ in e0.tolist()], dtype=bool)
         long_own = float(ln_[mine].max()) if mine.any() else 0.0
-        if STEP_OWN_LOW and low_mm is not None and mine.any() and float(ln_[mine].min()) < float(low_mm) * (1 - 1e-9):
-            return "an edge of its own under the shortest edge asked"
     meas = shell_quality.quad_measures(X, Qa, extra=True)
     if (meas["min_jacobian"] <= 0).any() or shell_quality._quad_past(meas, limits).any():
         return "a quad past the solver's own limits"
@@ -12424,9 +11370,7 @@ def _close_narrow(xyz: np.ndarray, Q: np.ndarray, T: np.ndarray, q_face: list[in
             fq, ft, roots, closed)
 
 
-def _short_edges(gmsh, tag_of: dict[int, int], rows: list[dict], mm: float, low_mm: float | None = None,
-                 along: tuple[float, float, float] | None = None,
-                 along_skip: frozenset[int] | set[int] = frozenset()) -> dict:
+def _short_edges(gmsh, tag_of: dict[int, int], rows: list[dict], mm: float, low_mm: float | None = None) -> dict:
     """SHMESH-27, edges: every edge of the CAD shorter than 1 / FEATURE_RATIO of the size of the faces it bounds
     takes FEATURE_RATIO times its own length as the size beside it (grown from there by the grading fields). The
     edge itself still gets one segment. Returns {"by_size": {size mm: [curves]}, "edges", "lengths": {curve: mm},
@@ -12435,7 +11379,6 @@ def _short_edges(gmsh, tag_of: dict[int, int], rows: list[dict], mm: float, low_
     by_size: dict[float, list[int]] = {}
     fine_at: dict[int, float] = {}
     lengths: dict[int, float] = {}
-    along_faces: set[int] = set()
 
     def ends(c: int) -> list[int]:
         return [abs(int(p)) for _d, p in gmsh.model.getBoundary([(1, c)], oriented=False)]
@@ -12452,12 +11395,6 @@ def _short_edges(gmsh, tag_of: dict[int, int], rows: list[dict], mm: float, low_
         wall = min(rows[tag_of[t]]["wall_mm"] for t in faces)
         length = float(gmsh.model.occ.getMass(1, c)) * mm
         h = plan_rules.feature_size(length, size=size, wall=wall, ratio=plan_rules.FEATURE_RATIO)
-        if along is not None and length < along[1] and not any(tag_of[t] in along_skip for t in faces):
-            # SHMESH-51o63: one segment on the edge, the elements beside it as long as the aspect target allows
-            h_a = plan_rules.feature_size(length, size=min(size, 0.98 * along[2]), wall=wall, ratio=along[0])
-            if h_a != h:
-                along_faces |= {tag_of[t] for t in faces}
-            h = h_a
         if h is not None and low_mm is not None:
             # SHMESH-62: never graded under the user's shortest edge (the edge itself is stepped over in the mend)
             h = None if low_mm >= size else max(h, float(f"{low_mm:.6g}"))
@@ -12467,8 +11404,7 @@ def _short_edges(gmsh, tag_of: dict[int, int], rows: list[dict], mm: float, low_
         for p in ends(int(c)):
             fine_at[p] = min(fine_at.get(p, math.inf), h)
         lengths[int(c)] = length
-    return {"by_size": by_size, "edges": len(lengths), "fine_at": fine_at, "lengths": lengths,
-            "along_faces": along_faces}
+    return {"by_size": by_size, "edges": len(lengths), "fine_at": fine_at, "lengths": lengths}
 
 
 def _count_plan(rows: list[dict], planned: float, target: dict | None, correction: float) -> tuple[dict | None, float]:

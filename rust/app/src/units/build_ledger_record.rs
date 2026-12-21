@@ -33,6 +33,7 @@ use crate::auth::{self, Credential};
 use crate::python_api::{self, json_dumps as respond};
 
 const NO_PART: &str = "This part was not found.";
+const NO_BUILD: &str = "This part has no such build.";
 /// `_FULL_ONLY`: the fields the list leaves out.
 const FULL_ONLY: [&str; 3] = ["steps", "tries", "pictures"];
 pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) -> Response {
@@ -325,10 +326,7 @@ async fn read(
         }
         Some(n) => Ok(match builds.into_iter().find(|b| b["number"] == json!(n)) {
             Some(b) => (StatusCode::OK, b),
-            None => (
-                StatusCode::NOT_FOUND,
-                json!({ "detail": format!("This part has no build #{n}.") }),
-            ),
+            None => (StatusCode::NOT_FOUND, json!({ "detail": NO_BUILD })),
         }),
     }
 }

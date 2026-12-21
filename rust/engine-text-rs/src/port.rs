@@ -271,10 +271,8 @@ fn words_for(name: &str) -> (String, bool) {
     {
         return (words.to_owned(), !NAMED_ENGINES.contains(&key));
     }
-    (
-        table(INSIDE, &low).unwrap_or("the mesher").to_owned(),
-        false,
-    )
+    let inside = table(INSIDE, &low).unwrap_or("the mesher");
+    (inside.to_owned(), false)
 }
 
 fn with_article(words: &str, article: &str) -> String {

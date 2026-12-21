@@ -95,7 +95,11 @@ async def read_mesh_as(text: str, *, session_id: str = "", owner_id: str = "",
 
 
 def read_mesh_as_sync(text: str, *, session_id: str = "", owner_id: str = "") -> pm.MeshAsReading:
-    """read_mesh_as from a worker thread (the naming step runs outside any event loop)."""
+    """read_mesh_as from a worker thread (the naming step runs outside any event loop). A kept route's word reader:
+    never on an Opus part (the tripwire, by the session row, when there is one)."""
+    if session_id:
+        from meshpipeline.pipeline import opus_run as OR
+        OR.never_on_opus("the shell-or-solid word reader (mesh_as.read_mesh_as_sync)", session_id)
     table = pm.mesh_as_of(text)
     if not needs_model(text, table):
         return table

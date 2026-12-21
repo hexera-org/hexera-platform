@@ -32,4 +32,4 @@ def test_a_session_with_no_upload_supplies_nothing_and_raises_nothing(tmp_path, 
     monkeypatch.setattr(rtcfg, "JOBS_DIR", str(tmp_path))
     ex = IntakeToolExecutor(state=IntakeExecutionState(session_id="absent"), job_id="j",
                             implemented_engines=["snappy"], search_tool=None)
-    assert not hasattr(ex, "_geometry_facts") and ex._staged_upload() == ""
+    assert not hasattr(ex, "_geometry_facts") and not hasattr(ex, "_staged_upload")

@@ -97,7 +97,6 @@ fn encoded_error(message: &str) -> Option<PyErr> {
 
         const IMPORTED_MODULES: &[&str] = &[
             "meshpipeline.agents.intake",
-            "meshpipeline.agents.intake.turn",
             "meshpipeline.engines.registry",
             "re",
             "time",
@@ -268,7 +267,6 @@ fn error(message: String) -> PyErr {
     use pyo3::exceptions as e;
     const IMPORTED_MODULES: &[&str] = &[
         "meshpipeline.agents.intake",
-        "meshpipeline.agents.intake.turn",
         "meshpipeline.engines.registry",
         "re",
         "time",
@@ -581,21 +579,6 @@ fn short_siblings_py(
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
-fn names_another_engine_inner(engine: String, message: String) -> Result<bool, String> {
-    let out = port::names_another_engine(engine, message)?;
-    Ok(out)
-}
-
-/// `names_another_engine`.
-#[pyfunction]
-#[pyo3(name = "names_another_engine", signature = (engine, message))]
-fn names_another_engine_py(
-    #[pyo3(from_py_with = crate::py_str::one_engine)] engine: String,
-    #[pyo3(from_py_with = crate::py_str::one_message)] message: String,
-) -> PyResult<bool> {
-    names_another_engine_inner(engine, message).map_err(crate::error)
-}
-
 fn user_chose_inner(engine: String, user_texts: Bound<'_, PyAny>) -> Result<bool, String> {
     let user_texts: serde_json::Value = crate::pyconv::FromPy::from_py(&user_texts)?;
     let out = port::user_chose(engine, user_texts)?;
@@ -661,21 +644,6 @@ fn user_named_engine_py(
     #[pyo3(from_py_with = crate::py_str::one_latest_user_message)] latest_user_message: String,
 ) -> PyResult<bool> {
     user_named_engine_inner(engine, quote, latest_user_message).map_err(crate::error)
-}
-
-fn leaves_it_to_us_inner(engine: String, message: String) -> Result<bool, String> {
-    let out = port::leaves_it_to_us(engine, message)?;
-    Ok(out)
-}
-
-/// `leaves_it_to_us`.
-#[pyfunction]
-#[pyo3(name = "leaves_it_to_us", signature = (engine, message))]
-fn leaves_it_to_us_py(
-    #[pyo3(from_py_with = crate::py_str::one_engine)] engine: String,
-    #[pyo3(from_py_with = crate::py_str::one_message)] message: String,
-) -> PyResult<bool> {
-    leaves_it_to_us_inner(engine, message).map_err(crate::error)
 }
 
 fn engine_chosen_in_inner(text: String, with_words: bool) -> Result<String, String> {
@@ -786,167 +754,6 @@ fn select_from_structured_input_at_py(
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
-fn confirm_at_inner(
-    sel: Option<Bound<'_, PyAny>>,
-    session_id: String,
-    owner_id: String,
-    revision: String,
-    quote: String,
-    latest_user_message: String,
-    user_msg_count: Option<i64>,
-    now: f64,
-) -> Result<serde_json::Value, String> {
-    let sel: Option<serde_json::Value> = match &sel {
-        None => None,
-        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
-    };
-    let out = port::confirm_at(
-        sel,
-        session_id,
-        owner_id,
-        revision,
-        quote,
-        latest_user_message,
-        user_msg_count,
-        now,
-    )?;
-    Ok(out)
-}
-
-/// `confirm_at`.
-#[pyfunction]
-#[pyo3(name = "confirm_at", signature = (sel, *, session_id, owner_id, revision, quote, latest_user_message, user_msg_count=None, now))]
-fn confirm_at_py(
-    py: Python<'_>,
-    sel: Option<Bound<'_, PyAny>>,
-    #[pyo3(from_py_with = crate::py_str::one_session_id)] session_id: String,
-    #[pyo3(from_py_with = crate::py_str::one_owner_id)] owner_id: String,
-    #[pyo3(from_py_with = crate::py_str::one_revision)] revision: String,
-    #[pyo3(from_py_with = crate::py_str::one_quote)] quote: String,
-    #[pyo3(from_py_with = crate::py_str::one_latest_user_message)] latest_user_message: String,
-    user_msg_count: Option<i64>,
-    now: f64,
-) -> PyResult<Py<PyAny>> {
-    confirm_at_inner(
-        sel,
-        session_id,
-        owner_id,
-        revision,
-        quote,
-        latest_user_message,
-        user_msg_count,
-        now,
-    )
-    .map_err(crate::error)
-    .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
-}
-
-fn confirm_by_assent_at_inner(
-    sel: Option<Bound<'_, PyAny>>,
-    session_id: String,
-    owner_id: String,
-    revision: String,
-    latest_user_message: String,
-    user_msg_count: i64,
-    now: f64,
-) -> Result<Option<serde_json::Value>, String> {
-    let sel: Option<serde_json::Value> = match &sel {
-        None => None,
-        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
-    };
-    let out = port::confirm_by_assent_at(
-        sel,
-        session_id,
-        owner_id,
-        revision,
-        latest_user_message,
-        user_msg_count,
-        now,
-    )?;
-    Ok(out)
-}
-
-/// `confirm_by_assent_at`.
-#[pyfunction]
-#[pyo3(name = "confirm_by_assent_at", signature = (sel, *, session_id, owner_id, revision, latest_user_message, user_msg_count, now))]
-fn confirm_by_assent_at_py(
-    py: Python<'_>,
-    sel: Option<Bound<'_, PyAny>>,
-    #[pyo3(from_py_with = crate::py_str::one_session_id)] session_id: String,
-    #[pyo3(from_py_with = crate::py_str::one_owner_id)] owner_id: String,
-    #[pyo3(from_py_with = crate::py_str::one_revision)] revision: String,
-    #[pyo3(from_py_with = crate::py_str::one_latest_user_message)] latest_user_message: String,
-    user_msg_count: i64,
-    now: f64,
-) -> PyResult<Py<PyAny>> {
-    confirm_by_assent_at_inner(
-        sel,
-        session_id,
-        owner_id,
-        revision,
-        latest_user_message,
-        user_msg_count,
-        now,
-    )
-    .map_err(crate::error)
-    .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
-}
-
-fn choose_listed_at_inner(
-    sel: Option<Bound<'_, PyAny>>,
-    session_id: String,
-    owner_id: String,
-    revision: String,
-    latest_user_message: String,
-    user_msg_count: i64,
-    now: f64,
-    new_id: String,
-) -> Result<Option<serde_json::Value>, String> {
-    let sel: Option<serde_json::Value> = match &sel {
-        None => None,
-        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
-    };
-    let out = port::choose_listed_at(
-        sel,
-        session_id,
-        owner_id,
-        revision,
-        latest_user_message,
-        user_msg_count,
-        now,
-        new_id,
-    )?;
-    Ok(out)
-}
-
-/// `choose_listed_at`.
-#[pyfunction]
-#[pyo3(name = "choose_listed_at", signature = (sel, *, session_id, owner_id, revision, latest_user_message, user_msg_count, now, new_id))]
-fn choose_listed_at_py(
-    py: Python<'_>,
-    sel: Option<Bound<'_, PyAny>>,
-    #[pyo3(from_py_with = crate::py_str::one_session_id)] session_id: String,
-    #[pyo3(from_py_with = crate::py_str::one_owner_id)] owner_id: String,
-    #[pyo3(from_py_with = crate::py_str::one_revision)] revision: String,
-    #[pyo3(from_py_with = crate::py_str::one_latest_user_message)] latest_user_message: String,
-    user_msg_count: i64,
-    now: f64,
-    #[pyo3(from_py_with = crate::py_str::one_new_id)] new_id: String,
-) -> PyResult<Py<PyAny>> {
-    choose_listed_at_inner(
-        sel,
-        session_id,
-        owner_id,
-        revision,
-        latest_user_message,
-        user_msg_count,
-        now,
-        new_id,
-    )
-    .map_err(crate::error)
-    .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
-}
-
 fn switch_by_words_at_inner(
     sel: Option<Bound<'_, PyAny>>,
     session_id: String,
@@ -1039,12 +846,10 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(crate::plain_assent_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::declines_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::short_siblings_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::names_another_engine_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::user_chose_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::user_leans_to_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::quote_is_from_user_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::user_named_engine_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::leaves_it_to_us_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::engine_chosen_in_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::state_at_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::propose_at_py, m)?)?;
@@ -1052,9 +857,6 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
         crate::select_from_structured_input_at_py,
         m
     )?)?;
-    m.add_function(wrap_pyfunction!(crate::confirm_at_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::confirm_by_assent_at_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::choose_listed_at_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::switch_by_words_at_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::verify_confirmed_at_py, m)?)?;
     Ok(())

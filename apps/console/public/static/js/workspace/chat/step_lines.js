@@ -5,6 +5,7 @@
 
 import { esc } from "../../core/format.js";
 import { groupHtml, thoughtWords } from "../../render/thinking.js";
+import { buildName } from "../builds/picker.js";
 
 /** the steps group, folded ("" when there are none); `seconds`: how long Opus thought, when known */
 export function stepsHtml(steps, seconds = null) {
@@ -33,12 +34,12 @@ export function answeredHtml(answer, question = "") {
     + `<div class="wsx-answered">You answered: <span class="wsx-answer">${esc(a)}</span></div></div>`;
 }
 
-/* "About #14 · Volume & layers · growth": what a message was about, in words (no ids: a version or a study is named
+/* "About Build 3 · Volume & layers · growth": what a message was about, in words (no ids: a version or a study is named
    by what it is) */
 export function aboutWords(ctx) {
   if (!ctx || typeof ctx !== "object") return "";
   const bits = [];
-  if (Number.isInteger(ctx.build)) bits.push(`#${ctx.build}`);
+  if (Number.isInteger(ctx.build)) bits.push(buildName(ctx.build));
   if (ctx.step) bits.push(String(ctx.step));
   if (ctx.input) bits.push(String(ctx.input));
   if (!bits.length && ctx.version) bits.push("the version");

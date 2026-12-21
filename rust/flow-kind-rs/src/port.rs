@@ -14,7 +14,6 @@ use serde_json::{Value, json};
 use unit_clarification_rs::port::lower;
 use vocabulary_rs::port::str_or_empty;
 
-const QUESTION: &str = "Is the flow through it or around it?";
 const INTERNAL: &str = "internal";
 const EXTERNAL: &str = "external";
 const UNDECIDED: &str = "undecided";
@@ -753,8 +752,6 @@ struct Decision<'a> {
     rule: &'a str,
     reasons: Vec<String>,
     said_kind: &'a str,
-    /// Whether an undecided record carries the one question.
-    ask: bool,
 }
 
 /// `_record`.
@@ -762,7 +759,7 @@ fn record(d: Decision<'_>, geometry: Option<&Reading>, facts: &Value) -> Result<
     let flow = if is_flow(d.kind) { d.kind } else { d.best };
     let mut out = json!({
         "kind": d.kind, "flow": flow, "best_guess": d.best, "confidence": round2(d.confidence), "by": d.by,
-        "rule": d.rule, "reasons": d.reasons, "question": if d.kind == UNDECIDED && d.ask { QUESTION } else { "" },
+        "rule": d.rule, "reasons": d.reasons,
         "input_kind": input_kind_for(flow.to_owned(), facts.clone(), d.said_kind.to_owned())?,
     });
     if let Some(g) = geometry {
@@ -815,7 +812,6 @@ fn weigh(
     vision: &Value,
     opus: Option<&Value>,
 ) -> Result<Value, String> {
-    let ask = opus.is_none();
     if get(facts, "check_mode")? == "thermal" || get(facts, "input_kind")? == "solid-assembly" {
         let file = Decision {
             kind: INTERNAL,
@@ -825,7 +821,6 @@ fn weigh(
             rule: RULE_FILE,
             reasons: vec!["the file itself declares its parts and the air among them".to_owned()],
             said_kind: "",
-            ask,
         };
         return record(file, None, facts);
     }
@@ -873,7 +868,6 @@ fn weigh(
             rule: RULE_OPUS,
             reasons,
             said_kind: "",
-            ask,
         };
         return record(d, Some(&geo), facts);
     }
@@ -895,7 +889,6 @@ fn weigh(
             rule: RULE_WORDS,
             reasons,
             said_kind: "",
-            ask,
         };
         record(d, Some(&geo), facts)
     };
@@ -967,7 +960,6 @@ fn weigh(
         rule,
         reasons,
         said_kind: &said_kind,
-        ask,
     };
     let mut out = record(d, Some(&geo), facts)?;
     if open && geo.case == THROUGH_CASE && best == INTERNAL {
@@ -1005,7 +997,6 @@ pub fn decide(
         rule: RULE_UNDECIDED,
         reasons: vec!["the part could not be read".to_owned()],
         said_kind: "",
-        ask: opus.is_none(),
     };
     record(unread, None, &known)
 }
@@ -1042,7 +1033,7 @@ mod tests {
     #[test]
     fn nothing_measured_asks_the_one_question() {
         let got = decide(json!({"size_mm": 5}), String::new(), None, None).unwrap();
-        assert_eq!(got["question"], QUESTION);
+        assert_eq!(got.get("question"), None);
         assert_eq!(got["geometry"]["case"], "unread");
         assert_eq!(
             answer_reading_data("Around it.".into()).unwrap()["kind"],

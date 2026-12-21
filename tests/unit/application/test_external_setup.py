@@ -10,7 +10,6 @@ import copy
 
 import pytest
 
-from meshpipeline.agents.intake.plan_submission import cfd_case
 from meshpipeline.api.v1.geometry import ConfirmIn
 from meshpipeline.application import geometry_check as gc
 from meshpipeline.application.geometry_confirmation import confirmation_message, setup_said
@@ -132,25 +131,23 @@ def _confirm(p: dict, **over) -> ConfirmIn:
     return body.model_copy(update={"setup_said": setup_said(body, p)})
 
 
-def test_the_confirmed_setup_reaches_the_plan_with_its_ground_axis_and_length():
+def test_the_confirmed_setup_reaches_the_declaration_with_its_ground_axis_and_length():
+    # (the declaration is what Opus's flow plan reads; the older intake's scripted CFD plan that parsed it back -
+    # flow.cfd_case - is gone, wave 11 lead decision 1)
     p = gc._proposal(_facts(), _nose("-y", WINDSOR_WORDS), words=WINDSOR_WORDS)
     message = confirmation_message(_confirm(p))
     assert "The fluid travels along +x." in message
     assert "Reference length: 1055 mm along the flow." in message
     assert "The part stands on the ground." in message
     assert "The user's own words set this: on the ground (\"on the ground\")." in message
-    case = cfd_case([{"role": "assistant", "content": message}], [])
-    assert case is not None
-    assert {"name": "ground", "type": "wall"} in case["patches"]
-    assert case["extra"]["flow_axis"] == "+x"
-    assert case["extra"]["reference_length_m"] == pytest.approx(1.055)
 
 
 def test_the_default_reference_length_is_never_called_the_users():
     # the Windsor run's "Re 1.132e+06 on your reference length": 40 m/s on its 429 mm width, a length nobody typed
     p = gc._proposal(_facts(), None, words=WINDSOR_WORDS)
     message = confirmation_message(_confirm(p))
-    assert "That is the part's length along the flow: our default, not a length the user gave." in message
+    assert "That is the part's length along the flow: the default, not a length the user gave." in message
+    assert "our default" not in message           # wave 11: no product "our" in text sent to a model
     typed = confirmation_message(_confirm(p).model_copy(update={"reference_length_mm": 500.0,
                                                                 "reference_length_typed": True}))
     assert "The user typed that reference length." in typed and "our default" not in typed

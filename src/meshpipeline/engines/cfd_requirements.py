@@ -13,7 +13,7 @@
               CELL_HARD_LIMIT); a budget of ours gives way to the user's size, with a note.
     CFDREQ-4  BOUNDARY LAYERS: the count, the first layer's height, the stack's thickness, the growth, and a y+
               turned into a first layer height when the flow's speed (or Reynolds number), fluid and length are
-              known - else the missing number is named and the layers keep our sizing.
+              known - else the missing number is named and the layers keep the sizing rule's heights.
     CFDREQ-5  QUALITY LIMITS tighter than ours go to the mesher where it has the setting (snappyHexMesh's
               meshQualityControls); ours stay where they are tighter. Every limit is measured on the mesh.
     CFDREQ-6  ASKED AGAINST DELIVERED: one row per requirement on the result and in the verdict's limits; a
@@ -460,7 +460,7 @@ def with_conditions(sec: dict, state) -> dict:
                                            "quote": f"Fluid: {c['fluid_words']} at {c['speed_words']}; "
                                                     f"{FC.WALL_WORDS[c['wall']]}",
                                            "from": CONDITIONS_FROM, "proposed": proposed})
-        line = f"{lead} {asked}" + (f" - the first layer keeps our sizing, because {c['why']}." if c["why"] else ".")
+        line = f"{lead} {asked}" + (f" - the first layer keeps the sizing rule's height, because {c['why']}." if c["why"] else ".")
     out = dict(sec) if used else MR.section("used", note=str(sec.get("note") or ""), source=str(sec.get("source") or ""))
     out["status"] = "used"
     out["requirements"] = req
@@ -675,19 +675,6 @@ class Ask:
     def user_budget(self) -> bool:
         return self.target is not None or self.ceiling is not None
 
-    def count_planned(self, estimate: int, why: str = "") -> None:
-        """CFDREQ-new4: the cells the plan was sized to (its estimate on this mesher) on every count row it decided,
-        and why it could not reach the count when it could not (plain words) - what the delivered row says when the
-        built count misses (NOTE-new6)."""
-        for f in ("cells:target", "cells:ceiling", "cells:floor"):
-            rid = self.rid(f)
-            if rid in self.rows:
-                self.rows[rid]["estimate"] = int(estimate)
-                if why:
-                    self.rows[rid]["why"] = str(why)
-                else:
-                    self.rows[rid].pop("why", None)
-
     def count_aim(self) -> int | None:
         """CFDREQ-new4: the count a plan sizes TO, finer or coarser than its rules: the user's "about N" (their
         target, held to their ceiling when both are set). None otherwise - a ceiling alone only ever makes a plan over
@@ -723,7 +710,7 @@ class Ask:
         if h is None:
             self.not_here("layers:y_plus", f"{' and '.join(missing)} {'is' if len(missing) == 1 else 'are'} not "
                                            "known, so the first layer height cannot be worked out from it; "
-                                           "the layers keep our sizing")
+                                           "the layers keep the sizing rule's heights")
             return None
         self.how = how
         body = (self.req.get("physics") or {}).get("flow") != "internal"
@@ -742,12 +729,12 @@ class Ask:
                 return fb
         if self.treatment == "functions" and how.get("laminar"):
             # CFDREQ-13: a laminar (or transitional) flow has no wall-function band and no buffer layer to avoid: the
-            # wall is resolved by the cells across the passage, with our own layers. A resolved wall the user CHOSE is
+            # wall is resolved by the cells across the passage, with the plan's own layers. A resolved wall the user CHOSE is
             # still built at y+ 1 (the turbulent estimate: thinner than a laminar one, so never too thick) - a bluff body
             # at Re 1e5 lost the resolved first layer it had before (the CFD board, 20 Nov)
             self.done("layers:y_plus", f"the flow is laminar at these conditions (Re {MR._g(how['reynolds'])} on "
                                        f"{how['length_from']}), so there is no wall-function target: the wall is "
-                                       "resolved by the cells across the passage, with our own layers",
+                                       "resolved by the cells across the passage, with the plan's own layers",
                       laminar=True, reynolds=how["reynolds"])
             self.laminar = True
             return None
@@ -1932,7 +1919,7 @@ def gmsh_sizes(ask: Ask, h: float, *, external: bool) -> tuple[float, float | No
     if want is not None:
         if want > h * 1.0001:
             ask.done(field, f"tetrahedra of {_mm(want)} {'at the body' if external else 'in the passage'} - coarser "
-                            f"than our rule's {_mm(h)} for this shape, so results may be less exact", built_m=want)
+                            f"than the sizing rule's {_mm(h)} for this shape, so results may be less exact", built_m=want)
         else:
             ask.done(field, f"tetrahedra of {_mm(want)} {'at the body' if external else 'in the passage'}",
                      built_m=want)
@@ -2167,7 +2154,7 @@ def snappy_dict(ask: Ask | None, text: str, *, wall_cell_m: float | None = None,
             out = _sub(out, "maxBoundarySkewness", f"{want:.6g}", count=1)
             ours = max(ours, bs)
         if (tighter == "lower" and want >= ours) or (tighter == "higher" and want <= ours):
-            ask.done(lim["id"], f"our own limit while meshing is already {MR._g(ours)}, tighter than yours",
+            ask.done(lim["id"], f"the mesher's own limit while meshing is already {MR._g(ours)}, tighter than yours",
                      ours=ours)
             continue
         snap = _num(out, name)
@@ -2188,7 +2175,7 @@ def snappy_dict(ask: Ask | None, text: str, *, wall_cell_m: float | None = None,
             m = re.search(r"relaxed\s*\{[^}]*\}", out)
             if m and (_num(m.group(0), "maxInternalSkewness") or 0) > want:
                 out = out[:m.start()] + _sub(m.group(0), "maxInternalSkewness", f"{want:.6g}") + out[m.end():]
-        ask.done(lim["id"], f"the mesher holds every cell it makes to {MR._g(want)} (ours is {MR._g(ours)})",
+        ask.done(lim["id"], f"the mesher holds every cell it makes to {MR._g(want)} (its own limit is {MR._g(ours)})",
                  lever=name, ours=ours)
     return out
 
@@ -2589,15 +2576,15 @@ def _say_wall(ask: Ask, fit: Mapping, n: int, g: float, *, engine_words: str = "
 
 def _say_thick(ask: Ask, thick: tuple, g: float, wall_cell_m: float) -> None:
     """CFDREQ-9 (the thick side) in the rows' words: how many layers the stack got and why, and - when even one layer
-    of the height asked is past the stack our plan gives the wall - the first layer built and the y+ it gives."""
+    of the height asked is past the stack the plan gives the wall - the first layer built and the y+ it gives."""
     n0, n, asked, built, stack = thick
     deep = asked * (g ** n0 - 1.0) / (g - 1.0) if g > 1.0001 else asked * n0
     field = "layers:y_plus" if ask.first_m is None and ask.y_plus is not None else "layers:first_height"
     rid = ask.rid(field)
     if built >= asked * (1 - 1e-6):
-        how = (f"{n} layer{'s' if n != 1 else ''} (not our usual {n0}): from a first layer that high our usual {n0} "
+        how = (f"{n} layer{'s' if n != 1 else ''} (not the plan's usual {n0}): from a first layer that high the usual {n0} "
                f"would make a stack {_mm(deep)} deep under {_mm(wall_cell_m)} wall cells, more than the mesher can grow; "
-               f"{n} fill{'s' if n == 1 else ''} the {_mm(stack)} our plan gives the wall")
+               f"{n} fill{'s' if n == 1 else ''} the {_mm(stack)} the plan gives the wall")
         row = ask.rows.get(rid or "")
         if row is not None:
             row["built"] = f"{row['built']}; {how}"
@@ -2608,7 +2595,7 @@ def _say_thick(ask: Ask, thick: tuple, g: float, wall_cell_m: float) -> None:
     got = (f"a y+ estimate of about {MR._g(float(yp) * built / asked)}, not {MR._g(float(yp))}"
            if field == "layers:y_plus" and yp is not None else f"not the {_mm(asked)} asked")
     ask.nearest(field, f"first layer {_mm(built)} high ({got}), one layer: a thicker one would not fit the {_mm(stack)} "
-                       f"stack our plan gives the {_mm(wall_cell_m)} wall cells, and the mesher could not grow it",
+                       f"stack the plan gives the {_mm(wall_cell_m)} wall cells, and the mesher could not grow it",
                 first_m=float(f"{built:.4g}"), asked_m=float(f"{asked:.4g}"), layers=n)
     ask.layer_note = ask.layer_note or f"one layer {_mm(built)} high"
 
@@ -2707,7 +2694,7 @@ def _say_capped(ask: Ask, capped: tuple, wall_cell_m: float) -> None:
            f"the surface curves or the gap is narrow, and the mesher would thicken the first layer to keep it")
     if last_c < STACK_LAST_TO_CORE:
         how += (f"; the last layer is {MR._g(round(last_c, 2))} of the wall cell, short of the "
-                f"{MR._g(STACK_LAST_TO_CORE)} we aim for - finer cells at the walls close that step")
+                f"{MR._g(STACK_LAST_TO_CORE)} the plan aims for - finer cells at the walls close that step")
     field = "layers:y_plus" if ask.first_m is None and ask.y_plus is not None else "layers:first_height"
     row = ask.rows.get(ask.rid(field) or "")
     if row is not None:
@@ -2720,8 +2707,8 @@ def _say_bridge(ask: Ask, bridged: tuple, g: float, wall_cell_m: float) -> None:
     """CFDREQ-9 in the rows' words: how many layers the stack got and why, and - when the count could not fill it
     from the height asked - the first layer built and the y+ it gives."""
     n0, n, asked, built, stack = bridged
-    how = (f"{n} layers (not our usual {n0}), each {MR._g(g)} times the one under it, so the stack fills the "
-           f"{_mm(stack)} our plan gives the wall: a first layer {int(wall_cell_m / asked):,} times thinner than the "
+    how = (f"{n} layers (not the plan's usual {n0}), each {MR._g(g)} times the one under it, so the stack fills the "
+           f"{_mm(stack)} the plan gives the wall: a first layer {int(wall_cell_m / asked):,} times thinner than the "
            f"{_mm(wall_cell_m)} wall cells is not kept with only {n0}")
     field = "layers:y_plus" if ask.first_m is None and ask.y_plus is not None else "layers:first_height"
     rid = ask.rid(field)
@@ -2739,7 +2726,7 @@ def _say_bridge(ask: Ask, bridged: tuple, g: float, wall_cell_m: float) -> None:
         got = f"not the {_mm(asked)} asked"
     ask.nearest(field, f"first layer {_mm(built)} high ({got}): {n} layers are the most this mesh takes "
                        f"(each {MR._g(g)} times the one under it), and from a thinner first layer they would not "
-                       f"fill the {_mm(stack)} stack our plan gives the wall, which is how layers that thin are kept",
+                       f"fill the {_mm(stack)} stack the plan gives the wall, which is how layers that thin are kept",
                 first_m=float(f"{built:.4g}"), asked_m=float(f"{asked:.4g}"), layers=n)
     ask.layer_note = ask.layer_note or f"{n} layers from a first layer {_mm(built)} high"
 
@@ -2896,18 +2883,13 @@ def report(workspace, quality: Mapping, engine: str) -> dict | None:
 
 def _count_row(field: str, req: Mapping, n: int, p: Mapping) -> dict:
     """NOTE-new6: the count row on the delivered mesh by the one count rule (mesh_requirements.count_row): met inside
-    it, else not met with the cells built against the cells asked and why - the plan's own reason when it could not
-    reach the count (CFDREQ-new4, Ask.count_planned), else the mesher's slip from the cells it was sized to."""
+    it, else not met with the cells built against the cells asked and why - the row's own reason, or what was built
+    when the plan gave the nearest count (the kept 2D route keeps no measured plan count to compare with)."""
     what = field.split(":", 1)[1]
     asked = float((req.get("cells") or {}).get(what) or 0.0)
     why = str(p.get("why") or "")
     if not why and p.get("status") == "nearest":
         why = str(p.get("built") or "")
-    est = int(p.get("estimate") or 0)
-    if not why and est and n:
-        side = "more" if n > est else "fewer"
-        why = (f"the cells were sized for about {est:,}, and the mesher made {side}"
-               if abs(n / est - 1.0) > MR.COUNT_BAND else f"the plan reached about {est:,}")
     return MR.count_row(field, asked, int(n or 0), unit="cells", why=why, quote=MR.count_quote(req, field))
 
 

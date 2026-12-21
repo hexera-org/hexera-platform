@@ -154,9 +154,7 @@ def _method(name, positions, names, json_result):
     call.__name__ = name
     return call
 
-conditions_question = _native.conditions_question
 is_conditions_question = _native.is_conditions_question
-step_choices = _native.step_choices
 is_upload_greeting = _native.is_upload_greeting
 plan_line = _native.plan_line
 latest_declaration = _native.latest_declaration
@@ -169,46 +167,18 @@ latest_user = _native.latest_user
 asks_something = _native.asks_something
 analysis_said = _native.analysis_said
 plain_step_answer = _native.plain_step_answer
-flow_kind_of = _native.flow_kind_of
-flow_conditions = _native.flow_conditions
-
-_UNSET = object()
-_native_flow_conditions = flow_conditions
-
-
-def flow_conditions(messages, *, answered_only=_UNSET):
-    return _native_flow_conditions(**{k: v for k, v in (('messages', messages), ('answered_only', answered_only), ) if v is not _UNSET})
-
-
-conditions_given = _native.conditions_given
-conditions_only = _native.conditions_only
-conditions_changed_at_plan = _native.conditions_changed_at_plan
-conditions_asked = _native.conditions_asked
-conditions_open = _native.conditions_open
-conditions_kept_at_plan = _native.conditions_kept_at_plan
-asked_after_plan = _native.asked_after_plan
-conditions_ask_after_plan = _native.conditions_ask_after_plan
-conditions_answered = _native.conditions_answered
-conditions_due = _native.conditions_due
-cfd_declared = _native.cfd_declared
 stated_flow_kind = _native.stated_flow_kind
 geometry_flow_kind = _native.geometry_flow_kind
 stage_flow = _native.stage_flow
 flow_kind_question_due = _native.flow_kind_question_due
 fea_plan_due = _native.fea_plan_due
+
+_UNSET = object()
 _native_fea_plan_due = fea_plan_due
 
 
 def fea_plan_due(messages, *, approval_live):
     return _native_fea_plan_due(**{k: v for k, v in (('messages', messages), ('approval_live', approval_live), ) if v is not _UNSET})
-
-
-cfd_plan_due = _native.cfd_plan_due
-_native_cfd_plan_due = cfd_plan_due
-
-
-def cfd_plan_due(messages, *, approval_live):
-    return _native_cfd_plan_due(**{k: v for k, v in (('messages', messages), ('approval_live', approval_live), ) if v is not _UNSET})
 
 
 repair_only = _native.repair_only
@@ -243,9 +213,9 @@ turn_mode = _native.turn_mode
 _native_turn_mode = turn_mode
 
 
-def turn_mode(messages, *, approval_live, plan_was_shown):
-    return _native_turn_mode(**{k: v for k, v in (('messages', messages), ('approval_live', approval_live), ('plan_was_shown', plan_was_shown), ) if v is not _UNSET})
+def turn_mode(messages, *, approval_live):
+    return _native_turn_mode(**{k: v for k, v in (('messages', messages), ('approval_live', approval_live), ) if v is not _UNSET})
 
 
 
-__all__ = ['conditions_question', 'is_conditions_question', 'step_choices', 'is_upload_greeting', 'plan_line', 'latest_declaration', 'route_of', 'stage_continue', 'analysis_buttons', 'step_buttons', 'user_texts', 'latest_user', 'asks_something', 'analysis_said', 'plain_step_answer', 'flow_kind_of', 'flow_conditions', 'conditions_given', 'conditions_only', 'conditions_changed_at_plan', 'conditions_asked', 'conditions_open', 'conditions_kept_at_plan', 'asked_after_plan', 'conditions_ask_after_plan', 'conditions_answered', 'conditions_due', 'cfd_declared', 'stated_flow_kind', 'geometry_flow_kind', 'stage_flow', 'flow_kind_question_due', 'fea_plan_due', 'cfd_plan_due', 'repair_only', 'repair_plan_due', 'plan_due', 'owned', 'return_line', 'closed_with', 'route_question', 'turn_mode']
+__all__ = ['is_conditions_question', 'is_upload_greeting', 'plan_line', 'latest_declaration', 'route_of', 'stage_continue', 'analysis_buttons', 'step_buttons', 'user_texts', 'latest_user', 'asks_something', 'analysis_said', 'plain_step_answer', 'stated_flow_kind', 'geometry_flow_kind', 'stage_flow', 'flow_kind_question_due', 'fea_plan_due', 'repair_only', 'repair_plan_due', 'plan_due', 'owned', 'return_line', 'closed_with', 'route_question', 'turn_mode']

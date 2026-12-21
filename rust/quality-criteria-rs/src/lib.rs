@@ -530,28 +530,6 @@ fn evaluate_py(
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
-fn production_grade_inner(
-    engine: String,
-    measurements: Bound<'_, PyAny>,
-) -> Result<serde_json::Value, String> {
-    let measurements: serde_json::Value = crate::pyconv::FromPy::from_py(&measurements)?;
-    let out = port::production_grade(engine, measurements)?;
-    Ok(out)
-}
-
-/// `production_grade`.
-#[pyfunction]
-#[pyo3(name = "production_grade", signature = (engine, measurements))]
-fn production_grade_py(
-    py: Python<'_>,
-    #[pyo3(from_py_with = crate::py_str::one_engine)] engine: String,
-    measurements: Bound<'_, PyAny>,
-) -> PyResult<Py<PyAny>> {
-    production_grade_inner(engine, measurements)
-        .map_err(crate::error)
-        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
-}
-
 fn measurements_from_manifest_inner(
     manifest: Bound<'_, PyAny>,
 ) -> Result<serde_json::Value, String> {
@@ -607,7 +585,6 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(crate::unpickled_error, m)?)?;
     m.add_function(wrap_pyfunction!(crate::replay_error, m)?)?;
     m.add_function(wrap_pyfunction!(crate::evaluate_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::production_grade_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::measurements_from_manifest_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::render_report_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::render_defaults_block_py, m)?)?;

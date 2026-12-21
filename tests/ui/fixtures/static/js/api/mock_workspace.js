@@ -46,8 +46,10 @@ export function mockOn() {
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const STEP_NAMES = ["Getting the machine ready", "Meshing the surface", "Filling the volume", "Boundary layers",
                     "Improving the elements"];
-const STATUS_WORDS = { passed: "Passed", notes: "Passed with notes", not_delivered: "Not delivered",
-                       building: "Building", stopped: "Stopped" };
+/* the product's status words, all seven (application/build_ledger_record.STATUS_WORDS) */
+export const STATUS_WORDS = { building: "Building", passed: "Passed", notes: "Passed with notes",
+                              concerns: "Delivered with concerns", not_reviewed: "Delivered, not reviewed",
+                              not_delivered: "Not delivered", stopped: "Stopped" };
 
 /* Every field a plot can use: the seed's two, and the rest of the build's facts in the same shape. */
 function fieldsFrom(seed) {
@@ -259,7 +261,7 @@ export function histogramOf(b, measure = "scaled_jacobian") {
 /** GET .../spreads: what the demo mesh's elements measure, as counts (bell-shaped around the build's own numbers). */
 export function spreadsOf(b) {
   const n = b.facts.cells || 0;
-  if (!n) return { build: b.number, default: null, measures: [], note: `Build #${b.number} has no mesh to plot.` };
+  if (!n) return { build: b.number, default: null, measures: [], note: "This build has no mesh to plot." };
   const bars = (edges, mid, width, log) => {
     const at = (v) => (log ? Math.log(v) : v);
     const w = edges.slice(1).map((to, i) => Math.exp(-(((at(edges[i]) + at(to)) / 2 - at(mid)) ** 2) / (2 * width * width)));
@@ -435,14 +437,19 @@ export function install({ seed = null, now = Date.now() } = {}) {
     ] };
   /* THE PROJECTS (GET /api/v1/projects, application/projects.py): the demo part is one project, its builds its runs;
      a test can add more rows as window.__WS_PROJECTS__ (read at each request). A rename is kept on the part. */
-  const RUN_MARK = { passed: ["ok", "Ready"], notes: ["warn", "Ready"], not_delivered: ["bad", "Failed"],
+  const RUN_MARK = { passed: ["ok", "Ready"], notes: ["warn", "Ready"], concerns: ["warn", "Ready"],
+                     not_reviewed: ["warn", "Ready"], not_delivered: ["bad", "Failed"],
                      building: ["live", "Running"], stopped: ["", "Cancelled"] };
   const runOf = (b) => {
     const [tone, words] = RUN_MARK[b.status] || ["", STATUS_WORDS[b.status] || b.status];
     return { id: b.job_id, status: b.status === "building" ? "running" : b.status === "not_delivered" ? "failed" : "succeeded",
              tone, status_words: words, verdict: STATUS_WORDS[b.status] || words, kind_words: "CFD external",
-             created_at: b.started_at, ended_at: b.ended_at || null, build_number: b.number, is_rerun: false };
+             created_at: b.started_at, ended_at: b.ended_at || null, build_number: b.number, is_rerun: false,
+             build_name: b.study_id ? null : `Build ${pickerK(b.number)}` };
   };
+  /* the server's build_name rule (persistence/repositories/project_repository._build_k): a single build's "Build k" */
+  const pickerK = (n) => part.builds.filter((x) => !x.study_id && x.number <= n).length
+    + new Set(part.builds.filter((x) => x.study_id && x.number < n).map((x) => x.study_id)).size;
   const titleOf = () => part.name || MOCK_TITLE(part.file);
   const projectOf = () => {
     const runs = part.builds.slice().sort((a, b) => b.number - a.number).map(runOf);

@@ -9,9 +9,9 @@ import re
 from pathlib import Path
 
 from tests.unit.agents.reviewer.test_reviewer_live_pictures import (
-    _GEOMETRY_SOURCE,
     _MANIFEST,
     _OPENING,
+    _kept_run,
     _Model,
     _picture,
     _Publisher,
@@ -31,11 +31,9 @@ def _again(monkeypatch, tmp_path, history, *, manifest=_MANIFEST, rounds=()):
     pub = _Publisher()
     monkeypatch.setattr(visual, "execution_publisher", lambda *a, **k: pub)
     monkeypatch.setattr(llm_router, "call_reviewer_with_tools", _Model([list(r) for r in rounds]))
-    out = asyncio.run(visual.node_reviewer({
-        "job_id": "e2e", "engine": "cfmesh", "purpose": "", "openfoam_workspace": str(tmp_path),
-        "mesh_manifest": manifest, "engine_params": {}, "retry_count": 1, "review_rerun_count": 0,
-        "geometry_source": _GEOMETRY_SOURCE, "request_txt": "mesh it", "review_brief_txt": "check it",
-        "user_id": "u", "executor_success": True, "review_history": history}))
+    # the same kept 2D flow run (read as kept by the real check), its next attempt
+    out = asyncio.run(visual.node_reviewer(_kept_run(tmp_path, mesh_manifest=manifest, retry_count=1,
+                                                     review_history=history)))
     return out, pub
 
 

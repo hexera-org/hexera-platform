@@ -10,6 +10,7 @@ from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
 import pytest
+from tests.unit.agents.intake import kept_part as KP
 
 from meshpipeline.agents.intake import approval as ap
 from meshpipeline.agents.intake import message as msg
@@ -22,7 +23,10 @@ def _approval(status=ap.DISPATCHED, **extra):
             **({"job_id": str(uuid.uuid4()), "dispatched_at": now} if status == ap.DISPATCHED else {}), **extra}
 
 
-MESSAGES = [{"role": "user", "content": "2D internal CFD of this channel section"}, {"role": "assistant", "content": ap.PROCEED_ASK},
+#: (Opus read the first message on the channel section's upload and handed the 2D case to the kept 2D route: set_route
+#: two_d, opus_meshes false - kept_part.opus_off_2d)
+MESSAGES = [*KP.opus_off_2d([{"role": "user", "content": "2D internal CFD of this channel section"}], "internal_cfd"),
+            {"role": "assistant", "content": ap.PROCEED_ASK},
             {"role": "user", "content": "Proceed"}, {"role": "user", "content": "Proceed"}]
 
 
@@ -89,8 +93,10 @@ async def _db():
 
 
 async def test_a_run_refused_at_dispatch_is_told_then_with_the_plan_offered_again():
-    session = SimpleNamespace(owner_id="alice", job_id=uuid.uuid4(), intake_gate={"approval": _approval()},
-                              messages=MESSAGES)
+    # the session row as the chat holds it: the section's upload, the kept 2D route's (re-audit 8 tests ROUTE 16)
+    session = KP.session(owner_id="alice", job_id=uuid.uuid4(), intake_gate={"approval": _approval()},
+                         messages=MESSAGES, geometry_source=KP.step_upload("channel.step"))
+    KP.assert_kept(session)
     repo = _Repo(session)
     reply = await msg.offer_again_after_failed_start(uuid.uuid4(), "alice", session_repo=repo, db_factory=_db)
     assert reply.startswith("That run did not start:") and repo.said == [("assistant", reply)]

@@ -38,7 +38,7 @@
     {
       "name": "long_axis",
       "file": "src/meshpipeline/contracts/geometry_fields.py",
-      "line": 101,
+      "line": 99,
       "params": [
         {
           "name": "size_mm",
@@ -56,7 +56,7 @@
     {
       "name": "long_up_axis",
       "file": "src/meshpipeline/contracts/geometry_fields.py",
-      "line": 119,
+      "line": 117,
       "params": [
         {
           "name": "size_mm",
@@ -88,7 +88,7 @@
     {
       "name": "up_settled_of",
       "file": "src/meshpipeline/contracts/geometry_fields.py",
-      "line": 129,
+      "line": 127,
       "params": [
         {
           "name": "p",
@@ -106,7 +106,7 @@
     {
       "name": "axis_of_longest_side",
       "file": "src/meshpipeline/contracts/geometry_fields.py",
-      "line": 146,
+      "line": 144,
       "params": [
         {
           "name": "size_mm",
@@ -138,7 +138,7 @@
     {
       "name": "length_along",
       "file": "src/meshpipeline/contracts/geometry_fields.py",
-      "line": 159,
+      "line": 157,
       "params": [
         {
           "name": "size_mm",
@@ -162,7 +162,7 @@
     {
       "name": "same_length",
       "file": "src/meshpipeline/contracts/geometry_fields.py",
-      "line": 170,
+      "line": 168,
       "params": [
         {
           "name": "a",
@@ -186,7 +186,7 @@
     {
       "name": "length_of_another_axis",
       "file": "src/meshpipeline/contracts/geometry_fields.py",
-      "line": 175,
+      "line": 173,
       "params": [
         {
           "name": "reference_length_mm",
@@ -216,7 +216,7 @@
     {
       "name": "external_defaults",
       "file": "src/meshpipeline/contracts/geometry_fields.py",
-      "line": 202,
+      "line": 200,
       "params": [
         {
           "name": "facts",
@@ -254,7 +254,7 @@
     {
       "name": "axis_from_reading",
       "file": "src/meshpipeline/contracts/geometry_fields.py",
-      "line": 244,
+      "line": 242,
       "params": [
         {
           "name": "readings",
@@ -279,7 +279,7 @@
     {
       "name": "external_declaration_data",
       "file": "src/meshpipeline/contracts/geometry_fields.py",
-      "line": 312,
+      "line": 310,
       "params": [
         {
           "name": "body",

@@ -16,7 +16,9 @@ def _async_methods() -> set[str]:
 
     return {f"a{n}" for n, f in vars(EventPublisher).items()
             if callable(f) and not n.startswith("_")
-            and n not in ("emit", "publish_terminal")}
+            and n not in ("emit", "publish_terminal")
+            # no execution caller ever published these; their gated wrappers left in wave 9 D
+            and n not in ("error", "closing")}
 
 
 ASYNC_METHODS = _async_methods()

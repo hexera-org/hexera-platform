@@ -371,11 +371,10 @@ def input_kind_for(flow: str, facts: dict, said_kind: str = "") -> str:
 
 # ----------------------------------------------------------------------------- the record ----
 def _record(kind: str, best: str, confidence: float, by: str, rule: str, reasons: list[str],
-            geometry: Reading | None, facts: dict, said_kind: str = "", ask: bool = True) -> dict:
+            geometry: Reading | None, facts: dict, said_kind: str = "") -> dict:
     flow = kind if kind in (INTERNAL, EXTERNAL) else best
     out = {"kind": kind, "flow": flow, "best_guess": best, "confidence": round(float(confidence), 2), "by": by,
            "rule": rule, "reasons": [r for r in reasons if r],
-           "question": QUESTION if kind == UNDECIDED and ask else "",
            "input_kind": input_kind_for(flow, facts, said_kind)}
     if geometry is not None:
         out["geometry"] = {"kind": geometry.kind, "confidence": round(geometry.confidence, 2), "case": geometry.case}
@@ -406,14 +405,14 @@ def decide(facts: dict, *, words: str = "", vision: dict | None = None, opus: di
     `opus`: ON A PART OPUS OWNS (not None, engineer_chat.owns) the words are never read by rule here - `words` is
     ignored - and what Opus set from them (engineer/ws_tools/stage_flow: {"flow", "flow_said", "flow_why"}) decides
     (FLOW-10);
-    with nothing set, the shape and the pictures propose and an undecided record carries no fixed question (Opus asks).
+    with nothing set, the shape and the pictures propose (Opus asks). The record carries no question: the intake asks
+    agents/intake/flow.FLOW_KIND_QUESTION.
     Never raises."""
     try:
         return _decide(facts if isinstance(facts, dict) else {}, "" if opus is not None else words, vision, opus)
     except Exception:  # noqa: BLE001 - a reading that breaks is no reading: ask
         return _record(UNDECIDED, str((facts or {}).get("flow") or INTERNAL), 0.0, "guess", RULE_UNDECIDED,
-                       ["the part could not be read"], None, facts if isinstance(facts, dict) else {},
-                       ask=opus is None)
+                       ["the part could not be read"], None, facts if isinstance(facts, dict) else {})
 
 
 def _decide(facts: dict, words: str, vision: dict | None, opus: dict | None = None) -> dict:
@@ -483,8 +482,7 @@ def _decide(facts: dict, words: str, vision: dict | None, opus: dict | None = No
     if kind == UNDECIDED:
         rule = RULE_UNDECIDED
         by = "guess"
-    out = _record(kind, best if kind == UNDECIDED else kind, conf, by, rule, reasons, geo, facts, said_kind,
-                  ask=opus is None)
+    out = _record(kind, best if kind == UNDECIDED else kind, conf, by, rule, reasons, geo, facts, said_kind)
     if kind == UNDECIDED and geo.case == THROUGH_CASE and best == INTERNAL:
         out["guess_rule"] = RULE_THROUGH_GUESS
     return out

@@ -2,7 +2,6 @@
 # Boundaries: parts are built in the test (tests/fea_fixtures.py) and meshed in-process at a small made-up level, so the suite stays quick; the real levels are the lab's (~/fea4_lab).
 from __future__ import annotations
 
-import asyncio
 import hashlib
 import json
 from pathlib import Path
@@ -102,28 +101,6 @@ def test_over_the_limit_a_plan_does_not_fit_and_offers_no_stop(tmp_path):
     assert not plan["fits"] and "options" not in plan
 
 
-class _Run:
-    async def fence(self, _why):
-        return None
-
-    def note_authoring(self):
-        pass
-
-    def note_native_run(self, produced_usable_mesh):
-        pass
-
-    def outcome(self, produced_deliverable, failure_marker="", exhausted=False):
-        return SimpleNamespace(produced_deliverable=produced_deliverable, terminal_value=failure_marker)
-
-
-def _drive(ws: Path, monkeypatch):
-    from meshpipeline.engines import runtime
-
-    monkeypatch.setattr(runtime, "get_engine", lambda _n: SimpleNamespace(
-        run_cartesian_mesh=lambda w, timeout: {"rc": fea_adapter.mesh(w)}))
-    return asyncio.run(FD.drive(ws, {}, job_id=f"t-{ws.name}", publish=None, run=_Run()))
-
-
 @pytest.mark.parametrize("state, takes", [
     ({"purpose": "structural", "dimensionality": "3D", "intake_patches": []}, True),
     ({"purpose": "structural"}, True),
@@ -184,14 +161,6 @@ def test_over_the_limit_the_finest_zones_are_coarsened_and_what_is_short_is_name
     for z in plan["zones"]:
         keep = P.keep_size(z)
         assert keep is None or z["size_m"] <= keep * (1 + 1e-9) or z["size_m"] == z.get("rule_size_m")
-
-
-# ------------------------------------- PLAN-fea-13: no guessed time limit, a progress watchdog ----
-def test_the_planned_time_is_for_the_record_and_the_mesher_gets_the_hard_ceiling():
-    plan = {"estimate": {"elements": 1_761_000}}
-    w = FD.planned_work(plan, rate=587.0, cls="simple", ceiling_s=13800)
-    assert w["planned_s"] == pytest.approx(3000.0, rel=1e-3) and w["class"] == "simple"
-    assert w["ceiling_s"] == 13800 and w["stall_window_s"] == 900 and "guard_s" not in w
 
 
 def test_the_fill_rate_follows_the_parts_measured_complexity():

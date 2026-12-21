@@ -72,31 +72,16 @@ def _suffix_of(source: object) -> str:
     return PurePath(text.replace("\\", "/")).suffix
 
 
-#: INTEGRATION SEAM (FORMATS, PR #134). FORMATS owns the answer to "CAD solid or surface":
-#: contracts.intake_formats.geometry_kind for every format it reads, and cad.ingest.step_facets for
-#: a STEP that is really a faceted mesh (a mesh saved as STEP is a SURFACE). Until #134 is on main
-#: these lookups find nothing and the suffix tables above answer; once it is, they answer here with
-#: no other change. After both have merged, the two lookups may become plain imports.
-_FORMATS_KIND = ("meshpipeline.contracts.intake_formats", "geometry_kind")
-_FORMATS_FACETED = ("meshpipeline.cad.ingest.step_facets", "is_faceted_step")
+#: FORMATS owns the answer to "CAD solid or surface": contracts.intake_formats.geometry_kind for
+#: every format it reads, and cad.ingest.step_facets for a STEP that is really a faceted mesh (a
+#: mesh saved as STEP is a SURFACE). Both are imported where they are asked (function-local).
 _FACETED: dict[tuple, bool] = {}
 
 
-def _formats(where: tuple[str, str]):
-    """FORMATS' function at `where`, or None while it has not landed."""
-    import importlib
-    try:
-        return getattr(importlib.import_module(where[0]), where[1], None)
-    except ImportError:
-        return None
-
-
 def _formats_form(source: object) -> str:
-    kind_of = _formats(_FORMATS_KIND)
-    if kind_of is None:
-        return ""
+    from meshpipeline.contracts.intake_formats import geometry_kind
     try:
-        kind = kind_of(source)
+        kind = geometry_kind(source)
     except Exception:  # noqa: BLE001 - a question it cannot answer is answered by the suffix
         return ""
     form = str(getattr(kind, "value", kind) or "") if kind is not None else ""
@@ -108,10 +93,9 @@ def _is_faceted_step(source: object) -> bool:
     per file version; a name, a suffix or an unreadable file is not one."""
     if not isinstance(source, (str, PurePath)) or _suffix_of(source) not in (".step", ".stp"):
         return False
-    census = _formats(_FORMATS_FACETED)
-    if census is None:
-        return False
     from pathlib import Path
+
+    from meshpipeline.cad.ingest.step_facets import is_faceted_step
     try:
         st = Path(source).stat()
     except OSError:
@@ -121,7 +105,7 @@ def _is_faceted_step(source: object) -> bool:
         if len(_FACETED) > 256:
             _FACETED.clear()
         try:
-            _FACETED[key] = census(Path(source)) is not None
+            _FACETED[key] = is_faceted_step(Path(source)) is not None
         except Exception:  # noqa: BLE001 - a file the census cannot read stays what its name says
             _FACETED[key] = False
     return _FACETED[key]
@@ -132,7 +116,7 @@ def geometry_form(source: object) -> str:
 
     THE ONE PLACE the system decides whether an input is a CAD solid or a surface - every caller
     reads the form through here and nowhere else. FORMATS' reader-backed answer comes first (see
-    the integration seam above), then the suffix tables. A STEP file on disk that is really a
+    _formats_form), then the suffix tables. A STEP file on disk that is really a
     faceted mesh is the surface it is. Unknown answers '' and an unknown form is never a reason to
     refuse anything."""
     form = _formats_form(source)

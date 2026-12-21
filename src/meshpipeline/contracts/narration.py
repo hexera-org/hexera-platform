@@ -51,8 +51,8 @@ STAGES: dict[str, tuple[str, str]] = {
     "patches":      ("export",  "Naming the boundaries"),
     "checking":     ("check",   "Checking the cells"),
     "returning":    ("export",  "Sending the finished mesh back"),
-    # fTetWild's stages (engines/fea_tetwild.mesh_into): its fill, its improvement rounds, its face names. No product
-    # route runs mesh_into since the FEA ladder's last rung (LAD-fea-9) went on 20 Dec; the CAD repair runs only its binary
+    # fTetWild's stages (engines/fea_tetwild): its fill, its improvement rounds, its face names. No product route runs a
+    # fTetWild fill since the FEA ladder's last rung (LAD-fea-9) went on 20 Dec; the CAD repair runs only its binary
     "ftetwild":           ("fill",   "Filling the volume a second way"),
     "ftetwild_improving": ("check",  "Improving the elements, round by round"),
     "ftetwild_sizing":    ("check",  "Refining the elements to the sizes asked for"),
@@ -124,11 +124,10 @@ def plain(text: str, *, quoted: Iterable[str] = ()) -> str | None:
     return line
 
 
-#: ENG-tmp6: A MODEL'S OWN WORDS TO THE USER pass the same guard. On 4 Dec the builder's notes put "submit_mesh()",
-#: "run_mesh()", "max_cell_factor", "mesh.msh", "octree guard" and the meshers' names on screen. Its notes are said a
-#: sentence at a time: a sentence that names a mesher, code, a file, a setting or our own checks' machinery is left
-#: out (the leak guard above, and the few a model's prose adds). A note with nothing left is not said.
-RULE_MODEL_WORDS = "ENG-tmp6"
+# ENG-tmp6: A MODEL'S OWN WORDS TO THE USER pass the same guard. On 4 Dec the builder's notes put "submit_mesh()",
+# "run_mesh()", "max_cell_factor", "mesh.msh", "octree guard" and the meshers' names on screen. Its notes are said a
+# sentence at a time: a sentence that names a mesher, code, a file, a setting or our own checks' machinery is left
+# out (the leak guard above, and the few a model's prose adds). A note with nothing left is not said.
 _MODEL_EXTRA_LEAKS = [
     re.compile(r"\b[a-z]+[A-Z]\w*\b"),                     # a camelCase name: cfMesh, maxCellSize, meshDict
     re.compile(r"\b\w+\(\)"),                              # a function call
@@ -139,7 +138,7 @@ MODEL_NOTE_MAX_CHARS = 1200
 
 
 def model_note(text: str) -> str:
-    """A model's note as the user may read it (RULE_MODEL_WORDS): its sentences that pass the guard; '' when none
+    """A model's note as the user may read it (ENG-tmp6): its sentences that pass the guard; '' when none
     does."""
     kept: list[str] = []
     for raw in str(text or "").splitlines():
@@ -418,14 +417,17 @@ def quality_line(q: dict | None, past_limits: list[str] | None = None) -> str | 
         # THE VERDICT'S OWN LIMITS (demo dry run, 2 Nov: the line said "Quality looks good ... worst
         # element 0.00286" while the verdict listed that same figure under its 0.01 limit). The caller
         # passes the rows of engines/verdict_limits.fea_limits the mesh misses, read as the verdict and
-        # the result screen read them; without them, the floor, the plan's rules and the walls decide
+        # the result screen read them. WITHOUT THEM (the limits could not be read) nothing was judged, so the line is
+        # never "good" (wave 9, as the flow branch's VER-26): the record's own floor and plan-rule counts still say
+        # there are figures past a limit, and otherwise the mesh is said as built, with its numbers
         if past_limits is not None:
             notes = bool(past_limits)
         else:
-            notes = int(_num(q.get("elements_under_floor")) or 0) > 0 or bool(q.get("fea_rules_short")) \
-                or (tw is not None and tw < 2)
+            notes = int(_num(q.get("elements_under_floor")) or 0) > 0 or bool(q.get("fea_rules_short"))
         if notes:
             return plain(f"The mesh is valid: {', '.join(bits)}. {past_said or SOME_PAST}")
+        if past_limits is None:
+            return plain(f"The mesh is built: {', '.join(bits)}.")
         return plain(f"Quality looks good: {', '.join(bits)}.")
     if no is None and sk is None:
         return None

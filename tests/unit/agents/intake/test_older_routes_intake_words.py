@@ -1,20 +1,17 @@
 # Responsibility: Pin wave-6 G (re-audit 5 intake D1-D14): the older intake's fixed lines on the kept routes are plain
-#   notices - no "I" / "we" / "our", no "tell me", "say ...", "send it again" - and the flow-conditions question is
-#   never asked on a kept 2D case. Every check runs BEFORE the plan step (no intake approval yet), where the card bug hid.
+#   notices - no "I" / "we" / "our", no "tell me", "say ...", "send it again" - and no flow-conditions question is
+#   asked or said back on any route (wave 11, lead decision 1: a 3D flow is Opus's; the 2D case is the intake model's). Every check runs BEFORE the plan step (no intake approval yet), where the card bug hid.
 # Boundaries: the lines and the pre-plan readers only; the plan step itself is covered by the approval suites.
 from __future__ import annotations
 
-import asyncio
+import importlib.util
 import re
-from types import SimpleNamespace
-from unittest.mock import AsyncMock
 
 import pytest
 from tests.unit.agents.intake import kept_part as KP
 
 from meshpipeline.agents.intake import approval as ap
-from meshpipeline.agents.intake import conditions_reply as CR
-from meshpipeline.agents.intake import flow
+from meshpipeline.agents.intake import flow, plan_submission
 from meshpipeline.agents.intake import message as msg
 from meshpipeline.agents.intake import plan_talk as PT
 from meshpipeline.agents.intake import reply_writer as RW
@@ -43,49 +40,39 @@ def _flow_case(kept):
             {"role": "assistant", "content": _DECLARATION}]
 
 
-# --- D4: the flow-conditions question on a kept 2D case -------------------------------------------------------------
+# --- D4 / wave 11 D1-D3: no flow-conditions question, no scripted 3D flow plan ---------------------------------------
 
-def test_a_kept_2d_flow_is_never_asked_the_3d_conditions_question():
-    """The stage writes the same "the fluid flows through it" declaration for a 2D case, but the questionnaire owns no
-    2D turn (flow.owned): the intake's own model proposes the 2D conditions. The fixed 3D question was a second voice."""
-    two_d = _flow_case(KP.opus_off_2d)
-    assert flow.cfd_declared(two_d) and not flow.owned(two_d)
-    assert not flow.conditions_ask_after_plan(two_d) and not flow.conditions_due(two_d)
-    # the same part on a kept 3D route still gets it, in plain words
-    three_d = _flow_case(lambda m: KP.opus_off(m, "cfd"))
-    assert flow.conditions_due(three_d)
-    _plain(flow.conditions_question(three_d))
-
-
-def test_the_pre_plan_turn_asks_nothing_on_a_kept_2d_flow():
-    repo = SimpleNamespace(append_message=AsyncMock())
-    locked = KP.session(messages=_flow_case(KP.opus_off_2d), dimensionality="2D")
-    KP.assert_kept(locked)
-    got = asyncio.run(msg._settle_cfd_conditions(SimpleNamespace(session_id=str(locked.id)), None,
-                                                messages=list(locked.messages),
-                                                session_repo=repo, logger=SimpleNamespace(info=lambda *a, **k: None)))
-    assert got is None and repo.append_message.await_count == 0
+@pytest.mark.parametrize("kept", [KP.opus_off_2d, lambda m: KP.opus_off(m, "cfd")], ids=["2d", "3d_handed_off"])
+def test_a_kept_flow_part_gets_no_scripted_plan_and_no_conditions_question(kept):
+    """The stage writes "the fluid flows through it" for a 2D case and for a 3D flow Opus handed off alike. The
+    questionnaire owns neither turn (flow.owned): the 2D case is the intake model's own, and a 3D flow is Opus's
+    (wave 11, lead decision 1) - the older intake plans no 3D flow and asks no fixed conditions question."""
+    case = _flow_case(kept)
+    KP.assert_kept(KP.session(messages=case, dimensionality="2D" if kept is KP.opus_off_2d else "3D"))
+    assert not flow.owned(case)
+    assert flow.turn_mode(case, approval_live=False) == flow.MODE_FREE
+    assert flow.return_line(case, approval_live=False) == ""
+    turn = plan_submission.ScriptedPlanTurn(exec_state=None, messages=case, model=None, mode=flow.MODE_PLAN)
+    assert turn.next_call("") is None                     # nothing to plan: no 3D flow plan is written here
+    assert not flow.plan_due(case, approval_live=False)
 
 
-# --- D5: the conditions question and its said-back sentence --------------------------------------------------------
+def test_the_conditions_question_and_its_said_back_sentence_are_gone():
+    for name in ("conditions_question", "conditions_due", "conditions_ask_after_plan", "cfd_submission", "cfd_case",
+                 "cfd_plan_due", "with_conditions_sentence", "conditions_kept_at_plan", "conditions_changed_at_plan"):
+        assert not hasattr(flow, name), name
+    assert not hasattr(msg, "_settle_cfd_conditions") and not hasattr(PT, "KEPT_LINE")
+    assert importlib.util.find_spec("meshpipeline.agents.intake.conditions_reply") is None
 
-def test_a_conversation_stored_with_the_first_person_question_still_reads():
+
+# --- D5: the stored conditions question ----------------------------------------------------------------------------
+
+def test_a_conversation_stored_with_the_conditions_question_still_reads():
     for old in ("For the flow around it, I've assumed air at 20 °C at 10 m/s, with wall functions - OK, or tell me what "
                 "to change.", "For the flow through it, I'm using water at 20 °C at 1 m/s at the inlet, with wall "
-                "functions - OK, or tell me what to change."):
+                "functions - OK, or tell me what to change.",
+                "For the flow around it, the plan assumes air at 20 °C at 10 m/s, with wall functions."):
         assert flow.is_conditions_question(old)
-    assert flow.is_conditions_question(flow.conditions_question([]))
-
-
-@pytest.mark.parametrize("how,their_words", [(CR.EARLIER, "air"), (CR.TYPED, ""), (CR.TYPED, "air, 40 m/s")])
-def test_the_conditions_said_back_plainly(how, their_words):
-    f = {"how": how, "from_their_words": their_words,
-         "taken": {"fluid": "air at 20 °C", "speed": "40 m/s", "wall": "wall functions"},
-         "not_taken": [{"words": "40", "why": "another speed"}, {"words": "35 °C", "why": "a temperature"},
-                       {"words": "turbulent", "why": "no condition"}]}
-    out = CR.plain(f)
-    _plain(out)
-    assert "40 m/s" in out and "not 40" in out and "isn't used" in out
 
 
 # --- D2 / D6: the plan line and the pre-plan replies -------------------------------------------------------------
@@ -134,7 +121,7 @@ def test_a_fixed_or_kept_file_unit_is_said_plainly():
 # --- D3 / D7 / D8 / D14: the plan step's said-back lines and the writer's fallbacks ------------------------------
 
 def test_the_fixed_plan_step_lines_are_plain():
-    for line in (PT.HOLD_LINE, PT.KEPT_LINE, PT.READ_BEFORE_RUN, PT.PICTURE_ONLY, PT.PICTURE_NOTE,
+    for line in (PT.HOLD_LINE, PT.READ_BEFORE_RUN, PT.PICTURE_ONLY, PT.PICTURE_NOTE,
                  PT.CONFIRM_ON_RESULT, PT.CLICK_IF_ELSEWHERE, PT.READ_FAILED, PT.NOT_READ_MESH, NO_VISION_LINE,
                  RW.CHAT_FALLBACK, RW.RUNNING_FALLBACK, NOT_PLACED_WHY, PART_PLACED_WHY):
         _plain(line)
@@ -161,7 +148,6 @@ def test_a_reply_for_words_with_no_checklist_or_only_a_picture_is_plain():
 
 def test_the_writer_is_never_told_to_speak_in_the_first_person():
     from meshpipeline.agents.intake import plan_reply as PR
-    system = PR.compose_system() if hasattr(PR, "compose_system") else "".join(
-        b() for _n, _p, b in PR.PLAN_REPLY_PROMPT_BLOCKS)
+    system = "".join(b() for _n, _p, b in PR.PLAN_REPLY_PROMPT_BLOCKS)
     assert "first person (" not in system and "send it again" not in system and "send that again" not in system
     assert "never in the first person" in system

@@ -131,9 +131,6 @@ class LayerStack:
     #: LAD-cfd-tmp25, LAYERS COUNTED PER SPOT: a column holds the whole asked layers that fit under its scale (each at
     #: its asked height), its levels above them at its top (stepped_heights); False: every height scaled by s
     stepped: bool = False
-    #: VER-mark10 built: per node the share of its first layer asked there (a thinner first layer at a mark, graded
-    #: back to 1 round it: first_scale_at) - the column re-spaced under the same top and count (respaced); None = none
-    first_at: np.ndarray | None = None
     #: CFDREQ-64, LAYERS ON CHOSEN FACES: (nv, 2) per node its group's own first layer (mm) and growth - a column of
     #: count c holds the group's own first c layers (own_heights), so a column lowered by a count at a border keeps the
     #: same levels as its full neighbours (the step cells sit square on them); first 0 = the stack as above
@@ -155,12 +152,6 @@ class LayerStack:
         if self.own is not None and self.table is None:
             out = own_heights(self.H, self.s[np.asarray(nodes, dtype=np.int64)], out,
                               self.own[np.asarray(nodes, dtype=np.int64)], self.stepped)
-        if self.first_at is not None:
-            a = self.first_at[np.asarray(nodes, dtype=np.int64)]
-            at = np.flatnonzero(np.abs(a - 1.0) > 1e-9)
-            if len(at):
-                out = out.copy()
-                out[at] = respaced(out[at], a[at])
         return out
 
     def counts(self) -> np.ndarray:
@@ -911,63 +902,6 @@ def crossing_triangles(P, F) -> np.ndarray:
 
 #: lower_at: the filler triangles nearest each point gmsh reported (their columns cut by UNTANGLE_CUT)
 LOWER_AT_NEAREST = 12
-
-
-#: VER-mark10 built: the steepest growth a column thinned at a mark is given (its first layer stays thicker rather)
-MARK_GROWTH_MAX = 1.5
-
-
-def respaced(levels: np.ndarray, a: np.ndarray, g_max: float = MARK_GROWTH_MAX) -> np.ndarray:
-    """VER-mark10 built: columns' level heights (m, n + 1) with their first layer `a` times as thick and the same count -
-    the growth refitted to keep the column's top (never steeper than g_max, nor below the column's own growth). Where
-    that growth cannot reach the top, the first layer is still the one asked and the column ends lower (its layers at
-    g_max): the asked first layer wins over the stack's height. A column's levels over its count stay at its top."""
-    L = np.asarray(levels, dtype=float).copy()
-    # B8 (16 Dec): a share over 1 is a thicker first layer (a group growing gentler than the stack under the same top);
-    # never so thick that the column's layers could not reach its top at growth 1
-    a = np.clip(np.asarray(a, dtype=float), 1e-6, None)
-    if not len(L) or L.shape[1] < 2:
-        return L
-    dz = np.diff(L, axis=1)
-    k = (dz > 1e-12 * np.maximum(L[:, -1:], 1e-300)).sum(axis=1)
-
-    def total(g: np.ndarray, f: np.ndarray, kk: int) -> np.ndarray:
-        gm = g - 1.0
-        safe = np.where(np.abs(gm) > 1e-12, gm, 1.0)
-        return np.where(np.abs(gm) > 1e-12, f * (g ** kk - 1.0) / safe, f * kk)
-    for kk in (int(x) for x in np.unique(k)):
-        if kk < 2:
-            continue                       # one layer (or none): its top is its first layer - kept
-        rows = np.flatnonzero(k == kk)
-        top, f0 = L[rows, kk], L[rows, 1]
-        g_own = np.maximum(dz[rows, 1] / np.maximum(dz[rows, 0], 1e-300), 1.0)
-        hi = np.maximum(g_max, g_own)
-        f = np.minimum(a[rows] * f0, top / kk)
-        lo_g, hi_g = np.ones(len(rows)), hi.copy()
-        for _ in range(80):
-            mid = 0.5 * (lo_g + hi_g)
-            over = total(mid, f, kk) > top
-            hi_g = np.where(over, mid, hi_g)
-            lo_g = np.where(over, lo_g, mid)
-        g = 0.5 * (lo_g + hi_g)
-        reach = total(hi, f, kk) >= top     # the top is reached under the steepest growth
-        acc = np.zeros(len(rows))
-        p = f.copy()
-        for i in range(1, kk + 1):
-            acc = acc + p
-            p = p * g
-            L[rows, i] = acc
-        L[rows[reach], kk] = top[reach]     # the top exactly where it was
-        L[rows, kk + 1:] = L[rows, kk][:, None]
-    return L
-
-
-def first_scale_at(V: np.ndarray, centre, radius: float, factor: float, band: float) -> np.ndarray:
-    """VER-mark10 built: per wall node the share of the planned first height - `factor` within `radius` of `centre`,
-    back to 1 linearly over `band` beyond it (the first layer graded back, never a step), 1 elsewhere."""
-    d = np.linalg.norm(np.asarray(V, dtype=float) - np.asarray(centre, dtype=float)[None, :], axis=1)
-    t = np.clip((d - float(radius)) / max(float(band), 1e-300), 0.0, 1.0)
-    return float(factor) + (1.0 - float(factor)) * t
 
 
 def lower_at(stack: LayerStack, points, rec: dict | None = None) -> int:
@@ -1938,7 +1872,7 @@ def build(V, T, *, first: float, growth: float, n: int, rec: dict | None = None,
           plan_scale=None, closing=None, meets=None, keep_first: bool | None = None,
           first_floor: float = 1.0, stepped: bool = False, keep_count: bool = False,
           room_cap: bool = False,
-          asked: int | None = None, first_at=None, own=None, taper_to=None) -> LayerStack:
+          asked: int | None = None, own=None, taper_to=None) -> LayerStack:
     """The stack on a closed wall (V, T facing into the fluid; millimetres). `gap_wall` (V, T): the surface the gap rays
     meet, when it is not the wall itself. `floor` (axis, place, +1 or -1 as the fluid is on the floor's + or - side):
     a body on the ground, its wall open where it meets the floor - the nodes on the floor get no layers (the stack
@@ -1960,7 +1894,7 @@ def build(V, T, *, first: float, growth: float, n: int, rec: dict | None = None,
     room from its faces' mean width), none only under KEEP_COUNT_MIN_SCALE of the stack. `room_cap` (LAD-cfd-tmp40,
     with keep_count): no cap from the wall cell's width - the room rules alone hold the column. `asked` (LAY-tmp1): the count asked when the
     caller builds fewer (`n`, e.g. after a memory fit) - the full-stack share is said against it (RULE_FULL_ASKED);
-    None: `n` is the count asked. `first_at` (per node): a thinner first layer's share at the marks (respaced). `own`
+    None: `n` is the count asked. `own`
     ((nv, 2), CFDREQ-64): each node's group first layer (mm) and growth, its column that stack cut at its count
     (own_heights); None: the planned stack everywhere. `taper_to` (bool per node, CFDREQ-64): bare nodes the stack
     comes down to by its slope alone (taper_caps), as short as TAPER_RISE lets it, not by STEP_FOOT's ramp; None:
@@ -2076,8 +2010,6 @@ def build(V, T, *, first: float, growth: float, n: int, rec: dict | None = None,
         return (s_[T] > 0).any(axis=1) & ~forced
     stack = LayerStack(V=V, T=T, D=D, s=s, H=H, layered=carries(s), record=rec, meets=kept_meets or None,
                        table=table, stepped=stepped,
-                       # VER-mark10 built: a thinner first layer at a mark (every prism checked with it, as any)
-                       first_at=None if first_at is None else np.asarray(first_at, dtype=float),
                        # CFDREQ-64: each group's column its own stack, cut at its count (own_heights)
                        own=None if own is None else np.asarray(own, dtype=float).reshape(-1, 2),
                        ratio_edges=ratio_edges)

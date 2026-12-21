@@ -6,6 +6,7 @@
 import { axisTitle, buildList, fieldOf, lin, lowerLabel, measureWords, niceDomain, num, ramp, rgbOf, withUnit }
   from "./format.js";
 import { alignBins, nouns } from "./spread.js";
+import { buildName } from "../builds/picker.js";
 
 const NS = "http://www.w3.org/2000/svg";
 /** The frame around the plotting area, in CSS pixels. Points sit PAD inside it so none is cut by an axis. */
@@ -237,8 +238,8 @@ function drawXY(svg, host, o) {
     const col = colourOf(p.c);
     if (col) dot.style.fill = col;
     svgEl("circle", { class: "pl-hit", cx: f1(px), cy: f1(py), r: 12 }, g);
-    if (showLabels) text(g, px + 8, py - 8, `#${p.build}`, "pl-lab");
-    const bits = [`#${p.build}`, `${lowerLabel(fx)} ${withUnit(p.x, fx)}`, `${lowerLabel(fy)} ${withUnit(p.y, fy)}`];
+    if (showLabels) text(g, px + 8, py - 8, buildName(p.build), "pl-lab");
+    const bits = [buildName(p.build), `${lowerLabel(fx)} ${withUnit(p.x, fx)}`, `${lowerLabel(fy)} ${withUnit(p.y, fy)}`];
     if (fc && isNum(p.c)) bits.push(`${lowerLabel(fc)} ${withUnit(p.c, fc)}`);
     if (fl && p.line !== null && p.line !== undefined && spec.lines_by !== spec.colour_by)
       bits.push(`${lowerLabel(fl)} ${withUnit(p.line, fl)}`);
@@ -324,10 +325,10 @@ function drawBar(svg, host, o) {
                                height: f1(h + 6), rx: 2 }, g);
     svgEl("rect", { class: "pl-hit", x: f1(cx - band / 2), y: f.T, width: f1(band), height: f1(f.B - f.T) }, g);
     if (i % every === 0) {
-      text(g, cx, f.B + 15, `#${p.build}`, "pl-tick", "middle");
+      text(g, cx, f.B + 15, buildName(p.build), "pl-tick", "middle");
       if (fx && isNum(p.x)) text(g, cx, f.B + 28, withUnit(p.x, fx), "pl-tick pl-tick2", "middle");
     }
-    const bits = [`#${p.build}`];
+    const bits = [buildName(p.build)];
     if (fx && isNum(p.x)) bits.push(`${lowerLabel(fx)} ${withUnit(p.x, fx)}`);
     bits.push(`${lowerLabel(fy)} ${withUnit(p.y, fy)}`);
     if (fc && isNum(p.c)) bits.push(`${lowerLabel(fc)} ${withUnit(p.c, fc)}`);
@@ -423,7 +424,7 @@ function drawHist(svg, host, o) {
         : h.hist.held_low && i === 0 ? `${num(b.to)}${unit} and under`
         : measure === "layers" ? num((b.from + b.to) / 2) : `${num(b.from)} to ${num(b.to)}${unit}`;
       const share = !of || !c ? "" : c / of < 0.001 ? " (under 0.1 %)" : ` (${num(Math.round(1000 * c / of) / 10)} %)`;
-      const words = `#${h.build} · ${range} · ${c.toLocaleString("en-US")} ${nouns(h.hist, c)}${share}`;
+      const words = `${buildName(h.build)} · ${range} · ${c.toLocaleString("en-US")} ${nouns(h.hist, c)}${share}`;
       mark(o, g, { build: h.build, words, x: bx + w / 2, y: top_,
                    fails: !p ? [] : [p === c ? "Past the limit" : `${p.toLocaleString("en-US")} past the limit`],
                    bar: c && h.hist.drawn !== false
@@ -438,7 +439,7 @@ function drawHist(svg, host, o) {
     let x = o.width - MARGIN.r;
     [...hists].reverse().forEach((h, ri) => {
       const k = K - 1 - ri;
-      x -= textWidth(text(lg, x, 17, `#${h.build}`, "pl-tick", "end")) + 5;
+      x -= textWidth(text(lg, x, 17, buildName(h.build), "pl-tick", "end")) + 5;
       const s = svgEl("rect", { class: "pl-swatch", x: f1(x - 10), y: 8, width: 10, height: 10, rx: 1 }, lg);
       s.style.fillOpacity = String(HIST_OPACITY[Math.min(k, HIST_OPACITY.length - 1)]);
       x -= 26;

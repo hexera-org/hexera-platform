@@ -195,3 +195,37 @@ def test_the_comparison_mesh_is_made_only_for_a_small_mesh():
     """MESH-24, rulebook 98: a second whole mesh only up to 150,000 elements (the knuckle, 26 Nov: +36% and +44% of
     the run); above that the valid sized mesh stands."""
     assert A.SHORT_COMPARE_MAX_ELEMENTS == 150_000
+
+
+def test_the_engineers_build_takes_its_budget_from_the_measured_count_or_applies_none(runout):
+    """MEASURED OR NOTHING (wave 9 decision 6): on the engineer's own build (`measured`) the budget is a share of the
+    measured count with no fixed floor, and with no measured count no budget is applied at all."""
+    from meshpipeline.engineer.routes import gmsh_fea as GF
+
+    on, _off = runout
+    plan = json.loads((on / "fea_plan.json").read_text())
+    gmsh.initialize()
+    try:
+        gmsh.option.setNumber("General.Terminal", 0)
+        gmsh.model.occ.importShapes(str(on / "geometry.brep"))
+        gmsh.model.occ.synchronize()
+        bare = {"base_size_m": plan["base_size_m"], "zones": plan.get("zones") or [], "growth": plan.get("growth")}
+        # no measured count: every short edge and the strip are sized, nothing is budgeted or costed
+        free = SHORT.plan_short(gmsh, bare, measured=True)
+        assert len(free["edges"]) == 3 and free["left"] == 0
+        assert free["budget"] is None and free["added"] is None
+        assert all(r["added"] is None for r in free["edges"])
+        assert SHORT.record(free)["added_estimate"] is None
+        # a measured count: a share of it, no BUDGET_FLOOR (the kept route's 25,000 would size them all)
+        tiny = SHORT.plan_short(gmsh, {**bare, "estimate": {"elements": 100}, "per_h3": 4.5}, measured=True)
+        assert tiny["budget"] == int(SHORT.BUDGET_SHARE * 100) and tiny["edges"] == [] and tiny["left"] == 3
+        kept = SHORT.plan_short(gmsh, {**bare, "estimate": {"elements": 100}, "per_h3": 4.5})
+        assert kept["budget"] == SHORT.BUDGET_FLOOR
+    finally:
+        gmsh.finalize()
+    # the route's plan: the measured count's density at the size read against, or no count at all
+    assert GF._short_plan(2.0, 1.3, None, 1000.0) == {"base_size_m": 2.0, "zones": [], "growth": 1.3}
+    got = GF._short_plan(2.0, 1.3, {"elements": 500}, 1000.0)
+    assert got["estimate"] == {"elements": 500.0} and got["per_h3"] == pytest.approx(500 * 8 / 1000.0)
+    assert GF._budget_words(free) == "no element budget (no measured count for this plan)"
+    assert GF._budget_words(tiny) == "an element budget of 25 (25% of the measured count), 3 left as drawn by it"

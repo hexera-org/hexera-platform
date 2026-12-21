@@ -155,7 +155,6 @@ def _method(name, positions, names, json_result):
     return call
 
 evaluate = _native.evaluate
-production_grade = _native.production_grade
 measurements_from_manifest = _native.measurements_from_manifest
 render_report = _native.render_report
 
@@ -169,4 +168,4 @@ def render_report(rows, *, include_advisory=_UNSET):
 
 render_defaults_block = _native.render_defaults_block
 
-__all__ = ['evaluate', 'production_grade', 'measurements_from_manifest', 'render_report', 'render_defaults_block']
+__all__ = ['evaluate', 'measurements_from_manifest', 'render_report', 'render_defaults_block']

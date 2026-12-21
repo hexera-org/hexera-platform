@@ -23,10 +23,10 @@ DUMMY = "_seam_dummy"
 REGISTRY_NAMES = ["registerWindow", "openWindow", "registerCard", "registerSidePanel", "onPush", "onHistoryMessage",
                   "onChoice", "setContext", "getContext", "onContext", "chat", "registerColourBy", "onViewer", "css",
                   "currentPart"]
-CHAT_NAMES = ["press", "repair", "card", "turnRunning", "onTurnState", "interceptSend", "controlsHost"]
+CHAT_NAMES = ["press", "repair", "card", "turnRunning", "onTurnState", "beforeSend", "controlsHost"]
 API_NAMES = ["listBuilds", "getBuild", "buildSurface", "gridSurface", "buildOutputs", "fields", "series", "histogram", "spreads",
              "listStudies", "getStudy", "stopStudy", "listVersions", "getVersion", "versionDiff", "versionBundle",
-             "deleteVersion", "sendMessage", "stopTurn", "history"]
+             "deleteVersion", "stopTurn"]
 
 
 def _fixture(name: str):
@@ -45,7 +45,7 @@ def _session(page):
     """The demo part's conversation is this page's (as a reload of it would make it)."""
     page.evaluate("""(async () => {
       const { resumeSession } = await import('/static/js/shell/composer.js');
-      const { history } = await import('/static/js/api/workspace.js');
+      const { getChatHistory: history } = await import('/static/js/api/endpoints.js');
       resumeSession('mock-wing', await history('mock-wing'), {watch: false});
     })()""")
     page.wait_for("!document.getElementById('chat-input').disabled", what="the chat box to open")
@@ -65,6 +65,14 @@ def test_mock_data_is_the_contracts_examples():
 
 
 # ---------------------------------------------------------------- the registry
+
+
+def test_the_mocks_status_words_are_the_products(live):
+    """Wave 11 (tests D4): the ?mock=1 double says every build status in the product's words
+    (application/build_ledger_record.STATUS_WORDS), "Delivered with concerns" and "Delivered, not reviewed" included."""
+    from meshpipeline.application.build_ledger_record import STATUS_WORDS
+    got = live.evaluate("(async () => (await import('/static/js/api/mock_workspace.js')).STATUS_WORDS)()")
+    assert got == STATUS_WORDS, got
 
 
 def test_the_registry_has_every_name_of_the_seam(live):
@@ -199,6 +207,8 @@ def test_every_api_function_answers_from_the_contracts_examples(page, base_url):
     _mock(page, base_url)
     got = page.evaluate("""(async () => {
       const a = await import('/static/js/api/workspace.js');
+      // (the chat's message and history are the composer's own calls, api/endpoints.js)
+      const e = await import('/static/js/api/endpoints.js');
       const sid = 'mock-wing';
       const builds = await a.listBuilds(sid), b14 = await a.getBuild(sid, 14);
       const versions = await a.listVersions(sid), study = (await a.listStudies(sid)).studies[0];
@@ -222,8 +232,8 @@ def test_every_api_function_answers_from_the_contracts_examples(page, base_url):
         diff: keys(await a.versionDiff(v.id, v0.id)), bundle: keys(await a.versionBundle(v.id)),
         surface: !!(surf && surf.patches && surf.patches.length), grid: !!(grid && grid.patches.length),
         gridSmaller: grid.patches[0].face_count < surf.patches[0].face_count,
-        history: (await a.history(sid)).messages.filter((m) => m.cards).length,
-        sent: await a.sendMessage(sid, 'hello', {build: 14}),
+        history: (await e.getChatHistory(sid)).messages.filter((m) => m.cards).length,
+        sent: await e.sendMessage(sid, 'hello', {context: {build: 14}}),
         sentContext: window.__wsMock.sent.at(-1).context,
         stopTurn: await a.stopTurn(sid),
         deleted: await a.deleteVersion(v0.id), afterDelete: (await a.listVersions(sid)).versions.length,
@@ -275,7 +285,7 @@ def test_mock_push_play_reaches_on_push_and_cards_land_in_the_chat(page, base_ur
     }})()""")
     assert got["n"] == 4 and got["heard"] == ["view", "card", "study", "worker"]
     assert got["ref"] == "14", got
-    assert got["text"].startswith("Build #14") and "Passed" in got["text"], got
+    assert got["text"].startswith("Build 5 · Mesh 10") and "Passed" in got["text"] and "#" not in got["text"], got
     assert_clean(page, "the chat with a pushed card")
 
 
@@ -316,7 +326,7 @@ def test_history_cards_and_answers_are_drawn_where_the_message_is(page, base_url
     assert_clean(page, "the chat with history cards")
 
 
-# ---------------------------------------------------------------- the chat: context, sends, intercepts, turn state
+# ---------------------------------------------------------------- the chat: context, sends, the before-send notice, turn state
 
 
 def test_the_about_chip_goes_with_the_message_as_context(page, base_url):
@@ -326,24 +336,23 @@ def test_the_about_chip_goes_with_the_message_as_context(page, base_url):
     chip = page.evaluate("""(() => { const h = document.querySelector('.box-about');
       return { shown: !!h && !h.hidden && h.getBoundingClientRect().height > 0, text: h && h.textContent,
                aboveBox: !!h && h.nextElementSibling && h.nextElementSibling.id === 'input-inner' }; })()""")
-    assert chip == {"shown": True, "text": "About #14✕", "aboveBox": True}
+    # ledger #14 is the demo study's 10th mesh: named the way the picker names it
+    assert chip == {"shown": True, "text": "About Build 5 \u00b7 Mesh 10✕", "aboveBox": True}
     states = page.evaluate("""(async () => {
       const r = await import('/static/js/workspace/registry.js');
       window.__turns = []; r.chat.onTurnState((s) => window.__turns.push(s));
-      r.chat.interceptSend((t) => t === 'take this');
+      window.__before = []; r.chat.beforeSend((...a) => { window.__before.push(a.length); return true; });
       const inp = document.getElementById('chat-input');
-      inp.value = 'take this'; inp.dispatchEvent(new Event('input'));
-      document.getElementById('send-btn').click();
-      await new Promise((res) => setTimeout(res, 200));
-      const kept = window.__wsMock.sent.length;
       inp.value = 'Mesh it finer at the flap.'; inp.dispatchEvent(new Event('input'));
       document.getElementById('send-btn').click();
-      return kept;
+      return 0;
     })()""")
-    assert states == 0, "an intercepted message was sent"
+    assert states == 0
     page.wait_for("window.__wsMock.sent.length === 1 && window.__turns.at(-1) === 'idle'", what="the message to go")
     sent = page.evaluate("window.__wsMock.sent[0]")
     assert sent["content"] == "Mesh it finer at the flap." and sent["context"] == {"build": 14}
+    # a package hears the send, gets no words, and a true return stops nothing: the typed message always went
+    assert page.evaluate("window.__before") == [0]
     assert page.evaluate("window.__turns") == ["running", "idle"]
     # a card's Proceed says nothing in the chat: only the live card's approve starts anything (one card, 18 Dec)
     page.evaluate("(async () => { const r = await import('/static/js/workspace/registry.js'); "

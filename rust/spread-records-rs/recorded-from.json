@@ -1,11 +1,11 @@
 {
   "unit": "src/meshpipeline/render/spread_records.py",
   "files": 4,
-  "fingerprint": "20c4f4a3693583e6",
+  "fingerprint": "f5612b4105437053",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/render/__init__.py": "00bb0915aeddee5fd4e9a706c4356d47b77eb938ba41377950c08eff675a6b20",
-    "src/meshpipeline/render/spread_records.py": "54f8b1ee497bd98ea43583001c1545c345ea1c79c1e7273ee04d553da16806c2",
+    "src/meshpipeline/render/spread_records.py": "6816a9e1db17a4ad1e3f2d07c03a5d23ecd4ffa224eb3d695cc74070b2a231d5",
     "src/meshpipeline/render/view_shape.py": "7f3b399b4156a53cc7a45072727f62a107760a7d9b96672edf9c4144881e7171"
   },
   "closure": 2,
@@ -26,7 +26,7 @@
     "LANG": "en_US.UTF-8"
   },
   "cases": 1179,
-  "cases_hash": "027ee7ed8bc83a6f",
+  "cases_hash": "6276a14614f20c1c",
   "coverage": {
     "lines": 188,
     "reached": 178,

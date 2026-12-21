@@ -153,7 +153,7 @@
     {
       "name": "serialise_transcript",
       "file": "src/meshpipeline/agents/intake/turn.py",
-      "line": 335,
+      "line": 329,
       "params": [
         {
           "name": "llm_messages",
@@ -177,7 +177,7 @@
     {
       "name": "provider_failure_patch",
       "file": "src/meshpipeline/agents/intake/turn.py",
-      "line": 393,
+      "line": 387,
       "params": [
         {
           "name": "failure_marker",
@@ -201,7 +201,7 @@
     {
       "name": "assess_budget_data",
       "file": "src/meshpipeline/agents/intake/turn.py",
-      "line": 466,
+      "line": 460,
       "params": [
         {
           "name": "state_messages",

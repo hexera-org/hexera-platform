@@ -1,7 +1,7 @@
 {
   "unit": "src/meshpipeline/engines/purposes.py",
   "files": 8,
-  "fingerprint": "08386a05358d4ec9",
+  "fingerprint": "4e9302710bf6dc25",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
@@ -9,7 +9,7 @@
     "src/meshpipeline/contracts/review_evidence.py": "a7be2ccadadf15a94e030475151d6032ddd323674da15de6b1066edcd78e0d5b",
     "src/meshpipeline/engines/__init__.py": "fc267deb3a699bcdb0aa4c06c48c12badf4464017e97292383c249ec7b83f8b9",
     "src/meshpipeline/engines/purpose_review_axes.py": "1165df3b8725e5013d7544fef2b72030e4e28086de81a53a9506d8ecac9fa7e0",
-    "src/meshpipeline/engines/purposes.py": "f8b02b36cc92e7f3e7f62c425f7c7d8e6b570c0af39c1294991a081304751012",
+    "src/meshpipeline/engines/purposes.py": "e44db2b5f5a21013491251b9d9303302686b5c25ade68136265a416e874b7889",
     "src/meshpipeline/engines/review_types.py": "6e697930276fc9283e018e7bb92138d0fe347035a6b5a8ab3d4dc3bc2103635d"
   },
   "closure": 2,
@@ -30,16 +30,16 @@
     "LANG": "en_US.UTF-8"
   },
   "cases": 2314,
-  "cases_hash": "5a2b69a04768f3b5",
+  "cases_hash": "c254d536d2243118",
   "coverage": {
-    "lines": 96,
-    "reached": 76,
+    "lines": 94,
+    "reached": 74,
     "files": [
       {
         "file": "src/meshpipeline/engines/purposes.py",
-        "lines": 96,
-        "reached": 76,
-        "missed": "177-185, 192-199, 203-205"
+        "lines": 94,
+        "reached": 74,
+        "missed": "173-181, 188-195, 199-201"
       }
     ]
   },

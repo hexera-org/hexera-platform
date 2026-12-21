@@ -271,7 +271,7 @@ ROUTE_FEA, ROUTE_FLOW = "fea", "flow"
 #: what the run says while it reads the words, and when it could not (the console's own words for the reading)
 READING_WORDS = "Reading your notes…"
 UNREAD_WORDS = ("Your latest words could not be read into your model, so this run goes with the reading made before "
-                "them. Say them again after the run if they are missing from the mesh.")
+                "them.")
 
 
 def _route(session: Any, check: Mapping | None) -> str:

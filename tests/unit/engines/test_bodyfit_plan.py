@@ -52,7 +52,7 @@ def test_the_budget_coarsens_the_wall_cell_and_says_so():
 
 
 def test_with_nothing_asked_the_stack_is_ours():
-    lay = P.layer_plan(None, 0.001, 0.06, "the body's length along the flow")
+    lay = P.layer_plan(0.001)
     assert lay["layers"] == P.DEFAULT_LAYERS
     top = lay["first_m"] * lay["growth"] ** (lay["layers"] - 1)
     assert top == pytest.approx(P.LAST_LAYER_REL * 0.001)

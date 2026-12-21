@@ -63,8 +63,7 @@ const GUIDANCE: &str = concat!(
     "you cannot do (for example removing holes from the CAD) you leave and carry on: a note never ",
     "stops or fails the mesh. Never invent a value the user did not give."
 );
-const COUNTS_BEFORE_MARK: &str =
-    "[our message just before this one named these cell counts (not the user's words): ";
+const COUNTS_BEFORE_MARK: &str = "[the application's message just before this one named these cell counts (not the user's words): ";
 
 macro_rules! pattern {
     ($name:ident, $text:expr) => {
@@ -980,7 +979,7 @@ pub fn prompt_block(notes: Value, consumer: String, limit: Option<i64>) -> Resul
 pub fn context_block(notes: Value, consumer: String, limit: Option<i64>) -> Result<String, String> {
     let lead = concat!(
         "THE USER'S OWN NOTES (CONTEXT ONLY - not acceptance criteria). Word for word, what the ",
-        "user told us about their simulation; the builder used them as guidance:\n"
+        "user said about their simulation; the builder used them as guidance:\n"
     );
     let end = concat!(
         "\n\nRead them to understand what matters to this user. Never fail an axis, ask for a ",

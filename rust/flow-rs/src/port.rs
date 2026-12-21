@@ -18,16 +18,12 @@ use serde_json::{Value, json};
 use unit_clarification_rs::port::lower;
 use vocabulary_rs::port::{str_or_empty, truthy};
 
-const EXTERNAL_LEAD: &str = "For the flow around it, the plan assumes";
-const INTERNAL_LEAD: &str = "For the flow through it, the plan assumes";
-const EXTERNAL_TAKEN: &str = "For the flow around it, the plan uses";
-const INTERNAL_TAKEN: &str = "For the flow through it, the plan uses";
-/// The question's leads, then the earlier ones a stored conversation still holds.
+/// The leads of the old CFD conditions question, as a stored conversation holds them.
 const LEADS: [&str; 10] = [
-    EXTERNAL_LEAD,
-    INTERNAL_LEAD,
-    EXTERNAL_TAKEN,
-    INTERNAL_TAKEN,
+    "For the flow around it, the plan assumes",
+    "For the flow through it, the plan assumes",
+    "For the flow around it, the plan uses",
+    "For the flow through it, the plan uses",
     "What flows around it, and how fast?",
     "What flows through it, and how fast?",
     "For the flow around it, I've assumed",
@@ -35,8 +31,8 @@ const LEADS: [&str; 10] = [
     "For the flow around it, I'm using",
     "For the flow through it, I'm using",
 ];
-/// `CONDITIONS_CHOICES`: a button says what its click sends.
-pub const CONDITIONS_CHOICES: [&str; 2] = ["OK", "Resolve the wall (y⁺ ≈ 1)"];
+/// What a press of each button of the conditions question sent.
+const EARLIER_CONDITIONS_SENDS: [&str; 2] = ["OK", "Resolve the wall (y⁺ ≈ 1)"];
 /// What a press of each earlier through-or-around button sent.
 const FLOW_KIND_SENDS: [&str; 2] = [
     "The flow goes through the inside",
@@ -180,28 +176,6 @@ fn before_last(messages: &[Value]) -> &[Value] {
 // ------------------------------------------------------------------------------------------------
 // the steps
 
-/// Port of `conditions_question`: the flow-conditions question for this conversation, with its proposal.
-pub fn conditions_question(messages: Value) -> Result<String, String> {
-    let got = conditions(&dicts(&messages)?)?;
-    let inside = got.kind == "internal";
-    let lead = match (inside, got.said_fluid || got.said_speed) {
-        (true, true) => INTERNAL_TAKEN,
-        (true, false) => INTERNAL_LEAD,
-        (false, true) => EXTERNAL_TAKEN,
-        (false, false) => EXTERNAL_LEAD,
-    };
-    let inlet = if inside { " at the inlet" } else { "" };
-    let wall = if got.resolved {
-        WALL_RESOLVED
-    } else {
-        WALL_FUNCTIONS
-    };
-    Ok(format!(
-        "{lead} {} at {}{inlet}, with {wall}.",
-        got.fluid, got.speed
-    ))
-}
-
 /// `is_conditions_question` of a stripped text.
 fn asks_conditions(t: &str) -> bool {
     LEADS
@@ -212,17 +186,6 @@ fn asks_conditions(t: &str) -> bool {
 /// Port of `is_conditions_question`.
 pub fn is_conditions_question(text: Value) -> Result<bool, String> {
     Ok(asks_conditions(&text_of(&text)?))
-}
-
-/// Port of `step_choices`: the buttons under a step this module asks, [] for any other reply.
-pub fn step_choices(reply: Value) -> Result<Vec<Value>, String> {
-    let button = |said: &str| json!({ "label": said, "send": said, "soon": false });
-    let asked = asks_conditions(&text_of(&reply)?);
-    Ok(CONDITIONS_CHOICES
-        .into_iter()
-        .filter(|_| asked)
-        .map(button)
-        .collect())
 }
 
 /// Port of `is_upload_greeting`.
@@ -309,12 +272,12 @@ pub fn analysis_buttons() -> Result<Value, String> {
 }
 
 fn is_step_button(t: &str) -> bool {
-    CONDITIONS_CHOICES.contains(&t) || FLOW_KIND_SENDS.contains(&t)
+    EARLIER_CONDITIONS_SENDS.contains(&t) || FLOW_KIND_SENDS.contains(&t)
 }
 
 /// Port of `step_buttons`.
 pub fn step_buttons() -> Result<Value, String> {
-    let all = CONDITIONS_CHOICES.into_iter().chain(FLOW_KIND_SENDS);
+    let all = EARLIER_CONDITIONS_SENDS.into_iter().chain(FLOW_KIND_SENDS);
     Ok(set(all.map(str::to_owned).collect()))
 }
 
@@ -413,11 +376,6 @@ fn kind_of(messages: &[Value]) -> Result<String, String> {
     str_or_empty(&purpose_of(messages)?["topology"])
 }
 
-/// Port of `flow_kind_of`.
-pub fn flow_kind_of(messages: Value) -> Result<String, String> {
-    kind_of(&dicts(&messages)?)
-}
-
 /// The CFD conditions as the user gave them, with the proposal for what they left.
 struct Conditions {
     kind: String,
@@ -495,70 +453,6 @@ fn conditions(messages: &[Value]) -> Result<Conditions, String> {
     Ok(out)
 }
 
-/// Port of `flow_conditions`.
-pub fn flow_conditions(messages: Value, answered_only: bool) -> Result<Value, String> {
-    // the original takes it and reads it nowhere
-    let _ = answered_only;
-    let c = conditions(&dicts(&messages)?)?;
-    Ok(json!({
-        "fluid": c.fluid, "speed": c.speed, "wall": if c.resolved { "resolved" } else { "functions" },
-        "said_fluid": c.said_fluid, "said_speed": c.said_speed, "said_wall": c.said_wall, "accepted": c.accepted,
-    }))
-}
-
-/// `conditions_given`: the words give a flow condition, and ask nothing.
-fn gives(text: &str) -> bool {
-    let t = text.trim_matches(space);
-    !t.is_empty() && !asks(t) && (t == CONDITIONS_CHOICES[1] || names_conditions(&fold(t)))
-}
-
-/// Port of `conditions_given`.
-pub fn conditions_given(text: Value) -> Result<bool, String> {
-    Ok(gives(&str_or_empty(&text)?))
-}
-
-/// `conditions_only`: flow conditions and nothing else for the model to read.
-fn gives_only(text: &str) -> bool {
-    if !gives(text) {
-        return false;
-    }
-    let mut rest = fold(text);
-    let parts = [
-        rx!(TEMPERATURE),
-        rx!(SPEED),
-        rx!(FLUIDS),
-        rx!(RESOLVED),
-        rx!(FUNCTIONS),
-        rx!(BARE_NUMBER),
-    ];
-    for part in parts {
-        for (from, to) in part.spans(&rest).into_iter().rev() {
-            rest.replace_range(from..to, " ");
-        }
-    }
-    !rx!(SPECIFIC_WORDS).found(&rest)
-}
-
-/// Port of `conditions_only`.
-pub fn conditions_only(text: Value) -> Result<bool, String> {
-    Ok(gives_only(&str_or_empty(&text)?))
-}
-
-/// Port of `conditions_changed_at_plan`: words at the plan card of a CFD part that give flow conditions.
-pub fn conditions_changed_at_plan(text: Value, messages: Value) -> Result<bool, String> {
-    let messages = dicts(&messages)?;
-    if !is_cfd(&messages)? {
-        return Ok(false);
-    }
-    let t = str_or_empty(&text)?;
-    if gives_only(&t) {
-        return Ok(true);
-    }
-    let folded = fold(&t);
-    let said = [rx!(SPEED), rx!(RESOLVED), rx!(FUNCTIONS)];
-    Ok(open(before_last(&messages))? && gives(&t) && said.iter().any(|rx| rx.found(&folded)))
-}
-
 /// `conditions_asked`.
 fn asked(messages: &[Value]) -> Result<bool, String> {
     for m in messages.iter().filter(|m| role(m) == "assistant") {
@@ -569,56 +463,14 @@ fn asked(messages: &[Value]) -> Result<bool, String> {
     Ok(false)
 }
 
-/// Port of `conditions_asked`.
-pub fn conditions_asked(messages: Value) -> Result<bool, String> {
-    asked(&dicts(&messages)?)
-}
-
 fn open(messages: &[Value]) -> Result<bool, String> {
     Ok(asked(messages)? && !answered(messages)?)
-}
-
-/// Port of `conditions_open`: the conditions question was asked and nothing said since answers it.
-pub fn conditions_open(messages: Value) -> Result<bool, String> {
-    open(&dicts(&messages)?)
-}
-
-/// Port of `conditions_kept_at_plan`: "OK" to the conditions question standing under the plan.
-pub fn conditions_kept_at_plan(text: Value, messages: Value) -> Result<bool, String> {
-    let messages = dicts(&messages)?;
-    Ok(is_cfd(&messages)?
-        && open(before_last(&messages))?
-        && rx!(KEEP).found(&fold(&text_of(&text)?)))
-}
-
-/// Port of `asked_after_plan`: whether the message before index `at` is the plan's.
-pub fn asked_after_plan(messages: Value, at: i64) -> Result<bool, String> {
-    let all = if truthy(&messages) {
-        iterate(&messages)?
-    } else {
-        Vec::new()
-    };
-    let n = usize::try_from(at.unsigned_abs()).unwrap_or(usize::MAX);
-    let end = if at < 0 {
-        all.len().saturating_sub(n)
-    } else {
-        n.min(all.len())
-    };
-    match all[..end].iter().rev().find(|m| role(m) == "assistant") {
-        Some(m) => Ok(ends_with(content(m)?.trim_matches(space), PLAN_LINE)),
-        None => Ok(false),
-    }
 }
 
 fn ask_after(messages: &[Value]) -> Result<bool, String> {
     let due =
         is_cfd(messages)? && !only_repairs(messages)? && !purpose::two_d_set(json!(messages))?;
     Ok(due && !asked(messages)? && !answered(messages)?)
-}
-
-/// Port of `conditions_ask_after_plan`: the conditions question follows this plan.
-pub fn conditions_ask_after_plan(messages: Value) -> Result<bool, String> {
-    ask_after(&dicts(&messages)?)
 }
 
 /// `conditions_answered`: the question was answered, or a fluid and its speed were named already.
@@ -637,17 +489,6 @@ fn answered(messages: &[Value]) -> Result<bool, String> {
     Ok(got.said_fluid && got.said_speed)
 }
 
-/// Port of `conditions_answered`.
-pub fn conditions_answered(messages: Value) -> Result<bool, String> {
-    answered(&dicts(&messages)?)
-}
-
-/// Port of `conditions_due`: the flow-conditions question comes before any plan.
-pub fn conditions_due(messages: Value) -> Result<bool, String> {
-    let messages = dicts(&messages)?;
-    Ok(ask_after(&messages)? && !plan_first(&messages)?)
-}
-
 /// `_plan_first`: the stage's own turn on a declaration the application can plan from.
 fn plan_first(messages: &[Value]) -> Result<bool, String> {
     Ok(latest(messages)? == STAGE_CONTINUE && exact!(PLANNABLE, &declared(messages)?))
@@ -655,11 +496,6 @@ fn plan_first(messages: &[Value]) -> Result<bool, String> {
 
 fn is_cfd(messages: &[Value]) -> Result<bool, String> {
     Ok(exact!(FLOW_CASE, &declared(messages)?))
-}
-
-/// Port of `cfd_declared`: a part confirmed on the flow stage for a flow through or around it.
-pub fn cfd_declared(messages: Value) -> Result<bool, String> {
-    is_cfd(&dicts(&messages)?)
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -686,7 +522,7 @@ fn flow_words(messages: &Value) -> Result<Vec<String>, String> {
             }
         }
         asked = false;
-        let skip = CONDITIONS_CHOICES.contains(&t.as_str())
+        let skip = EARLIER_CONDITIONS_SENDS.contains(&t.as_str())
             || other.contains(&t)
             || t == STAGE_CONTINUE
             || asks(&t);
@@ -772,15 +608,6 @@ pub fn fea_plan_due(messages: Value, approval_live: bool) -> Result<bool, String
     Ok(stage::fea_declared(some(&messages))? && !approval_live && !analysis(&messages)?.is_empty())
 }
 
-/// Port of `cfd_plan_due`: the CFD route's plan is the next step.
-pub fn cfd_plan_due(messages: Value, approval_live: bool) -> Result<bool, String> {
-    let messages = dicts(&messages)?;
-    Ok(is_cfd(&messages)?
-        && !approval_live
-        && exact!(PLANNABLE, &declared(&messages)?)
-        && (answered(&messages)? || plan_first(&messages)?))
-}
-
 fn only_repairs(messages: &[Value]) -> Result<bool, String> {
     Ok(declared(messages)?.contains("(repair_goal standalone)"))
 }
@@ -797,9 +624,7 @@ pub fn repair_plan_due(messages: Value, approval_live: bool) -> Result<bool, Str
 
 /// Port of `plan_due`.
 pub fn plan_due(messages: Value, approval_live: bool) -> Result<bool, String> {
-    Ok(repair_plan_due(messages.clone(), approval_live)?
-        || fea_plan_due(messages.clone(), approval_live)?
-        || cfd_plan_due(messages, approval_live)?)
+    Ok(repair_plan_due(messages.clone(), approval_live)? || fea_plan_due(messages, approval_live)?)
 }
 
 fn owns(messages: &[Value]) -> Result<bool, String> {
@@ -810,7 +635,7 @@ fn owns(messages: &[Value]) -> Result<bool, String> {
     if declared(messages)?.is_empty() {
         return Ok(purpose_of(messages)?["route"] == "");
     }
-    Ok(stage::fea_declared(some(messages))? || is_cfd(messages)?)
+    Ok(stage::fea_declared(some(messages))? || only_repairs(messages)?)
 }
 
 /// Port of `owned`: whether the conversation is on a step the questionnaire owns.
@@ -825,15 +650,6 @@ pub fn return_line(messages: Value, approval_live: bool, silent: bool) -> Result
     let messages = dicts(&messages)?;
     if approval_live {
         return plan_said(&messages, &Value::Null).map(str::to_owned);
-    }
-    if only_repairs(&messages)? {
-        return Ok(String::new());
-    }
-    if stage::fea_declared(some(&messages))? {
-        return Ok(String::new());
-    }
-    if is_cfd(&messages)? && !answered(&messages)? {
-        return conditions_question(json!(messages));
     }
     Ok(String::new())
 }
@@ -866,11 +682,7 @@ pub fn route_question(text: Value) -> Result<bool, String> {
 }
 
 /// Port of `turn_mode`: who does what this turn.
-pub fn turn_mode(
-    messages: Value,
-    approval_live: bool,
-    plan_was_shown: bool,
-) -> Result<String, String> {
+pub fn turn_mode(messages: Value, approval_live: bool) -> Result<String, String> {
     let messages = dicts(&messages)?;
     if !owns(&messages)? {
         return Ok("free".to_owned());
@@ -880,13 +692,7 @@ pub fn turn_mode(
     let mode = if asks(&latest) {
         if due { "answer_then_plan" } else { "answer" }
     } else if due {
-        let read_first = !only_repairs(&messages)?
-            && plan_was_shown
-            && is_cfd(&messages)?
-            && !answers_step(&latest)?
-            && !rx!(OK_WORDS).found(&fold(&latest))
-            && !gives_only(&latest);
-        if read_first { "read_then_plan" } else { "plan" }
+        "plan"
     } else {
         "free"
     };
@@ -902,28 +708,30 @@ mod tests {
     }
 
     #[test]
-    fn a_confirmed_flow_is_planned_from_the_users_own_conditions() {
+    fn a_confirmed_flow_is_not_the_questionnaires() {
         let part = "the file is a tube, input_kind body-surface; the fluid flows through it.";
         let all = json!([
             said("assistant", GREETING),
             said("user", "CFD, water at 3 m/s"),
-            said("assistant", &format!("{CONFIRMED_MARK} {part}")),
+            said(
+                "assistant",
+                &format!("GEOMETRY CHECK (confirmed by the user): {part}")
+            ),
             said("user", STAGE_CONTINUE),
         ]);
         assert_eq!(is_upload_greeting(json!(GREETING)), Ok(true));
-        assert_eq!(turn_mode(all.clone(), false, false).as_deref(), Ok("plan"));
-        let got = flow_conditions(all, true).unwrap();
-        assert_eq!(
-            (&got["fluid"], &got["speed"]),
-            (&json!("water at 20 °C"), &json!("3 m/s"))
-        );
+        assert_eq!(turn_mode(all.clone(), false).as_deref(), Ok("free"));
+        assert_eq!(owned(all), Ok(false));
     }
 
     #[test]
-    fn conditions_alone_are_told_from_a_mesh_ask() {
-        assert!(gives_only("no, oil at 3 m/s"));
-        assert!(!gives_only("water at 3 m/s and 2 mm cells"));
-        assert!(!gives("what if it is air?"));
+    fn the_old_conditions_question_is_still_read() {
+        let asks = |t: &str| is_conditions_question(json!(t)).unwrap();
+        assert!(asks("What flows around it, and how fast?"));
+        assert!(asks(
+            "Got it.\n\nFor the flow through it, the plan uses water at 3 m/s."
+        ));
+        assert!(!asks("How fast does it flow?"));
         assert_eq!(
             closed_with("Sure.".into(), "Go?".into()).as_deref(),
             Ok("Sure.\n\nGo?")

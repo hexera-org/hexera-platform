@@ -207,14 +207,3 @@ class TestTheContactLine:
         with pytest.raises(ValueError):
             G.measure_contact(np.zeros((0, 3, 3)))
 
-
-class TestTheNoteSaysWhereTheFloorIs:
-    def test_a_seated_body_is_told_the_floor_is_at_its_lowest_point(self):
-        said = G.describe(G.measure_contact(_box()))
-        assert "sits at its lowest point" in said and " mm " not in said
-
-    def test_a_grazing_body_is_told_how_far_the_floor_was_raised(self):
-        c = G.measure_contact(_wheel(0.3))
-        said = G.describe(c)
-        assert f"{1000 * c.penetration_m:.3g} mm above its lowest point" in said
-        assert "contact patch" in said

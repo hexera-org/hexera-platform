@@ -315,5 +315,3 @@ def wirebond_package(cap_gap_m: float | None = None) -> Ecxml:
         doc.block("Cap", (0.006, 0.006, 0.0015 + cap_gap_m), (0.001, 0.001, 0.0005), "Cu")
     return doc
 
-
-MODELS = {"set_top_box": set_top_box, "ducted_board": ducted_board, "tiny_board": tiny_board}

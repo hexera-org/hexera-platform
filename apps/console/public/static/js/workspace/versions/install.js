@@ -27,7 +27,7 @@ export function installVersions(reg, api, opts = {}) {
     const s = sid();
     if (!s || s === fieldsSid) return;
     fieldsSid = s;
-    const got = await (api.fields ? call("fields", s) : call("listFields", s));
+    const got = await call("fields", s);
     if (got) fields = fieldMap(got);
   }
   const getVersion = async (id) => { const v = await call("getVersion", id); return v && v.id === id ? v : null; };

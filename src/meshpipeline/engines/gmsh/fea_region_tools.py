@@ -23,8 +23,9 @@ Calls
 - region_from_faces(mesh, face_tags, layers=2) -> Region: the elements standing on those CAD faces, grown `layers`
 - region_from_box(mesh, lo_m, hi_m) -> Region
 - grow(mesh, region, layers=1) -> Region: plus every element sharing a node, `layers` times
-- with_room(mesh, region, size_m) -> Region: grown until the size can grade from the mesh round it at the route's
-  growth (fea_plan.GROWTH per element layer) before it meets the kept elements - the area a size change needs
+- with_room(mesh, region, size_m) -> Region: grown until the size can grade from the mesh round it at the build's
+  growth (growth_now: Opus's `growth` argument, else GROWTH, per element layer) before it meets the kept elements -
+  the area a size change needs
   (remesh_size adds it itself when given no core)
 - worst_cluster(mesh, layers=2) -> Region: the worst-shaped element and the elements round it
 - apply_tool(mesh, cad, name, args) -> ToolResult. NEVER raises, never changes `mesh`. Fields:
@@ -70,7 +71,7 @@ import numpy as np
 
 logger = logging.getLogger(__name__)
 
-#: the route's growth per element layer when the caller sets none (engines/fea_plan.GROWTH); VER-mark27: the new
+#: the growth per element layer when the caller (Opus's `growth` argument) sets none; VER-mark27: the new
 #: elements are sized with it and with_room gives the area the room it needs, so the size meets the kept elements' at
 #: the seam
 GROWTH = 1.3

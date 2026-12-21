@@ -35,15 +35,20 @@ def _app() -> FastAPI:
 
 
 def _session(**over):
-    base = {"id": SID, "owner_id": OWNER, "job_id": None,
-            "messages": [{"role": "user", "content": "hi"}],
-            "request_txt": "", "review_brief_txt": "", "intake_patches": [],
-            "dimensionality": "", "purpose": "", "input_kind": "", "mesh_engine": "",
-            "domain": "", "engine_params": {}, "requested_mesh_fidelity": None,
-            "geometry_source_id": None, "geometry_source": None,
-            "geometry_interpretation_id": None, "llm_metadata": [], "intake_gate": {}}
+    """A kept route's session awaiting the unit answer: the part's upload (sessions are created only by one), and Opus's
+    set_route on the user's message saying the part is a shell Opus does not mesh (kept_part.opus_off), so the older
+    intake reads the user's words on it. No interpretation is bound yet: the unit answer records it."""
+    from tests.unit.agents.intake import kept_part as KP
+    base = {"id": SID, "owner_id": OWNER,
+            "messages": KP.opus_off([{"role": "user", "content": "a shell mesh of this sheet-metal bracket for FEA"}]),
+            "review_brief_txt": "", "mesh_engine": "", "domain": "", "engine_params": {},
+            "requested_mesh_fidelity": None, "geometry_source": KP.step_upload("bracket.step", owner_id=OWNER),
+            "geometry_interpretation_id": None, "llm_metadata": [],
+            "intake_gate": {"unit_question": {"asked": True}}}
     base.update(over)
-    return SimpleNamespace(**base)
+    session = KP.session(**base)
+    KP.assert_kept(session)
+    return session
 
 
 @asynccontextmanager
@@ -73,15 +78,14 @@ async def test_a_unit_confirmed_in_conversation_is_recorded_for_the_organisation
     # the file-declared interpretation with the organisation; this path must stamp the
     # user-confirmed one the same way, or the dispute route's org-scoped read of it returns None.
     seen: dict = {}
-    source_id = uuid.uuid4()
 
     async def _record(db, *, owner_id, geometry_source_id, unit, organization_id=""):
         seen["owner_id"] = owner_id
+        seen["geometry_source_id"] = geometry_source_id
         seen["organization_id"] = organization_id
         return SimpleNamespace(interpretation_id=str(uuid.uuid4()))
 
-    locked = _session(geometry_source_id=source_id,
-                      intake_gate={"unit_question": {"asked": True}})
+    locked = _session()
     repo = MagicMock()
     repo.set_intake_gate = AsyncMock()
     repo.append_message = AsyncMock()
@@ -95,6 +99,7 @@ async def test_a_unit_confirmed_in_conversation_is_recorded_for_the_organisation
             session_repo=repo, logger=MagicMock())
 
     assert seen["owner_id"] == OWNER
+    assert str(seen["geometry_source_id"]) == str(locked.geometry_source_id), "the unit was recorded off the part's upload"
     assert seen["organization_id"] == ORG, (
         "the interpretation recorded from the conversation was not stamped with the "
         "organisation")
@@ -108,8 +113,7 @@ async def test_an_owner_with_no_organisation_still_records_the_unit():
         seen["organization_id"] = organization_id
         return SimpleNamespace(interpretation_id=str(uuid.uuid4()))
 
-    locked = _session(geometry_source_id=uuid.uuid4(),
-                      intake_gate={"unit_question": {"asked": True}})
+    locked = _session()
     repo = MagicMock()
     repo.set_intake_gate = AsyncMock()
     repo.append_message = AsyncMock()

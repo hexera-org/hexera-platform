@@ -155,12 +155,12 @@ def test_a_reply_claiming_an_unset_size_is_caught_and_written_again_with_the_mis
     assert "nothing was set by this message" in retry[-1]["content"]
 
 
-def test_the_corrected_reply_is_said_as_written_and_a_miss_left_in_it_is_counted():
-    before = RW.STATS.get("t_missed", {}).get(RW.SOURCE_MISSED, 0)
+def test_the_corrected_reply_is_said_as_written_and_a_miss_left_in_it_is_logged(caplog):
     stub = Stub("I've set 5 mm.", "I've applied 5 mm.")
-    got = asyncio.run(RW.write(_nothing_brief(), fallback="PLAIN", where="t_missed", ask_fn=stub))
+    with caplog.at_level("WARNING"):
+        got = asyncio.run(RW.write(_nothing_brief(), fallback="PLAIN", where="t_missed", ask_fn=stub))
     assert got["text"] == "I've applied 5 mm." and got["source"] == RW.SOURCE_RETRY and got["why"]
-    assert RW.STATS["t_missed"][RW.SOURCE_MISSED] == before + 1
+    assert "still claims something not done" in caplog.text
     assert len(stub.sent) == 2                                       # one correction ask, never more
 
 
@@ -260,7 +260,13 @@ def no_store(monkeypatch):
 
 
 def _session(messages=CONVERSATION):
-    return SimpleNamespace(id="s-1", messages=list(messages), user_notes=[NOTE], intake_gate={})
+    """The plan step on a kept route's part (re-audit 8 tests ROUTE 6): its upload, and Opus's set_route on the user's
+    "FEA" with opus_meshes false (a shell Opus does not mesh); the real check says the part is not Opus's."""
+    msgs = list(messages)
+    session = kept_part.session(sid="s-1", messages=[*kept_part.opus_off(msgs[:2]), *msgs[2:]], user_notes=[NOTE],
+                                intake_gate={})
+    kept_part.assert_kept(session)
+    return session
 
 
 def test_off_topic_at_the_plan_step_gets_the_models_reply_not_a_route_question(no_store):

@@ -25,14 +25,13 @@ from meshpipeline.contracts.agent_loop import (
 
 logger = logging.getLogger(__name__)
 
-# The application-rendered terminals, in the priority the batch is resolved with. A new engine
-# selection outranks a submission (the user is choosing again); the notes question (asked once, in
+# The application-rendered terminals, in the priority the batch is resolved with. The notes question (asked once, in
 # place of the first summary - contracts/user_notes) outranks the summary it holds back; a
 # submission summary wins only if nothing above it did. An impossible admission is NOT a terminal any more: it goes back to the
 # model as a tool result to repair or put to the user (executor.py) - though it still voids the
 # submission beneath it there, so nothing refused is ever delivered.
 # A change sent the send-back way (CHAT-llm13) ends the turn before anything: the route answers it from that path.
-TERMINAL_PRIORITY = ("send_back_line", "selection_prompt", "notes_prompt", "submit_summary")
+TERMINAL_PRIORITY = ("send_back_line", "notes_prompt", "submit_summary")
 
 # Words that carry no content when two questions are compared: grammar, the assent vocabulary
 # and the scaffolding every proposal shares ("I would go with ... - ok, or tell me what differs").
@@ -93,15 +92,14 @@ def user_raised_the_engine(text: str) -> bool:
 
 
 def engine_nudge(reply: str, *, selection: dict | None, latest_user_msg: str,
-                 revision: str | None = None, user_msg_count: int | None = None) -> str | None:
+                 revision: str | None = None) -> str | None:
     """`engine_nudge_at` now."""
     return engine_nudge_at(reply, selection=selection, latest_user_msg=latest_user_msg, revision=revision,
-                           user_msg_count=user_msg_count, now=time.time())
+                           now=time.time())
 
 
 def engine_nudge_at(reply: str, *, selection: dict | None, latest_user_msg: str,
-                    revision: str | None = None, user_msg_count: int | None = None,
-                    now: float) -> str | None:
+                    revision: str | None = None, now: float) -> str | None:
     """The note a finished reply earns for how it speaks of the engine, or None.
 
     The engine is settled by ONE question - the application's own, with the model's reason -
@@ -128,11 +126,6 @@ def engine_nudge_at(reply: str, *, selection: dict | None, latest_user_msg: str,
     if not named or user_raised_the_engine(latest_user_msg):
         return None
     state = es.state_at(selection, now=now)
-    if (state == es.PROPOSED and user_msg_count is not None
-            and int((selection or {}).get("proposed_msg_count", -2)) + 1 == int(user_msg_count)
-            and ("?" in str(latest_user_msg or "")
-                 or es.declines(str((selection or {}).get("engine") or ""), latest_user_msg))):
-        return None
     if state == es.CONFIRMED:
         settled_now = revision is not None and (selection or {}).get("confirmed_revision") == revision
         if settled_now or "heads-up" in str(reply).casefold():
@@ -357,8 +350,7 @@ class IntakeLoopPolicy:
                 or st.admission_refusal is not None):
             return None
         return engine_nudge(self.plaintext_text, selection=st.selection,
-                            latest_user_msg=st.latest_user_msg, revision=st.revision,
-                            user_msg_count=st.user_msg_count)
+                            latest_user_msg=st.latest_user_msg, revision=st.revision)
 
     async def close_out(self, tally: LoopTally) -> ToolOutcome | None:
         terminal = self.resolve_terminal()

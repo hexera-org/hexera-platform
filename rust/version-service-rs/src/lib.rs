@@ -106,6 +106,7 @@ fn encoded_error(message: &str) -> Option<PyErr> {
             "math",
             "meshpipeline.application",
             "meshpipeline.application.build_mesh",
+            "meshpipeline.application.build_slots",
             "meshpipeline.application.study_workers",
             "meshpipeline.contracts",
             "meshpipeline.contracts.object_storage",
@@ -115,16 +116,32 @@ fn encoded_error(message: &str) -> Option<PyErr> {
             "meshpipeline.persistence.models",
             "meshpipeline.persistence.repositories.artifact_repository",
             "meshpipeline.persistence.session",
+            "meshpipeline.settings.policy",
             "pathlib",
             "re",
             "sqlalchemy",
             "sqlalchemy.dialects.postgresql",
             "tempfile",
+            "threading",
             "typing",
             "uuid",
             "zipfile",
         ];
         const ORIGINAL_PACKAGES: &[&str] = &["meshpipeline"];
+        /// The module as the unit's own imports load it (`binascii` through `base64`, `json.decoder`
+        /// through `json`): each imported module is imported, then `sys.modules` is read again. The
+        /// class's module itself is never imported, so error text reaches only what the original loads.
+        fn through_imports<'py>(py: Python<'py>, module: &str) -> Option<Bound<'py, PyAny>> {
+            for imported in IMPORTED_MODULES {
+                let _ = py.import(*imported);
+            }
+            py.import("sys")
+                .ok()?
+                .getattr("modules")
+                .ok()?
+                .get_item(module)
+                .ok()
+        }
         let builtins = py.import("builtins").ok()?;
         let text = pyconv::to_py(py, encoded)
             .ok()?
@@ -143,7 +160,7 @@ fn encoded_error(message: &str) -> Option<PyErr> {
                     {
                         py.import(module).ok()?.into_any()
                     }
-                    Err(_) => return None,
+                    Err(_) => through_imports(py, module)?,
                 };
                 target.getattr(name).ok()?.cast_into::<PyType>().ok()?
             }
@@ -284,6 +301,7 @@ fn error(message: String) -> PyErr {
         "math",
         "meshpipeline.application",
         "meshpipeline.application.build_mesh",
+        "meshpipeline.application.build_slots",
         "meshpipeline.application.study_workers",
         "meshpipeline.contracts",
         "meshpipeline.contracts.object_storage",
@@ -293,16 +311,32 @@ fn error(message: String) -> PyErr {
         "meshpipeline.persistence.models",
         "meshpipeline.persistence.repositories.artifact_repository",
         "meshpipeline.persistence.session",
+        "meshpipeline.settings.policy",
         "pathlib",
         "re",
         "sqlalchemy",
         "sqlalchemy.dialects.postgresql",
         "tempfile",
+        "threading",
         "typing",
         "uuid",
         "zipfile",
     ];
     const ORIGINAL_PACKAGES: &[&str] = &["meshpipeline"];
+    /// The module as the unit's own imports load it (`binascii` through `base64`, `json.decoder`
+    /// through `json`): each imported module is imported, then `sys.modules` is read again. The
+    /// class's module itself is never imported, so error text reaches only what the original loads.
+    fn through_imports<'py>(py: Python<'py>, module: &str) -> Option<Bound<'py, PyAny>> {
+        for imported in IMPORTED_MODULES {
+            let _ = py.import(*imported);
+        }
+        py.import("sys")
+            .ok()?
+            .getattr("modules")
+            .ok()?
+            .get_item(module)
+            .ok()
+    }
     /// The class made without running its `__init__`, for a constructor that takes other arguments
     /// than the message (or none): `__new__` keeps the message as the exception's `args`. A class
     /// whose own `__str__` reads what its `__init__` would have set is raised through a subclass of
@@ -368,7 +402,7 @@ fn error(message: String) -> PyErr {
                     {
                         py.import(module).ok()?.into_any()
                     }
-                    Err(_) => return None,
+                    Err(_) => through_imports(py, module)?,
                 }
             };
             let class = target_mod.getattr(name).ok()?;
@@ -618,26 +652,32 @@ fn version_card_inner(
     pid: String,
     payload: Bound<'_, PyAny>,
     prev: Option<Bound<'_, PyAny>>,
+    names: Option<Bound<'_, PyAny>>,
 ) -> Result<serde_json::Value, String> {
     let payload: serde_json::Value = crate::pyconv::FromPy::from_py(&payload)?;
     let prev: Option<serde_json::Value> = match &prev {
         None => None,
         Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
     };
-    let out = port::version_card(pid, payload, prev)?;
+    let names: Option<serde_json::Value> = match &names {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let out = port::version_card(pid, payload, prev, names)?;
     Ok(out)
 }
 
 /// `version_card`.
 #[pyfunction]
-#[pyo3(name = "version_card", signature = (pid, payload, prev))]
+#[pyo3(name = "version_card", signature = (pid, payload, prev, names=None))]
 fn version_card_py(
     py: Python<'_>,
     #[pyo3(from_py_with = crate::py_str::one_pid)] pid: String,
     payload: Bound<'_, PyAny>,
     prev: Option<Bound<'_, PyAny>>,
+    names: Option<Bound<'_, PyAny>>,
 ) -> PyResult<Py<PyAny>> {
-    version_card_inner(pid, payload, prev)
+    version_card_inner(pid, payload, prev, names)
         .map_err(crate::error)
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }

@@ -113,7 +113,6 @@ pub fn engine_nudge_at(
     selection: Option<Value>,
     latest_user_msg: String,
     revision: Option<String>,
-    user_msg_count: Option<i64>,
     now: f64,
 ) -> Result<Option<String>, String> {
     let named = engines_named_in(reply.clone(), String::new())?;
@@ -122,23 +121,6 @@ pub fn engine_nudge_at(
     }
     let selection = selection.unwrap_or_default();
     let state = state(&selection, now)?;
-    if let ("proposed_selection", Some(count)) = (state.as_str(), user_msg_count) {
-        let holds = |(k, _): &(Value, Value)| k == "proposed_msg_count";
-        let asked = items_of(&selection)
-            .unwrap_or_default()
-            .into_iter()
-            .find(holds);
-        let asked = py_int(&asked.map_or(json!(-2), |(_, v)| v))?;
-        if asked + 1 == BigInt::from(count)
-            && (latest_user_msg.contains('?')
-                || declines(
-                    str_or_empty(&get_in(&selection, "engine")?)?,
-                    latest_user_msg,
-                )?)
-        {
-            return Ok(None);
-        }
-    }
     if state == "confirmed_selection" {
         let settled = get_in(&selection, "confirmed_revision")?;
         let settled_now = revision.is_some_and(|r| settled == r.as_str());

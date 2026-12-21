@@ -457,11 +457,14 @@ class BuilderLoopPolicy:
                     "does NOTHING. Call run_mesh NOW to build the mesh. Reconfigure only if a "
                     "concrete run_mesh failure tells you which value to change.")
         if self.repeat_count == BUILDER_STUCK_WARNING_AT:
+            # (no "a timeout -> lower max_cells": a guard trip is never a cue to shrink the work - TIME-3 / TIME-5;
+            # re-audit 8 reviewer_render FIX 5)
             return (f"CORRECTIVE: you took the SAME action {self.repeat_count} times - the result "
                     "will not change. CHANGE your strategy NOW: a carve/validation failure → "
                     "raise max_cells (finer surface seals the body); high max_skewness → "
-                    "quality='strict'; a timeout → lower max_cells; low layer coverage → fewer "
-                    "n_layers. One more identical call aborts the attempt.")
+                    "quality='strict'; low layer coverage → fewer n_layers. A run that ran out of "
+                    "time is not a reason to make the mesh smaller. One more identical call aborts "
+                    "the attempt.")
         return None
 
     def queue_note(self, note: str) -> None:

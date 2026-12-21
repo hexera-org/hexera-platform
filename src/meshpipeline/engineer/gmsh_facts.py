@@ -736,12 +736,9 @@ SAMPLE_CAP = 300_000
 #: 10-node tets (contracts/quality_limits.FEA_SCALED_JACOBIAN_LIMIT). An element under it is "past the limit": counted,
 #: listed and worked on, never a refusal; only an invalid element fails a mesh. The list names every element under it.
 SHAPE_FLOOR = FEA_SCALED_JACOBIAN_LIMIT
-#: a flow mesh's list keeps gmsh minSICN under this (the CFD bar itself is engines/gmsh/driver.CFD_SICN_FLOOR)
-SICN_LIST_FLOOR = 0.1
 #: what the shape figure is, by mesh
 SJ_METRIC = ("scaled Jacobian of each tetrahedron's corners (1 is ideal; under 0 is inverted, or a 10-node tet that is "
              "invalid when curved)")
-SICN_METRIC = "gmsh minSICN (1 is ideal, under 0 is inverted)"
 #: (FEA) hexahedra, prisms and pyramids: Verdict's scaled Jacobian at their corners (engines/solid_shape, the figure
 #: the delivered mesh's measure reads for them, engines/fea_quality._measure_mixed); gmsh's corner order is Nastran's
 _SOLID_CARD = {"hexahedra": "CHEXA", "prisms": "CPENTA", "pyramids": "CPYRAM"}
@@ -960,13 +957,13 @@ def through_wall(scene: dict[str, Any], faces: dict[str, Any]) -> dict[str, floa
     return out
 
 
-def mesh_facts(gmsh, unit_to_mm: float = 1.0, *, fea: bool = False) -> tuple[dict[str, Any], dict[str, np.ndarray]]:
+def mesh_facts(gmsh, unit_to_mm: float = 1.0) -> tuple[dict[str, Any], dict[str, np.ndarray]]:
     """The measured element size of the built mesh on every part, face and edge (mean edge length of each element,
     then its spread), the element kinds and counts, and the shape figure; plus element centroids and sizes for
-    lookups anywhere. The shape figure: on an FEA mesh (`fea`) the corner scaled Jacobian of every tetrahedron
-    (#1130, held to SHAPE_FLOOR; a 10-node tet invalid when curved reads below 0) and Verdict's corner scaled Jacobian
-    on its hexahedra, prisms and pyramids (engines/solid_shape); gmsh minSICN for any block that cannot be measured
-    so, said in the metric. On a flow mesh gmsh minSICN throughout."""
+    lookups anywhere. The shape figure (an FEA solid mesh, the one route that builds with gmsh here): the corner
+    scaled Jacobian of every tetrahedron (#1130, held to SHAPE_FLOOR; a 10-node tet invalid when curved reads below 0)
+    and Verdict's corner scaled Jacobian on its hexahedra, prisms and pyramids (engines/solid_shape); gmsh minSICN for
+    any block that cannot be measured so, said in the metric."""
     k = float(unit_to_mm)
     tags, xyz, _ = gmsh.model.mesh.getNodes()
     index = np.full(int(tags.max()) + 1 if len(tags) else 1, -1, dtype=np.int64)
@@ -981,7 +978,7 @@ def mesh_facts(gmsh, unit_to_mm: float = 1.0, *, fea: bool = False) -> tuple[dic
     tet_x: list[np.ndarray] = []
     used: list[np.ndarray] = []     # every node the volume elements hold (their mid-side nodes too)
     tet_m: list[dict[str, np.ndarray] | None] = []
-    # (FEA) the kinds read on gmsh minSICN, and why a tetrahedron block's scaled Jacobian could not be measured
+    # the kinds read on gmsh minSICN, and why a tetrahedron block's scaled Jacobian could not be measured
     sicn_kinds: set[str] = set()
     sj_missing: list[str] = []
     for _d, v in gmsh.model.getEntities(3):
@@ -1011,15 +1008,14 @@ def mesh_facts(gmsh, unit_to_mm: float = 1.0, *, fea: bool = False) -> tuple[dic
                     full = full[:, list(GMSH_TET10_TO_SOLVER)]
                 tet_x.append(X[full])
                 tet_m.append(None)
-                if fea:
-                    # THE FEA SHAPE FIGURE (#1130): the corner scaled Jacobian, the one the limit, the list and the
-                    # panel read. LOCAL FIX, NEVER FATAL: a block it cannot be measured on reads gmsh minSICN, said
-                    try:
-                        tet_m[-1] = tet_measures(tet_x[-1])
-                        q = tet_m[-1]["scaled_jacobian"]
-                    except Exception as exc:      # noqa: BLE001
-                        sj_missing.append(f"{kind} in P{v}: {type(exc).__name__}: {exc}"[:200])
-            elif fea and kind in _SOLID_CARD:
+                # THE FEA SHAPE FIGURE (#1130): the corner scaled Jacobian, the one the limit, the list and the
+                # panel read. LOCAL FIX, NEVER FATAL: a block it cannot be measured on reads gmsh minSICN, said
+                try:
+                    tet_m[-1] = tet_measures(tet_x[-1])
+                    q = tet_m[-1]["scaled_jacobian"]
+                except Exception as exc:      # noqa: BLE001
+                    sj_missing.append(f"{kind} in P{v}: {type(exc).__name__}: {exc}"[:200])
+            elif kind in _SOLID_CARD:
                 try:
                     from meshpipeline.engines import solid_shape
 
@@ -1028,8 +1024,7 @@ def mesh_facts(gmsh, unit_to_mm: float = 1.0, *, fea: bool = False) -> tuple[dic
                     sj_missing.append(f"{kind} in P{v}: {type(exc).__name__}: {exc}"[:200])
             if q is None:
                 q = np.asarray(gmsh.model.mesh.getElementQualities(list(et), "minSICN"))
-                if fea:
-                    sicn_kinds.add(kind)
+                sicn_kinds.add(kind)
             if len(q):
                 worst.append(q)
                 by_kind[kind] = min(by_kind.get(kind, 1.0), _r(float(q.min()), 3))
@@ -1051,20 +1046,17 @@ def mesh_facts(gmsh, unit_to_mm: float = 1.0, *, fea: bool = False) -> tuple[dic
     if used:
         out["nodes"] = int(len(np.unique(np.concatenate(used))))
     q_all = np.concatenate(worst) if worst else np.zeros(0)
-    metric, limit = SICN_METRIC, SICN_LIST_FLOOR
-    if fea:
-        metric, limit = SJ_METRIC, SHAPE_FLOOR
-        if any(b["kind"] in _SOLID_CARD for b in blocks):
-            metric += "; hexahedra, prisms and pyramids: the scaled Jacobian at their corners"
-        if sicn_kinds:
-            metric += "; read on gmsh minSICN instead: " + ", ".join(sorted(sicn_kinds))
-        if sj_missing:
-            metric += " (the scaled Jacobian could not be measured on " + "; ".join(sj_missing[:3]) + ")"
+    metric, limit = SJ_METRIC, SHAPE_FLOOR
+    if any(b["kind"] in _SOLID_CARD for b in blocks):
+        metric += "; hexahedra, prisms and pyramids: the scaled Jacobian at their corners"
+    if sicn_kinds:
+        metric += "; read on gmsh minSICN instead: " + ", ".join(sorted(sicn_kinds))
+    if sj_missing:
+        metric += " (the scaled Jacobian could not be measured on " + "; ".join(sj_missing[:3]) + ")"
     out["quality"] = {"metric": metric, "limit": limit,
                       "under_limit": int((q_all < limit).sum()) if len(q_all) else 0,
                       "min": _r(float(q_all.min()), 3) if len(q_all) else None,
                       "p1": _r(float(np.percentile(q_all, 1)), 3) if len(q_all) else None,
-                      "under_0.1": int((q_all < 0.1).sum()) if len(q_all) else 0,
                       "inverted": int((q_all <= 0).sum()) if len(q_all) else 0,
                       "min_by_kind": by_kind}
     vol = mesh_volume(X, blocks)

@@ -113,7 +113,7 @@ def eng(fake_ledger):
         return t["now"]
     SS.configure(pusher=lambda *a: None, hooks=lambda *a: None,
                  starter=lambda study_id, build: started.append((study_id, build)),
-                 owner=lambda sid: ("u1", None), history=lambda engine, purpose: None, pool=16, clock=clock)
+                 owner=lambda sid: ("u1", None), pool=16, clock=clock)
     outcomes: dict[int, dict] = {}
     old = SW.use_runner(lambda *, study, build, round_n, brief, doing: dict(outcomes[build]))
     yield fake_ledger, started, outcomes

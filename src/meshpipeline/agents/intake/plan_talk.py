@@ -55,9 +55,6 @@ ASKED_BEFORE = "Start the mesh now?"
 PRESS_PROCEED = "Press Proceed on the card to start it."
 #: the answer to a "wait"
 HOLD_LINE = "OK, not started yet. Press Proceed on the card when you're ready."
-#: the answer to "OK" to the flow conditions the plan assumed (CFDREQ-37): the plan line stands just above it, so it is
-#: never said a second time (owner, 2026-12-01: the same line twice "reads badly")
-KEPT_LINE = "OK, those are kept. Press Proceed when you're ready."
 
 #: words that carry nothing in a go ("all right, I'm good to mesh", "ok great, let's go")
 _FILLER = frozenset({
@@ -1171,7 +1168,7 @@ __all__ = ["about_the_mesh", "after_turn", "answers_another_question", "ASK", "A
            "ASKED_BEFORE", "asked_last", "asks", "asks_mine", "asks_of_the_mesh", "BOTH", "CLICK_RULE",
            "context_statement", "cost_line", "cost_mine", "count_asks", "count_clash", "count_line",
            "count_reached", "count_rows", "count_words", "exact_go", "face_words", "fixed_reply",
-           "geometry_edit", "GO", "goish", "HOLD", "HOLD_LINE", "INTAKE", "KEPT_LINE", "kept_line",
+           "geometry_edit", "GO", "goish", "HOLD", "HOLD_LINE", "INTAKE", "kept_line",
            "kept_reply", "lines_mine", "mesh_question", "mine", "never_go", "none_line",
            "NOTE", "over_count", "pictures_of", "plain_face_rows", "plain_face_rows_promised", "plan_change",
            "plan_facts_line", "plural", "points_only", "QUESTION", "QUESTION_RULE", "reading", "reply_for",

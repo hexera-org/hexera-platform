@@ -6,8 +6,9 @@ from __future__ import annotations
 
 import uuid
 
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import case, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from meshpipeline.persistence.models import ChatSession, GeometrySource, PartBuild, SimulationJob
 from meshpipeline.persistence.repositories import tenant_scope
@@ -30,6 +31,21 @@ def _session_of_run():
     return SimulationJob.dispatch_payload["session_id"].astext
 
 
+def _build_k():
+    """THE PICKER'S BUILD NUMBER of a run's build ("Build k", application/build_slots.picker_names; the console's
+    workspace/builds/picker.js groupBuilds): the part's builds grouped the way they were made, a single mesh one group
+    and a family or study one group placed by its first row, numbered in that order. A run is a job, so its build is a
+    single mesh (a family's or study's mesh has no job): k = the part's single builds up to it + the families and
+    studies started before it. NULL for a run with no build, or a build inside a study (not named here)."""
+    other = aliased(PartBuild)
+    singles = (select(func.count()).where(other.session_id == PartBuild.session_id, other.study_id.is_(None),
+                                          other.number <= PartBuild.number).scalar_subquery())
+    groups = (select(func.count(func.distinct(other.study_id)))
+              .where(other.session_id == PartBuild.session_id, other.study_id.is_not(None),
+                     other.number < PartBuild.number).scalar_subquery())
+    return case((PartBuild.number.is_not(None) & PartBuild.study_id.is_(None), singles + groups), else_=None)
+
+
 class ProjectRepository:
     async def runs(self, db: AsyncSession, owner_id: str, *, organization_id: str = "", limit: int) -> list:
         """The tenant's newest runs, one lean row each: what a run's line in the list says, and its part."""
@@ -44,7 +60,8 @@ class ProjectRepository:
                    _final_slim().label("final"),
                    GeometrySource.original_filename.label("file"),
                    label.label("label"),
-                   PartBuild.number.label("build_number"))
+                   PartBuild.number.label("build_number"),
+                   _build_k().label("build_k"))
             .outerjoin(GeometrySource, GeometrySource.id == SimulationJob.geometry_source_id)
             .outerjoin(ChatSession, ChatSession.job_id == SimulationJob.id)
             .outerjoin(PartBuild, PartBuild.job_id == SimulationJob.id)

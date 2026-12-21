@@ -9,7 +9,7 @@
     {
       "name": "fluid_key",
       "file": "src/meshpipeline/contracts/flow_conditions.py",
-      "line": 54,
+      "line": 52,
       "params": [
         {
           "name": "fluid_words",
@@ -27,7 +27,7 @@
     {
       "name": "speed_ms",
       "file": "src/meshpipeline/contracts/flow_conditions.py",
-      "line": 80,
+      "line": 78,
       "params": [
         {
           "name": "speed_words",
@@ -58,7 +58,7 @@
     {
       "name": "conditions",
       "file": "src/meshpipeline/contracts/flow_conditions.py",
-      "line": 107,
+      "line": 105,
       "params": [
         {
           "name": "fluid_words",
@@ -95,7 +95,7 @@
     {
       "name": "sizing_words",
       "file": "src/meshpipeline/contracts/flow_conditions.py",
-      "line": 121,
+      "line": 119,
       "params": [
         {
           "name": "c",
@@ -113,7 +113,7 @@
     {
       "name": "sentence",
       "file": "src/meshpipeline/contracts/flow_conditions.py",
-      "line": 150,
+      "line": 148,
       "params": [
         {
           "name": "fluid_words",
@@ -166,7 +166,7 @@
     {
       "name": "accepted",
       "file": "src/meshpipeline/contracts/flow_conditions.py",
-      "line": 160,
+      "line": 158,
       "params": [
         {
           "name": "request_txt",
@@ -184,7 +184,7 @@
     {
       "name": "without",
       "file": "src/meshpipeline/contracts/flow_conditions.py",
-      "line": 171,
+      "line": 169,
       "params": [
         {
           "name": "request_txt",
@@ -202,7 +202,7 @@
     {
       "name": "read",
       "file": "src/meshpipeline/contracts/flow_conditions.py",
-      "line": 186,
+      "line": 184,
       "params": [
         {
           "name": "request_txt",

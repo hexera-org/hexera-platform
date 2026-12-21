@@ -319,10 +319,8 @@ SOLVER_HARD_NON_ORTHO = 85.0
 SHAPE_CHECKS = frozenset({"skew_fraction", "max_skewness", "max_non_ortho"})
 
 
-#: THE RULE for a flow mesh past the solver's hard non-orthogonality (docs/RULES.md): solver-unsafe, so it is not
-#: valid for flow - refused like a broken cell, never delivered (NODE-1's flow validity, 19 Dec). (Kept: this constant
-#: is the rule's citation tests/unit/hygiene/test_rulebook reads.)
-LAD_PAST_HARD = "LAD-cfd-11"
+# LAD-cfd-11: THE RULE for a flow mesh past the solver's hard non-orthogonality (docs/RULES.md): solver-unsafe, so it
+# is not valid for flow - refused like a broken cell, never delivered (NODE-1's flow validity, 19 Dec).
 #: The engines whose next attempt on a kept route changes a mesh past SOLVER_HARD_NON_ORTHO: cfMesh's rescue
 #: optimises the cells. Any other engine (gmsh on the 2D flow route) rebuilds the same shape, so the run moves to the
 #: next engine at once (LAD-cfd-11).
@@ -651,8 +649,7 @@ def _extent_concern(f: Mapping) -> dict:
 #: The caveat kind a sound mesh delivered on a refusal no retry could change carries (LAD-cfd-8).
 GATE_CONCERN = "gate_concern"
 
-#: The rule that chooses between sound meshes the same gate refused (docs/RULES.md; the rulebook's citation).
-LAD_NEAREST_THE_BAR = "LAD-cfd-9"
+# LAD-cfd-9: the rule that chooses between sound meshes the same gate refused (docs/RULES.md).
 
 
 
@@ -1039,7 +1036,10 @@ def _params_carry_over(state: Mapping, spec) -> bool:
 
 def ladder(state: Mapping) -> list[Rung]:
     """The approved engine, then every other engine that can build the approved request, in the
-    fallback order - each marked with whether it delivers what was approved."""
+    fallback order - each marked with whether it delivers what was approved. The kept routes' ladder only: never
+    asked on Opus's run (the tripwire)."""
+    from meshpipeline.pipeline import opus_run
+    opus_run.never_on_opus("the engine ladder (engine_fallback.ladder)", state)
     from meshpipeline.engines.capability import flow_of
     from meshpipeline.engines.registry import engine_names, get_spec
 
@@ -1247,7 +1247,11 @@ def moves_on_from_broken_mesh(state: Mapping, *, now: float | None = None) -> st
     it would stay (the user named the engine, no untried engine delivers the approved mesh, no
     attempt or time is left). It is decide()'s own answer for that failure, asked before the
     attempt runs, so the builder does not spend the attempt re-running an engine whose mesh of this
-    shape came out broken: the run moves on instead."""
+    shape came out broken: the run moves on instead. '' ON OPUS'S RUN (opus_run.owns): no ladder ever moves it
+    (graph._opus_after_failure), so the builder is never told it would (pipeline_runtime R1, wave 9)."""
+    from meshpipeline.pipeline import opus_run
+    if opus_run.owns(state):
+        return ""
     from meshpipeline.contracts.failure_cause import FailureCause
     probe = {**state, "retry_count": int(state.get("retry_count", 0) or 0) + 1,
              "executor_success": False, "executor_failed_gate": "finalize",

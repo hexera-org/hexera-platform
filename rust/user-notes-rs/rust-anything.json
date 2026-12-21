@@ -372,7 +372,7 @@
     {
       "name": "capture_at",
       "file": "src/meshpipeline/contracts/user_notes.py",
-      "line": 506,
+      "line": 505,
       "params": [
         {
           "name": "messages",
@@ -410,7 +410,7 @@
     {
       "name": "clean",
       "file": "src/meshpipeline/contracts/user_notes.py",
-      "line": 561,
+      "line": 560,
       "params": [
         {
           "name": "raw",
@@ -428,7 +428,7 @@
     {
       "name": "merge",
       "file": "src/meshpipeline/contracts/user_notes.py",
-      "line": 575,
+      "line": 574,
       "params": [
         {
           "name": "existing",
@@ -452,7 +452,7 @@
     {
       "name": "own_notes",
       "file": "src/meshpipeline/contracts/user_notes.py",
-      "line": 606,
+      "line": 605,
       "params": [
         {
           "name": "notes",
@@ -470,7 +470,7 @@
     {
       "name": "render",
       "file": "src/meshpipeline/contracts/user_notes.py",
-      "line": 633,
+      "line": 634,
       "params": [
         {
           "name": "notes",
@@ -496,7 +496,7 @@
     {
       "name": "prompt_block",
       "file": "src/meshpipeline/contracts/user_notes.py",
-      "line": 655,
+      "line": 656,
       "params": [
         {
           "name": "notes",
@@ -529,7 +529,7 @@
     {
       "name": "context_block",
       "file": "src/meshpipeline/contracts/user_notes.py",
-      "line": 683,
+      "line": 684,
       "params": [
         {
           "name": "notes",
@@ -562,7 +562,7 @@
     {
       "name": "chat_block",
       "file": "src/meshpipeline/contracts/user_notes.py",
-      "line": 698,
+      "line": 699,
       "params": [
         {
           "name": "notes",
@@ -596,7 +596,7 @@
     {
       "name": "says_internal_ids",
       "file": "src/meshpipeline/contracts/user_notes.py",
-      "line": 754,
+      "line": 755,
       "params": [
         {
           "name": "text",
@@ -614,7 +614,7 @@
     {
       "name": "given_remark",
       "file": "src/meshpipeline/contracts/user_notes.py",
-      "line": 790,
+      "line": 791,
       "params": [
         {
           "name": "engines",
@@ -632,7 +632,7 @@
     {
       "name": "result_lines",
       "file": "src/meshpipeline/contracts/user_notes.py",
-      "line": 811,
+      "line": 812,
       "params": [
         {
           "name": "remarks",

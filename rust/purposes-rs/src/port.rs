@@ -302,12 +302,6 @@ pub fn purpose_keys() -> Result<Value, String> {
     Ok(json!({"$tuple": PURPOSES.iter().map(|p| p.0).collect::<Vec<_>>()}))
 }
 
-/// Port of `flow_topology` (`src/meshpipeline/engines/purposes.py:148`).
-pub fn flow_topology(purpose_key: String) -> Result<String, String> {
-    let p = known(&purpose_key).ok_or_else(|| format!("KeyError: {}", repr_text(&purpose_key)))?;
-    Ok(p.2.to_owned())
-}
-
 /// Port of `topology_of` (`src/meshpipeline/engines/purposes.py:152`).
 pub fn topology_of(purpose_key: String) -> Result<String, String> {
     Ok(known(&purpose_key).map_or("", |p| p.2).to_owned())

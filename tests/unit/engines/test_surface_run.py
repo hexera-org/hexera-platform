@@ -173,7 +173,8 @@ def test_no_thickness_given_still_delivers_with_the_thickness_plainly_not_set(br
         assert f"{mark} WALL THICKNESS NOT SET: the file is a surface and no thickness was given." in head, name
     assert "$ Femap Property 1 : Part_1_thickness_not_set" in (tmp_path / "shell.bdf").read_text()
     assert "No thickness was given, so none is set in the files" in rec["words"]
-    assert 'give one (for example "1.2 mm thick") with the next run' in rec["words"] and "run again" not in rec["words"]
+    assert surface_run.NO_THICKNESS in rec["words"] and "run again" not in rec["words"]
+    assert '"1.2 mm thick"' not in rec["words"] and "next run" not in rec["words"]      # a fact, nothing to type
 
 
 def test_with_no_thickness_a_mesh_past_nastrans_limits_is_sized_again_for_a_thicker_sheet(tmp_path, monkeypatch):
@@ -417,6 +418,9 @@ def _drive(ws: Path, monkeypatch, state: dict):
     monkeypatch.setattr(runtime, "get_engine", lambda _n: SimpleNamespace(
         run_cartesian_mesh=lambda w, timeout: calls.append(timeout) or {"rc": 3, "timed_out": False, "log_tail": ""}))
     monkeypatch.setattr(FD, "_cite", lambda job_id, entries: cited.extend(entries))
+    # (a surface file reaches this driver as the shell route's: Proceed settles it as a shell - surface_check.settle -
+    # and a state with no mesh kind is a solid, Opus's, which driver_for never sends here; wave 9 decision 2)
+    state = {"fea_mesh_as": "shell", **state}
     ok, marker, _o = asyncio.run(FD.drive(ws, state, job_id="t-surface", publish=None, run=_Run()))
     return ok, marker, calls, cited
 
@@ -489,16 +493,22 @@ def test_a_solid_and_faces_that_close_never_reach_the_surface_run(tmp_path, monk
     _solid_as_before(monkeypatch)
     monkeypatch.setattr(FD, "_cite", lambda job_id, entries: None)
     with pytest.raises(_AsBefore):                        # the solid path's next step, reached as before
-        asyncio.run(FD.drive(tmp_path / "0", {"purpose": "structural"}, job_id="t", publish=None, run=_Run()))
+        asyncio.run(FD.drive(tmp_path / "0", {"purpose": "structural", "fea_mesh_as": "shell"}, job_id="t",
+                             publish=None, run=_Run()))
 
 
-def test_a_closed_skin_with_a_gap_goes_on_as_before(tmp_path, monkeypatch):
+def test_a_closed_skin_with_a_gap_is_opus_s_unless_a_shell_is_asked(tmp_path, monkeypatch):
+    # not asked as a shell, the skin with a gap is a solid run: Opus's (driver_for), never this driver (wave 9
+    # decision 2: the kept driver's tripwire is its first line). Asked as a shell, the kept route meshes it as the
+    # surface it is
+    from meshpipeline.engines import fea_engineer as FE
+    assert FD.driver_for({"purpose": "structural"}) is FE.drive
     ws = _stage(sx.skin_with_pinhole(), tmp_path / "ws")
     monkeypatch.setattr(FD, "_cite", lambda job_id, entries: None)
     _solid_as_before(monkeypatch)
-    with pytest.raises(_AsBefore):
-        asyncio.run(FD.drive(ws, {"purpose": "structural"}, job_id="t", publish=None, run=_Run()))
-    assert surface_run.read(ws)["surface"]["kind"] == "gap" and shell_run.read(ws) == {}
+    ok, _marker, _o = asyncio.run(FD.drive(ws, {"purpose": "structural", "fea_mesh_as": "shell"}, job_id="t",
+                                           publish=None, run=_Run()))
+    assert ok is True and surface_run.read(ws)["surface"]["kind"] == "surface"
 
 
 def test_a_surface_whose_shell_cannot_be_made_is_the_runs_plain_reason(tmp_path, monkeypatch):
@@ -667,7 +677,7 @@ def test_a_size_larger_than_the_whole_part_is_said_in_plain_words(tmp_path):
     why = str(rec["why"])
     assert "max()" not in why and "Error" not in why
     assert why.startswith("the part is only 2 mm across") and "20 mm element" in why and "under about 0.2 mm" in why
-    assert "check the unit" in why
+    assert "the unit the file was read in" in why and "ask for" not in why      # a fact, no ask (fea D16)
 
 
 def test_a_sheet_with_a_small_closed_pocket_is_the_sheet_not_the_pocket(tmp_path):

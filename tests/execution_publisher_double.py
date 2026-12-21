@@ -19,9 +19,6 @@ class RecordingExecutionPublisher:
     async def awarn(self, text: str, op_id: str = "") -> None:
         self._record("awarn", text=text, op_id=op_id)
 
-    async def aerror(self, text: str, op_id: str = "") -> None:
-        self._record("aerror", text=text, op_id=op_id)
-
     async def astage(self, op_id: str = "") -> None:
         self._record("astage", op_id=op_id)
 
@@ -30,9 +27,6 @@ class RecordingExecutionPublisher:
 
     async def acheck(self, statement: str, *, ok: bool, detail: str = "") -> None:
         self._record("acheck", statement=statement, ok=ok, **({"detail": detail} if detail else {}))
-
-    async def aaction(self, actions: list[str]) -> None:
-        self._record("aaction", actions=list(actions))
 
     async def asearch(self, query: str) -> None:
         self._record("asearch", query=query)
@@ -72,9 +66,6 @@ class RecordingExecutionPublisher:
 
     async def averdict(self, verdict: str, summary: str = "", rebuild: bool = False) -> None:
         self._record("averdict", verdict=verdict, summary=summary, **({"rebuild": True} if rebuild else {}))
-
-    async def aclosing(self, text: str, event_id: str = "") -> None:
-        self._record("aclosing", text=text, event_id=event_id)
 
 
 def install(monkeypatch, module) -> list[RecordingExecutionPublisher]:

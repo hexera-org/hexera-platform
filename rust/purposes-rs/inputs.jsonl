@@ -1,61 +1,49 @@
 {"fn": "purpose_label", "args": ["structural"]}
 {"fn": "input_kind_label", "args": ["structural"]}
-{"fn": "flow_topology", "args": ["structural"]}
 {"fn": "topology_of", "args": ["structural"]}
 {"fn": "flow_kind_of", "args": ["structural"]}
 {"fn": "purpose_label", "args": ["external_cfd"]}
 {"fn": "input_kind_label", "args": ["external_cfd"]}
-{"fn": "flow_topology", "args": ["external_cfd"]}
 {"fn": "topology_of", "args": ["external_cfd"]}
 {"fn": "flow_kind_of", "args": ["external_cfd"]}
 {"fn": "purpose_label", "args": ["internal_cfd"]}
 {"fn": "input_kind_label", "args": ["internal_cfd"]}
-{"fn": "flow_topology", "args": ["internal_cfd"]}
 {"fn": "topology_of", "args": ["internal_cfd"]}
 {"fn": "flow_kind_of", "args": ["internal_cfd"]}
 {"fn": "purpose_label", "args": ["conjugate_heat_transfer"]}
 {"fn": "input_kind_label", "args": ["conjugate_heat_transfer"]}
-{"fn": "flow_topology", "args": ["conjugate_heat_transfer"]}
 {"fn": "topology_of", "args": ["conjugate_heat_transfer"]}
 {"fn": "flow_kind_of", "args": ["conjugate_heat_transfer"]}
 {"fn": "purpose_label", "args": [""]}
 {"fn": "input_kind_label", "args": [""]}
-{"fn": "flow_topology", "args": [""]}
 {"fn": "topology_of", "args": [""]}
 {"fn": "flow_kind_of", "args": [""]}
 {"fn": "purpose_label", "args": [" structural"]}
 {"fn": "input_kind_label", "args": [" structural"]}
-{"fn": "flow_topology", "args": [" structural"]}
 {"fn": "topology_of", "args": [" structural"]}
 {"fn": "flow_kind_of", "args": [" structural"]}
 {"fn": "purpose_label", "args": ["Structural"]}
 {"fn": "input_kind_label", "args": ["Structural"]}
-{"fn": "flow_topology", "args": ["Structural"]}
 {"fn": "topology_of", "args": ["Structural"]}
 {"fn": "flow_kind_of", "args": ["Structural"]}
 {"fn": "purpose_label", "args": ["x"]}
 {"fn": "input_kind_label", "args": ["x"]}
-{"fn": "flow_topology", "args": ["x"]}
 {"fn": "topology_of", "args": ["x"]}
 {"fn": "flow_kind_of", "args": ["x"]}
 {"fn": "purpose_label", "args": ["solid-body"]}
 {"fn": "input_kind_label", "args": ["solid-body"]}
-{"fn": "flow_topology", "args": ["solid-body"]}
 {"fn": "topology_of", "args": ["solid-body"]}
 {"fn": "flow_kind_of", "args": ["solid-body"]}
 {"fn": "purpose_label", "args": ["fluid-domain"]}
 {"fn": "input_kind_label", "args": ["fluid-domain"]}
-{"fn": "flow_topology", "args": ["fluid-domain"]}
 {"fn": "topology_of", "args": ["fluid-domain"]}
 {"fn": "flow_kind_of", "args": ["fluid-domain"]}
 {"fn": "purpose_label", "args": ["planar-domain"]}
 {"fn": "input_kind_label", "args": ["planar-domain"]}
-{"fn": "flow_topology", "args": ["planar-domain"]}
 {"fn": "topology_of", "args": ["planar-domain"]}
 {"fn": "flow_kind_of", "args": ["planar-domain"]}
 {"fn": "purpose_label", "args": [" Solid body"]}
 {"fn": "input_kind_label", "args": [" Solid body"]}
-{"fn": "flow_topology", "args": [" Solid body"]}
 {"fn": "topology_of", "args": [" Solid body"]}
 {"fn": "flow_kind_of", "args": [" Solid body"]}
 {"fn": "kinds_admitted_as", "args": [null, {"$tuple": ["fluid-volume"]}], "kwargs": {"topology": "", "form": ""}}
@@ -895,7 +883,6 @@
 {"fn": "flow_kind_of", "args": ["\ufeffbomHello World x"], "kwargs": {}}
 {"fn": "flow_kind_of", "args": ["\ufeffbom.leading "], "kwargs": {}}
 {"fn": "purpose_label", "args": ["EMOJI \ud83d\udc4d\ud83c\udffd MIXA:B:C"], "kwargs": {}}
-{"fn": "flow_topology", "args": ["\u0915\u093f \u0663\u0664 "], "kwargs": {}}
 {"fn": "kinds_admitted_as", "args": ["a", {"a": ""}], "kwargs": {"topology": "\ufeffbom", "form": "stra\u00dfe"}}
 {"fn": "purpose_label", "args": ["./X/**/*.JSON:"], "kwargs": {}}
 {"fn": "purpose_label", "args": ["  paddd  line1\nline2"], "kwargs": {}}
@@ -909,54 +896,38 @@
 {"fn": "flow_kind_of", "args": ["a\ud83d\ude00b\ud83d\ude00cst2ra\u00dfe"], "kwargs": {}}
 {"fn": "topology_of", "args": ["trailig."], "kwargs": {}}
 {"fn": "flow_kind_of", "args": ["ns:key.path.leading."], "kwargs": {}}
-{"fn": "flow_topology", "args": ["\u00fcn\u00efc\u00f6d\u00e9{n ame} has {count} items"], "kwargs": {}}
 {"fn": "input_kind_label", "args": ["\u0130stanbul\u00fcn\u00efc\u00f6d\u00e9 "], "kwargs": {}}
 {"fn": "purpose_label", "args": ["ab \ud835\udc00bc"], "kwargs": {}}
 {"fn": "input_kind_label", "args": ["a\ud83d\ude00b\ud83d\ude00chello wrld"], "kwargs": {}}
 {"fn": "topology_of", "args": ["ns:key.pathkey_name-1."], "kwargs": {}}
 {"fn": "flow_kind_of", "args": ["World"], "kwargs": {}}
 {"fn": "purpose_label", "args": ["abc\ud83d\ude00."], "kwargs": {}}
-{"fn": "flow_topology", "args": ["trailing. x"], "kwargs": {}}
 {"fn": "kinds_admitted_as", "args": ["planar-domain", "A FLUID-VOLUME B"], "kwargs": {"topology": "external", "form": "surface"}}
-{"fn": "flow_topology", "args": ["A:B:C{NAME} HAS {COUNT} ITEMS"], "kwargs": {}}
 {"fn": "input_kind_label", "args": ["a\ud83d\ude00b\ud83d\ude00chelloworld"], "kwargs": {}}
 {"fn": "input_kind_label", "args": ["\u00dcN\u00cfC\u00d6D\u00c9"], "kwargs": {}}
-{"fn": "flow_topology", "args": ["   padded  tab\tseparated"], "kwargs": {}}
 {"fn": "flow_kind_of", "args": ["\ud83d\udc4d\ud83c\udffd mix"], "kwargs": {}}
-{"fn": "flow_topology", "args": ["stra\u00dfe.leading "], "kwargs": {}}
 {"fn": "kinds_admitted_as", "args": ["fluid-domain", {"a": "b"}], "kwargs": {"form": "emoji \ud83d\udc4d\ud83c\udffd mix"}}
-{"fn": "flow_topology", "args": ["trailig.a"], "kwargs": {}}
-{"fn": "flow_topology", "args": ["./x/**/*.json\ud83d\ude00 "], "kwargs": {}}
 {"fn": "topology_of", "args": ["./x/**/*.js ona\ud83d\ude00b\ud83d\ude00c"], "kwargs": {}}
 {"fn": "flow_kind_of", "args": ["a.b.ca"], "kwargs": {}}
 {"fn": "kinds_admitted_as", "args": ["", "FLUID-VOLUME"], "kwargs": {"topology": "", "form": ""}}
 {"fn": "purpose_label", "args": ["bomline1\nline2"], "kwargs": {}}
 {"fn": "purpose_label", "args": ["  padded  hello world."], "kwargs": {}}
-{"fn": "flow_topology", "args": ["soli-body"], "kwargs": {}}
 {"fn": "topology_of", "args": ["e\u0301 x"], "kwargs": {}}
 {"fn": "kinds_admitted_as", "args": [":", true], "kwargs": {"topology": "internal", "form": "surface"}}
 {"fn": "kinds_admitted_as", "args": ["Hello World", {"$tuple": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": ""}}
 {"fn": "input_kind_label", "args": ["key_-name-1\ud83d\ude00"], "kwargs": {}}
 {"fn": "flow_kind_of", "args": ["emoji \ud83d\udc4d\ud83c\udffd mi\u00e9xkey_name-1"], "kwargs": {}}
 {"fn": "input_kind_label", "args": ["HELLOHELLO"], "kwargs": {}}
-{"fn": "flow_topology", "args": ["key_name-1\u00e9"], "kwargs": {}}
-{"fn": "flow_topology", "args": ["tab\tseparatedemoji \ud83d\udc4d\ud83c\udffd mix x"], "kwargs": {}}
 {"fn": "kinds_admitted_as", "args": ["\ud83d\udc4d\ud83c\udffd thumbs", "1\u001c"], "kwargs": {"topology": "external", "form": "surface"}}
-{"fn": "flow_topology", "args": ["HELLOkey_name-1."], "kwargs": {}}
 {"fn": "flow_kind_of", "args": ["\u00fcn\u00efc\u00f6d\u00e9\u00fcn\u00efc\u00f6d\u00e9 "], "kwargs": {}}
 {"fn": "input_kind_label", "args": ["hellotab\tseparated x"], "kwargs": {}}
-{"fn": "flow_topology", "args": ["emoji \ud83d\udc4d\ud83c\udffd mix x"], "kwargs": {}}
 {"fn": "flow_kind_of", "args": ["tab\tseparated./x/**/*.json "], "kwargs": {}}
 {"fn": "flow_kind_of", "args": ["e\u0301.leading."], "kwargs": {}}
 {"fn": "input_kind_label", "args": ["SRC/A/B.TSHELLO"], "kwargs": {}}
 {"fn": "kinds_admitted_as", "args": ["src/a/b.tsabc", null], "kwargs": {"topology": "\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3?", "form": "a..b"}}
 {"fn": "flow_kind_of", "args": ["\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8\ud83d\ude00 x"], "kwargs": {}}
 {"fn": "kinds_admitted_as", "args": ["src/a/b.tsabc", {"$set": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": "cad"}}
-{"fn": "flow_topology", "args": ["{name} has {count} {name} items"], "kwargs": {}}
-{"fn": "flow_topology", "args": ["\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67 family family"], "kwargs": {}}
-{"fn": "flow_topology", "args": ["st\u00e9ra\u00dfe\ud83d\ude00"], "kwargs": {}}
 {"fn": "kinds_admitted_as", "args": ["planar-domain ", null], "kwargs": {"topology": "internal", "form": ""}}
-{"fn": "flow_topology", "args": ["\ud83d\ude00Hello World?"], "kwargs": {}}
 {"fn": "input_kind_label", "args": ["hELLO wORLDAB"], "kwargs": {}}
 {"fn": "kinds_admitted_as", "args": [{"$undefined": true}, true], "kwargs": {"form": "-  padded  "}}
 {"fn": "topology_of", "args": ["{name} has itemssrc/a/b.ts"], "kwargs": {}}
@@ -966,8 +937,6 @@
 {"fn": "purpose_label", "args": ["./x/**/*.jsonHELLO x"], "kwargs": {}}
 {"fn": "topology_of", "args": ["a.b.c x"], "kwargs": {}}
 {"fn": "input_kind_label", "args": ["{name} has {count} items.leading "], "kwargs": {}}
-{"fn": "flow_topology", "args": ["\u00fcn\u00efc\u00f6d\u00e9a\u00e9\ud83d\ude00b\ud83d\ude00c"], "kwargs": {}}
-{"fn": "flow_topology", "args": ["a:b:cHELLO "], "kwargs": {}}
 {"fn": "topology_of", "args": ["\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3emoji\ud83d\udc4d\ud83c\udffd mix"], "kwargs": {}}
 {"fn": "flow_kind_of", "args": ["A\u00b2B X\u00bd Y\u2460"], "kwargs": {}}
 {"fn": "topology_of", "args": ["abtrailing.."], "kwargs": {}}
@@ -976,7 +945,6 @@
 {"fn": "topology_of", "args": ["  padded   a.b.c"], "kwargs": {}}
 {"fn": "kinds_admitted_as", "args": ["", null], "kwargs": {"form": "A..B"}}
 {"fn": "flow_kind_of", "args": ["emoji \ud83d\udc4d\ud83c\udffd"], "kwargs": {}}
-{"fn": "flow_topology", "args": ["external_cfd x"], "kwargs": {}}
 {"fn": "input_kind_label", "args": ["\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3 x"], "kwargs": {}}
 {"fn": "kinds_admitted_as", "args": ["fluid-domain", {"fluid-volume": 1}], "kwargs": {"topology": "int ernal", "form": "cad"}}
 {"fn": "kinds_admitted_as", "args": ["", ["a", 1]], "kwargs": {"topology": "external", "form": "surface"}}
@@ -984,8 +952,6 @@
 {"fn": "purpose_label", "args": ["tab\tseparatedhello"], "kwargs": {}}
 {"fn": "topology_of", "args": ["HELLOa x"], "kwargs": {}}
 {"fn": "flow_kind_of", "args": ["hello "], "kwargs": {}}
-{"fn": "flow_topology", "args": ["emoji \ud83d\udc4d\ud83c\udffd \ud83d\udc4d\ud83c\udffd mixa\ud83d\ude00b\ud83d\ude00c"], "kwargs": {}}
-{"fn": "flow_topology", "args": ["a.ba..b"], "kwargs": {}}
 {"fn": "topology_of", "args": [" a.b.chello"], "kwargs": {}}
 {"fn": "purpose_label", "args": ["tab\tseparatedhello world-"], "kwargs": {}}
 {"fn": "flow_kind_of", "args": ["\ufeffbom.leaing"], "kwargs": {}}
@@ -994,7 +960,6 @@
 {"fn": "topology_of", "args": ["key_name-1{name} has {count} items "], "kwargs": {}}
 {"fn": "input_kind_label", "args": ["stra\u00dfee\u0301 x"], "kwargs": {}}
 {"fn": "flow_kind_of", "args": ["ns:key.path\u00e9a:b:c"], "kwargs": {}}
-{"fn": "flow_topology", "args": [":ab."], "kwargs": {}}
 {"fn": "kinds_admitted_as", "args": [{"$undefined": true}, {"$tuple": []}], "kwargs": {"form": "emoji \ud83d\udc4d\ud83c\udffd mix"}}
 {"fn": "kinds_admitted_as", "args": ["planar-domain", "multiregion-volume"], "kwargs": {"topology": "INTERNAL", "form": "surface"}}
 {"fn": "kinds_admitted_as", "args": ["Hello World", {"a": ",b"}], "kwargs": {"topology": "a..b", "form": "ab"}}
@@ -1003,3 +968,249 @@
 {"fn": "input_kind_label", "args": ["h\u00e9lo w\u00f6rld"], "kwargs": {}}
 {"fn": "kinds_admitted_as", "args": ["solid-body", ["fluid-volume"]], "kwargs": {"topology": "", "form": "?"}}
 {"fn": "flow_kind_of", "args": ["\ud83d\ude00\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3 "], "kwargs": {}}
+{"fn": "kinds_admitted_as", "args": ["", "\u001f2.5"], "kwargs": {"topology": "internal", "form": " "}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", -562949953421312.2], "kwargs": {"topology": " ", "form": ""}}
+{"fn": "topology_of", "args": ["\u0915\u093f \u0663\u0664 "], "kwargs": {}}
+{"fn": "purpose_label", "args": ["EMOI \ud83d\udc4d\ud83c\udffd MIXA:B:C"], "kwargs": {}}
+{"fn": "flow_kind_of", "args": ["STRASSE"], "kwargs": {}}
+{"fn": "kinds_admitted_as", "args": [null, {"$object": {"$set": "fluid-volume"}}], "kwargs": {"topology": "internal x", "form": ""}}
+{"fn": "flow_kind_of", "args": ["stra\u00dfeHELLO x"], "kwargs": {}}
+{"fn": "flow_kind_of", "args": ["\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8\ud83d\ude00 X"], "kwargs": {}}
+{"fn": "topology_of", "args": ["worldHello hello worldHello World"], "kwargs": {}}
+{"fn": "topology_of", "args": ["hELLO wORLDAB"], "kwargs": {}}
+{"fn": "input_kind_label", "args": ["aa.b.c "], "kwargs": {}}
+{"fn": "flow_kind_of", "args": ["world a.b.chello world"], "kwargs": {}}
+{"fn": "kinds_admitted_as", "args": ["src/a/b.tsabc.", null], "kwargs": {"topology": "a\u00a0b", "form": "a..b"}}
+{"fn": "topology_of", "args": ["  padded padded  "], "kwargs": {}}
+{"fn": "topology_of", "args": ["TRAILING.LINE1\nLINE2"], "kwargs": {}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", "\u0663"], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "input_kind_label", "args": ["{NAME} HAS {COUNT} ITEMSTRAILING."], "kwargs": {}}
+{"fn": "topology_of", "args": ["ab\u00fcn\u00efc\u00f6d\u00e9 "], "kwargs": {}}
+{"fn": "purpose_label", "args": ["  padded  line1\nline2 "], "kwargs": {}}
+{"fn": "flow_kind_of", "args": ["\u0130stanbulstr\u00dfe"], "kwargs": {}}
+{"fn": "purpose_label", "args": ["hello orld\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3"], "kwargs": {}}
+{"fn": "input_kind_label", "args": ["e\u0301line1\nline2?"], "kwargs": {}}
+{"fn": "topology_of", "args": ["a.b.c./x/** /*.json"], "kwargs": {}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", {"$set": ["fluid-volume"]}], "kwargs": {"topology": "interal", "form": "surface"}}
+{"fn": "topology_of", "args": ["soli-body"], "kwargs": {}}
+{"fn": "flow_kind_of", "args": ["world x"], "kwargs": {}}
+{"fn": "kinds_admitted_as", "args": [null, {"fluid-volume": 1}], "kwargs": {"topology": "internal ", "form": "cad"}}
+{"fn": "topology_of", "args": ["\ud83d\ude00\ufeffbom x"], "kwargs": {}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", {"$utf16": [55296, 102, 108, 117, 105, 100, 45, 118, 111, 108, 117, 109, 101]}], "kwargs": {"topology": "internal?", "form": "surface"}}
+{"fn": "purpose_label", "args": ["a..b\u00fcn\u00efc\u00f6d\u00e9."], "kwargs": {}}
+{"fn": "topology_of", "args": ["Hello Worlda.\u00e9b.c"], "kwargs": {}}
+{"fn": "flow_kind_of", "args": ["./x/**/*.json{name} {count} items"], "kwargs": {}}
+{"fn": "topology_of", "args": ["  padded  ."], "kwargs": {}}
+{"fn": "input_kind_label", "args": [":a:b:c x"], "kwargs": {}}
+{"fn": "kinds_admitted_as", "args": ["\u03a3\u038a\u03a3\u03a5\u03a6\u03a3", {"a": "b"}], "kwargs": {"form": "{name} has {count} items"}}
+{"fn": "input_kind_label", "args": ["World"], "kwargs": {}}
+{"fn": "purpose_label", "args": [" padded  hello world."], "kwargs": {}}
+{"fn": "kinds_admitted_as", "args": ["\u0131l\u0131k \u0131rmak", 1], "kwargs": {"topology": "", "form": ""}}
+{"fn": "flow_kind_of", "args": ["\ud83d\udc4d\ud83c\udffd THUMBS"], "kwargs": {}}
+{"fn": "input_kind_label", "args": ["helloabc "], "kwargs": {}}
+{"fn": "topology_of", "args": ["Hello Worldsrc/a/b.ts "], "kwargs": {}}
+{"fn": "input_kind_label", "args": ["a..be\u0301 "], "kwargs": {}}
+{"fn": "topology_of", "args": ["line1\nl-ine2\u00fcn\u00efc\u00f6d\u00e9"], "kwargs": {}}
+{"fn": "topology_of", "args": ["\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67 family family"], "kwargs": {}}
+{"fn": "topology_of", "args": ["HELLO\ufeffbom?"], "kwargs": {}}
+{"fn": "input_kind_label", "args": ["HELLOi\u0307STANBUL"], "kwargs": {}}
+{"fn": "topology_of", "args": ["a.b.chello world?"], "kwargs": {}}
+{"fn": "flow_kind_of", "args": ["-a:b:cstra\u00dfe"], "kwargs": {}}
+{"fn": "topology_of", "args": ["\u03a3\u038a\u03a3\u03a5\u03a6\u03a3emoji \ud83d\udc4d\ud83c\udffd mix"], "kwargs": {}}
+{"fn": "flow_kind_of", "args": ["  padded  ./x/**/*.jon"], "kwargs": {}}
+{"fn": "topology_of", "args": ["{name} has {count} tems"], "kwargs": {}}
+{"fn": "topology_of", "args": ["a..b?"], "kwargs": {}}
+{"fn": "purpose_label", "args": ["HELLO  padded   x"], "kwargs": {}}
+{"fn": "flow_kind_of", "args": ["key_name-1 x"], "kwargs": {}}
+{"fn": "topology_of", "args": ["a..b\u00e9e\u0301"], "kwargs": {}}
+{"fn": "topology_of", "args": ["tab\tseparated./x/**/*.json "], "kwargs": {}}
+{"fn": "flow_kind_of", "args": ["\u03a3\u038a\u03a3\u03a5\u03a6\u039fa"], "kwargs": {}}
+{"fn": "kinds_admitted_as", "args": ["\u0130stanbul.leading", null], "kwargs": {"form": "a..b"}}
+{"fn": "flow_kind_of", "args": ["tab\tseparated\u0130stanbul."], "kwargs": {}}
+{"fn": "flow_kind_of", "args": ["trailing.\u0130stanbul "], "kwargs": {}}
+{"fn": "purpose_label", "args": ["{NAME} HAS {COUNT} ITEMS"], "kwargs": {}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", "multiregion-volume?"], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "topology_of", "args": ["\ufeffbom{name} has {count} items"], "kwargs": {}}
+{"fn": "topology_of", "args": ["x"], "kwargs": {}}
+{"fn": "purpose_label", "args": ["TAB\tEPARATEDE\u0301"], "kwargs": {}}
+{"fn": "kinds_admitted_as", "args": ["?", null], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "topology_of", "args": ["-line1\nline2.leading"], "kwargs": {}}
+{"fn": "flow_kind_of", "args": ["line1\nline2abc x"], "kwargs": {}}
+{"fn": "kinds_admitted_as", "args": [{"$undefined": true}, "x "], "kwargs": {"topology": "a:b:c", "form": "line1\nline2Hello World"}}
+{"fn": "topology_of", "args": ["\ud83d\ude00a x"], "kwargs": {}}
+{"fn": "flow_kind_of", "args": [":./x/**/*.js on"], "kwargs": {}}
+{"fn": "purpose_label", "args": ["lin\u00e9e1\nline2"], "kwargs": {}}
+{"fn": "topology_of", "args": ["internal_cfd x"], "kwargs": {}}
+{"fn": "kinds_admitted_as", "args": ["src/a/b.tsabc", null], "kwargs": {"form": "thumbs"}}
+{"fn": "flow_kind_of", "args": ["\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3a:b:c "], "kwargs": {}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", {"$tuple": []}], "kwargs": {"topology": "external", "form": "suface"}}
+{"fn": "topology_of", "args": ["HELLO:."], "kwargs": {}}
+{"fn": "purpose_label", "args": ["a\u00b2b x\u00bd x\u00bd y\u2460"], "kwargs": {}}
+{"fn": "kinds_admitted_as", "args": [{"$undefined": true}, {}], "kwargs": {"form": "tab\tseparated "}}
+{"fn": "purpose_label", "args": [" s,tructural"], "kwargs": {}}
+{"fn": "input_kind_label", "args": ["\u00fcn\u00efcd\u00e9\u0130stanbul"], "kwargs": {}}
+{"fn": "kinds_admitted_as", "args": ["x ", {"$object": {"$set": "fluid-volume"}}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "flow_kind_of", "args": ["Hello Hello Worldtab\tseparated"], "kwargs": {}}
+{"fn": "purpose_label", "args": ["e\u0301e\u0301 "], "kwargs": {}}
+{"fn": "kinds_admitted_as", "args": ["src/a/b.ts", null], "kwargs": {"topology": "rc/a x"}}
+{"fn": "topology_of", "args": ["{name} {name} has {count} itemssrc/a/b.ts"], "kwargs": {}}
+{"fn": "kinds_admitted_as", "args": ["HELLOhello ", "ello"], "kwargs": {}}
+{"fn": "purpose_label", "args": ["./x**/*.jsonHELLO x"], "kwargs": {}}
+{"fn": "kinds_admitted_as", "args": ["trailing.", {"$tuple": ["fluid-volume"]}], "kwargs": {"form": "  padded  "}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", "a fluid-volume b"], "kwargs": {"topology": "internal x", "form": "cad"}}
+{"fn": "purpose_label", "args": ["aa.b.c"], "kwargs": {}}
+{"fn": "input_kind_label", "args": ["line1\nline2"], "kwargs": {}}
+{"fn": "flow_kind_of", "args": ["ns:key.pat h"], "kwargs": {}}
+{"fn": "flow_kind_of", "args": ["tab\tseparted"], "kwargs": {}}
+{"fn": "flow_kind_of", "args": ["HELLOline1\nline2 x"], "kwargs": {}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", {"$tuple": ["solid-volume", "surface-mesh"]}], "kwargs": {"topology": "i,nternal", "form": ""}}
+{"fn": "purpose_label", "args": ["KEY_NAME-1\ufeffBOM"], "kwargs": {}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", []], "kwargs": {"topology": "internal ", "form": "cad"}}
+{"fn": "topology_of", "args": ["\u00fcn\u00efc\u00f6d\u00e9a\ud83d\ude00b\ud83d\ude00c?"], "kwargs": {}}
+{"fn": "input_kind_label", "args": ["src/a/b.tssrc/a/b.ts "], "kwargs": {}}
+{"fn": "flow_kind_of", "args": ["World."], "kwargs": {}}
+{"fn": "topology_of", "args": ["ab.leading."], "kwargs": {}}
+{"fn": "purpose_label", "args": ["./x/**/*.json\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8?"], "kwargs": {}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", {"fluid-volume": "1"}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "purpose_label", "args": ["\ufeffBOMA:B:C"], "kwargs": {}}
+{"fn": "purpose_label", "args": ["2"], "kwargs": {}}
+{"fn": "topology_of", "args": ["ns:key.path x"], "kwargs": {}}
+{"fn": "input_kind_label", "args": ["hellohello x"], "kwargs": {}}
+{"fn": "flow_kind_of", "args": ["a\ud83d\ude00b\ud83d\ude00ca x"], "kwargs": {}}
+{"fn": "input_kind_label", "args": ["\u00fcn\u00efc\u00f6d\u00e9key_name-1?"], "kwargs": {}}
+{"fn": "purpose_label", "args": ["line1\nline2 "], "kwargs": {}}
+{"fn": "flow_kind_of", "args": ["key_name-1\u0130stanbul."], "kwargs": {}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain.", null], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": [null, {"$utf16": [102, 108, 117, 105, 100, 55296, 45, 118, 111, 108, 117, 109, 101]}], "kwargs": {"topology": "", "form": "?"}}
+{"fn": "purpose_label", "args": ["a\u00b2b x\u00bd y\u2460?"], "kwargs": {}}
+{"fn": "topology_of", "args": ["a.b.ca?"], "kwargs": {}}
+{"fn": "flow_kind_of", "args": ["a..c\u00fcn\u00efc\u00f6d\u00e9"], "kwargs": {}}
+{"fn": "topology_of", "args": ["::?"], "kwargs": {}}
+{"fn": "topology_of", "args": [":a..b x"], "kwargs": {}}
+{"fn": "topology_of", "args": ["bom{name} has {count} items"], "kwargs": {}}
+{"fn": "flow_kind_of", "args": ["\ufeffbom.leing"], "kwargs": {}}
+{"fn": "topology_of", "args": ["a:b:chell,o"], "kwargs": {}}
+{"fn": "purpose_label", "args": ["world"], "kwargs": {}}
+{"fn": "purpose_label", "args": ["a:b:c\u00fcn\u00efcd\u00e9"], "kwargs": {}}
+{"fn": "input_kind_label", "args": ["ns:key.pathkeyname-1 "], "kwargs": {}}
+{"fn": "input_kind_label", "args": ["A.B.C\u00dcN\u00cfC\u00d6D\u00c9"], "kwargs": {}}
+{"fn": "kinds_admitted_as", "args": [null, "a fluid-volume b"], "kwargs": {"topology": "internal x", "form": ""}}
+{"fn": "input_kind_label", "args": ["line1\nline2emoji \ud83d\udc4d\ud83c\udffd mix?"], "kwargs": {}}
+{"fn": "topology_of", "args": ["hello\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8?"], "kwargs": {}}
+{"fn": "flow_kind_of", "args": ["EMOJI \ud83d\udc4d\ud83c\udffd MIXKEY_NAME-1"], "kwargs": {}}
+{"fn": "topology_of", "args": ["conjugate_heat_transfer "], "kwargs": {}}
+{"fn": "topology_of", "args": [":{name} :{name} has {count} items"], "kwargs": {}}
+{"fn": "input_kind_label", "args": ["emoji \ud83d\udc4d\ud83c\udffd\u00e9 mix"], "kwargs": {}}
+{"fn": "flow_kind_of", "args": ["TRAILING../X/**/*.JSON"], "kwargs": {}}
+{"fn": "input_kind_label", "args": ["\u00fcn\u00efc\u00f6d\u00e9{name} has {count}"], "kwargs": {}}
+{"fn": "input_kind_label", "args": ["hel\u00e9lo world"], "kwargs": {}}
+{"fn": "input_kind_label", "args": ["ATRAILING."], "kwargs": {}}
+{"fn": "kinds_admitted_as", "args": ["SOLID-BODY", "multiregion-volume"], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "topology_of", "args": ["a.b.cky_name-1"], "kwargs": {}}
+{"fn": "flow_kind_of", "args": ["\u00dcN\u00cfC\u00d6D\u00c9HELLO WORLD"], "kwargs": {}}
+{"fn": "topology_of", "args": ["HELLOHELLO?"], "kwargs": {}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", []], "kwargs": {"topology": "?", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", {}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["X", 1125899906842622.8], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", "a fluid-volume b"], "kwargs": {"topology": "interal", "form": "cad"}}
+{"fn": "purpose_label", "args": ["\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3line1\nline2?"], "kwargs": {}}
+{"fn": "flow_kind_of", "args": ["tab\tseparatedemoji \ud83d\udc4d\ud83c\udffd mi"], "kwargs": {}}
+{"fn": "input_kind_label", "args": ["a,\u2160b \u216b"], "kwargs": {}}
+{"fn": "flow_kind_of", "args": ["src/a/b.tsns:key.path"], "kwargs": {}}
+{"fn": "flow_kind_of", "args": ["./x/**/*.json\u00fcn\u00efc\u00f6d\u00e9."], "kwargs": {}}
+{"fn": "input_kind_label", "args": ["Hello World\u0130stanbul."], "kwargs": {}}
+{"fn": "kinds_admitted_as", "args": ["x", {"a": {"b": "c"}}], "kwargs": {"form": "emoji emoji \ud83d\udc4d\ud83c\udffd mix"}}
+{"fn": "purpose_label", "args": ["A\u00a0B"], "kwargs": {}}
+{"fn": "topology_of", "args": ["hel2lo"], "kwargs": {}}
+{"fn": "input_kind_label", "args": ["A\ud83d\ude00B\ud83d\ude00C.LEADING"], "kwargs": {}}
+{"fn": "flow_kind_of", "args": ["\u65e5\u672c"], "kwargs": {}}
+{"fn": "flow_kind_of", "args": ["abca\u00e9b"], "kwargs": {}}
+{"fn": "input_kind_label", "args": ["a:b:cst-ra\u00dfe"], "kwargs": {}}
+{"fn": "flow_kind_of", "args": ["trailing.trailing. "], "kwargs": {}}
+{"fn": "topology_of", "args": ["  padded  key_name-1 x"], "kwargs": {}}
+{"fn": "kinds_admitted_as", "args": [{"$undefined": true}, {"a": "b?"}], "kwargs": {"topology": "a\ud83d\ude00b\ud83d\ude00c", "form": ".leading.leading"}}
+{"fn": "flow_kind_of", "args": ["hell worlde\u0301"], "kwargs": {}}
+{"fn": "flow_kind_of", "args": ["key_name-1\u0130stanbul x"], "kwargs": {}}
+{"fn": "kinds_admitted_as", "args": ["x", {"a": "b"}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", "multiregion-volume?"], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "flow_kind_of", "args": ["tb\tseparatedkey_name-1"], "kwargs": {}}
+{"fn": "input_kind_label", "args": [" x"], "kwargs": {}}
+{"fn": "input_kind_label", "args": ["  PADDED  E\u0301"], "kwargs": {}}
+{"fn": "kinds_admitted_as", "args": [{"$undefined": true}, {}], "kwargs": {"form": "emoji \ud83d\udc4d\ud83c\udffd emoji mix"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", {"$object": {"$set": "fluid-volume"}}], "kwargs": {"topology": "internal?", "form": "surface"}}
+{"fn": "topology_of", "args": [" a..b"], "kwargs": {}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", "flud-volume"], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "flow_kind_of", "args": ["a.b.chello world x"], "kwargs": {}}
+{"fn": "purpose_label", "args": ["tab\tseparated."], "kwargs": {}}
+{"fn": "flow_kind_of", "args": ["\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3a.b."], "kwargs": {}}
+{"fn": "input_kind_label", "args": ["Hllo World"], "kwargs": {}}
+{"fn": "flow_kind_of", "args": ["trailing../x/**/*json"], "kwargs": {}}
+{"fn": "purpose_label", "args": ["key_name-1."], "kwargs": {}}
+{"fn": "input_kind_label", "args": ["a..bsrc/a/b.t"], "kwargs": {}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", 0], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "purpose_label", "args": ["a\u2160b a\u2160b \u216b"], "kwargs": {}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", 930628352727888.2], "kwargs": {"topology": "internal", "form": "cad?"}}
+{"fn": "flow_kind_of", "args": ["hello"], "kwargs": {}}
+{"fn": "input_kind_label", "args": ["stra\u00dfe: x"], "kwargs": {}}
+{"fn": "purpose_label", "args": ["hello worldtab\tseparated"], "kwargs": {}}
+{"fn": "input_kind_label", "args": ["a\ud83d\ude00b\ud83d\ude00chello"], "kwargs": {}}
+{"fn": "purpose_label", "args": ["a x"], "kwargs": {}}
+{"fn": "topology_of", "args": [" a\ud83d\ude00b\ud83d\ude00c"], "kwargs": {}}
+{"fn": "flow_kind_of", "args": ["a:b:c\ud83d\ude00?"], "kwargs": {}}
+{"fn": "kinds_admitted_as", "args": [" ", {"$tuple": ["solid-volume", "surface-mesh"]}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "topology_of", "args": ["a..ba.b.c,"], "kwargs": {}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", 1125899906842622.8], "kwargs": {"topology": "internal", "form": "srface"}}
+{"fn": "topology_of", "args": ["a.."], "kwargs": {}}
+{"fn": "kinds_admitted_as", "args": ["src/a/b.tsabc", null], "kwargs": {"form": ",stra\u00dfe"}}
+{"fn": "topology_of", "args": ["abhello "], "kwargs": {}}
+{"fn": "flow_kind_of", "args": ["EMOJI \ud83d\udc4d\ud83c\udffd MIX"], "kwargs": {}}
+{"fn": "flow_kind_of", "args": ["\u0130stanbul\u03a3\u03a3\u03a5\u03a6\u039f\u03a3"], "kwargs": {}}
+{"fn": "kinds_admitted_as", "args": ["", {"$set": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": "?"}}
+{"fn": "kinds_admitted_as", "args": ["SRC/A/B.TSABC", null], "kwargs": {"form": "a\u00a0b"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain.", null], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "topology_of", "args": ["ns:key.pathkey_name-1?"], "kwargs": {}}
+{"fn": "flow_kind_of", "args": ["\u00fcn\u00efc\u00f6d\u00e9a:b:c x"], "kwargs": {}}
+{"fn": "input_kind_label", "args": ["A..B\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8"], "kwargs": {}}
+{"fn": "input_kind_label", "args": ["{nme} has {count} items.leading"], "kwargs": {}}
+{"fn": "flow_kind_of", "args": ["HELLO{name} has items"], "kwargs": {}}
+{"fn": "input_kind_label", "args": ["\ufeffbo,m\ufeffbom"], "kwargs": {}}
+{"fn": "topology_of", "args": [" e\u0301Hello World"], "kwargs": {}}
+{"fn": "kinds_admitted_as", "args": ["soli,d-body", [{"$bytes": [1125899906842622.8]}]], "kwargs": {"topology": " x", "form": ""}}
+{"fn": "flow_kind_of", "args": ["line1\nline2abc."], "kwargs": {}}
+{"fn": "topology_of", "args": ["Worldkey_name-1"], "kwargs": {}}
+{"fn": "input_kind_label", "args": ["fluid-domain "], "kwargs": {}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain x", {"$set": ["fluid-volume"]}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", "fluid"], "kwargs": {"topology": "INTERNAL", "form": "cad"}}
+{"fn": "input_kind_label", "args": ["  padded hello world"], "kwargs": {}}
+{"fn": "purpose_label", "args": ["./x/**/*.jso nHELLO x"], "kwargs": {}}
+{"fn": "purpose_label", "args": ["a..b:?"], "kwargs": {}}
+{"fn": "purpose_label", "args": ["\u00e9HELLOline1\nline2"], "kwargs": {}}
+{"fn": "input_kind_label", "args": ["h\u00e9lo w\u00f6rld "], "kwargs": {}}
+{"fn": "kinds_admitted_as", "args": ["x", {"$tuple": ["solid-volume", "surface-mesh"]}], "kwargs": {"topology": "internal", "form": "SURFACE"}}
+{"fn": "kinds_admitted_as", "args": [null, true], "kwargs": {"topology": " x", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", {"$tuple": []}], "kwargs": {"topology": "internal", "form": "srface"}}
+{"fn": "topology_of", "args": [":-:"], "kwargs": {}}
+{"fn": "purpose_label", "args": [":A..B"], "kwargs": {}}
+{"fn": "flow_kind_of", "args": ["a..bsrc/a/b .ts"], "kwargs": {}}
+{"fn": "input_kind_label", "args": ["Hello"], "kwargs": {}}
+{"fn": "kinds_admitted_as", "args": ["", 1], "kwargs": {"topology": "internal", "form": "suface"}}
+{"fn": "input_kind_label", "args": [":a..b."], "kwargs": {}}
+{"fn": "input_kind_label", "args": ["structural."], "kwargs": {}}
+{"fn": "input_kind_label", "args": ["a..b\u0130stanbul x"], "kwargs": {}}
+{"fn": "input_kind_label", "args": ["World./x/**/*.json"], "kwargs": {}}
+{"fn": "purpose_label", "args": ["\u00dcN\u00cfC\u00d6D\u00c9{NAME} HAS {COUNT} ITEMS"], "kwargs": {}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", 0], "kwargs": {"topology": "", "form": ""}}
+{"fn": "input_kind_label", "args": ["\ud83d\ude00hello x"], "kwargs": {}}
+{"fn": "kinds_admitted_as", "args": ["slid-body", {"$tuple": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": [{"$undefined": true}, {}], "kwargs": {"topology": "", "form": "hello world  padded   "}}
+{"fn": "input_kind_label", "args": ["A:B:CSTRASSE"], "kwargs": {}}
+{"fn": "purpose_label", "args": ["emoj \ud83d\udc4d\ud83c\udffd mix\ufeffbom"], "kwargs": {}}
+{"fn": "kinds_admitted_as", "args": ["src/a2/b.tsabc", null], "kwargs": {"form": "a\u00a0b"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain.", {"fluid-volume": 1}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-,assembly", {"$tuple": []}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "purpose_label", "args": ["helloa.."], "kwargs": {}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", ["fluid-volume"]], "kwargs": {"topology": "internal.", "form": ""}}
+{"fn": "flow_kind_of", "args": ["{nam} has {count} itemsns:key.path"], "kwargs": {}}
+{"fn": "topology_of", "args": ["trailing.stra\u00dfe."], "kwargs": {}}
+{"fn": "purpose_label", "args": ["hELLO wORLD"], "kwargs": {}}
+{"fn": "purpose_label", "args": ["tab\tseparatedhello world "], "kwargs": {}}

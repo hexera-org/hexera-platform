@@ -2085,7 +2085,7 @@ fn note_lines(c: &Value) -> R<Vec<String>> {
     }
     let mut lines = vec![match x {
         Some(x) => format!(
-            "{head} has about {} cells across it. The floor is {}, and 20 to 40 is common practice.",
+            "{head} has about {} cells across it. The floor is {}.",
             fmt_f(x, 1),
             fmt_g(floor, 6)
         ),
@@ -2959,7 +2959,7 @@ fn narrow_passage_lines(c: &Value) -> R<Vec<String>> {
     }
     let mut lines = vec![format!("{first}.")];
     lines.push(format!(
-        "    They have about {} cells across them. The floor is {}, and 20 to 40 is common practice.",
+        "    They have about {} cells across them. The floor is {}.",
         x.map_or("too few".into(), |x| fmt_f(x, 1)),
         fmt_g(floor, 6)
     ));

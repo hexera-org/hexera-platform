@@ -164,10 +164,17 @@ question_asked = _native.question_asked
 general_question = _native.general_question
 with_analysis = _native.with_analysis
 set_analysis_line = _native.set_analysis_line
-reading_for_data = _native.reading_for_data
-with_route_set = _native.with_route_set
 
 _UNSET = object()
+_native_set_analysis_line = set_analysis_line
+
+
+def set_analysis_line(messages, *, opus=_UNSET):
+    return _native_set_analysis_line(**{k: v for k, v in (('messages', messages), ('opus', opus), ) if v is not _UNSET})
+
+
+reading_for_data = _native.reading_for_data
+with_route_set = _native.with_route_set
 _native_with_route_set = with_route_set
 
 

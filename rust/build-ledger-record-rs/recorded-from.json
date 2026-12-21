@@ -1,18 +1,18 @@
 {
   "unit": "src/meshpipeline/application/build_ledger_record.py",
   "files": 10,
-  "fingerprint": "1470c3a7422fb94a",
+  "fingerprint": "b366b1035abae414",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
-    "src/meshpipeline/application/build_ledger_record.py": "66cabfe849664c263138a2a57463c7b41fec971724a75722eb1d7036a121afcc",
-    "src/meshpipeline/application/change_request.py": "c58b5b8211797e8ab4ccc05d0aa23ff17cba2498aee92dc6df4435195b2ebe20",
+    "src/meshpipeline/application/build_ledger_record.py": "93ab508224b795653ae5d8917a1d0025c160377ede5dbc2912925f5aa6f3bbb0",
+    "src/meshpipeline/application/change_request.py": "b3c16151e2914059a2d04e4f1db36b8ea8c6417b1cb75c6544a9b6f1c8b59e11",
     "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
-    "src/meshpipeline/contracts/event_stream.py": "2f14f7912eb555a2f74ec4f304dddc59c00499575d349ab5b3805b6dc5b5a1e1",
-    "src/meshpipeline/contracts/narration.py": "543c0432f983a7f1f4ed1bbf0917072ac3a57d21224b7ee449805c76c0a93b85",
+    "src/meshpipeline/contracts/event_stream.py": "16c9a3e5dc3b5f8991c8b12cb93a3ff1ef2c6c0f955526b0872c8ddfb412e27b",
+    "src/meshpipeline/contracts/narration.py": "605cdb0ecfd79c0ea06a2045f5744eb42213f92c99b388f083054f302cbebd99",
     "src/meshpipeline/contracts/quality_limits.py": "b597553948f729a5312e093417d758e2a83f9fca18e48b9defd1104f65f8b88b",
     "src/meshpipeline/contracts/run_outcome.py": "e91c5fa1bf94ab091b72dd0593cb9f7c8f30b9832f40bed0478c09f12d7cf241",
-    "src/meshpipeline/contracts/workspace.py": "ce31174b34c0f232e7b25bd7285af84a2958fab7ee3a443469d324dd90e4d4d3"
+    "src/meshpipeline/contracts/workspace.py": "82e2f68e531a1514a040f3e6a236b1cb7f797c2fc67f4254e31063067bbb4392"
   },
   "closure": 2,
   "loosened": {
@@ -34,14 +34,14 @@
   "cases": 2141,
   "cases_hash": "2c4a000d3a2330f0",
   "coverage": {
-    "lines": 266,
-    "reached": 251,
+    "lines": 265,
+    "reached": 250,
     "files": [
       {
         "file": "src/meshpipeline/application/build_ledger_record.py",
-        "lines": 266,
-        "reached": 251,
-        "missed": "53, 60, 80-86, 88-90, 359-361"
+        "lines": 265,
+        "reached": 250,
+        "missed": "51, 58, 78-84, 86-88, 357-359"
       }
     ]
   },

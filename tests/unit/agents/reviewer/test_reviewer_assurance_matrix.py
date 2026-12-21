@@ -6,15 +6,26 @@ import re
 
 import pytest
 from tests.execution_publisher_double import RecordingExecutionPublisher
+from tests.unit.agents.intake import kept_part as KP
 
 import meshpipeline.agents.reviewer.visual as visual
 from meshpipeline.agents.reviewer.visual_surface import OpeningContext
 from meshpipeline.contracts import model_inference as llm_router
 from meshpipeline.contracts.review_evidence import EvidenceItem, InspectionTarget, TargetKind
 from meshpipeline.engines.registry import ENGINE_CATALOG
+from meshpipeline.pipeline import opus_run
 
-# The approved upload these records describe - identity, never a workspace path.
-_GEOMETRY_SOURCE = {'source_id': '11111111-1111-4111-8111-111111111111', 'owner_id': 'o', 'object_key': 'sources/11111111-1111-4111-8111-111111111111', 'sha256': '1cf0557a718c367ab1cb8e34e7a86a191fbc5f1ff9f1b64f4466c8d2784ba4b8', 'size_bytes': 512, 'original_filename': 'wing.step', 'suffix_hint': '.step'}
+# THE KEPT RUN EACH ENGINE IS REVIEWED ON: the older reviewer judges only a kept route's run, so every engine here is
+# driven on a real kept kind with its upload, read as kept by the real check (opus_run.owner_of) - never kept by an
+# empty purpose. gmsh: a 2D plane-stress part; cfMesh: a 2D flow (its native cartesian2DMesh); snappy_multiregion: a
+# whole thermal model (ECXML) read as conjugate heat transfer. snappyHexMesh and VMTK are 3D flow meshers only, so a
+# run on them is Opus's kind (engines/cfd_engineer.applies) and never reaches this reviewer: their spec-level
+# obligations are still checked below (cross-engine contract), with no reviewer run.
+_KEPT_KIND = {
+    "gmsh": ({"purpose": "structural", "dimensionality": "2D"}, "plate.step"),
+    "cfmesh": ({"purpose": "external_cfd", "dimensionality": "2D"}, "wing.step"),
+    "snappy_multiregion": ({"purpose": "conjugate_heat_transfer"}, "board.ecxml"),
+}
 
 
 # Collect ids ONLY from real evidence announcements: an interactive `[evidence: t-003]` marker or a
@@ -151,20 +162,27 @@ def _drive(engine, *, manifest, engine_params, targets, reviewer, monkeypatch, t
     # the canonical run record goes through the shared sink, so silence it there
     monkeypatch.setattr("meshpipeline.capture.logger.TrainingLogger", _TL)
 
+    return asyncio.run(visual.node_reviewer(_kept_state(engine, tmp_path, mesh_manifest=manifest,
+                                                        engine_params=engine_params)))
+
+
+def _kept_state(engine, tmp_path, **over):
+    kind, filename = _KEPT_KIND[engine]
     state = {
-        "job_id": "e2e", "engine": engine, "purpose": "",
-        "openfoam_workspace": str(tmp_path), "mesh_manifest": manifest,
-        "engine_params": engine_params, "retry_count": 0, "geometry_source": _GEOMETRY_SOURCE,
+        "job_id": "e2e", "engine": engine, **kind,
+        "openfoam_workspace": str(tmp_path), "mesh_manifest": {}, "engine_params": {},
+        "retry_count": 0, "geometry": {"ref": KP.upload_ref(filename)},
         "request_txt": "mesh it", "review_brief_txt": "check it", "user_id": "u",
         # the reviewer only ever judges an executor-validated mesh defense-in-depth)
-        "executor_success": True,
+        "executor_success": True, **over,
     }
-    return asyncio.run(visual.node_reviewer(state))
+    assert opus_run.owner_of(state) == opus_run.OWNER_KEPT
+    return state
 
 
 def _axes(engine):
     from meshpipeline.engines.assurance import derive_assurance_plan
-    return list(derive_assurance_plan(ENGINE_CATALOG[engine], "").axis_names)
+    return list(derive_assurance_plan(ENGINE_CATALOG[engine], _KEPT_KIND[engine][0]["purpose"]).axis_names)
 
 
 # per-engine fixtures: manifest with passing metrics + the discovered targets
@@ -172,19 +190,9 @@ _GMSH_MANIFEST = {"mesh_units": "m", "patch_types": {"fixed": 1, "load": 1},
                   "quality": {"sicn_low_fraction": 0.0, "min_sicn": 0.6}, "patches": {}}
 _GMSH_TARGETS = _targets((TargetKind.GROUP, "group:2:1"), (TargetKind.GROUP, "group:2:2"))
 
-_VMTK_MANIFEST = {"mesh_units": "m", "n_open_profiles": 2,
-                  "mesh_paths": {"surface": "m.msh", "centerlines": "c.vtp"},
-                  "quality": {"layer_coverage": 0.85, "min_quality": 0.5, "cells": 5000}}
-_VMTK_PARAMS = {"boundary_layers": 2}
 _VMTK_TARGETS = _targets((TargetKind.OPENING, "opening:0"), (TargetKind.OPENING, "opening:1"),
                          (TargetKind.LAYER_REGION, "layer_region:wall"),
                          (TargetKind.BRANCH, "branch:0"))
-
-_SNAPPY_MANIFEST = {"mesh_units": "m", "inspection_regions": [{"name": "midspan"}],
-                    "patches": {"inlet": 1, "wall": 1},
-                    "quality": {"max_non_ortho": 10.0, "layer_coverage": 0.7, "skew_fraction": 0.0}}
-_SNAPPY_TARGETS = _targets((TargetKind.PATCH, "patch:inlet"), (TargetKind.PATCH, "patch:wall"),
-                           (TargetKind.REGION, "region:midspan"))
 
 _CFMESH_MANIFEST = {"mesh_units": "m", "patches": {"inlet": 1, "wall": 1},
                     "quality": {"max_non_ortho": 10.0}}
@@ -196,13 +204,14 @@ _MR_MANIFEST = {"mesh_units": "m", "regions": [{"name": "fluid"}, {"name": "soli
 _MR_TARGETS = _targets((TargetKind.PATCH, "patch:inlet"),
                        (TargetKind.REGION, "region:fluid"), (TargetKind.REGION, "region:solid"))
 
+# the engines a kept run is reviewed on (_KEPT_KIND)
 _ENGINE = {
     "gmsh": (_GMSH_MANIFEST, {}, _GMSH_TARGETS),
-    "vmtk": (_VMTK_MANIFEST, _VMTK_PARAMS, _VMTK_TARGETS),
-    "snappy": (_SNAPPY_MANIFEST, {}, _SNAPPY_TARGETS),
     "cfmesh": (_CFMESH_MANIFEST, {}, _CFMESH_TARGETS),
     "snappy_multiregion": (_MR_MANIFEST, {}, _MR_TARGETS),
 }
+# every engine's discovered targets, for the ledger-only coverage check (no reviewer run)
+_TARGETS_OF = {"gmsh": _GMSH_TARGETS, "vmtk": _VMTK_TARGETS}
 
 
 def _inspect_ids(targets):
@@ -223,9 +232,8 @@ def test_complete_hybrid_evidence_passes(engine, monkeypatch, tmp_path):
 
 
 # A failing ADVISORY metric is reported, not vetoed. Every axis-required metric these engines
-# declare is advisory - max_non_ortho (snappy/cfmesh/multiregion), sicn_low_fraction (gmsh),
-# layer_coverage (vmtk) - and the genuinely gating criteria never reach the reviewer at all: the
-# quality_floor flow gate refuses the mesh first. So a veto here could only ever be a false one, and
+# declare is advisory - max_non_ortho (cfmesh/multiregion), sicn_low_fraction (gmsh) - and the
+# genuinely gating criteria never reach the reviewer at all: the quality_floor flow gate refuses the mesh first. So a veto here could only ever be a false one, and
 # it was: it destroyed a production-grade Ahmed body mesh whose own manifest said production_grade.
 @pytest.mark.parametrize("engine", sorted(_ENGINE))
 def test_failing_advisory_metric_does_not_block_pass(engine, monkeypatch, tmp_path):
@@ -237,8 +245,6 @@ def test_failing_advisory_metric_does_not_block_pass(engine, monkeypatch, tmp_pa
             m["quality"][k] = 1e6
     if "sicn_low_fraction" in m["quality"]:
         m["quality"]["sicn_low_fraction"] = 1.0
-    if "layer_coverage" in m["quality"] and engine == "vmtk":
-        m["quality"]["layer_coverage"] = -1.0
     rv = _Reviewer(inspect=_inspect_ids(targets), verdict="PASS", axes=_axes(engine))
     out = _drive(engine, manifest=m, engine_params=ep, targets=targets, reviewer=rv,
                  monkeypatch=monkeypatch, tmp_path=tmp_path)
@@ -272,24 +278,26 @@ def test_grounded_defect_can_fail(engine, monkeypatch, tmp_path):
 
 
 # partial target loss (discovery short of the obligation) is non-verdict
-def test_partial_vmtk_opening_loss_is_non_verdict(monkeypatch, tmp_path):
-    # n_open_profiles=2 but discovery produces ONE opening -> partial loss, blocked before provider
-    targets = _targets((TargetKind.OPENING, "opening:0"),
-                       (TargetKind.LAYER_REGION, "layer_region:wall"),
-                       (TargetKind.BRANCH, "branch:0"))
-    rv = _Reviewer(inspect=[t.target_id for t in targets], verdict="PASS", axes=_axes("vmtk"))
-    out = _drive("vmtk", manifest=_VMTK_MANIFEST, engine_params=_VMTK_PARAMS, targets=targets,
+def test_partial_group_loss_is_non_verdict(monkeypatch, tmp_path):
+    # the 2D plate declares two physical groups but discovery produces ONE -> partial loss, blocked before provider
+    targets = _targets((TargetKind.GROUP, "group:2:1"))
+    rv = _Reviewer(inspect=[t.target_id for t in targets], verdict="PASS", axes=_axes("gmsh"))
+    out = _drive("gmsh", manifest=_GMSH_MANIFEST, engine_params={}, targets=targets,
                  reviewer=rv, monkeypatch=monkeypatch, tmp_path=tmp_path)
     assert out.get("reviewer_verdict") != "PASS" and out.get("api_failure")
+    assert out.get("api_failure") == "reviewer_evidence_missing"
 
 
-def test_snappy_region_less_job_is_valid_without_a_fake_region_obligation(monkeypatch, tmp_path):
-    # no authored regions -> no REGION obligation; inspecting the patches is enough to PASS
-    m = {**_SNAPPY_MANIFEST}
-    m.pop("inspection_regions")
+def test_a_region_less_job_is_valid_without_a_fake_region_obligation(monkeypatch, tmp_path):
+    # no authored regions -> no REGION obligation; inspecting the patches is enough to PASS (a kept 2D flow on cfMesh,
+    # whose obligation is snappyHexMesh's: every patch plus each authored inspection region)
+    m = {**_CFMESH_MANIFEST}
+    m.pop("inspection_regions", None)
+    owed = ENGINE_CATALOG["cfmesh"].expected_target_obligations(m, {}, _KEPT_KIND["cfmesh"][0]["purpose"])
+    assert {o.kind for o in owed} == {TargetKind.PATCH}
     targets = _targets((TargetKind.PATCH, "patch:inlet"), (TargetKind.PATCH, "patch:wall"))
-    rv = _Reviewer(inspect=[t.target_id for t in targets], verdict="PASS", axes=_axes("snappy"))
-    out = _drive("snappy", manifest=m, engine_params={}, targets=targets, reviewer=rv,
+    rv = _Reviewer(inspect=[t.target_id for t in targets], verdict="PASS", axes=_axes("cfmesh"))
+    out = _drive("cfmesh", manifest=m, engine_params={}, targets=targets, reviewer=rv,
                  monkeypatch=monkeypatch, tmp_path=tmp_path)
     assert out.get("reviewer_verdict") == "PASS", out
 
@@ -301,7 +309,7 @@ def test_snappy_region_less_job_is_valid_without_a_fake_region_obligation(monkey
 def test_non_patch_kinds_survive_into_coverage(engine, kinds, monkeypatch, tmp_path):
     from meshpipeline.agents.reviewer.unified import record_operation_evidence
     from meshpipeline.contracts.evidence_ledger import EvidenceLedger
-    _m, _ep, targets = _ENGINE[engine]
+    targets = _TARGETS_OF[engine]
     L = EvidenceLedger()
     for t in targets:
         ev = EvidenceItem(evidence_id="s", seq=1, label="l", purpose="p", image_ref="/x.png",
@@ -401,10 +409,8 @@ def test_renderer_failure_is_a_non_verdict_not_provider_down(monkeypatch, tmp_pa
     monkeypatch.setattr("meshpipeline.capture.logger.TrainingLogger", _TL)
 
     import asyncio
-    out = asyncio.run(visual.node_reviewer({
-        "job_id": "e2e", "engine": "gmsh", "purpose": "", "openfoam_workspace": str(tmp_path),
-        "mesh_manifest": m, "engine_params": ep, "retry_count": 0, "geometry_source": _GEOMETRY_SOURCE,
-        "request_txt": "m", "review_brief_txt": "c", "user_id": "u", "executor_success": True}))
+    out = asyncio.run(visual.node_reviewer(_kept_state("gmsh", tmp_path, mesh_manifest=m, engine_params=ep,
+                                                       request_txt="m", review_brief_txt="c")))
     assert out.get("reviewer_verdict") is None and out.get("api_failure")
     assert out["api_failure"] == "reviewer_render_unavailable"
     assert classify_api_failure(out["api_failure"]) is FailureClass.REVIEW_EVIDENCE_MISSING

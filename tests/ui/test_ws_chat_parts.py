@@ -13,17 +13,18 @@ import os
 from pathlib import Path
 
 import pytest
+from conftest import seed_builds
 
 pytestmark = pytest.mark.ui
 
-CARD = {"kind": "build", "ref": 6, "title": "Build #6 · Notes",
+CARD = {"kind": "build", "ref": 6, "title": "Build 3 · Notes",
         "rows": [["Worst shape", "0.08 (limit 0.10)", "failed"], ["Cells", "8.1 M"], ["Layer cover", "97.2 %"],
                  ["Time", "11 min"]],
         "more": 2, "buttons": ["open_outputs", "show_in_viewer"]}
-STEP = {"kind": "step", "ref": 14, "title": "Build #14 · Boundary layers",
+STEP = {"kind": "step", "ref": 14, "title": "Build 2 · Medium · Boundary layers",
         "rows": [["Time", "4 min"], ["Layers", "8"], ["First layer", "0.012 mm"]], "more": 0,
         "buttons": ["show_in_viewer"]}
-LONG = {"kind": "build", "ref": 9, "title": "Build #9 · Passed", "rows": [
+LONG = {"kind": "build", "ref": 9, "title": "Build 4 · Passed", "rows": [
     # (long enough to be cut in any font the machine has: a narrow fallback font fits 70 characters in the card)
     ["Fewest cells across a wall in the thinnest rib of the left bracket arm, counted where the arm meets the mounting plate", "3"], ["Cells", "123 M"]],
     "more": 0, "buttons": []}
@@ -53,7 +54,7 @@ CHAT = """(() => {
   const host = () => { let h = document.getElementById('chat-controls'); const b = document.getElementById('send-btn');
     if (!h && b) { h = document.createElement('div'); h.id = 'chat-controls'; h.style.display = 'contents';
       b.insertAdjacentElement('beforebegin', h); } return h; };
-  const c = {state: 'idle', fns: [], intercepts: [], sent: [], stops: 0,
+  const c = {state: 'idle', fns: [], before: [], sent: [], stops: 0,
     send(text, {context} = {}) { this.sent.push([text, context || null]);
       const g = document.createElement('div'); g.className = 'im user';
       g.innerHTML = '<div class="who">You</div><div class="bub"></div>'; g.querySelector('.bub').textContent = text;
@@ -61,11 +62,11 @@ CHAT = """(() => {
     turnRunning() { return this.state === 'running'; },
     onTurnState(fn) { this.fns.push(fn); },
     stopTurn() { this.stops += 1; setTimeout(() => this.set('idle'), 60); return Promise.resolve({ok: true}); },
-    interceptSend(fn) { this.intercepts.push(fn); },
+    beforeSend(fn) { this.before.push(fn); },
     controlsHost: host,
     set(s) { this.state = s; this.fns.forEach((f) => f(s)); },
-    // what composer.js does with typed words: a package may take them, else they are sent
-    typed(text) { if (this.intercepts.some((f) => f(text) === true)) return 'taken'; this.send(text); return 'sent'; },
+    // what composer.js does with typed words: packages hear a message is going, then it is always sent
+    typed(text) { this.before.forEach((f) => f()); this.send(text); return 'sent'; },
   };
   const inp = document.getElementById('chat-input'); inp.disabled = false;
   document.getElementById('send-btn').disabled = false;
@@ -80,6 +81,8 @@ CHAT = """(() => {
 
 def _load(live):
     assert live.evaluate(LOAD)
+    # the picker knows ledger rows 1..30 as single builds: "Build n" is row n (wave 9 decision 5)
+    seed_builds(live)
 
 
 def _card(live, card):
@@ -106,10 +109,21 @@ def test_a_build_card_draws_its_rows_its_more_and_two_buttons(live):
         failRed: getComputedStyle(c.querySelector('.wsx-fail')).color === want,
         valueNotRed: getComputedStyle(c.querySelector('.wsx-row dd')).color !== want,
         cellsNotRed: getComputedStyle(c.querySelectorAll('.wsx-row dd')[1]).color !== want}; })()""")
-    assert got["title"] == "Build #6Notes"
+    assert got["title"] == "Build 3Notes"
     assert got["more"] == "2 more in Outputs" and got["moreButton"] is None     # (Open outputs is the card's button)
     assert got["buttons"] == [["open_outputs", "Open outputs"], ["show_in_viewer", "Show in Viewer"]]
     assert got["failRed"] and got["valueNotRed"] and got["cellsNotRed"]   # status colour only on the failed word
+
+
+def test_a_title_naming_a_familys_mesh_keeps_the_whole_name_and_its_status_mark(live):
+    """Wave 10: the server names the build the picker's way, "Build 2 · Medium" - a dot inside the name - so the status
+    is what follows the last dot, and a passed build still gets its tick."""
+    _load(live)
+    _card(live, {**CARD, "ref": 5, "title": "Build 2 \u00b7 Medium \u00b7 Passed"})
+    got = live.evaluate("""(() => { const c = [...document.querySelectorAll('.wsx-card')].at(-1);
+      return {head: c.querySelector('.wsx-head').textContent, status: c.querySelector('.wsx-status').textContent,
+              tick: !!c.querySelector('.wsx-title svg.wsx-ico')}; })()""")
+    assert got == {"head": "Build 2 \u00b7 Medium", "status": "Passed", "tick": True}, got
 
 
 def test_a_long_label_is_cut_with_its_whole_text_in_the_tooltip(live):
@@ -150,7 +164,7 @@ def test_a_replys_steps_are_one_folded_group_above_its_words(live):
 def test_the_answer_and_the_about_line_are_said_in_words(live):
     _load(live)
     assert live.evaluate("__X.sl.aboutWords({build: 14, step: 'Volume & layers', input: 'growth'})") == \
-        "About #14 · Volume & layers · growth"
+        "About Build 14 · Volume & layers · growth"
     assert live.evaluate("__X.sl.aboutWords({version: 'v_9c41', study: 'st_41'})") == "About the version"
     assert live.evaluate("__X.sl.aboutWords({})") == ""
     got = live.evaluate("""(() => { const d = document.createElement('div');
@@ -182,10 +196,10 @@ def test_the_viewer_card_says_what_opus_showed_and_shows_it_again(live):
     _load(live)
     got = live.evaluate(f"""(() => [__X.vc.viewTitle({json.dumps(VIEW)}), __X.vc.viewRows({json.dumps(VIEW)}),
       __X.vc.viewTitle({json.dumps(PLOT)}), __X.vc.viewRows({json.dumps(PLOT)})])()""")
-    assert got[0] == "Build #14 in the Viewer"
+    assert got[0] == "Build 14 in the Viewer"
     assert got[1] == [["Colour by", "y+ estimate"], ["Range", "0 to 1.5"], ["Parts", "Wing"]]
     assert got[2] == "Worst shape against base size · in the Plot"
-    assert got[3] == [["Builds", "#5, #6, #7 and #8"], ["Colour by", "Growth"]]
+    assert got[3] == [["Builds", "Build 5, Build 6, Build 7 and Build 8"], ["Colour by", "Growth"]]
     # live: a view push draws one card where the conversation is; its button sends the same view again to the windows
     got = live.evaluate(f"""(() => {{
       const seen = []; __X.reg.onPush('view', (m) => seen.push(m.show));
@@ -198,7 +212,7 @@ def test_the_viewer_card_says_what_opus_showed_and_shows_it_again(live):
               cardsAfterClick: cards().length - before,
               rows: [...c.querySelectorAll('.wsx-kv-row')].map((r) => [r.querySelector('dt').textContent,
                                                                      r.querySelector('dd').textContent])}}; }})()""")
-    assert got == {"title": "Build #14 in the Viewer", "btn": "Show in the Viewer", "seen": 2, "cardsAfterClick": 0,
+    assert got == {"title": "Build 14 in the Viewer", "btn": "Show in the Viewer", "seen": 2, "cardsAfterClick": 0,
                    "rows": [["Colour by", "y+ estimate"], ["Range", "0 to 1.5"], ["Parts", "Wing"]]}
     # reload: the history's views come back after their message, once (one already drawn live is not drawn again)
     got = live.evaluate(f"""(() => {{
@@ -227,14 +241,14 @@ def test_a_plot_card_says_what_is_plotted_its_limit_and_its_best_point(live):
               __X.vc.viewTitle({json.dumps(LINE)}), __X.vc.viewRows({json.dumps(LINE)}),
               __X.vc.viewTitle({json.dumps(HIST)}, H), __X.vc.viewRows({json.dumps(HIST)}, H)]; }})()""")
     assert got[0] == "Worst shape against base size · in the Plot"
-    assert got[1] == [["Builds", "#5, #6, #7 and #8"], ["Colour by", "Growth"], ["Limit", "≥ 0.10"],
-                      ["Best", "#6 · 0.23 at 3 mm"]]
+    assert got[1] == [["Builds", "Build 5, Build 6, Build 7 and Build 8"], ["Colour by", "Growth"], ["Limit", "≥ 0.10"],
+                      ["Best", "Build 6 · 0.23 at 3 mm"]]
     assert got[2] == "Cells against base size · in the Plot"
-    assert got[3] == [["Builds", "All builds"], ["Limit", "≤ 20 M"], ["Best", "#2 · 3.4 M at 4 mm"]]
+    assert got[3] == [["Builds", "All builds"], ["Limit", "≤ 20 M"], ["Best", "Build 2 · 3.4 M at 4 mm"]]
     # before the series is read: the title and the builds already, never "The part" and never an empty card
     assert got[4] == "Cells against base size · in the Plot" and got[5] == [["Builds", "All builds"]]
     assert got[6] == "Element shape histogram · in the Plot"
-    assert got[7] == [["Builds", "#14 and #18"], ["Limit", "0.10"]]
+    assert got[7] == [["Builds", "Build 14 and Build 18"], ["Limit", "0.10"]]
     # the facts are read as the Plot reads them: the fields, then the series for the command's own axes and builds
     got = live.evaluate(f"""(async () => {{
       const calls = [];
@@ -370,16 +384,16 @@ def test_the_best_point_is_the_studys_best_and_ties_go_as_the_study_orders_them(
                                                   series: {json.dumps(LINE_SERIES)}, studies: [{json.dumps(study)}]}})),
       }}; }})()""")
     # #7 and #14 tie at 0.23 (#9 is higher but fails a check): fewer cells wins, whichever build it is
-    assert got["fewer"] == "#7 · 0.23 at 4 mm" and got["fewer2"] == "#14 · 0.23 at 3.5 mm"
+    assert got["fewer"] == "Build 7 · 0.23 at 4 mm" and got["fewer2"] == "Build 14 · 0.23 at 3.5 mm"
     # the same cells, or none measured: the newer build; a build with a count goes before one without
-    assert got["same"] == got["unknown"] == "#14 · 0.23 at 3.5 mm"
-    assert got["oneKnown"] == "#14 · 0.23 at 3.5 mm"
+    assert got["same"] == got["unknown"] == "Build 14 · 0.23 at 3.5 mm"
+    assert got["oneKnown"] == "Build 14 · 0.23 at 3.5 mm"
     # the latest study on worst shape says #7: the card says #7, though #14 has fewer cells
-    assert got["study"] == "#7 · 0.23 at 4 mm"
+    assert got["study"] == "Build 7 · 0.23 at 4 mm"
     # the study's best is not on this plot: the study's order again
-    assert got["gone"] == "#14 · 0.23 at 3.5 mm"
+    assert got["gone"] == "Build 14 · 0.23 at 3.5 mm"
     # cells on a part whose study aims at worst shape: the lowest, never called the best
-    assert "Best" not in got["other"] and got["other"]["Lowest"] == "#2 · 3.4 M at 4 mm"
+    assert "Best" not in got["other"] and got["other"]["Lowest"] == "Build 2 · 3.4 M at 4 mm"
     # the studies and the builds are read with the series
     got = live.evaluate(f"""(async () => {{
       const calls = [];
@@ -405,6 +419,6 @@ def test_the_best_point_follows_the_study_pick_example_and_only_a_passing_build_
         example: rows({json.dumps({"points": pts, "limits": []})}, []).Best,
         none: rows({json.dumps(failing)}, []),
       }}; }})()""")
-    assert got["example"] == "#8 · 0.14 at 8 mm"
+    assert got["example"] == "Build 8 · 0.14 at 8 mm"
     assert "Best" not in got["none"], got["none"]
 

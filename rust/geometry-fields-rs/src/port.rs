@@ -13,8 +13,6 @@ use vocabulary_rs::port::str_or_empty;
 const AXES: [&str; 6] = ["+x", "-x", "+y", "-y", "+z", "-z"];
 const UP_AXES: [&str; 6] = ["+z", "-z", "+y", "-y", "+x", "-x"];
 const DEFAULT_UP: &str = "+z";
-/// SETUP-tmp8's switch: on (`LONG_AXIS_ON = [True]`; only tests turn it off).
-const LONG_AXIS_ON: bool = true;
 const LONG_RATIO: f64 = 2.0;
 const FLAT_RATIO: f64 = 0.25;
 const FLAT_LONG: f64 = 1.3;
@@ -330,7 +328,7 @@ pub fn long_axis(size_mm: Vec<f64>) -> Result<Option<Value>, String> {
 }
 
 fn long_up(size_mm: &Value, up_axis: &str, up_settled: bool) -> Option<char> {
-    if !LONG_AXIS_ON || up_settled {
+    if up_settled {
         return None;
     }
     let up = up_of(up_axis).chars().nth(1)?;
@@ -629,7 +627,7 @@ pub fn external_declaration_data(body: Value) -> Result<Vec<String>, String> {
             && py_len(size)? == 3
             && same(float_of(r)?, along(size, axis)?)
         {
-            lines.push("That is the part's length along the flow: our default, not a length the user gave.".into());
+            lines.push("That is the part's length along the flow: the default, not a length the user gave.".into());
         }
     }
     if truthy(Some(ext_v))? {

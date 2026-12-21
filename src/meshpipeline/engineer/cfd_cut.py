@@ -248,11 +248,6 @@ def cut_image(scene, vol: Volume, *, axis: str = "x", at_mm: float | None = None
     return img, info
 
 
-def cut(scene, vol: Volume, **kw) -> tuple[bytes, dict[str, Any]]:
-    img, info = cut_image(scene, vol, **kw)
-    return PIC.png(img), info
-
-
 def _cad_line(X: np.ndarray, T: np.ndarray, k: int, at: float) -> np.ndarray:
     """The part's own surface (a tessellation: nodes mm, triangles) cut by the plane: segments (n, 2, 3) in mm."""
     d = X[:, k] - at

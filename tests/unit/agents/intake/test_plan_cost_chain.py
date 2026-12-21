@@ -336,7 +336,17 @@ def world_unsized(monkeypatch):
     monkeypatch.setattr(GC, "read_check", lambda sid: {"facts": {}})
     monkeypatch.setattr(PM, "parts_seen", lambda check: {"route": PM.ROUTE_FEA, "table": [{"id": "Part_1"}],
                                                          "pictures": []})
-    monkeypatch.setattr(PM, "_route_ask", lambda route: ("c", "p", False))
+    # (the parts reading answers nothing: the model is never asked here)
+    from types import SimpleNamespace
+
+    from meshpipeline.cad import part_words as PW
+    from meshpipeline.contracts import object_storage as OS
+    monkeypatch.setattr(OS, "get_object_store", lambda: SimpleNamespace(download_file=lambda **_k: None))
+    monkeypatch.setattr(GC, "read_opus_stage", lambda sid: None)        # a kept part: no Opus stage marker
+
+    async def _nothing(*_a, **_k):
+        return PW.section("none", note="nothing read")
+    monkeypatch.setattr(PW, "ask", _nothing)
     asked = MR.section("none")
     monkeypatch.setattr(PM, "read_fea_notes", lambda state, sid: (asked, asked))
     monkeypatch.setattr(PC, "stage_sized", lambda sid: False)

@@ -143,6 +143,33 @@ def test_a_passed_cfd_mesh_has_no_empty_lists(live, tmp_path):
     assert_clean(live, "the CFD result screen")
 
 
+
+def test_a_held_back_mesh_on_opus_run_says_the_fact_and_points_to_opus(live, tmp_path):
+    """Wave 10 decision 8: on Opus's run the held-back panel says only that the mesh was held back, not delivered,
+    and to tell Opus in the chat - no promise of a second check or a delivery. The kept route keeps its own text."""
+    surf = _payload(tmp_path, shear=0.0)
+    held = {"metrics": {"pass": False}, "unreviewed": True, "findings": ["worst shape"], "files": FILES[1:], "notes": []}
+    _open(live, "rp-held-opus", surf, {**held, "opus": True})
+    _open(live, "rp-held-kept", surf, held)
+    why = live.evaluate("""(() => Object.fromEntries(['rp-held-opus', 'rp-held-kept'].map((j) => {
+      const w = document.querySelector('#viewer-' + j + ' .v-why');
+      return [j, {text: w.innerText.replace(/\\s+/g, ' ').trim(),
+                  button: document.getElementById('v-accept-' + j).textContent.trim()}]; })))()""")
+    opus, kept = why["rp-held-opus"], why["rp-held-kept"]
+    assert opus["text"].startswith("This mesh was held back, not delivered."), opus
+    assert "tell Opus in the chat" in opus["text"] and opus["button"] == "Tell Opus in the chat \u2192", opus
+    for promise in ("checked again", "and delivered", "your standard"):
+        assert promise not in opus["text"], (promise, opus)
+    assert "checked again against your standard and delivered" in kept["text"], kept
+    assert kept["button"] == "This is acceptable \u2192", kept
+    # the press on Opus's run drafts the words into the chat box: nothing is posted, no box of its own
+    live.evaluate("(async () => { (await import('/static/js/shell/composer.js')).enableInput(); "
+                  "document.getElementById('v-accept-rp-held-opus').click(); })()")
+    live.wait_for("document.getElementById('chat-input').value.length > 0", what="the words in the chat box")
+    assert not live.evaluate("!!document.querySelector('.v-modal')")
+    assert_clean(live, "a held-back mesh on Opus's run")
+
+
 CFD_FILES = [
     {"id": "", "type": "repair_report", "label": "CAD inspection report (.json)", "size": 1100, "url": "#"},
     {"id": "", "type": "mesh_bundle", "label": "OpenFOAM case (.tar.gz)", "size": 182_800_000, "url": "#"},

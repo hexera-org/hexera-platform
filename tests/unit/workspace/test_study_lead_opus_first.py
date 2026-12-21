@@ -40,8 +40,9 @@ def eng(route, monkeypatch):  # noqa: F811 - the imported fixture, taken by name
     monkeypatch.setattr(msg, "_settle_route_change", _aboom)                   # C4
     monkeypatch.setattr(PG, "read", _aboom)                                    # C7, C8
     monkeypatch.setattr(ap, "classify", _boom("ap.classify"))                  # C6
-    monkeypatch.setattr(FL, "conditions_kept_at_plan", _boom("conditions_kept_at_plan"))        # C10
-    monkeypatch.setattr(FL, "conditions_changed_at_plan", _boom("conditions_changed_at_plan"))  # C11
+    # C10 / C11: the conditions readers at the plan (flow.conditions_kept_at_plan / _changed_at_plan) are gone (wave 11,
+    # lead decision 1); the words below must still reach Opus untouched
+    assert not hasattr(FL, "conditions_kept_at_plan") and not hasattr(FL, "conditions_changed_at_plan")
     route.opus = lambda s, kw: None                    # Opus answers in words (scripted per test where it acts)
     return route
 

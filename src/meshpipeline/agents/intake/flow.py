@@ -1,5 +1,5 @@
 # Responsibility: Own the intake's standard questionnaire - the fixed steps of each route, in order, their fixed words and buttons, which of them comes next, and the plan the application submits itself - so the order of a chat is the application's, never the model's mood.
-# Owns: the CFD flow-conditions question and the flow-kind question, the reading of their answers, and the line an off-script answer returns to.
+# Owns: the flow-kind question, the reading of its answer, and the line an off-script answer returns to.
 # Boundaries: pure over the conversation, except geometry_flow_facts, which reads the stored geometry check once its naming has landed. It stores nothing.
 # Collaborates with: agents/intake/plan_submission.py (the plan built from what is read here, and the turn that submits it), agents/intake/agent.py (runs the turn), agents/intake/message.py (asks the application's own questions), application/purpose_map.py (the purpose and analysis questions), agents/intake/approval.py (the plan line).
 """THE STANDARD QUESTIONNAIRE.
@@ -8,9 +8,13 @@ Every chat is the same short questionnaire. The application asks every step in f
 answers, and submits the plan itself; the model only answers what the user asks off-script (and reads
 a correction to a plan that stands):
 
-    FEA           purpose -> stage -> confirmed -> analysis -> plan            -> started
-    CFD external  purpose -> stage -> confirmed -> plan     -> flow_conditions -> started
-    CFD internal  purpose -> stage -> confirmed -> plan     -> flow_conditions -> started
+    FEA           purpose -> stage -> confirmed -> analysis -> plan -> started
+    Repair only   purpose -> stage -> confirmed -> plan     -> started
+
+A 3D flow is never planned here (wave 11, lead decision 1): every 3D flow on an upload is Opus's, and a part
+an older route answered comes back to Opus when the user asks for a flow (purpose_map._route_back_to_opus). The
+CFD flow-conditions question asked under the old scripted CFD plan (CFDREQ-37) is gone; its words are still
+recognised in stored conversations (is_conditions_question).
 
 `purpose`         "Geometry received. What are you meshing this for?" (the upload's greeting)
 `purpose_clarify` the one two-button question when the words did not say CFD or FEA (or cooling)
@@ -24,19 +28,10 @@ a correction to a plan that stands):
                   stays open - every decision is made in the chat (INFO-ONLY, 17 Dec).
 `confirmed`       the short "Confirmed: <part>" card the stage leaves in the chat when it goes on by itself
 `analysis`        FEA: "What will you analyze?" with its buttons
-`flow_conditions` CFD, asked AFTER the plan (CFDREQ-37, rulebook 122): the plan is built on the proposal - what
-                  flows, how fast, the wall treatment - and one more message says what it assumed, with
-                  "OK" or "Resolve the wall (y⁺ ≈ 1)" buttons. Nothing waits on it: Proceed or a go runs
-                  the proposal; OK keeps it; the button or the user's own words redo the plan. The mesh
-                  uses exactly these: the fluid and its speed size the first cell at the wall, and the
-                  wall treatment (wall functions, y⁺ 30–300, or a resolved wall, y⁺ ≈ 1) sets the layers -
-                  the plan carries them as one sentence the run reads back (contracts/flow_conditions,
-                  CFDREQ-8). (Asked before the plan only when the application cannot build the plan.)
 `plan`            the plan card - the mesh plan, the notes box, and Proceed - under one fixed line
 `started`         the run starts
 
-A step the user answered early is skipped (an analysis named in the first message, the fluid and its
-speed named before the stage). Off-script words are answered briefly and the chat returns to the same
+A step the user answered early is skipped (an analysis named in the first message). Off-script words are answered briefly and the chat returns to the same
 step in the same words (`return_line`). Nothing else is ever asked.
 """
 from __future__ import annotations
@@ -46,7 +41,6 @@ from collections.abc import Iterable, Mapping
 from typing import Any
 
 from meshpipeline.application import flow_kind as _fk
-from meshpipeline.contracts import flow_conditions as _FC
 
 ROUTE_FEA, ROUTE_CFD = "fea", "cfd"
 
@@ -58,30 +52,19 @@ def found(rx: re.Pattern, text: Any) -> re.Match | None:
     return next(rx.finditer(str(text or "")), None)
 
 
-# ------------------------------------------------------------- the CFD questions, fixed words ----
+# ------------------------------------------------------------- stored CFD conditions question ----
 
-#: THE FLOW-CONDITIONS QUESTION's two leads (one per flow kind) - fixed; only the proposal in it
-#: follows a fluid or speed the user already named. It comes under the plan, which is built on it.
-#: A plain notice, never the first person or "tell me what to change" (wave-6 G, intake D5): its two buttons
-#: (CONDITIONS_CHOICES) are the way on.
-EXTERNAL_LEAD = "For the flow around it, the plan assumes"
-INTERNAL_LEAD = "For the flow through it, the plan assumes"
-#: CHAT-new6: the leads once the user named the fluid or the speed - what they typed is never said as assumed
-EXTERNAL_TAKEN = "For the flow around it, the plan uses"
-INTERNAL_TAKEN = "For the flow through it, the plan uses"
-_PROPOSAL = " {fluid} at {speed}{inlet}, with {wall}."
-#: the leads while the question came before the plan (rulebook 121 and earlier), and in the first person (before
-#: 20 Dec): a stored conversation still reads
-EARLIER_LEADS = ("What flows around it, and how fast?", "What flows through it, and how fast?",
+#: THE FLOW-CONDITIONS QUESTION's leads, as a stored conversation carries them: the old scripted CFD plan asked it
+#: (CFDREQ-37) until wave 11 (lead decision 1: a 3D flow is Opus's), and before that in the first person - read only,
+#: never asked (reply_writer.check_state reads a stored conversation with them)
+EARLIER_LEADS = ("For the flow around it, the plan assumes", "For the flow through it, the plan assumes",
+                 "For the flow around it, the plan uses", "For the flow through it, the plan uses",
+                 "What flows around it, and how fast?", "What flows through it, and how fast?",
                  "For the flow around it, I've assumed", "For the flow through it, I've assumed",
                  "For the flow around it, I'm using", "For the flow through it, I'm using")
-_LEADS = (EXTERNAL_LEAD, INTERNAL_LEAD, EXTERNAL_TAKEN, INTERNAL_TAKEN, *EARLIER_LEADS)
-#: the wall treatments' words and the plan's conditions sentence are contracts/flow_conditions' (CFDREQ-8): the run
-#: reads the same sentence back, so what the plan says is what the mesh uses
-WALL_FUNCTIONS = _FC.WALL_FUNCTIONS
-WALL_RESOLVED = _FC.WALL_RESOLVED
-#: its buttons: (label, what a click sends)
-CONDITIONS_CHOICES = (("OK", "OK"), ("Resolve the wall (y⁺ ≈ 1)", "Resolve the wall (y⁺ ≈ 1)"))
+#: what its two buttons sent, so a stored press is still read as a step's button (never a note)
+EARLIER_CONDITIONS_SENDS = frozenset({"OK", "Resolve the wall (y⁺ ≈ 1)"})
+
 #: THE FLOW-KIND QUESTION, asked only when neither the geometry nor the words decide it - the
 #: flow-kind authority's own words (FLOW-4), one string in one place. Whatever its buttons send is
 #: read back there as the user's stated words (FLOW-1).
@@ -93,41 +76,17 @@ FLOW_KIND_ASKED = (_fk.QUESTION, *_fk.EARLIER_QUESTIONS)
 FLOW_KIND_CHOICES = (("Through the inside", "The flow goes through the inside"),
                      ("Around the outside", "The flow goes around the outside"))
 
-_DEFAULT_FLUID = {"external": "air at 20 °C", "internal": "water at 20 °C"}
-_DEFAULT_SPEED = {"external": "10 m/s", "internal": "1 m/s"}
-_FLUIDS = _FC.FLUIDS
-_SPEED = _FC.SPEED
-_RESOLVED = re.compile(r"y\s*\+?\s*⁺?\s*(?:≈|~|=|of|below|under|<=?|around)?\s*1\b|resolve(?:d)? (?:the )?wall|"
-                       r"wall[- ]resolved|low[- ]re\b|no wall functions", re.I)
-_FUNCTIONS = re.compile(r"wall functions?|y\s*\+?\s*⁺?\s*(?:≈|~|=|of)?\s*30", re.I)
 OK_WORDS = re.compile(r"^\s*(ok|okay|yes|yep|fine|sure|sounds good|looks good|go ahead|that'?s fine|correct|"
                  r"default|use (?:the )?defaults?)\b[.! ]*$", re.I)
 
 
-def conditions_question(messages: Iterable[Any]) -> str:
-    """The flow-conditions question for this conversation, in its fixed words with its proposal."""
-    kind = flow_kind_of(messages) or "external"
-    got = flow_conditions(messages, answered_only=False)
-    typed = got["said_fluid"] or got["said_speed"]
-    lead = ((INTERNAL_TAKEN if typed else INTERNAL_LEAD) if kind == "internal"
-            else (EXTERNAL_TAKEN if typed else EXTERNAL_LEAD))
-    return lead + _PROPOSAL.format(fluid=got["fluid"], speed=got["speed"],
-                                   inlet=" at the inlet" if kind == "internal" else "",
-                                   wall=WALL_RESOLVED if got["wall"] == "resolved" else WALL_FUNCTIONS)
-
 
 def is_conditions_question(text: Any) -> bool:
+    """Whether a stored message is the old CFD conditions question (EARLIER_LEADS): read only, never asked."""
     t = str(text or "").strip()
-    return any(t.startswith(lead) or ("\n\n" + lead) in t for lead in _LEADS)
+    return any(t.startswith(lead) or ("\n\n" + lead) in t for lead in EARLIER_LEADS)
 
 
-def step_choices(reply: Any) -> list[dict]:
-    """The buttons under a step this module asks, by its words; [] for any other reply."""
-    t = str(reply or "").strip()
-    if is_conditions_question(t):
-        return [{"label": label, "send": send, "soon": False} for label, send in CONDITIONS_CHOICES]
-    # (through or around: one plain sentence, no buttons - render first, 10 Dec)
-    return []
 
 
 def _upload_greeting() -> str:
@@ -189,7 +148,7 @@ def analysis_buttons() -> set[str]:
 
 
 def step_buttons() -> set[str]:
-    return {send for _l, send in CONDITIONS_CHOICES} | {send for _l, send in FLOW_KIND_CHOICES}
+    return set(EARLIER_CONDITIONS_SENDS) | {send for _l, send in FLOW_KIND_CHOICES}
 
 
 def user_texts(messages) -> list[str]:
@@ -263,183 +222,6 @@ def plain_step_answer(text: Any) -> bool:
     return bool(pm.analysis_of(t)) and len(words) <= 4 and "?" not in t and found(_DIGIT, t) is None
 
 
-# ------------------------------------------------------------------------- the CFD conditions ----
-
-def flow_kind_of(messages: Iterable[Any]) -> str:
-    """"internal" or "external": the confirmed declaration's, else the words' (the flow-kind question's
-    answer included); "" when nothing says."""
-    from meshpipeline.application import purpose_map as pm
-
-    decl = latest_declaration(messages)
-    if "; the fluid flows through it." in decl:
-        return "internal"
-    if "; the fluid flows around it." in decl:
-        return "external"
-    return pm.reading_for([m for m in messages or () if isinstance(m, dict)]).topology
-
-
-def _condition_words(messages) -> list[str]:
-    """The user's messages that can carry conditions: never a button the application offered for
-    another step, the stage's own turn, or a question."""
-    skip = analysis_buttons() | {stage_continue()} | {s for _l, s in FLOW_KIND_CHOICES}
-    return [t for t in user_texts(messages) if t not in skip and not asks_something(t)]
-
-
-def flow_conditions(messages: Iterable[Any], *, answered_only: bool = True) -> dict:
-    """The CFD conditions as the user gave them, with the proposal for what they left: {fluid,
-    speed, wall, said_fluid, said_speed, accepted}. The latest word on each wins."""
-    kind = flow_kind_of(messages) or "external"
-    out = {"fluid": _DEFAULT_FLUID[kind], "speed": _DEFAULT_SPEED[kind], "wall": "functions",
-           "said_fluid": False, "said_speed": False, "said_wall": False, "accepted": False}
-    for t in _condition_words(messages):
-        fluid, speed = found(_FLUIDS, t), found(_SPEED, t)
-        if fluid:
-            name = fluid.group(1).lower()
-            out["fluid"], out["said_fluid"] = (f"{name} at 20 °C" if name in ("air", "water") else name), True
-        if speed:
-            out["speed"], out["said_speed"] = " ".join(speed.group(0).split()), True
-        if found(_RESOLVED, t):
-            out["wall"], out["said_wall"] = "resolved", True
-        elif found(_FUNCTIONS, t):
-            out["wall"], out["said_wall"] = "functions", True
-        if found(OK_WORDS, t):
-            out["accepted"] = True
-    return out
-
-
-#: a temperature as people type it, read as part of the conditions (it is said back as not used: CFDREQ-37)
-_TEMPERATURE = re.compile(r"-?\d+(?:[.,]\d+)?\s*(?:°\s*[CFK]|º\s*[CFK]|deg\w*(?:\s*[CF]\b)?|celsius|fahrenheit|"
-                          r"kelvin)", re.I)
-
-
-def conditions_given(text: Any) -> bool:
-    """CFDREQ-37: the words give a flow condition - a fluid, a speed (or flow rate), a wall treatment - or are the
-    "Resolve the wall" button; never a question."""
-    t = str(text or "").strip()
-    if not t or asks_something(t):
-        return False
-    return t == CONDITIONS_CHOICES[1][1] or any(found(rx, t) is not None
-                                                for rx in (_FLUIDS, _SPEED, _RESOLVED, _FUNCTIONS))
-
-
-def conditions_only(text: Any) -> bool:
-    """The words give flow conditions and nothing else for the model to read ("make it 50 m/s", "no, oil at 3 m/s"):
-    a plan redone for them is the application's, as the first plan was. "water at 3 m/s and 2 mm cells" is not."""
-    t = str(text or "")
-    if not conditions_given(t):
-        return False
-    rest = t
-    for rx in (_TEMPERATURE, _SPEED, _FLUIDS, _RESOLVED, _FUNCTIONS):
-        rest = rx.sub(" ", rest)
-    # a bare number left over ("air, 40, wall functions") is no mesh requirement: it is said back as not read
-    return found(SPECIFIC_WORDS, _BARE_NUMBER.sub(" ", rest)) is None
-
-
-_BARE_NUMBER = re.compile(r"\d+(?:[.,]\d+)?")
-
-
-def conditions_changed_at_plan(text: Any, messages: Iterable[Any]) -> bool:
-    """CFDREQ-37: words typed at the plan card of a CFD part that give flow conditions: the plan is redone with them,
-    so the card, the plan's conditions sentence and the run all carry what was typed - never kept as a note beside an
-    old sentence. Only words that are conditions and nothing else: "finer around the air intake" names no fluid, and
-    "50 m/s and 2 mm cells" stays a note the run reads whole (the speed in it still wins at the run)."""
-    msgs = [m for m in messages or () if isinstance(m, dict)]
-    if not cfd_declared(msgs):
-        return False
-    if conditions_only(text):
-        return True
-    # the answer to the question standing under the plan may carry more ("air, 40, wall functions"): a speed or a
-    # wall treatment in it makes it the answer - a fluid word alone ("finer around the air intake") never does
-    t = str(text or "")
-    return conditions_open(msgs[:-1]) and conditions_given(t) and any(
-        found(rx, t) is not None for rx in (_SPEED, _RESOLVED, _FUNCTIONS))
-
-
-#: "OK" to the conditions the plan assumed - kept as they are (never "yes" or "go ahead": those speak of the run)
-_KEEP = re.compile(r"^\s*(ok|okay|fine|sounds good|looks good|that'?s fine|correct|default|use (?:the )?defaults?|"
-                   r"keep (?:it|them|that|those|the defaults?))\b[.! ]*$", re.I)
-
-
-def conditions_asked(messages: Iterable[Any]) -> bool:
-    return any(isinstance(m, dict) and m.get("role") == "assistant" and is_conditions_question(m.get("content"))
-               for m in messages or ())
-
-
-def conditions_open(messages: Iterable[Any]) -> bool:
-    """The conditions question was asked and nothing the user said since answers it."""
-    msgs = [m for m in messages or () if isinstance(m, dict)]
-    return conditions_asked(msgs) and not conditions_answered(msgs)
-
-
-def conditions_kept_at_plan(text: Any, messages: Iterable[Any]) -> bool:
-    """CFDREQ-37: "OK" (the button or the words) to the conditions question standing under the plan: the assumed
-    conditions are kept and nothing starts - the plan line is the answer. `messages` ends with this message."""
-    msgs = [m for m in messages or () if isinstance(m, dict)]
-    return cfd_declared(msgs) and conditions_open(msgs[:-1]) and found(_KEEP, str(text or "").strip()) is not None
-
-
-def asked_after_plan(messages: Iterable[Any], at: int) -> bool:
-    """Whether the conditions question at index `at` came under a plan (the message before it is the plan's)."""
-    msgs = list(messages or ())
-    before = next((m for m in reversed(msgs[:at]) if isinstance(m, dict) and m.get("role") == "assistant"), None)
-    return before is not None and _ends_with(before.get("content"), plan_line())
-
-
-def conditions_ask_after_plan(messages: Iterable[Any]) -> bool:
-    """CFDREQ-37 (rulebook 122): the conditions question follows this plan - a CFD part was confirmed, the question
-    was never asked, and the words do not already settle the conditions (a fluid and its speed named). Never on a 2D
-    case (wave-6 G, intake D4): the stage writes the same "the fluid flows through/around it" declaration for it, but
-    the questionnaire owns no 2D turn (`owned`) - the intake's own model sets the 2D case up and proposes its
-    conditions itself - so this fixed 3D question would be a second voice asking the same thing."""
-    from meshpipeline.application import purpose_map as pm
-
-    msgs = [m for m in messages or () if isinstance(m, dict)]
-    # "Repair CAD only" meshes nothing: no flow conditions are ever asked for it
-    return (cfd_declared(msgs) and not repair_only(msgs) and not pm.two_d_set(msgs) and not conditions_asked(msgs)
-            and not conditions_answered(msgs))
-
-
-def conditions_answered(messages: Iterable[Any]) -> bool:
-    """Whether the CFD conditions are settled: the fixed question was answered (any answer that asks
-    nothing: "OK", a button, the user's own values), or the user named a fluid and its speed already."""
-    msgs = [m for m in messages or () if isinstance(m, dict)]
-    asked = False
-    for m in msgs:
-        if m.get("role") == "assistant" and is_conditions_question(m.get("content")):
-            asked = True
-        elif asked and m.get("role") == "user" and not asks_something(m.get("content")) \
-                and str(m.get("content") or "").strip() != stage_continue():
-            return True
-    got = flow_conditions(msgs)
-    return got["said_fluid"] and got["said_speed"]
-
-
-def conditions_due(messages: Iterable[Any]) -> bool:
-    """The flow-conditions question is asked BEFORE any plan only off the stage's own turn: on the turn the stage's
-    Proceed runs, a declaration the application can plan from gets its plan first and the question under it
-    (`conditions_ask_after_plan`, CFDREQ-37); a conversation that left that turn without a plan (the plan could not
-    be built, the flow direction was left open) is asked as before. A CFD part was confirmed, the question was
-    never asked, and the words do not settle the conditions."""
-    msgs = [m for m in messages or () if isinstance(m, dict)]
-    return conditions_ask_after_plan(msgs) and not _plan_first(msgs)
-
-
-def _plan_first(msgs: list) -> bool:
-    """The stage's own turn on a declaration the application can plan from: the plan comes before the question."""
-    return latest_user(msgs) == stage_continue() and found(_PLANNABLE, latest_declaration(msgs)) is not None
-
-
-def cfd_declared(messages: Iterable[Any]) -> bool:
-    """A part confirmed on the flow stage for a flow through or around it - the questionnaire's CFD
-    route. An assembly of regions (conjugate heat transfer) and a whole thermal model have their own."""
-    decl = latest_declaration(messages)
-    return found(_FLOW_CASE, decl) is not None if decl else False
-
-
-_FLOW_CASE = re.compile(r"input_kind (body-surface|fluid-domain|solid-body); the fluid flows (through|around) it\.")
-_PLANNABLE = re.compile(r"The fluid travels along [+-][xyz]\.|; the fluid flows through it\.")
-
-
 # ------------------------------------------------------------------------- the flow-kind seam ----
 
 def geometry_flow_facts(session_id: str) -> dict:
@@ -462,7 +244,7 @@ def geometry_flow_facts(session_id: str) -> dict:
 def _flow_words(messages) -> list[str]:
     """The user's messages that can state a flow: never another step's button, the stage's own turn, or a
     question (the flow-kind question's own buttons are statements)."""
-    skip = analysis_buttons() | {stage_continue()} | {s for _l, s in CONDITIONS_CHOICES}
+    skip = analysis_buttons() | {stage_continue()} | set(EARLIER_CONDITIONS_SENDS)
     mine = {s for _l, s in FLOW_KIND_CHOICES}
     return [t for t in user_texts(messages) if t in mine or (t not in skip and not asks_something(t))]
 
@@ -543,15 +325,6 @@ def fea_plan_due(messages: Iterable[Any], *, approval_live: bool) -> bool:
     return fea_declared(msgs) and not approval_live and bool(analysis_said(msgs))
 
 
-def cfd_plan_due(messages: Iterable[Any], *, approval_live: bool) -> bool:
-    """The CFD route's plan is the next step: a flow part is confirmed on the stage, no plan stands yet, and its
-    conditions are settled - or this is the stage's own turn, where the plan is built on the proposal and the
-    question follows it (CFDREQ-37, rulebook 122)."""
-    msgs = [m for m in messages or () if isinstance(m, dict)]
-    return cfd_declared(msgs) and not approval_live and found(_PLANNABLE, latest_declaration(msgs)) is not None \
-        and (conditions_answered(msgs) or _plan_first(msgs))
-
-
 #: "REPAIR CAD ONLY" chosen on the stage: its declaration carries the form's repair sentence
 #: (application/geometry_confirmation.REPAIR_CHOICE_WORDS["standalone"]).
 _REPAIR_ONLY = re.compile(r"\(repair_goal standalone\)")
@@ -559,8 +332,8 @@ _REPAIR_ONLY = re.compile(r"\(repair_goal standalone\)")
 
 def repair_only(messages: Iterable[Any]) -> bool:
     """A part confirmed on the stage for "Repair CAD only" (CRS v5 beta, Decision 1): the run repairs the CAD and
-    hands back a STEP, and meshes nothing. Its plan asks nothing a mesh needs - no analysis, no flow conditions, no
-    openings or patch names - so the plan follows the confirmation at once."""
+    hands back a STEP, and meshes nothing. Its plan asks nothing a mesh needs - no analysis, no openings or patch
+    names - so the plan follows the confirmation at once."""
     decl = latest_declaration(messages)
     return bool(decl) and found(_REPAIR_ONLY, decl) is not None
 
@@ -573,13 +346,13 @@ def repair_plan_due(messages: Iterable[Any], *, approval_live: bool) -> bool:
 
 def plan_due(messages: Iterable[Any], *, approval_live: bool) -> bool:
     return (repair_plan_due(messages, approval_live=approval_live)
-            or fea_plan_due(messages, approval_live=approval_live)
-            or cfd_plan_due(messages, approval_live=approval_live))
+            or fea_plan_due(messages, approval_live=approval_live))
 
 
 def owned(messages: Iterable[Any]) -> bool:
-    """Whether the conversation is on a step the questionnaire owns: a part confirmed for FEA or for a
-    flow through or around it, or the purpose question still open before any route - never a 2D case."""
+    """Whether the conversation is on a step the questionnaire owns: a part confirmed for FEA or for "Repair CAD
+    only", or the purpose question still open before any route - never a 2D case, and never a part confirmed for a
+    3D flow (wave 11, lead decision 1: that is Opus's; the questionnaire plans no 3D flow)."""
     from meshpipeline.application import purpose_map as pm
     from meshpipeline.application.geometry_confirmation import fea_declared
 
@@ -589,26 +362,17 @@ def owned(messages: Iterable[Any]) -> bool:
         # intake's own model sets the 2D case up (its dimensionality 2D, the 2D engines) - never a scripted 3D plan
         return False
     if latest_declaration(msgs):
-        return fea_declared(msgs) or cfd_declared(msgs)
+        return fea_declared(msgs) or repair_only(msgs)
     return not pm.reading_for(msgs).settled
 
 
 def return_line(messages: Iterable[Any], *, approval_live: bool, silent: bool = False) -> str:
     """The fixed words an off-script answer closes with, so the chat returns to the step it left:
-    the plan's when a plan stands; the flow-conditions question while a CFD part's conditions are open.
-    "" when nothing is open - an FEA part's analysis never is (analysis_said: static unless the words
+    the plan's when a plan stands. "" when nothing is open - an FEA part's analysis never is (analysis_said: static unless the words
     say another). (`silent`: the model said nothing - the same line.)"""
-    from meshpipeline.application.geometry_confirmation import fea_declared
-
     msgs = [m for m in messages or () if isinstance(m, dict)]
     if approval_live:
         return plan_line(msgs)
-    if repair_only(msgs):
-        return ""               # a repair-only part has no analysis or flow question open
-    if fea_declared(msgs):
-        return ""
-    if cfd_declared(msgs):
-        return "" if conditions_answered(msgs) else conditions_question(msgs)
     # RENDER FIRST (Areen, 10 Dec): no route yet is no question - the part is on screen and the user says what they
     # want in their own time; the one question waits for a go that cannot start without it (message._settle_geometry_hold)
     return ""
@@ -655,14 +419,13 @@ def route_answer_asks_more(text: Any) -> bool:
     return False
 
 
-#: The turn's modes (agents/intake/agent.py picks one; ScriptedPlanTurn runs it).
-MODE_FREE, MODE_PLAN, MODE_ANSWER, MODE_ANSWER_THEN_PLAN, MODE_READ_THEN_PLAN = (
-    "free", "plan", "answer", "answer_then_plan", "read_then_plan")
-def turn_mode(messages, *, approval_live: bool, plan_was_shown: bool) -> str:
+#: The turn's modes (agents/intake/agent.py picks one; plan_submission.ScriptedPlanTurn runs it).
+MODE_FREE, MODE_PLAN, MODE_ANSWER, MODE_ANSWER_THEN_PLAN = ("free", "plan", "answer", "answer_then_plan")
+
+
+def turn_mode(messages, *, approval_live: bool) -> str:
     """Who does what this turn. On a route the questionnaire owns:
-    - the plan is due and the user asked nothing: the APPLICATION submits it, no model (MODE_PLAN) -
-      unless a plan was already shown and the user's own words change it on the CFD route: the model
-      reads the change first, and the application submits if it did not (MODE_READ_THEN_PLAN);
+    - the plan is due and the user asked nothing: the APPLICATION submits it, no model (MODE_PLAN);
     - the user asked something: the model answers in words only, with no tool that changes anything,
       and the plan follows when it is due (MODE_ANSWER_THEN_PLAN) or the open step's own words close
       the answer (MODE_ANSWER).
@@ -675,26 +438,15 @@ def turn_mode(messages, *, approval_live: bool, plan_was_shown: bool) -> str:
     if asks_something(latest):
         return MODE_ANSWER_THEN_PLAN if due else MODE_ANSWER
     if due:
-        if repair_only(msgs):
-            return MODE_PLAN    # a repair plan reads no flow conditions: the application submits it
-        if plan_was_shown and cfd_declared(msgs) and not plain_step_answer(latest) and not found(OK_WORDS, latest) \
-                and not conditions_only(latest):
-            # (flow conditions alone - "make it 50 m/s" - are read in code: the application redoes the plan, CFDREQ-37)
-            return MODE_READ_THEN_PLAN
         return MODE_PLAN
     return MODE_FREE
 
 
-__all__ = ["CONDITIONS_CHOICES", "DEFAULT_ANALYSIS", "EARLIER_LEADS", "EXTERNAL_LEAD", "EXTERNAL_TAKEN",
-           "FLOW_KIND_CHOICES", "FLOW_KIND_QUESTION", "INTERNAL_LEAD", "INTERNAL_TAKEN", "MODE_ANSWER",
-           "MODE_ANSWER_THEN_PLAN", "MODE_FREE", "MODE_PLAN", "MODE_READ_THEN_PLAN", "ROUTE_CFD", "ROUTE_FEA",
-           "analysis_buttons", "analysis_said", "asked_after_plan", "asks_something", "cfd_declared",
-           "cfd_plan_due", "closed_with", "conditions_answered", "conditions_ask_after_plan",
-           "conditions_asked", "conditions_changed_at_plan", "conditions_due", "conditions_given",
-           "conditions_kept_at_plan", "conditions_only", "conditions_open", "conditions_question",
-           "fea_plan_due", "flow_conditions", "flow_kind_of", "flow_kind_question_due", "geometry_flow_facts",
-           "geometry_flow_kind", "is_conditions_question", "is_upload_greeting", "latest_declaration",
-           "latest_user", "owned", "plain_step_answer", "plan_due", "plan_line", "repair_only",
-           "repair_plan_due", "return_line", "route_answer_asks_more", "route_of", "route_question",
-           "stage_continue", "stage_flow", "stated_flow_kind", "step_buttons", "step_choices", "turn_mode",
+__all__ = ["DEFAULT_ANALYSIS", "EARLIER_CONDITIONS_SENDS", "EARLIER_LEADS", "FLOW_KIND_CHOICES",
+           "FLOW_KIND_QUESTION", "MODE_ANSWER", "MODE_ANSWER_THEN_PLAN", "MODE_FREE", "MODE_PLAN", "ROUTE_CFD",
+           "ROUTE_FEA", "analysis_buttons", "analysis_said", "asks_something", "closed_with", "fea_plan_due",
+           "flow_kind_question_due", "geometry_flow_facts", "geometry_flow_kind", "is_conditions_question",
+           "is_upload_greeting", "latest_declaration", "latest_user", "owned", "plain_step_answer", "plan_due",
+           "plan_line", "repair_only", "repair_plan_due", "return_line", "route_answer_asks_more", "route_of",
+           "route_question", "stage_continue", "stage_flow", "stated_flow_kind", "step_buttons", "turn_mode",
            "user_texts"]

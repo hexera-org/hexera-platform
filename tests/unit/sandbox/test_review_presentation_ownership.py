@@ -236,3 +236,14 @@ def test_no_frontend_dependency_is_introduced():
     text = open(rp.__file__).read()
     for token in ("ui/", "tokens.css", "document.", "window.", "<div"):
         assert token not in text
+
+
+def test_the_renderer_draws_on_the_background_the_contrast_is_measured_against():
+    """re-audit 8 reviewer_render FIX 4: the backend had its own white (_BG_COLOR), so the contrast test above checked
+    a constant the renderer ignored. It now reads review_palette.REVIEW_BACKGROUND, and no copy of its own is left."""
+    import inspect
+
+    from meshpipeline.sandbox import backend
+    src = inspect.getsource(backend)
+    assert "_BG_COLOR" not in src
+    assert src.count("review_palette.REVIEW_BACKGROUND") == 2

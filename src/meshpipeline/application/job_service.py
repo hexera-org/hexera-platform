@@ -350,6 +350,10 @@ async def refuse_dispute(session_factory, job_id: str, gone: DisputeMaterialGone
 async def seed_dispute_run(state: PipelineState, user_dispute: Mapping, *,
                            job_id: str, jlog,
                            publish: Callable[[int], Awaitable[None]]) -> DisputeSeed:
+    """The older reviewer's second look (a kept route's dispute): seeded from the parent's delivered mesh. Its only
+    guard is upstream (api/v1/simulation._second_look, after _to_opus), so the tripwire sits here at the entry."""
+    from meshpipeline.pipeline import opus_run
+    opus_run.never_on_opus("the older reviewer's second-look seed (job_service.seed_dispute_run)", state)
     parent_id = str(user_dispute.get("of_job_id", "")).strip()
     if parent_id and final_attempt_workspace(parent_id) is None:
         # ANOTHER WORKER delivered it (the pool has several; a big mesh is sent home to whichever

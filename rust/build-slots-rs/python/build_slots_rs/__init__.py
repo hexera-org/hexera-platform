@@ -155,5 +155,17 @@ def _method(name, positions, names, json_result):
     return call
 
 place = _native.place
+picker_names = _native.picker_names
+said = _native.said
 
-__all__ = ['place']
+_UNSET = object()
+_native_said = said
+
+
+def said(names, n, *, start=_UNSET):
+    return _native_said(**{k: v for k, v in (('names', names), ('n', n), ('start', start), ) if v is not _UNSET})
+
+
+this_build = _native.this_build
+
+__all__ = ['place', 'picker_names', 'said', 'this_build']

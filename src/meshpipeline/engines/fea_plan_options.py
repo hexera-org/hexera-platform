@@ -92,11 +92,6 @@ def sized(record: dict, full_plan: dict) -> dict:
     return {"version": VERSION, "rule": "PLAN-fea-22", "full": row(record, full_plan, FULL)}
 
 
-def options(record: dict, surface, diag_m: float, *, ai: dict | None = None) -> dict:
-    """The stage's sizing for a measured part (see the module text): {"full": row, ...}."""
-    return options_and_plans(record, surface, diag_m, ai=ai)[0]
-
-
 def options_and_plans(record: dict, surface, diag_m: float, *, ai: dict | None = None,
                       unit_mm: float | None = None) -> tuple[dict, dict]:
     """The stage's sizing and the plan it was read from ({"full": plan}). With `unit_mm` (the file's own unit in mm:
@@ -132,18 +127,6 @@ def _options_and_plans(record: dict, surface, diag_m: float, *, ai: dict | None 
 # WHAT THE USER'S REQUIREMENTS COST, said before the run (a cast knuckle, 25 Nov: "finer at the fillets" took a plan of
 # about 1 million elements to 10 million on the 128 GB machine, and nothing said so before the run)
 # #
-
-def _costed(record: dict, plan: dict, key: str) -> dict:
-    """row() for the plan step: its machine also by time (RUN-5, contracts/mesh_machine.for_time, as the run decides
-    it), and the pass's own time limit (LAD-fea-15, fea_driver.pass_work)."""
-    from meshpipeline.engines import fea_driver as FD
-
-    r = row(record, plan, key)                       # its machine already as the run decides it (RUN-1/5/10)
-    rate, cls = FD.fill_rate(record)
-    work = FD.pass_work(plan, rate=rate, cls=cls, machine={"where": r["where"], "machine": r["machine"]})
-    r.update(budget_minutes=int(math.ceil(float(work["ceiling_s"]) / 60.0)))
-    return r
-
 
 def requirements_plan(record: dict, surface, diag_m: float, *, asked: dict | None, part_sizes: dict | None,
                       ai: dict | None = None, target: dict | None = None, state: dict | None = None,
@@ -262,13 +245,18 @@ def stage_file(src: Path, ws: Path, *, to_metres: float) -> None:
 
 
 def bounded(src: Path, *, to_metres: float, budget_s: float = BUDGET_S, plans_out: Path | None = None,
-            told: dict | None = None, workers_cap: int | None = None) -> dict | None:
+            told: dict | None = None, workers_cap: int | None = None, owner=None) -> dict | None:
     """The stage's sizing for an uploaded CAD file, sized in a child process stopped `budget_s` after it starts, so a
     part whose planning takes longer never holds the check. With `plans_out`, the child keeps the plans there.
     None when it was not sized (out of time, or it failed): the run then sizes its own mesh;
     `told["out_of_time"]` is set when its clock stopped it (TIME-11). The child also stops itself a little past
     `budget_s` (`--limit-s`), so a parent killed meanwhile never leaves it running. `workers_cap` (TIME-21, a sizing
-    VM only): its counting processes may be that many instead of fea_size_field.MAX_WORKERS. Never raises."""
+    VM only): its counting processes may be that many instead of fea_size_field.MAX_WORKERS. `owner`: the session (its
+    id) the sizing is for, read by the tripwire. Never raises."""
+    # THE TRIPWIRE (re-audit 8 R4): the stage's rule sizing is the kept shell / shell + solid route's
+    # (application/geometry_check.rule_sizing_due); Opus plans its own solid and never reads these plans
+    from meshpipeline.pipeline import opus_run as _OR
+    _OR.never_on_opus("the older FEA planner's stage sizing (fea_plan_options.bounded)", owner)
     import logging
     import os
     import subprocess
@@ -390,7 +378,7 @@ def _main(argv: list[str]) -> int:
 
 
 __all__ = ["BUDGET_S", "FULL", "OPTIONS_FILE", "PACKED_FILE", "PLANS_FILE", "STAND_FILE",
-           "bounded", "kept_plan", "minutes_words", "options", "options_and_plans", "pack", "plan_staged",
+           "bounded", "kept_plan", "minutes_words", "options_and_plans", "pack", "plan_staged",
            "planning_code", "plans_key", "requirements_plan", "row", "run_packed", "sized", "stage_file"]
 
 

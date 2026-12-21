@@ -4,7 +4,8 @@
 #   settles no shell, the unit box judges the size without the words, a flow said in words and a missing inside
 #   refuse nothing with a 409, the naming takes Opus's route, Opus's set-up stands when the picture model fails, and
 #   no fixed line written by code is put on the stage. A part no Opus path owns keeps every one of them.
-# Boundaries: the route with the session, the store and ownership stood in for (the FEA stage's own fixture);
+# Boundaries: the route with the session and the store stood in for (the FEA stage's own fixture); ownership is the real
+#   check over Opus's set_route on the upload (_opus);
 #   fea_check, geometry_check's proposal and naming and external_setup are the real ones. No model, no CAD, no worker.
 from __future__ import annotations
 
@@ -21,11 +22,16 @@ from meshpipeline.application import fea_check
 from meshpipeline.application import geometry_check as gc
 from meshpipeline.application import purpose_map as pm
 
+#: the stage each route Opus sets opens on (fea_check.opus_stage over engineer_chat.early_route)
+_STAGE = {"fea": fea_check.STAGE_FEA, "internal_cfd": fea_check.STAGE_FLOW, "external_cfd": fea_check.STAGE_FLOW}
 
-def _opus(monkeypatch, stage_route: str):
-    """The part is Opus's, on `stage_route` (what the ownership check stands on)."""
-    monkeypatch.setattr(EC, "owns", lambda s: True)
-    monkeypatch.setattr(fea_check, "opus_stage", lambda s: stage_route)
+
+def _opus(session, analysis: str):
+    """Opus's set_route (opus_meshes true) on the uploaded part's latest message: the real ownership check says the
+    part is Opus's, and its stage is the route Opus set (never the words)."""
+    session.messages = pm.with_route_set(session.messages, analysis)
+    assert EC.owns(session), "the fixture is not a part Opus owns"
+    assert fea_check.opus_stage(session) == _STAGE[analysis]
 
 
 def _refuse(name):
@@ -60,7 +66,7 @@ def test_opus_stage_is_the_ownership_check_s_own_route(monkeypatch):
 @pytest.mark.asyncio
 async def test_on_opus_s_part_the_poll_opens_the_stage_opus_set(stage, monkeypatch):  # noqa: F811
     session, _ = stage(["stress testing"], kept=None)          # the words say FEA; Opus set CFD
-    _opus(monkeypatch, fea_check.STAGE_FLOW)
+    _opus(session, "external_cfd")
     served = await route.get_check(SID, "alice", "org-1")
     assert served["route"] == "flow" and "fea" not in served
     assert not getattr(session, "intake_gate", None)            # before the plan step
@@ -75,7 +81,7 @@ async def test_on_opus_s_solid_the_word_shell_starts_no_mid_surface_and_settles_
     session, store = stage(["FEA, shell meshing"], kept=None)
     _cad(store, None)
     _named(store)
-    _opus(monkeypatch, fea_check.STAGE_FEA)
+    _opus(session, "fea")
     monkeypatch.setattr(shell_check, "start_if_asked", _refuse("start_if_asked"))
     monkeypatch.setattr(shell_check, "view_for", _refuse("view_for"))
     got = []
@@ -98,7 +104,7 @@ async def test_the_unit_box_reads_the_words_only_off_opus_s_part(stage, monkeypa
     # off Opus's part: a 2D flow Opus handed to the kept 2D route (the real owns is False)
     session, _ = stage(["CFD of this wind turbine blade"], kept=None if owned else "cfd", two_d=True)
     if owned:
-        _opus(monkeypatch, fea_check.STAGE_FLOW)
+        _opus(session, "external_cfd")
     else:
         assert not EC.owns(session)
     seen = []
@@ -116,7 +122,7 @@ async def test_on_opus_s_flow_part_proceed_is_never_refused_by_a_word_rule_or_a_
     from meshpipeline.application import geometry_confirmation as GCF
 
     session, _ = stage(["water flows through it"], kept=None)
-    _opus(monkeypatch, fea_check.STAGE_FLOW)
+    _opus(session, "internal_cfd")
     monkeypatch.setattr(GCF, "said_flow_held", _refuse("said_flow_held"))
     monkeypatch.setattr(GCF, "flow_question", _refuse("flow_question"))
     out = await route.confirm_check(SID, route.ConfirmIn(unit="mm", input_kind="solid-body", flow="internal",

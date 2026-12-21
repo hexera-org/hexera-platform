@@ -13,13 +13,15 @@ import time
 from unittest.mock import patch
 
 import pytest
+from tests.unit.agents.intake import kept_part
 
 import meshpipeline.agents.reviewer.settings as rcfg
 from meshpipeline.pipeline import graph as G
 
-#: a user's dispute of a validated mesh - the one review the run still waits for
-_VALIDATED = {"job_id": "j-windsor", "executor_success": True, "retry_count": 1,
-              "user_dispute": {"mode": "rebuild"}}
+#: a user's dispute of a validated mesh - the one review the run still waits for - on a kept route's run (a 2D flow
+#: with its upload: the older reviewer's routing is the kept routes'; an Opus run's dispute goes to Opus)
+_VALIDATED = kept_part.kept_run("cfmesh", job_id="j-windsor", executor_success=True, retry_count=1,
+                                user_dispute={"mode": "rebuild"})
 
 
 @pytest.fixture(autouse=True)

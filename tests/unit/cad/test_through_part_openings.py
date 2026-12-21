@@ -60,7 +60,7 @@ def test_an_end_plug_with_a_bore_is_asked_as_flow_through_it_with_the_bores_mout
     facts = _check(_cut(_cyl(28.0, 22.0), _cyl(8.0, 30.0, (0.0, 0.0, -4.0))), tmp_path)
     rec = facts["flow_kind"]
     assert facts["flow_scout"] == "external"
-    assert rec["kind"] == fk.UNDECIDED and rec["question"] == fk.QUESTION           # still asked
+    assert rec["kind"] == fk.UNDECIDED                                              # still asked
     assert rec["flow"] == "internal" and rec["best_guess"] == "internal" and rec["guess_rule"] == "FLOW-9"
     assert facts["flow"] == "internal" and facts["input_kind"] == "body-surface"
     ports = _ports(facts)
@@ -108,7 +108,7 @@ def test_the_flow_kind_authority_guesses_through_it_only_for_a_body_the_map_find
     through = fk.decide({**base, "inside": {"mapped": True, "has_inside": True, "mouths_per_passage": [2],
                                             "enclosed_mm3": 40000.0}})
     assert through["kind"] == fk.UNDECIDED and through["flow"] == "internal" and through["guess_rule"] == "FLOW-9"
-    assert through["question"] == fk.QUESTION and through["input_kind"] == "body-surface"
+    assert through["input_kind"] == "body-surface"
     # the user's answer still decides, both ways (FLOW-1)
     facts = {**base, "inside": {"mapped": True, "has_inside": True, "mouths_per_passage": [2], "enclosed_mm3": 40000.0}}
     assert fk.answer(through, facts, "The flow goes around the outside")["flow"] == "external"

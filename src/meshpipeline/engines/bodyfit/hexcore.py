@@ -264,7 +264,6 @@ def join_size(tri_class_m: float, growth_rate: float, wall_m: float) -> float:
 FINER_LEVELS_MAX = 1
 
 
-RULE_BAND = "LAD-cfd-tmp4"
 #: LAD-cfd-tmp4: THE BAND GROWS FAST. Its cells grow from each boundary's own triangles to the wall cell within this
 #: many wall cells (linearly), and are the wall cell past it. gmsh's own sizes interpolated between the layer top's
 #: fine triangles and the cubes' join across the whole band (2-3 wall cells), so most of the band stayed near the top's
@@ -657,7 +656,7 @@ __all__ = ["BOX_PATCH", "INTERNAL_CUBES", "MIN_ISLAND_CUBES", "ROOM_CUBES", "RUL
            "choose_inside", "inside_box", "inside_point", "internal_cubes_on", "narrow_words", "passage_room",
            "room_needed", "room_seed_distance",
            "BAND_FIRST_CELLS", "BAND_HEIGHT_FLOOR", "BAND_MEDIAL_RATIO", "BAND_SLIP_ANGLE", "FILL_FROM_STACK", "FINER_LEVELS_MAX", "FIRST_CELL_PER_SIZE", "JOIN_REACH", "L3_FLOOR", "CORE_DIR", "CUBES", "JOIN_BAND", "JOIN_CORE", "JOIN_FILE", "OQ_FLOOR", "PIN_SHARE",
-           "RULE_BAND", "RULE_BUILD", "RULE_LOCAL_CUT", "RULE_SURFACE", "SPEC_KEY", "TETS",
+           "RULE_BUILD", "RULE_LOCAL_CUT", "RULE_SURFACE", "SPEC_KEY", "TETS",
            "TOP_MIN_SHARE", "BAND_GRADE_CELLS", "LOCAL_STACK_NODES", "local_stack",
            "band_grade_mm", "block_counts", "choose", "class_levels", "cut_cells", "cut_distance", "distance_levels",
            "join_level", "join_size", "size_class", "RULE_CAST_PLAN", "castellate_plan", "estimate_cubes",

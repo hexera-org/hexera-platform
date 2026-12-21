@@ -207,3 +207,43 @@ async def test_the_rename_keeps_the_projects_place_in_the_list():
     assert await ProjectRepository().rename(db, uuid.uuid4(), "o", name="New") is True
     sql = str(db.statement.compile())
     assert "updated_at=chat_sessions.updated_at" in sql.replace(" ", ""), "a rename is not activity"
+
+
+async def test_a_run_is_named_by_its_build_the_pickers_way_never_its_ledger_number():
+    """Wave 10: the projects menu says "Build 3" (the build picker's name, sent as build_name), never "Build #14"."""
+    a = uuid.uuid4()
+    named = run(a, at=T0, number=14)
+    named.build_k = 3
+    got = grouped([part(a)], [named, run(a, at=T0 + timedelta(hours=1))])
+    assert [r["build_name"] for r in got[0]["runs"]] == [None, "Build 3"]
+    db = _Recorder()
+    await P.list_projects(db, "engineer@example.com", kind_of=mesh_kind_of)
+    from sqlalchemy.dialects import postgresql
+    runs_sql = next(sql for sql in (str(st.compile(dialect=postgresql.dialect())) for st in db.statements)
+                    if sql.startswith("SELECT simulation_jobs.id"))
+    assert "AS build_k" in runs_sql and "count(distinct(part_builds_1.study_id))" in runs_sql
+    assert "part_builds_1.session_id = part_builds.session_id" in runs_sql      # (counted within the run's own part)
+
+
+def test_the_menus_build_k_rule_is_the_pickers_for_a_single_build():
+    """project_repository._build_k counts the single builds up to the run's build and the families and studies started
+    before it: the same "Build k" the picker (application/build_slots.picker_names) gives every single build."""
+    import json
+    from pathlib import Path
+
+    from meshpipeline.application.build_slots import picker_names
+    cases = json.loads((Path(__file__).resolve().parents[2] / "fixtures" / "build_picker" / "picker_names.json")
+                       .read_text(encoding="utf-8"))
+    checked = 0
+    for c in cases.values():
+        rows = c["rows"]
+        names = picker_names(rows, c["studies"])
+        for r in rows:
+            if r["study_id"]:
+                continue
+            n = r["number"]
+            k = (sum(1 for x in rows if not x["study_id"] and x["number"] <= n)
+                 + len({x["study_id"] for x in rows if x["study_id"] and x["number"] < n}))
+            assert names[n] == f"Build {k}"
+            checked += 1
+    assert checked >= 5

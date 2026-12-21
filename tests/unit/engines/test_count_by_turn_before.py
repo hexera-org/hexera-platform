@@ -42,6 +42,14 @@ def test_the_counts_our_message_named_ride_beside_the_note():
     assert U.merge(notes, [])[-1]["counts_before"] == [800000.0] and "800,000" not in last["text"]
 
 
+def test_the_mark_reads_in_the_applications_voice_and_the_old_mark_still_reads():
+    # wave 11: no product "our" in text sent to a model; notes rendered before the reword carry the old mark
+    assert "our message" not in U.COUNTS_BEFORE_MARK
+    assert MR.counts_before_in("note\n" + U.COUNTS_BEFORE_MARK + "800,000]") == [800000.0]
+    assert MR.counts_before_in("note\n" + U.OLD_COUNTS_BEFORE_MARK + "800,000]") == [800000.0]
+    assert MR.counts_before_in("note with no mark") == []
+
+
 def test_a_short_count_is_the_count_just_named():
     for value in (800, 800000):            # the reader may give the figure as written or as meant
         req, dropped = _check([{"what": "target", "value": 400000, "quote": "400k cells"},

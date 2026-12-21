@@ -2,13 +2,15 @@
 # with no number is a whole ask, so the model-spec panel's one question never asks for a size or a count, never names
 # or asks to click a face the user picked, is never made of words sent with a click, and nothing is asked once Proceed
 # was pressed. A place the words name and nobody clicked is still asked about, once.
-# Boundaries: pure - the model, the store, the route and the measured facts are stood in for.
+# Boundaries: pure - the model, the store and the measured facts are stood in for. The panel's turns stand on a kept
+# route's part by the real ownership check (re-audit 8 tests ROUTE 10): a STEP upload Opus handed over (set_route
+# with opus_meshes false) whose stage settled a shell, so the route is the words' own FEA reading, never stubbed.
 from __future__ import annotations
 
 import json
-from types import SimpleNamespace
 
 import pytest
+from tests.unit.agents.intake import kept_part as KP
 
 from meshpipeline.agents.intake import brief_reader as BR
 from meshpipeline.agents.intake import model_spec_reader as R
@@ -76,7 +78,7 @@ def kept(monkeypatch):
     box: dict = {"record": {}}
     monkeypatch.setattr(SPEC, "load", lambda sid: dict(box["record"]))
     monkeypatch.setattr(SPEC, "save", lambda sid, rec: box.__setitem__("record", dict(rec)))
-    monkeypatch.setattr(SPEC, "_route", lambda session, check: SPEC.ROUTE_FEA)
+    KP.settle_a_shell(monkeypatch)
     monkeypatch.setattr(SPEC, "_facts", lambda sid: FACTS)
     from meshpipeline.application import geometry_check
     monkeypatch.setattr(geometry_check, "read_check", lambda sid: {})
@@ -91,8 +93,12 @@ def kept(monkeypatch):
 
 
 def _session(gate=None, job_id=None, text="mesh the rib at 3 mm"):
-    return SimpleNamespace(id="5e55-0044", owner_id="u1", user_notes=[], job_id=job_id, intake_gate=gate or {},
-                           messages=[{"role": "user", "content": text}])
+    messages = [*KP.opus_off([{"role": "user", "content": "FEA shell mesh of this bracket, static stress"}]),
+                {"role": "user", "content": text}]
+    row = KP.session(sid="5e55-0044", owner_id="u1", job_id=job_id, intake_gate=gate or {}, messages=messages)
+    KP.assert_kept(row)
+    assert SPEC._route(row, {}) == SPEC.ROUTE_FEA          # the words' own route, read for real
+    return row
 
 
 def test_before_proceed_the_question_is_asked(kept):

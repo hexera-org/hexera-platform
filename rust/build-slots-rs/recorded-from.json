@@ -1,11 +1,11 @@
 {
   "unit": "src/meshpipeline/application/build_slots.py",
   "files": 3,
-  "fingerprint": "6d59dac7ec09700a",
+  "fingerprint": "9ac5e9cb2e857834",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
-    "src/meshpipeline/application/build_slots.py": "ba1fc4a211016525b65ab1099c51d011181b249582986a169aa2b84e0212ab8f"
+    "src/meshpipeline/application/build_slots.py": "cd6891bffd8c7c554baaf6a40ed21acaf8a9709359317e806bacf22d5219e1f6"
   },
   "closure": 2,
   "loosened": {
@@ -24,21 +24,21 @@
     "LC_MESSAGES": null,
     "LANG": "en_US.UTF-8"
   },
-  "cases": 1676,
-  "cases_hash": "255ecca21e99f687",
+  "cases": 3306,
+  "cases_hash": "b2cb5d8818cd0b33",
   "coverage": {
-    "lines": 67,
-    "reached": 49,
+    "lines": 163,
+    "reached": 136,
     "files": [
       {
         "file": "src/meshpipeline/application/build_slots.py",
-        "lines": 67,
-        "reached": 49,
-        "missed": "77-94"
+        "lines": 163,
+        "reached": 136,
+        "missed": "78-95, 193-201"
       }
     ]
   },
-  "generated": 1676,
+  "generated": 3306,
   "dropped": 0,
   "inapplicable": 0,
   "explored": [],

@@ -1,11 +1,11 @@
 {
   "unit": "src/meshpipeline/contracts/decision_record.py",
   "files": 3,
-  "fingerprint": "ac853beb15edb2aa",
+  "fingerprint": "8b41c4f734d59c56",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
-    "src/meshpipeline/contracts/decision_record.py": "35a03c0140b6f361a5445f4ad9a388e7f476c4ba1152a2fb4897d8e1bcd025df"
+    "src/meshpipeline/contracts/decision_record.py": "cdf638780ac378505fc2291feead191e3e76f8cd4a3cf05ef818b41911d36b9c"
   },
   "closure": 2,
   "loosened": {
@@ -27,14 +27,14 @@
   "cases": 224,
   "cases_hash": "e43692518a452774",
   "coverage": {
-    "lines": 225,
-    "reached": 106,
+    "lines": 201,
+    "reached": 96,
     "files": [
       {
         "file": "src/meshpipeline/contracts/decision_record.py",
-        "lines": 225,
-        "reached": 106,
-        "missed": "72-76, 96-105, 109-112, 115, 125, 161-165, 179-185, 189, 205, 210-213, 218-225, 229-232, 269, 275-295, 299, 304-305, 310-311, 321-328, 342-343, 349-350, 368-377, 395-409, 413-414, 436-437"
+        "lines": 201,
+        "reached": 96,
+        "missed": "73-77, 97-106, 110-113, 116, 126, 162-166, 180-186, 190, 206, 211-214, 219-226, 230-233, 270, 276-296, 300, 305-306, 311-312, 322-329, 347-361, 365-366, 388-389"
       }
     ]
   },

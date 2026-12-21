@@ -12,6 +12,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
+from tests.unit.agents.intake import kept_part as KP
 
 import meshpipeline.agents.intake.agent as intake
 import meshpipeline.agents.intake.approval as ap
@@ -83,11 +84,16 @@ def test_an_fea_part_is_never_measured_inside_the_api(monkeypatch):
 
     def _never(*a, **k):
         raise AssertionError("an FEA part's upload was staged to be measured in the API")
-    monkeypatch.setattr(measured_choice, "staged_upload", _never)
-    messages = [{"role": "user", "content": "This is for FEA, static stress."},
-                {"role": "assistant", "content": FEA_DECLARATION},
-                {"role": "user", "content": gh.CONTINUE_TEXT}]
-    state = {"job_id": "j", "session_id": str(SID), "user_id": "u", "messages": messages}
+    monkeypatch.setattr(measured_choice, "keep_traits", _never)
+    # the kept FEA shell route (re-audit 8 tests ROUTE 14): the stage's FEA declaration says "input_kind solid-body"
+    # for a shell too (the shell is the stage's own choice, shell_check.stage_choice), so the kept shell's confirm
+    # reaches this branch; on an FEA solid the turn is Opus's and never runs here
+    KP.settle_a_shell(monkeypatch)
+    state = KP.turn_state([{"role": "user", "content": "This is for FEA, static stress, a shell mesh."},
+                           {"role": "assistant", "content": FEA_DECLARATION},
+                           {"role": "user", "content": gh.CONTINUE_TEXT}],
+                          analysis="fea", two_d=False, filename="bracket.step", session_id=str(SID))
+    messages = state["messages"]
     assert asyncio.run(intake._measured_recommendation(state, messages)) is None
 
 

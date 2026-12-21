@@ -69,6 +69,8 @@ def test_the_result_is_judged_by_the_users_line_and_the_header_is_neutral(tmp_pa
     (tmp_path / "quality.json").write_text(json.dumps(q))
     facts = fea_review.shell_facts_text(tmp_path)
     assert "QUALITY IS JUDGED ONLY BY THE USER'S OWN LIMITS" in facts and "the worst is 0.517" in facts
+    # voice (wave 10 F): the brief names the product, never "our"
+    assert "The product's usual shell targets are not limits on this mesh" in facts and "Our usual" not in facts
 
 
 def test_with_no_notes_the_result_is_the_one_made_before(tmp_path):
@@ -99,3 +101,20 @@ def test_the_closing_line_counts_every_line_the_user_wrote():
             *[{"field": f"limit:{m}", "asked": m, "met": True} for m in "abcdefg"]]
     said = MR.summary({"rows": rows})
     assert said == "Of the 10 things you asked for: 8 met, 2 met differently."
+
+
+def test_a_shell_with_a_figure_not_measured_is_never_published_as_passed(tmp_path):
+    # NOT MEASURED IS NOT MET (wave 10 F, as engines/fea_results for a solid): the folded-element count missing
+    for with_notes in (True, False):
+        q = _quality(with_notes)
+        if not with_notes:
+            q["shell_quality"]["figures"] = {k: {"worst": v, "median": v} for k, v in
+                                             {"jacobian": 0.9, "aspect": 2.0, "warp_deg": 1.0, "skew_deg": 60.0,
+                                              "taper": 0.1, "min_angle_quad": 80.0, "max_angle_quad": 100.0,
+                                              "min_angle_tria": 50.0, "max_angle_tria": 70.0}.items()}
+        assert SD.results(tmp_path, q, {})["check"]["outcome"] == "pass", with_notes
+        q.pop("fea_inverted", None)
+        check = SD.results(tmp_path, q, {})["check"]
+        assert check["outcome"] == "unmeasured", (with_notes, check)
+        assert check["words"].startswith("Not fully checked: some figures were not measured on this shell")
+        assert "Passed" not in check["words"] and "meets" not in check["words"]

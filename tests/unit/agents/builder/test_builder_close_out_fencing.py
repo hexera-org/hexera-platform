@@ -105,7 +105,6 @@ def test_a_superseded_worker_cannot_auto_submit(owner, tmp_path, monkeypatch):
         async def _rec(self, name):
             self._seen.append(name)
 
-        async def aaction(self, *_a, **_k): await self._rec("action")
         async def ameshed(self, *_a, **_k): await self._rec("meshed")
         async def ameshing(self, *_a, **_k): await self._rec("meshing")
         async def awarn(self, *_a, **_k): await self._rec("warn")

@@ -320,13 +320,13 @@ fn note(flow: bool, has: impl Fn(&str) -> bool) -> String {
     } else if !flow && !has("max_angle") && !has("solid_aspect") {
         gone.insert(0, "largest angle");
     }
-    let (names, was, it) = match gone.split_last() {
+    let (names, was) = match gone.split_last() {
         Some((last, rest)) if !rest.is_empty() => {
-            (format!("{} and {last}", rest.join(", ")), "were", "them")
+            (format!("{} and {last}", rest.join(", ")), "were")
         }
-        _ => (gone.concat(), "was", "it"),
+        _ => (gone.concat(), "was"),
     };
-    format!("Made before {names} {was} counted: mesh again to see {it}.")
+    format!("Made before {names} {was} counted.")
 }
 
 /// Port of `spreads_of`: every spread a stored mesh has, in the picker's order, counts only.

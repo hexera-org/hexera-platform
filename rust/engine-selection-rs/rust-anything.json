@@ -73,33 +73,9 @@
       "uses_instanceof": false
     },
     {
-      "name": "names_another_engine",
-      "file": "src/meshpipeline/agents/intake/engine_selection.py",
-      "line": 297,
-      "params": [
-        {
-          "name": "engine",
-          "ts_type": "string",
-          "optional": false,
-          "rest": false
-        },
-        {
-          "name": "message",
-          "ts_type": "string",
-          "optional": false,
-          "rest": false
-        }
-      ],
-      "returns": "boolean",
-      "is_async": false,
-      "is_generator": false,
-      "type_params": [],
-      "uses_instanceof": false
-    },
-    {
       "name": "user_chose",
       "file": "src/meshpipeline/agents/intake/engine_selection.py",
-      "line": 306,
+      "line": 299,
       "params": [
         {
           "name": "engine",
@@ -123,7 +99,7 @@
     {
       "name": "user_leans_to",
       "file": "src/meshpipeline/agents/intake/engine_selection.py",
-      "line": 333,
+      "line": 326,
       "params": [
         {
           "name": "engine",
@@ -147,7 +123,7 @@
     {
       "name": "state_at",
       "file": "src/meshpipeline/agents/intake/engine_selection.py",
-      "line": 394,
+      "line": 387,
       "params": [
         {
           "name": "sel",
@@ -172,7 +148,7 @@
     {
       "name": "propose_at",
       "file": "src/meshpipeline/agents/intake/engine_selection.py",
-      "line": 408,
+      "line": 401,
       "params": [
         {
           "name": "engine",
@@ -232,7 +208,7 @@
     {
       "name": "select_from_structured_input_at",
       "file": "src/meshpipeline/agents/intake/engine_selection.py",
-      "line": 430,
+      "line": 423,
       "params": [
         {
           "name": "engine",
@@ -285,7 +261,7 @@
     {
       "name": "quote_is_from_user",
       "file": "src/meshpipeline/agents/intake/engine_selection.py",
-      "line": 445,
+      "line": 438,
       "params": [
         {
           "name": "quote",
@@ -309,7 +285,7 @@
     {
       "name": "user_named_engine",
       "file": "src/meshpipeline/agents/intake/engine_selection.py",
-      "line": 450,
+      "line": 443,
       "params": [
         {
           "name": "engine",
@@ -331,225 +307,6 @@
         }
       ],
       "returns": "boolean",
-      "is_async": false,
-      "is_generator": false,
-      "type_params": [],
-      "uses_instanceof": false
-    },
-    {
-      "name": "confirm_at",
-      "file": "src/meshpipeline/agents/intake/engine_selection.py",
-      "line": 494,
-      "params": [
-        {
-          "name": "sel",
-          "ts_type": "dict | undefined",
-          "optional": false,
-          "rest": false
-        },
-        {
-          "name": "session_id",
-          "ts_type": "string",
-          "optional": false,
-          "rest": false,
-          "keyword_only": true
-        },
-        {
-          "name": "owner_id",
-          "ts_type": "string",
-          "optional": false,
-          "rest": false,
-          "keyword_only": true
-        },
-        {
-          "name": "revision",
-          "ts_type": "string",
-          "optional": false,
-          "rest": false,
-          "keyword_only": true
-        },
-        {
-          "name": "quote",
-          "ts_type": "string",
-          "optional": false,
-          "rest": false,
-          "keyword_only": true
-        },
-        {
-          "name": "latest_user_message",
-          "ts_type": "string",
-          "optional": false,
-          "rest": false,
-          "keyword_only": true
-        },
-        {
-          "name": "user_msg_count",
-          "ts_type": "int | undefined",
-          "optional": true,
-          "rest": false,
-          "default": "None",
-          "keyword_only": true
-        },
-        {
-          "name": "now",
-          "ts_type": "number",
-          "optional": false,
-          "rest": false,
-          "keyword_only": true
-        }
-      ],
-      "returns": "tuple",
-      "is_async": false,
-      "is_generator": false,
-      "type_params": [],
-      "uses_instanceof": false
-    },
-    {
-      "name": "leaves_it_to_us",
-      "file": "src/meshpipeline/agents/intake/engine_selection.py",
-      "line": 527,
-      "params": [
-        {
-          "name": "engine",
-          "ts_type": "string",
-          "optional": false,
-          "rest": false
-        },
-        {
-          "name": "message",
-          "ts_type": "string",
-          "optional": false,
-          "rest": false
-        }
-      ],
-      "returns": "boolean",
-      "is_async": false,
-      "is_generator": false,
-      "type_params": [],
-      "uses_instanceof": false
-    },
-    {
-      "name": "confirm_by_assent_at",
-      "file": "src/meshpipeline/agents/intake/engine_selection.py",
-      "line": 552,
-      "params": [
-        {
-          "name": "sel",
-          "ts_type": "dict | undefined",
-          "optional": false,
-          "rest": false
-        },
-        {
-          "name": "session_id",
-          "ts_type": "string",
-          "optional": false,
-          "rest": false,
-          "keyword_only": true
-        },
-        {
-          "name": "owner_id",
-          "ts_type": "string",
-          "optional": false,
-          "rest": false,
-          "keyword_only": true
-        },
-        {
-          "name": "revision",
-          "ts_type": "string",
-          "optional": false,
-          "rest": false,
-          "keyword_only": true
-        },
-        {
-          "name": "latest_user_message",
-          "ts_type": "string",
-          "optional": false,
-          "rest": false,
-          "keyword_only": true
-        },
-        {
-          "name": "user_msg_count",
-          "ts_type": "int",
-          "optional": false,
-          "rest": false,
-          "keyword_only": true
-        },
-        {
-          "name": "now",
-          "ts_type": "number",
-          "optional": false,
-          "rest": false,
-          "keyword_only": true
-        }
-      ],
-      "returns": "dict | undefined",
-      "is_async": false,
-      "is_generator": false,
-      "type_params": [],
-      "uses_instanceof": false
-    },
-    {
-      "name": "choose_listed_at",
-      "file": "src/meshpipeline/agents/intake/engine_selection.py",
-      "line": 585,
-      "params": [
-        {
-          "name": "sel",
-          "ts_type": "dict | undefined",
-          "optional": false,
-          "rest": false
-        },
-        {
-          "name": "session_id",
-          "ts_type": "string",
-          "optional": false,
-          "rest": false,
-          "keyword_only": true
-        },
-        {
-          "name": "owner_id",
-          "ts_type": "string",
-          "optional": false,
-          "rest": false,
-          "keyword_only": true
-        },
-        {
-          "name": "revision",
-          "ts_type": "string",
-          "optional": false,
-          "rest": false,
-          "keyword_only": true
-        },
-        {
-          "name": "latest_user_message",
-          "ts_type": "string",
-          "optional": false,
-          "rest": false,
-          "keyword_only": true
-        },
-        {
-          "name": "user_msg_count",
-          "ts_type": "int",
-          "optional": false,
-          "rest": false,
-          "keyword_only": true
-        },
-        {
-          "name": "now",
-          "ts_type": "number",
-          "optional": false,
-          "rest": false,
-          "keyword_only": true
-        },
-        {
-          "name": "new_id",
-          "ts_type": "string",
-          "optional": false,
-          "rest": false,
-          "keyword_only": true
-        }
-      ],
-      "returns": "dict | undefined",
       "is_async": false,
       "is_generator": false,
       "type_params": [],
@@ -558,7 +315,7 @@
     {
       "name": "switch_by_words_at",
       "file": "src/meshpipeline/agents/intake/engine_selection.py",
-      "line": 616,
+      "line": 466,
       "params": [
         {
           "name": "sel",
@@ -618,7 +375,7 @@
     {
       "name": "engine_chosen_in",
       "file": "src/meshpipeline/agents/intake/engine_selection.py",
-      "line": 646,
+      "line": 496,
       "params": [
         {
           "name": "text",
@@ -644,7 +401,7 @@
     {
       "name": "verify_confirmed_at",
       "file": "src/meshpipeline/agents/intake/engine_selection.py",
-      "line": 667,
+      "line": 517,
       "params": [
         {
           "name": "sel",

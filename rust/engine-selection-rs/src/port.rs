@@ -9,7 +9,6 @@ use std::sync::OnceLock;
 
 use engine_text_rs::port::{compile, found, sub, translate};
 use fancy_regex::Regex;
-use num_bigint::BigInt;
 use patch_names_rs::port::casefold;
 use serde_json::{Map, Value, json};
 use unit_clarification_rs::port::{self as uc, lower};
@@ -399,16 +398,6 @@ fn only_shortens(engine: &str, message: &str, named: &[String]) -> Result<bool, 
     Ok(!named.is_empty() && named.iter().all(|n| short.contains(n)) && assents(engine, message)?)
 }
 
-/// Port of `names_another_engine`.
-pub fn names_another_engine(engine: String, message: String) -> Result<bool, String> {
-    names_another(&engine, &message)
-}
-
-fn names_another(engine: &str, message: &str) -> Result<bool, String> {
-    let named = engines_named_in(message.to_owned(), key_of(engine))?;
-    Ok(!named.is_empty() && !only_shortens(engine, message, &named)?)
-}
-
 /// The user's latest text that names an engine, when it names `want` alone, asks nothing and declines nothing.
 fn latest_word(want: &str, user_texts: &Value) -> Result<Option<String>, String> {
     let texts = if str_or_empty(user_texts)?.is_empty() {
@@ -499,19 +488,6 @@ pub fn user_named_engine(
         && !engine.trim_matches(space).is_empty())
 }
 
-/// Port of `leaves_it_to_us`: whether the user handed the choice back.
-pub fn leaves_it_to_us(engine: String, message: String) -> Result<bool, String> {
-    handed_back(&engine, &message)
-}
-
-fn handed_back(engine: &str, message: &str) -> Result<bool, String> {
-    if !engines_named_in(message.to_owned(), String::new())?.is_empty() {
-        return Ok(false);
-    }
-    let rest = sub(not_knowing(), message, |_| " ".to_owned());
-    Ok(turn_rs::port::defers_to_default(json!(rest))? && !refuses(engine, &rest)?)
-}
-
 /// Port of `engine_chosen_in`: the one engine `text` plainly chooses, or "".
 pub fn engine_chosen_in(text: String, with_words: bool) -> Result<String, String> {
     let named = engines_named_in(text.clone(), String::new())?;
@@ -600,15 +576,6 @@ fn with(sel: &Value, fields: &[(&str, Value)]) -> Result<Map<String, Value>, Str
     Ok(out)
 }
 
-fn confirmed(sel: &Value, revision: &str, now: f64) -> Result<Value, String> {
-    let fields = [
-        ("state", json!(CONFIRMED)),
-        ("confirmed_revision", json!(revision)),
-        ("expires_at", num(now + CONFIRMED_TTL_S)),
-    ];
-    with(sel, &fields).map(Value::Object)
-}
-
 /// Port of `propose_at`.
 pub fn propose_at(
     engine: String,
@@ -648,114 +615,6 @@ fn is_theirs(sel: &Value, session_id: &str, owner_id: &str) -> Result<bool, Stri
     Ok(uc::get_in(sel, "session")? == session_id && uc::get_in(sel, "owner")? == owner_id)
 }
 
-/// `_answerable`: None when the proposal awaits this answer, else why it does not.
-fn unanswerable(
-    sel: &Value,
-    session_id: &str,
-    owner_id: &str,
-    user_msg_count: Option<i64>,
-    now: f64,
-) -> Result<Option<&'static str>, String> {
-    let st = state(sel, now)?;
-    if st == CONFIRMED {
-        return Ok(Some("that engine selection is already confirmed"));
-    }
-    if st != PROPOSED {
-        return Ok(Some(concat!(
-            "no engine selection is awaiting confirmation - call ",
-            "propose_engine_selection first and let the user answer"
-        )));
-    }
-    if !is_theirs(sel, session_id, owner_id)? {
-        return Ok(Some(ANOTHER_OWNER));
-    }
-    if let Some(count) = user_msg_count.filter(|_| holds(sel, "proposed_msg_count")) {
-        let asked = admission_rules_rs::port::py_int(&uc::get_in(sel, "proposed_msg_count")?)?;
-        if BigInt::from(count) != asked + 1 {
-            return Ok(Some(concat!(
-                "that engine question is stale - the user has said something else since; ",
-                "propose the engine again and let them answer it"
-            )));
-        }
-    }
-    Ok(None)
-}
-
-fn engine_of(sel: &Value) -> Result<String, String> {
-    str_or_empty(&uc::get_in(sel, "engine")?)
-}
-
-/// Port of `confirm_at`: (the confirmed selection, "") or (None, why not).
-#[expect(clippy::too_many_arguments, reason = "the original's parameters")]
-pub fn confirm_at(
-    sel: Option<Value>,
-    session_id: String,
-    owner_id: String,
-    revision: String,
-    quote: String,
-    latest_user_message: String,
-    user_msg_count: Option<i64>,
-    now: f64,
-) -> Result<Value, String> {
-    let sel = sel.unwrap_or(Value::Null);
-    let said = latest_user_message.as_str();
-    if let Some(why) = unanswerable(&sel, &session_id, &owner_id, user_msg_count, now)? {
-        return Ok(pair(Value::Null, why));
-    }
-    let engine = engine_of(&sel)?;
-    if names_another(&engine, said)? {
-        let why = [
-            "the user named a different engine in their latest message, which is not ",
-            &format!(
-                "a confirmation of {} - call propose_engine_selection ",
-                label(&engine, "")?
-            ),
-            "for the engine they named",
-        ];
-        return Ok(pair(Value::Null, &why.concat()));
-    }
-    if refuses(&engine, said)? {
-        let why = concat!(
-            "the user declined - they have not confirmed the engine; ask what they want ",
-            "instead"
-        );
-        return Ok(pair(Value::Null, why));
-    }
-    if !assents(&engine, said)? && !quoted(&quote, said) {
-        let why = concat!(
-            "the words you quoted are not in the user's latest message - they have not ",
-            "confirmed the engine; ask them"
-        );
-        return Ok(pair(Value::Null, why));
-    }
-    Ok(pair(confirmed(&sel, &revision, now)?, ""))
-}
-
-/// Port of `confirm_by_assent_at`: the selection a plain yes (or a hand-back) confirms, or None.
-pub fn confirm_by_assent_at(
-    sel: Option<Value>,
-    session_id: String,
-    owner_id: String,
-    revision: String,
-    latest_user_message: String,
-    user_msg_count: i64,
-    now: f64,
-) -> Result<Option<Value>, String> {
-    let sel = sel.unwrap_or(Value::Null);
-    let said = latest_user_message.as_str();
-    if unanswerable(&sel, &session_id, &owner_id, Some(user_msg_count), now)?.is_some() {
-        return Ok(None);
-    }
-    let engine = engine_of(&sel)?;
-    let yes = !names_another(&engine, said)?
-        && (handed_back(&engine, said)? || (!refuses(&engine, said)? && assents(&engine, said)?));
-    if yes {
-        confirmed(&sel, &revision, now).map(Some)
-    } else {
-        Ok(None)
-    }
-}
-
 /// The one other engine a message plainly chooses, when it is not a short name of the selected one.
 fn other_choice(
     sel: &Value,
@@ -775,38 +634,6 @@ fn other_choice(
         || refuses(engine, message)?
         || !chooses_in(engine, message)?;
     Ok((!left).then(|| engine.clone()))
-}
-
-/// Port of `choose_listed_at`: the user picks another engine the question listed.
-#[expect(clippy::too_many_arguments, reason = "the original's parameters")]
-pub fn choose_listed_at(
-    sel: Option<Value>,
-    session_id: String,
-    owner_id: String,
-    revision: String,
-    latest_user_message: String,
-    user_msg_count: i64,
-    now: f64,
-    new_id: String,
-) -> Result<Option<Value>, String> {
-    let sel = sel.unwrap_or(Value::Null);
-    if unanswerable(&sel, &session_id, &owner_id, Some(user_msg_count), now)?.is_some() {
-        return Ok(None);
-    }
-    let fits = uc::get_in(&uc::get_in(&sel, "recommendation")?, "fits")?;
-    let mut shown = Vec::new();
-    if !str_or_empty(&fits)?.is_empty() {
-        let all = uc::iterate(&fits)
-            .ok_or_else(|| format!("TypeError: '{}' object is not iterable", uc::py_type(&fits)))?;
-        for f in all.iter().filter(|f| uc::items_of(f).is_some()) {
-            shown.push(str_or_empty(&uc::get_in(f, "engine")?)?);
-        }
-    }
-    let Some(engine) = other_choice(&sel, &latest_user_message, Some(&shown))? else {
-        return Ok(None);
-    };
-    let out = with(&sel, &[("id", json!(new_id)), ("engine", json!(engine))])?;
-    confirmed(&Value::Object(out), &revision, now).map(Some)
 }
 
 /// Port of `switch_by_words_at`: the user's own words override the engine the application chose.
@@ -924,16 +751,7 @@ mod tests {
             "id".into(),
         )
         .unwrap();
-        let yes = confirm_by_assent_at(
-            Some(sel),
-            "s".into(),
-            "o".into(),
-            "r2".into(),
-            "yes".into(),
-            2,
-            20.0,
-        )
-        .unwrap();
-        assert_eq!(yes.unwrap()["expires_at"], json!(3620.0));
+        let state = state_at(Some(sel), 20.0).unwrap();
+        assert_eq!(state, "proposed_selection");
     }
 }

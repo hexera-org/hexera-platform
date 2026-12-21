@@ -193,7 +193,7 @@ def env(monkeypatch, fake_ledger):
     SS.reset()
     e.study_store = SS.use_memory()
     SS.configure(pusher=lambda *a: None, hooks=lambda *a: None, starter=lambda **k: None,
-                 owner=lambda sid: ("u1", None), history=lambda *a: None)
+                 owner=lambda sid: ("u1", None))
     monkeypatch.setattr(VS, "_studies", lambda: SS)
     monkeypatch.setattr(SW, "_store", lambda: e.objects)
     yield e

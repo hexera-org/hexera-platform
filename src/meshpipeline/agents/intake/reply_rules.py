@@ -1,9 +1,8 @@
 # Responsibility: The rules every sentence the intake's model writes is held to, whichever step asks for it.
 # Owns: the reply's length and time limits, where a reply came from, the voice and language blocks of its prompt, and the
 #       readings the guards share: the numbers in a text, a rule id, banned words and filler.
-# Boundaries: pure over text. What a sentence must say is each guard's own (plan_reply, step_ack, conditions_reply).
-"""THE SHARED HALF OF THE GUARDS. A reply the model writes at the plan step (plan_reply), after a typed answer (step_ack) or for the
-flow conditions (conditions_reply) speaks in one voice and never cites a rule, exclaims or promises to keep things in mind."""
+# Boundaries: pure over text. What a sentence must say is each guard's own (plan_reply, step_ack).
+"""THE SHARED HALF OF THE GUARDS. A reply the model writes at the plan step (plan_reply), or after a typed answer (step_ack) speaks in one voice and never cites a rule, exclaims or promises to keep things in mind."""
 from __future__ import annotations
 
 import re

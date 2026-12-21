@@ -149,3 +149,58 @@ def test_the_totals_are_reported_by_authority_and_lifecycle():
     assert by_authority[PA.FORWARDED] == 0 and by_authority[PA.UNRESOLVED] == 0
     assert "" not in by_lifecycle
     assert by_authority[PA.GATED] == by_lifecycle[PA.L_EXECUTION]
+
+
+# pattern receivers the scanner meets in word / log readers: never left unresolved
+
+_PATTERN_READER = '''
+import re
+_PATS = (re.compile("a"),)
+_A = re.compile("a")
+_B = re.compile("b")
+
+
+def read(s, flag):
+    found = any(p.search(s) for p in _PATS)
+    pairs = [k for k, rx in {"k": _A}.items() if rx.search(s)]
+    (_A if flag else _B).search(s)
+    capped = re.compile(s) if flag else None
+    return found, pairs, capped.search(s)
+'''
+
+
+def test_comprehension_targets_and_if_else_patterns_resolve_as_non_publishers():
+    import ast
+
+    tree = ast.parse(_PATTERN_READER)
+    facts = PA.ModuleFacts("synthetic.py", tree, PA._collect_names(tree, "meshpipeline.synthetic"))
+    resolver = PA._Resolver(facts)
+    fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef))
+    calls = [c for c in ast.walk(fn) if isinstance(c, ast.Call) and isinstance(c.func, ast.Attribute)
+             and c.func.attr == "search"]
+    assert len(calls) == 4
+    got = {ast.unparse(c.func.value): resolver.resolve(c.func.value, [fn], None)[0] for c in calls}
+    assert got == {"p": PA.NOT_A_PUBLISHER, "rx": PA.NOT_A_PUBLISHER,
+                   "_A if flag else _B": PA.NOT_A_PUBLISHER, "capped": PA.NOT_A_PUBLISHER}, got
+
+
+def test_an_if_else_with_an_unknown_branch_stays_unresolved():
+    import ast
+
+    tree = ast.parse("import re\n_A = re.compile('a')\n\ndef read(s, flag, other):\n"
+                     "    return (_A if flag else mystery).search(s)\n")
+    facts = PA.ModuleFacts("synthetic.py", tree, PA._collect_names(tree, "meshpipeline.synthetic"))
+    fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef))
+    call = next(c for c in ast.walk(fn) if isinstance(c, ast.Call) and isinstance(c.func, ast.Attribute))
+    assert PA._Resolver(facts).resolve(call.func.value, [fn], None)[0] == PA.UNRESOLVED
+
+
+def test_another_modules_own_helper_of_the_same_name_is_not_a_caller():
+    # callers are indexed by simple name: card_press's and loop_policy's own `_say` must not count as calls of
+    # contracts/rationale._say (that once added a not-a-publisher context to the rationale helper)
+    import ast
+
+    facts = PA._index()["meshpipeline.contracts.rationale"]
+    say = next(n for n in facts.tree.body if isinstance(n, ast.FunctionDef) and n.name == "_say")
+    reached = {dotted for dotted, call, _fs, _c in PA._callers_of("_say") if PA._may_reach(call, dotted, facts, say)}
+    assert reached == {"meshpipeline.contracts.rationale"}, reached

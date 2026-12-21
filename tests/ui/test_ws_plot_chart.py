@@ -8,9 +8,15 @@ from __future__ import annotations
 import json
 
 import pytest
-from conftest import assert_clean
+from conftest import assert_clean, seed_builds
 
 pytestmark = pytest.mark.ui
+
+
+@pytest.fixture(autouse=True)
+def _builds_named(live):
+    """The words name builds the picker's way (wave 9 decision 5): ledger rows 1..30, each a single build."""
+    seed_builds(live)
 
 FIELDS = [
     {"key": "base_size_mm", "label": "Base size", "unit": "mm", "kind": "setting"},
@@ -149,7 +155,7 @@ def test_points_land_on_the_axes_pixels_with_the_limit_and_the_rings(live):
     assert sorted([stem[1], stem[3]]) == pytest.approx(sorted([py(0.21), py(0.22)]), abs=0.06), stem
 
     # a mark says its build and numbers in words
-    assert dots[7]["label"] == "#7 \u00b7 base size 4 mm \u00b7 worst shape 0.21 \u00b7 growth 1.2", dots[7]
+    assert dots[7]["label"] == "Build 7 \u00b7 base size 4 mm \u00b7 worst shape 0.21 \u00b7 growth 1.2", dots[7]
     assert "WORST SHAPE" in [t.upper() for t in out["titles"]] or "Worst shape" in out["titles"], out["titles"]
     assert_clean(live, "the scatter plot")
 
@@ -234,7 +240,7 @@ def test_a_bar_partly_past_is_red_only_by_that_many_and_a_held_end_says_so(live)
     assert len(red) == 1 and red[0] == pytest.approx(out["bins"][2]["h"] * 3 / 5, abs=0.3), (red, out["bins"])
     assert out["ticks"].count("3+") == 1 and out["limitWords"] == ["limit 2.25"], out["ticks"]
     last = live.evaluate("[...document.querySelectorAll('#t-host .pl-bing')].pop().getAttribute('aria-label')")
-    assert last == "#1 \u00b7 2.5 and over \u00b7 16 faces (3 %)", last
+    assert last == "Build 1 \u00b7 2.5 and over \u00b7 16 faces (3 %)", last
 
     # a limit at the plot's right edge keeps its word inside it
     edge = _hist(1, [0.0, 20.0, 40.0, 60.0], [10, 20, 5], measure="non_ortho", unit="", scale="linear", limit=70.0)

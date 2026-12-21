@@ -25,7 +25,7 @@ def _check() -> dict:
     from meshpipeline.agents.intake import flow
     from meshpipeline.application.purpose_map import choices_for
     record = {"kind": "undecided", "flow": "external", "best_guess": "external", "confidence": 0.5, "by": "guess",
-              "rule": "FLOW-4", "reasons": ["the shape alone cannot tell"], "question": flow.FLOW_KIND_QUESTION,
+              "rule": "FLOW-4", "reasons": ["the shape alone cannot tell"],
               "input_kind": "solid-body"}
     # A ROUTE NO OPUS PATH OWNS (`opus` false - the kept 2D flow route): the server sends its fixed flow-kind question
     # only there (api/v1/geometry, `ask` and not owned). On Opus's part Opus asks in its own words and sets the flow

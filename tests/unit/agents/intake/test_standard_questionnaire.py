@@ -135,9 +135,6 @@ class _Model:
         self.bad, self.done_bad, self.calls = bad, False, 0
         #: the case's dimensionality, as the model reads it from the stage (a kept 2D flow submits 2D)
         self.dim = "3D"
-        # CFDREQ-37: the sentence that says typed conditions back is written by the model too - it decides no step,
-        # so it is counted apart; what it answers ("" = nothing usable: the plain sentence is said)
-        self.reply_calls, self.said_back = 0, ""
 
     def _misbehave(self, kind):
         if self.bad == kind and not self.done_bad:
@@ -146,10 +143,6 @@ class _Model:
         return False
 
     async def __call__(self, *, messages, job_id, user_id, name, tools=None):
-        from meshpipeline.agents.intake import conditions_reply
-        if name == conditions_reply.MODEL_NAME:
-            self.reply_calls += 1
-            return _resp(text=self.said_back)
         if tools is None:
             # (any other call without tools is not this stand-in's to answer: it fails, as it always did)
             raise TypeError("the stand-in intake model takes tools")
@@ -258,7 +251,6 @@ class World:
 
     def __init__(self, monkeypatch, model, kept: str = ""):
         import meshpipeline.contracts.model_inference as llm_router
-        from meshpipeline.agents.intake import measured_choice
         from meshpipeline.api.v1 import chat as chatmod
         from meshpipeline.api.v1.upload import UPLOAD_ACKNOWLEDGEMENT
         from meshpipeline.application import geometry_check as gc
@@ -328,7 +320,6 @@ class World:
         monkeypatch.setattr(gh, "stage_settles_unit", lambda sid: False)
         monkeypatch.setattr(gh, "measured_size_mm", lambda sid: None)
         monkeypatch.setattr(part_matches, "view", lambda *a, **k: None)
-        monkeypatch.setattr(measured_choice, "staged_upload", lambda *a, **k: "")
         monkeypatch.setattr(gc, "read_check", lambda sid: self.check)
 
         self.objects = objects = {}
@@ -560,9 +551,8 @@ async def _opus_world(monkeypatch, script, *, reply="Opus answers.", turn=None, 
     return world
 
 
-async def _run(monkeypatch, script, *, bad="", said_back="", kept=""):
+async def _run(monkeypatch, script, *, bad="", kept=""):
     world = World(monkeypatch, _Model(bad), kept=kept)
-    world.model.said_back = said_back
     world.answers = []
     for kind, value in script:
         if kind == "say":

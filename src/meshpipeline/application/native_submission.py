@@ -305,7 +305,7 @@ class ClaimingMeshExecutor:
                 engine, f"a previous worker's submission failed definitively "
                         f"({outcome.failure_class})")
 
-        if outcome.result is not claims.ClaimResult.acquired:
+        if not outcome.may_submit:
             # `claimed`, `indeterminate`, an identity conflict, or a superseded worker. None of
             # them may submit, and none of them may report success: the honest answer is that the
             # outcome is not known here.

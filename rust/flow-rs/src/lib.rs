@@ -104,7 +104,6 @@ fn encoded_error(message: &str) -> Option<PyErr> {
             "meshpipeline.application.geometry_declaration",
             "meshpipeline.application.geometry_hold",
             "meshpipeline.application.purpose_map",
-            "meshpipeline.contracts",
             "meshpipeline.engines",
             "re",
             "typing",
@@ -281,7 +280,6 @@ fn error(message: String) -> PyErr {
         "meshpipeline.application.geometry_declaration",
         "meshpipeline.application.geometry_hold",
         "meshpipeline.application.purpose_map",
-        "meshpipeline.contracts",
         "meshpipeline.engines",
         "re",
         "typing",
@@ -518,19 +516,6 @@ mod py_str {
     }
 }
 
-fn conditions_question_inner(messages: Bound<'_, PyAny>) -> Result<String, String> {
-    let messages: serde_json::Value = crate::pyconv::FromPy::from_py(&messages)?;
-    let out = port::conditions_question(messages)?;
-    Ok(out)
-}
-
-/// `conditions_question`.
-#[pyfunction]
-#[pyo3(name = "conditions_question", signature = (messages))]
-fn conditions_question_py(messages: Bound<'_, PyAny>) -> PyResult<String> {
-    conditions_question_inner(messages).map_err(crate::error)
-}
-
 fn is_conditions_question_inner(text: Bound<'_, PyAny>) -> Result<bool, String> {
     let text: serde_json::Value = crate::pyconv::FromPy::from_py(&text)?;
     let out = port::is_conditions_question(text)?;
@@ -542,21 +527,6 @@ fn is_conditions_question_inner(text: Bound<'_, PyAny>) -> Result<bool, String> 
 #[pyo3(name = "is_conditions_question", signature = (text))]
 fn is_conditions_question_py(text: Bound<'_, PyAny>) -> PyResult<bool> {
     is_conditions_question_inner(text).map_err(crate::error)
-}
-
-fn step_choices_inner(reply: Bound<'_, PyAny>) -> Result<Vec<serde_json::Value>, String> {
-    let reply: serde_json::Value = crate::pyconv::FromPy::from_py(&reply)?;
-    let out = port::step_choices(reply)?;
-    Ok(out)
-}
-
-/// `step_choices`.
-#[pyfunction]
-#[pyo3(name = "step_choices", signature = (reply))]
-fn step_choices_py(py: Python<'_>, reply: Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
-    step_choices_inner(reply)
-        .map_err(crate::error)
-        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
 fn is_upload_greeting_inner(text: Bound<'_, PyAny>) -> Result<bool, String> {
@@ -729,198 +699,6 @@ fn plain_step_answer_py(text: Bound<'_, PyAny>) -> PyResult<bool> {
     plain_step_answer_inner(text).map_err(crate::error)
 }
 
-fn flow_kind_of_inner(messages: Bound<'_, PyAny>) -> Result<String, String> {
-    let messages: serde_json::Value = crate::pyconv::FromPy::from_py(&messages)?;
-    let out = port::flow_kind_of(messages)?;
-    Ok(out)
-}
-
-/// `flow_kind_of`.
-#[pyfunction]
-#[pyo3(name = "flow_kind_of", signature = (messages))]
-fn flow_kind_of_py(messages: Bound<'_, PyAny>) -> PyResult<String> {
-    flow_kind_of_inner(messages).map_err(crate::error)
-}
-
-fn flow_conditions_inner(
-    messages: Bound<'_, PyAny>,
-    answered_only: bool,
-) -> Result<serde_json::Value, String> {
-    let messages: serde_json::Value = crate::pyconv::FromPy::from_py(&messages)?;
-    let out = port::flow_conditions(messages, answered_only)?;
-    Ok(out)
-}
-
-/// `flow_conditions`.
-#[pyfunction]
-#[pyo3(name = "flow_conditions", signature = (messages, *, answered_only=true))]
-fn flow_conditions_py(
-    py: Python<'_>,
-    messages: Bound<'_, PyAny>,
-    answered_only: bool,
-) -> PyResult<Py<PyAny>> {
-    flow_conditions_inner(messages, answered_only)
-        .map_err(crate::error)
-        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
-}
-
-fn conditions_given_inner(text: Bound<'_, PyAny>) -> Result<bool, String> {
-    let text: serde_json::Value = crate::pyconv::FromPy::from_py(&text)?;
-    let out = port::conditions_given(text)?;
-    Ok(out)
-}
-
-/// `conditions_given`.
-#[pyfunction]
-#[pyo3(name = "conditions_given", signature = (text))]
-fn conditions_given_py(text: Bound<'_, PyAny>) -> PyResult<bool> {
-    conditions_given_inner(text).map_err(crate::error)
-}
-
-fn conditions_only_inner(text: Bound<'_, PyAny>) -> Result<bool, String> {
-    let text: serde_json::Value = crate::pyconv::FromPy::from_py(&text)?;
-    let out = port::conditions_only(text)?;
-    Ok(out)
-}
-
-/// `conditions_only`.
-#[pyfunction]
-#[pyo3(name = "conditions_only", signature = (text))]
-fn conditions_only_py(text: Bound<'_, PyAny>) -> PyResult<bool> {
-    conditions_only_inner(text).map_err(crate::error)
-}
-
-fn conditions_changed_at_plan_inner(
-    text: Bound<'_, PyAny>,
-    messages: Bound<'_, PyAny>,
-) -> Result<bool, String> {
-    let text: serde_json::Value = crate::pyconv::FromPy::from_py(&text)?;
-    let messages: serde_json::Value = crate::pyconv::FromPy::from_py(&messages)?;
-    let out = port::conditions_changed_at_plan(text, messages)?;
-    Ok(out)
-}
-
-/// `conditions_changed_at_plan`.
-#[pyfunction]
-#[pyo3(name = "conditions_changed_at_plan", signature = (text, messages))]
-fn conditions_changed_at_plan_py(
-    text: Bound<'_, PyAny>,
-    messages: Bound<'_, PyAny>,
-) -> PyResult<bool> {
-    conditions_changed_at_plan_inner(text, messages).map_err(crate::error)
-}
-
-fn conditions_asked_inner(messages: Bound<'_, PyAny>) -> Result<bool, String> {
-    let messages: serde_json::Value = crate::pyconv::FromPy::from_py(&messages)?;
-    let out = port::conditions_asked(messages)?;
-    Ok(out)
-}
-
-/// `conditions_asked`.
-#[pyfunction]
-#[pyo3(name = "conditions_asked", signature = (messages))]
-fn conditions_asked_py(messages: Bound<'_, PyAny>) -> PyResult<bool> {
-    conditions_asked_inner(messages).map_err(crate::error)
-}
-
-fn conditions_open_inner(messages: Bound<'_, PyAny>) -> Result<bool, String> {
-    let messages: serde_json::Value = crate::pyconv::FromPy::from_py(&messages)?;
-    let out = port::conditions_open(messages)?;
-    Ok(out)
-}
-
-/// `conditions_open`.
-#[pyfunction]
-#[pyo3(name = "conditions_open", signature = (messages))]
-fn conditions_open_py(messages: Bound<'_, PyAny>) -> PyResult<bool> {
-    conditions_open_inner(messages).map_err(crate::error)
-}
-
-fn conditions_kept_at_plan_inner(
-    text: Bound<'_, PyAny>,
-    messages: Bound<'_, PyAny>,
-) -> Result<bool, String> {
-    let text: serde_json::Value = crate::pyconv::FromPy::from_py(&text)?;
-    let messages: serde_json::Value = crate::pyconv::FromPy::from_py(&messages)?;
-    let out = port::conditions_kept_at_plan(text, messages)?;
-    Ok(out)
-}
-
-/// `conditions_kept_at_plan`.
-#[pyfunction]
-#[pyo3(name = "conditions_kept_at_plan", signature = (text, messages))]
-fn conditions_kept_at_plan_py(
-    text: Bound<'_, PyAny>,
-    messages: Bound<'_, PyAny>,
-) -> PyResult<bool> {
-    conditions_kept_at_plan_inner(text, messages).map_err(crate::error)
-}
-
-fn asked_after_plan_inner(messages: Bound<'_, PyAny>, at: i64) -> Result<bool, String> {
-    let messages: serde_json::Value = crate::pyconv::FromPy::from_py(&messages)?;
-    let out = port::asked_after_plan(messages, at)?;
-    Ok(out)
-}
-
-/// `asked_after_plan`.
-#[pyfunction]
-#[pyo3(name = "asked_after_plan", signature = (messages, at))]
-fn asked_after_plan_py(messages: Bound<'_, PyAny>, at: i64) -> PyResult<bool> {
-    asked_after_plan_inner(messages, at).map_err(crate::error)
-}
-
-fn conditions_ask_after_plan_inner(messages: Bound<'_, PyAny>) -> Result<bool, String> {
-    let messages: serde_json::Value = crate::pyconv::FromPy::from_py(&messages)?;
-    let out = port::conditions_ask_after_plan(messages)?;
-    Ok(out)
-}
-
-/// `conditions_ask_after_plan`.
-#[pyfunction]
-#[pyo3(name = "conditions_ask_after_plan", signature = (messages))]
-fn conditions_ask_after_plan_py(messages: Bound<'_, PyAny>) -> PyResult<bool> {
-    conditions_ask_after_plan_inner(messages).map_err(crate::error)
-}
-
-fn conditions_answered_inner(messages: Bound<'_, PyAny>) -> Result<bool, String> {
-    let messages: serde_json::Value = crate::pyconv::FromPy::from_py(&messages)?;
-    let out = port::conditions_answered(messages)?;
-    Ok(out)
-}
-
-/// `conditions_answered`.
-#[pyfunction]
-#[pyo3(name = "conditions_answered", signature = (messages))]
-fn conditions_answered_py(messages: Bound<'_, PyAny>) -> PyResult<bool> {
-    conditions_answered_inner(messages).map_err(crate::error)
-}
-
-fn conditions_due_inner(messages: Bound<'_, PyAny>) -> Result<bool, String> {
-    let messages: serde_json::Value = crate::pyconv::FromPy::from_py(&messages)?;
-    let out = port::conditions_due(messages)?;
-    Ok(out)
-}
-
-/// `conditions_due`.
-#[pyfunction]
-#[pyo3(name = "conditions_due", signature = (messages))]
-fn conditions_due_py(messages: Bound<'_, PyAny>) -> PyResult<bool> {
-    conditions_due_inner(messages).map_err(crate::error)
-}
-
-fn cfd_declared_inner(messages: Bound<'_, PyAny>) -> Result<bool, String> {
-    let messages: serde_json::Value = crate::pyconv::FromPy::from_py(&messages)?;
-    let out = port::cfd_declared(messages)?;
-    Ok(out)
-}
-
-/// `cfd_declared`.
-#[pyfunction]
-#[pyo3(name = "cfd_declared", signature = (messages))]
-fn cfd_declared_py(messages: Bound<'_, PyAny>) -> PyResult<bool> {
-    cfd_declared_inner(messages).map_err(crate::error)
-}
-
 fn stated_flow_kind_inner(
     facts: Bound<'_, PyAny>,
     messages: Bound<'_, PyAny>,
@@ -1016,19 +794,6 @@ fn fea_plan_due_inner(messages: Bound<'_, PyAny>, approval_live: bool) -> Result
 #[pyo3(name = "fea_plan_due", signature = (messages, *, approval_live))]
 fn fea_plan_due_py(messages: Bound<'_, PyAny>, approval_live: bool) -> PyResult<bool> {
     fea_plan_due_inner(messages, approval_live).map_err(crate::error)
-}
-
-fn cfd_plan_due_inner(messages: Bound<'_, PyAny>, approval_live: bool) -> Result<bool, String> {
-    let messages: serde_json::Value = crate::pyconv::FromPy::from_py(&messages)?;
-    let out = port::cfd_plan_due(messages, approval_live)?;
-    Ok(out)
-}
-
-/// `cfd_plan_due`.
-#[pyfunction]
-#[pyo3(name = "cfd_plan_due", signature = (messages, *, approval_live))]
-fn cfd_plan_due_py(messages: Bound<'_, PyAny>, approval_live: bool) -> PyResult<bool> {
-    cfd_plan_due_inner(messages, approval_live).map_err(crate::error)
 }
 
 fn repair_only_inner(messages: Bound<'_, PyAny>) -> Result<bool, String> {
@@ -1132,25 +897,17 @@ fn route_question_py(text: Bound<'_, PyAny>) -> PyResult<bool> {
     route_question_inner(text).map_err(crate::error)
 }
 
-fn turn_mode_inner(
-    messages: Bound<'_, PyAny>,
-    approval_live: bool,
-    plan_was_shown: bool,
-) -> Result<String, String> {
+fn turn_mode_inner(messages: Bound<'_, PyAny>, approval_live: bool) -> Result<String, String> {
     let messages: serde_json::Value = crate::pyconv::FromPy::from_py(&messages)?;
-    let out = port::turn_mode(messages, approval_live, plan_was_shown)?;
+    let out = port::turn_mode(messages, approval_live)?;
     Ok(out)
 }
 
 /// `turn_mode`.
 #[pyfunction]
-#[pyo3(name = "turn_mode", signature = (messages, *, approval_live, plan_was_shown))]
-fn turn_mode_py(
-    messages: Bound<'_, PyAny>,
-    approval_live: bool,
-    plan_was_shown: bool,
-) -> PyResult<String> {
-    turn_mode_inner(messages, approval_live, plan_was_shown).map_err(crate::error)
+#[pyo3(name = "turn_mode", signature = (messages, *, approval_live))]
+fn turn_mode_py(messages: Bound<'_, PyAny>, approval_live: bool) -> PyResult<String> {
+    turn_mode_inner(messages, approval_live).map_err(crate::error)
 }
 
 #[cfg(feature = "python-module")]
@@ -1160,9 +917,7 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     let _ = crate::NATIVE.set(m.py(), m.clone().unbind());
     m.add_function(wrap_pyfunction!(crate::unpickled_error, m)?)?;
     m.add_function(wrap_pyfunction!(crate::replay_error, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::conditions_question_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::is_conditions_question_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::step_choices_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::is_upload_greeting_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::plan_line_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::latest_declaration_py, m)?)?;
@@ -1175,25 +930,11 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(crate::asks_something_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::analysis_said_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::plain_step_answer_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::flow_kind_of_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::flow_conditions_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::conditions_given_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::conditions_only_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::conditions_changed_at_plan_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::conditions_asked_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::conditions_open_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::conditions_kept_at_plan_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::asked_after_plan_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::conditions_ask_after_plan_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::conditions_answered_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::conditions_due_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::cfd_declared_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::stated_flow_kind_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::geometry_flow_kind_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::stage_flow_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::flow_kind_question_due_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::fea_plan_due_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::cfd_plan_due_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::repair_only_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::repair_plan_due_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::plan_due_py, m)?)?;

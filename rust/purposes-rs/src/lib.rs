@@ -554,20 +554,6 @@ fn purpose_keys_py(py: Python<'_>) -> PyResult<Py<PyAny>> {
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
-fn flow_topology_inner(purpose_key: String) -> Result<String, String> {
-    let out = port::flow_topology(purpose_key)?;
-    Ok(out)
-}
-
-/// `flow_topology`.
-#[pyfunction]
-#[pyo3(name = "flow_topology", signature = (purpose_key))]
-fn flow_topology_py(
-    #[pyo3(from_py_with = crate::py_str::one_purpose_key)] purpose_key: String,
-) -> PyResult<String> {
-    flow_topology_inner(purpose_key).map_err(crate::error)
-}
-
 fn topology_of_inner(purpose_key: String) -> Result<String, String> {
     let out = port::topology_of(purpose_key)?;
     Ok(out)
@@ -633,7 +619,6 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(crate::purpose_label_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::input_kind_label_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::purpose_keys_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::flow_topology_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::topology_of_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::flow_kind_of_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::kinds_admitted_as_py, m)?)?;

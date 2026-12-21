@@ -156,6 +156,22 @@ async def test_on_opus_s_surface_file_the_shell_is_the_shape_s_and_no_thickness_
     assert record["fea_shell_thickness_mm"] is None
 
 
+@pytest.mark.asyncio
+async def test_on_opus_s_surface_file_the_card_carries_no_shell_planner_count_nor_elements_control(stage, monkeypatch):  # noqa: F811
+    """api R1 (wave 9): the surface fold is its one line only on Opus's part - the shell planner's count
+    (shell_check.with_shell_card) and the Quads | Triangles control never stand beside Opus's own plan (null)."""
+    from meshpipeline.application import shell_check
+    session, store = stage(["FEA of this stamped bracket"], solids=0)
+    _opus_s(session)
+    _surface_file(store, _SHEET)
+    monkeypatch.setattr(shell_check, "with_shell_card", lambda *a, **k: (_ for _ in ()).throw(
+        AssertionError("the shell planner's card was put on Opus's part")))
+    served = await route.get_check(SID, "alice", "org-1")
+    fea = served["fea"]
+    assert fea["shell"]["mesh_as"] == "shell" and "elements" not in fea["shell"]
+    assert fea["plan"] is None
+
+
 # ----------------------------------------------------------------- an assembly: as measured (application R6) ----
 _ASM = {"solids": 2, "fea_measure": {"measured": True, "assembly": {
     "parts": [{"id": "Part_1", "name": "Flange", "faces": 6}, {"id": "Part_2", "name": "Bolt", "faces": 6}],

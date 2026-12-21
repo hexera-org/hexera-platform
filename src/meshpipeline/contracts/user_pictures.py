@@ -19,8 +19,7 @@ from meshpipeline.contracts.user_notes import _where
 
 logger = logging.getLogger(__name__)
 
-#: the rule this module is the code of (docs/RULES.md)
-RULE = "NOTE-16"
+# NOTE-16: the rule this module is the code of (docs/RULES.md)
 #: the most of the user's pictures one model call is shown (the newest; already downscaled by the store)
 MAX_PICTURES = 4
 #: the picture types the store keeps (it re-encodes every picture to one of these)
