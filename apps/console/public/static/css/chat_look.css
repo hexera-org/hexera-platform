@@ -22,7 +22,7 @@
 /* ---------------------------------------------------------------- the box */
 #app #input-bar{background:transparent;border-top:0;padding:4px calc(20px + var(--cc-gutter, 0px)) 14px 20px}
 #input-bar>#input-inner,
-#input-bar>.box-chips[data-box="chat"],#input-bar>.box-msg,#input-bar>.rerun,#input-bar>.box-about,
+#input-bar>.box-chips[data-box="chat"],#input-bar>.box-msg,#input-bar>.rerun,#input-bar>.box-about,#input-bar>.box-reading,
 #app.wb #input-bar>#input-inner,
 #app.wb #input-bar>.box-chips[data-box="chat"],#app.wb #input-bar>.box-msg,#app.wb #input-bar>.rerun,
 #app.wb #input-bar>.box-about{width:100%;max-width:var(--chat-col);margin-left:auto;margin-right:auto;padding-left:0}
@@ -69,6 +69,8 @@
 /* ---------------------------------------------------------------- "About #N ×" */
 #input-bar>.box-about,#app.wb #input-bar>.box-about{display:flex;justify-content:center;margin-bottom:8px}
 #input-bar>.box-about[hidden]{display:none}
+/* the part read's progress (shell/reading_line.js): the Working line's look (.ag-steps), just above the box */
+#input-bar>.box-reading{order:2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #app .box-chip-about{height:22px;padding:0 2px 0 8px;font:500 11.5px/22px var(--sans);letter-spacing:0;
   color:var(--text-muted);border-radius:6px;background:var(--hover)}
 

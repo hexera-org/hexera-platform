@@ -22,6 +22,7 @@ import * as chips from "./chips.js";
 import { busy } from "../core/press.js";
 import { idle, mountAttach, onPartFiles, onPickPart, say as sayUnder, sentRows } from "./attach.js";
 import { RETRY_WORDS, createTurn } from "../render/thinking.js";
+import { showReading } from "./reading_line.js";
 import * as wsReg from "../workspace/registry.js";
 import { stopTurn as stopTalk } from "../api/workspace.js";
 
@@ -747,6 +748,11 @@ export function reopenStage(sessionId) {
 
 /** Exported for the ui tier only (it drives the watch over a stood-in network); the upload starts it. */
 export async function watchGeometryCheck(sessionId) {
+  // the read's progress above the chat box follows the watch, and goes with it (shell/reading_line.js)
+  try { return await watchCheck(sessionId); } finally { showReading(null, sessionId); }
+}
+
+async function watchCheck(sessionId) {
   // THE STAGE OPENS AS SOON AS THE PART IS MEASURED, with the measuring step's own labels under
   // a banner that says what is happening, and takes the model's labels when they arrive. The
   // user is already turning the part while the model thinks - and can proceed without it.
@@ -845,6 +851,7 @@ export async function watchGeometryCheck(sessionId) {
     try { d = await getGeometryCheck(sessionId); } catch { /* transient; try again */ }
     const status = d && d.status;
     if (d) noteOwner(d);
+    if (d) showReading(d.progress, sessionId);
     if (d && d.progress && d.progress.live) n = 0;   // at work: not idle
     if (confirmedSeen) {
       // AFTER PROCEED THE WATCH IS QUIET: no live line, only the mid-surface the stage still waits on
