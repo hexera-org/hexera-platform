@@ -45,6 +45,23 @@ def _pictured(live, n, what):
       return [s.dataset.node, s.dataset.member || null, Math.round(r.width), Math.round(r.height)]; }})""")
 
 
+def _slots(live):
+    """every picture slot: [node, member, state, left, width, height, border style, has a picture]"""
+    return live.evaluate(f"""[...{PANE}.querySelectorAll('.wpl-pic')].map((s) => {{ const r = s.getBoundingClientRect();
+      return [s.dataset.node, s.dataset.member || null,
+              s.classList.contains('is-empty') ? 'dashed' : s.classList.contains('is-none') ? 'skipped' : 'box',
+              Math.round(r.left), Math.round(r.width), Math.round(r.height), getComputedStyle(s).borderTopStyle,
+              !!s.querySelector('img.sp-part')]; }})""")
+
+
+def _one_box(slots):
+    """pictures, waiting slots and empty ones are one box with one left edge (per member column in a family)"""
+    cols = {}
+    for node, member, _st, left, w, h, _b, _p in slots:
+        cols.setdefault(member, set()).add((left, w, h))
+    assert all(len(v) == 1 for v in cols.values()), cols
+
+
 def _select(live, node):
     live.evaluate(f"{PANE}.querySelector('.wpl-step[data-node=\"{node}\"]').click()")
     live.wait_for(f"{PANE}.querySelector('.wpl-stagebox .sp-big img.sp-part')", timeout=60, what=f"the {node} stack")
@@ -59,15 +76,24 @@ def _select(live, node):
 @pytest.mark.parametrize("size", SIZES, ids=lambda s: f"{s[0]}x{s[1]}")
 def test_idle_and_volume_selected_draw_the_real_part(live, base_url, size):
     _open(live, base_url, size=size)
-    got = _pictured(live, 3, "the build's pictures")
-    # CAD in, Check and the delivered fix round have stored views; each picture fills its slot
-    assert sorted({g[0] for g in got}) == ["cad", "check", "fix:b2"], got
+    got = _pictured(live, 4, "the build's pictures")
+    # CAD in, Check and the delivered fix round have stored views; Export ships that delivered mesh, so it is pictured
+    # by the fix round's view; each picture fills its slot
+    assert sorted({g[0] for g in got}) == ["cad", "check", "export", "fix:b2"], got
+    srcs = live.evaluate(f"""['fix:b2', 'export'].map((n) => {PANE}.querySelector(`.wpl-pic[data-node="${{n}}"] img.sp-part`).src)""")
+    assert srcs[0] == srcs[1], "export is not the delivered fix round's picture"
+    # a finished build: a step without a picture shows no frame at all (a dashed slot means "still to come"), and every
+    # slot is the picture's own box
+    slots = _slots(live)
+    assert not [x for x in slots if x[2] == "dashed"], slots
+    assert all(x[6] == "none" for x in slots if not x[7]), slots
+    _one_box(slots)
     slot = live.evaluate(f"(() => {{ const r = {PANE}.querySelector('.wpl-pic[data-node=cad]').getBoundingClientRect();"
                          " return [Math.round(r.width), Math.round(r.height)]; })()")
     assert all([w, h] == slot for _n, _m, w, h in got), (got, slot)
     _shoot(live, f"idle_{size[0]}x{size[1]}.png")
     st = _select(live, "fix:b2")
-    assert st["stack"] == st["box"] and st["back"] == 3, st          # the stack fills the stage area it is given
+    assert st["stack"] == st["box"] and st["back"] == 4, st          # the stack fills the stage area it is given
     _shoot(live, f"step_selected_fix_{size[0]}x{size[1]}.png")
     live.evaluate("document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}))")
     live.evaluate("new Promise((r) => setTimeout(r, 400))")
@@ -85,6 +111,13 @@ def test_running_has_cad_pictures_only(live, base_url, size):
     live.wait_for(f"{PANE}.querySelector('.wpl-step.is-running')", what="the running step")
     got = _pictured(live, 2, "the CAD pictures")
     assert sorted({g[0] for g in got}) == ["cad", "check"], got
+    # dashed only for the steps not done yet; a done mesh step (pictured once the build is done) shows no frame
+    status = live.evaluate(f"Object.fromEntries([...{PANE}.querySelectorAll('.wpl-step')].map((li) => [li.dataset.node,"
+                           " [...li.classList].find((c) => c.startsWith('is-') && c !== 'is-on') || '']))")
+    slots = _slots(live)
+    dashed = {x[0] for x in slots if x[2] == "dashed"}
+    assert dashed and dashed == {n for n, c in status.items() if c in ("is-running", "is-waiting")}, (dashed, status)
+    _one_box(slots)
     _shoot(live, f"running_{size[0]}x{size[1]}.png")
     assert_clean(live, "the Pipeline's pictures, running")
 
@@ -105,6 +138,10 @@ def test_family_one_camera_for_its_meshes(live, base_url, size):
         by.setdefault(node, set()).add(member)
     # Medium is being made: its CAD and check pictured, its mesh not
     assert by["cad"] == {"0", "1", "2"} and by["check"] == {"0", "1", "2"} and by["fix"] == {"0", "2"}, by
+    # only Medium (still at work) has dashed slots; Coarse and Fine are finished: no frame where they have no picture
+    slots = _slots(live)
+    assert {x[1] for x in slots if x[2] == "dashed"} == {"1"}, slots
+    _one_box(slots)
     _shoot(live, f"family_{size[0]}x{size[1]}.png")
     assert_clean(live, "the Pipeline's pictures, family")
 
@@ -112,8 +149,10 @@ def test_family_one_camera_for_its_meshes(live, base_url, size):
 @pytest.mark.parametrize("size", SIZES, ids=lambda s: f"{s[0]}x{s[1]}")
 def test_flow_far_field_frames_the_part_with_its_box_beside(live, base_url, size):
     _open(live, base_url, graph=CFD, size=size)
-    got = _pictured(live, 5, "the flow build's pictures")
-    assert sorted({g[0] for g in got}) == ["cad", "check", "quality", "repair", "surface"], got
+    got = _pictured(live, 6, "the flow build's pictures")
+    # the delivered mesh is the quality step's (the graph marks it delivered): Export shows it
+    assert sorted({g[0] for g in got}) == ["cad", "check", "export", "quality", "repair", "surface"], got
+    _one_box(_slots(live))
     assert live.evaluate(f"{PANE}.querySelectorAll('.wpl-pic .sp-domain, .wpl-pic img.sp-domain').length") == 0
     _shoot(live, f"cfd_idle_{size[0]}x{size[1]}.png")
     st = _select(live, "far_field")

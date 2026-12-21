@@ -75,6 +75,19 @@ export function viewOf(node, live) {
   return vs[0] || null;
 }
 const isLive = (g) => !!(g && (g.live || g.status === "building"));
+/** EXPORT SHIPS THE DELIVERED MESH: on a finished build an export with no view of its own is pictured by the view of the
+ *  node the graph marks `delivered` in the same build (the real delivered part, by reference, never a new picture);
+ *  nothing when no such node carries a mesh view. */
+export function withDelivered(g) {
+  if (!g || !Array.isArray(g.nodes) || isLive(g)) return g;
+  const ex = g.nodes.find((n) => n && n.kind === "export");
+  if (!ex || ex.status !== "done" || viewOf(ex, false)) return g;
+  const src = g.nodes.find((n) => n && n !== ex && n.delivered && n.status === "done"
+    && (ex.build == null || n.build === ex.build)
+    && (n.views || []).some((v) => v && v.url && MESH_VIEWS.has(v.kind)));
+  if (!src) return g;
+  return { ...g, nodes: g.nodes.map((n) => (n === ex ? { ...n, views: src.views, views_of: src.id } : n)) };
+}
 const skinUrl = (g) => {
   for (const n of (g && g.nodes) || []) for (const v of n.views || []) if (v && v.kind === "cad_skin" && v.url) return v.url;
   return null;
@@ -590,9 +603,10 @@ const memberNodeOf = (g, id) => {
 };
 /** a family member's graph: opts.member(run), else the spine's members [{number, graph}], else the API */
 function memberGetter(opts) {
-  if (opts.member) return opts.member;
-  if (Array.isArray(opts.members)) return (r) => ((opts.members.find((m) => m && m.number === r.number) || {}).graph || null);
-  return (r) => (opts.fetch || defaultFetch)(`/api/v1/parts/${encodeURIComponent(opts.sid)}/builds/${r.number}/graph`, "json");
+  const raw = opts.member ? opts.member
+    : Array.isArray(opts.members) ? (r) => ((opts.members.find((m) => m && m.number === r.number) || {}).graph || null)
+      : (r) => (opts.fetch || defaultFetch)(`/api/v1/parts/${encodeURIComponent(opts.sid)}/builds/${r.number}/graph`, "json");
+  return (r) => Promise.resolve(raw(r)).then(withDelivered);
 }
 
 /**
@@ -605,6 +619,7 @@ function memberGetter(opts) {
  */
 export async function stagePictures(graph, opts = {}) {
   const out = new Map();
+  graph = withDelivered(graph);
   if (!graph || !Array.isArray(graph.nodes)) return out;
   // every stage is loaded even when `only` some are drawn: the camera is the whole build's, whichever is shown
   const only = opts.only ? new Set(opts.only) : null;
@@ -687,6 +702,7 @@ function note(cls, text, pos) {
  */
 export function stageStack(graph, nodeId, host, opts = {}) {
   let gone = false;
+  graph = withDelivered(graph);
   const wrap = document.createElement("div");
   wrap.className = "sp-stack";
   wrap.dataset.node = nodeId;

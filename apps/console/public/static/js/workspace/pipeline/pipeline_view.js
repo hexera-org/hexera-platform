@@ -469,7 +469,7 @@ export function createPipelineView(deps) {
       }
     }
     const pic = fam ? h("div", { class: "wpl-pics" }, S.members.length
-      ? familySlots(node) : null) : h("div", { class: `wpl-pic${st === "skipped" ? " is-none" : " is-empty"}`, "data-node": node.id });
+      ? familySlots(node) : null) : h("div", { class: `wpl-pic ${slotClass(st, isLive())}`, "data-node": node.id });
     const words = [node.label, time, tool, key.text].filter(Boolean).join(", ");
     return h("li", { class: `wpl-step is-${st || "none"}`, "data-node": node.id, "data-i": i, tabindex: 0, role: "button",
                      "aria-label": words, "aria-expanded": "false", "aria-controls": "wpl-pop" },
@@ -515,7 +515,19 @@ export function createPipelineView(deps) {
   }
   function familySlots(node) {
     const of = Math.max(S.family.of || 0, S.members.length);
-    return Array.from({ length: of }, (_, i) => h("div", { class: "wpl-pic is-empty", "data-node": node.id, "data-member": i }));
+    return Array.from({ length: of }, (_, i) => {
+      const m = S.members[i], x = m ? memberNode(m, node.id) : null;
+      // a mesh not yet started, or still at work, waits for this step; a finished one that has no picture shows nothing
+      const running = m ? m.status === "building" || !!(m.graph && m.graph.live) : isLive();
+      return h("div", { class: `wpl-pic ${slotClass(x ? x.status : null, running)}`, "data-node": node.id, "data-member": i });
+    });
+  }
+
+  /** a picture slot with no picture: dashed only for a step still to come in a build at work (it is "pending"); on a
+   *  finished build, or a step done, it is an empty box of the same size (the spine stays aligned), never a frame */
+  function slotClass(st, running) {
+    if (st === "skipped") return "is-none";
+    return running && st !== "done" ? "is-empty" : "is-blank";
   }
 
   function render() {
@@ -550,16 +562,13 @@ export function createPipelineView(deps) {
     const place = (slot, pic) => {
       if (!slot || !pic || !pic.el) return;
       slot.replaceChildren(pic.el);
-      slot.classList.remove("is-empty");
+      slot.classList.remove("is-empty", "is-blank");
     };
-    // each picture is drawn at its slot's own size (a slot waiting for its picture is drawn smaller: measured filled)
+    // each picture is drawn at its slot's own size (every slot is the same box, with a picture or without)
     const sizeOf = (sel) => {
       const slot = list.querySelector(sel);
       if (!slot) return null;
-      const was = slot.classList.contains("is-empty");
-      if (was) slot.classList.remove("is-empty");
       const r = slot.getBoundingClientRect();
-      if (was) slot.classList.add("is-empty");
       return r.width > 0 && r.height > 0 ? { width: Math.round(r.width), height: Math.round(r.height) } : null;
     };
     if (S.family) {
