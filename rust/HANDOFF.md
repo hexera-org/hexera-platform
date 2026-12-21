@@ -118,5 +118,9 @@ step at a time through `rust/capped.sh`).
 - fancy-regex stops after a million steps and answers an error; a port that takes it for "no match" is wrong without a word
   on a long message. Compile through engine-text-rs's `compile` (no limit), and run `rust/tools/check_long_texts.sh`, which
   makes recorded calls again with 400 KB around the sentence, for every crate that uses fancy-regex.
+- For a module of many IGNORECASE word patterns use said-kind-rs's `Words` and `fold`, not engine-text-rs's `translate`:
+  spelling out Python's `\b` puts every pattern on fancy-regex's slow path (0.3 ms a message against 0.03).
+- The optimised tool (`cargo build --release` in the patched ra-src, LTO off) gives the same verdicts as the debug build and
+  makes `bridge`, `record` and `diff` many times faster.
 - Compare numbers with `equal` (admission-token-rs) and a time with `compare` (engine-selection-rs): Python compares an int
   with a float exactly, not through f64.

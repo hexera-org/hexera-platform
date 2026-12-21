@@ -15,6 +15,7 @@ serde = "1"
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip", "unbounded_depth"] }
 mimalloc = { version = "0.1", features = ["local_dynamic_tls"] }
 fancy-regex = "0.16"
+unicode-general-category = "=0.6.0"
 vocabulary-rs = { path = "../vocabulary-rs", default-features = false }
 ground-plane-rs = { path = "../ground-plane-rs", default-features = false }
 engine-text-rs = { path = "../engine-text-rs", default-features = false }

@@ -9,7 +9,7 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 
 #: The one fixed question for an undecided part (FLOW-4). The intake asks it, word for word.
 QUESTION = "Is the flow through it or around it?"
@@ -466,3 +466,19 @@ def answer(record: dict, facts: dict, text: str) -> dict:
     if words_reading(text).tier != "said":
         return record
     return decide(facts, words=text)
+
+
+# ---------------------------------------------------------------------- as plain data ----
+def words_reading_data(text: str) -> dict:
+    """`words_reading` as its fields (the part rust/flow-kind-rs ports)."""
+    return asdict(words_reading(text))
+
+
+def answer_reading_data(text: str) -> dict:
+    """`answer_reading` as its fields."""
+    return asdict(answer_reading(text))
+
+
+def geometry_reading_data(facts: dict) -> dict:
+    """`geometry_reading` as its fields."""
+    return asdict(geometry_reading(facts))

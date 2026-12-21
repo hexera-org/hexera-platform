@@ -325,6 +325,7 @@ dependencies = [
  "pyo3",
  "serde",
  "serde_json",
+ "unicode-general-category",
  "vocabulary-rs",
 ]
 

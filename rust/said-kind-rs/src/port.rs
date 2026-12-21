@@ -11,6 +11,7 @@ use fancy_regex::Regex;
 use ground_plane_rs::port::{dict, iterate, type_name};
 use patch_names_rs::port::casefold;
 use serde_json::{Value, json};
+use unicode_general_category::{GeneralCategory as G, get_general_category};
 use vocabulary_rs::port::{marker, str_or_empty};
 
 const ASK: &str = "ask";
@@ -160,6 +161,80 @@ pub fn get<'a>(v: &'a Value, key: &str) -> Option<Option<&'a Value>> {
 pub fn asks(kind: Value) -> Result<bool, String> {
     let k = get(&kind, "kind").unwrap_or(Some(&kind));
     Ok(!matches!(k.and_then(Value::as_str), Some(QUESTION | CHAT)))
+}
+
+// ------------------------------------------------------------------------------------------------
+// Python's `re` over a user's words, for this module and the ones built on it
+
+/// Characters a pattern may name beside ASCII, each with the ASCII one it is folded to: a capital for a word character
+/// (`\w`), a control character for any other. Folded text has no capitals of its own.
+const NAMED: [(char, char); 12] = [
+    ('µ', 'M'),
+    ('μ', 'M'),
+    ('Μ', 'M'),
+    ('²', 'S'),
+    ('³', 'C'),
+    ('°', '\u{2}'),
+    ('–', '\u{3}'),
+    ('—', '\u{4}'),
+    ('×', '\u{5}'),
+    ('’', '\u{6}'),
+    ('“', '\u{7}'),
+    ('”', '\u{8}'),
+];
+
+/// A text as `Words` reads it: one ASCII character for each of its own, which `\w`, `\d`, `\s`, `\b` and IGNORECASE treat
+/// as Python 3.12 treats the original, so the fast regex engine (which has other Unicode rules) can run on it.
+pub fn fold(text: &str) -> String {
+    let one = |c: char| match c {
+        '\u{1C}'..='\u{1F}' => '\u{B}',
+        '\u{1}'..='\u{8}' => '\u{1}',
+        c if c.is_ascii() => c.to_ascii_lowercase(),
+        '\u{212A}' => 'k',
+        '\u{17F}' => 's',
+        '\u{130}' | '\u{131}' => 'i',
+        c if c.is_whitespace() => '\u{B}',
+        c => match (NAMED.iter().find(|(n, _)| *n == c), get_general_category(c)) {
+            (Some((_, to)), _) => *to,
+            (_, G::DecimalNumber) => 'D',
+            (_, G::LetterNumber | G::OtherNumber) => 'W',
+            (_, G::UppercaseLetter | G::LowercaseLetter | G::TitlecaseLetter) => 'W',
+            (_, G::ModifierLetter | G::OtherLetter) => 'W',
+            _ => '\u{1}',
+        },
+    };
+    text.chars().map(one).collect()
+}
+
+/// A Python pattern under re.IGNORECASE, matched on folded text.
+pub struct Words(Regex);
+
+impl Words {
+    pub fn new(pattern: &str) -> Self {
+        let (mut out, mut chars) = (String::new(), pattern.chars());
+        while let Some(c) = chars.next() {
+            match (c, NAMED.iter().find(|(n, _)| *n == c)) {
+                ('\\', _) => match chars.next() {
+                    Some('d') => out.push_str("[0-9D]"),
+                    e => out.extend(std::iter::once('\\').chain(e)),
+                },
+                (_, Some((_, to))) => out.push(*to),
+                (c, None) => out.push(c.to_ascii_lowercase()),
+            }
+        }
+        Self(compile(&out))
+    }
+
+    /// `rx.search(text) is not None`.
+    pub fn found(&self, folded: &str) -> bool {
+        found(&self.0, folded)
+    }
+
+    /// `rx.finditer(text)`: where each match starts and ends, in characters.
+    pub fn spans(&self, folded: &str) -> Vec<(usize, usize)> {
+        let all = self.0.find_iter(folded).filter_map(Result::ok);
+        all.map(|m| (m.start(), m.end())).collect()
+    }
 }
 
 // ------------------------------------------------------------------------------------------------

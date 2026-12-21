@@ -1,0 +1,64 @@
+{
+  "unit": "src/meshpipeline/application/flow_kind.py",
+  "files": 3,
+  "fingerprint": "c95cdc58205e26d5",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
+    "src/meshpipeline/application/flow_kind.py": "0985f3c620ed2239dd011a08be3885eeec8bc4eb08709b9628ae7e98dd02356d"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 6033,
+  "cases_hash": "d94dd66131d87886",
+  "coverage": {
+    "lines": 322,
+    "reached": 322,
+    "files": [
+      {
+        "file": "src/meshpipeline/application/flow_kind.py",
+        "lines": 322,
+        "reached": 322,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 6033,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/application/__init__.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "flow-kind-rs",
+      "--messages",
+      "--inputs",
+      "flow-kind-rs/inputs.jsonl"
+    ],
+    "cwd": ".."
+  }
+}
