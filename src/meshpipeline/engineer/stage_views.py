@@ -409,6 +409,15 @@ def surface(v: Volume, quality: tuple[np.ndarray, Mapping[str, Any]] | None = No
     return out
 
 
+def _wall_cell(v: Volume) -> float:
+    """The size of the cells on the part's wall: the median length of its faces' first edges (mm)."""
+    walls = v.n_internal + np.flatnonzero(v.wall)
+    if not len(walls):
+        return 0.0
+    a, b = v.face_flat[v.face_off[walls]], v.face_flat[v.face_off[walls] + 1]
+    return float(np.median(np.linalg.norm(v.points[b] - v.points[a], axis=1)))
+
+
 def cut_plane(v: Volume) -> tuple[int, float] | None:
     """The plane the Section uses: square to the part's longest axis, through the middle of the part."""
     b = part_box(v)
@@ -432,16 +441,23 @@ def volume_cut(v: Volume) -> dict[str, Any] | None:
     below = cc[:, ax] < at
     ni = v.n_internal
     cut = np.flatnonzero(below[v.owner[:ni]] != below[v.neighbour])
+    if not len(cut) and v.n_cells:
+        # (the middle falls between an assembly's bodies: the plane moves through the middle of the stretch of
+        # material nearest it - the cells' centres along the axis, split where they leave a gap)
+        x = np.sort(cc[:, ax])
+        gap = np.diff(x) > max(2.0 * _wall_cell(v), 1e-9)
+        starts = np.concatenate([[0], np.flatnonzero(gap) + 1])
+        ends = np.concatenate([np.flatnonzero(gap) + 1, [len(x)]])
+        near = int(np.argmin([min(abs(x[a] - at), abs(x[b - 1] - at)) for a, b in zip(starts, ends)]))
+        at = float(np.median(x[starts[near]:ends[near]]))
+        below = cc[:, ax] < at
+        cut = np.flatnonzero(below[v.owner[:ni]] != below[v.neighbour])
     flow = not bool(v.wall.all())
     if flow and len(cut):
         b = np.array(part_box(v))
         ext = b[1::2] - b[::2]
         # (at least a few of the cells on the wall: a coarse mesh's first cells reach further than a share of the part)
-        walls_ = ni + np.flatnonzero(v.wall)
-        first = v.face_flat[v.face_off[walls_]]
-        second = v.face_flat[v.face_off[walls_] + 1]
-        cell = float(np.median(np.linalg.norm(v.points[second] - v.points[first], axis=1))) if len(walls_) else 0.0
-        reach = max(CUT_REACH * float(np.delete(ext, ax).max()), 3.0 * cell)
+        reach = max(CUT_REACH * float(np.delete(ext, ax).max()), 3.0 * _wall_cell(v))
         lo, hi = b[::2] - reach, b[1::2] + reach
         c = fc[cut]
         cut = cut[np.all((c >= lo) & (c <= hi), axis=1)]

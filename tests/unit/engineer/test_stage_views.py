@@ -263,3 +263,14 @@ def test_the_hook_runs_beside_the_build_and_the_job_end_waits(tmp_path, monkeypa
     gate.set()
     H.wait("j9", timeout=5)
     assert seen == [("j9", "b1", "stage_views", 254.0)]
+
+
+def test_an_assemblys_cut_moves_onto_material_when_its_middle_falls_between_bodies():
+    """two blocks far apart along the long axis (an assembly's ends): the middle of the box is empty air, so the plane
+    goes through the middle of the block nearest it and the cut shows its cells"""
+    P1, H1 = grid(np.linspace(0, 20, 5), np.linspace(0, 10, 3), np.linspace(0, 10, 3))
+    P2, H2 = grid(np.linspace(180, 200, 5), np.linspace(0, 10, 3), np.linspace(0, 10, 3))
+    v = SV.from_cells(np.concatenate([P1, P2]), [np.concatenate([H1, H2 + len(P1)])])
+    c = SV.volume_cut(v)
+    assert c["cut"]["axis"] == 0 and (5 <= c["cut"]["at"] <= 15 or 185 <= c["cut"]["at"] <= 195), c["cut"]
+    assert by_side(c)[("cut", 0)]["n"] == 2 * 2
