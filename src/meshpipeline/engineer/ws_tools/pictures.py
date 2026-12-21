@@ -20,13 +20,13 @@ import asyncio
 import hashlib
 import json
 import logging
-import os
 import time
 from collections import OrderedDict
 from typing import Any
 
 from meshpipeline.engineer import ws_registry as R
 from meshpipeline.engineer.tools import _tool
+from meshpipeline.settings.env import optional_env
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +44,8 @@ WITH_MESH = ("passed", "notes", "concerns", "not_reviewed")
 
 def enabled() -> bool:
     """The switch as set (OPUS_PICTURES): whether this environment asks for pictures. Whether they are ON is gate()."""
-    return os.environ.get(FLAG, "").strip().lower() in ("1", "true", "yes", "on")
+    # (a value that is not one of these is off: fail closed, never an error that stops the chat)
+    return optional_env("OPUS_PICTURES", "off").strip().lower() in ("1", "true", "yes", "on")
 
 
 def gate() -> tuple[bool, str]:

@@ -7,3 +7,4 @@ CAD_REPAIR_REVIEW_ENABLED   # repairs park for a person's review
 SHELL_AI_FIX                # the shell AI fix loop (engines/shell_ai_settings.py)
 PUBLIC_TRACE_MODE           # what the live page may show: safe or raw (settings/modes.py)
 ALLOW_PUBLIC_RAW_TRACE      # the second switch raw needs (settings/modes.py)
+OPUS_PICTURES               # Opus draws its own pictures in the chat (engineer/ws_tools/pictures.py; jail self-test too)

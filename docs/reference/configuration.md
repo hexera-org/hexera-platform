@@ -704,7 +704,7 @@ API: it logs that the directory is missing and leaves `/ui` and `/static` unmoun
 
 <!-- Regenerate: python -m meshpipeline.settings.inventory --reference -->
 
-Every supported setting (373 entries). `template` settings are the ones `.env.example` carries; `internal` are advanced controls deliberately kept out of it; `external` are supplied by the platform or a library rather than by editing `.env`.
+Every supported setting (384 entries). `template` settings are the ones `.env.example` carries; `internal` are advanced controls deliberately kept out of it; `external` are supplied by the platform or a library rather than by editing `.env`.
 
 | Setting | Exposure | Read by | Secret |
 |---|---|---|---|
@@ -850,7 +850,16 @@ Every supported setting (373 entries). `template` settings are the ones `.env.ex
 | `CAD_REPAIR_V4_K_PROPOSE` | internal | app |  |
 | `CAD_REPAIR_V4_RECIPES` | internal | app |  |
 | `CAD_REPAIR_V4_RECIPES_URI` | internal | app |  |
+| `CRS_AGENT` | internal | app |  |
+| `CRS_EVENT_LOG` | internal | app |  |
+| `CRS_EVENT_STDOUT` | internal | app |  |
+| `CRS_FALLBACK` | internal | app |  |
+| `CRS_FILE_USD_CAP` | internal | app |  |
+| `CRS_FILE_WALL_S` | internal | app |  |
+| `CRS_FORCE_FAIL` | internal | app |  |
+| `CRS_HEARTBEAT_S` | internal | app |  |
 | `CRS_PANEL_DIAGNOSTICS` | internal | app |  |
+| `CRS_SEARCH_WALL_S` | internal | app |  |
 | `CRS_TARGET_MESHER` | internal | app |  |
 | `CRS_V4_EARLY_STOP` | internal | app |  |
 | `CRS_V4_PANEL_THREADS` | internal | app |  |
@@ -868,6 +877,7 @@ Every supported setting (373 entries). `template` settings are the ones `.env.ex
 | `CRS_V5_SEARCH_WALL_S` | internal | app |  |
 | `CRS_V5_SHARD` | internal | app |  |
 | `CRS_V5_VM` | internal | app |  |
+| `CRS_VERDICT_CACHE_URI` | internal | app |  |
 | `HEXERA_TEST_KERNEL_FNS` | internal | app |  |
 | `PYTEST_CURRENT_TEST` | external | app |  |
 | `CELERY_WORKER_CONCURRENCY` | template | compose |  |
@@ -931,6 +941,7 @@ Every supported setting (373 entries). `template` settings are the ones `.env.ex
 | `MESH_SCRIPT_SCAN_ENABLED` | template | app |  |
 | `RUN_PYTHON_REQUIRE_SANDBOX` | template | app |  |
 | `SOLVABILITY_GATE_ENABLED` | template | app |  |
+| `OPUS_PICTURES` | template | app |  |
 | `SHELL_AI_FIX` | template | app |  |
 | `SHELL_AI_FIX_MAX_CALLS` | template | app |  |
 | `SHELL_AI_FIX_MAX_SECONDS` | template | app |  |

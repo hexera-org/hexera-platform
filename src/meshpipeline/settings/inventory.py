@@ -754,6 +754,10 @@ INVENTORY: list[Group] = [
                     "own need up to this; past it the mesh is built to it and the run says the part's need plainly"),
     ]),
 
+    Group("Opus's pictures", note="Opus draws its own pictures for the chat (engineer/ws_tools/pictures.py, brief item 6): it writes Python over this part's own data, run in the picture jail (sandbox/picture_jail.py: Landlock, seccomp, limits; no network, no secrets, no other session's files). Read by the chat's worker. FAIL CLOSED: even when on, the tools are offered only where the jail's self-test passes at the worker's start (the log says why when it does not).", vars=[
+        EnvVar("OPUS_PICTURES", "off", help="off | on: offer Opus draw_picture / post_picture in the chat (only where the picture jail's self-test passes on this machine)"),
+    ]),
+
     Group("Shell AI fix", note="The AI tidy of a finished shell mesh (engines/shell_ai_loop.py, AILOOP-11): areas with triangles, knots, size jumps or holes without rings are looked at by the shell_fixer model route, redone one at a time and kept only when they measure and look better. Off by default. When on, shell and surface runs are made on the worker (the mesh job holds no model key).", vars=[
         EnvVar("SHELL_AI_FIX", "off", help="off | on: tidy every finished shell mesh with the AI fix loop before its files are written"),
         EnvVar("SHELL_AI_FIX_MAX_SECONDS", "600", kind="int", help="the most one run's tidy may take, seconds; counted apart from the shell mesh's own time (the run's stop moves out by it)"),
