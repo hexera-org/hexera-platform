@@ -77,6 +77,17 @@ def signoff_report_key(job: str, digest: str) -> str:
     return f"{_PREFIX}/{job}/signoff-report-{digest[:16]}.html"
 
 
+
+def stage_view_key(job: str, build: str, name: str) -> str:
+    """One step's light view of one build of a run (engineer/stage_views: its surface with quality, the mesh cut open,
+    the far field, the layers), gzipped JSON: jobs/<job>/stage_views/<build>/<name>.json.gz."""
+    return f"{_PREFIX}/{job}/stage_views/{build}/{name}.json.gz"
+
+
+def stage_views_index_key(job: str) -> str:
+    """Which light views a run's builds kept ({build: {name: bytes}}): the build graph reads it once."""
+    return f"{_PREFIX}/{job}/stage_views/index.json"
+
 def investigation_trace_key(job: str, digest: str) -> str:
     """Where a repair's investigation trace (JSONL, dev diagnostics) lives. Content-addressed."""
     return f"{_PREFIX}/{job}/investigation-trace-{digest[:16]}.jsonl"

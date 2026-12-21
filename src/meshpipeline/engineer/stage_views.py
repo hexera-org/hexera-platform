@@ -587,3 +587,89 @@ def payloads(v: Volume, *, polymesh: Path | str | None = None, asked: int | None
 __all__ = ["CUT_REACH", "FILES", "MAX_CELLS", "MAX_FACES", "VERSION", "Volume", "asked_layers", "cell_quality",
            "cut_plane", "far_field", "from_cells", "from_polymesh", "layer_counts", "layers", "pack", "part_box",
            "payloads", "read_build", "surface", "volume_cut"]
+
+
+# ------------------------------------------------------------------------------------------------------- storing
+_INDEX_LOCK = __import__("threading").Lock()
+#: a build id as the record names it (b1, b2 ...): the only shape a stored view's key is built from
+BUILD_ID_RE = re.compile(r"^[A-Za-z0-9_.-]{1,40}$")
+
+
+def _put(store: Any, key: str, data: bytes, folder: Path, content_type: str) -> None:
+    import tempfile
+    folder.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=folder, delete=False, suffix=".tmp") as fh:
+        fh.write(data)
+        tmp = Path(fh.name)
+    try:
+        store.upload_file(local_path=tmp, object_key=key, content_type=content_type)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def read_index(job_id: str, *, store: Any = None) -> dict[str, dict[str, int]]:
+    """{build: {name: bytes}} of the views a run kept; {} when none (an older run, a store not reachable)."""
+    import json
+
+    from meshpipeline.artifact_keys import stage_views_index_key
+    try:
+        if store is None:
+            from meshpipeline.contracts.object_storage import get_object_store
+            store = get_object_store()
+        got = json.loads(store.get_bytes(object_key=stage_views_index_key(str(job_id))))
+    except Exception:  # noqa: BLE001 - none kept: the graph offers none
+        return {}
+    if not isinstance(got, dict):
+        return {}
+    return {str(b): {str(k): int(n) for k, n in v.items() if k in FILES and isinstance(n, int)}
+            for b, v in got.items() if isinstance(v, dict) and BUILD_ID_RE.match(str(b))}
+
+
+def store_views(job_id: str, build_id: str, made: Mapping[str, Mapping[str, Any]], folder: Path, *,
+                store: Any = None) -> dict[str, int]:
+    """Each payload gzipped under its key, then the run's index updated: {name: bytes} of what was stored."""
+    import gzip
+    import json
+
+    from meshpipeline.artifact_keys import stage_view_key, stage_views_index_key
+    if store is None:
+        from meshpipeline.contracts.object_storage import get_object_store
+        store = get_object_store()
+    kept: dict[str, int] = {}
+    for name, payload in made.items():
+        try:
+            data = gzip.compress(json.dumps(payload, separators=(",", ":")).encode(), compresslevel=6)
+            _put(store, stage_view_key(job_id, build_id, name), data, folder, "application/gzip")
+            kept[name] = len(data)
+        except Exception:  # noqa: BLE001 - that view is not offered; the others are
+            logger.warning("stage views: %s of build %s not stored", name, build_id, exc_info=True)
+    if kept:
+        with _INDEX_LOCK:
+            index = read_index(job_id, store=store)
+            index[build_id] = {**index.get(build_id, {}), **kept}
+            _put(store, stage_views_index_key(job_id), json.dumps(index).encode(), folder, "application/json")
+    return kept
+
+
+def keep_build(job_id: str, build: Mapping[str, Any], folder: Path, *, diag_mm: float | None = None,
+               store: Any = None) -> dict[str, int]:
+    """THE VIEWS OF ONE FINISHED BUILD (any route: its record's mesh_path), made and stored. {name: bytes} stored, {}
+    when it has no mesh to read. Never raises: a view that fails is logged and skipped, never the build."""
+    import time
+    bid = str(build.get("id") or "")
+    try:
+        if not job_id or not BUILD_ID_RE.match(bid) or not build.get("ok") or not build.get("mesh_path"):
+            return {}
+        t0 = time.monotonic()
+        v = read_build(build["mesh_path"], scale_hint=diag_mm)
+        if v is None:
+            return {}
+        mp = Path(str(build["mesh_path"]))
+        poly = mp if mp.name == "polyMesh" else None
+        made = payloads(v, polymesh=poly, asked=asked_layers(build.get("controls")))
+        kept = store_views(str(job_id), bid, made, Path(folder), store=store)
+        logger.info("stage views: build %s of job %s kept %s in %.1fs", bid, job_id, kept, time.monotonic() - t0)
+        return kept
+    except Exception:  # noqa: BLE001
+        logger.warning("stage views: build %s of job %s kept none", bid, job_id, exc_info=True)
+        return {}

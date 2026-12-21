@@ -46,6 +46,17 @@ VIEW_KINDS = {
     "quality_colours": ("quality", "fix"),
 }
 MESH_VIEWS = ("surface_mesh", "section", "quality_colours")
+#: THE LIGHT VIEWS (engineer/stage_views, stored per build of a run): kind -> (its file, the nodes it pictures), in the
+#: order a node prefers them (the Pipeline draws a node by its first view: a round's quality colours say most about it,
+#: then its cut, its layers, its far field, its bare surface). Each is a build's own: offered to the nodes of the build
+#: that made it (refs key "<kind>@<build id>"), only on a finished step of a finished build - they show a mesh.
+LIGHT_KINDS = {
+    "round_quality": ("surface", ("quality", "review", "fix")),
+    "volume_cut": ("volume_cut", ("volume", "fix")),
+    "layer_cover": ("layers", ("layers",)),
+    "far_field_box": ("far_field", ("far_field",)),
+    "round_surface": ("surface", ("surface", "fix")),
+}
 
 
 def _m(v: Any) -> Mapping[str, Any]:
@@ -305,8 +316,9 @@ def views(nodes: list[dict[str, Any]], refs: Mapping[str, str] | None, *, live: 
           delivered: Any = None) -> None:
     """Each node's `views` (in place): {kind, url} of each stored artifact that shows the part at that step. `refs`:
     view kind -> its url, only for artifacts that are stored. The stored mesh is the delivered build's, so its views go
-    to that build's nodes only (`delivered`: its id; None when the run kept no trace - its one build's). While the
-    build runs only the CAD's own views are given, never a partial mesh."""
+    to that build's nodes only (`delivered`: its id; None when the run kept no trace - its one build's). The light
+    views (LIGHT_KINDS, refs "<kind>@<build id>") go to the nodes of their own build, every round. While the build
+    runs only the CAD's own views are given, never a partial mesh."""
     if not refs:
         return
     for n in nodes:
@@ -317,8 +329,16 @@ def views(nodes: list[dict[str, Any]], refs: Mapping[str, str] | None, *, live: 
             if kind in MESH_VIEWS and (live or n.get("status") != "done" or n.get("build") != delivered):
                 continue
             got.append({"kind": kind, "url": refs[kind]})
+        if n.get("kind") == "repair" and n.get("status") == "skipped" and "cad_skin" in refs:
+            # (no repair ran: the part went on as it was read)
+            got.append({"kind": "cad_skin", "url": refs["cad_skin"]})
+        if not live and n.get("status") == "done" and n.get("build"):
+            for kind, (_file, owners) in LIGHT_KINDS.items():
+                url = refs.get(f"{kind}@{n['build']}")
+                if url and n.get("kind") in owners:
+                    got.append({"kind": kind, "url": url})
         if got:
             n["views"] = got
 
 
-__all__ = ["DETAIL_KEYS", "MESH_VIEWS", "ROUND_NUMBERS", "VIEW_KINDS", "attach", "views"]
+__all__ = ["DETAIL_KEYS", "LIGHT_KINDS", "MESH_VIEWS", "ROUND_NUMBERS", "VIEW_KINDS", "attach", "views"]
