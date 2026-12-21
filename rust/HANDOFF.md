@@ -70,8 +70,8 @@ step at a time through `rust/capped.sh`).
 ## Merging main into this branch
 
 1. Merge, then compare every definition on main with the branch (a moved or split Python function must carry main's change).
-2. (`$S`-style helpers are not kept: compare definition by definition, take main's text wherever the branch still holds the common
-   ancestor's, and decide only the rest.) `rust-anything map .` lists the units whose original changed. For each, in dependency order: `refresh` when a signature
+2. Do step 1 by definition, not by line: where the branch still holds the common ancestor's text of a function (also when it moved
+   to another module) take main's, and decide only the rest. Then `rust-anything map .` lists the units whose original changed. For each, in dependency order: `refresh` when a signature
    changed, `record --again`, port the change, `build`, `diff`, `gate`. A crate whose original is gone is deleted with its check.
 3. Regenerate what is generated: `rust/tools/gen_engine_specs.py`, `gen_engine_tables.py`, `gen_python_routes.py`,
    `gen_export_columns.py`. Then compare every wired route with Python's route list (a route main removed must leave the app too).
@@ -117,6 +117,8 @@ at most 20 path dependencies, counting those of dependencies.
   an unverified email change, a signed-in user could change their Firebase email to someone else's and be
   answered as that tenant; today only the console's own `emailVerified` check stops it. Fix in both languages
   (require `token.email == user.email`, or `email_verified`), as its own change after the port.
+
+## Checks to run after changing a Python original (2026-12-20)
 
 - `rust-anything map .` (about a minute) lists every port whose original changed, imports included. Moving code out of
   `engines/base.py` made seven recordings stale (registry, vocabulary and others import it); the gates of those crates
