@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import inspect
 
-from meshpipeline.cad.repair import triage
+from meshpipeline.pipeline import repair_triage as triage
 from meshpipeline.pipeline.repair_triage import (
     ROUTE_ABSTAIN,
     ROUTE_ASK_CUSTOMER,

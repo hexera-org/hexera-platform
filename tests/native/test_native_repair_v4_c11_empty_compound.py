@@ -16,7 +16,7 @@ pytest.importorskip("OCP.BRepAlgoAPI", reason="the CAD kernel is a native-tier d
 
 from meshpipeline.cad.repair import search as S  # noqa: E402
 from meshpipeline.cad.repair.ops import REGISTRY  # noqa: E402
-from meshpipeline.cad.repair.verdict.assemble import final_verdict, verdict  # noqa: E402
+from meshpipeline.cad.repair.verdict.assemble import default_members, final_verdict, verdict  # noqa: E402
 from meshpipeline.cad.repair.worker_pool import WorkerPool  # noqa: E402
 from meshpipeline.cad.repair.workspace import Workspace  # noqa: E402
 
@@ -94,9 +94,8 @@ def _input(pool: WorkerPool, tmp_path: Path) -> tuple[Workspace, str]:
 def test_a_body_op_on_a_nested_part_ends_clean_and_leaves_no_empty_compound(pool: WorkerPool, tmp_path: Path,
                                                                             op: str, params: dict,
                                                                             monkeypatch: pytest.MonkeyPatch) -> None:
-    # this pins the FOUR-MESHER panel's answer: `portable` mode since the owner decision of 2026-12-05 (the
-    # product-mode answer, Hexera's own mesh pass, is `test_a_fused_nested_part_meshes_with_hexera`)
-    monkeypatch.setenv("CRS_TARGET_MESHER", "portable")
+    # product mode is the single supported target (portable 4-mesher mode was retired in #628)
+    monkeypatch.setenv("CRS_TARGET_MESHER", "product")
     ws, step = _input(pool, tmp_path)
     before = S._judged(verdict, pool, ws, step)
     assert not before.valid.ok and [f.code for f in before.valid.hard] == ["body_overlap"]
@@ -107,7 +106,7 @@ def test_a_body_op_on_a_nested_part_ends_clean_and_leaves_no_empty_compound(pool
 
     after = S._judged(verdict, pool, new, step)
     failing = [(m.name, m.status, m.error_kind, m.message[:120]) for m in after.panel if m.status != "pass"]
-    assert after.valid.ok and failing == [] and len(after.panel) == 4, failing
+    assert after.valid.ok and failing == [] and len(after.panel) == len(default_members("full")), failing
     assert after.clean
 
 
