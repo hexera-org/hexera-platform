@@ -2066,6 +2066,8 @@ function initViewer(job,surf,uiCfg){
            at round ticks with its ends, the limit marked across it with its value, the name along it */
         keyEl=document.createElement('div');keyEl.className='v-legend v-key kb';
         keyEl.setAttribute('aria-label',`Colour key: ${md.label}`);
+        // its two ends in the measure's own numbers (what the foot and the top stand for, said or not)
+        keyEl.dataset.lo=String(ks.nLo);keyEl.dataset.hi=String(ks.nHi);
         const ideal=md.sizeOnly?null:md.low?md.best:(qf.metrics[m]&&Number.isFinite(qf.metrics[m].best)?qf.metrics[m].best:md.floor>0?md.floor:null);
         const name=(m===SHAPE&&NOUN==='element'?'Element shape':md.label.charAt(0).toUpperCase()+md.label.slice(1));
         const sub=[ideal!=null&&Number.isFinite(ideal)?`${Number(ideal.toPrecision(3))}${(md.unit||'').trim()==='°'?'°':''} is ideal`:'',
