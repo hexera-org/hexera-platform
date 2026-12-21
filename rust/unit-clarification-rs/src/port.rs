@@ -157,7 +157,7 @@ fn space(c: char) -> bool {
 
 /// `str.lower()`: sigma's final form decided in context (Rust's rule, the same one), with a character Unicode 15.0
 /// has not assigned kept as it is and, like NUL, neither cased nor case-ignorable there.
-fn lower(s: &str) -> String {
+pub fn lower(s: &str) -> String {
     let unassigned = |c: char| get_general_category(c) == G::Unassigned;
     let neutral: String = s
         .chars()
@@ -290,7 +290,7 @@ fn truthy(v: &Value) -> Result<bool, String> {
 }
 
 /// The bindings' single-key marker an object is, if it is one (`{"$tuple": [...]}`, `{"$num": "NaN"}`, ...).
-fn marker(v: &Value) -> Option<(&str, &Value)> {
+pub fn marker(v: &Value) -> Option<(&str, &Value)> {
     let Value::Object(m) = v else { return None };
     m.iter()
         .next()
@@ -299,7 +299,7 @@ fn marker(v: &Value) -> Option<(&str, &Value)> {
 }
 
 /// Python's type name for a value as the bindings send it.
-fn py_type(v: &Value) -> &'static str {
+pub fn py_type(v: &Value) -> &'static str {
     match marker(v) {
         Some(("$num" | "$float", _)) => "float",
         Some(("$int", _)) => "int",
@@ -311,7 +311,7 @@ fn py_type(v: &Value) -> &'static str {
 }
 
 /// A dict's items, in order, when the value is one (a dict with other keys than str crosses as `{"$dict": pairs}`).
-fn items_of(v: &Value) -> Option<Vec<(Value, Value)>> {
+pub fn items_of(v: &Value) -> Option<Vec<(Value, Value)>> {
     let str_keyed = |m: &Map<String, Value>| m.iter().map(|(k, x)| (json!(k), x.clone())).collect();
     match (marker(v), v) {
         (Some(("$object", Value::Object(m))), _) => Some(str_keyed(m)),
@@ -329,7 +329,7 @@ fn items_of(v: &Value) -> Option<Vec<(Value, Value)>> {
 }
 
 /// `iter(v)` for the values the bindings send: a list's or tuple's items, a str's characters, a dict's keys.
-fn iterate(v: &Value) -> Option<Vec<Value>> {
+pub fn iterate(v: &Value) -> Option<Vec<Value>> {
     if let Some(items) = items_of(v) {
         return Some(items.into_iter().map(|(k, _)| k).collect());
     }
@@ -343,7 +343,7 @@ fn iterate(v: &Value) -> Option<Vec<Value>> {
 }
 
 /// `hash(k)` raising for what cannot be a key.
-fn hashable(k: &Value) -> Result<(), String> {
+pub fn hashable(k: &Value) -> Result<(), String> {
     match marker(k) {
         Some(("$tuple", Value::Array(a))) => a.iter().try_for_each(hashable),
         Some(("$set", _)) => Err("TypeError: unhashable type: 'set'".into()),
@@ -388,7 +388,7 @@ fn key_eq(a: &Value, b: &Value) -> bool {
 }
 
 /// `(v or {}).get(key)`: Python's AttributeError for a truthy value that is no dict.
-fn get_in(v: &Value, key: &str) -> Result<Value, String> {
+pub fn get_in(v: &Value, key: &str) -> Result<Value, String> {
     if !truthy(v)? {
         return Ok(Value::Null);
     }
@@ -405,7 +405,7 @@ fn get_in(v: &Value, key: &str) -> Result<Value, String> {
 }
 
 /// `dict(v or {})`, with Python's errors for a value that is neither a mapping nor a sequence of pairs.
-fn py_dict(v: &Option<Value>) -> Result<Vec<(Value, Value)>, String> {
+pub fn py_dict(v: &Option<Value>) -> Result<Vec<(Value, Value)>, String> {
     let v = v.clone().unwrap_or(Value::Null);
     if !truthy(&v)? {
         return Ok(Vec::new());
@@ -593,13 +593,18 @@ fn question(
         return Ok(QUESTION.into());
     };
     let take = proposal.unwrap_or("mm");
-    Ok(format!(
-        "This file does not say what one unit of its coordinates means, and I need to know before meshing. {}{} \
-         I'll take {} - say ok, or name the unit: millimetres, centimetres, metres, or inches.",
-        reading(inference, take, true)?,
-        size_hint(size.clone())?,
-        words_of(take)
-    ))
+    // the original's own literal pieces
+    Ok([
+        "This file does not say what one unit of its coordinates means, and I need to know ",
+        &format!(
+            "before meshing. {}{} I'll take {} - say ok, or ",
+            reading(inference, take, true)?,
+            size_hint(size.clone())?,
+            words_of(take)
+        ),
+        "name the unit: millimetres, centimetres, metres, or inches.",
+    ]
+    .concat())
 }
 
 /// Port of `question_for_data`: the unit question, proposing a unit when the part was measured.
@@ -641,13 +646,17 @@ pub fn holding_data(
         )
         .into());
     };
-    Ok(format!(
-        "Your part is measured. I only need one thing before I go on: what unit the file is in, because it does not \
-         say. {}{} Say ok for {}, or name the unit.",
-        reading(&inference, take, false)?,
-        size_hint(size)?,
-        words_of(take)
-    ))
+    // the original's own literal pieces
+    Ok([
+        "Your part is measured. I only need one thing before I go on: what unit the file is in, because it does not ",
+        &format!(
+            "say. {}{} Say ok for {}, or name the unit.",
+            reading(&inference, take, false)?,
+            size_hint(size)?,
+            words_of(take)
+        ),
+    ]
+    .concat())
 }
 
 /// Port of `noted_data`.

@@ -4,7 +4,7 @@ from contracts/display_names.py and engines/capability.py. Each crate gets only 
 so the Rust side cannot drift from the Python declarations.
 
 Run from the repo root: .venv/bin/python -I rust/tools/gen_engine_specs.py <crate> [<crate> ...]
-Crates: registry-rs, purposes-rs, capability-rs, quality-criteria-rs.
+Crates: registry-rs, purposes-rs, capability-rs, quality-criteria-rs, admission-rules-rs.
 """
 import json
 import os
@@ -151,8 +151,80 @@ def quality_criteria_rs() -> list[str]:
     return out
 
 
+def limit(n) -> str:
+    if type(n) is not int:
+        raise SystemExit(f"boundary limit {n!r}: add its type to the generator")
+    return str(n)
+
+
+def admission_rules_rs() -> list[str]:
+    from meshpipeline.engines import purposes
+
+    def b(v) -> str:
+        return str(bool(v)).lower()
+
+    out = HEAD + [
+        "type S = &'static str;",
+        "/// `MeshCapability`: input_kind, output_kind, topologies, dimensionalities.",
+        "pub type Capability = (S, S, &'static [S], &'static [S]);",
+        "/// `InputContract`: dimensionalities, min_thickness_ratio, rationale, require_no_self_intersection.",
+        "pub type Contract = (&'static [S], f64, S, bool);",
+        "/// One `EngineSpec`, as far as its `admit` reads it. `forms`: each flow it is designed for and",
+        "/// `forms_for(flow)`; `limits`: `boundary_limits`; `params`: `intake_params` (key, ask, values, required).",
+        "pub struct Spec {",
+        "    pub name: S,",
+        "    pub capabilities: &'static [Capability],",
+        "    pub forms: &'static [(S, &'static [S])],",
+        "    pub contract: Option<Contract>,",
+        "    pub symmetry: bool,",
+        "    pub ground: bool,",
+        "    pub no_ground_words: S,",
+        "    pub multiple_walls: bool,",
+        "    pub single_wall_reason: S,",
+        "    pub parts_become_walls: bool,",
+        "    pub names_from_source: bool,",
+        "    pub keeps_regions_from: &'static [S],",
+        "    pub reads_formats: &'static [S],",
+        "    pub limits: &'static [(S, &'static [(S, i64)])],",
+        "    pub params: &'static [(S, S, &'static [S], bool)],",
+        "}",
+        "",
+        "/// `registry.ENGINE_CATALOG`, in its order.",
+        "#[rustfmt::skip]",
+        "pub const CATALOG: &[Spec] = &["]
+    for name, sp in registry.ENGINE_CATALOG.items():
+        caps = ", ".join(f"({s(c.input_kind)}, {s(c.output_kind)}, {strs(c.topologies)}, {strs(c.dimensionalities)})"
+                         for c in sp.capabilities)
+        flows = list(dict.fromkeys(a.flow for a in sp.accepts))
+        forms = ", ".join(f"({s(f)}, {strs(sp.forms_for(f))})" for f in flows)
+        ic = sp.input_contract
+        contract = ("None" if ic is None else
+                    f"Some(({strs(ic.dimensionalities)}, {float(ic.min_thickness_ratio)!r}, {s(ic.rationale)}, "
+                    f"{b(ic.require_no_self_intersection)}))")
+        limits = ", ".join(f"({s(t)}, &[{', '.join(f'({s(r)}, {limit(n)})' for r, n in ls)}])" for t, ls in sp.boundary_limits)
+        params = ", ".join(f"({s(p.key)}, {s(p.ask)}, {strs(p.values)}, {b(p.required)})" for p in sp.intake_params)
+        out.append(f"    Spec {{ name: {s(sp.name)}, capabilities: &[{caps}], forms: &[{forms}], contract: {contract}, "
+                   f"symmetry: {b(sp.supports_symmetry_plane)}, ground: {b(sp.supports_ground_plane)}, "
+                   f"no_ground_words: {s(sp.no_ground_words)}, multiple_walls: {b(sp.supports_multiple_wall_patches)}, "
+                   f"single_wall_reason: {s(sp.single_wall_patch_reason)}, parts_become_walls: {b(sp.parts_become_walls)}, "
+                   f"names_from_source: {b(sp.patch_names_from_source)}, keeps_regions_from: {strs(sp.keeps_regions_from)}, "
+                   f"reads_formats: {strs(sp.reads_source_formats)}, limits: &[{limits}], params: &[{params}] }},")
+    out += ["];", "", "/// `registry.DEFAULT_ENGINE`.", f"pub const DEFAULT_ENGINE: &str = {s(registry.DEFAULT_ENGINE)};", "",
+            "/// `purposes.PURPOSES`, in its order: key, requires_mesh_kind (and whether it is one str), flow_topology,",
+            "/// boundary_roles.",
+            "pub type Purpose = (S, &'static [S], bool, S, &'static [S]);",
+            "#[rustfmt::skip]",
+            "pub const PURPOSES: &[Purpose] = &["]
+    for k, p in purposes.PURPOSES.items():
+        req = p.requires_mesh_kind
+        kinds = (req,) if isinstance(req, str) else tuple(req)
+        out.append(f"    ({s(k)}, {strs(kinds)}, {b(isinstance(req, str))}, {s(p.flow_topology)}, {strs(p.boundary_roles)}),")
+    out += ["];", ""]
+    return out
+
+
 CRATES = {"registry-rs": registry_rs, "purposes-rs": purposes_rs, "capability-rs": capability_rs,
-          "quality-criteria-rs": quality_criteria_rs}
+          "quality-criteria-rs": quality_criteria_rs, "admission-rules-rs": admission_rules_rs}
 
 for crate in sys.argv[1:] or list(CRATES):
     path = f"rust/{crate}/src/port/tables.rs"

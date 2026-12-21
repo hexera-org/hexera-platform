@@ -1,0 +1,106 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/engines/admission_rules.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "admission-rules-rs",
+  "exports": [
+    {
+      "name": "admit_data",
+      "file": "src/meshpipeline/engines/admission_rules.py",
+      "line": 493,
+      "params": [
+        {
+          "name": "engine",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "purpose",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "input_kind",
+          "ts_type": "string | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        },
+        {
+          "name": "dimensionality",
+          "ts_type": "string | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        },
+        {
+          "name": "patches",
+          "ts_type": "tuple[] | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        },
+        {
+          "name": "engine_params",
+          "ts_type": "dict | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        },
+        {
+          "name": "surface_analysis",
+          "ts_type": "dict | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        },
+        {
+          "name": "geometry_form",
+          "ts_type": "string | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        },
+        {
+          "name": "source_patches",
+          "ts_type": "string[] | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "param_problems",
+      "file": "src/meshpipeline/engines/admission_rules.py",
+      "line": 163,
+      "reason": "takes an EngineSpec; admit_data reaches it"
+    },
+    {
+      "name": "admit",
+      "file": "src/meshpipeline/engines/admission_rules.py",
+      "line": 177,
+      "reason": "takes an EngineSpec and an AdmissionEvidence; admit_data is its plain-data port"
+    },
+    {
+      "name": "geometry_unsuitable",
+      "file": "src/meshpipeline/engines/admission_rules.py",
+      "line": 460,
+      "reason": "takes an EngineSpec; admit_data reaches it"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold"
+}

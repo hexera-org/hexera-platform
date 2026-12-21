@@ -81,7 +81,7 @@ def test_unknown_geometry_is_not_treated_as_an_absence():
 
 def test_the_rule_branches_on_declarations_not_engine_names():
     import re
-    base = (APP / "engines" / "base.py").read_text()
+    base = (APP / "engines" / "admission_rules.py").read_text()
     rule = base[base.index("_walls = [p.name for p in evidence.patches"):
                 base.index("STRUCTURAL patch requirements")]
     code = re.sub(r"#.*", "", rule)          # a comment may name snappy as the example; code may not

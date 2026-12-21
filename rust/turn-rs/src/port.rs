@@ -123,7 +123,7 @@ fn truthy(v: &Value) -> Result<bool, String> {
 }
 
 /// `str(v)`, a falsy value included.
-fn py_str(v: &Value) -> Result<String, String> {
+pub fn py_str(v: &Value) -> Result<String, String> {
     if truthy(v)? {
         return text(v);
     }
