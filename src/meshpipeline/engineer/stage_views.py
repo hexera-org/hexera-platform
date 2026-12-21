@@ -244,9 +244,8 @@ def _cell_centres(v: Volume, fc: np.ndarray) -> np.ndarray:
     return c / np.maximum(n, 1)[:, None]
 
 
-def _box(pts: np.ndarray) -> list[float] | None:
-    if not len(pts):
-        return None
+def _box(pts: np.ndarray) -> list[float]:
+    """The box of some points (at least one), [x0, x1, y0, y1, z0, z1]."""
     lo, hi = pts.min(0), pts.max(0)
     return [float(lo[0]), float(hi[0]), float(lo[1]), float(hi[1]), float(lo[2]), float(hi[2])]
 
@@ -340,11 +339,11 @@ def _merge_down(pts: np.ndarray, flat: np.ndarray, sizes: np.ndarray, values: np
 
 
 def pack(pts_all: np.ndarray, flat: np.ndarray, sizes: np.ndarray, values: np.ndarray | None = None, *,
-         budget: int = MAX_FACES, low: bool = True, role: str = "part", side: int = 0) -> dict[str, Any] | None:
-    """One surface of a payload: polygons (flat ids into `pts_all`, sizes) with their values, merged down past
-    `budget`, its points kept as uint16 across its own box."""
+         budget: int = MAX_FACES, low: bool = True, role: str = "part", side: int = 0) -> dict[str, Any]:
+    """One surface of a payload: polygons (flat ids into `pts_all`, sizes; at least one) with their values, merged
+    down past `budget`, its points kept as uint16 across its own box."""
     if not len(sizes):
-        return None
+        raise ValueError("a surface with no faces")
     used, local = np.unique(flat, return_inverse=True)
     pts = pts_all[used]
     local = local.reshape(-1)
@@ -459,7 +458,6 @@ def volume_cut(v: Volume) -> dict[str, Any] | None:
         if len(ids):
             flat, sizes = _faces_of(v, ids)
             surfaces.append(pack(v.points, flat, sizes, budget=max(1000, left // 2), role="part", side=sd))
-    surfaces = [s for s in surfaces if s]
     if not surfaces:
         return None
     return _head(v, "volume_cut", surfaces=surfaces, decimated=any(s["decimated"] for s in surfaces),
