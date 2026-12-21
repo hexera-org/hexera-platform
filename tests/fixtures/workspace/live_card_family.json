@@ -1,0 +1,79 @@
+{
+  "id": "c_3f9a1c2b7d10",
+  "revision": 6,
+  "kind": "family",
+  "ref": "st_51d0e2",
+  "title": "Mesh family · Bracket",
+  "rows": [
+    [
+      "Coarse",
+      "3.5 mm · about 160 k cells"
+    ],
+    [
+      "Medium",
+      "2.5 mm · about 430 k cells"
+    ],
+    [
+      "Fine",
+      "1.79 mm · about 1.2 M cells"
+    ],
+    [
+      "Ratio",
+      "1.40 per direction"
+    ],
+    [
+      "Builds",
+      "3 meshes at once, each looked at and its bad spots fixed; up to 3 rebuilds, only if a mesh breaks the fair-set rules"
+    ],
+    [
+      "Bad spots",
+      "Each mesh looked at and fixed, the same fix on every level"
+    ],
+    [
+      "Saved as",
+      "Bracket v2"
+    ]
+  ],
+  "state": "waiting",
+  "can_approve": true,
+  "missing": "",
+  "button": "Proceed",
+  "started": null,
+  "repair": {
+    "choice": "direct",
+    "suggested": false,
+    "why": "The family's meshes are built from the file as uploaded.",
+    "locked": true
+  },
+  "form": {
+    "version": 1,
+    "revision": 6,
+    "goal": {
+      "text": "Bracket v2"
+    },
+    "settings": [],
+    "limits": [],
+    "limit_choices": [],
+    "add_local_size": false,
+    "variables": [
+      {
+        "id": "var:size_mm",
+        "name": "size_mm",
+        "label": "Size",
+        "from": 3.5,
+        "to": 1.785714,
+        "count": 3,
+        "unit": "mm",
+        "editable": false
+      }
+    ],
+    "outputs": [],
+    "saved": {
+      "var:size_mm": [
+        3.5,
+        1.785714,
+        3
+      ]
+    }
+  }
+}

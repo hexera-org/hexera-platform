@@ -44,6 +44,11 @@ def engineer_midrun_key(session: str, name: str) -> str:
     return f"sessions/{session}/engineer/midrun/{name}"
 
 
+def build_trace_key(job: str) -> str:
+    """What one Opus run really did, build by build (engineer/build_trace): the pipeline canvas reads it."""
+    return f"{_PREFIX}/{job}/build_trace.json"
+
+
 def engineer_chat_key(session: str, name: str) -> str:
     """The engineer's chat state for one conversation (application/engineer_chat.py): the reply owed, the plan."""
     return f"sessions/{session}/engineer/{name}"

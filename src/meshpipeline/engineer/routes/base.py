@@ -31,17 +31,26 @@ class BuildResult:
     notes: list[str] = field(default_factory=list)
     #: the speed table's sample (engineer/mesher_speed): mesher, threads, mesh_seconds, elements; {} when not logged
     speed: dict[str, Any] = field(default_factory=dict)
+    #: the build's own surface mesh ({triangles, quads, area_mm2}), {} when the route does not say
+    surface: dict[str, Any] = field(default_factory=dict)
+    #: THE MESHER ITSELF as the build ran it ({name, version, ...}: the child reads its own version - gmsh.__version__ -
+    #: and the volume mesher it set), {} when the route does not say (the pipeline canvas shows nothing then)
+    tool: dict[str, Any] = field(default_factory=dict)
+    #: the mesher's own steps with their wall-clock times (contracts/mesh_progress.Timeline), [] when none was reported
+    steps: list[dict[str, Any]] = field(default_factory=list)
+    #: the build's wall-clock start and end (epoch seconds, the server's clock), None when not timed
+    started_at: float | None = None
+    ended_at: float | None = None
+
+    _KEYS = ("build_id", "ok", "seconds", "mesh_path", "facts_path", "arrays_path", "elements", "applied", "error",
+             "engine", "notes", "speed", "surface", "tool", "steps", "started_at", "ended_at")
 
     def to_dict(self) -> dict[str, Any]:
-        return {k: getattr(self, k) for k in ("build_id", "ok", "seconds", "mesh_path", "facts_path",
-                                               "arrays_path", "elements", "applied", "error", "engine", "notes",
-                                               "speed")}
+        return {k: getattr(self, k) for k in self._KEYS}
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> BuildResult:
-        keys = ("build_id", "ok", "seconds", "mesh_path", "facts_path", "arrays_path", "elements", "applied", "error",
-                "engine", "notes", "speed")
-        return cls(**{k: d.get(k) for k in keys if k in d})  # type: ignore[arg-type]
+        return cls(**{k: d.get(k) for k in cls._KEYS if k in d})  # type: ignore[arg-type]
 
 
 def _child_env() -> dict[str, str]:

@@ -75,7 +75,7 @@ function specsOf(args) {
 }
 
 export function createPlotWindow(deps) {
-  const { api = {}, openWindow = () => {}, setContext = () => {}, currentPart = () => ({}),
+  const { api = {}, openWindow = () => {}, openInViewer = null, setContext = () => {}, currentPart = () => ({}),
           light = null } = deps || {};
   const storage = deps && "storage" in deps ? deps.storage : globalThis.localStorage;
   const fn = {
@@ -598,7 +598,7 @@ export function createPlotWindow(deps) {
     if (!Number.isInteger(n)) return;
     hideTip();
     setContext({ build: n });
-    openWindow("viewer", { builds: [n] });
+    if (openInViewer) openInViewer(n); else openWindow("viewer", { builds: [n] });
     if (light && info && info.bar) light(n, info.bar);
   }
 

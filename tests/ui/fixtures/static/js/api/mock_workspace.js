@@ -12,9 +12,9 @@
 /* THE SEED: one entry per example file of the contract (Part 8), word for word. Everything else here (the demo part's
    other builds, its study, its versions) is made FROM these shapes, never in a shape of its own. A UI test can hand in
    its own seed as window.__WS_SEED__ before this module loads. */
-export const SEED_FILES = ["build", "builds", "check", "context", "field", "histogram", "history_message", "output",
-  "plot_spec", "push_card", "push_card_compare", "push_card_round", "push_study", "push_view", "push_view_plot",
-  "push_worker", "round", "series", "study", "version",
+export const SEED_FILES = ["build", "build_graph", "builds", "check", "context", "field", "histogram", "history_message",
+  "output", "plot_spec", "push_card", "push_card_compare", "push_card_round", "push_study", "push_view",
+  "push_view_plot", "push_worker", "round", "series", "study", "study_graph", "version",
   "version_diff", "viewer_additions", "worker"];
 
 /** The seed read from mock_data/: {build, check, fields, ...} (field.json is `fields`, a list). */
@@ -287,6 +287,62 @@ export function spreadsOf(b) {
   ] };
 }
 
+/* the ledger's settings (application/build_ledger_data.FIELDS, kind "setting"), in its order, with their words */
+const SETTINGS = [["base_size_mm", "Base size", "mm"], ["growth", "Growth", ""], ["layers", "Layers", ""],
+  ["first_layer_mm", "First layer", "mm"], ["layer_growth", "Layer growth", ""], ["layer_total_mm", "Layer total height", "mm"],
+  ["count_target", "Count aimed at", ""], ["element_kind", "Element kind", ""], ["element_order", "Element order", ""],
+  ["volume_mesher", "Volume mesher", ""], ["local_sizes", "Local sizes", ""]];
+/* the worst value of a demo measure, from the build's own facts (the server reads it from the measure's range) */
+const WORST = { non_ortho: "max_non_ortho", skewness: "max_skewness" };
+
+/** GET .../details?vs=: the Compare panel's record of one mesh (application/build_details), from the demo build's
+ *  facts, spreads and outputs, against the builds in `vs`. A section with no data is left out, as the server does. */
+export function detailsOf(part, b, vs, seed) {
+  const f = b.facts || {}, put = (o, k, v) => {
+    if (v === null || v === undefined || v === "" || (Array.isArray(v) && !v.length)
+        || (typeof v === "object" && !Array.isArray(v) && !Object.keys(v).length)) return;
+    o[k] = v;
+  };
+  const out = { build: b.number };
+  put(out, "status", b.status);
+  const el = {};
+  put(el, "kind", f.element_kind); put(el, "order", f.element_order); put(el, "count", f.cells); put(el, "nodes", f.nodes);
+  put(out, "elements", el);
+  if (b.status !== "building") {
+    put(out, "measures", spreadsOf(b).measures.filter((m) => m.n > 0).map((m) => {
+      const r = { key: m.measure, label: m.label, unit: m.unit, n: m.n };
+      put(r, "worst", WORST[m.measure] ? f[WORST[m.measure]] : null);
+      if (m.limit !== null) Object.assign(r, { limit: m.limit, past: m.past, past_share: m.past / m.n, past_side: "above" });
+      put(r, "bins", m.bins.map((x) => ({ from: x.from, to: x.to, count: x.count, past: x.past })));
+      return r;
+    }));
+  }
+  const size = {};
+  put(size, "min_mm", f.size_min_mm); put(size, "median_mm", f.size_median_mm); put(size, "max_mm", f.size_max_mm);
+  put(out, "size", size);
+  const time = {};
+  put(time, "seconds", b.seconds);
+  put(time, "steps", (b.steps || []).filter((x) => x.name && Number.isFinite(x.seconds)).map((x) => ({ name: x.name, seconds: x.seconds })));
+  put(out, "time", time);
+  const mesher = {};
+  put(mesher, "engine", b.engine); put(mesher, "volume_mesher", f.volume_mesher);
+  put(out, "mesher", mesher);
+  const others = part.builds.filter((x) => vs.includes(x.number) && x.number !== b.number);
+  if (others.length) {
+    put(out, "differs", SETTINGS.flatMap(([key, label, unit]) => {
+      if (f[key] === undefined || f[key] === null) return [];
+      const theirs = others.filter((o) => o.facts && o.facts[key] !== undefined && o.facts[key] !== null);
+      if (!theirs.length || theirs.every((o) => JSON.stringify(o.facts[key]) === JSON.stringify(f[key]))) return [];
+      return [{ key, label, unit, value: f[key], others: Object.fromEntries(theirs.map((o) => [String(o.number), o.facts[key]])) }];
+    }));
+  }
+  const verdict = {};
+  put(verdict, "status", b.status); put(verdict, "words", b.status_words); put(verdict, "summary", b.summary);
+  put(out, "verdict", verdict);
+  put(out, "files", outputsOf(b, seed).filter((o) => o.url).map((o) => ({ kind: o.kind, label: o.label, bytes: o.bytes, url: o.url })));
+  return out;
+}
+
 export function diffOf(part, v, from) {
   const a = part.builds.find((b) => b.number === from.build), z = part.builds.find((b) => b.number === v.build);
   const settings = [], numbers = [];
@@ -469,6 +525,16 @@ export function install({ seed = null, now = Date.now() } = {}) {
     [/^\/api\/v1\/parts\/[^/]+\/builds\/(\d+)\/outputs$/, (m) => { const b = byN(m[1]); return b ? json({ outputs: outputsOf(b, useSeed) }) : missing(); }],
     [/^\/api\/v1\/parts\/[^/]+\/builds\/(\d+)\/histogram$/, (m, u) => {
       const b = byN(m[1]); return b ? json(histogramOf(b, u.searchParams.get("measure") || "scaled_jacobian")) : missing(); }],
+    [/^\/api\/v1\/parts\/[^/]+\/builds\/(\d+)\/details$/, (m, u) => {
+      const b = byN(m[1]);
+      const vs = String(u.searchParams.get("vs") || "").split(",").map(Number).filter((x) => Number.isInteger(x) && x > 0);
+      return b ? json(detailsOf(part, b, vs, useSeed)) : missing(); }],
+    // THE BUILD GRAPH (the pipeline canvas): the server's own graph of a realistic build (build_graph.json is
+    // application/build_graph.graph_of over tests/unit/workspace/build_graph_records.py), told as this build's
+    [/^\/api\/v1\/parts\/[^/]+\/builds\/(\d+)\/graph$/, (m) => {
+      const b = byN(m[1]);
+      return b ? json({ ...clone(useSeed.build_graph), build: b.number }) : missing(); }],
+    [/^\/api\/v1\/parts\/[^/]+\/studies\/([^/]+)\/graph$/, (m) => json({ ...clone(useSeed.study_graph), study: m[1] })],
     [/^\/api\/v1\/parts\/[^/]+\/builds\/(\d+)\/spreads$/, (m) => { const b = byN(m[1]); return b ? json(spreadsOf(b)) : missing(); }],
     [/^\/api\/v1\/parts\/[^/]+\/builds\/(\d+)$/, (m) => { const b = byN(m[1]); return b ? json(clone(b)) : missing(); }],
     [/^\/api\/v1\/parts\/[^/]+\/builds$/, () => json({ builds: part.builds.map(summaryOf) })],

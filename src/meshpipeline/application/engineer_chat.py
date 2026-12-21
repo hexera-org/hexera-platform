@@ -1328,13 +1328,18 @@ def _plan_card(session_id: str, session, began: float) -> None:
                 return
             if not session.t.get("plan_given") and row.get("last_plan") == what:
                 return
+        from meshpipeline.application import card_form as CF
+        if row is not None and row.get("kind") == "plan" and row.get("state") == CR.WAITING and CF.untaken(sid, s):
+            return      # (the user saved the card after this turn began: the card stays as saved; the next turn takes it)
         rows = [["Plan", without_tool_names(plan or str(session.t.get("reply") or "") or "The changes set in this chat")]]
         rows += requirement_rows(s.get("controls"))
         # (with a mesh delivered, Opus's next plan is a change to it: the card says so)
         title = CR.title("change", "the delivered mesh") if s.get("delivered") else CR.title("plan")
         # (its press names the run it changes, so the page holds that mesh as "being changed": card_press._start_plan)
+        # THE CARD AS A FORM (brief item 5): the same plan, row by row, from the record (application/card_form)
         CR.put_up(sid, "plan", None, title, rows=rows, what=what,
-                  **({"data": {CR.OF_DELIVERED: True}} if s.get("delivered") else {}))
+                  **({"data": {CR.OF_DELIVERED: True}} if s.get("delivered") else {}),
+                  form=CF.plan_form(s, purpose=str(getattr(session, "purpose", "") or "fea")))
     except Exception:  # noqa: BLE001 - the reply stands; the card in front is unchanged
         logger.warning("engineer chat: the plan's card was not brought up to date - session=%s", sid, exc_info=True)
 
@@ -1407,6 +1412,13 @@ async def _talk(here: Path, *, session_id: str, owner_id: str, text: str, faces:
         session.s["named_told"] = list(named)
     # (the message's context: what the workspace's chip said it is about, kept in the turn as session.t["context"])
     ctx = {"context": context} if context else {}
+    if not running and str(part.reading.get("state") or "done") == "done":
+        # THE USER'S SAVES ON THE CARD (Areen, 21 Dec: Save, then Proceed) go into the record before Opus reads it:
+        # their commands are set (source from card), and this turn's context says what was saved (card_form.take; the
+        # turn_context hook engineer/ws_tools/card_saved). (Not while the part is still being read: its places are
+        # checked on the part as read - the build takes them.)
+        from meshpipeline.application import card_form as CF
+        await asyncio.to_thread(CF.take, session, session_id)
     if nobody_typed and not running:
         ctx["pressed"], words = words, ""
     out = await session.talk(words, picks=_picks(faces, text), images=images, running=running, into=into, **ctx)

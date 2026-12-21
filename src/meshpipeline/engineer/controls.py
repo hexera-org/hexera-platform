@@ -58,11 +58,19 @@ def quote_found(quote: str, said: list[str]) -> bool:
     return bool(q) and any(q in " ".join(str(s or "").split()).casefold() for s in said)
 
 
-def check_source(src: Any, *, said: list[str], looks: set[str]) -> str:
+#: A NUMBER THE USER SET ON THE CARD (brief item 5): {"from": "card", "change": "<the card change's id>"} - written by
+#: code only (application/card_form.take), good when that change is one the record has taken
+FROM_CARD = "card"
+
+
+def check_source(src: Any, *, said: list[str], looks: set[str], cards: set[str] | frozenset[str] = frozenset()) -> str:
     """'' when the source is good, else what is wrong with it (the model reads this and fixes it)."""
     if not isinstance(src, dict):
         return "give a source: from user (quote), from measured (look id) or from derived (how)"
     kind = src.get("from")
+    if kind == FROM_CARD:
+        return "" if str(src.get("change") or "") in cards else (
+            "from card is the card's own source, set by the card: give from user, measured or derived")
     if kind == "user":
         if not quote_found(str(src.get("quote") or ""), said):
             return (f"the quote {src.get('quote')!r} is not in the user's words; copy their words exactly, or say "
@@ -115,7 +123,8 @@ class Checker:
     """Checks one command at a time against the scene, the user's words and the LOOK log."""
 
     def __init__(self, exists: Callable[[str], bool], diag_mm: float, said: list[str], looks: set[str],
-                 engines: dict[str, dict[str, Any]]):
+                 engines: dict[str, dict[str, Any]], cards: set[str] | frozenset[str] = frozenset()):
+        self.cards = set(cards)
         self.exists = exists
         self.diag = float(diag_mm or 1.0)
         self.said = said
@@ -147,7 +156,7 @@ class Checker:
 
     def source(self, c: dict[str, Any], key: str) -> str:
         src = (c.get("sources") or {}).get(key)
-        why = check_source(src, said=self.said, looks=self.looks)
+        why = check_source(src, said=self.said, looks=self.looks, cards=self.cards)
         return f"{key}: {why}" if why else ""
 
     def review(self, c: dict[str, Any]) -> tuple[list[str], list[str]]:
@@ -251,7 +260,8 @@ class Checker:
             else:
                 add(self.source(c, "elements"))
                 ok = cells_need_ok()
-                if n > ok and (c.get("sources") or {}).get("elements", {}).get("from") != "user":
+                # (a count the user typed, in words or on the card, is theirs to ask for)
+                if n > ok and (c.get("sources") or {}).get("elements", {}).get("from") not in ("user", FROM_CARD):
                     add(f"{int(n):,} elements is above about {ok:,}: that needs the user's OK - ask them")
                 w.append("counts are approximate: the mesher scales every size together to get near it")
         elif op == "time_allowance":

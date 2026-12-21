@@ -1,5 +1,5 @@
 // Responsibility: Read and write the workspace records (contract workspace-v1, spec Part 8.1): one function per
-//                 endpoint - builds, surfaces, outputs, fields, plot series, histograms, studies, versions - and the
+//                 endpoint - builds, build graphs, surfaces, outputs, fields, plot series, histograms, studies, versions - and the
 //                 chat's message, stop and history.
 // Boundaries: every call goes through the one HTTP boundary (api/client.js). Each returns the endpoint's JSON body
 //             exactly as the contract's "Returns" column says (listBuilds -> {builds: [...]}, getBuild -> a Build ...).
@@ -8,7 +8,7 @@
 //             No other module calls fetch for workspace data. (The browser tests' demo part answers these same calls
 //             from tests/ui/fixtures; nothing of it ships.)
 import { apiFetch, headers } from "./client.js";
-import { getChatHistory, sendMessage as postMessage } from "./endpoints.js";
+import { getBuildGraph, getChatHistory, getStudyGraph, sendMessage as postMessage } from "./endpoints.js";
 
 const enc = encodeURIComponent;
 const part = (sid) => `/api/v1/parts/${enc(sid)}`;
@@ -33,8 +33,32 @@ export const getBuild = (sid, n) => call(`${part(sid)}/builds/${enc(n)}`);
 export const buildSurface = (sid, n) => call(`${part(sid)}/builds/${enc(n)}/surface`);
 /** GET /parts/{sid}/builds/{n}/grid-surface -> the light payload (same shape, at most about 300 k faces). */
 export const gridSurface = (sid, n) => call(`${part(sid)}/builds/${enc(n)}/grid-surface`);
+/** GET /parts/{sid}/builds/{n}/quality[?metric=key] -> {job_id, build, metrics: [{key, label, unit, better, limit,
+ *  range, family, noun, n_over, from, histogram}]}; with `metric`, also `field`: that measure's entry plus `patches`
+ *  ({patch: {"<key>_b64", count}}, the heatmap's own layout), `hotspots`, `spread` and `counts`. */
+export const buildQuality = (sid, n, metric = null) =>
+  call(`${part(sid)}/builds/${enc(n)}/quality${metric ? `?metric=${enc(metric)}` : ""}`);
 /** GET /parts/{sid}/builds/{n}/outputs -> {outputs: [Output]}. */
 export const buildOutputs = (sid, n) => call(`${part(sid)}/builds/${enc(n)}/outputs`);
+/** GET /parts/{sid}/builds/{n}/details[?vs=a,b] -> what the Compare panel says about one selected mesh
+ *  (application/build_details): {build, status, elements?: {kind, order, count, nodes}, measures?: [{key, label, unit,
+ *  n, worst?, limit?, past?, past_share?, past_side?, bins?}], size?: {min_mm, median_mm, max_mm}, time?: {seconds,
+ *  steps}, mesher?: {engine, volume_mesher}, differs?: [{key, label, unit, value, others: {n: value}}] (against the
+ *  builds in `vs`), verdict?: {status, words, summary, notes?, concerns?}, files?: [{kind, label, bytes, url}]}.
+ *  A section with no data is absent. */
+export const buildDetails = (sid, n, vs = []) => {
+  const others = (vs || []).map(Number).filter((x) => Number.isInteger(x) && x > 0 && x !== Number(n));
+  return call(`${part(sid)}/builds/${enc(n)}/details${others.length ? `?vs=${others.join(",")}` : ""}`);
+};
+
+/** GET /parts/{sid}/builds/{n}/graph -> BuildGraph (the pipeline canvas: endpoints.getBuildGraph); null when unread. */
+export async function buildGraph(sid, n) {
+  try { return await getBuildGraph(sid, n); } catch { return null; }
+}
+/** GET /parts/{sid}/studies/{id}/graph -> the family's or study's canvas (endpoints.getStudyGraph); null when unread. */
+export async function studyGraph(sid, id) {
+  try { return await getStudyGraph(sid, id); } catch { return null; }
+}
 
 /* plots (8.3) */
 /** GET /parts/{sid}/fields -> {fields: [Field]}. */

@@ -14,6 +14,7 @@ import contextlib
 import json
 import logging
 import math
+import re
 import tempfile
 import time
 import uuid
@@ -429,6 +430,19 @@ def mark_naming_requested(session_id: str, purpose_text: str) -> None:
                  "naming_soft_limit_s": soft, "naming_hard_limit_s": hard})
 
 
+_FILE_SCHEMA = re.compile(rb"FILE_SCHEMA\s*\(\s*\(\s*'([^']*)'", re.IGNORECASE)
+
+
+def file_schema(path) -> str | None:
+    """A STEP file's FILE_SCHEMA as its header writes it (the first 20 kB), None for any other file or none said."""
+    try:
+        with open(path, "rb") as fh:
+            m = _FILE_SCHEMA.search(fh.read(20000))
+    except (OSError, TypeError):
+        return None
+    return (m.group(1).decode("ascii", "replace").strip()[:120] or None) if m else None
+
+
 def checked_size_bytes(stored: dict | None) -> int | None:
     """How big the checked upload is, as its record says: the pending marker's size, else the
     scouted record's source. None when it does not say."""
@@ -755,6 +769,8 @@ class _Preview:
             facts["part_name"] = part_name(fetched, ref.original_filename)
             facts["file_name"] = file_stem_name(ref.original_filename)
             facts["upload_name"] = upload_name(ref.original_filename)
+            if file_schema(fetched):
+                facts["file_schema"] = file_schema(fetched)
             skin_key = check_object_key(self.session_id, "skin.json")
             _store_json(skin_key, _placed_skin_payload(fetched) if placed else skin_payload(skin))
             self.skin_key = skin_key
@@ -1015,6 +1031,10 @@ def _scout(*, session_id: str, owner_id: str, source: dict, interpretation: dict
         facts["file_name"] = file_stem_name(ref.original_filename)
         # ...and as it was uploaded, for the check panel's header: never re-cased or re-spaced
         facts["upload_name"] = upload_name(ref.original_filename)
+        # the STEP file's own schema as its header names it (AUTOMOTIVE_DESIGN is AP214...), for the CAD-in panel
+        schema = file_schema(fetched)
+        if schema:
+            facts["file_schema"] = schema
         # what is wrong with the file, as the repair says it - one note, only when something is
         said = facts[intake_cad_check.FACT_KEY]
         if said.get("clean") is False:

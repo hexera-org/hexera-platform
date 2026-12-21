@@ -76,7 +76,8 @@ def client(fake_ledger, monkeypatch):
     store = {"j3": {"surface": {"kind": "polymesh", "mesh_units": "m", "place_index": {"secret": 1},
                                 "patches": [{"name": "inlet", "type": "inlet", "face_count": 1},
                                             {"name": "wall", "type": "wall", "face_count": 1}],
-                                "quality_fields": {"metrics": {}, "patches": {}}}}}
+                                "quality_fields": {"metrics": {}, "patches": {}}}},
+             "j8": {"surface": _coloured()}}
 
     async def payload(job, db=None):
         if job == "broken":
@@ -152,3 +153,59 @@ def test_a_compare_picture_is_served_from_its_builds_job(client, monkeypatch):
 def test_a_bad_picture_name_reads_as_no_picture():
     from meshpipeline.render.grid_payload import get_compare_picture
     assert get_compare_picture("j3", "../../secrets") is None
+
+
+# ------------------------------------------------------------------------------- colour by (UI brief item 2) ----
+
+def _f32b64(values) -> str:
+    import base64
+
+    import numpy as np
+    return base64.b64encode(np.asarray(values, dtype="<f4").tobytes()).decode("ascii")
+
+
+def _coloured() -> dict:
+    """An FEA build's stored payload: the element shape in the viewer's own fields, one further measure beside it."""
+    import numpy as np
+
+    from meshpipeline.render.quality_metrics import put_more
+    qf = {"noun": "element",
+          "metrics": {"scaled_jacobian": {"label": "scaled Jacobian", "unit": "", "limit": 0.1, "low": True,
+                                          "best": 1.0, "min": 0.2, "n_over": 0}},
+          "patches": {"Face_1": {"scaled_jacobian_b64": _f32b64([0.9, 0.2]), "count": 2}},
+          "hotspots": []}
+    put_more(qf, "edge_ratio", {"label": "edge ratio", "unit": "", "family": "shape", "low": False,
+                                "min": 1.1, "max": 3.0}, {"Face_1": np.array([1.5, 3.0], dtype=np.float32)})
+    return {"kind": "stl", "mesh_units": "m", "patches": [{"name": "Face_1", "tri_count": 2}], "quality_fields": qf}
+
+
+def test_the_quality_route_lists_every_measure_the_build_can_be_coloured_by(client):
+    client.led.builds[8] = {"number": 8, "status": "passed", "job_id": "j8"}
+    r = client.c.get("/api/v1/parts/s1/builds/8/quality")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["build"] == 8 and body["job_id"] == "j8" and "field" not in body
+    assert [(m["key"], m["label"], m["better"]) for m in body["metrics"]] == [
+        ("scaled_jacobian", "Element shape", "high"), ("edge_ratio", "Edge ratio", None)]
+    assert body["metrics"][0]["limit"] == 0.1 and body["metrics"][0]["range"] == {"min": 0.2, "max": 0.8999999761581421}
+
+
+def test_the_quality_route_serves_one_measures_values_in_the_heatmaps_layout(client):
+    client.led.builds[8] = {"number": 8, "status": "passed", "job_id": "j8"}
+    body = client.c.get("/api/v1/parts/s1/builds/8/quality?metric=edge_ratio").json()
+    f = body["field"]
+    assert f["key"] == "edge_ratio" and f["patches"] == {"Face_1": {"edge_ratio_b64": _f32b64([1.5, 3.0]), "count": 2}}
+    shape = client.c.get("/api/v1/parts/s1/builds/8/quality?metric=scaled_jacobian").json()["field"]
+    assert shape["patches"]["Face_1"]["scaled_jacobian_b64"] == _f32b64([0.9, 0.2])
+    r = client.c.get("/api/v1/parts/s1/builds/8/quality?metric=warp")
+    assert r.status_code == 404 and r.json()["detail"] == "Build #8 has no per-element warp to colour its mesh by."
+    assert client.c.get("/api/v1/parts/other/builds/8/quality").status_code == 404
+    r = client.c.get("/api/v1/parts/s1/builds/9/quality")
+    assert (r.status_code, r.json()["detail"]) == (404, "There is no build #9 on this part.")
+
+
+def test_the_surface_the_viewer_loads_is_unchanged_by_the_further_measures(client):
+    client.led.builds[8] = {"number": 8, "status": "passed", "job_id": "j8"}
+    for path in ("surface", "grid-surface"):
+        qf = client.c.get(f"/api/v1/parts/s1/builds/8/{path}").json()["quality_fields"]
+        assert "more_fields" not in qf and set(qf["metrics"]) == {"scaled_jacobian"}

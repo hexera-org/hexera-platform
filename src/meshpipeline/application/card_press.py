@@ -29,6 +29,9 @@ logger = logging.getLogger(__name__)
 RUN_GOING = "This part's mesh is still being made. Proceed opens when it ends."
 STUDY_GOING = "The study “{name}” is still building. Proceed opens when it ends."
 OPUS_ANSWERING = "Opus is still reading your last message. The card may change."
+#: why a Save was not taken, in plain words
+SAVE_WHILE_OPUS = "Opus is still answering. Save when it has, so its plan does not go over your changes."
+SAVE_ROWS = "Some values can't work. They are said on their rows."
 #: flow through a part before the plan step: the run needs the openings (and what the file is) the user confirmed
 OPENINGS_FIRST = "Mark where the flow goes in and out on the part first. Proceed opens when the openings are confirmed."
 UNIT_FIRST = "The file's unit is not settled yet (mm, cm, m or inches). It is set in the unit box on the part's check."
@@ -360,6 +363,54 @@ async def choose_repair(session_id: uuid.UUID, owner_id: str, card_id: str, revi
     return Pressed(False, card, reply=why)
 
 
+@dataclass(frozen=True)
+class Saved:
+    """What a Save came to: `ok` with the card as it is now (its next revision); else the plain reason, the rows whose
+    values can't work ([{"op", "id", "why"}]) and the card as it is now."""
+    ok: bool
+    card: dict[str, Any] | None
+    reply: str = ""
+    rows: list[dict[str, Any]] | None = None
+    found: bool = True
+
+
+async def save_card(session_id: uuid.UUID, owner_id: str, card_id: str, revision: int, ops: Any, *,
+                    organization_id: str = "", session_repo: Any, db_factory: Callable[[], Any]) -> Saved:
+    """THE CARD'S SAVE (Areen's feedback 2, 21 Dec): the user's edits, checked row by row, written as the same card at
+    its next revision (application/card_form.save). It adds nothing to the chat - no message is stored, no Opus turn is
+    started: Opus reads what changed as context on its next turn - and it starts nothing. An older revision, a started
+    card, a Save while Opus is answering, or values that can't work are refused in plain words with the card as it is
+    now (the values' words on their own rows)."""
+    from meshpipeline.application import card_form as CF
+
+    async def held() -> Any:
+        async with db_factory() as db:
+            return await session_repo.get_for_owner(db, session_id, owner_id, organization_id=organization_id)
+
+    session = await held()
+    if session is None:
+        return Saved(False, None, found=False)
+    row = await _row(session)
+
+    async def refused(why: str, rows: list[dict[str, Any]] | None = None) -> Saved:
+        return Saved(False, await current(await held(), db_factory=db_factory), reply=why, rows=rows)
+    if row is not None and _is(row, card_id, revision):
+        if row.get("kind") in ("plan", "change") and await _run_going(session, db_factory):
+            return await refused(RUN_GOING)
+        if await asyncio.to_thread(_opus, session) and await asyncio.to_thread(_opus_answering, str(session_id)):
+            # (the turn going now ends by putting its plan on the card: it would go over the Save)
+            return await refused(SAVE_WHILE_OPUS)
+    from meshpipeline.agents.intake import message as msg
+    got, row, _change, why = await msg.under_session_lock(
+        session_id, lambda: CF.save(str(session_id), str(card_id), int(revision), ops),
+        session_repo=session_repo, db_factory=db_factory)
+    if got == CR.OK:
+        return Saved(True, await current(await held(), db_factory=db_factory))
+    if isinstance(why, list):
+        return await refused(SAVE_ROWS, why)
+    return await refused(why or {CR.NONE: NO_CARD, CR.OLD: OLD_CARD, CR.BUSY: STILL_STARTING}.get(got, OLD_CARD))
+
+
 # ------------------------------------------------------------------------------------------------------ the press
 def _is(row: dict[str, Any] | None, card_id: str, revision: int) -> bool:
     return row is not None and str(row.get("id")) == str(card_id) and int(row.get("revision") or 0) == int(revision)
@@ -603,5 +654,5 @@ _STARTS: dict[str, Callable[[_Ask, Any, dict[str, Any]], Awaitable[dict[str, Any
     "plan": _start_plan, "study": _start_study, "family": _start_family, "version": _start_version,
     "change": _start_change}
 
-__all__ = ["NO_CARD", "OLD_CARD", "OPENINGS_FIRST", "READING_FIRST", "Pressed", "REPAIR_FIXED", "Refused", "choose_repair", "current", "missing", "press",
+__all__ = ["NO_CARD", "OLD_CARD", "SAVE_ROWS", "SAVE_WHILE_OPUS", "Saved", "save_card", "OPENINGS_FIRST", "READING_FIRST", "Pressed", "REPAIR_FIXED", "Refused", "choose_repair", "current", "missing", "press",
            "part_reading", "repair_hint", "said_rows", "sync_plan"]

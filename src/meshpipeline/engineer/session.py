@@ -131,7 +131,8 @@ DOING = {"look_parts": "Looking at the part…", "look_faces_edges": "Looking at
          "look_plan": "Reading the plan…", "look_engines": "Weighing the engines…",
          "look_mesh_sizes": "Measuring the element sizes…", "look_bad_elements": "Looking at the worst elements…",
          "state_plan": "Writing the plan…", "decide": "Checking the mesh against your request…",
-         "ask_user": "Writing a question…", "reply": "Checking the answer…", "report": "Checking the report…"}
+         "ask_user": "Writing a question…", "reply": "Checking the answer…", "report": "Checking the report…",
+         "draw_picture": "Drawing a picture…"}
 #: where a change run started for messages sent during the last run begins (review 4: never a mesh that was not made)
 #: A CHANGE CARRIES ONLY WHAT THE USER ASKED (live walk, 19 Dec: asked only for a finer ring round both holes, the
 #: change card also carried "all 12 rib edges about 1.2 mm", and the build did): said in every talk turn once a mesh was
@@ -1538,7 +1539,8 @@ class EngineerSession:
     # ACT --------------------------------------------------------------------------------------------------------
     def _checker(self) -> Checker:
         sc = self._ensure_scene()
-        return Checker(sc.exists, sc.diag, self.s["said"], set(self.s["looks"]), CAT.ENGINES)
+        return Checker(sc.exists, sc.diag, self.s["said"], set(self.s["looks"]), CAT.ENGINES,
+                       cards=set(self.s.get("card_changes") or {}))
 
     def _add(self, control: dict[str, Any]) -> dict[str, Any]:
         if self.s.get("engine") == "shell" and control.get("op") != "engine":
@@ -2539,7 +2541,8 @@ class EngineerSession:
             return {"refused": "build first"}
         decision = {k: a.get(k) for k in ("action", "how_far_off", "likely_gain", "build_time", "user_waited",
                                           "same_fix_failed_before", "why", "status")}
-        decision.update(after=self.t["builds"][-1], best=self.t["best"], seconds=round(self._elapsed(), 1))
+        decision.update(after=self.t["builds"][-1], best=self.t["best"], seconds=round(self._elapsed(), 1),
+                        at=round(time.time(), 3))
         if a.get("build"):
             decision["build"] = str(a["build"])
         self.t["decisions"].append(decision)
@@ -2814,6 +2817,8 @@ class EngineerSession:
         verdict = await CHK.judge(self.checker, review={**self._review_input(bid), "spots": candidates},
                                   lines=self.t["lines"], measured=b.get("measured") or {}, look=look)
         verdict["build"] = bid
+        # (when Opus's review ended, on the server's clock: the pipeline canvas's review round, engineer/build_trace)
+        verdict["at"] = round(time.time(), 3)
         verdict["final_check"] = b.get("final_check") or []
         self.t["checks"].append(verdict)
         b["review"] = {k: verdict.get(k) for k in ("verdicts", "notes", "broken", "summary", "by")}

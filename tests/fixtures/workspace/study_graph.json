@@ -1,0 +1,248 @@
+{
+ "study": "st_41",
+ "kind": "family",
+ "of": 3,
+ "nodes": [
+  {
+   "id": "cad",
+   "kind": "cad",
+   "label": "CAD in",
+   "finished": {
+    "n": 2,
+    "of": 3
+   },
+   "tool": {
+    "name": "gmsh",
+    "occ_version": "7.8.1",
+    "version": "4.15.2"
+   }
+  },
+  {
+   "id": "check",
+   "kind": "check",
+   "label": "Check",
+   "finished": {
+    "n": 2,
+    "of": 3
+   },
+   "tool": {
+    "name": "clean check",
+    "version": "clean-1"
+   }
+  },
+  {
+   "id": "repair",
+   "kind": "repair",
+   "label": "Repair",
+   "finished": {
+    "n": 2,
+    "of": 3
+   }
+  },
+  {
+   "id": "surface",
+   "kind": "surface",
+   "label": "Surface mesh",
+   "finished": {
+    "n": 2,
+    "of": 3
+   },
+   "tool": {
+    "name": "gmsh",
+    "occ_version": "7.8.1",
+    "surface_algorithm": "Frontal-Delaunay",
+    "version": "4.15.2",
+    "volume_algorithm": "Delaunay"
+   }
+  },
+  {
+   "id": "volume",
+   "kind": "volume",
+   "label": "Volume mesh",
+   "finished": {
+    "n": 2,
+    "of": 3
+   },
+   "tool": {
+    "name": "gmsh",
+    "occ_version": "7.8.1",
+    "surface_algorithm": "Frontal-Delaunay",
+    "version": "4.15.2",
+    "volume_algorithm": "Delaunay"
+   }
+  },
+  {
+   "id": "quality",
+   "kind": "quality",
+   "label": "Quality",
+   "finished": {
+    "n": 2,
+    "of": 3
+   },
+   "checks": [
+    {
+     "name": "0.8 mm on the bolt holes",
+     "passed": 2,
+     "of": 2,
+     "by": "opus"
+    },
+    {
+     "name": "every element's scaled Jacobian at least 0.1",
+     "passed": 0,
+     "of": 2,
+     "by": "opus"
+    },
+    {
+     "name": "every element's scaled Jacobian at least 0.1",
+     "passed": 0,
+     "of": 2,
+     "by": "product"
+    }
+   ]
+  },
+  {
+   "id": "review",
+   "kind": "review",
+   "label": "Opus review",
+   "finished": {
+    "n": 2,
+    "of": 3
+   },
+   "tool": {
+    "name": "Opus"
+   }
+  },
+  {
+   "id": "fix",
+   "kind": "fix",
+   "label": "Fix",
+   "finished": {
+    "n": 1,
+    "of": 3
+   },
+   "running": 1,
+   "tool": {
+    "name": "gmsh",
+    "occ_version": "7.8.1",
+    "surface_algorithm": "Frontal-Delaunay",
+    "version": "4.15.2",
+    "volume_algorithm": "Delaunay"
+   },
+   "checks": [
+    {
+     "name": "Worst shape",
+     "passed": 1,
+     "of": 1,
+     "by": "limits"
+    },
+    {
+     "name": "Elements",
+     "passed": 1,
+     "of": 1,
+     "by": "limits"
+    },
+    {
+     "name": "0.8 mm on the bolt holes",
+     "passed": 1,
+     "of": 1,
+     "by": "opus"
+    },
+    {
+     "name": "every element's scaled Jacobian at least 0.1",
+     "passed": 1,
+     "of": 1,
+     "by": "opus"
+    },
+    {
+     "name": "Product check",
+     "passed": 1,
+     "of": 1,
+     "by": "product"
+    }
+   ]
+  },
+  {
+   "id": "export",
+   "kind": "export",
+   "label": "Export",
+   "finished": {
+    "n": 1,
+    "of": 3
+   }
+  }
+ ],
+ "runs": [
+  {
+   "number": 3,
+   "status": "passed",
+   "slot": 0,
+   "slot_name": "coarse",
+   "try": 1
+  },
+  {
+   "number": 4,
+   "status": "building",
+   "slot": 1,
+   "slot_name": "medium",
+   "try": 1,
+   "at": "fix:2"
+  }
+ ],
+ "edges": [
+  {
+   "from": "cad",
+   "out": "part",
+   "to": "check",
+   "in": "part"
+  },
+  {
+   "from": "check",
+   "out": "findings",
+   "to": "repair",
+   "in": "findings"
+  },
+  {
+   "from": "cad",
+   "out": "part",
+   "to": "repair",
+   "in": "part"
+  },
+  {
+   "from": "repair",
+   "out": "part",
+   "to": "surface",
+   "in": "part"
+  },
+  {
+   "from": "surface",
+   "out": "surface",
+   "to": "volume",
+   "in": "surface"
+  },
+  {
+   "from": "volume",
+   "out": "mesh",
+   "to": "quality",
+   "in": "mesh"
+  },
+  {
+   "from": "quality",
+   "out": "checks",
+   "to": "review",
+   "in": "checks"
+  },
+  {
+   "from": "review",
+   "out": "decision",
+   "to": "fix",
+   "in": "commands",
+   "kind": "loop"
+  },
+  {
+   "from": "fix",
+   "out": "mesh",
+   "to": "export",
+   "in": "mesh"
+  }
+ ]
+}

@@ -196,6 +196,8 @@ def _scene(job: dict[str, Any]) -> None:
     try:
         loaded = GF.load(gmsh, job["cad"], float(job.get("unit_to_mm") or 1.0))
         facts, arrays = GF.scene_facts(gmsh, surface=bool(loaded.get("surface")))
+        # (what read the part, with its own version: the pipeline canvas's CAD in, engineer/build_trace)
+        loaded["reader"] = tool_of(gmsh, settings=False)
         part = dict(job.get("part") or {})
         loaded.update({k: v for k, v in part.items() if k != "check_box_mm"})
         if part.get("check_box_mm"):
@@ -214,6 +216,8 @@ def _scene(job: dict[str, Any]) -> None:
 
 #: C (16 Dec): an FEA mesh is quadratic unless the engineer asks for linear (the product's own default)
 DEFAULT_ORDER = 2
+#: the element kinds this route makes (op "elements"); the first is what it makes when none is set
+ELEMENT_KINDS = ("tetrahedra", "hexahedra", "hexahedra_by_splitting")
 #: MESH-9's own limit in words, built from engines/gmsh/fea_tiny.TINY_SHARE (never a copy of its number)
 TINY_SHARE_WORDS = f"{TINY_SHARE * 100:g}% of the element size"
 #: the volume meshers by the engineer's name -> gmsh's Mesh.Algorithm3D
@@ -260,7 +264,7 @@ def _elements(gmsh, controls: list[dict[str, Any]], applied: list[dict[str, Any]
     for c in controls:
         if c.get("op") != "elements":
             continue
-        kind = str(c.get("kind") or "tetrahedra")
+        kind = str(c.get("kind") or ELEMENT_KINDS[0])
         order = int(c.get("order") or order)
         note = ""
         done = True
@@ -889,6 +893,13 @@ def _joints(gmsh, controls: list[dict[str, Any]], facts: dict[str, Any], result:
                                                                               else ""))
 
 
+#: THE QUALITY LIMITS THIS ROUTE MEASURES on the built mesh (set_quality_limits): (key, its words, whether the limit is
+#: an upper one). The card offers these limits on an FEA solid (application/card_form).
+MEASURED_LIMITS = (("min_quality", "worst element shape (scaled Jacobian)", False),
+                   ("max_aspect_ratio", "largest aspect ratio", True),
+                   ("max_growth", "largest size ratio of two neighbours", True))
+
+
 def _limits(controls: list[dict[str, Any]], facts: dict[str, Any], applied: list[dict[str, Any]]) -> None:
     """set_quality_limits on an FEA solid mesh (clean-out E2, 18 Dec: it got no row): each limit measured on the
     built mesh and said met or not; a CFD face measure is said to be one. Done = every measured limit met."""
@@ -897,9 +908,9 @@ def _limits(controls: list[dict[str, Any]], facts: dict[str, Any], applied: list
         return
     shape, q, g = facts.get("shape") or {}, facts.get("quality") or {}, facts.get("growth") or {}
     words, measured, met = [], {}, []
-    for key, got, what, most in (("min_quality", q.get("min"), "worst element shape (scaled Jacobian)", False),
-                                 ("max_aspect_ratio", shape.get("max_aspect"), "largest aspect ratio", True),
-                                 ("max_growth", g.get("max"), "largest size ratio of two neighbours", True)):
+    got_of = {"min_quality": q.get("min"), "max_aspect_ratio": shape.get("max_aspect"), "max_growth": g.get("max")}
+    for key, what, most in MEASURED_LIMITS:
+        got = got_of[key]
         if c.get(key) is None:
             continue
         want = float(c[key])
@@ -989,6 +1000,40 @@ def _prepared(gmsh, job: dict[str, Any], controls: list[dict[str, Any]], scene: 
     return loaded, sizer, field, order, mesher, merges, structured, cusps
 
 
+#: gmsh's own names for its Mesh.Algorithm (2D) and Mesh.Algorithm3D numbers (the gmsh reference manual's option table)
+GMSH_2D_NAMES = {1: "MeshAdapt", 2: "Automatic", 3: "Initial mesh only", 5: "Delaunay", 6: "Frontal-Delaunay",
+                 7: "BAMG", 8: "Frontal-Delaunay for quads", 9: "Packing of parallelograms", 11: "Quasi-structured quad"}
+GMSH_3D_NAMES = {1: "Delaunay", 3: "Initial mesh only", 4: "Frontal", 7: "MMG3D", 9: "R-tree", 10: "HXT"}
+
+
+def tool_of(gmsh, *, settings: bool = True) -> dict[str, Any]:
+    """THE MESHER AS THIS BUILD RAN IT (UI brief item 4, the pipeline canvas): gmsh's own version string and - once the
+    build has set them - the 2D and 3D algorithms read back from gmsh, never from the commands.
+    A value gmsh does not give is left out."""
+    out: dict[str, Any] = {"name": "gmsh"}
+    version = str(getattr(gmsh, "__version__", "") or "")
+    if version:
+        out["version"] = version
+    try:
+        # the CAD kernel it reads STEP with, as gmsh's own build info says it ("OCC version: 7.8.1")
+        for part in str(gmsh.option.getString("General.BuildInfo")).split(";"):
+            name, _, value = part.partition(":")
+            if name.strip() == "OCC version" and value.strip():
+                out["occ_version"] = value.strip()
+    except Exception:  # noqa: BLE001, S110 - an older gmsh without the option: not said
+        pass
+    if not settings:
+        return out
+    for key, option, names in (("surface_algorithm", "Mesh.Algorithm", GMSH_2D_NAMES),
+                               ("volume_algorithm", "Mesh.Algorithm3D", GMSH_3D_NAMES)):
+        try:
+            n = int(gmsh.option.getNumber(option))
+        except Exception:  # noqa: BLE001, S112 - an option gmsh does not answer is not said
+            continue
+        out[key] = names.get(n, f"{option} {n}")
+    return out
+
+
 def _build(job: dict[str, Any]) -> None:
     import gmsh
     import numpy as np
@@ -1003,6 +1048,7 @@ def _build(job: dict[str, Any]) -> None:
     gmsh.initialize(["-noenv"])
     gmsh.option.setNumber("General.Terminal", 1)
     gmsh.option.setNumber("General.NumThreads", int(job.get("threads") or 2))
+    result["tool"] = tool_of(gmsh, settings=False)
     try:
         if any(c.get("op") == "rework" for c in controls) and _rework(gmsh, job, out, controls, scene, result):
             return
@@ -1010,6 +1056,7 @@ def _build(job: dict[str, Any]) -> None:
             return _prepared(gmsh, job, controls, scene, into)
 
         loaded, sizer, field, order, mesher, merges, structured, cusps = setup(result)
+        result["tool"] = tool_of(gmsh)
         cusp_rows = list(cusps)
         whole_f, volume_f = _landing(gmsh)
 
