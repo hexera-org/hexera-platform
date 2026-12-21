@@ -175,14 +175,15 @@ export function compareWindow(deps) {
     detailsFor = key;
     const my = ++detailsRun;
     const row = picker.rows().find((r) => r.number === n);
-    const view = { n, label: label(n), name: short, details: null, error: false, canOpen: !(row && row.status === "building") };
+    // (no details route handed in: the panel shows the name and the actions only, never a "Loading…" that never ends)
+    const view = { n, label: label(n), name: short, details: deps.buildDetails ? null : {}, error: false, canOpen: !(row && row.status === "building") };
     const on = { open: () => openSelected(), close: () => select(null) };
     host.hidden = false;
     root.classList.add("has-panel");
     renderPanel(host, view, on);
     const part = (deps.currentPart && deps.currentPart()) || {};
     const sid = (ctxNow && ctxNow.sid) || part.sid;
-    if (!deps.buildDetails || !sid) return;
+    if (!deps.buildDetails || !sid) { if (!view.details) renderPanel(host, { ...view, details: {} }, on); return; }
     Promise.resolve(deps.buildDetails(sid, n, vs)).catch(() => null).then((d) => {
       if (my !== detailsRun || !root || state.selected !== n) return;
       renderPanel(host, { ...view, details: d || null, error: !d }, on);
