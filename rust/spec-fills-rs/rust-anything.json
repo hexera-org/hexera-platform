@@ -1,0 +1,123 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/agents/intake/spec_fills.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "spec-fills-rs",
+  "exports": [
+    {
+      "name": "asks_only",
+      "file": "src/meshpipeline/agents/intake/spec_fills.py",
+      "line": 26,
+      "params": [
+        {
+          "name": "words",
+          "ts_type": "Mapping[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "not_meshable",
+      "file": "src/meshpipeline/agents/intake/spec_fills.py",
+      "line": 67,
+      "params": [
+        {
+          "name": "size_mm",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "facts",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "limit",
+          "ts_type": "int | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "with_meshable_sizes",
+      "file": "src/meshpipeline/agents/intake/spec_fills.py",
+      "line": 92,
+      "params": [
+        {
+          "name": "spec",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "facts",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "limit",
+          "ts_type": "int | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "with_missed_treatments",
+      "file": "src/meshpipeline/agents/intake/spec_fills.py",
+      "line": 142,
+      "params": [
+        {
+          "name": "spec",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "words",
+          "ts_type": "Mapping[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "facts",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "end_state": "replace"
+}

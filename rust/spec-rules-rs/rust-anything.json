@@ -1,0 +1,87 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/agents/intake/spec_rules.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "spec-rules-rs",
+  "exports": [
+    {
+      "name": "asks_of",
+      "file": "src/meshpipeline/agents/intake/spec_rules.py",
+      "line": 30,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "up_axis",
+      "file": "src/meshpipeline/agents/intake/spec_rules.py",
+      "line": 166,
+      "params": [
+        {
+          "name": "facts",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "words",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "rules_read",
+      "file": "src/meshpipeline/agents/intake/spec_rules.py",
+      "line": 398,
+      "params": [
+        {
+          "name": "words",
+          "ts_type": "Mapping[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "facts",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "Bodies",
+      "file": "src/meshpipeline/agents/intake/spec_rules.py",
+      "line": 180,
+      "reason": "class: the class rules_read builds inside itself; its port is rules_read's own"
+    }
+  ],
+  "end_state": "replace"
+}
