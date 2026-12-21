@@ -6,7 +6,7 @@
 # Boundaries: the job's row, the session and Opus's queue are stand-ins; the object store is the suite's in-memory one;
 #   no gmsh, no model.
 # Collaborates with: application/engineer_followup, application/engineer_chat, api/v1/chat, engineer/gmsh_sizes,
-#   engineer/routes/gmsh_fea, engineer/count_estimate.
+#   engineer/routes/gmsh_fea.
 from __future__ import annotations
 
 import asyncio
@@ -165,11 +165,8 @@ def test_every_number_the_sizer_chooses_is_told_sized_on_this_part():
         assert d["base_size"]["value_mm"] == 200.0 / GS.BASE_DIVISIONS and "20 mm here" in d["base_size"]["words"]
 
 
-def test_the_sizer_and_the_count_estimate_use_the_numbers_told():
-    from meshpipeline.engineer import count_estimate as CE
+def test_the_sizer_uses_the_numbers_told():
     from meshpipeline.engineer import gmsh_sizes as GS
     sizer = GS.Sizer.__new__(GS.Sizer)
     sizer.base, sizer.face, sizer.edge, sizer.scene = {}, {}, {}, {"diag_mm": 300.0}
     assert sizer._owner_base() == GS.unset_base_mm(300.0) == 30.0
-    # (the count estimate no longer models the sizer's field: it is measured - engineer/count_estimate)
-    assert not hasattr(CE, "density")

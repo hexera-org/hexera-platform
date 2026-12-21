@@ -365,7 +365,15 @@ def tessellate(gmsh, diag: float, *, keep: bool = False) -> tuple[np.ndarray, np
         gmsh.option.setNumber("Mesh.MeshSizeMin", diag / 3000.0)
         gmsh.option.setNumber("Mesh.MeshSizeFromCurvature", 16)
         gmsh.option.setNumber("Mesh.Algorithm", 6)
-        gmsh.model.mesh.generate(2)
+        # NO FALL-BACK TO MESHADAPT (21 Dec, SIM1, a 9-body assembly): where Frontal-Delaunay fails on a face gmsh
+        # switches to MeshAdapt, which looped on two of its cylinders for 30+ min ("Impossible case in triangle
+        # search") while the plan card waited on this reading; without the switch the whole part took ~20 s. A face
+        # left unmeshed only loses its triangles here (pictures, rays, picks), never the reading.
+        gmsh.option.setNumber("Mesh.AlgorithmSwitchOnFailure", 0)
+        try:
+            gmsh.model.mesh.generate(2)
+        except Exception as exc:  # noqa: BLE001 - the faces that did mesh stand
+            logger.warning("tessellation: some faces were not meshed (%s)", exc)
     tags, xyz, _ = gmsh.model.mesh.getNodes()
     index = np.full(int(tags.max()) + 1 if len(tags) else 1, -1, dtype=np.int64)
     index[tags.astype(np.int64)] = np.arange(len(tags))

@@ -71,7 +71,11 @@ def test_with_no_progress_and_no_past_readings_no_time_is_said(store):
     _marker(store, "reading", 5.0, now)
     eta = EP.reading_eta("s1", {**SRC, "size_bytes": 596_000}, now=now)
     assert eta["basis"] == "none" and eta["expected_s"] is None and eta["remaining_s"] is None
-    assert "give no time" in PI.eta_said(eta)
+    # (Areen, 21 Dec: never "still being read" with no time: the step and how long it has been going are said)
+    said = PI.eta_said(eta)
+    assert "step: reading the part's bodies and faces" in said and "it has been going 5 s" in said
+    assert "nothing can say how long is left" in said
+    assert PI.eta_said(None).startswith("step: starting")
     big = EP.reading_eta("s1", {**SRC, "size_bytes": 40_000_000}, now=now)
     assert big["remaining_s"] is None and any("big file" in w for w in big["why_slow"])
 
@@ -210,8 +214,8 @@ def test_the_turn_is_told_the_reading_and_its_estimate_only_while_the_part_is_un
     landed = _said("done", "running")
     assert "HAS BEEN READ" in landed and "STILL BEING READ" not in landed and "238 open edges" not in landed
     assert "ONE message" in landed and "card" in landed and "answer anything the user said" in landed
-    # no estimate at all: told to give no time, never a number of its own
-    assert "give no time" in _said("running", "done")
+    # no estimate at all: the step it is at is still given, never a time left of its own
+    assert "step: starting" in _said("running", "done")
 
 
 def test_the_guidance_says_what_to_say_and_forbids_ill_read_this():
@@ -222,7 +226,7 @@ def test_the_guidance_says_what_to_say_and_forbids_ill_read_this():
         assert "never ask them to send anything" in text.lower() or "never ask them to" in text.lower()
         assert "cannot see" in text
     assert "as soon as it is read" in running and "BY ITSELF" in running
-    assert "never invent a number" in running
+    assert "never invent a time left" in running and "how long it has been going" in running
     # the estimate is formatted into it, never a stray brace left
     out = running.format(known=json.dumps({"a": 1}), why="", eta="x.")
     assert "{" not in out.replace('{"a": 1}', "")

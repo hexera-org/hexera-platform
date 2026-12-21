@@ -276,16 +276,6 @@ def _card_claims(text: str) -> bool:
     return any(w in low for w in CARD_CLAIMS)
 
 
-def _expect(a: dict[str, Any]) -> list[int] | None:
-    """expect_elements as [low, high] whole counts, or None when it is missing or not two sensible numbers."""
-    got = a.get("expect_elements")
-    try:
-        low, high = sorted(int(x) for x in got)          # type: ignore[union-attr]
-    except (TypeError, ValueError):
-        return None
-    return [low, high] if 0 < low <= high else None
-
-
 #: NEVER WORSE (16 Dec): the mesh's own health a rebuild may not lose against the best mesh so far, whatever it gains on
 #: the lines - checkMesh's Mesh OK, inverted elements, faces past 70 degrees, skewness over SKEW_LIMIT (OpenFOAM's 4,
 #: contracts/quality_limits)
@@ -1157,9 +1147,7 @@ class EngineerSession:
             if why:
                 # WHY IT BUILDS AGAIN, in the run box (live run 2, 15 Dec: 26 min of "Still designing the mesh")
                 return f"Building mesh {n} again: {why}"
-            # THE MACHINE AND MESHER OPUS PICKED, with its expected finish and why (Areen, 20 Dec)
-            pick = self.machine_words()
-            return f"Building mesh {n} on {pick}" if pick else f"Building mesh {n}…"
+            return f"Building mesh {n}…"
         if name.startswith("set_") or name == "remove_commands":
             return "Setting up the mesh…"
         return DOING.get(name, "")
@@ -1347,9 +1335,6 @@ class EngineerSession:
         return res
 
     def _t_look_plan(self, a, out):
-        if self._probe_due():
-            # (the count the commands set now will make is measured first: a quick surface mesh, then this look)
-            return self._look_plan_measured(a, out)
         builds = []
         for bid in self.t.get("builds") or []:
             b = self.s["builds"][bid]
@@ -1360,27 +1345,7 @@ class EngineerSession:
                 "best": self.t.get("best"), "delivered_before": self.s.get("delivered"),
                 "seconds_this_turn": round(self._elapsed(), 1),
                 "rebuilds_left": self.caps.rebuilds - self.t["rebuilds"],
-                "checker_sendbacks_left": self.caps.checker_sendbacks - self.t["sendbacks"],
-                **self._count_said()}
-
-    async def _look_plan_measured(self, a, out):
-        await self._probe_estimate()
-        return self._t_look_plan(a, out)
-
-    def _count_said(self) -> dict[str, Any]:
-        """The count to expect for the commands set now, as look_plan gives it: measured, or plainly not."""
-        if self.s.get("engine") != "gmsh":
-            return {}
-        est = self._estimate_now()
-        if est is None:
-            return {"expect_elements_now": None, "count": "could not be measured for these commands: say no count "
-                                                          "(it is known after the build)"}
-        got = {"expect_elements_now": [est["low"], est["high"]], "expect_about": est["elements"],
-               "count": f"measured: {est['words']}. Say it as one number with that range"}
-        finish = self._finish_options([est["low"], est["high"]], brief=True)
-        if finish:
-            got["finish_options_now"] = finish   # (the expected finish of each mesher x machine at that count)
-        return got
+                "checker_sendbacks_left": self.caps.checker_sendbacks - self.t["sendbacks"]}
 
     def _t_look_engines(self, a, out):
         rows = []
@@ -1588,156 +1553,7 @@ class EngineerSession:
         self.s["next_control"] += 1
         self.s["controls"].append(control)
         self.t["warnings"] += warnings
-        got = {"set": control["id"], "warnings": warnings, "commands_now": len(self.s["controls"])}
-        expect = self._measured_expect()
-        if expect:
-            got["expect_elements_now"] = expect      # (the count these commands ask for: say this one)
-            finish = self._finish_options(expect, brief=True)
-            if finish:
-                got["finish_options_now"] = finish   # (the expected finish of each mesher x machine at that count)
-        elif self.s.get("engine") == "gmsh":
-            got["expect_elements_now"] = ("not measured yet: look_plan measures it for the commands set (a quick "
-                                          "surface mesh of the part) - say no count before it does")
-        return got
-
-    def _finish_options(self, expect: Any, *, brief: bool = False) -> dict[str, Any]:
-        """THE EXPECTED FINISH PER OPTION (Areen, 20 Dec: "use whatever is fastest to get the result"): each volume
-        mesher x machine at the planned count, from the measured speed table (engineer/mesher_speed: the benchmark and
-        every build since), soonest first; HXT left out on a kind of part where it measured worse. `brief`: the option
-        and its finish only. {} off the FEA solid route (the only route that times its volume mesher), with no count,
-        or when the table cannot be read."""
-        if getattr(self._route(), "purpose", "") != "fea":
-            return {}
-        from meshpipeline.engineer import mesher_speed as MS
-        try:
-            from meshpipeline.application import mesher_speed_store as STORE
-            seed_doc, tab = STORE.cached()
-            cls = MS.part_class(self._ensure_scene().facts)
-            got = MS.options(MS.count_of(expect), cls=cls, machines=STORE.machines(seed_doc), tab=tab,
-                             seed_doc=seed_doc)
-        except Exception:  # noqa: BLE001 - no table: no finish times, the plan stands
-            logger.info("engineer: the finish options were not worked out", exc_info=True)
-            return {}
-        if not got or not got.get("options"):
-            return {}
-        if brief:
-            return {"options": [{"option": o["option"], "finish": o["finish"]} for o in got["options"]],
-                    "soonest": got.get("soonest"), "time_is": got.get("time_is")}
-        return got
-
-    def _measured_expect(self) -> list[int] | None:
-        """THE MEASURED COUNT TO EXPECT for the commands as they stand, [low, high] - only when the count probe has
-        measured these very commands (_probe_estimate), else None: no number (engineer/count_estimate)."""
-        from meshpipeline.engineer import count_estimate as CE
-        return CE.as_range(self._estimate_now())
-
-    def _probe_key(self) -> str:
-        return json.dumps([self.s.get("engine"), self.s.get("controls") or []], sort_keys=True, default=str)
-
-    def _estimate_now(self) -> dict[str, Any] | None:
-        """The count probe's estimate of the commands as they stand, when it has measured them; None otherwise."""
-        got = self.s.get("count_probe") or {}
-        return got.get("estimate") if got.get("key") == self._probe_key() else None
-
-    def _probe_due(self) -> bool:
-        """Whether the count probe can measure the commands as they stand and has not yet (the tetrahedral route)."""
-        if self.s.get("engine") != "gmsh" or (self.s.get("count_probe") or {}).get("key") == self._probe_key():
-            return False
-        try:
-            return callable(getattr(self._route(), "probe", None))
-        except Exception:  # noqa: BLE001 - no route: nothing to measure with
-            return False
-
-    async def _probe_estimate(self) -> dict[str, Any] | None:
-        """THE MEASURED ELEMENT ESTIMATE, OR NO NUMBER (Areen, 20 Dec: Opus said 200k-350k and the build made 844,947):
-        before the plan is shown, a quick surface-only mesh of the part at the planned sizes (the route's probe), and
-        from its real triangles and the part's volume the count to expect, calibrated by the builds logged here
-        (engineer/count_estimate). Kept per commands; None when it cannot be measured."""
-        from meshpipeline.engineer import count_estimate as CE
-        if not self._probe_due():
-            return self._estimate_now()
-        key, est, seconds = self._probe_key(), None, None
-        target = next((c.get("elements") for c in reversed(self.s.get("controls") or [])
-                       if c.get("op") == "count_target"), None)
-        if target:
-            # (a count target: the build lands near it in one build - the count to expect is the target itself)
-            cal = await asyncio.to_thread(lambda: CE.model(CE.logged()))
-            self.s["count_probe"] = {"key": key, "estimate": CE.aimed(target, cal), "seconds": 0.0}
-            return self._estimate_now()
-        try:
-            route = self._route()
-            facts = self._ensure_scene().facts
-            controls = self._with_room([dict(c) for c in self.s["controls"]], route)
-            t0 = time.monotonic()
-            got = await asyncio.to_thread(route.probe, self.dir, controls, stall_s=self.caps.stall_s)
-            seconds = round(time.monotonic() - t0, 2)
-            cal = await asyncio.to_thread(lambda: CE.model(CE.logged()))
-            est = CE.expected(got, CE.volume_of(facts), cal, self._part_k())
-        except Exception:  # noqa: BLE001 - no number
-            logger.info("engineer: the count probe did not run", exc_info=True)
-        self.s["count_probe"] = {"key": key, "estimate": est, "seconds": seconds}
-        return est
-
-    def _part_k(self) -> float | None:
-        """This part's own k (real count / its surface's raw), from its newest good tetrahedral build."""
-        from meshpipeline.engineer import count_estimate as CE
-        try:
-            facts = self._ensure_scene().facts
-        except Exception:  # noqa: BLE001
-            return None
-        for b in reversed(list((self.s.get("builds") or {}).values())):
-            surf = (b or {}).get("surface") or {}
-            if not (b.get("ok") and b.get("engine") in (None, "gmsh") and b.get("elements") and surf):
-                continue
-            if any(c.get("op") == "elements" and c.get("kind") not in CE.KINDS for c in b.get("controls") or []):
-                continue
-            r = CE.raw(surf.get("triangles"), surf.get("area_mm2"), CE.volume_of(facts), surf.get("quads") or 0)
-            if r > 0:
-                return float(b["elements"]) / r
-        return None
-
-    async def _log_count(self, rec: dict[str, Any]) -> None:
-        """THE ESTIMATE CALIBRATED BY THE REAL BUILDS: a good tetrahedral build's real count against its own surface
-        (and the plan's estimate of it, when there was one) logged for the next estimates (count_estimate.log_build)."""
-        from meshpipeline.engineer import count_estimate as CE
-        surf = rec.get("surface") or {}
-        if not (rec.get("ok") and rec.get("engine") == "gmsh" and rec.get("elements") and surf):
-            return
-        kinds = [c.get("kind") for c in rec.get("controls") or [] if c.get("op") == "elements"]
-        if any(k not in CE.KINDS for k in kinds) or any(c.get("op") in ("structured", "rework")
-                                                         for c in rec.get("controls") or []):
-            return
-        try:
-            facts = self._ensure_scene().facts
-        except Exception:  # noqa: BLE001 - nothing to log against
-            return
-        est = self._estimate_now()
-        if est is not None and est.get("aimed"):
-            est = None          # (a count target's build is held to the target, not to a surface estimate)
-        if est is not None:
-            rec["estimate"] = est
-        raw = CE.raw(surf.get("triangles"), surf.get("area_mm2"), CE.volume_of(facts), surf.get("quads") or 0)
-        row = await asyncio.to_thread(CE.log_build, float(rec["elements"]), raw, est)
-        if row is not None:
-            rec["count_log"] = row
-
-    def _estimate_sent_back(self, own: list[int] | None, est: dict[str, Any] | None) -> dict[str, Any] | None:
-        """ONE SEND-BACK when the count Opus gave is not the measured one (or there is none to give): the fact, for
-        Opus to say in its own words. None when it agrees, or it was sent back once this turn already."""
-        from meshpipeline.engineer import count_estimate as CE
-        if self.t.get("estimate_sent_back") or not own or (est is not None and own == CE.as_range(est)):
-            return None
-        if est is None and self.s.get("engine") != "gmsh":
-            return None
-        self.t["estimate_sent_back"] = True
-        if est is None:
-            return {"refused": "the element count could not be measured for these commands, so no number is said: "
-                               "take the count out of the message and leave expect_elements out ('the count is known "
-                               "after the build'); then send it again"}
-        return {"refused": f"the measured count to expect for these commands is {est['words']}. Say it as one number "
-                           f"with that range, in your own words, and give expect_elements [{est['low']}, "
-                           f"{est['high']}]; then send it again",
-                "expect_elements_now": CE.as_range(est), "expect_about": est["elements"]}
+        return {"set": control["id"], "warnings": warnings, "commands_now": len(self.s["controls"])}
 
     def _t_set_size(self, a, out):
         return self._add({"op": "size", "where": a.get("where"), "size_mm": a.get("size_mm"),
@@ -1856,28 +1672,6 @@ class EngineerSession:
         if str(a.get("why") or "").strip():
             c["why"] = str(a["why"]).strip()[:200]
         return self._add(c)
-
-    def machine_words(self) -> str:
-        """THE PICK, FOR THE RUN BOX (Areen, 20 Dec): "4 vCPU, HXT: about 2 min" and Opus's why - the option this build's
-        volume mesher is, from the finish options it was given at the plan; "" when it was given none."""
-        finish = self.t.get("finish_options") or {}
-        if not finish.get("options"):
-            return ""
-        c = next((c for c in reversed(self.s.get("controls") or []) if c.get("op") == "volume_mesher"), None)
-        if c is not None and c.get("algorithm"):
-            mesher = str(c["algorithm"])
-        else:
-            # (none set: the build's own default for this part, from the measured table - engineer/routes/gmsh_fea)
-            from meshpipeline.engineer.routes.gmsh_fea import default_mesher
-            try:
-                mesher = default_mesher(self._ensure_scene().facts)
-            except Exception:  # noqa: BLE001 - no scene: the route's fallback
-                mesher = "delaunay"
-        pick = next((o for o in finish["options"] if o.get("mesher") == mesher), None)
-        if pick is None:
-            return ""
-        why = str((c or {}).get("why") or "").strip().rstrip(".")
-        return f"{pick['says']}" + (f" ({why})" if why else "")
 
     def _t_set_mesh_faces_as_one(self, a, out):
         folded = self._folded(list(a.get("faces") or []))
@@ -2016,41 +1810,19 @@ class EngineerSession:
         message = str(a.get("message") or "").strip()
         if not message:
             return {"refused": "write the one short message the user reads"}
-        own = _expect(a)
-        est = await self._probe_estimate()
-        sent = self._estimate_sent_back(own, est)
-        if sent:
-            return sent
-        expect = self._measured_expect() if self.s.get("engine") == "gmsh" else own
-        try:
-            from meshpipeline.application import mesher_speed_store as STORE
-            await STORE.refresh()
-        except Exception:  # noqa: BLE001 - the builds' samples not read: the measured seed stands
-            logger.info("engineer: the speed table was not refreshed", exc_info=True)
-        # (the finish times stand on the MEASURED count only: no measured estimate, no finish times)
-        finish = self._finish_options(self._measured_expect())
-        self.t["finish_options"] = finish
         refused, message = await self._checked(
-            message, "plan", extra=[lines, own, expect, (est or {}).get("elements"), finish], again="plan",
-            facts={"checklist": [{"id": ln.get("id"), "says": ln.get("says")} for ln in lines if isinstance(ln, dict)],
-                   "expect_elements": expect},
+            message, "plan", extra=[lines], again="plan",
+            facts={"checklist": [{"id": ln.get("id"), "says": ln.get("says")} for ln in lines if isinstance(ln, dict)]},
             instead=lambda: "Plan: " + "; ".join(str(ln.get("says") or "") for ln in lines if ln.get("says")) + ".")
         if refused:
             return refused
-        self._keep_expect(expect)
         # THE PRODUCT'S QUALITY FLOOR IS ON EVERY CHECKLIST: the same floor the final code check holds the mesh to
         lines = with_floor(lines, self._floor_lines())
         self.t["echo"] = message
         self.t["lines"] = lines
         self._say(out, message)
-        got = {"said": True, "checklist": [{"id": ln["id"], "says": ln.get("says")} for ln in lines],
-               "next": "set any commands still missing, then build"}
-        if finish:
-            # OPUS PICKS THE SOONEST AT EQUAL QUALITY (Areen, 20 Dec): the options it may pick from, measured
-            got["finish_options"] = finish
-            got["next"] = (f"pick the option that finishes soonest ({finish.get('soonest')}) with set_volume_mesher "
-                           "(its mesher, and why in one line), set any commands still missing, then build")
-        return got
+        return {"said": True, "checklist": [{"id": ln["id"], "says": ln.get("says")} for ln in lines],
+                "next": "set any commands still missing, then build"}
 
     def _floor_lines(self) -> list[dict[str, Any]]:
         route = self._route()
@@ -2188,9 +1960,6 @@ class EngineerSession:
         vals += list(NUM.values(self.s["controls"]))
         vals += list(NUM.values(self.t.get("lines") or []))
         vals += list(NUM.values(extra))
-        if kind != "report":
-            # the engineer's own stated estimate, kept as an estimate: it may say it again as one before the build
-            vals += list(NUM.values(self.s.get("expect_elements")))
         builds = self.s["builds"]
         if kind == "report":
             keep = [self.t.get("best") or self.s.get("delivered")]
@@ -2221,8 +1990,6 @@ class EngineerSession:
         else:
             counts = [float(builds[k].get("elements") or 0) for k in keep if builds.get(k, {}).get("elements")]
             pairs += [(x, y) for x in counts for y in counts]
-            pairs += [(x, float(e)) for x in counts for e in (self.s.get("expect_elements") or [])
-                      if isinstance(e, int | float) and e > 0]
             for b in (builds[k] for k in keep if k in builds):
                 for lid, v in (b.get("before") or {}).items():
                     after = (b.get("measured") or {}).get(lid)
@@ -2233,19 +2000,6 @@ class EngineerSession:
         mine = [float(builds[k].get("elements") or 0) for k in keep if k and builds.get(k, {}).get("elements")]
         pairs += [(x, y) for x in theirs for y in theirs + mine if x != y]
         return vals + NUM.derived(pairs)
-
-    def _keep_expect(self, expect: list[int] | None) -> None:
-        """The engineer's estimate of the element count, in the record as an estimate (with when it was said). On the
-        tetrahedral route it is the measured one or none (an older count never stays on the card)."""
-        from meshpipeline.engineer import count_estimate as CE
-        est = self._estimate_now()
-        self.s["expect_count"] = est if est and CE.as_range(est) == expect else None
-        if not expect and self.s.get("engine") == "gmsh":
-            self.s["expect_elements"] = None
-        if expect:
-            self.s["expect_elements"] = expect
-            self.s.setdefault("estimates", []).append({"elements": expect, "time": round(time.time(), 3),
-                                                       "turn": len(self.s["turns"])})
 
     async def _checked(self, message: str, kind: str, extra: Any = None, again: str = "",
                        facts: dict[str, Any] | None = None, instead: Any = None) -> tuple[dict[str, Any] | None, str]:
@@ -2508,15 +2262,6 @@ class EngineerSession:
             self.t["locked"] = ACC.digest(self.t["lines"])
         bid = f"b{self.s['next_build']}"
         self.s["next_build"] += 1
-        if str(getattr(route, "name", "")) == "gmsh" and any(c.get("op") == "count_target" for c in self.s["controls"]):
-            # (a count target is aimed with the estimate as this deployment's builds calibrate it - or, with a build
-            # of this part already made, as that build measured it: Areen's "aim for about 150k" was a change of one)
-            from meshpipeline.engineer import count_estimate as CE
-            route.count_model = await asyncio.to_thread(lambda: CE.model(CE.logged()))
-            own = self._part_k()
-            if own:
-                route.count_model = {**route.count_model, "k": own, "low": CE.PART_SPREAD[0],
-                                     "high": CE.PART_SPREAD[1], "basis": "this part's own build"}
         controls = self._with_room([dict(c) for c in self.s["controls"]], route)
         if self.on_build is None:
             res: BuildResult = await asyncio.to_thread(route.build, self.dir, bid, controls, stall_s=self.caps.stall_s)
@@ -2526,7 +2271,6 @@ class EngineerSession:
                 seen["result"] = res
         rec = {**res.to_dict(), "engine": self.s["engine"], "controls": [dict(c) for c in self.s["controls"]],
                "note": str(a.get("note") or ""), "turn": len(self.s["turns"]), "time": round(time.time(), 3)}
-        await self._log_count(rec)
         from meshpipeline.engineer.ports import keep_row
         keep_row({"role": "build", "build": bid, "seconds": res.seconds, "ok": bool(res.ok),
                   "elements": getattr(res, "elements", None), "error": str(res.error or "")[:600]}, self.timings)
@@ -3150,20 +2894,9 @@ class EngineerSession:
         if not message:
             return {"refused": "write the reply"}
         plan = str(a.get("plan") or "").strip()
-        own = _expect(a)
-        if plan and self._probe_due():
-            # (the count to expect is measured before the plan is shown: the probe runs, then this reply is read again)
-            return self._reply_measured(a, out)
-        est = self._estimate_now() if plan else None
-        if plan:
-            sent = self._estimate_sent_back(own, est)
-            if sent:
-                return sent
-        # (the card's count is the measured one, or none - never a guess; off the tetrahedral route Opus's own)
-        expect = self._measured_expect() if self.s.get("engine") == "gmsh" else own
         t_check = time.monotonic()
         missing = NUM.unknown(message + ("\n" + plan if plan else ""),
-                              self._allowed_numbers("reply", [own, expect, (est or {}).get("elements")]))
+                              self._allowed_numbers("reply"))
         self.t["check_s"] = round(float(self.t.get("check_s") or 0.0) + time.monotonic() - t_check, 3)
         if missing:
             refused = self._numbers_refused(missing, "reply")
@@ -3173,21 +2906,16 @@ class EngineerSession:
             # the plan it had. OPUS WRITES THE ANSWER FROM THE FACTS FIRST (clean-out R9, 20 Dec); a reply built from
             # the record only when it cannot
             return self._reply_from_facts(a, out, message, missing)
-        return self._send_reply(a, out, message, plan, expect)
-
-    async def _reply_measured(self, a, out):
-        await self._probe_estimate()
-        got = self._t_reply(a, out)
-        return await got if asyncio.iscoroutine(got) else got
+        return self._send_reply(a, out, message, plan)
 
     async def _reply_from_facts(self, a, out, said: str, missing: list[str]):
         message = await self._ending_words("answer", "the reply's words could not be checked against the record")
         if not message:
             message = self._record_reply()
         self.t.setdefault("unchecked_numbers", []).append({"message": said, "numbers": missing, "sent": message})
-        return self._send_reply(a, out, message, "", None, checked=True)
+        return self._send_reply(a, out, message, "", checked=True)
 
-    def _send_reply(self, a, out, message: str, plan: str, expect: list[int] | None, checked: bool = False):
+    def _send_reply(self, a, out, message: str, plan: str, checked: bool = False):
         if not checked:
             # (the words asked again from the facts were checked there: _ending_words)
             said = message
@@ -3206,7 +2934,6 @@ class EngineerSession:
         refused, message = self._card_said(message, plan) if not checked else (None, message)
         if refused:
             return refused
-        self._keep_expect(expect)
         if plan:
             self.s["card_plan"] = plan
             self.s["plan_to_build"] = True

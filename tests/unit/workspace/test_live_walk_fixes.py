@@ -138,17 +138,5 @@ def test_the_change_card_is_marked_as_a_change_of_the_delivered_mesh():
     assert '{"data": {CR.OF_DELIVERED: True}} if s.get("delivered")' in src
 
 
-# ---------------------------------------------------- (8) the expected count: measured, or no number
-# (the closed-form estimate this section tested - 6 tets per size^3, a fixed band - is gone: Areen's run on shared dev,
-# 20 Dec, built 844,947 against its 200k-350k. The measured estimate is tested in
-# tests/unit/engineer/test_measured_estimates.py)
-
-
-def test_opus_is_given_the_count_and_the_card_keeps_it():
-    from meshpipeline.engineer import prompts, session, tools
-    assert 'got["expect_elements_now"] = expect' in inspect.getsource(session.EngineerSession._add)
-    for name in ("_t_reply", "_t_state_plan"):
-        src = inspect.getsource(getattr(session.EngineerSession, name))
-        assert "self._measured_expect() or own" not in src and "_estimate_sent_back" in src
-    assert "expect_elements_now" in inspect.getsource(prompts)
-    assert "your own estimate of the element count" not in inspect.getsource(tools)
+# ---------------------------------------------------- (8) the expected count: none before the build
+# (Areen, 21 Dec: no estimate of elements at all - tests/unit/engineer/test_no_estimate.py)

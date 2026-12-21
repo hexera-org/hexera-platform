@@ -31,18 +31,16 @@ class BuildResult:
     notes: list[str] = field(default_factory=list)
     #: the speed table's sample (engineer/mesher_speed): mesher, threads, mesh_seconds, elements; {} when not logged
     speed: dict[str, Any] = field(default_factory=dict)
-    #: the build's own surface mesh ({triangles, quads, area_mm2}: engineer/count_estimate logs its count against it)
-    surface: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return {k: getattr(self, k) for k in ("build_id", "ok", "seconds", "mesh_path", "facts_path",
                                                "arrays_path", "elements", "applied", "error", "engine", "notes",
-                                               "speed", "surface")}
+                                               "speed")}
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> BuildResult:
         keys = ("build_id", "ok", "seconds", "mesh_path", "facts_path", "arrays_path", "elements", "applied", "error",
-                "engine", "notes", "speed", "surface")
+                "engine", "notes", "speed")
         return cls(**{k: d.get(k) for k in keys if k in d})  # type: ignore[arg-type]
 
 

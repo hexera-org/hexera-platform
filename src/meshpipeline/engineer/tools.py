@@ -265,7 +265,7 @@ ACT = [
           {"min_quality": 0.2, "sources": {"min_quality": {"from": "user", "quote": "no element worse than 0.2"}}}),
     _tool("set_count_target", "Aim for about this many elements: every size is scaled together by the factor a "
           "quick surface mesh of the part says lands it, so ONE build lands near it (never exact); it is built again "
-          "only when the real count lands far off (outside the estimate's measured range), and the build says so. "
+          "only when the real count lands far off, and the build says so. "
           "Above the cells built without asking (the system prompt gives the number) needs the user's own words.",
           {"elements": {"type": "integer"}, "sources": _sources("elements")}, ["elements", "sources"],
           {"elements": 500000, "sources": {"elements": {"from": "user", "quote": "about half a million cells"}}}),
@@ -385,11 +385,11 @@ ACT = [
           {"how": "tie", "pairs": [["P1", "P2"]]}),
     _tool("set_volume_mesher", "FEA on gmsh: the mesher that fills the volume. 'delaunay' (the default, one thread), "
           "'hxt' (gmsh's parallel Delaunay: runs on every vCPU of the machine), 'frontal' (often better shapes, "
-          "slower). Pick the option of finish_options that finishes soonest (measured; an option whose quality is "
-          "worse on this kind of part is not offered) and say why in one line: the run box shows the pick and why.",
+          "slower). Leave it unset for the default (HXT on every vCPU where it keeps its quality on this kind of "
+          "part); set it only when the user asks for a mesher, and say why in one line.",
           {"algorithm": {"type": "string", "enum": list(VOLUME_MESHERS)},
-           "why": {"type": "string", "description": "one line: why this mesher (e.g. soonest of the options)"}},
-          ["algorithm"], {"algorithm": "hxt", "why": "soonest of the measured options"}),
+           "why": {"type": "string", "description": "one line: why this mesher"}},
+          ["algorithm"], {"algorithm": "frontal", "why": "the user asked for frontal"}),
     _tool("set_mesh_faces_as_one", "Mesh two or more touching faces as one surface (the CAD is unchanged): a "
           "sliver face between them then no longer forces tiny, badly shaped elements along its edges. Faces that "
           "do not join through shared edges are not merged, and the build's row says so. Faces whose outward "
@@ -472,22 +472,15 @@ ACCEPTANCE_LINE = {"type": "object", "required": ["id", "says", "measure"], "pro
     "equals": {"anyOf": [{"type": "number"}, {"type": "string"}], "description": "a count or a word (an engine)"}},
     "description": "the bar is ONE of: target with tolerance_pct (or tolerance_abs); at_most; at_least; equals"}
 
-#: what Opus is told of the count it gives with a plan (the measured element estimate: engineer/count_estimate)
-EXPECT_WORDS = ("the element count to expect, [low, high]: look_plan's expect_elements_now - MEASURED from a quick "
-                "surface mesh of the part at the sizes set - said as one number with its range ('expect about 210k, "
-                "likely 180k-250k'), never as a fact. Leave it out when it could not be measured (say the count is "
-                "known after the build); never a count of your own")
-
 FLOW = [
     _tool("state_plan", "Before building: the ONE short chat message the user reads now (what you will do, with "
-          "numbers; the engine only when the user asked about it or it is not the usual one; about how many elements) and the acceptance list that becomes the bar. "
+          "numbers; the engine only when the user asked about it or it is not the usual one; no element count: it is "
+          "known after the build) and the acceptance list that becomes the bar. "
           "The list locks at the first build of this turn.",
           {"message": {"type": "string"},
-           "expect_elements": {"type": "array", "items": {"type": "integer"}, "description": EXPECT_WORDS},
            "acceptance": {"type": "array", "items": ACCEPTANCE_LINE}},
           ["message", "acceptance"],
-          {"message": "2.5 mm tetrahedra on the bracket, 0.8 mm round the bolt holes: expect about 180k-220k "
-                      "elements.",
+          {"message": "2.5 mm tetrahedra on the bracket, 0.8 mm round the bolt holes.",
            "acceptance": [{"id": "A1", "says": "0.8 mm round the holes", "kind": "asked",
                            "measure": {"what": "element_size", "where": ["F12", "F13"], "stat": "median"},
                            "target": 0.8, "tolerance_pct": 15},
@@ -550,12 +543,10 @@ REPLY = _tool("reply", "Answer the user now, in ONE short chat message: what you
                 "while a run is going, what their message is. fits_plan: it can be done inside the plan they approved (a "
                 "bad spot to look at, how to do what the card already says). changes_plan: it asks for anything the "
                 "approved card did not say (another size, count, mesher, analysis, a feature to change). question: it "
-                "asks for nothing to be built"},
-               "expect_elements": {"type": "array", "items": {"type": "integer"}, "description": EXPECT_WORDS}},
+                "asks for nothing to be built"}},
               ["message"],
-              {"message": "I'll mesh it at 2.5 mm with 0.8 mm round the holes: expect about 180k-220k elements.",
-               "plan": "2.5 mm tetrahedra, 0.8 mm at the holes, about 200k elements",
-               "expect_elements": [180000, 220000]})
+              {"message": "I'll mesh it at 2.5 mm with 0.8 mm round the holes.",
+               "plan": "2.5 mm tetrahedra, 0.8 mm at the holes"})
 #: while a run is going: look at the record and answer - nothing set, nothing planned (the run cannot change now)
 TALK_RUNNING = LOOK + [REPLY]
 RUNNING_NAMES = frozenset(t["function"]["name"] for t in TALK_RUNNING)

@@ -93,8 +93,7 @@ async def _db():
 
 def plan_up(text: str = "4 mm hexahedra, 3 layers at the holes", *, size: float = 4.0, delivered: int | None = None) -> dict:
     """Opus told a plan this turn: the record it leaves, put on the card by the code that ends a turn."""
-    s = {"plan_to_build": True, "card_plan": text, "engine": "gmsh", "controls": [], "delivered": delivered,
-         "expect_elements": (int(1e6 / size), int(2e6 / size))}
+    s = {"plan_to_build": True, "card_plan": text, "engine": "gmsh", "controls": [], "delivered": delivered}
     EC._plan_card(str(SID), SimpleNamespace(s=s, t={"plan_given": True}), time.time())
     return CR.front(str(SID))
 

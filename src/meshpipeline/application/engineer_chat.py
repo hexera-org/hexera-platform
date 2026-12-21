@@ -1328,16 +1328,8 @@ def _plan_card(session_id: str, session, began: float) -> None:
                 return
             if not session.t.get("plan_given") and row.get("last_plan") == what:
                 return
-        expect = s.get("expect_elements") or ()
         rows = [["Plan", without_tool_names(plan or str(session.t.get("reply") or "") or "The changes set in this chat")]]
         rows += requirement_rows(s.get("controls"))
-        one = s.get("expect_count") or {}
-        if one.get("elements") and len(expect) == 2:
-            # (the measured estimate: one number with its measured range - engineer/count_estimate)
-            rows.append(["Expected cells", f"about {int(one['elements']):,} (likely {int(one['low']):,} to "
-                                           f"{int(one['high']):,})"])
-        elif len(expect) == 2:
-            rows.append(["Expected cells", f"about {int(expect[0]):,} to {int(expect[1]):,}"])
         # (with a mesh delivered, Opus's next plan is a change to it: the card says so)
         title = CR.title("change", "the delivered mesh") if s.get("delivered") else CR.title("plan")
         # (its press names the run it changes, so the page holds that mesh as "being changed": card_press._start_plan)

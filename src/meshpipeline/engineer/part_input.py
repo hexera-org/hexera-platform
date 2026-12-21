@@ -48,7 +48,8 @@ READING_SAID = {
                 "plain words: (1) what you understood they want (\"Static stress FEA, got it.\"); (2) that you are "
                 "still reading their part and roughly how long it will take, from the estimate above only - with the "
                 "fact that explains a long one when there is one (\"it has a lot of open edges, so give me a minute\"); "
-                "with no estimate, say it is still being read and give no time; never invent a number; (3) that you "
+                "with no estimate of what is left, say in one short line the step it is at and how long it has been "
+                "going (both given above); never invent a time left; (3) that you "
                 "will put the plan up as soon as it is read. Give no plan and no card yet when the plan needs the "
                 "part's own faces. The plan comes BY ITSELF when the reading ends: you are given the part then, "
                 "with no message from them, and post it in one message - so never ask them to send anything, wait, "
@@ -69,9 +70,7 @@ def eta_said(eta: Mapping | None) -> str:
     how long it has been, how far it has got when that is measured, roughly how long is left and what that is based
     on, and the facts that explain a long reading; a plain "not known" when nothing is."""
     e = dict(eta or {})
-    if not e:
-        return "not known; say it is still being read and give no time."
-    out: list[str] = []
+    out = [f"step: {e.get('step') or 'starting'}"]
     if e.get("elapsed_s") is not None:
         out.append(f"it has been going {float(e['elapsed_s']):.0f} s")
     if e.get("progress") is not None:
@@ -83,7 +82,7 @@ def eta_said(eta: Mapping | None) -> str:
         out.append("it is taking longer than parts like it usually do, so there is no time to give: say it is taking "
                    "a little longer and give no number")
     else:
-        out.append("nothing can say how long yet: give no time")
+        out.append("nothing can say how long is left yet: say the step and how long it has been going")
     why = [str(w) for w in e.get("why_slow") or [] if w]
     if why:
         out.append("what makes it slow: " + "; ".join(why))

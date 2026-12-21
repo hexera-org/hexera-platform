@@ -254,7 +254,7 @@ def facts_of(*, engineer: Mapping | None = None, final_result: Mapping | None = 
 
 
 def speed_of(speed: Mapping | None) -> dict[str, Any]:
-    """THE SPEED TABLE'S SAMPLE, flat (engineer/mesher_speed.observation reads it back): the volume mesher that really
+    """THE BUILD'S SPEED SAMPLE, flat, for the ledger: the volume mesher that really
     ran, the threads it ran on, the mesh's seconds and the whole build's. Absent when the build logged none."""
     sp = speed if isinstance(speed, Mapping) else {}
     out: dict[str, Any] = {}
