@@ -1,150 +1,125 @@
-/* Responsibility: The Pipeline view: step cards in one column joined by straight wires, at every width, each with its name, engine, time, settings, checks, outputs and study progress; the soft pulse
-   along the wires; the study line; the empty, loading and error states. */
-/* Boundaries: only .wpl* rules; every colour reads a theme token. Status colour only on the status word, a failed
-   check and a failing step's port; a chosen setting wears the stone selection, never red. Motion is 150-200 ms
-   ease-out, and none at all under prefers-reduced-motion. */
+/* Responsibility: The Pipeline view (v3, the spine): the header, the vertical spine of steps (picture, marker, words, bar
+   and sub-steps), the fix round's dashed loop, a family's picture columns, and the slide - the spine moves aside and the
+   chosen stage's stack and panel come forward. */
+/* Boundaries: only .wpl* rules; every colour reads a theme token. Status colour only on the status word, a check's pass
+   count and a done tick; the chosen step wears the crimson accent mark (selection), never a status. Motion is 300 ms
+   ease-out with no bounce, and none at all under prefers-reduced-motion. */
 
-.wpl{display:flex;flex-direction:column;gap:12px;min-height:100%;padding:16px 18px 24px;color:var(--text);
-  font:400 var(--fs-md)/1.45 var(--sans);overflow:auto}
-.wpl-head{display:flex;align-items:center;gap:12px;min-height:28px}
-.wpl-title{margin:0;font:500 var(--fs-lg)/1.3 var(--sans);letter-spacing:0;white-space:nowrap;overflow:hidden;
-  text-overflow:ellipsis}
-.wpl-sub{color:var(--text-faint);font-weight:400}
-.wpl-status{font:500 var(--fs-sm) var(--sans);color:var(--text-faint);white-space:nowrap}
+.wpl{--wpl-pic:206px;--wpl-t:300ms;--wpl-ease:cubic-bezier(.2,.7,.2,1);
+  display:flex;flex-direction:column;height:100%;min-height:0;padding:20px 0 0;color:var(--text);
+  font:400 13px/1.45 var(--sans);background:var(--background);overflow:hidden}
+.wpl-head{display:flex;align-items:baseline;gap:14px;min-height:28px;padding:0 30px 10px;flex:none}
+.wpl-title{margin:0;font:600 15px/1.3 var(--sans);color:var(--text-bright);letter-spacing:0;white-space:nowrap}
+.wpl-sub{color:var(--text-muted);font-size:14px}
+.wpl-status{font-size:13px;color:var(--text-muted);white-space:nowrap}
 .wpl-status[data-role="ok"]{color:var(--ok)}
 .wpl-status[data-role="warn"]{color:var(--warn)}
 .wpl-status[data-role="bad"]{color:var(--danger)}
-.wpl-study{margin:0;color:var(--text-muted);font-size:var(--fs-sm);font-variant-numeric:tabular-nums}
+.wpl-status[data-role="busy"]{color:var(--text)}
+.wpl-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin-right:7px;vertical-align:1px}
+.wpl-ring{display:inline-block;width:9px;height:9px;border-radius:50%;border:1px solid var(--live);margin-right:7px;
+  vertical-align:-1px;background:conic-gradient(var(--live) 0 40%,transparent 0)}
+.wpl-clock{font-size:13px;color:var(--text-muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 
-.wpl-empty{display:flex;flex-direction:column;align-items:flex-start;gap:10px;margin-top:24px;color:var(--text-faint)}
+.wpl-empty{padding:24px 30px;color:var(--text-faint)}
 .wpl-empty p{margin:0;max-width:60ch}
-.wpl-retry{height:26px;padding:0 10px;border:1px solid var(--border);border-radius:var(--r-md);background:transparent;
-  color:var(--text-muted);font:500 var(--fs-sm) var(--sans);cursor:pointer}
-.wpl-retry:hover{background:var(--hover);color:var(--text);border-color:var(--border-strong)}
 
-/* ---------------------------------------------------------------- the flow: one column, centred */
-.wpl-flow{position:relative;display:grid;grid-template-columns:minmax(0,560px);justify-content:center;align-items:start;
-  row-gap:34px;padding:10px 12px 24px;margin-top:4px}
+/* ---------------------------------------------------------------- the work area: the spine, and the stage over it */
+.wpl-work{position:relative;flex:1;min-height:0;overflow:hidden;user-select:none}
+.wpl-work.is-loading .wpl-steps{opacity:.5}
+.wpl-pipe{position:absolute;inset:0;overflow-x:hidden;overflow-y:auto;padding:12px 0 18px;
+  transition:transform var(--wpl-t) var(--wpl-ease);scrollbar-width:thin}
+.wpl-lines{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
+.wpl-spine{stroke:var(--border-strong);stroke-width:1}
+.wpl-spine.is-todo{stroke:var(--border);stroke-dasharray:3 4}
+.wpl-loop{fill:none;stroke:rgba(226,224,212,.55);stroke-width:1.2;stroke-dasharray:3 3.5}
+.wpl-ah{fill:none;stroke:rgba(226,224,212,.75);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
 
-/* the wires, under the cards */
-.wpl-wires{position:absolute;left:0;top:0;z-index:0;overflow:visible;pointer-events:none}
-.wpl-wire-line{fill:none;stroke:var(--border-strong);stroke-width:1.4;stroke-linecap:round;
-  transition:stroke .18s ease-out,stroke-width .18s ease-out}
-.wpl-wire.is-lit .wpl-wire-line{stroke:var(--text-faint);stroke-width:1.8}
-.wpl-port{fill:var(--background);stroke:var(--text-faint);stroke-width:1.4;transition:stroke .18s ease-out,fill .18s ease-out}
-.wpl-port.is-out{fill:var(--text-faint)}
-.wpl-wire.is-lit .wpl-port{stroke:var(--text-muted)}
-.wpl-wire.is-lit .wpl-port.is-out{fill:var(--text-muted)}
-.wpl-port.is-failed,.wpl-wire.is-lit .wpl-port.is-failed{stroke:var(--danger);fill:var(--background)}
-.wpl-pulse{fill:var(--text-bright);filter:drop-shadow(0 0 3px var(--text-bright))}
-.wpl-flow.is-loading .wpl-wire-line{stroke:var(--divider)}
-.wpl-flow.is-loading .wpl-port{stroke:var(--divider);fill:var(--background)}
+.wpl-steps{position:relative;list-style:none;margin:0;padding:0 26px 0 24px;display:grid;
+  grid-auto-rows:minmax(96px,1fr);min-height:100%}
+.wpl-step{position:relative;display:grid;align-items:start;cursor:pointer;outline:none;
+  grid-template-columns:var(--wpl-pic) 40px minmax(170px,330px) minmax(0,1fr);padding-top:4px}
+.wpl-step:focus-visible .wpl-name{outline:2px solid var(--focus);outline-offset:3px;border-radius:3px}
 
-/* ---------------------------------------------------------------- a card */
-.wpl-box{position:relative;z-index:1;display:flex;flex-direction:column;min-width:0;border:1px solid var(--border);
-  border-radius:12px;background:var(--surface-1);box-shadow:0 10px 28px -18px rgba(0,0,0,.7);
-  transition:border-color .18s ease-out,box-shadow .18s ease-out,transform .18s ease-out}
-.wpl-box:hover{border-color:var(--border-strong);transform:translateY(-2px);box-shadow:0 16px 32px -18px rgba(0,0,0,.8)}
-.wpl-box.is-chosen{border-color:var(--border-bright);box-shadow:0 0 0 3px var(--selected),0 16px 32px -18px rgba(0,0,0,.8)}
+/* the picture of the part at this stage (stage_pictures.js); an empty slot is a quiet dashed frame, never a fake */
+.wpl-pic{width:calc(var(--wpl-pic) - 30px);height:86px;margin-top:-6px;display:grid;place-items:center;overflow:hidden;
+  transition:opacity 220ms var(--wpl-ease) 110ms,transform var(--wpl-t) var(--wpl-ease)}
+.wpl-pic > *{max-width:100%;max-height:100%}
+.wpl-pic.is-empty{width:calc(var(--wpl-pic) - 56px);height:64px;margin:4px 0 0 14px;border:1px dashed rgba(175,174,162,.14);
+  border-radius:8px}
+.wpl-pic.is-none{visibility:hidden}
+.wpl-pics{display:flex;gap:4px;transition:opacity 220ms var(--wpl-ease) 110ms,transform var(--wpl-t) var(--wpl-ease)}
+.wpl-pics .wpl-pic{width:calc((var(--wpl-pic) - 34px) / 3);height:36px;margin:2px 0 0}
+.wpl-pics .wpl-pic.is-empty{margin:2px 0 0;border-radius:5px}
+.wpl-famh{position:absolute;left:24px;top:-4px;display:flex;gap:4px;font-size:11px;color:var(--text-faint);
+  transition:opacity var(--wpl-t)}
+.wpl-famh span{width:calc((var(--wpl-pic) - 34px) / 3);text-align:center;white-space:nowrap;overflow:hidden}
+.wpl-work.is-family .wpl-pipe{padding-top:26px}
 
-.wpl-card-head{display:flex;align-items:flex-start;gap:8px;padding:12px 14px 11px}
-.wpl-titles{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
-.wpl-name{align-self:flex-start;max-width:100%;padding:1px 5px;margin:-1px -5px;border:0;border-radius:var(--r-md);
-  background:none;color:var(--text-bright);font:500 13.5px/1.35 var(--sans);text-align:left;cursor:pointer;
-  overflow-wrap:anywhere;transition:background-color .16s ease-out}
-.wpl-name:hover{background:var(--hover)}
-.wpl-engine{margin:0;color:var(--text-faint);font:400 11px/1.4 var(--mono);white-space:nowrap;overflow:hidden;
-  text-overflow:ellipsis}
-.wpl-time{flex:none;height:20px;padding:0 7px;border:1px solid var(--border);border-radius:6px;color:var(--text-muted);
-  font:400 10.5px/18px var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
-.wpl-time[hidden]{display:none}
-.wpl-time.is-reused{color:var(--text-faint);border-style:dashed}
+/* the marker on the spine */
+.wpl-mk{justify-self:center;width:11px;height:11px;margin-top:5px;border-radius:50%;position:relative;z-index:1;
+  background:var(--background);border:1.5px solid var(--text-muted);box-sizing:border-box}
+.wpl-mk.is-done{background:var(--text-muted)}
+.wpl-mk.is-tick{border:0;background:none;color:var(--ok);font-size:12px;line-height:11px;text-align:center}
+.wpl-mk.is-skip{border-style:dashed;border-color:var(--text-faint)}
+.wpl-mk.is-run{border-color:var(--live);background:conic-gradient(var(--live) 0 40%,var(--background) 0)}
+.wpl-mk.is-todo{border-color:var(--border-strong)}
+.wpl-mk.is-bad{border-color:var(--danger);background:var(--danger)}
 
-.wpl-sec{padding:9px 14px 10px;border-top:1px solid var(--divider)}
-.wpl-sec-t{margin:0 0 4px;color:var(--text-faint);font:500 10px/1.6 var(--mono);letter-spacing:.14em;text-transform:uppercase}
-.wpl-lines{display:flex;flex-direction:column;gap:1px;margin:0;padding:0;list-style:none}
-.wpl-lines li{display:flex;align-items:baseline;gap:6px;min-width:0}
-.wpl-set{flex:1;display:flex;align-items:baseline;justify-content:space-between;gap:10px;min-width:0;padding:3px 6px;
-  margin:0 -6px;border:0;border-radius:var(--r-md);background:none;color:var(--text);font:400 var(--fs-sm)/1.45 var(--sans);
-  text-align:left;cursor:pointer;transition:background-color .16s ease-out}
-.wpl-set:hover{background:var(--hover)}
-.wpl-k{min-width:0;color:var(--text-muted);overflow-wrap:anywhere}
-.wpl-k::first-letter{text-transform:uppercase}
-.wpl-v{flex:none;color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap}
-.wpl-set[aria-pressed="true"],.wpl-name[aria-pressed="true"]{background:var(--selected);
-  box-shadow:inset 0 0 0 1px var(--border-bright)}
-.wpl-set[aria-pressed="true"] .wpl-k{color:var(--text-bright)}
-.wpl-set:focus-visible,.wpl-name:focus-visible,.wpl-more:focus-visible,.wpl-retry:focus-visible{outline:1px solid var(--focus);
-  outline-offset:1px}
-.wpl-word{flex:none;font-size:var(--fs-xs);color:var(--text-faint)}
-.wpl-check.is-failed .wpl-word{color:var(--danger)}
-.wpl-out{padding:3px 0;color:var(--text-muted);font-size:var(--fs-sm);overflow-wrap:anywhere}
-.wpl-none{margin:0;padding:10px 14px 12px;color:var(--text-faint);font-size:var(--fs-sm);line-height:1.4}
-.wpl-more{align-self:flex-start;margin:-4px 14px 10px;padding:0;border:0;background:none;color:var(--text-faint);
-  font:400 var(--fs-xs) var(--sans);cursor:pointer}
-.wpl-more:hover{color:var(--text)}
+/* the words */
+.wpl-tx{position:relative;min-width:0;padding-right:16px;transition:opacity var(--wpl-t) var(--wpl-ease)}
+.wpl-n{display:flex;align-items:baseline;gap:10px;white-space:nowrap}
+.wpl-name{font:500 14px/1.25 var(--sans);color:var(--text)}
+.wpl-time{font-size:12.5px;color:var(--text-muted);font-variant-numeric:tabular-nums}
+.wpl-tool{font-size:12px;color:var(--text-faint);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wpl-key{font-size:12.5px;color:var(--text-muted);margin-top:2px;overflow:hidden;text-overflow:ellipsis;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.wpl-key[data-role="ok"]{color:var(--ok)}
+.wpl-key[data-role="warn"]{color:var(--warn)}
+.wpl-nomesh{color:var(--text-faint)}
+.wpl-step.is-waiting .wpl-name{color:var(--text-faint);font-weight:400}
+.wpl-step.is-skipped .wpl-name{color:var(--text-muted);font-weight:400}
+.wpl-step:hover .wpl-name,.wpl-step.is-on .wpl-name{color:var(--text-bright)}
+.wpl-step.is-on .wpl-tx::before{content:"";position:absolute;left:-14px;top:3px;width:2px;height:15px;border-radius:2px;
+  background:var(--accent)}
 
-.wpl-foot{margin-top:auto;padding:9px 14px 12px;border-top:1px solid var(--divider)}
-.wpl-foot[hidden]{display:none}
-.wpl-count{margin:0;color:var(--text-muted);font-size:var(--fs-xs);font-variant-numeric:tabular-nums}
-.wpl-meter{height:3px;margin-top:7px;border-radius:2px;background:var(--divider);overflow:hidden}
-.wpl-meter i{display:block;width:0;height:100%;border-radius:2px;background:var(--text-muted);transition:width .2s ease-out}
-.wpl-box.is-busy{animation:wpl-busy 1.8s ease-in-out infinite}
-@keyframes wpl-busy{50%{border-color:var(--border-bright);box-shadow:0 0 0 4px var(--selected),0 10px 28px -18px rgba(0,0,0,.7)}}
+/* beside the words: the time bar, the plain facts and the mesher's own sub-steps */
+.wpl-mid{min-width:0;max-width:300px;padding-top:2px;font-size:12px;line-height:1.6;color:var(--text-faint);
+  transition:opacity 220ms var(--wpl-ease) 110ms,transform var(--wpl-t) var(--wpl-ease)}
+.wpl-line{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wpl-bar{position:relative;height:3px;width:220px;max-width:100%;border-radius:2px;background:rgba(175,174,162,.1);margin:5px 0 9px}
+.wpl-bar i{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:rgba(226,224,212,.55)}
+.wpl-subs{list-style:none;margin:2px 0 0;padding:0;width:220px;max-width:100%}
+.wpl-sub{display:flex;justify-content:space-between;gap:10px;font-variant-numeric:tabular-nums}
+.wpl-sub-n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wpl-sub-t{white-space:nowrap}
+.wpl-sub.is-done{color:var(--text-faint)}
+.wpl-sub.is-now{color:var(--text)}
+.wpl-work.is-live .wpl-sub.is-done{color:var(--text-muted)}
 
-/* ---------------------------------------------------------------- arriving */
-.wpl-flow.is-enter>.wpl-box{animation:wpl-rise .2s ease-out both;animation-delay:calc(var(--i,0) * 60ms)}
-@keyframes wpl-rise{from{opacity:0;transform:translateY(8px)}}
-.wpl-flow.is-enter .wpl-wire-line{stroke-dasharray:1;animation:wpl-draw .2s ease-out both;
-  animation-delay:calc(var(--i,1) * 60ms + 60ms)}
-@keyframes wpl-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
-.wpl-flow.is-enter .wpl-port{animation:wpl-fade .18s ease-out both;animation-delay:calc(var(--n,5) * 60ms)}
-@keyframes wpl-fade{from{opacity:0}}
+/* ---------------------------------------------------------------- the slide: the spine aside, the stage forward */
+.wpl-work.is-sel .wpl-pipe{transform:translateX(calc(-1 * var(--wpl-pic)));overflow-y:auto}
+.wpl-work.is-sel .wpl-pic,.wpl-work.is-sel .wpl-pics,.wpl-work.is-sel .wpl-mid,.wpl-work.is-sel .wpl-famh{opacity:0;
+  transform:translateX(-24px);pointer-events:none;transition:opacity 140ms var(--wpl-ease),transform var(--wpl-t) var(--wpl-ease)}
+.wpl-work.is-sel .wpl-step:not(.is-on) .wpl-tx{opacity:.72}
+.wpl-pop{position:absolute;left:400px;top:0;right:28px;bottom:16px;display:flex;flex-direction:column;min-width:0;
+  opacity:0;transform:translateX(36px);pointer-events:none;
+  transition:opacity 150ms var(--wpl-ease),transform 250ms var(--wpl-ease)}
+.wpl-work.is-sel .wpl-pop{opacity:1;transform:none;pointer-events:auto;
+  transition:opacity 280ms var(--wpl-ease) 50ms,transform var(--wpl-t) var(--wpl-ease) 50ms}
+.wpl-pop-hd{display:flex;align-items:baseline;gap:12px;flex:none;min-height:24px}
+.wpl-pop-name{font:600 16px/1.2 var(--sans);color:var(--text-bright);white-space:nowrap}
+.wpl-pop-meta{font-size:12.5px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wpl-x{all:unset;margin-left:auto;color:var(--text-faint);font-size:18px;line-height:1;cursor:pointer;padding:2px 6px;border-radius:4px}
+.wpl-x:hover{color:var(--text)}
+.wpl-x:focus-visible{outline:2px solid var(--focus)}
+.wpl-stagebox{position:relative;flex:1 1 52%;min-height:160px;margin-top:12px}
+.wpl-panel{flex:1 1 auto;min-height:0;overflow:auto;border-top:1px solid var(--divider);margin-top:6px;padding-top:12px}
+.wpl-panel:empty{border-top-color:transparent}
+.wpl-hint{flex:none;margin:8px 0 0;text-align:right;font-size:11.5px;color:var(--text-faint)}
 
-/* loading: quiet cards of the right size, already joined */
-.wpl-ghost{min-height:150px;border-color:var(--divider);box-shadow:none;animation:wpl-breathe 1.6s ease-in-out infinite;
-  animation-delay:calc(var(--i,0) * 120ms)}
-.wpl-ghost:hover{transform:none;border-color:var(--divider)}
-@keyframes wpl-breathe{50%{opacity:.45}}
-
+@media (max-width:1500px){ .wpl{--wpl-pic:180px} .wpl-pop{left:370px} }
 @media (prefers-reduced-motion:reduce){
-  .wpl-box,.wpl-ghost,.wpl-box.is-busy,.wpl-flow.is-enter>.wpl-box,.wpl-flow.is-enter .wpl-wire-line,
-  .wpl-flow.is-enter .wpl-port{animation:none}
-  .wpl-box,.wpl-set,.wpl-name,.wpl-wire-line,.wpl-port,.wpl-meter i{transition:none}
-  .wpl-box:hover{transform:none}
-}
-
-/* ---------------------------------------------------------------- a build being made, and the CAD repair */
-.wpl-box.is-active{border-color:var(--border-bright);animation:wpl-busy 1.8s ease-in-out infinite}
-.wpl-box.is-todo{background:transparent;box-shadow:none;border-color:var(--divider)}
-.wpl-box.is-todo .wpl-name{color:var(--text-muted)}
-.wpl-wire.is-ahead .wpl-wire-line{stroke:var(--divider);stroke-dasharray:.03 .03}
-.wpl-wire.is-ahead .wpl-port{stroke:var(--divider);fill:var(--background)}
-.wpl-state{margin:0;color:var(--text-faint);font:400 var(--fs-xs)/1.4 var(--sans)}
-.wpl-state.is-warn,.wpl-state.is-waiting{color:var(--warn)}
-.wpl-state.is-bad{color:var(--danger)}
-.wpl-now{margin-top:auto;padding:2px 14px 12px}
-.wpl-now[hidden]{display:none}
-.wpl-now p{margin:7px 0 0;color:var(--text-muted);font-size:var(--fs-xs);line-height:1.45;font-variant-numeric:tabular-nums;
-  overflow-wrap:anywhere}
-.wpl-now .wpl-meter i{background:var(--text)}
-.wpl-now.is-moving .wpl-meter i{width:34%;animation:wpl-slide 1.5s ease-in-out infinite}
-@keyframes wpl-slide{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}
-.wpl-fact{padding:3px 0;color:var(--text);font-size:var(--fs-sm);overflow-wrap:anywhere}
-.wpl-lines .wpl-row,.wpl-lines .wpl-prob{justify-content:space-between;gap:4px 10px;padding:3px 0;font-size:var(--fs-sm)}
-.wpl-lines .wpl-prob{flex-wrap:wrap}
-.wpl-prob .wpl-k{flex:1 1 0;color:var(--text)}
-.wpl-prob .wpl-v{color:var(--text-muted)}
-.wpl-prob .wpl-why{flex:1 0 100%;color:var(--text-faint);font-size:var(--fs-xs);line-height:1.4;overflow-wrap:anywhere}
-.wpl-row.is-warn .wpl-v,.wpl-prob.is-warn .wpl-v{color:var(--warn);white-space:normal;text-align:right}
-.wpl-row.is-active .wpl-k,.wpl-row.is-active .wpl-v{color:var(--text-bright)}
-.wpl-row.is-bad .wpl-v{color:var(--danger)}
-.wpl-compare{align-self:flex-start;margin:2px 14px 12px}
-.wpl-both{flex:1;display:flex;flex-direction:column;gap:10px;min-height:420px}
-.wpl-both[hidden],.wpl-flow[hidden]{display:none}
-.wpl-both-bar{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.wpl-both-bar p{margin:0;color:var(--text-muted);font-size:var(--fs-sm)}
-.wpl-both-view{position:relative;flex:1;min-height:380px;border:1px solid var(--border);border-radius:12px;overflow:hidden}
-@media (prefers-reduced-motion:reduce){
-  .wpl-box.is-active,.wpl-now.is-moving .wpl-meter i{animation:none}
+  .wpl-pipe,.wpl-pop,.wpl-pic,.wpl-pics,.wpl-mid,.wpl-tx,.wpl-famh,
+  .wpl-work.is-sel .wpl-pipe,.wpl-work.is-sel .wpl-pop,.wpl-work.is-sel .wpl-pic,.wpl-work.is-sel .wpl-mid{transition:none}
 }
