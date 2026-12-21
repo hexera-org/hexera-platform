@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 
 import pytest
-from conftest import assert_clean
+from conftest import assert_clean, seed_builds
 from test_ws_measures_kit import js, mesh_payload, open_stage, shot
 
 pytestmark = pytest.mark.ui
@@ -42,6 +42,7 @@ def _open(live, builds, *, fail=(), width=1440, chat=420, stacks=60, slices=120,
     """`details`: {n: the details record} the panel's route answers (absent n: null, as a failed read). `shape`: the
     part's form (_shaped)."""
     open_stage(live, width, chat=chat)
+    seed_builds(live)
     payloads = {n: _shaped(mesh_payload(stacks=stacks, slices=slices, seed=n), shape) for n in builds if n not in fail}
     return live.evaluate(f"""(async () => {{
       const P = {js({str(k): v for k, v in payloads.items()})}, FAIL = {js(list(fail))}, D = {js(details) if details is not None else 'null'};
@@ -365,13 +366,13 @@ def test_the_panel_says_what_the_selected_mesh_is(live):
     live.wait_for("!document.querySelector('.ws-cmpp .ws-cmpp-note')", what="the details drawn")
     got = live.evaluate(PANEL)
     assert live.evaluate("window.__dcalls") == [["s1", 5, [3, 7]]], "the details asked for against the other tiles"
-    assert got["hidden"] is False and got["n"] == "5" and got["title"] == "#5" and got["status"] == "Passed", got
+    assert got["hidden"] is False and got["n"] == "5" and got["title"] == "Build 5" and got["status"] == "Passed", got
     assert got["sub"] == "1,213,560 quadratic tets · 1,781,902 nodes", got
     assert got["secs"] == ["measures", "facts", "differs", "verdict", "files"], got
     assert got["measures"] == [["Scaled Jacobian", "0.177", "none", 10, 0], ["Non-orthogonality", "74.2°", "0.4%", 3, 1],
                                ["Cell size", "", "no limit", 2, 0]], got
     assert got["kv"] == ["Sizes 0.31 – 3.5 mm median 0.74", "Time 1 h 12 min", "Mesher gmsh 4.15 · HXT"], got
-    assert got["differs"] == ["Base size 1 mm #3 1.2 mm · #7 0.80 mm", "Growth 1.2 1.3 in the others"], got
+    assert got["differs"] == ["Base size 1 mm Build 3 1.2 mm · Build 7 0.80 mm", "Growth 1.2 1.3 in the others"], got
     assert got["opus"] == "Opus The one to use for the stress run: worst 0.177 at the fillet.", got
     assert got["files"] == [["bracket_b5.inp 96.4 MB", "/files/b5.inp", True], ["quality_report.pdf 1.3 MB", "/files/b5.pdf", True]], got
     assert got["open"] == "Open in Viewer" and got["download"] == "/files/b5.inp" and got["hint"] == "Enter opens it", got

@@ -67,7 +67,7 @@ def test_empty_and_error_states_say_plain_words(live):
     setup(live, noList=True)
     assert words(live) == ["The builds of this part could not be read just now.", 0]
     setup(live, fail=True)
-    assert words(live) == ["Build #3 could not be read just now.", 0]
+    assert words(live) == ["Build 1 could not be read just now.", 0]
     assert_clean(live, "the pipeline's empty states")
 
 
