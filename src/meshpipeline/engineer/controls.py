@@ -195,7 +195,7 @@ class Checker:
                     add(f"{k}: a number")
                     continue
                 if v <= 0 or (k == "min_quality" and v > 1) or (k == "max_non_ortho" and v >= 90) or \
-                        (k == "max_growth" and v <= 1):
+                        (k == "max_growth" and v <= 1) or (k == "max_aspect_ratio" and v < 1):
                     add(f"{k}: {v:g} is not a limit a mesh can keep")
         elif op == "expression_size":
             if not str(c.get("expression") or "").strip():

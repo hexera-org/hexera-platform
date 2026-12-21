@@ -183,7 +183,7 @@ export function onContext(fn) { _contextFns.add(fn); return () => _contextFns.de
 
 /* ------------------------------------------------------------------ the chat */
 
-// {press(context, tell), repair(choice), card(), controlsHost()} from composer.js. No package sends words in the user's
+// {press(context, tell), save(edits), card(), controlsHost()} from composer.js. No package sends words in the user's
 // name: a card's Proceed is a press (chat.press), never a typed "Proceed" (lead decision 1, wave 8)
 let _chat = null;
 const _turnFns = new Set();
@@ -197,9 +197,9 @@ export const chat = {
   /** The press of a card's Proceed: the only thing that starts anything. context: {study} | {version} | {}. Resolves to
    *  whether it started (false: `tell(line)` says why - the chat when not given - and the card can be pressed again). */
   press(context, tell) { return _chat && _chat.press ? _chat.press(context || {}, tell) : Promise.resolve(false); },
-  /** The live card's repair choice ("direct" | "repair"), saved at once; a press waits for it. Resolves to "" when
-   *  saved, else the one plain line that says why not. */
-  repair(choice) { return _chat && _chat.repair ? _chat.repair(choice) : Promise.resolve("That did not save. Pick again."); },
+  /** The live card's Save: {repair, ops} - the user's edits, as the same card's next revision; a press waits for it.
+   *  Resolves to {ok, line, rows} (rows: [{op, id, why}], each value that can't work, said on its own row). */
+  save(edits) { return _chat && _chat.save ? _chat.save(edits || {}) : Promise.resolve({ ok: false, line: "That did not save. Save again.", rows: [] }); },
   /** What the slot above the chat box shows now: {card, part_reading} as the composer last had them. */
   card() { return _chat && _chat.card ? _chat.card() : { card: null, part_reading: null }; },
   /** fn(text) -> true when it handled a typed message (then nothing is sent). */

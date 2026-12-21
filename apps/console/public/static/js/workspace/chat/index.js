@@ -42,13 +42,14 @@ registerCard("picture", {
 
 /* ------------------------------------------------------------------ the one slot above the chat box */
 /* ONE THING AT A TIME right above the chat box (live_card.js): the part being read, the one thing missing, or the plan
-   that waits for the user. Its Proceed is the only thing that starts anything: the press goes with the card's id and
-   revision (shell/composer.pressCard), and the server says whether that is still the card; a press or a repair pick
-   that did not take says why on the card itself. */
+   that waits for the user, as a form. Its edits stay on the page until its Save (shell/composer.saveCardEdits: the same
+   card's next revision, nothing in the chat); its Proceed is the only thing that starts anything: the press goes with
+   the card's id and revision (shell/composer.pressCard), and the server says whether that is still the card; a Save or
+   a press that did not take says why on the card itself, a value that can't work on its own row. */
 const PROCEED = "Proceed";
 const live = createLiveCard(() => document.getElementById("input-bar"), {
   press: async () => { let why = ""; await chat.press({}, (line) => { why = line; }); return why; },
-  repair: (card, choice) => chat.repair(choice),
+  save: (edits) => chat.save(edits),
 });
 /* a press stored as the word "Proceed" after its card (an older conversation): the record says it, so it is not shown */
 function hideProceed(list) {

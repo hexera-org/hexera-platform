@@ -10,7 +10,7 @@
  * Every listener is registered by `mountComposer`, called once by the entrypoint. Before, they
  * were registered at import time, so importing this file attached handlers.
  */
-import { ASSEMBLY_UPLOAD_MAX_BYTES, approveCard, chatStreamUrl, chatTicket, confirmGeometryCheck, getCardState, getChatHistory, getEngineerReply, getGeometryCheck, retryGeometryCheck, sendMessage, setCardRepair, uploadAssembly, uploadGeometry }
+import { ASSEMBLY_UPLOAD_MAX_BYTES, approveCard, chatStreamUrl, chatTicket, confirmGeometryCheck, getCardState, getChatHistory, getEngineerReply, getGeometryCheck, retryGeometryCheck, saveCard, sendMessage, setCardRepair, uploadAssembly, uploadGeometry }
   from "../api/endpoints.js";
 import { acceptAttribute, isOfferable, loadIntakeFormats, refusalCopy, shortSupportedCopy, supportedCopy }
   from "./intake_formats.js";
@@ -110,20 +110,29 @@ function wokeOpus(sessionId, was, now) {
   if (!key || _keysSeen.has(key)) return;
   keyTurn(newTurn(sessionId, { unasked: true }), key);
 }
-/** THE CARD'S REPAIR CHOICE, saved at once ("direct" | "repair"): one save after another, and a press waits for the
- *  last. Resolves to "" when saved, else the one plain line that says why not (the card as it is now is drawn). */
-export function chooseRepair(choice) {
+/** THE CARD'S SAVE (Areen, 21 Dec: "Save, then Proceed"): the user's edits on the card, written as the same card's
+ *  next revision - the repair pick first when it changed (its own route), then the form's ops (application/card_form).
+ *  Nothing goes into the chat and nothing starts. One save after another, and a press waits for the last. Resolves to
+ *  {ok, line, rows}: `rows` [{op, id, why}] are the values that can't work, each said on its own row; `line` the one
+ *  plain line when the Save was not taken. The card as the server has it after is drawn either way. */
+export function saveCardEdits({ repair = null, ops = [] } = {}) {
   const sessionId = getState.sessionId();
   const save = async () => {
-    const card = _card;
-    if (!sessionId || !card) return "Nothing is waiting for Proceed.";
+    if (!sessionId || !_card) return { ok: false, line: "Nothing is waiting for Proceed.", rows: [] };
     try {
-      const d = await setCardRepair(sessionId, card.id, card.revision, choice);
-      if (getState.sessionId() === sessionId) noteCard(d.card || null);
-      return "";
+      if (repair && _card.repair && repair !== _card.repair.choice) {
+        const d = await setCardRepair(sessionId, _card.id, _card.revision, repair);
+        if (getState.sessionId() === sessionId) noteCard(d.card || null);
+      }
+      if (ops.length && _card) {
+        const d = await saveCard(sessionId, _card.id, _card.revision, ops);
+        if (getState.sessionId() === sessionId) noteCard(d.card || null);
+      }
+      return { ok: true, line: "", rows: [] };
     } catch (e) {
       if (e && "card" in e) noteCard(e.card); else await refreshCard(sessionId);
-      return (e && e.status !== 401 && e.message) || "That did not save. Pick again.";
+      const rows = (e && Array.isArray(e.rows)) ? e.rows : [];
+      return { ok: false, rows, line: rows.length ? "" : (e && e.status !== 401 && e.message) || "That did not save. Save again." };
     }
   };
   const mine = (_saving || Promise.resolve()).then(save, save);
@@ -136,7 +145,7 @@ let _pressing = false;
  *  screen, so one that changed meanwhile is refused and shown as it is now. `of`: the card the button stands on
  *  ({study} | {version} | {}), never another one's. `tell(line)`: where a press that started nothing says why (the
  *  slot's card itself), else the line under the chat box (the box's own notice, never drawn as Opus speaking). A
- *  repair pick still being saved goes first. Resolves to whether it started. The approved card goes into the
+ *  Save still on its way goes first. Resolves to whether it started. The approved card goes into the
  *  conversation as the record (it stands for the press: no "Proceed" line is said). */
 export async function pressCard(of = {}, tell = (line) => sayUnder("chat", line)) {
   const sessionId = getState.sessionId();
@@ -1260,7 +1269,7 @@ export function mountComposer() {
   // THE CHAT FOR THE WORKSPACE PACKAGES (workspace/registry.chat): their sends go the one way a typed message goes
   wsReg._bindChat({
     press: (of, tell) => pressCard(of || {}, tell || undefined),
-    repair: (choice) => chooseRepair(choice),
+    save: (edits) => saveCardEdits(edits),
     card: () => ({ card: _card, part_reading: _reading }),
     controlsHost,
   });

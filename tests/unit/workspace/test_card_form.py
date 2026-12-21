@@ -226,6 +226,7 @@ def test_each_edit_op_changes_the_form_and_its_saved_values(op, check, said):
     ([{"op": "set", "key": "refinement.points_per_circle", "where": ["all"], "value": 2.5}], "is a whole number"),
     ([{"op": "add_limit", "metric": "min_quality", "value": 1.5}], "Min element shape must be at most 1."),
     ([{"op": "add_limit", "metric": "max_non_ortho", "value": 70}], "not one this card offers"),
+    ([{"op": "add_limit", "metric": "max_aspect_ratio", "value": 0.5}], "Max aspect ratio must be at least 1."),
     ([{"op": "remove_limit", "metric": "max_growth"}], "That limit is not on the card."),
     ([{"op": "add_local_size", "where": [], "value": 1}], "Pick the faces"),
     ([{"op": "add_local_size", "where": ["F12; drop"], "value": 1}], "Pick the faces"),

@@ -96,7 +96,8 @@ _PLACED = ("size.local", "refinement", "refinement.points_per_circle", "refineme
 #: within what its check takes); "elements" is the count target (aimed at, never exact: "~").
 LIMITS: dict[str, tuple[str, str, str, dict[str, Any]]] = {
     "min_quality": ("Min element shape", ">=", "", {"gt": 0, "max": 1}),
-    "max_aspect_ratio": ("Max aspect ratio", "<=", "", {"gt": 0}),
+    # (an aspect ratio is 1 at best, in gmsh and in checkMesh alike: a limit under 1 is one no mesh can keep)
+    "max_aspect_ratio": ("Max aspect ratio", "<=", "", {"min": 1}),
     "max_growth": ("Max size ratio", "<=", "", {"gt": 1}),
     "max_skewness": ("Max skewness", "<=", "", {"gt": 0}),
     "max_non_ortho": ("Max non-orthogonality", "<=", "°", {"gt": 0, "lt": 90}),
