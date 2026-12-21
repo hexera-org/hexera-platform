@@ -1,0 +1,83 @@
+{"fn": "floor_of", "args": ["+z"]}
+{"fn": "floor_of", "args": ["+y"]}
+{"fn": "floor_of", "args": ["-y"]}
+{"fn": "floor_of", "args": ["+x"]}
+{"fn": "floor_of", "args": ["-x"]}
+{"fn": "floor_of", "args": ["-z"]}
+{"fn": "floor_of", "args": [" +Y "]}
+{"fn": "floor_of", "args": ["-Z"]}
+{"fn": "floor_of", "args": ["z"]}
+{"fn": "floor_of", "args": ["up"]}
+{"fn": "floor_of", "args": [""]}
+{"fn": "floor_of", "args": [null]}
+{"fn": "floor_of", "args": ["+"]}
+{"fn": "floor_of", "args": ["+zz"]}
+{"fn": "floor_of", "args": ["+İ"]}
+{"fn": "floor_of", "args": ["+K"]}
+{"fn": "floor_of", "args": ["x+"]}
+{"fn": "floor_of", "args": [5]}
+{"fn": "floor_of", "args": [["+z"]]}
+{"fn": "floor_of", "args": [{"$tuple": ["+z"]}]}
+{"fn": "floor_of", "args": [" -x "]}
+{"fn": "floor_of", "args": ["＋z"]}
+{"fn": "up_word", "args": [{"$tuple": [0, "min"]}]}
+{"fn": "up_word", "args": [[0, "min"]]}
+{"fn": "up_word", "args": [{"$tuple": [1, "max"]}]}
+{"fn": "up_word", "args": [[1, "max"]]}
+{"fn": "up_word", "args": [{"$tuple": [2, "min"]}]}
+{"fn": "up_word", "args": [[2, "min"]]}
+{"fn": "up_word", "args": [{"$tuple": [-1, "max"]}]}
+{"fn": "up_word", "args": [[-1, "max"]]}
+{"fn": "up_word", "args": [{"$tuple": [3, "min"]}]}
+{"fn": "up_word", "args": [[3, "min"]]}
+{"fn": "up_word", "args": [{"$tuple": [5, "x"]}]}
+{"fn": "up_word", "args": [[5, "x"]]}
+{"fn": "up_word", "args": [{"$tuple": [true, "min"]}]}
+{"fn": "up_word", "args": [[true, "min"]]}
+{"fn": "up_word", "args": [{"$tuple": [0, "MIN"]}]}
+{"fn": "up_word", "args": [[0, "MIN"]]}
+{"fn": "is_ground", "args": ["ground", "wall"]}
+{"fn": "is_ground", "args": [" Ground ", " WALL "]}
+{"fn": "is_ground", "args": ["GROUND", "Wall"]}
+{"fn": "is_ground", "args": ["groun", "wall"]}
+{"fn": "is_ground", "args": ["ground", "inlet"]}
+{"fn": "is_ground", "args": [null, "wall"]}
+{"fn": "is_ground", "args": ["ground", null]}
+{"fn": "is_ground", "args": ["ground plane", "wall"]}
+{"fn": "is_ground", "args": ["ǥround", "wall"]}
+{"fn": "is_ground", "args": [5, "wall"]}
+{"fn": "is_ground", "args": ["ground ", "wall　"]}
+{"fn": "ground_patch_name", "args": [[{"name": "ground", "type": "wall"}]]}
+{"fn": "body_walls", "args": [[{"name": "ground", "type": "wall"}]]}
+{"fn": "ground_patch_name", "args": [[{"name": " Ground ", "role": "wall"}, {"name": "body", "type": "wall"}]]}
+{"fn": "body_walls", "args": [[{"name": " Ground ", "role": "wall"}, {"name": "body", "type": "wall"}]]}
+{"fn": "ground_patch_name", "args": [[{"name": "body", "type": "wall"}, {"name": "b2", "type": "Wall"}, {"name": "inlet", "type": "inlet"}]]}
+{"fn": "body_walls", "args": [[{"name": "body", "type": "wall"}, {"name": "b2", "type": "Wall"}, {"name": "inlet", "type": "inlet"}]]}
+{"fn": "ground_patch_name", "args": [[{"name": "ground", "type": "", "role": "wall"}]]}
+{"fn": "body_walls", "args": [[{"name": "ground", "type": "", "role": "wall"}]]}
+{"fn": "ground_patch_name", "args": [[{"name": "ground", "type": null, "role": "WALL"}]]}
+{"fn": "body_walls", "args": [[{"name": "ground", "type": null, "role": "WALL"}]]}
+{"fn": "ground_patch_name", "args": [[]]}
+{"fn": "body_walls", "args": [[]]}
+{"fn": "ground_patch_name", "args": [null]}
+{"fn": "body_walls", "args": [null]}
+{"fn": "ground_patch_name", "args": [""]}
+{"fn": "body_walls", "args": [""]}
+{"fn": "ground_patch_name", "args": ["ground"]}
+{"fn": "body_walls", "args": ["ground"]}
+{"fn": "ground_patch_name", "args": [["x", 5, null]]}
+{"fn": "body_walls", "args": [["x", 5, null]]}
+{"fn": "ground_patch_name", "args": [{"ground": "wall"}]}
+{"fn": "body_walls", "args": [{"ground": "wall"}]}
+{"fn": "ground_patch_name", "args": [[{"name": null, "type": "wall"}]]}
+{"fn": "body_walls", "args": [[{"name": null, "type": "wall"}]]}
+{"fn": "ground_patch_name", "args": [[{"type": "wall"}]]}
+{"fn": "body_walls", "args": [[{"type": "wall"}]]}
+{"fn": "manifest_is_grounded", "args": [{"flow_topology": "external", "patch_types": {"ground": "wall", "body": "wall"}}]}
+{"fn": "manifest_is_grounded", "args": [{"flow_topology": "internal", "patch_types": {"ground": "wall"}}]}
+{"fn": "manifest_is_grounded", "args": [{"patch_types": {"Ground": " wall "}}]}
+{"fn": "manifest_is_grounded", "args": [{"patch_types": {}}]}
+{"fn": "manifest_is_grounded", "args": [{}]}
+{"fn": "manifest_is_grounded", "args": [null]}
+{"fn": "manifest_is_grounded", "args": [{"flow_topology": null, "patch_types": null}]}
+{"fn": "manifest_is_grounded", "args": [{"patch_types": {"ground": "inlet"}}]}

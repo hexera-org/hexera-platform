@@ -1,0 +1,247 @@
+{"fn": "floor_of", "args": [["a", 1]], "ok": {"$tuple": [2, "min"]}, "post": true}
+{"fn": "floor_of", "args": ["x"], "ok": {"$tuple": [2, "min"]}, "post": true}
+{"fn": "floor_of", "args": [{"a": {"b": "c"}}], "ok": {"$tuple": [2, "min"]}, "post": true}
+{"fn": "floor_of", "args": [{}], "ok": {"$tuple": [2, "min"]}, "post": true}
+{"fn": "floor_of", "args": [null], "ok": {"$tuple": [2, "min"]}, "post": true}
+{"fn": "floor_of", "args": [0], "ok": {"$tuple": [2, "min"]}, "post": true}
+{"fn": "floor_of", "args": [{"a": "b"}], "ok": {"$tuple": [2, "min"]}, "post": true}
+{"fn": "floor_of", "args": [[]], "ok": {"$tuple": [2, "min"]}, "post": true}
+{"fn": "floor_of", "args": [true], "ok": {"$tuple": [2, "min"]}, "post": true}
+{"fn": "floor_of", "args": [{"zebra": 1, "apple": 2, "10": 3, "2": 4, "é": 5, "Apple": 6}], "ok": {"$tuple": [2, "min"]}, "post": true}
+{"fn": "floor_of", "args": [{"n": 9007199254740993, "f": 1e+21, "t": 0.1, "neg": -7}], "ok": {"$tuple": [2, "min"]}, "post": true}
+{"fn": "floor_of", "args": [{"extra": {"keep": "v1"}}], "ok": {"$tuple": [2, "min"]}, "post": true}
+{"fn": "floor_of", "args": [{"extra": {"keep": "v1"}, "value": null}], "ok": {"$tuple": [2, "min"]}, "post": true}
+{"fn": "floor_of", "args": [{"extra": {"keep": "v1"}, "value": false}], "ok": {"$tuple": [2, "min"]}, "post": true}
+{"fn": "floor_of", "args": [{"extra": {"keep": "v1"}, "value": 0}], "ok": {"$tuple": [2, "min"]}, "post": true}
+{"fn": "floor_of", "args": [[3, 1, 2]], "ok": {"$tuple": [2, "min"]}, "post": true}
+{"fn": "up_word", "args": [{}], "error": "KeyError: 1", "post": true}
+{"fn": "up_word", "args": [null], "error": "TypeError: 'NoneType' object is not subscriptable", "post": true}
+{"fn": "up_word", "args": [{"a": {"b": "c"}}], "error": "KeyError: 1", "post": true}
+{"fn": "up_word", "args": [{"a": "b"}], "error": "KeyError: 1", "post": true}
+{"fn": "up_word", "args": ["x"], "error": "IndexError: string index out of range", "post": true}
+{"fn": "up_word", "args": [["a", 1]], "error": "ValueError: invalid literal for int() with base 10: 'a'", "post": true}
+{"fn": "up_word", "args": [[]], "error": "IndexError: list index out of range", "post": true}
+{"fn": "up_word", "args": [0], "error": "TypeError: 'int' object is not subscriptable", "post": true}
+{"fn": "up_word", "args": [true], "error": "TypeError: 'bool' object is not subscriptable", "post": true}
+{"fn": "is_ground", "args": [null, "x"], "ok": false, "post": true}
+{"fn": "is_ground", "args": [{}, true], "ok": false, "post": true}
+{"fn": "is_ground", "args": [[], []], "ok": false, "post": true}
+{"fn": "is_ground", "args": [{"a": "b"}, 0], "ok": false, "post": true}
+{"fn": "is_ground", "args": [null, true], "ok": false, "post": true}
+{"fn": "is_ground", "args": [{"a": {"b": "c"}}, "x"], "ok": false, "post": true}
+{"fn": "is_ground", "args": [true, []], "ok": false, "post": true}
+{"fn": "is_ground", "args": ["x", "X"], "ok": false, "post": true}
+{"fn": "is_ground", "args": [["a", 1], []], "ok": false, "post": true}
+{"fn": "is_ground", "args": [0, null], "ok": false, "post": true}
+{"fn": "is_ground", "args": [{"a": {"b": "c"}}, []], "ok": false, "post": true}
+{"fn": "is_ground", "args": [true, null], "ok": false, "post": true}
+{"fn": "is_ground", "args": [[], "x"], "ok": false, "post": true}
+{"fn": "is_ground", "args": [{"a": "b"}, "x"], "ok": false, "post": true}
+{"fn": "is_ground", "args": [0, 0], "ok": false, "post": true}
+{"fn": "is_ground", "args": [{"a": {"b": "c"}}, true], "ok": false, "post": true}
+{"fn": "is_ground", "args": [{"a": "b"}, null], "ok": false, "post": true}
+{"fn": "is_ground", "args": [["a", 1], {"a": "b"}], "ok": false, "post": true}
+{"fn": "is_ground", "args": ["x", []], "ok": false, "post": true}
+{"fn": "is_ground", "args": [true, {}], "ok": false, "post": true}
+{"fn": "is_ground", "args": [{"a": {"b": "c"}}, {}], "ok": false, "post": true}
+{"fn": "is_ground", "args": ["x", true], "ok": false, "post": true}
+{"fn": "is_ground", "args": [{}, {"a": {"b": "c"}}], "ok": false, "post": true}
+{"fn": "is_ground", "args": ["x", "x"], "ok": false, "post": true}
+{"fn": "is_ground", "args": [true, ["a", 1]], "ok": false, "post": true}
+{"fn": "is_ground", "args": [[], ["a", 1]], "ok": false, "post": true}
+{"fn": "is_ground", "args": [{}, "x"], "ok": false, "post": true}
+{"fn": "is_ground", "args": [["a", 1], "x"], "ok": false, "post": true}
+{"fn": "is_ground", "args": [[], true], "ok": false, "post": true}
+{"fn": "is_ground", "args": [{"a": {"b": "c"}}, null], "ok": false, "post": true}
+{"fn": "is_ground", "args": [["a", 1], {"a": {"b": "c"}}], "ok": false, "post": true}
+{"fn": "is_ground", "args": ["x", null], "ok": false, "post": true}
+{"fn": "is_ground", "args": [{}, 0], "ok": false, "post": true}
+{"fn": "is_ground", "args": [true, "x"], "ok": false, "post": true}
+{"fn": "is_ground", "args": [{}, null], "ok": false, "post": true}
+{"fn": "is_ground", "args": ["x", 0], "ok": false, "post": true}
+{"fn": "is_ground", "args": [0, {"a": {"b": "c"}}], "ok": false, "post": true}
+{"fn": "is_ground", "args": [{}, {"a": "b"}], "ok": false, "post": true}
+{"fn": "is_ground", "args": [true, {"a": "b"}], "ok": false, "post": true}
+{"fn": "is_ground", "args": ["x", ["a", 1]], "ok": false, "post": true}
+{"fn": "is_ground", "args": ["x", {}], "ok": false, "post": true}
+{"fn": "is_ground", "args": [{"a": {"b": "c"}}, {"a": "b"}], "ok": false, "post": true}
+{"fn": "is_ground", "args": [[], 0], "ok": false, "post": true}
+{"fn": "is_ground", "args": ["x", {"a": "b"}], "ok": false, "post": true}
+{"fn": "is_ground", "args": [0, []], "ok": false, "post": true}
+{"fn": "is_ground", "args": [{"a": {"b": "c"}}, 0], "ok": false, "post": true}
+{"fn": "is_ground", "args": [true, {"a": {"b": "c"}}], "ok": false, "post": true}
+{"fn": "is_ground", "args": [0, ["a", 1]], "ok": false, "post": true}
+{"fn": "is_ground", "args": [[], {}], "ok": false, "post": true}
+{"fn": "is_ground", "args": [{"a": "b"}, {}], "ok": false, "post": true}
+{"fn": "is_ground", "args": [{}, []], "ok": false, "post": true}
+{"fn": "is_ground", "args": [0, true], "ok": false, "post": true}
+{"fn": "is_ground", "args": [[], {"a": {"b": "c"}}], "ok": false, "post": true}
+{"fn": "is_ground", "args": [null, []], "ok": false, "post": true}
+{"fn": "is_ground", "args": [null, {"a": {"b": "c"}}], "ok": false, "post": true}
+{"fn": "is_ground", "args": [["a", 1], null], "ok": false, "post": true}
+{"fn": "is_ground", "args": [["a", 1], ["a", 1]], "ok": false, "post": true}
+{"fn": "is_ground", "args": [0, "x"], "ok": false, "post": true}
+{"fn": "is_ground", "args": [null, 0], "ok": false, "post": true}
+{"fn": "is_ground", "args": [0, {"a": "b"}], "ok": false, "post": true}
+{"fn": "is_ground", "args": [null, {}], "ok": false, "post": true}
+{"fn": "is_ground", "args": [{"a": "b"}, []], "ok": false, "post": true}
+{"fn": "is_ground", "args": [["a", 1], {}], "ok": false, "post": true}
+{"fn": "is_ground", "args": [["a", 1], true], "ok": false, "post": true}
+{"fn": "is_ground", "args": [[], {"a": "b"}], "ok": false, "post": true}
+{"fn": "is_ground", "args": [[], null], "ok": false, "post": true}
+{"fn": "is_ground", "args": ["x", {"a": {"b": "c"}}], "ok": false, "post": true}
+{"fn": "is_ground", "args": [{"a": "b"}, {"a": {"b": "c"}}], "ok": false, "post": true}
+{"fn": "is_ground", "args": [0, {}], "ok": false, "post": true}
+{"fn": "is_ground", "args": [["a", 1], 0], "ok": false, "post": true}
+{"fn": "is_ground", "args": [true, 0], "ok": false, "post": true}
+{"fn": "is_ground", "args": [{"a": {"b": "c"}}, {"a": {"b": "c"}}], "ok": false, "post": true}
+{"fn": "is_ground", "args": [{}, {}], "ok": false, "post": true}
+{"fn": "is_ground", "args": [{"a": "b"}, {"a": "b"}], "ok": false, "post": true}
+{"fn": "is_ground", "args": [{}, ["a", 1]], "ok": false, "post": true}
+{"fn": "is_ground", "args": [{"a": "b"}, true], "ok": false, "post": true}
+{"fn": "is_ground", "args": [true, true], "ok": false, "post": true}
+{"fn": "is_ground", "args": [null, null], "ok": false, "post": true}
+{"fn": "is_ground", "args": [null, ["a", 1]], "ok": false, "post": true}
+{"fn": "is_ground", "args": [null, {"a": "b"}], "ok": false, "post": true}
+{"fn": "is_ground", "args": [{"a": {"b": "c"}}, ["a", 1]], "ok": false, "post": true}
+{"fn": "is_ground", "args": [{"a": "b"}, ["a", 1]], "ok": false, "post": true}
+{"fn": "is_ground", "args": ["X", "x"], "ok": false, "post": true}
+{"fn": "is_ground", "args": [{"zebra": 1, "apple": 2, "10": 3, "2": 4, "é": 5, "Apple": 6}, "x"], "ok": false, "post": true}
+{"fn": "is_ground", "args": [{"n": 9007199254740993, "f": 1e+21, "t": 0.1, "neg": -7}, "x"], "ok": false, "post": true}
+{"fn": "is_ground", "args": [{"extra": {"keep": "v1"}}, "x"], "ok": false, "post": true}
+{"fn": "is_ground", "args": [{"extra": {"keep": "v1"}, "value": null}, "x"], "ok": false, "post": true}
+{"fn": "is_ground", "args": [{"extra": {"keep": "v1"}, "value": false}, "x"], "ok": false, "post": true}
+{"fn": "is_ground", "args": [{"extra": {"keep": "v1"}, "value": 0}, "x"], "ok": false, "post": true}
+{"fn": "is_ground", "args": [[3, 1, 2], "x"], "ok": false, "post": true}
+{"fn": "is_ground", "args": [null, {"zebra": 1, "apple": 2, "10": 3, "2": 4, "é": 5, "Apple": 6}], "ok": false, "post": true}
+{"fn": "is_ground", "args": [null, {"n": 9007199254740993, "f": 1e+21, "t": 0.1, "neg": -7}], "ok": false, "post": true}
+{"fn": "is_ground", "args": [null, {"extra": {"keep": "v1"}}], "ok": false, "post": true}
+{"fn": "is_ground", "args": [null, {"extra": {"keep": "v1"}, "value": null}], "ok": false, "post": true}
+{"fn": "is_ground", "args": [null, {"extra": {"keep": "v1"}, "value": false}], "ok": false, "post": true}
+{"fn": "is_ground", "args": [null, {"extra": {"keep": "v1"}, "value": 0}], "ok": false, "post": true}
+{"fn": "is_ground", "args": [null, [3, 1, 2]], "ok": false, "post": true}
+{"fn": "ground_patch_name", "args": ["x"], "ok": null, "post": true}
+{"fn": "ground_patch_name", "args": [true], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "ground_patch_name", "args": [0], "ok": null, "post": true}
+{"fn": "ground_patch_name", "args": [[]], "ok": null, "post": true}
+{"fn": "ground_patch_name", "args": [["a", 1]], "ok": null, "post": true}
+{"fn": "ground_patch_name", "args": [{}], "ok": null, "post": true}
+{"fn": "ground_patch_name", "args": [{"a": "b"}], "ok": null, "post": true}
+{"fn": "ground_patch_name", "args": [null], "ok": null, "post": true}
+{"fn": "ground_patch_name", "args": [{"a": {"b": "c"}}], "ok": null, "post": true}
+{"fn": "ground_patch_name", "args": [{"zebra": 1, "apple": 2, "10": 3, "2": 4, "é": 5, "Apple": 6}], "ok": null, "post": true}
+{"fn": "ground_patch_name", "args": [{"n": 9007199254740993, "f": 1e+21, "t": 0.1, "neg": -7}], "ok": null, "post": true}
+{"fn": "ground_patch_name", "args": [{"extra": {"keep": "v1"}}], "ok": null, "post": true}
+{"fn": "ground_patch_name", "args": [{"extra": {"keep": "v1"}, "value": null}], "ok": null, "post": true}
+{"fn": "ground_patch_name", "args": [{"extra": {"keep": "v1"}, "value": false}], "ok": null, "post": true}
+{"fn": "ground_patch_name", "args": [{"extra": {"keep": "v1"}, "value": 0}], "ok": null, "post": true}
+{"fn": "ground_patch_name", "args": [[3, 1, 2]], "ok": null, "post": true}
+{"fn": "body_walls", "args": ["x"], "ok": [], "post": true}
+{"fn": "body_walls", "args": [0], "ok": [], "post": true}
+{"fn": "body_walls", "args": [[]], "ok": [], "post": true}
+{"fn": "body_walls", "args": [{"a": {"b": "c"}}], "ok": [], "post": true}
+{"fn": "body_walls", "args": [true], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "body_walls", "args": [{}], "ok": [], "post": true}
+{"fn": "body_walls", "args": [{"a": "b"}], "ok": [], "post": true}
+{"fn": "body_walls", "args": [["a", 1]], "ok": [], "post": true}
+{"fn": "body_walls", "args": [null], "ok": [], "post": true}
+{"fn": "body_walls", "args": [{"zebra": 1, "apple": 2, "10": 3, "2": 4, "é": 5, "Apple": 6}], "ok": [], "post": true}
+{"fn": "body_walls", "args": [{"n": 9007199254740993, "f": 1e+21, "t": 0.1, "neg": -7}], "ok": [], "post": true}
+{"fn": "body_walls", "args": [{"extra": {"keep": "v1"}}], "ok": [], "post": true}
+{"fn": "body_walls", "args": [{"extra": {"keep": "v1"}, "value": null}], "ok": [], "post": true}
+{"fn": "body_walls", "args": [{"extra": {"keep": "v1"}, "value": false}], "ok": [], "post": true}
+{"fn": "body_walls", "args": [{"extra": {"keep": "v1"}, "value": 0}], "ok": [], "post": true}
+{"fn": "body_walls", "args": [[3, 1, 2]], "ok": [], "post": true}
+{"fn": "manifest_is_grounded", "args": [{"a": "b"}], "ok": false, "post": true}
+{"fn": "manifest_is_grounded", "args": ["x"], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "manifest_is_grounded", "args": [{"a": {"b": "c"}}], "ok": false, "post": true}
+{"fn": "manifest_is_grounded", "args": [0], "ok": false, "post": true}
+{"fn": "manifest_is_grounded", "args": [{"$undefined": true}], "ok": false, "post": true}
+{"fn": "manifest_is_grounded", "args": [["a", 1]], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "manifest_is_grounded", "args": [{}], "ok": false, "post": true}
+{"fn": "manifest_is_grounded", "args": [null], "ok": false, "post": true}
+{"fn": "manifest_is_grounded", "args": [[]], "ok": false, "post": true}
+{"fn": "manifest_is_grounded", "args": [true], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "floor_of", "args": ["+z"], "ok": {"$tuple": [2, "min"]}, "post": true,"from":{"source":"inputs","line":1,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "floor_of", "args": ["+y"], "ok": {"$tuple": [1, "min"]}, "post": true,"from":{"source":"inputs","line":2,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "floor_of", "args": ["-y"], "ok": {"$tuple": [1, "max"]}, "post": true,"from":{"source":"inputs","line":3,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "floor_of", "args": ["+x"], "ok": {"$tuple": [0, "min"]}, "post": true,"from":{"source":"inputs","line":4,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "floor_of", "args": ["-x"], "ok": {"$tuple": [0, "max"]}, "post": true,"from":{"source":"inputs","line":5,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "floor_of", "args": ["-z"], "ok": {"$tuple": [2, "max"]}, "post": true,"from":{"source":"inputs","line":6,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "floor_of", "args": [" +Y "], "ok": {"$tuple": [1, "min"]}, "post": true,"from":{"source":"inputs","line":7,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "floor_of", "args": ["-Z"], "ok": {"$tuple": [2, "max"]}, "post": true,"from":{"source":"inputs","line":8,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "floor_of", "args": ["z"], "ok": {"$tuple": [2, "min"]}, "post": true,"from":{"source":"inputs","line":9,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "floor_of", "args": ["up"], "ok": {"$tuple": [2, "min"]}, "post": true,"from":{"source":"inputs","line":10,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "floor_of", "args": [""], "ok": {"$tuple": [2, "min"]}, "post": true,"from":{"source":"inputs","line":11,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "floor_of", "args": [null], "ok": {"$tuple": [2, "min"]}, "post": true,"from":{"source":"inputs","line":12,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "floor_of", "args": ["+"], "ok": {"$tuple": [2, "min"]}, "post": true,"from":{"source":"inputs","line":13,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "floor_of", "args": ["+zz"], "ok": {"$tuple": [2, "min"]}, "post": true,"from":{"source":"inputs","line":14,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "floor_of", "args": ["+İ"], "ok": {"$tuple": [2, "min"]}, "post": true,"from":{"source":"inputs","line":15,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "floor_of", "args": ["+K"], "ok": {"$tuple": [2, "min"]}, "post": true,"from":{"source":"inputs","line":16,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "floor_of", "args": ["x+"], "ok": {"$tuple": [2, "min"]}, "post": true,"from":{"source":"inputs","line":17,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "floor_of", "args": [5], "ok": {"$tuple": [2, "min"]}, "post": true,"from":{"source":"inputs","line":18,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "floor_of", "args": [["+z"]], "ok": {"$tuple": [2, "min"]}, "post": true,"from":{"source":"inputs","line":19,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "floor_of", "args": [{"$tuple": ["+z"]}], "ok": {"$tuple": [2, "min"]}, "post": true,"from":{"source":"inputs","line":20,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "floor_of", "args": [" -x "], "ok": {"$tuple": [0, "max"]}, "post": true,"from":{"source":"inputs","line":21,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "floor_of", "args": ["＋z"], "ok": {"$tuple": [2, "min"]}, "post": true,"from":{"source":"inputs","line":22,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "up_word", "args": [{"$tuple": [0, "min"]}], "ok": "+x", "post": true,"from":{"source":"inputs","line":23,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "up_word", "args": [[0, "min"]], "ok": "+x", "post": true,"from":{"source":"inputs","line":24,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "up_word", "args": [{"$tuple": [1, "max"]}], "ok": "-y", "post": true,"from":{"source":"inputs","line":25,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "up_word", "args": [[1, "max"]], "ok": "-y", "post": true,"from":{"source":"inputs","line":26,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "up_word", "args": [{"$tuple": [2, "min"]}], "ok": "+z", "post": true,"from":{"source":"inputs","line":27,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "up_word", "args": [[2, "min"]], "ok": "+z", "post": true,"from":{"source":"inputs","line":28,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "up_word", "args": [{"$tuple": [-1, "max"]}], "ok": "-z", "post": true,"from":{"source":"inputs","line":29,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "up_word", "args": [[-1, "max"]], "ok": "-z", "post": true,"from":{"source":"inputs","line":30,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "up_word", "args": [{"$tuple": [3, "min"]}], "error": "IndexError: string index out of range", "post": true,"from":{"source":"inputs","line":31,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "up_word", "args": [[3, "min"]], "error": "IndexError: string index out of range", "post": true,"from":{"source":"inputs","line":32,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "up_word", "args": [{"$tuple": [5, "x"]}], "error": "IndexError: string index out of range", "post": true,"from":{"source":"inputs","line":33,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "up_word", "args": [[5, "x"]], "error": "IndexError: string index out of range", "post": true,"from":{"source":"inputs","line":34,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "up_word", "args": [{"$tuple": [true, "min"]}], "ok": "+y", "post": true,"from":{"source":"inputs","line":35,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "up_word", "args": [[true, "min"]], "ok": "+y", "post": true,"from":{"source":"inputs","line":36,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "up_word", "args": [{"$tuple": [0, "MIN"]}], "ok": "-x", "post": true,"from":{"source":"inputs","line":37,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "up_word", "args": [[0, "MIN"]], "ok": "-x", "post": true,"from":{"source":"inputs","line":38,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "is_ground", "args": ["ground", "wall"], "ok": true, "post": true,"from":{"source":"inputs","line":39,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "is_ground", "args": [" Ground ", " WALL "], "ok": true, "post": true,"from":{"source":"inputs","line":40,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "is_ground", "args": ["GROUND", "Wall"], "ok": true, "post": true,"from":{"source":"inputs","line":41,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "is_ground", "args": ["groun", "wall"], "ok": false, "post": true,"from":{"source":"inputs","line":42,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "is_ground", "args": ["ground", "inlet"], "ok": false, "post": true,"from":{"source":"inputs","line":43,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "is_ground", "args": [null, "wall"], "ok": false, "post": true,"from":{"source":"inputs","line":44,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "is_ground", "args": ["ground", null], "ok": false, "post": true,"from":{"source":"inputs","line":45,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "is_ground", "args": ["ground plane", "wall"], "ok": false, "post": true,"from":{"source":"inputs","line":46,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "is_ground", "args": ["ǥround", "wall"], "ok": false, "post": true,"from":{"source":"inputs","line":47,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "is_ground", "args": [5, "wall"], "ok": false, "post": true,"from":{"source":"inputs","line":48,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "is_ground", "args": ["ground ", "wall　"], "ok": true, "post": true,"from":{"source":"inputs","line":49,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "ground_patch_name", "args": [[{"name": "ground", "type": "wall"}]], "ok": "ground", "post": true,"from":{"source":"inputs","line":50,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "body_walls", "args": [[{"name": "ground", "type": "wall"}]], "ok": [], "post": true,"from":{"source":"inputs","line":51,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "ground_patch_name", "args": [[{"name": " Ground ", "role": "wall"}, {"name": "body", "type": "wall"}]], "ok": "Ground", "post": true,"from":{"source":"inputs","line":52,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "body_walls", "args": [[{"name": " Ground ", "role": "wall"}, {"name": "body", "type": "wall"}]], "ok": ["body"], "post": true,"from":{"source":"inputs","line":53,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "ground_patch_name", "args": [[{"name": "body", "type": "wall"}, {"name": "b2", "type": "Wall"}, {"name": "inlet", "type": "inlet"}]], "ok": null, "post": true,"from":{"source":"inputs","line":54,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "body_walls", "args": [[{"name": "body", "type": "wall"}, {"name": "b2", "type": "Wall"}, {"name": "inlet", "type": "inlet"}]], "ok": ["body"], "post": true,"from":{"source":"inputs","line":55,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "ground_patch_name", "args": [[{"name": "ground", "type": "", "role": "wall"}]], "ok": "ground", "post": true,"from":{"source":"inputs","line":56,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "body_walls", "args": [[{"name": "ground", "type": "", "role": "wall"}]], "ok": [], "post": true,"from":{"source":"inputs","line":57,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "ground_patch_name", "args": [[{"name": "ground", "type": null, "role": "WALL"}]], "ok": "ground", "post": true,"from":{"source":"inputs","line":58,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "body_walls", "args": [[{"name": "ground", "type": null, "role": "WALL"}]], "ok": [], "post": true,"from":{"source":"inputs","line":59,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "ground_patch_name", "args": [[]], "ok": null, "post": true,"from":{"source":"inputs","line":60,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "body_walls", "args": [[]], "ok": [], "post": true,"from":{"source":"inputs","line":61,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "ground_patch_name", "args": [null], "ok": null, "post": true,"from":{"source":"inputs","line":62,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "body_walls", "args": [null], "ok": [], "post": true,"from":{"source":"inputs","line":63,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "ground_patch_name", "args": [""], "ok": null, "post": true,"from":{"source":"inputs","line":64,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "body_walls", "args": [""], "ok": [], "post": true,"from":{"source":"inputs","line":65,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "ground_patch_name", "args": ["ground"], "ok": null, "post": true,"from":{"source":"inputs","line":66,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "body_walls", "args": ["ground"], "ok": [], "post": true,"from":{"source":"inputs","line":67,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "ground_patch_name", "args": [["x", 5, null]], "ok": null, "post": true,"from":{"source":"inputs","line":68,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "body_walls", "args": [["x", 5, null]], "ok": [], "post": true,"from":{"source":"inputs","line":69,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "ground_patch_name", "args": [{"ground": "wall"}], "ok": null, "post": true,"from":{"source":"inputs","line":70,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "body_walls", "args": [{"ground": "wall"}], "ok": [], "post": true,"from":{"source":"inputs","line":71,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "ground_patch_name", "args": [[{"name": null, "type": "wall"}]], "ok": null, "post": true,"from":{"source":"inputs","line":72,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "body_walls", "args": [[{"name": null, "type": "wall"}]], "ok": [""], "post": true,"from":{"source":"inputs","line":73,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "ground_patch_name", "args": [[{"type": "wall"}]], "ok": null, "post": true,"from":{"source":"inputs","line":74,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "body_walls", "args": [[{"type": "wall"}]], "ok": [""], "post": true,"from":{"source":"inputs","line":75,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "manifest_is_grounded", "args": [{"flow_topology": "external", "patch_types": {"ground": "wall", "body": "wall"}}], "ok": true, "post": true,"from":{"source":"inputs","line":76,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "manifest_is_grounded", "args": [{"flow_topology": "internal", "patch_types": {"ground": "wall"}}], "ok": false, "post": true,"from":{"source":"inputs","line":77,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "manifest_is_grounded", "args": [{"patch_types": {"Ground": " wall "}}], "ok": true, "post": true,"from":{"source":"inputs","line":78,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "manifest_is_grounded", "args": [{"patch_types": {}}], "ok": false, "post": true,"from":{"source":"inputs","line":79,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "manifest_is_grounded", "args": [{}], "ok": false, "post": true,"from":{"source":"inputs","line":80,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "manifest_is_grounded", "args": [null], "ok": false, "post": true,"from":{"source":"inputs","line":81,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "manifest_is_grounded", "args": [{"flow_topology": null, "patch_types": null}], "ok": false, "post": true,"from":{"source":"inputs","line":82,"file":"rust/ground-plane-rs/inputs.jsonl"}}
+{"fn": "manifest_is_grounded", "args": [{"patch_types": {"ground": "inlet"}}], "ok": false, "post": true,"from":{"source":"inputs","line":83,"file":"rust/ground-plane-rs/inputs.jsonl"}}

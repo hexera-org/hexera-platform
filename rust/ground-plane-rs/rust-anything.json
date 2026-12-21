@@ -1,0 +1,152 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/engines/ground_plane.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "ground-plane-rs",
+  "exports": [
+    {
+      "name": "floor_of",
+      "file": "src/meshpipeline/engines/ground_plane.py",
+      "line": 23,
+      "params": [
+        {
+          "name": "up_axis",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "up_word",
+      "file": "src/meshpipeline/engines/ground_plane.py",
+      "line": 34,
+      "params": [
+        {
+          "name": "floor",
+          "ts_type": "tuple",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "is_ground",
+      "file": "src/meshpipeline/engines/ground_plane.py",
+      "line": 76,
+      "params": [
+        {
+          "name": "name",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "role",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "ground_patch_name",
+      "file": "src/meshpipeline/engines/ground_plane.py",
+      "line": 82,
+      "params": [
+        {
+          "name": "patches",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "body_walls",
+      "file": "src/meshpipeline/engines/ground_plane.py",
+      "line": 107,
+      "params": [
+        {
+          "name": "patches",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "manifest_is_grounded",
+      "file": "src/meshpipeline/engines/ground_plane.py",
+      "line": 118,
+      "params": [
+        {
+          "name": "manifest",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "to_up_frame",
+      "file": "src/meshpipeline/engines/ground_plane.py",
+      "line": 39,
+      "reason": "numpy arrays in and out; the mesh geometry stays Python (ADR-001)"
+    },
+    {
+      "name": "from_up_frame",
+      "file": "src/meshpipeline/engines/ground_plane.py",
+      "line": 55,
+      "reason": "numpy arrays in and out; the mesh geometry stays Python (ADR-001)"
+    },
+    {
+      "name": "ground_rule",
+      "file": "src/meshpipeline/engines/ground_plane.py",
+      "line": 92,
+      "reason": "returns contracts/patch_names.GroundRule, a class"
+    },
+    {
+      "name": "is_ground_word",
+      "file": "src/meshpipeline/engines/ground_plane.py",
+      "line": 101,
+      "reason": "contracts/patch_names' ground words, not ported yet"
+    }
+  ],
+  "end_state": "scaffold"
+}
