@@ -96,13 +96,18 @@ def test_screenshots_family(live, base_url, size):
     builds = [{"number": n, "status": s, "study_id": "st_41", "study_kind": "family", "slot": i, "slot_name": nm, "try": 1}
               for i, (n, s, nm) in enumerate([(14, "passed", "coarse"), (15, "building", "medium"), (16, "passed", "fine")])]
     _open(live, base_url, study=STUDY, builds=builds, size=size)
-    # each mesh's own graph, by its number
-    live.evaluate(f"""(async () => {{
-      const m = await import('/static/js/api/mock_workspace.js');
-      const M = {json.dumps(members)};
-      const api = await import('/static/js/api/endpoints.js');
-      window.__members = M;
+    # each mesh's own graph by its number (Medium is being made), then the family's own row as the picker sends it
+    live.evaluate(f"""(() => {{
+      const M = {json.dumps(members)}, was = window.fetch;
+      window.fetch = (u, ...a) => {{
+        const m = /\\/builds\\/(\\d+)\\/graph$/.exec(String(u && u.url || u));
+        return m && M[m[1]] ? Promise.resolve(new Response(JSON.stringify(M[m[1]]), {{status: 200,
+          headers: {{'content-type': 'application/json'}}}})) : was(u, ...a);
+      }};
+      window.__reg.openWindow('pipeline', {{study: 'st_41'}});
+      return true;
     }})()""")
-    live.wait_for(f"{PANE}.querySelector('.wpl-work.is-family')", what="the family spine")
+    live.wait_for(f"{PANE}.querySelector('.wpl-work.is-family') && {PANE}.querySelectorAll('.wpl-famh span').length === 3",
+                  what="the family spine")
     _shoot(live, f"family_{size[0]}x{size[1]}.png")
     assert_clean(live, "the Pipeline spine, family")

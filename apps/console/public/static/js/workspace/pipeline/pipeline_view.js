@@ -161,7 +161,8 @@ export function linesOf(node) {
     const worst = q && isNum(q.min) ? `worst ${dec(q.min)}` : "";
     const below = isNum(under) && isNum(floor) ? `${count(under)} under ${dec(floor)}` : "";
     if (worst || below) out.push([worst, below].filter(Boolean).join(" \u00b7 "));
-    for (const c of (node.checks || []).filter((x) => x && x.result === "failed").slice(0, 2)) out.push(`! ${c.name}`);
+    const failed = [...new Set((node.checks || []).filter((x) => x && x.result === "failed" && x.name).map((x) => x.name))];
+    for (const name of failed.slice(0, 2)) out.push(`! ${name}`);
   } else if (k === "review") {
     const dcs = node.decision;
     if (dcs && dcs.why) out.push(`${dcs.action === "rebuild" ? "\u21ba " : ""}${dcs.why}`);
@@ -415,12 +416,12 @@ export function createPipelineView(deps) {
   function subRows(node, live) {
     const steps = (node.steps || []).filter((s) => s && (s.label || s.key));
     if (!steps.length) return null;
-    return h("ul", { class: "wpl-subs" }, steps.map((s) => {
+    return h("ul", { class: "wpl-sss" }, steps.map((s) => {
       const running = s.status === "running";
-      const t = running ? h("span", { class: "wpl-sub-t", "data-since": s.started_at || null })
-        : h("span", { class: "wpl-sub-t" }, isNum(s.seconds) ? stepTime(Math.max(1, s.seconds)) : "", live ? " \u2713" : "");
-      return h("li", { class: `wpl-sub${running ? " is-now" : " is-done"}`, "data-key": s.key },
-        h("span", { class: "wpl-sub-n" }, s.label || cap(s.key)), t);
+      const t = running ? h("span", { class: "wpl-ss-t", "data-since": s.started_at || null })
+        : h("span", { class: "wpl-ss-t" }, isNum(s.seconds) ? stepTime(Math.max(1, s.seconds)) : "", live ? " \u2713" : "");
+      return h("li", { class: `wpl-ss${running ? " is-now" : " is-done"}`, "data-key": s.key },
+        h("span", { class: "wpl-ss-n" }, s.label || cap(s.key)), t);
     }));
   }
 
@@ -443,7 +444,8 @@ export function createPipelineView(deps) {
     const tool = st === "skipped" ? ((node.skipped || {}).why || "") : toolWords(node);
     const tx = h("div", { class: "wpl-tx" },
       h("div", { class: "wpl-n" }, h("b", { class: "wpl-name" }, node.label || cap(node.kind)),
-        time ? h("span", { class: "wpl-time" }, time) : null),
+        time ? h("span", { class: "wpl-time" }, time)
+          : st === "running" && !fam && node.started_at ? h("span", { class: "wpl-time", "data-since": node.started_at }) : null),
       !todo && tool ? h("div", { class: "wpl-tool" }, tool) : null,
       !todo && key.text ? h("div", { class: "wpl-key", "data-role": key.role || null }, key.text) : null,
       st === "running" && !fam ? h("div", { class: "wpl-key wpl-nomesh" }, "running \u00b7 no mesh shown until done") : null);
@@ -456,10 +458,14 @@ export function createPipelineView(deps) {
           h("i", { style: `width:${Math.max(share * 100, 0.6).toFixed(2)}%` })));
       }
       for (const l of fam ? familyLines(node) : linesOf(node)) mid.append(h("div", { class: "wpl-line" }, l));
-      if (!fam && (node.kind === "surface" || node.kind === "volume" || node.kind === "fix" || node.kind === "layers"
-          || node.kind === "far_field" || st === "running")) {
+      // the mesher's own sub-steps: rows against the clock on the step at work, one quiet line on a finished one
+      if (!fam && st === "running") {
         const rows = subRows(node, live);
         if (rows) mid.append(rows);
+      } else if (!fam) {
+        const said = (node.steps || []).filter((x) => x && (x.label || x.key))
+          .map((x) => `${x.label || cap(x.key)}${isNum(x.seconds) ? ` ${stepTime(Math.max(1, x.seconds))}` : ""}`);
+        if (said.length) mid.append(h("div", { class: "wpl-said", title: said.join("\n") }, said.join(" \u00b7 ")));
       }
     }
     const pic = fam ? h("div", { class: "wpl-pics" }, S.members.length
@@ -473,6 +479,8 @@ export function createPipelineView(deps) {
   /* a family: each step's "N of M", its meshes' own key numbers, and a small picture per mesh */
   function familyState(node) {
     if (node.running) return "running";
+    const own = S.members.map((m) => memberNode(m, node.id)).filter(Boolean);
+    if (own.length && own.every((x) => x.status === "skipped")) return "skipped";
     const f = node.finished;
     return f && f.n >= f.of ? "done" : f && f.n ? "done" : "waiting";
   }
@@ -495,14 +503,15 @@ export function createPipelineView(deps) {
   const memberName = (m, i) => (m.slot_name ? cap(m.slot_name) : `Mesh ${i + 1}`);
   function familyLines(node) {
     // each mesh's own key number for this step, by its name; a mesh still on it says so; one with no node says nothing
-    const out = [];
-    S.members.forEach((m, i) => {
+    const said = S.members.map((m, i) => {
       const x = memberNode(m, node.id);
-      if (!x) return;
-      const k = x.status === "running" ? "running" : keyOf(x).text;
-      if (k) out.push(`${memberName(m, i)}: ${k}`);
-    });
-    return out.slice(0, 4);
+      return x ? [memberName(m, i), x.status === "running" ? "running" : keyOf(x).text] : null;
+    }).filter((x) => x && x[1]);
+    // every mesh says the same: one line for all of them
+    if (said.length > 1 && said.length === S.members.length && said.every((x) => x[1] === said[0][1])) {
+      return [`all ${said.length}: ${said[0][1]}`];
+    }
+    return said.map(([name, k]) => `${name}: ${k}`).slice(0, 4);
   }
   function familySlots(node) {
     const of = Math.max(S.family.of || 0, S.members.length);

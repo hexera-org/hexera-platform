@@ -129,8 +129,9 @@ def steps(live):
       tool: (li.querySelector('.wpl-tool') || {}).textContent || '',
       key: [...li.querySelectorAll('.wpl-key')].map((k) => k.textContent),
       lines: [...li.querySelectorAll('.wpl-line')].map((k) => k.textContent),
-      subs: [...li.querySelectorAll('.wpl-sub')].map((s) => [s.querySelector('.wpl-sub-n').textContent,
-        s.querySelector('.wpl-sub-t').textContent, s.classList.contains('is-now')]),
+      said: (li.querySelector('.wpl-said') || {}).textContent || '',
+      subs: [...li.querySelectorAll('.wpl-ss')].map((s) => [s.querySelector('.wpl-ss-n').textContent,
+        s.querySelector('.wpl-ss-t').textContent, s.classList.contains('is-now')]),
       share: li.querySelector('.wpl-bar') ? Number(li.querySelector('.wpl-bar').dataset.share) : null,
       barPx: li.querySelector('.wpl-bar') ? [li.querySelector('.wpl-bar').getBoundingClientRect().width,
         li.querySelector('.wpl-bar i').getBoundingClientRect().width] : null,
@@ -169,12 +170,14 @@ def test_the_spine_is_the_graphs_nodes_in_order_with_their_words(live):
     assert by["surface"]["tool"] == "gmsh 4.15.2 \u00b7 Frontal-Delaunay"
     assert by["surface"]["key"] == ["51,230 triangles"] and by["surface"]["time"] == "48 s"
     assert by["surface"]["lines"] == ["3 mm \u00b7 0.8 mm on 2 faces"]
-    assert by["surface"]["subs"] == [["Meshing the edges", "3 s", False], ["Meshing the surfaces", "39 s", False]]
+    # a finished step's sub-steps, from the mesher's own log, as one quiet line
+    assert by["surface"]["said"] == "Meshing the edges 3 s \u00b7 Meshing the surfaces 39 s" and by["surface"]["subs"] == []
     assert by["volume"]["key"] == ["398,112 tetrahedra \u00b7 order 2"] and by["volume"]["time"] == "2 min 47 s"
-    assert [s[0] for s in by["volume"]["subs"]] == ["Filling the volume", "Improving the elements",
-                                                    "Curving the elements onto the surface", "Writing the solver files"]
+    assert by["volume"]["said"] == ("Filling the volume 1 min 53 s \u00b7 Improving the elements 35 s \u00b7 "
+                                    "Curving the elements onto the surface 15 s \u00b7 Writing the solver files 4 s")
     assert by["quality"]["key"] == ["1 of 3 pass"]
-    assert by["quality"]["lines"][0] == "worst 0.04 \u00b7 37 under 0.1"
+    assert by["quality"]["lines"] == ["worst 0.04 \u00b7 37 under 0.1",
+                                      "! every element's scaled Jacobian at least 0.1"]
     assert by["review"]["key"] == ["Holes are right; 37 slivers at the rib root."]
     assert by["review"]["lines"] == ["\u21ba 37 slivers at the rib root: a netgen pass there"]
     assert by["export"]["key"] == [".inp, .bdf, report"]
@@ -231,7 +234,7 @@ def test_running_no_mesh_picture_and_live_sub_steps_on_one_clock(live):
     assert live.evaluate("document.querySelectorAll('#t-host .wpl-pic:not(.is-empty) .pic-stub').length") == 2
     # done steps tick with their numbers; the running one says it and shows no bar and no estimate
     assert "is-tick" in got["surface"]["mark"] and got["surface"]["key"] == ["51,230 triangles"]
-    assert "is-run" in got["volume"]["mark"]
+    assert "is-run" in got["volume"]["mark"] and got["volume"]["time"] == "29 min 44 s"   # since 09:01:28
     assert got["volume"]["share"] is None and all(s["share"] is None for s in got.values())
     assert got["volume"]["key"] == ["running \u00b7 no mesh shown until done"]
     subs = got["volume"]["subs"]
@@ -294,6 +297,9 @@ def test_a_family_is_one_spine_with_n_of_m_and_a_slot_per_mesh(live):
     judged = [c for c in fix["checks"] if "passed" in c]
     assert by["fix"]["key"] == [f"{sum(c['passed'] for c in judged)} of {sum(c['of'] for c in judged)} pass"]
     assert all(s["share"] is None for s in got)
+    # what all three meshes share is said once; a step every mesh skipped is skipped
+    assert by["cad"]["lines"] == ["all 3: 1 body, 48 faces"]
+    assert "is-skipped" in by["repair"]["cls"] and "is-skip" in by["repair"]["mark"]
     assert_clean(live, "the family spine")
 
 
