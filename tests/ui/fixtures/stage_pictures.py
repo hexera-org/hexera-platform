@@ -12,6 +12,7 @@ import base64
 import gzip
 import itertools
 import math
+from pathlib import Path
 
 import numpy as np
 
@@ -418,3 +419,52 @@ def family() -> dict:
 
 
 CASES = ("thin_shell", "long_tube", "assembly_9", "cfd_case", "hex_core", "running", "family")
+
+
+# --------------------------------------------------------------------------------------- the ?mock=1 page's views
+def mirror() -> list[Body]:
+    """A side mirror's housing, 220 x 90 x 110 mm (the flow build of tests/unit/workspace/build_graph_records.py):
+    rounded towards the flow, its back cut flat where the glass sits."""
+    def f(u, v, w):
+        nose = np.sqrt(np.clip(np.sin(0.5 * np.pi * u), 0, 1))
+        return 220 * u, (2 * v - 1) * 45 * (0.25 + 0.75 * nose), 110 * (0.08 + 0.92 * nose) * w + 110 * 0.0 * u
+    return [block(f, (22, 6, 10), jitter=0.1, seed=31)]
+
+
+MOCK_DATA = Path(__file__).parent / "static" / "js" / "api" / "mock_data"
+
+
+def mock_views() -> dict:
+    """Every view the ?mock=1 page's build graphs name (build_graph.json: a bracket, build_graph_cfd.json: a mirror in
+    its far-field box), url -> payload, made here as the endpoints serve them."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "records", Path(__file__).parents[2] / "unit" / "workspace" / "build_graph_records.py")
+    R = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(R)
+    fea, cfd = l_bracket(), mirror()
+    box = R.cfd_trace()["builds"][0]["cfd"]["box_mm"]              # [x0, y0, z0, x1, y1, z1]
+    out = {R.VIEWS["cad_skin"]: skin_payload(fea), R.VIEWS["findings"]: findings_payload(fea),
+           R.VIEWS["surface_mesh"]: surface_payload(fea, build=3), R.VIEWS["section"]: section_bytes(fea),
+           R.CFD_VIEWS["cad_skin"]: skin_payload(cfd), R.CFD_VIEWS["findings"]: findings_payload(cfd, n_open=8),
+           R.CFD_VIEWS["repair_surfaces"]: repair_payload(cfd),
+           R.CFD_VIEWS["surface_mesh"]: surface_payload(cfd, quads=True, build=5,
+                                                        domain=[box[0], box[3], box[1], box[4], box[2], box[5]])}
+    return out
+
+
+def write_mock_views() -> None:
+    """mock_data/views/: one file per view and index.json (url -> file), which mock_workspace.js answers from."""
+    import json as _json
+    d = MOCK_DATA / "views"
+    d.mkdir(exist_ok=True)
+    index = {}
+    for k, (url, v) in enumerate(sorted(mock_views().items())):
+        name = f"v{k}.{'bin' if isinstance(v, bytes) else 'json'}"
+        (d / name).write_bytes(v if isinstance(v, bytes) else _json.dumps(v, separators=(",", ":")).encode())
+        index[url] = name
+    (d / "index.json").write_text(_json.dumps(index, indent=1) + "\n")
+
+
+if __name__ == "__main__":
+    write_mock_views()

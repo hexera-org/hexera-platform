@@ -25,7 +25,7 @@ _spec.loader.exec_module(F)
 SHOTS = Path(os.environ.get("SHOTS_DIR", str(Path.home() / "ui" / "shots" / "v3-stage-pictures")))
 MESH = {"surface_mesh", "section", "quality_colours"}
 #: the stack's chosen step per case: the stage that shows each part best
-CHOSEN = {"thin_shell": "volume", "long_tube": "quality", "assembly_9": "volume", "cfd_case": "quality",
+CHOSEN = {"thin_shell": "volume", "long_tube": "quality", "assembly_9": "volume", "cfd_case": "far_field",
           "hex_core": "surface", "running": "check", "family": "volume"}
 
 
@@ -118,18 +118,25 @@ def test_nodes_without_a_view_have_no_picture(page, base_url):
 
 
 def test_flow_part_is_framed_not_its_far_field_box(page, base_url):
-    c, got = _show(page, base_url, "cfd_case", CHOSEN["cfd_case"])
+    c, got = _show(page, base_url, "cfd_case", "far_field")
     _shot(page, "cfd_case_1440")
     wing = got["entries"]["quality"]
-    assert wing["domain"], "the far-field box was not drawn"
+    assert wing["domain"], "the far-field box was not read"
     b, d = wing["bounds"], wing["domain"]
     # the box is many times the part, and the part still fills its picture
     assert (d[1] - d[0]) > 10 * (b[1] - b[0]), (b, d)
     for nid in ("surface", "quality"):
         _fills(got["entries"][nid]["rects"][0], f"cfd/{nid}")
     _same_camera([e["camera"] for e in got["entries"].values()], "cfd")
-    has_outline = page.evaluate("document.querySelectorAll('#rows .sp-pic img.sp-domain').length")
-    assert has_outline == 2, has_outline                      # surface and quality carry the box; the CAD does not
+    # a thumbnail is the part alone; the far field is drawn once, whole and labelled, in the large stack
+    assert page.evaluate("document.querySelectorAll('#rows img.sp-domain, #rows .sp-domain').length") == 0
+    stack = page.evaluate("""(() => { const f = document.querySelector('#stack .sp-domain');
+      const from = document.querySelector('#stack .sp-from');
+      return {box: !!(f && f.querySelector('img')), cap: f ? f.querySelector('figcaption').textContent : '',
+              from: from ? from.textContent : ''}; })()""")
+    assert stack["box"] and stack["cap"].startswith("Far field \u00b7 2.4 \u00d7 1.4 \u00d7 0.9 m"), stack
+    # the far field keeps no picture of its own: the part as the surface mesh left it, said so
+    assert got["stack"]["big"]["shown"] == "surface" and stack["from"] == "The part as after Surface mesh", stack
     assert_clean(page, "the flow case's stage pictures")
 
 

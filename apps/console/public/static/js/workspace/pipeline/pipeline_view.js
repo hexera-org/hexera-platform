@@ -552,20 +552,36 @@ export function createPipelineView(deps) {
       slot.replaceChildren(pic.el);
       slot.classList.remove("is-empty");
     };
+    // each picture is drawn at its slot's own size (a slot waiting for its picture is drawn smaller: measured filled)
+    const sizeOf = (sel) => {
+      const slot = list.querySelector(sel);
+      if (!slot) return null;
+      const was = slot.classList.contains("is-empty");
+      if (was) slot.classList.remove("is-empty");
+      const r = slot.getBoundingClientRect();
+      if (was) slot.classList.add("is-empty");
+      return r.width > 0 && r.height > 0 ? { width: Math.round(r.width), height: Math.round(r.height) } : null;
+    };
     if (S.family) {
-      await Promise.all(S.members.map(async (m, i) => {
-        if (!m.graph) return;
-        const map = await call(pictures.stagePictures, m.graph, { sid: S.sid, build: m.number, size: "family" });
-        if (my !== S.seq || !(map instanceof Map)) return;
-        for (const node of g.nodes) {
-          const own = memberNode(m, node.id);
-          if (!allowed(m.graph, own)) continue;
-          place(list.querySelector(`.wpl-pic[data-node="${CSS.escape(node.id)}"][data-member="${i}"]`), map.get(own.id));
-        }
-      }));
+      // ONE CAMERA FOR THE FAMILY: its meshes are one part, so Coarse, Medium and Fine are drawn in one call
+      const sz = sizeOf(".wpl-pic[data-member]");
+      const fam = { ...g, runs: S.members.map((m) => ({ number: m.number, slot_name: m.slot_name, status: m.status })) };
+      const map = await call(pictures.stagePictures, fam, { sid: S.sid, members: S.members,
+        ...(sz ? { memberWidth: sz.width, memberHeight: sz.height } : {}) });
+      if (my !== S.seq || !(map instanceof Map)) return;
+      for (const node of g.nodes) {
+        const e = map.get(node.id);
+        if (!e || !Array.isArray(e.members)) continue;
+        S.members.forEach((m, i) => {
+          if (!allowed(m.graph, memberNode(m, node.id))) return;
+          const pic = e.members[i];
+          place(list.querySelector(`.wpl-pic[data-node="${CSS.escape(node.id)}"][data-member="${i}"]`), pic && pic.el ? pic : null);
+        });
+      }
       return;
     }
-    const map = await call(pictures.stagePictures, g, { sid: S.sid, build: S.n, size: "small" });
+    const sz = sizeOf(".wpl-pic:not(.is-none)");
+    const map = await call(pictures.stagePictures, g, { sid: S.sid, build: S.n, ...(sz || {}) });
     if (my !== S.seq || !(map instanceof Map)) return;
     for (const node of g.nodes) {
       if (!allowed(g, node)) continue;

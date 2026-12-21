@@ -288,6 +288,16 @@ CFD_OUTPUTS = [{"kind": "mesh", "label": "OpenFOAM case (.zip)", "name": "mirror
                {"kind": "report", "label": "Mesh report", "bytes": 240000, "url": SIGNED.format("report_cfd.html")}]
 
 
+#: the flow part's own session and the views it stored: its check's skin and findings, the repair's before/after and
+#: the delivered mesh's surface (and its quality colours); a hex-dominant mesh keeps no section
+CFD_SID = "7a1d2c3e-0000-4000-8000-0000000000cf"
+CFD_VIEWS = {"cad_skin": f"/api/v1/geometry/{CFD_SID}/check/skin",
+             "findings": f"/api/v1/geometry/{CFD_SID}/check/edge-health",
+             "repair_surfaces": "/api/v1/simulation/9b2e5d10-0000-4000-8000-000000000007/repair/surfaces",
+             "surface_mesh": f"/api/v1/parts/{CFD_SID}/builds/5/surface",
+             "quality_colours": f"/api/v1/parts/{CFD_SID}/builds/5/surface"}
+
+
 def cfd_graph() -> dict:
     from meshpipeline.application.build_graph import graph_of
     row = {**build_row(), "number": 5, "id": "b_5", "job_id": "9b2e5d10-0000-4000-8000-000000000007",
@@ -296,7 +306,7 @@ def cfd_graph() -> dict:
                        "result": "passed", "measure": None}],
            "facts": {"cells": 2184330}, "summary": "Passed at 2.2 M cells."}
     return graph_of(row, trace=cfd_trace(), events=cfd_events(), check=CFD_CHECK, repair=CFD_REPAIR,
-                    outputs=CFD_OUTPUTS)
+                    outputs=CFD_OUTPUTS, views=CFD_VIEWS)
 
 
 CFD_FIXTURE = FIXTURE.with_name("build_graph_cfd.json")

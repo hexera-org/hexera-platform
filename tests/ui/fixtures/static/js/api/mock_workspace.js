@@ -532,6 +532,9 @@ export function install({ seed = null, now = Date.now() } = {}) {
     // THE BUILD GRAPH (the pipeline canvas): the server's own graph of a realistic build (build_graph.json is
     // application/build_graph.graph_of over tests/unit/workspace/build_graph_records.py), told as this build's
     [/^\/api\/v1\/parts\/[^/]+\/builds\/(\d+)\/graph$/, (m) => {
+      // a test may tell one build as another graph of the seed's shape (a family's mesh still being made)
+      const own = (globalThis.__WS_GRAPHS__ || {})[m[1]];
+      if (own) return json({ ...clone(own), build: Number(m[1]) });
       const b = byN(m[1]);
       return b ? json({ ...clone(useSeed.build_graph), build: b.number }) : missing(); }],
     [/^\/api\/v1\/parts\/[^/]+\/studies\/([^/]+)\/graph$/, (m) => json({ ...clone(useSeed.study_graph), study: m[1] })],
@@ -571,9 +574,27 @@ export function install({ seed = null, now = Date.now() } = {}) {
       part.sent.push(body);
       return json({ session_id: sid, reply: DEMO_REPLY, choices: [] }); }],
   ];
+  /* THE PART AT EACH STAGE: the views the seed's build graphs name (their check's skin and findings, the repair's
+     surfaces, the delivered mesh's surface and section), answered from mock_data/views/ (made by
+     tests/ui/fixtures/stage_pictures.write_mock_views in the endpoints' own formats; url -> file in index.json). */
+  const viewsAt = new URL("./mock_data/views/", import.meta.url);
+  let viewIndex = null;
+  const views = () => viewIndex || (viewIndex = real(new URL("index.json", viewsAt)).then((r) => (r.ok ? r.json() : {}))
+    .catch(() => ({})));
+  const VIEW_PATH = /^\/api\/v1\/(geometry|parts|simulation)\//;
+  const serveView = (file) => real(new URL(file, viewsAt)).then((r) => (r.ok ? r.arrayBuffer() : null))
+    .then((buf) => (buf ? new Response(buf, { status: 200, headers: { "Content-Type": file.endsWith(".bin")
+      ? "application/octet-stream" : "application/json" } }) : missing()));
   globalThis.fetch = (u, o) => {
     let url;
     try { url = new URL(String(u && u.url ? u.url : u), globalThis.location.href); } catch { return real(u, o); }
+    if (VIEW_PATH.test(url.pathname)) {
+      return views().then((ix) => (ix[url.pathname] ? (part.calls.push(url.pathname), serveView(ix[url.pathname]))
+        : route(url, u, o)));
+    }
+    return route(url, u, o);
+  };
+  const route = (url, u, o) => {
     for (const [re, fn] of routes) {
       const m = url.pathname.match(re);
       if (!m) continue;

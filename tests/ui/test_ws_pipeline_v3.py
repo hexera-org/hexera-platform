@@ -91,10 +91,18 @@ SETUP = """(async () => {
     buildGraph: async (sid, n) => { rec('graph')(n); return D.members ? D.members[String(n)] || null : D.graph; },
     studyGraph: async (sid, id) => { rec('study')(id); return D.study; },
   };
-  // pictures for EVERY node of every graph: the view decides which may be drawn
+  // pictures for EVERY node of every graph (a family: one call, a picture per mesh): the view decides which may be drawn
+  const stub = (id) => { const el = document.createElement('i'); el.className = 'pic-stub'; el.dataset.of = id; return el; };
   const pictures = {
-    stagePictures: async (graph) => new Map(graph.nodes.map((n) => {
-      const el = document.createElement('i'); el.className = 'pic-stub'; el.dataset.of = n.id; return [n.id, { el, bounds: null }]; })),
+    stagePictures: async (graph, opts) => { rec('pictures')(graph.runs ? 'family' : 'build');
+      // a mesh's own node for the family's step (its newest fix round for "fix")
+      const own = (r, id) => { const g = ((opts.members || []).find((m) => m.number === r.number) || {}).graph;
+        const ns = (g && g.nodes) || [];
+        const n = id === 'fix' ? [...ns].reverse().find((x) => String(x.id).startsWith('fix')) : ns.find((x) => x.id === id);
+        return n ? n.id : id; };
+      return new Map(graph.nodes.map((n) => [n.id, graph.runs
+        ? { el: null, bounds: null, members: graph.runs.map((r) => ({ number: r.number, el: stub(own(r, n.id)) })) }
+        : { el: stub(n.id), bounds: null }])); },
     stageStack: (graph, id, host) => { rec('stack')(id); host.dataset.stack = id;
       return { dispose: () => { rec('dispose')(id); delete host.dataset.stack; } }; },
   };
@@ -290,6 +298,9 @@ def test_a_family_is_one_spine_with_n_of_m_and_a_slot_per_mesh(live):
     assert by["cad"]["pics"] == ["cad", "cad", "cad"]
     assert by["volume"]["pics"] == ["volume", "empty", "volume"]
     assert by["fix"]["pics"] == ["fix:b2", "empty", "fix:b2"]
+    # one call for the whole family: its meshes share one camera, so Coarse, Medium and Fine read as one view
+    asked = [c for c in live.evaluate("window.__calls") if c[0] == "pictures"]
+    assert asked == [["pictures", "family"]], asked
     # each mesh's own numbers for a step, by its name
     assert by["volume"]["lines"] == ["Coarse: 398,112 tetrahedra \u00b7 order 2", "Medium: running",
                                      "Fine: 398,112 tetrahedra \u00b7 order 2"]

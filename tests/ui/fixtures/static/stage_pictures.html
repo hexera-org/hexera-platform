@@ -86,7 +86,7 @@ window.__show = async (graph, nodeId, members, title) => {
     document.getElementById("poptitle").textContent = n ? n.label : "";
     stack = stageStack(graph, nodeId, document.getElementById("stack"), opts);
     const r = await stack.ready;
-    out.stack = r ? { back: [...r.entries.keys()], big: r.big ? { view: r.big.view, camera: r.big.camera,
+    out.stack = r ? { back: [...r.entries.keys()], big: r.big ? { view: r.big.view, camera: r.big.camera, shown: r.big.shown,
       rects: await measure(r.big) } : null } : null;
   }
   return out;

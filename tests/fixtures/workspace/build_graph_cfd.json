@@ -95,7 +95,13 @@
      "version": "4.15.2",
      "occ_version": "7.8.1"
     }
-   }
+   },
+   "views": [
+    {
+     "kind": "cad_skin",
+     "url": "/api/v1/geometry/7a1d2c3e-0000-4000-8000-0000000000cf/check/skin"
+    }
+   ]
   },
   {
    "id": "check",
@@ -223,7 +229,13 @@
     },
     "version": "clean-1",
     "seconds": 4.2
-   }
+   },
+   "views": [
+    {
+     "kind": "findings",
+     "url": "/api/v1/geometry/7a1d2c3e-0000-4000-8000-0000000000cf/check/edge-health"
+    }
+   ]
   },
   {
    "id": "repair",
@@ -413,7 +425,13 @@
     "summary": "Two small gaps on the lip were closed and a thin sliver merged away; the mirror's shape is unchanged.",
     "check": "Same part: one body, the box unchanged, the volume within 0.01 %",
     "seconds": 41.2
-   }
+   },
+   "views": [
+    {
+     "kind": "repair_surfaces",
+     "url": "/api/v1/simulation/9b2e5d10-0000-4000-8000-000000000007/repair/surfaces"
+    }
+   ]
   },
   {
    "id": "surface",
@@ -512,7 +530,13 @@
       "status": "done"
      }
     ]
-   }
+   },
+   "views": [
+    {
+     "kind": "surface_mesh",
+     "url": "/api/v1/parts/7a1d2c3e-0000-4000-8000-0000000000cf/builds/5/surface"
+    }
+   ]
   },
   {
    "id": "far_field",
@@ -959,7 +983,13 @@
       "of": 1
      }
     ]
-   }
+   },
+   "views": [
+    {
+     "kind": "quality_colours",
+     "url": "/api/v1/parts/7a1d2c3e-0000-4000-8000-0000000000cf/builds/5/surface"
+    }
+   ]
   },
   {
    "id": "review",

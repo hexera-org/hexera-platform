@@ -561,18 +561,18 @@ async function drawAll(jobs, opts) {
     const el = pictureEl(j.node.id, j.stage.view, j.w || w, j.h || h);
     if (j.stage.image) { el.appendChild(imgEl("sp-part", j.stage.image)); j.el = el; j.bounds = null; continue; }
     if (j.stage.vol) { const sl = sectionLayers(j.stage.vol, j.stage.volScale, spec, C2); j.stage.layers = sl.layers; j.cut = sl.cut; }
-    if (j.stage.domain) {
-      /* THE FAR FIELD, AS AN OUTLINE BESIDE THE PART. The box is many part-lengths wide: framed with the part it is a
-         few stray lines off the picture's edge, framed whole the part is a speck. So the picture is the part's, and
-         in its corner the box is drawn whole, thin, from the build's same direction, the part a solid speck where it
-         really sits in it. */
-      const o = outlineOf(j.stage.domain), pw0 = j.w || w, ph0 = j.h || h;
-      const iw = Math.max(24, Math.round(pw0 * 0.3)), ih = Math.max(16, Math.round(ph0 * 0.42));
+    const domain = j.stage.domain || (opts.domainBox && validBounds(opts.domainBox) ? opts.domainBox : null);
+    if (domain) j.domain = domain.slice();
+    if (domain && opts.domainInset) {
+      /* THE FAR FIELD, AS AN OUTLINE BESIDE THE PART (the large stack only). The box is many part-lengths wide:
+         framed with the part it is a few stray lines off the picture's edge, framed whole the part is a speck. So the
+         picture stays the part's, and beside it the box is drawn whole and thin from the build's same direction, the
+         part a solid speck where it really sits in it. */
+      const o = outlineOf(domain), iw = opts.domainInset.width, ih = opts.domainInset.height;
       const speck = j.stage.layers.filter((l) => l.part).map((l) => ({ ...l, edges: null, rgb: null }));
       const d = await draw([{ type: "lines", pts: o.pts, lines: o.lines, colour: C2.outline, width: 1, opacity: 0.8 },
-        ...speck], { ...spec, parallel: true, sample: null }, j.stage.domain, iw, ih, scale);
-      el.appendChild(imgEl("sp-domain", d.url, "inset:auto 0 0 auto;width:30%;height:42%;opacity:.7"));
-      j.domain = j.stage.domain.slice();
+        ...speck], { ...spec, parallel: true, sample: null }, domain, iw, ih, scale);
+      j.inset = d.url;
     }
     const got = await draw(j.stage.layers, spec, all, j.w || w, j.h || h, scale);
     el.appendChild(imgEl("sp-part", got.url));
@@ -582,7 +582,18 @@ async function drawAll(jobs, opts) {
   return jobs;
 }
 
-const sameNode = (a, id) => a && (a.id === id || (id === "fix" && String(a.id).startsWith("fix:")));
+/** a member graph's node for a family's node id (a family's "fix" is the member's newest fix round) */
+const memberNodeOf = (g, id) => {
+  const ns = (g && g.nodes) || [];
+  return id === "fix" ? [...ns].reverse().find((x) => String(x.id).startsWith("fix")) || null
+    : ns.find((x) => x.id === id) || null;
+};
+/** a family member's graph: opts.member(run), else the spine's members [{number, graph}], else the API */
+function memberGetter(opts) {
+  if (opts.member) return opts.member;
+  if (Array.isArray(opts.members)) return (r) => ((opts.members.find((m) => m && m.number === r.number) || {}).graph || null);
+  return (r) => (opts.fetch || defaultFetch)(`/api/v1/parts/${encodeURIComponent(opts.sid)}/builds/${r.number}/graph`, "json");
+}
 
 /**
  * THE PICTURES OF A BUILD: Map nodeId -> {el, bounds, view, camera[, domain]} - a picture per node that has a view.
@@ -604,23 +615,22 @@ export async function stagePictures(graph, opts = {}) {
   jobs.forEach((j) => {
     if (!j.el) return;
     out.set(j.key, { el: j.el, bounds: j.bounds, view: j.stage.view, camera: j.camera || null,
-      ...(j.domain ? { domain: j.domain } : {}), ...(j.cut ? { cut: j.cut } : {}) });
+      ...(j.domain ? { domain: j.domain } : {}), ...(j.cut ? { cut: j.cut } : {}), ...(j.inset ? { inset: j.inset } : {}) });
   });
   return out;
 }
 
 async function familyPictures(fam, nodes, opts, out, only = null) {
   const runs = fam.runs.slice();
-  const getMember = opts.member || ((r) => (opts.fetch || defaultFetch)(
-    `/api/v1/parts/${encodeURIComponent(opts.sid)}/builds/${r.number}/graph`, "json"));
+  const getMember = memberGetter(opts);
   const members = await Promise.all(runs.map((r) => Promise.resolve(getMember(r)).catch(() => null)));
   const n = runs.length, gap = opts.gap ?? 6;
   // a member's picture keeps the spine's family shape (62 x 33 in the approved mockup), never taller than one picture
-  const w = Math.max(8, Math.floor(((opts.width || W) - gap * (n - 1)) / n));
-  const h = Math.min(opts.height || H, Math.round(w * 0.53));
+  const w = opts.memberWidth || Math.max(8, Math.floor(((opts.width || W) - gap * (n - 1)) / n));
+  const h = opts.memberHeight || Math.min(opts.height || H, Math.round(w * 0.53));
   const jobs = [];
   nodes.forEach((fn) => members.forEach((g, i) => {
-    const node = g && (g.nodes || []).find((x) => sameNode(x, fn.id));
+    const node = memberNodeOf(g, fn.id);
     if (node) jobs.push({ key: fn.id, member: i, graph: g, node, w, h, draw: !only || only.has(fn.id) });
   }));
   await drawAll(jobs, opts);
@@ -651,6 +661,23 @@ async function familyPictures(fam, nodes, opts, out, only = null) {
   return out;
 }
 
+/** the steps a flow build's far-field box belongs with in the large stack */
+const FLOW_KINDS = new Set(["far_field", "volume", "layers"]);
+/** a box's three sides in words: "2.2 x 1.1 x 1.1 m" (metres from a metre up, else millimetres) */
+function boxWords(b) {
+  const d = [b[1] - b[0], b[3] - b[2], b[5] - b[4]];
+  const m = Math.max(...d) >= 1000;
+  const f = (v) => (m ? String(Number((v / 1000).toFixed(v >= 10000 ? 0 : 1))) : String(Math.round(v)));
+  return `${d.map(f).join(" \u00d7 ")} ${m ? "m" : "mm"}`;
+}
+function note(cls, text, pos) {
+  const n = document.createElement("div");
+  n.className = cls;
+  n.textContent = text;
+  n.style.cssText = `position:absolute;${pos};font-size:11px;color:var(--text-faint);pointer-events:none;white-space:nowrap`;
+  return n;
+}
+
 /**
  * THE STAGE STACK for the chosen step, drawn into `host` (the panel that pops out when a step is clicked): every
  * stage of the build small and dim in a row behind, the chosen one brighter among them, and the chosen stage forward
@@ -672,13 +699,12 @@ export function stageStack(graph, nodeId, host, opts = {}) {
     // (a family's members are read once here and handed on, so the row is sized by what they can picture)
     let o = opts, shown;
     if (Array.isArray(graph.runs) && graph.runs.length) {
-      const get = opts.member || ((r) => (opts.fetch || defaultFetch)(
-        `/api/v1/parts/${encodeURIComponent(opts.sid)}/builds/${r.number}/graph`, "json"));
+      const get = memberGetter(opts);
       const ms = await Promise.all(graph.runs.map((r) => Promise.resolve(get(r)).catch(() => null)));
       const by = new Map(graph.runs.map((r, i) => [r.number, ms[i]]));
       o = { ...opts, member: (r) => by.get(r.number) };
       shown = (graph.nodes || []).filter((fn) => ms.some((g) => g && (g.nodes || [])
-        .some((n) => sameNode(n, fn.id) && viewOf(n, isLive(g))))).length;
+        .some((n) => n === memberNodeOf(g, fn.id) && viewOf(n, isLive(g))))).length;
     } else shown = (graph.nodes || []).filter((n) => viewOf(n, isLive(graph))).length;
     shown = shown || 1;
     const rowH = Math.round(H0 * 0.3), bigH = Math.round(H0 * 0.72);
@@ -694,9 +720,23 @@ export function stageStack(graph, nodeId, host, opts = {}) {
       row.appendChild(e.el);
     });
     wrap.appendChild(row);
-    const big = await stagePictures(graph, { ...o, only: [nodeId], width: W0, height: bigH });
+    // THE STAGE FORWARD: the chosen step's own picture; a step with none of its own (a flow build's far field, its
+    // hex volume and layers keep no picture) shows the part as the nearest step before it left it, and says so
+    const ids = (graph.nodes || []).map((n) => n.id);
+    const at = ids.indexOf(nodeId);
+    const shownId = back.has(nodeId) ? nodeId : ids.slice(0, Math.max(0, at)).reverse().find((id) => back.has(id)) || null;
+    const chosen = (graph.nodes || [])[at] || {};
+    // a flow build's far field, drawn whole beside the part for the steps it is about
+    const ffNode = (graph.nodes || []).find((n) => n.kind === "far_field");
+    const boxMm = ffNode && ffNode.detail && Array.isArray(ffNode.detail.box_mm) && ffNode.detail.box_mm.length === 6
+      ? ffNode.detail.box_mm : null;
+    const domainBox = boxMm ? [boxMm[0], boxMm[3], boxMm[1], boxMm[4], boxMm[2], boxMm[5]] : null;
+    const wantsBox = FLOW_KINDS.has(chosen.kind);
+    const iw = Math.round(Math.min(W0 * 0.24, 220)), ih = Math.round(iw * 0.62);
+    const big = shownId ? await stagePictures(graph, { ...o, only: [shownId], width: W0, height: bigH, domainBox,
+      ...(wantsBox ? { domainInset: { width: iw, height: ih } } : {}) }) : new Map();
     if (gone) return null;
-    const e = big.get(nodeId);
+    const e = big.get(shownId);
     if (e) {
       e.el.classList.add("sp-big");
       e.el.style.position = "absolute";
@@ -706,8 +746,24 @@ export function stageStack(graph, nodeId, host, opts = {}) {
       // a family's members sit side by side, lower than the room: in its middle
       const hh = e.el.offsetHeight;
       if (hh && hh < bigH) e.el.style.top = `${H0 - bigH + Math.round((bigH - hh) / 2)}px`;
+      if (shownId !== nodeId) {
+        const from = (graph.nodes || []).find((n) => n.id === shownId) || {};
+        wrap.appendChild(note("sp-from", `The part as after ${from.label || shownId}`,
+          `left:0;top:${H0 - bigH}px`));
+      }
+      if (e.inset && e.domain) {
+        const box = document.createElement("figure");
+        box.className = "sp-domain";
+        box.style.cssText = `position:absolute;right:0;bottom:0;margin:0;width:${iw}px;pointer-events:none`;
+        box.appendChild(imgEl("sp-domain-img", e.inset, `position:static;display:block;width:${iw}px;height:${ih}px`));
+        const cap = document.createElement("figcaption");
+        cap.textContent = `Far field \u00b7 ${boxWords(e.domain)}`;
+        cap.style.cssText = "font-size:11px;line-height:1.4;color:var(--text-faint);text-align:right;white-space:nowrap";
+        box.appendChild(cap);
+        wrap.appendChild(box);
+      }
     }
-    return { entries: back, big: e || null };
+    return { entries: back, big: e ? { ...e, shown: shownId } : null };
   })();
   ready.catch((err) => console.warn("stage stack: not drawn", err));
   return {
