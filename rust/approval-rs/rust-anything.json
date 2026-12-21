@@ -1,0 +1,776 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/agents/intake/approval.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "approval-rs",
+  "exports": [
+    {
+      "name": "is_question",
+      "file": "src/meshpipeline/agents/intake/approval.py",
+      "line": 61,
+      "params": [
+        {
+          "name": "message",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "engine",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "classify",
+      "file": "src/meshpipeline/agents/intake/approval.py",
+      "line": 85,
+      "params": [
+        {
+          "name": "message",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "engine",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "ends_with_proceed_ask",
+      "file": "src/meshpipeline/agents/intake/approval.py",
+      "line": 122,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "create_at",
+      "file": "src/meshpipeline/agents/intake/approval.py",
+      "line": 148,
+      "params": [
+        {
+          "name": "owner_id",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "session_id",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "selection_id",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "token_id",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "canonical",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "fingerprint",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "payload",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "summary",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "proposal_revision",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "proposal_msg_count",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "intent_canonical",
+          "ts_type": "dict | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "intent_fingerprint",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\"",
+          "keyword_only": true
+        },
+        {
+          "name": "now",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "new_id",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "engineer_payload",
+      "file": "src/meshpipeline/agents/intake/approval.py",
+      "line": 184,
+      "params": [
+        {
+          "name": "route",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "domain",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\"",
+          "keyword_only": true
+        },
+        {
+          "name": "patches",
+          "ts_type": "unknown[] | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "through",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "False",
+          "keyword_only": true
+        },
+        {
+          "name": "input_kind",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\"",
+          "keyword_only": true
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "is_live_at",
+      "file": "src/meshpipeline/agents/intake/approval.py",
+      "line": 233,
+      "params": [
+        {
+          "name": "approval",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "now",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "verify_at",
+      "file": "src/meshpipeline/agents/intake/approval.py",
+      "line": 245,
+      "params": [
+        {
+          "name": "approval",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "owner_id",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "session_id",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "selection",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "user_msg_count",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "now",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "defer",
+      "file": "src/meshpipeline/agents/intake/approval.py",
+      "line": 270,
+      "params": [
+        {
+          "name": "approval",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "invalidate_at",
+      "file": "src/meshpipeline/agents/intake/approval.py",
+      "line": 282,
+      "params": [
+        {
+          "name": "approval",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "reason",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "now",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "part_reopened",
+      "file": "src/meshpipeline/agents/intake/approval.py",
+      "line": 295,
+      "params": [
+        {
+          "name": "approval",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "revivable_at",
+      "file": "src/meshpipeline/agents/intake/approval.py",
+      "line": 311,
+      "params": [
+        {
+          "name": "approval",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "user_msg_count",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "now",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "revive",
+      "file": "src/meshpipeline/agents/intake/approval.py",
+      "line": 321,
+      "params": [
+        {
+          "name": "approval",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "user_msg_count",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "rearm_at",
+      "file": "src/meshpipeline/agents/intake/approval.py",
+      "line": 340,
+      "params": [
+        {
+          "name": "approval",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "user_msg_count",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "now",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "new_id",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "changes_between",
+      "file": "src/meshpipeline/agents/intake/approval.py",
+      "line": 375,
+      "params": [
+        {
+          "name": "before",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "after",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "limit",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "6",
+          "keyword_only": true
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "changed_line",
+      "file": "src/meshpipeline/agents/intake/approval.py",
+      "line": 405,
+      "params": [
+        {
+          "name": "changes",
+          "ts_type": "string[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "since_run",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "False",
+          "keyword_only": true
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "builder_payload",
+      "file": "src/meshpipeline/agents/intake/approval.py",
+      "line": 412,
+      "params": [
+        {
+          "name": "approval",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "dispatched_card",
+      "file": "src/meshpipeline/agents/intake/approval.py",
+      "line": 506,
+      "params": [
+        {
+          "name": "gate",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "engine_provenance_event",
+      "file": "src/meshpipeline/agents/intake/approval.py",
+      "line": 632,
+      "params": [
+        {
+          "name": "approved",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "payload_mismatch_data",
+      "file": "src/meshpipeline/agents/intake/approval.py",
+      "line": 751,
+      "params": [
+        {
+          "name": "payload",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "snapshot",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "source_identity",
+          "ts_type": "dict | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "repair_goal_for",
+      "file": "src/meshpipeline/agents/intake/approval.py",
+      "line": 803,
+      "params": [
+        {
+          "name": "approved",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "confirmed",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "bypass_allowed",
+          "ts_type": "boolean",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "chosen",
+          "ts_type": "string | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "accepted_line",
+      "file": "src/meshpipeline/agents/intake/approval.py",
+      "line": 946,
+      "params": [
+        {
+          "name": "filename",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "job_id",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "repair_goal",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "ConfirmStatus",
+      "file": "src/meshpipeline/agents/intake/approval.py",
+      "line": 437,
+      "reason": "class: inherits from str, enum.Enum, public class attribute `already_dispatched`, public class attribute `already_running`, public class attribute `dispatch_failed`, public class attribute `dispatched`, public class attribute `inconsistent`, public class attribute `no_confirmed_unit`, public class attribute `no_geometry`, public class attribute `quota_exceeded`, public class attribute `refused`, public class attribute `source_expired`"
+    },
+    {
+      "name": "ConfirmOutcome",
+      "file": "src/meshpipeline/agents/intake/approval.py",
+      "line": 452,
+      "reason": "class: `@property` method `ok`, decorated with `@dataclass`, public class attribute `dispatched`, public class attribute `filename`, public class attribute `job_id`, public class attribute `message`, public class attribute `status`"
+    },
+    {
+      "name": "ApprovalTransactionError",
+      "file": "src/meshpipeline/agents/intake/approval.py",
+      "line": 467,
+      "reason": "class: inherits from RuntimeError, public attribute `outcome` set by `__init__`"
+    },
+    {
+      "name": "create",
+      "file": "src/meshpipeline/agents/intake/approval.py",
+      "line": 135,
+      "reason": "reads the clock (and makes an id); create_at is given them and is its port"
+    },
+    {
+      "name": "create_for_engineer",
+      "file": "src/meshpipeline/agents/intake/approval.py",
+      "line": 205,
+      "reason": "takes a source reference object and makes ids"
+    },
+    {
+      "name": "is_live",
+      "file": "src/meshpipeline/agents/intake/approval.py",
+      "line": 229,
+      "reason": "reads the clock (and makes an id); is_live_at is given them and is its port"
+    },
+    {
+      "name": "verify",
+      "file": "src/meshpipeline/agents/intake/approval.py",
+      "line": 239,
+      "reason": "reads the clock (and makes an id); verify_at is given them and is its port"
+    },
+    {
+      "name": "invalidate",
+      "file": "src/meshpipeline/agents/intake/approval.py",
+      "line": 278,
+      "reason": "reads the clock (and makes an id); invalidate_at is given them and is its port"
+    },
+    {
+      "name": "revivable",
+      "file": "src/meshpipeline/agents/intake/approval.py",
+      "line": 303,
+      "reason": "reads the clock (and makes an id); revivable_at is given them and is its port"
+    },
+    {
+      "name": "rearm",
+      "file": "src/meshpipeline/agents/intake/approval.py",
+      "line": 333,
+      "reason": "reads the clock (and makes an id); rearm_at is given them and is its port"
+    },
+    {
+      "name": "approved_card",
+      "file": "src/meshpipeline/agents/intake/approval.py",
+      "line": 487,
+      "reason": "reads the session object and builds its brief"
+    },
+    {
+      "name": "assert_payload_matches_approval",
+      "file": "src/meshpipeline/agents/intake/approval.py",
+      "line": 708,
+      "reason": "raises with a logger; payload_mismatch_data is its port"
+    },
+    {
+      "name": "confirm_pending_approval",
+      "file": "src/meshpipeline/agents/intake/approval.py",
+      "line": 851,
+      "reason": "the database transaction"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold"
+}

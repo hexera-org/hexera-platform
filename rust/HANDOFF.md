@@ -95,3 +95,17 @@ step at a time through `rust/capped.sh`).
   an unverified email change, a signed-in user could change their Firebase email to someone else's and be
   answered as that tenant; today only the console's own `emailVerified` check stops it. Fix in both languages
   (require `token.email == user.email`, or `email_verified`), as its own change after the port.
+
+## Checks to run after changing a Python original (2026-12-20)
+
+- `rust-anything map .` (about a minute) lists every port whose original changed, imports included. Moving code out of
+  `engines/base.py` made seven recordings stale (registry, vocabulary and others import it); the gates of those crates
+  had not been run again, and the first sign was an unrelated `literals` failure higher up. Re-record what it lists,
+  then gate those crates and everything built on them.
+- `gate` vouches for at most 20 path dependencies, indirect ones counted (`MAX_PATH_DEPS` in rust-anything's
+  `src/gate.rs`). `approval-rs` stands at 19 and `admission-token-rs` at 18, so a unit above them (flow, message, the
+  agent) will pass it. The limit makes sure nothing goes unread; raising it is a change to the checker, so it is the
+  owner's decision, not a port's.
+- Number text and parsing: a float exactly between two shortest spellings prints the even one in Python (Rust rounds it
+  up), `float()`/`int()` strip what `str::trim` strips but never U+001C-U+001F, and `x ** 2`/`x ** 0.5` are C's `pow`
+  (`domain_extent_gate_rs::port::pow`), not `x * x` or a square root.

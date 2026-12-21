@@ -136,9 +136,23 @@ def create(*, owner_id: str, session_id: str, selection_id: str, token_id: str,
            canonical: dict, fingerprint: str, payload: dict, summary: str,
            proposal_revision: str, proposal_msg_count: int,
            intent_canonical: dict | None = None, intent_fingerprint: str = "") -> dict:
-    now = time.time()
+    return create_at(owner_id=owner_id, session_id=session_id, selection_id=selection_id, token_id=token_id,
+                     canonical=canonical, fingerprint=fingerprint, payload=payload, summary=summary,
+                     proposal_revision=proposal_revision, proposal_msg_count=proposal_msg_count,
+                     intent_canonical=intent_canonical, intent_fingerprint=intent_fingerprint,
+                     now=time.time(), new_id=uuid.uuid4().hex)
+
+
+#: What reads the clock or makes an id has an `*_at` form that is given them (`now`, `new_id`): the part
+#: rust/approval-rs ports.
+def create_at(*, owner_id: str, session_id: str, selection_id: str, token_id: str,
+              canonical: dict, fingerprint: str, payload: dict, summary: str,
+              proposal_revision: str, proposal_msg_count: int,
+              intent_canonical: dict | None = None, intent_fingerprint: str = "",
+              now: float, new_id: str) -> dict:
+    now = float(now)
     return {
-        "id": uuid.uuid4().hex,
+        "id": new_id,
         "owner": owner_id,
         "session": session_id,
         "selection_id": selection_id,
@@ -213,13 +227,23 @@ def create_for_engineer(*, owner_id: str, session_id: str, payload: dict, source
 
 
 def is_live(approval: dict | None) -> bool:
+    return is_live_at(approval, now=time.time())
+
+
+def is_live_at(approval: dict | None, *, now: float) -> bool:
     if not approval:
         return False
-    return approval.get("status") == AWAITING and time.time() <= approval.get("expires_at", 0)
+    return approval.get("status") == AWAITING and float(now) <= approval.get("expires_at", 0)
 
 
 def verify(approval: dict | None, *, owner_id: str, session_id: str, selection: dict | None,
            user_msg_count: int) -> tuple[bool, str]:
+    return verify_at(approval, owner_id=owner_id, session_id=session_id, selection=selection,
+                     user_msg_count=user_msg_count, now=time.time())
+
+
+def verify_at(approval: dict | None, *, owner_id: str, session_id: str, selection: dict | None,
+              user_msg_count: int, now: float) -> tuple[bool, str]:
     from meshpipeline.agents.intake import engine_selection as es
 
     if not approval:
@@ -230,9 +254,9 @@ def verify(approval: dict | None, *, owner_id: str, session_id: str, selection: 
         return False, "that configuration is no longer awaiting approval"
     if approval.get("owner") != owner_id or approval.get("session") != session_id:
         return False, "that configuration belongs to a different session or owner"
-    if time.time() > approval.get("expires_at", 0):
+    if float(now) > approval.get("expires_at", 0):
         return False, "that summary has expired - I will re-check and show you a fresh one"
-    if es.state_of(selection) != es.CONFIRMED or not selection:
+    if es.state_at(selection, now=now) != es.CONFIRMED or not selection:
         return False, "the engine selection behind that summary is no longer confirmed"
     if approval.get("selection_id") != selection.get("id"):
         return False, "the engine changed after that summary was shown"
@@ -252,10 +276,14 @@ def defer(approval: dict | None) -> dict | None:
 
 
 def invalidate(approval: dict | None, reason: str) -> dict | None:
+    return invalidate_at(approval, reason, now=time.time())
+
+
+def invalidate_at(approval: dict | None, reason: str, *, now: float) -> dict | None:
     if not approval:
         return None
     return {**approval, "status": INVALIDATED, "invalidated_reason": reason,
-            "invalidated_at": time.time()}
+            "invalidated_at": float(now)}
 
 
 #: THE PART CHECK WAS OPENED AGAIN AFTER THIS PLAN (another analysis, or the openings marked again): the plan is kept as
@@ -277,11 +305,15 @@ def revivable(approval: dict | None, *, user_msg_count: int) -> bool:
     the user's answer read as a change (not because a gate refused it, or it expired), and that
     answer was exactly the message the summary waited for. The caller decides only when the turn
     then changed nothing (agents/intake/agent.py: no new submission)."""
+    return revivable_at(approval, user_msg_count=user_msg_count, now=time.time())
+
+
+def revivable_at(approval: dict | None, *, user_msg_count: int, now: float) -> bool:
     if not approval or approval.get("status") != INVALIDATED:
         return False
     if not str(approval.get("invalidated_reason") or "").startswith(_ANSWERED_WITH):
         return False
-    if time.time() > float(approval.get("expires_at", 0) or 0):
+    if float(now) > float(approval.get("expires_at", 0) or 0):
         return False
     return int(approval.get("expected_confirmation_msg_count", -1)) == int(user_msg_count)
 
@@ -302,10 +334,14 @@ def rearm(approval: dict, *, user_msg_count: int) -> dict:
     """THE PLAN OFFERED AGAIN, as it stands: a fresh awaiting snapshot of the same approved submission - a new id, a
     new expiry, answerable by the user's next message - with no trace of a run (a snapshot that dispatched a run
     that never started, or that expired unanswered). The approval authority verifies it like any other."""
-    now = time.time()
+    return rearm_at(approval, user_msg_count=user_msg_count, now=time.time(), new_id=uuid.uuid4().hex)
+
+
+def rearm_at(approval: dict, *, user_msg_count: int, now: float, new_id: str) -> dict:
+    now = float(now)
     out = {k: v for k, v in approval.items()
            if k not in ("job_id", "invalidated_reason", "invalidated_at", "dispatched_at", "approved_at")}
-    out.update(id=uuid.uuid4().hex, status=AWAITING, created_at=now, expires_at=now + APPROVAL_TTL_S,
+    out.update(id=new_id, status=AWAITING, created_at=now, expires_at=now + APPROVAL_TTL_S,
                expected_confirmation_msg_count=int(user_msg_count) + 1,
                rearmed_count=int(approval.get("rearmed_count", 0) or 0) + 1)
     return out
@@ -710,6 +746,20 @@ def assert_payload_matches_approval(payload: dict, snapshot: dict, source_ref, *
                      "approval record %s - drifted field(s): %s - refusing to dispatch",
                      snapshot_id, drifted)
         raise ApprovalTransactionError(ConfirmOutcome(ConfirmStatus.inconsistent, _INCONSISTENT))
+
+
+def payload_mismatch_data(payload: dict, snapshot: dict, source_identity: dict | None = None) -> dict | None:
+    """`assert_payload_matches_approval` as plain data: None when the run is what was approved, else the refusal's
+    status and message; the source reference as its `identity()`."""
+    import logging
+
+    from meshpipeline.agents.intake import admission_token as at
+    source = None if source_identity is None else at._Identified(source_identity)
+    try:
+        assert_payload_matches_approval(payload, snapshot, source, logger=logging.getLogger(__name__))
+    except ApprovalTransactionError as exc:
+        return {"status": exc.outcome.status.value, "message": exc.outcome.message}
+    return None
 
 
 async def _refuse_in_the_conversation(db, session_repo, session_id, gate: dict, snapshot: dict,

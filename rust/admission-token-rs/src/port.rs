@@ -28,7 +28,7 @@ fn space(c: char) -> bool {
     c.is_whitespace() || ('\u{1C}'..='\u{1F}').contains(&c)
 }
 
-fn truthy(v: &Value) -> Result<bool, String> {
+pub fn truthy(v: &Value) -> Result<bool, String> {
     Ok(!str_or_empty(v)?.is_empty())
 }
 
@@ -81,23 +81,29 @@ fn sorted_items(v: &Value) -> Result<Vec<(String, Value)>, String> {
 }
 
 /// `float(v)`, or Python's error.
-fn py_float(v: &Value) -> Result<f64, String> {
-    use domain_extent_gate_rs::port::{Fail, to_float};
-    match to_float(v) {
-        Err(Fail::Caught) if v.is_string() => Err(format!(
+pub fn py_float(v: &Value) -> Result<f64, String> {
+    if let Some(f) = measured_setup_rs::port::float(v) {
+        return Ok(f);
+    }
+    match (marker(v), v) {
+        // an int past the bindings' own: its nearest float, or Python's OverflowError
+        (Some(("$int", Value::String(s))), _) => {
+            let near = s.parse().ok().filter(|f: &f64| f.is_finite());
+            near.ok_or_else(|| "OverflowError: int too large to convert to float".into())
+        }
+        (_, Value::String(_)) => Err(format!(
             "ValueError: could not convert string to float: {}",
             repr(v)?
         )),
-        Err(Fail::Caught) => Err(format!(
+        _ => Err(format!(
             "TypeError: float() argument must be a string or a real number, not '{}'",
             py_type(v)
         )),
-        got => got.map_err(Fail::into_error),
     }
 }
 
 /// A float as the bindings carry it.
-fn num(x: f64) -> Value {
+pub fn num(x: f64) -> Value {
     match x {
         x if x.is_nan() => json!({ "$num": "NaN" }),
         x if x.is_infinite() => json!({ "$num": if x > 0.0 { "Infinity" } else { "-Infinity" } }),

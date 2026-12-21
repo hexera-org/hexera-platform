@@ -17,7 +17,7 @@ mimalloc = { version = "0.1", features = ["local_dynamic_tls"] }
 vocabulary-rs = { path = "../vocabulary-rs", default-features = false }
 turn-rs = { path = "../turn-rs", default-features = false }
 unit-clarification-rs = { path = "../unit-clarification-rs", default-features = false }
-domain-extent-gate-rs = { path = "../domain-extent-gate-rs", default-features = false }
+measured-setup-rs = { path = "../measured-setup-rs", default-features = false }
 engine-selection-rs = { path = "../engine-selection-rs", default-features = false }
 artifact-policy-rs = { path = "../artifact-policy-rs", default-features = false }
 sha2 = "0.10"
