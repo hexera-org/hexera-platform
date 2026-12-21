@@ -92,7 +92,8 @@ def test_the_picker_lists_the_builds_measures_and_recolours(live, bracket):
         if r["key"] in by:
             assert r["label"] == by[r["key"]]["label"], r
     sj = next(r for r in rows if r["key"] == "scaled_jacobian")
-    assert sj["worst"] == f"worst {float(f'{by['scaled_jacobian']['range']['min']:.3g}'):g}", sj
+    sj_min = by["scaled_jacobian"]["range"]["min"]
+    assert sj["worst"] == f"worst {float(f'{sj_min:.3g}'):g}", sj
     # nothing colours the mesh yet: no row is on, and no "Part colours"
     assert not any(r["on"] for r in rows) and None not in keys
 
