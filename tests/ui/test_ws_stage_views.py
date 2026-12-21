@@ -161,3 +161,42 @@ def test_screens_at_1920(page, base_url, name):
 def test_flow_steps_selected(page, base_url, chosen):
     _show(page, base_url, "cfd_case", chosen)
     _shot(page, f"cfd_case_{chosen}_1440")
+
+
+# ------------------------------------------------------------------------------------------------ the ?mock=1 page
+def _mock_slots(live):
+    from test_ws_pipeline_pictures import _slots
+    return _slots(live)
+
+
+@pytest.mark.parametrize("which", ["fea", "cfd", "family"])
+def test_mock_pipeline_has_no_empty_slot_on_a_finished_build(live, base_url, which):
+    """Every step that ran on a finished build has its picture on the real Pipeline tab: a skipped step alone has none
+    (and no frame); a family's finished members likewise, its running member's mesh steps waiting."""
+    from test_ws_pipeline_frame import PANE, _open as open_pipeline
+    from test_ws_pipeline_pictures import CFD, _graphs
+    from test_ws_pipeline_v3 import STUDY, member_graphs
+    if which == "family":
+        builds = [{"number": n, "status": st, "study_id": "st_41", "study_kind": "family", "slot": i, "slot_name": nm,
+                   "try": 1} for i, (n, st, nm) in enumerate([(14, "passed", "coarse"), (15, "building", "medium"),
+                                                               (16, "passed", "fine")])]
+        open_pipeline(live, base_url, study=STUDY, builds=builds, size=(1440, 900))
+        _graphs(live, member_graphs())
+        live.evaluate("window.__reg.openWindow('pipeline', {study: 'st_41'}); true")
+    else:
+        open_pipeline(live, base_url, **({"graph": CFD} if which == "cfd" else {}), size=(1440, 900))
+    live.wait_for(f"[...{PANE}.querySelectorAll('.wpl-pic img.sp-part')].length >= 6 && [...{PANE}"
+                  ".querySelectorAll('.wpl-pic img.sp-part')].every((i) => i.complete && i.naturalWidth > 0)",
+                  timeout=90, what="the pictures")
+    live.evaluate("new Promise((r) => setTimeout(r, 1500))")
+    slots = _mock_slots(live)
+    steps = live.evaluate(f"""[...{PANE}.querySelectorAll('.wpl-step')].map((s) => [s.dataset.node,
+      s.classList.contains('is-skipped') || /skipped/i.test(s.textContent.split('\\n')[0] || '')])""")
+    skipped = {n for n, sk in steps if sk}
+    empty = [x for x in slots if not x[7] and x[0] not in skipped and x[2] != "dashed"]
+    assert not empty, (empty, skipped)
+    if which != "family":
+        assert not [x for x in slots if x[2] == "dashed"], slots
+    import _shots
+    _shots.SHOTS = SHOTS
+    _shots.screenshot(live, f"mock_{which}_1440x900.png")

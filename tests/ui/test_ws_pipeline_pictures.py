@@ -76,10 +76,12 @@ def _select(live, node):
 @pytest.mark.parametrize("size", SIZES, ids=lambda s: f"{s[0]}x{s[1]}")
 def test_idle_and_volume_selected_draw_the_real_part(live, base_url, size):
     _open(live, base_url, size=size)
-    got = _pictured(live, 4, "the build's pictures")
-    # CAD in, Check and the delivered fix round have stored views; Export ships that delivered mesh, so it is pictured
-    # by the fix round's view; each picture fills its slot
-    assert sorted({g[0] for g in got}) == ["cad", "check", "export", "fix:b2"], got
+    got = _pictured(live, 8, "the build's pictures")
+    # every step that ran has a picture: CAD in, Check and the delivered fix round by their stored views, the first
+    # try's Surface / Volume / Quality and Opus's review of it by that round's own light views (engineer/stage_views);
+    # Export ships the delivered mesh, so it is pictured by the fix round's view; each picture fills its slot
+    assert sorted({g[0] for g in got}) == ["cad", "check", "export", "fix:b2", "quality", "review", "surface",
+                                           "volume"], got
     srcs = live.evaluate(f"""['fix:b2', 'export'].map((n) => {PANE}.querySelector(`.wpl-pic[data-node="${{n}}"] img.sp-part`).src)""")
     assert srcs[0] == srcs[1], "export is not the delivered fix round's picture"
     # a finished build: a step without a picture shows no frame at all (a dashed slot means "still to come"), and every
@@ -93,14 +95,13 @@ def test_idle_and_volume_selected_draw_the_real_part(live, base_url, size):
     assert all([w, h] == slot for _n, _m, w, h in got), (got, slot)
     _shoot(live, f"idle_{size[0]}x{size[1]}.png")
     st = _select(live, "fix:b2")
-    assert st["stack"] == st["box"] and st["back"] == 4, st          # the stack fills the stage area it is given
+    assert st["stack"] == st["box"] and st["back"] == 8, st          # the stack fills the stage area it is given
     _shoot(live, f"step_selected_fix_{size[0]}x{size[1]}.png")
     live.evaluate("document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}))")
     live.evaluate("new Promise((r) => setTimeout(r, 400))")
     st = _select(live, "volume")
-    # build b1's volume mesh was remade by the fix round: only the delivered mesh is stored, so the stack shows the
-    # part as the step before it left it, and says so
-    assert st["from"] == "The part as after Check", st
+    # build b1's volume mesh was remade by the fix round, and its own cut was kept: the stack shows that round's
+    assert st["from"] == "", st
     _shoot(live, f"step_selected_volume_{size[0]}x{size[1]}.png")
     assert_clean(live, "the Pipeline's pictures")
 
@@ -148,14 +149,16 @@ def test_family_one_camera_for_its_meshes(live, base_url, size):
 @pytest.mark.parametrize("size", SIZES, ids=lambda s: f"{s[0]}x{s[1]}")
 def test_flow_far_field_frames_the_part_with_its_box_beside(live, base_url, size):
     _open(live, base_url, graph=CFD, size=size)
-    got = _pictured(live, 6, "the flow build's pictures")
-    # the delivered mesh is the quality step's (the graph marks it delivered): Export shows it
-    assert sorted({g[0] for g in got}) == ["cad", "check", "export", "quality", "repair", "surface"], got
+    got = _pictured(live, 10, "the flow build's pictures")
+    # every step has a picture: the far field, the cut volume and the layers by the build's light views; the delivered
+    # mesh is the quality step's (the graph marks it delivered): Export shows it
+    assert sorted({g[0] for g in got}) == ["cad", "check", "export", "far_field", "layers", "quality", "repair",
+                                           "review", "surface", "volume"], got
     _one_box(_slots(live))
     assert live.evaluate(f"{PANE}.querySelectorAll('.wpl-pic .sp-domain, .wpl-pic img.sp-domain').length") == 0
     _shoot(live, f"cfd_idle_{size[0]}x{size[1]}.png")
     st = _select(live, "far_field")
-    assert st["from"] == "The part as after Surface mesh", st
+    assert st["from"] == "", st                        # its own picture: the part in its box
     assert st["domain"] == "Far field \u00b7 2.2 \u00d7 1.1 \u00d7 1.1 m", st
     _shoot(live, f"step_selected_far_field_{size[0]}x{size[1]}.png")
     assert_clean(live, "the Pipeline's pictures, a flow build")

@@ -450,6 +450,16 @@ def mock_views() -> dict:
            R.CFD_VIEWS["repair_surfaces"]: repair_payload(cfd),
            R.CFD_VIEWS["surface_mesh"]: surface_payload(cfd, quads=True, build=5,
                                                         domain=[box[0], box[3], box[1], box[4], box[2], box[5]])}
+    # THE LIGHT VIEWS of every round (engineer/stage_views on real volumes): the bracket's first try (coarser) and its
+    # fix round, the mirror's fluid in its box with five wall layers
+    light = {"b1": light_payloads(l_bracket(0.8, seed=12)), "b2": light_payloads(fea)}
+    for key, url in R.VIEWS.items():
+        if "@" in key:
+            out[url] = light[key.split("@")[1]][url.rsplit("/", 1)[1]]
+    flow = light_payloads(cfd, domain=[box[0], box[3], box[1], box[4], box[2], box[5]], layers=5)
+    for key, url in R.CFD_VIEWS.items():
+        if "@" in key:
+            out[url] = flow[url.rsplit("/", 1)[1]]
     return out
 
 
@@ -465,9 +475,6 @@ def write_mock_views() -> None:
         index[url] = name
     (d / "index.json").write_text(_json.dumps(index, indent=1) + "\n")
 
-
-if __name__ == "__main__":
-    write_mock_views()
 
 
 # ------------------------------------------------------------------------------------------ the light stage views
@@ -688,3 +695,7 @@ def light_case(name: str) -> dict:
             if n["id"] == "quality":
                 n["delivered"] = True                      # (the graph marks the delivered build's last step)
     return c
+
+
+if __name__ == "__main__":
+    write_mock_views()

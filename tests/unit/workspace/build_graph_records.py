@@ -167,7 +167,12 @@ SID = "7a1d2c3e-0000-4000-8000-0000000000aa"
 VIEWS = {"cad_skin": f"/api/v1/geometry/{SID}/check/skin", "findings": f"/api/v1/geometry/{SID}/check/edge-health",
          "surface_mesh": f"/api/v1/parts/{SID}/builds/3/surface",
          "quality_colours": f"/api/v1/parts/{SID}/builds/3/surface",
-         "section": "/api/v1/simulation/4f1c0e2a-0000-4000-8000-000000000003/section.bin"}
+         "section": "/api/v1/simulation/4f1c0e2a-0000-4000-8000-000000000003/section.bin",
+         # each round's light views (engineer/stage_views; builds.view_refs "<kind>@<build>"): the first try's own
+         # surface, cut and quality, and the fix round's
+         **{f"{kind}@{b}": f"/api/v1/parts/{SID}/builds/3/stage-views/{b}/{name}"
+            for b in ("b1", "b2") for kind, name in (("round_quality", "surface"), ("volume_cut", "volume_cut"),
+                                                      ("round_surface", "surface"))}}
 
 
 def graph(done: bool = True) -> dict:
@@ -295,7 +300,12 @@ CFD_VIEWS = {"cad_skin": f"/api/v1/geometry/{CFD_SID}/check/skin",
              "findings": f"/api/v1/geometry/{CFD_SID}/check/edge-health",
              "repair_surfaces": "/api/v1/simulation/9b2e5d10-0000-4000-8000-000000000007/repair/surfaces",
              "surface_mesh": f"/api/v1/parts/{CFD_SID}/builds/5/surface",
-             "quality_colours": f"/api/v1/parts/{CFD_SID}/builds/5/surface"}
+             "quality_colours": f"/api/v1/parts/{CFD_SID}/builds/5/surface",
+             # the build's light views: its cut volume, its far field, its layers, its surface with quality
+             **{f"{kind}@b1": f"/api/v1/parts/{CFD_SID}/builds/5/stage-views/b1/{name}"
+                for kind, name in (("round_quality", "surface"), ("volume_cut", "volume_cut"),
+                                   ("layer_cover", "layers"), ("far_field_box", "far_field"),
+                                   ("round_surface", "surface"))}}
 
 
 def cfd_graph() -> dict:

@@ -535,6 +535,10 @@
     {
      "kind": "surface_mesh",
      "url": "/api/v1/parts/7a1d2c3e-0000-4000-8000-0000000000cf/builds/5/surface"
+    },
+    {
+     "kind": "round_surface",
+     "url": "/api/v1/parts/7a1d2c3e-0000-4000-8000-0000000000cf/builds/5/stage-views/b1/surface"
     }
    ]
   },
@@ -629,7 +633,13 @@
       "status": "done"
      }
     ]
-   }
+   },
+   "views": [
+    {
+     "kind": "far_field_box",
+     "url": "/api/v1/parts/7a1d2c3e-0000-4000-8000-0000000000cf/builds/5/stage-views/b1/far_field"
+    }
+   ]
   },
   {
    "id": "volume",
@@ -763,7 +773,13 @@
       "status": "done"
      }
     ]
-   }
+   },
+   "views": [
+    {
+     "kind": "volume_cut",
+     "url": "/api/v1/parts/7a1d2c3e-0000-4000-8000-0000000000cf/builds/5/stage-views/b1/volume_cut"
+    }
+   ]
   },
   {
    "id": "layers",
@@ -872,7 +888,13 @@
       "status": "done"
      }
     ]
-   }
+   },
+   "views": [
+    {
+     "kind": "layer_cover",
+     "url": "/api/v1/parts/7a1d2c3e-0000-4000-8000-0000000000cf/builds/5/stage-views/b1/layers"
+    }
+   ]
   },
   {
    "id": "quality",
@@ -988,6 +1010,10 @@
     {
      "kind": "quality_colours",
      "url": "/api/v1/parts/7a1d2c3e-0000-4000-8000-0000000000cf/builds/5/surface"
+    },
+    {
+     "kind": "round_quality",
+     "url": "/api/v1/parts/7a1d2c3e-0000-4000-8000-0000000000cf/builds/5/stage-views/b1/surface"
     }
    ]
   },
@@ -1055,7 +1081,13 @@
       }
      }
     ]
-   }
+   },
+   "views": [
+    {
+     "kind": "round_quality",
+     "url": "/api/v1/parts/7a1d2c3e-0000-4000-8000-0000000000cf/builds/5/stage-views/b1/surface"
+    }
+   ]
   },
   {
    "id": "export",
