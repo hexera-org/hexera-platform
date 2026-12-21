@@ -768,6 +768,21 @@ def _why_slow(work: dict, kept: list[dict]) -> list[str]:
     return out
 
 
+#: THE READING'S STEP AS OPUS SAYS IT (Areen, 21 Dec: never "still being read" with no time)
+STATE_WORDS = {"queued": "waiting for a free worker", "reading": "reading the part's bodies and faces",
+               "waits_check": "waiting on the geometry check"}
+
+
+def _step_words(state: str, progress: dict | None) -> str:
+    """Where the reading is, in plain words: its own state, and the geometry check's step when it waits on it."""
+    from meshpipeline.application import geometry_progress as GP
+    said = STATE_WORDS.get(state, "starting")
+    cur = ((progress or {}).get("scout") or {}).get("current")
+    if state == "waits_check" and cur in GP.SCOUT_STEPS:
+        said += f" ({GP._words(cur, False)[0].rstrip('…').lower()})"
+    return said
+
+
 def reading_eta(session_id: str, source: dict | None = None, *, now: float | None = None) -> dict[str, Any]:
     """WHERE THE PART'S READING STANDS AND ROUGHLY HOW LONG IS LEFT, for Opus to say while the part is read (and for
     whoever else asks: application/engineer_chat). Pure read; never raises. Keys:
@@ -775,12 +790,12 @@ def reading_eta(session_id: str, source: dict | None = None, *, now: float | Non
     share when there is one, else None), expected_s (the whole reading), remaining_s (None when nothing can say, or
     once past the estimate - past_estimate True), remaining_words ("about 2 minutes"), basis (measured |
     past_readings | check_timing | none), basis_words, work (what the file holds, as measured) and why_slow
-    (plain facts that explain a long reading, e.g. many open edges)."""
+    (plain facts that explain a long reading, e.g. many open edges), step (where the reading is, in plain words)."""
     at = time.time() if now is None else float(now)
     out: dict[str, Any] = {"state": "none", "started_at": None, "elapsed_s": None, "progress": None,
                            "expected_s": None, "remaining_s": None, "remaining_words": "", "past_estimate": False,
                            "basis": "none", "basis_words": "nothing has measured the file yet", "work": {},
-                           "why_slow": []}
+                           "why_slow": [], "step": ""}
     try:
         from meshpipeline.application.geometry_progress import read_progress
         from meshpipeline.contracts.object_storage import get_object_store
@@ -811,6 +826,7 @@ def reading_eta(session_id: str, source: dict | None = None, *, now: float | Non
                 work["size_bytes"] = int(cwork["size_bytes"])
         kept = [r for r in ((_get_json(store, READING_TIMINGS_KEY) or {}).get("readings") or []) if isinstance(r, dict)]
         out["work"], out["why_slow"] = work, _why_slow(work, kept)
+        out["step"] = _step_words(state, progress)
         elapsed = float(out["elapsed_s"] or 0.0)
         expected: float | None = None
         fraction = _check_fraction(progress, work, at) if state == "waits_check" else None

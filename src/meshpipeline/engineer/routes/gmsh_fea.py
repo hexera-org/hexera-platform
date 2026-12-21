@@ -17,12 +17,14 @@ from meshpipeline.engines.gmsh.fea_tiny import TINY_SHARE
 
 MODULE = "meshpipeline.engineer.routes.gmsh_fea"
 #: ONE BUILD TO A COUNT TARGET (Areen, 20 Dec: "aim for about 150k" took up to 3 whole 3D meshes, 14 min each on a dirty
-#: part): every size is scaled together by the factor whose SURFACE mesh predicts the target (engineer/count_estimate:
-#: k V (T / A)^1.5), found with up to SURFACE_AIMS surface meshes (seconds each); the volume is meshed once. It is built
-#: again (COUNT_BUILDS at most) only when the real count lands outside the estimate's own measured range round the
-#: target, and the build's notes say so.
+#: part): every size is scaled together by the factor whose SURFACE mesh lands the target (_aim: up to SURFACE_AIMS
+#: surface meshes, seconds each, inside the build); the volume is meshed once. It is built again (COUNT_BUILDS at most)
+#: only when the real count lands outside COUNT_BAND x the target, and the build's notes say so. Never said as a count.
 SURFACE_AIMS = 4
 COUNT_BUILDS = 2
+COUNT_BAND = (0.67, 1.65)
+#: tetrahedra per surface triangle and per V (T / A)^1.5 (dev box lab fit, 21 Dec: 61 builds of 11 parts)
+SURFACE_TETS, VOLUME_TETS = 1.37, 0.85
 #: gmsh's pass that untangles quadratic midside nodes curved onto the CAD (Mesh.HighOrderOptimize: 2 = elastic +
 #: optimisation), told to the engineer in defaults()
 HIGH_ORDER_OPTIMIZE = 2
@@ -38,9 +40,6 @@ class GmshFea:
     part: dict[str, Any] | None = None
     #: gives the file to open, asked for once and only when something opens the part (engineer/part_input._again)
     open_part: Callable[[], str] | None = None
-    #: the count estimate's calibration a count target is aimed with (engineer/count_estimate.model: this
-    #: deployment's logged builds, set by the session); None: the lab seed
-    count_model: dict[str, Any] | None = None
 
     def __init__(self, cad_path: str | Path, unit_to_mm: float = 1.0, threads: int = 2):
         self._cad = str(cad_path)
@@ -88,9 +87,9 @@ class GmshFea:
                                              "them straight instead"},
                 "count_target": {"builds": 1, "most_builds": COUNT_BUILDS,
                                  "words": "a count target scales every size together by the factor a quick surface "
-                                          "mesh of the part says lands the count, so ONE volume build lands near it; "
-                                          "it is built a second time only when the real count is far off (outside "
-                                          "the estimate's measured range), and the build's notes then say so"},
+                                          "mesh of the part, inside the build, says lands the count, so ONE volume "
+                                          "build lands near it; it is built a second time only when the real count "
+                                          "is far off, and the build's notes then say so"},
                 "rework_growth": {"words": "a rework regrades its area to the kept elements at the growth set with "
                                            "set_growth (the same default rate otherwise)"},
                 # (the automatic cusp pass, told like the curved elements: re-audit 4 fea note, CUSP-1)
@@ -144,33 +143,13 @@ class GmshFea:
             write_json(res_path, res)
         return again
 
-    def probe(self, run_dir: Path, controls: list[dict[str, Any]], factors: tuple[float, ...] = (1.0,), *,
-              stall_s: float = STALL_S) -> dict[str, Any] | None:
-        """THE SURFACE COUNT PROBE: the part's surfaces meshed at the planned sizes (each size x every factor), as
-        _probe writes them ({"points": [{factor, triangles, quads, area_mm2, seconds}], volume_factor, kind, ...}),
-        or None when it did not run. Seconds on most parts; never a volume mesh."""
-        import hashlib
-        key = hashlib.sha1(json.dumps([controls, list(factors)], sort_keys=True, default=str).encode()).hexdigest()[:12]
-        out = run_dir / "probes" / key
-        job = {"cad": self.cad, "unit_to_mm": self.k, "out": str(out), "controls": controls,
-               "scene": str(run_dir / "scene" / "scene.json"), "threads": self.threads, "factors": list(factors)}
-        write_json(out / "job.json", job)
-        code, seconds, _tail = run_child(MODULE, ["probe", str(out / "job.json")], stall_s=stall_s,
-                                         log=out / "probe.log", watch=out)
-        got = out / "probe.json"
-        if not got.exists():
-            return None
-        res = json.loads(got.read_text(encoding="utf-8"))
-        return {**res, "wall_s": round(seconds, 2)} if res.get("ok") and code == 0 else None
-
     def _build_once(self, run_dir: Path, build_id: str, controls: list[dict[str, Any]], *,
                     stall_s: float = STALL_S) -> BuildResult:
         out = run_dir / "builds" / build_id
         job = {"cad": self.cad, "unit_to_mm": self.k, "out": str(out), "controls": controls,
                "scene": str(run_dir / "scene" / "scene.json"), "threads": self.threads,
-               # (the vCPUs HXT runs on: this machine's, as the finish options counted them)
-               "machine_cpus": machine_cpus(),
-               **({"count_model": dict(self.count_model)} if self.count_model else {})}
+               # (the vCPUs HXT runs on: this machine's)
+               "machine_cpus": machine_cpus()}
         write_json(out / "job.json", job)
         # THE MESHER'S OWN PROGRESS, read from its log as it runs (engines/mesher_log): its stage and count to the run
         # box, its pace kept, and a stall measured against that pace told to the user and to Opus
@@ -1070,16 +1049,14 @@ def _build(job: dict[str, Any]) -> None:
                                           "note": "an FEA solid mesh has no boundary layers or flow; they are for "
                                                   "CFD"})
         target = next((int(c["elements"]) for c in reversed(controls) if c.get("op") == "count_target"), None)
-        from meshpipeline.engineer import count_estimate as CE
-        cal = dict(job.get("count_model") or CE.model())
-        volume = CE.volume_of(scene)
+        volume = sum(float(p.get("volume_mm3") or 0) for p in scene.get("parts") or [] if isinstance(p, dict))
         factor = 1.0
         tries: list[tuple[float, int]] = []
         cusps_done: list[dict[str, Any]] = []
         tried = False
         mesh_s = 0.0
         if target and volume:
-            factor, aims = _aim(gmsh, target, volume, float(cal.get("k") or 1.0), whole_f, fresh_mesh)
+            factor, aims = _aim(gmsh, target, volume, whole_f, fresh_mesh)
             tried = tried or bool(aims)
             result["count_aim"] = aims
         for _i in range(COUNT_BUILDS if target else 1):
@@ -1091,12 +1068,11 @@ def _build(job: dict[str, Any]) -> None:
             mesh_s = time.monotonic() - t_mesh
             n = sum(len(t) for t in gmsh.model.mesh.getElements(3)[1])
             tries.append((factor, n))
-            if not target or n == 0 or not CE.far_off(n, target, cal) or _i == COUNT_BUILDS - 1:
+            if not target or n == 0 or COUNT_BAND[0] <= n / target <= COUNT_BAND[1] or _i == COUNT_BUILDS - 1:
                 break
             was = factor
             factor *= (n / target) ** (1.0 / 3.0)
-            result["notes"].append(f"the build landed {n:,} elements, far from the {target:,} asked (outside the "
-                                   "estimate's measured range), so it was built once more with every size x "
+            result["notes"].append(f"the build landed {n:,} elements, far from the {target:,} asked, so it was built once more with every size x "
                                    f"{factor:.3g} (was x {was:.3g})")
         if target and tries:
             # (the mesh made last is the one kept: making an earlier one again would be another whole build)
@@ -1108,9 +1084,6 @@ def _build(job: dict[str, Any]) -> None:
                                               + (f"{len(tries)} builds: the first was far off" if len(tries) > 1
                                                  else "one build") + "; counts are never exact)"})
             result["size_factor"] = round(best_f, 4)
-        # THE BUILD'S OWN SURFACE, for the count estimate's log (engineer/count_estimate.log_build): its real
-        # triangles and area beside the real volume count
-        result["surface"] = {**_surface_now(gmsh), "factor": tries[-1][0] if tries else 1.0}
         # NO SHAPE PASS UNASKED (the audit, 16 Dec): the worst linear shape is said; a pass is the engineer's
         worst = _worst_tet4(gmsh)
         if worst is not None:
@@ -1208,19 +1181,21 @@ def _surface(gmsh, factor: float) -> dict[str, Any]:
     return {**_surface_now(gmsh), "seconds": round(time.monotonic() - t0, 2)}
 
 
-def _aim(gmsh, target: int, volume: float, k: float, whole_f: float,
+def _aim(gmsh, target: int, volume: float, whole_f: float,
          fresh_mesh: Callable[[bool], Any]) -> tuple[float, list[dict[str, Any]]]:
     """THE SIZE FACTOR FOR A COUNT TARGET, from surface meshes only: (factor, the surface meshes made). Up to
-    SURFACE_AIMS of them, each at the factor the ones before say lands the target, until it settles."""
-    from meshpipeline.engineer import count_estimate as CE
+    SURFACE_AIMS of them, each scaled by the cube root of how far the count its surface holds is from the target
+    (SURFACE_TETS T + VOLUME_TETS V (T / A)^1.5), until it settles."""
     f, points = 1.0, []
     try:
         for _i in range(SURFACE_AIMS):
             fresh_mesh(True)
-            points.append({"factor": f, **_surface(gmsh, f * whole_f)})
-            nxt = CE.factor_for(points, volume, k, target)
-            if nxt is None or not nxt > 0:
+            pt = {"factor": f, **_surface(gmsh, f * whole_f)}
+            points.append(pt)
+            t, a = pt["triangles"] + 2 * pt["quads"], pt["area_mm2"]
+            if not (t and a > 0):
                 break
+            nxt = f * ((SURFACE_TETS * t + VOLUME_TETS * volume * (t / a) ** 1.5) / target) ** (1.0 / 3.0)
             settled = abs(nxt / f - 1.0) < 0.02
             f = nxt
             if settled:
@@ -1252,55 +1227,6 @@ def _surface_now(gmsh) -> dict[str, Any]:
         for q in (50, 75, 90):
             out[f"h{q}_mm"] = round(float(h[order][min(len(h) - 1, int(np.searchsorted(cum, q / 100.0)))]), 5)
     return out
-
-
-def _probe(job: dict[str, Any]) -> None:
-    """THE COUNT PROBE ON THE SURFACE (Areen, 20 Dec: "run a quick surface-only mesh at the planned sizes"): the part
-    set up exactly as its build is (_prepared) and only its surfaces meshed, at each size factor asked. What the volume
-    mesh would hold is then worked out from these real triangles and the part's volume (engineer/count_estimate)."""
-    import gmsh
-
-    out = Path(job["out"])
-    controls = list(job.get("controls") or [])
-    scene = json.loads(Path(job["scene"]).read_text(encoding="utf-8"))
-    result: dict[str, Any] = {"ok": False, "points": [], "error": ""}
-    t0 = time.monotonic()
-    gmsh.initialize(["-noenv"])
-    gmsh.option.setNumber("General.Terminal", 1)
-    gmsh.option.setNumber("General.NumThreads", int(job.get("threads") or 2))
-    try:
-        into: dict[str, Any] = {"applied": [], "notes": []}
-        loaded = _prepared(gmsh, job, controls, scene, into)[0]
-        whole_f, volume_f = _landing(gmsh)
-        result.update(volume_factor=round(volume_f, 4), whole_factor=round(whole_f, 4),
-                      kind=_kind_of(controls), surface_read=bool(loaded.get("surface")))
-        for i, f in enumerate(job.get("factors") or [1.0]):
-            if i:
-                if loaded.get("surface"):
-                    # (a part read from triangles: clearing its mesh wipes its faces - read again, as the build does)
-                    gmsh.clear()
-                    loaded = _prepared(gmsh, job, controls, scene, {"applied": [], "notes": []})[0]
-                else:
-                    gmsh.model.mesh.clear()
-            result["points"].append({"factor": float(f), **_surface(gmsh, float(f) * whole_f)})
-        result["ok"] = any(p["triangles"] + p["quads"] > 0 for p in result["points"])
-    except Exception as exc:      # noqa: BLE001 - no probe: no number is said
-        result["error"] = f"{type(exc).__name__}: {exc}"
-    finally:
-        result["seconds"] = round(time.monotonic() - t0, 2)
-        write_json(out / "probe.json", result)
-        gmsh.finalize()
-
-
-def _kind_of(controls: list[dict[str, Any]]) -> str:
-    """The element kind the commands ask for (the last elements command), tetrahedra when none."""
-    kind = "tetrahedra"
-    for c in controls:
-        if c.get("op") == "elements" and c.get("kind"):
-            kind = str(c["kind"])
-    if any(c.get("op") == "structured" for c in controls):
-        kind = f"{kind}+structured"
-    return kind
 
 
 #: THE CAD'S OWN LINE ON A CUT (16 Dec): a tessellation fine enough to stand beside a flow mesh's first layer - the
@@ -1354,8 +1280,6 @@ def main(argv: list[str]) -> int:
         _build(job)
     elif verb == "fine":
         _fine(job)
-    elif verb == "probe":
-        _probe(job)
     else:
         return 2
     return 0

@@ -198,6 +198,26 @@ def test_the_rule_sizing_never_runs_on_opus_s_part(store):
     assert gc.rule_sizing_due(str(SID), {}) is True
 
 
+def test_the_naming_measures_nothing_on_opus_s_part_and_measures_once_it_leaves_opus(store, monkeypatch):
+    """Areen, 21 Dec ("Dont include anything that'll slow it down"): on SIM1, 9 bodies, the naming's joins took ~30 s
+    of the geometry slot Opus's own reading shares, for a record Opus's plan and build never read."""
+    import inspect
+
+    from meshpipeline.cad.fea_measure import FACT_KEY
+    gc.keep_opus_stage(str(SID), {})
+    monkeypatch.setattr(gc, "naming_is_fea", lambda *a, **k: True)
+    src = {"source": {"suffix_hint": ".step"}}
+    assert gc._start_early_fea(str(SID), src, "FEA", None) is None
+    branch = inspect.getsource(gc._name_after_wait)
+    assert "if opus is None else {\"measured\": False, \"why\": OPUS_NOT_MEASURED}" in branch
+    assert "read_opus_stage(session_id) is None" in inspect.getsource(gc._run_scout)        # (no part_seen look)
+    ready = {"status": gc.STATUS_READY, "facts": {FACT_KEY: {"measured": False, "why": gc.OPUS_NOT_MEASURED}}}
+    assert gc.measured_for_opus_only(ready)
+    assert not gc.measured_for_opus_only({**ready, "status": gc.STATUS_SCOUTED})      # (once: re-run under way)
+    assert not gc.measured_for_opus_only({"status": gc.STATUS_READY, "facts": {FACT_KEY: {"measured": True}}})
+    gc.keep_opus_stage(str(SID), None)
+
+
 # -------------------------------------------------------------------------------------------------- the run
 SOLID = {"purpose": "structural", "dimensionality": "3D"}
 

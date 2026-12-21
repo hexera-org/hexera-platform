@@ -66,7 +66,8 @@ def test_an_opus_fea_solid_before_the_plan_step_starts_no_sizing(naming):
     assert naming.sized == [] and naming.sent == []                       # nothing sized, nothing sent to a VM
     assert fea_check.PLAN_FACT_KEY not in out["facts"]                     # no "sizing" marker on the check
     assert "plan" not in fea_check.fea_view(out["facts"])                  # the stage has no size line to draw
-    assert BS.predicted_worker_s(out["facts"][FACT_KEY]) > BS.THRESHOLD_S  # (it would have gone to a VM)
+    # (and nothing measured at all on Opus's part: Areen, 21 Dec - its plan and build read Opus's own reading)
+    assert out["facts"][FACT_KEY] == {"measured": False, "why": gc.OPUS_NOT_MEASURED}
 
 
 def test_on_opus_s_part_the_naming_reads_no_word_and_starts_no_mid_surface(naming):

@@ -32,8 +32,7 @@ def _first_mesh(plate_mm: float, boxes_mm: float):
         reply(("look_parts", {})),
         reply(("set_size", {"where": ["P1"], "size_mm": plate_mm, "sources": {"size_mm": user("plate 3 mm")}}),
               ("set_size", {"where": ["P2", "P3"], "size_mm": boxes_mm, "sources": {"size_mm": user("boxes 1 mm")}}),
-              # (no count of its own: the count to expect is measured - engineer/count_estimate - and sent back
-              # once when Opus gives another; the card shows the measured one)
+              # (no count before the build: Areen, 21 Dec)
               ("state_plan", {"message": "Plate at 3 mm, the two boxes at 1 mm. Engine: gmsh.",
                               "acceptance": [
                                   {"id": "A1", "says": "plate about 3 mm", "kind": "asked",

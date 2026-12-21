@@ -382,6 +382,12 @@ async def get_check(session_id: uuid.UUID, owner_id: str = Depends(owner_dep),
     async with get_db() as db:
         interpretation = await gh.interpretation_payload(db, session, owner_id, organization_id)
         fixing = await gh.unit_fixing_format(db, session, owner_id, organization_id)
+    from meshpipeline.application import geometry_check as gc
+    if not _owned and session.job_id is None and gc.measured_for_opus_only(stored):
+        # (a part Opus no longer owns: the FEA measurement its naming skipped for Opus is made now, for the older route)
+        purpose = gh.purpose_from(session.messages)
+        await asyncio.to_thread(gc.restart_naming, str(session_id), owner_id, purpose_text=purpose,
+                                interpretation=interpretation)
     # the naming starts with the user's first answer: until then the stage must say it is
     # waiting for the chat, not that the model is working
     try:

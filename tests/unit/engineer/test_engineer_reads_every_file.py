@@ -255,9 +255,9 @@ def test_a_part_read_from_triangles_meets_a_count_target(files, tmp_path):
     route.scene(tmp_path)
     res = route.build(tmp_path, "b1", [SIZE, {"id": "C2", "op": "count_target", "elements": 20000}], stall_s=60)
     assert res.ok, res.error
-    # one build aimed from a surface mesh, a second only when far off: the count lands in the estimate's own range
-    from meshpipeline.engineer import count_estimate as CE
-    assert not CE.far_off(res.elements, 20000, CE.model()), (res.elements, res.notes)
+    # one build aimed from a surface mesh, a second only when far off: the count lands near the target
+    from meshpipeline.engineer.routes.gmsh_fea import COUNT_BAND
+    assert COUNT_BAND[0] <= res.elements / 20000 <= COUNT_BAND[1], (res.elements, res.notes)
 
 
 def test_an_open_surface_is_read_with_no_volume_and_said(tmp_path):

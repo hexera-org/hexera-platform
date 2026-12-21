@@ -695,9 +695,11 @@ def _run_scout(session_id: str, owner_id: str, source: dict, interpretation: dic
         from meshpipeline.application.engineer_part import queue_preread
 
         queue_preread(session_id, owner_id, source)
-    if stored.get("status") == STATUS_SCOUTED and not stored.get("preview"):
+    if stored.get("status") == STATUS_SCOUTED and not stored.get("preview") and read_opus_stage(session_id) is None:
         # CHAT-llm9: THE PART, AS SEEN - after the record is stored, so the stage never waits on it; a re-upload of the
-        # same bytes reuses the earlier look with no call. Never fatal (application/part_seen).
+        # same bytes reuses the earlier look with no call. Never fatal (application/part_seen). NOT ON OPUS'S PART
+        # (Areen, 21 Dec: nothing that slows the plan): a vision call holding the geometry slot the engineer's own
+        # reading shares, for words Opus has only until that reading lands.
         from meshpipeline.application import part_seen
 
         part_seen.after_scout(session_id, owner_id, stored)
@@ -3060,7 +3062,11 @@ def _name_after_wait(*, session_id: str, owner_id: str, purpose_text: str, inter
         # the stress hot spots (FEA build step 3)
         from meshpipeline.cad.fea_measure import FACT_KEY
 
-        facts[FACT_KEY] = fea_measurements(stored, facts, interpretation, early=early, owner_id=owner_id)
+        # NOT ON OPUS'S PART (Areen, 21 Dec: "Dont include anything that'll slow it down"): its plan and build read
+        # the part from Opus's own reading (application/engineer_part), never this record, and on SIM1 (9 bodies) the
+        # joins alone took ~30 s of a geometry slot the engineer's reading shares. The naming lands in seconds.
+        facts[FACT_KEY] = (fea_measurements(stored, facts, interpretation, early=early, owner_id=owner_id)
+                           if opus is None else {"measured": False, "why": OPUS_NOT_MEASURED})
         if facts[FACT_KEY].get("walls_measured") is False:
             gp.note_work(sheet=True)            # SURF-19: read as a sheet - no wall was measured through it
         elif not _has_solid(facts):
@@ -3383,6 +3389,17 @@ MESH_AS_KEY = "mesh_as_words"
 
 class _TooBig(ValueError):
     """A file past FEA_MEASURE_MAX_MB."""
+
+
+#: why an FEA part Opus owns has no naming measurement (its plan and build read Opus's own reading of the part)
+OPUS_NOT_MEASURED = "the AI mesh engineer reads the part itself"
+
+
+def measured_for_opus_only(stored: dict | None) -> bool:
+    """Whether a named check's FEA measurement was skipped because Opus owned the part (OPUS_NOT_MEASURED)."""
+    from meshpipeline.cad.fea_measure import FACT_KEY
+    rec = (((stored or {}).get("facts") or {}).get(FACT_KEY)) or {}
+    return (stored or {}).get("status") == STATUS_READY and isinstance(rec, dict) and rec.get("why") == OPUS_NOT_MEASURED
 
 
 def fea_measurements(stored: dict, facts: dict, interpretation: dict | None, early=None,
@@ -3862,8 +3879,9 @@ def _start_early_fea(session_id: str, stored: dict | None, purpose_text: str,
     upload (the preview carries its source) and the user's words send the part to stress analysis, and
     only for an exact CAD upload (STEP, IGES)."""
     try:
-        if not stored or not isinstance(stored.get("source"), dict) \
-                or not naming_is_fea(session_id, purpose_text, read_opus_stage(session_id)):
+        opus = read_opus_stage(session_id)
+        if not stored or not isinstance(stored.get("source"), dict) or opus is not None \
+                or not naming_is_fea(session_id, purpose_text, opus):
             return None
         suffix = str(stored["source"].get("suffix_hint") or "").lower()
         if suffix not in (".step", ".stp", ".iges", ".igs", ".3dm"):
