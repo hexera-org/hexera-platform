@@ -235,6 +235,9 @@ def test_carve_grants_everything_on_the_way_but_the_app_and_its_install_record(t
     for d in ("numpy", "matplotlib", "meshpipeline/sandbox", "meshpipeline-0.1.dist-info", "meshpipeline_extra"):
         (site / d).mkdir(parents=True)
     (site / "six.py").write_text("")
+    # links that lead to the app or to a folder holding it (the worker image: python3.11/dist-packages -> site-packages)
+    (site.parent / "dist-packages").symlink_to(site)
+    (tmp_path / "usr" / "local" / "app-link").symlink_to(site / "meshpipeline" / "sandbox")
     (tmp_path / "usr" / "bin").mkdir()
     (tmp_path / "usr" / "local" / "share").mkdir()
     got = {os.path.relpath(p, tmp_path) for p in J.carve(str(tmp_path / "usr"), str(site / "meshpipeline"))}

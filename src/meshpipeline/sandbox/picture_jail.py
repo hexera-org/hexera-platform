@@ -89,6 +89,13 @@ def carve(root: str, app: str) -> list[str]:
     its install record - so all of root is readable but the app. (Landlock grants whole subtrees: the app is left out
     by granting its siblings, level by level.)"""
     rel = os.path.relpath(app, root).split(os.sep)
+    real_app = os.path.realpath(app)
+
+    def reaches_app(path: str) -> bool:
+        # a rule is made on what a name RESOLVES to (the worker image's python3.11/dist-packages is a link to
+        # site-packages): never on a name that leads to the app or to a folder holding it
+        real = os.path.realpath(path)
+        return os.path.commonpath([real, real_app]) in (real, real_app)
     out: list[str] = []
     here = root
     for depth, part in enumerate(rel):
@@ -97,7 +104,8 @@ def carve(root: str, app: str) -> list[str]:
         except OSError:
             break
         last = depth == len(rel) - 1
-        out += [os.path.join(here, n) for n in names if n != part and not (last and _is_app(n, part))]
+        out += [os.path.join(here, n) for n in names
+                if n != part and not (last and _is_app(n, part)) and not reaches_app(os.path.join(here, n))]
         here = os.path.join(here, part)
     return out
 
