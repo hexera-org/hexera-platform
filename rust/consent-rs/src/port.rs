@@ -178,6 +178,30 @@ fn py_space(c: char) -> bool {
     c.is_whitespace() || ('\u{1C}'..='\u{1F}').contains(&c)
 }
 
+/// One character of `text.casefold()`, with every character outside `[0-9a-z]` a break.
+fn fold_into(t: &mut String, c: char) {
+    if c.is_ascii_alphanumeric() {
+        t.push(c.to_ascii_lowercase());
+    } else if let Some((_, f)) = FOLDS_TO_ASCII.iter().find(|(k, _)| *k == c) {
+        t.extend(
+            f.chars()
+                .map(|x| if x.is_ascii_alphanumeric() { x } else { ' ' }),
+        );
+    } else {
+        t.push(' ');
+    }
+}
+
+/// `re.sub(r"[^0-9a-z]+", " ", text.casefold()).split()`, for the modules built on this one.
+pub fn folded_words(text: &str) -> Vec<String> {
+    let mut t = String::new();
+    text.chars().for_each(|c| fold_into(&mut t, c));
+    t.split(' ')
+        .filter(|w| !w.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
 /// `_raw_words`: casefolded, the yes marks read as "yes", every run outside `[0-9a-z]` a break, a key held
 /// down read as two.
 fn raw_words(text: &str) -> Vec<String> {
@@ -185,15 +209,8 @@ fn raw_words(text: &str) -> Vec<String> {
     for c in text.chars() {
         if YES_MARKS.contains(&c) {
             t.push_str(" yes ");
-        } else if c.is_ascii_alphanumeric() {
-            t.push(c.to_ascii_lowercase());
-        } else if let Some((_, f)) = FOLDS_TO_ASCII.iter().find(|(k, _)| *k == c) {
-            t.extend(
-                f.chars()
-                    .map(|x| if x.is_ascii_alphanumeric() { x } else { ' ' }),
-            );
         } else {
-            t.push(' ');
+            fold_into(&mut t, c);
         }
     }
     t.split(' ')

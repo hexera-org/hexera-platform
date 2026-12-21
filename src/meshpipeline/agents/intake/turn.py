@@ -459,3 +459,12 @@ def completed_patch(context: TurnContext, record: TurnRecord, requirements,
             },
         },
     }
+
+
+# #
+# as plain data: the budget as its fields - the part rust/turn-rs ports
+# #
+
+def assess_budget_data(state_messages, *, awaiting_confirmation: bool) -> dict:
+    budget = assess_budget(state_messages, awaiting_confirmation=awaiting_confirmation)
+    return {"turn_count": budget.turn_count, "exhausted": budget.exhausted, "turn_number": budget.turn_number}

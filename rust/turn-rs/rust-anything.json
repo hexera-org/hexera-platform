@@ -1,0 +1,286 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/agents/intake/turn.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "turn-rs",
+  "exports": [
+    {
+      "name": "defers_to_default",
+      "file": "src/meshpipeline/agents/intake/turn.py",
+      "line": 157,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "latest_user_text",
+      "file": "src/meshpipeline/agents/intake/turn.py",
+      "line": 169,
+      "params": [
+        {
+          "name": "state_messages",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "user_texts",
+      "file": "src/meshpipeline/agents/intake/turn.py",
+      "line": 174,
+      "params": [
+        {
+          "name": "state_messages",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "apply_budget_nudge",
+      "file": "src/meshpipeline/agents/intake/turn.py",
+      "line": 204,
+      "params": [
+        {
+          "name": "llm_messages",
+          "ts_type": "unknown[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "state_messages",
+          "ts_type": "unknown[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "apply_default_nudge",
+      "file": "src/meshpipeline/agents/intake/turn.py",
+      "line": 208,
+      "params": [
+        {
+          "name": "llm_messages",
+          "ts_type": "unknown[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "state_messages",
+          "ts_type": "unknown[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "apply_notes_nudge",
+      "file": "src/meshpipeline/agents/intake/turn.py",
+      "line": 217,
+      "params": [
+        {
+          "name": "llm_messages",
+          "ts_type": "unknown[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "state_messages",
+          "ts_type": "unknown[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "prior_assistant_texts",
+      "file": "src/meshpipeline/agents/intake/turn.py",
+      "line": 221,
+      "params": [
+        {
+          "name": "state_messages",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "serialise_transcript",
+      "file": "src/meshpipeline/agents/intake/turn.py",
+      "line": 337,
+      "params": [
+        {
+          "name": "llm_messages",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "assistant_text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "provider_failure_patch",
+      "file": "src/meshpipeline/agents/intake/turn.py",
+      "line": 395,
+      "params": [
+        {
+          "name": "failure_marker",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "agent_run",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "assess_budget_data",
+      "file": "src/meshpipeline/agents/intake/turn.py",
+      "line": 468,
+      "params": [
+        {
+          "name": "state_messages",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "awaiting_confirmation",
+          "ts_type": "boolean",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "TurnBudget",
+      "file": "src/meshpipeline/agents/intake/turn.py",
+      "line": 181,
+      "reason": "class: `@property` method `turn_number`, decorated with `@dataclass`, public class attribute `exhausted`, public class attribute `turn_count`"
+    },
+    {
+      "name": "TurnContext",
+      "file": "src/meshpipeline/agents/intake/turn.py",
+      "line": 230,
+      "reason": "class: decorated with `@dataclass`, public class attribute `approval`, public class attribute `carried`, public class attribute `job_id`, public class attribute `latest_user_msg`, public class attribute `owner_id`, public class attribute `pending`, public class attribute `rec_authorized`, public class attribute `revision`, public class attribute `selection`, public class attribute `session_id`, public class attribute `source_ref`, public class attribute `user_msg_count`"
+    },
+    {
+      "name": "TurnRecord",
+      "file": "src/meshpipeline/agents/intake/turn.py",
+      "line": 363,
+      "reason": "class: decorated with `@dataclass`, public class attribute `agent_run`, public class attribute `assistant_text`, public class attribute `budget`, public class attribute `finish_reason`, public class attribute `public_trace`, public class attribute `search_events`, public class attribute `system_snapshot`, public class attribute `transcript`, public class attribute `usage`"
+    },
+    {
+      "name": "assess_budget",
+      "file": "src/meshpipeline/agents/intake/turn.py",
+      "line": 191,
+      "reason": "returns an instance of `TurnBudget`, which would cross as plain data, not as the class"
+    },
+    {
+      "name": "answers_notes_question",
+      "file": "src/meshpipeline/agents/intake/turn.py",
+      "line": 212,
+      "reason": "reads contracts/user_notes, not ported yet"
+    },
+    {
+      "name": "hydrate",
+      "file": "src/meshpipeline/agents/intake/turn.py",
+      "line": 255,
+      "reason": "returns an instance of `TurnContext`, which would cross as plain data, not as the class"
+    },
+    {
+      "name": "unsettled_reply",
+      "file": "src/meshpipeline/agents/intake/turn.py",
+      "line": 291,
+      "reason": "reads a session object's attributes and the approval, engine_selection and flow modules, and logs"
+    },
+    {
+      "name": "continuing_patch",
+      "file": "src/meshpipeline/agents/intake/turn.py",
+      "line": 400,
+      "reason": "takes the TurnContext and TurnRecord dataclasses"
+    },
+    {
+      "name": "completed_patch",
+      "file": "src/meshpipeline/agents/intake/turn.py",
+      "line": 415,
+      "reason": "takes the TurnContext and TurnRecord dataclasses and a requirements object"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold"
+}

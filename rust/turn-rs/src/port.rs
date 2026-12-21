@@ -1,0 +1,371 @@
+//! The Rust port of `src/meshpipeline/agents/intake/turn.py`: one intake turn's budget, its nudges and its
+//! transcript. The dataclasses (`TurnBudget`, `TurnContext`, `TurnRecord`) and what takes them stay Python;
+//! `assess_budget_data` is the budget as plain data.
+
+#![forbid(unsafe_code)]
+
+use serde_json::{Map, Value, json};
+
+const MAX_TURNS: usize = 12;
+const BUDGET_NUDGE: &str = concat!(
+    "This conversation is getting long. Do NOT invent, assume, or guess any value, and do ",
+    "NOT call submit_requirements unless every required field is genuinely established from ",
+    "what the user actually told you. If nothing required is still missing, submit now. ",
+    "Otherwise, identify the SINGLE most important piece of information still missing and ",
+    "ask the user exactly that one question - do not re-ask anything already answered. If ",
+    "the user cannot provide something that is genuinely required, explain precisely what ",
+    "is still needed and why. 'Required' means only the fields submit_requirements marks ",
+    "required: if the user has said to proceed with standard defaults, a question about anything ",
+    "else is answered by that instruction - record the assumption in request_txt and submit.",
+);
+const REPEAT_NUDGE: &str = concat!(
+    "[SYSTEM] You have already asked the user this, and their reply was their one answer to it. ",
+    "Do not ask it again in any wording. Take your own proposal for it - request_txt notes it as ",
+    "assumed, not stated by the user; your reply just uses it and never calls it an assumption - ",
+    "and move on: ask the next thing you genuinely need (with a proposed answer), or call ",
+    "submit_requirements if nothing required is missing. The ENGINE is never taken this way: if ",
+    "that was the question, call propose_engine_selection with the engine you would use.",
+);
+const DEFAULT_NUDGE: &str = concat!(
+    "[SYSTEM] The user's latest message leaves the open question to you. Do not ask it again, and ",
+    "do not tell them a value cannot be defaulted - every value can. Choose the sensible default ",
+    "yourself: for a choice between named candidates, the first one you listed unless the ",
+    "geometry says otherwise; for a number, the engine's own default or the value you already ",
+    "proposed. Say which in ONE short plain line ('I'll use the left opening as the second ",
+    "inlet.') - never call it an assumption in the reply - carry it into request_txt as ",
+    "'assumed, not stated by the user', and continue with the next thing you genuinely need - or ",
+    "call submit_requirements if nothing required is missing. The two standing exceptions hold: ",
+    "the ENGINE is settled by the application, never defaulted by you (if the open question was the engine, ",
+    "call propose_engine_selection with the one you would use), and the file's UNIT is asked, ",
+    "never guessed.",
+);
+const ENGINE_SETTLED_NUDGE: &str = concat!(
+    "[SYSTEM] The engine is already settled earlier in this conversation. ",
+    "Do not mention it again: no restating it, no 'for the <engine> setup', no 'using <engine>', ",
+    "no note that it is assumed. Rewrite your reply without any engine name and ask only the ",
+    "next thing you need.",
+);
+const ENGINE_UNSETTLED_NUDGE: &str = concat!(
+    "[SYSTEM] Do not write an engine into your reply: the user has not chosen one, and the engine ",
+    "is never assumed or carried as 'unconfirmed'. If you know what the mesh is for, call ",
+    "propose_engine_selection now with the engine you would use and a one-line `reason` - the ",
+    "application selects the engine itself, asking nobody. Otherwise leave the engine out and ask ",
+    "the next thing you need.",
+);
+const GARBLED_NUDGE: &str = concat!(
+    "[SYSTEM] Your reply was not sent: part of it is not written for the user - a note to ",
+    "yourself (like 'Need avoid unclear. say 8 prism layers') or a gap where a value belongs ",
+    "(like 'about  layers', the number missing). Write the same reply again as finished ",
+    "sentences for the user: every value you propose written out as a number, and nothing ",
+    "addressed to yourself.",
+);
+const THERMAL_WORDS_NUDGE: &str = concat!(
+    "[SYSTEM] Your reply was not sent: this is an electronics thermal model the user confirmed on ",
+    "its panel, and the reply used words from another kind of job: inlet, outlet, sticker, sure, ",
+    "triangle, far field or 'flows through'. Write it again in an ",
+    "electronics-cooling engineer's words - parts, layers, power, room air, the air box, the ",
+    "detail level - and ask nothing the file or the panel already settled.",
+);
+const FEA_INVENTED_NUDGE: &str = concat!(
+    "[SYSTEM] Your reply was not sent: this is an FEA part, and the reply proposed a load, a ",
+    "support or a material the user never stated. Version 1 names every face of the part, so the ",
+    "user sets supports, loads and materials in their own solver. Write it again without them: ",
+    "ask only what is still open (the analysis type, if it is), and record only what the user said.",
+);
+const FEA_SETTLED_NUDGE: &str = concat!(
+    "[SYSTEM] Your reply was not sent: this is an FEA part, and the reply asked something the FEA ",
+    "path has already settled - the engine (selected for the user), the element order (quadratic ",
+    "10-node tetrahedra), near-wall layers (a solid mesh has none), a detail level (the plan's ",
+    "rules size the mesh) or the file's unit (the user settles it on the part's stage, beside its ",
+    "size). Write it again without asking any of them: ask only what is still open ",
+    "(the analysis type, if it is), or go on to the approval.",
+);
+const NOTES_NUDGE: &str = concat!(
+    "[SYSTEM] The user's latest message answers the application's one optional question about ",
+    "anything specific for this simulation. The application keeps their words exactly as typed ",
+    "and hands them to every step that builds or checks the mesh - do not restate or summarise ",
+    "them back. If they named something that fits a field the submission declares (the mesh ",
+    "detail, an engine parameter, a named boundary, far-field margins), set it there; record ",
+    "solver settings (loads, supports, materials, outputs) in request_txt as they said them. If ",
+    "a note asks for something the mesher does not do, say so in one plain line. Then re-run ",
+    "preview_selected_admission and call submit_requirements now. Do not ask the question again, ",
+    "and ask nothing else unless their answer changed something required.",
+);
+const SYNTHETIC_NUDGES: [&str; 10] = [
+    BUDGET_NUDGE,
+    REPEAT_NUDGE,
+    DEFAULT_NUDGE,
+    ENGINE_SETTLED_NUDGE,
+    ENGINE_UNSETTLED_NUDGE,
+    GARBLED_NUDGE,
+    THERMAL_WORDS_NUDGE,
+    FEA_INVENTED_NUDGE,
+    FEA_SETTLED_NUDGE,
+    NOTES_NUDGE,
+];
+const DEFERRAL_PHRASES: &str = "i do not know|i dont know|i don t know|dont know|don t know|no idea|you decide|\
+    you choose|you pick|your call|up to you|whatever you think|whatever you suggest|use a default|use the default|\
+    use defaults|sensible default|reasonable default|standard default|whatever is standard|whatever is typical|\
+    whatever is usual|as you suggest|as you suggested|as you proposed|go with your|your suggestion|your proposal";
+const ASKING_PHRASES: &str = "explain|you mean|mean by|what is|what are|what does|which is|which one is|how do|\
+    how does|why";
+
+// ------------------------------------------------------------------------------------------------
+// Python's values as the bindings send them
+
+/// `str(v or "")`.
+fn text(v: &Value) -> Result<String, String> {
+    vocabulary_rs::port::str_or_empty(v)
+}
+
+fn truthy(v: &Value) -> Result<bool, String> {
+    Ok(!text(v)?.is_empty())
+}
+
+/// `str(v)`, a falsy value included.
+fn py_str(v: &Value) -> Result<String, String> {
+    if truthy(v)? {
+        return text(v);
+    }
+    let marker = v
+        .as_object()
+        .filter(|m| m.len() == 1)
+        .and_then(|m| m.keys().next())
+        .map(String::as_str);
+    Ok(match (v, marker) {
+        (Value::Null, _) => "None",
+        (Value::Bool(_), _) => "False",
+        (Value::Number(n), _) if n.is_f64() => "0.0",
+        (Value::Number(_), _) => "0",
+        (Value::String(_), _) => "",
+        (Value::Array(_), _) => "[]",
+        (_, Some("$tuple")) => "()",
+        (_, Some("$set")) => "set()",
+        (_, Some("$bytes")) => "b''",
+        (_, Some("$num")) => "-0.0",
+        _ => "{}",
+    }
+    .to_owned())
+}
+
+/// A dict's str-keyed items, when the value is a dict (`{"$object": ...}` and `{"$dict": pairs}` included).
+fn dict(v: &Value) -> Option<Map<String, Value>> {
+    let m = v.as_object()?;
+    let marker = m
+        .keys()
+        .next()
+        .filter(|k| m.len() == 1 && k.starts_with('$'));
+    match (marker.map(String::as_str), m.values().next()) {
+        (None, _) => Some(m.clone()),
+        (Some("$object"), Some(Value::Object(inner))) => Some(inner.clone()),
+        (Some("$dict"), Some(Value::Array(pairs))) => Some(
+            pairs
+                .iter()
+                .filter_map(|p| match p.as_array().map(Vec::as_slice) {
+                    Some([Value::String(k), x]) => Some((k.clone(), x.clone())),
+                    _ => None,
+                })
+                .collect(),
+        ),
+        _ => None,
+    }
+}
+
+fn get<'a>(m: &'a Map<String, Value>, key: &str) -> &'a Value {
+    m.get(key).unwrap_or(&Value::Null)
+}
+
+/// `for m in value` (and `list(value)`), for the markers too.
+fn iterate(v: &Value) -> Result<Vec<Value>, String> {
+    let marker = v
+        .as_object()
+        .filter(|m| m.len() == 1)
+        .and_then(|m| m.iter().next());
+    match marker.map(|(k, x)| (k.as_str(), x)) {
+        Some(("$num", _)) => Err("TypeError: 'float' object is not iterable".into()),
+        Some(("$int", _)) => Err("TypeError: 'int' object is not iterable".into()),
+        Some(("$set" | "$bytes", Value::Array(items))) => Ok(items.clone()),
+        Some(("$dict", Value::Array(pairs))) => Ok(pairs
+            .iter()
+            .filter_map(|p| p.as_array().and_then(|p| p.first()).cloned())
+            .collect()),
+        Some(("$object", Value::Object(m))) => Ok(m.keys().map(|k| json!(k)).collect()),
+        _ => measured_setup_rs::port::iterate(v),
+    }
+}
+
+/// The dicts among the items `for m in value` visits.
+fn dicts(v: &Value) -> Result<Vec<Map<String, Value>>, String> {
+    Ok(iterate(v)?.iter().filter_map(dict).collect())
+}
+
+fn tuple(items: Vec<String>) -> Value {
+    json!({ "$tuple": items })
+}
+
+/// The `content` of each message from `role` that the application did not write.
+fn texts_from(state_messages: &Value, role: &str) -> Result<Vec<String>, String> {
+    let mut out = Vec::new();
+    for m in dicts(state_messages)? {
+        if !truthy(get(&m, "_synthetic"))? && get(&m, "role") == role {
+            out.push(match m.get("content") {
+                Some(c) => py_str(c)?,
+                None => String::new(),
+            });
+        }
+    }
+    Ok(out)
+}
+
+// ------------------------------------------------------------------------------------------------
+
+/// Port of `defers_to_default`: whether the message hands the open question back.
+pub fn defers_to_default(text: Value) -> Result<bool, String> {
+    let raw = self::text(&text)?;
+    if raw.contains('?') {
+        return Ok(false);
+    }
+    let t = format!(" {} ", consent_rs::port::folded_words(&raw).join(" "));
+    let says = |phrases: &str| phrases.split('|').any(|p| t.contains(&format!(" {p} ")));
+    Ok(!says(ASKING_PHRASES) && says(DEFERRAL_PHRASES))
+}
+
+/// Port of `latest_user_text`.
+pub fn latest_user_text(state_messages: Value) -> Result<String, String> {
+    Ok(texts_from(&state_messages, "user")?
+        .pop()
+        .unwrap_or_default())
+}
+
+/// Port of `user_texts`: every message the user wrote, oldest first.
+pub fn user_texts(state_messages: Value) -> Result<Value, String> {
+    Ok(tuple(texts_from(&state_messages, "user")?))
+}
+
+fn nudged(llm: &Value, state: &Value, note: &str) -> Result<Value, String> {
+    let (mut llm, mut state) = (iterate(llm)?, iterate(state)?);
+    llm.push(json!({ "role": "user", "content": note }));
+    state.push(json!({ "role": "user", "content": note, "_synthetic": true }));
+    Ok(json!({ "$tuple": [llm, state] }))
+}
+
+/// Port of `apply_budget_nudge`.
+pub fn apply_budget_nudge(llm_messages: Value, state_messages: Value) -> Result<Value, String> {
+    nudged(&llm_messages, &state_messages, BUDGET_NUDGE)
+}
+
+/// Port of `apply_default_nudge`.
+pub fn apply_default_nudge(llm_messages: Value, state_messages: Value) -> Result<Value, String> {
+    nudged(&llm_messages, &state_messages, DEFAULT_NUDGE)
+}
+
+/// Port of `apply_notes_nudge`.
+pub fn apply_notes_nudge(llm_messages: Value, state_messages: Value) -> Result<Value, String> {
+    nudged(&llm_messages, &state_messages, NOTES_NUDGE)
+}
+
+/// Port of `prior_assistant_texts`: what the assistant has already said, the application's own lines included.
+pub fn prior_assistant_texts(state_messages: Value) -> Result<Value, String> {
+    Ok(tuple(texts_from(&state_messages, "assistant")?))
+}
+
+/// `_words_of`: a message's words as kept, each picture named, never its data.
+fn words_of(content: &Value) -> Result<String, String> {
+    let Value::Array(parts) = content else {
+        return py_str(content);
+    };
+    let mut out = Vec::new();
+    for p in parts.iter().filter_map(dict) {
+        out.push(if get(&p, "type") == "text" {
+            text(get(&p, "text"))?
+        } else {
+            "[picture]".into()
+        });
+    }
+    Ok(out.join("\n"))
+}
+
+/// Port of `serialise_transcript`: the turn's messages as kept, nudges marked as the application's.
+pub fn serialise_transcript(
+    llm_messages: Value,
+    assistant_text: String,
+) -> Result<Vec<Value>, String> {
+    let mut messages = iterate(&llm_messages)?;
+    if !assistant_text.is_empty() {
+        messages.push(json!({ "role": "assistant", "content": assistant_text }));
+    }
+    let mut out = Vec::new();
+    for m in messages.iter().filter_map(dict) {
+        let role = get(&m, "role");
+        if role == "system" {
+            continue;
+        }
+        let content = words_of(m.get("content").unwrap_or(&json!("")))?;
+        let mut entry = Map::new();
+        entry.insert("role".into(), role.clone());
+        entry.insert("content".into(), json!(content));
+        for carried in ["tool_calls", "tool_call_id"] {
+            if truthy(get(&m, carried))? {
+                entry.insert(carried.into(), m[carried].clone());
+            }
+        }
+        if truthy(get(&m, "_synthetic"))?
+            || (role == "user" && SYNTHETIC_NUDGES.contains(&content.as_str()))
+        {
+            entry.insert("_synthetic".into(), json!(true));
+        }
+        out.push(Value::Object(entry));
+    }
+    Ok(out)
+}
+
+/// Port of `provider_failure_patch`.
+pub fn provider_failure_patch(failure_marker: String, agent_run: Value) -> Result<Value, String> {
+    Ok(json!({
+        "api_failure": failure_marker,
+        "_intake_agent_run_event": { "type": "agent_run", "payload": agent_run },
+    }))
+}
+
+/// Port of `assess_budget_data`: the turn budget as its fields.
+pub fn assess_budget_data(
+    state_messages: Value,
+    awaiting_confirmation: bool,
+) -> Result<Value, String> {
+    let turns = dicts(&state_messages)?
+        .iter()
+        .filter(|m| get(m, "role") == "assistant")
+        .count();
+    Ok(json!({
+        "turn_count": turns,
+        "exhausted": turns >= MAX_TURNS && !awaiting_confirmation,
+        "turn_number": turns + 1,
+    }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_turn_reads_its_messages() {
+        let msgs = json!([
+            {"role": "user", "content": "hi"},
+            {"role": "assistant", "content": "hello"},
+            {"role": "user", "content": BUDGET_NUDGE, "_synthetic": true},
+            "not a message",
+            {"role": "user", "content": 0},
+        ]);
+        assert_eq!(latest_user_text(msgs.clone()).unwrap(), "0");
+        assert_eq!(
+            user_texts(msgs.clone()).unwrap(),
+            json!({"$tuple": ["hi", "0"]})
+        );
+        assert_eq!(
+            assess_budget_data(msgs, false).unwrap()["turn_number"],
+            json!(2)
+        );
+        assert!(defers_to_default(json!("I do not know, use a sensible default")).unwrap());
+        assert!(!defers_to_default(json!("what is a default? up to you")).unwrap());
+    }
+}
