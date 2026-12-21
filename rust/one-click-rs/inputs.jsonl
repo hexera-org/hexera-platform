@@ -1,0 +1,137 @@
+{"fn": "click", "args": ["mark the openings again"], "kwargs": {}}
+{"fn": "answered_send", "args": ["mark the openings again"], "kwargs": {}}
+{"fn": "click", "args": ["  Mark   the openings AGAIN. "], "kwargs": {}}
+{"fn": "answered_send", "args": ["  Mark   the openings AGAIN. "], "kwargs": {}}
+{"fn": "click", "args": ["MARK THE OPENINGS AGAIN!"], "kwargs": {}}
+{"fn": "answered_send", "args": ["MARK THE OPENINGS AGAIN!"], "kwargs": {}}
+{"fn": "click", "args": ["mark the openings again?"], "kwargs": {}}
+{"fn": "answered_send", "args": ["mark the openings again?"], "kwargs": {}}
+{"fn": "click", "args": ["mark the openings again.!."], "kwargs": {}}
+{"fn": "answered_send", "args": ["mark the openings again.!."], "kwargs": {}}
+{"fn": "click", "args": ["mark the opening again"], "kwargs": {}}
+{"fn": "answered_send", "args": ["mark the opening again"], "kwargs": {}}
+{"fn": "click", "args": [""], "kwargs": {}}
+{"fn": "answered_send", "args": [""], "kwargs": {}}
+{"fn": "click", "args": ["   "], "kwargs": {}}
+{"fn": "answered_send", "args": ["   "], "kwargs": {}}
+{"fn": "click", "args": ["İ"], "kwargs": {}}
+{"fn": "answered_send", "args": ["İ"], "kwargs": {}}
+{"fn": "click", "args": ["ßeta"], "kwargs": {}}
+{"fn": "answered_send", "args": ["ßeta"], "kwargs": {}}
+{"fn": "click", "args": ["ǆ"], "kwargs": {}}
+{"fn": "answered_send", "args": ["ǆ"], "kwargs": {}}
+{"fn": "click", "args": ["ɤx"], "kwargs": {}}
+{"fn": "answered_send", "args": ["ɤx"], "kwargs": {}}
+{"fn": "click", "args": [" lead"], "kwargs": {}}
+{"fn": "answered_send", "args": [" lead"], "kwargs": {}}
+{"fn": "click", "args": ["x y"], "kwargs": {}}
+{"fn": "answered_send", "args": ["x y"], "kwargs": {}}
+{"fn": "click", "args": ["\u001cmark the openings again"], "kwargs": {}}
+{"fn": "answered_send", "args": ["\u001cmark the openings again"], "kwargs": {}}
+{"fn": "click", "args": ["mark the openİngs again"], "kwargs": {}}
+{"fn": "answered_send", "args": ["mark the openİngs again"], "kwargs": {}}
+{"fn": "click", "args": ["ŉ"], "kwargs": {}}
+{"fn": "answered_send", "args": ["ŉ"], "kwargs": {}}
+{"fn": "click", "args": ["ﬁx"], "kwargs": {}}
+{"fn": "answered_send", "args": ["ﬁx"], "kwargs": {}}
+{"fn": "sentence", "args": [""], "kwargs": {"send": "mark the openings again", "before": ""}}
+{"fn": "way", "args": [""], "kwargs": {"before": ""}}
+{"fn": "sentence", "args": [""], "kwargs": {"send": "mark the openings again", "before": "when the holes are marked"}}
+{"fn": "way", "args": [""], "kwargs": {"before": "when the holes are marked"}}
+{"fn": "sentence", "args": [""], "kwargs": {"send": "mark the openings again", "before": "  then, "}}
+{"fn": "way", "args": [""], "kwargs": {"before": "  then, "}}
+{"fn": "sentence", "args": [""], "kwargs": {"send": "mark the openings again", "before": ",."}}
+{"fn": "way", "args": [""], "kwargs": {"before": ",."}}
+{"fn": "sentence", "args": [""], "kwargs": {"send": "mark the openings again", "before": "ßo"}}
+{"fn": "way", "args": [""], "kwargs": {"before": "ßo"}}
+{"fn": "sentence", "args": ["to try again"], "kwargs": {"send": "mark the openings again", "before": ""}}
+{"fn": "way", "args": ["to try again"], "kwargs": {"before": ""}}
+{"fn": "sentence", "args": ["to try again"], "kwargs": {"send": "mark the openings again", "before": "when the holes are marked"}}
+{"fn": "way", "args": ["to try again"], "kwargs": {"before": "when the holes are marked"}}
+{"fn": "sentence", "args": ["to try again"], "kwargs": {"send": "mark the openings again", "before": "  then, "}}
+{"fn": "way", "args": ["to try again"], "kwargs": {"before": "  then, "}}
+{"fn": "sentence", "args": ["to try again"], "kwargs": {"send": "mark the openings again", "before": ",."}}
+{"fn": "way", "args": ["to try again"], "kwargs": {"before": ",."}}
+{"fn": "sentence", "args": ["to try again"], "kwargs": {"send": "mark the openings again", "before": "ßo"}}
+{"fn": "way", "args": ["to try again"], "kwargs": {"before": "ßo"}}
+{"fn": "sentence", "args": ["to try again."], "kwargs": {"send": "mark the openings again", "before": ""}}
+{"fn": "way", "args": ["to try again."], "kwargs": {"before": ""}}
+{"fn": "sentence", "args": ["to try again."], "kwargs": {"send": "mark the openings again", "before": "when the holes are marked"}}
+{"fn": "way", "args": ["to try again."], "kwargs": {"before": "when the holes are marked"}}
+{"fn": "sentence", "args": ["to try again."], "kwargs": {"send": "mark the openings again", "before": "  then, "}}
+{"fn": "way", "args": ["to try again."], "kwargs": {"before": "  then, "}}
+{"fn": "sentence", "args": ["to try again."], "kwargs": {"send": "mark the openings again", "before": ",."}}
+{"fn": "way", "args": ["to try again."], "kwargs": {"before": ",."}}
+{"fn": "sentence", "args": ["to try again."], "kwargs": {"send": "mark the openings again", "before": "ßo"}}
+{"fn": "way", "args": ["to try again."], "kwargs": {"before": "ßo"}}
+{"fn": "sentence", "args": ["  again  ..."], "kwargs": {"send": "mark the openings again", "before": ""}}
+{"fn": "way", "args": ["  again  ..."], "kwargs": {"before": ""}}
+{"fn": "sentence", "args": ["  again  ..."], "kwargs": {"send": "mark the openings again", "before": "when the holes are marked"}}
+{"fn": "way", "args": ["  again  ..."], "kwargs": {"before": "when the holes are marked"}}
+{"fn": "sentence", "args": ["  again  ..."], "kwargs": {"send": "mark the openings again", "before": "  then, "}}
+{"fn": "way", "args": ["  again  ..."], "kwargs": {"before": "  then, "}}
+{"fn": "sentence", "args": ["  again  ..."], "kwargs": {"send": "mark the openings again", "before": ",."}}
+{"fn": "way", "args": ["  again  ..."], "kwargs": {"before": ",."}}
+{"fn": "sentence", "args": ["  again  ..."], "kwargs": {"send": "mark the openings again", "before": "ßo"}}
+{"fn": "way", "args": ["  again  ..."], "kwargs": {"before": "ßo"}}
+{"fn": "sentence", "args": ["é"], "kwargs": {"send": "mark the openings again", "before": ""}}
+{"fn": "way", "args": ["é"], "kwargs": {"before": ""}}
+{"fn": "sentence", "args": ["é"], "kwargs": {"send": "mark the openings again", "before": "when the holes are marked"}}
+{"fn": "way", "args": ["é"], "kwargs": {"before": "when the holes are marked"}}
+{"fn": "sentence", "args": ["é"], "kwargs": {"send": "mark the openings again", "before": "  then, "}}
+{"fn": "way", "args": ["é"], "kwargs": {"before": "  then, "}}
+{"fn": "sentence", "args": ["é"], "kwargs": {"send": "mark the openings again", "before": ",."}}
+{"fn": "way", "args": ["é"], "kwargs": {"before": ",."}}
+{"fn": "sentence", "args": ["é"], "kwargs": {"send": "mark the openings again", "before": "ßo"}}
+{"fn": "way", "args": ["é"], "kwargs": {"before": "ßo"}}
+{"fn": "way_of", "args": [{"words": "When ready, reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}], "kwargs": {}}
+{"fn": "offer_of", "args": [{"words": "When ready, reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}], "kwargs": {}}
+{"fn": "offer_of", "args": [{"words": "When ready, reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}], "kwargs": {"optional": true}}
+{"fn": "way_of", "args": [{"way_forward": {"words": "When ready, reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}}], "kwargs": {}}
+{"fn": "offer_of", "args": [{"way_forward": {"words": "When ready, reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}}], "kwargs": {}}
+{"fn": "offer_of", "args": [{"way_forward": {"words": "When ready, reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}}], "kwargs": {"optional": true}}
+{"fn": "way_of", "args": [{"way_forward": {"words": "When ready, reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "words": "x"}], "kwargs": {}}
+{"fn": "offer_of", "args": [{"way_forward": {"words": "When ready, reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "words": "x"}], "kwargs": {}}
+{"fn": "offer_of", "args": [{"way_forward": {"words": "When ready, reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "words": "x"}], "kwargs": {"optional": true}}
+{"fn": "way_of", "args": [{"words": "When ready, reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": null}], "kwargs": {}}
+{"fn": "offer_of", "args": [{"words": "When ready, reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": null}], "kwargs": {}}
+{"fn": "offer_of", "args": [{"words": "When ready, reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": null}], "kwargs": {"optional": true}}
+{"fn": "way_of", "args": [{"words": "When ready, reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}, {"label": "Mark the openings again", "send": "mark the openings again"}]}], "kwargs": {}}
+{"fn": "offer_of", "args": [{"words": "When ready, reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}, {"label": "Mark the openings again", "send": "mark the openings again"}]}], "kwargs": {}}
+{"fn": "offer_of", "args": [{"words": "When ready, reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}, {"label": "Mark the openings again", "send": "mark the openings again"}]}], "kwargs": {"optional": true}}
+{"fn": "way_of", "args": [{"words": "When ready, reply \"mark the openings again\" to try again.", "choices": []}], "kwargs": {}}
+{"fn": "offer_of", "args": [{"words": "When ready, reply \"mark the openings again\" to try again.", "choices": []}], "kwargs": {}}
+{"fn": "offer_of", "args": [{"words": "When ready, reply \"mark the openings again\" to try again.", "choices": []}], "kwargs": {"optional": true}}
+{"fn": "way_of", "args": [{"words": "no quotes here", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}]}], "kwargs": {}}
+{"fn": "offer_of", "args": [{"words": "no quotes here", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}]}], "kwargs": {}}
+{"fn": "offer_of", "args": [{"words": "no quotes here", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}]}], "kwargs": {"optional": true}}
+{"fn": "way_of", "args": [{"words": "When ready, reply \"mark the openings again\" to try again.", "choices": [{"send": "do something else"}]}], "kwargs": {}}
+{"fn": "offer_of", "args": [{"words": "When ready, reply \"mark the openings again\" to try again.", "choices": [{"send": "do something else"}]}], "kwargs": {}}
+{"fn": "offer_of", "args": [{"words": "When ready, reply \"mark the openings again\" to try again.", "choices": [{"send": "do something else"}]}], "kwargs": {"optional": true}}
+{"fn": "way_of", "args": [{"words": "When ready, reply \"mark the openings again\" to try again.", "choices": "abc"}], "kwargs": {}}
+{"fn": "offer_of", "args": [{"words": "When ready, reply \"mark the openings again\" to try again.", "choices": "abc"}], "kwargs": {}}
+{"fn": "offer_of", "args": [{"words": "When ready, reply \"mark the openings again\" to try again.", "choices": "abc"}], "kwargs": {"optional": true}}
+{"fn": "way_of", "args": [{"words": "When ready, reply \"mark the openings again\" to try again.", "choices": 5}], "kwargs": {}}
+{"fn": "offer_of", "args": [{"words": "When ready, reply \"mark the openings again\" to try again.", "choices": 5}], "kwargs": {}}
+{"fn": "offer_of", "args": [{"words": "When ready, reply \"mark the openings again\" to try again.", "choices": 5}], "kwargs": {"optional": true}}
+{"fn": "way_of", "args": [{"words": "When ready, reply \"mark the openings again\" to try again.", "choices": {"send": 1}}], "kwargs": {}}
+{"fn": "offer_of", "args": [{"words": "When ready, reply \"mark the openings again\" to try again.", "choices": {"send": 1}}], "kwargs": {}}
+{"fn": "offer_of", "args": [{"words": "When ready, reply \"mark the openings again\" to try again.", "choices": {"send": 1}}], "kwargs": {"optional": true}}
+{"fn": "way_of", "args": [{"words": 5, "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}]}], "kwargs": {}}
+{"fn": "offer_of", "args": [{"words": 5, "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}]}], "kwargs": {}}
+{"fn": "offer_of", "args": [{"words": 5, "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}]}], "kwargs": {"optional": true}}
+{"fn": "way_of", "args": [{"way_forward": "x", "words": "When ready, reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}]}], "kwargs": {}}
+{"fn": "offer_of", "args": [{"way_forward": "x", "words": "When ready, reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}]}], "kwargs": {}}
+{"fn": "offer_of", "args": [{"way_forward": "x", "words": "When ready, reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}]}], "kwargs": {"optional": true}}
+{"fn": "way_of", "args": [null], "kwargs": {}}
+{"fn": "offer_of", "args": [null], "kwargs": {}}
+{"fn": "offer_of", "args": [null], "kwargs": {"optional": true}}
+{"fn": "way_of", "args": [[]], "kwargs": {}}
+{"fn": "offer_of", "args": [[]], "kwargs": {}}
+{"fn": "offer_of", "args": [[]], "kwargs": {"optional": true}}
+{"fn": "way_of", "args": ["x"], "kwargs": {}}
+{"fn": "offer_of", "args": ["x"], "kwargs": {}}
+{"fn": "offer_of", "args": ["x"], "kwargs": {"optional": true}}
+{"fn": "way_of", "args": [{"words": "  Reply   \"mark the openings again\"  now ", "choices": [{"send": " mark  the openings again "}], "rule": "R"}], "kwargs": {}}
+{"fn": "offer_of", "args": [{"words": "  Reply   \"mark the openings again\"  now ", "choices": [{"send": " mark  the openings again "}], "rule": "R"}], "kwargs": {}}
+{"fn": "offer_of", "args": [{"words": "  Reply   \"mark the openings again\"  now ", "choices": [{"send": " mark  the openings again "}], "rule": "R"}], "kwargs": {"optional": true}}

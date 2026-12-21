@@ -1,0 +1,160 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/contracts/one_click.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "one-click-rs",
+  "exports": [
+    {
+      "name": "click",
+      "file": "src/meshpipeline/contracts/one_click.py",
+      "line": 40,
+      "params": [
+        {
+          "name": "send",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "sentence",
+      "file": "src/meshpipeline/contracts/one_click.py",
+      "line": 47,
+      "params": [
+        {
+          "name": "after",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "send",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "REMARK_SEND"
+        },
+        {
+          "name": "before",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\"",
+          "keyword_only": true
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "way",
+      "file": "src/meshpipeline/contracts/one_click.py",
+      "line": 56,
+      "params": [
+        {
+          "name": "after",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "send",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "REMARK_SEND"
+        },
+        {
+          "name": "before",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\"",
+          "keyword_only": true
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "way_of",
+      "file": "src/meshpipeline/contracts/one_click.py",
+      "line": 61,
+      "params": [
+        {
+          "name": "record",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "offer_of",
+      "file": "src/meshpipeline/contracts/one_click.py",
+      "line": 78,
+      "params": [
+        {
+          "name": "record",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "optional",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "False",
+          "keyword_only": true
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "answered_send",
+      "file": "src/meshpipeline/contracts/one_click.py",
+      "line": 90,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "scaffold"
+}

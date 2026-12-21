@@ -1,0 +1,1071 @@
+{"fn": "click", "args": ["a.b.c"], "ok": {"label": "A.b.c", "send": "a.b.c"}, "post": true}
+{"fn": "click", "args": [""], "ok": {"label": "", "send": ""}, "post": true}
+{"fn": "click", "args": ["a..b:"], "ok": {"label": "A..b:", "send": "a..b:"}, "post": true}
+{"fn": "click", "args": ["ΣΊΣΥΦΟΣ"], "ok": {"label": "ΣΊΣΥΦΟΣ", "send": "ΣΊΣΥΦΟΣ"}, "post": true}
+{"fn": "click", "args": ["a😀b😀c"], "ok": {"label": "A😀b😀c", "send": "a😀b😀c"}, "post": true}
+{"fn": "click", "args": ["line1\nline2"], "ok": {"label": "Line1 line2", "send": "line1 line2"}, "post": true}
+{"fn": "click", "args": ["ns:key.path"], "ok": {"label": "Ns:key.path", "send": "ns:key.path"}, "post": true}
+{"fn": "click", "args": ["hello"], "ok": {"label": "Hello", "send": "hello"}, "post": true}
+{"fn": "click", "args": ["straße"], "ok": {"label": "Straße", "send": "straße"}, "post": true}
+{"fn": "click", "args": ["ab"], "ok": {"label": "Ab", "send": "ab"}, "post": true}
+{"fn": "click", "args": ["src/a/b.ts"], "ok": {"label": "Src/a/b.ts", "send": "src/a/b.ts"}, "post": true}
+{"fn": "click", "args": [":"], "ok": {"label": ":", "send": ":"}, "post": true}
+{"fn": "click", "args": [":abc"], "ok": {"label": ":abc", "send": ":abc"}, "post": true}
+{"fn": "click", "args": ["line1\nline2hello"], "ok": {"label": "Line1 line2hello", "send": "line1 line2hello"}, "post": true}
+{"fn": "click", "args": ["HELLO"], "ok": {"label": "HELLO", "send": "HELLO"}, "post": true}
+{"fn": "click", "args": ["a"], "ok": {"label": "A", "send": "a"}, "post": true}
+{"fn": "click", "args": ["ünïcödéns:key.path"], "ok": {"label": "Ünïcödéns:key.path", "send": "ünïcödéns:key.path"}, "post": true}
+{"fn": "click", "args": [".leading"], "ok": {"label": ".leading", "send": ".leading"}, "post": true}
+{"fn": "click", "args": ["key_name-1"], "ok": {"label": "Key_name-1", "send": "key_name-1"}, "post": true}
+{"fn": "click", "args": ["./x/**/*.json"], "ok": {"label": "./x/**/*.json", "send": "./x/**/*.json"}, "post": true}
+{"fn": "click", "args": ["tab\tseparated"], "ok": {"label": "Tab separated", "send": "tab separated"}, "post": true}
+{"fn": "click", "args": ["  padded  "], "ok": {"label": "Padded", "send": "padded"}, "post": true}
+{"fn": "click", "args": ["😀Hello World"], "ok": {"label": "😀Hello World", "send": "😀Hello World"}, "post": true}
+{"fn": "click", "args": ["hello worlda😀b😀c"], "ok": {"label": "Hello worlda😀b😀c", "send": "hello worlda😀b😀c"}, "post": true}
+{"fn": "click", "args": ["﻿bom"], "ok": {"label": "﻿bom", "send": "﻿bom"}, "post": true}
+{"fn": "click", "args": ["﻿bom﻿bom"], "ok": {"label": "﻿bom﻿bom", "send": "﻿bom﻿bom"}, "post": true}
+{"fn": "click", "args": ["  padded  :"], "ok": {"label": "Padded :", "send": "padded :"}, "post": true}
+{"fn": "click", "args": ["line1\nline2:"], "ok": {"label": "Line1 line2:", "send": "line1 line2:"}, "post": true}
+{"fn": "click", "args": ["emoji 👍🏽 mix"], "ok": {"label": "Emoji 👍🏽 mix", "send": "emoji 👍🏽 mix"}, "post": true}
+{"fn": "click", "args": ["Hello World"], "ok": {"label": "Hello World", "send": "Hello World"}, "post": true}
+{"fn": "click", "args": ["a..b"], "ok": {"label": "A..b", "send": "a..b"}, "post": true}
+{"fn": "click", "args": ["éHELLO"], "ok": {"label": "ÉHELLO", "send": "éHELLO"}, "post": true}
+{"fn": "click", "args": ["emoji 👍🏽 mixHELLO"], "ok": {"label": "Emoji 👍🏽 mixHELLO", "send": "emoji 👍🏽 mixHELLO"}, "post": true}
+{"fn": "click", "args": ["emoji 👍🏽 mix﻿bom"], "ok": {"label": "Emoji 👍🏽 mix﻿bom", "send": "emoji 👍🏽 mix﻿bom"}, "post": true}
+{"fn": "click", "args": ["hello world"], "ok": {"label": "Hello world", "send": "hello world"}, "post": true}
+{"fn": "click", "args": ["é"], "ok": {"label": "É", "send": "é"}, "post": true}
+{"fn": "click", "args": ["a:b:cHello World"], "ok": {"label": "A:b:cHello World", "send": "a:b:cHello World"}, "post": true}
+{"fn": "click", "args": ["ünïcödé"], "ok": {"label": "Ünïcödé", "send": "ünïcödé"}, "post": true}
+{"fn": "click", "args": ["日本語のテキストünïcödé"], "ok": {"label": "日本語のテキストünïcödé", "send": "日本語のテキストünïcödé"}, "post": true}
+{"fn": "click", "args": ["abc"], "ok": {"label": "Abc", "send": "abc"}, "post": true}
+{"fn": "click", "args": ["﻿bomabc"], "ok": {"label": "﻿bomabc", "send": "﻿bomabc"}, "post": true}
+{"fn": "click", "args": ["trailing."], "ok": {"label": "Trailing.", "send": "trailing."}, "post": true}
+{"fn": "click", "args": ["日本語のテキスト"], "ok": {"label": "日本語のテキスト", "send": "日本語のテキスト"}, "post": true}
+{"fn": "click", "args": ["ΣΊΣΥΦΟΣa😀b😀c"], "ok": {"label": "ΣΊΣΥΦΟΣa😀b😀c", "send": "ΣΊΣΥΦΟΣa😀b😀c"}, "post": true}
+{"fn": "click", "args": ["straße.leading"], "ok": {"label": "Straße.leading", "send": "straße.leading"}, "post": true}
+{"fn": "click", "args": [":{name} has {count} items"], "ok": {"label": ":{name} has {count} items", "send": ":{name} has {count} items"}, "post": true}
+{"fn": "click", "args": ["ΣΊΣΥΦΟΣHello World"], "ok": {"label": "ΣΊΣΥΦΟΣHello World", "send": "ΣΊΣΥΦΟΣHello World"}, "post": true}
+{"fn": "click", "args": ["İstanbul"], "ok": {"label": "İstanbul", "send": "İstanbul"}, "post": true}
+{"fn": "click", "args": ["{name} has {count} items"], "ok": {"label": "{name} has {count} items", "send": "{name} has {count} items"}, "post": true}
+{"fn": "click", "args": ["Hello Worlda😀b😀c"], "ok": {"label": "Hello Worlda😀b😀c", "send": "Hello Worlda😀b😀c"}, "post": true}
+{"fn": "click", "args": ["a:b:c"], "ok": {"label": "A:b:c", "send": "a:b:c"}, "post": true}
+{"fn": "click", "args": ["straßesrc/a/b.ts"], "ok": {"label": "Straßesrc/a/b.ts", "send": "straßesrc/a/b.ts"}, "post": true}
+{"fn": "click", "args": [":ΣΊΣΥΦΟΣ"], "ok": {"label": ":ΣΊΣΥΦΟΣ", "send": ":ΣΊΣΥΦΟΣ"}, "post": true}
+{"fn": "click", "args": ["ΣΊΣΥΦΟΣstraße"], "ok": {"label": "ΣΊΣΥΦΟΣstraße", "send": "ΣΊΣΥΦΟΣstraße"}, "post": true}
+{"fn": "click", "args": ["./x/**/*.jsona..b"], "ok": {"label": "./x/**/*.jsona..b", "send": "./x/**/*.jsona..b"}, "post": true}
+{"fn": "click", "args": [":a:b:c"], "ok": {"label": ":a:b:c", "send": ":a:b:c"}, "post": true}
+{"fn": "click", "args": ["a:b:cΣΊΣΥΦΟΣ"], "ok": {"label": "A:b:cΣΊΣΥΦΟΣ", "send": "a:b:cΣΊΣΥΦΟΣ"}, "post": true}
+{"fn": "click", "args": ["abca😀b😀c"], "ok": {"label": "Abca😀b😀c", "send": "abca😀b😀c"}, "post": true}
+{"fn": "click", "args": ["ns:key.patha.b.c"], "ok": {"label": "Ns:key.patha.b.c", "send": "ns:key.patha.b.c"}, "post": true}
+{"fn": "click", "args": ["😀"], "ok": {"label": "😀", "send": "😀"}, "post": true}
+{"fn": "click", "args": ["HELLO﻿bom"], "ok": {"label": "HELLO﻿bom", "send": "HELLO﻿bom"}, "post": true}
+{"fn": "click", "args": ["aa.b.c"], "ok": {"label": "Aa.b.c", "send": "aa.b.c"}, "post": true}
+{"fn": "click", "args": ["emoji 👍🏽 mixa:b:c"], "ok": {"label": "Emoji 👍🏽 mixa:b:c", "send": "emoji 👍🏽 mixa:b:c"}, "post": true}
+{"fn": "click", "args": ["Hello Worldünïcödé"], "ok": {"label": "Hello Worldünïcödé", "send": "Hello Worldünïcödé"}, "post": true}
+{"fn": "click", "args": ["ünïcödéa"], "ok": {"label": "Ünïcödéa", "send": "ünïcödéa"}, "post": true}
+{"fn": "click", "args": [".leadingkey_name-1"], "ok": {"label": ".leadingkey_name-1", "send": ".leadingkey_name-1"}, "post": true}
+{"fn": "click", "args": ["line1\nline2日本語のテキスト"], "ok": {"label": "Line1 line2日本語のテキスト", "send": "line1 line2日本語のテキスト"}, "post": true}
+{"fn": "click", "args": ["abc﻿bom"], "ok": {"label": "Abc﻿bom", "send": "abc﻿bom"}, "post": true}
+{"fn": "click", "args": [".leading.leading"], "ok": {"label": ".leading.leading", "send": ".leading.leading"}, "post": true}
+{"fn": "click", "args": ["helloé"], "ok": {"label": "Helloé", "send": "helloé"}, "post": true}
+{"fn": "click", "args": ["ΣΊΣΥΦΟΣHELLO"], "ok": {"label": "ΣΊΣΥΦΟΣHELLO", "send": "ΣΊΣΥΦΟΣHELLO"}, "post": true}
+{"fn": "click", "args": ["a:"], "ok": {"label": "A:", "send": "a:"}, "post": true}
+{"fn": "click", "args": [".leading{name} has {count} items"], "ok": {"label": ".leading{name} has {count} items", "send": ".leading{name} has {count} items"}, "post": true}
+{"fn": "click", "args": ["hellons:key.path"], "ok": {"label": "Hellons:key.path", "send": "hellons:key.path"}, "post": true}
+{"fn": "click", "args": ["src/a/b.tsa..b"], "ok": {"label": "Src/a/b.tsa..b", "send": "src/a/b.tsa..b"}, "post": true}
+{"fn": "click", "args": ["a:b:ca:b:c"], "ok": {"label": "A:b:ca:b:c", "send": "a:b:ca:b:c"}, "post": true}
+{"fn": "click", "args": ["emoji 👍🏽 mixabc"], "ok": {"label": "Emoji 👍🏽 mixabc", "send": "emoji 👍🏽 mixabc"}, "post": true}
+{"fn": "click", "args": ["  padded  trailing."], "ok": {"label": "Padded trailing.", "send": "padded trailing."}, "post": true}
+{"fn": "click", "args": ["😀src/a/b.ts"], "ok": {"label": "😀src/a/b.ts", "send": "😀src/a/b.ts"}, "post": true}
+{"fn": "click", "args": ["ünïcödé./x/**/*.json"], "ok": {"label": "Ünïcödé./x/**/*.json", "send": "ünïcödé./x/**/*.json"}, "post": true}
+{"fn": "click", "args": ["ΣΊΣΥΦΟΣ日本語のテキスト"], "ok": {"label": "ΣΊΣΥΦΟΣ日本語のテキスト", "send": "ΣΊΣΥΦΟΣ日本語のテキスト"}, "post": true}
+{"fn": "click", "args": ["abcHello World"], "ok": {"label": "AbcHello World", "send": "abcHello World"}, "post": true}
+{"fn": "click", "args": ["ΣΊΣΥΦΟΣ{name} has {count} items"], "ok": {"label": "ΣΊΣΥΦΟΣ{name} has {count} items", "send": "ΣΊΣΥΦΟΣ{name} has {count} items"}, "post": true}
+{"fn": "click", "args": [":src/a/b.ts"], "ok": {"label": ":src/a/b.ts", "send": ":src/a/b.ts"}, "post": true}
+{"fn": "click", "args": ["a.b.cab"], "ok": {"label": "A.b.cab", "send": "a.b.cab"}, "post": true}
+{"fn": "click", "args": [".leadingns:key.path"], "ok": {"label": ".leadingns:key.path", "send": ".leadingns:key.path"}, "post": true}
+{"fn": "click", "args": ["emoji 👍🏽 mix.leading"], "ok": {"label": "Emoji 👍🏽 mix.leading", "send": "emoji 👍🏽 mix.leading"}, "post": true}
+{"fn": "click", "args": ["a:b:c{name} has {count} items"], "ok": {"label": "A:b:c{name} has {count} items", "send": "a:b:c{name} has {count} items"}, "post": true}
+{"fn": "click", "args": ["a😀b😀c日本語のテキスト"], "ok": {"label": "A😀b😀c日本語のテキスト", "send": "a😀b😀c日本語のテキスト"}, "post": true}
+{"fn": "click", "args": [":tab\tseparated"], "ok": {"label": ":tab separated", "send": ":tab separated"}, "post": true}
+{"fn": "click", "args": ["ünïcödé😀"], "ok": {"label": "Ünïcödé😀", "send": "ünïcödé😀"}, "post": true}
+{"fn": "click", "args": ["  padded  ns:key.path"], "ok": {"label": "Padded ns:key.path", "send": "padded ns:key.path"}, "post": true}
+{"fn": "click", "args": ["hello﻿bom"], "ok": {"label": "Hello﻿bom", "send": "hello﻿bom"}, "post": true}
+{"fn": "click", "args": ["emoji 👍🏽 mixa..b"], "ok": {"label": "Emoji 👍🏽 mixa..b", "send": "emoji 👍🏽 mixa..b"}, "post": true}
+{"fn": "click", "args": ["./x/**/*.jsona:b:c"], "ok": {"label": "./x/**/*.jsona:b:c", "send": "./x/**/*.jsona:b:c"}, "post": true}
+{"fn": "click", "args": ["日本語のテキスト日本語のテキスト"], "ok": {"label": "日本語のテキスト日本語のテキスト", "send": "日本語のテキスト日本語のテキスト"}, "post": true}
+{"fn": "click", "args": ["İstanbula:b:c"], "ok": {"label": "İstanbula:b:c", "send": "İstanbula:b:c"}, "post": true}
+{"fn": "click", "args": ["key_name-1a.b.c"], "ok": {"label": "Key_name-1a.b.c", "send": "key_name-1a.b.c"}, "post": true}
+{"fn": "click", "args": ["trailing.ab"], "ok": {"label": "Trailing.ab", "send": "trailing.ab"}, "post": true}
+{"fn": "click", "args": ["./x/**/*.json﻿bom"], "ok": {"label": "./x/**/*.json﻿bom", "send": "./x/**/*.json﻿bom"}, "post": true}
+{"fn": "click", "args": ["İstanbul./x/**/*.json"], "ok": {"label": "İstanbul./x/**/*.json", "send": "İstanbul./x/**/*.json"}, "post": true}
+{"fn": "click", "args": ["src/a/b.ts  padded  "], "ok": {"label": "Src/a/b.ts padded", "send": "src/a/b.ts padded"}, "post": true}
+{"fn": "click", "args": ["{name} has {count} itemshello world"], "ok": {"label": "{name} has {count} itemshello world", "send": "{name} has {count} itemshello world"}, "post": true}
+{"fn": "click", "args": ["﻿bom  padded  "], "ok": {"label": "﻿bom padded", "send": "﻿bom padded"}, "post": true}
+{"fn": "click", "args": [".leadinga..b"], "ok": {"label": ".leadinga..b", "send": ".leadinga..b"}, "post": true}
+{"fn": "click", "args": ["hello日本語のテキスト"], "ok": {"label": "Hello日本語のテキスト", "send": "hello日本語のテキスト"}, "post": true}
+{"fn": "click", "args": ["key_name-1./x/**/*.json"], "ok": {"label": "Key_name-1./x/**/*.json", "send": "key_name-1./x/**/*.json"}, "post": true}
+{"fn": "click", "args": ["hello worldé"], "ok": {"label": "Hello worldé", "send": "hello worldé"}, "post": true}
+{"fn": "click", "args": [":line1\nline2"], "ok": {"label": ":line1 line2", "send": ":line1 line2"}, "post": true}
+{"fn": "click", "args": ["{name} has {count} itemsab"], "ok": {"label": "{name} has {count} itemsab", "send": "{name} has {count} itemsab"}, "post": true}
+{"fn": "click", "args": ["tab\tseparateda"], "ok": {"label": "Tab separateda", "send": "tab separateda"}, "post": true}
+{"fn": "click", "args": ["abcemoji 👍🏽 mix"], "ok": {"label": "Abcemoji 👍🏽 mix", "send": "abcemoji 👍🏽 mix"}, "post": true}
+{"fn": "click", "args": ["HELLO:"], "ok": {"label": "HELLO:", "send": "HELLO:"}, "post": true}
+{"fn": "click", "args": ["emoji 👍🏽 mix:"], "ok": {"label": "Emoji 👍🏽 mix:", "send": "emoji 👍🏽 mix:"}, "post": true}
+{"fn": "click", "args": ["  padded  İstanbul"], "ok": {"label": "Padded İstanbul", "send": "padded İstanbul"}, "post": true}
+{"fn": "click", "args": ["a:b:c:"], "ok": {"label": "A:b:c:", "send": "a:b:c:"}, "post": true}
+{"fn": "click", "args": ["a😀b😀c:"], "ok": {"label": "A😀b😀c:", "send": "a😀b😀c:"}, "post": true}
+{"fn": "click", "args": ["src/a/b.tsline1\nline2"], "ok": {"label": "Src/a/b.tsline1 line2", "send": "src/a/b.tsline1 line2"}, "post": true}
+{"fn": "click", "args": ["éa"], "ok": {"label": "Éa", "send": "éa"}, "post": true}
+{"fn": "click", "args": ["  padded  {name} has {count} items"], "ok": {"label": "Padded {name} has {count} items", "send": "padded {name} has {count} items"}, "post": true}
+{"fn": "click", "args": ["İstanbulns:key.path"], "ok": {"label": "İstanbulns:key.path", "send": "İstanbulns:key.path"}, "post": true}
+{"fn": "click", "args": ["line1\nline2{name} has {count} items"], "ok": {"label": "Line1 line2{name} has {count} items", "send": "line1 line2{name} has {count} items"}, "post": true}
+{"fn": "click", "args": ["a:b:cünïcödé"], "ok": {"label": "A:b:cünïcödé", "send": "a:b:cünïcödé"}, "post": true}
+{"fn": "click", "args": ["key_name-1a😀b😀c"], "ok": {"label": "Key_name-1a😀b😀c", "send": "key_name-1a😀b😀c"}, "post": true}
+{"fn": "click", "args": ["İstanbulstraße"], "ok": {"label": "İstanbulstraße", "send": "İstanbulstraße"}, "post": true}
+{"fn": "click", "args": ["trailing.ns:key.path"], "ok": {"label": "Trailing.ns:key.path", "send": "trailing.ns:key.path"}, "post": true}
+{"fn": "click", "args": ["日本語のテキストline1\nline2"], "ok": {"label": "日本語のテキストline1 line2", "send": "日本語のテキストline1 line2"}, "post": true}
+{"fn": "click", "args": ["line1\nline2ab"], "ok": {"label": "Line1 line2ab", "send": "line1 line2ab"}, "post": true}
+{"fn": "click", "args": ["hellotab\tseparated"], "ok": {"label": "Hellotab separated", "send": "hellotab separated"}, "post": true}
+{"fn": "click", "args": ["日本語のテキストa..b"], "ok": {"label": "日本語のテキストa..b", "send": "日本語のテキストa..b"}, "post": true}
+{"fn": "click", "args": ["abcé"], "ok": {"label": "Abcé", "send": "abcé"}, "post": true}
+{"fn": "click", "args": ["éünïcödé"], "ok": {"label": "Éünïcödé", "send": "éünïcödé"}, "post": true}
+{"fn": "click", "args": ["straße  padded  "], "ok": {"label": "Straße padded", "send": "straße padded"}, "post": true}
+{"fn": "click", "args": ["  padded  src/a/b.ts"], "ok": {"label": "Padded src/a/b.ts", "send": "padded src/a/b.ts"}, "post": true}
+{"fn": "click", "args": ["HELLO日本語のテキスト"], "ok": {"label": "HELLO日本語のテキスト", "send": "HELLO日本語のテキスト"}, "post": true}
+{"fn": "click", "args": ["abHello World"], "ok": {"label": "AbHello World", "send": "abHello World"}, "post": true}
+{"fn": "click", "args": ["HELLOünïcödé"], "ok": {"label": "HELLOünïcödé", "send": "HELLOünïcödé"}, "post": true}
+{"fn": "click", "args": ["trailing.emoji 👍🏽 mix"], "ok": {"label": "Trailing.emoji 👍🏽 mix", "send": "trailing.emoji 👍🏽 mix"}, "post": true}
+{"fn": "click", "args": ["﻿bomHELLO"], "ok": {"label": "﻿bomHELLO", "send": "﻿bomHELLO"}, "post": true}
+{"fn": "click", "args": ["a.leading"], "ok": {"label": "A.leading", "send": "a.leading"}, "post": true}
+{"fn": "click", "args": ["trailing.a:b:c"], "ok": {"label": "Trailing.a:b:c", "send": "trailing.a:b:c"}, "post": true}
+{"fn": "click", "args": [":.leading"], "ok": {"label": ":.leading", "send": ":.leading"}, "post": true}
+{"fn": "click", "args": ["line1\nline2Hello World"], "ok": {"label": "Line1 line2Hello World", "send": "line1 line2Hello World"}, "post": true}
+{"fn": "click", "args": ["İstanbula.b.c"], "ok": {"label": "İstanbula.b.c", "send": "İstanbula.b.c"}, "post": true}
+{"fn": "click", "args": ["a.b.cHELLO"], "ok": {"label": "A.b.cHELLO", "send": "a.b.cHELLO"}, "post": true}
+{"fn": "click", "args": ["a:b:ca😀b😀c"], "ok": {"label": "A:b:ca😀b😀c", "send": "a:b:ca😀b😀c"}, "post": true}
+{"fn": "click", "args": ["hello world:"], "ok": {"label": "Hello world:", "send": "hello world:"}, "post": true}
+{"fn": "click", "args": ["﻿bomns:key.path"], "ok": {"label": "﻿bomns:key.path", "send": "﻿bomns:key.path"}, "post": true}
+{"fn": "click", "args": ["Hello Worldİstanbul"], "ok": {"label": "Hello Worldİstanbul", "send": "Hello Worldİstanbul"}, "post": true}
+{"fn": "click", "args": ["ab{name} has {count} items"], "ok": {"label": "Ab{name} has {count} items", "send": "ab{name} has {count} items"}, "post": true}
+{"fn": "click", "args": ["hello worldabc"], "ok": {"label": "Hello worldabc", "send": "hello worldabc"}, "post": true}
+{"fn": "click", "args": ["src/a/b.tstrailing."], "ok": {"label": "Src/a/b.tstrailing.", "send": "src/a/b.tstrailing."}, "post": true}
+{"fn": "click", "args": ["a😀"], "ok": {"label": "A😀", "send": "a😀"}, "post": true}
+{"fn": "click", "args": ["éa..b"], "ok": {"label": "Éa..b", "send": "éa..b"}, "post": true}
+{"fn": "click", "args": ["a﻿bom"], "ok": {"label": "A﻿bom", "send": "a﻿bom"}, "post": true}
+{"fn": "click", "args": ["a..b﻿bom"], "ok": {"label": "A..b﻿bom", "send": "a..b﻿bom"}, "post": true}
+{"fn": "click", "args": ["ns:key.path﻿bom"], "ok": {"label": "Ns:key.path﻿bom", "send": "ns:key.path﻿bom"}, "post": true}
+{"fn": "click", "args": ["aa..b"], "ok": {"label": "Aa..b", "send": "aa..b"}, "post": true}
+{"fn": "click", "args": ["HELLOa.b.c"], "ok": {"label": "HELLOa.b.c", "send": "HELLOa.b.c"}, "post": true}
+{"fn": "click", "args": ["line1\nline2hello world"], "ok": {"label": "Line1 line2hello world", "send": "line1 line2hello world"}, "post": true}
+{"fn": "click", "args": ["straße﻿bom"], "ok": {"label": "Straße﻿bom", "send": "straße﻿bom"}, "post": true}
+{"fn": "click", "args": ["abcabc"], "ok": {"label": "Abcabc", "send": "abcabc"}, "post": true}
+{"fn": "click", "args": ["a.b.c.leading"], "ok": {"label": "A.b.c.leading", "send": "a.b.c.leading"}, "post": true}
+{"fn": "click", "args": ["HELLO😀"], "ok": {"label": "HELLO😀", "send": "HELLO😀"}, "post": true}
+{"fn": "click", "args": ["hello{name} has {count} items"], "ok": {"label": "Hello{name} has {count} items", "send": "hello{name} has {count} items"}, "post": true}
+{"fn": "click", "args": ["straßeé"], "ok": {"label": "Straßeé", "send": "straßeé"}, "post": true}
+{"fn": "click", "args": ["key_name-1src/a/b.ts"], "ok": {"label": "Key_name-1src/a/b.ts", "send": "key_name-1src/a/b.ts"}, "post": true}
+{"fn": "click", "args": ["abtab\tseparated"], "ok": {"label": "Abtab separated", "send": "abtab separated"}, "post": true}
+{"fn": "click", "args": ["helloa😀b😀c"], "ok": {"label": "Helloa😀b😀c", "send": "helloa😀b😀c"}, "post": true}
+{"fn": "click", "args": ["emoji 👍🏽 mix./x/**/*.json"], "ok": {"label": "Emoji 👍🏽 mix./x/**/*.json", "send": "emoji 👍🏽 mix./x/**/*.json"}, "post": true}
+{"fn": "click", "args": ["{name} has {count} itemsstraße"], "ok": {"label": "{name} has {count} itemsstraße", "send": "{name} has {count} itemsstraße"}, "post": true}
+{"fn": "click", "args": ["abckey_name-1"], "ok": {"label": "Abckey_name-1", "send": "abckey_name-1"}, "post": true}
+{"fn": "click", "args": ["a..bHELLO"], "ok": {"label": "A..bHELLO", "send": "a..bHELLO"}, "post": true}
+{"fn": "click", "args": [":emoji 👍🏽 mix"], "ok": {"label": ":emoji 👍🏽 mix", "send": ":emoji 👍🏽 mix"}, "post": true}
+{"fn": "click", "args": ["ns:key.pathHello World"], "ok": {"label": "Ns:key.pathHello World", "send": "ns:key.pathHello World"}, "post": true}
+{"fn": "click", "args": ["a..b日本語のテキスト"], "ok": {"label": "A..b日本語のテキスト", "send": "a..b日本語のテキスト"}, "post": true}
+{"fn": "click", "args": ["  padded  a..b"], "ok": {"label": "Padded a..b", "send": "padded a..b"}, "post": true}
+{"fn": "click", "args": ["a:b:ctab\tseparated"], "ok": {"label": "A:b:ctab separated", "send": "a:b:ctab separated"}, "post": true}
+{"fn": "click", "args": ["éns:key.path"], "ok": {"label": "Éns:key.path", "send": "éns:key.path"}, "post": true}
+{"fn": "click", "args": [".leadingİstanbul"], "ok": {"label": ".leadingİstanbul", "send": ".leadingİstanbul"}, "post": true}
+{"fn": "click", "args": ["key_name-1ΣΊΣΥΦΟΣ"], "ok": {"label": "Key_name-1ΣΊΣΥΦΟΣ", "send": "key_name-1ΣΊΣΥΦΟΣ"}, "post": true}
+{"fn": "click", "args": ["a:b:ca..b"], "ok": {"label": "A:b:ca..b", "send": "a:b:ca..b"}, "post": true}
+{"fn": "click", "args": ["éabc"], "ok": {"label": "Éabc", "send": "éabc"}, "post": true}
+{"fn": "click", "args": ["line1\nline2  padded  "], "ok": {"label": "Line1 line2 padded", "send": "line1 line2 padded"}, "post": true}
+{"fn": "click", "args": ["helloHello World"], "ok": {"label": "HelloHello World", "send": "helloHello World"}, "post": true}
+{"fn": "click", "args": ["😀straße"], "ok": {"label": "😀straße", "send": "😀straße"}, "post": true}
+{"fn": "click", "args": ["abc./x/**/*.json"], "ok": {"label": "Abc./x/**/*.json", "send": "abc./x/**/*.json"}, "post": true}
+{"fn": "click", "args": ["Hello Worldhello"], "ok": {"label": "Hello Worldhello", "send": "Hello Worldhello"}, "post": true}
+{"fn": "click", "args": ["./x/**/*.jsonhello world"], "ok": {"label": "./x/**/*.jsonhello world", "send": "./x/**/*.jsonhello world"}, "post": true}
+{"fn": "click", "args": ["😀:"], "ok": {"label": "😀:", "send": "😀:"}, "post": true}
+{"fn": "click", "args": ["a.b.c{name} has {count} items"], "ok": {"label": "A.b.c{name} has {count} items", "send": "a.b.c{name} has {count} items"}, "post": true}
+{"fn": "click", "args": ["a.b.cns:key.path"], "ok": {"label": "A.b.cns:key.path", "send": "a.b.cns:key.path"}, "post": true}
+{"fn": "click", "args": ["line1\nline2src/a/b.ts"], "ok": {"label": "Line1 line2src/a/b.ts", "send": "line1 line2src/a/b.ts"}, "post": true}
+{"fn": "click", "args": ["a.b.cemoji 👍🏽 mix"], "ok": {"label": "A.b.cemoji 👍🏽 mix", "send": "a.b.cemoji 👍🏽 mix"}, "post": true}
+{"fn": "click", "args": ["./x/**/*.jsona"], "ok": {"label": "./x/**/*.jsona", "send": "./x/**/*.jsona"}, "post": true}
+{"fn": "click", "args": ["Hello Worldkey_name-1"], "ok": {"label": "Hello Worldkey_name-1", "send": "Hello Worldkey_name-1"}, "post": true}
+{"fn": "click", "args": ["line1\nline2ünïcödé"], "ok": {"label": "Line1 line2ünïcödé", "send": "line1 line2ünïcödé"}, "post": true}
+{"fn": "click", "args": ["a.b.ca:b:c"], "ok": {"label": "A.b.ca:b:c", "send": "a.b.ca:b:c"}, "post": true}
+{"fn": "click", "args": ["  padded  a😀b😀c"], "ok": {"label": "Padded a😀b😀c", "send": "padded a😀b😀c"}, "post": true}
+{"fn": "click", "args": ["  padded    padded  "], "ok": {"label": "Padded padded", "send": "padded padded"}, "post": true}
+{"fn": "click", "args": ["héllo wörld"], "ok": {"label": "Héllo wörld", "send": "héllo wörld"}, "post": true}
+{"fn": "click", "args": ["👍🏽 thumbs"], "ok": {"label": "👍🏽 thumbs", "send": "👍🏽 thumbs"}, "post": true}
+{"fn": "click", "args": ["日本語"], "ok": {"label": "日本語", "send": "日本語"}, "post": true}
+{"fn": "click", "args": ["ılık ırmak"], "ok": {"label": "Ilık ırmak", "send": "ılık ırmak"}, "post": true}
+{"fn": "click", "args": ["👨‍👩‍👧 family"], "ok": {"label": "👨‍👩‍👧 family", "send": "👨‍👩‍👧 family"}, "post": true}
+{"fn": "click", "args": ["a b"], "ok": {"label": "A b", "send": "a b"}, "post": true}
+{"fn": "click", "args": ["a😀b"], "ok": {"label": "A😀b", "send": "a😀b"}, "post": true}
+{"fn": "click", "args": ["a²b x½ y①"], "ok": {"label": "A²b x½ y①", "send": "a²b x½ y①"}, "post": true}
+{"fn": "click", "args": ["aⅠb Ⅻ"], "ok": {"label": "AⅠb Ⅻ", "send": "aⅠb Ⅻ"}, "post": true}
+{"fn": "click", "args": ["a𐐀b 𝐀bc"], "ok": {"label": "A𐐀b 𝐀bc", "send": "a𐐀b 𝐀bc"}, "post": true}
+{"fn": "click", "args": ["कि ٣٤"], "ok": {"label": "कि ٣٤", "send": "कि ٣٤"}, "post": true}
+{"fn": "sentence", "args": ["  padded  ", ""], "kwargs": {}, "ok": "Reply \"\" padded.", "post": true}
+{"fn": "sentence", "args": ["a.b.c", "Hello World"], "kwargs": {"before": "b.c"}, "ok": "B.c, reply \"Hello World\" a.b.c.", "post": true}
+{"fn": "sentence", "args": ["./x/**/*.json", {"$undefined": true}], "kwargs": {"before": "é"}, "ok": "É, reply \"mark the openings again\" ./x/**/*.json.", "post": true}
+{"fn": "sentence", "args": ["hello  padded  ", {"$undefined": true}], "kwargs": {"before": "key_name-1"}, "ok": "Key_name-1, reply \"mark the openings again\" hello padded.", "post": true}
+{"fn": "sentence", "args": ["a:b:c", {"$undefined": true}], "kwargs": {"before": "﻿bom"}, "ok": "﻿bom, reply \"mark the openings again\" a:b:c.", "post": true}
+{"fn": "sentence", "args": ["HELLO", "a.b.c"], "kwargs": {}, "ok": "Reply \"a.b.c\" HELLO.", "post": true}
+{"fn": "sentence", "args": ["ΣΊΣΥΦΟΣİstanbul", "line1\nline2"], "kwargs": {}, "ok": "Reply \"line1 line2\" ΣΊΣΥΦΟΣİstanbul.", "post": true}
+{"fn": "sentence", "args": [".leading", "日本語のテキスト"], "kwargs": {"before": "İstanbul"}, "ok": "İstanbul, reply \"日本語のテキスト\" .leading.", "post": true}
+{"fn": "sentence", "args": ["key_name-1", "a😀b😀c"], "kwargs": {}, "ok": "Reply \"a😀b😀c\" key_name-1.", "post": true}
+{"fn": "sentence", "args": ["のテキスト", "日本語のテキスト"], "kwargs": {"before": "straße"}, "ok": "Straße, reply \"日本語のテキスト\" のテキスト.", "post": true}
+{"fn": "sentence", "args": ["", "日本語のテキスト"], "kwargs": {"before": "テキスト"}, "ok": "テキスト, reply \"日本語のテキスト\".", "post": true}
+{"fn": "sentence", "args": ["日本語のテキスト", "Hello World"], "kwargs": {"before": "﻿bom"}, "ok": "﻿bom, reply \"Hello World\" 日本語のテキスト.", "post": true}
+{"fn": "sentence", "args": ["line1\nline2", "trailing.emoji 👍🏽 mix"], "kwargs": {"before": "./x/**/*.json"}, "ok": "./x/**/*.json, reply \"trailing.emoji 👍🏽 mix\" line1 line2.", "post": true}
+{"fn": "sentence", "args": ["ünïcödé", ""], "kwargs": {"before": "line1\nline2"}, "ok": "Line1 line2, reply \"\" ünïcödé.", "post": true}
+{"fn": "sentence", "args": ["trailing.", {"$undefined": true}], "kwargs": {"before": "N"}, "ok": "N, reply \"mark the openings again\" trailing.", "post": true}
+{"fn": "sentence", "args": [":", {"$undefined": true}], "kwargs": {"before": ":"}, "ok": ":, reply \"mark the openings again\" :.", "post": true}
+{"fn": "sentence", "args": ["ns:key.path", "hello"], "kwargs": {"before": "HELLO"}, "ok": "HELLO, reply \"hello\" ns:key.path.", "post": true}
+{"fn": "sentence", "args": ["abc", "emoji 👍🏽 mix"], "kwargs": {"before": "./x/**/*.json"}, "ok": "./x/**/*.json, reply \"emoji 👍🏽 mix\" abc.", "post": true}
+{"fn": "sentence", "args": ["a😀b😀c", {"$undefined": true}], "kwargs": {"before": "abc"}, "ok": "Abc, reply \"mark the openings again\" a😀b😀c.", "post": true}
+{"fn": "sentence", "args": ["a:b:ca.b.c", "  padded  "], "kwargs": {"before": "a:b:c"}, "ok": "A:b:c, reply \"padded\" a:b:ca.b.c.", "post": true}
+{"fn": "sentence", "args": ["日本語のテキストa", {"$undefined": true}], "kwargs": {"before": "HELLO"}, "ok": "HELLO, reply \"mark the openings again\" 日本語のテキストa.", "post": true}
+{"fn": "sentence", "args": ["./x/**/*.json", "straße"], "kwargs": {}, "ok": "Reply \"straße\" ./x/**/*.json.", "post": true}
+{"fn": "sentence", "args": ["./x/**/*.json", {"$undefined": true}], "kwargs": {"before": "j"}, "ok": "J, reply \"mark the openings again\" ./x/**/*.json.", "post": true}
+{"fn": "sentence", "args": ["a", "a.b.c"], "kwargs": {"before": ".leading"}, "ok": ".leading, reply \"a.b.c\" a.", "post": true}
+{"fn": "sentence", "args": ["ns:key.path日本語のテキスト", {"$undefined": true}], "kwargs": {"before": "HELLO"}, "ok": "HELLO, reply \"mark the openings again\" ns:key.path日本語のテキスト.", "post": true}
+{"fn": "sentence", "args": ["ΣΊΣΥΦΟΣ", "tab\tseparated"], "kwargs": {}, "ok": "Reply \"tab separated\" ΣΊΣΥΦΟΣ.", "post": true}
+{"fn": "sentence", "args": ["HELLO", {"$undefined": true}], "kwargs": {"before": "é"}, "ok": "É, reply \"mark the openings again\" HELLO.", "post": true}
+{"fn": "sentence", "args": ["hello", {"$undefined": true}], "kwargs": {}, "ok": "Reply \"mark the openings again\" hello.", "post": true}
+{"fn": "sentence", "args": ["é:", "a:b:c"], "kwargs": {}, "ok": "Reply \"a:b:c\" é:.", "post": true}
+{"fn": "sentence", "args": ["src/a/b.tstab\tseparated", "hello"], "kwargs": {}, "ok": "Reply \"hello\" src/a/b.tstab separated.", "post": true}
+{"fn": "sentence", "args": ["﻿bom", "bom"], "kwargs": {"before": "absrc/a/b.ts"}, "ok": "Absrc/a/b.ts, reply \"bom\" ﻿bom.", "post": true}
+{"fn": "sentence", "args": [".leading{name} has {count} items", ".leading"], "kwargs": {}, "ok": "Reply \".leading\" .leading{name} has {count} items.", "post": true}
+{"fn": "sentence", "args": ["İstanbula.b.c", "src/a/b.ts"], "kwargs": {"before": "."}, "ok": "Reply \"src/a/b.ts\" İstanbula.b.c.", "post": true}
+{"fn": "sentence", "args": ["./x/**/*.json", "src/a/b.tsHELLO"], "kwargs": {"before": "a:b:c"}, "ok": "A:b:c, reply \"src/a/b.tsHELLO\" ./x/**/*.json.", "post": true}
+{"fn": "sentence", "args": ["c", "Hello Worldabc"], "kwargs": {}, "ok": "Reply \"Hello Worldabc\" c.", "post": true}
+{"fn": "sentence", "args": ["ab", "line1\nline2"], "kwargs": {"before": ":"}, "ok": ":, reply \"line1 line2\" ab.", "post": true}
+{"fn": "sentence", "args": ["helloa.b.c", "emoji 👍🏽 mix"], "kwargs": {"before": "./x/**/*.json"}, "ok": "./x/**/*.json, reply \"emoji 👍🏽 mix\" helloa.b.c.", "post": true}
+{"fn": "sentence", "args": ["😀", {"$undefined": true}], "kwargs": {"before": "a"}, "ok": "A, reply \"mark the openings again\" 😀.", "post": true}
+{"fn": "sentence", "args": ["abc", "日本語のテキスト😀"], "kwargs": {"before": "ス"}, "ok": "ス, reply \"日本語のテキスト😀\" abc.", "post": true}
+{"fn": "sentence", "args": ["a", "日本語のテキスト"], "kwargs": {"before": "straße"}, "ok": "Straße, reply \"日本語のテキスト\" a.", "post": true}
+{"fn": "sentence", "args": ["./x/**/*.jsonstraße", {"$undefined": true}], "kwargs": {"before": ":hello world"}, "ok": ":hello world, reply \"mark the openings again\" ./x/**/*.jsonstraße.", "post": true}
+{"fn": "sentence", "args": ["line1\nline2", {"$undefined": true}], "kwargs": {}, "ok": "Reply \"mark the openings again\" line1 line2.", "post": true}
+{"fn": "sentence", "args": ["﻿bom", "a..b"], "kwargs": {"before": "hello world"}, "ok": "Hello world, reply \"a..b\" ﻿bom.", "post": true}
+{"fn": "sentence", "args": ["", "ünïcödéHELLO"], "kwargs": {"before": "src/a/b.ts"}, "ok": "Src/a/b.ts, reply \"ünïcödéHELLO\".", "post": true}
+{"fn": "sentence", "args": ["key_name-1", "日本語のテキストab"], "kwargs": {"before": "日本語の"}, "ok": "日本語の, reply \"日本語のテキストab\" key_name-1.", "post": true}
+{"fn": "sentence", "args": ["b", "a..b"], "kwargs": {}, "ok": "Reply \"a..b\" b.", "post": true}
+{"fn": "sentence", "args": ["aa.b.c", "a.b.c"], "kwargs": {"before": "./x/**/*.json"}, "ok": "./x/**/*.json, reply \"a.b.c\" aa.b.c.", "post": true}
+{"fn": "sentence", "args": ["Hello World", "Hello World﻿bom"], "kwargs": {"before": "日本語のテキスト"}, "ok": "日本語のテキスト, reply \"Hello World﻿bom\" Hello World.", "post": true}
+{"fn": "sentence", "args": ["WORL", "hello world"], "kwargs": {"before": ".leading"}, "ok": ".leading, reply \"hello world\" WORL.", "post": true}
+{"fn": "sentence", "args": ["日本語のテキスト", "./x/**/*.json"], "kwargs": {"before": "./x/**/*.json"}, "ok": "./x/**/*.json, reply \"./x/**/*.json\" 日本語のテキスト.", "post": true}
+{"fn": "sentence", "args": ["straße", "trailing."], "kwargs": {"before": "ns:key.path"}, "ok": "Ns:key.path, reply \"trailing.\" straße.", "post": true}
+{"fn": "sentence", "args": ["trailing.", "a:b:c"], "kwargs": {"before": "a.b.c"}, "ok": "A.b.c, reply \"a:b:c\" trailing.", "post": true}
+{"fn": "sentence", "args": ["é", "key_name-1a..b"], "kwargs": {"before": "./x/**/*.jsonkey_name-1"}, "ok": "./x/**/*.jsonkey_name-1, reply \"key_name-1a..b\" é.", "post": true}
+{"fn": "sentence", "args": ["HELLO", "emoji 👍🏽 mix"], "kwargs": {"before": "hello world"}, "ok": "Hello world, reply \"emoji 👍🏽 mix\" HELLO.", "post": true}
+{"fn": "sentence", "args": ["src/a/b.ts", "😀"], "kwargs": {"before": "😀"}, "ok": "😀, reply \"😀\" src/a/b.ts.", "post": true}
+{"fn": "sentence", "args": ["ns:key.path", ":"], "kwargs": {}, "ok": "Reply \":\" ns:key.path.", "post": true}
+{"fn": "sentence", "args": ["a😀b😀c", "A😀B"], "kwargs": {"before": "line1\nline2"}, "ok": "Line1 line2, reply \"A😀B\" a😀b😀c.", "post": true}
+{"fn": "sentence", "args": ["a:b:c", "o"], "kwargs": {"before": "hello"}, "ok": "Hello, reply \"o\" a:b:c.", "post": true}
+{"fn": "sentence", "args": ["trailing.", "ns:key.path"], "kwargs": {}, "ok": "Reply \"ns:key.path\" trailing.", "post": true}
+{"fn": "sentence", "args": ["A", "é"], "kwargs": {"before": "tab\tseparated"}, "ok": "Tab separated, reply \"é\" A.", "post": true}
+{"fn": "sentence", "args": ["ns:key.pathtab\tseparated", {"$undefined": true}], "kwargs": {}, "ok": "Reply \"mark the openings again\" ns:key.pathtab separated.", "post": true}
+{"fn": "sentence", "args": ["./x/**/*.json", "tab\tseparated"], "kwargs": {}, "ok": "Reply \"tab separated\" ./x/**/*.json.", "post": true}
+{"fn": "sentence", "args": ["İstanbul", "stanbu"], "kwargs": {"before": "é"}, "ok": "É, reply \"stanbu\" İstanbul.", "post": true}
+{"fn": "sentence", "args": ["emoji 👍🏽 mixhello world", "a.b.c"], "kwargs": {"before": "HELLO"}, "ok": "HELLO, reply \"a.b.c\" emoji 👍🏽 mixhello world.", "post": true}
+{"fn": "sentence", "args": ["HELLO", ""], "kwargs": {}, "ok": "Reply \"\" HELLO.", "post": true}
+{"fn": "sentence", "args": ["a", "Hello Worlda:b:c"], "kwargs": {"before": "A"}, "ok": "A, reply \"Hello Worlda:b:c\" a.", "post": true}
+{"fn": "sentence", "args": ["a.b.c", "日本語のテキスト"], "kwargs": {"before": ".leading"}, "ok": ".leading, reply \"日本語のテキスト\" a.b.c.", "post": true}
+{"fn": "sentence", "args": ["﻿bom", "key_name-1"], "kwargs": {"before": "nam"}, "ok": "Nam, reply \"key_name-1\" ﻿bom.", "post": true}
+{"fn": "sentence", "args": ["hello", "ünïcödéa"], "kwargs": {"before": "é"}, "ok": "É, reply \"ünïcödéa\" hello.", "post": true}
+{"fn": "sentence", "args": [":", "a"], "kwargs": {}, "ok": "Reply \"a\" :.", "post": true}
+{"fn": "sentence", "args": ["﻿bom", "OM"], "kwargs": {"before": "hello"}, "ok": "Hello, reply \"OM\" ﻿bom.", "post": true}
+{"fn": "sentence", "args": ["ΣΊΣΥΦΟΣ", {"$undefined": true}], "kwargs": {}, "ok": "Reply \"mark the openings again\" ΣΊΣΥΦΟΣ.", "post": true}
+{"fn": "sentence", "args": ["a", "a"], "kwargs": {"before": "ns:key.path"}, "ok": "Ns:key.path, reply \"a\" a.", "post": true}
+{"fn": "sentence", "args": ["straße", ":"], "kwargs": {}, "ok": "Reply \":\" straße.", "post": true}
+{"fn": "sentence", "args": ["日本語のテキスト", {"$undefined": true}], "kwargs": {"before": "日本語のテキ"}, "ok": "日本語のテキ, reply \"mark the openings again\" 日本語のテキスト.", "post": true}
+{"fn": "sentence", "args": ["emoji 👍🏽 mix", "a😀b😀c"], "kwargs": {"before": "﻿bom"}, "ok": "﻿bom, reply \"a😀b😀c\" emoji 👍🏽 mix.", "post": true}
+{"fn": "sentence", "args": ["hello world", "ünïcödé"], "kwargs": {"before": ".leading日本語のテキスト"}, "ok": ".leading日本語のテキスト, reply \"ünïcödé\" hello world.", "post": true}
+{"fn": "sentence", "args": ["tab\tseparated", "trailing."], "kwargs": {"before": "  padded  src/a/b.ts"}, "ok": "Padded src/a/b.ts, reply \"trailing.\" tab separated.", "post": true}
+{"fn": "sentence", "args": ["  padded  ", "ΣΊΣΥΦΟΣ"], "kwargs": {"before": "ns:key.path"}, "ok": "Ns:key.path, reply \"ΣΊΣΥΦΟΣ\" padded.", "post": true}
+{"fn": "sentence", "args": ["b", "abc"], "kwargs": {"before": "src/a/b.tshello world"}, "ok": "Src/a/b.tshello world, reply \"abc\" b.", "post": true}
+{"fn": "sentence", "args": ["ünïcödé.leading", "src/a/b.tstab\tseparated"], "kwargs": {}, "ok": "Reply \"src/a/b.tstab separated\" ünïcödé.leading.", "post": true}
+{"fn": "sentence", "args": ["hello"], "kwargs": {}, "ok": "Reply \"mark the openings again\" hello.", "post": true}
+{"fn": "sentence", "args": ["emoji 👍🏽 mix", {"$undefined": true}], "kwargs": {"before": ":"}, "ok": ":, reply \"mark the openings again\" emoji 👍🏽 mix.", "post": true}
+{"fn": "sentence", "args": ["line1\nline2", ".leadingkey_name-1"], "kwargs": {"before": "😀"}, "ok": "😀, reply \".leadingkey_name-1\" line1 line2.", "post": true}
+{"fn": "sentence", "args": [":", "😀"], "kwargs": {"before": ":"}, "ok": ":, reply \"😀\" :.", "post": true}
+{"fn": "sentence", "args": ["Hello Worldabc", {"$undefined": true}], "kwargs": {"before": "./x/**/*.json"}, "ok": "./x/**/*.json, reply \"mark the openings again\" Hello Worldabc.", "post": true}
+{"fn": "sentence", "args": ["ΣΊΣΥΦΟΣ", "é"], "kwargs": {"before": "a😀b😀c"}, "ok": "A😀b😀c, reply \"é\" ΣΊΣΥΦΟΣ.", "post": true}
+{"fn": "sentence", "args": ["a..b", "b"], "kwargs": {"before": "src/a/b.tskey_name-1"}, "ok": "Src/a/b.tskey_name-1, reply \"b\" a..b.", "post": true}
+{"fn": "sentence", "args": ["İstanbul", "line1\nline2"], "kwargs": {"before": "  padded  "}, "ok": "Padded, reply \"line1 line2\" İstanbul.", "post": true}
+{"fn": "sentence", "args": ["**/*.json", ".leading"], "kwargs": {"before": "./x/**/*.json"}, "ok": "./x/**/*.json, reply \".leading\" **/*.json.", "post": true}
+{"fn": "sentence", "args": ["日本語のテキスト", ""], "kwargs": {"before": "  padded  "}, "ok": "Padded, reply \"\" 日本語のテキスト.", "post": true}
+{"fn": "sentence", "args": ["line1\n", "ΣΊΣΥΦΟΣ"], "kwargs": {"before": "line1\nline2"}, "ok": "Line1 line2, reply \"ΣΊΣΥΦΟΣ\" line1.", "post": true}
+{"fn": "sentence", "args": ["İstanbul", "HELLO"], "kwargs": {"before": "LL"}, "ok": "LL, reply \"HELLO\" İstanbul.", "post": true}
+{"fn": "sentence", "args": ["{name} has {count} items", "om"], "kwargs": {"before": "﻿bom"}, "ok": "﻿bom, reply \"om\" {name} has {count} items.", "post": true}
+{"fn": "sentence", "args": ["a..b", "tab\tseparated"], "kwargs": {"before": "hello worldns:key.path"}, "ok": "Hello worldns:key.path, reply \"tab separated\" a..b.", "post": true}
+{"fn": "sentence", "args": ["ΣΊΣΥΦΟΣ", "a"], "kwargs": {"before": "a"}, "ok": "A, reply \"a\" ΣΊΣΥΦΟΣ.", "post": true}
+{"fn": "sentence", "args": [".leadinghello", "nghell"], "kwargs": {"before": "{name} has {count} itemsa..b"}, "ok": "{name} has {count} itemsa..b, reply \"nghell\" .leadinghello.", "post": true}
+{"fn": "sentence", "args": ["﻿bom", ".leading"], "kwargs": {"before": "a:b:c"}, "ok": "A:b:c, reply \".leading\" ﻿bom.", "post": true}
+{"fn": "sentence", "args": ["a", {"$undefined": true}], "kwargs": {"before": "ab"}, "ok": "Ab, reply \"mark the openings again\" a.", "post": true}
+{"fn": "sentence", "args": ["./x/**/*.json", "a.b.c"], "kwargs": {"before": "straße"}, "ok": "Straße, reply \"a.b.c\" ./x/**/*.json.", "post": true}
+{"fn": "sentence", "args": ["O", "HELLO"], "kwargs": {"before": "hello"}, "ok": "Hello, reply \"HELLO\" O.", "post": true}
+{"fn": "sentence", "args": ["straßestraße", "﻿bom"], "kwargs": {"before": "a😀b😀cstraße"}, "ok": "A😀b😀cstraße, reply \"﻿bom\" straßestraße.", "post": true}
+{"fn": "sentence", "args": ["İstanbul", "tab\tseparateda"], "kwargs": {"before": "abc"}, "ok": "Abc, reply \"tab separateda\" İstanbul.", "post": true}
+{"fn": "sentence", "args": ["e1\nline2", "line1\nline2"], "kwargs": {"before": "a😀b😀c"}, "ok": "A😀b😀c, reply \"line1 line2\" e1 line2.", "post": true}
+{"fn": "sentence", "args": ["a.b.c😀", "日本語のテキスト"], "kwargs": {"before": "İstanbul"}, "ok": "İstanbul, reply \"日本語のテキスト\" a.b.c😀.", "post": true}
+{"fn": "sentence", "args": ["﻿bom", {"$undefined": true}], "kwargs": {"before": "straße"}, "ok": "Straße, reply \"mark the openings again\" ﻿bom.", "post": true}
+{"fn": "sentence", "args": ["日本語のテキスト", "a😀b😀c😀"], "kwargs": {"before": "{name} has {count} items"}, "ok": "{name} has {count} items, reply \"a😀b😀c😀\" 日本語のテキスト.", "post": true}
+{"fn": "sentence", "args": ["trailing.", "emoji 👍🏽 mix"], "kwargs": {"before": "🏽 mix"}, "ok": "🏽 mix, reply \"emoji 👍🏽 mix\" trailing.", "post": true}
+{"fn": "sentence", "args": ["2", "HELLO"], "kwargs": {"before": "line1\nline2"}, "ok": "Line1 line2, reply \"HELLO\" 2.", "post": true}
+{"fn": "sentence", "args": ["IX", "emoji 👍🏽 mix"], "kwargs": {}, "ok": "Reply \"emoji 👍🏽 mix\" IX.", "post": true}
+{"fn": "sentence", "args": ["  padded  ", "a😀b😀cΣΊΣΥΦΟΣ"], "kwargs": {"before": "ab"}, "ok": "Ab, reply \"a😀b😀cΣΊΣΥΦΟΣ\" padded.", "post": true}
+{"fn": "sentence", "args": ["./x/**/*.json", "{name} has {count} items"], "kwargs": {"before": "日本語のテキスト"}, "ok": "日本語のテキスト, reply \"{name} has {count} items\" ./x/**/*.json.", "post": true}
+{"fn": "sentence", "args": ["straße", "a.b.ca:b:c"], "kwargs": {"before": "a.b.c"}, "ok": "A.b.c, reply \"a.b.ca:b:c\" straße.", "post": true}
+{"fn": "sentence", "args": ["tab\tseparated", "ΣΊΣΥΦΟΣ"], "kwargs": {"before": "HELLO"}, "ok": "HELLO, reply \"ΣΊΣΥΦΟΣ\" tab separated.", "post": true}
+{"fn": "sentence", "args": ["trailing.", "a😀b😀c"], "kwargs": {"before": "a.b.cline1\nline2"}, "ok": "A.b.cline1 line2, reply \"a😀b😀c\" trailing.", "post": true}
+{"fn": "sentence", "args": ["日本語のテキスト", "abca.b.c"], "kwargs": {"before": "ト"}, "ok": "ト, reply \"abca.b.c\" 日本語のテキスト.", "post": true}
+{"fn": "sentence", "args": [":c", "a:b:c"], "kwargs": {"before": "a"}, "ok": "A, reply \"a:b:c\" :c.", "post": true}
+{"fn": "sentence", "args": ["a😀b😀c", "Hello World"], "kwargs": {"before": "{name} has {count} items"}, "ok": "{name} has {count} items, reply \"Hello World\" a😀b😀c.", "post": true}
+{"fn": "sentence", "args": ["abctab\tseparated", "a"], "kwargs": {"before": "straße"}, "ok": "Straße, reply \"a\" abctab separated.", "post": true}
+{"fn": "sentence", "args": ["  padded  "], "kwargs": {}, "ok": "Reply \"mark the openings again\" padded.", "post": true}
+{"fn": "sentence", "args": [":", "キ"], "kwargs": {"before": "日本語のテキスト"}, "ok": "日本語のテキスト, reply \"キ\" :.", "post": true}
+{"fn": "sentence", "args": ["a:b:c", "abca😀b😀c"], "kwargs": {}, "ok": "Reply \"abca😀b😀c\" a:b:c.", "post": true}
+{"fn": "sentence", "args": ["hello world", {"$undefined": true}], "kwargs": {"before": "a😀b😀c"}, "ok": "A😀b😀c, reply \"mark the openings again\" hello world.", "post": true}
+{"fn": "sentence", "args": ["  padded  ", {"$undefined": true}], "kwargs": {"before": "日本語のテキスト"}, "ok": "日本語のテキスト, reply \"mark the openings again\" padded.", "post": true}
+{"fn": "sentence", "args": ["HELLO", {"$undefined": true}], "kwargs": {"before": "src/a/b.tsünïcödé"}, "ok": "Src/a/b.tsünïcödé, reply \"mark the openings again\" HELLO.", "post": true}
+{"fn": "sentence", "args": ["日本語のテキスト", "テキス"], "kwargs": {}, "ok": "Reply \"テキス\" 日本語のテキスト.", "post": true}
+{"fn": "sentence", "args": ["line1\nline2", {"$undefined": true}], "kwargs": {"before": "a😀b😀c"}, "ok": "A😀b😀c, reply \"mark the openings again\" line1 line2.", "post": true}
+{"fn": "sentence", "args": ["ab", {"$undefined": true}], "kwargs": {"before": "Hello World"}, "ok": "Hello World, reply \"mark the openings again\" ab.", "post": true}
+{"fn": "sentence", "args": ["a..bhello", "line1\nline2"], "kwargs": {"before": "é"}, "ok": "É, reply \"line1 line2\" a..bhello.", "post": true}
+{"fn": "sentence", "args": ["Σ", "ΣΊΣΥΦΟΣΣΊΣΥΦΟΣ"], "kwargs": {"before": "ns:key.pathİstanbul"}, "ok": "Ns:key.pathİstanbul, reply \"ΣΊΣΥΦΟΣΣΊΣΥΦΟΣ\" Σ.", "post": true}
+{"fn": "sentence", "args": ["a..b", "straße"], "kwargs": {"before": "trailing."}, "ok": "Trailing, reply \"straße\" a..b.", "post": true}
+{"fn": "sentence", "args": ["abc", "emoji 👍🏽 mix"], "kwargs": {}, "ok": "Reply \"emoji 👍🏽 mix\" abc.", "post": true}
+{"fn": "sentence", "args": ["hello", {"$undefined": true}], "kwargs": {"before": "ünïcödé"}, "ok": "Ünïcödé, reply \"mark the openings again\" hello.", "post": true}
+{"fn": "sentence", "args": ["{name} has {count} items", "Hello World"], "kwargs": {"before": "İstanbul"}, "ok": "İstanbul, reply \"Hello World\" {name} has {count} items.", "post": true}
+{"fn": "sentence", "args": ["tab\tseparated", {"$undefined": true}], "kwargs": {"before": ":"}, "ok": ":, reply \"mark the openings again\" tab separated.", "post": true}
+{"fn": "sentence", "args": ["a", "key_name-1"], "kwargs": {"before": ".leading"}, "ok": ".leading, reply \"key_name-1\" a.", "post": true}
+{"fn": "sentence", "args": ["HELLO", "hellons:key.path"], "kwargs": {"before": "é"}, "ok": "É, reply \"hellons:key.path\" HELLO.", "post": true}
+{"fn": "sentence", "args": ["emoji 👍🏽 mix", "{name} has {count} items"], "kwargs": {}, "ok": "Reply \"{name} has {count} items\" emoji 👍🏽 mix.", "post": true}
+{"fn": "sentence", "args": ["adde", "  padded  "], "kwargs": {"before": "ab"}, "ok": "Ab, reply \"padded\" adde.", "post": true}
+{"fn": "sentence", "args": ["d", "ünïcödé"], "kwargs": {"before": "a.b.c"}, "ok": "A.b.c, reply \"ünïcödé\" d.", "post": true}
+{"fn": "sentence", "args": ["é", "a😀b😀c"], "kwargs": {}, "ok": "Reply \"a😀b😀c\" é.", "post": true}
+{"fn": "sentence", "args": ["Hello World", "hello world"], "kwargs": {"before": "a..b"}, "ok": "A..b, reply \"hello world\" Hello World.", "post": true}
+{"fn": "sentence", "args": ["key_name-1", "emoji 👍🏽 mix"], "kwargs": {}, "ok": "Reply \"emoji 👍🏽 mix\" key_name-1.", "post": true}
+{"fn": "sentence", "args": ["a.b.c", "key_name-1"], "kwargs": {"before": ".leading"}, "ok": ".leading, reply \"key_name-1\" a.b.c.", "post": true}
+{"fn": "sentence", "args": ["😀", "straßea"], "kwargs": {"before": "src/a/b.ts"}, "ok": "Src/a/b.ts, reply \"straßea\" 😀.", "post": true}
+{"fn": "sentence", "args": ["tab\tseparatedtab\tseparated", {"$undefined": true}], "kwargs": {"before": "separated"}, "ok": "Separated, reply \"mark the openings again\" tab separatedtab separated.", "post": true}
+{"fn": "sentence", "args": ["  padded  ", "d"], "kwargs": {"before": "a😀b😀c"}, "ok": "A😀b😀c, reply \"d\" padded.", "post": true}
+{"fn": "sentence", "args": ["key_name-1", {"$undefined": true}], "kwargs": {"before": "straße"}, "ok": "Straße, reply \"mark the openings again\" key_name-1.", "post": true}
+{"fn": "sentence", "args": ["HELLOa😀b😀c", "日本語のテキスト"], "kwargs": {"before": "İstanbul"}, "ok": "İstanbul, reply \"日本語のテキスト\" HELLOa😀b😀c.", "post": true}
+{"fn": "sentence", "args": ["a😀b😀c", ":"], "kwargs": {}, "ok": "Reply \":\" a😀b😀c.", "post": true}
+{"fn": "sentence", "args": ["a:b:c", "straße"], "kwargs": {"before": "ünïcödé"}, "ok": "Ünïcödé, reply \"straße\" a:b:c.", "post": true}
+{"fn": "sentence", "args": ["a:b:chello world", "straße"], "kwargs": {"before": "éhello world"}, "ok": "Éhello world, reply \"straße\" a:b:chello world.", "post": true}
+{"fn": "sentence", "args": ["ünïcödé", "a.b.c"], "kwargs": {"before": "line1\nline2a..b"}, "ok": "Line1 line2a..b, reply \"a.b.c\" ünïcödé.", "post": true}
+{"fn": "sentence", "args": ["a😀b😀c", "ab"], "kwargs": {"before": "trailing."}, "ok": "Trailing, reply \"ab\" a😀b😀c.", "post": true}
+{"fn": "sentence", "args": ["abtab\tseparated", "a"], "kwargs": {"before": "ab"}, "ok": "Ab, reply \"a\" abtab separated.", "post": true}
+{"fn": "sentence", "args": ["key_name-1Hello World", "  padded  "], "kwargs": {"before": "日本語のテキスト﻿bom"}, "ok": "日本語のテキスト﻿bom, reply \"padded\" key_name-1Hello World.", "post": true}
+{"fn": "sentence", "args": ["Hello World", "anbu"], "kwargs": {"before": "İstanbul"}, "ok": "İstanbul, reply \"anbu\" Hello World.", "post": true}
+{"fn": "sentence", "args": ["tab\tseparated", "tab\tseparated"], "kwargs": {}, "ok": "Reply \"tab separated\" tab separated.", "post": true}
+{"fn": "sentence", "args": ["Hello World", {"$undefined": true}], "kwargs": {}, "ok": "Reply \"mark the openings again\" Hello World.", "post": true}
+{"fn": "sentence", "args": [".leadingİstanbul", "hello"], "kwargs": {"before": "﻿bom"}, "ok": "﻿bom, reply \"hello\" .leadingİstanbul.", "post": true}
+{"fn": "sentence", "args": ["hello", "src/a/b.ts"], "kwargs": {}, "ok": "Reply \"src/a/b.ts\" hello.", "post": true}
+{"fn": "sentence", "args": ["😀"], "kwargs": {}, "ok": "Reply \"mark the openings again\" 😀.", "post": true}
+{"fn": "sentence", "args": [":hello", ":hello"], "kwargs": {}, "ok": "Reply \":hello\" :hello.", "post": true}
+{"fn": "sentence", "args": ["o Worl", "a.b.cHello World"], "kwargs": {}, "ok": "Reply \"a.b.cHello World\" o Worl.", "post": true}
+{"fn": "sentence", "args": ["src/a/b.ts", "ünïcödé"], "kwargs": {}, "ok": "Reply \"ünïcödé\" src/a/b.ts.", "post": true}
+{"fn": "sentence", "args": ["é", {"$undefined": true}], "kwargs": {"before": "ab"}, "ok": "Ab, reply \"mark the openings again\" é.", "post": true}
+{"fn": "sentence", "args": ["abc", "key_name-1a..b"], "kwargs": {}, "ok": "Reply \"key_name-1a..b\" abc.", "post": true}
+{"fn": "sentence", "args": ["emoji 👍🏽 mix", "abc"], "kwargs": {}, "ok": "Reply \"abc\" emoji 👍🏽 mix.", "post": true}
+{"fn": "sentence", "args": ["a.b.c", "tab\tseparated"], "kwargs": {"before": "ΣΊΣΥΦΟΣ"}, "ok": "ΣΊΣΥΦΟΣ, reply \"tab separated\" a.b.c.", "post": true}
+{"fn": "sentence", "args": ["", "😀"], "kwargs": {"before": "😀"}, "ok": "😀, reply \"😀\".", "post": true}
+{"fn": "sentence", "args": ["﻿bom", ".leading"], "kwargs": {"before": "straße"}, "ok": "Straße, reply \".leading\" ﻿bom.", "post": true}
+{"fn": "sentence", "args": ["ing", "trailing."], "kwargs": {}, "ok": "Reply \"trailing.\" ing.", "post": true}
+{"fn": "sentence", "args": ["😀", "😀"], "kwargs": {"before": "ΣΊΣΥΦΟΣ"}, "ok": "ΣΊΣΥΦΟΣ, reply \"😀\" 😀.", "post": true}
+{"fn": "sentence", "args": ["日本語のテキスト", {"$undefined": true}], "kwargs": {"before": "日本語"}, "ok": "日本語, reply \"mark the openings again\" 日本語のテキスト.", "post": true}
+{"fn": "sentence", "args": ["key_name-1", {"$undefined": true}], "kwargs": {"before": "_"}, "ok": "_, reply \"mark the openings again\" key_name-1.", "post": true}
+{"fn": "sentence", "args": ["{name} has {count} items", "😀abc"], "kwargs": {"before": "line1\nline2"}, "ok": "Line1 line2, reply \"😀abc\" {name} has {count} items.", "post": true}
+{"fn": "sentence", "args": ["trailing.", ":"], "kwargs": {"before": ":"}, "ok": ":, reply \":\" trailing.", "post": true}
+{"fn": "sentence", "args": ["😀emoji 👍🏽 mix", "emoji 👍🏽 mix"], "kwargs": {}, "ok": "Reply \"emoji 👍🏽 mix\" 😀emoji 👍🏽 mix.", "post": true}
+{"fn": "sentence", "args": ["ns:key.patha😀b😀c", "a"], "kwargs": {"before": "A"}, "ok": "A, reply \"a\" ns:key.patha😀b😀c.", "post": true}
+{"fn": "sentence", "args": [".leading", {"$undefined": true}], "kwargs": {"before": "ΣΊΣΥΦΟΣ"}, "ok": "ΣΊΣΥΦΟΣ, reply \"mark the openings again\" .leading.", "post": true}
+{"fn": "sentence", "args": ["{name} has {count} items", "ab"], "kwargs": {"before": "b"}, "ok": "B, reply \"ab\" {name} has {count} items.", "post": true}
+{"fn": "sentence", "args": ["abc", ""], "kwargs": {"before": "a..b"}, "ok": "A..b, reply \"\" abc.", "post": true}
+{"fn": "sentence", "args": ["hello", {"$undefined": true}], "kwargs": {}, "ok": "Reply \"mark the openings again\" hello.", "post": true}
+{"fn": "sentence", "args": ["line1\nline2", "L"], "kwargs": {"before": "{name} has {count} items"}, "ok": "{name} has {count} items, reply \"L\" line1 line2.", "post": true}
+{"fn": "sentence", "args": ["abc", "a"], "kwargs": {"before": "ünïcödé"}, "ok": "Ünïcödé, reply \"a\" abc.", "post": true}
+{"fn": "sentence", "args": [".leading", "./x/**/*.json"], "kwargs": {"before": "é"}, "ok": "É, reply \"./x/**/*.json\" .leading.", "post": true}
+{"fn": "sentence", "args": ["abc", "abc😀"], "kwargs": {"before": "ns:key.pathΣΊΣΥΦΟΣ"}, "ok": "Ns:key.pathΣΊΣΥΦΟΣ, reply \"abc😀\" abc.", "post": true}
+{"fn": "sentence", "args": ["trailing.", {"$undefined": true}], "kwargs": {"before": "İstanbul"}, "ok": "İstanbul, reply \"mark the openings again\" trailing.", "post": true}
+{"fn": "sentence", "args": ["a", {"$undefined": true}], "kwargs": {"before": "😀"}, "ok": "😀, reply \"mark the openings again\" a.", "post": true}
+{"fn": "sentence", "args": ["ns:key.path{name} has {count} items", "key_name-1"], "kwargs": {"before": "hello world"}, "ok": "Hello world, reply \"key_name-1\" ns:key.path{name} has {count} items.", "post": true}
+{"fn": "sentence", "args": [".leading", "hello"], "kwargs": {"before": "trailing..leading"}, "ok": "Trailing..leading, reply \"hello\" .leading.", "post": true}
+{"fn": "sentence", "args": ["a:b:c", "a:b:c"], "kwargs": {"before": "b"}, "ok": "B, reply \"a:b:c\" a:b:c.", "post": true}
+{"fn": "sentence", "args": ["abc", "key_name-1"], "kwargs": {}, "ok": "Reply \"key_name-1\" abc.", "post": true}
+{"fn": "sentence", "args": [":src/a/b.ts", "éhello world"], "kwargs": {"before": "{name} has {count} items"}, "ok": "{name} has {count} items, reply \"éhello world\" :src/a/b.ts.", "post": true}
+{"fn": "sentence", "args": ["éHELLO", "﻿bom"], "kwargs": {"before": "emoji 👍🏽 mix"}, "ok": "Emoji 👍🏽 mix, reply \"﻿bom\" éHELLO.", "post": true}
+{"fn": "sentence", "args": ["B", "abc"], "kwargs": {"before": "HELLO"}, "ok": "HELLO, reply \"abc\" B.", "post": true}
+{"fn": "sentence", "args": ["hello world"], "kwargs": {}, "ok": "Reply \"mark the openings again\" hello world.", "post": true}
+{"fn": "sentence", "args": ["é", "hello worldns:key.path"], "kwargs": {}, "ok": "Reply \"hello worldns:key.path\" é.", "post": true}
+{"fn": "sentence", "args": ["{name} has {count} items", {"$undefined": true}], "kwargs": {"before": ""}, "ok": "Reply \"mark the openings again\" {name} has {count} items.", "post": true}
+{"fn": "sentence", "args": ["ns:key.path", "ns:"], "kwargs": {"before": "ns:key.path"}, "ok": "Ns:key.path, reply \"ns:\" ns:key.path.", "post": true}
+{"fn": "way", "args": ["a", ".leading"], "kwargs": {"before": "a😀b😀c"}, "ok": {"words": "A😀b😀c, reply \".leading\" a.", "choices": [{"label": ".leading", "send": ".leading"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["ΣΊΣΥΦΟΣ./x/**/*.json", "a.b.c"], "kwargs": {"before": "ns:key.path"}, "ok": {"words": "Ns:key.path, reply \"a.b.c\" ΣΊΣΥΦΟΣ./x/**/*.json.", "choices": [{"label": "A.b.c", "send": "a.b.c"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["key_name-1", {"$undefined": true}], "kwargs": {"before": "line1\nline2key_name-1"}, "ok": {"words": "Line1 line2key_name-1, reply \"mark the openings again\" key_name-1.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a😀b😀cemoji 👍🏽 mix", {"$undefined": true}], "kwargs": {"before": ""}, "ok": {"words": "Reply \"mark the openings again\" a😀b😀cemoji 👍🏽 mix.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["日本語のテキスト", "Hello World"], "kwargs": {"before": "hello worldab"}, "ok": {"words": "Hello worldab, reply \"Hello World\" 日本語のテキスト.", "choices": [{"label": "Hello World", "send": "Hello World"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["trailing.", "lin"], "kwargs": {}, "ok": {"words": "Reply \"lin\" trailing.", "choices": [{"label": "Lin", "send": "lin"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["Hello World", {"$undefined": true}], "kwargs": {"before": "hello worldkey_name-1"}, "ok": {"words": "Hello worldkey_name-1, reply \"mark the openings again\" Hello World.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["", "emoji 👍🏽 mix"], "kwargs": {}, "ok": {"words": "Reply \"emoji 👍🏽 mix\".", "choices": [{"label": "Emoji 👍🏽 mix", "send": "emoji 👍🏽 mix"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["emoji 👍🏽 mix", {"$undefined": true}], "kwargs": {"before": "X"}, "ok": {"words": "X, reply \"mark the openings again\" emoji 👍🏽 mix.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["ab"], "kwargs": {}, "ok": {"words": "Reply \"mark the openings again\" ab.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["./x/**/*.json", {"$undefined": true}], "kwargs": {"before": "日本語のテキスト"}, "ok": {"words": "日本語のテキスト, reply \"mark the openings again\" ./x/**/*.json.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a😀b😀c{name} has {count} items", {"$undefined": true}], "kwargs": {"before": "abcabc"}, "ok": {"words": "Abcabc, reply \"mark the openings again\" a😀b😀c{name} has {count} items.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["日本語のテキスト", {"$undefined": true}], "kwargs": {"before": "./x/**/*.json"}, "ok": {"words": "./x/**/*.json, reply \"mark the openings again\" 日本語のテキスト.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["ünïcödéab", "Hello Worldemoji 👍🏽 mix"], "kwargs": {"before": "hello world"}, "ok": {"words": "Hello world, reply \"Hello Worldemoji 👍🏽 mix\" ünïcödéab.", "choices": [{"label": "Hello Worldemoji 👍🏽 mix", "send": "Hello Worldemoji 👍🏽 mix"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": [":", ".leading"], "kwargs": {}, "ok": {"words": "Reply \".leading\" :.", "choices": [{"label": ".leading", "send": ".leading"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["Φ", "ΣΊΣΥΦΟΣhello"], "kwargs": {"before": "trailing."}, "ok": {"words": "Trailing, reply \"ΣΊΣΥΦΟΣhello\" Φ.", "choices": [{"label": "ΣΊΣΥΦΟΣhello", "send": "ΣΊΣΥΦΟΣhello"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["Hello World", "line1\nline2"], "kwargs": {}, "ok": {"words": "Reply \"line1 line2\" Hello World.", "choices": [{"label": "Line1 line2", "send": "line1 line2"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["", "tab\tseparated"], "kwargs": {}, "ok": {"words": "Reply \"tab separated\".", "choices": [{"label": "Tab separated", "send": "tab separated"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["😀", "tab\tseparated"], "kwargs": {"before": "helloa..b"}, "ok": {"words": "Helloa..b, reply \"tab separated\" 😀.", "choices": [{"label": "Tab separated", "send": "tab separated"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a", "ab"], "kwargs": {"before": "a..b"}, "ok": {"words": "A..b, reply \"ab\" a.", "choices": [{"label": "Ab", "send": "ab"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["😀", {"$undefined": true}], "kwargs": {"before": "emoji 👍🏽 mix"}, "ok": {"words": "Emoji 👍🏽 mix, reply \"mark the openings again\" 😀.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["src/a/b.tsline1\nline2", "\nli"], "kwargs": {}, "ok": {"words": "Reply \"li\" src/a/b.tsline1 line2.", "choices": [{"label": "Li", "send": "li"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["ünïcödé", {"$undefined": true}], "kwargs": {"before": "straße:"}, "ok": {"words": "Straße:, reply \"mark the openings again\" ünïcödé.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["tab\tseparated", "key_name-1"], "kwargs": {"before": ""}, "ok": {"words": "Reply \"key_name-1\" tab separated.", "choices": [{"label": "Key_name-1", "send": "key_name-1"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["{name} has {count} items", {"$undefined": true}], "kwargs": {"before": "Hello WorldHello World"}, "ok": {"words": "Hello WorldHello World, reply \"mark the openings again\" {name} has {count} items.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["Hello World", "hello world"], "kwargs": {"before": "tab\tseparated"}, "ok": {"words": "Tab separated, reply \"hello world\" Hello World.", "choices": [{"label": "Hello world", "send": "hello world"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["straße", ".leading"], "kwargs": {"before": "hello"}, "ok": {"words": "Hello, reply \".leading\" straße.", "choices": [{"label": ".leading", "send": ".leading"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a😀b😀c", "line1\nline2hello world"], "kwargs": {"before": "hello world"}, "ok": {"words": "Hello world, reply \"line1 line2hello world\" a😀b😀c.", "choices": [{"label": "Line1 line2hello world", "send": "line1 line2hello world"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["key_name-1", "abcns:key.path"], "kwargs": {"before": ""}, "ok": {"words": "Reply \"abcns:key.path\" key_name-1.", "choices": [{"label": "Abcns:key.path", "send": "abcns:key.path"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["HELLO  padded  ", "ded  "], "kwargs": {"before": "ns:key.path"}, "ok": {"words": "Ns:key.path, reply \"ded\" HELLO padded.", "choices": [{"label": "Ded", "send": "ded"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["😀", "hello"], "kwargs": {"before": "O"}, "ok": {"words": "O, reply \"hello\" 😀.", "choices": [{"label": "Hello", "send": "hello"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a😀b😀c", ":"], "kwargs": {"before": "src/a/b.ts"}, "ok": {"words": "Src/a/b.ts, reply \":\" a😀b😀c.", "choices": [{"label": ":", "send": ":"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["HELLOa😀b😀c", "ns:key.path"], "kwargs": {"before": "H"}, "ok": {"words": "H, reply \"ns:key.path\" HELLOa😀b😀c.", "choices": [{"label": "Ns:key.path", "send": "ns:key.path"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a.b.cstraße", "ße"], "kwargs": {"before": "Hello World"}, "ok": {"words": "Hello World, reply \"ße\" a.b.cstraße.", "choices": [{"label": "SSe", "send": "ße"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["emoji 👍🏽 mix", {"$undefined": true}], "kwargs": {"before": "ünïcödé"}, "ok": {"words": "Ünïcödé, reply \"mark the openings again\" emoji 👍🏽 mix.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["emoji 👍🏽 mix", {"$undefined": true}], "kwargs": {"before": "ünïcödéa..b"}, "ok": {"words": "Ünïcödéa..b, reply \"mark the openings again\" emoji 👍🏽 mix.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["key_name-1", "key_name-1İstanbul"], "kwargs": {"before": ".leading"}, "ok": {"words": ".leading, reply \"key_name-1İstanbul\" key_name-1.", "choices": [{"label": "Key_name-1İstanbul", "send": "key_name-1İstanbul"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["key_name-1", {"$undefined": true}], "kwargs": {"before": "a:b:c"}, "ok": {"words": "A:b:c, reply \"mark the openings again\" key_name-1.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["İstanbul", ":"], "kwargs": {"before": "a😀b😀c"}, "ok": {"words": "A😀b😀c, reply \":\" İstanbul.", "choices": [{"label": ":", "send": ":"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["{name} has {count} items", "emoji 👍🏽 mix"], "kwargs": {"before": "straßeab"}, "ok": {"words": "Straßeab, reply \"emoji 👍🏽 mix\" {name} has {count} items.", "choices": [{"label": "Emoji 👍🏽 mix", "send": "emoji 👍🏽 mix"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a", "a.b.cΣΊΣΥΦΟΣ"], "kwargs": {}, "ok": {"words": "Reply \"a.b.cΣΊΣΥΦΟΣ\" a.", "choices": [{"label": "A.b.cΣΊΣΥΦΟΣ", "send": "a.b.cΣΊΣΥΦΟΣ"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a..b", {"$undefined": true}], "kwargs": {"before": ":"}, "ok": {"words": ":, reply \"mark the openings again\" a..b.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a.b.c", {"$undefined": true}], "kwargs": {"before": "tab\tseparated"}, "ok": {"words": "Tab separated, reply \"mark the openings again\" a.b.c.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["abc", "abc"], "kwargs": {"before": "Hello World"}, "ok": {"words": "Hello World, reply \"abc\" abc.", "choices": [{"label": "Abc", "send": "abc"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["./x/**/*.json", "ΣΊΣΥΦΟΣ"], "kwargs": {"before": "ünïcödé"}, "ok": {"words": "Ünïcödé, reply \"ΣΊΣΥΦΟΣ\" ./x/**/*.json.", "choices": [{"label": "ΣΊΣΥΦΟΣ", "send": "ΣΊΣΥΦΟΣ"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["ΣΊΣΥΦΟΣ  padded  ", "tab\tseparated"], "kwargs": {"before": "ünïcödé"}, "ok": {"words": "Ünïcödé, reply \"tab separated\" ΣΊΣΥΦΟΣ padded.", "choices": [{"label": "Tab separated", "send": "tab separated"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["日本語のテキストsrc/a/b.ts", "a"], "kwargs": {"before": "ΣΊΣΥΦΟΣ"}, "ok": {"words": "ΣΊΣΥΦΟΣ, reply \"a\" 日本語のテキストsrc/a/b.ts.", "choices": [{"label": "A", "send": "a"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a..ba.b.c", ":"], "kwargs": {}, "ok": {"words": "Reply \":\" a..ba.b.c.", "choices": [{"label": ":", "send": ":"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["src/a/b.ts", {"$undefined": true}], "kwargs": {"before": "ns:key.path"}, "ok": {"words": "Ns:key.path, reply \"mark the openings again\" src/a/b.ts.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["  padded  ns:key.path", "trailing."], "kwargs": {"before": "line1\nline2"}, "ok": {"words": "Line1 line2, reply \"trailing.\" padded ns:key.path.", "choices": [{"label": "Trailing.", "send": "trailing."}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["hello world", "{name} has {count} items"], "kwargs": {"before": "trailing."}, "ok": {"words": "Trailing, reply \"{name} has {count} items\" hello world.", "choices": [{"label": "{name} has {count} items", "send": "{name} has {count} items"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["src/a/b.ts", "key_name-1"], "kwargs": {}, "ok": {"words": "Reply \"key_name-1\" src/a/b.ts.", "choices": [{"label": "Key_name-1", "send": "key_name-1"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["key_name-1", "abc"], "kwargs": {"before": "emoji 👍🏽 mix"}, "ok": {"words": "Emoji 👍🏽 mix, reply \"abc\" key_name-1.", "choices": [{"label": "Abc", "send": "abc"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["  padded  ", {"$undefined": true}], "kwargs": {"before": "emoji 👍🏽 mix"}, "ok": {"words": "Emoji 👍🏽 mix, reply \"mark the openings again\" padded.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a😀b😀c", "日本語のテキスト"], "kwargs": {"before": "hello"}, "ok": {"words": "Hello, reply \"日本語のテキスト\" a😀b😀c.", "choices": [{"label": "日本語のテキスト", "send": "日本語のテキスト"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["HELLO", "straße"], "kwargs": {}, "ok": {"words": "Reply \"straße\" HELLO.", "choices": [{"label": "Straße", "send": "straße"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["line1\nline2", "Hello World"], "kwargs": {"before": "ns:key.pathtrailing."}, "ok": {"words": "Ns:key.pathtrailing, reply \"Hello World\" line1 line2.", "choices": [{"label": "Hello World", "send": "Hello World"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["ns:key.path", "HELLO"], "kwargs": {"before": "key_name-1"}, "ok": {"words": "Key_name-1, reply \"HELLO\" ns:key.path.", "choices": [{"label": "HELLO", "send": "HELLO"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["ns:key.path", "a..b"], "kwargs": {"before": "é.leading"}, "ok": {"words": "É.leading, reply \"a..b\" ns:key.path.", "choices": [{"label": "A..b", "send": "a..b"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["ünïcödé", "b"], "kwargs": {"before": "﻿bom"}, "ok": {"words": "﻿bom, reply \"b\" ünïcödé.", "choices": [{"label": "B", "send": "b"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["日本語のテキストkey_name-1", {"$undefined": true}], "kwargs": {}, "ok": {"words": "Reply \"mark the openings again\" 日本語のテキストkey_name-1.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["Hello World", {"$undefined": true}], "kwargs": {"before": "  padded  "}, "ok": {"words": "Padded, reply \"mark the openings again\" Hello World.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["{name} has {count} items", "Hello World"], "kwargs": {"before": "日本語のテキスト"}, "ok": {"words": "日本語のテキスト, reply \"Hello World\" {name} has {count} items.", "choices": [{"label": "Hello World", "send": "Hello World"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["c", "a:b:c"], "kwargs": {}, "ok": {"words": "Reply \"a:b:c\" c.", "choices": [{"label": "A:b:c", "send": "a:b:c"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["ΣΊΣΥΦΟΣ", "Hello World😀"], "kwargs": {}, "ok": {"words": "Reply \"Hello World😀\" ΣΊΣΥΦΟΣ.", "choices": [{"label": "Hello World😀", "send": "Hello World😀"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["trailing.", "a:b:c"], "kwargs": {}, "ok": {"words": "Reply \"a:b:c\" trailing.", "choices": [{"label": "A:b:c", "send": "a:b:c"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["LLO W", "hello world"], "kwargs": {}, "ok": {"words": "Reply \"hello world\" LLO W.", "choices": [{"label": "Hello world", "send": "hello world"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["éΣΊΣΥΦΟΣ", "a..b"], "kwargs": {"before": "a😀b😀c"}, "ok": {"words": "A😀b😀c, reply \"a..b\" éΣΊΣΥΦΟΣ.", "choices": [{"label": "A..b", "send": "a..b"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["﻿bom", "a.b.c"], "kwargs": {}, "ok": {"words": "Reply \"a.b.c\" ﻿bom.", "choices": [{"label": "A.b.c", "send": "a.b.c"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["日本語のテキスト", ":İstanbul"], "kwargs": {"before": "T"}, "ok": {"words": "T, reply \":İstanbul\" 日本語のテキスト.", "choices": [{"label": ":İstanbul", "send": ":İstanbul"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["hello world", "trailing."], "kwargs": {"before": ""}, "ok": {"words": "Reply \"trailing.\" hello world.", "choices": [{"label": "Trailing.", "send": "trailing."}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["./x/**/*.json", "😀"], "kwargs": {"before": ""}, "ok": {"words": "Reply \"😀\" ./x/**/*.json.", "choices": [{"label": "😀", "send": "😀"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a..bline1\nline2", "a"], "kwargs": {}, "ok": {"words": "Reply \"a\" a..bline1 line2.", "choices": [{"label": "A", "send": "a"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["ΣΊΣΥΦΟΣ", "é"], "kwargs": {"before": "hello world"}, "ok": {"words": "Hello world, reply \"é\" ΣΊΣΥΦΟΣ.", "choices": [{"label": "É", "send": "é"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["{name} has {count} items", {"$undefined": true}], "kwargs": {"before": "line1\nline2"}, "ok": {"words": "Line1 line2, reply \"mark the openings again\" {name} has {count} items.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["o", {"$undefined": true}], "kwargs": {"before": "﻿bom"}, "ok": {"words": "﻿bom, reply \"mark the openings again\" o.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["line1\nline2hello", {"$undefined": true}], "kwargs": {}, "ok": {"words": "Reply \"mark the openings again\" line1 line2hello.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["./x/**/*.json", "İstanbul"], "kwargs": {}, "ok": {"words": "Reply \"İstanbul\" ./x/**/*.json.", "choices": [{"label": "İstanbul", "send": "İstanbul"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a:b:c", {"$undefined": true}], "kwargs": {}, "ok": {"words": "Reply \"mark the openings again\" a:b:c.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a:b:c", ":"], "kwargs": {"before": "日本語のテキスト"}, "ok": {"words": "日本語のテキスト, reply \":\" a:b:c.", "choices": [{"label": ":", "send": ":"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["emoji 👍🏽 mix", {"$undefined": true}], "kwargs": {"before": "{name} has {count} items"}, "ok": {"words": "{name} has {count} items, reply \"mark the openings again\" emoji 👍🏽 mix.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": [".leading", "./x/**/*.json"], "kwargs": {"before": "di"}, "ok": {"words": "Di, reply \"./x/**/*.json\" .leading.", "choices": [{"label": "./x/**/*.json", "send": "./x/**/*.json"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["😀", {"$undefined": true}], "kwargs": {"before": ":"}, "ok": {"words": ":, reply \"mark the openings again\" 😀.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["{name} has {count} items", "ab"], "kwargs": {}, "ok": {"words": "Reply \"ab\" {name} has {count} items.", "choices": [{"label": "Ab", "send": "ab"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["trailing.", "src/a/b.ts"], "kwargs": {"before": "ra"}, "ok": {"words": "Ra, reply \"src/a/b.ts\" trailing.", "choices": [{"label": "Src/a/b.ts", "send": "src/a/b.ts"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": [".leading", {"$undefined": true}], "kwargs": {"before": "a.b.c"}, "ok": {"words": "A.b.c, reply \"mark the openings again\" .leading.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["straße", "é"], "kwargs": {"before": "a😀b😀c"}, "ok": {"words": "A😀b😀c, reply \"é\" straße.", "choices": [{"label": "É", "send": "é"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a😀b😀c", "日本語のテキスト"], "kwargs": {}, "ok": {"words": "Reply \"日本語のテキスト\" a😀b😀c.", "choices": [{"label": "日本語のテキスト", "send": "日本語のテキスト"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a😀b😀c", {"$undefined": true}], "kwargs": {}, "ok": {"words": "Reply \"mark the openings again\" a😀b😀c.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["", "ab{name} has {count} items"], "kwargs": {"before": "{name} has {count} items"}, "ok": {"words": "{name} has {count} items, reply \"ab{name} has {count} items\".", "choices": [{"label": "Ab{name} has {count} items", "send": "ab{name} has {count} items"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["trailing.", "abc:"], "kwargs": {"before": "Hello Worldsrc/a/b.ts"}, "ok": {"words": "Hello Worldsrc/a/b.ts, reply \"abc:\" trailing.", "choices": [{"label": "Abc:", "send": "abc:"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": [".leading", "{name} has {count} items"], "kwargs": {"before": "trailing."}, "ok": {"words": "Trailing, reply \"{name} has {count} items\" .leading.", "choices": [{"label": "{name} has {count} items", "send": "{name} has {count} items"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["straße", "line1\nline2"], "kwargs": {"before": "abc"}, "ok": {"words": "Abc, reply \"line1 line2\" straße.", "choices": [{"label": "Line1 line2", "send": "line1 line2"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a:b:c", "  padded  "], "kwargs": {}, "ok": {"words": "Reply \"padded\" a:b:c.", "choices": [{"label": "Padded", "send": "padded"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["trailing.", "ng"], "kwargs": {"before": "  padded  "}, "ok": {"words": "Padded, reply \"ng\" trailing.", "choices": [{"label": "Ng", "send": "ng"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["./x/**/*.json", "line1\nline2"], "kwargs": {"before": "abc"}, "ok": {"words": "Abc, reply \"line1 line2\" ./x/**/*.json.", "choices": [{"label": "Line1 line2", "send": "line1 line2"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["İstanbul", {"$undefined": true}], "kwargs": {"before": "ul"}, "ok": {"words": "Ul, reply \"mark the openings again\" İstanbul.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["key_name-1", {"$undefined": true}], "kwargs": {"before": "straße"}, "ok": {"words": "Straße, reply \"mark the openings again\" key_name-1.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["{name} has {count} itemsa.b.c", "hello world"], "kwargs": {}, "ok": {"words": "Reply \"hello world\" {name} has {count} itemsa.b.c.", "choices": [{"label": "Hello world", "send": "hello world"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["emoji 👍🏽 mix", {"$undefined": true}], "kwargs": {"before": " MI"}, "ok": {"words": "MI, reply \"mark the openings again\" emoji 👍🏽 mix.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["ab", {"$undefined": true}], "kwargs": {"before": ":"}, "ok": {"words": ":, reply \"mark the openings again\" ab.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["😀", {"$undefined": true}], "kwargs": {"before": "{name} has {count} items"}, "ok": {"words": "{name} has {count} items, reply \"mark the openings again\" 😀.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["ΣΊΣΥΦΟΣa..b", "Hello World"], "kwargs": {"before": "ns:key.path"}, "ok": {"words": "Ns:key.path, reply \"Hello World\" ΣΊΣΥΦΟΣa..b.", "choices": [{"label": "Hello World", "send": "Hello World"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["emoji 👍🏽 mix", "abc"], "kwargs": {"before": "tab\tseparated"}, "ok": {"words": "Tab separated, reply \"abc\" emoji 👍🏽 mix.", "choices": [{"label": "Abc", "send": "abc"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": [".b.c", "a.b.c"], "kwargs": {}, "ok": {"words": "Reply \"a.b.c\" .b.c.", "choices": [{"label": "A.b.c", "send": "a.b.c"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["c", "abc"], "kwargs": {"before": "hello"}, "ok": {"words": "Hello, reply \"abc\" c.", "choices": [{"label": "Abc", "send": "abc"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["İstanbul", {"$undefined": true}], "kwargs": {"before": "  padded  "}, "ok": {"words": "Padded, reply \"mark the openings again\" İstanbul.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["hello world", ""], "kwargs": {}, "ok": {"words": "Reply \"\" hello world.", "choices": [{"label": "", "send": ""}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["straße﻿bom", "\nLI"], "kwargs": {"before": "line1\nline2"}, "ok": {"words": "Line1 line2, reply \"LI\" straße﻿bom.", "choices": [{"label": "LI", "send": "LI"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": [":ke", "ns:key.path"], "kwargs": {}, "ok": {"words": "Reply \"ns:key.path\" :ke.", "choices": [{"label": "Ns:key.path", "send": "ns:key.path"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["é﻿bom", "emoji 👍🏽 mix"], "kwargs": {"before": ":ΣΊΣΥΦΟΣ"}, "ok": {"words": ":ΣΊΣΥΦΟΣ, reply \"emoji 👍🏽 mix\" é﻿bom.", "choices": [{"label": "Emoji 👍🏽 mix", "send": "emoji 👍🏽 mix"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["straßestraße", {"$undefined": true}], "kwargs": {}, "ok": {"words": "Reply \"mark the openings again\" straßestraße.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["😀", "😀"], "kwargs": {"before": "a..b"}, "ok": {"words": "A..b, reply \"😀\" 😀.", "choices": [{"label": "😀", "send": "😀"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["  padded  ", {"$undefined": true}], "kwargs": {"before": "Hello World"}, "ok": {"words": "Hello World, reply \"mark the openings again\" padded.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a:b:c", "ΣΊΣΥΦΟΣ"], "kwargs": {"before": ":emoji 👍🏽 mix"}, "ok": {"words": ":emoji 👍🏽 mix, reply \"ΣΊΣΥΦΟΣ\" a:b:c.", "choices": [{"label": "ΣΊΣΥΦΟΣ", "send": "ΣΊΣΥΦΟΣ"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["", "﻿bom"], "kwargs": {"before": "hello"}, "ok": {"words": "Hello, reply \"﻿bom\".", "choices": [{"label": "﻿bom", "send": "﻿bom"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["  padded  ", "ab"], "kwargs": {"before": "B"}, "ok": {"words": "B, reply \"ab\" padded.", "choices": [{"label": "Ab", "send": "ab"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a..b", "é"], "kwargs": {"before": ".b"}, "ok": {"words": ".b, reply \"é\" a..b.", "choices": [{"label": "É", "send": "é"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["HELLO", "ünïcödé"], "kwargs": {}, "ok": {"words": "Reply \"ünïcödé\" HELLO.", "choices": [{"label": "Ünïcödé", "send": "ünïcödé"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a:b:c", ":b:"], "kwargs": {"before": "ab"}, "ok": {"words": "Ab, reply \":b:\" a:b:c.", "choices": [{"label": ":b:", "send": ":b:"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["Hello World:", "a..b"], "kwargs": {}, "ok": {"words": "Reply \"a..b\" Hello World:.", "choices": [{"label": "A..b", "send": "a..b"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["emoji 👍🏽 mix", "emoji 👍🏽 m"], "kwargs": {}, "ok": {"words": "Reply \"emoji 👍🏽 m\" emoji 👍🏽 mix.", "choices": [{"label": "Emoji 👍🏽 m", "send": "emoji 👍🏽 m"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["hello world", {"$undefined": true}], "kwargs": {"before": "RL"}, "ok": {"words": "RL, reply \"mark the openings again\" hello world.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["tab\tseparated", "ns:key.path"], "kwargs": {"before": "line1\nline2"}, "ok": {"words": "Line1 line2, reply \"ns:key.path\" tab separated.", "choices": [{"label": "Ns:key.path", "send": "ns:key.path"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["abc", {"$undefined": true}], "kwargs": {"before": "src/a/b.ts"}, "ok": {"words": "Src/a/b.ts, reply \"mark the openings again\" abc.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["tab\tseparated", "abHELLO"], "kwargs": {"before": "tab\tseparated"}, "ok": {"words": "Tab separated, reply \"abHELLO\" tab separated.", "choices": [{"label": "AbHELLO", "send": "abHELLO"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["ns:key.path", "s:key"], "kwargs": {}, "ok": {"words": "Reply \"s:key\" ns:key.path.", "choices": [{"label": "S:key", "send": "s:key"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["ns:key.path", "a"], "kwargs": {"before": "src/a/b.ts"}, "ok": {"words": "Src/a/b.ts, reply \"a\" ns:key.path.", "choices": [{"label": "A", "send": "a"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["emoji 👍🏽 mix  padded  ", {"$undefined": true}], "kwargs": {"before": " 👍🏽 mix  padde"}, "ok": {"words": "👍🏽 mix padde, reply \"mark the openings again\" emoji 👍🏽 mix padded.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["ΣΊΣΥΦΟΣ", "hello"], "kwargs": {"before": "{name} has {count} items"}, "ok": {"words": "{name} has {count} items, reply \"hello\" ΣΊΣΥΦΟΣ.", "choices": [{"label": "Hello", "send": "hello"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["hello", {"$undefined": true}], "kwargs": {"before": "hello world"}, "ok": {"words": "Hello world, reply \"mark the openings again\" hello.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["", {"$undefined": true}], "kwargs": {"before": "a:b:c"}, "ok": {"words": "A:b:c, reply \"mark the openings again\".", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["L", "abc"], "kwargs": {"before": "Hello World"}, "ok": {"words": "Hello World, reply \"abc\" L.", "choices": [{"label": "Abc", "send": "abc"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["hello world", "lo world"], "kwargs": {}, "ok": {"words": "Reply \"lo world\" hello world.", "choices": [{"label": "Lo world", "send": "lo world"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a..b", "😀"], "kwargs": {}, "ok": {"words": "Reply \"😀\" a..b.", "choices": [{"label": "😀", "send": "😀"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["abc", ""], "kwargs": {"before": "src/a/b.ts"}, "ok": {"words": "Src/a/b.ts, reply \"\" abc.", "choices": [{"label": "", "send": ""}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a..b", "ΣΊΣΥΦΟΣ"], "kwargs": {"before": "Hello World"}, "ok": {"words": "Hello World, reply \"ΣΊΣΥΦΟΣ\" a..b.", "choices": [{"label": "ΣΊΣΥΦΟΣ", "send": "ΣΊΣΥΦΟΣ"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": [".leading", "line1\nline2./x/**/*.json"], "kwargs": {"before": "ine1\nline2./x/**/*.json"}, "ok": {"words": "Ine1 line2./x/**/*.json, reply \"line1 line2./x/**/*.json\" .leading.", "choices": [{"label": "Line1 line2./x/**/*.json", "send": "line1 line2./x/**/*.json"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["ünïcödé", "ünïc"], "kwargs": {"before": "😀"}, "ok": {"words": "😀, reply \"ünïc\" ünïcödé.", "choices": [{"label": "Ünïc", "send": "ünïc"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["HELLO", "emoji 👍🏽 mix"], "kwargs": {}, "ok": {"words": "Reply \"emoji 👍🏽 mix\" HELLO.", "choices": [{"label": "Emoji 👍🏽 mix", "send": "emoji 👍🏽 mix"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["HELLO", {"$undefined": true}], "kwargs": {"before": "HEL"}, "ok": {"words": "HEL, reply \"mark the openings again\" HELLO.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["{name} has {count} items", "a😀b😀c"], "kwargs": {}, "ok": {"words": "Reply \"a😀b😀c\" {name} has {count} items.", "choices": [{"label": "A😀b😀c", "send": "a😀b😀c"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a..b", {"$undefined": true}], "kwargs": {}, "ok": {"words": "Reply \"mark the openings again\" a..b.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["ns:key.path", "﻿bom"], "kwargs": {"before": "src/a/b.ts"}, "ok": {"words": "Src/a/b.ts, reply \"﻿bom\" ns:key.path.", "choices": [{"label": "﻿bom", "send": "﻿bom"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["straße", "﻿bom"], "kwargs": {"before": "ünïcödé"}, "ok": {"words": "Ünïcödé, reply \"﻿bom\" straße.", "choices": [{"label": "﻿bom", "send": "﻿bom"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["hello world", "😀"], "kwargs": {"before": "emoji 👍🏽 mixabc"}, "ok": {"words": "Emoji 👍🏽 mixabc, reply \"😀\" hello world.", "choices": [{"label": "😀", "send": "😀"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["ab", "src/a/b.tsünïcödé"], "kwargs": {"before": "ns:key.path"}, "ok": {"words": "Ns:key.path, reply \"src/a/b.tsünïcödé\" ab.", "choices": [{"label": "Src/a/b.tsünïcödé", "send": "src/a/b.tsünïcödé"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["src/a/b.ts", "HELLO"], "kwargs": {}, "ok": {"words": "Reply \"HELLO\" src/a/b.ts.", "choices": [{"label": "HELLO", "send": "HELLO"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["日本語のテキスト", {"$undefined": true}], "kwargs": {"before": "a:b:c"}, "ok": {"words": "A:b:c, reply \"mark the openings again\" 日本語のテキスト.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["abhello world", "ns:key.path"], "kwargs": {"before": "line1\nline2"}, "ok": {"words": "Line1 line2, reply \"ns:key.path\" abhello world.", "choices": [{"label": "Ns:key.path", "send": "ns:key.path"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["trailing.", "ΣΊΣΥΦΟΣ"], "kwargs": {"before": "key_name-1"}, "ok": {"words": "Key_name-1, reply \"ΣΊΣΥΦΟΣ\" trailing.", "choices": [{"label": "ΣΊΣΥΦΟΣ", "send": "ΣΊΣΥΦΟΣ"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["TAB\tSE", "é"], "kwargs": {"before": "tab\tseparated"}, "ok": {"words": "Tab separated, reply \"é\" TAB SE.", "choices": [{"label": "É", "send": "é"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["o", {"$undefined": true}], "kwargs": {"before": "İstanbulhello"}, "ok": {"words": "İstanbulhello, reply \"mark the openings again\" o.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["hello world", "😀😀"], "kwargs": {"before": "key_name-1"}, "ok": {"words": "Key_name-1, reply \"😀😀\" hello world.", "choices": [{"label": "😀😀", "send": "😀😀"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["hello world", {"$undefined": true}], "kwargs": {"before": "İstanbul./x/**/*.json"}, "ok": {"words": "İstanbul./x/**/*.json, reply \"mark the openings again\" hello world.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["Hello World", ":"], "kwargs": {}, "ok": {"words": "Reply \":\" Hello World.", "choices": [{"label": ":", "send": ":"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["trailing.", {"$undefined": true}], "kwargs": {"before": "a..b"}, "ok": {"words": "A..b, reply \"mark the openings again\" trailing.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["src/a/b.ts", "﻿bom"], "kwargs": {"before": "😀"}, "ok": {"words": "😀, reply \"﻿bom\" src/a/b.ts.", "choices": [{"label": "﻿bom", "send": "﻿bom"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": [".leadingé", "src/a/b.ts"], "kwargs": {"before": "Hello World"}, "ok": {"words": "Hello World, reply \"src/a/b.ts\" .leadingé.", "choices": [{"label": "Src/a/b.ts", "send": "src/a/b.ts"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["日本語のテキストa😀b😀c", {"$undefined": true}], "kwargs": {}, "ok": {"words": "Reply \"mark the openings again\" 日本語のテキストa😀b😀c.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["ab", "a"], "kwargs": {"before": "a.b.c.leading"}, "ok": {"words": "A.b.c.leading, reply \"a\" ab.", "choices": [{"label": "A", "send": "a"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a..b", "{name} has {count} itemsİstanbul"], "kwargs": {"before": "😀"}, "ok": {"words": "😀, reply \"{name} has {count} itemsİstanbul\" a..b.", "choices": [{"label": "{name} has {count} itemsİstanbul", "send": "{name} has {count} itemsİstanbul"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["😀trailing.", "a..btab\tseparated"], "kwargs": {"before": "a😀b😀c"}, "ok": {"words": "A😀b😀c, reply \"a..btab separated\" 😀trailing.", "choices": [{"label": "A..btab separated", "send": "a..btab separated"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a..b", ".leading"], "kwargs": {"before": "ünïcödé"}, "ok": {"words": "Ünïcödé, reply \".leading\" a..b.", "choices": [{"label": ".leading", "send": ".leading"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["ab", "é"], "kwargs": {"before": "HELLO"}, "ok": {"words": "HELLO, reply \"é\" ab.", "choices": [{"label": "É", "send": "é"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["tab\tseparated", "line1\nline2"], "kwargs": {}, "ok": {"words": "Reply \"line1 line2\" tab separated.", "choices": [{"label": "Line1 line2", "send": "line1 line2"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["straße", "{name} has {count} items"], "kwargs": {"before": "ns:key.path"}, "ok": {"words": "Ns:key.path, reply \"{name} has {count} items\" straße.", "choices": [{"label": "{name} has {count} items", "send": "{name} has {count} items"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["😀", "ab"], "kwargs": {"before": "src/a/b.tshello"}, "ok": {"words": "Src/a/b.tshello, reply \"ab\" 😀.", "choices": [{"label": "Ab", "send": "ab"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["﻿bom./x/**/*.json", "HELLO"], "kwargs": {"before": "bom."}, "ok": {"words": "Bom, reply \"HELLO\" ﻿bom./x/**/*.json.", "choices": [{"label": "HELLO", "send": "HELLO"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["src/a/b.ts:", "Hello World"], "kwargs": {"before": "src/a/b.tsa.b.c"}, "ok": {"words": "Src/a/b.tsa.b.c, reply \"Hello World\" src/a/b.ts:.", "choices": [{"label": "Hello World", "send": "Hello World"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["straße", "HELLO"], "kwargs": {"before": "  padded  "}, "ok": {"words": "Padded, reply \"HELLO\" straße.", "choices": [{"label": "HELLO", "send": "HELLO"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["日本語のテキストΣΊΣΥΦΟΣ", "straße"], "kwargs": {"before": "ünïcödé"}, "ok": {"words": "Ünïcödé, reply \"straße\" 日本語のテキストΣΊΣΥΦΟΣ.", "choices": [{"label": "Straße", "send": "straße"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["D", {"$undefined": true}], "kwargs": {"before": "hello world"}, "ok": {"words": "Hello world, reply \"mark the openings again\" D.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["emoji 👍🏽 mix", "line1\nline2"], "kwargs": {"before": "ne2"}, "ok": {"words": "Ne2, reply \"line1 line2\" emoji 👍🏽 mix.", "choices": [{"label": "Line1 line2", "send": "line1 line2"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["ns:key.path", {"$undefined": true}], "kwargs": {"before": "éhello world"}, "ok": {"words": "Éhello world, reply \"mark the openings again\" ns:key.path.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["İstanbul", ""], "kwargs": {"before": "ab"}, "ok": {"words": "Ab, reply \"\" İstanbul.", "choices": [{"label": "", "send": ""}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["line1\nline2", "NAME} HAS {COUNT}"], "kwargs": {"before": "{name} has {count} items"}, "ok": {"words": "{name} has {count} items, reply \"NAME} HAS {COUNT}\" line1 line2.", "choices": [{"label": "NAME} HAS {COUNT}", "send": "NAME} HAS {COUNT}"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["Hello World", {"$undefined": true}], "kwargs": {"before": "r"}, "ok": {"words": "R, reply \"mark the openings again\" Hello World.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["trailing.", "a"], "kwargs": {"before": "a..b"}, "ok": {"words": "A..b, reply \"a\" trailing.", "choices": [{"label": "A", "send": "a"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["trailing.", "é"], "kwargs": {"before": "a..b"}, "ok": {"words": "A..b, reply \"é\" trailing.", "choices": [{"label": "É", "send": "é"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": [".leadingsrc/a/b.ts", "straße"], "kwargs": {"before": "Hello World"}, "ok": {"words": "Hello World, reply \"straße\" .leadingsrc/a/b.ts.", "choices": [{"label": "Straße", "send": "straße"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a😀b😀c", {"$undefined": true}], "kwargs": {"before": "straßeHELLO"}, "ok": {"words": "StraßeHELLO, reply \"mark the openings again\" a😀b😀c.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["./x/**/*.jsonhello", "ünïcödé"], "kwargs": {"before": "trailing."}, "ok": {"words": "Trailing, reply \"ünïcödé\" ./x/**/*.jsonhello.", "choices": [{"label": "Ünïcödé", "send": "ünïcödé"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["ΣΊΣΥΦΟΣ", "ΣΥΦΟΣ"], "kwargs": {"before": "src/a/b.ts"}, "ok": {"words": "Src/a/b.ts, reply \"ΣΥΦΟΣ\" ΣΊΣΥΦΟΣ.", "choices": [{"label": "ΣΥΦΟΣ", "send": "ΣΥΦΟΣ"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": [".leading", ":"], "kwargs": {"before": ":"}, "ok": {"words": ":, reply \":\" .leading.", "choices": [{"label": ":", "send": ":"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["straße", "abca..b"], "kwargs": {"before": "b"}, "ok": {"words": "B, reply \"abca..b\" straße.", "choices": [{"label": "Abca..b", "send": "abca..b"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["İstanbul", {"$undefined": true}], "kwargs": {"before": "nb"}, "ok": {"words": "Nb, reply \"mark the openings again\" İstanbul.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["éhello", "tab\tseparated"], "kwargs": {}, "ok": {"words": "Reply \"tab separated\" éhello.", "choices": [{"label": "Tab separated", "send": "tab separated"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["key_name-1", "aba.b.c"], "kwargs": {"before": "ab"}, "ok": {"words": "Ab, reply \"aba.b.c\" key_name-1.", "choices": [{"label": "Aba.b.c", "send": "aba.b.c"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["ΣΊΣΥΦΟΣΣΊΣΥΦΟΣ", "key"], "kwargs": {"before": "ns:key.path"}, "ok": {"words": "Ns:key.path, reply \"key\" ΣΊΣΥΦΟΣΣΊΣΥΦΟΣ.", "choices": [{"label": "Key", "send": "key"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a", "a"], "kwargs": {}, "ok": {"words": "Reply \"a\" a.", "choices": [{"label": "A", "send": "a"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["﻿bom", "ns:key.path"], "kwargs": {"before": "m"}, "ok": {"words": "M, reply \"ns:key.path\" ﻿bom.", "choices": [{"label": "Ns:key.path", "send": "ns:key.path"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": [".leading", "trailing../x/**/*.json"], "kwargs": {"before": "src/a/b.ts"}, "ok": {"words": "Src/a/b.ts, reply \"trailing../x/**/*.json\" .leading.", "choices": [{"label": "Trailing../x/**/*.json", "send": "trailing../x/**/*.json"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["b.", "./x/**/*.json"], "kwargs": {"before": "a.b.c"}, "ok": {"words": "A.b.c, reply \"./x/**/*.json\" b.", "choices": [{"label": "./x/**/*.json", "send": "./x/**/*.json"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["", "Wor"], "kwargs": {"before": "Hello World"}, "ok": {"words": "Hello World, reply \"Wor\".", "choices": [{"label": "Wor", "send": "Wor"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["日本語のテキスト", "語のテキスト"], "kwargs": {}, "ok": {"words": "Reply \"語のテキスト\" 日本語のテキスト.", "choices": [{"label": "語のテキスト", "send": "語のテキスト"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["hello world", "line1\nline2"], "kwargs": {"before": "ne1\nline2"}, "ok": {"words": "Ne1 line2, reply \"line1 line2\" hello world.", "choices": [{"label": "Line1 line2", "send": "line1 line2"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["İstanbul", "abc"], "kwargs": {"before": "  padded  "}, "ok": {"words": "Padded, reply \"abc\" İstanbul.", "choices": [{"label": "Abc", "send": "abc"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["日本語のテキスト", {"$undefined": true}], "kwargs": {"before": "line1\nline2"}, "ok": {"words": "Line1 line2, reply \"mark the openings again\" 日本語のテキスト.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a", "c"], "kwargs": {"before": "a😀b😀c"}, "ok": {"words": "A😀b😀c, reply \"c\" a.", "choices": [{"label": "C", "send": "c"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["héllo wörld", ".leading"], "kwargs": {"before": "a😀b😀c"}, "ok": {"words": "A😀b😀c, reply \".leading\" héllo wörld.", "choices": [{"label": ".leading", "send": ".leading"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["👍🏽 thumbs", ".leading"], "kwargs": {"before": "a😀b😀c"}, "ok": {"words": "A😀b😀c, reply \".leading\" 👍🏽 thumbs.", "choices": [{"label": ".leading", "send": ".leading"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["日本語", ".leading"], "kwargs": {"before": "a😀b😀c"}, "ok": {"words": "A😀b😀c, reply \".leading\" 日本語.", "choices": [{"label": ".leading", "send": ".leading"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["", ".leading"], "kwargs": {"before": "a😀b😀c"}, "ok": {"words": "A😀b😀c, reply \".leading\".", "choices": [{"label": ".leading", "send": ".leading"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["é", ".leading"], "kwargs": {"before": "a😀b😀c"}, "ok": {"words": "A😀b😀c, reply \".leading\" é.", "choices": [{"label": ".leading", "send": ".leading"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["İstanbul", ".leading"], "kwargs": {"before": "a😀b😀c"}, "ok": {"words": "A😀b😀c, reply \".leading\" İstanbul.", "choices": [{"label": ".leading", "send": ".leading"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["straße", ".leading"], "kwargs": {"before": "a😀b😀c"}, "ok": {"words": "A😀b😀c, reply \".leading\" straße.", "choices": [{"label": ".leading", "send": ".leading"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["ılık ırmak", ".leading"], "kwargs": {"before": "a😀b😀c"}, "ok": {"words": "A😀b😀c, reply \".leading\" ılık ırmak.", "choices": [{"label": ".leading", "send": ".leading"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["👨‍👩‍👧 family", ".leading"], "kwargs": {"before": "a😀b😀c"}, "ok": {"words": "A😀b😀c, reply \".leading\" 👨‍👩‍👧 family.", "choices": [{"label": ".leading", "send": ".leading"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a b", ".leading"], "kwargs": {"before": "a😀b😀c"}, "ok": {"words": "A😀b😀c, reply \".leading\" a b.", "choices": [{"label": ".leading", "send": ".leading"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["ΣΊΣΥΦΟΣ", ".leading"], "kwargs": {"before": "a😀b😀c"}, "ok": {"words": "A😀b😀c, reply \".leading\" ΣΊΣΥΦΟΣ.", "choices": [{"label": ".leading", "send": ".leading"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a😀b", ".leading"], "kwargs": {"before": "a😀b😀c"}, "ok": {"words": "A😀b😀c, reply \".leading\" a😀b.", "choices": [{"label": ".leading", "send": ".leading"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["﻿bom", ".leading"], "kwargs": {"before": "a😀b😀c"}, "ok": {"words": "A😀b😀c, reply \".leading\" ﻿bom.", "choices": [{"label": ".leading", "send": ".leading"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a²b x½ y①", ".leading"], "kwargs": {"before": "a😀b😀c"}, "ok": {"words": "A😀b😀c, reply \".leading\" a²b x½ y①.", "choices": [{"label": ".leading", "send": ".leading"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["aⅠb Ⅻ", ".leading"], "kwargs": {"before": "a😀b😀c"}, "ok": {"words": "A😀b😀c, reply \".leading\" aⅠb Ⅻ.", "choices": [{"label": ".leading", "send": ".leading"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a𐐀b 𝐀bc", ".leading"], "kwargs": {"before": "a😀b😀c"}, "ok": {"words": "A😀b😀c, reply \".leading\" a𐐀b 𝐀bc.", "choices": [{"label": ".leading", "send": ".leading"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["कि ٣٤", ".leading"], "kwargs": {"before": "a😀b😀c"}, "ok": {"words": "A😀b😀c, reply \".leading\" कि ٣٤.", "choices": [{"label": ".leading", "send": ".leading"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a", {"$undefined": true}], "kwargs": {"before": "a😀b😀c"}, "ok": {"words": "A😀b😀c, reply \"mark the openings again\" a.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a", "héllo wörld"], "kwargs": {"before": "a😀b😀c"}, "ok": {"words": "A😀b😀c, reply \"héllo wörld\" a.", "choices": [{"label": "Héllo wörld", "send": "héllo wörld"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a", "👍🏽 thumbs"], "kwargs": {"before": "a😀b😀c"}, "ok": {"words": "A😀b😀c, reply \"👍🏽 thumbs\" a.", "choices": [{"label": "👍🏽 thumbs", "send": "👍🏽 thumbs"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a", "日本語"], "kwargs": {"before": "a😀b😀c"}, "ok": {"words": "A😀b😀c, reply \"日本語\" a.", "choices": [{"label": "日本語", "send": "日本語"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a", ""], "kwargs": {"before": "a😀b😀c"}, "ok": {"words": "A😀b😀c, reply \"\" a.", "choices": [{"label": "", "send": ""}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a", "é"], "kwargs": {"before": "a😀b😀c"}, "ok": {"words": "A😀b😀c, reply \"é\" a.", "choices": [{"label": "É", "send": "é"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a", "İstanbul"], "kwargs": {"before": "a😀b😀c"}, "ok": {"words": "A😀b😀c, reply \"İstanbul\" a.", "choices": [{"label": "İstanbul", "send": "İstanbul"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a", "straße"], "kwargs": {"before": "a😀b😀c"}, "ok": {"words": "A😀b😀c, reply \"straße\" a.", "choices": [{"label": "Straße", "send": "straße"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a", "ılık ırmak"], "kwargs": {"before": "a😀b😀c"}, "ok": {"words": "A😀b😀c, reply \"ılık ırmak\" a.", "choices": [{"label": "Ilık ırmak", "send": "ılık ırmak"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a", "👨‍👩‍👧 family"], "kwargs": {"before": "a😀b😀c"}, "ok": {"words": "A😀b😀c, reply \"👨‍👩‍👧 family\" a.", "choices": [{"label": "👨‍👩‍👧 family", "send": "👨‍👩‍👧 family"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a", "a b"], "kwargs": {"before": "a😀b😀c"}, "ok": {"words": "A😀b😀c, reply \"a b\" a.", "choices": [{"label": "A b", "send": "a b"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a", "ΣΊΣΥΦΟΣ"], "kwargs": {"before": "a😀b😀c"}, "ok": {"words": "A😀b😀c, reply \"ΣΊΣΥΦΟΣ\" a.", "choices": [{"label": "ΣΊΣΥΦΟΣ", "send": "ΣΊΣΥΦΟΣ"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a", "a😀b"], "kwargs": {"before": "a😀b😀c"}, "ok": {"words": "A😀b😀c, reply \"a😀b\" a.", "choices": [{"label": "A😀b", "send": "a😀b"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a", "﻿bom"], "kwargs": {"before": "a😀b😀c"}, "ok": {"words": "A😀b😀c, reply \"﻿bom\" a.", "choices": [{"label": "﻿bom", "send": "﻿bom"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a", "a²b x½ y①"], "kwargs": {"before": "a😀b😀c"}, "ok": {"words": "A😀b😀c, reply \"a²b x½ y①\" a.", "choices": [{"label": "A²b x½ y①", "send": "a²b x½ y①"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a", "aⅠb Ⅻ"], "kwargs": {"before": "a😀b😀c"}, "ok": {"words": "A😀b😀c, reply \"aⅠb Ⅻ\" a.", "choices": [{"label": "AⅠb Ⅻ", "send": "aⅠb Ⅻ"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a", "a𐐀b 𝐀bc"], "kwargs": {"before": "a😀b😀c"}, "ok": {"words": "A😀b😀c, reply \"a𐐀b 𝐀bc\" a.", "choices": [{"label": "A𐐀b 𝐀bc", "send": "a𐐀b 𝐀bc"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a", "कि ٣٤"], "kwargs": {"before": "a😀b😀c"}, "ok": {"words": "A😀b😀c, reply \"कि ٣٤\" a.", "choices": [{"label": "कि ٣٤", "send": "कि ٣٤"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a", ".leading"], "kwargs": {}, "ok": {"words": "Reply \".leading\" a.", "choices": [{"label": ".leading", "send": ".leading"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a", ".leading"], "kwargs": {"before": "héllo wörld"}, "ok": {"words": "Héllo wörld, reply \".leading\" a.", "choices": [{"label": ".leading", "send": ".leading"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a", ".leading"], "kwargs": {"before": "👍🏽 thumbs"}, "ok": {"words": "👍🏽 thumbs, reply \".leading\" a.", "choices": [{"label": ".leading", "send": ".leading"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a", ".leading"], "kwargs": {"before": "日本語"}, "ok": {"words": "日本語, reply \".leading\" a.", "choices": [{"label": ".leading", "send": ".leading"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a", ".leading"], "kwargs": {"before": ""}, "ok": {"words": "Reply \".leading\" a.", "choices": [{"label": ".leading", "send": ".leading"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a", ".leading"], "kwargs": {"before": "é"}, "ok": {"words": "É, reply \".leading\" a.", "choices": [{"label": ".leading", "send": ".leading"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a", ".leading"], "kwargs": {"before": "İstanbul"}, "ok": {"words": "İstanbul, reply \".leading\" a.", "choices": [{"label": ".leading", "send": ".leading"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a", ".leading"], "kwargs": {"before": "straße"}, "ok": {"words": "Straße, reply \".leading\" a.", "choices": [{"label": ".leading", "send": ".leading"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a", ".leading"], "kwargs": {"before": "ılık ırmak"}, "ok": {"words": "Ilık ırmak, reply \".leading\" a.", "choices": [{"label": ".leading", "send": ".leading"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a", ".leading"], "kwargs": {"before": "👨‍👩‍👧 family"}, "ok": {"words": "👨‍👩‍👧 family, reply \".leading\" a.", "choices": [{"label": ".leading", "send": ".leading"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a", ".leading"], "kwargs": {"before": "a b"}, "ok": {"words": "A b, reply \".leading\" a.", "choices": [{"label": ".leading", "send": ".leading"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a", ".leading"], "kwargs": {"before": "ΣΊΣΥΦΟΣ"}, "ok": {"words": "ΣΊΣΥΦΟΣ, reply \".leading\" a.", "choices": [{"label": ".leading", "send": ".leading"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a", ".leading"], "kwargs": {"before": "a😀b"}, "ok": {"words": "A😀b, reply \".leading\" a.", "choices": [{"label": ".leading", "send": ".leading"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a", ".leading"], "kwargs": {"before": "﻿bom"}, "ok": {"words": "﻿bom, reply \".leading\" a.", "choices": [{"label": ".leading", "send": ".leading"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a", ".leading"], "kwargs": {"before": "a²b x½ y①"}, "ok": {"words": "A²b x½ y①, reply \".leading\" a.", "choices": [{"label": ".leading", "send": ".leading"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a", ".leading"], "kwargs": {"before": "aⅠb Ⅻ"}, "ok": {"words": "AⅠb Ⅻ, reply \".leading\" a.", "choices": [{"label": ".leading", "send": ".leading"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a", ".leading"], "kwargs": {"before": "a𐐀b 𝐀bc"}, "ok": {"words": "A𐐀b 𝐀bc, reply \".leading\" a.", "choices": [{"label": ".leading", "send": ".leading"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way", "args": ["a", ".leading"], "kwargs": {"before": "कि ٣٤"}, "ok": {"words": "कि ٣٤, reply \".leading\" a.", "choices": [{"label": ".leading", "send": ".leading"}], "rule": "INT-tmp45"}, "post": true}
+{"fn": "way_of", "args": [[]], "ok": null, "post": true}
+{"fn": "way_of", "args": [{"a": {"b": "c"}}], "ok": null, "post": true}
+{"fn": "way_of", "args": [0], "ok": null, "post": true}
+{"fn": "way_of", "args": [null], "ok": null, "post": true}
+{"fn": "way_of", "args": [["a", 1]], "ok": null, "post": true}
+{"fn": "way_of", "args": ["x"], "ok": null, "post": true}
+{"fn": "way_of", "args": [true], "ok": null, "post": true}
+{"fn": "way_of", "args": [{"a": "b"}], "ok": null, "post": true}
+{"fn": "way_of", "args": [{}], "ok": null, "post": true}
+{"fn": "way_of", "args": [{"zebra": 1, "apple": 2, "10": 3, "2": 4, "é": 5, "Apple": 6}], "ok": null, "post": true}
+{"fn": "way_of", "args": [{"n": 9007199254740993, "f": 1e+21, "t": 0.1, "neg": -7}], "ok": null, "post": true}
+{"fn": "way_of", "args": [{"extra": {"keep": "v1"}}], "ok": null, "post": true}
+{"fn": "way_of", "args": [{"extra": {"keep": "v1"}, "value": null}], "ok": null, "post": true}
+{"fn": "way_of", "args": [{"extra": {"keep": "v1"}, "value": false}], "ok": null, "post": true}
+{"fn": "way_of", "args": [{"extra": {"keep": "v1"}, "value": 0}], "ok": null, "post": true}
+{"fn": "way_of", "args": [[3, 1, 2]], "ok": null, "post": true}
+{"fn": "offer_of", "args": [null], "kwargs": {"optional": false}, "ok": null, "post": true}
+{"fn": "offer_of", "args": [{"a": {"b": "c"}}], "kwargs": {"optional": false}, "ok": null, "post": true}
+{"fn": "offer_of", "args": [[]], "kwargs": {"optional": true}, "ok": null, "post": true}
+{"fn": "offer_of", "args": [true], "kwargs": {"optional": true}, "ok": null, "post": true}
+{"fn": "offer_of", "args": ["x"], "kwargs": {"optional": false}, "ok": null, "post": true}
+{"fn": "offer_of", "args": [["a", 1]], "kwargs": {"optional": false}, "ok": null, "post": true}
+{"fn": "offer_of", "args": [{"a": {"b": "c"}}], "kwargs": {}, "ok": null, "post": true}
+{"fn": "offer_of", "args": ["x"], "kwargs": {"optional": true}, "ok": null, "post": true}
+{"fn": "offer_of", "args": [null], "kwargs": {"optional": true}, "ok": null, "post": true}
+{"fn": "offer_of", "args": [{"a": "b"}], "kwargs": {"optional": false}, "ok": null, "post": true}
+{"fn": "offer_of", "args": [{"a": "b"}], "kwargs": {"optional": true}, "ok": null, "post": true}
+{"fn": "offer_of", "args": [0], "kwargs": {"optional": true}, "ok": null, "post": true}
+{"fn": "offer_of", "args": [[]], "kwargs": {}, "ok": null, "post": true}
+{"fn": "offer_of", "args": [0], "kwargs": {"optional": false}, "ok": null, "post": true}
+{"fn": "offer_of", "args": [{"a": {"b": "c"}}], "kwargs": {"optional": true}, "ok": null, "post": true}
+{"fn": "offer_of", "args": [{}], "kwargs": {"optional": true}, "ok": null, "post": true}
+{"fn": "offer_of", "args": [[]], "kwargs": {"optional": false}, "ok": null, "post": true}
+{"fn": "offer_of", "args": [[]], "kwargs": {}, "ok": null, "post": true}
+{"fn": "offer_of", "args": [{}], "kwargs": {"optional": false}, "ok": null, "post": true}
+{"fn": "offer_of", "args": ["x"], "kwargs": {}, "ok": null, "post": true}
+{"fn": "offer_of", "args": [true], "kwargs": {"optional": false}, "ok": null, "post": true}
+{"fn": "offer_of", "args": [null], "kwargs": {}, "ok": null, "post": true}
+{"fn": "offer_of", "args": [{}], "kwargs": {}, "ok": null, "post": true}
+{"fn": "offer_of", "args": [null], "kwargs": {}, "ok": null, "post": true}
+{"fn": "offer_of", "args": [{"a": {"b": "c"}}], "kwargs": {}, "ok": null, "post": true}
+{"fn": "offer_of", "args": [{}], "kwargs": {}, "ok": null, "post": true}
+{"fn": "offer_of", "args": [["a", 1]], "kwargs": {}, "ok": null, "post": true}
+{"fn": "offer_of", "args": [true], "kwargs": {}, "ok": null, "post": true}
+{"fn": "offer_of", "args": [["a", 1]], "kwargs": {}, "ok": null, "post": true}
+{"fn": "offer_of", "args": [{"a": "b"}], "kwargs": {}, "ok": null, "post": true}
+{"fn": "offer_of", "args": [["a", 1]], "kwargs": {"optional": true}, "ok": null, "post": true}
+{"fn": "offer_of", "args": [true], "kwargs": {}, "ok": null, "post": true}
+{"fn": "offer_of", "args": [0], "kwargs": {}, "ok": null, "post": true}
+{"fn": "offer_of", "args": [{"a": "b"}], "kwargs": {}, "ok": null, "post": true}
+{"fn": "offer_of", "args": [0], "kwargs": {}, "ok": null, "post": true}
+{"fn": "offer_of", "args": ["x"], "kwargs": {}, "ok": null, "post": true}
+{"fn": "offer_of", "args": [{"zebra": 1, "apple": 2, "10": 3, "2": 4, "é": 5, "Apple": 6}], "kwargs": {"optional": false}, "ok": null, "post": true}
+{"fn": "offer_of", "args": [{"n": 9007199254740993, "f": 1e+21, "t": 0.1, "neg": -7}], "kwargs": {"optional": false}, "ok": null, "post": true}
+{"fn": "offer_of", "args": [{"extra": {"keep": "v1"}}], "kwargs": {"optional": false}, "ok": null, "post": true}
+{"fn": "offer_of", "args": [{"extra": {"keep": "v1"}, "value": null}], "kwargs": {"optional": false}, "ok": null, "post": true}
+{"fn": "offer_of", "args": [{"extra": {"keep": "v1"}, "value": false}], "kwargs": {"optional": false}, "ok": null, "post": true}
+{"fn": "offer_of", "args": [{"extra": {"keep": "v1"}, "value": 0}], "kwargs": {"optional": false}, "ok": null, "post": true}
+{"fn": "offer_of", "args": [[3, 1, 2]], "kwargs": {"optional": false}, "ok": null, "post": true}
+{"fn": "answered_send", "args": ["ns:key.path﻿bom"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["hello"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["key_name-1"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["{name} has {count} items"], "ok": "", "post": true}
+{"fn": "answered_send", "args": [".leading"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["straße./x/**/*.json"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["emoji 👍🏽 mix"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["😀"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["😀ünïcödé"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["﻿bom"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["ünïcödéline1\nline2"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["a:b:c"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["abc"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["straßeünïcödé"], "ok": "", "post": true}
+{"fn": "answered_send", "args": [":"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["ns:key.path"], "ok": "", "post": true}
+{"fn": "answered_send", "args": [""], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["Hello World"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["trailing."], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["emoji 👍🏽 mix.leading"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["straße"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["ab"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["日本語のテキスト"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["ünïcödé"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["a:b:ctab\tseparated"], "ok": "", "post": true}
+{"fn": "answered_send", "args": [".leadinghello world"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["HELLOsrc/a/b.ts"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["src/a/b.tsa😀b😀c"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["a:b:ckey_name-1"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["😀.leading"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["ΣΊΣΥΦΟΣ"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["İstanbul"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["a..b"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["src/a/b.ts"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["  padded  a:b:c"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["./x/**/*.json"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["src/a/b.tsstraße"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["hello world"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["a😀b😀c"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["  padded  "], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["abcİstanbul"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["a.b.c"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["ΣΊΣΥΦΟΣa:b:c"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["ΣΊΣΥΦΟΣ{name} has {count} items"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["ésrc/a/b.ts"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["HELLO"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["abc日本語のテキスト"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["a"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["line1\nline2"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["İstanbula"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["tab\tseparatedhello world"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["ünïcödéstraße"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["trailing.{name} has {count} items"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["Hello World  padded  "], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["src/a/b.ts﻿bom"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["abchello"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["hellokey_name-1"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["trailing.key_name-1"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["abcΣΊΣΥΦΟΣ"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["key_name-1﻿bom"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["aba"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["tab\tseparated"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["hello  padded  "], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["a😀b😀ckey_name-1"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["日本語のテキストabc"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["emoji 👍🏽 mixhello world"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["é"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["HELLOΣΊΣΥΦΟΣ"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["HELLOünïcödé"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["hello worldünïcödé"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["abHELLO"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["astraße"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["a😀b😀ca"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["atab\tseparated"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["line1\nline2ünïcödé"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["﻿bomhello world"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["﻿bom./x/**/*.json"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["a.b.cΣΊΣΥΦΟΣ"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["ns:key.pathİstanbul"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["﻿bom  padded  "], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["./x/**/*.jsona:b:c"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["trailing.HELLO"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["hello worldhello"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["hello worldline1\nline2"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["éabc"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["a:b:cstraße"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["ünïcödé  padded  "], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["abHello World"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["hello worldé"], "ok": "", "post": true}
+{"fn": "answered_send", "args": [".leading{name} has {count} items"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["  padded  ns:key.path"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["éHello World"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["HELLOHELLO"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["HELLO{name} has {count} items"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["ns:key.pathhello world"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["key_name-1Hello World"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["line1\nline2a:b:c"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["a😀b😀cns:key.path"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["a..bünïcödé"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["﻿bomkey_name-1"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["a.b.cünïcödé"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["日本語のテキスト日本語のテキスト"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["ünïcödé日本語のテキスト"], "ok": "", "post": true}
+{"fn": "answered_send", "args": [":ab"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["helloa..b"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["ns:key.path  padded  "], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["abünïcödé"], "ok": "", "post": true}
+{"fn": "answered_send", "args": [".leadinga:b:c"], "ok": "", "post": true}
+{"fn": "answered_send", "args": [".leadingé"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["a😀"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["Hello Worlda.b.c"], "ok": "", "post": true}
+{"fn": "answered_send", "args": [".leadingΣΊΣΥΦΟΣ"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["😀a..b"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["{name} has {count} itemsa:b:c"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["éab"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["{name} has {count} itemsstraße"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["aab"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["a日本語のテキスト"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["emoji 👍🏽 mixİstanbul"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["a😀b😀cé"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["Hello World{name} has {count} items"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["src/a/b.tshello"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["aba😀b😀c"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["src/a/b.tsa"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["ünïcödéΣΊΣΥΦΟΣ"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["😀abc"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["a.b.ctrailing."], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["﻿bomİstanbul"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["emoji 👍🏽 mix./x/**/*.json"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["a..bhello"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["emoji 👍🏽 mixsrc/a/b.ts"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["﻿bom:"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["a:b:csrc/a/b.ts"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["helloa:b:c"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["trailing..leading"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["trailing.a..b"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["Hello Worlda😀b😀c"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["emoji 👍🏽 mix{name} has {count} items"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["a:b:ctrailing."], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["😀ab"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["😀./x/**/*.json"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["İstanbul  padded  "], "ok": "", "post": true}
+{"fn": "answered_send", "args": [":a"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["hello:"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["abc./x/**/*.json"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["a.b.chello"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["helloHello World"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["Hello Worldtrailing."], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["emoji 👍🏽 mixemoji 👍🏽 mix"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["😀﻿bom"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["{name} has {count} itemsHello World"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["emoji 👍🏽 mix😀"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["./x/**/*.jsonabc"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["é.leading"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["key_name-1trailing."], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["ab.leading"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["a..b:"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["aa"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["key_name-1İstanbul"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["ünïcödéHello World"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["a😀b😀ca:b:c"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["  padded  abc"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["a😀b😀ctab\tseparated"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["trailing.trailing."], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["Hello Worldstraße"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["abkey_name-1"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["a..bns:key.path"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["a:b:c./x/**/*.json"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["abctrailing."], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["a😀b😀cline1\nline2"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["ns:key.patha😀b😀c"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["hello worldtrailing."], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["﻿boma"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["emoji 👍🏽 mixHELLO"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["  padded  hello"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["./x/**/*.jsonİstanbul"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["key_name-1abc"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["a😀b😀c  padded  "], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["a😀b😀c.leading"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["./x/**/*.jsoné"], "ok": "", "post": true}
+{"fn": "answered_send", "args": [".leadinghello"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["helloa😀b😀c"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["Hello World😀"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["a.b.ca:b:c"], "ok": "", "post": true}
+{"fn": "answered_send", "args": [".leading日本語のテキスト"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["İstanbulHello World"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["ΣΊΣΥΦΟΣ  padded  "], "ok": "", "post": true}
+{"fn": "answered_send", "args": [":İstanbul"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["Hello Worldab"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["ns:key.pathns:key.path"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["line1\nline2日本語のテキスト"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["line1\nline2a..b"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["abcHello World"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["İstanbulstraße"], "ok": "", "post": true}
+{"fn": "answered_send", "args": [".leadinga"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["Hello World﻿bom"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["key_name-1:"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["  padded  ﻿bom"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["a./x/**/*.json"], "ok": "", "post": true}
+{"fn": "answered_send", "args": [":./x/**/*.json"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["héllo wörld"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["👍🏽 thumbs"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["日本語"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["ılık ırmak"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["👨‍👩‍👧 family"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["a b"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["a😀b"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["a²b x½ y①"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["aⅠb Ⅻ"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["a𐐀b 𝐀bc"], "ok": "", "post": true}
+{"fn": "answered_send", "args": ["कि ٣٤"], "ok": "", "post": true}
+{"fn": "click", "args": ["mark the openings again"], "kwargs": {}, "ok": {"label": "Mark the openings again", "send": "mark the openings again"}, "post": true,"from":{"source":"inputs","line":1,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "answered_send", "args": ["mark the openings again"], "kwargs": {}, "ok": "mark the openings again", "post": true,"from":{"source":"inputs","line":2,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "click", "args": ["  Mark   the openings AGAIN. "], "kwargs": {}, "ok": {"label": "Mark the openings AGAIN.", "send": "Mark the openings AGAIN."}, "post": true,"from":{"source":"inputs","line":3,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "answered_send", "args": ["  Mark   the openings AGAIN. "], "kwargs": {}, "ok": "mark the openings again", "post": true,"from":{"source":"inputs","line":4,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "click", "args": ["MARK THE OPENINGS AGAIN!"], "kwargs": {}, "ok": {"label": "MARK THE OPENINGS AGAIN!", "send": "MARK THE OPENINGS AGAIN!"}, "post": true,"from":{"source":"inputs","line":5,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "answered_send", "args": ["MARK THE OPENINGS AGAIN!"], "kwargs": {}, "ok": "mark the openings again", "post": true,"from":{"source":"inputs","line":6,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "click", "args": ["mark the openings again?"], "kwargs": {}, "ok": {"label": "Mark the openings again?", "send": "mark the openings again?"}, "post": true,"from":{"source":"inputs","line":7,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "answered_send", "args": ["mark the openings again?"], "kwargs": {}, "ok": "", "post": true,"from":{"source":"inputs","line":8,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "click", "args": ["mark the openings again.!."], "kwargs": {}, "ok": {"label": "Mark the openings again.!.", "send": "mark the openings again.!."}, "post": true,"from":{"source":"inputs","line":9,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "answered_send", "args": ["mark the openings again.!."], "kwargs": {}, "ok": "mark the openings again", "post": true,"from":{"source":"inputs","line":10,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "click", "args": ["mark the opening again"], "kwargs": {}, "ok": {"label": "Mark the opening again", "send": "mark the opening again"}, "post": true,"from":{"source":"inputs","line":11,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "answered_send", "args": ["mark the opening again"], "kwargs": {}, "ok": "", "post": true,"from":{"source":"inputs","line":12,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "click", "args": [""], "kwargs": {}, "ok": {"label": "", "send": ""}, "post": true,"from":{"source":"inputs","line":13,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "answered_send", "args": [""], "kwargs": {}, "ok": "", "post": true,"from":{"source":"inputs","line":14,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "click", "args": ["   "], "kwargs": {}, "ok": {"label": "", "send": ""}, "post": true,"from":{"source":"inputs","line":15,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "answered_send", "args": ["   "], "kwargs": {}, "ok": "", "post": true,"from":{"source":"inputs","line":16,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "click", "args": ["İ"], "kwargs": {}, "ok": {"label": "İ", "send": "İ"}, "post": true,"from":{"source":"inputs","line":17,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "answered_send", "args": ["İ"], "kwargs": {}, "ok": "", "post": true,"from":{"source":"inputs","line":18,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "click", "args": ["ßeta"], "kwargs": {}, "ok": {"label": "SSeta", "send": "ßeta"}, "post": true,"from":{"source":"inputs","line":19,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "answered_send", "args": ["ßeta"], "kwargs": {}, "ok": "", "post": true,"from":{"source":"inputs","line":20,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "click", "args": ["ǆ"], "kwargs": {}, "ok": {"label": "Ǆ", "send": "ǆ"}, "post": true,"from":{"source":"inputs","line":21,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "answered_send", "args": ["ǆ"], "kwargs": {}, "ok": "", "post": true,"from":{"source":"inputs","line":22,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "click", "args": ["ɤx"], "kwargs": {}, "ok": {"label": "ɤx", "send": "ɤx"}, "post": true,"from":{"source":"inputs","line":23,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "answered_send", "args": ["ɤx"], "kwargs": {}, "ok": "", "post": true,"from":{"source":"inputs","line":24,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "click", "args": [" lead"], "kwargs": {}, "ok": {"label": "Lead", "send": "lead"}, "post": true,"from":{"source":"inputs","line":25,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "answered_send", "args": [" lead"], "kwargs": {}, "ok": "", "post": true,"from":{"source":"inputs","line":26,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "click", "args": ["x y"], "kwargs": {}, "ok": {"label": "X y", "send": "x y"}, "post": true,"from":{"source":"inputs","line":27,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "answered_send", "args": ["x y"], "kwargs": {}, "ok": "", "post": true,"from":{"source":"inputs","line":28,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "click", "args": ["\u001cmark the openings again"], "kwargs": {}, "ok": {"label": "Mark the openings again", "send": "mark the openings again"}, "post": true,"from":{"source":"inputs","line":29,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "answered_send", "args": ["\u001cmark the openings again"], "kwargs": {}, "ok": "mark the openings again", "post": true,"from":{"source":"inputs","line":30,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "click", "args": ["mark the openİngs again"], "kwargs": {}, "ok": {"label": "Mark the openİngs again", "send": "mark the openİngs again"}, "post": true,"from":{"source":"inputs","line":31,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "answered_send", "args": ["mark the openİngs again"], "kwargs": {}, "ok": "", "post": true,"from":{"source":"inputs","line":32,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "click", "args": ["ŉ"], "kwargs": {}, "ok": {"label": "ʼN", "send": "ŉ"}, "post": true,"from":{"source":"inputs","line":33,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "answered_send", "args": ["ŉ"], "kwargs": {}, "ok": "", "post": true,"from":{"source":"inputs","line":34,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "click", "args": ["ﬁx"], "kwargs": {}, "ok": {"label": "FIx", "send": "ﬁx"}, "post": true,"from":{"source":"inputs","line":35,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "answered_send", "args": ["ﬁx"], "kwargs": {}, "ok": "", "post": true,"from":{"source":"inputs","line":36,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "sentence", "args": [""], "kwargs": {"send": "mark the openings again", "before": ""}, "ok": "Reply \"mark the openings again\".", "post": true,"from":{"source":"inputs","line":37,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way", "args": [""], "kwargs": {"before": ""}, "ok": {"words": "Reply \"mark the openings again\".", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true,"from":{"source":"inputs","line":38,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "sentence", "args": [""], "kwargs": {"send": "mark the openings again", "before": "when the holes are marked"}, "ok": "When the holes are marked, reply \"mark the openings again\".", "post": true,"from":{"source":"inputs","line":39,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way", "args": [""], "kwargs": {"before": "when the holes are marked"}, "ok": {"words": "When the holes are marked, reply \"mark the openings again\".", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true,"from":{"source":"inputs","line":40,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "sentence", "args": [""], "kwargs": {"send": "mark the openings again", "before": "  then, "}, "ok": "Then, reply \"mark the openings again\".", "post": true,"from":{"source":"inputs","line":41,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way", "args": [""], "kwargs": {"before": "  then, "}, "ok": {"words": "Then, reply \"mark the openings again\".", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true,"from":{"source":"inputs","line":42,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "sentence", "args": [""], "kwargs": {"send": "mark the openings again", "before": ",."}, "ok": "Reply \"mark the openings again\".", "post": true,"from":{"source":"inputs","line":43,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way", "args": [""], "kwargs": {"before": ",."}, "ok": {"words": "Reply \"mark the openings again\".", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true,"from":{"source":"inputs","line":44,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "sentence", "args": [""], "kwargs": {"send": "mark the openings again", "before": "ßo"}, "ok": "SSo, reply \"mark the openings again\".", "post": true,"from":{"source":"inputs","line":45,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way", "args": [""], "kwargs": {"before": "ßo"}, "ok": {"words": "SSo, reply \"mark the openings again\".", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true,"from":{"source":"inputs","line":46,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "sentence", "args": ["to try again"], "kwargs": {"send": "mark the openings again", "before": ""}, "ok": "Reply \"mark the openings again\" to try again.", "post": true,"from":{"source":"inputs","line":47,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way", "args": ["to try again"], "kwargs": {"before": ""}, "ok": {"words": "Reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true,"from":{"source":"inputs","line":48,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "sentence", "args": ["to try again"], "kwargs": {"send": "mark the openings again", "before": "when the holes are marked"}, "ok": "When the holes are marked, reply \"mark the openings again\" to try again.", "post": true,"from":{"source":"inputs","line":49,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way", "args": ["to try again"], "kwargs": {"before": "when the holes are marked"}, "ok": {"words": "When the holes are marked, reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true,"from":{"source":"inputs","line":50,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "sentence", "args": ["to try again"], "kwargs": {"send": "mark the openings again", "before": "  then, "}, "ok": "Then, reply \"mark the openings again\" to try again.", "post": true,"from":{"source":"inputs","line":51,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way", "args": ["to try again"], "kwargs": {"before": "  then, "}, "ok": {"words": "Then, reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true,"from":{"source":"inputs","line":52,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "sentence", "args": ["to try again"], "kwargs": {"send": "mark the openings again", "before": ",."}, "ok": "Reply \"mark the openings again\" to try again.", "post": true,"from":{"source":"inputs","line":53,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way", "args": ["to try again"], "kwargs": {"before": ",."}, "ok": {"words": "Reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true,"from":{"source":"inputs","line":54,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "sentence", "args": ["to try again"], "kwargs": {"send": "mark the openings again", "before": "ßo"}, "ok": "SSo, reply \"mark the openings again\" to try again.", "post": true,"from":{"source":"inputs","line":55,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way", "args": ["to try again"], "kwargs": {"before": "ßo"}, "ok": {"words": "SSo, reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true,"from":{"source":"inputs","line":56,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "sentence", "args": ["to try again."], "kwargs": {"send": "mark the openings again", "before": ""}, "ok": "Reply \"mark the openings again\" to try again.", "post": true,"from":{"source":"inputs","line":57,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way", "args": ["to try again."], "kwargs": {"before": ""}, "ok": {"words": "Reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true,"from":{"source":"inputs","line":58,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "sentence", "args": ["to try again."], "kwargs": {"send": "mark the openings again", "before": "when the holes are marked"}, "ok": "When the holes are marked, reply \"mark the openings again\" to try again.", "post": true,"from":{"source":"inputs","line":59,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way", "args": ["to try again."], "kwargs": {"before": "when the holes are marked"}, "ok": {"words": "When the holes are marked, reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true,"from":{"source":"inputs","line":60,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "sentence", "args": ["to try again."], "kwargs": {"send": "mark the openings again", "before": "  then, "}, "ok": "Then, reply \"mark the openings again\" to try again.", "post": true,"from":{"source":"inputs","line":61,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way", "args": ["to try again."], "kwargs": {"before": "  then, "}, "ok": {"words": "Then, reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true,"from":{"source":"inputs","line":62,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "sentence", "args": ["to try again."], "kwargs": {"send": "mark the openings again", "before": ",."}, "ok": "Reply \"mark the openings again\" to try again.", "post": true,"from":{"source":"inputs","line":63,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way", "args": ["to try again."], "kwargs": {"before": ",."}, "ok": {"words": "Reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true,"from":{"source":"inputs","line":64,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "sentence", "args": ["to try again."], "kwargs": {"send": "mark the openings again", "before": "ßo"}, "ok": "SSo, reply \"mark the openings again\" to try again.", "post": true,"from":{"source":"inputs","line":65,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way", "args": ["to try again."], "kwargs": {"before": "ßo"}, "ok": {"words": "SSo, reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true,"from":{"source":"inputs","line":66,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "sentence", "args": ["  again  ..."], "kwargs": {"send": "mark the openings again", "before": ""}, "ok": "Reply \"mark the openings again\" again .", "post": true,"from":{"source":"inputs","line":67,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way", "args": ["  again  ..."], "kwargs": {"before": ""}, "ok": {"words": "Reply \"mark the openings again\" again .", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true,"from":{"source":"inputs","line":68,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "sentence", "args": ["  again  ..."], "kwargs": {"send": "mark the openings again", "before": "when the holes are marked"}, "ok": "When the holes are marked, reply \"mark the openings again\" again .", "post": true,"from":{"source":"inputs","line":69,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way", "args": ["  again  ..."], "kwargs": {"before": "when the holes are marked"}, "ok": {"words": "When the holes are marked, reply \"mark the openings again\" again .", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true,"from":{"source":"inputs","line":70,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "sentence", "args": ["  again  ..."], "kwargs": {"send": "mark the openings again", "before": "  then, "}, "ok": "Then, reply \"mark the openings again\" again .", "post": true,"from":{"source":"inputs","line":71,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way", "args": ["  again  ..."], "kwargs": {"before": "  then, "}, "ok": {"words": "Then, reply \"mark the openings again\" again .", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true,"from":{"source":"inputs","line":72,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "sentence", "args": ["  again  ..."], "kwargs": {"send": "mark the openings again", "before": ",."}, "ok": "Reply \"mark the openings again\" again .", "post": true,"from":{"source":"inputs","line":73,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way", "args": ["  again  ..."], "kwargs": {"before": ",."}, "ok": {"words": "Reply \"mark the openings again\" again .", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true,"from":{"source":"inputs","line":74,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "sentence", "args": ["  again  ..."], "kwargs": {"send": "mark the openings again", "before": "ßo"}, "ok": "SSo, reply \"mark the openings again\" again .", "post": true,"from":{"source":"inputs","line":75,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way", "args": ["  again  ..."], "kwargs": {"before": "ßo"}, "ok": {"words": "SSo, reply \"mark the openings again\" again .", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true,"from":{"source":"inputs","line":76,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "sentence", "args": ["é"], "kwargs": {"send": "mark the openings again", "before": ""}, "ok": "Reply \"mark the openings again\" é.", "post": true,"from":{"source":"inputs","line":77,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way", "args": ["é"], "kwargs": {"before": ""}, "ok": {"words": "Reply \"mark the openings again\" é.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true,"from":{"source":"inputs","line":78,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "sentence", "args": ["é"], "kwargs": {"send": "mark the openings again", "before": "when the holes are marked"}, "ok": "When the holes are marked, reply \"mark the openings again\" é.", "post": true,"from":{"source":"inputs","line":79,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way", "args": ["é"], "kwargs": {"before": "when the holes are marked"}, "ok": {"words": "When the holes are marked, reply \"mark the openings again\" é.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true,"from":{"source":"inputs","line":80,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "sentence", "args": ["é"], "kwargs": {"send": "mark the openings again", "before": "  then, "}, "ok": "Then, reply \"mark the openings again\" é.", "post": true,"from":{"source":"inputs","line":81,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way", "args": ["é"], "kwargs": {"before": "  then, "}, "ok": {"words": "Then, reply \"mark the openings again\" é.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true,"from":{"source":"inputs","line":82,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "sentence", "args": ["é"], "kwargs": {"send": "mark the openings again", "before": ",."}, "ok": "Reply \"mark the openings again\" é.", "post": true,"from":{"source":"inputs","line":83,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way", "args": ["é"], "kwargs": {"before": ",."}, "ok": {"words": "Reply \"mark the openings again\" é.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true,"from":{"source":"inputs","line":84,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "sentence", "args": ["é"], "kwargs": {"send": "mark the openings again", "before": "ßo"}, "ok": "SSo, reply \"mark the openings again\" é.", "post": true,"from":{"source":"inputs","line":85,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way", "args": ["é"], "kwargs": {"before": "ßo"}, "ok": {"words": "SSo, reply \"mark the openings again\" é.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true,"from":{"source":"inputs","line":86,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": [{"words": "When ready, reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}], "kwargs": {}, "ok": {"words": "When ready, reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true,"from":{"source":"inputs","line":87,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "offer_of", "args": [{"words": "When ready, reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}], "kwargs": {}, "ok": {"kind": "way_forward", "engine": "", "same_contract": false, "changes": [], "reply": "mark the openings again", "text": "When ready, reply \"mark the openings again\" to try again.", "rule": "INT-tmp45"}, "post": true,"from":{"source":"inputs","line":88,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "offer_of", "args": [{"words": "When ready, reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}], "kwargs": {"optional": true}, "ok": {"kind": "way_forward", "engine": "", "same_contract": false, "changes": [], "reply": "mark the openings again", "text": "When ready, reply \"mark the openings again\" to try again.", "rule": "INT-tmp45", "optional": true}, "post": true,"from":{"source":"inputs","line":89,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": [{"way_forward": {"words": "When ready, reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}}], "kwargs": {}, "ok": {"words": "When ready, reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true,"from":{"source":"inputs","line":90,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "offer_of", "args": [{"way_forward": {"words": "When ready, reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}}], "kwargs": {}, "ok": {"kind": "way_forward", "engine": "", "same_contract": false, "changes": [], "reply": "mark the openings again", "text": "When ready, reply \"mark the openings again\" to try again.", "rule": "INT-tmp45"}, "post": true,"from":{"source":"inputs","line":91,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "offer_of", "args": [{"way_forward": {"words": "When ready, reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}}], "kwargs": {"optional": true}, "ok": {"kind": "way_forward", "engine": "", "same_contract": false, "changes": [], "reply": "mark the openings again", "text": "When ready, reply \"mark the openings again\" to try again.", "rule": "INT-tmp45", "optional": true}, "post": true,"from":{"source":"inputs","line":92,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": [{"way_forward": {"words": "When ready, reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "words": "x"}], "kwargs": {}, "ok": {"words": "When ready, reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true,"from":{"source":"inputs","line":93,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "offer_of", "args": [{"way_forward": {"words": "When ready, reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "words": "x"}], "kwargs": {}, "ok": {"kind": "way_forward", "engine": "", "same_contract": false, "changes": [], "reply": "mark the openings again", "text": "When ready, reply \"mark the openings again\" to try again.", "rule": "INT-tmp45"}, "post": true,"from":{"source":"inputs","line":94,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "offer_of", "args": [{"way_forward": {"words": "When ready, reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "words": "x"}], "kwargs": {"optional": true}, "ok": {"kind": "way_forward", "engine": "", "same_contract": false, "changes": [], "reply": "mark the openings again", "text": "When ready, reply \"mark the openings again\" to try again.", "rule": "INT-tmp45", "optional": true}, "post": true,"from":{"source":"inputs","line":95,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": [{"words": "When ready, reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": null}], "kwargs": {}, "ok": {"words": "When ready, reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true,"from":{"source":"inputs","line":96,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "offer_of", "args": [{"words": "When ready, reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": null}], "kwargs": {}, "ok": {"kind": "way_forward", "engine": "", "same_contract": false, "changes": [], "reply": "mark the openings again", "text": "When ready, reply \"mark the openings again\" to try again.", "rule": "INT-tmp45"}, "post": true,"from":{"source":"inputs","line":97,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "offer_of", "args": [{"words": "When ready, reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": null}], "kwargs": {"optional": true}, "ok": {"kind": "way_forward", "engine": "", "same_contract": false, "changes": [], "reply": "mark the openings again", "text": "When ready, reply \"mark the openings again\" to try again.", "rule": "INT-tmp45", "optional": true}, "post": true,"from":{"source":"inputs","line":98,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": [{"words": "When ready, reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}, {"label": "Mark the openings again", "send": "mark the openings again"}]}], "kwargs": {}, "ok": null, "post": true,"from":{"source":"inputs","line":99,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "offer_of", "args": [{"words": "When ready, reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}, {"label": "Mark the openings again", "send": "mark the openings again"}]}], "kwargs": {}, "ok": null, "post": true,"from":{"source":"inputs","line":100,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "offer_of", "args": [{"words": "When ready, reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}, {"label": "Mark the openings again", "send": "mark the openings again"}]}], "kwargs": {"optional": true}, "ok": null, "post": true,"from":{"source":"inputs","line":101,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": [{"words": "When ready, reply \"mark the openings again\" to try again.", "choices": []}], "kwargs": {}, "ok": null, "post": true,"from":{"source":"inputs","line":102,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "offer_of", "args": [{"words": "When ready, reply \"mark the openings again\" to try again.", "choices": []}], "kwargs": {}, "ok": null, "post": true,"from":{"source":"inputs","line":103,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "offer_of", "args": [{"words": "When ready, reply \"mark the openings again\" to try again.", "choices": []}], "kwargs": {"optional": true}, "ok": null, "post": true,"from":{"source":"inputs","line":104,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": [{"words": "no quotes here", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}]}], "kwargs": {}, "ok": null, "post": true,"from":{"source":"inputs","line":105,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "offer_of", "args": [{"words": "no quotes here", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}]}], "kwargs": {}, "ok": null, "post": true,"from":{"source":"inputs","line":106,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "offer_of", "args": [{"words": "no quotes here", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}]}], "kwargs": {"optional": true}, "ok": null, "post": true,"from":{"source":"inputs","line":107,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": [{"words": "When ready, reply \"mark the openings again\" to try again.", "choices": [{"send": "do something else"}]}], "kwargs": {}, "ok": null, "post": true,"from":{"source":"inputs","line":108,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "offer_of", "args": [{"words": "When ready, reply \"mark the openings again\" to try again.", "choices": [{"send": "do something else"}]}], "kwargs": {}, "ok": null, "post": true,"from":{"source":"inputs","line":109,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "offer_of", "args": [{"words": "When ready, reply \"mark the openings again\" to try again.", "choices": [{"send": "do something else"}]}], "kwargs": {"optional": true}, "ok": null, "post": true,"from":{"source":"inputs","line":110,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": [{"words": "When ready, reply \"mark the openings again\" to try again.", "choices": "abc"}], "kwargs": {}, "ok": null, "post": true,"from":{"source":"inputs","line":111,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "offer_of", "args": [{"words": "When ready, reply \"mark the openings again\" to try again.", "choices": "abc"}], "kwargs": {}, "ok": null, "post": true,"from":{"source":"inputs","line":112,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "offer_of", "args": [{"words": "When ready, reply \"mark the openings again\" to try again.", "choices": "abc"}], "kwargs": {"optional": true}, "ok": null, "post": true,"from":{"source":"inputs","line":113,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": [{"words": "When ready, reply \"mark the openings again\" to try again.", "choices": 5}], "kwargs": {}, "error": "TypeError: 'int' object is not iterable", "post": true,"from":{"source":"inputs","line":114,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "offer_of", "args": [{"words": "When ready, reply \"mark the openings again\" to try again.", "choices": 5}], "kwargs": {}, "error": "TypeError: 'int' object is not iterable", "post": true,"from":{"source":"inputs","line":115,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "offer_of", "args": [{"words": "When ready, reply \"mark the openings again\" to try again.", "choices": 5}], "kwargs": {"optional": true}, "error": "TypeError: 'int' object is not iterable", "post": true,"from":{"source":"inputs","line":116,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": [{"words": "When ready, reply \"mark the openings again\" to try again.", "choices": {"send": 1}}], "kwargs": {}, "ok": null, "post": true,"from":{"source":"inputs","line":117,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "offer_of", "args": [{"words": "When ready, reply \"mark the openings again\" to try again.", "choices": {"send": 1}}], "kwargs": {}, "ok": null, "post": true,"from":{"source":"inputs","line":118,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "offer_of", "args": [{"words": "When ready, reply \"mark the openings again\" to try again.", "choices": {"send": 1}}], "kwargs": {"optional": true}, "ok": null, "post": true,"from":{"source":"inputs","line":119,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": [{"words": 5, "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}]}], "kwargs": {}, "ok": null, "post": true,"from":{"source":"inputs","line":120,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "offer_of", "args": [{"words": 5, "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}]}], "kwargs": {}, "ok": null, "post": true,"from":{"source":"inputs","line":121,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "offer_of", "args": [{"words": 5, "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}]}], "kwargs": {"optional": true}, "ok": null, "post": true,"from":{"source":"inputs","line":122,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": [{"way_forward": "x", "words": "When ready, reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}]}], "kwargs": {}, "ok": {"words": "When ready, reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "INT-tmp45"}, "post": true,"from":{"source":"inputs","line":123,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "offer_of", "args": [{"way_forward": "x", "words": "When ready, reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}]}], "kwargs": {}, "ok": {"kind": "way_forward", "engine": "", "same_contract": false, "changes": [], "reply": "mark the openings again", "text": "When ready, reply \"mark the openings again\" to try again.", "rule": "INT-tmp45"}, "post": true,"from":{"source":"inputs","line":124,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "offer_of", "args": [{"way_forward": "x", "words": "When ready, reply \"mark the openings again\" to try again.", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}]}], "kwargs": {"optional": true}, "ok": {"kind": "way_forward", "engine": "", "same_contract": false, "changes": [], "reply": "mark the openings again", "text": "When ready, reply \"mark the openings again\" to try again.", "rule": "INT-tmp45", "optional": true}, "post": true,"from":{"source":"inputs","line":125,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": [null], "kwargs": {}, "ok": null, "post": true,"from":{"source":"inputs","line":126,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "offer_of", "args": [null], "kwargs": {}, "ok": null, "post": true,"from":{"source":"inputs","line":127,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "offer_of", "args": [null], "kwargs": {"optional": true}, "ok": null, "post": true,"from":{"source":"inputs","line":128,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": [[]], "kwargs": {}, "ok": null, "post": true,"from":{"source":"inputs","line":129,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "offer_of", "args": [[]], "kwargs": {}, "ok": null, "post": true,"from":{"source":"inputs","line":130,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "offer_of", "args": [[]], "kwargs": {"optional": true}, "ok": null, "post": true,"from":{"source":"inputs","line":131,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": ["x"], "kwargs": {}, "ok": null, "post": true,"from":{"source":"inputs","line":132,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "offer_of", "args": ["x"], "kwargs": {}, "ok": null, "post": true,"from":{"source":"inputs","line":133,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "offer_of", "args": ["x"], "kwargs": {"optional": true}, "ok": null, "post": true,"from":{"source":"inputs","line":134,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "way_of", "args": [{"words": "  Reply   \"mark the openings again\"  now ", "choices": [{"send": " mark  the openings again "}], "rule": "R"}], "kwargs": {}, "ok": {"words": "Reply \"mark the openings again\" now", "choices": [{"label": "Mark the openings again", "send": "mark the openings again"}], "rule": "R"}, "post": true,"from":{"source":"inputs","line":135,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "offer_of", "args": [{"words": "  Reply   \"mark the openings again\"  now ", "choices": [{"send": " mark  the openings again "}], "rule": "R"}], "kwargs": {}, "ok": {"kind": "way_forward", "engine": "", "same_contract": false, "changes": [], "reply": "mark the openings again", "text": "Reply \"mark the openings again\" now", "rule": "INT-tmp45"}, "post": true,"from":{"source":"inputs","line":136,"file":"rust/one-click-rs/inputs.jsonl"}}
+{"fn": "offer_of", "args": [{"words": "  Reply   \"mark the openings again\"  now ", "choices": [{"send": " mark  the openings again "}], "rule": "R"}], "kwargs": {"optional": true}, "ok": {"kind": "way_forward", "engine": "", "same_contract": false, "changes": [], "reply": "mark the openings again", "text": "Reply \"mark the openings again\" now", "rule": "INT-tmp45", "optional": true}, "post": true,"from":{"source":"inputs","line":137,"file":"rust/one-click-rs/inputs.jsonl"}}
