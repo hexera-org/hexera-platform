@@ -238,8 +238,7 @@ def test_running_no_mesh_picture_and_live_sub_steps_on_one_clock(live):
     assert list(got) == ["cad", "check", "repair", "surface", "volume"]
     # the CAD stages show their CAD pictures; no mesh stage has one, though one was offered for every node
     assert got["cad"]["pics"] == ["cad"] and got["check"]["pics"] == ["check"]
-    # a dashed slot is "still to come": the running step has one; a done mesh step waits for the build without a frame
-    assert got["surface"]["pics"] == ["none"] and got["volume"]["pics"] == ["empty"]
+    assert got["surface"]["pics"] == ["empty"] and got["volume"]["pics"] == ["empty"]
     assert live.evaluate("document.querySelectorAll('#t-host .wpl-pic:not(.is-empty) .pic-stub').length") == 2
     # done steps tick with their numbers; the running one says it and shows no bar and no estimate
     assert "is-tick" in got["surface"]["mark"] and got["surface"]["key"] == ["51,230 triangles"]

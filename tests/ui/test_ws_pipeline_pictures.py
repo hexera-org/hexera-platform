@@ -111,12 +111,11 @@ def test_running_has_cad_pictures_only(live, base_url, size):
     live.wait_for(f"{PANE}.querySelector('.wpl-step.is-running')", what="the running step")
     got = _pictured(live, 2, "the CAD pictures")
     assert sorted({g[0] for g in got}) == ["cad", "check"], got
-    # dashed only for the steps not done yet; a done mesh step (pictured once the build is done) shows no frame
-    status = live.evaluate(f"Object.fromEntries([...{PANE}.querySelectorAll('.wpl-step')].map((li) => [li.dataset.node,"
-                           " [...li.classList].find((c) => c.startsWith('is-') && c !== 'is-on') || '']))")
+    # while it runs every mesh step waits in a dashed slot, done or not (p3_running); the CAD stages show their pictures
     slots = _slots(live)
     dashed = {x[0] for x in slots if x[2] == "dashed"}
-    assert dashed and dashed == {n for n, c in status.items() if c in ("is-running", "is-waiting")}, (dashed, status)
+    assert dashed == {"surface", "volume"}, slots
+    assert not [x for x in slots if x[7] and x[2] == "dashed"], slots
     _one_box(slots)
     _shoot(live, f"running_{size[0]}x{size[1]}.png")
     assert_clean(live, "the Pipeline's pictures, running")

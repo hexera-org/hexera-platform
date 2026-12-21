@@ -517,17 +517,18 @@ export function createPipelineView(deps) {
     const of = Math.max(S.family.of || 0, S.members.length);
     return Array.from({ length: of }, (_, i) => {
       const m = S.members[i], x = m ? memberNode(m, node.id) : null;
-      // a mesh not yet started, or still at work, waits for this step; a finished one that has no picture shows nothing
+      // a mesh still at work (or not started) waits in dashed slots; a finished one that has no picture shows nothing
       const running = m ? m.status === "building" || !!(m.graph && m.graph.live) : isLive();
       return h("div", { class: `wpl-pic ${slotClass(x ? x.status : null, running)}`, "data-node": node.id, "data-member": i });
     });
   }
 
-  /** a picture slot with no picture: dashed only for a step still to come in a build at work (it is "pending"); on a
-   *  finished build, or a step done, it is an empty box of the same size (the spine stays aligned), never a frame */
+  /** a picture slot with no picture: while the build is at work every step waits in a dashed slot, done or not (a mesh
+   *  is shown only once the build is done; the CAD stages' pictures replace theirs); on a finished or failed build it
+   *  is an empty box of the same size (the spine stays aligned), never a frame */
   function slotClass(st, running) {
     if (st === "skipped") return "is-none";
-    return running && st !== "done" ? "is-empty" : "is-blank";
+    return running ? "is-empty" : "is-blank";
   }
 
   function render() {
