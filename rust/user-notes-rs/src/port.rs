@@ -11,9 +11,9 @@ use fancy_regex::Regex;
 use ground_plane_rs::port::{digit, iterate, type_name};
 use measured_setup_rs::port::{float, float_caught};
 use patch_names_rs::port::casefold;
+pub use said_kind_rs::port::capital;
 use said_kind_rs::port::{asks, get};
 use serde_json::{Map, Value, json};
-use unicode_general_category::{GeneralCategory, get_general_category};
 use vocabulary_rs::port::str_or_empty;
 
 const QUESTION: &str = concat!(
@@ -220,22 +220,6 @@ fn unmarked(text: &str) -> String {
         return text.to_owned();
     }
     capital(left)
-}
-
-/// `text[:1].upper() + text[1:]`.
-pub fn capital(text: &str) -> String {
-    let mut rest = text.chars();
-    let Some(first) = rest.next() else {
-        return String::new();
-    };
-    // an upper case Unicode 15.0 does not have yet is none
-    let new = |c| get_general_category(c) == GeneralCategory::Unassigned;
-    let upper: String = first.to_uppercase().collect();
-    if upper.chars().any(new) {
-        text.to_owned()
-    } else {
-        upper + rest.as_str()
-    }
 }
 
 /// Port of `without_lead`: a text with the application's own leads taken off its start.

@@ -31,7 +31,7 @@ const LEADS: [&str; 6] = [
     "What flows through it, and how fast?",
 ];
 /// `CONDITIONS_CHOICES`: a button says what its click sends.
-const CONDITIONS_CHOICES: [&str; 2] = ["OK", "Resolve the wall (y⁺ ≈ 1)"];
+pub const CONDITIONS_CHOICES: [&str; 2] = ["OK", "Resolve the wall (y⁺ ≈ 1)"];
 /// What a press of each earlier through-or-around button sent.
 const FLOW_KIND_SENDS: [&str; 2] = [
     "The flow goes through the inside",
@@ -94,16 +94,16 @@ const ASKS: &str =
 const FLOW_CASE: &str =
     r"input_kind (body-surface|fluid-domain|solid-body); the fluid flows (through|around) it\.";
 const PLANNABLE: &str = r"The fluid travels along [+-][xyz]\.|; the fluid flows through it\.";
-const RESOLVED: &str = concat!(
+pub const RESOLVED: &str = concat!(
     r"y\s*\+?\s*⁺?\s*(?:≈|~|=|of|below|under|<=?|around)?\s*1\b|resolve(?:d)? (?:the )?wall|wall[- ]resolved|",
     r"low[- ]re\b|no wall functions"
 );
-const FUNCTIONS: &str = r"wall functions?|y\s*\+?\s*⁺?\s*(?:≈|~|=|of)?\s*30";
+pub const FUNCTIONS: &str = r"wall functions?|y\s*\+?\s*⁺?\s*(?:≈|~|=|of)?\s*30";
 pub const OK_WORDS: &str = concat!(
     r"^\s*(ok|okay|yes|yep|fine|sure|sounds good|looks good|go ahead|that'?s fine|correct|default|",
     r"use (?:the )?defaults?)\b[.! ]*$"
 );
-const GO_ANSWER: &str = concat!(
+pub const GO_ANSWER: &str = concat!(
     r"^\s*(?:proceed|go|go on|go ahead|continue|carry on|next|ok|okay|yes|yep|sure|fine|default|",
     r"(?:use )?(?:the )?defaults?|whatever|any|skip|you (?:choose|pick|decide))\s*[.!]*\s*$"
 );
@@ -578,6 +578,23 @@ struct Conditions {
     accepted: bool,
 }
 
+/// `_condition_words`: the user's messages that can carry conditions - no other step's button, no question.
+pub fn condition_words(messages: &[Value]) -> Result<Vec<String>, String> {
+    let other = analysis_sends()?;
+    let mut out = users(messages)?;
+    out.retain(|t| {
+        let button = PURPOSE_SENDS.contains(&t.as_str()) || FLOW_KIND_SENDS.contains(&t.as_str());
+        !button && !other.contains(t) && t != STAGE_CONTINUE && !asks(t)
+    });
+    Ok(out)
+}
+
+/// Whether folded words name a fluid, a speed or a wall treatment.
+pub fn names_conditions(folded: &str) -> bool {
+    let said = [rx!(FLUIDS), rx!(SPEED), rx!(RESOLVED), rx!(FUNCTIONS)];
+    said.iter().any(|rx| rx.found(folded))
+}
+
 /// `flow_conditions`: the latest word on each wins.
 fn conditions(messages: &[Value]) -> Result<Conditions, String> {
     let kind = kind_of(messages)?;
@@ -597,12 +614,7 @@ fn conditions(messages: &[Value]) -> Result<Conditions, String> {
         said_wall: false,
         accepted: false,
     };
-    let other = analysis_sends()?;
-    for t in users(messages)? {
-        let button = PURPOSE_SENDS.contains(&t.as_str()) || FLOW_KIND_SENDS.contains(&t.as_str());
-        if button || other.contains(&t) || t == STAGE_CONTINUE || asks(&t) {
-            continue;
-        }
+    for t in condition_words(messages)? {
         let folded = fold(&t);
         let part =
             |(from, to): (usize, usize)| t.chars().skip(from).take(to - from).collect::<String>();
@@ -643,11 +655,7 @@ pub fn flow_conditions(messages: Value, answered_only: bool) -> Result<Value, St
 /// `conditions_given`: the words give a flow condition, and ask nothing.
 fn gives(text: &str) -> bool {
     let t = text.trim_matches(space);
-    let folded = fold(t);
-    let said = [rx!(FLUIDS), rx!(SPEED), rx!(RESOLVED), rx!(FUNCTIONS)];
-    !t.is_empty()
-        && !asks(t)
-        && (t == CONDITIONS_CHOICES[1] || said.iter().any(|rx| rx.found(&folded)))
+    !t.is_empty() && !asks(t) && (t == CONDITIONS_CHOICES[1] || names_conditions(&fold(t)))
 }
 
 /// Port of `conditions_given`.

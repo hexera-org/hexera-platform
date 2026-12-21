@@ -193,6 +193,22 @@ const NAMED: [(char, char); 22] = [
     ('”', '\u{8}'),
 ];
 
+/// `text[:1].upper() + text[1:]`.
+pub fn capital(text: &str) -> String {
+    let mut rest = text.chars();
+    let Some(first) = rest.next() else {
+        return String::new();
+    };
+    // an upper case Unicode 15.0 does not have yet is none
+    let new = |c| get_general_category(c) == G::Unassigned;
+    let upper: String = first.to_uppercase().collect();
+    if upper.chars().any(new) {
+        text.to_owned()
+    } else {
+        upper + rest.as_str()
+    }
+}
+
 /// A text as `Words` reads it: one ASCII character for each of its own, which `\w`, `\d`, `\s`, `\b` and IGNORECASE treat
 /// as Python 3.12 treats the original, so the fast regex engine (which has other Unicode rules) can run on it.
 pub fn fold(text: &str) -> String {

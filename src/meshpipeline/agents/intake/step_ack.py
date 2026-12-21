@@ -26,14 +26,14 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
-from meshpipeline.agents.intake import plan_reply as PR
+from meshpipeline.agents.intake import reply_rules as RR
 
 logger = logging.getLogger(__name__)
 
 RULE = "CFDREQ-37"
 #: the name the model call is logged under
 MODEL_NAME = "StepAck"
-SOURCE_MODEL, SOURCE_FALLBACK = PR.SOURCE_MODEL, PR.SOURCE_FALLBACK
+SOURCE_MODEL, SOURCE_FALLBACK = RR.SOURCE_MODEL, RR.SOURCE_FALLBACK
 #: the longest the sentence may be, in characters
 MAX_CHARS = 160
 #: how long the model may take before the plain sentence is said (inside the plan step's own 6 s cap)
@@ -196,10 +196,9 @@ def _block_language() -> str:
             f"most {MAX_CHARS} characters.\n")
 
 
-_PLAN_BLOCKS = {name: build for name, _purpose, build in PR.PLAN_REPLY_PROMPT_BLOCKS}
 #: THE SAID-BACK SENTENCE'S PROMPT BLOCKS (name, purpose, build), composed in this order - the only system text
 STEP_ACK_PROMPT_BLOCKS: tuple = (
-    ("voice", "the plan step's own voice (plan_reply)", _PLAN_BLOCKS["voice"]),
+    ("voice", "the plan step's own voice (plan_reply)", RR.block_voice),
     ("task", "say back what the typed answer was taken as, in one short sentence; never the next step's line, a "
              "number or a question", _block_task),
     ("examples", "five example exchanges in that voice", _block_examples),
@@ -229,11 +228,11 @@ def check(reply: str, f: Mapping) -> str:
         return "too long"
     if "?" in text:
         return "asks something"
-    if PR._RULE_ID.search(text):
+    if RR.cites_a_rule(text):
         return "a rule id"
-    if PR._BANNED.search(text):
+    if RR.is_banned(text):
         return "an exclamation, filler or emoji"
-    if PR._FILLER.search(text):
+    if RR.is_filler(text):
         return "filler or an empty promise ('noted', 'got it', 'in mind')"
     if _STEP_SAID.search(text):
         return "says the next step's line"
@@ -342,5 +341,5 @@ def before_plan_line(reply: str, said: str) -> str:
 
 
 __all__ = ["ANALYSIS", "FLOW_KIND", "MAX_CHARS", "MODEL_NAME", "PURPOSE", "RULE", "SOURCE_FALLBACK", "SOURCE_MODEL",
-           "STEP_ACK_PROMPT_BLOCKS", "TIMEOUT_S", "before_plan_line", "before_stage_line", "check", "compose_system",
-           "facts", "messages_for", "plain", "sentence", "written"]
+           "STEP_ACK_PROMPT_BLOCKS", "TIMEOUT_S", "analysis_facts", "before_plan_line", "before_stage_line", "check", "compose_system",
+           "defaulted_plain", "facts", "messages_for", "plain", "sentence", "written"]

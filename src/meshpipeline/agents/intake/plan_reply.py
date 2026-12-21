@@ -30,19 +30,24 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from meshpipeline.agents.intake import plan_talk as PT
+from meshpipeline.agents.intake.reply_rules import (
+    MAX_CHARS,
+    SOURCE_FALLBACK,
+    SOURCE_FIXED,
+    SOURCE_MODEL,
+    TIMEOUT_S,
+    block_language,
+    block_voice,
+    cites_a_rule,
+    is_banned,
+    is_filler,
+    numbers,
+)
 from meshpipeline.contracts import user_notes as UN
 
 logger = logging.getLogger(__name__)
 
 RULE = "NOTE-19"
-
-#: the longest a reply may be, in characters (CHAT-new1: room for every ask of a message, three or four of them)
-MAX_CHARS = 400
-#: how long the model may take before the plain sentence is said
-TIMEOUT_S = 6.0
-#: where a reply came from (logged for debugging, never shown)
-SOURCE_MODEL, SOURCE_FALLBACK, SOURCE_FIXED = "model", "fallback", "fixed"
-
 
 # #
 # the facts
@@ -151,17 +156,6 @@ def _kept_facts(note: Mapping, view: Mapping | None, *, note_id: str = "") -> di
 # the prompt: its own block registry, composed in order
 # #
 
-def _block_voice() -> str:
-    return ("You are the meshing assistant, talking with an engineer in chat while they set up a mesh. Answer THE "
-            "PERSON, the way a friendly colleague would: first person ('I've set', 'I'll go finer', 'I took that "
-            "as'), contractions, everyday words. Open with what you set, not with filler: never 'Noted', 'Got it', "
-            "'Sounds good' or 'I'll keep that in mind'. Only a question like 'can you do X?' may get a "
-            "one-word 'Yes,' or 'Sure,' first. When you could NOT do something, or could not tell where, say it "
-            "straight ('I couldn't tell where the lip is', 'I can't set two rows round the holes'). Say what you set "
-            "and where, in your own words, as short as it can be said: the fewest sentences that hold every ask. No "
-            "exclamation marks, no emoji, no 'Certainly', no 'Great question', no 'As an AI'.\n")
-
-
 def _block_facts_only() -> str:
     return ("Say ONLY what the FACTS say. Name the place naturally: 'Face 23', 'that face', 'the 3 faces you "
             "picked', 'the 22 mm hole', 'the whole mesh'. Never mention mesh quality, time, an element or cell "
@@ -264,16 +258,11 @@ def _block_kept() -> str:
             "do that, so the mesh follows the part as it is.\n")
 
 
-def _block_language() -> str:
-    return ("Answer in the language the user wrote in. Plain text only: no markdown, no lists, no quotes around the "
-            f"whole reply. At most {MAX_CHARS} characters.\n")
-
-
 #: THE REPLY WRITER'S PROMPT BLOCKS (name, purpose, build), composed in this order - the only system text it gets
 PLAN_REPLY_PROMPT_BLOCKS: tuple = (
     ("voice", "answer the person: first person, contractions, no filler opener ('Noted', 'Got it', 'Sounds good'), "
               "what is set and where, and what can't be, straight; the fewest sentences; no exclamation marks or "
-              "emoji", _block_voice),
+              "emoji", block_voice),
     ("facts_only", "only what the facts say; the place in its natural short form; every ask in the message said in "
                    "this one reply, set ones with their numbers, the others as not possible with why; no quality, "
                    "counts, time or promises; no number or claim the facts do not hold; no rule ids",
@@ -289,7 +278,7 @@ PLAN_REPLY_PROMPT_BLOCKS: tuple = (
              "nothing so nothing on the plan changes; never 'keep in mind', no opener, no menu, no jargon; a change "
              "to the CAD: meshing can't; never 'set'", _block_kept),
     ("examples", "example exchanges in that voice", _block_examples),
-    ("language", "the user's own language; plain text; at most MAX_CHARS characters", _block_language),
+    ("language", "the user's own language; plain text; at most MAX_CHARS characters", block_language),
 )
 
 
@@ -309,16 +298,10 @@ def messages_for(note: Mapping, view: Mapping | None, *, note_id: str = "", last
 # the guard
 # #
 
-_NUM = re.compile(r"\d+(?:[.,]\d+)?")
-_RULE_ID = re.compile(r"\b[A-Z][A-Z0-9]+(?:-[A-Z0-9]+)*-\d+\b")
 #: a claim that something is set - allowed only when something was (first person included: "I've set", "I'll go")
 _CLAIM = re.compile(r"\b(?:applied|applying|added|in place|done|i(?:'| ha)ve (?:set|made|added|put|gone|applied|"
                     r"noted|got)|i set|i(?:'| wi)ll (?:go|use|set|make|hold|keep|put|add|apply)|is set|are set|"
                     r"now set|set to|set at|set on|will use|now using|now uses|sized|gets?|getting)\b", re.I)
-_BANNED = re.compile(r"!|\bcertainly\b|\bas an ai\b|\bgreat question\b|[\U0001F300-\U0001FAFF☀-➿]", re.I)
-#: CHAT-new2: filler and the empty promise - never said in a reply to a mesh ask ("Noted. I'll keep 5 mm quads and two
-#: rows around every hole in mind", 3 Dec, then "no mesh setting of ours matches it" one line later)
-_FILLER = re.compile(r"\b(?:noted|got it|sounds good|in mind|bear (?:that|it) in mind)\b", re.I)
 #: CHAT-new1: an ask that can't be applied, said as such
 _CANT = re.compile(r"\b(?:can'?t|cannot|can not|won'?t|isn'?t|aren'?t|not|no)\b", re.I)
 #: words that name no ask by themselves (the ask's own words beside them do)
@@ -342,11 +325,6 @@ _COUNT_WORDS = {2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven"
 _PICKED_FACES = re.compile(r"\b(?:th(?:at|is|ose|ese|e) faces?|faces? you (?:picked|selected|clicked|chose)|"
                            r"(?:picked|selected|clicked) faces?|both faces|each face|all \w+ faces)\b", re.I)
 _WHOLE = re.compile(r"\b(?:whole|everywhere|entire|all over|overall|global\w*|throughout|rest of)\b", re.I)
-
-
-def _numbers(text: str) -> set[str]:
-    return {n.replace(",", ".").rstrip("0").rstrip(".") if "." in n.replace(",", ".") else n
-            for n in _NUM.findall(str(text or ""))}
 
 
 def _places(f: Mapping) -> list[str]:
@@ -471,7 +449,7 @@ def _count_check(text: str, f: Mapping) -> str:
         c = a.get("count")
         if not isinstance(c, Mapping):
             continue
-        if not _numbers(str(c.get("number_as_typed") or "")) <= _numbers(text):
+        if not numbers(str(c.get("number_as_typed") or "")) <= numbers(text):
             return "the count not said as typed"
         bound = str(c.get("bound") or "")
         said = {k for k, pattern in _BOUND_WORDS.items() if re.search(pattern, text)}
@@ -494,7 +472,7 @@ def _cost_check(text: str, f: Mapping) -> str:
     cost = f.get("what_it_costs")
     if not isinstance(cost, Mapping):
         return ""
-    if not _numbers(str(cost.get("elements_after") or "")) <= _numbers(text):
+    if not numbers(str(cost.get("elements_after") or "")) <= numbers(text):
         return "the cost not said"
     if _BIGGER.search(text) and not cost.get("needs_a_bigger_machine"):
         return "a bigger machine said when none is needed"
@@ -513,8 +491,8 @@ def _asks_check(text: str, f: Mapping) -> str:
     stems = {w[:4] for w in re.findall(r"[a-z]{4,}", low)}
     for a in f.get("asks_in_this_message") or ():
         what = str(a.get("what") or "")
-        nums = _numbers(what)
-        if nums and not nums <= _numbers(text):
+        nums = numbers(what)
+        if nums and not nums <= numbers(text):
             return f"an ask left out ({what})"
         keys = _key_words(what)
         if not nums and keys and not keys & stems:
@@ -534,15 +512,15 @@ def check(reply: str, f: Mapping, *, last_reply: str = "") -> str:
         return "empty"
     if len(text) > MAX_CHARS:
         return "too long"
-    if _RULE_ID.search(text):
+    if cites_a_rule(text):
         return "a rule id"
-    if _BANNED.search(text):
+    if is_banned(text):
         return "an exclamation, filler or emoji"
-    if _FILLER.search(text):
+    if is_filler(text):
         return "filler or an empty promise ('noted', 'got it', 'in mind')"
-    allowed = _numbers(json.dumps(f, ensure_ascii=False))
+    allowed = numbers(json.dumps(f, ensure_ascii=False))
     allowed |= {str(len(a)) for a in ((f.get("message") or {}).get("faces_picked") or [],) if a}
-    stray = sorted(_numbers(text) - allowed)
+    stray = sorted(numbers(text) - allowed)
     if stray:
         return f"a number not in the facts ({', '.join(stray)})"
     why = _asks_check(text, f)
@@ -1223,19 +1201,19 @@ def check_answer(reply: str, f: Mapping) -> str:
         return "empty"
     if len(text) > MAX_ANSWER_CHARS:
         return "too long"
-    if _RULE_ID.search(text):
+    if cites_a_rule(text):
         return "a rule id"
-    if _BANNED.search(text):
+    if is_banned(text):
         return "an exclamation, filler or emoji"
     held = json.dumps(f, ensure_ascii=False)
-    stray = sorted(_numbers(text) - _numbers(held))
+    stray = sorted(numbers(text) - numbers(held))
     if stray:
         return f"a number not in the facts ({', '.join(stray)})"
     low, held_low = text.casefold(), held.casefold()
     big = sorted({w.casefold().rstrip("s") for w in _BIG_WORDS.findall(text)} - {
         w.casefold().rstrip("s") for w in _BIG_WORDS.findall(held)})
     small = sorted(w for w, n in _SMALL_WORDS.items() if re.search(rf"\b{w}\b", low)
-                   and n not in _numbers(held) and not re.search(rf"\b{w}\b", held_low))
+                   and n not in numbers(held) and not re.search(rf"\b{w}\b", held_low))
     if big or small:
         return f"a number not in the facts ({', '.join(big + small)})"
     if not f.get("your_requirements") and _SET_NOW.search(text):

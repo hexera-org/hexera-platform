@@ -32,7 +32,7 @@ from collections.abc import Iterable, Mapping
 from typing import Any
 
 from meshpipeline.agents.intake import flow
-from meshpipeline.agents.intake import plan_reply as PR
+from meshpipeline.agents.intake import reply_rules as RR
 from meshpipeline.contracts import flow_conditions as FC
 
 logger = logging.getLogger(__name__)
@@ -40,7 +40,7 @@ logger = logging.getLogger(__name__)
 RULE = "CFDREQ-37"
 #: the name the model call is logged under
 MODEL_NAME = "ConditionsReply"
-SOURCE_MODEL, SOURCE_FALLBACK = PR.SOURCE_MODEL, PR.SOURCE_FALLBACK
+SOURCE_MODEL, SOURCE_FALLBACK = RR.SOURCE_MODEL, RR.SOURCE_FALLBACK
 
 #: how the conditions came: typed as the answer (or as a change), the "Resolve the wall" button, or in words
 #: before the question would have come
@@ -228,13 +228,12 @@ def _block_examples() -> str:
 
 
 #: THE SAID-BACK SENTENCE'S PROMPT BLOCKS (name, purpose, build), composed in this order - the only system text
-_PLAN_BLOCKS = {name: build for name, _purpose, build in PR.PLAN_REPLY_PROMPT_BLOCKS}
 CONDITIONS_REPLY_PROMPT_BLOCKS: tuple = (
-    ("voice", "the plan step's own voice (plan_reply)", _PLAN_BLOCKS["voice"]),
+    ("voice", "the plan step's own voice (plan_reply)", RR.block_voice),
     ("task", "say back the stored conditions in one short sentence; the parts not taken, and why; never the plan "
              "line or a question", _block_task),
     ("examples", "three example exchanges in that voice", _block_examples),
-    ("language", "the plan step's own language block (plan_reply)", _PLAN_BLOCKS["language"]),
+    ("language", "the plan step's own language block (plan_reply)", RR.block_language),
 )
 
 
@@ -257,20 +256,20 @@ def check(reply: str, f: Mapping) -> str:
     text = " ".join(str(reply or "").split())
     if not text:
         return "empty"
-    if len(text) > PR.MAX_CHARS:
+    if len(text) > RR.MAX_CHARS:
         return "too long"
     if "?" in text:
         return "asks something"
-    if PR._RULE_ID.search(text):
+    if RR.cites_a_rule(text):
         return "a rule id"
-    if PR._BANNED.search(text):
+    if RR.is_banned(text):
         return "an exclamation, filler or emoji"
     if _PLAN_SAID.search(text):
         return "says the plan line"
     t = f["taken"]
-    allowed = PR._numbers(json.dumps({k: f.get(k) for k in ("taken", "not_taken", "sizing")}, ensure_ascii=False))
+    allowed = RR.numbers(json.dumps({k: f.get(k) for k in ("taken", "not_taken", "sizing")}, ensure_ascii=False))
     allowed |= {"30", "300", "1"}  # the wall treatments' own y+ bands
-    stray = sorted(PR._numbers(text) - allowed)
+    stray = sorted(RR.numbers(text) - allowed)
     if stray:
         return f"a number not in the facts ({', '.join(stray)})"
     speed = str(t["speed"]).removesuffix(" at the inlet")
@@ -279,7 +278,7 @@ def check(reply: str, f: Mapping) -> str:
     key = FC.fluid_key(t["fluid"])
     if key and not re.search(r"\b" + re.escape(key) + r"\b", text, re.I):
         return f"the fluid taken ({key}) not said"
-    if not PR._numbers(t["fluid"]) <= PR._numbers(text):
+    if not RR.numbers(t["fluid"]) <= RR.numbers(text):
         return "the fluid's temperature not said"
     other = {m.lower() for m in FC.FLUIDS.findall(text)} - {key}
     if other:
@@ -290,7 +289,7 @@ def check(reply: str, f: Mapping) -> str:
     elif not _FUNCTIONS_SAID.search(text) or _RESOLVED_SAID.search(text):
         return "the wall treatment taken (wall functions) not said"
     for n in f.get("not_taken") or ():
-        if not PR._numbers(n["words"]) <= PR._numbers(text) or not _NOT.search(text):
+        if not RR.numbers(n["words"]) <= RR.numbers(text) or not _NOT.search(text):
             return f"a part not taken ({n['words']}) not said"
     if f.get("sizing") and not (_NOT.search(text) or re.search(r"\bown\b", text, re.I)):
         return "the wall cells' own size not said"
@@ -306,7 +305,7 @@ async def _ask(messages: list[dict], *, job_id: str, user_id: str) -> str:
 
 
 async def written(f: Mapping, *, session_id: str = "", user_id: str = "", ask_fn=None,
-                  timeout_s: float = PR.TIMEOUT_S) -> dict[str, Any]:
+                  timeout_s: float = RR.TIMEOUT_S) -> dict[str, Any]:
     """{"text": what is said, "source": model | fallback, "why": the guard's refusal or the failure}. Never
     raises."""
     plain_text = str(f.get("plain_version_that_is_exactly_right") or plain(f))

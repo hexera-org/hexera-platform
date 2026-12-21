@@ -1,0 +1,90 @@
+{
+  "unit": "src/meshpipeline/agents/intake/conditions_reply.py",
+  "files": 16,
+  "fingerprint": "22ba6ec94d062f64",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/agents/__init__.py": "5cd9206ff2bfd4e01a7364758d798e890014445ffc8bafc3ae94f0c0a44c2d42",
+    "src/meshpipeline/agents/intake/__init__.py": "3ddb8da793fcda7da956a80fe8a56771b6e56a9e17330867a06e97e9d5fb5d89",
+    "src/meshpipeline/agents/intake/approval.py": "664c0138dc917b38af2554c9ef67cae8c2ccd96c50c52b383e3c218d6c31f185",
+    "src/meshpipeline/agents/intake/conditions_reply.py": "ff60731bef2b44847719ed2c09dd5749b866d9c5248f85068550e351d6c75a63",
+    "src/meshpipeline/agents/intake/consent.py": "7a9eed92a9074336c319234c0b4f9b8d3dcebbd75509501fb465e9bac7a91821",
+    "src/meshpipeline/agents/intake/flow.py": "1c167d007f091bf86de3a74712ce812d5e0ce035259339c8710d515524d22e61",
+    "src/meshpipeline/agents/intake/reply_rules.py": "19c6ae05e91b1ed550217c50d4887a7b974327a41575622ab6acf89261849086",
+    "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
+    "src/meshpipeline/application/flow_kind.py": "0985f3c620ed2239dd011a08be3885eeec8bc4eb08709b9628ae7e98dd02356d",
+    "src/meshpipeline/application/geometry_declaration.py": "e39e2f9af71d8bbbdff1feced620c77151961acb0ec940804959143f6902b54d",
+    "src/meshpipeline/application/geometry_hold.py": "da121081dba02d05679e5cd02bf3f359a6a835a45101b536c141ae67880e4922",
+    "src/meshpipeline/application/purpose_map.py": "89241c0bdfcad442a2cc4c844948fdc938933c8454a34fa91dba3b5dd4f62d88",
+    "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
+    "src/meshpipeline/contracts/element_words.py": "bb7a406201ff761710aae40545caa67f732c1331c538a26131c333087bffb2b5",
+    "src/meshpipeline/contracts/flow_conditions.py": "9b08ff3c5330bf07e4321fa2d15d1818495a4aec65106f09d3ef069eedd65ad9"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 6092,
+  "cases_hash": "79935514c170969d",
+  "coverage": {
+    "lines": 225,
+    "reached": 190,
+    "files": [
+      {
+        "file": "src/meshpipeline/agents/intake/conditions_reply.py",
+        "lines": 225,
+        "reached": 190,
+        "missed": "300-304, 311-326, 333-344, 347-348"
+      }
+    ]
+  },
+  "generated": 6092,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/agents/__init__.py",
+    "src/meshpipeline/agents/intake/__init__.py",
+    "src/meshpipeline/agents/intake/approval.py",
+    "src/meshpipeline/agents/intake/consent.py",
+    "src/meshpipeline/agents/intake/flow.py",
+    "src/meshpipeline/agents/intake/reply_rules.py",
+    "src/meshpipeline/application/__init__.py",
+    "src/meshpipeline/application/flow_kind.py",
+    "src/meshpipeline/application/geometry_declaration.py",
+    "src/meshpipeline/application/geometry_hold.py",
+    "src/meshpipeline/application/purpose_map.py",
+    "src/meshpipeline/contracts/__init__.py",
+    "src/meshpipeline/contracts/element_words.py",
+    "src/meshpipeline/contracts/flow_conditions.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "conditions-reply-rs",
+      "--messages",
+      "--inputs",
+      "conditions-reply-rs/inputs.jsonl"
+    ],
+    "cwd": ".."
+  }
+}
