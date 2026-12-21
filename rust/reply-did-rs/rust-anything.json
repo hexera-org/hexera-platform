@@ -1,0 +1,302 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/agents/intake/reply_did.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "reply-did-rs",
+  "exports": [
+    {
+      "name": "item",
+      "file": "src/meshpipeline/agents/intake/reply_did.py",
+      "line": 27,
+      "params": [
+        {
+          "name": "what",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "status",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "where",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\"",
+          "keyword_only": true
+        },
+        {
+          "name": "why",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\"",
+          "keyword_only": true
+        },
+        {
+          "name": "how",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\"",
+          "keyword_only": true
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "did_from_turn",
+      "file": "src/meshpipeline/agents/intake/reply_did.py",
+      "line": 45,
+      "params": [
+        {
+          "name": "entries",
+          "ts_type": "Mapping[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "plain_of",
+      "file": "src/meshpipeline/agents/intake/reply_did.py",
+      "line": 65,
+      "params": [
+        {
+          "name": "did",
+          "ts_type": "Mapping[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "did_from_plan_facts",
+      "file": "src/meshpipeline/agents/intake/reply_did.py",
+      "line": 87,
+      "params": [
+        {
+          "name": "f",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "downgrade_by_card",
+      "file": "src/meshpipeline/agents/intake/reply_did.py",
+      "line": 138,
+      "params": [
+        {
+          "name": "did",
+          "ts_type": "dict[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "card_rows",
+          "ts_type": "Mapping[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "said",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "their_asks",
+      "file": "src/meshpipeline/agents/intake/reply_did.py",
+      "line": 172,
+      "params": [
+        {
+          "name": "view",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "rows_of_card",
+      "file": "src/meshpipeline/agents/intake/reply_did.py",
+      "line": 190,
+      "params": [
+        {
+          "name": "card",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "card_rows_for",
+      "file": "src/meshpipeline/agents/intake/reply_did.py",
+      "line": 195,
+      "params": [
+        {
+          "name": "rows",
+          "ts_type": "Mapping[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "said",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "did_from_card",
+      "file": "src/meshpipeline/agents/intake/reply_did.py",
+      "line": 211,
+      "params": [
+        {
+          "name": "rows",
+          "ts_type": "Mapping[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "said",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "still_reading",
+      "file": "src/meshpipeline/agents/intake/reply_did.py",
+      "line": 236,
+      "params": [
+        {
+          "name": "did",
+          "ts_type": "Mapping[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "did_by_card",
+      "file": "src/meshpipeline/agents/intake/reply_did.py",
+      "line": 241,
+      "params": [
+        {
+          "name": "did",
+          "ts_type": "dict[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "card",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "said",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "agree_with_plan",
+      "file": "src/meshpipeline/agents/intake/reply_did.py",
+      "line": 276,
+      "params": [
+        {
+          "name": "did",
+          "ts_type": "Mapping[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "planned",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

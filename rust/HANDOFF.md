@@ -108,6 +108,10 @@ step at a time through `rust/capped.sh`).
   answered as that tenant; today only the console's own `emailVerified` check stops it. Fix in both languages
   (require `token.email == user.email`, or `email_verified`), as its own change after the port.
 
+- `api/v1/chat._while_running_reply` reads the running job with `get_internal(job_id)`, not `get_for_owner` (added on main with
+  #620; `tests/unit/architecture/test_tenant_scoped_reads.py` fails for it on main). The id comes from the caller's own session
+  today, so nothing is reachable; scope the read all the same.
+
 ## Checks to run after changing a Python original (2026-12-20)
 
 - `rust-anything map .` (about a minute) lists every port whose original changed, imports included. Moving code out of

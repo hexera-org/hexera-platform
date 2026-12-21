@@ -35,11 +35,45 @@ import asyncio
 import json
 import logging
 import re
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from contextvars import ContextVar
 from types import SimpleNamespace
 from typing import Any
 
+from meshpipeline.agents.intake.reply_did import (  # noqa: F401 - part of this module's names
+    CARD_READING,
+    CARD_STALE,
+    KEPT,
+    NOT_PLACED,
+    NOT_POSSIBLE,
+    NOTHING,
+    SET,
+    SET_DIFFERENTLY,
+    SETS,
+    SIZE_TOLERANCE,
+    STATUSES,
+    WAITING,
+    agree_with_plan,
+    card_rows_for,
+    did_by_card,
+    did_from_card,
+    did_from_plan_facts,
+    did_from_turn,
+    downgrade_by_card,
+    item,
+    plain_of,
+    rows_of_card,
+    still_reading,
+    their_asks,
+)
+from meshpipeline.agents.intake.reply_guard import (  # noqa: F401 - part of this module's names
+    COUNT_FROM,
+    INTERNAL_MARKS,
+    check,
+    is_internal,
+    leaks,
+    without_internal,
+)
 from meshpipeline.contracts import element_words as EW
 
 logger = logging.getLogger(__name__)
@@ -58,18 +92,6 @@ SOURCE_MODEL, SOURCE_RETRY, SOURCE_FALLBACK = "model", "model_retry", "fallback"
 #: counted (not a source) when a corrected reply still claims something the did-list does not hold
 SOURCE_MISSED = "still_missed"
 
-# what the system did with one item of the message (the did-list's statuses)
-SET = "set"                     # really set now: the plan / card carries it
-KEPT = "kept_for_the_run"       # kept; the run reads it and the result says whether it was applied
-NOT_PLACED = "not_placed"       # nothing set: the place could not be found - a click on the model places it
-WAITING = "waiting_for_a_click"  # nothing set: several places fit - one click says which
-NOT_POSSIBLE = "not_possible"   # nothing set: no mesh setting makes it (with why)
-NOTHING = "nothing_to_set"      # the words set nothing (context, a question, small talk)
-SET_DIFFERENTLY = "set_differently"  # set, but the nearest there is to what was asked (with why)
-STATUSES = (SET, SET_DIFFERENTLY, KEPT, NOT_PLACED, WAITING, NOT_POSSIBLE, NOTHING)
-#: the statuses that set something now
-SETS = (SET, SET_DIFFERENTLY)
-
 #: how often each source was used since the process started, per place (measured, never shown)
 STATS: dict[str, dict[str, int]] = {}
 
@@ -82,66 +104,6 @@ def _count(where: str, source: str) -> None:
 # #
 # the did-list
 # #
-
-def item(what: str, status: str, *, where: str = "", why: str = "", how: str = "") -> dict:
-    """One thing the system did (or could not do) with the message."""
-    out = {"what": " ".join(str(what or "").split()), "status": status if status in STATUSES else NOTHING}
-    if where:
-        out["where"] = " ".join(str(where).split())
-    if why:
-        out["why"] = " ".join(str(why).split())
-    if how:
-        out["how_the_place_was_found"] = how
-    return out
-
-
-_PLACE_HOW = {"they clicked it on the model": "they clicked it",
-              "the whole model": "the whole part"}
-
-#: engines/promises.turn_outcome's statuses, as the did-list says them
-_TURN_STATUS = {"set": SET, "set_differently": SET_DIFFERENTLY, "not_placed": NOT_PLACED, "waiting": WAITING}
-
-
-def did_from_turn(entries: Iterable[Mapping]) -> list[dict]:
-    """CHAT-llm4: the did-list from the card's own account of one message (engines/promises.turn_outcome: one entry
-    per ask read from its words - set, set differently, not placed, waiting). Pure."""
-    out = []
-    for e in entries or ():
-        if not isinstance(e, Mapping):
-            continue
-        status = _TURN_STATUS.get(str(e.get("status") or ""), NOT_PLACED)
-        why = str(e.get("why") or "")
-        if status == NOT_PLACED and why.casefold().startswith("not possible"):
-            # CHAT-llm12 / NOTE-49: the card's "not possible: about N elements; the finest this part allows is X mm" row
-            # is not a place still to click: it cannot be done as asked (the whole size is unchanged)
-            status = NOT_POSSIBLE
-        if status == WAITING and not why:
-            why = "one click on the model says where"
-        out.append(item(str(e.get("asked") or e.get("quote") or ""), status, where=str(e.get("where") or ""),
-                        why=why))
-    return out
-
-
-def plain_of(did: Iterable[Mapping]) -> str:
-    """The did-list said plainly, one short sentence per item - the fallback when the model cannot write. Pure."""
-    said = []
-    for i in did or ():
-        what, where, why = (str(i.get(k) or "").rstrip(".") for k in ("what", "where", "why"))
-        status = i.get("status")
-        if not what:
-            continue
-        if status == SET:
-            said.append(f"{what}: set{' on ' + where if where else ''}.")
-        elif status == SET_DIFFERENTLY:
-            said.append(f"{what}: the nearest there is{' on ' + where if where else ''}{' - ' + why if why else ''}.")
-        elif status == KEPT:
-            said.append(f"{what}: kept for the run; the result will say if it was applied.")
-        elif status in (NOT_PLACED, WAITING):
-            said.append(f"{what}: not set yet{' - ' + why if why else ''}. A click on the place on the model "
-                        "sets it.")
-        elif status == NOT_POSSIBLE:
-            said.append(f"{what}: can't be done{' - ' + why if why else ''}.")
-    return " ".join(said)
 
 
 def turn_spec(session_id: str) -> dict | None:
@@ -169,110 +131,9 @@ def turn_did(note: Mapping, session_id: str) -> list[dict]:
         return []
 
 
-def did_from_plan_facts(f: Mapping) -> list[dict]:
-    """The did-list from the plan step's checklist facts (agents/intake/plan_reply.facts): what was applied and where,
-    every other ask with how it is met, what could not be placed, what waits for a click, what sets nothing. Pure."""
-    out: list[dict] = []
-    for a in f.get("applied") or ():
-        place = str(a.get("place") or "")
-        how = "a guess from their words: say it as a guess, and that a click on the model moves it" \
-            if place.startswith("YOUR guess") else _PLACE_HOW.get(place, place)
-        out.append(item(str(a.get("what") or ""), SET, where=str(a.get("where") or ""), how=how))
-    for a in f.get("asks_in_this_message") or ():
-        if a.get("will_be") == "applied as a setting":
-            out.append(item(str(a.get("what") or ""), SET))
-        else:
-            out.append(item(str(a.get("what") or ""), NOT_POSSIBLE, why=str(a.get("why_not") or "")))
-    for line in f.get("flow_lines") or ():
-        out.append(item(str(line), KEPT, why="the flow mesher reads it when the run starts; the result says if it "
-                                              "was applied"))
-    waiting = {str(w.get("words") or "") for w in f.get("which_one") or ()}
-    none = {str(n.get("words") or "") for n in f.get("none_found") or ()}
-    for w in f.get("which_one") or ():
-        out.append(item(str(w.get("words") or ""), WAITING,
-                        why=f"the part has {w.get('how_many_there_are')} {w.get('noun') or 'places'} like that; one "
-                            "click on the model says which"))
-    for n in f.get("none_found") or ():
-        has = str(n.get("what_the_part_has") or "")
-        out.append(item(str(n.get("words") or ""), NOT_PLACED,
-                        why=f"the part has no {n.get('kind_asked_for') or 'such places'}"
-                            + (f" (it has {has})" if has else "")
-                            + "; a click on the face they mean places it"))
-    for words in f.get("could_not_place") or ():
-        if words in waiting or words in none:
-            continue
-        out.append(item(str(words), NOT_PLACED, why="could not tell where that is; a click on the model places it"))
-    if f.get("kept_for_the_run") and not any(i["status"] in SETS for i in out):
-        out.append(item(str((f.get("message") or {}).get("words") or ""), KEPT,
-                        why="nothing reads it before the run on this route; the result says whether this mesher "
-                            "could apply it"))
-    nothing = f.get("sets_nothing")
-    if isinstance(nothing, Mapping):
-        out.append(item(str((f.get("message") or {}).get("words") or ""), NOTHING,
-                        why=str(nothing.get("what_happens") or "")))
-    if f.get("not_by_meshing"):
-        out.append(item(str((f.get("message") or {}).get("words") or ""), NOT_POSSIBLE,
-                        why=str(f.get("not_by_meshing"))))
-    return out
-
-
-def _squash(text: Any) -> str:
-    return "".join(ch for ch in str(text or "").lower() if ch.isalnum())
-
-
-def downgrade_by_card(did: list[dict], card_rows: Iterable[Mapping], said: str) -> list[dict]:
-    """CHAT-llm4: a SET item is never said as set while the "Your model" card holds the same words as not found yet
-    ("Not found yet: ...", an unplaced row) or not possible: it becomes NOT_PLACED (NOT_POSSIBLE) with the card's
-    why. A row is these words' when its quote stands in them (or they in it). Pure."""
-    words = _squash(said)
-    if not words:
-        return list(did)
-    bad: list[Mapping] = []
-    for r in card_rows or ():
-        if not isinstance(r, Mapping):
-            continue
-        quote = _squash(r.get("quote") or "")
-        if not quote or not (quote in words or words in quote):
-            continue
-        kind = str((r.get("target") or {}).get("kind") or "")
-        if kind == "unplaced" or str(r.get("status") or "") == "not_possible":
-            bad.append(r)
-    if not bad:
-        return list(did)
-    r = bad[0]
-    unplaced = str((r.get("target") or {}).get("kind") or "") == "unplaced"
-    why = str(r.get("why") or "") or ("not found on the part yet; a click on the model places it" if unplaced
-                                      else "no mesh setting makes it")
-    out = []
-    for i in did:
-        if i.get("status") in SETS:
-            i = {**i, "status": NOT_PLACED if unplaced else NOT_POSSIBLE, "why": why}
-        out.append(i)
-    return out
-
-
-_ASKS_ADVICE = re.compile(r"^\W*(?:what|whats|what's|how|hows|how's|why|which|is|are|does|do|should|would)\b", re.I)
-
-
-def their_asks(view: Mapping | None) -> dict | None:
-    """CHAT-llm4: the card's list as the user's own asks: a row whose words were a question for advice ("what would
-    you recommend around the bolt holes?", "is 5 mm sensible?") is not something they asked for, and is never said as
-    one ("your 5 mm and finer mesh on 6 areas"). A request in question form ("can you do 1 mm on the bore?") stays.
-    The view with those rows left out (None stays None). Pure."""
-    if not isinstance(view, Mapping):
-        return None
-    rows = [r for r in view.get("rows") or () if not (isinstance(r, Mapping) and _ASKS_ADVICE.match(
-        str(r.get("quote") or r.get("words") or "")))]
-    return {**view, "rows": rows}
-
-
 #: CHAT-llm12: the hard cap on the card's read of the newest message made for a reply (the reading's model call; past
 #: it the reply goes with the card as it stands, its newest words said as still being read)
 CARD_READ_CAP_S = 25.0
-#: the card still reading this message when the reply is written: nothing of it is said as set
-CARD_READING = ("still being read into the user's model - the 'Your model' card shows what it becomes in a moment; "
-                "nothing of it is set yet")
-CARD_STALE = "stale"
 
 
 def card_view(session: Any) -> dict:
@@ -319,74 +180,6 @@ async def card_now(session: Any, *, cap_s: float | None = None) -> dict:
                     type(exc).__name__, getattr(session, "id", ""))
         got = await asyncio.to_thread(card_view, session)
     return got
-
-
-def rows_of_card(card: Mapping | None) -> list[dict]:
-    rows = (card or {}).get("rows") or ((card or {}).get("view") or {}).get("rows") or []
-    return [dict(r) for r in rows if isinstance(r, Mapping)]
-
-
-def card_rows_for(rows: Iterable[Mapping], said: str) -> list[dict]:
-    """The card's rows read from these words (a row's quote stands in them, or they in it). Pure."""
-    words = _squash(said)
-    if not words:
-        return []
-    out = []
-    for r in rows or ():
-        quote = _squash(r.get("quote") or "")
-        if quote and (quote in words or words in quote):
-            out.append(dict(r))
-    return out
-
-
-_UNPLACED_WHY = "not found on the model by its name yet - a click on it on the model sets it there"
-
-
-def did_from_card(rows: Iterable[Mapping], said: str) -> list[dict]:
-    """CHAT-llm12: ONE STORY - what this message set, as the "Your model" card holds it: each row read from these words
-    with what it is about and what became of it (applied: set; next best: set differently, with why; not possible:
-    not possible, with why; a place not found on the model: not placed). [] when the card holds no row from these
-    words. Pure."""
-    out = []
-    for r in card_rows_for(rows, said):
-        target: Mapping = r["target"] if isinstance(r.get("target"), Mapping) else {}
-        kind, name = str(target.get("kind") or ""), str(target.get("name") or "")
-        what = str(r.get("what") or r.get("quote") or said)
-        status, why = str(r.get("status") or ""), str(r.get("why") or "")
-        if kind == "unplaced":
-            place = name.split(":", 1)[1].strip() if ":" in name else name
-            out.append(item(what, NOT_PLACED, where=place, why=why or _UNPLACED_WHY))
-        elif status == "not_possible":
-            out.append(item(what, NOT_POSSIBLE, where=name, why=why or "no mesh setting makes it"))
-        elif status == "next_best":
-            out.append(item(what, SET_DIFFERENTLY, where=name, why=why))
-        elif status == "applied":
-            out.append(item(what, SET, where=name, how="as the 'Your model' card shows it"))
-        else:
-            out.append(item(what, KEPT, where=name, why="noted on the 'Your model' card; it sets no mesh size"))
-    return out
-
-
-def still_reading(did: Iterable[Mapping]) -> list[dict]:
-    """CHAT-llm12: the card has not read this message yet: nothing of it is said as set. Pure."""
-    return [{**i, "status": WAITING, "why": CARD_READING} if i.get("status") in SETS else dict(i) for i in did or ()]
-
-
-def did_by_card(did: list[dict], card: Mapping | None, said: str) -> list[dict]:
-    """CHAT-llm12: the did-list as the card stands - the card's rows from these words when it holds any (they are what
-    was set), every set item waiting when it is still reading them, else `did` with any item the card holds as not
-    found / not possible never said as set. `did` unchanged off the card's route. Pure."""
-    card = dict(card or {})
-    status = str(card.get("status") or "none")
-    if status == "none":
-        return list(did)
-    if status == CARD_STALE:
-        return still_reading(did)
-    rows = rows_of_card(card)
-    mine = did_from_card(rows, said)
-    if mine:
-        return mine
-    return downgrade_by_card(did, rows, said)
 
 
 def card_sets_nothing(session: Any, said: str) -> bool | None:
@@ -646,11 +439,6 @@ def _check_facts(session_id: str) -> dict:
 # CHAT-llm11: what the part check settled, and each part's treatment, as the chat is told them
 # #
 
-#: the app's internal record of a stage (application/geometry_confirmation, the console's geometry form): read by the
-#: intake, never words for the user
-INTERNAL_MARKS = ("GEOMETRY CHECK (confirmed by the user):", "GEOMETRY CHECK (drawing your part):")
-_INTERNAL = re.compile(r"GEOMETRY CHECK \((?:confirmed by the user|drawing your part)\)|\binput_kind\b|"
-                       r"\bmesh_fidelity\b|\b(?:solid|fluid|body)-(?:body|assembly|domain|surface)\b", re.I)
 _TREATMENT_WORDS = {"shell": "a shell (mid-surface, plate elements)", "solid": "a solid (tetrahedra)",
                     "solid_hex": "a solid, hex asked", "leave_out": "left out of the mesh"}
 _JOINED = re.compile(r"Parts connected: (bonded|contact|not joined)")
@@ -661,24 +449,6 @@ MIX_JOINED = ("each solid part is tied to the shells where they meet by constrai
               "meets no shell edge or face is not tied, and bolted or contact joins are not tied either - the result "
               "says which")
 _SHELLISH, _SOLIDISH = {"shell"}, {"solid", "solid_hex"}
-
-
-def is_internal(m: Any) -> bool:
-    """A stored message that is the app's own record of a stage, not words anyone said. Pure."""
-    return isinstance(m, Mapping) and str(m.get("content") or "").lstrip().startswith(INTERNAL_MARKS)
-
-
-def leaks(text: str) -> str:
-    """The app's internal record quoted in a reply ("" when none is): the stage marks, its enum words. Pure."""
-    m = _INTERNAL.search(str(text or ""))
-    return m.group(0) if m else ""
-
-
-def without_internal(text: str) -> str:
-    """`text` with any paragraph that quotes the app's internal record left out (the intake loop's answer, which reads
-    that record and has no correction ask). Pure."""
-    paras = re.split(r"\n\s*\n", str(text or ""))
-    return "\n\n".join(p for p in paras if not leaks(p)).strip()
 
 
 def parts_as_set(session_id: str) -> dict | None:
@@ -1080,24 +850,6 @@ def _while_read(plan: Mapping) -> dict:
     return plan if nested else one(plan)
 
 
-_MM = re.compile(r"(\d+(?:\.\d+)?|\.\d+)\s*(?:mm|millimet(?:er|re)s?)\b", re.I)
-#: how far a size the plan holds may be from the size asked and still be that size (a whole-part size is planned at
-#: the middle of its band, plan_cost.plan_facts)
-SIZE_TOLERANCE = 0.3
-
-
-def _sizes_in(v: Any) -> list[float]:
-    if isinstance(v, bool):
-        return []
-    if isinstance(v, (int, float)):
-        return [float(v)]
-    if isinstance(v, Mapping):
-        return [x for w in v.values() for x in _sizes_in(w)]
-    if isinstance(v, (list, tuple)):
-        return [x for w in v for x in _sizes_in(w)]
-    return []
-
-
 def reader_question(session_id: str) -> str:
     """CHAT-llm12: what the model reader (application/model_spec) still needs from a click on the part - its open
     question, kept with its reading. It is never posted as a bubble of its own; it is in the writer's note, for the
@@ -1110,35 +862,6 @@ def reader_question(session_id: str) -> str:
     except Exception as exc:  # noqa: BLE001 - none said
         logger.info("chat reply: no reader question (%s)", type(exc).__name__)
         return ""
-
-
-def agree_with_plan(did: Sequence[Mapping], planned: Mapping | None) -> list[dict]:
-    """CHAT-llm12: THE DID-LIST AGREES WITH THE PLAN before the model speaks. Only against a plan worked out WITH the
-    user's requirements so far (plan_now's "planned"): an item said set whose words the plan matched to no setting
-    (its not_matched_by_any_setting quotes) is not possible as asked; one said set at a size in mm the plan holds at
-    no size near (sizes, finest, edges; SIZE_TOLERANCE) is set differently, with the plan's sizes as the why. Any
-    other plan (still being worked out, or none) changes nothing. Pure."""
-    out = [dict(i) for i in did or ()]
-    p = planned if isinstance(planned, Mapping) else {}
-    if not p.get("planned"):
-        return out
-    unmatched = [" ".join(str(q).split()).casefold() for q in p.get("not_matched_by_any_setting") or ()]
-    held = [x for k in ("size_mm", "finest_mm", "edges_mm", "sizes_mm") for x in _sizes_in(p.get(k)) if x > 0]
-    for i in out:
-        if i.get("status") not in SETS:
-            continue
-        what = " ".join(str(i.get("what") or "").split()).casefold()
-        if what and any(q and (q in what or what in q) for q in unmatched):
-            i["status"] = NOT_POSSIBLE
-            i["why"] = "the plan matched these words to no setting, so they are not in it"
-            continue
-        asked = [float(m) for m in _MM.findall(what)]
-        if i.get("status") == SET and len(asked) == 1 and held and asked[0] > 0 and not any(
-                abs(h - asked[0]) <= SIZE_TOLERANCE * asked[0] for h in held):
-            i["status"] = SET_DIFFERENTLY
-            i["why"] = (f"the plan as worked out holds {', '.join(f'{h:g}' for h in sorted(set(held)))} mm, "
-                        f"not {asked[0]:g} mm")
-    return out
 
 
 def plan_numbers(plan: Mapping | None) -> dict:
@@ -1310,105 +1033,6 @@ def messages_for(b: Mapping, conversation: Sequence[Any] = (), views: Sequence[s
 # #
 # the truth guard
 # #
-
-_UNIT = (r"mm|millimet(?:re|er)s?|cm|µm|um|microns?|m/s|met(?:re|er)s?|m|inch(?:es)?|%|°\s*c|deg(?:rees)?|"
-         r"sec(?:onds?)?|min(?:utes?)?|hours?|k|thousand|million|elements?|cells?|tets?|hexes|nodes?")
-#: a number with its unit ("0.5 mm", "360k", "1.2 million elements", "20 m/s")
-_WITH_UNIT = re.compile(rf"(?<![\w.])(\d+(?:[.,]\d+)?)\s*(?:x\s*\d+(?:[.,]\d+)?\s*)*({_UNIT})(?![\w/])", re.I)
-_LENGTH = re.compile(r"^(?:mm|millimet|cm|µm|um|micron|m$|met|in$|inch)", re.I)
-_MAGNITUDE = re.compile(r"^(?:k|thousand|million)$", re.I)
-_COUNT_NOUN = re.compile(r"^(?:elements?|cells?|tets?|hexes|nodes?)$", re.I)
-#: "2 elements through the wall" is talk about a wall, not a mesh size: a count is a size from here up
-COUNT_FROM = 100.0
-
-
-def _countish(num: str, unit: str) -> bool:
-    """A number that states a mesh size: a magnitude ("360k", "1.2 million") or a count of elements from COUNT_FROM."""
-    u = unit.strip()
-    if _MAGNITUDE.match(u):
-        return True
-    try:
-        return bool(_COUNT_NOUN.match(u)) and float(num) >= COUNT_FROM
-    except ValueError:
-        return False
-
-
-#: a claim that the app DID something to this mesh (first person, or "is now set")
-_CLAIM = re.compile(r"\b(?:i(?:'| ha)ve (?:set|put|applied|added|changed|made|refined|coarsened)|i set|i applied|"
-                    r"i changed|i refined|(?:is|are) now (?:set|applied)|(?:is|are) (?:set|applied)(?! (?:when|once|at|"
-                    r"during|by|in|later|before))|has been (?:set|applied|changed)|have been (?:set|applied|changed))\b",
-                    re.I)
-_NEGATED = re.compile(r"(?:n't|n’t|\bnot|\bnever|\bno|\bnothing|\bnone|\bcannot|\byet to)\b[^.;]{0,30}$", re.I)
-_CONDITION = re.compile(r"(?:\bwhether|\bif|\bonce|\bwhen|\bwant me to|\bshall i|\bcould|\bwould)\b[^.;,]{0,40}$",
-                        re.I)
-#: a sentence about THIS mesh's size (not a textbook figure): "the plan has", "your mesh", "that comes to"
-_THIS_MESH = re.compile(r"\b(?:the plan|this mesh|your mesh|the mesh will|it(?:'ll| will) (?:be|have|come)|"
-                        r"that(?:'ll| will) (?:be|give|come)|comes? to|you(?:'ll| will) get|planned|we(?:'ll| will) "
-                        r"get)\b", re.I)
-_SENTENCE = re.compile(r"(?<=[.?!])\s+")
-
-
-def _norm_num(n: str) -> str:
-    n = n.replace(",", ".")
-    if "." in n:
-        n = n.rstrip("0").rstrip(".")
-    return n or "0"
-
-
-def _numbers(text: str) -> set[str]:
-    return {_norm_num(n) for n in re.findall(r"\d+(?:[.,]\d+)?", str(text or ""))}
-
-
-def _set_values(b: Mapping) -> set[str]:
-    """The numbers really set this turn: all of a set item's; of an item set differently, only those of what was set
-    instead (its why and place) - never the value asked for."""
-    out: set[str] = set()
-    for i in b.get("did_this_turn") or ():
-        if i.get("status") == SET:
-            out |= _numbers(json.dumps(i, ensure_ascii=False))
-        elif i.get("status") == SET_DIFFERENTLY:
-            out |= _numbers(f"{i.get('why') or ''} {i.get('where') or ''}")
-    return out
-
-
-def _claims(sentence: str) -> bool:
-    return any(not (_NEGATED.search(sentence[:m.start()]) or _CONDITION.search(sentence[:m.start()]))
-               for m in _CLAIM.finditer(sentence))
-
-
-def check(reply: str, b: Mapping, *, conversation: Sequence[Any] = ()) -> str:
-    """THE TRUTH CHECK, and only that (CHAT-llm1): what in the reply claims the app DID something it did not, in
-    words the model can act on ("" when nothing does). A claim that something was set when did_this_turn set nothing;
-    a size claimed as set that did_this_turn does not hold as set; an element or cell count stated for THIS mesh that
-    the note, the conversation or their words do not hold. Recommendations, general knowledge and textbook numbers are
-    not claims and are never checked; nor is style, length or wording."""
-    text = " ".join(str(reply or "").split())
-    if not text:
-        return "the reply was empty"
-    leaked = leaks(text)
-    if leaked:
-        # CHAT-llm11: the app's internal record is never words for the user
-        return (f"it quotes the app's internal record ('{leaked}'), which the user never sees - say what it means in "
-                "your own words (part.part_check and part.each_part hold it)")
-    did = list(b.get("did_this_turn") or ())
-    set_values = _set_values(b)
-    any_set = any(i.get("status") in SETS for i in did)
-    held = _numbers(json.dumps(b, ensure_ascii=False))
-    held |= _numbers(" ".join(str(m.get("content") or "") for m in conversation or () if isinstance(m, Mapping)))
-    for sentence in _SENTENCE.split(text):
-        claim = _claims(sentence)
-        if claim and not any_set:
-            return (f"'{sentence.strip()}' says the app set or changed something, but nothing was set by this "
-                    "message (did_this_turn)")
-        for m in _WITH_UNIT.finditer(sentence):
-            num, unit = _norm_num(m.group(1)), m.group(2)
-            if claim and _LENGTH.match(unit) and num not in set_values:
-                return (f"'{m.group(0)}' is said as set, but the values set this turn are "
-                        f"{sorted(set_values) or 'none'} (did_this_turn)")
-            if num not in held and _countish(num, unit) and _THIS_MESH.search(sentence):
-                return (f"'{m.group(0)}' is given as this mesh's count, but the note does not hold that number (the "
-                        "plan's own count, if any, is in plan)")
-    return ""
 
 
 # #
@@ -1792,7 +1416,6 @@ CHAT_FALLBACK = ("This chat covers this part's mesh only. Proceed on the card st
 #: said to a message while a run is going, when the model cannot write the reply (no ids: CHAT-llm5)
 RUNNING_FALLBACK = ("The mesh is still being made, so nothing can change in this run now. Watch it in the box above; "
                     "the result shows there when it finishes.")
-
 
 
 def model_engine_block(model: Mapping | None) -> str:

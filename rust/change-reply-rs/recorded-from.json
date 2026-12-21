@@ -1,0 +1,86 @@
+{
+  "unit": "src/meshpipeline/agents/intake/change_reply.py",
+  "files": 14,
+  "fingerprint": "9fb6c1cf450c9eb2",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/agents/__init__.py": "5cd9206ff2bfd4e01a7364758d798e890014445ffc8bafc3ae94f0c0a44c2d42",
+    "src/meshpipeline/agents/intake/__init__.py": "3ddb8da793fcda7da956a80fe8a56771b6e56a9e17330867a06e97e9d5fb5d89",
+    "src/meshpipeline/agents/intake/change_reply.py": "d6b977ad69b15891060f10e62f42da323a8a25f6de36d94c0e53602830783499",
+    "src/meshpipeline/agents/intake/plan_reply.py": "c330aef6ce76f3069b22f633f7f4930c7d2d2984d920dd3575b46a6803cc1782",
+    "src/meshpipeline/agents/intake/plan_reply_facts.py": "d6d0ff1160a872ab0e5ae4df555d103527bed3cd4587ca25f33dc75e8f15dbba",
+    "src/meshpipeline/agents/intake/plan_talk.py": "c1724b187e59388677e62da32a2ab07f423b5cdea65ad1ca665d5a86701e22fa",
+    "src/meshpipeline/agents/intake/reply_did.py": "979c48b0253c8305031104287773e9ce7ad4a5f911e088682569daa00afeeb96",
+    "src/meshpipeline/agents/intake/reply_guard.py": "22a21be3284c58a75f7c0e0c3ee5dcea7b9fcb484fe068ccee23bbfe1840b724",
+    "src/meshpipeline/agents/intake/reply_rules.py": "3638ee5f38f787d7ded2c4395274a022720a114d89b370f3b8a83eb039b8ef33",
+    "src/meshpipeline/agents/intake/reply_writer.py": "fc8f93be111f36cad0d8fc7541c0fb3429b3141d0ed1cd37ea2b3a99e2f63aa4",
+    "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
+    "src/meshpipeline/contracts/element_words.py": "c904dd798429d0c514006ebc94724d903143be8e9306f0680f6930e581af43bc",
+    "src/meshpipeline/contracts/user_notes.py": "d017b8d7801fd7ad30a02e744bd9e63d9398bb4821850babd9f57e6378017c29"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 1220,
+  "cases_hash": "3336f5a7bdf8a22e",
+  "coverage": {
+    "lines": 63,
+    "reached": 49,
+    "files": [
+      {
+        "file": "src/meshpipeline/agents/intake/change_reply.py",
+        "lines": 63,
+        "reached": 49,
+        "missed": "85, 87-88, 91-101"
+      }
+    ]
+  },
+  "generated": 1220,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/agents/__init__.py",
+    "src/meshpipeline/agents/intake/__init__.py",
+    "src/meshpipeline/agents/intake/plan_reply.py",
+    "src/meshpipeline/agents/intake/plan_reply_facts.py",
+    "src/meshpipeline/agents/intake/plan_talk.py",
+    "src/meshpipeline/agents/intake/reply_did.py",
+    "src/meshpipeline/agents/intake/reply_guard.py",
+    "src/meshpipeline/agents/intake/reply_rules.py",
+    "src/meshpipeline/agents/intake/reply_writer.py",
+    "src/meshpipeline/contracts/__init__.py",
+    "src/meshpipeline/contracts/element_words.py",
+    "src/meshpipeline/contracts/user_notes.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "change-reply-rs",
+      "--messages",
+      "--inputs",
+      "change-reply-rs/inputs.jsonl"
+    ],
+    "cwd": ".."
+  }
+}

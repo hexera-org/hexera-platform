@@ -1,0 +1,68 @@
+{
+  "unit": "src/meshpipeline/agents/intake/reply_guard.py",
+  "files": 5,
+  "fingerprint": "3f59cdce4097bc32",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/agents/__init__.py": "5cd9206ff2bfd4e01a7364758d798e890014445ffc8bafc3ae94f0c0a44c2d42",
+    "src/meshpipeline/agents/intake/__init__.py": "3ddb8da793fcda7da956a80fe8a56771b6e56a9e17330867a06e97e9d5fb5d89",
+    "src/meshpipeline/agents/intake/reply_did.py": "979c48b0253c8305031104287773e9ce7ad4a5f911e088682569daa00afeeb96",
+    "src/meshpipeline/agents/intake/reply_guard.py": "22a21be3284c58a75f7c0e0c3ee5dcea7b9fcb484fe068ccee23bbfe1840b724"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 3109,
+  "cases_hash": "3e27ee80217a8180",
+  "coverage": {
+    "lines": 82,
+    "reached": 80,
+    "files": [
+      {
+        "file": "src/meshpipeline/agents/intake/reply_guard.py",
+        "lines": 82,
+        "reached": 80,
+        "missed": "60-61"
+      }
+    ]
+  },
+  "generated": 3109,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/agents/__init__.py",
+    "src/meshpipeline/agents/intake/__init__.py",
+    "src/meshpipeline/agents/intake/reply_did.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "reply-guard-rs",
+      "--messages",
+      "--inputs",
+      "reply-guard-rs/inputs.jsonl"
+    ],
+    "cwd": ".."
+  }
+}

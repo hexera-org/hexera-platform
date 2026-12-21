@@ -1,0 +1,63 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/agents/intake/change_reply.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "change-reply-rs",
+  "exports": [
+    {
+      "name": "own_check",
+      "file": "src/meshpipeline/agents/intake/change_reply.py",
+      "line": 42,
+      "params": [
+        {
+          "name": "reply",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "facts",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "did_of",
+      "file": "src/meshpipeline/agents/intake/change_reply.py",
+      "line": 59,
+      "params": [
+        {
+          "name": "facts",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "written",
+      "file": "src/meshpipeline/agents/intake/change_reply.py",
+      "line": 82,
+      "reason": "asks the model"
+    }
+  ],
+  "messages": true,
+  "end_state": "replace"
+}
