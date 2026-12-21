@@ -16,6 +16,7 @@ from types import SimpleNamespace
 import pytest
 
 from meshpipeline.agents.intake import plan_reply as PR
+from meshpipeline.agents.intake import reply_plan
 from meshpipeline.agents.intake import reply_writer as RW
 
 PART = {"bodies": [{"name": "exercise jion", "size_mm": [76.0, 74.0, 42.0], "typical_wall_mm": 9.94}],
@@ -122,7 +123,7 @@ def test_a_plan_not_yet_worked_out_for_the_newest_words_is_never_said_as_the_pla
 
 
 def test_the_stage_plan_is_said_as_the_last_one_while_the_newest_words_are_worked_out(monkeypatch):
-    monkeypatch.setattr(RW, "plan_numbers", lambda plan: {"elements": 360324, "size_mm": 11.5, "planned": "x"})
+    monkeypatch.setattr(reply_plan, "plan_numbers", lambda plan: {"elements": 360324, "size_mm": 11.5, "planned": "x"})
     got = RW.plan_now(None, {"x": 1}, cost=PR.COST_PENDING)
     assert got == {"last_worked_out_plan": {"elements": 360324, "size_mm": 11.5},
                    "with_their_newest_requirement": RW.PLAN_UPDATING}

@@ -20,7 +20,6 @@ said-kind-rs = { path = "../said-kind-rs", default-features = false }
 turn-rs = { path = "../turn-rs", default-features = false }
 unit-clarification-rs = { path = "../unit-clarification-rs", default-features = false }
 patch-names-rs = { path = "../patch-names-rs", default-features = false }
-plan-talk-rs = { path = "../plan-talk-rs", default-features = false }
 
 [features]
 python-module = ["global-allocator"]

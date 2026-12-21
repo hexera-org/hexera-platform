@@ -53,6 +53,8 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+from meshpipeline.contracts.plan_words import ELEMENT_WORDS as _ELEMENT_WORDS
+
 logger = logging.getLogger(__name__)
 
 RULE = "NOTE-26"
@@ -225,10 +227,6 @@ def keep_notes_plan(session_id: str, zones: Mapping | None) -> None:
     except Exception as exc:  # noqa: BLE001 - the lookups read the check's own plan
         logger.info("plan cost: the plan with the notes was not kept (%s) - session=%s", type(exc).__name__,
                     session_id)
-
-
-#: NOTE-xx: the element as the plan hands it to the mesher, in plain words
-_ELEMENT_WORDS = {1: "4-node (linear) tetrahedra", 2: "10-node (quadratic) tetrahedra"}
 
 
 def plan_facts(plan: Mapping, asked: Mapping | None = None) -> dict:

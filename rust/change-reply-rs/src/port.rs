@@ -4,13 +4,12 @@
 #![forbid(unsafe_code)]
 
 use std::sync::LazyLock;
+use turn_rs::port::{at, joined, py_str, text_at};
 
 use ground_plane_rs::port::iterate;
-use plan_talk_rs::port::{at, joined, text_at};
 use reply_did_rs::port::{KEPT, NOT_PLACED, NOT_POSSIBLE, SET, item};
 use said_kind_rs::port::{Words, fold, get};
 use serde_json::Value;
-use turn_rs::port::py_str;
 use vocabulary_rs::port::truthy;
 
 macro_rules! rx {

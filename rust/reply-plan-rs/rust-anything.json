@@ -1,0 +1,237 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/agents/intake/reply_plan.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "reply-plan-rs",
+  "exports": [
+    {
+      "name": "part_check_of",
+      "file": "src/meshpipeline/agents/intake/reply_plan.py",
+      "line": 24,
+      "params": [
+        {
+          "name": "conversation",
+          "ts_type": "unknown[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "each_part",
+          "ts_type": "Mapping | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "plan_now",
+      "file": "src/meshpipeline/agents/intake/reply_plan.py",
+      "line": 80,
+      "params": [
+        {
+          "name": "view",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "plan",
+          "ts_type": "Mapping | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        },
+        {
+          "name": "set_now",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "False",
+          "keyword_only": true
+        },
+        {
+          "name": "cost",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"current\"",
+          "keyword_only": true
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "with_card_engine",
+      "file": "src/meshpipeline/agents/intake/reply_plan.py",
+      "line": 154,
+      "params": [
+        {
+          "name": "part",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "card",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "mutates": [
+        "part"
+      ]
+    },
+    {
+      "name": "with_model_engine",
+      "file": "src/meshpipeline/agents/intake/reply_plan.py",
+      "line": 170,
+      "params": [
+        {
+          "name": "plan",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "model",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "mutates": [
+        "plan"
+      ]
+    },
+    {
+      "name": "plan_numbers",
+      "file": "src/meshpipeline/agents/intake/reply_plan.py",
+      "line": 259,
+      "params": [
+        {
+          "name": "plan",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "one_story",
+      "file": "src/meshpipeline/agents/intake/reply_plan.py",
+      "line": 301,
+      "params": [
+        {
+          "name": "b",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "model_engine_block",
+      "file": "src/meshpipeline/agents/intake/reply_plan.py",
+      "line": 339,
+      "params": [
+        {
+          "name": "model",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "plan_card_block",
+      "file": "src/meshpipeline/agents/intake/reply_plan.py",
+      "line": 359,
+      "params": [
+        {
+          "name": "card",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "check",
+          "ts_type": "Mapping | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "moved_on_plain",
+      "file": "src/meshpipeline/agents/intake/reply_plan.py",
+      "line": 372,
+      "params": [
+        {
+          "name": "card",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "state",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

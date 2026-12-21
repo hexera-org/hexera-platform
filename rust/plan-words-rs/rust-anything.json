@@ -1,0 +1,68 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/contracts/plan_words.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "plan-words-rs",
+  "exports": [
+    {
+      "name": "tetrahedra_words",
+      "file": "src/meshpipeline/contracts/plan_words.py",
+      "line": 20,
+      "params": [
+        {
+          "name": "order",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "plan_engine_words",
+      "file": "src/meshpipeline/contracts/plan_words.py",
+      "line": 25,
+      "params": [
+        {
+          "name": "kinds",
+          "ts_type": "string[] | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "plan_element_words",
+      "file": "src/meshpipeline/contracts/plan_words.py",
+      "line": 38,
+      "params": [
+        {
+          "name": "kinds",
+          "ts_type": "string[] | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

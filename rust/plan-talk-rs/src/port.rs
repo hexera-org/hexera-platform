@@ -15,6 +15,10 @@ use num_bigint::BigInt;
 use patch_names_rs::port::casefold;
 use said_kind_rs::port::{Words, fold, get};
 use serde_json::{Map, Value, json};
+pub use turn_rs::port::{
+    as_float, at, at_or, commas, either, general, int, is_mapping, items, joined, mappings, number,
+    text_at,
+};
 use user_notes_rs::port::{capital, is_digit, said as note_said};
 use vocabulary_rs::port::{engines_named_in, str_or_empty, truthy};
 
@@ -204,63 +208,6 @@ fn space(c: char) -> bool {
     c.is_whitespace() || ('\u{1C}'..='\u{1F}').contains(&c)
 }
 
-fn no_attribute(v: &Value) -> String {
-    format!(
-        "AttributeError: '{}' object has no attribute 'get'",
-        type_name(v)
-    )
-}
-
-/// `v.get(key)`: null for a key that is not there; Python's AttributeError for what is no mapping.
-pub fn at(v: &Value, key: &str) -> Result<Value, String> {
-    Ok(get(v, key)
-        .ok_or_else(|| no_attribute(v))?
-        .cloned()
-        .unwrap_or_default())
-}
-
-/// `(v or {}).get(key)`.
-pub fn at_or(v: &Value, key: &str) -> Result<Value, String> {
-    if truthy(v) {
-        at(v, key)
-    } else {
-        Ok(Value::Null)
-    }
-}
-
-/// `str(v.get(key) or "")`.
-pub fn text_at(v: &Value, key: &str) -> Result<String, String> {
-    str_or_empty(&at(v, key)?)
-}
-
-/// `str(v.get(first) or v.get(second) or "")`.
-pub fn either(v: &Value, first: &str, second: &str) -> Result<String, String> {
-    let said = text_at(v, first)?;
-    if said.is_empty() {
-        text_at(v, second)
-    } else {
-        Ok(said)
-    }
-}
-
-pub fn is_mapping(v: &Value) -> bool {
-    get(v, "").is_some()
-}
-
-/// `raw or ()`, iterated.
-pub fn items(raw: &Value) -> Result<Vec<Value>, String> {
-    if truthy(raw) {
-        iterate(raw)
-    } else {
-        Ok(Vec::new())
-    }
-}
-
-/// The mappings among `raw or ()`.
-pub fn mappings(raw: &Value) -> Result<Vec<Value>, String> {
-    Ok(items(raw)?.into_iter().filter(is_mapping).collect())
-}
-
 /// `str(v)`.
 pub fn py_str(v: &Value) -> Result<String, String> {
     if let Value::String(s) = v {
@@ -273,24 +220,6 @@ pub fn py_str(v: &Value) -> Result<String, String> {
 /// `repr(s)` of a str.
 fn repr(s: &str) -> Result<String, String> {
     py_str(&json!([s])).map(|list| list[1..list.len() - 1].to_owned())
-}
-
-/// `float(v)`, or Python's error.
-pub fn number(v: &Value) -> Result<f64, String> {
-    match (float(v), v) {
-        (Some(f), _) => Ok(f),
-        (None, Value::String(s)) => Err(format!(
-            "ValueError: could not convert string to float: {}",
-            repr(s)?
-        )),
-        (None, _) if type_name(v) == "int" => {
-            Err("OverflowError: int too large to convert to float".into())
-        }
-        (None, _) => Err(format!(
-            "TypeError: float() argument must be a string or a real number, not '{}'",
-            type_name(v)
-        )),
-    }
 }
 
 /// `int(x)` of a float, or Python's error.
@@ -336,13 +265,6 @@ pub fn whole(v: &Value) -> Result<BigInt, String> {
     }
 }
 
-/// `float(n)`, or Python's error.
-pub fn as_float(n: &BigInt) -> Result<f64, String> {
-    let x: Option<f64> = n.to_string().parse().ok();
-    let x = x.filter(|x| x.is_finite());
-    x.ok_or_else(|| "OverflowError: int too large to convert to float".into())
-}
-
 /// `int(v or 0)`.
 pub fn whole_or_0(v: &Value) -> Result<BigInt, String> {
     if truthy(v) {
@@ -355,37 +277,6 @@ pub fn whole_or_0(v: &Value) -> Result<BigInt, String> {
 /// `float(v or 0)`.
 fn number_or_0(v: &Value) -> Result<f64, String> {
     if truthy(v) { number(v) } else { Ok(0.0) }
-}
-
-/// An int as the bindings carry it.
-pub fn int(n: &BigInt) -> Value {
-    i64::try_from(n).map_or_else(|_| json!({ "$int": n.to_string() }), |n| json!(n))
-}
-
-/// `f"{n:,}"`.
-pub fn commas(n: &BigInt) -> String {
-    let all = n.to_string();
-    let (sign, digits) = all
-        .strip_prefix('-')
-        .map_or(("", all.as_str()), |d| ("-", d));
-    let first = (digits.len() + 2) % 3 + 1;
-    let mut out = format!("{sign}{}", &digits[..first]);
-    for at in (first..digits.len()).step_by(3) {
-        out.push(',');
-        out.push_str(&digits[at..at + 3]);
-    }
-    out
-}
-
-/// `f"{v:g}"` of a number.
-pub fn general(v: &Value) -> Result<String, String> {
-    match type_name(v) {
-        "int" | "float" | "bool" => Ok(g(number(v)?, 6)),
-        "str" => Err("ValueError: Unknown format code 'g' for object of type 'str'".into()),
-        kind => Err(format!(
-            "TypeError: unsupported format string passed to {kind}.__format__"
-        )),
-    }
 }
 
 /// `v[i]`, or Python's error.
@@ -421,12 +312,6 @@ pub fn index(v: &Value, i: usize) -> Result<Value, String> {
 /// `text[from:to]`, in characters.
 fn part(text: &str, (from, to): (usize, usize)) -> String {
     text.chars().skip(from).take(to - from).collect()
-}
-
-/// `" ".join(text.split())`.
-pub fn joined(text: &str) -> String {
-    let words: Vec<&str> = text.split(space).filter(|w| !w.is_empty()).collect();
-    words.join(" ")
 }
 
 /// `_norm`: single-spaced and casefolded.

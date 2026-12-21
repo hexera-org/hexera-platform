@@ -54,12 +54,12 @@ dependencies = [
  "mesh-units-rs",
  "mimalloc",
  "num-bigint",
- "plan-talk-rs",
  "pyo3",
  "question-rs",
  "said-kind-rs",
  "serde",
  "serde_json",
+ "turn-rs",
  "user-notes-rs",
  "vocabulary-rs",
 ]
@@ -120,21 +120,6 @@ name = "find-msvc-tools"
 version = "0.1.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4bdf85a5bc8b49a7a104626cda0d7687a65acf630529b5486b88f92a0d1160c1"
-
-[[package]]
-name = "flow-kind-rs"
-version = "0.1.0"
-dependencies = [
- "ground-plane-rs",
- "measured-setup-rs",
- "mimalloc",
- "pyo3",
- "said-kind-rs",
- "serde",
- "serde_json",
- "unit-clarification-rs",
- "vocabulary-rs",
-]
 
 [[package]]
 name = "foldhash"
@@ -312,26 +297,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "plan-talk-rs"
-version = "0.1.0"
-dependencies = [
- "engine-text-rs",
- "fancy-regex",
- "ground-plane-rs",
- "measured-setup-rs",
- "mimalloc",
- "num-bigint",
- "patch-names-rs",
- "purpose-map-rs",
- "pyo3",
- "said-kind-rs",
- "serde",
- "serde_json",
- "user-notes-rs",
- "vocabulary-rs",
-]
-
-[[package]]
 name = "portable-atomic"
 version = "1.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -344,21 +309,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "985e7ec9bb745e6ce6535b544d84d6cd6f7ad8bd711c398938ae983b91a766d9"
 dependencies = [
  "unicode-ident",
-]
-
-[[package]]
-name = "purpose-map-rs"
-version = "0.1.0"
-dependencies = [
- "flow-kind-rs",
- "ground-plane-rs",
- "mimalloc",
- "pyo3",
- "said-kind-rs",
- "serde",
- "serde_json",
- "unit-clarification-rs",
- "vocabulary-rs",
 ]
 
 [[package]]
@@ -564,6 +514,23 @@ name = "target-lexicon"
 version = "0.13.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8c447be3a2abfa84b2d91680c56600bd6b2873866de27b36ec911be705e291da"
+
+[[package]]
+name = "turn-rs"
+version = "0.1.0"
+dependencies = [
+ "consent-rs",
+ "ground-plane-rs",
+ "measured-setup-rs",
+ "mimalloc",
+ "num-bigint",
+ "num-traits",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "unicode-general-category",
+ "vocabulary-rs",
+]
 
 [[package]]
 name = "unicode-general-category"

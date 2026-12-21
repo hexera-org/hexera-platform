@@ -80,6 +80,15 @@ step at a time through `rust/capped.sh`).
 5. Every `rust/tools/check_*.sh`. A check that names a function main deleted fails or reports a missing attribute: update it.
 6. Settings the Rust side reads that Python no longer does are a difference (a stale value stops Rust and not Python).
 
+## Shared Rust helpers (use these; do not copy them)
+
+`turn-rs` holds Python's values: `py_str`, `py_int` (complete), `number` (`float()`), `equal` (`==`), `at` / `at_or` / `text_at` /
+`either` (`v.get(key)` and its `or` forms, with Python's errors), `items` / `mappings` (`for x in v or ()`), `general` (`:g`), `commas`
+(`:,`), `joined` (`" ".join(s.split())`), `lone`, `capitalize`. `said-kind-rs`: `Words` and `fold` (a Python pattern under
+IGNORECASE), `get`. `engine-text-rs`: `translate` and `compile` (a case-sensitive one). `reply-did-rs`: `own_dict` (`dict(v)`), `or_empty`.
+`reply-rules-rs`: `dumps` (`json.dumps(ensure_ascii=False)`). Import them from there, not through `plan-talk-rs`: the checker reads
+at most 20 path dependencies, counting those of dependencies.
+
 ## Boundary facts that shape the next units
 
 - Service code calls geometry almost entirely in-process (837 import lines in 125 service files,

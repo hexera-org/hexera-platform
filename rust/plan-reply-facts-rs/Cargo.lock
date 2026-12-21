@@ -297,6 +297,7 @@ dependencies = [
  "said-kind-rs",
  "serde",
  "serde_json",
+ "turn-rs",
  "user-notes-rs",
  "vocabulary-rs",
 ]

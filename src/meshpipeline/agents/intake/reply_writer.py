@@ -34,7 +34,6 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import re
 from collections.abc import Callable, Mapping, Sequence
 from contextvars import ContextVar
 from types import SimpleNamespace
@@ -74,7 +73,50 @@ from meshpipeline.agents.intake.reply_guard import (  # noqa: F401 - part of thi
     leaks,
     without_internal,
 )
-from meshpipeline.contracts import element_words as EW
+from meshpipeline.agents.intake.reply_note import (  # noqa: F401 - part of this module's names
+    _PART_ID,
+    HISTORY,
+    HISTORY_CHARS,
+    SYSTEM_PROMPT,
+    _history,
+    _part_block,
+    brief,
+    compose_system,
+    face_words,
+    messages_for,
+    wants_mesh_views,
+    wants_views,
+    with_part_names,
+)
+from meshpipeline.agents.intake.reply_plan import (  # noqa: F401 - part of this module's names
+    _MODEL_WORDS,
+    _TREATMENT_WORDS,
+    APPLIED_BY_MODEL,
+    BRICK_SIZE_LATER,
+    CHECK_DONE,
+    CHECK_DRAWN,
+    CHECK_FAILED,
+    CHECK_PLANNED,
+    CHECK_PLANNING,
+    DEFAULT_NOT_PLAN,
+    ENGINE_BEING_READ,
+    ENGINE_NOT_CHOSEN,
+    NOT_THIS_PLAN,
+    ONE_SOLID,
+    PLAN_NOT_COSTED,
+    PLAN_UPDATING,
+    RULE_CARD_SAID,
+    TET_ONLY,
+    model_engine_block,
+    moved_on_plain,
+    one_story,
+    part_check_of,
+    plan_card_block,
+    plan_now,
+    plan_numbers,
+    with_card_engine,
+    with_model_engine,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -82,9 +124,6 @@ RULE = "CHAT-llm1"
 #: the first try may take this long, the retry this long (the route's own 120 s per attempt is far longer)
 TIMEOUT_S = 25.0
 RETRY_TIMEOUT_S = 15.0
-#: how much of the conversation the writer sees (messages, and characters per message)
-HISTORY = 12
-HISTORY_CHARS = 2000
 #: the name the call is traced under
 MODEL_NAME = "ChatReply"
 
@@ -274,34 +313,6 @@ def part_seen_of(session_id: str) -> dict | None:
         return None
 
 
-#: a message about the part itself - its shape, what it is - is answered with the part's views in sight
-_ABOUT_THE_PART = re.compile(r"\b(?:what(?:'s| is)? (?:this|it|that)\b|this part|the part|shape|look(?:s|ing)? like|"
-                             r"geometry|the model|the cad|feature|describe|see|"
-                             # CHAT-llm12: "is this more of a CFD part or an FEA part, would you say?" is about the part
-                             r"what (?:kind|type|sort) of|would you say|is (?:it|this) (?:a|an|more)\b|"
-                             r"\b(?:cfd|fea)\b[^?.]{0,40}\bpart\b)", re.I)
-
-
-def wants_views(words: str, conversation: Sequence[Any] = ()) -> bool:
-    """Whether this turn is one where the part's pictures help: the user's first message, or one about the part's
-    shape or what it is. Every other turn goes on the stored understanding alone (the context budget). Pure."""
-    users = [m for m in conversation or () if isinstance(m, Mapping) and m.get("role") == "user"]
-    first = len(users) <= 1
-    return first or bool(_ABOUT_THE_PART.search(str(words or "")))
-
-
-#: a message about how a delivered mesh came out - the turn its pictures help (CHAT-llm10)
-_ABOUT_THE_RESULT = re.compile(r"\b(?:how (?:did|does|is) (?:it|the mesh|that)|came out|turn(?:ed)? out|look(?:s|ing)?|"
-                               r"show|see|worst|quality|hot ?spots?|bad|ugly|good|where|picture|finer|coarser|"
-                               r"changed?|differen\w*|compare|before|after|last time)\b", re.I)
-
-
-def wants_mesh_views(words: str) -> bool:
-    """Whether this turn after delivery is one where the delivered mesh's pictures help (a question on how it came
-    out, where it is worst, what changed); every other turn goes on its numbers alone (the context budget). Pure."""
-    return bool(_ABOUT_THE_RESULT.search(str(words or "")))
-
-
 def chat_sees_pictures() -> bool:
     """Whether the chat role's route takes pictures."""
     try:
@@ -322,17 +333,6 @@ def part_views(session_id: str, words: str, conversation: Sequence[Any] = ()) ->
         return PS.view_urls(str(session_id))
     except Exception:  # noqa: BLE001 - the words alone
         return []
-
-
-_FACE_ID = re.compile(r"^(?:Part_(\d+)_)?Face_(\d+)$", re.I)
-
-
-def face_words(face_id: str) -> str:
-    """A CAD face as the screen names it ("Face_3" -> "face 3", "Part_2_Face_7" -> "part 2, face 7"). Pure."""
-    m = _FACE_ID.match(str(face_id or "").strip())
-    if not m:
-        return str(face_id or "").replace("_", " ")
-    return f"{'part ' + m.group(1) + ', ' if m.group(1) else ''}face {m.group(2)}"
 
 
 def _check_facts(session_id: str) -> dict:
@@ -439,9 +439,6 @@ def _check_facts(session_id: str) -> dict:
 # CHAT-llm11: what the part check settled, and each part's treatment, as the chat is told them
 # #
 
-_TREATMENT_WORDS = {"shell": "a shell (mid-surface, plate elements)", "solid": "a solid (tetrahedra)",
-                    "solid_hex": "a solid, hex asked", "leave_out": "left out of the mesh"}
-_JOINED = re.compile(r"Parts connected: (bonded|contact|not joined)")
 #: CHAT-llm12: how a shell-and-solid model is joined, as the run builds it (engines/shell_links SHLINK-1/2,
 #: engines/body_treatment TIED_WORDS): ties, never shared nodes - a model told only "bonded" said "sharing nodes"
 MIX_JOINED = ("each solid part is tied to the shells where they meet by constraint equations (CalculiX / Abaqus "
@@ -483,119 +480,6 @@ def parts_as_set(session_id: str) -> dict | None:
         return None
 
 
-def part_check_of(conversation: Sequence[Any], each_part: Mapping | None = None) -> dict | None:
-    """CHAT-llm11: what the part check settled, from the stage's stored record, in fields the model can say in its own
-    words - never the record's text. With each part's treatment set (`each_part`), the record's one "meshed as" for
-    the whole model is left out: the parts' own treatments say it. None before the part is confirmed. Pure."""
-    decl = next((str(m.get("content") or "") for m in reversed(list(conversation or ()))
-                 if is_internal(m) and str(m.get("content") or "").lstrip().startswith(INTERNAL_MARKS[0])), "")
-    if not decl:
-        return None
-    body = decl.split(":", 1)[1].strip() if ":" in decl else decl
-    out: dict[str, Any] = {"confirmed": True}
-    if body.startswith("a solid part for structural analysis"):
-        out["for"] = "structural analysis (FEA)"
-    elif body.startswith("the thermal model"):
-        out["for"] = "electronics cooling (thermal)"
-    elif "the fluid flows through it" in body:
-        out["for"] = "a flow through the part (CFD)"
-    elif "the fluid flows around it" in body:
-        out["for"] = "a flow around the part (CFD)"
-    n = re.search(r"\b(\d+) bodies\.", body)
-    if n:
-        out["bodies"] = int(n.group(1))
-    j = _JOINED.search(body)
-    if isinstance(each_part, Mapping) and each_part.get("how_parts_are_joined"):
-        # CHAT-llm12: a shell-and-solid model is joined by ties, whatever the record's one word for the parts says
-        out["parts_joined"] = "as each_part.how_parts_are_joined says (ties, not shared nodes)"
-    elif j:
-        out["parts_joined"] = {"bonded": "bonded where they touch (shared nodes)",
-                               "contact": "contact where they touch (each part meshed on its own)",
-                               "not joined": "not joined - the parts do not touch"}[j.group(1)]
-    size = re.search(r"Part size: ([\d.]+ x [\d.]+ x [\d.]+ mm)", body)
-    if size:
-        out["size"] = size.group(1)
-    if each_part:
-        out["meshed_as"] = "each part as the user set it (each_part)"
-    elif "Meshed as: shell where thin" in body:
-        out["meshed_as"] = "shell where thin, solid where thick"
-    elif "Meshed as: a shell" in body:
-        out["meshed_as"] = "a shell (mid-surface, plate elements)"
-    elif out.get("for") == "structural analysis (FEA)":
-        out["meshed_as"] = _STAGE_TETS
-    clean = re.search(r"Clean check: ([^.]*)", body)
-    if clean:
-        out["clean_check"] = clean.group(1).strip()
-    return out
-
-
-#: CHAT-llm12: the plan with their newest words, before its numbers land - in the plan card's own words (NOTE-50: the
-#: card's base row says "updating for what you typed" and shows no count meanwhile)
-PLAN_UPDATING = "being worked out now - the plan card says it is updating for what they typed and shows no count yet"
-PLAN_NOT_COSTED = "could not be worked out; the run works its count out when it starts"
-
-
-def _pending_words(state: str) -> str:
-    return PLAN_NOT_COSTED if state == "could not be worked out" else PLAN_UPDATING
-
-
-def plan_now(view: Mapping | None, plan: Mapping | None = None, *, set_now: bool = False,
-             cost: str = "current") -> dict:
-    """CHAT-llm11: THE PLAN AS IT STANDS NOW, for the reply - the plan with the user's requirements so far (the cost
-    the reading keeps, application/plan_cost: what the card is redrawn from), never the check's first plan once a
-    requirement has moved it. When this message set something and that plan is not worked out yet, the first plan is
-    given only as what it was before, with the new one said to be coming. Pure."""
-    state = cost
-
-    def _m(v: Any) -> dict:
-        return dict(v) if isinstance(v, Mapping) else {}
-    held = _m((view or {}).get("cost"))
-    after = _m(held.get("after"))
-    p = _m(after.get("plan"))
-    before = _m(held.get("before"))
-    if after.get("elements") or p:
-        out: dict[str, Any] = {}
-        if after.get("elements"):
-            out["elements" if not held.get("floor") else "elements_at_least"] = int(after["elements"])
-        for k, name in (("base_mm", "size_mm"), ("finest_mm", "finest_mm"), ("finest_where", "finest_where"),
-                        ("edges_mm", "edges_mm"), ("element", "element"), ("from_you", "set_by_the_user"),
-                        ("not_applied", "not_matched_by_any_setting"), ("sizes_mm", "sizes_mm")):
-            if p.get(k) not in (None, "", [], {}):
-                out[name] = p[k]
-        if before.get("elements"):
-            out["elements_before_this_message"] = int(before["elements"])
-        if state != "current":
-            # CHAT-llm12: the cost on the view is an older reading's - the plan with their newest words is not known
-            # (still being worked out, or it could not be worked out), so it is never said as the plan now
-            out.pop("elements_before_this_message", None)
-            return {"last_worked_out_plan": out, "with_their_newest_requirement": _pending_words(state)}
-        out["planned"] = "with the user's requirements so far - the plan the card shows"
-        return out
-    first = plan_numbers(plan)
-    pending = _pending_words(state)
-    if set_now and first and not first.get("not_known_yet"):
-        return {"before_this_message": {k: v for k, v in first.items() if k != "planned"},
-                "with_this_message": pending}
-    if state != "current" and first and not first.get("not_known_yet"):
-        # CHAT-llm12: their newest requirement is not in these numbers yet (a turn after it, before its cost lands)
-        return {"last_worked_out_plan": {k: v for k, v in first.items() if k != "planned"},
-                "with_their_newest_requirement": pending}
-    return first
-
-
-#: CHAT-llm13 (dev, 11 Dec, ae02afd5: "FEA, static stress, hex mesh, 4 mm on the whole part" was answered "Say go ... to
-#: create the quadratic tetrahedral mesh ... 10-node (quadratic) tetrahedra" beside a card saying "Engine: hex mesh
-#: (bricks where the part sweeps)"): THE PLAN THE CHAT IS TOLD IS THE CARD'S. When the user's model makes parts of
-#: bricks (or shells beside solids), the plan names that engine and those elements, as the card does (the same source:
-#: model_spec.plan_kinds / plan_sizes, the notes' whole-mesh ask); the tetrahedral costing's count, element and
-#: default sizes are kept apart, plainly labelled as not this plan
-TET_ONLY = ("elements", "elements_at_least", "elements_before_this_message", "element_order", "element", "time",
-            "finest_mm", "finest_where", "coarsest_mm", "parts_mm")
-NOT_THIS_PLAN = ("the tetrahedral costing the part check made - NOT this plan: the user's model makes these parts of "
-                 "{what}, so this count, element and these default sizes do not apply; never say them as the plan")
-BRICK_SIZE_LATER = "worked out from the part when the run starts (the hexahedra are not sized by the tetrahedral plan)"
-
-
 def model_plan(session: Any, view: Mapping | None = None) -> dict:
     """What the user's model sets for the plan, from the card's own sources: {"kinds" (model_spec.plan_kinds), "sizes"
     (plan_sizes, mm by body), "whole_mm" (the notes' whole-mesh size ask, as the checklist reads it)}; {} when the model
@@ -627,13 +511,6 @@ def model_plan(session: Any, view: Mapping | None = None) -> dict:
         return {}
 
 
-#: CHAT-N11: THE PLAN CARD AS THE USER SEES IT, in the writer's facts at the plan step - from the card's own source
-#: (application/intake_brief.build_brief), so the chat can never name another engine than the card. Dev, 12 Dec (yacht,
-#: "external CFD", "which mesher will you use, and why?"): the card read "Engine: hex core" and the chat answered "a
-#: snapped cube mesh", its reasons general knowledge about snappyHexMesh
-RULE_CARD_SAID = "CHAT-N11"
-ENGINE_NOT_CHOSEN = ("not chosen yet: the app picks it from the part check once the check is done and confirmed, and "
-                     "the plan card names it then - say that; never name an engine before the card does")
 CARD_SAY = ("the engine is the card's: name only it, and say why from these lines (the ranking's own reasons, and what "
             "the card says it does with this part) - never another mesher, never general knowledge about one")
 
@@ -682,15 +559,8 @@ def plan_card_said(session: Any) -> dict:
     return out
 
 
-#: CHAT-N11: the part check's state as the screen shows it (the yacht's answer said "the part check is still being
-#: drawn" under a card made from the finished, confirmed check)
-CHECK_DRAWN = "being drawn on screen: nothing is chosen or set yet"
-CHECK_FAILED = "did not finish"
 # (19 Dec: there is no OK to press - the part goes on by itself once read: viewer/geometry_stage autoGo, and the
 # server's own, application/check_by_itself; Opus told users three times to press one)
-CHECK_DONE = "done; shown on the part panel; it goes on by itself, there is nothing for the user to press or confirm"
-CHECK_PLANNING = "done and confirmed by the user; the plan is being made now"
-CHECK_PLANNED = "done and confirmed by the user; the plan card is on screen"
 
 
 def check_confirmed(session_id: str, messages: Sequence[Any] = ()) -> bool:
@@ -740,116 +610,6 @@ def check_state(session_id: str, messages: Sequence[Any] = (), *, planned: bool 
     return out
 
 
-def with_card_engine(part: Mapping | None, card: Mapping | None) -> dict:
-    """CHAT-N11: the part's facts with the loose-surface meshing told for the card's engine alone (its Checked line),
-    never the other engines' way beside it once the card names one. Unchanged otherwise. Pure."""
-    part = dict(part or {})
-    mostly = part.get("mostly_loose_surfaces")
-    engine = str((card or {}).get("engine") or "")
-    if not isinstance(mostly, Mapping) or not engine or engine == ENGINE_NOT_CHOSEN:
-        return part
-    line = str((card or {}).get("checked_line") or "")
-    how = {f"with {engine} (the plan card's engine)": line} if line else {}
-    part["mostly_loose_surfaces"] = {**{k: v for k, v in mostly.items()
-                                        if k != "how_it_is_meshed_for_flow_around_it"},
-                                     **({"how_it_is_meshed_for_flow_around_it": how} if how else {})}
-    return part
-
-
-def with_model_engine(plan: Mapping | None, model: Mapping | None) -> dict:
-    """CHAT-llm13: `plan` (plan_now / plan_numbers) as the card says it for a model of bricks or of shells and solids: the
-    engine and elements the model makes, the size it sets (its own size on a part, else the size typed for the whole
-    mesh, else the plan's size when the user typed it, else worked out at the run), and the tetrahedral costing's own
-    figures under tetrahedral_costing_not_this_plan. Unchanged with no such model. Pure."""
-    plan = dict(plan or {})
-    kinds = set((model or {}).get("kinds") or ())
-    from meshpipeline.application import model_spec as SPEC
-    engine = SPEC.plan_engine_words(sorted(kinds))
-    if not engine and (model or {}).get("reading"):
-        return _while_read(plan)
-    if not engine:
-        return plan
-    if "solid_hex" in kinds:
-        element = SPEC.PLAN_HEX_ELEMENTS + ("; tetrahedra on the other solid parts" if "solid" in kinds else "")
-        what = "hexahedra"
-    else:
-        element = "plate elements on the shell parts, tetrahedra on the solid parts"
-        what = "shells and solids"
-    sizes = sorted(float(v) for v in ((model or {}).get("sizes") or {}).values() if v)
-    whole = (model or {}).get("whole_mm")
-
-    def one(p: Mapping) -> dict:
-        p = dict(p)
-        tet = {k: p.pop(k) for k in TET_ONLY if k in p}
-        p["engine"] = engine
-        p["element"] = element
-        # CHAT-F5 (dev, 11 Dec, e1289dce: "what will the mesh be?" -> "Second-order 10-node tetrahedral elements"):
-        # the notes' reading matched "hex mesh" to no setting of ITS OWN (plan_now's not_matched_by_any_setting), and
-        # the model took that as no bricks; the user's model makes them, so that quote is applied - by the model
-        unmatched = [str(q) for q in p.get("not_matched_by_any_setting") or ()]
-        mine = [q for q in unmatched if _MODEL_WORDS[what].search(q)]
-        if mine:
-            rest = [q for q in unmatched if q not in mine]
-            if rest:
-                p["not_matched_by_any_setting"] = rest
-            else:
-                p.pop("not_matched_by_any_setting", None)
-            p["applied_by_your_model"] = {"quotes": mine, "what_this_is": APPLIED_BY_MODEL.format(what=what)}
-        if "solid_hex" in kinds:
-            typed = "sizes" in set(p.get("set_by_the_user") or ())
-            if sizes:
-                p["size_mm"] = sizes[-1]
-                if sizes[0] < sizes[-1]:
-                    p["finest_mm"] = sizes[0]
-            elif whole:
-                p["size_mm"] = float(whole)
-            elif not typed:
-                tet["size_mm"] = p.pop("size_mm", None)
-                p["size"] = BRICK_SIZE_LATER
-        tet = {k: v for k, v in tet.items() if v not in (None, "", [], {})}
-        if tet:
-            p["tetrahedral_costing_not_this_plan"] = {**tet, "what_this_is": NOT_THIS_PLAN.format(what=what)}
-        return p
-    nested = [k for k in ("last_worked_out_plan", "before_this_message") if isinstance(plan.get(k), Mapping)]
-    if nested:
-        for k in nested:
-            plan[k] = one(plan[k])
-        plan.setdefault("engine", engine)
-        plan.setdefault("element", element)
-        return plan
-    return one(plan)
-
-
-#: CHAT-F5: the words the user's model answers - a quote the notes' reading matched to no setting is applied by it
-_MODEL_WORDS = {"hexahedra": EW.HEX_RX,                    # CHAT-N2: the one shared set of hex words
-                "shells and solids": re.compile(r"\bshell|mid-?surface|\bplate", re.I)}
-APPLIED_BY_MODEL = ("these words ARE applied: the user's model (the 'Your model' card) makes these parts {what}, which "
-                    "is the plan's engine - the notes' reading matched them to no setting of its own, which does not "
-                    "mean they are left out")
-#: CHAT-F5: the plan while the user's words are read into their model for the first time
-ENGINE_BEING_READ = ("being read from the user's words into their model now - the plan card shows the engine and the "
-                     "elements in a moment; say that, and never name tetrahedra or any element as the plan meanwhile")
-DEFAULT_NOT_PLAN = ("the default tetrahedral costing, made before the user's words were read into their model - it may "
-                    "not be this plan (their words may ask for hexahedra or shells); never say it as the plan")
-
-
-def _while_read(plan: Mapping) -> dict:
-    """CHAT-F5: the plan while the words are read for the first time - its engine and elements said as being read, the
-    tetrahedral costing kept apart as possibly not this plan. Pure."""
-    def one(p: Mapping) -> dict:
-        p = dict(p)
-        tet = {k: p.pop(k) for k in TET_ONLY if k in p}
-        p["engine_and_elements"] = ENGINE_BEING_READ
-        if tet:
-            p["tetrahedral_costing_not_this_plan"] = {**tet, "what_this_is": DEFAULT_NOT_PLAN}
-        return p
-    plan = dict(plan or {})
-    nested = [k for k in ("last_worked_out_plan", "before_this_message") if isinstance(plan.get(k), Mapping)]
-    for k in nested:
-        plan[k] = one(plan[k])
-    return plan if nested else one(plan)
-
-
 def reader_question(session_id: str) -> str:
     """CHAT-llm12: what the model reader (application/model_spec) still needs from a click on the part - its open
     question, kept with its reading. It is never posted as a bubble of its own; it is in the writer's note, for the
@@ -862,22 +622,6 @@ def reader_question(session_id: str) -> str:
     except Exception as exc:  # noqa: BLE001 - none said
         logger.info("chat reply: no reader question (%s)", type(exc).__name__)
         return ""
-
-
-def plan_numbers(plan: Mapping | None) -> dict:
-    """The plan's own numbers (application/fea_check.planned_sizes), as the reply may say them. Pure."""
-    plan = dict(plan or {})
-    keep = ("coarsest_mm", "parts_mm", "finest_mm", "finest_where", "elements", "time", "element_order")
-    out = {k: plan[k] for k in keep if plan.get(k)}
-    if out.get("element_order"):
-        # CHAT-llm12: the element the plan card shows, from the plan itself (never told from elsewhere)
-        from meshpipeline.application.plan_cost import _ELEMENT_WORDS
-        out["element"] = _ELEMENT_WORDS.get(int(out["element_order"]), "tetrahedra")
-    if out:
-        out["planned"] = "by the part check, before the user's own requirements"
-    elif plan.get("why"):
-        out["not_known_yet"] = str(plan["why"])
-    return out
 
 
 # #
@@ -914,125 +658,6 @@ def about_this_app(session_id: str, *, now: float | None = None) -> dict:
     except Exception:  # noqa: BLE001 - said without it
         pass
     return out
-
-
-def brief(*, words: str, stage: str, did: Sequence[Mapping] = (), faces: Sequence[Any] = (), pictures: int = 0,
-          route: str = "", part: Mapping | None = None, plan: Mapping | None = None, facts: Mapping | None = None,
-          next_step: str = "", open_question: str = "", plain: str = "") -> dict:
-    """Everything the writer is told about this turn. On a turn where the app did nothing with the message (a
-    question, a remark, small talk) the note is their message and the context only - no did-list, next step or plain
-    sentence for the model to read back ("nothing changed", "press Proceed"): CHAT-llm12. Pure."""
-    labels = [str(f.get("label") or f.get("id") or "") if isinstance(f, Mapping) else str(f) for f in faces or ()]
-    did = [dict(i) for i in did or ()]
-    acted = any(i.get("status") != NOTHING for i in did)
-    out: dict[str, Any] = {
-        "stage": stage, "route": route,
-        "their_message": {"words": str(words or ""), **({"faces_picked": labels} if labels else {}),
-                          **({"pictures": int(pictures)} if pictures else {})},
-    }
-    if acted:
-        out["did_this_turn"] = did
-        out["nothing_was_set"] = not any(i.get("status") in SETS for i in did)
-    else:
-        next_step = plain = ""
-    if part:
-        out["part"] = dict(part)
-    if plan:
-        out["plan"] = dict(plan)
-    if facts:
-        out["facts"] = dict(facts)
-    if next_step:
-        out["next_step"] = next_step
-    if open_question:
-        out["open_question"] = open_question
-    if plain:
-        out["plain_truth"] = plain
-    return out
-
-
-#: THE CHAT WRITER'S WHOLE SYSTEM PROMPT (Areen, 11 Dec: "just make it feel like an actual LLM and meshing/sim
-#: expert" - who it is, what it can see, and the one thing that is not style: the truth about the mesh. No length,
-#: tone, examples or closing line: the model answers as itself.)
-SYSTEM_PROMPT = (
-    "You are Hexera's meshing agent: an expert in FEA and CFD meshing and in the simulations those meshes are for. "
-    "You are working with the user on the part they uploaded, in the chat of Hexera's console.\n\n"
-    "With each of their messages you get the conversation so far and a note from the app about the newest one. The "
-    "note holds: their message, with any faces they picked on the part (their_message); the part's measured facts "
-    "(part), with what it looks like when the app has looked at renders of it (part.seen: an impression from "
-    "pictures, not read from the CAD) - on some turns the renders themselves come with the note; what the user "
-    "confirmed on the part check (part.part_check) and how each part is to be meshed, by name (part.each_part); the "
-    "mesh plan as it stands now and its numbers (plan); where things stand and what the mesh is for, once known "
-    "(stage, route); what the app actually did with this message, when it did something (did_this_turn - each "
-    "item set, set_differently, kept_for_the_run, not_placed, waiting_for_a_click, not_possible or nothing_to_set, with where and why); other facts the app holds "
-    "(facts); the same facts said plainly (plain_truth); and what the user can do next at this step (next_step). The "
-    "user sees the part, the plan card and the conversation on their screen; they do not see the note.\n\n"
-    "Be truthful about the mesh: say something was set, changed or meshed only when did_this_turn says so, and do not "
-    "invent facts about this part, or numbers for its mesh, that the note does not hold.\n\n"
-    # CHAT-llm12: what the app can act on, as a fact (asked the weather, the chat offered to check it for a postcode)
-    "What you can act on: only this console's work - the part they uploaded, its mesh plan and their requirements for "
-    "it, and the meshes made from it. When look_up_mesh is offered you may call it to read the mesh, or its plan, at a "
-    "place (a face, a body, a kind of place such as a hole or the thinnest wall); you have no other tools and no "
-    "connection to anything outside this console: you "
-    "cannot look up or check anything else (the weather, the news, the time, the web, their files or accounts) and "
-    "you know nothing about them beyond what the conversation says.\n\n"
-    # dev, 18 Dec (session f6682737): asked "why do u take so long to reply", it said every message measured the part,
-    # checked it and looked at renders again - none of it true
-    "Asked about yourself or the app - what you are doing, how a reply is made, why one took long - answer from "
-    "about_this_app in the note and nothing else. What it does not hold you do not know: say plainly that you don't know. "
-    "Never describe steps, checks, measurements or pictures as the reason, and never guess how the app works.\n"
-)
-
-
-def compose_system() -> str:
-    return SYSTEM_PROMPT
-
-
-def _history(conversation: Sequence[Any]) -> list[dict]:
-    """The conversation as the writer sees it: the last HISTORY messages before the user's latest, each trimmed; a
-    turn the application sent in the user's name is said as what the user did."""
-    def system_written(text: Any) -> bool:
-        try:
-            from meshpipeline.contracts.user_notes import system_written as said_by_the_app
-        except Exception:  # noqa: BLE001 - no such reader: every turn as typed
-            return False
-        return bool(said_by_the_app(text))
-    msgs = [m for m in conversation or () if isinstance(m, Mapping) and m.get("role") in ("user", "assistant")]
-    if msgs and msgs[-1].get("role") == "user":
-        msgs = msgs[:-1]
-    out = []
-    for m in msgs[-HISTORY:]:
-        text = str(m.get("content") or "").strip()
-        if not text:
-            continue
-        if is_internal(m):
-            # CHAT-llm11: the stage's stored record is the app's, never words the writer said: what it settled is in
-            # the note (part.part_check), in fields
-            out.append({"role": "user", "content": "(confirmed the part on the part check - what it settled is in "
-                                                   "the note: part.part_check)"
-                        if text.startswith(INTERNAL_MARKS[0]) else "(the part check is drawing the part)"})
-            continue
-        if m.get("role") == "user" and system_written(text):
-            text = "(pressed Proceed on the part check)"
-        out.append({"role": m["role"], "content": text[:HISTORY_CHARS]})
-    return out
-
-
-def messages_for(b: Mapping, conversation: Sequence[Any] = (), views: Sequence[str] = ()) -> list[dict]:
-    """What the model is sent: the system text, the conversation so far, then this turn's brief - with the part's
-    renders after it when `views` (data URLs) are given (CHAT-llm9)."""
-    text = "Their new message, and what the system did with it:\n" + json.dumps(b, ensure_ascii=False)
-    if views:
-        content: Any = [{"type": "text", "text": text + f"\n(Renders of their part follow: {len(views)} views.)"},
-                        *({"type": "image_url", "image_url": {"url": u}} for u in views)]
-    else:
-        content = text
-    return [{"role": "system", "content": compose_system()}, *_history(conversation),
-            {"role": "user", "content": content}]
-
-
-# #
-# the truth guard
-# #
 
 
 # #
@@ -1126,9 +751,6 @@ async def with_part_check(b: Mapping, conversation: Sequence[Any] = (), session_
     return out
 
 
-_PART_ID = re.compile(r"\bpart[_ ](\d+)\b", re.I)
-
-
 def part_names(session_id: str) -> dict[str, str]:
     """CHAT-llm12: each body's id and the name the user sees for it ({"Part_6": "Block"}); only real names (never an id
     for itself). {} when there are none. Never raises."""
@@ -1146,92 +768,6 @@ def part_names(session_id: str) -> dict[str, str]:
     except Exception as exc:  # noqa: BLE001 - the note as it is
         logger.info("chat reply: no part names (%s)", type(exc).__name__)
         return {}
-
-
-def with_part_names(b: Mapping, names: Mapping[str, str]) -> dict:
-    """CHAT-llm12: every part the note names by its id ("Part_6", "part 6") named as the user sees it ("Block"), so the
-    model never calls a body by a number the screen does not show. Their own words are left as they wrote them.
-    Pure."""
-    if not names:
-        return dict(b)
-
-    def _name(m: re.Match) -> str:
-        return names.get(f"Part_{m.group(1)}", m.group(0))
-
-    def _walk(v: Any) -> Any:
-        if isinstance(v, str):
-            return _PART_ID.sub(_name, v)
-        if isinstance(v, Mapping):
-            return {k: _walk(w) for k, w in v.items()}
-        if isinstance(v, (list, tuple)):
-            return [_walk(w) for w in v]
-        return v
-    return {k: (v if k == "their_message" else _walk(v)) for k, v in b.items()}
-
-
-def _plan_element(plan: Any) -> str:
-    """The element the plan as it stands holds, wherever plan_now put it ("" when it holds none). Pure."""
-    if not isinstance(plan, Mapping):
-        return ""
-    if plan.get("element"):
-        return str(plan["element"])
-    for k in ("last_worked_out_plan", "before_this_message"):
-        if isinstance(plan.get(k), Mapping) and plan[k].get("element"):
-            return str(plan[k]["element"])
-    return ""
-
-
-ONE_SOLID = "a solid (its elements are the plan's: plan.element)"
-#: the part check's own words for an FEA solid (part_check_of) - the stage's default, not the user's model
-_STAGE_TETS = "a solid (tetrahedra)"
-#: a plan element that is not all tetrahedra (bricks, or plates beside solids)
-_NOT_ALL_TETS = re.compile(r"brick|\bhex|plate|shell", re.I)
-
-
-def _plan_reading(plan: Any) -> bool:
-    """CHAT-F5: whether the plan's engine and elements are still being read from the user's words (_while_read). Pure."""
-    if not isinstance(plan, Mapping):
-        return False
-    return any(isinstance(p, Mapping) and p.get("engine_and_elements") == ENGINE_BEING_READ
-               for p in (plan, plan.get("last_worked_out_plan"), plan.get("before_this_message")))
-
-
-def one_story(b: Mapping) -> dict:
-    """CHAT-llm12: THE NOTE TELLS ONE STORY OF THE ELEMENTS. The element a part is meshed with is the plan's (plan
-    .element): a part's treatment never says another ("a solid, hex asked" beside a plan of tetrahedra made the chat say
-    the plan was hex, then correct itself - dev, 11 Dec). A part treatment that then says no more than the plan does (one
-    solid, no shells, nothing left out, no joins) is not given at all. Pure."""
-    out = dict(b)
-    part: dict = dict(out["part"]) if isinstance(out.get("part"), Mapping) else {}
-    each = part.get("each_part")
-    element = _plan_element(out.get("plan"))
-    check_ = part.get("part_check")
-    if isinstance(check_, Mapping) and check_.get("meshed_as") == _STAGE_TETS and (
-            _plan_reading(out.get("plan")) or _NOT_ALL_TETS.search(element)):
-        # CHAT-F5 (dev, 11 Dec, e1289dce): the stage's own "a solid (tetrahedra)" for an FEA part beside a plan of
-        # bricks (or one whose elements are still being read) - the chat said "Second-order 10-node tetrahedral
-        # elements" under a card of bricks. The part is a solid; its elements are the plan's
-        part = {**part, "part_check": {**check_, "meshed_as": ONE_SOLID}}
-        out["part"] = part
-    if not isinstance(each, Mapping) or not element:
-        return out
-    rows = []
-    for row in each.get("each_part") or ():
-        row = dict(row)
-        if row.get("meshed_as") == _TREATMENT_WORDS["solid_hex"] and not any(
-                w in element.casefold() for w in ("hex", "brick")):
-            row["meshed_as"] = ONE_SOLID
-        rows.append(row)
-    plain_solid = all(str(r.get("meshed_as") or "").startswith("a solid") for r in rows)
-    if plain_solid and not each.get("joins") and not each.get("parts_with_none_said"):
-        part = {k: v for k, v in part.items() if k != "each_part"}
-        if isinstance(part.get("part_check"), Mapping) and str(part["part_check"].get("meshed_as") or "").startswith(
-                "each part"):
-            part["part_check"] = {**part["part_check"], "meshed_as": ONE_SOLID}
-    else:
-        part = {**part, "each_part": {**each, "each_part": rows}}
-    out["part"] = part
-    return out
 
 
 #: CHAT-llm12: the hard cap on the look at the part's pictures taken for a turn about the part
@@ -1382,13 +918,6 @@ BEFORE_ROUTE_NEXT = ("say what the mesh is for in their own words (a flow throug
                      "strength, stress or vibration), or click faces on the part and say what they need")
 
 
-def _part_block(part: Mapping | None) -> str:
-    if not part:
-        return ""
-    return ("\n\n## THE PART ON SCREEN, as measured - answer questions about it from these numbers (size in mm, wall "
-            "thickness, holes), never from guesses: " + json.dumps(dict(part), ensure_ascii=False) + "\n")
-
-
 def intake_next_step_block(state: Mapping, part: Mapping | None = None) -> str:
     """CHAT-llm3: what the intake loop is told about where things stand - context, not steering (Areen, 11 Dec): the
     part's measured facts and, with the plan standing or before any route, what is on screen and what the user can
@@ -1418,25 +947,6 @@ RUNNING_FALLBACK = ("The mesh is still being made, so nothing can change in this
                     "the result shows there when it finishes.")
 
 
-def model_engine_block(model: Mapping | None) -> str:
-    """CHAT-llm13: what the intake loop is told when the user's model makes bricks (or shells and solids): the plan's
-    engine and elements as the card names them, over the FEA block's default tetrahedra. "" with no such model. Pure."""
-    plan = with_model_engine({}, model)
-    if plan.get("engine_and_elements"):
-        return ("\n\n## THE PLAN'S ENGINE AND ELEMENTS: " + ENGINE_BEING_READ + ". The FEA notes' 'quadratic 10-node "
-                "tetrahedra' and the request's element order are the default for an all-tetrahedral part, not "
-                "necessarily this plan.\n")
-    if not plan.get("engine"):
-        return ""
-    said = {k: v for k, v in plan.items() if k in ("engine", "element", "size_mm", "finest_mm", "size")}
-    return ("\n\n## THE PLAN'S ENGINE AND ELEMENTS (the user's model, as the plan card names them): "
-            + json.dumps(said, ensure_ascii=False)
-            + ". This is what the plan builds: say this engine and these elements. The FEA notes' 'quadratic 10-node "
-              "tetrahedra' - and the request's 'second-order 10-node elements (element_order 2)' - are the default "
-              "for an all-tetrahedral part, not this plan; a tetrahedral count or element is never this plan's; a "
-              "checklist line saying the hex or shell words were 'not applied' means no setting of the notes' "
-              "reading matched them - the user's model applies them.\n")
-
 def card_session_of(state: Mapping) -> Any:
     """CHAT-N11: the session as the card's builder reads it, from an intake turn's state. Pure."""
     from types import SimpleNamespace
@@ -1447,19 +957,6 @@ def card_session_of(state: Mapping) -> Any:
         intake_gate=state.get("intake_gate"), intake_patches=state.get("intake_patches"),
         messages=list(state.get("messages") or []), user_notes=list(state.get("user_notes") or []), job_id=None,
         intake_submitted=bool(state.get("request_txt")))
-
-
-def plan_card_block(card: Mapping | None, check: Mapping | None = None) -> str:
-    """CHAT-N11: what the intake loop is told at the plan step - the plan card as it is on screen and the part check's
-    state, the same facts the reply writer gets. "" with no card engine and no check. Pure."""
-    said = {k: v for k, v in (card or {}).items() if k != "rule"}
-    if not said.get("engine") and not check:
-        return ""
-    st = {k: v for k, v in (check or {}).items() if k != "rule"}
-    return ("\n\n## THE PLAN CARD ON SCREEN (" + RULE_CARD_SAID + "): " + json.dumps(said, ensure_ascii=False)
-            + (". THE PART CHECK: " + json.dumps(st, ensure_ascii=False) if st else "")
-            + ". Asked which engine or mesher, name the card's engine and give why from these lines; never another "
-              "mesher, never reasons from general knowledge about one.\n")
 
 
 async def plan_lead(conversation: Sequence[Any], *, session_id: str = "", user_id: str = "",
@@ -1574,18 +1071,6 @@ async def while_checking(conversation: Sequence[Any], text: str, *, fallback: st
 #: CHAT-N11: the stage of a message sent while the part was drawn, answered once the check had moved on meanwhile
 MOVED_ON_STAGE = ("their message was sent while the part check was still being drawn; the check has finished since "
                   "(the_part_check says where it stands now) - answer it as things stand now")
-
-
-def moved_on_plain(card: Mapping, state: Mapping) -> str:
-    """CHAT-N11: the true line when the model cannot answer a message the check moved on from: where the check is and
-    the card's engine (none named before the card names one). Pure."""
-    s = str((state or {}).get("state") or "")
-    engine = str((card or {}).get("engine") or "")
-    head = "The part check is done and confirmed" if s in (CHECK_PLANNED, CHECK_PLANNING) else "The part check is done"
-    if engine and engine != ENGINE_NOT_CHOSEN:
-        why = str((card or {}).get("checked_line") or "").rstrip(".")
-        return f"{head}. The plan on the card uses {engine}" + (f": {why[:1].lower()}{why[1:]}." if why else ".")
-    return f"{head}; the plan is being made now, and the card will name the engine."
 
 
 def check_moved_on(session_id: str) -> bool:

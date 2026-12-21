@@ -15,6 +15,7 @@ serde = "1"
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip", "unbounded_depth"] }
 mimalloc = { version = "0.1", features = ["local_dynamic_tls"] }
 fancy-regex = "0.16"
+turn-rs = { path = "../turn-rs", default-features = false }
 vocabulary-rs = { path = "../vocabulary-rs", default-features = false }
 ground-plane-rs = { path = "../ground-plane-rs", default-features = false }
 measured-setup-rs = { path = "../measured-setup-rs", default-features = false }
@@ -24,7 +25,6 @@ user-notes-rs = { path = "../user-notes-rs", default-features = false }
 geometry-declaration-rs = { path = "../geometry-declaration-rs", default-features = false }
 mesh-units-rs = { path = "../mesh-units-rs", default-features = false }
 question-rs = { path = "../question-rs", default-features = false }
-plan-talk-rs = { path = "../plan-talk-rs", default-features = false }
 num-bigint = "0.4"
 
 [features]

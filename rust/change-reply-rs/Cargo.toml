@@ -18,7 +18,6 @@ vocabulary-rs = { path = "../vocabulary-rs", default-features = false }
 ground-plane-rs = { path = "../ground-plane-rs", default-features = false }
 said-kind-rs = { path = "../said-kind-rs", default-features = false }
 turn-rs = { path = "../turn-rs", default-features = false }
-plan-talk-rs = { path = "../plan-talk-rs", default-features = false }
 reply-did-rs = { path = "../reply-did-rs", default-features = false }
 
 [features]

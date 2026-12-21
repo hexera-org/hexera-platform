@@ -4,6 +4,7 @@
 #![forbid(unsafe_code)]
 
 use std::sync::OnceLock;
+use turn_rs::port::{as_float, at, at_or, commas, int, py_int};
 
 use engine_text_rs::port::{compile, found, sub, translate};
 use fancy_regex::Regex;
@@ -12,7 +13,6 @@ use ground_plane_rs::port::iterate;
 use measured_setup_rs::port::float;
 use mesh_units_rs::port::export_units_words;
 use num_bigint::BigInt;
-use plan_talk_rs::port::{as_float, at, at_or, commas, int, whole_or_0};
 use question_rs::port::is_question;
 use said_kind_rs::port::{Words, fold};
 use serde_json::{Value, json};
@@ -61,6 +61,15 @@ macro_rules! says {
     }};
 }
 
+/// `int(v or 0)`.
+fn int_or_0(v: &Value) -> Result<BigInt, String> {
+    if truthy(v) {
+        py_int(v)
+    } else {
+        Ok(BigInt::ZERO)
+    }
+}
+
 fn space(c: char) -> bool {
     c.is_whitespace() || ('\u{1C}'..='\u{1F}').contains(&c)
 }
@@ -104,7 +113,7 @@ pub fn counted_as(state: Value) -> Result<String, String> {
 
 /// `delivered_count`: the last run's delivered mesh size, None when no run delivered one.
 fn delivered(state: &Value) -> Result<Option<BigInt>, String> {
-    match whole_or_0(&at_or(&previous(state)?, "cells")?) {
+    match int_or_0(&at_or(&previous(state)?, "cells")?) {
         Ok(n) => Ok(Some(n).filter(|n| *n > BigInt::ZERO)),
         Err(e) if e.starts_with("TypeError") || e.starts_with("ValueError") => Ok(None),
         Err(e) => Err(e),

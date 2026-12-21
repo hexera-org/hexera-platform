@@ -1,0 +1,136 @@
+{"fn": "tetrahedra_words", "args": [-2]}
+{"fn": "tetrahedra_words", "args": [-1]}
+{"fn": "tetrahedra_words", "args": [0]}
+{"fn": "tetrahedra_words", "args": [1]}
+{"fn": "tetrahedra_words", "args": [2]}
+{"fn": "tetrahedra_words", "args": [3]}
+{"fn": "tetrahedra_words", "args": [4]}
+{"fn": "tetrahedra_words", "args": [5]}
+{"fn": "plan_engine_words", "args": [[]]}
+{"fn": "plan_element_words", "args": [[]]}
+{"fn": "plan_engine_words", "args": [["solid"]]}
+{"fn": "plan_engine_words", "args": [["solid", "solid"]]}
+{"fn": "plan_element_words", "args": [["solid"]]}
+{"fn": "plan_element_words", "args": [["solid", "solid"]]}
+{"fn": "plan_engine_words", "args": [["shell"]]}
+{"fn": "plan_engine_words", "args": [["shell", "shell"]]}
+{"fn": "plan_element_words", "args": [["shell"]]}
+{"fn": "plan_element_words", "args": [["shell", "shell"]]}
+{"fn": "plan_engine_words", "args": [["solid", "shell"]]}
+{"fn": "plan_engine_words", "args": [["shell", "solid", "solid"]]}
+{"fn": "plan_element_words", "args": [["solid", "shell"]]}
+{"fn": "plan_element_words", "args": [["shell", "solid", "solid"]]}
+{"fn": "plan_engine_words", "args": [["solid_hex"]]}
+{"fn": "plan_engine_words", "args": [["solid_hex", "solid_hex"]]}
+{"fn": "plan_element_words", "args": [["solid_hex"]]}
+{"fn": "plan_element_words", "args": [["solid_hex", "solid_hex"]]}
+{"fn": "plan_engine_words", "args": [["solid", "solid_hex"]]}
+{"fn": "plan_engine_words", "args": [["solid_hex", "solid", "solid"]]}
+{"fn": "plan_element_words", "args": [["solid", "solid_hex"]]}
+{"fn": "plan_element_words", "args": [["solid_hex", "solid", "solid"]]}
+{"fn": "plan_engine_words", "args": [["shell", "solid_hex"]]}
+{"fn": "plan_engine_words", "args": [["solid_hex", "shell", "shell"]]}
+{"fn": "plan_element_words", "args": [["shell", "solid_hex"]]}
+{"fn": "plan_element_words", "args": [["solid_hex", "shell", "shell"]]}
+{"fn": "plan_engine_words", "args": [["solid", "shell", "solid_hex"]]}
+{"fn": "plan_engine_words", "args": [["solid_hex", "shell", "solid", "solid"]]}
+{"fn": "plan_element_words", "args": [["solid", "shell", "solid_hex"]]}
+{"fn": "plan_element_words", "args": [["solid_hex", "shell", "solid", "solid"]]}
+{"fn": "plan_engine_words", "args": [["leave_out"]]}
+{"fn": "plan_engine_words", "args": [["leave_out", "leave_out"]]}
+{"fn": "plan_element_words", "args": [["leave_out"]]}
+{"fn": "plan_element_words", "args": [["leave_out", "leave_out"]]}
+{"fn": "plan_engine_words", "args": [["solid", "leave_out"]]}
+{"fn": "plan_engine_words", "args": [["leave_out", "solid", "solid"]]}
+{"fn": "plan_element_words", "args": [["solid", "leave_out"]]}
+{"fn": "plan_element_words", "args": [["leave_out", "solid", "solid"]]}
+{"fn": "plan_engine_words", "args": [["shell", "leave_out"]]}
+{"fn": "plan_engine_words", "args": [["leave_out", "shell", "shell"]]}
+{"fn": "plan_element_words", "args": [["shell", "leave_out"]]}
+{"fn": "plan_element_words", "args": [["leave_out", "shell", "shell"]]}
+{"fn": "plan_engine_words", "args": [["solid", "shell", "leave_out"]]}
+{"fn": "plan_engine_words", "args": [["leave_out", "shell", "solid", "solid"]]}
+{"fn": "plan_element_words", "args": [["solid", "shell", "leave_out"]]}
+{"fn": "plan_element_words", "args": [["leave_out", "shell", "solid", "solid"]]}
+{"fn": "plan_engine_words", "args": [["solid_hex", "leave_out"]]}
+{"fn": "plan_engine_words", "args": [["leave_out", "solid_hex", "solid_hex"]]}
+{"fn": "plan_element_words", "args": [["solid_hex", "leave_out"]]}
+{"fn": "plan_element_words", "args": [["leave_out", "solid_hex", "solid_hex"]]}
+{"fn": "plan_engine_words", "args": [["solid", "solid_hex", "leave_out"]]}
+{"fn": "plan_engine_words", "args": [["leave_out", "solid_hex", "solid", "solid"]]}
+{"fn": "plan_element_words", "args": [["solid", "solid_hex", "leave_out"]]}
+{"fn": "plan_element_words", "args": [["leave_out", "solid_hex", "solid", "solid"]]}
+{"fn": "plan_engine_words", "args": [["shell", "solid_hex", "leave_out"]]}
+{"fn": "plan_engine_words", "args": [["leave_out", "solid_hex", "shell", "shell"]]}
+{"fn": "plan_element_words", "args": [["shell", "solid_hex", "leave_out"]]}
+{"fn": "plan_element_words", "args": [["leave_out", "solid_hex", "shell", "shell"]]}
+{"fn": "plan_engine_words", "args": [["solid", "shell", "solid_hex", "leave_out"]]}
+{"fn": "plan_engine_words", "args": [["leave_out", "solid_hex", "shell", "solid", "solid"]]}
+{"fn": "plan_element_words", "args": [["solid", "shell", "solid_hex", "leave_out"]]}
+{"fn": "plan_element_words", "args": [["leave_out", "solid_hex", "shell", "solid", "solid"]]}
+{"fn": "plan_engine_words", "args": [["x"]]}
+{"fn": "plan_engine_words", "args": [["x", "x"]]}
+{"fn": "plan_element_words", "args": [["x"]]}
+{"fn": "plan_element_words", "args": [["x", "x"]]}
+{"fn": "plan_engine_words", "args": [["solid", "x"]]}
+{"fn": "plan_engine_words", "args": [["x", "solid", "solid"]]}
+{"fn": "plan_element_words", "args": [["solid", "x"]]}
+{"fn": "plan_element_words", "args": [["x", "solid", "solid"]]}
+{"fn": "plan_engine_words", "args": [["shell", "x"]]}
+{"fn": "plan_engine_words", "args": [["x", "shell", "shell"]]}
+{"fn": "plan_element_words", "args": [["shell", "x"]]}
+{"fn": "plan_element_words", "args": [["x", "shell", "shell"]]}
+{"fn": "plan_engine_words", "args": [["solid", "shell", "x"]]}
+{"fn": "plan_engine_words", "args": [["x", "shell", "solid", "solid"]]}
+{"fn": "plan_element_words", "args": [["solid", "shell", "x"]]}
+{"fn": "plan_element_words", "args": [["x", "shell", "solid", "solid"]]}
+{"fn": "plan_engine_words", "args": [["solid_hex", "x"]]}
+{"fn": "plan_engine_words", "args": [["x", "solid_hex", "solid_hex"]]}
+{"fn": "plan_element_words", "args": [["solid_hex", "x"]]}
+{"fn": "plan_element_words", "args": [["x", "solid_hex", "solid_hex"]]}
+{"fn": "plan_engine_words", "args": [["solid", "solid_hex", "x"]]}
+{"fn": "plan_engine_words", "args": [["x", "solid_hex", "solid", "solid"]]}
+{"fn": "plan_element_words", "args": [["solid", "solid_hex", "x"]]}
+{"fn": "plan_element_words", "args": [["x", "solid_hex", "solid", "solid"]]}
+{"fn": "plan_engine_words", "args": [["shell", "solid_hex", "x"]]}
+{"fn": "plan_engine_words", "args": [["x", "solid_hex", "shell", "shell"]]}
+{"fn": "plan_element_words", "args": [["shell", "solid_hex", "x"]]}
+{"fn": "plan_element_words", "args": [["x", "solid_hex", "shell", "shell"]]}
+{"fn": "plan_engine_words", "args": [["solid", "shell", "solid_hex", "x"]]}
+{"fn": "plan_engine_words", "args": [["x", "solid_hex", "shell", "solid", "solid"]]}
+{"fn": "plan_element_words", "args": [["solid", "shell", "solid_hex", "x"]]}
+{"fn": "plan_element_words", "args": [["x", "solid_hex", "shell", "solid", "solid"]]}
+{"fn": "plan_engine_words", "args": [["leave_out", "x"]]}
+{"fn": "plan_engine_words", "args": [["x", "leave_out", "leave_out"]]}
+{"fn": "plan_element_words", "args": [["leave_out", "x"]]}
+{"fn": "plan_element_words", "args": [["x", "leave_out", "leave_out"]]}
+{"fn": "plan_engine_words", "args": [["solid", "leave_out", "x"]]}
+{"fn": "plan_engine_words", "args": [["x", "leave_out", "solid", "solid"]]}
+{"fn": "plan_element_words", "args": [["solid", "leave_out", "x"]]}
+{"fn": "plan_element_words", "args": [["x", "leave_out", "solid", "solid"]]}
+{"fn": "plan_engine_words", "args": [["shell", "leave_out", "x"]]}
+{"fn": "plan_engine_words", "args": [["x", "leave_out", "shell", "shell"]]}
+{"fn": "plan_element_words", "args": [["shell", "leave_out", "x"]]}
+{"fn": "plan_element_words", "args": [["x", "leave_out", "shell", "shell"]]}
+{"fn": "plan_engine_words", "args": [["solid", "shell", "leave_out", "x"]]}
+{"fn": "plan_engine_words", "args": [["x", "leave_out", "shell", "solid", "solid"]]}
+{"fn": "plan_element_words", "args": [["solid", "shell", "leave_out", "x"]]}
+{"fn": "plan_element_words", "args": [["x", "leave_out", "shell", "solid", "solid"]]}
+{"fn": "plan_engine_words", "args": [["solid_hex", "leave_out", "x"]]}
+{"fn": "plan_engine_words", "args": [["x", "leave_out", "solid_hex", "solid_hex"]]}
+{"fn": "plan_element_words", "args": [["solid_hex", "leave_out", "x"]]}
+{"fn": "plan_element_words", "args": [["x", "leave_out", "solid_hex", "solid_hex"]]}
+{"fn": "plan_engine_words", "args": [["solid", "solid_hex", "leave_out", "x"]]}
+{"fn": "plan_engine_words", "args": [["x", "leave_out", "solid_hex", "solid", "solid"]]}
+{"fn": "plan_element_words", "args": [["solid", "solid_hex", "leave_out", "x"]]}
+{"fn": "plan_element_words", "args": [["x", "leave_out", "solid_hex", "solid", "solid"]]}
+{"fn": "plan_engine_words", "args": [["shell", "solid_hex", "leave_out", "x"]]}
+{"fn": "plan_engine_words", "args": [["x", "leave_out", "solid_hex", "shell", "shell"]]}
+{"fn": "plan_element_words", "args": [["shell", "solid_hex", "leave_out", "x"]]}
+{"fn": "plan_element_words", "args": [["x", "leave_out", "solid_hex", "shell", "shell"]]}
+{"fn": "plan_engine_words", "args": [["solid", "shell", "solid_hex", "leave_out", "x"]]}
+{"fn": "plan_engine_words", "args": [["x", "leave_out", "solid_hex", "shell", "solid", "solid"]]}
+{"fn": "plan_element_words", "args": [["solid", "shell", "solid_hex", "leave_out", "x"]]}
+{"fn": "plan_element_words", "args": [["x", "leave_out", "solid_hex", "shell", "solid", "solid"]]}
+{"fn": "plan_engine_words", "args": [null]}
+{"fn": "plan_element_words", "args": [null]}

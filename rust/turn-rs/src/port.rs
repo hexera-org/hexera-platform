@@ -581,6 +581,142 @@ pub fn equal(a: &Value, b: &Value) -> bool {
     }
 }
 
+// ------------------------------------------------------------------------------------------------
+// a mapping's fields and numbers, for the modules built on this one
+
+/// `v.get(key)` on a mapping; None when `v` is none.
+fn held<'a>(v: &'a Value, key: &str) -> Option<Option<&'a Value>> {
+    if let Some(m) = ground_plane_rs::port::dict(v) {
+        return Some(m.get(key));
+    }
+    let (kind, pairs) = marker(v.as_object()?)?;
+    let at = |p: &&Value| p.get(0).and_then(Value::as_str) == Some(key);
+    let pairs = pairs.as_array().filter(|_| kind == "$dict")?;
+    Some(pairs.iter().find(at).and_then(|p| p.get(1)))
+}
+
+fn no_attribute(v: &Value) -> String {
+    format!(
+        "AttributeError: '{}' object has no attribute 'get'",
+        type_name(v)
+    )
+}
+
+/// `v.get(key)`: null for a key that is not there; Python's AttributeError for what is no mapping.
+pub fn at(v: &Value, key: &str) -> Result<Value, String> {
+    Ok(held(v, key)
+        .ok_or_else(|| no_attribute(v))?
+        .cloned()
+        .unwrap_or_default())
+}
+
+/// `(v or {}).get(key)`.
+pub fn at_or(v: &Value, key: &str) -> Result<Value, String> {
+    if vocabulary_rs::port::truthy(v) {
+        at(v, key)
+    } else {
+        Ok(Value::Null)
+    }
+}
+
+/// `str(v.get(key) or "")`.
+pub fn text_at(v: &Value, key: &str) -> Result<String, String> {
+    vocabulary_rs::port::str_or_empty(&at(v, key)?)
+}
+
+/// `str(v.get(first) or v.get(second) or "")`.
+pub fn either(v: &Value, first: &str, second: &str) -> Result<String, String> {
+    let said = text_at(v, first)?;
+    if said.is_empty() {
+        text_at(v, second)
+    } else {
+        Ok(said)
+    }
+}
+
+pub fn is_mapping(v: &Value) -> bool {
+    held(v, "").is_some()
+}
+
+/// `raw or ()`, iterated.
+pub fn items(raw: &Value) -> Result<Vec<Value>, String> {
+    if vocabulary_rs::port::truthy(raw) {
+        iterate(raw)
+    } else {
+        Ok(Vec::new())
+    }
+}
+
+/// The mappings among `raw or ()`.
+pub fn mappings(raw: &Value) -> Result<Vec<Value>, String> {
+    Ok(items(raw)?.into_iter().filter(is_mapping).collect())
+}
+
+/// `float(v)`, or Python's error.
+pub fn number(v: &Value) -> Result<f64, String> {
+    match (float(v), v) {
+        (Some(f), _) => Ok(f),
+        (None, Value::String(s)) => Err(format!(
+            "ValueError: could not convert string to float: {}",
+            py_str(&json!([s])).map(|list| list[1..list.len() - 1].to_owned())?
+        )),
+        (None, _) if type_name(v) == "int" => {
+            Err("OverflowError: int too large to convert to float".into())
+        }
+        (None, _) => Err(format!(
+            "TypeError: float() argument must be a string or a real number, not '{}'",
+            type_name(v)
+        )),
+    }
+}
+
+/// `float(n)`, or Python's error.
+pub fn as_float(n: &BigInt) -> Result<f64, String> {
+    let x: Option<f64> = n.to_string().parse().ok();
+    let x = x.filter(|x| x.is_finite());
+    x.ok_or_else(|| "OverflowError: int too large to convert to float".into())
+}
+
+/// An int as the bindings carry it.
+pub fn int(n: &BigInt) -> Value {
+    i64::try_from(n).map_or_else(|_| json!({ "$int": n.to_string() }), |n| json!(n))
+}
+
+/// `f"{n:,}"`.
+pub fn commas(n: &BigInt) -> String {
+    let all = n.to_string();
+    let (sign, digits) = all
+        .strip_prefix('-')
+        .map_or(("", all.as_str()), |d| ("-", d));
+    let first = (digits.len() + 2) % 3 + 1;
+    let mut out = format!("{sign}{}", &digits[..first]);
+    for at in (first..digits.len()).step_by(3) {
+        out.push(',');
+        out.push_str(&digits[at..at + 3]);
+    }
+    out
+}
+
+/// `f"{v:g}"` of a number.
+pub fn general(v: &Value) -> Result<String, String> {
+    match type_name(v) {
+        "int" | "float" | "bool" => Ok(measured_setup_rs::port::g(number(v)?, 6)),
+        "str" => Err("ValueError: Unknown format code 'g' for object of type 'str'".into()),
+        kind => Err(format!(
+            "TypeError: unsupported format string passed to {kind}.__format__"
+        )),
+    }
+}
+
+/// `" ".join(text.split())`.
+pub fn joined(text: &str) -> String {
+    let words: Vec<&str> = text
+        .split(|c: char| c.is_whitespace() || matches!(c, '\u{1c}'..='\u{1f}'))
+        .filter(|w| !w.is_empty())
+        .collect();
+    words.join(" ")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

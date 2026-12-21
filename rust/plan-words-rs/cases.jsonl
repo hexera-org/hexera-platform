@@ -1,0 +1,555 @@
+{"fn": "tetrahedra_words", "args": [-1], "ok": "tetrahedra", "post": true}
+{"fn": "tetrahedra_words", "args": [-2147483648], "ok": "tetrahedra", "post": true}
+{"fn": "tetrahedra_words", "args": [0], "ok": "tetrahedra", "post": true}
+{"fn": "tetrahedra_words", "args": [42], "ok": "tetrahedra", "post": true}
+{"fn": "tetrahedra_words", "args": [7], "ok": "tetrahedra", "post": true}
+{"fn": "tetrahedra_words", "args": [255], "ok": "tetrahedra", "post": true}
+{"fn": "tetrahedra_words", "args": [-100], "ok": "tetrahedra", "post": true}
+{"fn": "tetrahedra_words", "args": [9223372036854775807], "ok": "tetrahedra", "post": true}
+{"fn": "tetrahedra_words", "args": [100], "ok": "tetrahedra", "post": true}
+{"fn": "tetrahedra_words", "args": [2147483647], "ok": "tetrahedra", "post": true}
+{"fn": "tetrahedra_words", "args": [2], "ok": "10-node (quadratic) tetrahedra", "post": true}
+{"fn": "tetrahedra_words", "args": [1], "ok": "4-node (linear) tetrahedra", "post": true}
+{"fn": "tetrahedra_words", "args": [-7], "ok": "tetrahedra", "post": true}
+{"fn": "tetrahedra_words", "args": [2147483648], "ok": "tetrahedra", "post": true}
+{"fn": "tetrahedra_words", "args": [-2147483649], "ok": "tetrahedra", "post": true}
+{"fn": "tetrahedra_words", "args": [9007199254740993], "ok": "tetrahedra", "post": true}
+{"fn": "tetrahedra_words", "args": [-9223372036854775808], "ok": "tetrahedra", "post": true}
+{"fn": "plan_engine_words", "args": [[":", "éé", "a"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["key_name-1", "ΣΊΣΥΦΟΣ", ":"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["line1\nline2", "日本語のテキスト"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["{name} has {count} items", "a.b.c"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [[]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["  padded  Hello World", "hello world", "a"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["ab", "日本語のテキスト"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["日本語のテキスト", "hello"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["src/a/b.tsa😀b😀c", "a..b"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["İstanbul"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["ab", "İstanbulHELLO", "./x/**/*.jsonemoji 👍🏽 mix"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["😀"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [{"$undefined": true}], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["HELLO", "line1\nline2"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [[".leading", "a", "emoji 👍🏽 mixa😀b😀c"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["ΣΊΣΥΦΟΣ", "﻿bom  padded  "]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["hello", "./x/**/*.jsonline1\nline2", "abc"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["", "ns:key.pathHELLO", "trailing."]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["ab", "key_name-1a:b:c"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["日本語のテキスト"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["Hello World", "ünïcödé", "hello worldhello"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["hello", "hello"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["é"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["tab\tseparated"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["a..b", "tab\tseparated"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["{name} has {count} itemsHELLO", "trailing.src/a/b.ts"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["straße.leading", "a:b:ctab\tseparated"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["emoji 👍🏽 mix"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["ΣΊΣΥΦΟΣa..b"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["ns:key.path", "ns:key.pathİstanbul"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["src/a/b.ts", ".leadinga😀b😀c"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["a.b.c  padded  ", "é"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["hello world﻿bom", ".leading"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["key_name-1", "İstanbulHello World"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["src/a/b.ts", "﻿bom", "a.b.c"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["hello worldabc", ".leadingtab\tseparated", ""]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["line1\nline2", "trailing.", "emoji 👍🏽 mixhello"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["HELLO", "a.b.c"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["{name} has {count} items"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["trailing.key_name-1", "  padded  ", "HELLO"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["abcé"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["a😀b😀c"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["abc", "", ".leading"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["trailing.", "a"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["HELLO", "  padded  "]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["ünïcödé", "./x/**/*.json", "aa..b"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["tab\tseparatedkey_name-1"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["./x/**/*.json", "{name} has {count} items", ":"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["a:b:c", "İstanbulhello world", "Hello World"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [[":", "hello"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["a..b"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["line1\nline2﻿bom", "﻿bom"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["日本語のテキストHELLO", "emoji 👍🏽 mix"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [[":", "é"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["./x/**/*.jsona", "﻿bom", "src/a/b.ts"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["ünïcödé", "a.b.c", "src/a/b.ts"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["hello world"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["a..bΣΊΣΥΦΟΣ", "emoji 👍🏽 mixns:key.path", "ΣΊΣΥΦΟΣé"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["ünïcödé", "abc"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["ns:key.path", "Hello World"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["key_name-1"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["  padded  ", ":"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["ns:key.path", "hello", "Hello WorldHELLO"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["key_name-1", "é", "emoji 👍🏽 mix"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["é", "a:b:c", "abcline1\nline2"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["hello", "é", "line1\nline2"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["straßeabc", "ns:key.path", "Hello World"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["./x/**/*.jsona.b.c", "é", "éab"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["  padded  ", "abc", "key_name-1"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["a..bΣΊΣΥΦΟΣ"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["tab\tseparated", "emoji 👍🏽 mix", "line1\nline2"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["abc", "  padded  "]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["line1\nline2", "hello", "﻿bom"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["hello", "{name} has {count} items"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [[".leadingab", "日本語のテキスト"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["﻿bom"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["😀", "ΣΊΣΥΦΟΣ"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["ΣΊΣΥΦΟΣ", "ΣΊΣΥΦΟΣ", "trailing."]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["a.b.c"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["line1\nline2", "ab"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["hello worldtab\tseparated", "line1\nline2"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [[".leading"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["a:b:c", "key_name-1"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["", "key_name-1"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["İstanbul", "hello world"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["tab\tseparatedhello"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["ΣΊΣΥΦΟΣé", ".leading"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["a", "a", "a:b:c"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["key_name-1", "  padded  ", "ns:key.path"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["ünïcödéline1\nline2"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["ΣΊΣΥΦΟΣ", "a..bemoji 👍🏽 mix", "src/a/b.ts"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["ΣΊΣΥΦΟΣ", "hello world"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["日本語のテキストΣΊΣΥΦΟΣ", "﻿bom"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["a..b", "İstanbul"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["ns:key.pathkey_name-1", "ΣΊΣΥΦΟΣ", "日本語のテキスト"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["src/a/b.ts", ""]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["trailing.", "a..b"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["src/a/b.ts"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["line1\nline2", "HELLO"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["éemoji 👍🏽 mix", "İstanbul"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["abc"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["a😀b😀c", "a😀b😀c", ":"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["  padded  "]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["ünïcödé", "a", "﻿bom"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["Hello World", "emoji 👍🏽 mix", "emoji 👍🏽 mix"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["trailing.", "key_name-1"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["hello world", "hello world"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["emoji 👍🏽 mix./x/**/*.json", "ns:key.path", "trailing."]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["Hello World"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["straße"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [[":", ""]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["line1\nline2", "ΣΊΣΥΦΟΣ", "key_name-1"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["hello", "{name} has {count} items", "key_name-1"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["hello"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["line1\nline2", "İstanbul"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [[":", "﻿bom"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [[".leading", "hello"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["ab", ":"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["日本語のテキスト", "ns:key.path", "{name} has {count} items"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["ΣΊΣΥΦΟΣ", "tab\tseparated", "hello"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["  padded  ", "İstanbul", ":"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["Hello World", "line1\nline2", "ab"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["tab\tseparatedünïcödé"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["ünïcödé"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["HELLO", "a.b.c", "﻿bom"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["ab", "ns:key.path"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["straße  padded  ", "a😀b😀c", ""]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["./x/**/*.json", "é", "ab"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["{name} has {count} items", "  padded  ", "İstanbul"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [[":", "line1\nline2", "hello world"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["HELLO", "日本語のテキストtab\tseparated", "é"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["abc", "key_name-1", "﻿bom"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["src/a/b.ts", "abc", "  padded  "]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["abc😀", "a😀b😀c"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["日本語のテキスト", "İstanbul"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["trailing.", "trailing.", "src/a/b.ts"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["src/a/b.ts", "﻿bom"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["./x/**/*.json"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["HELLO"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["./x/**/*.json日本語のテキスト"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [[":Hello World", "日本語のテキスト", "ab"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["key_name-1", "﻿bom", "emoji 👍🏽 mix"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [[":", "a.b.c", "tab\tseparated"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["ΣΊΣΥΦΟΣ", "HELLO", "tab\tseparated"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [[""]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["aa..b"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [[":HELLO", "a😀b😀c"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["😀", "tab\tseparated"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["ns:key.pathHello World", ".leading", "./x/**/*.json"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["😀", ":"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["ab"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["a:b:c"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["", "aba", "  padded  "]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["ünïcödé", "a😀b😀c", "trailing."]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["hello world", "HELLO"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["ns:key.path﻿bom", "trailing."]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["trailing."]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["a:b:c", "tab\tseparated", "﻿bomemoji 👍🏽 mix"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [[":", "", "a.b.c"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["Hello World", "a:b:c", "a.b.c.leading"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["HELLO", "ns:key.path"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["a"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["ΣΊΣΥΦΟΣ", "line1\nline2trailing."]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["hello world", "abc"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["éünïcödé", "tab\tseparated./x/**/*.json"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["line1\nline2", ""]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["😀", "straße"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["line1\nline2", "😀", "ns:key.patha:b:c"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["HELLOns:key.path", "key_name-1", "é:"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["key_name-1a..b"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["", ":"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["😀", "abc", "src/a/b.ts"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["hello world﻿bom", "tab\tseparated"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [[":", "abc", "İstanbul"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["hello world", "{name} has {count} items"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["tab\tseparated", "tab\tseparatedkey_name-1", "ΣΊΣΥΦΟΣ"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["./x/**/*.json:", "hello world", "abc"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["ΣΊΣΥΦΟΣ", "abc  padded  ", "hello world"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [[".leading", "a", "tab\tseparated"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["  padded  ", "HELLO", "abtrailing."]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["😀src/a/b.ts", "é", "emoji 👍🏽 mix"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["HELLO", "hello world", "a"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["a..b", "key_name-1"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["key_name-1", "straße"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["abc", ".leading"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [[":"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["😀", "trailing.", "ünïcödé"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["trailing.é", "hello world", "ab"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["﻿bom", "trailing.tab\tseparated"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["ab日本語のテキスト", "İstanbul"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["a..b", "trailing.", "İstanbulab"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["  padded  ", "ns:key.path", "key_name-1"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["  padded  ", "./x/**/*.json"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["", "  padded  "]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["😀hello world", "😀ünïcödé"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["src/a/b.ts", "emoji 👍🏽 mix", "hello"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["hello world", "ΣΊΣΥΦΟΣ"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["﻿bom", "trailing.", "é"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["line1\nline2", "😀", "a.b.c"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [[".leading", "a..b", "src/a/b.ts"]], "ok": "", "post": true}
+{"fn": "plan_engine_words", "args": [["b", "a", "B", "é", "10", "9", "a"]], "ok": "", "post": true}
+{"fn": "plan_element_words", "args": [[":", "a.b.c", ":a:b:c"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["﻿bomΣΊΣΥΦΟΣ", "ünïcödé"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["HELLOİstanbul", "{name} has {count} itemstab\tseparated"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [{"$undefined": true}], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["helloa", "ünïcödéa.b.c"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["src/a/b.ts", "﻿bom"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [[]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["﻿boma..b"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["HELLO"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["é", "ünïcödé"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["tab\tseparated", "😀"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["Hello World  padded  ", "emoji 👍🏽 mix", "HELLO"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["ab"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["abc", "straße", "hello world"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["é", "{name} has {count} itemshello", "abc"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["ns:key.path", "ünïcödéhello world"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["ΣΊΣΥΦΟΣ", "trailing.", "Hello World"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["key_name-1", ":"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["trailing.", "trailing."]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["a:b:c😀", "é"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["😀"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["./x/**/*.json", "a..b"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["abc", "a.b.c", "abc"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["ünïcödé"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["src/a/b.ts"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["é  padded  "]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["HELLO", "ünïcödé", "a..b"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["İstanbul", "a.b.cİstanbul"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["a.b.c"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["Hello World"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["key_name-1", "😀", "😀line1\nline2"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["a😀b😀c"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["ns:key.path", "hello"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [[""]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["é", ".leading", ":"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["{name} has {count} items", "hello world"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["﻿bom"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["emoji 👍🏽 mix"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["😀", "Hello World", "a"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["ab", "  padded  ", "ΣΊΣΥΦΟΣ"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["a:b:c"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["ünïcödé", "  padded  "]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["line1\nline2", "straße"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["straße", "日本語のテキストa..b", "Hello World.leading"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["./x/**/*.json﻿bom", "İstanbul", "tab\tseparated"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["straße", "  padded  ab", "HELLO"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["HELLO", "abHello World"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["{name} has {count} items:"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["abc", "emoji 👍🏽 mix"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["hello", "abc", "ΣΊΣΥΦΟΣ"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["key_name-1", "a..b", "hello worldHELLO"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["emoji 👍🏽 mix", "Hello World"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["İstanbul"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["ünïcödétrailing."]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["﻿bom", "line1\nline2"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [[":"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["HELLO{name} has {count} items", "src/a/b.ts"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["tab\tseparated", "é", "hello world"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["key_name-1", "trailing.", "key_name-1😀"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [[".leading", "﻿bom", "key_name-1"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["trailing.", "key_name-1"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["日本語のテキスト"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["emoji 👍🏽 mixa.b.c", "é"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["line1\nline2", "Hello World", "ab"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["straße", "a😀b😀c﻿bom", "a😀b😀c"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["{name} has {count} items"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["src/a/b.ts", "trailing."]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["./x/**/*.json", "  padded  "]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["HELLO", "Hello Worlda..b", "a.b.c"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["emoji 👍🏽 mix", "a..b", ""]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["日本語のテキスト", "ab"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["hello world"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["Hello World", "tab\tseparateda", "a:b:c"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["a😀b😀c", "emoji 👍🏽 mix", "﻿bom"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["ünïcödé", "İstanbul", "ΣΊΣΥΦΟΣHello World"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["", "é"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["ΣΊΣΥΦΟΣ", ":"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["é"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["emoji 👍🏽 mix", "Hello World", "abcline1\nline2"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["😀", "a.b.c", "ΣΊΣΥΦΟΣ"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["{name} has {count} items", "line1\nline2"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["ns:key.path"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["line1\nline2", "a.b.c"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["straße", "", "straße"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["src/a/b.tsünïcödé"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["abc", "a😀b😀cstraße", "{name} has {count} items"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["İstanbul", "  padded  "]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["é", "emoji 👍🏽 mix", "ünïcödé"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [[".leading", "a.b.c"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["./x/**/*.json", "line1\nline2  padded  ", "{name} has {count} itemsHELLO"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["./x/**/*.json"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["abc", "hello"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["é", "İstanbul"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["key_name-1", "日本語のテキスト"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["abc"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["ns:key.path😀"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["line1\nline2", "line1\nline2HELLO", ":"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["ünïcödé", "a.b.c", "hello world"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["ΣΊΣΥΦΟΣ", "emoji 👍🏽 mix{name} has {count} items"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["日本語のテキストhello"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["key_name-1", "emoji 👍🏽 mixstraße"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [[":", "ünïcödé"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["  padded  hello"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["", "key_name-1"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["aab", "éΣΊΣΥΦΟΣ"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["{name} has {count} items{name} has {count} items"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["key_name-1ab", "hello"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [[".leading"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["hello日本語のテキスト"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["tab\tseparated", "HELLO", "a😀b😀c"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["line1\nline2", "trailing.", "Hello World"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["a.b.c", "İstanbul:", "abc"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["straße", "a..b", "key_name-1ab"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["  padded  "]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["line1\nline2", ".leadingtab\tseparated"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["Hello Worldemoji 👍🏽 mix"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["HELLO", "日本語のテキスト"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["trailing.", "hello world"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["./x/**/*.json😀", "HELLO"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["é.leading", "İstanbulhello"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["tab\tseparated"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["src/a/b.ts", "hello world"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["﻿bomabc"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["éa:b:c"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["a😀b😀c", "hello"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["a"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["ns:key.path", "tab\tseparated"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["a:b:c", "a"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["tab\tseparated", "abc", "ns:key.path"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["😀", ":Hello World"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["abc", "a😀b😀c"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["ünïcödé", ".leading"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["HELLOkey_name-1", ".leading"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["a:b:c", "﻿bom", "line1\nline2"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["  padded  ", "key_name-1"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["trailing.", ".leading"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["a", "emoji 👍🏽 mix", "a😀b😀ca.b.c"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [[":", "emoji 👍🏽 mix"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["./x/**/*.json", "tab\tseparated", "./x/**/*.json"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["aHELLO", "src/a/b.ts", "emoji 👍🏽 mix"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["a😀b😀c", "a.b.cns:key.path"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["straßeünïcödé", "a😀b😀cé"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["abc", "ab"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["a😀b😀c", "line1\nline2a..b", "hello world"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["line1\nline2", "./x/**/*.json", "src/a/b.tsa"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["line1\nline2"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["", "﻿bom"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["hello.leading", "a:b:c", "a😀b😀c"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["é", "key_name-1"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["trailing.", "é"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["HELLOHELLO"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["trailing.İstanbul", "İstanbul", ":a..b"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["src/a/b.ts", "  padded  "]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["ns:key.path", "abc", ".leadingline1\nline2"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [[".leading", "abc日本語のテキスト", "a:b:c"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["key_name-1", "hello"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["Hello Worldstraße", "trailing.", "﻿bom"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["a:b:c", "hello world", "abc"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["日本語のテキスト", "tab\tseparated"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["ΣΊΣΥΦΟΣ", "tab\tseparated日本語のテキスト"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["日本語のテキストé", ".leading", "key_name-1"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["{name} has {count} itemsemoji 👍🏽 mix", "./x/**/*.json"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["HELLOhello"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["😀", ":", "é"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["ahello world", "  padded  key_name-1"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["{name} has {count} items", "emoji 👍🏽 mix", "src/a/b.ts"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["src/a/b.tsΣΊΣΥΦΟΣ", "日本語のテキスト"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["hello world", ":", "a:b:c"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["{name} has {count} items", "key_name-1", "a:b:c"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["hello", "HELLO", "src/a/b.ts"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["hello", "hello world", "hello"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["  padded  ﻿bom", "src/a/b.ts"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["./x/**/*.json", "hello", "  padded  "]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["straße"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["key_name-1", "Hello World"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["a😀b😀c", "İstanbul"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["ab", "line1\nline2"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["", "emoji 👍🏽 mix"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["./x/**/*.json", "ΣΊΣΥΦΟΣ"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["a..b{name} has {count} items", "a😀b😀c"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["abc", "日本語のテキスト"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["trailing.", "😀", "ΣΊΣΥΦΟΣ"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["ünïcödé", "a..b", "hello😀"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["ΣΊΣΥΦΟΣ", "a..b"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["straße", "ab"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["ns:key.path", "ns:key.path", "﻿bom"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [[":", "日本語のテキストtrailing.", "ünïcödé"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["ΣΊΣΥΦΟΣΣΊΣΥΦΟΣ"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["emoji 👍🏽 mix", "a.b.c"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["İstanbul", "hello worldtrailing."]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["a😀b😀c", "😀"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["a😀b😀c", "Hello Worldline1\nline2"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["./x/**/*.json", "tab\tseparated"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["trailing.emoji 👍🏽 mix"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["emoji 👍🏽 mix", "emoji 👍🏽 mix", "hellostraße"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["a:b:c", "key_name-1", "hello world"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["hello world", "emoji 👍🏽 mix"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["😀", "HELLO", "src/a/b.ts"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["a.b.c", "a..b", "abc"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["Hello World", "a.b.c", "a.b.c"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "plan_element_words", "args": [["b", "a", "B", "é", "10", "9", "a"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true}
+{"fn": "tetrahedra_words", "args": [-2], "ok": "tetrahedra", "post": true,"from":{"source":"inputs","line":1,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "tetrahedra_words", "args": [-1], "ok": "tetrahedra", "post": true,"from":{"source":"inputs","line":2,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "tetrahedra_words", "args": [0], "ok": "tetrahedra", "post": true,"from":{"source":"inputs","line":3,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "tetrahedra_words", "args": [1], "ok": "4-node (linear) tetrahedra", "post": true,"from":{"source":"inputs","line":4,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "tetrahedra_words", "args": [2], "ok": "10-node (quadratic) tetrahedra", "post": true,"from":{"source":"inputs","line":5,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "tetrahedra_words", "args": [3], "ok": "tetrahedra", "post": true,"from":{"source":"inputs","line":6,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "tetrahedra_words", "args": [4], "ok": "tetrahedra", "post": true,"from":{"source":"inputs","line":7,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "tetrahedra_words", "args": [5], "ok": "tetrahedra", "post": true,"from":{"source":"inputs","line":8,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [[]], "ok": "", "post": true,"from":{"source":"inputs","line":9,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [[]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true,"from":{"source":"inputs","line":10,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["solid"]], "ok": "", "post": true,"from":{"source":"inputs","line":11,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["solid", "solid"]], "ok": "", "post": true,"from":{"source":"inputs","line":12,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["solid"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true,"from":{"source":"inputs","line":13,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["solid", "solid"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true,"from":{"source":"inputs","line":14,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["shell"]], "ok": "", "post": true,"from":{"source":"inputs","line":15,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["shell", "shell"]], "ok": "", "post": true,"from":{"source":"inputs","line":16,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["shell"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true,"from":{"source":"inputs","line":17,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["shell", "shell"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true,"from":{"source":"inputs","line":18,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["solid", "shell"]], "ok": "shell and solid mesh", "post": true,"from":{"source":"inputs","line":19,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["shell", "solid", "solid"]], "ok": "shell and solid mesh", "post": true,"from":{"source":"inputs","line":20,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["solid", "shell"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true,"from":{"source":"inputs","line":21,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["shell", "solid", "solid"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true,"from":{"source":"inputs","line":22,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["solid_hex"]], "ok": "hex mesh (hexahedra where the part sweeps)", "post": true,"from":{"source":"inputs","line":23,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["solid_hex", "solid_hex"]], "ok": "hex mesh (hexahedra where the part sweeps)", "post": true,"from":{"source":"inputs","line":24,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["solid_hex"]], "ok": "8-node hexahedra where the part sweeps; tetrahedra where it does not", "post": true,"from":{"source":"inputs","line":25,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["solid_hex", "solid_hex"]], "ok": "8-node hexahedra where the part sweeps; tetrahedra where it does not", "post": true,"from":{"source":"inputs","line":26,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["solid", "solid_hex"]], "ok": "hex mesh (hexahedra where the part sweeps)", "post": true,"from":{"source":"inputs","line":27,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["solid_hex", "solid", "solid"]], "ok": "hex mesh (hexahedra where the part sweeps)", "post": true,"from":{"source":"inputs","line":28,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["solid", "solid_hex"]], "ok": "8-node hexahedra where the part sweeps; tetrahedra where it does not; tetrahedra on the other solid parts", "post": true,"from":{"source":"inputs","line":29,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["solid_hex", "solid", "solid"]], "ok": "8-node hexahedra where the part sweeps; tetrahedra where it does not; tetrahedra on the other solid parts", "post": true,"from":{"source":"inputs","line":30,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["shell", "solid_hex"]], "ok": "shell and hex mesh", "post": true,"from":{"source":"inputs","line":31,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["solid_hex", "shell", "shell"]], "ok": "shell and hex mesh", "post": true,"from":{"source":"inputs","line":32,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["shell", "solid_hex"]], "ok": "8-node hexahedra where the part sweeps; tetrahedra where it does not", "post": true,"from":{"source":"inputs","line":33,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["solid_hex", "shell", "shell"]], "ok": "8-node hexahedra where the part sweeps; tetrahedra where it does not", "post": true,"from":{"source":"inputs","line":34,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["solid", "shell", "solid_hex"]], "ok": "shell and hex mesh", "post": true,"from":{"source":"inputs","line":35,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["solid_hex", "shell", "solid", "solid"]], "ok": "shell and hex mesh", "post": true,"from":{"source":"inputs","line":36,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["solid", "shell", "solid_hex"]], "ok": "8-node hexahedra where the part sweeps; tetrahedra where it does not; tetrahedra on the other solid parts", "post": true,"from":{"source":"inputs","line":37,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["solid_hex", "shell", "solid", "solid"]], "ok": "8-node hexahedra where the part sweeps; tetrahedra where it does not; tetrahedra on the other solid parts", "post": true,"from":{"source":"inputs","line":38,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["leave_out"]], "ok": "", "post": true,"from":{"source":"inputs","line":39,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["leave_out", "leave_out"]], "ok": "", "post": true,"from":{"source":"inputs","line":40,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["leave_out"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true,"from":{"source":"inputs","line":41,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["leave_out", "leave_out"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true,"from":{"source":"inputs","line":42,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["solid", "leave_out"]], "ok": "", "post": true,"from":{"source":"inputs","line":43,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["leave_out", "solid", "solid"]], "ok": "", "post": true,"from":{"source":"inputs","line":44,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["solid", "leave_out"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true,"from":{"source":"inputs","line":45,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["leave_out", "solid", "solid"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true,"from":{"source":"inputs","line":46,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["shell", "leave_out"]], "ok": "", "post": true,"from":{"source":"inputs","line":47,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["leave_out", "shell", "shell"]], "ok": "", "post": true,"from":{"source":"inputs","line":48,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["shell", "leave_out"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true,"from":{"source":"inputs","line":49,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["leave_out", "shell", "shell"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true,"from":{"source":"inputs","line":50,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["solid", "shell", "leave_out"]], "ok": "shell and solid mesh", "post": true,"from":{"source":"inputs","line":51,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["leave_out", "shell", "solid", "solid"]], "ok": "shell and solid mesh", "post": true,"from":{"source":"inputs","line":52,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["solid", "shell", "leave_out"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true,"from":{"source":"inputs","line":53,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["leave_out", "shell", "solid", "solid"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true,"from":{"source":"inputs","line":54,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["solid_hex", "leave_out"]], "ok": "hex mesh (hexahedra where the part sweeps)", "post": true,"from":{"source":"inputs","line":55,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["leave_out", "solid_hex", "solid_hex"]], "ok": "hex mesh (hexahedra where the part sweeps)", "post": true,"from":{"source":"inputs","line":56,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["solid_hex", "leave_out"]], "ok": "8-node hexahedra where the part sweeps; tetrahedra where it does not", "post": true,"from":{"source":"inputs","line":57,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["leave_out", "solid_hex", "solid_hex"]], "ok": "8-node hexahedra where the part sweeps; tetrahedra where it does not", "post": true,"from":{"source":"inputs","line":58,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["solid", "solid_hex", "leave_out"]], "ok": "hex mesh (hexahedra where the part sweeps)", "post": true,"from":{"source":"inputs","line":59,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["leave_out", "solid_hex", "solid", "solid"]], "ok": "hex mesh (hexahedra where the part sweeps)", "post": true,"from":{"source":"inputs","line":60,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["solid", "solid_hex", "leave_out"]], "ok": "8-node hexahedra where the part sweeps; tetrahedra where it does not; tetrahedra on the other solid parts", "post": true,"from":{"source":"inputs","line":61,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["leave_out", "solid_hex", "solid", "solid"]], "ok": "8-node hexahedra where the part sweeps; tetrahedra where it does not; tetrahedra on the other solid parts", "post": true,"from":{"source":"inputs","line":62,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["shell", "solid_hex", "leave_out"]], "ok": "shell and hex mesh", "post": true,"from":{"source":"inputs","line":63,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["leave_out", "solid_hex", "shell", "shell"]], "ok": "shell and hex mesh", "post": true,"from":{"source":"inputs","line":64,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["shell", "solid_hex", "leave_out"]], "ok": "8-node hexahedra where the part sweeps; tetrahedra where it does not", "post": true,"from":{"source":"inputs","line":65,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["leave_out", "solid_hex", "shell", "shell"]], "ok": "8-node hexahedra where the part sweeps; tetrahedra where it does not", "post": true,"from":{"source":"inputs","line":66,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["solid", "shell", "solid_hex", "leave_out"]], "ok": "shell and hex mesh", "post": true,"from":{"source":"inputs","line":67,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["leave_out", "solid_hex", "shell", "solid", "solid"]], "ok": "shell and hex mesh", "post": true,"from":{"source":"inputs","line":68,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["solid", "shell", "solid_hex", "leave_out"]], "ok": "8-node hexahedra where the part sweeps; tetrahedra where it does not; tetrahedra on the other solid parts", "post": true,"from":{"source":"inputs","line":69,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["leave_out", "solid_hex", "shell", "solid", "solid"]], "ok": "8-node hexahedra where the part sweeps; tetrahedra where it does not; tetrahedra on the other solid parts", "post": true,"from":{"source":"inputs","line":70,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["x"]], "ok": "", "post": true,"from":{"source":"inputs","line":71,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["x", "x"]], "ok": "", "post": true,"from":{"source":"inputs","line":72,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["x"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true,"from":{"source":"inputs","line":73,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["x", "x"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true,"from":{"source":"inputs","line":74,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["solid", "x"]], "ok": "", "post": true,"from":{"source":"inputs","line":75,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["x", "solid", "solid"]], "ok": "", "post": true,"from":{"source":"inputs","line":76,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["solid", "x"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true,"from":{"source":"inputs","line":77,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["x", "solid", "solid"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true,"from":{"source":"inputs","line":78,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["shell", "x"]], "ok": "", "post": true,"from":{"source":"inputs","line":79,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["x", "shell", "shell"]], "ok": "", "post": true,"from":{"source":"inputs","line":80,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["shell", "x"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true,"from":{"source":"inputs","line":81,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["x", "shell", "shell"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true,"from":{"source":"inputs","line":82,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["solid", "shell", "x"]], "ok": "shell and solid mesh", "post": true,"from":{"source":"inputs","line":83,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["x", "shell", "solid", "solid"]], "ok": "shell and solid mesh", "post": true,"from":{"source":"inputs","line":84,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["solid", "shell", "x"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true,"from":{"source":"inputs","line":85,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["x", "shell", "solid", "solid"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true,"from":{"source":"inputs","line":86,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["solid_hex", "x"]], "ok": "hex mesh (hexahedra where the part sweeps)", "post": true,"from":{"source":"inputs","line":87,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["x", "solid_hex", "solid_hex"]], "ok": "hex mesh (hexahedra where the part sweeps)", "post": true,"from":{"source":"inputs","line":88,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["solid_hex", "x"]], "ok": "8-node hexahedra where the part sweeps; tetrahedra where it does not", "post": true,"from":{"source":"inputs","line":89,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["x", "solid_hex", "solid_hex"]], "ok": "8-node hexahedra where the part sweeps; tetrahedra where it does not", "post": true,"from":{"source":"inputs","line":90,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["solid", "solid_hex", "x"]], "ok": "hex mesh (hexahedra where the part sweeps)", "post": true,"from":{"source":"inputs","line":91,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["x", "solid_hex", "solid", "solid"]], "ok": "hex mesh (hexahedra where the part sweeps)", "post": true,"from":{"source":"inputs","line":92,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["solid", "solid_hex", "x"]], "ok": "8-node hexahedra where the part sweeps; tetrahedra where it does not; tetrahedra on the other solid parts", "post": true,"from":{"source":"inputs","line":93,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["x", "solid_hex", "solid", "solid"]], "ok": "8-node hexahedra where the part sweeps; tetrahedra where it does not; tetrahedra on the other solid parts", "post": true,"from":{"source":"inputs","line":94,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["shell", "solid_hex", "x"]], "ok": "shell and hex mesh", "post": true,"from":{"source":"inputs","line":95,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["x", "solid_hex", "shell", "shell"]], "ok": "shell and hex mesh", "post": true,"from":{"source":"inputs","line":96,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["shell", "solid_hex", "x"]], "ok": "8-node hexahedra where the part sweeps; tetrahedra where it does not", "post": true,"from":{"source":"inputs","line":97,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["x", "solid_hex", "shell", "shell"]], "ok": "8-node hexahedra where the part sweeps; tetrahedra where it does not", "post": true,"from":{"source":"inputs","line":98,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["solid", "shell", "solid_hex", "x"]], "ok": "shell and hex mesh", "post": true,"from":{"source":"inputs","line":99,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["x", "solid_hex", "shell", "solid", "solid"]], "ok": "shell and hex mesh", "post": true,"from":{"source":"inputs","line":100,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["solid", "shell", "solid_hex", "x"]], "ok": "8-node hexahedra where the part sweeps; tetrahedra where it does not; tetrahedra on the other solid parts", "post": true,"from":{"source":"inputs","line":101,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["x", "solid_hex", "shell", "solid", "solid"]], "ok": "8-node hexahedra where the part sweeps; tetrahedra where it does not; tetrahedra on the other solid parts", "post": true,"from":{"source":"inputs","line":102,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["leave_out", "x"]], "ok": "", "post": true,"from":{"source":"inputs","line":103,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["x", "leave_out", "leave_out"]], "ok": "", "post": true,"from":{"source":"inputs","line":104,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["leave_out", "x"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true,"from":{"source":"inputs","line":105,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["x", "leave_out", "leave_out"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true,"from":{"source":"inputs","line":106,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["solid", "leave_out", "x"]], "ok": "", "post": true,"from":{"source":"inputs","line":107,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["x", "leave_out", "solid", "solid"]], "ok": "", "post": true,"from":{"source":"inputs","line":108,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["solid", "leave_out", "x"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true,"from":{"source":"inputs","line":109,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["x", "leave_out", "solid", "solid"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true,"from":{"source":"inputs","line":110,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["shell", "leave_out", "x"]], "ok": "", "post": true,"from":{"source":"inputs","line":111,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["x", "leave_out", "shell", "shell"]], "ok": "", "post": true,"from":{"source":"inputs","line":112,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["shell", "leave_out", "x"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true,"from":{"source":"inputs","line":113,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["x", "leave_out", "shell", "shell"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true,"from":{"source":"inputs","line":114,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["solid", "shell", "leave_out", "x"]], "ok": "shell and solid mesh", "post": true,"from":{"source":"inputs","line":115,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["x", "leave_out", "shell", "solid", "solid"]], "ok": "shell and solid mesh", "post": true,"from":{"source":"inputs","line":116,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["solid", "shell", "leave_out", "x"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true,"from":{"source":"inputs","line":117,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["x", "leave_out", "shell", "solid", "solid"]], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true,"from":{"source":"inputs","line":118,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["solid_hex", "leave_out", "x"]], "ok": "hex mesh (hexahedra where the part sweeps)", "post": true,"from":{"source":"inputs","line":119,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["x", "leave_out", "solid_hex", "solid_hex"]], "ok": "hex mesh (hexahedra where the part sweeps)", "post": true,"from":{"source":"inputs","line":120,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["solid_hex", "leave_out", "x"]], "ok": "8-node hexahedra where the part sweeps; tetrahedra where it does not", "post": true,"from":{"source":"inputs","line":121,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["x", "leave_out", "solid_hex", "solid_hex"]], "ok": "8-node hexahedra where the part sweeps; tetrahedra where it does not", "post": true,"from":{"source":"inputs","line":122,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["solid", "solid_hex", "leave_out", "x"]], "ok": "hex mesh (hexahedra where the part sweeps)", "post": true,"from":{"source":"inputs","line":123,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["x", "leave_out", "solid_hex", "solid", "solid"]], "ok": "hex mesh (hexahedra where the part sweeps)", "post": true,"from":{"source":"inputs","line":124,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["solid", "solid_hex", "leave_out", "x"]], "ok": "8-node hexahedra where the part sweeps; tetrahedra where it does not; tetrahedra on the other solid parts", "post": true,"from":{"source":"inputs","line":125,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["x", "leave_out", "solid_hex", "solid", "solid"]], "ok": "8-node hexahedra where the part sweeps; tetrahedra where it does not; tetrahedra on the other solid parts", "post": true,"from":{"source":"inputs","line":126,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["shell", "solid_hex", "leave_out", "x"]], "ok": "shell and hex mesh", "post": true,"from":{"source":"inputs","line":127,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["x", "leave_out", "solid_hex", "shell", "shell"]], "ok": "shell and hex mesh", "post": true,"from":{"source":"inputs","line":128,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["shell", "solid_hex", "leave_out", "x"]], "ok": "8-node hexahedra where the part sweeps; tetrahedra where it does not", "post": true,"from":{"source":"inputs","line":129,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["x", "leave_out", "solid_hex", "shell", "shell"]], "ok": "8-node hexahedra where the part sweeps; tetrahedra where it does not", "post": true,"from":{"source":"inputs","line":130,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["solid", "shell", "solid_hex", "leave_out", "x"]], "ok": "shell and hex mesh", "post": true,"from":{"source":"inputs","line":131,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [["x", "leave_out", "solid_hex", "shell", "solid", "solid"]], "ok": "shell and hex mesh", "post": true,"from":{"source":"inputs","line":132,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["solid", "shell", "solid_hex", "leave_out", "x"]], "ok": "8-node hexahedra where the part sweeps; tetrahedra where it does not; tetrahedra on the other solid parts", "post": true,"from":{"source":"inputs","line":133,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [["x", "leave_out", "solid_hex", "shell", "solid", "solid"]], "ok": "8-node hexahedra where the part sweeps; tetrahedra where it does not; tetrahedra on the other solid parts", "post": true,"from":{"source":"inputs","line":134,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_engine_words", "args": [null], "ok": "", "post": true,"from":{"source":"inputs","line":135,"file":"plan-words-rs/inputs.jsonl"}}
+{"fn": "plan_element_words", "args": [null], "ok": "plate elements on the shell parts, tetrahedra on the solid parts", "post": true,"from":{"source":"inputs","line":136,"file":"plan-words-rs/inputs.jsonl"}}

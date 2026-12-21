@@ -4,13 +4,12 @@
 #![forbid(unsafe_code)]
 
 use std::sync::LazyLock;
+use turn_rs::port::{at, at_or, either, general, joined, number, py_str, text_at};
 
 use ground_plane_rs::port::{iterate, type_name};
 use patch_names_rs::port::casefold;
-use plan_talk_rs::port::{self as talk, at, at_or, either, general, joined, text_at};
 use said_kind_rs::port::{Words, fold, get};
 use serde_json::{Map, Value, json};
-use turn_rs::port::py_str;
 use unit_clarification_rs::port::lower;
 use vocabulary_rs::port::{str_or_empty, truthy};
 
@@ -48,12 +47,12 @@ static MM: LazyLock<Words> =
     LazyLock::new(|| Words::new(r"(\d+(?:\.\d+)?|\.\d+)\s*(?:mm|millimet(?:er|re)s?)\b"));
 
 /// `v or {}`.
-fn or_empty(v: Value) -> Value {
+pub fn or_empty(v: Value) -> Value {
     if truthy(&v) { v } else { json!({}) }
 }
 
 /// The items of `v or ()`.
-fn each(v: &Value) -> Result<Vec<Value>, String> {
+pub fn each(v: &Value) -> Result<Vec<Value>, String> {
     if truthy(v) {
         iterate(v)
     } else {
@@ -62,7 +61,7 @@ fn each(v: &Value) -> Result<Vec<Value>, String> {
 }
 
 /// Whether `v` is a mapping.
-fn is_mapping(v: &Value) -> bool {
+pub fn is_mapping(v: &Value) -> bool {
     get(v, "").is_some()
 }
 
@@ -399,7 +398,7 @@ fn with(item: Value, status: &str, why: &str) -> Result<Value, String> {
 }
 
 /// `dict(v)`, its keys as words.
-fn own_dict(v: &Value) -> Result<Map<String, Value>, String> {
+pub fn own_dict(v: &Value) -> Result<Map<String, Value>, String> {
     let kind = type_name(v);
     if !truthy(v) && !matches!(kind, "dict" | "list" | "tuple" | "str" | "set" | "bytes") {
         return Err(format!("TypeError: '{kind}' object is not iterable"));
@@ -562,7 +561,7 @@ pub fn did_by_card(did: Value, card: Option<Value>, said: String) -> Result<Vec<
 /// `_sizes_in`: every number held in a value, however deep.
 fn sizes_in(v: &Value) -> Result<Vec<f64>, String> {
     let inner = match type_name(v) {
-        "int" | "float" => return Ok(vec![talk::number(v)?]),
+        "int" | "float" => return Ok(vec![number(v)?]),
         "list" | "tuple" => iterate(v)?,
         "dict" => own_dict(v)?.into_iter().map(|(_, x)| x).collect(),
         _ => return Ok(Vec::new()),
@@ -580,9 +579,7 @@ fn sizes_said(what: &str) -> Result<Vec<f64>, String> {
     let mut out = Vec::new();
     for groups in MM.groups(&fold(what)) {
         if let Some((from, to)) = groups.get(1).copied().flatten() {
-            out.push(talk::number(&json!(
-                chars[from..to].iter().collect::<String>()
-            ))?);
+            out.push(number(&json!(chars[from..to].iter().collect::<String>()))?);
         }
     }
     Ok(out)

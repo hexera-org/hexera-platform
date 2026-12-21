@@ -5,9 +5,9 @@
 
 use std::collections::BTreeSet;
 use std::sync::LazyLock;
+use turn_rs::port::{at, joined, number, text_at};
 
 use ground_plane_rs::port::iterate;
-use plan_talk_rs::port::{self as talk, at, joined, text_at};
 use reply_did_rs::port::{SET, SET_DIFFERENTLY, sets};
 use reply_rules_rs::port::{dumps, numbers_in};
 use said_kind_rs::port::{Words, fold, get};
@@ -117,7 +117,7 @@ pub fn without_internal(text: String) -> Result<String, String> {
 /// `_countish`: a number that states a mesh size - a magnitude, or a count of elements from `COUNT_FROM`.
 fn countish(num: &str, unit: &str) -> bool {
     let u = fold(unit);
-    let many = || talk::number(&json!(num)).is_ok_and(|n| n >= COUNT_FROM);
+    let many = || number(&json!(num)).is_ok_and(|n| n >= COUNT_FROM);
     MAGNITUDE.found(&u) || COUNT_NOUN.found(&u) && many()
 }
 

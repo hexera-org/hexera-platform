@@ -28,6 +28,11 @@ from typing import Any
 
 from meshpipeline.contracts import body_names as BN
 from meshpipeline.contracts import model_spec as MS
+from meshpipeline.contracts.plan_words import (  # noqa: F401 - part of this module's names
+    PLAN_HEX_ELEMENTS,
+    PLAN_HEX_ENGINE,
+    plan_engine_words,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -637,26 +642,6 @@ def mix_words(spec: Mapping | None, facts: Mapping | None) -> str:
             rows.append(f"{word}: {_named(ids, names)}")
     text = "; ".join(rows)
     return text[:1].upper() + text[1:]
-
-
-#: NOTE-spec20: the plan card's engine and element words for a model whose parts are not all tetrahedra - the card
-#: said "Engine: tetrahedral or shell mesh", "Elements: Tetrahedra, 10-node" and "Tetrahedral or shell mesh can mesh
-#: this part" under "Use a hexahedral solid mesh" (dev, 11 Dec, cs_00005044)
-PLAN_HEX_ENGINE = "hex mesh (hexahedra where the part sweeps)"
-PLAN_HEX_ELEMENTS = "8-node hexahedra where the part sweeps; tetrahedra where it does not"
-
-
-def plan_engine_words(kinds: Sequence[str] | None) -> str:
-    """The engine as the plan card names it for a model of these treatments; "" when the stage's own name stands
-    (every part a tetrahedral solid, or every part a shell). Pure."""
-    k = set(kinds or ())
-    if "solid_hex" in k and "shell" in k:
-        return "shell and hex mesh"
-    if "solid_hex" in k:
-        return PLAN_HEX_ENGINE
-    if "shell" in k and "solid" in k:
-        return "shell and solid mesh"
-    return ""
 
 
 #: NOTE-spec28: why, beside the engine on the run box's "Choosing the engine" (dev, 11 Dec: every brick run said
