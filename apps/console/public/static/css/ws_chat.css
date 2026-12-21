@@ -199,11 +199,15 @@ button.wsx-more:hover{color:var(--text-muted)}
 /* The image sits in the reply like any chat's (mockups d_chat_plot, d_chat_render): no frame, no fill, no padding,
    the reply's width at most, never scaled up. Its place is held faintly while it loads; one that cannot be loaded is
    one faint line. The frame's card box (.ws-card, workspace.css, and its glass lift) is taken off it. */
+/* the ground the picture was drawn for (sandbox/picture_lib THEME["background"], saved clear): under it wherever the
+   page's own ground is not that dark one (the full view on its scrim, the light theme) */
+:root{--pic-ground:#0c0c0c}
 #cc .im-card.ws-card[data-kind="picture"]{width:100%;max-width:none;box-sizing:border-box;padding:0;border-radius:0;
   background:none!important;box-shadow:none!important;animation:wsx-in .18s ease-out both}
 .wsx-pic{display:block;max-width:100%;padding:0;border:0;margin:0;background:none;cursor:zoom-in;border-radius:6px;
   line-height:0}
 .wsx-pic img{display:block;max-width:100%;height:auto;border-radius:6px}
+html[data-theme="light"] .wsx-pic img{background:var(--pic-ground);padding:8px;box-sizing:border-box}
 .wsx-pic:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
 [data-picture-state="loading"] .wsx-pic{width:100%;aspect-ratio:2/1;
   background:color-mix(in srgb,var(--text) 3%,transparent)}
@@ -218,7 +222,7 @@ button.wsx-more:hover{color:var(--text-muted)}
   animation:wsx-pic-in .15s ease-out both}
 .wsx-pic-full figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:10px;max-width:100%;max-height:100%}
 .wsx-pic-full img{display:block;max-width:100%;max-height:calc(100vh - 120px);object-fit:contain;border-radius:8px;
-  box-shadow:var(--shadow-2)}
+  padding:12px;box-sizing:border-box;background:var(--pic-ground);box-shadow:var(--shadow-2)}
 .wsx-pic-full figcaption{max-width:72ch;text-align:center;font-size:12.5px;line-height:1.45;color:var(--text-muted)}
 .wsx-pic-close{position:absolute;top:14px;right:18px;width:32px;height:32px;padding:0;border:0;border-radius:6px;
   background:none;color:var(--text-muted);font:300 22px/1 var(--sans);cursor:pointer}

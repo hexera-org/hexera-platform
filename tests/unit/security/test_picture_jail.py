@@ -204,3 +204,23 @@ print(png[:4] == b'\\x89PNG')
     line1, line2 = r.printed.strip().splitlines()
     assert line1.startswith(f"{len(D.BUILDS)} {2 * D.N_AROUND * D.N_UP} ['scaled_jacobian', 'size'] 0.031")
     assert line2 == "True" and len(r.pictures) == 1 and r.pictures[0].startswith(J.PNG)
+
+
+@jailed
+def test_the_themes_ground_is_saved_clear_and_a_chosen_one_is_kept():
+    """A picture sits on the chat's own ground (mockups d_chat_plot / d_chat_render): the theme's background comes out
+    transparent, a background the code chose on purpose stays as drawn."""
+    import io
+
+    from PIL import Image
+    code = """
+import matplotlib.pyplot as plt
+fig, ax = plt.subplots(figsize=(2, 1)); hexera.style(fig); ax.plot([0, 1], [0, 1]); hexera.save(fig, 'themed')
+fig, ax = plt.subplots(figsize=(2, 1)); fig.patch.set_facecolor('#203040'); ax.set_facecolor('#203040')
+hexera.save(fig, 'chosen')
+"""
+    r = _run(code)
+    assert r.ok and len(r.pictures) == 2, (r.error, r.printed)
+    themed, chosen = (Image.open(io.BytesIO(p)).convert("RGBA") for p in r.pictures)
+    assert themed.getpixel((2, 2))[3] == 0 and themed.getpixel((int(themed.width * 0.3), int(themed.height * 0.3)))[3] == 0
+    assert chosen.getpixel((2, 2)) == (0x20, 0x30, 0x40, 255)
