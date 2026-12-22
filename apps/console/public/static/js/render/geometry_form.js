@@ -256,7 +256,21 @@ export function airRegionHtml(p) {
  *  region's answers (set_stage_inputs); reopen_part_check for through or around once confirmed. */
 export const SAID_IN_CHAT = "input, select, button, textarea";
 export const SET_BY_OPUS = "Opus sets this from the chat.";
-export const PLAN_ON_CARD = "What the part check read. Opus's plan on the card is what the run uses.";
+export const PLAN_ON_CARD = "What the part check read. The settings the mesh uses are on the plan card: change them there.";
+/** A FACT IS TEXT (Areen, 22 Dec: greyed boxes looked like a form that would not take his changes): on Opus's part each
+ *  control stands hidden with its value as plain words beside it (css/theme.css [data-opus]); it still holds what the page
+ *  sends on. The flow's set-up and the far field are not shown at all there: the plan card has them, to change. */
+function sayPlainly(root, on) {
+  root.querySelectorAll(".gc-said").forEach((el) => el.remove());
+  if (!on) return;
+  root.querySelectorAll("select, input:not([type=radio])").forEach((el) => {
+    const s = document.createElement("span");
+    s.className = "gc-said";
+    s.textContent = el.tagName === "SELECT" ? ((el.selectedOptions[0] || {}).textContent || "")
+      : el.type === "checkbox" ? (el.checked ? "Yes" : "No") : el.value;
+    el.after(s);
+  });
+}
 export function chatOnly(root, on) {
   if (!root) return;
   // readForm reads it: on Opus's part the far field is Opus's (set_domain), never sent from here
@@ -271,6 +285,7 @@ export function chatOnly(root, on) {
       delete el.dataset.ownTitle;
     }
   });
+  sayPlainly(root, !!on);
   // nothing on the panel says "click" or "type" on Opus's part: the add hint goes with the button
   root.querySelectorAll(".gc-tools").forEach((el) => { el.hidden = !!on; });
   // ...and "No openings found." says no more than that: its "Add one below" points at the button that went with it

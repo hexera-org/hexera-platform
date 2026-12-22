@@ -624,6 +624,9 @@ th,td{border-color:var(--border)}
 .gc-sel:hover,.gc-role:hover,.gc-name:hover,.gc-num:hover{border-color:var(--border-strong)}
 .gc-sel:focus,.gc-role:focus{border-color:var(--focus-edge)}
 .gc-name:focus,.gc-num:focus{outline:none;border-color:var(--focus-edge)}   /* a text box shows focus by its edge */
+/* on Opus's part the panel is facts, not a form (render/geometry_form sayPlainly); the plan card has the flow's set-up */
+.gc-form[data-opus] :is(select,input,button),.gc-form[data-opus] .gc-ext{display:none!important}
+.gc-said{color:var(--text)}
 .gc-sel:disabled,.gc-role:disabled,.gc-name:disabled,.gc-num:disabled{opacity:.6;cursor:default}
 .gc-name{width:100%;min-width:72px;font:var(--fs-sm)/1.2 var(--mono)}
 .gc-role{width:100%;min-width:96px}

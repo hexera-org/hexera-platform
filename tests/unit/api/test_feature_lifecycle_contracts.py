@@ -238,6 +238,7 @@ def test_the_served_routes_are_exactly_the_supported_set():
         ("GET", "/api/v1/geometry/{session_id}/check/plan-sizes"),   # VIEW-2: each face's planned size
         ("GET", "/api/v1/geometry/{session_id}/check/thickness"),    # VIEW-3: each face's measured wall
         ("POST", "/api/v1/geometry/{session_id}/check/retry"),    # run the scout or the naming again
+        ("POST", "/api/v1/geometry/{session_id}/check/stop"),     # the user stops the part's reading
         ("POST", "/api/v1/ws/ticket"),
         ("POST", "/api/v1/ws/chat-ticket"),
         ("GET", "/api/v1/simulation/{job_id}/section.bin"),   # an FEA solid's inside, for the viewer's Section   # the chat push: the engineer's status lines and reply ready

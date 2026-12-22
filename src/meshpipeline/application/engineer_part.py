@@ -432,6 +432,9 @@ def queue_preread(session_id: str, owner_id: str, source: dict | None, scale: fl
             return True
         if m.get("state") == "queued" and _going(m):
             return True
+        if m.get("stopped"):
+            from meshpipeline.application.reading_stop import clear
+            clear(session_id)              # (the user stopped it, and now asks about the part again)
         _put_marker(store, session_id, {"sha": sha, "state": "queued", "since": time.time()})
         if enqueue_engineer_preread(session_id=str(session_id), owner_id=str(owner_id or ""), source=source,
                                     sha=sha):

@@ -10,7 +10,7 @@
  * Every listener is registered by `mountComposer`, called once by the entrypoint. Before, they
  * were registered at import time, so importing this file attached handlers.
  */
-import { ASSEMBLY_UPLOAD_MAX_BYTES, approveCard, chatStreamUrl, chatTicket, confirmGeometryCheck, getCardState, getChatHistory, getEngineerReply, getGeometryCheck, retryGeometryCheck, saveCard, sendMessage, setCardRepair, uploadAssembly, uploadGeometry }
+import { ASSEMBLY_UPLOAD_MAX_BYTES, approveCard, chatStreamUrl, chatTicket, confirmGeometryCheck, getCardState, getChatHistory, getEngineerReply, getGeometryCheck, retryGeometryCheck, saveCard, stopReading, sendMessage, setCardRepair, uploadAssembly, uploadGeometry }
   from "../api/endpoints.js";
 import { acceptAttribute, isOfferable, loadIntakeFormats, refusalCopy, shortSupportedCopy, supportedCopy }
   from "./intake_formats.js";
@@ -22,7 +22,7 @@ import * as chips from "./chips.js";
 import { busy } from "../core/press.js";
 import { followOwner as followAttachTip, idle, mountAttach, onPartFiles, onPickPart, say as sayUnder, sentRows } from "./attach.js";
 import { RETRY_WORDS, createTurn } from "../render/thinking.js";
-import { showReading } from "./reading_line.js";
+import { onStopReading, showPart, showReading } from "./reading_line.js";
 import * as wsReg from "../workspace/registry.js";
 import { stopTurn as stopTalk } from "../api/workspace.js";
 
@@ -90,10 +90,13 @@ function offerChoices(list) { deps.choices(getState.opus() ? [] : (list || []), 
    box (workspace/chat/live_card.js), which hears them as a "live_card" push with the card on it. */
 let _card = null, _reading = null, _readSid = null, _readTimer = null, _saving = null;
 const READ_POLL_MS = 1500;
+/* (a part already meshed is not being read) */
+const drawReading = () => showPart(getState.jobId() ? null : _reading);
 export function noteCard(card) {
   if (card === undefined) return;
   _card = card || null;
   deps.card(_card);
+  drawReading();
   wsReg.emitPush({ status: "live_card", card: _card, part_reading: _reading });
 }
 /** The live card this page holds, or null. */
@@ -105,13 +108,18 @@ export async function refreshCard(sessionId = getState.sessionId()) {
     const d = await getCardState(sessionId);
     if (getState.sessionId() === sessionId) {
       const was = _readSid === sessionId ? _reading : null;
-      _reading = d.part_reading; _readSid = sessionId;
+      _reading = d.part_reading || null; _readSid = sessionId;
+      drawReading();
       noteCard(d.card);
       // WHILE THE PART IS READ the slot follows the reading, and stops asking once it is read
       if (_reading && _reading.state === "running") _readTimer = setTimeout(() => refreshCard(sessionId), READ_POLL_MS);
       else wokeOpus(sessionId, was, _reading);
     }
-  } catch { /* the next answer carries it */ }
+  } catch {
+    // (the next answer carries it: while the part is read it is asked for again, so the line never stands on an old one)
+    if (getState.sessionId() === sessionId && _reading && _reading.state === "running")
+      _readTimer = setTimeout(() => refreshCard(sessionId), 2 * READ_POLL_MS);
+  }
   return _card;
 }
 /* OPUS FROM THE UPLOAD ON (Areen, 18 Dec): the part's reading ending may wake Opus (engineer_chat.wake_reading) - a
@@ -338,7 +346,7 @@ function uploadSays(words) {
   else deps.notice.show(words, "info", { sticky: true });
 }
 
-let _uploading = false;
+let _up = null;      // the upload on its way: its AbortController
 
 async function upload(file, many) {
   // A FINISHED CONVERSATION'S NEXT PART: dropped on the page, it starts as New run starts one
@@ -351,16 +359,35 @@ async function upload(file, many) {
     return;
   }
   // one part at a time: a second file while the first is on its way is not taken (the view says what is going up)
-  if (_uploading) return;
-  _uploading = true;
-  try { await uploadPart(file, many); } finally { _uploading = false; }
+  if (_up) return;
+  const up = _up = new AbortController();
+  try { await uploadPart(file, many, up.signal); } finally { if (_up === up) _up = null; }
 }
 
-async function uploadPart(file, many) {
+/** STOP (Areen, 22 Dec): the user quits the upload or the reading at any moment. An upload on its way: the page is free for
+ *  another file at once. A part being read: its work ends on the server, then the page is a new part's. */
+async function quitReading() {
+  const sid = getState.sessionId();
+  if (sid) {
+    await stopReading(sid);
+    location.assign(newPartPage());
+    return;
+  }
+  if (!_up) return;
+  _up.abort(); _up = null;
+  $("step-file-input").value = "";      // (the same file can be picked again)
+  _reading = null; noteCard(null);
+  const lbl = $("file-label");
+  lbl.textContent = ""; lbl.title = ""; lbl.className = "";
+  if (startOn()) startAsks(); else deps.notice.clear?.();
+}
+
+async function uploadPart(file, many, signal) {
   // Advisory only - the SERVER validates every upload. When capability data cannot be fetched
   // the file is offered anyway and refused server-side if unsupported, so a degraded fetch
   // never becomes the security boundary.
   const intake = await loadIntakeFormats();
+  if (signal.aborted) return;
   const bad = (many || [file]).find((f) => !isOfferable(f.name, intake));
   if (bad) file = bad;
   if (many && !bad && many.reduce((n, f) => n + f.size, 0) > ASSEMBLY_UPLOAD_MAX_BYTES) {
@@ -380,12 +407,13 @@ async function uploadPart(file, many) {
   const lbl = $("file-label");
   uploadSays("Uploading…");
   // THE PART IS BEING READ from this moment: the slot above the chat box says so until the server says how it went
-  _reading = { state: "running", why: "", seconds: 0 };
+  _reading = { state: "running", why: "", seconds: 0, uploading: true };
   noteCard(null);
   lbl.textContent = lbl.title = many ? `${many.length} files (one assembly)` : file.name;
   // A large file travels straight to storage and can take minutes, so the view counts it up,
   // then says what happens while the server reads it back.
   const progress = (p) => {
+    if (signal.aborted) return;
     if (p.phase === "sending" && p.total) {
       uploadSays("Uploading… " + Math.min(99, Math.floor((100 * p.sent) / p.total)) + "%");
     } else if (p.phase === "checking") {
@@ -393,9 +421,12 @@ async function uploadPart(file, many) {
     }
   };
   try {
-    const d = many ? await uploadAssembly(many) : await uploadGeometry(file, { onProgress: progress });
+    const d = many ? await uploadAssembly(many) : await uploadGeometry(file, { onProgress: progress, signal });
+    // stopped while the server was taking it in: that part is not read, and the page is not its page
+    if (signal.aborted) { stopReading(d.session_id).catch(() => {}); return; }
     setState.sessionId(d.session_id);
     deps.sessionStarted(d.session_id);
+    if (_reading) _reading = { ..._reading, uploading: false };
     refreshCard(d.session_id);
     lbl.textContent = lbl.title = d.step_filename; lbl.className = "ready";
     // The geometry a session was opened on is FINAL: the intake conversation, the admission
@@ -411,6 +442,7 @@ async function uploadPart(file, many) {
     else if (d.intake_greeting) deps.chat("assistant", d.intake_greeting);
     watchGeometryCheck(d.session_id);
   } catch (e) {
+    if (signal.aborted) return;
     _reading = null; noteCard(null);
     lbl.textContent = ""; lbl.title = ""; lbl.className = "";
     if (e.status === 401) startAsks(); else refuse("Upload failed: " + e.message);
@@ -1302,6 +1334,7 @@ export function mountComposer() {
   // (and before there is a part, it is the part: whatever kind it is, the server's list says if it opens)
   onPartFiles((files) => { if (!noPart()) return newPartFrom(files); uploadFiles(files); return true; });
   onPickPart(pickPart);
+  onStopReading(quitReading);
   watch("sessionId", clipSays);
   watch("sessionId", followOwner);
   takeNextPart();

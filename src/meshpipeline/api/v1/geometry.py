@@ -686,6 +686,23 @@ STILL_RUNNING = ("This geometry check is still running. It can be run again once
                  "which it does by itself when its time is up.")
 
 
+@router.post("/{session_id}/check/stop")
+async def stop_check(session_id: uuid.UUID, owner_id: str = Depends(owner_dep),
+                     organization_id: str = Depends(org_dep)) -> dict:
+    """Stop reading the part: the check, the naming and Opus's reading end now, wherever they stand. {"ok": true} also
+    when nothing was being read. A run is not stopped here (POST /simulation/{job_id}/cancel does that)."""
+    session = await _owned_session(session_id, owner_id, organization_id)
+    if session.job_id is not None:
+        raise HTTPException(409, "This part is already being meshed. Stop the run instead")
+    from meshpipeline.application import reading_stop
+    try:
+        ended = await asyncio.to_thread(reading_stop.stop, str(session_id))
+    except Exception:  # noqa: BLE001 - said plainly: the user tries again
+        logger.warning("reading stop: failed - session_id=%s", session_id, exc_info=True)
+        raise HTTPException(503, "The reading could not be stopped just now. Please press Stop again.") from None
+    return {"ok": True, "ended": ended}
+
+
 class RetryIn(BaseModel):
     #: the step to run again, which must be the one the check reports for a retry; left out, that one
     step: Literal["scout", "naming"] | None = None

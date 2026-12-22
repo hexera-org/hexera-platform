@@ -192,6 +192,9 @@ class FoamCfd(GmshCfd):
     def _last_rows(self, controls: list[dict[str, Any]], applied: list[dict[str, Any]]) -> None:
         """The rows of the commands this mesher has no setting for (a local rework, the rest): not done, said."""
         for c in controls:
+            if c.get("op") == "exports":
+                from meshpipeline.engineer.routes.hexcore import LEFT_OUT
+                _rows(applied, c, True, LEFT_OUT)
             if c.get("op") == "rework":
                 _rows(applied, c, False, f"{self.makes.split(':')[0]} remeshes the whole case: a rework of one "
                                          "area inside a kept mesh is the hex core's")
@@ -241,6 +244,8 @@ class FoamCfd(GmshCfd):
             notes.append(str(machine.get("words") or f"this build meshes on {MM.phrase(machine)}"))
         try:
             from meshpipeline.engineer.routes.hexcore import run_case
+            from meshpipeline.engines import cfd_exports
+            cfd_exports.ask(case, controls)
             ran = run_case(case, job_id=self.job_id, pass_no=self._pass(run_dir), engine=self.name)
         except Exception as exc:  # noqa: BLE001 - one bad build is reported, never fatal to the run
             return failed(f"the mesh machine did not run the case: {type(exc).__name__}: {exc}")

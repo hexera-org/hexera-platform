@@ -126,6 +126,8 @@ def scout_geometry(**kwargs) -> dict:
     # toolchain the API image does not carry. It runs on the `geometry_checks` queue (celery_app.py
     # task_routes), which every worker drains from a slot of its own, so an upload is drawn while a
     # mesh job runs beside it rather than after it.
+    if _reading_stopped(kwargs):
+        return {"status": "stopped"}
     from meshpipeline.adapters.pipeline_execution.geometry_running import running
     from meshpipeline.application.geometry_check import run_geometry_check
     # COUNTED WHILE IT RUNS (geometry_running): the fleet's demand sees checks in flight, not only queued
@@ -145,6 +147,8 @@ def name_geometry(**kwargs) -> dict:
     # THE NAMING runs once the user has said what the part is: the pictures the scout stored and
     # the user's words go to the vision model together. Same queue as the scout - the user is
     # waiting on this one too.
+    if _reading_stopped(kwargs):
+        return {"status": "stopped"}
     from meshpipeline.adapters.pipeline_execution.geometry_running import running, waiting
     from meshpipeline.application.geometry_check import run_geometry_naming, scout_still_running
     yielded = int(kwargs.pop(NAMING_YIELDED, 0) or 0)
@@ -317,6 +321,8 @@ _install_study_starter()
 def engineer_preread(**kwargs) -> dict:
     # THE ENGINEER READS THE PART WHEN THE CHECK FINISHES (17 Dec): the scene a talk turn needs, kept beside the record,
     # so the first question is not answered after the part's first reading. The geometry queue, as the talk turn.
+    if _reading_stopped(kwargs):
+        return {"status": "stopped"}
     from meshpipeline.adapters.pipeline_execution.geometry_running import running
     from meshpipeline.application.engineer_part import preread
     with running(_task_id(engineer_preread, f"engineer-preread-{kwargs.get('session_id', '')}")):
@@ -369,6 +375,12 @@ def watch_fea_sizing(**kwargs) -> dict:
 #: one lets a waiting task run first, so a busy queue can never keep a naming from its turn for long
 NAMING_YIELDED = "naming_yielded"
 NAMING_YIELD_MAX = 12
+
+
+def _reading_stopped(kwargs: dict) -> bool:
+    """The user stopped this part's reading while the task waited in the queue (application/reading_stop)."""
+    from meshpipeline.application.reading_stop import stopped
+    return stopped(str(kwargs.get("session_id") or ""))
 
 
 def _task_id(task, fallback: str) -> str:

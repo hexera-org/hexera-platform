@@ -50,7 +50,17 @@ SETTINGS: dict[str, tuple[str, str, str, str, str, dict[str, Any] | None]] = {
     "layers.first": ("Layers", "First layer", "layers", "first_mm", "mm", {"gt": 0}),
     "layers.growth": ("Layers", "Layer growth", "layers", "growth", "", {"gt": 1}),
     "layers.total": ("Layers", "Total height", "layers", "total_mm", "mm", {"gt": 0}),
+    "flow.direction": ("Flow", "Direction", "flow", "direction", "", None),
+    "ground": ("Flow", "On the ground", "ground", "on", "", None),
+    # (in the command's own unit: mm, or body lengths along the flow)
+    "domain.upstream": ("Far field", "Ahead", "domain", "upstream", "mm", {"gt": 0}),
+    "domain.downstream": ("Far field", "Behind", "domain", "downstream", "mm", {"gt": 0}),
+    "domain.sides": ("Far field", "Sides", "domain", "sides", "mm", {"gt": 0}),
+    "domain.top": ("Far field", "Above", "domain", "top", "mm", {"gt": 0}),
+    "domain.bottom": ("Far field", "Below", "domain", "bottom", "mm", {"gt": 0}),
 }
+#: the ways a flow can run, as set_flow takes them
+_FLOWS = ("+x", "-x", "+y", "-y", "+z", "-z")
 #: the per-place keys (a setting of a command that names its places)
 _PLACED = ("size.local", "refinement", "refinement.points_per_circle", "refinement.through_thickness", "layers.count",
            "layers.first", "layers.growth", "layers.total")
@@ -142,8 +152,9 @@ def _choice(value: Any, label: str) -> dict[str, Any]:
 
 
 def _setting(key: str, value: Any, *, editable: bool, allowed: list[dict] | None = None, where: Any = None,
-             place: str = "", removable: bool = False) -> dict[str, Any]:
-    stage, label, _op, _field, unit, rng = SETTINGS[key]
+             place: str = "", removable: bool = False, unit: str | None = None) -> dict[str, Any]:
+    stage, label, _op, _field, own_unit, rng = SETTINGS[key]
+    unit = own_unit if unit is None else unit
     row: dict[str, Any] = {"stage": stage, "key": key, "label": label, "value": _clean(value), "unit": unit,
                            "editable": bool(editable)}
     if allowed is not None:
@@ -204,7 +215,8 @@ def _outputs(engine: str, controls: list[dict[str, Any]]) -> list[dict[str, Any]
                    for f in EXPORTS_BUILT])
     from meshpipeline.engines import cfd_exports as CX
     if engine in CX.ENGINES:
-        return [{"format": key, "label": label.split(" - ")[0], "ticked": True, "editable": False}
+        left = set((_last(controls, "exports", any_where=True) or {}).get("leave_out") or [])
+        return [{"format": key, "label": label.split(" - ")[0], "ticked": key not in left, "editable": True}
                 for key, _file, label in CX.EXPORT_ARTIFACTS]
     return []
 
@@ -270,6 +282,18 @@ def plan_form(s: dict[str, Any], *, purpose: str, facts: Any = None) -> dict[str
                 if v is not None:
                     settings.append(_setting(key, int(v) if key == "layers.count" else v, editable=True, where=where,
                                              place=place_words(where, names)))
+        elif op == "flow" and c.get("direction") in _FLOWS:
+            settings.append(_setting("flow.direction", c["direction"], editable=True,
+                                     allowed=[_choice(d, d.replace("-", "−")) for d in _FLOWS]))
+        elif op == "ground" and c.get("up"):
+            settings.append(_setting("ground", bool(c.get("on", True)), editable=True,
+                                     allowed=[_choice(True, "Yes"), _choice(False, "No")]))
+        elif op == "domain":
+            for key in [k for k in SETTINGS if k.startswith("domain.")]:
+                v = _num(c.get(SETTINGS[key][3]))
+                if v is not None:
+                    settings.append(_setting(key, v, editable=True,
+                                             unit="body lengths" if c.get("unit") == "lengths" else "mm"))
     metrics = _limit_metrics(purpose, engine)
     ql = _last(ctl, "quality_limits", any_where=True) or {}
     limits = form["limits"]
@@ -614,7 +638,7 @@ def actions(s: dict[str, Any], op: dict[str, Any], change_id: str) -> list[tuple
         v = op.get("value")
         n = _num(v)
         c[field] = int(n) if rng and rng.get("whole") and n is not None else v
-        if rng is not None:
+        if rng is not None or key == "flow.direction":
             c["sources"][field] = src
         if not c["sources"]:
             c.pop("sources")
@@ -644,6 +668,12 @@ def actions(s: dict[str, Any], op: dict[str, Any], change_id: str) -> list[tuple
         ex = _last(ctl, "exports", None, any_where=True) or {}
         formats = [str(f).lower() for f in ex.get("formats") or []]
         fmt = str(op.get("format"))
+        from meshpipeline.engines.cfd_exports import EXPORT_ARTIFACTS
+        flow = [k for k, _f, _l in EXPORT_ARTIFACTS]
+        if fmt in flow:                    # (a flow mesh's downloads are all made unless left out)
+            out = set(ex.get("leave_out") or []) - {fmt} | (set() if op.get("ticked") else {fmt})
+            return ([("add", {"op": "exports", "leave_out": [k for k in flow if k in out]})] if out
+                    else [("remove", ("exports", None))])
         formats = [f for f in formats if f != fmt] + ([fmt] if op.get("ticked") else [])
         if not formats:
             return [("remove", ("exports", None))]

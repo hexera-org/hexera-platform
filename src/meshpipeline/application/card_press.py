@@ -270,7 +270,7 @@ def part_reading(session_id: str, *, now: float | None = None) -> dict[str, Any]
         return None
     now = now if now is not None else time.time()
     known, key = True, None
-    if state != "running":
+    if state != "running" and not m.get("stopped"):       # (stopped by the user: no turn is woken)
         try:
             known, key = _woken(str(session_id), m, now)
         except Exception:  # noqa: BLE001 - the reply shows after a reload

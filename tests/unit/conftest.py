@@ -212,6 +212,12 @@ class _FakeSignal:
 
 _celery_mod  = types.ModuleType("celery")
 _celery_mod.Celery = _FakeCelery
+# (the worker side of "stop reading": adapters/pipeline_execution/stop_reading)
+_celery_worker = types.ModuleType("celery.worker")
+_celery_worker.state = types.ModuleType("celery.worker.state")
+_celery_worker.state.active_requests = set()
+_celery_worker.control = types.ModuleType("celery.worker.control")
+_celery_worker.control.control_command = lambda **_k: (lambda fn: fn)
 _celery_signals = types.ModuleType("celery.signals")
 _celery_signals.worker_process_init     = _FakeSignal()
 _celery_signals.setup_logging           = _FakeSignal()
@@ -233,6 +239,9 @@ _celery_bootsteps.StartStopStep = _FakeStartStopStep
 _celery_mod.bootsteps = _celery_bootsteps
 for _n, _m in [
     ("celery",            _celery_mod),
+    ("celery.worker",         _celery_worker),
+    ("celery.worker.state",   _celery_worker.state),
+    ("celery.worker.control", _celery_worker.control),
     ("celery.signals",    _celery_signals),
     ("celery.exceptions", _celery_exc),
     ("celery.bootsteps",  _celery_bootsteps),

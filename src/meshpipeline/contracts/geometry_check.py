@@ -159,6 +159,29 @@ def enqueue_shell_check(**kwargs: Any) -> bool:
     return True
 
 
+ReadingStopper = Callable[[str], int]
+"""Ends a session's reading tasks at work (application/reading_stop): stopper(session_id) -> how many."""
+
+_reading_stopper: ReadingStopper | None = None
+
+
+def set_reading_stopper(stopper: ReadingStopper | None) -> None:
+    global _reading_stopper
+    _reading_stopper = stopper
+
+
+def stop_reading(session_id: str) -> int:
+    """End the session's reading tasks at work. 0 when nothing is configured to, or it could not ask: the tasks still in
+    the queue end by the mark, and the page is let go either way."""
+    if _reading_stopper is None:
+        return 0
+    try:
+        return int(_reading_stopper(session_id) or 0)
+    except Exception:  # noqa: BLE001 - the broker's weather
+        logger.warning("stop reading: the workers were not asked - session=%s", session_id, exc_info=True)
+        return 0
+
+
 QueueReader = Callable[[str], Any]
 """Where one geometry task stands: reader(task_id) -> {"ahead": N} while it waits in the queue (N checks will
 be taken before it), {"running": True} once a worker has it, or None when the queue cannot say."""

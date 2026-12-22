@@ -89,7 +89,7 @@ READ = """(() => {
     bad: [...el.querySelectorAll('.lc-body .lc-r.lc-bad')].map((x) => x.dataset.row),
     why: [...el.querySelectorAll('.lc-why')].map(words),
     fields: el.querySelectorAll('.lc-body input:not([type=checkbox]), .lc-body select').length,
-    files: [...el.querySelectorAll('.lc-file')].map((x) => [words(x), x.querySelector('input').checked, !x.querySelector('input').disabled]),
+    files: [...el.querySelectorAll('.lc-file')].map((x) => { const i = x.querySelector('input'); return [words(x.querySelector('span')), i ? i.checked : true, !!i && !i.disabled]; }),
     note: words(el.querySelector('.lc-note')), details: [...el.querySelectorAll('.lc-row')].map((x) => [...x.children].map(words)),
     line: words(el.querySelector('.lc-line')) };
 })()"""
