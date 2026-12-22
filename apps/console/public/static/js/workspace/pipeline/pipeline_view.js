@@ -14,6 +14,7 @@ import * as stagePics from "./stage_pictures.js";
 import { plain, stepPanel as defaultStepPanel } from "./step_panel.js";
 import { WITH_MESH, statusRole, statusWord, stepTime } from "../frame/format.js";
 import { buildName } from "../builds/picker.js";
+import { createTree, setTreeFile, setTreeShown } from "../builds/tree.js";
 
 export { stepTime };
 
@@ -190,14 +191,13 @@ export function createPipelineView(deps) {
   const S = { pics: new Map(), el: null, sid: null, n: null, graph: null, family: null, members: [], seq: 0, state: "idle",
               sel: null, stack: null, timer: 0, beat: 0, skew: 0, runSig: "", ro: null,
               closeTimer: 0 };
-  let head, sub, status, clock, tree, treeBtn, body, work, pipe, list, lines, pop, popHead, stageBox, panelBox, hint, empty;
+  let head, sub, status, clock, tree, body, work, pipe, list, lines, pop, popHead, stageBox, panelBox, hint, empty;
   let offPick = null;
-  const folds = new Map();        // tree folder key -> opened or not, once the user has said
 
   /* ---------------------------------------------------------------- window hooks ------------------------------ */
   function mount(el, ctx) {
     S.el = el;
-    el.classList.add("wpl");
+    el.classList.add("wpl-win", "wpl");
     sub = h("span", { class: "wpl-sub" });
     if (offPick) offPick();
     offPick = picker ? picker.subscribe((what, n) => {
@@ -205,11 +205,11 @@ export function createPipelineView(deps) {
     }) : null;
     status = h("span", { class: "wpl-status", hidden: true });
     clock = h("span", { class: "wpl-clock", hidden: true });
-    treeBtn = h("button", { type: "button", class: "wpl-tree-btn", title: "Show or hide the builds", "aria-label": "Show or hide the builds" });
-    treeBtn.append(sv("svg", { viewBox: "0 0 16 16" }));
-    for (const d of ["M2.5 3.5h11v9h-11z", "M6.5 3.5v9"]) sv("path", { d }, treeBtn.firstChild);
-    head = h("div", { class: "wpl-head" }, treeBtn, h("h2", { class: "wpl-title" }, "Pipeline"), sub, status, clock);
-    tree = h("nav", { class: "wpl-tree", "aria-label": "The part's builds" });
+    if (tree) tree.destroy();
+    tree = createTree({ picker, onOpen: (n) => {
+      if (S.family && S.members.some((m) => m.number === n)) showMember(n); else if (n !== S.n) open(S.sid, n);
+    } });
+    head = h("div", { class: "wpl-head" }, tree.btn, h("h2", { class: "wpl-title" }, "Pipeline"), sub, status, clock);
     empty = h("div", { class: "wpl-empty", hidden: true });
     list = h("ol", { class: "wpl-steps", "aria-label": "Steps of the build" });
     lines = sv("svg", { class: "wpl-lines", "aria-hidden": "true" });
@@ -221,9 +221,9 @@ export function createPipelineView(deps) {
     pop = h("section", { class: "wpl-pop", id: "wpl-pop", "aria-hidden": "true", "aria-label": "The chosen step" },
       popHead, stageBox, panelBox, hint);
     work = h("div", { class: "wpl-work" }, pipe, pop);
-    body = h("div", { class: "wpl-body" }, tree, h("div", { class: "wpl-main" }, empty, work));
+    body = h("div", { class: "wpl-body" }, tree.nav, h("div", { class: "wpl-main" }, empty, work));
     el.replaceChildren(head, body);
-    showTree(treeKept());
+    tree.attach(body);
     el.addEventListener("click", onClick);
     el.addEventListener("keydown", onKey);
     document.addEventListener("keydown", onDocKey);
@@ -250,6 +250,7 @@ export function createPipelineView(deps) {
   function unmount() {
     if (offPick) offPick();
     offPick = null;
+    if (tree) tree.destroy();
     clearTimeout(S.timer);
     clearTimeout(S.closeTimer);
     clearInterval(S.beat);
@@ -450,92 +451,16 @@ export function createPipelineView(deps) {
     }
   }
 
-  /* THE TREE beside the pipeline (Areen, 21 Dec: a file explorer, not tabs): the part, its builds, and under a family or
-     a study each of its meshes, with how each stands. A folder folds; a mesh or a single build is shown by its row. */
-  const TREE_KEY = "hexera.pipeline.tree";
-  function treeKept() { try { return localStorage.getItem(TREE_KEY) !== "off"; } catch { return true; } }
-  function showTree(on) {
-    body.classList.toggle("no-tree", !on);
-    treeBtn.setAttribute("aria-pressed", on ? "true" : "false");
-  }
-  /** The builds as the picker groups them; the study on screen by its own members, who are read more often than the
-   *  list, with a row for each mesh it plans and has not started. */
-  function treeGroups() {
-    const own = S.family ? S.members.map((m, i) => ({ n: m.number, name: memberName(m, i), status: m.status })) : [];
-    while (S.family && own.length < S.family.of) own.push({ n: null, name: `Mesh ${own.length + 1}`, status: "" });
-    const known = (picker ? picker.groups() : []).map((g) => ({
-      key: g.key, name: `Build ${g.k}`, kind: g.kindWords, many: g.kind !== "single",
-      meshes: S.family && g.study === S.family.study
-        ? own.map((m) => ({ ...m, count: (g.meshes.find((x) => x.n === m.n) || {}).count || "" }))
-        : g.meshes.map((m) => ({ n: m.n, name: m.name, status: m.row.status, count: m.count })),
-    }));
-    if (known.length || !S.family) return known;
-    return [{ key: `s:${S.family.study}`, name: "Build", kind: "", many: true, meshes: own }];
-  }
-  /** How a build stands, as the pipeline's own hexagon: a tick, a cross, a mark to look at, a turning edge, or an empty
-   *  dashed one not started. */
-  const TREE_MARK = { ok: "M6.1 9.3 8.2 11.4 12 7.1", bad: "M6.8 6.8 11.2 11.2M11.2 6.8 6.8 11.2", warn: "M9 5.9V9.6M9 12V12.1" };
-  const standing = (st) => (st === "building" ? { role: "busy", word: "running" }
-    : st ? { role: statusRole(st), word: statusWord(st) } : { role: "wait", word: "not started" });
-  function treeMark(role) {
-    const g = sv("svg", { viewBox: "0 0 18 18" });
-    sv("path", { class: "wpl-th", pathLength: 6, d: "M9 1.5 15.5 5.25V12.75L9 16.5 2.5 12.75V5.25Z" }, g);
-    if (TREE_MARK[role]) sv("path", { class: "wpl-ti", d: TREE_MARK[role] }, g);
-    return h("span", { class: "wpl-tm", "data-role": role, "aria-hidden": "true" }, g);
-  }
-  function leafRow(m, name) {
-    const { role, word } = standing(m.status);
-    return h("button", { type: "button", class: "wpl-row wpl-mesh", role: "treeitem", tabindex: -1, "data-mesh": m.n, "data-role": role,
-                         "aria-current": m.n !== null && m.n === S.n ? "true" : null, disabled: m.n === null,
-                         title: cap(word), "aria-label": `${name}, ${word}` },
-      treeMark(role), h("span", { class: "wpl-tn" }, name), m.count ? h("span", { class: "wpl-tc" }, m.count) : null);
-  }
+  /* THE TREE beside the pipeline (builds/tree.js) is told what is on screen: the build, the family by its own members
+     (read more often than the list) with a row for each mesh it plans and has not started, and the file's name */
   function setTree() {
     if (!tree) return;
-    const had = tree.contains(document.activeElement) ? document.activeElement : null;
-    const back = had && (had.dataset.mesh ? `[data-mesh="${had.dataset.mesh}"]` : had.dataset.fold ? `[data-fold="${CSS.escape(had.dataset.fold)}"]` : null);
-    const groups = treeGroups();
-    const cadNode = S.graph && S.graph.nodes.find((x) => x.kind === "cad");
-    const file = cadNode && ((((cadNode.inputs || []).find((x) => x.key === "file") || {}).value) || (cadNode.detail || {}).file);
-    // (is-in: the way from the part to the mesh on screen, drawn brighter)
-    const branch = (inside, on) => h("li", { role: "none", class: on ? "is-in" : null }, inside);
-    const items = groups.map((g) => {
-      if (!g.many) return branch(leafRow(g.meshes[0], g.name), g.meshes[0].n === S.n);
-      const holds = g.meshes.some((m) => m.n === S.n);
-      const on = folds.has(g.key) ? folds.get(g.key) : holds;
-      const done = g.meshes.filter((m) => WITH_MESH.has(m.status)).length;
-      return branch([
-        h("button", { type: "button", class: "wpl-row wpl-folder", role: "treeitem", tabindex: -1, "data-fold": g.key,
-                      "aria-expanded": on ? "true" : "false" },
-          h("i", { class: "wpl-chev", "aria-hidden": "true" }), h("span", { class: "wpl-tn" }, g.name),
-          g.kind ? h("span", { class: "wpl-tk" }, g.kind) : null, h("span", { class: "wpl-tc" }, `${done}/${g.meshes.length}`),
-          // one segment a mesh: how the whole study stands, read without opening it
-          h("span", { class: "wpl-tb", "aria-hidden": "true" }, g.meshes.map((m) => h("i", { "data-role": standing(m.status).role })))),
-        on ? h("ul", { role: "group" }, g.meshes.map((m) => branch(leafRow(m, m.name), m.n !== null && m.n === S.n))) : null], holds);
-    });
-    tree.replaceChildren(...(items.length ? [h("div", { class: "wpl-tree-part", title: file || null }, file || "Part"),
-      h("ul", { class: "wpl-tree-list", role: "tree", "aria-label": "Builds" }, items)] : []));
-    const stop = (back && tree.querySelector(back)) || tree.querySelector('[aria-current="true"]') || tree.querySelector(".wpl-row:not(:disabled)");
-    if (stop) { stop.tabIndex = 0; if (back) stop.focus({ preventScroll: true }); }
+    const own = S.family ? S.members.map((m, i) => ({ n: m.number, name: memberName(m, i), status: m.status })) : [];
+    while (S.family && own.length < S.family.of) own.push({ n: null, name: `Mesh ${own.length + 1}`, status: "" });
+    const cad = S.graph && S.graph.nodes.find((x) => x.kind === "cad");
+    setTreeFile(cad && ((((cad.inputs || []).find((x) => x.key === "file") || {}).value) || (cad.detail || {}).file));
+    setTreeShown(S.n, S.family ? { id: S.family.study, meshes: own } : null);
   }
-  function onTreeKey(e) {
-    const at = e.target.closest(".wpl-row");
-    if (!at) return;
-    const all = [...tree.querySelectorAll(".wpl-row:not(:disabled)")], i = all.indexOf(at);
-    let to = null;
-    if (e.key === "ArrowDown") to = all[i + 1];
-    else if (e.key === "ArrowUp") to = all[i - 1];
-    else if (e.key === "Home") to = all[0];
-    else if (e.key === "End") to = all[all.length - 1];
-    else if (at.dataset.fold && ((e.key === "ArrowRight" && at.getAttribute("aria-expanded") === "false")
-      || (e.key === "ArrowLeft" && at.getAttribute("aria-expanded") === "true"))) { e.preventDefault(); fold(at); return; }
-    else if (e.key === "ArrowRight") to = at.dataset.fold ? all[i + 1] : null;
-    else if (e.key === "ArrowLeft") { const f = at.closest("ul[role=group]"); to = f && f.parentElement.querySelector(".wpl-folder"); }
-    else return;
-    e.preventDefault();
-    if (to) { at.tabIndex = -1; to.tabIndex = 0; to.focus(); }
-  }
-  function fold(row) { folds.set(row.dataset.fold, row.getAttribute("aria-expanded") !== "true"); setTree(); }
 
   function subRows(node, live) {
     const steps = (node.steps || []).filter((s) => s && (s.label || s.key));
@@ -776,29 +701,16 @@ export function createPipelineView(deps) {
   }
 
   function onClick(e) {
-    if (e.target.closest(".wpl-tree-btn")) {
-      const on = body.classList.contains("no-tree");
-      try { localStorage.setItem(TREE_KEY, on ? "on" : "off"); } catch { /* not kept */ }
-      showTree(on);
-      return;
-    }
-    const row = e.target.closest(".wpl-row");
-    if (row && tree.contains(row)) {
-      const n = Number(row.dataset.mesh);
-      if (row.dataset.fold) fold(row);
-      else if (S.family && S.members.some((m) => m.number === n)) showMember(n);
-      else if (n !== S.n) open(S.sid, n);
-      return;
-    }
+    // (the path as it was at the press: a folder that folds draws its tree again before the click gets here)
+    if (e.composedPath().some((x) => x === tree.nav || x === tree.btn)) return;
     const li = e.target.closest(".wpl-step");
     if (li && list.contains(li)) { openStep(li.dataset.node); return; }
     if (!S.sel) return;
     if (e.target.closest(".wpl-x")) { closeStep(); return; }
     // a click outside the chosen stage (and not on the header's picker) slides back
-    if (!pop.contains(e.target) && !e.target.closest(".wpl-head, .wpl-tree")) closeStep();
+    if (!pop.contains(e.target) && !e.target.closest(".wpl-head")) closeStep();
   }
   function onKey(e) {
-    if (tree.contains(e.target)) { onTreeKey(e); return; }
     const li = e.target.closest && e.target.closest(".wpl-step");
     if (!li) return;
     if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openStep(li.dataset.node); return; }

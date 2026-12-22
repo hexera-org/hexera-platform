@@ -1172,6 +1172,8 @@ def build_core(ws: Path, spec: dict, *, foam: Foam, bashrc: str, ranks: int = 1,
     least HX.MIN_ISLAND_CUBES kept; one cube size at the wall (no finer classes)."""
     t0 = time.monotonic()
     from meshpipeline.engines import cfd_cell_measures as CM
+    from meshpipeline.engines.mesher_stage import note as note_stage
+    note_stage(ws, "cubes", "cutting the cubes")
     tris = read_binary_stl(ws / "bodyfit_surface.stl") / MM
     edges = np.linalg.norm(tris - np.roll(tris, 1, axis=1), axis=2).ravel()
     if internal:

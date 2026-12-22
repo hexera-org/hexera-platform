@@ -17,9 +17,10 @@ import { openViewer } from "../../viewer/viewer.js";
 import { renderBuildHeader } from "../builds/header.js";
 import { renderBuilds } from "../builds/list.js";
 import * as picker from "../builds/picker.js";
+import { setTreeFile } from "../builds/tree.js";
 import { openOutputs, renderOutputs } from "../builds/outputs.js";
 import { mountCrumbs, partName, setCrumbFile } from "./crumbs.js";
-import { WITH_MESH, statusWord } from "./format.js";
+import { statusWord } from "./format.js";
 import { iconWindows, mountWindows } from "./windows.js";
 
 const $ = (id) => document.getElementById(id);
@@ -52,7 +53,6 @@ function allBuilds() {
 /* the one build picker's shared state (builds/picker.js) hears every change of the rows: the ticks, the grouping and a
    build just started are its */
 function feedPicker() { if (ws.builds) picker.setBuilds(allBuilds(), ws.studies); }
-picker.subscribe((what) => { if (what === "ticks") ticked(); });
 
 async function onSession(sid) {
   if (sid === ws.sid) return;
@@ -286,7 +286,7 @@ function frame() {
       if (ws.asked) { const id = ws.asked; ws.asked = null; if (!ws.wins.state().show.includes(id)) ws.wins.set({ show: [id] }); }
       // the file's name, last in the crumbs, as the file bar has it (it changes with a new upload)
       const crumbsHost = top.querySelector(".ws-crumbs-host"), label = $("file-label");
-      const putFile = () => setCrumbFile(crumbsHost, label ? label.textContent : "");
+      const putFile = () => { setCrumbFile(crumbsHost, label ? label.textContent : ""); setTreeFile(label ? label.textContent : ""); };
       putFile();
       if (label) new MutationObserver(putFile).observe(label, { childList: true, characterData: true, subtree: true });
     }
@@ -400,20 +400,6 @@ function drawList(host) {
                        onShow: (n) => openBuild(n, { chip: true }), nameTitle: OPEN_WORDS });
 }
 
-/* ticks feed Compare and Plot: their windows hear the new list through show() when they are on screen */
-function ticked() {
-  drawBuildsPane();
-  const v = visibleViewer();
-  const bl = v && v.querySelector(":scope > .v-bar > .ws-builds .ws-builds-list");
-  if (bl) drawList(bl);
-  for (const id of (ws.wins ? ws.wins.state().show : [])) {
-    const spec = reg.windowSpec(id);
-    if (spec && spec.show && ws.mounted.has(id)) {
-      try { spec.show({ ...(ws.args.get(id) || {}), ticked: frameContext().ticked }, frameContext()); } catch (e) { console.warn(`window ${id}`, e); }
-    }
-  }
-}
-
 /* ---------------------------------------------------------------- the windows */
 
 function paneFor(id, label) {
@@ -503,8 +489,8 @@ async function open(id, args = {}) {
 reg._bindFrame({ open, openBuild, registered: () => { if (ws.wins) ws.wins.redraw(); } });
 
 /* OPEN BUILD n IN THE VIEWER (registry.openInViewer; brief item 1): every place a user opens one build's mesh - a
-   Compare tile, a build picker row, a card's picture - comes here. The Viewer tab is shown, n's own mesh is loaded in
-   it, and n is ticked in the one build picker. A build still building opens nothing: there is no mid-run mesh. A build
+   Compare tile, a build picker row, a card's picture - comes here. The Viewer tab is shown and n's own mesh is loaded in
+   it; what is ticked for Compare and Plot stays as the user left it. A build still building opens nothing: there is no mid-run mesh. A build
    this part does not have opens nothing either. Before the part's builds are read (a deep link) it is asked for as
    any `view` push is, and shown once they are. The camera is the Viewer's own: nothing here frames it. */
 async function openBuild(n, args = {}) {
@@ -514,10 +500,7 @@ async function openBuild(n, args = {}) {
   const b = ws.builds ? allBuilds().find((x) => x.number === num) : null;
   if (ws.builds && (!b || b.status === "building")) return false;
   if (chip) reg.setContext({ build: num });
-  // (the windows switch before the tick: a Compare still on screen would draw the new tick only to be hidden)
-  const shown = open("viewer", { ...rest, builds: [num] });
-  if (b && WITH_MESH.has(b.status) && !picker.ticked().includes(num)) picker.setTicks([num], true);
-  await shown;
+  await open("viewer", { ...rest, builds: [num] });
   return true;
 }
 

@@ -358,11 +358,7 @@ def _check_mended(ws: Path, *, bashrc: str) -> tuple[dict, dict]:
     if q.get("fatal") or not int(q.get("skew_faces") or 0):
         return _band_mended(ws, q, {}, bashrc=bashrc)
     from meshpipeline.engines.bodyfit import skew_mend as SM
-    skip = SM.gate(int(q.get("skew_faces") or 0), q.get("max_skewness"))
-    if skip:
-        # many faces, or far past the line: a small move squares few of them (lab: 10-40 min for a few percent) -
-        # nothing changed, nothing said beyond the check's own note
-        return _band_mended(ws, q, {"rule": SM.RULE, "changed": False, "skipped": skip}, bashrc=bashrc)
+    # (tried however many and however skewed they are: it goes on while it squares them and stops itself when it does not)
     t = time.monotonic()
     rec = SM.mend(ws)
     if rec.get("changed"):

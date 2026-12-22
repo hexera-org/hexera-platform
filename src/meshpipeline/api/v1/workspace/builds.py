@@ -356,7 +356,7 @@ def _numbers(raw: str | None, own: int) -> list[int]:
         bit = bit.strip()
         if bit.isdigit() and int(bit) != own and int(bit) not in out:
             out.append(int(bit))
-    return out[:12]
+    return out
 
 
 async def _metrics_of(part: Part, n: int) -> list[dict]:
@@ -376,7 +376,7 @@ async def _metrics_of(part: Part, n: int) -> list[dict]:
 
 
 @router.get("/parts/{sid}/builds/{n}/details")
-async def build_details(n: int, vs: str | None = Query(None, max_length=200), part: Part = Depends(part_session)):
+async def build_details(n: int, vs: str | None = Query(None, max_length=4000), part: Part = Depends(part_session)):
     """WHAT THE COMPARE PANEL SAYS ABOUT ONE SELECTED MESH (application/build_details): elements and nodes, each
     measure's worst value, limit, share past it and a small histogram, sizes, time, mesher, the settings that differ
     from the builds in `vs` (comma-separated numbers: the others being compared), the verdict and the files. A section

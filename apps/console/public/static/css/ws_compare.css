@@ -1,18 +1,14 @@
-/* Responsibility: The look of the Compare window (2-6 builds side by side, one key) and the comparison card. */
-/* Boundaries: only ws-cmp-* and ws-ccard-* classes. Tokens from tokens.css and the refit glass; no new colours. */
+/* Responsibility: The look of the Compare window (the ticked builds side by side, one key) and the comparison card. */
+/* Boundaries: only ws-cmp-* and ws-ccard-* classes (the window's frame and the tree of builds are ws_tree.css's). Tokens from tokens.css and the refit glass; no new colours. */
 
 /* ---------- the window ---------- */
-.ws-cmp{display:flex;flex-direction:row;min-width:0;min-height:0;height:100%;color:var(--text);font:var(--fs-md)/1.4 var(--sans)}
+.ws-cmp{font:var(--fs-md)/1.4 var(--sans)}
 .ws-cmp:focus{outline:none}
-.ws-cmp-main{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0;container-type:inline-size}
-.ws-cmp-h{flex:none;display:flex;align-items:center;gap:8px;height:auto;min-height:48px;padding:10px 12px;flex-wrap:nowrap;min-width:0}
-/* ONE ROW, as in e3: "Compare · N builds ▾ ... Colour by <measure> ▾ · Lock cameras · Shared range". The measure's name
-   gives way first (ellipsis); the row wraps only when the window's work area is too narrow to hold it at all */
-@container (max-width:470px){.ws-cmp-h{flex-wrap:wrap;row-gap:6px}}
-.ws-cmp-t{flex:none;color:var(--text-bright);font:600 15px/1 var(--sans);white-space:nowrap}
-.ws-cmp-pick{flex:none}
-.ws-cmp-pick .bp-btn{white-space:nowrap}
-.ws-cmp-note{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--text-faint);font-size:var(--fs-sm);white-space:nowrap}
+/* ONE ROW: "Compare ... Colour by <measure> ▾ · Lock cameras · Shared range", as high as the Pipeline's (the controls
+   take none of the row's height). The measure's name gives way first (ellipsis) */
+.ws-cmp-h{gap:8px}
+.ws-cmp-h>.wpl-tree-btn{margin-right:6px}
+.ws-cmp-h>:is(.ws-cmp-tg,.ws-cmp-colour){align-self:center;margin-block:-6px}
 .ws-cmp-h>.ws-cmp-tg{flex:none}
 .ws-cmp-h>.ws-cmp-colour{flex:0 1 auto;min-width:96px}
 .ws-cmp-colour .ws-menu{min-width:0;max-width:100%}
@@ -32,14 +28,16 @@
 .ws-cmp-tg[aria-pressed="true"] i{background:var(--text);box-shadow:none}
 .ws-cmp-tg[aria-pressed="true"] i::after{content:"";position:absolute;left:4px;top:1.5px;width:3px;height:6px;
   border:solid var(--canvas);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
-.ws-cmp-tg[hidden]{display:none}
+.ws-cmp-tg[hidden],.ws-cmp-colour[hidden]{display:none}
 
 .ws-cmp-body{position:relative;flex:1;min-height:0}
-.ws-cmp-grid{position:absolute;inset:0;display:grid;gap:8px;padding:4px 12px 8px;
-  grid-template-columns:repeat(var(--cols,2),minmax(0,1fr));grid-template-rows:repeat(var(--rows,1),minmax(0,1fr))}
+/* the grid scrolls when its tiles would be too small to read; the canvas over it stays and draws the ones in sight */
+.ws-cmp-scroll{position:absolute;inset:0;overflow-x:hidden;overflow-y:auto;scrollbar-width:thin}
+.ws-cmp-grid{display:grid;gap:8px;padding:12px;
+  grid-template-columns:repeat(var(--cols,1),minmax(0,1fr));grid-auto-rows:var(--rowh,240px)}
 .ws-cmp-gl{position:absolute;inset:0;z-index:1}
 .ws-cmp-gl canvas{display:block}
-.is-empty .ws-cmp-gl{display:none}
+.is-empty :is(.ws-cmp-gl,.ws-cmp-scroll,.ws-cmp-key){visibility:hidden}
 /* each cell: the viewer's charcoal gradient behind its part; the canvas over the whole grid draws the meshes */
 .ws-cmp-cell{position:relative;min-width:0;min-height:0;border-radius:10px;overflow:hidden;
   background:linear-gradient(180deg,var(--viewer-canvas-top,#141311),var(--viewer-canvas,#38332e));

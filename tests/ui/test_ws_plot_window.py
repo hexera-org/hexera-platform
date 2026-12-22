@@ -29,14 +29,20 @@ SETUP = """
   (async () => {
     const host = __PRELUDE__;
     const { createPlotWindow } = await import('/static/js/workspace/plot/plot_window.js');
+    const P = window.__P = await import('/static/js/workspace/builds/picker.js');
     window.__calls = [];
     window.__fail = false;
     window.__builds = null;
     const D = __D__;
+    // the part's builds as the frame hands them to the picker: ledger row n is Build n (the rows before the first have no mesh)
+    window.__feed = (b) => P.setBuilds([...Array.from({ length: Math.min(30, ...b.map((r) => r.number)) - 1 },
+      (_, i) => ({ number: i + 1, status: 'not_delivered', facts: {} })), ...b], []);
+    P.setPart(null); P.setPart(D.sid); window.__feed(D.builds);
     const api = {
       fields: async (sid) => ({ fields: D.fields }),
       listBuilds: async (sid) => ({ builds: window.__builds || D.builds }),
-      series: async (sid, spec) => { window.__calls.push(['series', spec]); return window.__fail ? null : D.series; },
+      series: async (sid, spec) => { window.__calls.push(['series', spec]);
+        return window.__fail ? null : { ...D.series, points: D.series.points.filter((p) => spec.builds.includes(p.build)) }; },
       spreads: async (sid, n) => { window.__calls.push(['spreads', n]);
         return window.__fail ? null : D.spreads[n] || { build: n, default: null, measures: [], note: "This build has no mesh to plot." }; },
     };
@@ -55,7 +61,7 @@ SETUP = """
 def setup(live, *, clear=True, builds=None, spreads=None, fresh=False):
     """`clear`: forget the part's plots; its opening plots too only with `fresh` (else they count as shown)."""
     if clear:
-        live.evaluate(f"localStorage.removeItem('hexera.plots.{SID}')")
+        live.evaluate(f"localStorage.removeItem('hexera.plots.{SID}'); localStorage.removeItem('hexera.picks.{SID}')")
         if not fresh:
             live.evaluate(f"localStorage.setItem('hexera.plots.{SID}', JSON.stringify({{plots: [], seeded: true, first: true}}))")
     data = {"fields": FIELDS, "builds": BUILDS if builds is None else builds, "series": SERIES, "sid": SID,
@@ -82,7 +88,7 @@ def test_an_opus_plot_draws_hover_says_the_build_and_a_click_shows_it(live):
     setup(live)
     head = live.evaluate("document.querySelector('#t-host .wsp-head').textContent")
     empty = live.evaluate("document.querySelector('#t-host .wsp-empty').textContent")
-    assert "Plot" in head and "all 6 builds" in head, head
+    assert head == "PlotAdd plot", head
     assert empty.startswith("No plots yet. Ask Opus in the chat"), empty
     # the view push Opus's plot tool sends: window "plot" with its PlotSpec
     live.evaluate(f"window.__win.show({{window: 'plot', plot: {json.dumps(SPEC)}}})")
@@ -165,16 +171,25 @@ def test_expand_duplicate_and_close(live):
     assert_clean(live, "expand, duplicate and close")
 
 
-def test_ticked_builds_go_to_the_series_and_the_head_says_how_many(live):
+def test_a_views_builds_are_ticked_and_every_plot_follows_the_ticks_at_once(live):
     setup(live)
     live.evaluate(f"window.__win.show({{plot: {json.dumps(SPEC)}}})")
     live.wait_for("document.querySelectorAll('#t-host .pl-pt').length === 6", what="the plot")
-    live.evaluate("window.__calls = []; window.__win.show({builds: [5, 6, 7, 8, 9, 10, 11, 12]})")
-    live.wait_for("window.__calls.some(c => c[0] === 'series')", what="the series read again")
+    # a view that names builds ticks them: one selection, the tree's
+    live.evaluate("window.__calls = []; window.__win.show({builds: [5, 6, 8]})")
+    live.wait_for("document.querySelectorAll('#t-host .pl-pt').length === 3", what="the three named")
+    assert live.evaluate("window.__P.ticked()") == [5, 6, 8]
     spec = live.evaluate("window.__calls.find(c => c[0] === 'series')[1]")
-    assert spec["builds"] == [5, 6, 7, 8, 9, 10, 11, 12] and spec["x"] == "base_size_mm", spec
-    head = live.evaluate("document.querySelector('#t-host .wsp-head').textContent")
-    assert head.startswith("Plot") and "8 builds ticked" in head, head
+    assert spec["builds"] == [5, 6, 8] and spec["x"] == "base_size_mm", spec
+    live.evaluate("document.querySelector('#t-host .wpl-mesh[data-mesh=\"7\"]').click()")
+    live.wait_for("[...document.querySelectorAll('#t-host .pl-pt')].map(p => p.dataset.build).join() === '5,6,7,8'", what="Build 7 drawn too")
+    # none ticked: one plain line and no plots
+    live.evaluate("document.querySelector('#t-host .wpl-tree-part').click(); document.querySelector('#t-host .wpl-tree-part').click()")
+    assert live.evaluate("window.__P.ticked()") == []
+    assert live.evaluate(f"{EMPTY}.textContent") == "Tick a build in the list to plot it."
+    assert live.evaluate("document.querySelector('#t-host .wsp-list').getBoundingClientRect().height") == 0
+    live.evaluate("window.__P.setTicks([9], true)")
+    live.wait_for("document.querySelectorAll('#t-host .pl-pt').length === 1", what="Build 9 alone")
     assert_clean(live, "ticked builds")
 
 
@@ -272,27 +287,26 @@ def test_a_part_nobody_has_plotted_starts_with_the_plots_of_what_changed_once(li
     assert live.evaluate("document.querySelector('#t-host .wsp-head h2').textContent") == "Plot"
 
     # the first mesh is done: its own spread, at once and with nothing to set up, while the next one builds
-    live.evaluate(f"window.__builds = {json.dumps([FACT_BUILDS[0], {**building, 'number': 6}])}; window.__win.refresh()")
+    live.evaluate(f"window.__builds = {json.dumps([FACT_BUILDS[0], {**building, 'number': 6}])}; window.__feed(window.__builds); window.__win.refresh()")
     live.wait_for("document.querySelectorAll('#t-host .pl-bing').length === 3", what="the first mesh's spread")
-    assert live.evaluate("document.querySelector('#t-host .wsp-head h2').textContent") == "Plot \u00b7 Build 5"
     only = plots(live)
     assert len(only) == 1 and only[0]["picks"] == [["measure", "scaled_jacobian"]], only
     assert only[0]["note"] == "Build 5 \u00b7 42,031 elements \u00b7 3 past limit 0.10", only
 
-    # the others finish: the newest two lie over each other, and the plots of what changed join, limits first
-    live.evaluate(f"window.__builds = {json.dumps(FACT_BUILDS)}; window.__win.refresh()")
+    # the others finish: every one of them is in the spread at once, and the plots of what changed join, limits first
+    live.evaluate(f"window.__builds = {json.dumps(FACT_BUILDS)}; window.__feed(window.__builds); window.__win.refresh()")
     live.wait_for("document.querySelectorAll('#t-host .wsp-plot').length === 3"
-                  " && [...document.querySelectorAll('#t-host .wsp-plot')].slice(1).every(p => p.querySelectorAll('.pl-pt').length === 6)",
+                  " && [...document.querySelectorAll('#t-host .wsp-plot')].slice(1).every(p => p.querySelectorAll('.pl-pt').length === 3)",
                   what="two starter plots with their points")
     assert [dict(p["picks"]) for p in plots(live)] == [SPREAD_PICKS, *STARTER_PICKS], plots(live)
-    assert "all 3 builds" in live.evaluate("document.querySelector('#t-host .wsp-head').textContent")
+    live.wait_for("document.querySelectorAll('#t-host .wsp-plot')[0].querySelectorAll('.pl-bing').length === 6", what="Builds 5 and 7's bars")
     assert live.evaluate(f"{EMPTY}.hidden") is True
     assert live.evaluate("document.querySelector('#t-host .wsp-add').textContent") == "Add plot"
     assert not [c for c in live.evaluate("window.__calls") if c[0] in ("openWindow", "setContext")]
 
     # a reload keeps them and adds none
     setup(live, clear=False, builds=FACT_BUILDS)
-    live.wait_for("document.querySelectorAll('#t-host .wsp-plot .pl-pt:not(.pl-bing)').length === 12"
+    live.wait_for("document.querySelectorAll('#t-host .wsp-plot .pl-pt:not(.pl-bing)').length === 6"
                   " && document.querySelector('#t-host .pl-bing')", what="the kept plots")
     live.settle(0.3)
     assert [dict(p["picks"]) for p in plots(live)] == [SPREAD_PICKS, *STARTER_PICKS]
@@ -301,7 +315,6 @@ def test_a_part_nobody_has_plotted_starts_with_the_plots_of_what_changed_once(li
     live.evaluate("document.querySelectorAll('#t-host .wsp-close').forEach(b => b.click())")
     live.wait_for(f"!{EMPTY}.hidden", what="the empty line")
     setup(live, clear=False, builds=FACT_BUILDS)
-    live.wait_for("document.querySelector('#t-host .wsp-head').textContent.includes('all 3 builds')", what="the builds")
     live.settle(0.3)
     assert plots(live) == []
     assert live.evaluate(f"{EMPTY}.textContent").startswith("No plots yet. Ask Opus in the chat")
@@ -309,13 +322,13 @@ def test_a_part_nobody_has_plotted_starts_with_the_plots_of_what_changed_once(li
 
 
 def test_a_plot_opus_sends_first_is_the_choice_and_no_starters_join_it(live):
-    live.evaluate(f"localStorage.removeItem('hexera.plots.{SID}')")
+    live.evaluate(f"localStorage.removeItem('hexera.plots.{SID}'); localStorage.removeItem('hexera.picks.{SID}')")
     data = {"fields": FIELDS, "builds": FACT_BUILDS, "series": SERIES, "spreads": {}, "sid": SID}
     # the frame's order: mount, then at once the push's show - before the part's builds are read
     live.evaluate(SETUP.replace("__PRELUDE__", PRELUDE).replace("__D__", json.dumps(data))
                   .replace("win.mount(host, { sid: D.sid });",
                            f"win.mount(host, {{ sid: D.sid }}); win.show({{plot: {json.dumps({**SPEC, 'y': 'cells'})}}});"))
-    live.wait_for("document.querySelectorAll('#t-host .pl-pt').length === 6", what="Opus's plot")
+    live.wait_for("document.querySelectorAll('#t-host .pl-pt').length === 3", what="Opus's plot")
     live.settle(0.4)
     got = plots(live)
     assert len(got) == 1 and dict(got[0]["picks"])["y"] == "cells", got
@@ -371,7 +384,6 @@ def _pick(live, key, value, plot=0):
 def test_one_finished_mesh_opens_on_its_shape_and_offers_only_what_was_measured(live):
     setup(live, builds=ONE, spreads={1: BRACKET}, fresh=True)
     live.wait_for("document.querySelectorAll('#t-host .pl-bing').length === 17", what="the bracket's shape spread")
-    assert live.evaluate("document.querySelector('#t-host .wsp-head h2').textContent") == "Plot \u00b7 Build 1"
     assert plots(live)[0]["note"] == "Build 1 \u00b7 6,785 elements \u00b7 none past limit 0.10"
     assert _options(live) == ["Element shape", "Element size (mm)", "Growth between neighbours", "Largest angle (\u00b0)",
                               "Smallest angle (\u00b0)", "Aspect ratio"]
@@ -427,7 +439,6 @@ def test_an_older_mesh_says_what_it_lacks_and_a_failed_build_is_not_a_mesh(live)
     assert live.evaluate("document.querySelector('#t-host .wsp-more').textContent") == \
         f"Fewest elements through a wall: about 2.4. {note}"
     assert _options(live) == ["Element shape", "Element size (mm)"]
-    assert "Build 1" in live.evaluate("document.querySelector('#t-host .wsp-head').textContent")
     # a number it never had, asked for by name
     live.evaluate("window.__win.show({plot: {kind: 'histogram', measure: 'size_step', builds: [1]}})")
     live.wait_for("document.querySelector('#t-host .wsp-msg')", what="the line")
@@ -435,17 +446,54 @@ def test_an_older_mesh_says_what_it_lacks_and_a_failed_build_is_not_a_mesh(live)
     assert_clean(live, "an older mesh")
 
 
-def test_one_build_picked_of_many_shows_its_own_spread(live):
-    setup(live, builds=FACT_BUILDS)
-    live.evaluate("window.__win.show({builds: [7]})")
-    live.wait_for("document.querySelectorAll('#t-host .pl-bing').length === 3", what="its spread")
-    assert "Build 7" in live.evaluate("document.querySelector('#t-host .wsp-head').textContent")
-    assert plots(live)[0]["note"] == "Build 7 \u00b7 30,100 elements \u00b7 none past limit 0.10"
-    live.evaluate("window.__win.show({builds: [5, 7]})")
-    live.wait_for("document.querySelectorAll('#t-host .pl-bing').length === 6", what="the two over each other")
-    assert "2 builds ticked" in live.evaluate("document.querySelector('#t-host .wsp-head').textContent")
-    assert len(plots(live)) == 1
-    assert_clean(live, "one build picked")
+def test_every_kind_draws_exactly_the_ticked_builds(live):
+    """Areen, 22 Dec: the histogram drew Builds 2 and 3 of three. Every kind, every ticked build, and one that has nothing
+    for a plot is said on it."""
+    import copy
+    six = {n: spreads_of({**copy.deepcopy(HISTS[0]), "build": n}) for n in range(5, 11)}
+    six[9] = {"build": 9, "default": None, "measures": [], "note": "This build has no mesh to plot."}
+    setup(live, spreads=six)
+    specs = [{**SPEC, "kind": k} for k in ("scatter", "line", "bar")] + [{"kind": "histogram", "checks": True}]
+    live.evaluate(f"window.__win.show({{plots: {json.dumps(specs)}}})")
+    drawn = ("Object.fromEntries([...document.querySelectorAll('#t-host .wsp-plot')].map(p => [p.querySelector('[data-key=kind]').value,"
+             " [...new Set([...p.querySelectorAll('.pl-pt')].map(g => Number(g.dataset.build)))].sort((a, b) => a - b)]))")
+    for ticks in ([5, 6, 7, 8, 9, 10], [5, 6, 7], [8]):
+        live.evaluate(f"window.__P.setTicked({ticks})")
+        hist = [n for n in ticks if n != 9]
+        live.wait_for(f"JSON.stringify(Object.entries({drawn}).sort()) === {json.dumps(json.dumps(sorted([k, hist if k == 'histogram' else ticks] for k in ('scatter', 'line', 'bar', 'histogram')), separators=(',', ':')))}",
+                      what=f"{ticks} on every kind")
+        more = live.evaluate("[...document.querySelectorAll('#t-host .wsp-plot')].find(p => p.querySelector('.pl-kind-histogram')).querySelector('.wsp-more').textContent")
+        assert more == ("Build 9: This build has no mesh to plot." if 9 in ticks else ""), more
+    # more builds than stand side by side are an outline each, every one named in the key
+    live.evaluate("window.__P.setTicked([5, 6, 7, 8, 9, 10])")
+    live.wait_for("document.querySelectorAll('#t-host .pl-outline').length === 5", what="five outlines")
+    key = live.evaluate("[...document.querySelectorAll('#t-host .pl-kind-histogram .pl-key text')].map(t => t.textContent)")
+    assert key == [f"Build {n}" for n in (5, 6, 7, 8, 10)], key
+    assert_clean(live, "every kind of the ticked builds")
+
+
+def test_a_ticked_build_without_the_number_is_said_on_the_plot(live):
+    setup(live, builds=[*BUILDS, {"number": 11, "status": "passed", "engine": "hexcore"}])
+    live.evaluate(f"window.__win.show({{plot: {json.dumps(SPEC)}}})")
+    live.wait_for("document.querySelectorAll('#t-host .pl-pt').length === 6", what="the plot")
+    assert live.evaluate("document.querySelector('#t-host .wsp-more').textContent") == "Build 11 has no worst shape or no base size to plot."
+    assert_clean(live, "a build without the number")
+
+
+def test_the_axis_title_stands_clear_of_the_values_under_the_bars(live):
+    """Areen, 22 Dec: "BASE SIZE \u00b7 MM" was drawn over "3 mm"."""
+    setup(live)
+    live.evaluate(f"window.__win.show({{plot: {json.dumps({**SPEC, 'kind': 'bar'})}}})")
+    live.wait_for("document.querySelectorAll('#t-host .pl-barg').length === 6", what="the bars")
+    got = live.evaluate("""(() => { const s = document.querySelector('#t-host .pl-kind-bar');
+      const box = (t) => t.getBoundingClientRect(), ts = [...s.querySelectorAll('.pl-barg .pl-tick')].map(box);
+      const title = [...s.querySelectorAll('.pl-title')].find((t) => t.textContent.startsWith('Base size') && !t.closest('.pl-key'));
+      const hit = (a, b) => a.left < b.right && b.left < a.right && Math.abs(a.top - b.top) < 4;
+      return { below: Math.max(...ts.map((r) => r.bottom)), title: box(title).top, end: box(title).bottom, foot: box(s).bottom,
+               words: [...s.querySelectorAll('.pl-barg .pl-tick')].map((t) => t.textContent),
+               touch: ts.some((a, i) => ts.some((b, j) => j > i && hit(a, b))) }; })()""")
+    assert got["title"] >= got["below"] and got["end"] <= got["foot"] + 1, got
+    assert "Build 5" in got["words"] and "2 mm" in got["words"] and got["touch"] is False, got
 
 
 def test_a_bar_lights_its_faces_on_the_viewer_and_the_cross_puts_the_mesh_back(live):

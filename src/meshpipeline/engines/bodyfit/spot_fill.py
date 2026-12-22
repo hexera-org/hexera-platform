@@ -119,6 +119,7 @@ def run(ws: Path, spec: dict, record: dict, *, route_fn: Callable[..., dict], pr
         return _stop(ws, spec, record, "cubes", str(core.get("why") or "the cubes could not be built"),
                      core.get("places_mm") or (core.get("fallback") or {}).get("places_mm") or [], log_lines)
     route = _way(spec, fill)
+    asked = route
     if route == "A" and fixes(spec, "layers"):
         route = _collapse(ws, spec)
     filler = HX.CUBES if spec.get(HX.SPEC_KEY) and fill != "tetrahedra" and route not in ("iA", "iB") else HX.TETS
@@ -129,7 +130,8 @@ def run(ws: Path, spec: dict, record: dict, *, route_fn: Callable[..., dict], pr
              "the engineer chose tetrahedra for the whole fill")
     record["routes"].append({k: v for k, v in r.items() if k != "quality"})
     stage = _stage_record(ws, route)
-    record["layer_shapes"] = stage.get("spot_layers") or []
+    record["layer_shapes"] = [{**r, **({"by_columns": True} if asked == "A" and route == "P" else {})}
+                              for r in stage.get("spot_layers") or []]
     if "mesh_ok" in r and not r.get("fatal"):
         log_lines.append(f"[bodyfit] route {route}: " + ("mesh OK" if r.get("mesh_ok") else "checks missed"))
         return r
@@ -401,16 +403,16 @@ def join_places(ws: Path) -> list[list[float]]:
 
 # ------------------------------------------------------------------------------------------- the engineer's layers there
 def _collapse(ws: Path, spec: dict) -> str:
-    """The engineer's thinner layers for gmsh's own extrusion: route A2's thinned places (bodyfit_mesh._collapse)."""
-    got = fixes(spec, "layers")
-    from meshpipeline.engines.bodyfit import prism_layers as PL
-    rows = [x for f in got for x in f.get("places") or []]
-    H = PL.stack_heights(float(spec["first_m"]), float(spec.get("layer_growth") or 1.2), int(spec["layers"]))
-    shares = [float(H[min(int(f.get("count") or 0), len(H) - 1)] / H[-1]) if f.get("count") else float(x[4])
-              for f in got for x in f.get("places") or []]
-    (ws / "bodyfit_collapse.json").write_text(json.dumps({
-        "points_m": [[v / MM for v in x[:3]] for x in rows], "radius_m": max(reach(spec, x) for x in rows) / MM,
-        "factor": max(0.02, min(shares)), "pass": 1, "sets": {}}))
+    """The engineer's thinner layers for gmsh's own extrusion, each place with its own reach and height (route A2,
+    bodyfit_mesh._collapse). That extrusion has one count of layers for the whole wall and none of its columns can be
+    left out: fewer layers or none at a place are the column builder's (route P), and the fix says so."""
+    from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
+    got = [f for f in fixes(spec, "layers") if f.get("places")]
+    if any(f.get("count") or any(float(x[4]) < BM.MIN_SCALE for x in f["places"]) for f in got):
+        return "P"
+    (ws / BM.COLLAPSE_FILE).write_text(json.dumps({"fixes": [
+        {"id": f.get("id"), "places_mm": [[*map(float, x[:3]), reach(spec, x), float(x[4])] for x in f["places"]]}
+        for f in got]}))
     return "A2"
 
 

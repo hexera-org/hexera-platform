@@ -202,19 +202,18 @@ def test_ticks_are_kept_per_part(page, base_url):
     _demo(page, base_url)
     page.evaluate("document.querySelector('.ws-win[data-w=builds]').click()")
     first = page.evaluate("window._wsdbg.frameContext().ticked")
-    assert len(first) == 6 and 3 not in first, "every finished mesh ticked, the newest six"
-    page.evaluate("document.querySelector('.v-bar .ws-builds-list .bp-build[data-key=\"b:3\"] .bp-tick').click()")
-    page.evaluate(f"document.querySelector('.v-bar .ws-builds-list .bp-mesh[data-n=\"{first[-1]}\"] .bp-tick').click()")
+    assert len(first) == 12 and 3 in first and 4 not in first, "every finished mesh ticked"
+    assert page.evaluate("document.querySelectorAll('.v-bar .ws-builds-list [role=checkbox]').length") == 0
+    page.evaluate("globalThis.__hexeraWorkspace.openWindow('compare', {}); true")
+    page.evaluate("document.querySelector('.ws-cmp .wpl-mesh[data-mesh=\"3\"]').click()")
+    page.evaluate("globalThis.__hexeraWorkspace.openWindow('viewer', {}); true")
     ctx = page.evaluate("window._wsdbg.frameContext().ticked")
-    assert ctx == sorted([3, *first[:-1]]), ctx
+    assert ctx == [n for n in first if n != 3], ctx
     assert page.evaluate("document.querySelector('.v-bar .bp-row.is-shown').dataset.n") == "14", \
         "a tick changed the shown build"
     _demo(page, base_url, fresh=False)
     page.evaluate("document.querySelector('.ws-win[data-w=builds]').click()")
     assert page.evaluate("window._wsdbg.frameContext().ticked") == ctx
-    got = page.evaluate("document.querySelector('.v-bar .ws-builds-list .bp-build[data-key=\"b:3\"] .bp-tick')"
-                        ".getAttribute('aria-checked')")
-    assert got == "true"
     assert_clean(page, "ticks over a reload")
 
 

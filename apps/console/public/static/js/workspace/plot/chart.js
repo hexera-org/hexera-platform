@@ -5,14 +5,17 @@
 //             reports hover and click through callbacks; the window owns data, state and the tooltip.
 import { axisTitle, buildList, fieldOf, lin, lowerLabel, measureWords, niceDomain, num, ramp, rgbOf, withUnit }
   from "./format.js";
-import { alignBins, nouns } from "./spread.js";
+import { NAMED, alignBins, nouns } from "./spread.js";
 import { buildName } from "../builds/picker.js";
 
 const NS = "http://www.w3.org/2000/svg";
 /** The frame around the plotting area, in CSS pixels. Points sit PAD inside it so none is cut by an axis. */
 export const MARGIN = { l: 60, r: 24, t: 24, b: 46 };
 export const PAD = 12;
-/** The opacity of each build's bars in an overlaid histogram, first build first. */
+/** The height of one more line of words under the axis. */
+const LINE = 13;
+/** The opacity of each build's bars standing side by side in a histogram, first build first (NAMED of them; more builds
+ *  are drawn as outlines). */
 export const HIST_OPACITY = [0.9, 0.55, 0.32, 0.2];
 
 let uid = 0;
@@ -28,6 +31,8 @@ function text(parent, x, y, s, cls, anchor = "start") {
   t.textContent = s;
   return t;
 }
+/* the width of a character of a tick's words (10.5 px mono) */
+const CHAR = 6.35;
 const isNum = (v) => typeof v === "number" && isFinite(v);
 const f1 = (v) => v.toFixed(1);
 
@@ -45,9 +50,10 @@ function labelEvery(ticks, px, minGap) {
   return Math.max(1, Math.ceil(minGap / gap));
 }
 
-function frame(svg, o, dx, dy, ttlX, ttlY, top) {
+/* `under`: the lines of words below the axis (one: the ticks); the axis' title stands clear of them all */
+function frame(svg, o, dx, dy, ttlX, ttlY, top, under = 1) {
   const { width: W, height: H } = o;
-  const L = MARGIN.l, R = W - MARGIN.r, T = top, B = H - MARGIN.b;
+  const L = MARGIN.l, R = W - MARGIN.r, T = top, B = H - MARGIN.b - LINE * (under - 1);
   const at = lin(dx.log ? Math.log(dx.lo) : dx.lo, dx.log ? Math.log(dx.hi) : dx.hi, L + PAD, R - PAD);
   const sx = dx.log ? (v) => at(Math.log(v)) : at;
   const sy = lin(dy.lo, dy.hi, B - PAD, T + PAD);
@@ -239,7 +245,13 @@ function drawXY(svg, host, o) {
     if (col) dot.style.fill = col;
     svgEl("circle", { class: "pl-hit", cx: f1(px), cy: f1(py), r: 12 }, g);
     // (renamed in place when the part's builds are read again: picker.js data-build-name)
-    if (showLabels) text(g, px + 8, py - 8, buildName(p.build), "pl-lab").setAttribute("data-build-name", p.build);
+    if (showLabels) {
+      const by = fails ? 12 : 8;                                       // (clear of the ring)
+      const t = text(g, px + by, py - 8, buildName(p.build), "pl-lab");
+      t.setAttribute("data-build-name", p.build);
+      // (past the plot's right edge it stands on the point's other side)
+      if (px + by + textWidth(t) > o.width - 4) { t.setAttribute("x", f1(px - by)); t.setAttribute("text-anchor", "end"); }
+    }
     const bits = [buildName(p.build), `${lowerLabel(fx)} ${withUnit(p.x, fx)}`, `${lowerLabel(fy)} ${withUnit(p.y, fy)}`];
     if (fc && isNum(p.c)) bits.push(`${lowerLabel(fc)} ${withUnit(p.c, fc)}`);
     if (fl && p.line !== null && p.line !== undefined && spec.lines_by !== spec.colour_by)
@@ -251,7 +263,7 @@ function drawXY(svg, host, o) {
   });
   nearestPoint(svg, o, near);
   declutter([...svg.querySelectorAll(".pl-glabel"), ...svg.querySelectorAll(".pl-lab")],
-            [...svg.querySelectorAll(".pl-limlab, .pl-key text")]);
+            [...svg.querySelectorAll(".pl-limlab, .pl-key text, .pl-dot, .pl-ring")]);
   svg.setAttribute("aria-label", `${fy.label} against ${fx.label}, ${pts.length} build${pts.length === 1 ? "" : "s"}`);
   return { points: out, frame: f };
 }
@@ -300,7 +312,10 @@ function drawBar(svg, host, o) {
   const ys = pts.map((p) => p.y).concat(limY.map((l) => l.value), [0]);
   const top = MARGIN.t + (fc ? 12 : 0);
   const dy = niceDomain(Math.min(...ys), Math.max(...ys), Math.max(3, Math.round((o.height - 70) / 56)));
-  const f = frame(svg, o, { lo: 0, hi: 1, ticks: null }, dy, fx ? axisTitle(fx) : "Build", axisTitle(fy), top);
+  // under each bar: its build by name ("Build 2" over "Medium"), then its value on X; the axis' title below them all
+  const says = pts.map((p) => [...buildName(p.build).split(" \u00b7 "), ...(fx && isNum(p.x) ? [withUnit(p.x, fx)] : [])]);
+  const lines = Math.max(1, ...says.map((l) => l.length));
+  const f = frame(svg, o, { lo: 0, hi: 1, ticks: null }, dy, fx ? axisTitle(fx) : "Build", axisTitle(fy), top, lines);
   limY.forEach((l) => limitLine(svg, f, l, "h"));
 
   const cvals = fc ? pts.map((p) => p.c).filter(isNum) : [];
@@ -311,7 +326,8 @@ function drawBar(svg, host, o) {
   const n = Math.max(1, pts.length);
   const band = (f.R - f.L - 2 * PAD) / n;
   const bw = Math.max(3, Math.min(48, band * 0.62));
-  const every = Math.max(1, Math.ceil(40 / band));
+  // (as many are named as stand clear of each other)
+  const every = Math.max(1, Math.ceil((7 + Math.max(...says.flat().map((t) => t.length * CHAR), 0)) / band));
   const base = f.sy(Math.max(dy.lo, Math.min(dy.hi, 0)));
   const bg = svgEl("g", { class: "pl-points" }, svg);
   const out = [];
@@ -326,8 +342,7 @@ function drawBar(svg, host, o) {
                                height: f1(h + 6), rx: 2 }, g);
     svgEl("rect", { class: "pl-hit", x: f1(cx - band / 2), y: f.T, width: f1(band), height: f1(f.B - f.T) }, g);
     if (i % every === 0) {
-      text(g, cx, f.B + 15, buildName(p.build), "pl-tick", "middle");
-      if (fx && isNum(p.x)) text(g, cx, f.B + 28, withUnit(p.x, fx), "pl-tick pl-tick2", "middle");
+      says[i].forEach((t, k) => text(g, cx, f.B + 15 + LINE * k, t, k ? "pl-tick pl-tick2" : "pl-tick", "middle"));
     }
     const bits = [buildName(p.build)];
     if (fx && isNum(p.x)) bits.push(`${lowerLabel(fx)} ${withUnit(p.x, fx)}`);
@@ -351,6 +366,39 @@ function logTicks(lo, hi, px) {
     if (t.length >= 2 && gap >= 40) return t;
   }
   return [Number(lo.toPrecision(3)), Number(hi.toPrecision(3))];
+}
+
+/* the key of a histogram's builds, right-aligned, in as many rows as they need up to a quarter of the chart; `left`: the
+   ones no row was left for */
+const KEY_GAP = 16;
+function keyRows(names, o) {
+  const room = o.width - MARGIN.l - MARGIN.r, most = Math.max(1, Math.floor(o.height / 4 / 15)), rows = [];
+  names.forEach((t) => {
+    const w = 15 + t.length * CHAR, last = rows[rows.length - 1];
+    if (last && last.width + KEY_GAP + w <= room) { last.names.push(t); last.width += KEY_GAP + w; } else rows.push({ names: [t], width: w });
+  });
+  const shown = rows.length > most ? rows.slice(0, most - 1 || 1) : rows;
+  return { rows: shown, left: names.length - shown.reduce((s, x) => s + x.names.length, 0) };
+}
+
+/* of the outlines, the one nearest the pointer in the bar it is over is the one hovered, brought out and clicked */
+function nearestOutline(svg, o, near) {
+  let cur = null;
+  const at = (e) => {
+    const b = svg.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top;
+    return near.filter((n) => x >= n.x0 && x < n.x1).reduce((m, n) => (!m || Math.abs(n.py - y) < Math.abs(m.py - y) ? n : m), null);
+  };
+  const go = (n) => {
+    if (n === cur) return;
+    if (cur) cur.line.classList.remove("is-on");
+    cur = n;
+    svg.style.cursor = n ? "pointer" : "";
+    svg.classList.toggle("has-on", !!n);
+    if (n) { n.line.classList.add("is-on"); if (o.onHover) o.onHover(n.info, n.g); } else if (o.onLeave) o.onLeave();
+  };
+  svg.addEventListener("pointermove", (e) => go(at(e)));
+  svg.addEventListener("pointerleave", () => go(null));
+  svg.addEventListener("click", (e) => { const n = at(e); if (n && o.onPick) o.onPick(n.info.build, n.info); });
 }
 
 function drawHist(svg, host, o) {
@@ -387,18 +435,34 @@ function drawHist(svg, host, o) {
   const dy = { lo: 0, hi: Math.sqrt(maxC), ticks: counts.map(Math.sqrt), fmt: (t) => num(Math.round(t * t)) };
   const measure = first.measure || "";
   const name = first.label || measureWords(measure);
-  const top = MARGIN.t + (hists.length > 1 ? 12 : 0);
+  const K = hists.length, many = K > NAMED;
+  const key = K > 1 ? keyRows(hists.map((h) => buildName(h.build)), o) : { rows: [], left: 0 };
+  const top = MARGIN.t + 12 * Math.min(1, key.rows.length) + 15 * Math.max(0, key.rows.length - 1 + (key.left ? 1 : 0));
+  const scale = many ? colourScale(host) : null, tone = (k) => scale(k / (K - 1));
   const f = frame(svg, o, { lo, hi, ticks: ticksX, log, fmt: fmtX }, dy, first.unit ? `${name} · ${first.unit}` : name,
                   `${noun} · root scale`, top);
   if (isNum(limit)) limitLine(svg, f, { field: measure, value: limit }, "v");
 
-  const K = hists.length;
   const bg = svgEl("g", { class: "pl-points" }, svg);
   const out = [];
   const base = f.B - PAD;
   const topOf = (c) => (c > 0 ? Math.min(f.sy(Math.sqrt(c)), base - 2) : base);
+  const near = [];
   hists.forEach((h, k) => {
-    const op = HIST_OPACITY[Math.min(k, HIST_OPACITY.length - 1)];
+    const op = many ? 1 : HIST_OPACITY[k];
+    // more builds than stand side by side: each its own outline over the bars' width, the one pointed at brought out
+    const line = many ? svgEl("g", { class: "pl-out", "data-build": h.build }, bg) : null;
+    if (line) {
+      line.style.setProperty("--tone", tone(k));
+      const at = [], bs = h.hist.bins.filter((b) => b.to > b.from);
+      bs.forEach((b, i) => {
+        const x0 = f.sx(b.from), x1 = f.sx(b.to), y = Number(b.count) > 0 ? topOf(Number(b.count)) : base;
+        if (!i || bs[i - 1].to !== b.from) at.push(`M${f1(x0)},${f1(base)}`);
+        at.push(`L${f1(x0)},${f1(y)}L${f1(x1)},${f1(y)}`);
+        if (!bs[i + 1] || bs[i + 1].from !== b.to) at.push(`L${f1(x1)},${f1(base)}`);
+      });
+      svgEl("path", { class: "pl-outline", d: at.join("") }, line);
+    }
     const of = Number(h.hist.n) || 0, bs = h.hist.bins;
     const unit = h.hist.unit ? ` ${h.hist.unit}` : "";
     bs.forEach((b, i) => {
@@ -408,45 +472,55 @@ function drawHist(svg, host, o) {
       const p = Math.min(c, isNum(b.past) ? b.past : b.band === "past" ? c : 0);
       const end = i === bs.length - 1;
       const x0 = f.sx(b.from), x1 = f.sx(b.to);
-      const sub = Math.max(1, (x1 - x0 - 2) / K);
-      const bx = x0 + 1 + k * sub, w = Math.max(1, sub - (K > 1 ? 1 : 0));
+      const sub = Math.max(1, (x1 - x0 - 2) / (many ? 1 : K));
+      const bx = x0 + 1 + (many ? 0 : k * sub), w = Math.max(1, sub - (K > 1 && !many ? 1 : 0));
       const top_ = topOf(c);
       const g = svgEl("g", { class: `pl-pt pl-bing band-${p && p === c ? "past" : "ok"}`, "data-build": h.build,
-                              "data-from": b.from, "data-to": b.to, "data-count": c, "data-past": p }, bg);
+                              "data-from": b.from, "data-to": b.to, "data-count": c, "data-past": p }, line || bg);
       const bar = (cls, y) => {
         const r = svgEl("rect", { class: cls, x: f1(bx), y: f1(y), width: f1(w), height: f1(Math.max(0, base - y)), rx: 1 }, g);
         r.style.fillOpacity = String(op);
       };
-      bar("pl-bin", top_);
-      // some of the bar is past the limit, not all of it: that many, from the axis up, on the same scale
-      if (p && p < c) bar("pl-bin pl-binpast", topOf(p));
-      svgEl("rect", { class: "pl-hit", x: f1(bx), y: f.T, width: f1(w), height: f1(f.B - f.T) }, g);
+      if (!many) {
+        bar("pl-bin", top_);
+        // some of the bar is past the limit, not all of it: that many, from the axis up, on the same scale
+        if (p && p < c) bar("pl-bin pl-binpast", topOf(p));
+      } else if (p) svgEl("line", { class: "pl-outpast", x1: f1(x0), x2: f1(x1), y1: f1(topOf(p)), y2: f1(topOf(p)) }, g);
+      svgEl("rect", many ? { class: "pl-hit", x: f1(bx), y: f1(top_ - 3), width: f1(w), height: 6 } : { class: "pl-hit", x: f1(bx), y: f.T, width: f1(w), height: f1(f.B - f.T) }, g);
       const range = h.hist.held_high && end ? `${num(b.from)}${unit} and over`
         : h.hist.held_low && i === 0 ? `${num(b.to)}${unit} and under`
         : measure === "layers" ? num((b.from + b.to) / 2) : `${num(b.from)} to ${num(b.to)}${unit}`;
       const share = !of || !c ? "" : c / of < 0.001 ? " (under 0.1 %)" : ` (${num(Math.round(1000 * c / of) / 10)} %)`;
       const words = `${buildName(h.build)} · ${range} · ${c.toLocaleString("en-US")} ${nouns(h.hist, c)}${share}`;
-      mark(o, g, { build: h.build, words, x: bx + w / 2, y: top_,
+      const info = { build: h.build, words, x: bx + w / 2, y: top_,
                    fails: !p ? [] : [p === c ? "Past the limit" : `${p.toLocaleString("en-US")} past the limit`],
                    bar: c && h.hist.drawn !== false
                      ? { measure, label: name, unit: h.hist.unit || "", noun: h.hist.noun || "element",
                          from: b.from, to: b.to, first: i === 0, last: end, past: p > 0 && p === c,
-                         count: c, seen: isNum(b.seen) ? b.seen : null } : null });
+                         count: c, seen: isNum(b.seen) ? b.seen : null } : null };
+      mark(o, g, info, { pointer: !many });
+      if (many && c) near.push({ x0, x1, py: top_, g, info, line });
       out.push({ build: h.build, from: b.from, to: b.to, count: c, px: bx, w });
     });
   });
+  if (many) nearestOutline(svg, o, near);
   if (K > 1) {
     const lg = svgEl("g", { class: "pl-key" }, svg);
-    let x = o.width - MARGIN.r;
-    [...hists].reverse().forEach((h, ri) => {
-      const k = K - 1 - ri;
-      x -= textWidth(text(lg, x, 17, buildName(h.build), "pl-tick", "end")) + 5;
-      const s = svgEl("rect", { class: "pl-swatch", x: f1(x - 10), y: 8, width: 10, height: 10, rx: 1 }, lg);
-      s.style.fillOpacity = String(HIST_OPACITY[Math.min(k, HIST_OPACITY.length - 1)]);
-      x -= 26;
+    let k = 0;
+    key.rows.forEach((row, i) => {
+      let x = o.width - MARGIN.r - row.width;
+      const y = 17 + 15 * i;
+      row.names.forEach((t) => {
+        const sw = svgEl("rect", { class: many ? "pl-swatch is-line" : "pl-swatch", x: f1(x), y: many ? y - 5 : y - 9, width: 10, height: many ? 2 : 10, rx: 1 }, lg);
+        if (many) sw.style.fill = tone(k); else sw.style.fillOpacity = String(HIST_OPACITY[k]);
+        text(lg, x + 15, y, t, "pl-tick");
+        x += 15 + t.length * CHAR + KEY_GAP;
+        k += 1;
+      });
     });
+    if (key.left) text(lg, o.width - MARGIN.r, 17 + 15 * key.rows.length, `and ${key.left} more, each named under the pointer`, "pl-tick", "end");
   }
-  svg.setAttribute("aria-label", `${name} of the ${noun} of ${buildList(hists.map((h) => h.build))}`);
+  svg.setAttribute("aria-label", `${name} of the ${noun} of ${many ? `${K} builds` : buildList(hists.map((h) => h.build))}`);
   return { points: out, frame: f };
 }
 

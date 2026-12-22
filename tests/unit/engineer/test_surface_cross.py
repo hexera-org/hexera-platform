@@ -129,7 +129,7 @@ def test_faces_that_no_size_separates_are_said_with_the_place_and_the_rounds_are
 
 
 def test_the_balls_are_few_and_hold_every_spot():
-    s = CROSS.Spots(1e-6)
+    s = CROSS.Spots(1e-6, 0.3)
     at = np.random.default_rng(0).random((2000, 3)) * 100
     s.add(at, np.full(2000, 0.5))
     balls = s.balls()
@@ -281,7 +281,7 @@ def test_the_triangles_ahead_are_counted_before_the_surface_is_made(model):
     gmsh.option.setNumber("Mesh.MeshSizeMax", 2)
     gmsh.model.mesh.generate(2)
     X, T, _own = CROSS.surface(gmsh)
-    spots = CROSS.Spots(1e-3)
+    spots = CROSS.Spots(1e-3, 0.3)
     assert spots.add(np.array([[5.0, 5.0, 10.0]]), np.array([1.0]))
     ahead = spots.triangles(X, T, np.zeros(len(T)), CROSS.Walls(0.0))
     spots.ask(gmsh, None, 20.0, CROSS.Walls(0.0))
@@ -400,3 +400,9 @@ def test_a_pipe_wall_is_sized_from_its_thickness_and_bend(model):
     assert not walls.add(gmsh, got).any()                        # sized once; what still crosses is for the spots
     done = CROSS.mend(gmsh, _remesh, SIZES.background_now())
     assert done["left"] == 0 and done["rounds"] == 1
+
+
+def test_a_spot_grows_at_the_builds_own_growth(model):
+    assert CROSS.growth_rate(gmsh) == pytest.approx(SIZES.DEFAULT_GROWTH - 1.0)
+    gmsh.model.setAttribute(CROSS.GROWTH_ATTRIBUTE, ["1.12"])
+    assert CROSS.growth_rate(gmsh) == pytest.approx(0.12)

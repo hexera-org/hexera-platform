@@ -29,8 +29,6 @@ FILLERS = {"delaunay": 1, "frontal": 4, "hxt": 10}
 SAME = 1e-6
 #: a script's nodes lie on the CAD face this closely (of the part's size), and its triangles cover the face's area this well
 ON_CAD, AREA = 1e-4, 0.1
-#: how fast sizes grow away from faces meshed finer
-GROWTH = 0.3
 
 
 class Stopped(RuntimeError):
@@ -435,13 +433,14 @@ def _rest(gmsh) -> str:
 def _asked(gmsh, faces: list[int], c: dict[str, Any]) -> str:
     """The size and the 2D mesher a remesh asks for, set on its faces and their curves; what was asked, in words."""
     from meshpipeline.engineer.gmsh_sizes import background_now
+    from meshpipeline.engineer.surface_cross import growth_rate
     field, size, said = gmsh.model.mesh.field, c.get("size_mm"), []
     if size:
         size = float(size)
         near = field.add("Distance")
         field.setNumbers(near, "SurfacesList", faces)
         grow = field.add("MathEval")
-        field.setString(grow, "F", f"{size!r} + {GROWTH} * F{near}")
+        field.setString(grow, "F", f"{size!r} + {growth_rate(gmsh)!r} * F{near}")
         here = field.add("Constant")
         field.setNumbers(here, "SurfacesList", faces)
         field.setNumbers(here, "CurvesList", sorted(curves_of(gmsh, faces)))

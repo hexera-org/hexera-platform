@@ -38,8 +38,6 @@ REASONS = {"faces": "faces", "crossing": "crossing", "folded": "folded", "open_e
 #: gmsh's 2D meshers a face can be given
 MESHERS = {"meshadapt": 1, "delaunay": 5, "frontal": 6}
 MOST_PLACES = 12
-#: sizes grow this much a millimetre away from faces meshed finer
-GROWTH = 0.3
 #: a face of the wall is the picked one when this share of its own points lie on the picked place...
 ON_SHARE = 0.6
 #: ...within this share of the part
@@ -403,7 +401,7 @@ def apply(gmsh, fix: Mapping[str, Any], rec: dict[str, Any], *, again) -> list[i
     said = []
     if fix.get("size_mm"):
         size = float(fix["size_mm"])
-        field, grow = g.mesh.field, _near(gmsh, faces, size)
+        field, grow = g.mesh.field, _near(gmsh, faces, size, float(fix["growth_rate"]))
         low = field.add("Min")
         field.setNumbers(low, "FieldsList", [grow, *([int(fix["base_field"])] if fix.get("base_field") else [])])
         field.setAsBackgroundMesh(low)
@@ -423,7 +421,7 @@ def apply(gmsh, fix: Mapping[str, Any], rec: dict[str, Any], *, again) -> list[i
     return faces
 
 
-def before(gmsh, fixes: Any, rec: dict[str, Any]) -> list[int]:
+def before(gmsh, fixes: Any, rec: dict[str, Any], rate: float) -> list[int]:
     """Opus's `remesh` fixes set before a wall that is made afresh (nothing was kept: its step died): the faces' own
     mesher now, their size as fields to add to the wall's. The fields' numbers."""
     out, rows = [], []
@@ -433,21 +431,21 @@ def before(gmsh, fixes: Any, rec: dict[str, Any]) -> list[int]:
         for f in faces if fix.get("mesher") else []:
             gmsh.model.mesh.setAlgorithm(2, f, MESHERS[str(fix["mesher"])])
         if faces and fix.get("size_mm"):
-            out.append(_near(gmsh, faces, float(fix["size_mm"])))
+            out.append(_near(gmsh, faces, float(fix["size_mm"]), rate))
     if rows:
         rec["fixes_before"] = rows
     return out
 
 
-def _near(gmsh, faces: list[int], size: float) -> int:
-    """A size field: `size` on these faces, growing away from them. The wall's smallest cell gives way to it, as an
+def _near(gmsh, faces: list[int], size: float, rate: float) -> int:
+    """A size field: `size` on these faces, growing away from them at the build's own `rate` (a mm). The wall's smallest cell gives way to it, as an
     asked size does everywhere."""
     field = gmsh.model.mesh.field
     gmsh.option.setNumber("Mesh.MeshSizeMin", min(size, gmsh.option.getNumber("Mesh.MeshSizeMin")))
     near = field.add("Distance")
     field.setNumbers(near, "SurfacesList", faces)
     grow = field.add("MathEval")
-    field.setString(grow, "F", f"{size!r} + {GROWTH} * F{near}")
+    field.setString(grow, "F", f"{size!r} + {rate!r} * F{near}")
     return int(grow)
 
 

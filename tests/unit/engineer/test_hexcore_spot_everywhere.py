@@ -251,3 +251,19 @@ def test_the_looks_for_a_place_keep_every_one():
                         + [3.0 * i, 0, 0] for i in range(150)])
     T = np.arange(900).reshape(-1, 3)
     assert len(BM.crossing_spots(X, T, {})) >= 150
+
+
+def test_thinner_layers_by_gmsh_are_set_place_by_place(tmp_path):
+    spec = {**PLAN, SF.DRIVEN: True, SF.FIXES: [{"id": "C1", "how": "layers", "count": 0,
+                                                 "places": [[0, 0, 0, 1.0, 0.5], [50, 0, 0, 5.0, 0.2]]}]}
+    assert SF._collapse(tmp_path, spec) == "A2"
+    X = np.array([[0, 0, 0], [3, 0, 0], [50, 0, 0], [54, 0, 0], [60, 0, 0.0]])
+    rec: dict = {}
+    assert BM._collapse(tmp_path, X, np.ones(5), rec).tolist() == [0.5, 1.0, 0.2, 0.2, 1.0]
+    assert rec["spot_layers"][0]["columns"] == 3
+    # none, or fewer, at a place: gmsh's extrusion cannot, the column builder can
+    for f in ({"count": 0, "places": [[0, 0, 0, 1.0, 0.5], [9, 0, 0, 1.0, 0.0]]}, {"count": 2, "places": [[0, 0, 0, 1.0, 0.0]]}):
+        assert SF._collapse(tmp_path, {**spec, SF.FIXES: [{"id": "C1", "how": "layers", **f}]}) == "P"
+    r = {"id": "C1", "columns": 5, "of": 90, "tapered": 2, "bare_now": 5, "lower_already": 0, "by_columns": True}
+    note = SC.fix_rows([{"id": "C1", "op": "fix_spot", "how": "layers"}], {"layer_shapes": [r]})[0]["note"]
+    assert "5 with no layers now" in note and "column by column" in note and "as it was" not in note
