@@ -117,7 +117,7 @@ def test_snappy_inside_sets_what_it_has_a_setting_for_and_says_the_rest(monkeypa
     assert s["wall_m"] == pytest.approx(2.5e-3) and not notes
     assert s["boxes"] == [{"min": [0.0, 0.0, 0.0], "max": [0.01, 0.01, 0.01], "level_bump": 2}]
     assert (s["n_layers"], s["expansion"]) == (4, 1.15)
-    assert s["last_layer_rel"] == round(0.2e-3 * 1.15 ** 3 / 2.5e-3, 4)
+    assert s["first_layer_m"] == pytest.approx(0.2e-3)
     assert s["max_cells"] == 3_000_000 and s["quality"] == "strict"
     assert all(rows[k]["done"] for k in ("C1", "C2", "C4", "C6", "C7"))
     assert not rows["C3"]["done"] and not rows["C5"]["done"]          # single faces: said, not set

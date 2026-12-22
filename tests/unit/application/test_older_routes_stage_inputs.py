@@ -129,6 +129,21 @@ def test_an_opening_opus_added_and_then_took_away_goes_altogether(store, tools):
     assert [o["id"] for o in s.json("scout.json")["proposal"]["openings"]] == [1, 2]
 
 
+def test_opus_sets_an_opening_by_its_own_reading_and_where_the_check_found_none(store, tools):
+    # Areen 22 Dec: Opus decides the openings from the pictures and the words; only words given as the user's are held
+    # to be theirs
+    s = store(PIPE)
+    T, said = tools
+    out = T.set_stage_openings(said("mesh the water inside"), {
+        "why": "the side branch is the way out, the top is a plug", "openings": [{"id": 2, "role": "not_an_opening"}],
+        "add": [{"at_mm": [20, 40, 50], "diameter_mm": 12, "faces": [0, 1, 0], "role": "outlet", "name": "branch"}]})
+    assert out.get("kept"), out
+    ops = {o["id"]: o for o in s.json("scout.json")["proposal"]["openings"]}
+    assert ops[2]["role"] == "not_an_opening"
+    assert ops[3]["name"] == "branch" and ops[3]["role"] == "outlet" and ops[3]["centroid_mm"] == [20.0, 40.0, 50.0]
+    assert "refused" in T.set_stage_openings(said("mesh the water inside"), {"why": "x", "add": [{"at_mm": [20, 40]}]})
+
+
 def test_a_diameter_opus_sets_is_the_opening_s_size(store, tools):
     s = store(PIPE)
     T, said = tools
@@ -221,3 +236,105 @@ def test_opus_is_told_the_stage_with_the_numbers_its_tools_take(store, tools):
     # not on an FEA turn, and not while a run is going
     assert asyncio.run(T.stage_facts(SimpleNamespace(session_id=SID, t={}, purpose="fea"))) == []
     assert asyncio.run(T.stage_facts(SimpleNamespace(session_id=SID, t={"running": True}, purpose="cfd"))) == []
+
+
+# ------------------------------------------------------------------ the user's own changes on the part (22 Dec)
+RIM = {"shape": "circle", "kind": "rim", "centroid_mm": [0, 20, 100], "centroid_m": [0, 0.02, 0.1], "normal": [-1, 0, 0],
+       "diameter_mm": 8.0}
+
+
+def _roles(s) -> dict:
+    return {o["id"]: (o.get("name"), o["role"]) for o in s.json("scout.json")["proposal"]["openings"]}
+
+
+def test_the_user_s_change_stands_over_the_check_and_opus_s_later_one_over_it(store, tools):
+    s = store(PIPE, {"flow": "internal"})
+    T, said = tools
+    got = T.user_openings(SID, [{"id": 1, "role": "outlet", "name": "drain"}, {"id": 2, "role": "inlet"}], 0.001)
+    assert [(o["id"], o["role"]) for o in got] == [(1, "outlet"), (2, "inlet")]
+    assert _roles(s)[1] == ("drain", "outlet")
+    gc.restage(SID)                                                    # any redraw keeps it
+    assert _roles(s)[1] == ("drain", "outlet")
+    assert T.stage_text(s.json("scout.json")["proposal"]).count("set by the user on the part") == 2
+    words = "the drain is the inlet"
+    T.set_stage_openings(said(words), {"said": words, "why": "turned", "openings": [{"id": 1, "role": "inlet"}]})
+    assert _roles(s)[1] == ("drain", "inlet")
+    assert T.stage_text(s.json("scout.json")["proposal"]).count("set by the user on the part") == 1
+    # the page sending an answer with no change of the user's never puts the older one back
+    assert {o["id"]: o["role"] for o in T.user_openings(SID, [], 0.001)} == {1: "inlet", 2: "inlet"}
+
+
+def test_an_opening_added_on_the_part_is_removed_and_undone_and_sent_twice_is_one(store, tools):
+    s = store(PIPE, {"flow": "internal"})
+    T, _said = tools
+    add = {"id": 3, "name": "drain", "role": "outlet", "add": RIM}
+    T.user_openings(SID, [add], 0.001)
+    got = T.user_openings(SID, [add], 0.001)
+    assert [o["id"] for o in got] == [1, 2, 3] and got[2]["diameter_mm"] == 8.0 and got[2]["centroid_mm"] == [0, 20, 100]
+    assert [o["id"] for o in T.user_openings(SID, [{"id": 3, "role": "not_an_opening", "gone": True}], 0.001)] == [1, 2]
+    assert T.user_openings(SID, [add], 0.001)[2]["name"] == "drain"
+    # one Opus added meanwhile keeps its number: the user's gets the next
+    other = {"id": 3, "name": "side", "role": "inlet", "add": {**RIM, "centroid_mm": [0, 20, 50]}}
+    got = T.user_openings(SID, [other, {"id": 3, "name": "side_2"}], 0.001)
+    assert [(o["id"], o.get("name")) for o in got][2:] == [(3, "drain"), (4, "side_2")]
+    assert _roles(s)[4] == ("side_2", "inlet")
+
+
+def test_lengths_measured_in_another_unit_are_read_again_in_the_stage_s(store, tools):
+    store(PIPE, {"flow": "internal"})
+    T, _said = tools
+    metres = {**RIM, "centroid_mm": [0, 20000, 100000], "centroid_m": [0, 20, 100], "diameter_mm": 8000.0}
+    got = T.user_openings(SID, [{"id": 3, "name": "drain", "role": "outlet", "add": metres}], 1.0)
+    assert got[2]["diameter_mm"] == pytest.approx(8000.0) and got[0]["diameter_mm"] == pytest.approx(40000.0)
+    assert T.user_openings(SID, [], 0.001)[2]["diameter_mm"] == pytest.approx(8.0)
+
+
+def test_opus_is_told_of_the_user_s_changes_once(store, tools):
+    store(PIPE, {"flow": "internal"})
+    T, _said = tools
+    opus = SimpleNamespace(session_id=SID, purpose="cfd", s={}, t={})
+    assert T.openings_changed_by_user(opus) is None
+    T.user_openings(SID, [{"id": 2, "role": "not_an_opening"}, {"id": 3, "name": "drain", "role": "outlet", "add": RIM}], 0.001)
+    words = T.openings_changed_by_user(opus)
+    assert "removed opening 2" in words and 'added opening 3 "drain": outlet, 8.0 mm across' in words
+    assert T.openings_changed_by_user(opus) is None
+    T.user_openings(SID, [{"id": 3, "name": "waste"}], 0.001)
+    words = T.openings_changed_by_user(opus)
+    assert '"waste"' in words and "removed" not in words
+
+
+def test_a_change_that_cannot_be_kept_is_said_and_a_flow_around_has_no_openings(store, tools, monkeypatch):
+    store(PIPE, {"flow": "internal"})
+    T, _said = tools
+    monkeypatch.setattr(gc, "keep_opus_stage", lambda *_a: False)
+    with pytest.raises(RuntimeError):
+        T.user_openings(SID, [{"id": 1, "role": "outlet"}], 0.001)
+    store(CAR, {"flow": "external"})
+    assert T.user_openings(SID, [{"id": 1, "role": "outlet"}], 0.001) is None
+
+
+def test_a_bore_s_mouth_never_brings_back_the_flat_face_round_it(store, tools):
+    facts = copy.deepcopy(PIPE)
+    facts["openings"].append({"id": 3, "role": "not_an_opening", "shape": "circle", "normal": [-1, 0, 0],
+                              "centroid_mm": [0, 20, 100], "diameter_mm": 90.0})
+    s = store(facts)
+    T, said = tools
+    T.set_stage_openings(said("the side hole too"), {"said": "the side hole too", "why": "added", "add": [{"hole": 0}]})
+    got = {o["id"]: (o["role"], o["diameter_mm"]) for o in s.json("scout.json")["proposal"]["openings"]}
+    assert got[3] == ("not_an_opening", 90.0) and got[4] == ("outlet", 8.0)
+
+
+def test_opus_s_own_reading_never_changes_what_the_user_set_on_the_part(store, tools):
+    s = store(PIPE, {"flow": "internal"})
+    T, said = tools
+    T.user_openings(SID, [{"id": 1, "role": "outlet"}, {"id": 2, "role": "not_an_opening"},
+                          {"id": 3, "role": "outlet", "add": RIM}, {"id": 3, "role": "not_an_opening", "gone": True}], 0.001)
+    quiet = said("mesh it")
+    for args in ({"openings": [{"id": 1, "role": "inlet"}]}, {"add": [{"hole": 0, "role": "inlet"}]},
+                 {"openings": [{"id": 2, "role": "outlet"}]}):
+        got = T.set_stage_openings(quiet, {"why": "as I read it", **args})
+        assert "the user" in got.get("refused", ""), got
+    assert {k: v[1] for k, v in _roles(s).items()} == {1: "outlet", 2: "not_an_opening"}
+    words = "no, opening 1 is the inlet"
+    assert T.set_stage_openings(said(words), {"said": words, "why": "turned", "openings": [{"id": 1, "role": "inlet"}]})["kept"]
+    assert _roles(s)[1][1] == "inlet"

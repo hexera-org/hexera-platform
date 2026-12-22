@@ -52,8 +52,11 @@ VERSION = 1
 MAX_FACES = 24_000
 #: the share of a volume cut's budget the plane's own cell faces may take before they too are merged down
 CUT_SHARE = 0.6
-#: past this many cells no view is read (the worker's memory is the mesh's; a view is a courtesy)
-MAX_CELLS = 12_000_000
+#: the memory reading a mesh takes, per byte of its files (measured: 3.3 GB for a 0.85 GB mesh.msh of 4.1 M second-order
+#: tetrahedra; 9.8 GB for a 2.4 GB polyMesh of 17.7 M cells), and how long room for it is waited for. A machine without
+#: that room is left to the build: pictures never cost a run its memory.
+READ_BYTES_PER_BYTE = 4.5
+ROOM_WAIT_S = 240.0
 #: a boundary patch that bounds the fluid, not the part (stage_pictures.js DOMAIN_RE: the manifest's patch roles)
 DOMAIN_RE = re.compile(r"inlet|outlet|far.?field|freestream|symmetry|frontandback|empty", re.I)
 #: an edge of the far field's outline: two of its faces meet at more than this, or two patches meet
@@ -117,11 +120,11 @@ def from_cells(points_mm: np.ndarray, cells: Sequence[np.ndarray],
     from meshpipeline.render.volume_quality import mesh_from_volume
     blocks = [np.asarray(b, dtype=np.int64) for b in cells if len(b)]
     try:
-        m = mesh_from_volume(points_mm, blocks, list(groups))
+        m = mesh_from_volume(points_mm, blocks, list(groups), overlaps=True)
     except UnreadableMesh:
         if not groups:
             raise
-        m = mesh_from_volume(points_mm, blocks, [])
+        m = mesh_from_volume(points_mm, blocks, [], overlaps=True)
     ni = len(m.neighbour)
     nb = m.n_faces - ni
     patch_of = np.full(nb, -1, dtype=np.int64)
@@ -192,12 +195,14 @@ with open(sys.argv[2], "wb") as f:
 def _read_msh_apart(folder: Path) -> dict | None:
     """mesh.msh as read_msh gives it, read IN A PROCESS OF ITS OWN. gmsh keeps one model for the whole process and is not
     thread-safe, and these views are made on a thread of their own while the run goes on to write its delivery with
-    gmsh: two threads in it at once end the worker with a segmentation fault. None when it could not be read (logged)."""
+    gmsh: two threads in it at once end the worker with a segmentation fault. UnreadableMesh when that process gave none."""
     import os
     import pickle
     import subprocess
     import sys
     import tempfile
+
+    from meshpipeline.render.face_quality import UnreadableMesh
     with tempfile.TemporaryDirectory(prefix="stage_views_") as tmp:
         out = Path(tmp) / "mesh.pickle"
         env = {**os.environ, "PYTHONPATH": os.pathsep.join(p for p in sys.path if p)}
@@ -205,13 +210,33 @@ def _read_msh_apart(folder: Path) -> dict | None:
             run = subprocess.run([sys.executable, "-c", _READ_MSH, str(folder), str(out)], env=env,
                                  capture_output=True, text=True, timeout=READ_MSH_S)
         except subprocess.TimeoutExpired:
-            logger.warning("stage views: reading the mesh in %s took over %.0f s", folder, READ_MSH_S)
-            return None
+            raise UnreadableMesh(f"reading the mesh took over {READ_MSH_S:.0f} s") from None
         if run.returncode or not out.exists():
-            logger.warning("stage views: the mesh in %s was not read (rc %s): %s", folder, run.returncode,
-                           (run.stderr or "")[-400:])
-            return None
+            raise UnreadableMesh(f"the mesh was not read (rc {run.returncode}): {(run.stderr or '')[-300:]}")
         return pickle.loads(out.read_bytes())  # noqa: S301 - written just now by our own child process
+
+
+def _free_bytes() -> int | None:
+    """The memory this machine can still give, None where it does not say."""
+    try:
+        for ln in Path("/proc/meminfo").read_text().splitlines():
+            if ln.startswith("MemAvailable:"):
+                return int(ln.split()[1]) * 1024
+    except (OSError, ValueError, IndexError):
+        pass
+    return None
+
+
+def _wait_for_room(mesh_path: Path) -> None:
+    """Returns once the machine has the memory reading this mesh takes; MemoryError when it does not come free in time."""
+    import time
+    files = [mesh_path] if mesh_path.is_file() else [f for f in mesh_path.glob("*") if f.is_file()]
+    need = READ_BYTES_PER_BYTE * sum(f.stat().st_size for f in files)
+    end = time.monotonic() + ROOM_WAIT_S
+    while (free := _free_bytes()) is not None and free < need:
+        if time.monotonic() >= end:
+            raise MemoryError(f"reading the mesh takes about {need / 1e9:.1f} GB and the machine has {free / 1e9:.1f} GB free")
+        time.sleep(5.0)
 
 
 def read_build(mesh_path: str | Path, *, scale_hint: float | None = None) -> Volume | None:
@@ -624,9 +649,6 @@ def payloads(v: Volume, *, polymesh: Path | str | None = None, asked: int | None
     """Every payload one build has, by file name (FILES). Each made on its own: one that fails is logged and left
     out, never the others."""
     out: dict[str, dict] = {}
-    if v.n_cells > MAX_CELLS:
-        logger.info("stage views: %d cells is past %d, no views read", v.n_cells, MAX_CELLS)
-        return out
     q = v.quality = cell_quality(v)
     makers = {"surface": lambda: surface(v, q), "volume_cut": lambda: volume_cut(v), "far_field": lambda: far_field(v)}
     if polymesh is not None and asked:
@@ -642,13 +664,16 @@ def payloads(v: Volume, *, polymesh: Path | str | None = None, asked: int | None
     return out
 
 
-__all__ = ["CUT_REACH", "FILES", "MAX_CELLS", "MAX_FACES", "VERSION", "Volume", "asked_layers", "cell_quality",
+__all__ = ["CUT_REACH", "FILES", "MAX_FACES", "VERSION", "Volume", "asked_layers", "cell_quality",
            "cut_plane", "far_field", "from_cells", "from_polymesh", "layer_counts", "layers", "pack", "part_box",
            "payloads", "read_build", "surface", "volume_cut"]
 
 
 # ------------------------------------------------------------------------------------------------------- storing
 _INDEX_LOCK = __import__("threading").Lock()
+_LOG_LOCK = __import__("threading").Lock()
+#: the lines a run's picture record keeps, newest last
+MAX_NOTES = 400
 #: a build id as the record names it (b1, b2 ...): the only shape a stored view's key is built from
 BUILD_ID_RE = re.compile(r"^[A-Za-z0-9_.-]{1,40}$")
 
@@ -663,6 +688,34 @@ def _put(store: Any, key: str, data: bytes, folder: Path, content_type: str) -> 
         store.upload_file(local_path=tmp, object_key=key, content_type=content_type)
     finally:
         tmp.unlink(missing_ok=True)
+
+
+def note(job_id: str, build_id: str, what: str, folder: Path, *, store: Any = None, **row: Any) -> None:
+    """ONE LINE OF THE RUN'S PICTURE RECORD (jobs/<job>/stage_views/log.json): what was kept or why nothing was. A
+    worker's own log is gone with its machine; this stays with the run. Never raises."""
+    import json
+    import time
+
+    from meshpipeline.artifact_keys import stage_views_log_key
+    try:
+        if store is None:
+            from meshpipeline.contracts.object_storage import get_object_store
+            store = get_object_store()
+        key = stage_views_log_key(str(job_id))
+        with _LOG_LOCK:
+            try:
+                rows = json.loads(store.get_bytes(object_key=key))
+            except Exception:  # noqa: BLE001 - the first line
+                rows = []
+            rows = [*(rows if isinstance(rows, list) else []),
+                    {"at": round(time.time(), 1), "build": str(build_id), "what": what, **row}]
+            _put(store, key, json.dumps(rows[-MAX_NOTES:], default=str).encode(), Path(folder), "application/json")
+    except Exception:  # noqa: BLE001 - a note, never the run
+        logger.warning("stage views: the note %r of job %s was not kept", what, job_id, exc_info=True)
+
+
+def why_of(exc: BaseException) -> str:
+    return f"{type(exc).__name__}: {exc}"[:400]
 
 
 def read_index(job_id: str, *, store: Any = None) -> dict[str, dict[str, int]]:
@@ -764,12 +817,15 @@ def keep_build(job_id: str, build: Mapping[str, Any], folder: Path, *, diag_mm: 
     when it has no mesh to read. Never raises: a view that fails is logged and skipped, never the build."""
     import time
     bid = str(build.get("id") or "")
+    t0, kept, looks = time.monotonic(), {}, {}
     try:
         if not job_id or not BUILD_ID_RE.match(bid) or not build.get("ok") or not build.get("mesh_path"):
             return {}
-        t0 = time.monotonic()
+        _wait_for_room(Path(str(build["mesh_path"])))
         v = read_build(build["mesh_path"], scale_hint=diag_mm)
         if v is None:
+            note(job_id, bid, "not kept", Path(folder), store=store,
+                 why=f"no mesh could be read at {Path(str(build['mesh_path'])).name}")
             return {}
         mp = Path(str(build["mesh_path"]))
         poly = mp if mp.name == "polyMesh" else None
@@ -785,8 +841,13 @@ def keep_build(job_id: str, build: Mapping[str, Any], folder: Path, *, diag_mm: 
                 if again is not None:
                     kept.update(store_views(str(job_id), bid, {"volume_cut": again}, Path(folder), store=store))
             SL.keep(str(job_id), bid, looks, Path(folder), store=store)
-        logger.info("stage views: build %s of job %s kept %s in %.1fs", bid, job_id, kept, time.monotonic() - t0)
+        took = round(time.monotonic() - t0, 1)
+        logger.info("stage views: build %s of job %s kept %s in %.1fs", bid, job_id, kept, took)
+        note(job_id, bid, "kept" if kept else "not kept", Path(folder), store=store, views=sorted(kept),
+             looks=sorted(looks), cells=v.n_cells, seconds=took)
         return kept
-    except Exception:  # noqa: BLE001
-        logger.warning("stage views: build %s of job %s kept none", bid, job_id, exc_info=True)
-        return {}
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("stage views: build %s of job %s stopped with %s kept", bid, job_id, sorted(kept), exc_info=True)
+        note(job_id, bid, "stopped", Path(folder), store=store, views=sorted(kept), why=why_of(exc),
+             seconds=round(time.monotonic() - t0, 1))
+        return kept

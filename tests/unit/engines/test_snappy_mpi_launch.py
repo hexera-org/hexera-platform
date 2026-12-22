@@ -32,6 +32,7 @@ likely to abort.
 #: A stand-in OpenFOAM: each tool writes what the native runner checks for; mpirun makes its session folder
 #: under $TMPDIR first, as OpenMPI does, and stops with OpenMPI's words when it cannot.
 FAKE_BASHRC = r"""
+_stages() { for k in 1 2 3; do mkdir -p processor0/$k/polyMesh; for f in points faces owner neighbour boundary; do echo x > processor0/$k/polyMesh/$f; done; done; }
 _poly() { mkdir -p constant/polyMesh; for f in points faces owner neighbour boundary; do echo x > constant/polyMesh/$f; done; }
 blockMesh() { _poly; echo "End"; }
 surfaceFeatureExtract() { echo "End"; }
@@ -47,7 +48,7 @@ mpirun() {
     echo "It looks like orte_init failed for some reason"
     return 1
   fi
-  echo "ranks started in $d"; echo "Finished meshing without any errors"; return 0
+  _stages; echo "ranks started in $d"; echo "Finished meshing without any errors"; return 0
 }
 """
 

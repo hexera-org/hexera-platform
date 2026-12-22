@@ -2458,6 +2458,7 @@ class EngineerSession:
             res: BuildResult = await asyncio.to_thread(route.build, self.dir, bid, controls, stall_s=self.caps.stall_s)
         else:
             async with self.on_build(bid) as seen:
+                await WS.run_hooks_async("before_build", self, bid)
                 res = await asyncio.to_thread(route.build, self.dir, bid, controls, stall_s=self.caps.stall_s)
                 seen["result"] = res
         rec = {**res.to_dict(), "engine": self.s["engine"], "controls": [dict(c) for c in self.s["controls"]],

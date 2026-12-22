@@ -162,7 +162,7 @@ def test_snappy_sets_what_it_has_a_setting_for_and_says_the_rest(monkeypatch):
         {"id": "C5", "op": "count_target", "elements": 2_000_000},
         {"id": "C6", "op": "quality_limits", "max_skewness": 4}], monkeypatch)
     assert s["max_cells"] == 2_000_000 and s["surface_level"] == [3, 3]        # 16 mm halved 3 times is 2 mm
-    assert s["n_layers"] == 4 and s["last_layer_rel"] == round(0.1e-3 * 1.2 ** 3 / 2e-3, 4)
+    assert s["n_layers"] == 4 and s["first_layer_m"] == pytest.approx(0.1e-3)
     assert s["quality"] == "strict"
     assert rows["C1"]["done"] and rows["C4"]["done"] and rows["C5"]["done"] and rows["C6"]["done"]
     assert not rows["C2"]["done"] and not rows["C3"]["done"]                   # single faces, a region: said, not set
@@ -177,7 +177,7 @@ def test_cfmesh_sets_wall_size_regions_and_layers(monkeypatch):
     assert s["wall_cell"] == pytest.approx(3e-3)
     assert s["features"][0]["type"] == "sphere" and s["features"][0]["radius"] == pytest.approx(0.05)
     assert (s["n_layers"], s["thickness_ratio"], s["first_layer_thickness"]) == (3, 1.15, pytest.approx(5e-5))
-    assert rows["C1"]["done"] and rows["C2"]["done"] and rows["C3"]["done"]
+    assert rows["C1"]["done"] and rows["C2"]["done"] and not rows["C3"]["done"]     # asked on one part, laid on all
     assert "whole wall" in rows["C3"]["note"]                                  # layers go on the whole wall
     assert not notes                                                           # a wall size was set
 

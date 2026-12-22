@@ -284,7 +284,8 @@ ACT = [
           "to the sides, above and below the body (in mm, or in body lengths along the flow with unit 'lengths'), "
           "the cell size far out (far_cell_mm), and split_box: true for its own inlet and outlet faces (with a "
           "ground: inlet, outlet, sides and top) instead of one far-field face. Leave a side out to keep the "
-          "route's own.",
+          "route's own. In free air the box reaches the same distance above and below (top is used for both), and on "
+          "a ground its floor is the ground: bottom sets nothing of its own.",
           {"upstream": {"type": "number"}, "downstream": {"type": "number"}, "sides": {"type": "number"},
            "top": {"type": "number"}, "bottom": {"type": "number"},
            "unit": {"type": "string", "enum": ["mm", "lengths"]}, "far_cell_mm": {"type": "number"},

@@ -31,7 +31,9 @@ PART = "part"
 STEPS = {"cad": ("cad", "check", "repair"), "surface": ("surface",), "volume": ("volume",), "layers": ("layers",),
          "far_field": ("far_field",), "quality": ("quality", "review", "fix")}
 #: how long one answer is waited for: a picture's framing is never worth more of a run than this
-WAIT_S = 45.0
+WAIT_S = 90.0
+#: how many times a step's view is asked for before the page's own framing is left to stand
+TRIES = 3
 #: one small render on a sheet (pixels)
 TILE = (400, 300)
 RED = np.array([214.0, 58.0, 48.0])
@@ -207,8 +209,9 @@ def check(arguments: Any, box: Sequence[float], asked: Sequence[str]) -> dict[st
 
 
 async def ask(sheets: Sequence[tuple[str, np.ndarray]], box: Sequence[float], steps: Sequence[str], *,
-              words: str = "", job_id: str = "") -> dict[str, dict[str, Any]]:
-    """Opus's views for `steps`, from the named sheets. {} when it gives none in time. Never raises."""
+              words: str = "", job_id: str = "", why: list[str] | None = None) -> dict[str, dict[str, Any]]:
+    """Opus's views for `steps`, from the named sheets. {} when it gives none in time, the reason added to `why`.
+    Never raises."""
     from meshpipeline.contracts import model_inference
     from meshpipeline.engineer import pictures as PIC
     text = {"steps": list(steps), "part_box_mm": {a: [round(box[2 * k], 4), round(box[2 * k + 1], 4)]
@@ -222,10 +225,18 @@ async def ask(sheets: Sequence[tuple[str, np.ndarray]], box: Sequence[float], st
             timeout=WAIT_S)
     except Exception as exc:  # noqa: BLE001 - no choice: the page's own framing
         logger.warning("stage looks: no view was chosen (%s) - job=%s", type(exc).__name__, job_id)
+        if why is not None:
+            why.append(f"{type(exc).__name__}: {exc}"[:300])
         return {}
     for c in getattr(rr, "tool_calls", ()) or ():
         if getattr(c, "name", "") == TOOL:
-            return check(getattr(c, "arguments", ""), box, steps)
+            got = check(getattr(c, "arguments", ""), box, steps)
+            left = [s for s in steps if s not in got]
+            if left and why is not None:
+                why.append(f"the answer had no usable view for {', '.join(left)}")
+            return got
+    if why is not None:
+        why.append("the answer chose no views")
     return {}
 
 

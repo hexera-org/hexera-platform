@@ -126,7 +126,7 @@ def test_the_hooks_follow_a_build_from_its_start(tmp_path, monkeypatch):
     monkeypatch.setattr(SL, "keep", lambda job, b, looks, folder, store=None: got.update({b: looks}))
     monkeypatch.setattr(SV, "store_views", lambda *a, **k: there.set() or {"surface": 1})
 
-    async def ask(sheets, box, steps, *, words="", job_id=""):
+    async def ask(sheets, box, steps, *, words="", job_id="", why=None):
         asked.append((steps, words, job_id))
         return SL.check({"steps": [{"step": s, "from": [1, 1, 1]} for s in steps]}, box, steps)
 
@@ -148,3 +148,93 @@ def test_the_hooks_follow_a_build_from_its_start(tmp_path, monkeypatch):
     assert set(got) == {SL.PART, "b1"} and set(got["b1"]) == {"surface"} and set(got[SL.PART]) == {"cad"}
     assert sorted(a[0][0] for a in asked) == ["cad", "surface"] and {a[1:] for a in asked} == {("fine on the hole", "j7")}
     assert not H._RUNNING and not H._PENDING and not H._PARTS
+
+
+def test_a_view_opus_left_out_is_asked_for_again_and_a_miss_is_written_with_the_run(tmp_path, monkeypatch):
+    from meshpipeline.contracts import object_storage as OS
+    from meshpipeline.engineer.ws_tools import stage_views_hook as H
+    store, asked = Store(), []
+    monkeypatch.setattr(OS, "get_object_store", lambda: store)
+    monkeypatch.setattr(H, "POLL_S", 0.0)
+
+    async def ask(sheets, box, steps, *, words="", job_id="", why=None):
+        asked.append(list(steps))
+        if len(asked) == 1:
+            why.append("TimeoutError: ")
+            return {}
+        return {"surface": {"dir": [1, 0, 0]}} if "surface" in steps else {}
+
+    monkeypatch.setattr(SL, "ask", ask)
+
+    async def run():
+        c = H.Chooser("j1", "", asyncio.get_running_loop(), build="b1", folder=tmp_path)
+        return await asyncio.to_thread(c, [], BOX, ["surface", "volume"])
+
+    assert set(asyncio.run(run())) == {"surface"}
+    assert asked == [["surface", "volume"], ["surface", "volume"], ["volume"]]
+    row = json.loads(store.objects["jobs/j1/stage_views/log.json"])[0]
+    assert row["build"] == "b1" and row["what"] == "no view chosen" and row["steps"] == ["volume"]
+    assert row["why"] == ["TimeoutError: "]
+
+
+def test_a_build_whose_mesh_cannot_be_read_says_why_with_the_run(tmp_path):
+    store = Store()
+    (tmp_path / "mesh.msh").write_text("not a mesh")
+    assert SV.keep_build("j1", {"id": "b2", "ok": True, "mesh_path": str(tmp_path / "mesh.msh")}, tmp_path, store=store) == {}
+    row = json.loads(store.objects["jobs/j1/stage_views/log.json"])[0]
+    assert row["build"] == "b2" and row["what"] in ("not kept", "stopped") and row["why"]
+
+
+def test_a_live_run_keeps_opuss_view_of_the_part_and_of_every_step(tmp_path, monkeypatch):
+    """The whole path a run on the site takes: the session's own turn on a part of two blocks, its builds inside the run
+    box (engines/fea_engineer._build_box), the pictures' hooks, the job's end - the part's look and the build's kept."""
+    from tests.unit.engineer import synthetic_parts as SP
+    from tests.unit.engineer.recorded import Recorded, checker_passes, decide, derived, reply, session
+
+    from meshpipeline.contracts import object_storage as OS
+    from meshpipeline.engineer import ws_registry as WS
+    from meshpipeline.engineer.ws_tools import stage_views_hook as H
+    from meshpipeline.engines.fea_engineer import _build_box
+    WS.load_all()
+    store = Store()
+    monkeypatch.setattr(OS, "get_object_store", lambda: store)
+    only = [h for h in WS._hooks["after_build"] if h[0] == H.__name__]
+    monkeypatch.setitem(WS._hooks, "after_build", only)
+
+    async def ask(sheets, box, steps, *, words="", job_id="", why=None):
+        return SL.check({"steps": [{"step": s, "from": [1, 1, 1]} for s in steps]}, box, steps)
+
+    monkeypatch.setattr(SL, "ask", ask)
+    line = {"id": "A1", "says": "about 5 mm", "kind": "asked",
+            "measure": {"what": "element_size", "where": ["all"]}, "target": 5.0, "tolerance_pct": 40}
+    eng = Recorded([
+        reply(("set_size", {"where": ["all"], "size_mm": 5.0, "sources": {"size_mm": derived("20 mm / 4")}}),
+              ("state_plan", {"message": "5 mm everywhere.", "acceptance": [line]}), ("build", {})),
+        reply(("look_views", {"show": ["iso"]}), decide("deliver")),
+        reply(("report", {"message": "Done."}))])
+    s = session(tmp_path, SP.two_blocks(tmp_path), eng, checker_passes())
+    s.job_id = "j9"
+    s.on_build = _build_box(types.SimpleNamespace(), s.dir, types.SimpleNamespace(
+        purpose="fea", picks_engine=False, route_name="gmsh"), s)
+
+    async def run():
+        out = await s.turn("5 mm")
+        await H.stage_views_done("j9", "s")
+        return out
+
+    assert asyncio.run(run()).delivered == "b1"
+    looks = SL.read("j9", store=store)
+    assert set(looks) == {SL.PART, "b1"} and set(looks[SL.PART]) == {"cad"}
+    assert set(looks["b1"]) == {"surface", "volume", "quality"} and "b1" in SV.read_index("j9", store=store)
+    rows = json.loads(store.objects["jobs/j9/stage_views/log.json"])
+    assert [r["what"] for r in rows if r["build"] == "b1"][-1] == "kept"
+
+
+def test_a_machine_without_the_memory_is_left_to_the_build_and_the_run_says_so(tmp_path, monkeypatch):
+    store = Store()
+    (tmp_path / "mesh.msh").write_bytes(b"x" * 1000)
+    monkeypatch.setattr(SV, "ROOM_WAIT_S", 0.0)
+    monkeypatch.setattr(SV, "_free_bytes", lambda: 100)
+    monkeypatch.setattr(SV, "read_build", lambda *a, **k: (_ for _ in ()).throw(AssertionError("read")))
+    SV.keep_build("j1", {"id": "b1", "ok": True, "mesh_path": str(tmp_path / "mesh.msh")}, tmp_path, store=store)
+    assert "MemoryError" in json.loads(store.objects["jobs/j1/stage_views/log.json"])[0]["why"]

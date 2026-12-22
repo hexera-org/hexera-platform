@@ -35,10 +35,15 @@ export function makeMarks(canvas, overlay, opts = {}) {
   let chosen = null, hovered = new Set();
   let version = 0, last = "", order = 0, groups = [];
 
+  // A PRESS ON A MARK IS THE MARK'S: the canvas takes every pointer pressed on it for turning the part (pointer capture),
+  // and the click then landed on the canvas, never on the mark
+  const ownPress = (e) => e.stopPropagation();
+
   /** Put a mark on the part. `m`: {id, el, at: [x,y,z] or a function giving it, normal?: same,
    *  hidden?: () => bool}. The element is the caller's; it is appended to the canvas here. */
   function add(m) {
     remove(m.id);
+    m.el.addEventListener("pointerdown", ownPress);
     const at = typeof m.at === "function" ? m.at : () => m.at;
     const normal = typeof m.normal === "function" ? m.normal : m.normal ? () => m.normal : null;
     m.el.classList.add("vm");
@@ -70,6 +75,7 @@ export function makeMarks(canvas, overlay, opts = {}) {
     if (pool[i]) return pool[i];
     const el = document.createElement("div");
     el.className = "vm-group";
+    el.addEventListener("pointerdown", ownPress);
     el.addEventListener("click", (ev) => { ev.stopPropagation(); zoomTo(el._members || []); });
     host.appendChild(el);
     pool[i] = el;

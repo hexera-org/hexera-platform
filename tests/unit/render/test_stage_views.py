@@ -274,3 +274,35 @@ def test_an_assemblys_cut_moves_onto_material_when_its_middle_falls_between_bodi
     c = SV.volume_cut(v)
     assert c["cut"]["axis"] == 0 and (5 <= c["cut"]["at"] <= 15 or 185 <= c["cut"]["at"] <= 195), c["cut"]
     assert by_side(c)[("cut", 0)]["n"] == 2 * 2
+
+
+def test_equal_face_rows_are_grouped_as_numpy_groups_them():
+    from meshpipeline.render.volume_quality import _same_rows
+    k = np.sort(np.random.default_rng(3).integers(-1, 6, (4000, 4)), axis=1)
+    _u, inv, n = np.unique(k, axis=0, return_inverse=True, return_counts=True)
+    got, m = _same_rows(k)
+    assert (got == np.asarray(inv).reshape(-1)).all() and (m == n).all()
+
+
+def test_an_assembly_whose_bodies_share_a_face_three_ways_still_has_its_pictures():
+    """Two bodies that pass into each other, meshed on their own over shared nodes: a face stands on three cells. The
+    strict reading (verdicts) refuses it; the pictures pair the cells on its two sides and draw the third's own face."""
+    import pytest
+
+    from meshpipeline.render.face_quality import UnreadableMesh
+    from meshpipeline.render.volume_quality import mesh_from_volume
+    P = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 0, -1], [.2, .2, 2]], float)
+    T = np.array([[0, 1, 2, 3], [0, 1, 2, 4], [0, 1, 2, 5]])
+    with pytest.raises(UnreadableMesh):
+        mesh_from_volume(P, [T], [])
+    v = SV.from_cells(P, [T])
+    assert v.n_internal == 1 and v.n_cells == 3 and v.n_faces == 11
+    pair = {int(v.owner[0]), int(v.neighbour[0])}
+    assert 1 in pair                                              # the one cell below, with one of the two above
+    made = SV.payloads(v)
+    assert made["surface"]["surfaces"][0]["n"] == 10 and "volume_cut" in made
+    # the same with a quad face: hexahedra
+    Q = np.array([[x, y, z] for z in (0, 1, -1, 2) for x, y in ((0, 0), (1, 0), (1, 1), (0, 1))], float)
+    H = np.array([[0, 1, 2, 3, 4, 5, 6, 7], [8, 9, 10, 11, 0, 1, 2, 3], [0, 1, 2, 3, 12, 13, 14, 15]])
+    w = SV.from_cells(Q, [H])
+    assert w.n_internal == 1 and 1 in {int(w.owner[0]), int(w.neighbour[0])}

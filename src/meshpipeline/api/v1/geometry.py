@@ -70,6 +70,33 @@ class ConfirmedOpening(BaseModel):
         return v if v is not None and math.isfinite(v) and v > 0 else None
 
 
+class OpeningEdit(BaseModel):
+    """One change the user made to an opening on the part itself (viewer/openings.js): its role or name set, taken away
+    (`gone`: one that was added), or `add`ed - the hole or face it snapped to, as the check measured it."""
+    id: int = Field(gt=0)
+    name: str | None = Field(default=None, max_length=40)
+    role: Literal["inlet", "outlet", "not_an_opening"] | None = None
+    gone: bool = False
+    add: dict | None = None
+
+    @field_validator("add")
+    @classmethod
+    def _measured_only(cls, v):
+        """The place as numbers and short words, nothing else; one with no centre is no place."""
+        import math
+        if v is None:
+            return None
+        fine = lambda x: isinstance(x, int | float) and not isinstance(x, bool) and math.isfinite(x)  # noqa: E731
+        out = {k: str(v[k])[:20] for k in ("shape", "kind") if isinstance(v.get(k), str)}
+        out |= {k: v[k] for k in ("diameter_mm", "width_mm", "height_mm", "inner_diameter_mm", "flow_area_mm2")
+                if fine(v.get(k)) and v[k] > 0}
+        out |= {k: [float(x) for x in v[k]] for k in ("centroid_m", "centroid_mm", "normal")
+                if isinstance(v.get(k), list) and len(v[k]) == 3 and all(fine(x) for x in v[k])}
+        if "centroid_mm" not in out:
+            raise ValueError("an added opening needs its centre")
+        return out
+
+
 class ConfirmIn(BaseModel):
     #: the registry's kinds (contracts/geometry_fields INPUT_KIND_OPTIONS); a test holds them equal.
     #: Required, except for a whole thermal model, whose kind and flow the server sets.
@@ -79,6 +106,9 @@ class ConfirmIn(BaseModel):
     #: the mesher's fidelity words: said in the declaration as the user's own choice.
     detail: Literal["draft", "standard", "max"] | None = None
     openings: list[ConfirmedOpening] = []
+    #: ON OPUS'S PART: what the user changed on the part since the page last sent, each once. Kept beside the check, over
+    #: its reading (engineer/ws_tools/stage_inputs.user_openings); the openings recorded are then the stage's own.
+    opening_edits: list[OpeningEdit] = Field(default=[], max_length=200)
     seed_point_mm: list[float] | None = None
     size_mm: list[float] | None = None
     part: str = Field(default="", max_length=80)
@@ -678,15 +708,14 @@ def in_confirmed_unit(body: ConfirmIn, scale_to_metres: float | None) -> Confirm
     return ConfirmIn(**rescaled_lengths(plain, k), scale_to_m=float(scale_to_metres))
 
 
-UNIT_FIRST = ("The file's unit is not settled yet: choose millimetres, centimetres, metres or inches in the "
-              "unit box. The sizes cannot be confirmed in a unit nobody has named.")
+UNIT_FIRST = ("The file's unit is not settled yet: tell Hexera in the chat whether it is millimetres, centimetres, "
+              "metres or inches. The sizes cannot be confirmed in a unit nobody has named.")
 
 
 REPAIR_BYPASS_NOT_ALLOWED = ("Your organisation does not allow repairs to be accepted without "
                              "review. Its owner can allow it in the settings, or leave "
                              "\"auto-accept repairs\" off.")
-UNIT_FIXED = ("This file's unit is fixed at {unit}: {reason}. Leave the unit box as it is - the sizes "
-              "are already right.")
+UNIT_FIXED = ("This file's unit is fixed at {unit}: {reason}. The sizes are already right.")
 
 
 STILL_RUNNING = ("This geometry check is still running. It can be run again once it reports failed - "
@@ -1030,6 +1059,22 @@ async def confirm_check(session_id: uuid.UUID, body: ConfirmIn, owner_id: str = 
     if silent and (flow := _set_flow(session)) and body.flow != flow:
         # (Opus's flow, never the page's: a page drawn before Opus set it still holds the check's guess)
         body = body.model_copy(update={"flow": flow})
+    if silent and body.flow == "internal":
+        # THE STAGE'S OPENINGS ARE THE ANSWER on Opus's part: the check's, the user's changes over them, Opus's later ones
+        # over those - never a page's rows drawn before one of them landed
+        from meshpipeline.engineer.ws_tools import stage_inputs as SI
+        try:
+            _stands = await asyncio.to_thread(SI.user_openings, str(session_id),
+                                              [e.model_dump(exclude_none=True) for e in body.opening_edits], body.scale_to_m)
+        except RuntimeError as exc:
+            raise HTTPException(503, "The change did not reach the server. Try it again.") from exc
+        if _stands is not None:
+            body = body.model_copy(update={"openings": [ConfirmedOpening(**{k: v for k, v in o.items()
+                                                                            if k in ConfirmedOpening.model_fields})
+                                                        for o in ({**o, "name": o.get("name") or f"opening_{o.get('id')}",
+                                                                   "role": o.get("role") or "not_an_opening"}
+                                                                  for o in _stands)]})
+    body = body.model_copy(update={"opening_edits": []})
     if body.flow == "external" and body.openings:
         body = body.model_copy(update={"openings": []})
     named_apart = distinct_opening_names(body.openings)

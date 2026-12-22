@@ -4,8 +4,12 @@
 #   the check found, a diameter), what the file is, the reference length, closing the leaks and up to what size, the
 #   perforated plate's answer and the air-region answer. Also says the stage as it stands in every turn (turn_facts),
 #   so Opus knows the opening numbers and holes it can name.
-# Owns: the set_stage_openings and set_stage_inputs tools, the stage_inputs turn_facts hook, and `apply` (what Opus set,
-#   applied to the stage's proposal: application/geometry_check._upright calls it on Opus's part).
+#   THE USER'S OWN CHANGES ON THE PART (Areen, 22 Dec: the stickers) are kept in the same place by `user_openings`: they
+#   stand over the check's reading, and what Opus sets later from the user's words stands over them - the last one said
+#   wins - and Opus is told of them at the start of its next turn.
+# Owns: the set_stage_openings and set_stage_inputs tools, the stage_inputs turn_facts hook, the turn_context hook of the
+#   user's changes, `user_openings` (api/v1/geometry.confirm_check), and `apply` (what was set, applied to the stage's
+#   proposal: application/geometry_check._upright calls it on Opus's part).
 # Boundaries: writes only what Opus set, beside the check (application/geometry_check.OPUS_STAGE, under INPUTS), and
 #   draws the stage again from the stored check (geometry_check.restage): no model, no measuring, no database. Before a
 #   run only. After the part check was confirmed the page sends the redrawn answer on as an amendment (viewer/
@@ -27,6 +31,8 @@ from meshpipeline.engineer.tools import _tool
 
 logger = logging.getLogger(__name__)
 
+#: the last of the user's changes Opus was told, in the session's record
+TOLD = "openings_told"
 #: where in opus_stage.json what these tools set is kept
 INPUTS = "inputs"
 #: an opening's roles, as the stage has them (render/geometry_form ROLES)
@@ -38,6 +44,13 @@ INPUT_KINDS = ("body-surface", "fluid-domain", "solid-body", "solid-assembly")
 HOLES = {"yes": 0, "each_hole": 1}
 #: the air-region answers (geometry_check.AIR_ANSWERS: 0 the part inside the air, 1 the file as it is)
 AIR = {"air_around_part": 0, "as_is": 1}
+#: who set an opening last, when it was the user, on the part itself
+USER = "user"
+#: said to Opus when its own reading would change what the user set on the part
+USERS_OWN = ("the user {what} on the part themselves: it stands until their own later words ask for something else (quote "
+             "them in `said`). When you think it is wrong, say why in one line and leave it")
+#: the user's changes kept to be told, the newest (each told once)
+TOLD_KEPT = 40
 #: the most holes said in a turn's facts (the rest are counted)
 HOLES_SAID = 30
 
@@ -61,6 +74,19 @@ def _hole_opening(hole: dict[str, Any], oid: int) -> dict[str, Any]:
     return o
 
 
+def _hole_at(holes: list[dict[str, Any]], k: Any) -> dict[str, Any] | None:
+    return holes[k] if isinstance(k, int) and 0 <= k < len(holes) else None
+
+
+def _placed(a: dict[str, Any], scale: Any) -> dict[str, Any] | None:
+    """The place an opening was added at (`place`, measured on the part), its lengths read in the proposal's unit."""
+    from meshpipeline.application.geometry_check import rescaled_lengths
+    place, was, now = a.get("place"), _positive(a.get("scale_to_m")), _positive(scale)
+    if not isinstance(place, dict):
+        return None
+    return rescaled_lengths(place, now / was) if was and now and was != now else place
+
+
 def _closed_at(openings: list[dict[str, Any]], hole: dict[str, Any]) -> dict[str, Any] | None:
     """An opening read as not an opening on the same hole (centres closer than half the larger size), or None: adding
     the hole brings that one back, as the stage's click does (geometry_stage closedAt)."""
@@ -71,27 +97,32 @@ def _closed_at(openings: list[dict[str, Any]], hole: dict[str, Any]) -> dict[str
         qc = q.get("centroid_mm") or []
         if q.get("role") != CLOSED or len(qc) != 3 or len(c) != 3:
             continue
+        # (one no more than twice as wide as the other: a bore's mouth shares its centre with the flat face round it)
+        small, large = sorted((size(hole), size(q)))
+        if 0 < 2 * small < large:
+            continue
         d = math.dist([float(v) for v in c], [float(v) for v in qc])
         if d <= max(0.5 * max(size(hole), size(q)), 1e-6) and d < best_d:
             best, best_d = q, d
     return best
 
 
-def apply(proposal: dict[str, Any], opus: dict[str, Any] | None) -> dict[str, Any]:
+def apply(proposal: dict[str, Any], opus: dict[str, Any] | None, scale: Any = None) -> dict[str, Any]:
     """What Opus set (opus_stage[INPUTS]) applied to the stage's proposal, in place, and the proposal returned. A
-    setting that no longer fits the proposal (an opening gone, a hole not there) is left out. Pure; never raises.
+    setting that no longer fits the proposal (an opening gone, a hole not there) is left out. `scale`: metres per unit of
+    the file, as the proposal's lengths were read. Pure; never raises.
     FLOW-11: on Opus's part these are the flow panel's values; the panel itself takes no input there."""
     inputs = (opus or {}).get(INPUTS) if isinstance(opus, dict) else None
     if not isinstance(inputs, dict) or not inputs or not isinstance(proposal, dict):
         return proposal
     try:
-        _apply(proposal, inputs)
+        _apply(proposal, inputs, scale)
     except Exception:  # noqa: BLE001 - the measured proposal stands; the next call of the tool says what it holds
         logger.warning("stage inputs: what Opus set was not applied", exc_info=True)
     return proposal
 
 
-def _apply(p: dict[str, Any], inputs: dict[str, Any]) -> None:
+def _apply(p: dict[str, Any], inputs: dict[str, Any], scale: Any = None) -> None:
     if inputs.get("input_kind") in INPUT_KINDS:
         p["input_kind"] = inputs["input_kind"]
     perf = p.get("perforated") if isinstance(p.get("perforated"), dict) else None
@@ -102,10 +133,11 @@ def _apply(p: dict[str, Any], inputs: dict[str, Any]) -> None:
     openings = [dict(o) for o in p.get("openings") or [] if isinstance(o, dict)]
     holes = [h for h in p.get("holes") or [] if isinstance(h, dict)]
     for a in inputs.get("added") or []:
-        k = a.get("hole")
-        if not isinstance(k, int) or not 0 <= k < len(holes):
+        hole = _placed(a, scale) or _hole_at(holes, a.get("hole"))
+        if not hole:
             continue
-        back = _closed_at(openings, holes[k])
+        # (the user's own click says which it is: the page brings a closed one back itself, by its number)
+        back = None if a.get("by") == USER else _closed_at(openings, hole)
         if back is not None:
             back["role"] = "outlet"
             continue
@@ -113,7 +145,7 @@ def _apply(p: dict[str, Any], inputs: dict[str, Any]) -> None:
         oid = int(a.get("id") or 0)
         if oid <= 0 or oid in taken:
             oid = max(taken | {0}) + 1
-        openings.append(_hole_opening(holes[k], oid))
+        openings.append(_hole_opening(hole, oid))
     edits = inputs.get("openings") or {}
     for o in openings:
         e = edits.get(str(o.get("id")))
@@ -123,6 +155,8 @@ def _apply(p: dict[str, Any], inputs: dict[str, Any]) -> None:
             o["name"] = str(e["name"])[:40]
         if e.get("role") in ROLES:
             o["role"] = e["role"]
+        if e.get("by") == USER:
+            o["set_by"] = USER
         if _positive(e.get("diameter_mm")):
             o.update(shape="circle", diameter_mm=float(e["diameter_mm"]))
             for k in ("width_mm", "height_mm", "inner_diameter_mm", "flow_area_mm2"):
@@ -161,17 +195,31 @@ def _stage(sid: str) -> tuple[dict[str, Any] | None, str]:
     return p, ""
 
 
-def _common(session, args: dict[str, Any]) -> tuple[str, str, str]:
-    """(sid, said, refusal) for both tools: the user's own words, no run going."""
+def _common(session, args: dict[str, Any], own: bool = False) -> tuple[str, str, str]:
+    """(sid, said, refusal) for both tools: the user's own words (`own`: or Opus's own reading), no run going."""
     from meshpipeline.application import card_rule as CR
     sid = str(session.session_id)
     said = str(args.get("said") or "").strip()
-    refused = CR.quoted(session, said)
+    # (an opening is Opus's to judge from the pictures and all the user said - look_openings, Areen 22 Dec: only words
+    # given as the user's are held to be theirs)
+    refused = CR.quoted(session, said) if said or not own else ""
     if refused:
         return sid, said, refused
     if bool((getattr(session, "t", None) or {}).get("running")):
         return sid, said, "a run of this part is going: the part check is set before a run, not during one"
     return sid, said, ""
+
+
+def _place(a: dict[str, Any]) -> dict[str, Any] | None:
+    """A round opening at a place Opus gives (at_mm, diameter_mm, faces), as a hole the check found reads; None when it
+    is not one."""
+    at, d, n = a.get("at_mm"), _positive(a.get("diameter_mm")), a.get("faces")
+    ok = lambda v: isinstance(v, list) and len(v) == 3 and all(isinstance(x, int | float) for x in v)  # noqa: E731
+    if not ok(at) or d is None:
+        return None
+    return {"kind": "rim", "shape": "circle", "centroid_mm": [float(v) for v in at],
+            "centroid_m": [float(v) / 1000.0 for v in at], "diameter_mm": d,
+            **({"normal": [float(v) for v in n]} if ok(n) else {})}
 
 
 def _keep(sid: str, inputs: dict[str, Any], said: str, why: str) -> dict[str, Any]:
@@ -195,29 +243,137 @@ def _held(sid: str) -> dict[str, Any]:
     return dict(got) if isinstance(got, dict) else {}
 
 
+# ------------------------------------------------------------------------------- the user's changes on the part
+def _drawn(sid: str) -> tuple[dict[str, Any] | None, float | None]:
+    """The stage's proposal as the page is served it now, named or not (None while there is no check), and the scale its
+    lengths were read under."""
+    from meshpipeline.application import geometry_check as GC
+    stored = GC.read_check(sid)
+    if not stored:
+        return None, None
+    p = GC.served_for_opus(sid, stored).get("proposal")
+    return (p if isinstance(p, dict) else None), _positive((stored.get("facts") or {}).get("scale_to_m"))
+
+
+def _named(o: dict[str, Any]) -> str:
+    return f"opening {o.get('id')} \"{o.get('name') or ''}\""
+
+
+def _changes(before: list[dict[str, Any]], after: list[dict[str, Any]]) -> list[str]:
+    """What the user changed, in words: each opening added, removed, brought back, turned or renamed."""
+    was = {o.get("id"): o for o in before if o.get("role") != CLOSED}
+    now = {o.get("id"): o for o in after if o.get("role") != CLOSED}
+    out = [f"removed {_named(o)} ({o.get('role')})" for k, o in was.items() if k not in now]
+    for k, o in now.items():
+        old = was.get(k)
+        if old is None:
+            size = f", {o['diameter_mm']} mm across" if o.get("diameter_mm") else ""
+            out.append(f"added {_named(o)}: {o.get('role')}{size}, at {o.get('centroid_mm')} mm")
+            continue
+        if old.get("role") != o.get("role"):
+            out.append(f"{_named(o)} is now the {o.get('role')} (was {old.get('role')})")
+        elif old.get("name") != o.get("name"):
+            out.append(f"opening {k} is now called \"{o.get('name')}\" (was \"{old.get('name')}\")")
+    return out
+
+
+def user_openings(sid: str, changes: list[dict[str, Any]], scale: float | None) -> list[dict[str, Any]] | None:
+    """THE USER'S CHANGES ON THE PART, KEPT ({id, role?, name?, gone?, add?: the opening placed, its lengths at `scale`}),
+    and the openings the stage then has, their lengths at `scale` - the answer the run is given. None while there is no
+    stage of a flow through a part. Raises RuntimeError when a change could not be kept, so the page says so."""
+    from meshpipeline.application import geometry_check as GC
+    p, mine = _drawn(sid)
+    if p is None or p.get("flow") != "internal":
+        return None
+    if changes:
+        before = [dict(o) for o in p.get("openings") or [] if isinstance(o, dict)]
+        held = _held(sid)
+        edits = {str(k): dict(v) for k, v in (held.get("openings") or {}).items() if isinstance(v, dict)}
+        added = [dict(a) for a in held.get("added") or [] if isinstance(a, dict)]
+        ids = {int(o.get("id") or 0) for o in before} | {int(a.get("id") or 0) for a in added}
+        moved: dict[int, int] = {}                    # the page's number -> the one it got (Opus added one meanwhile)
+        for c in changes:
+            oid = moved.get(int(c["id"]), int(c["id"]))
+            place = c.get("add")
+            if isinstance(place, dict):
+                same = next((a for a in added if int(a.get("id") or 0) == oid
+                             and (a.get("place") or {}).get("centroid_mm") == place.get("centroid_mm")), None)
+                if same is None:                      # (else sent twice, or a removal undone)
+                    if oid in ids:
+                        moved[oid] = oid = max(ids) + 1
+                    ids.add(oid)
+                    added.append({"id": oid, "place": place, "by": USER, **({"scale_to_m": scale} if scale else {})})
+            elif oid not in ids:
+                continue
+            e = edits.setdefault(str(oid), {})
+            e["by"] = USER
+            e.pop("gone", None)
+            if c.get("name"):
+                e["name"] = str(c["name"]).strip()[:40]
+            if c.get("role") in ROLES:
+                e["role"] = c["role"]
+            if c.get("gone"):
+                e.update(role=CLOSED, gone=True)
+        inputs = {**held, "openings": edits, "added": added, "at": round(time.time(), 1)}
+        current = GC.read_opus_stage(sid) or {}
+        fresh = copy.deepcopy(p)
+        fresh["openings"] = [o for o in before if not o.get("added")]
+        _apply(fresh, {"openings": edits, "added": added}, mine)
+        words = _changes(before, fresh["openings"])
+        if words:
+            told = [dict(w) for w in held.get("user_said") or []]
+            n = max([int(w.get("n") or 0) for w in told], default=0)
+            inputs["user_said"] = [*told, *({"n": n + i, "text": w} for i, w in enumerate(words, 1))][-TOLD_KEPT:]
+        if not GC.keep_opus_stage(sid, {**current, INPUTS: inputs}):
+            raise RuntimeError("the change of the openings was not kept")
+        GC.restage(sid)
+        p = _drawn(sid)[0] or p
+    openings = [dict(o) for o in p.get("openings") or [] if isinstance(o, dict)]
+    return GC.rescaled_lengths(openings, scale / mine) if scale and mine and scale != mine else openings
+
+
+@REG.hook("turn_context")
+def openings_changed_by_user(session: Any) -> str | None:
+    """Hook turn_context: what the user changed on the part since Opus's last turn, said once."""
+    sid, s = str(getattr(session, "session_id", "") or ""), getattr(session, "s", None)
+    if not sid or not isinstance(s, dict) or str(getattr(session, "purpose", "") or "") != "cfd":
+        return None
+    lines = _held(sid).get("user_said") or []
+    new = [w for w in lines if int(w.get("n") or 0) > int(s.get(TOLD) or 0)]
+    if not new:
+        return None
+    s[TOLD] = int(new[-1]["n"])
+    return ("THE USER CHANGED THE OPENINGS ON THE PART ITSELF since your last turn: " + "; ".join(w["text"] for w in new)
+            + ". This is kept and is what the run uses: do not set it again, and change it only when their words ask for "
+              "it. If your plan rests on an opening that changed, plan again.")
+
+
 _SAID = {"type": "string", "description": "the user's own words from this message that say it"}
 _WHY = {"type": "string", "description": "what you read, in a few plain words"}
 
 
 @REG.tool(_tool(
     "set_stage_openings",
-    "Before a run, on a flow part: change the part check's openings as the user's words say. Opening numbers and the holes you can add are "
+    "Before a run, on a flow part: set the part check's openings from the user's words and what you see in "
+    "look_openings. Opening numbers and the holes you can add are "
     "in THE PART CHECK'S STAGE in the turn's facts. `openings`: for each opening to change, its number and any of "
     "name, role (inlet, outlet, not_an_opening), diameter_mm (its size across, in the stage's millimetres) or "
     "remove (true: it is no opening; the fluid does not pass it). `add`: a hole the check found, by its hole number, "
-    "made an opening (with a name and role when the user said them). Give only what they said.",
+    "made an opening, or - where the check found none - a place at_mm with its diameter_mm and the way it faces. "
+    "`said` only when the user's message names the opening; leave it out for your own reading. Then test_openings.",
     {"said": _SAID, "why": _WHY,
      "openings": {"type": "array", "items": {"type": "object", "properties": {
          "id": {"type": "integer"}, "name": {"type": "string"}, "role": {"type": "string", "enum": list(ROLES)},
          "diameter_mm": {"type": "number"}, "remove": {"type": "boolean"}}, "required": ["id"]}},
      "add": {"type": "array", "items": {"type": "object", "properties": {
-         "hole": {"type": "integer"}, "name": {"type": "string"},
-         "role": {"type": "string", "enum": ["inlet", "outlet"]}}, "required": ["hole"]}}},
-    ["said", "why"], {"said": "opening 2 is the outlet, and the small hole is the inlet",
+         "hole": {"type": "integer"}, "at_mm": {"type": "array", "items": {"type": "number"}},
+         "diameter_mm": {"type": "number"}, "faces": {"type": "array", "items": {"type": "number"}},
+         "name": {"type": "string"}, "role": {"type": "string", "enum": ["inlet", "outlet"]}}}}},
+    ["why"], {"said": "opening 2 is the outlet, and the small hole is the inlet",
                       "why": "opening 2 the outlet; hole 0 made the inlet", "openings": [{"id": 2, "role": "outlet"}],
                       "add": [{"hole": 0, "role": "inlet"}]}))
 def set_stage_openings(session, args: dict[str, Any]) -> dict[str, Any]:
-    sid, said, refused = _common(session, args)
+    sid, said, refused = _common(session, args, own=True)
     if refused:
         return {"refused": refused}
     p, refused = _stage(sid)
@@ -232,24 +388,35 @@ def set_stage_openings(session, args: dict[str, Any]) -> dict[str, Any]:
     ids = {int(o.get("id") or 0) for o in p.get("openings") or [] if isinstance(o, dict)}
     holes = [h for h in p.get("holes") or [] if isinstance(h, dict)]
     said_words: list[str] = []
+    # (what the user set on the part goes only by their own later words, never by Opus's own reading)
+    theirs = [] if said else [o for o in p.get("openings") or [] if isinstance(o, dict) and o.get("set_by") == USER]
+    theirs += [] if said else [_hole_opening(a["place"], int(a.get("id") or 0)) | {"role": CLOSED} for a in added
+                               if a.get("place") and a.get("by") == USER and edits.get(str(a.get("id")), {}).get("gone")]
     for a in args.get("add") or []:
         k = a.get("hole") if isinstance(a, dict) else None
-        if not isinstance(k, int) or not 0 <= k < len(holes):
+        place = _place(a) if isinstance(a, dict) and k is None else None
+        if place is None and _hole_at(holes, k) is None:
             return {"refused": f"there is no hole {k}: the holes are numbered 0 to {len(holes) - 1}"
                     if holes else "the part check found no holes to add an opening on"}
+        if (back := _closed_at(theirs, place or _hole_at(holes, k) or {})) is not None:
+            return {"refused": USERS_OWN.format(what=f"took away the opening there (opening {back.get('id')})")}
         oid = max(ids | {int(x.get('id') or 0) for x in added} | {0}) + 1
-        added.append({"hole": k, "id": oid})
+        added.append({"place": place, "id": oid} if place else {"hole": k, "id": oid})
         ids.add(oid)
         e = {key: a[key] for key in ("name", "role") if a.get(key)}
         if e:
             edits[str(oid)] = e
-        said_words.append(f"hole {k} is opening {oid}")
+        said_words.append(f"{'the place' if place else f'hole {k}'} is opening {oid}")
     for e in args.get("openings") or []:
         oid = e.get("id") if isinstance(e, dict) else None
         if not isinstance(oid, int) or oid not in ids:
             return {"refused": f"there is no opening {oid}: the openings are {', '.join(map(str, sorted(ids)))}"
                     if ids else "the part check has no openings yet: add one on a hole"}
         cur = edits.setdefault(str(oid), {})
+        if not said and cur.get("by") == USER:
+            return {"refused": USERS_OWN.format(what=f"set opening {oid}")}
+        cur.pop("by", None)
+        cur.pop("gone", None)
         if e.get("name"):
             cur["name"] = str(e["name"]).strip()[:40]
         if e.get("role"):
@@ -360,7 +527,9 @@ def stage_text(p: dict[str, Any]) -> str:
                 continue
             size = (f"{o.get('diameter_mm')} mm across" if o.get("shape") == "circle"
                     else f"{o.get('width_mm')} x {o.get('height_mm')} mm" if o.get("width_mm") else "size not measured")
-            rows.append(f"#{o.get('id')} {o.get('name') or ''} ({o.get('role')}, {size}, at {o.get('centroid_mm')} mm)")
+            rows.append(f"#{o.get('id')} {o.get('name') or ''} ({o.get('role')}, {size}, at {o.get('centroid_mm')} mm"
+                        + (f", facing {[round(float(v), 2) for v in o['normal']]}" if o.get("normal") else "")
+                        + (", set by the user on the part" if o.get("set_by") == USER else "") + ")")
         parts.append("openings: " + ("; ".join(rows) if rows else "none"))
         holes = [h for h in p.get("holes") or [] if isinstance(h, dict)]
         if holes:
@@ -405,4 +574,4 @@ async def stage_facts(session: Any) -> list[dict[str, Any]]:
 
 
 __all__ = ["AIR", "HOLES", "INPUTS", "INPUT_KINDS", "ROLES", "apply", "set_stage_inputs", "set_stage_openings",
-           "stage_facts", "stage_text"]
+           "openings_changed_by_user", "stage_facts", "stage_text", "user_openings"]
