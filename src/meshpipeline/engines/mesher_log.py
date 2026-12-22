@@ -65,6 +65,15 @@ END_2D_LINE = re.compile(r"Done meshing 2D")
 _CROSSINGS = re.compile(r"^surface_cross: \d+ crossing\(s\) -> (\d+)", re.M)
 
 
+_BETWEEN = re.compile(r"^surface_cross: .* (\d+) of them between two bodies", re.M)
+
+
+def crossings_between(text: str) -> int:
+    """How many of the crossings left were between two bodies, by the build's log."""
+    n = _BETWEEN.findall(text)
+    return int(n[-1]) if n else 0
+
+
 def crossings_left(text: str) -> int:
     """How many places a build's surface still crossed itself after its last mend, by its log."""
     left = _CROSSINGS.findall(text)

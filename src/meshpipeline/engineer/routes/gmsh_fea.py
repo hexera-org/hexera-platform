@@ -11,6 +11,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from meshpipeline.engineer import gmsh_script as GS
 from meshpipeline.engineer.routes.base import STALL_S, STALLED, BuildResult, exit_words, run_child, write_json
 from meshpipeline.engines.gmsh.driver import SICN_FLOOR
 from meshpipeline.engines.gmsh.fea_tiny import TINY_SHARE
@@ -49,6 +50,8 @@ class GmshFea:
         self._cad = str(cad_path)
         self.k = float(unit_to_mm)
         self.threads = int(threads)
+        #: how the CAD is read when Opus changed it after a failed build (gmsh_prep.READING); {}: the build's own way
+        self.reading: dict[str, Any] = {}
         #: the surface watchdog's state per build (_watched)
         self._quiet: dict[str, dict[str, Any]] = {}
 
@@ -107,6 +110,7 @@ class GmshFea:
 
     def scene(self, run_dir: Path) -> Path:
         job = {"cad": self.cad, "unit_to_mm": self.k, "out": str(run_dir / "scene"),
+               **({"reading": dict(self.reading)} if self.reading else {}),
                **({"part": dict(self.part)} if self.part else {})}
         write_json(run_dir / "scene" / "job.json", job)
         code, _s, tail = run_child(MODULE, ["scene", str(run_dir / "scene" / "job.json")],
@@ -122,6 +126,9 @@ class GmshFea:
             return BuildResult(build_id=build_id, ok=False, seconds=0.0, engine=self.name, applied=[], notes=[],
                                error=f"no solid can be meshed from this part: {self.no_solid}")
         self._quiet.pop(build_id, None)
+        if GS.of(controls) is not None:
+            # (the script is the way this part is meshed: nothing of ours is tried in its place)
+            return self._build_once(run_dir, build_id, controls, stall_s=max(stall_s, GS.WALL_S))
         r = self._watched(run_dir, build_id, controls, stall_s=stall_s)
         r, used = self._plain_again(run_dir, build_id, controls, r, stall_s)
         first = r
@@ -289,6 +296,7 @@ class GmshFea:
                     one_thread: bool = False, mend: bool = True) -> BuildResult:
         out = run_dir / "builds" / build_id
         job = {"cad": self.cad, "unit_to_mm": self.k, "out": str(out), "controls": controls,
+               **({"reading": dict(self.reading)} if self.reading else {}),
                **({"each_part": True} if each_part else {}),
                **({"volume_mesher": volume_mesher} if volume_mesher else {}),
                **({"one_thread": True} if one_thread else {}),
@@ -358,7 +366,7 @@ def _scene(job: dict[str, Any]) -> None:
     gmsh.initialize(["-noenv"])
     gmsh.option.setNumber("General.Terminal", 1)
     try:
-        loaded = GF.load(gmsh, job["cad"], float(job.get("unit_to_mm") or 1.0))
+        loaded = GF.load(gmsh, job["cad"], float(job.get("unit_to_mm") or 1.0), job.get("reading"))
         facts, arrays = GF.scene_facts(gmsh, surface=bool(loaded.get("surface")))
         # (what read the part, with its own version: the pipeline canvas's CAD in, engineer/build_trace)
         loaded["reader"] = tool_of(gmsh, settings=False)
@@ -981,12 +989,14 @@ NO_MEND = "meshpipeline.no_mend"
 
 
 def mend_failed(log: Path) -> bool:
-    """Whether this build's surface still crossed itself after its mend."""
+    """Whether the bodies of this build still crossed themselves after its mend. False when some of the crossings left
+    were between two bodies: those are gone when each part is meshed on its own, and the rest can be mended then."""
     try:
-        from meshpipeline.engines.mesher_log import crossings_left
-        return crossings_left(log.read_text(encoding="utf-8", errors="replace")) > 0
+        text = log.read_text(encoding="utf-8", errors="replace")
     except OSError:
         return False
+    from meshpipeline.engines.mesher_log import crossings_between, crossings_left
+    return crossings_left(text) > 0 and not crossings_between(text)
 
 
 def split_race(log: Path) -> bool:
@@ -1020,7 +1030,8 @@ def _uncross(gmsh, notes: list[str] | None, settle: Any = None) -> None:
         print(f"surface_cross failed: {exc}", file=sys.stderr)
         return
     if got:
-        print(f"surface_cross: {got['first']} crossing(s) -> {got['left']} in {got['rounds']} round(s)")
+        print(f"surface_cross: {got['first']} crossing(s) -> {got['left']} in {got['rounds']} round(s), "
+              f"{got['between']} of them between two bodies")
         if notes is not None:
             notes.append(got["words"])
 
@@ -1052,6 +1063,17 @@ def _volume(gmsh, volume_factor: float, notes: list[str] | None = None, settle: 
 #: every never-fatal rail is said, so Opus reviews the build with that fact)
 SPLIT_FELL_BACK = ("the hexahedra were split by gmsh's own split, not the one that keeps them valid: that split failed "
                    "({why}). gmsh's own split can put new nodes across a hole's seam and fold hexahedra there")
+
+
+def _scripted(gmsh, script: dict[str, Any], job: dict[str, Any], result: dict[str, Any]) -> list[dict[str, Any]]:
+    """The mesh by Opus's own script (engineer/gmsh_script), in place of _generate; no cusp is closed by it."""
+    said = GS.mesh(gmsh, str(script.get("code") or ""), cores=int(job.get("machine_cpus") or 1))
+    result["applied"].append({"id": script.get("id"), "op": GS.OP, "done": True,
+                              "note": ("meshed by the script; it printed: " + said[-600:]) if said.strip()
+                              else "meshed by the script"})
+    from meshpipeline.engineer.gmsh_prep import keep_surface
+    keep_surface(gmsh, Path(job["out"]))
+    return []
 
 
 def _generate(gmsh, merges: dict[str, Any], cusps: list[dict[str, Any]] | None = None,
@@ -1241,13 +1263,17 @@ def _prepared(gmsh, job: dict[str, Any], controls: list[dict[str, Any]], scene: 
     from meshpipeline.engineer import gmsh_facts as GF
     from meshpipeline.engineer.gmsh_sizes import Sizer, set_background
 
-    loaded = GF.load(gmsh, job["cad"], float(job.get("unit_to_mm") or 1.0))
+    loaded = GF.load(gmsh, job["cad"], float(job.get("unit_to_mm") or 1.0), job.get("reading"))
     into["notes"] += load_notes(loaded)
     if job.get("mend") is False:
         gmsh.model.setAttribute(NO_MEND, ["1"])
     if job.get("each_part"):
         from meshpipeline.engineer.gmsh_prep import mark_each
         mark_each(gmsh)
+    from meshpipeline.engineer import touching as TOUCH
+    met = TOUCH.share(gmsh)
+    if met:
+        into["notes"].append(met["words"])
     sizer = Sizer(gmsh, scene)
     field = sizer.run(controls)
     into["applied"] += sizer.applied
@@ -1383,6 +1409,7 @@ def _build(job: dict[str, Any]) -> None:
             gmsh.clear()
             return setup({"applied": [], "notes": []})
         straight = any(c.get("op") == "optimise" and c.get("method") == "straight_midsides" for c in controls)
+        script = GS.of(controls)
         for c in controls:
             if c.get("op") == "exports":
                 from meshpipeline.engineer.controls import EXPORTS_BUILT
@@ -1422,7 +1449,8 @@ def _build(job: dict[str, Any]) -> None:
             loaded, sizer, field, order, mesher, merges, structured, cusps = fresh_mesh(tried)
             tried = True
             t_mesh = time.monotonic()
-            cusps_done = _generate(gmsh, merges, cusps, volume_f, result["notes"], out)
+            cusps_done = (_scripted(gmsh, script, job, result) if script is not None else
+                          _generate(gmsh, merges, cusps, volume_f, result["notes"], out))
             mesh_s = time.monotonic() - t_mesh
             n = sum(len(t) for t in gmsh.model.mesh.getElements(3)[1])
             tries.append((factor, n))
@@ -1619,7 +1647,7 @@ def _fine(job: dict[str, Any]) -> None:
     gmsh.initialize(["-noenv"])
     gmsh.option.setNumber("General.Terminal", 1)
     try:
-        GF.load(gmsh, job["cad"], float(job.get("unit_to_mm") or 1.0))
+        GF.load(gmsh, job["cad"], float(job.get("unit_to_mm") or 1.0), job.get("reading"))
         b = gmsh.model.getBoundingBox(-1, -1)
         diag = float(np.linalg.norm(np.subtract(b[3:], b[:3]))) or 1.0
         gmsh.option.setNumber("Mesh.MeshSizeMax", diag / FINE_DIVISIONS)

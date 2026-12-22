@@ -1964,6 +1964,16 @@ def build_choices(out: Path, q: dict[str, Any]) -> dict[str, Any]:
             rec = json.loads((out / "case" / name).read_text())
         except (OSError, ValueError):
             continue
+        join = rec.get("join") if isinstance(rec, dict) else None
+        if isinstance(join, dict) and join.get("words") and "join" not in told:
+            # WALL-tmp40 / WALL-tmp25: what the wall stage did to join the part's solids (skins left out, pieces a
+            # hair apart joined), in its own words
+            told["join"] = {"words": str(join["words"])}
+        if isinstance(rec, dict) and rec.get("read_prep") and "read_prep" not in told:
+            # WALL-tmp43: what the wall's read did to the file (edges shorter than their own tolerance merged)
+            from meshpipeline.engines.bodyfit.bodyfit_mesh import read_prep_words
+            told["read_prep"] = {"words": read_prep_words(rec), **{k: v for k, v in rec["read_prep"].items()
+                                                                    if k in ("edges", "parts")}}
         n = int((rec or {}).get("wall_refits") or 0) if isinstance(rec, dict) else 0
         if n:
             told["wall_refit"] = {"passes": n, "words": rec.get("wall_refit_words") or (
@@ -2029,6 +2039,10 @@ def _measure(job: dict[str, Any]) -> None:
                         "far_cell_mm": round(float(plan["far_m"]) * 1e3, 4),
                         "layer_coverage_pct": q.get("layer_coverage_pct"), "route": (q.get("bodyfit") or {}).get("route"),
                         **build_choices(out, q)}
+        if (facts["cfd"].get("read_prep") or {}).get("words"):
+            result["notes"].append("read: " + str(facts["cfd"]["read_prep"]["words"]))
+        if (facts["cfd"].get("join") or {}).get("words"):
+            result["notes"].append("join: " + str(facts["cfd"]["join"]["words"]))
         if (facts["cfd"].get("ceiling_retry") or {}).get("words"):
             result["notes"].append("cell ceiling: " + str(facts["cfd"]["ceiling_retry"]["words"]))
         jump = q.get("layer_to_core_jump") or {}

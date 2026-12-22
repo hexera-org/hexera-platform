@@ -319,6 +319,30 @@ ACT = [
           "again and its new size returned. Never your own guess, and never convert numbers yourself.",
           {"unit": {"type": "string", "enum": ["mm", "cm", "m", "in"]}, "sources": _sources("unit")},
           ["unit", "sources"], {"unit": "in", "sources": {"unit": {"from": "user", "quote": "it's in inches"}}}),
+    _tool("read_cad_again", "FEA on gmsh, ONLY AFTER A BUILD FAILED: read the same CAD file another way, when the "
+          "failure looks like how it was read and no size or mesher setting reaches it (an edge loop that does not "
+          "close, a surface the mesher cannot parametrise, parts that break when joined, the same error whatever you "
+          "set). scaling: exact (the default) or gmsh (gmsh's own unit scaling). prepare: false meshes the part as "
+          "drawn, without merging its shortest edges or leaving out zero-thickness skins. bond: false meshes every "
+          "part on its own and ties them with joints. heal: true runs OpenCascade's shape healing (undone when it "
+          "changes the part). The CAD file is never changed. Faces and edges are numbered afresh: your commands are "
+          "moved to the new numbers by where each face is, and the reply says any that could not be. Then build.",
+          {"scaling": {"type": "string", "enum": ["exact", "gmsh"]}, "prepare": {"type": "boolean"},
+           "bond": {"type": "boolean"}, "heal": {"type": "boolean"},
+           "why": {"type": "string", "description": "what in the failure points here"}}, ["why"],
+          {"prepare": False, "why": "the loop on F130 does not close, and F130 is where short edges were merged"}),
+    _tool("write_mesh_script", "FEA on gmsh, THE LAST RESORT, only after a build failed and the settings and "
+          "read_cad_again did not get it through: your own python for this one part, run in place of the build's "
+          "meshing. gmsh is open with the part loaded (millimetres; also at PART, a BREP), np is numpy, CORES the "
+          "cores you have. Set gmsh's options and sizes, mesh in the order you want, and leave a LINEAR volume mesh "
+          "of every part in the model; print() what you want to read back. Your set_* sizes are not applied inside "
+          "it: write them in. You may mesh faces together (gmsh.model.mesh.setCompound) but every part must stay "
+          "where the CAD has it, with its volume. The build then curves it, and checks it as any other. No network, "
+          "no other files. An error comes back as the build's error: fix the script and set it again.",
+          {"code": {"type": "string"}, "why": {"type": "string", "description": "what failed and what this does "
+                                               "differently"}}, ["code", "why"],
+          {"code": "gmsh.option.setNumber('Mesh.MeshSizeMax', 2)\ngmsh.option.setNumber('Mesh.Algorithm', 1)\n"
+                   "gmsh.model.mesh.generate(3)", "why": "both meshers fail on F12; MeshAdapt gets through it"}),
     _tool("set_small_features", "FEA on gmsh: CAD features far smaller than the elements there. merge: a face far "
           "narrower than the elements (under half a percent of them) is meshed together with a neighbour and a chain "
           "of tiny edges is meshed through (the CAD is unchanged; its elements are named with the neighbour). size: "

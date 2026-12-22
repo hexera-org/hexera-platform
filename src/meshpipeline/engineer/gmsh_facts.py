@@ -30,6 +30,11 @@ _EDGES = {
 }
 
 
+def _how_read(reading: dict[str, Any] | None) -> dict[str, Any]:
+    from meshpipeline.engineer.gmsh_prep import reading_of
+    return reading_of(reading)
+
+
 #: what a child imports as triangles (engineer/part_input: a mesh upload's canonical STL, or a CAD part's own surface)
 SURFACE_SUFFIXES = (".stl",)
 #: OpenCascade's STEP reader takes a target unit; its IGES and BREP readers do not (17 Dec, dev: every IGES chat turn
@@ -37,11 +42,13 @@ SURFACE_SUFFIXES = (".stl",)
 _TARGET_UNIT_SUFFIXES = (".step", ".stp")
 
 
-def load(gmsh, cad_path: str, unit_to_mm: float = 1.0) -> dict[str, Any]:
+def load(gmsh, cad_path: str, unit_to_mm: float = 1.0, reading: dict[str, Any] | None = None) -> dict[str, Any]:
     """Import the part, scale it to millimetres, and make an assembly conformal (bonded parts share their faces), the
     same way in every child, so a number the engineer saw in the scene names the same entity in the build. A CAD file
     comes in as the product reads it (an IGES through cad/iges_read, the reader the staging and the check use); an
-    STL (SURFACE_SUFFIXES) as a triangle surface split into faces at its folds (load_surface)."""
+    STL (SURFACE_SUFFIXES) as a triangle surface split into faces at its folds (load_surface).
+    `reading`: how Opus asked for it to be read after a build failed (gmsh_prep.READING); none: as below."""
+    how = _how_read(reading)
     gmsh.model.add("part")
     k = float(unit_to_mm or 1.0)
     if Path(str(cad_path)).suffix.lower() in SURFACE_SUFFIXES:
@@ -60,8 +67,13 @@ def load(gmsh, cad_path: str, unit_to_mm: float = 1.0) -> dict[str, Any]:
         # surface mesher, and skins over its boss holes made the fragment misread it): edges shorter than their own
         # tolerance dropped, zero-thickness skins left out of the mesh (engineer/gmsh_prep.prepare_solids)
         # in millimetres first, so every later step sees the same part whatever unit it was staged in
-        PREP.to_mm(gmsh, k)
-        dropped = PREP.prepare_solids(gmsh)
+        if how["scaling"] == "gmsh":
+            PREP.dilate(gmsh, k)
+        else:
+            PREP.to_mm(gmsh, k)
+        if how["heal"]:
+            PREP.heal(gmsh)
+        dropped = PREP.prepare_solids(gmsh) if how["prepare"] else None
         return closed, dropped
 
     def again() -> None:
@@ -73,7 +85,7 @@ def load(gmsh, cad_path: str, unit_to_mm: float = 1.0) -> dict[str, Any]:
     closed, dropped = read()
     # A CONFORMAL ASSEMBLY ONLY WHEN THE FRAGMENT IS RIGHT (ASM9, 21 Dec: bolts through a tube; OpenCascade gave the
     # tube the bolts, washers and a plate, and every build failed): a body the fragment gets wrong is meshed as drawn
-    bonding = PREP.bond(gmsh, again)
+    bonding = PREP.bond(gmsh, again) if how["bond"] else PREP.unbonded(gmsh)
     out: dict[str, Any] = {"volumes": len(gmsh.model.getEntities(3)), "bonded": bool(bonding.get("bonded")),
                            "unit_to_mm": k}
     if bonding.get("apart"):
