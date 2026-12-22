@@ -384,8 +384,22 @@ jobs:
           # No --strict: it fails on any distribution that could not be audited, which
           # includes the editable meshpipeline that --skip-editable deliberately skips.
           # A real advisory still fails this lane on its own exit code.
+          # The accepted exceptions (devtools/quality/audit_exceptions.txt): advisories with no fixed
+          # release, each carrying the issue that revisits it when one ships. An id listed there is
+          # ignored; everything else still fails this lane. The file is the only place to add one, so
+          # the decision is reviewable as a diff rather than buried in this script.
+          ignore=()
+          accepted=0
+          while read -r id _rest; do
+            case "${id}" in ''|'#'*) continue ;; esac
+            ignore+=(--ignore-vuln "${id}")
+            accepted=$((accepted + 1))
+            echo "accepting ${id} (devtools/quality/audit_exceptions.txt)"
+          done < devtools/quality/audit_exceptions.txt
+          echo "${accepted} accepted advisory id(s); every other finding still fails this lane"
           rc=0
-          pip-audit --skip-editable --progress-spinner off -f json -o "${RUNNER_TEMP}/pip-audit.json" || rc=$?
+          pip-audit --skip-editable --progress-spinner off "${ignore[@]}" \
+            -f json -o "${RUNNER_TEMP}/pip-audit.json" || rc=$?
           # the findings in this log too, as the table the issue carries
           python devtools/quality/audit_issue.py "${RUNNER_TEMP}/pip-audit.json" "${GITHUB_SHA}" "-" || true
           exit "${rc}"
