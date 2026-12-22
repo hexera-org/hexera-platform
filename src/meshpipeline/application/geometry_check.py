@@ -95,6 +95,18 @@ _STAMPED_KEYS = ("status", "written_at", "seconds", "session_id")
 _FAILURE_KEYS = ("reason", "retry", "step", "timed_out")
 
 
+# The lengths re-read by a factor and which way is up live with the confirmation's scale (application/confirm_scale),
+# where the confirm's form is re-read too; imported back so every caller keeps its address.
+from meshpipeline.application.confirm_scale import (  # noqa: E402,F401 - moved; the old address stands
+    CODE_TURNS_AT,
+    MODEL_TURNS_AT,
+    _scale_numbers,
+    _unit_number,
+    decide_up,
+    rescaled_lengths,
+)
+
+
 def check_object_key(session_id: str, name: str) -> str:
     """Where a session's geometry check lives in the object store: one folder per session,
     `scout.json` beside the pictures and the skin, `naming.json` once the user's words were
@@ -3970,25 +3982,6 @@ def _wait_for_scout(session_id: str, on_poll=None) -> dict | None:
         time.sleep(2.0)
 
 
-def rescaled_lengths(value, k: float):
-    """Every length in a facts dict re-read by factor k: `*_mm` and `*_m` scale by k, areas by k
-    squared, nested lists and dicts alike. Keys that carry no unit are left alone. The naming
-    re-reads the scout's facts with it; the confirm re-reads the user's answers the same way."""
-    if isinstance(value, dict):
-        out = {}
-        for key, v in value.items():
-            if key.endswith("_mm2") or key.endswith("_m2"):
-                out[key] = _scale_numbers(v, k * k)
-            elif key.endswith("_mm") or key.endswith("_m") or key in ("bbox_min_m", "bbox_max_m"):
-                out[key] = _scale_numbers(v, k)
-            else:
-                out[key] = rescaled_lengths(v, k)
-        return out
-    if isinstance(value, list):
-        return [rescaled_lengths(v, k) for v in value]
-    return value
-
-
 _rescaled = rescaled_lengths
 
 
@@ -4020,14 +4013,6 @@ def _rescale_skin(session_id: str, k: float) -> None:
     # repair review's cameras) reads it, as the stage reads scale_to_m. Cumulative across rescales.
     skin["rescaled_by"] = float(skin.get("rescaled_by") or 1.0) * float(k)
     _store_json(key, skin)
-
-
-def _scale_numbers(v, k: float):
-    if isinstance(v, (int, float)) and not isinstance(v, bool):
-        return round(v * k, 6)
-    if isinstance(v, list):
-        return [_scale_numbers(x, k) for x in v]
-    return v
 
 
 # ------------------------------------------------------------------ naming the stickers ----
@@ -4338,46 +4323,6 @@ def _upright_by_pictures(stored: dict, tmp, *, part: str, purpose_text: str, ses
                            session_id=session_id, owner_id=owner_id)
 
 
-#: How sure a reading must be to turn a part. The shape's are 0.75 (a scene) and 0.8 (feet). The
-#: model, asked about a body the shape says nothing about, must be surer: it names a panel with
-#: confidence where a person would hesitate.
-CODE_TURNS_AT, MODEL_TURNS_AT = 0.6, 0.8
-
-
-def decide_up(flow: str, code: dict | None, vision: dict | None) -> dict:
-    """WHICH WAY IS UP, decided by the code from both readings: the shape's (cad/up_axis) and the
-    pictures' (_up_with_vision). They agree: that, surer. The shape found feet or a scene: that -
-    a measured contact outranks a picture read (the shape's reading was never wrong on 89 corpus
-    parts turned all six ways; the model took the Ahmed body's stilts for a roof rack). The shape is
-    silent and the model is sure: the model. Anything else: +z, the file as drawn - never a guess.
-    A part the fluid flows through keeps +z: which way is up changes nothing about its mesh."""
-    from meshpipeline.contracts.geometry_fields import DEFAULT_UP, UP_AXES
-
-    def said(axis, conf, words):
-        return {"up_axis": axis, "up_axis_confidence": round(float(conf), 2), "up_axis_from": words}
-
-    if flow != "external":
-        return said(DEFAULT_UP, 0.0, "as drawn: the fluid flows through the part")
-    code = code if isinstance(code, dict) else {}
-    vision = vision if isinstance(vision, dict) else {}
-    c_axis = code.get("axis") if code.get("axis") in UP_AXES else None
-    v_axis = vision.get("up_axis") if vision.get("up_axis") in UP_AXES else None
-    # each reading's sureness on its own: a bad number from the model costs the model's reading,
-    # never the shape's
-    c_conf = _unit_number(code.get("confidence")) or 0.0
-    v_conf = _unit_number(vision.get("up_confidence")) or 0.0
-    shape = str(code.get("reason") or "")
-    if c_axis and v_axis == c_axis:
-        return said(c_axis, 1.0 - (1.0 - c_conf) * (1.0 - v_conf), f"{shape}, and the pictures agree")
-    if c_axis and c_conf >= CODE_TURNS_AT:
-        if v_axis:
-            return said(c_axis, 0.75 * c_conf, f"{shape} (in the pictures it looked {v_axis} up)")
-        return said(c_axis, c_conf, shape)
-    if v_axis and v_conf >= MODEL_TURNS_AT:
-        return said(v_axis, v_conf, str(vision.get("up_from") or f"it looks the right way up with {v_axis} up"))
-    return said(DEFAULT_UP, 0.0, "as drawn: nothing says otherwise")
-
-
 def _name_with_vision(facts: dict, shots, *, purpose_text: str, session_id: str, owner_id: str,
                       rule_words: str | None = None) -> dict:
     """The vision model's naming, or an empty dict with a note when it could not be had. The
@@ -4434,17 +4379,6 @@ _NOSE_VIEWS = ("overview", "iso", "top", "front", "side", "end", "unknown")
 _NOSE_SIDES = ("left", "right", "top", "bottom", "unknown")
 _FLOW_FROM = ("the user's words", "the nose", "the pictures")
 MALFORMED = "malformed answer"
-
-
-def _unit_number(v) -> float | None:
-    """A sureness from outside the code: a finite number in [0, 1], else None."""
-    if isinstance(v, bool):
-        return None
-    try:
-        x = float(v)
-    except (TypeError, ValueError):
-        return None
-    return max(0.0, min(1.0, x)) if math.isfinite(x) else None
 
 
 def _opening_id(v) -> int | None:

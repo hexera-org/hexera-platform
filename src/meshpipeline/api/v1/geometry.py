@@ -27,8 +27,15 @@ router = APIRouter()
 STATUS_NONE = "none"
 _PICTURE_URL_TTL = timedelta(hours=1)
 
-# The declaration's words and the patch shape live with the application, where a unit changed in
-# the chat re-reads them too.
+# The confirm form's own field rules and its re-reading in another unit are pure, with the confirmation's scale;
+# the declaration's words and the patch shape live with the application, where a unit changed in the chat re-reads
+# them too.
+from meshpipeline.application.confirm_scale import (  # noqa: E402
+    confirmed_unit_form,
+    extents_checked,
+    normal_direction,
+    positive_size,
+)
 from meshpipeline.application.geometry_confirmation import (  # noqa: E402
     confirmation_message,
     patches_from,
@@ -57,17 +64,12 @@ class ConfirmedOpening(BaseModel):
     @field_validator("normal")
     @classmethod
     def _normal_is_a_direction(cls, v):
-        import math
-        if v is None or len(v) != 3 or not all(math.isfinite(x) for x in v):
-            return None
-        length = math.sqrt(sum(x * x for x in v))
-        return [x / length for x in v] if length > 0 else None
+        return normal_direction(v)
 
     @field_validator("inner_diameter_mm", "flow_area_mm2")
     @classmethod
     def _a_positive_size(cls, v):
-        import math
-        return v if v is not None and math.isfinite(v) and v > 0 else None
+        return positive_size(v)
 
 
 class ConfirmIn(BaseModel):
@@ -203,17 +205,7 @@ class ConfirmIn(BaseModel):
     @field_validator("extents")
     @classmethod
     def _extents_are_positive_lengths(cls, v):
-        if v is None:
-            return v
-        import math
-        allowed = {"upstream", "downstream", "lateral", "vertical"}
-        bad = sorted(k for k in v if k not in allowed)
-        if bad:
-            raise ValueError(f"unknown far-field margin(s): {', '.join(bad)}")
-        for k, x in v.items():
-            if not (isinstance(x, (int, float)) and math.isfinite(x) and x > 0):
-                raise ValueError(f"the {k} margin must be a positive number of body lengths")
-        return {k: float(x) for k, x in v.items()}
+        return extents_checked(v)
 
 
 # The hold's words live with the application.
@@ -668,14 +660,8 @@ def in_confirmed_unit(body: ConfirmIn, scale_to_metres: float | None) -> Confirm
     the same way, and a form drawn from re-read facts carries the confirmed scale already."""
     if scale_to_metres is None or not body.scale_to_m:
         return body
-    k = float(scale_to_metres) / float(body.scale_to_m)
-    if abs(k - 1.0) <= 1e-9:
-        return body
-    from meshpipeline.application.geometry_check import rescaled_lengths
-
-    plain = body.model_dump()
-    plain.pop("scale_to_m")
-    return ConfirmIn(**rescaled_lengths(plain, k), scale_to_m=float(scale_to_metres))
+    plain = confirmed_unit_form(body.model_dump(), scale_to_metres)
+    return body if plain is None else ConfirmIn(**plain)
 
 
 UNIT_FIRST = ("The file's unit is not settled yet: choose millimetres, centimetres, metres or inches in the "

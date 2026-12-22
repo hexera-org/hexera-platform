@@ -1,13 +1,11 @@
 # What is left before the lift
 
 The Python app serves 124 routes (enumerated through FastAPI's effective routers, as rust/tools/gen_python_routes.py
-does). On 2026-12-22, 114 are wired to Rust units (MAP.md lists them; some still hand particular inputs to Python, as
-each unit's row says). The 10 left:
+does). On 2026-12-22, 116 are wired to Rust units (MAP.md lists them; some still hand particular inputs to Python, as
+each unit's row says). The 8 left:
 
 - the chat card's Proceed, `POST /api/v1/chat/card/{session_id}/approve` (it starts runs, studies and changes); its GET,
   repair and save are in Rust since 2026-12-22 (on a part Opus owns);
-- `GET /api/v1/geometry/{session_id}/check/parts` (part_matches: being ported; plan_reply.answer_owed asks the model),
-  `POST /api/v1/geometry/{session_id}/check/confirm` (geometry_confirmation: being ported);
 - `POST /api/v1/geometry/{session_id}/check/stop` (main #647, application/reading_stop): it ends the session's tasks on
   the geometry workers with a Celery remote-control broadcast (`stop_reading`, pidbox over the broker, replies
   awaited 2 s), which the Rust front door does not speak yet; the rest (the mark, the check's and the reading's

@@ -239,6 +239,26 @@
         "GET /api/v1/chat/engineer/{session_id}/{key}"
       ],
       "switch": "RUST_ANYTHING_UNIT_CHAT_HISTORY"
+    },
+    {
+      "name": "confirm-scale",
+      "crate": "confirm-scale-rs",
+      "path": "../confirm-scale-rs",
+      "commands": [],
+      "routes": [
+        "POST /api/v1/geometry/{session_id}/check/confirm"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_CONFIRM_SCALE"
+    },
+    {
+      "name": "parts-poll",
+      "crate": "parts-poll-rs",
+      "path": "../parts-poll-rs",
+      "commands": [],
+      "routes": [
+        "GET /api/v1/geometry/{session_id}/check/parts"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_PARTS_POLL"
     }
   ],
   "kind": "http",

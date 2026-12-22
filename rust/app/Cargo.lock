@@ -9,6 +9,47 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
+name = "admission-rules-rs"
+version = "0.1.0"
+dependencies = [
+ "capability-rs",
+ "display-names-rs",
+ "ground-plane-rs",
+ "measured-setup-rs",
+ "mimalloc",
+ "num-bigint",
+ "num-traits",
+ "patch-names-rs",
+ "purposes-rs",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "unicode-general-category",
+ "unit-clarification-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "admission-token-rs"
+version = "0.1.0"
+dependencies = [
+ "admission-rules-rs",
+ "artifact-policy-rs",
+ "engine-selection-rs",
+ "measured-setup-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "sha2",
+ "turn-rs",
+ "unicode-normalization",
+ "unit-clarification-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "aho-corasick"
 version = "1.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -43,12 +84,48 @@ dependencies = [
 ]
 
 [[package]]
+name = "approval-rs"
+version = "0.1.0"
+dependencies = [
+ "admission-rules-rs",
+ "admission-token-rs",
+ "consent-rs",
+ "engine-selection-rs",
+ "engine-text-rs",
+ "fancy-regex 0.16.2",
+ "measured-setup-rs",
+ "mimalloc",
+ "num-bigint",
+ "patch-names-rs",
+ "pyo3",
+ "question-rs",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "unit-clarification-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "artifact-keys-rs"
 version = "0.1.0"
 dependencies = [
  "mimalloc",
  "pyo3",
  "serde_json",
+]
+
+[[package]]
+name = "artifact-policy-rs"
+version = "0.1.0"
+dependencies = [
+ "display-names-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
 ]
 
 [[package]]
@@ -204,6 +281,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "body-names-rs"
+version = "0.1.0"
+dependencies = [
+ "engine-text-rs",
+ "fancy-regex 0.16.2",
+ "ground-plane-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "brief-rows-rs"
 version = "0.1.0"
 dependencies = [
@@ -337,6 +429,18 @@ name = "bytes"
 version = "1.12.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
+
+[[package]]
+name = "capability-rs"
+version = "0.1.0"
+dependencies = [
+ "display-names-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "unicode-general-category",
+]
 
 [[package]]
 name = "card-form-edit-rs"
@@ -508,6 +612,85 @@ dependencies = [
  "pin-project-lite",
  "tokio",
  "tokio-util",
+]
+
+[[package]]
+name = "confirm-scale-rs"
+version = "0.1.0"
+dependencies = [
+ "confirmation-openings-rs",
+ "geometry-fields-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "confirmation-holds-rs"
+version = "0.1.0"
+dependencies = [
+ "confirmation-openings-rs",
+ "flow-kind-rs",
+ "mimalloc",
+ "num-bigint",
+ "num-traits",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "confirmation-openings-rs"
+version = "0.1.0"
+dependencies = [
+ "display-names-rs",
+ "ground-plane-rs",
+ "mimalloc",
+ "num-bigint",
+ "patch-names-rs",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "confirmation-records-rs"
+version = "0.1.0"
+dependencies = [
+ "confirmation-openings-rs",
+ "confirmation-words-rs",
+ "display-names-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "confirmation-words-rs"
+version = "0.1.0"
+dependencies = [
+ "confirmation-openings-rs",
+ "display-names-rs",
+ "geometry-fields-rs",
+ "measured-setup-rs",
+ "mimalloc",
+ "num-bigint",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "unit-plausibility-rs",
+ "vocabulary-rs",
 ]
 
 [[package]]
@@ -704,6 +887,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "engine-selection-rs"
+version = "0.1.0"
+dependencies = [
+ "admission-rules-rs",
+ "consent-rs",
+ "engine-text-rs",
+ "engineering-text-rs",
+ "fancy-regex 0.16.2",
+ "measured-setup-rs",
+ "mimalloc",
+ "num-bigint",
+ "patch-names-rs",
+ "pyo3",
+ "registry-rs",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "unicode-general-category",
+ "unit-clarification-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "engine-text-rs"
 version = "0.1.0"
 dependencies = [
@@ -748,6 +954,16 @@ dependencies = [
  "serde_json",
  "turn-rs",
  "vocabulary-rs",
+]
+
+[[package]]
+name = "engineering-text-rs"
+version = "0.1.0"
+dependencies = [
+ "fancy-regex 0.16.2",
+ "mimalloc",
+ "pyo3",
+ "serde_json",
 ]
 
 [[package]]
@@ -1060,6 +1276,30 @@ dependencies = [
  "mimalloc",
  "pyo3",
  "said-kind-rs",
+ "serde",
+ "serde_json",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "geometry-fields-rs"
+version = "0.1.0"
+dependencies = [
+ "ground-plane-rs",
+ "measured-setup-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "geometry-units-rs"
+version = "0.1.0"
+dependencies = [
+ "mimalloc",
+ "pyo3",
  "serde",
  "serde_json",
  "vocabulary-rs",
@@ -1753,6 +1993,72 @@ dependencies = [
 ]
 
 [[package]]
+name = "part-matches-notes-rs"
+version = "0.1.0"
+dependencies = [
+ "engine-text-rs",
+ "fancy-regex 0.16.2",
+ "mimalloc",
+ "num-bigint",
+ "patch-names-rs",
+ "plan-talk-rs",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "sha2",
+ "turn-rs",
+ "user-notes-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "part-matches-rows-rs"
+version = "0.1.0"
+dependencies = [
+ "body-names-rs",
+ "ground-plane-rs",
+ "measured-setup-rs",
+ "mimalloc",
+ "num-bigint",
+ "pyo3",
+ "said-kind-rs",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "user-notes-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "part-matches-view-rs"
+version = "0.1.0"
+dependencies = [
+ "ground-plane-rs",
+ "mimalloc",
+ "part-matches-notes-rs",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "parts-poll-rs"
+version = "0.1.0"
+dependencies = [
+ "ground-plane-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "sha2",
+ "turn-rs",
+ "user-notes-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "patch-names-rs"
 version = "0.1.0"
 dependencies = [
@@ -1819,6 +2125,27 @@ name = "plain"
 version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
+
+[[package]]
+name = "plan-talk-rs"
+version = "0.1.0"
+dependencies = [
+ "engine-text-rs",
+ "fancy-regex 0.16.2",
+ "ground-plane-rs",
+ "measured-setup-rs",
+ "mimalloc",
+ "num-bigint",
+ "patch-names-rs",
+ "purpose-map-rs",
+ "pyo3",
+ "said-kind-rs",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "user-notes-rs",
+ "vocabulary-rs",
+]
 
 [[package]]
 name = "portable-atomic"
@@ -1971,6 +2298,20 @@ dependencies = [
  "serde_json",
  "spread-records-rs",
  "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "question-rs"
+version = "0.1.0"
+dependencies = [
+ "display-names-rs",
+ "engine-text-rs",
+ "fancy-regex 0.16.2",
+ "mimalloc",
+ "patch-names-rs",
+ "pyo3",
+ "serde_json",
  "vocabulary-rs",
 ]
 
@@ -2359,6 +2700,7 @@ name = "run_api"
 version = "0.1.0"
 dependencies = [
  "api-key-rs",
+ "approval-rs",
  "artifact-keys-rs",
  "axum",
  "billing-service-rs",
@@ -2374,6 +2716,11 @@ dependencies = [
  "chat-history-rs",
  "chat-push-payloads-rs",
  "chrono",
+ "confirm-scale-rs",
+ "confirmation-holds-rs",
+ "confirmation-openings-rs",
+ "confirmation-records-rs",
+ "confirmation-words-rs",
  "decision-record-rs",
  "delivery-manifest-rs",
  "edge-health-rs",
@@ -2386,6 +2733,7 @@ dependencies = [
  "flate2",
  "flow-rs",
  "futures-util",
+ "geometry-units-rs",
  "getrandom 0.3.4",
  "hmac",
  "hyper",
@@ -2394,8 +2742,13 @@ dependencies = [
  "mesh-report-rs",
  "num-bigint",
  "pagination-rs",
+ "part-matches-notes-rs",
+ "part-matches-rows-rs",
+ "part-matches-view-rs",
+ "parts-poll-rs",
  "percent-encoding",
  "projects-rs",
+ "purpose-map-rs",
  "py-compat",
  "quality-metrics-rs",
  "redis",
@@ -3347,9 +3700,9 @@ checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 
 [[package]]
 name = "unicode-normalization"
-version = "0.1.26"
+version = "0.1.22"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "75cd3fb03d5288b3ba9a1ee103ac7e9cbb59f0b03d64f8ddfcc04dd42758a85d"
+checksum = "5c5713f0fc4b5db668a2ac63cdb7bb4469d8c9fed047b1d0292cc7b0ce2ba921"
 dependencies = [
  "tinyvec",
 ]
@@ -3359,6 +3712,40 @@ name = "unicode-properties"
 version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "993ad287eb20e8ba755312801cfe1413e0f25d604075863acaddca10b04c1833"
+
+[[package]]
+name = "unit-clarification-rs"
+version = "0.1.0"
+dependencies = [
+ "consent-rs",
+ "display-names-rs",
+ "fancy-regex 0.16.2",
+ "geometry-units-rs",
+ "ground-plane-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "unicode-general-category",
+ "unit-plausibility-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "unit-plausibility-rs"
+version = "0.1.0"
+dependencies = [
+ "geometry-units-rs",
+ "ground-plane-rs",
+ "measured-setup-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "unicode-general-category",
+ "vocabulary-rs",
+]
 
 [[package]]
 name = "untrusted"

@@ -11,6 +11,10 @@
 # changed later, in the chat or on the stage).
 from __future__ import annotations
 
+from meshpipeline.application.confirm_scale import (  # noqa: F401 - moved; the old address stands
+    _measuring_steps_guess,
+    stored_lengths,
+)
 from meshpipeline.application.confirmation_holds import (  # noqa: F401 - moved; the old address stands
     CAD_REPAIR_MESSAGE,
     NO_INSIDE_QUESTION,
@@ -136,47 +140,6 @@ def confirmed_air_region(session_id: str) -> bool:
     except Exception:  # noqa: BLE001 - the file as uploaded
         return False
     return air_region_found(scout)
-
-
-def stored_lengths(stored_check: dict | None, scale_to_m: float) -> tuple[list[float] | None, tuple[float, ...]]:
-    """The part's size and every reference length the check proposed, from the stored check (read
-    under the scout's own scale), re-read in `scale_to_m` - what a confirmation is compared with.
-    The lengths are the stored proposal's and the measuring step's own guess, which the naming's
-    proposal replaced in the store but a form drawn before it landed still shows. The size is
-    None, and the lengths empty, when the check holds none."""
-    facts = (stored_check or {}).get("facts") or {}
-    proposal = (stored_check or {}).get("proposal") or {}
-    try:
-        was = float(facts.get("scale_to_m") or 0.001)     # what the scout and the form assume
-        k = float(scale_to_m) / was
-    except (TypeError, ValueError, ZeroDivisionError):
-        return None, ()
-    try:
-        sizes: list[float] | None = [round(float(v) * k, 6) for v in (facts.get("size_mm") or proposal.get("size_mm") or [])]
-    except (TypeError, ValueError):
-        sizes = None
-    offered = []
-    for length in (proposal.get("reference_length_mm"), _measuring_steps_guess(facts)):
-        try:
-            if length:
-                offered.append(round(float(length) * k, 6))
-        except (TypeError, ValueError):
-            continue
-    return (sizes if sizes and len(sizes) == 3 else None), tuple(offered)
-
-
-def _measuring_steps_guess(facts: dict) -> float | None:
-    """The reference length the measuring step proposed before the naming answered: the part's
-    length along its own guess of the flow axis, across the up axis the shape alone decides -
-    what the scouted form showed. None when the facts cannot say."""
-    try:
-        from meshpipeline.application.geometry_check import decide_up
-        from meshpipeline.contracts.geometry_fields import external_defaults
-
-        up = decide_up(str(facts.get("flow") or ""), facts.get("up_evidence"), None)["up_axis"]
-        return float(external_defaults(facts, None, up)["reference_length_mm"])
-    except (KeyError, TypeError, ValueError, IndexError):
-        return None
 
 
 def confirmed_leak_closing(session_id: str) -> dict | None:

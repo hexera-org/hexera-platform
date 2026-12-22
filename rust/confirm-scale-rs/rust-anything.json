@@ -1,0 +1,173 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/confirm_scale.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "confirm-scale-rs",
+  "exports": [
+    {
+      "name": "normal_direction",
+      "file": "src/meshpipeline/application/confirm_scale.py",
+      "line": 17,
+      "params": [
+        {
+          "name": "v",
+          "ts_type": "number[] | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number[] | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "positive_size",
+      "file": "src/meshpipeline/application/confirm_scale.py",
+      "line": 27,
+      "params": [
+        {
+          "name": "v",
+          "ts_type": "number | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "extents_checked",
+      "file": "src/meshpipeline/application/confirm_scale.py",
+      "line": 33,
+      "params": [
+        {
+          "name": "v",
+          "ts_type": "Record<string, number> | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, number> | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "rescaled_lengths",
+      "file": "src/meshpipeline/application/confirm_scale.py",
+      "line": 49,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "k",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "confirmed_unit_form",
+      "file": "src/meshpipeline/application/confirm_scale.py",
+      "line": 76,
+      "params": [
+        {
+          "name": "plain",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "scale_to_metres",
+          "ts_type": "number | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "mutates": [
+        "plain"
+      ]
+    },
+    {
+      "name": "decide_up",
+      "file": "src/meshpipeline/application/confirm_scale.py",
+      "line": 97,
+      "params": [
+        {
+          "name": "flow",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "code",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "vision",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "stored_lengths",
+      "file": "src/meshpipeline/application/confirm_scale.py",
+      "line": 143,
+      "params": [
+        {
+          "name": "stored_check",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "scale_to_m",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

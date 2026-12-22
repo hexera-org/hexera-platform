@@ -75,5 +75,17 @@ card-form-save-rs = { path = "../card-form-save-rs", default-features = false }
 chat-history-rs = { path = "../chat-history-rs", default-features = false }
 flow-rs = { path = "../flow-rs", default-features = false }
 engine-text-rs = { path = "../engine-text-rs", default-features = false }
+confirm-scale-rs = { path = "../confirm-scale-rs", default-features = false }
+approval-rs = { path = "../approval-rs", default-features = false }
+purpose-map-rs = { path = "../purpose-map-rs", default-features = false }
+confirmation-openings-rs = { path = "../confirmation-openings-rs", default-features = false }
+confirmation-holds-rs = { path = "../confirmation-holds-rs", default-features = false }
+confirmation-records-rs = { path = "../confirmation-records-rs", default-features = false }
+confirmation-words-rs = { path = "../confirmation-words-rs", default-features = false }
+geometry-units-rs = { path = "../geometry-units-rs", default-features = false }
+part-matches-notes-rs = { path = "../part-matches-notes-rs", default-features = false }
+part-matches-rows-rs = { path = "../part-matches-rows-rs", default-features = false }
+part-matches-view-rs = { path = "../part-matches-view-rs", default-features = false }
+parts-poll-rs = { path = "../parts-poll-rs", default-features = false }
 
 [workspace]

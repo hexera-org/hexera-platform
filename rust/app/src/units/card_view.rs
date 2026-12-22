@@ -24,10 +24,10 @@ use crate::stored_json;
 pub(super) struct Session {
     /// `engineer_chat.session_fields`: the columns the ownership check reads.
     pub(super) fields: Value,
-    source_id: Option<uuid::Uuid>,
+    pub(super) source_id: Option<uuid::Uuid>,
     pub(super) job_id: Option<uuid::Uuid>,
     notes: Value,
-    interpretation: Option<uuid::Uuid>,
+    pub(super) interpretation: Option<uuid::Uuid>,
     owner_id: String,
     organization_id: Option<uuid::Uuid>,
 }
@@ -35,8 +35,8 @@ pub(super) struct Session {
 /// What the ownership check reads besides the session: its upload and the stage's stored choice.
 pub(super) struct Owner {
     pub(super) source: Option<Value>,
-    choice: String,
-    settled: bool,
+    pub(super) choice: String,
+    pub(super) settled: bool,
     /// `engineer_chat.owns`, None when it could not be read as data (Python's to answer)
     pub(super) opus: Option<bool>,
 }
@@ -205,7 +205,7 @@ pub(super) async fn owner_of(session: &Session, sid: &str) -> Result<Owner, Stri
             }
         }
     };
-    let (choice, settled) = stage_choice(sid).await;
+    let (choice, settled) = stage_choice(sid).await?;
     let opus = engineer_owner_rs::port::owns_data(
         session.fields.clone(),
         source.clone(),
@@ -223,16 +223,24 @@ pub(super) async fn owner_of(session: &Session, sid: &str) -> Result<Owner, Stri
 
 /// `shell_check._stored_choice`: ("shell" | "mixed", true) as confirmed, else ("solid", a shell picked that could not
 /// be made); ("solid", false) when nothing says.
-async fn stage_choice(sid: &str) -> (String, bool) {
+/// Err for a record `json.loads` reads that this side does not hold as Python does (another encoding, nested past the
+/// reader's depth, a key holding half of a surrogate pair): the owner is then Python's to read.
+async fn stage_choice(sid: &str) -> Result<(String, bool), String> {
     let raw =
         crate::storage::get_bytes(&format!("sessions/{sid}/geometry_check/confirmed.json")).await;
-    let Some(record) = raw.ok().and_then(|raw| stored_json::loads_for_ports(&raw)) else {
-        return ("solid".into(), false);
+    let Ok(raw) = raw else {
+        return Ok(("solid".into(), false));
+    };
+    let Some(record) = stored_json::loads_for_ports(&raw) else {
+        return match crate::validation::py_json::loads(&raw) {
+            crate::validation::py_json::Loaded::Invalid { .. } => Ok(("solid".into(), false)),
+            _ => Err("confirmed.json: a record only Python reads".into()),
+        };
     };
     let empty = Map::new();
     let m = stored_json::dict(&record).unwrap_or(&empty);
     if let Some(got @ ("shell" | "mixed")) = m.get("fea_mesh_as").and_then(Value::as_str) {
-        return (got.to_owned(), true);
+        return Ok((got.to_owned(), true));
     }
     let picked = match m
         .get("fea_mesh_as_picked")
@@ -240,11 +248,11 @@ async fn stage_choice(sid: &str) -> (String, bool) {
     {
         Some(v) => match turn_rs::port::py_str(v) {
             Ok(s) => s,
-            Err(_) => return ("solid".into(), false), // (an `except` around the whole read)
+            Err(_) => return Ok(("solid".into(), false)), // (an `except` around the whole read)
         },
         None => String::new(),
     };
-    ("solid".into(), picked.starts_with("shell"))
+    Ok(("solid".into(), picked.starts_with("shell")))
 }
 
 /// `artifact_keys.engineer_chat_key`.

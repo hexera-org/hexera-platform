@@ -16,7 +16,7 @@ use vocabulary_rs::port::truthy;
 mod assembly;
 mod plan;
 mod py;
-mod surface;
+pub mod surface;
 
 use py::{
     R, Seen, count, flag, get, go, int_or_none, list_or, or_empty, shown, strip, text, un, un_o,

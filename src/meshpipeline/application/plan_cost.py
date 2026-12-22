@@ -527,11 +527,9 @@ def mix_side(session_id: str, mix: Mapping, *, asked: Mapping | None, user_notes
 def stage_sized(session_id: str) -> bool:
     """Whether the stage sized this session's FEA part (PLAN-fea-22) - only then is anything costed. Never raises."""
     try:
-        from meshpipeline.application import fea_check as FC
         from meshpipeline.application.geometry_check import read_check
-        stored = read_check(session_id) or {}
-        got = (stored.get("facts") or {}).get(FC.PLAN_FACT_KEY)
-        return bool(stored.get("source")) and isinstance(got, Mapping) and bool(got.get("sized"))
+        from meshpipeline.application.parts_poll import stage_sized_of
+        return stage_sized_of(read_check(session_id))
     except Exception:  # noqa: BLE001 - not known: not costed
         return False
 
@@ -541,13 +539,10 @@ def sizing_under_way(session_id: str, now: float | None = None) -> bool:
     ("sizing", PLAN-fea-22) and that marker's own clock not past (TIME-11). A reading costed meanwhile is costed again
     once it lands (part_matches.cost_when_sized). Never raises."""
     try:
-        from meshpipeline.application import fea_check as FC
         from meshpipeline.application.geometry_check import read_check
-        mark = ((read_check(session_id) or {}).get("facts") or {}).get(FC.PLAN_FACT_KEY)
-        if not isinstance(mark, Mapping) or not mark.get("sizing"):
-            return False
-        until = float(mark.get("until") or 0.0)
-        return not until or (time.time() if now is None else float(now)) <= until
+        from meshpipeline.application.parts_poll import sizing_under_way_of
+        check = read_check(session_id)
+        return sizing_under_way_of(check, time.time if now is None else now)
     except Exception:  # noqa: BLE001 - not known: not under way
         return False
 

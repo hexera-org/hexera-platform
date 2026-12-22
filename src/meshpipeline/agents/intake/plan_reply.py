@@ -31,6 +31,8 @@ from meshpipeline.agents.intake.plan_reply_facts import (
     question_facts,
 )
 from meshpipeline.agents.intake.reply_rules import MAX_CHARS, SOURCE_FALLBACK, SOURCE_MODEL
+from meshpipeline.application.parts_poll import owed_note_of
+from meshpipeline.application.parts_poll import own_turns as _own_turns
 from meshpipeline.contracts import user_notes as UN
 
 logger = logging.getLogger(__name__)
@@ -258,27 +260,15 @@ def _count_now(session: Any, view: Mapping | None, note: Mapping, note_id: str) 
         return "", ""
 
 
-def _own_turns(messages: Sequence[Any]) -> int:
-    from meshpipeline.contracts.user_notes import system_written
-    return sum(1 for m in messages or () if isinstance(m, Mapping) and m.get("role") == "user"
-               and not m.get("_synthetic") and not system_written(m.get("content")))
-
-
 def owed_note(session: Any) -> dict | None:
     """The requirement a reply is still owed to: the conversation ends on the user's message, the plan still stands,
     and that message was kept as the user's chat note (agents/intake/message._keep_requirement). None otherwise."""
     from meshpipeline.agents.intake import approval as ap
-    from meshpipeline.contracts.user_notes import SOURCE_CHAT
     if getattr(session, "job_id", None) is not None:
         return None
     if not ap.is_live((getattr(session, "intake_gate", None) or {}).get("approval")):
         return None
-    messages = list(getattr(session, "messages", None) or [])
-    if not messages or not isinstance(messages[-1], Mapping) or messages[-1].get("role") != "user":
-        return None
-    turn = _own_turns(messages)
-    return next((dict(n) for n in reversed(list(getattr(session, "user_notes", None) or []))
-                 if isinstance(n, Mapping) and n.get("source") == SOURCE_CHAT and n.get("turn") == turn), None)
+    return owed_note_of(getattr(session, "messages", None), getattr(session, "user_notes", None))
 
 
 async def answer_owed(session: Any, view: Mapping | None, *, owner_id: str, session_repo, db_factory,
