@@ -414,10 +414,11 @@ def repair_fact(session_id: str) -> str:
     except Exception:  # noqa: BLE001 - nothing is said of it
         logger.info("card rule: the repair fact was not read - session=%s", session_id, exc_info=True)
         return ""
-    return (f"GAPS IN THE CAD: {said} Now {picked} (the CAD meshed as it is). A build on CAD with these defects may be "
-            "slow or fail because of them, and Repair CAD first is the safer choice. If you have not said so in this "
-            "chat yet, say it once, plainly, in one line of your reply (the build may be slow or fail because of the "
-            "gaps; Repair CAD first is safer). It blocks nothing: the user decides on the card.")
+    return (f"GAPS IN THE CAD: {said} Now {picked} (the CAD meshed as it is). The mesher prepares tiny "
+            "edges, faces lying on each other and bodies that overlap by itself: for those alone say nothing of repair. "
+            "Gaps and open edges it cannot close: a build may be slow or fail because of them, and Repair CAD first is "
+            "the safer choice; if you have not said so in this chat yet, say it once, plainly, in one line of your "
+            "reply. It blocks nothing: the user decides on the card.")
 
 
 # --------------------------------------------------------------------------------------- the user's own words

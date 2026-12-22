@@ -107,11 +107,13 @@ def test_each_step_has_the_stored_view_of_the_part_as_it_was_there():
     assert "views" not in by["repair"] and "views" not in by["export"]
 
 
-def test_while_the_build_runs_only_the_cads_views_are_served():
+def test_while_the_build_runs_only_finished_steps_have_a_view():
     g = BG.graph_of(R.build_row("building"), trace=R.trace(done=False), events=R.events(done=False),
                     check=R.CHECK, repair=R.REPAIR_OFF, now=R.NOW, views=R.VIEWS)
-    kinds = {v["kind"] for n in g["nodes"] for v in n.get("views") or []}
-    assert kinds == {"cad_skin", "findings"}
+    seen = {n["id"]: n["status"] for n in g["nodes"] if n.get("views")}
+    assert {"cad", "check", "surface"} <= set(seen) and set(seen.values()) == {"done"}, seen
+    # the delivered mesh's own views come only with the delivery
+    assert not {v["kind"] for n in g["nodes"] for v in n.get("views") or []} & set(D.MESH_VIEWS)
 
 
 def test_a_flow_build_has_its_far_field_and_layers_as_steps_of_their_own():

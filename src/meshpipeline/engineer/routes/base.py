@@ -67,8 +67,14 @@ def _child_env() -> dict[str, str]:
 #: progress - no new line in its log, no new or growing file in its folder - for this long. Then it is a failed build:
 #: the engineer is told and tries something else, and the best mesh so far stands.
 STALL_S = 20 * 60.0
-#: the exit code of a build stopped on a stall
-STALLED = -9
+#: the exit code of a build stopped on a stall: no signal's number (it was -9, what a child killed for memory ends with,
+#: so every build that ran out of memory was told as "no progress": mesh hunt, 22 Dec)
+STALLED = -1009
+
+
+def exit_words(code: int) -> str:
+    """How a child ended, in words: a kill from outside is its machine's memory limit."""
+    return "exit -9: it was killed, which is what running out of memory looks like" if code == -9 else f"exit {code}"
 
 
 def _progress(log: Path, watch: Path | None) -> tuple:

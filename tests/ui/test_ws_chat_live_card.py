@@ -273,7 +273,7 @@ def test_save_posts_the_edits_on_the_revision_on_screen_and_proceed_builds_that_
     chat.evaluate("document.querySelector('#live-card .lc-go').click()")
     chat.wait_for("!document.getElementById('live-card')", timeout=8, what="the slot to be empty")
     assert _sent(chat)[-1] == ["approve", {"id": FORM["id"], "revision": after["revision"]}], _sent(chat)
-    assert chat.evaluate("window.__posts.filter((u) => !/\\/chat\\/card\\//.test(u))") == [], "no chat message"
+    assert chat.evaluate("window.__posts.filter((u) => !/\\/chat\\/card\\/|chat-ticket/.test(u))") == [], "no chat message"
 
 
 def test_proceed_waits_for_a_save_on_its_way(chat):
@@ -562,3 +562,22 @@ def test_a_family_card_named_the_pickers_way_compares_the_builds_it_carries(chat
     assert chat.evaluate("window.__opened") == [["compare", {"builds": [5, 2, 3, 8]}]]
     shown = chat.evaluate("[...document.querySelectorAll('#cc > .lc-record')].at(-1).textContent")
     assert "Build 2 \u00b7 Medium" in shown and "#" not in shown, shown
+
+
+def test_the_card_is_minimized_to_a_bar_and_a_click_on_the_bar_opens_it(chat):
+    """Areen, 21 Dec: "theres no option to minimize it ... its blocking the chat"."""
+    _push(chat, FORM)
+    full = chat.evaluate("document.getElementById('live-card').offsetHeight")
+    _type(chat, "size.base", "7")
+    _click(chat, "#live-card .lc-min")
+    bar = chat.evaluate("""(() => { const e = document.getElementById('live-card');
+        return [e.offsetHeight, !!e.querySelector('.lc-body, .lc-go, .lc-save'), e.querySelector('.lc-title').textContent.length > 0,
+                e.querySelector('.lc-min').getAttribute('aria-label')]; })()""")
+    assert bar[0] < 60 and bar[0] < full / 3 and bar[1:] == [False, True, "Open the card"], (bar, full)
+    _shot(chat, "minimized")
+    # a new revision while it is minimized leaves it minimized
+    _push(chat, {**FORM, "revision": FORM["revision"] + 1})
+    assert chat.evaluate("!document.querySelector('#live-card .lc-body')")
+    _click(chat, "#live-card .lc-top")
+    assert chat.evaluate("document.querySelector('#live-card [data-edit=\"size.base\"]').value") == "7"   # what was typed stays
+    assert chat.evaluate("document.querySelectorAll('#live-card .lc-go').length") == 1

@@ -11,7 +11,7 @@ from meshpipeline.api.v1.geometry import ConfirmIn
 from meshpipeline.pipeline import repair_goal as rg
 from meshpipeline.pipeline import repair_result, repair_words
 
-SKIPPED = "Repair skipped at your request; meshing your file as uploaded"
+SKIPPED = "Repair not used; meshing your file as uploaded"
 OFF_STATE = {"job_id": "j-1", "repair_goal": {"goal": "off"}}
 
 

@@ -132,7 +132,15 @@ button.wsx-more:hover{color:var(--text-muted)}
 .lc-state:empty{display:none}
 /* the form: it scrolls inside the card when the chat is short; the title and the buttons stay */
 .lc-body{max-height:min(64vh,620px);overflow:auto;overscroll-behavior:contain}
-.lc-folded .lc-body{display:none}
+.lc-min{flex:none;align-self:center;display:grid;place-items:center;width:26px;height:26px;margin:-4px -7px -4px 0;padding:0;border:0;
+  border-radius:var(--radius);background:none;cursor:pointer}
+.lc-min .lc-chev{width:14px;height:14px;stroke:var(--text-muted);transform:rotate(180deg)}
+.lc-min:hover{background:var(--hover)}
+.lc-min:hover .lc-chev{stroke:var(--text-bright)}
+/* minimized: a slim bar, the whole of it a way back in */
+.lc-folded{cursor:pointer}
+.lc-folded .lc-top{padding:9px 18px}
+.lc-folded .lc-min .lc-chev{transform:none}
 .lc-goal{display:grid;grid-template-columns:48px minmax(0,1fr);align-items:center;gap:8px;padding:0 18px 12px}
 .lc-gl{color:var(--text-faint)}
 .lc-gt{padding:4px 10px;border:1px solid var(--border);border-radius:var(--r-md);background:var(--background);
@@ -211,7 +219,7 @@ button.wsx-more:hover{color:var(--text-muted)}
 .lc-go{border:0;background:var(--rf-stone,var(--primary));color:var(--rf-stone-ink,var(--primary-ink))}
 .lc-go:hover:not(:disabled){filter:brightness(1.06)}
 .lc-go:disabled{background:var(--border);color:var(--text-faint);cursor:default}
-:is(.lc-name,.lc-save,.lc-go,.lc-x,.lc-head,.lc-link):focus-visible,.lc-file input:focus-visible,.lc-add select:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+:is(.lc-name,.lc-min,.lc-save,.lc-go,.lc-x,.lc-head,.lc-link):focus-visible,.lc-file input:focus-visible,.lc-add select:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .lc[data-state="updating"] .lc-body{opacity:.6}
 
 /* THE RECORD in the conversation (drawRecord): its title and one line, open on a click to its rows */

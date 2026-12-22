@@ -62,7 +62,7 @@ window.__show = async (graph, nodeId, title) => {
   const rows = document.getElementById("rows"); rows.innerHTML = "";
   const opts = { fetch: fetchHook };
   const t0 = performance.now();
-  const pics = await stagePictures(graph, { ...opts, split: true });
+  const pics = await stagePictures(graph, opts);
   const ms = performance.now() - t0;
   const out = { ms, nodes: [], entries: {} };
   for (const n of graph.nodes) {

@@ -201,15 +201,15 @@ def view_refs(sid: str, build: dict, *, check_views: set[str], job_keys: set[str
         refs["quality_colours"] = f"/api/v1/parts/{sid}/builds/{n}/surface"
         if job and SECTION_LOGICAL_KEY in job_keys:
             refs["section"] = f"/api/v1/simulation/{job}/section.bin"
-    if build.get("status") != "building" and light:
-        # THE LIGHT VIEWS of every build of the run (render/stage_views; `light` its index {build: {file: bytes}}):
+    if light:
+        # THE LIGHT VIEWS of every build of the run, each stored as its step ended (render/stage_views; `light` its index {build: {file: bytes}}):
         # "<kind>@<build id>" -> its file's route, for each kind whose file that build kept
         from meshpipeline.application.build_graph_detail import LIGHT_KINDS
         n = build.get("number")
         for bid, files in light.items():
             for kind, (name, _owners) in LIGHT_KINDS.items():
                 if name in files:
-                    refs[f"{kind}@{bid}"] = f"/api/v1/parts/{sid}/builds/{n}/stage-views/{bid}/{name}"
+                    refs[f"{kind}@{bid}"] = f"/api/v1/parts/{sid}/builds/{n}/stage-views/{bid}/{name}?v={files[name]}"
     return refs
 
 
@@ -235,13 +235,14 @@ async def build_graph_of(part: Part, build: dict, *, check: dict | None = None, 
         _job_records(part, build, links=links))
     if (check or {}).get("snapshots"):
         check_views = {*check_views, "cad_pictures"}
-    light = None
-    if job and build.get("status") != "building":
+    light = looks = None
+    if job:
+        from meshpipeline.render import stage_looks as SL
         from meshpipeline.render.stage_views import read_index
-        light = await asyncio.to_thread(read_index, job)
+        light, looks = await asyncio.gather(asyncio.to_thread(read_index, job), asyncio.to_thread(SL.read, job))
     refs = view_refs(sid, build, check_views=check_views, job_keys=keys, outputs=outputs, light=light)
     return BG.graph_of(build, trace=trace, events=events, check=check, repair=repair, outputs=outputs,
-                       now=datetime.now(UTC), views=refs)
+                       now=datetime.now(UTC), views=refs, looks=looks)
 
 
 @router.get("/parts/{sid}/builds/{n}/graph")
@@ -256,7 +257,8 @@ async def build_graph(n: int, part: Part = Depends(part_session)):
 async def build_stage_view(n: int, build_id: str, name: str, part: Part = Depends(part_session)):
     """One step's light view of one round of this build (render/stage_views: its surface with quality, the mesh cut
     open, the far field, the layers), gzipped JSON as stored. Caller: the build graph's node views, drawn by
-    js/workspace/pipeline/stage_views_light.js. Never while the build runs: no partial mesh on screen."""
+    js/workspace/pipeline/stage_views_light.js. Kept only as a
+    step ends, so one of a running build is a finished step's, never a partial mesh."""
     from fastapi import Response
 
     from meshpipeline.artifact_keys import stage_view_key
@@ -265,8 +267,6 @@ async def build_stage_view(n: int, build_id: str, name: str, part: Part = Depend
     if name not in FILES or not BUILD_ID_RE.match(build_id):
         raise HTTPException(404, "There is no such view of this build.")
     build = await _build(part, n)
-    if build.get("status") == "building":
-        raise HTTPException(404, f"Build #{int(n)} is still running: its views show once it is done.")
     job = _job_id(build)
     try:
         data = await asyncio.to_thread(get_object_store().get_bytes,

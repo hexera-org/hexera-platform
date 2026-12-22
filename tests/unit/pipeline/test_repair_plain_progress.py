@@ -220,7 +220,7 @@ def test_mesh_only_has_no_repair():
     assert RR.section({}, choice="off") == {"choice": "off", "ran": False, "needs_review": False,
                                             "auto_accepted": False, "review_bypass": False,
                                             "skipped_by_request": True,
-                                            "summary": "Repair skipped at your request; meshing your file as uploaded"}
+                                            "summary": "Repair not used; meshing your file as uploaded"}
 
 
 # ---------------------------------------------------------------- the review decision
