@@ -158,5 +158,77 @@ body_count = _native.body_count
 has_solid = _native.has_solid
 assembly_codes = _native.assembly_codes
 problem_codes = _native.problem_codes
+stage_route = _native.stage_route
 
-__all__ = ['body_count', 'has_solid', 'assembly_codes', 'problem_codes']
+_UNSET = object()
+_native_stage_route = stage_route
+
+
+def stage_route(stored, messages, *, opus=_UNSET):
+    return _native_stage_route(**{k: v for k, v in (('stored', stored), ('messages', messages), ('opus', opus), ) if v is not _UNSET})
+
+
+sewn_body_count = _native.sewn_body_count
+clean_words = _native.clean_words
+declared_clean = _native.declared_clean
+_native_declared_clean = declared_clean
+
+
+def declared_clean(facts, messages=_UNSET, *, opus=_UNSET):
+    return _native_declared_clean(**{k: v for k, v in (('facts', facts), ('messages', messages), ('opus', opus), ) if v is not _UNSET})
+
+
+not_solid_message = _native.not_solid_message
+warnings = _native.warnings
+_native_warnings = warnings
+
+
+def warnings(facts, *, opus=_UNSET):
+    return _native_warnings(**{k: v for k, v in (('facts', facts), ('opus', opus), ) if v is not _UNSET})
+
+
+blocker = _native.blocker
+_native_blocker = blocker
+
+
+def blocker(facts, messages=_UNSET, *, live=_UNSET, opus=_UNSET):
+    return _native_blocker(**{k: v for k, v in (('facts', facts), ('messages', messages), ('live', live), ('opus', opus), ) if v is not _UNSET})
+
+
+clean_line = _native.clean_line
+clean_details = _native.clean_details
+fea_view = _native.fea_view
+_native_fea_view = fea_view
+
+
+def fea_view(facts, messages=_UNSET, *, live=_UNSET, opus=_UNSET):
+    return _native_fea_view(**{k: v for k, v in (('facts', facts), ('messages', messages), ('live', live), ('opus', opus), ) if v is not _UNSET})
+
+
+assembly_view = _native.assembly_view
+_native_assembly_view = assembly_view
+
+
+def assembly_view(facts, *, opus=_UNSET):
+    return _native_assembly_view(**{k: v for k, v in (('facts', facts), ('opus', opus), ) if v is not _UNSET})
+
+
+pair_rows = _native.pair_rows
+gap_words = _native.gap_words
+_native_gap_words = gap_words
+
+
+def gap_words(a, b, gap_mm, *, line=_UNSET):
+    return _native_gap_words(**{k: v for k, v in (('a', a), ('b', b), ('gap_mm', gap_mm), ('line', line), ) if v is not _UNSET})
+
+
+without_flow_openings = _native.without_flow_openings
+joint_counts = _native.joint_counts
+joint_phrases = _native.joint_phrases
+joints_words = _native.joints_words
+parts_words = _native.parts_words
+measure_view = _native.measure_view
+hot_spot_words = _native.hot_spot_words
+in_unit = _native.in_unit
+
+__all__ = ['body_count', 'has_solid', 'assembly_codes', 'problem_codes', 'stage_route', 'sewn_body_count', 'clean_words', 'declared_clean', 'not_solid_message', 'warnings', 'blocker', 'clean_line', 'clean_details', 'fea_view', 'assembly_view', 'pair_rows', 'gap_words', 'without_flow_openings', 'joint_counts', 'joint_phrases', 'joints_words', 'parts_words', 'measure_view', 'hot_spot_words', 'in_unit']

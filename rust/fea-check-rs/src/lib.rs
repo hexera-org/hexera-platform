@@ -473,7 +473,7 @@ fn unpickled_error(py: Python<'_>, kind: &str, text: &str) -> Py<PyAny> {
         .unbind()
 }
 
-fn body_count_inner(facts: Option<Bound<'_, PyAny>>) -> Result<Option<serde_json::Value>, String> {
+fn body_count_inner(facts: Option<Bound<'_, PyAny>>) -> Result<serde_json::Value, String> {
     let facts: Option<serde_json::Value> = match &facts {
         None => None,
         Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
@@ -491,7 +491,7 @@ fn body_count_py(py: Python<'_>, facts: Option<Bound<'_, PyAny>>) -> PyResult<Py
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
-fn has_solid_inner(facts: Option<Bound<'_, PyAny>>) -> Result<bool, String> {
+fn has_solid_inner(facts: Option<Bound<'_, PyAny>>) -> Result<serde_json::Value, String> {
     let facts: Option<serde_json::Value> = match &facts {
         None => None,
         Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
@@ -503,8 +503,10 @@ fn has_solid_inner(facts: Option<Bound<'_, PyAny>>) -> Result<bool, String> {
 /// `has_solid`.
 #[pyfunction]
 #[pyo3(name = "has_solid", signature = (facts))]
-fn has_solid_py(facts: Option<Bound<'_, PyAny>>) -> PyResult<bool> {
-    has_solid_inner(facts).map_err(crate::error)
+fn has_solid_py(py: Python<'_>, facts: Option<Bound<'_, PyAny>>) -> PyResult<Py<PyAny>> {
+    has_solid_inner(facts)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
 fn assembly_codes_inner(facts: Option<Bound<'_, PyAny>>) -> Result<serde_json::Value, String> {
@@ -543,6 +545,515 @@ fn problem_codes_py(py: Python<'_>, facts: Option<Bound<'_, PyAny>>) -> PyResult
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
+fn stage_route_inner(
+    stored: Option<Bound<'_, PyAny>>,
+    messages: Bound<'_, PyAny>,
+    opus: Option<Bound<'_, PyAny>>,
+) -> Result<serde_json::Value, String> {
+    let stored: Option<serde_json::Value> = match &stored {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let messages: serde_json::Value = crate::pyconv::FromPy::from_py(&messages)?;
+    let opus: Option<serde_json::Value> = match &opus {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let out = port::stage_route(stored, messages, opus)?;
+    Ok(out)
+}
+
+/// `stage_route`.
+#[pyfunction]
+#[pyo3(name = "stage_route", signature = (stored, messages, *, opus=None))]
+fn stage_route_py(
+    py: Python<'_>,
+    stored: Option<Bound<'_, PyAny>>,
+    messages: Bound<'_, PyAny>,
+    opus: Option<Bound<'_, PyAny>>,
+) -> PyResult<Py<PyAny>> {
+    stage_route_inner(stored, messages, opus)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
+fn sewn_body_count_inner(facts: Option<Bound<'_, PyAny>>) -> Result<serde_json::Value, String> {
+    let facts: Option<serde_json::Value> = match &facts {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let out = port::sewn_body_count(facts)?;
+    Ok(out)
+}
+
+/// `sewn_body_count`.
+#[pyfunction]
+#[pyo3(name = "sewn_body_count", signature = (facts))]
+fn sewn_body_count_py(py: Python<'_>, facts: Option<Bound<'_, PyAny>>) -> PyResult<Py<PyAny>> {
+    sewn_body_count_inner(facts)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
+fn clean_words_inner(facts: Option<Bound<'_, PyAny>>) -> Result<serde_json::Value, String> {
+    let facts: Option<serde_json::Value> = match &facts {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let out = port::clean_words(facts)?;
+    Ok(out)
+}
+
+/// `clean_words`.
+#[pyfunction]
+#[pyo3(name = "clean_words", signature = (facts))]
+fn clean_words_py(py: Python<'_>, facts: Option<Bound<'_, PyAny>>) -> PyResult<Py<PyAny>> {
+    clean_words_inner(facts)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
+fn declared_clean_inner(
+    facts: Option<Bound<'_, PyAny>>,
+    messages: Option<Bound<'_, PyAny>>,
+    opus: Option<Bound<'_, PyAny>>,
+) -> Result<serde_json::Value, String> {
+    let facts: Option<serde_json::Value> = match &facts {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let messages: Option<serde_json::Value> = match &messages {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let opus: Option<serde_json::Value> = match &opus {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let out = port::declared_clean(facts, messages, opus)?;
+    Ok(out)
+}
+
+/// `declared_clean`.
+#[pyfunction]
+#[pyo3(name = "declared_clean", signature = (facts, messages=None, *, opus=None))]
+fn declared_clean_py(
+    py: Python<'_>,
+    facts: Option<Bound<'_, PyAny>>,
+    messages: Option<Bound<'_, PyAny>>,
+    #[pyo3(from_py_with = crate::pyconv::given)] opus: Option<Bound<'_, PyAny>>,
+) -> PyResult<Py<PyAny>> {
+    declared_clean_inner(facts, messages, opus)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
+fn not_solid_message_inner(facts: Option<Bound<'_, PyAny>>) -> Result<serde_json::Value, String> {
+    let facts: Option<serde_json::Value> = match &facts {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let out = port::not_solid_message(facts)?;
+    Ok(out)
+}
+
+/// `not_solid_message`.
+#[pyfunction]
+#[pyo3(name = "not_solid_message", signature = (facts))]
+fn not_solid_message_py(py: Python<'_>, facts: Option<Bound<'_, PyAny>>) -> PyResult<Py<PyAny>> {
+    not_solid_message_inner(facts)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
+fn warnings_inner(
+    facts: Option<Bound<'_, PyAny>>,
+    opus: Option<Bound<'_, PyAny>>,
+) -> Result<serde_json::Value, String> {
+    let facts: Option<serde_json::Value> = match &facts {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let opus: Option<serde_json::Value> = match &opus {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let out = port::warnings(facts, opus)?;
+    Ok(out)
+}
+
+/// `warnings`.
+#[pyfunction]
+#[pyo3(name = "warnings", signature = (facts, *, opus=None))]
+fn warnings_py(
+    py: Python<'_>,
+    facts: Option<Bound<'_, PyAny>>,
+    #[pyo3(from_py_with = crate::pyconv::given)] opus: Option<Bound<'_, PyAny>>,
+) -> PyResult<Py<PyAny>> {
+    warnings_inner(facts, opus)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
+fn blocker_inner(
+    facts: Option<Bound<'_, PyAny>>,
+    messages: Option<Bound<'_, PyAny>>,
+    live: Option<Bound<'_, PyAny>>,
+    opus: Option<Bound<'_, PyAny>>,
+) -> Result<serde_json::Value, String> {
+    let facts: Option<serde_json::Value> = match &facts {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let messages: Option<serde_json::Value> = match &messages {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let live: Option<serde_json::Value> = match &live {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let opus: Option<serde_json::Value> = match &opus {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let out = port::blocker(facts, messages, live, opus)?;
+    Ok(out)
+}
+
+/// `blocker`.
+#[pyfunction]
+#[pyo3(name = "blocker", signature = (facts, messages=None, *, live=None, opus=None))]
+fn blocker_py(
+    py: Python<'_>,
+    facts: Option<Bound<'_, PyAny>>,
+    messages: Option<Bound<'_, PyAny>>,
+    #[pyo3(from_py_with = crate::pyconv::given)] live: Option<Bound<'_, PyAny>>,
+    #[pyo3(from_py_with = crate::pyconv::given)] opus: Option<Bound<'_, PyAny>>,
+) -> PyResult<Py<PyAny>> {
+    blocker_inner(facts, messages, live, opus)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
+fn clean_line_inner(
+    facts: Option<Bound<'_, PyAny>>,
+    clean: Bound<'_, PyAny>,
+    blocked: Bound<'_, PyAny>,
+    found: Option<Bound<'_, PyAny>>,
+) -> Result<serde_json::Value, String> {
+    let facts: Option<serde_json::Value> = match &facts {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let clean: serde_json::Value = crate::pyconv::FromPy::from_py(&clean)?;
+    let blocked: serde_json::Value = crate::pyconv::FromPy::from_py(&blocked)?;
+    let found: Option<serde_json::Value> = match &found {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let out = port::clean_line(facts, clean, blocked, found)?;
+    Ok(out)
+}
+
+/// `clean_line`.
+#[pyfunction]
+#[pyo3(name = "clean_line", signature = (facts, clean, blocked, found=None))]
+fn clean_line_py(
+    py: Python<'_>,
+    facts: Option<Bound<'_, PyAny>>,
+    clean: Bound<'_, PyAny>,
+    blocked: Bound<'_, PyAny>,
+    found: Option<Bound<'_, PyAny>>,
+) -> PyResult<Py<PyAny>> {
+    clean_line_inner(facts, clean, blocked, found)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
+fn clean_details_inner(
+    said: Bound<'_, PyAny>,
+    clean: Bound<'_, PyAny>,
+    found: Bound<'_, PyAny>,
+) -> Result<serde_json::Value, String> {
+    let said: serde_json::Value = crate::pyconv::FromPy::from_py(&said)?;
+    let clean: serde_json::Value = crate::pyconv::FromPy::from_py(&clean)?;
+    let found: serde_json::Value = crate::pyconv::FromPy::from_py(&found)?;
+    let out = port::clean_details(said, clean, found)?;
+    Ok(out)
+}
+
+/// `clean_details`.
+#[pyfunction]
+#[pyo3(name = "clean_details", signature = (said, clean, found))]
+fn clean_details_py(
+    py: Python<'_>,
+    said: Bound<'_, PyAny>,
+    clean: Bound<'_, PyAny>,
+    found: Bound<'_, PyAny>,
+) -> PyResult<Py<PyAny>> {
+    clean_details_inner(said, clean, found)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
+fn fea_view_inner(
+    facts: Option<Bound<'_, PyAny>>,
+    messages: Option<Bound<'_, PyAny>>,
+    live: Option<Bound<'_, PyAny>>,
+    opus: Option<Bound<'_, PyAny>>,
+) -> Result<serde_json::Value, String> {
+    let facts: Option<serde_json::Value> = match &facts {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let messages: Option<serde_json::Value> = match &messages {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let live: Option<serde_json::Value> = match &live {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let opus: Option<serde_json::Value> = match &opus {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let out = port::fea_view(facts, messages, live, opus)?;
+    Ok(out)
+}
+
+/// `fea_view`.
+#[pyfunction]
+#[pyo3(name = "fea_view", signature = (facts, messages=None, *, live=None, opus=None))]
+fn fea_view_py(
+    py: Python<'_>,
+    facts: Option<Bound<'_, PyAny>>,
+    messages: Option<Bound<'_, PyAny>>,
+    #[pyo3(from_py_with = crate::pyconv::given)] live: Option<Bound<'_, PyAny>>,
+    #[pyo3(from_py_with = crate::pyconv::given)] opus: Option<Bound<'_, PyAny>>,
+) -> PyResult<Py<PyAny>> {
+    fea_view_inner(facts, messages, live, opus)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
+fn assembly_view_inner(
+    facts: Option<Bound<'_, PyAny>>,
+    opus: Option<Bound<'_, PyAny>>,
+) -> Result<serde_json::Value, String> {
+    let facts: Option<serde_json::Value> = match &facts {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let opus: Option<serde_json::Value> = match &opus {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let out = port::assembly_view(facts, opus)?;
+    Ok(out)
+}
+
+/// `assembly_view`.
+#[pyfunction]
+#[pyo3(name = "assembly_view", signature = (facts, *, opus=None))]
+fn assembly_view_py(
+    py: Python<'_>,
+    facts: Option<Bound<'_, PyAny>>,
+    #[pyo3(from_py_with = crate::pyconv::given)] opus: Option<Bound<'_, PyAny>>,
+) -> PyResult<Py<PyAny>> {
+    assembly_view_inner(facts, opus)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
+fn pair_rows_inner(rec: Option<Bound<'_, PyAny>>) -> Result<serde_json::Value, String> {
+    let rec: Option<serde_json::Value> = match &rec {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let out = port::pair_rows(rec)?;
+    Ok(out)
+}
+
+/// `pair_rows`.
+#[pyfunction]
+#[pyo3(name = "pair_rows", signature = (rec))]
+fn pair_rows_py(py: Python<'_>, rec: Option<Bound<'_, PyAny>>) -> PyResult<Py<PyAny>> {
+    pair_rows_inner(rec)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
+fn gap_words_inner(
+    a: Bound<'_, PyAny>,
+    b: Bound<'_, PyAny>,
+    gap_mm: Bound<'_, PyAny>,
+    line: Option<Bound<'_, PyAny>>,
+) -> Result<serde_json::Value, String> {
+    let a: serde_json::Value = crate::pyconv::FromPy::from_py(&a)?;
+    let b: serde_json::Value = crate::pyconv::FromPy::from_py(&b)?;
+    let gap_mm: serde_json::Value = crate::pyconv::FromPy::from_py(&gap_mm)?;
+    let line: Option<serde_json::Value> = match &line {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let out = port::gap_words(a, b, gap_mm, line)?;
+    Ok(out)
+}
+
+/// `gap_words`.
+#[pyfunction]
+#[pyo3(name = "gap_words", signature = (a, b, gap_mm, *, line=None))]
+fn gap_words_py(
+    py: Python<'_>,
+    a: Bound<'_, PyAny>,
+    b: Bound<'_, PyAny>,
+    gap_mm: Bound<'_, PyAny>,
+    #[pyo3(from_py_with = crate::pyconv::given)] line: Option<Bound<'_, PyAny>>,
+) -> PyResult<Py<PyAny>> {
+    gap_words_inner(a, b, gap_mm, line)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
+fn without_flow_openings_inner(proposal: Bound<'_, PyAny>) -> Result<serde_json::Value, String> {
+    let proposal: serde_json::Value = crate::pyconv::FromPy::from_py(&proposal)?;
+    let out = port::without_flow_openings(proposal)?;
+    Ok(out)
+}
+
+/// `without_flow_openings`.
+#[pyfunction]
+#[pyo3(name = "without_flow_openings", signature = (proposal))]
+fn without_flow_openings_py(py: Python<'_>, proposal: Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+    without_flow_openings_inner(proposal)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
+fn joint_counts_inner(interfaces: Bound<'_, PyAny>) -> Result<serde_json::Value, String> {
+    let interfaces: serde_json::Value = crate::pyconv::FromPy::from_py(&interfaces)?;
+    let out = port::joint_counts(interfaces)?;
+    Ok(out)
+}
+
+/// `joint_counts`.
+#[pyfunction]
+#[pyo3(name = "joint_counts", signature = (interfaces))]
+fn joint_counts_py(py: Python<'_>, interfaces: Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+    joint_counts_inner(interfaces)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
+fn joint_phrases_inner(interfaces: Bound<'_, PyAny>) -> Result<serde_json::Value, String> {
+    let interfaces: serde_json::Value = crate::pyconv::FromPy::from_py(&interfaces)?;
+    let out = port::joint_phrases(interfaces)?;
+    Ok(out)
+}
+
+/// `joint_phrases`.
+#[pyfunction]
+#[pyo3(name = "joint_phrases", signature = (interfaces))]
+fn joint_phrases_py(py: Python<'_>, interfaces: Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+    joint_phrases_inner(interfaces)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
+fn joints_words_inner(interfaces: Bound<'_, PyAny>) -> Result<serde_json::Value, String> {
+    let interfaces: serde_json::Value = crate::pyconv::FromPy::from_py(&interfaces)?;
+    let out = port::joints_words(interfaces)?;
+    Ok(out)
+}
+
+/// `joints_words`.
+#[pyfunction]
+#[pyo3(name = "joints_words", signature = (interfaces))]
+fn joints_words_py(py: Python<'_>, interfaces: Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+    joints_words_inner(interfaces)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
+fn parts_words_inner(asm: Option<Bound<'_, PyAny>>) -> Result<serde_json::Value, String> {
+    let asm: Option<serde_json::Value> = match &asm {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let out = port::parts_words(asm)?;
+    Ok(out)
+}
+
+/// `parts_words`.
+#[pyfunction]
+#[pyo3(name = "parts_words", signature = (asm))]
+fn parts_words_py(py: Python<'_>, asm: Option<Bound<'_, PyAny>>) -> PyResult<Py<PyAny>> {
+    parts_words_inner(asm)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
+fn measure_view_inner(facts: Option<Bound<'_, PyAny>>) -> Result<serde_json::Value, String> {
+    let facts: Option<serde_json::Value> = match &facts {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let out = port::measure_view(facts)?;
+    Ok(out)
+}
+
+/// `measure_view`.
+#[pyfunction]
+#[pyo3(name = "measure_view", signature = (facts))]
+fn measure_view_py(py: Python<'_>, facts: Option<Bound<'_, PyAny>>) -> PyResult<Py<PyAny>> {
+    measure_view_inner(facts)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
+fn hot_spot_words_inner(counts: Bound<'_, PyAny>) -> Result<serde_json::Value, String> {
+    let counts: serde_json::Value = crate::pyconv::FromPy::from_py(&counts)?;
+    let out = port::hot_spot_words(counts)?;
+    Ok(out)
+}
+
+/// `hot_spot_words`.
+#[pyfunction]
+#[pyo3(name = "hot_spot_words", signature = (counts))]
+fn hot_spot_words_py(py: Python<'_>, counts: Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+    hot_spot_words_inner(counts)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
+fn in_unit_inner(
+    record: Option<Bound<'_, PyAny>>,
+    scale_to_m: Bound<'_, PyAny>,
+) -> Result<serde_json::Value, String> {
+    let record: Option<serde_json::Value> = match &record {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let scale_to_m: serde_json::Value = crate::pyconv::FromPy::from_py(&scale_to_m)?;
+    let out = port::in_unit(record, scale_to_m)?;
+    Ok(out)
+}
+
+/// `in_unit`.
+#[pyfunction]
+#[pyo3(name = "in_unit", signature = (record, scale_to_m))]
+fn in_unit_py(
+    py: Python<'_>,
+    record: Option<Bound<'_, PyAny>>,
+    scale_to_m: Bound<'_, PyAny>,
+) -> PyResult<Py<PyAny>> {
+    in_unit_inner(record, scale_to_m)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
 #[cfg(feature = "python-module")]
 #[pymodule]
 #[pyo3(name = "_native")]
@@ -554,5 +1065,26 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(crate::has_solid_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::assembly_codes_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::problem_codes_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::stage_route_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::sewn_body_count_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::clean_words_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::declared_clean_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::not_solid_message_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::warnings_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::blocker_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::clean_line_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::clean_details_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::fea_view_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::assembly_view_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::pair_rows_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::gap_words_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::without_flow_openings_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::joint_counts_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::joint_phrases_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::joints_words_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::parts_words_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::measure_view_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::hot_spot_words_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::in_unit_py, m)?)?;
     Ok(())
 }

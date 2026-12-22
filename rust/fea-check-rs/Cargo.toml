@@ -16,10 +16,15 @@ serde_json = { version = "1", features = ["preserve_order", "float_roundtrip", "
 mimalloc = { version = "0.1", features = ["local_dynamic_tls"] }
 display-names-rs = { path = "../display-names-rs", default-features = false }
 num-bigint = "0.4"
+num-traits = "0.2"
 vocabulary-rs = { path = "../vocabulary-rs", default-features = false }
 ground-plane-rs = { path = "../ground-plane-rs", default-features = false }
-said-kind-rs = { path = "../said-kind-rs", default-features = false }
 turn-rs = { path = "../turn-rs", default-features = false }
+geometry-declaration-rs = { path = "../geometry-declaration-rs", default-features = false }
+purpose-map-rs = { path = "../purpose-map-rs", default-features = false }
+mesh-as-table-rs = { path = "../mesh-as-table-rs", default-features = false }
+shell-thickness-rs = { path = "../shell-thickness-rs", default-features = false }
+measured-setup-rs = { path = "../measured-setup-rs", default-features = false }
 
 [features]
 python-module = ["global-allocator"]

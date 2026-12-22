@@ -1,0 +1,225 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/agents/intake/agent_messages.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "agent-messages-rs",
+  "exports": [
+    {
+      "name": "mark_of_turn",
+      "file": "src/meshpipeline/agents/intake/agent_messages.py",
+      "line": 14,
+      "params": [
+        {
+          "name": "state",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "last_user",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "picks_named",
+      "file": "src/meshpipeline/agents/intake/agent_messages.py",
+      "line": 35,
+      "params": [
+        {
+          "name": "m",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "build_llm_messages",
+      "file": "src/meshpipeline/agents/intake/agent_messages.py",
+      "line": 46,
+      "params": [
+        {
+          "name": "system",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "state_messages",
+          "ts_type": "unknown[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "place_held",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "False",
+          "keyword_only": true
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "pictures_of",
+      "file": "src/meshpipeline/agents/intake/agent_messages.py",
+      "line": 74,
+      "params": [
+        {
+          "name": "m",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "with_part_views",
+      "file": "src/meshpipeline/agents/intake/agent_messages.py",
+      "line": 114,
+      "params": [
+        {
+          "name": "llm_messages",
+          "ts_type": "dict[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "views",
+          "ts_type": "string[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "caption",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\"",
+          "keyword_only": true
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "shows_a_picture",
+      "file": "src/meshpipeline/agents/intake/agent_messages.py",
+      "line": 132,
+      "params": [
+        {
+          "name": "llm_messages",
+          "ts_type": "dict[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "with_no_vision_line",
+      "file": "src/meshpipeline/agents/intake/agent_messages.py",
+      "line": 139,
+      "params": [
+        {
+          "name": "reply",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "state_messages",
+          "ts_type": "unknown[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "shown",
+          "ts_type": "boolean",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "with_pictures_data",
+      "file": "src/meshpipeline/agents/intake/agent_messages.py",
+      "line": 153,
+      "params": [
+        {
+          "name": "llm_messages",
+          "ts_type": "dict[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "state_messages",
+          "ts_type": "unknown[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "vision",
+          "ts_type": "boolean",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "loaded",
+          "ts_type": "Record<string, string | undefined>",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

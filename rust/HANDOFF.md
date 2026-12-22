@@ -100,6 +100,12 @@ IGNORECASE), `get`. `engine-text-rs`: `translate` and `compile` (a case-sensitiv
 `reply-rules-rs`: `dumps` (`json.dumps(ensure_ascii=False)`). Import them from there, not through `plan-talk-rs`: the checker reads
 at most 20 path dependencies, counting those of dependencies.
 
+Debt (2026-12-22): ports that take chat text carry a lone surrogate (half an emoji, which json.loads accepts) as a
+stand-in code point U+10F800+k, each with its own ~40-line copy of the helpers (card-form-edit, executor-case/engine,
+message-runs/words, agent-messages/runs/case, fea-check); a str really holding U+10F800..U+10FFFF is refused there. The
+same goes for json.dumps(sort_keys=True, default=str) and str.title copies. Moving them into one gated shared crate (turn-rs
+has ~180 lines of room) and taking the copies out is the next refactor; card-rules-rs needs it to fit its size limit.
+
 ## Boundary facts that shape the next units
 
 - Service code calls geometry almost entirely in-process (837 import lines in 125 service files,

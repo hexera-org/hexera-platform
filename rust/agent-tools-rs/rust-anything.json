@@ -1,0 +1,25 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/agents/intake/agent_tools.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "agent-tools-rs",
+  "exports": [
+    {
+      "name": "submit_fields",
+      "file": "src/meshpipeline/agents/intake/agent_tools.py",
+      "line": 579,
+      "params": [],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

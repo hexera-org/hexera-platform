@@ -1,12 +1,13 @@
 {
   "unit": "src/meshpipeline/application/version_service.py",
-  "files": 6,
-  "fingerprint": "07eb667316b3a58b",
+  "files": 7,
+  "fingerprint": "e14552ae864f5a55",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
     "src/meshpipeline/application/build_slots.py": "cd6891bffd8c7c554baaf6a40ed21acaf8a9709359317e806bacf22d5219e1f6",
-    "src/meshpipeline/application/card_rule.py": "2d7661dedb2f2b1ac7fae1ab1f6fa0e7fd444efdbfe70bca946791397655c827",
+    "src/meshpipeline/application/card_rule.py": "1bedff70e8cf68ae5df1a04394a44428f385f7fc54b417fcb6c20899c45b763c",
+    "src/meshpipeline/application/card_rules.py": "7fb78dac99fa1c0b8d10b90362678a7e477cbb46df1b15abda17d02069321d0e",
     "src/meshpipeline/application/gci.py": "e6af73959102e103ac2be662a633980616aecdc33375a78af4b2526a881fc7e0",
     "src/meshpipeline/application/version_service.py": "b65fceec22d32b79b846c5ad1936b57cf52de46a237347e68cd488a4c1dd11b7"
   },
@@ -51,6 +52,7 @@
     "src/meshpipeline/application/__init__.py",
     "src/meshpipeline/application/build_slots.py",
     "src/meshpipeline/application/card_rule.py",
+    "src/meshpipeline/application/card_rules.py",
     "src/meshpipeline/application/gci.py"
   ],
   "runtime": {

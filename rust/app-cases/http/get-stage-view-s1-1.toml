@@ -6,13 +6,10 @@ path = "/api/v1/parts/0a5e0000-0000-4000-8000-000000000001/builds/1/stage-views/
 X-User-Id = "recorder-user"
 
 [response]
-status = 200
-binary = true
+status = 404
 optional_headers = []
 
 [response.headers]
-cache-control = "private, max-age=3600"
-content-encoding = "gzip"
 content-type = "application/json"
 referrer-policy = "strict-origin-when-cross-origin"
 x-content-type-options = "nosniff"

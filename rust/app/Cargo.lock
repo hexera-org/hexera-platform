@@ -657,13 +657,18 @@ name = "fea-check-rs"
 version = "0.1.0"
 dependencies = [
  "display-names-rs",
+ "geometry-declaration-rs",
  "ground-plane-rs",
+ "measured-setup-rs",
+ "mesh-as-table-rs",
  "mimalloc",
  "num-bigint",
+ "num-traits",
+ "purpose-map-rs",
  "pyo3",
- "said-kind-rs",
  "serde",
  "serde_json",
+ "shell-thickness-rs",
  "turn-rs",
  "vocabulary-rs",
 ]
@@ -697,6 +702,21 @@ dependencies = [
  "crc32fast",
  "miniz_oxide",
  "zlib-rs",
+]
+
+[[package]]
+name = "flow-kind-rs"
+version = "0.1.0"
+dependencies = [
+ "display-names-rs",
+ "ground-plane-rs",
+ "measured-setup-rs",
+ "mimalloc",
+ "pyo3",
+ "said-kind-rs",
+ "serde",
+ "serde_json",
+ "vocabulary-rs",
 ]
 
 [[package]]
@@ -822,6 +842,21 @@ checksum = "85649ca51fd72272d7821adaf274ad91c288277713d9c18820d8499a7ff69e9a"
 dependencies = [
  "typenum",
  "version_check",
+]
+
+[[package]]
+name = "geometry-declaration-rs"
+version = "0.1.0"
+dependencies = [
+ "engine-text-rs",
+ "fancy-regex 0.16.2",
+ "ground-plane-rs",
+ "mimalloc",
+ "pyo3",
+ "said-kind-rs",
+ "serde",
+ "serde_json",
+ "vocabulary-rs",
 ]
 
 [[package]]
@@ -1333,6 +1368,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 
 [[package]]
+name = "mesh-as-table-rs"
+version = "0.1.0"
+dependencies = [
+ "display-names-rs",
+ "mimalloc",
+ "pyo3",
+ "said-kind-rs",
+ "serde",
+ "serde_json",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "mesh-report-rs"
 version = "0.1.0"
 dependencies = [
@@ -1593,6 +1641,22 @@ dependencies = [
  "serde",
  "serde_json",
  "turn-rs",
+]
+
+[[package]]
+name = "purpose-map-rs"
+version = "0.1.0"
+dependencies = [
+ "display-names-rs",
+ "flow-kind-rs",
+ "ground-plane-rs",
+ "mesh-as-table-rs",
+ "mimalloc",
+ "pyo3",
+ "said-kind-rs",
+ "serde",
+ "serde_json",
+ "vocabulary-rs",
 ]
 
 [[package]]
@@ -2264,6 +2328,20 @@ dependencies = [
  "cfg-if",
  "cpufeatures 0.2.17",
  "digest",
+]
+
+[[package]]
+name = "shell-thickness-rs"
+version = "0.1.0"
+dependencies = [
+ "fancy-regex 0.16.2",
+ "ground-plane-rs",
+ "measured-setup-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "vocabulary-rs",
 ]
 
 [[package]]

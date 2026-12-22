@@ -24,7 +24,8 @@ rm -f "$FALLBACKS"
 cd "$ROOT"
 "$ROOT/rust/tools/run_api.sh" 18100 >"$LOGS/bg-python.log" 2>&1 & PY=$!
 RUST_ANYTHING_FALLBACK_LOG="$FALLBACKS" PORT=18200 "$ROOT/rust/app/target/debug/run_api" >"$LOGS/bg-rust.log" 2>&1 & RS=$!
-trap 'kill $PY $RS 2>/dev/null || true' EXIT
+# the store and Redis go back to the seed afterwards: what this check wrote must not reach the next check or the replay
+trap 'kill $PY $RS 2>/dev/null || true; "$ROOT/rust/tools/db_reset.sh" >/dev/null 2>&1 || true' EXIT
 wait_ready http://127.0.0.1:18100/health; wait_ready http://127.0.0.1:18200/health
 
 "$ROOT/.venv/bin/python" -I - <<'EOF'
@@ -174,6 +175,12 @@ for rnd in range(int(os.environ.get("ROUNDS", "40"))):
                 bad += 1
                 if bad < 12:
                     print("DIFF", rnd, path, "\n  python", py[0], py[2][:600], "\n  rust  ", rs[0], rs[2][:600])
+# take away everything this check wrote (db_reset, run on exit, puts the seed's own objects back)
+for job in JOBS:
+    drop(build_trace_key(job)); drop(stage_views_index_key(job)); red.delete(PREFIX + f"jobs:{job}:eventlog")
+for sid in PARTS:
+    for name in ("scout.json", "skin.json", "edge_health.json"):
+        drop(f"sessions/{sid}/geometry_check/{name}")
 print(f"asked {asked}, statuses {seen}, differ {bad}")
 print("graphs compared with", rich)
 fb = os.environ["FALLBACKS"]

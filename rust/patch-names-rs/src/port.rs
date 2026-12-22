@@ -9,7 +9,7 @@ use std::collections::{HashMap, HashSet};
 
 use ground_plane_rs::port::{dict, type_name};
 use measured_setup_rs::port::iterate;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use unicode_general_category::{GeneralCategory as G, get_general_category};
 use vocabulary_rs::port::str_or_empty;
 
@@ -359,6 +359,53 @@ pub fn is_ground_word(text: Value) -> Result<bool, String> {
 type Retype = (String, String, String);
 type Rename = (String, String, &'static str);
 
+/// A patch that is a dict, as its pairs: the bindings send one that reads like their marker as `{"$object": {...}}`
+/// and one with other keys than str as `{"$dict": pairs}`; Python reads either as the plain dict it is.
+struct Patch(Vec<(Value, Value)>);
+
+impl Patch {
+    fn of(p: &Value) -> Option<Self> {
+        if let Some(m) = dict(p) {
+            return Some(Self(m.iter().map(|(k, v)| (json!(k), v.clone())).collect()));
+        }
+        let (kind, pairs) = p.as_object().and_then(vocabulary_rs::port::marker)?;
+        let pair = |q: &Value| Some((q.get(0)?.clone(), q.get(1)?.clone()));
+        let pairs = pairs.as_array().filter(|_| kind == "$dict")?;
+        Some(Self(pairs.iter().filter_map(pair).collect()))
+    }
+
+    fn get(&self, key: &str) -> Option<&Value> {
+        self.0.iter().find(|(k, _)| k == key).map(|(_, v)| v)
+    }
+
+    fn set(&mut self, key: &str, value: Value) {
+        match self.0.iter_mut().find(|(k, _)| k == key) {
+            Some(slot) => slot.1 = value,
+            None => self.0.push((json!(key), value)),
+        }
+    }
+
+    fn remove(&mut self, key: &str) {
+        self.0.retain(|(k, _)| k != key);
+    }
+
+    /// The patch as the bindings carry it back.
+    fn value(self) -> Value {
+        if self.0.iter().any(|(k, _)| !k.is_string()) {
+            return json!({ "$dict": self.0.into_iter().map(|(k, x)| json!([k, x])).collect::<Vec<_>>() });
+        }
+        let m: Map<String, Value> = self
+            .0
+            .into_iter()
+            .map(|(k, x)| (k.as_str().unwrap_or_default().to_owned(), x))
+            .collect();
+        match vocabulary_rs::port::marker(&m) {
+            Some(_) => json!({ "$object": m }),
+            None => Value::Object(m),
+        }
+    }
+}
+
 /// `_settle_roles`: each patch's type as a role the purpose routes on.
 fn settle_roles(
     patches: &[Value],
@@ -366,23 +413,23 @@ fn settle_roles(
 ) -> Result<(Vec<Value>, Vec<Retype>), String> {
     let (mut out, mut retypes) = (Vec::new(), Vec::new());
     for p in patches {
-        let Some(m) = dict(p) else {
+        let Some(mut q) = Patch::of(p) else {
             out.push(p.clone());
             continue;
         };
-        let mut q = m.clone();
         let text = |k: &str| q.get(k).and_then(Value::as_str).map(str::to_owned);
         let (typed_type, role_word) = (text("type"), text("role"));
         let mut typed = typed_type.clone();
         let filled = |s: &Option<String>| s.as_deref().is_some_and(|s| !strip(s).is_empty());
         if !filled(&typed_type) && filled(&role_word) {
-            let role = q.shift_remove("role").unwrap_or_default();
-            q.insert("type".into(), role);
+            let role = q.get("role").cloned().unwrap_or_default();
+            q.remove("role");
+            q.set("type", role);
             typed = role_word;
         } else if let (Some(r), Some(t)) = (&role_word, &typed_type)
             && strip(r) == strip(t)
         {
-            q.shift_remove("role");
+            q.remove("role");
         }
         if let Some(t) = typed.filter(|t| !strip(t).is_empty()) {
             let word = strip(&t).to_owned();
@@ -394,7 +441,7 @@ fn settle_roles(
                 .collect();
             match cands.as_slice() {
                 [role] if !known => {
-                    q.insert("type".into(), json!(role));
+                    q.set("type", json!(role));
                     if word_of(&word) != *role {
                         let name =
                             strip(&str_or_empty(q.get("name").unwrap_or(&Value::Null))?).to_owned();
@@ -402,12 +449,12 @@ fn settle_roles(
                     }
                 }
                 _ if word != t => {
-                    q.insert("type".into(), json!(word));
+                    q.set("type", json!(word));
                 }
                 _ => {}
             }
         }
-        out.push(Value::Object(q));
+        out.push(q.value());
     }
     Ok((out, retypes))
 }
@@ -421,8 +468,9 @@ fn settle_names(
     let names: Vec<Option<String>> = staged
         .iter()
         .map(|q| {
-            dict(q)
-                .and_then(|m| m.get("name"))
+            Patch::of(q)
+                .and_then(|m| m.get("name").cloned())
+                .as_ref()
                 .and_then(Value::as_str)
                 .map(strip)
                 .filter(|n| !n.is_empty())
@@ -432,7 +480,10 @@ fn settle_names(
     let walls: Vec<bool> = staged
         .iter()
         .map(|q| {
-            Ok(dict(q).is_some() && str_or_empty(q.get("type").unwrap_or(&Value::Null))? == "wall")
+            let Some(m) = Patch::of(q) else {
+                return Ok(false);
+            };
+            Ok(str_or_empty(m.get("type").unwrap_or(&Value::Null))? == "wall")
         })
         .collect::<Result<_, String>>()?;
     let mut first: HashMap<String, usize> = HashMap::new();
@@ -525,9 +576,9 @@ fn settle_names(
             out.push(q.clone());
             continue;
         };
-        let mut m = q.as_object().cloned().unwrap_or_default();
-        m.insert("name".into(), json!(new));
-        out.push(Value::Object(m));
+        let mut m = Patch::of(q).unwrap_or(Patch(Vec::new()));
+        m.set("name", json!(new));
+        out.push(m.value());
         if new != typed && !by_typed.iter().any(|(t, _)| t == typed) {
             renames.push((typed.clone(), new.clone(), reasons[i].unwrap_or("spelling")));
             by_typed.push((typed.clone(), new.clone()));
@@ -535,8 +586,10 @@ fn settle_names(
     }
     if !renames.is_empty() {
         for q in &mut out {
-            let Some(Value::Array(others)) = dict(q).and_then(|m| m.get("interchangeable_with"))
-            else {
+            let Some(mut m) = Patch::of(q) else {
+                continue;
+            };
+            let Some(Value::Array(others)) = m.get("interchangeable_with").cloned() else {
                 continue;
             };
             let moved = others
@@ -550,9 +603,8 @@ fn settle_names(
                         .map_or(safe, |(_, n)| n.clone()))
                 })
                 .collect::<Result<Vec<String>, String>>()?;
-            if let Value::Object(m) = q {
-                m.insert("interchangeable_with".into(), json!(moved));
-            }
+            m.set("interchangeable_with", json!(moved));
+            *q = m.value();
         }
     }
     Ok((out, renames))
@@ -575,7 +627,7 @@ pub fn normalize_declaration_data(
     let typed_types = list
         .iter()
         .map(|p| {
-            let Some(m) = dict(p) else {
+            let Some(m) = Patch::of(p) else {
                 return Ok(String::new());
             };
             let field = |k: &str| str_or_empty(m.get(k).unwrap_or(&Value::Null));

@@ -1,0 +1,68 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/agents/intake/agent_case.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "agent-case-rs",
+  "exports": [
+    {
+      "name": "case_from_words",
+      "file": "src/meshpipeline/agents/intake/agent_case.py",
+      "line": 13,
+      "params": [
+        {
+          "name": "state_messages",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "declared_case",
+      "file": "src/meshpipeline/agents/intake/agent_case.py",
+      "line": 27,
+      "params": [
+        {
+          "name": "state_messages",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "thermal_declared",
+      "file": "src/meshpipeline/agents/intake/agent_case.py",
+      "line": 32,
+      "params": [
+        {
+          "name": "state_messages",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

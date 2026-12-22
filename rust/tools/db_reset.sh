@@ -67,8 +67,14 @@ put("jobs/0a10b000-0000-4000-8000-000000000001/viewer.json", json.dumps({
     "review": {"verdict": "FAIL", "reasoning": "The $y^+$ estimate is high on the inlet: $k$-$\\omega$ needs $y^+ < 5$.",
                "axis_findings": [{"axis_key": "surface_staircasing_adequacy", "passed": False},
                                  {"axis_key": "no_such_axis", "passed": False}, {"axis_key": "x", "passed": True}]}}).encode())
-for o in c.list_objects(bucket, prefix="sessions/0a5e0000-0000-4000-8000-000000000001/geometry_check/", recursive=True):
-    c.remove_object(bucket, o.object_name)
+# every seeded part's check folder, and the traces and stage views of the jobs the builds name, start empty: what a
+# check wrote there (check_build_graph.sh, check_build_views.sh) must not reach the next check or a recording
+for prefix in [f"sessions/0a5e0000-0000-4000-8000-00000000000{i}/geometry_check/" for i in range(1, 10)] + [
+        "sessions/0b5e0000-0000-4000-8000-000000000001/geometry_check/",
+        "jobs/0a10b000-0000-4000-8000-000000000001/stage_views/", "jobs/0a10b000-0000-4000-8000-000000000006/stage_views/",
+        "jobs/0a10b000-0000-4000-8000-000000000001/build_trace.json", "jobs/0a10b000-0000-4000-8000-000000000006/build_trace.json"]:
+    for o in c.list_objects(bucket, prefix=prefix, recursive=True):
+        c.remove_object(bucket, o.object_name)
 put("sessions/0a5e0000-0000-4000-8000-000000000001/geometry_check/confirmed.json", json.dumps({"up_axis": "+y"}).encode())
 put("sessions/0a5e0000-0000-4000-8000-000000000002/geometry_check/scout.json", json.dumps({"proposal": {"up_axis": "-x"}}).encode())
 # a picture Opus posted in part 1's chat (application/chat_pictures)

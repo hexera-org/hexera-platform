@@ -1,0 +1,102 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/agents/intake/agent_prompt.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "agent-prompt-rs",
+  "exports": [
+    {
+      "name": "block_attachments_and_faces",
+      "file": "src/meshpipeline/agents/intake/agent_prompt.py",
+      "line": 21,
+      "params": [],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "block_quality_criteria",
+      "file": "src/meshpipeline/agents/intake/agent_prompt.py",
+      "line": 31,
+      "params": [],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "block_geometry_check",
+      "file": "src/meshpipeline/agents/intake/agent_prompt.py",
+      "line": 43,
+      "params": [],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "block_thermal_model",
+      "file": "src/meshpipeline/agents/intake/agent_prompt.py",
+      "line": 100,
+      "params": [],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "block_propose_first",
+      "file": "src/meshpipeline/agents/intake/agent_prompt.py",
+      "line": 141,
+      "params": [],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "block_ask_plainly",
+      "file": "src/meshpipeline/agents/intake/agent_prompt.py",
+      "line": 182,
+      "params": [],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "block_user_notes",
+      "file": "src/meshpipeline/agents/intake/agent_prompt.py",
+      "line": 211,
+      "params": [],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "block_plain_text",
+      "file": "src/meshpipeline/agents/intake/agent_prompt.py",
+      "line": 239,
+      "params": [],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

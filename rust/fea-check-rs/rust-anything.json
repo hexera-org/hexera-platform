@@ -7,6 +7,38 @@
   "crate_name": "fea-check-rs",
   "exports": [
     {
+      "name": "stage_route",
+      "file": "src/meshpipeline/application/fea_check.py",
+      "line": 31,
+      "params": [
+        {
+          "name": "stored",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "messages",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "opus",
+          "ts_type": "string | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
       "name": "body_count",
       "file": "src/meshpipeline/application/fea_check.py",
       "line": 73,
@@ -19,6 +51,75 @@
         }
       ],
       "returns": "int | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "sewn_body_count",
+      "file": "src/meshpipeline/application/fea_check.py",
+      "line": 82,
+      "params": [
+        {
+          "name": "facts",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "clean_words",
+      "file": "src/meshpipeline/application/fea_check.py",
+      "line": 106,
+      "params": [
+        {
+          "name": "facts",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "declared_clean",
+      "file": "src/meshpipeline/application/fea_check.py",
+      "line": 130,
+      "params": [
+        {
+          "name": "facts",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "messages",
+          "ts_type": "unknown",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        },
+        {
+          "name": "opus",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "False",
+          "keyword_only": true
+        }
+      ],
+      "returns": "string",
       "is_async": false,
       "is_generator": false,
       "type_params": [],
@@ -77,141 +178,440 @@
       "is_generator": false,
       "type_params": [],
       "uses_instanceof": false
+    },
+    {
+      "name": "not_solid_message",
+      "file": "src/meshpipeline/application/fea_check.py",
+      "line": 226,
+      "params": [
+        {
+          "name": "facts",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "warnings",
+      "file": "src/meshpipeline/application/fea_check.py",
+      "line": 257,
+      "params": [
+        {
+          "name": "facts",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "opus",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "False",
+          "keyword_only": true
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "blocker",
+      "file": "src/meshpipeline/application/fea_check.py",
+      "line": 306,
+      "params": [
+        {
+          "name": "facts",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "messages",
+          "ts_type": "unknown",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        },
+        {
+          "name": "live",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "True",
+          "keyword_only": true
+        },
+        {
+          "name": "opus",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "False",
+          "keyword_only": true
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "clean_line",
+      "file": "src/meshpipeline/application/fea_check.py",
+      "line": 374,
+      "params": [
+        {
+          "name": "facts",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "clean",
+          "ts_type": "boolean | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "blocked",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "found",
+          "ts_type": "string[] | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "clean_details",
+      "file": "src/meshpipeline/application/fea_check.py",
+      "line": 409,
+      "params": [
+        {
+          "name": "said",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "clean",
+          "ts_type": "boolean | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "found",
+          "ts_type": "string[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "fea_view",
+      "file": "src/meshpipeline/application/fea_check.py",
+      "line": 423,
+      "params": [
+        {
+          "name": "facts",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "messages",
+          "ts_type": "unknown",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        },
+        {
+          "name": "live",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "True",
+          "keyword_only": true
+        },
+        {
+          "name": "opus",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "False",
+          "keyword_only": true
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "assembly_view",
+      "file": "src/meshpipeline/application/fea_check.py",
+      "line": 726,
+      "params": [
+        {
+          "name": "facts",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "opus",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "False",
+          "keyword_only": true
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "pair_rows",
+      "file": "src/meshpipeline/application/fea_check.py",
+      "line": 800,
+      "params": [
+        {
+          "name": "rec",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "gap_words",
+      "file": "src/meshpipeline/application/fea_check.py",
+      "line": 824,
+      "params": [
+        {
+          "name": "a",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "b",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "gap_mm",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "line",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "False",
+          "keyword_only": true
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "without_flow_openings",
+      "file": "src/meshpipeline/application/fea_check.py",
+      "line": 845,
+      "params": [
+        {
+          "name": "proposal",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "joint_counts",
+      "file": "src/meshpipeline/application/fea_check.py",
+      "line": 854,
+      "params": [
+        {
+          "name": "interfaces",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, int>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "joint_phrases",
+      "file": "src/meshpipeline/application/fea_check.py",
+      "line": 870,
+      "params": [
+        {
+          "name": "interfaces",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "joints_words",
+      "file": "src/meshpipeline/application/fea_check.py",
+      "line": 884,
+      "params": [
+        {
+          "name": "interfaces",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "parts_words",
+      "file": "src/meshpipeline/application/fea_check.py",
+      "line": 892,
+      "params": [
+        {
+          "name": "asm",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "measure_view",
+      "file": "src/meshpipeline/application/fea_check.py",
+      "line": 916,
+      "params": [
+        {
+          "name": "facts",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "hot_spot_words",
+      "file": "src/meshpipeline/application/fea_check.py",
+      "line": 944,
+      "params": [
+        {
+          "name": "counts",
+          "ts_type": "Record<string, int>",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "in_unit",
+      "file": "src/meshpipeline/application/fea_check.py",
+      "line": 952,
+      "params": [
+        {
+          "name": "record",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "scale_to_m",
+          "ts_type": "number | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
     }
   ],
   "classes": [],
   "js_only": [
     {
-      "name": "stage_route",
-      "file": "src/meshpipeline/application/fea_check.py",
-      "line": 32,
-      "reason": "waits for its own turn (the intake)"
-    },
-    {
       "name": "opus_stage",
       "file": "src/meshpipeline/application/fea_check.py",
       "line": 57,
-      "reason": "waits for its own turn (the intake)"
-    },
-    {
-      "name": "sewn_body_count",
-      "file": "src/meshpipeline/application/fea_check.py",
-      "line": 83,
-      "reason": "waits for its own turn (the intake)"
-    },
-    {
-      "name": "clean_words",
-      "file": "src/meshpipeline/application/fea_check.py",
-      "line": 107,
-      "reason": "waits for its own turn (the intake)"
-    },
-    {
-      "name": "declared_clean",
-      "file": "src/meshpipeline/application/fea_check.py",
-      "line": 131,
-      "reason": "waits for its own turn (the intake)"
-    },
-    {
-      "name": "not_solid_message",
-      "file": "src/meshpipeline/application/fea_check.py",
-      "line": 227,
-      "reason": "waits for its own turn (the intake)"
-    },
-    {
-      "name": "warnings",
-      "file": "src/meshpipeline/application/fea_check.py",
-      "line": 258,
-      "reason": "waits for its own turn (the intake)"
-    },
-    {
-      "name": "blocker",
-      "file": "src/meshpipeline/application/fea_check.py",
-      "line": 307,
-      "reason": "waits for its own turn (the intake)"
-    },
-    {
-      "name": "clean_line",
-      "file": "src/meshpipeline/application/fea_check.py",
-      "line": 375,
-      "reason": "waits for its own turn (the intake)"
-    },
-    {
-      "name": "clean_details",
-      "file": "src/meshpipeline/application/fea_check.py",
-      "line": 410,
-      "reason": "waits for its own turn (the intake)"
-    },
-    {
-      "name": "fea_view",
-      "file": "src/meshpipeline/application/fea_check.py",
-      "line": 424,
-      "reason": "waits for its own turn (the intake)"
-    },
-    {
-      "name": "assembly_view",
-      "file": "src/meshpipeline/application/fea_check.py",
-      "line": 735,
-      "reason": "waits for its own turn (the intake)"
-    },
-    {
-      "name": "pair_rows",
-      "file": "src/meshpipeline/application/fea_check.py",
-      "line": 809,
-      "reason": "waits for its own turn (the intake)"
-    },
-    {
-      "name": "gap_words",
-      "file": "src/meshpipeline/application/fea_check.py",
-      "line": 833,
-      "reason": "waits for its own turn (the intake)"
-    },
-    {
-      "name": "without_flow_openings",
-      "file": "src/meshpipeline/application/fea_check.py",
-      "line": 854,
-      "reason": "waits for its own turn (the intake)"
-    },
-    {
-      "name": "joint_counts",
-      "file": "src/meshpipeline/application/fea_check.py",
-      "line": 863,
-      "reason": "waits for its own turn (the intake)"
-    },
-    {
-      "name": "joint_phrases",
-      "file": "src/meshpipeline/application/fea_check.py",
-      "line": 879,
-      "reason": "waits for its own turn (the intake)"
-    },
-    {
-      "name": "joints_words",
-      "file": "src/meshpipeline/application/fea_check.py",
-      "line": 893,
-      "reason": "waits for its own turn (the intake)"
-    },
-    {
-      "name": "parts_words",
-      "file": "src/meshpipeline/application/fea_check.py",
-      "line": 901,
-      "reason": "waits for its own turn (the intake)"
-    },
-    {
-      "name": "measure_view",
-      "file": "src/meshpipeline/application/fea_check.py",
-      "line": 930,
-      "reason": "waits for its own turn (the intake)"
-    },
-    {
-      "name": "hot_spot_words",
-      "file": "src/meshpipeline/application/fea_check.py",
-      "line": 956,
-      "reason": "waits for its own turn (the intake)"
-    },
-    {
-      "name": "in_unit",
-      "file": "src/meshpipeline/application/fea_check.py",
-      "line": 964,
-      "reason": "waits for its own turn (the intake)"
+      "reason": "takes the session object (engineer_chat.early_route, cfd_path, solid_path read its attributes)"
     }
   ],
   "messages": true,

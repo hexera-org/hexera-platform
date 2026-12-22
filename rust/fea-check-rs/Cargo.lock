@@ -99,13 +99,18 @@ name = "fea-check-rs"
 version = "0.1.0"
 dependencies = [
  "display-names-rs",
+ "geometry-declaration-rs",
  "ground-plane-rs",
+ "measured-setup-rs",
+ "mesh-as-table-rs",
  "mimalloc",
  "num-bigint",
+ "num-traits",
+ "purpose-map-rs",
  "pyo3",
- "said-kind-rs",
  "serde",
  "serde_json",
+ "shell-thickness-rs",
  "turn-rs",
  "vocabulary-rs",
 ]
@@ -117,10 +122,40 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4bdf85a5bc8b49a7a104626cda0d7687a65acf630529b5486b88f92a0d1160c1"
 
 [[package]]
+name = "flow-kind-rs"
+version = "0.1.0"
+dependencies = [
+ "display-names-rs",
+ "ground-plane-rs",
+ "measured-setup-rs",
+ "mimalloc",
+ "pyo3",
+ "said-kind-rs",
+ "serde",
+ "serde_json",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "foldhash"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
+
+[[package]]
+name = "geometry-declaration-rs"
+version = "0.1.0"
+dependencies = [
+ "engine-text-rs",
+ "fancy-regex",
+ "ground-plane-rs",
+ "mimalloc",
+ "pyo3",
+ "said-kind-rs",
+ "serde",
+ "serde_json",
+ "vocabulary-rs",
+]
 
 [[package]]
 name = "ground-plane-rs"
@@ -197,6 +232,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 
 [[package]]
+name = "mesh-as-table-rs"
+version = "0.1.0"
+dependencies = [
+ "display-names-rs",
+ "mimalloc",
+ "pyo3",
+ "said-kind-rs",
+ "serde",
+ "serde_json",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "mimalloc"
 version = "0.1.52"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -266,6 +314,22 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "985e7ec9bb745e6ce6535b544d84d6cd6f7ad8bd711c398938ae983b91a766d9"
 dependencies = [
  "unicode-ident",
+]
+
+[[package]]
+name = "purpose-map-rs"
+version = "0.1.0"
+dependencies = [
+ "display-names-rs",
+ "flow-kind-rs",
+ "ground-plane-rs",
+ "mesh-as-table-rs",
+ "mimalloc",
+ "pyo3",
+ "said-kind-rs",
+ "serde",
+ "serde_json",
+ "vocabulary-rs",
 ]
 
 [[package]]
@@ -433,6 +497,20 @@ dependencies = [
  "serde",
  "serde_core",
  "zmij",
+]
+
+[[package]]
+name = "shell-thickness-rs"
+version = "0.1.0"
+dependencies = [
+ "fancy-regex",
+ "ground-plane-rs",
+ "measured-setup-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "vocabulary-rs",
 ]
 
 [[package]]

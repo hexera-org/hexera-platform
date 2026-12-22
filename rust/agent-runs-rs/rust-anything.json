@@ -1,0 +1,68 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/agents/intake/agent_runs.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "agent-runs-rs",
+  "exports": [
+    {
+      "name": "confirmation_block",
+      "file": "src/meshpipeline/agents/intake/agent_runs.py",
+      "line": 16,
+      "params": [
+        {
+          "name": "state",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "approved_last_time",
+      "file": "src/meshpipeline/agents/intake/agent_runs.py",
+      "line": 65,
+      "params": [
+        {
+          "name": "state",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "previous_run_block",
+      "file": "src/meshpipeline/agents/intake/agent_runs.py",
+      "line": 88,
+      "params": [
+        {
+          "name": "state",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

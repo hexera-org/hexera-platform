@@ -8,6 +8,7 @@
 #   study_lead for a study, version_service for a family or a version, the change path for a change), inside
 #   contracts/start_gate's grant, which nothing else opens for a card. No HTTP here (api/v1/chat_card.py), and no reading
 #   of words.
+#   Its words, `_is` and its rules over what it read are application/card_view.py's (pure, imported back here).
 # Collaborates with: application/card_rule.py (the record), contracts/start_gate.py, agents/intake/message.py (the
 #   plan armed for the press; the conversation), api/v1/chat_card.py and api/v1/chat.py.
 from __future__ import annotations
@@ -21,42 +22,60 @@ from dataclasses import dataclass
 from typing import Any
 
 from meshpipeline.application import card_rule as CR
+from meshpipeline.application.card_view import (  # noqa: F401 - imported back for callers
+    _READING_STATE,
+    _REPAIR_HINTS,
+    _UNIT_WORDS,
+    BUSY_WAIT_S,
+    CHANGE_NOT_ASKED,
+    CHANGE_PRESSED_KIND,
+    CHANGE_PRESSED_TEXT,
+    CHANGE_TO_OPUS,
+    NO_CARD,
+    NOT_STARTED,
+    NOTES_WAIT_S,
+    OLD_CARD,
+    OPENINGS_FIRST,
+    OPUS_ANSWERING,
+    READING_FIRST,
+    REPAIR_FIXED,
+    RUN_GOING,
+    SAVE_ROWS,
+    SAVE_WHILE_OPUS,
+    STILL_STARTING,
+    STUDY_GOING,
+    UNIT_FIRST,
+    UNIT_TO_OPUS,
+    WAKE_WAIT_S,
+    _is,
+    _norm,
+    answer_of,
+    asked_wait,
+    brief_rows,
+    busy_after,
+    failed_words,
+    family_line,
+    hint_of,
+    live_card,
+    not_saved,
+    not_started_why,
+    note_rows,
+    plan_started,
+    plan_step,
+    press_refusal,
+    reading_state,
+    reading_view,
+    repair_refusal,
+    save_refusal,
+    saved_line,
+    study_line,
+    unit_rows,
+    wake_key,
+)
 from meshpipeline.contracts import start_gate as GATE
 from meshpipeline.pipeline import opus_run as OR
 
 logger = logging.getLogger(__name__)
-
-#: WHAT A CARD STILL LACKS, in the page's words (one at a time)
-RUN_GOING = "This part's mesh is still being made. Proceed opens when it ends."
-STUDY_GOING = "The study “{name}” is still building. Proceed opens when it ends."
-OPUS_ANSWERING = "Opus is still reading your last message. The card may change."
-#: why a Save was not taken, in plain words
-SAVE_WHILE_OPUS = "Opus is still answering. Save when it has, so its plan does not go over your changes."
-SAVE_ROWS = "Some values can't work. They are said on their rows."
-#: flow through a part before the plan step (only ever on Opus's part: engineer_chat.early_through): the run needs the
-#: inlet and the outlet, which Opus sets from the chat (its set_stage_openings) - the page's flow panel takes nothing there
-OPENINGS_FIRST = ("The inlet and outlet are not set yet: tell Opus in the chat which openings they are. "
-                  "Proceed opens when they are set.")
-#: the kept routes: the unit box on the part's check sets it
-UNIT_FIRST = "The file's unit is not settled yet (mm, cm, m or inches). It is set in the unit box on the part's check."
-#: on Opus's part there is no unit box to use: Opus sets the unit from the chat (its set_unit)
-UNIT_TO_OPUS = "The file's unit is not settled yet (mm, cm, m or inches): tell Opus in the chat which it is."
-#: why a press was refused, in plain words; the card as it is now goes with each
-OLD_CARD = "The card has changed since. This is the plan now: check it, then press Proceed."
-NO_CARD = "There is no plan to start yet."
-STILL_STARTING = "It is starting. Give it a moment."
-NOT_STARTED = "It did not start: {why}. Nothing is running. Press Proceed to try again."
-#: Proceed is off while the part is still being read
-READING_FIRST = "The part is still being read. Proceed opens when it is done."
-#: why the repair choice was not changed, in plain words
-REPAIR_FIXED = "This card's repair can't be changed: {why}"
-#: THE PART CHECK'S FINDINGS THAT SUGGEST REPAIRING FIRST (the clean check's error codes, cad/edge_health), in words
-_REPAIR_HINTS = (({"open_shell", "open_boundary"}, "open edges"), ({"loose_tolerance"}, "gaps"),
-                 ({"bodies_overlap", "self_intersection"}, "overlapping bodies"))
-#: how long a second press waits for the first one's start
-BUSY_WAIT_S = 30.0
-#: how long a press waits for a requirement typed at the plan step to be read before it starts (the run reads them too)
-NOTES_WAIT_S = 12.0
 
 
 class Refused(Exception):
@@ -96,34 +115,21 @@ def _opus(session: Any) -> bool:
 def _plan_rows(session: Any) -> list[list[str]]:
     """The older routes' plan in a few rows (the shell route): the brief's own fields."""
     from meshpipeline.agents.intake import approval as ap
-    from meshpipeline.contracts.engine_text import without_tool_names
-    brief = ap.approved_card(session) or {}
-    rows = [["Mesh", brief.get("mesh_as") or brief.get("label")], ["For", brief.get("purpose")],
-            ["Mesher", brief.get("engine")], ["Detail", brief.get("mesh_fidelity")]]
-    return [[k, without_tool_names(str(v)).replace("_", " ")] for k, v in rows if v]
+    return brief_rows(ap.approved_card(session) or {})
 
 
 def sync_plan(session: Any) -> None:
     """THE OLDER ROUTES' PLAN CARD FOLLOWS THEIR PLAN: the submission waiting for its approval is the card; a plan
     withdrawn takes its card back. (The engineer's own plan is put up as Opus writes it: engineer_chat.) Never raises."""
-    from meshpipeline.agents.intake import approval as ap
     sid = str(session.id)
     try:
         a = (getattr(session, "intake_gate", None) or {}).get("approval") or {}
         row = CR.front(sid)
-        if row is not None and row.get("state") == CR.STARTING \
-                and time.time() - float(row.get("pressed_at") or 0.0) < CR.STARTING_S:
-            return
-        if not a.get("payload") or a.get("status") != ap.AWAITING or a.get(ap.PART_REOPENED):
-            if row is not None and row.get("kind") == "plan" and row.get("state") in (CR.WAITING, CR.STARTING):
-                CR.withdraw(sid)
-            return
-        notes = [str(n.get("text") or "") for n in getattr(session, "user_notes", None) or [] if isinstance(n, dict)]
-        what = CR.finger(a.get("payload"), notes)
-        if row is not None and row.get("last_plan") == what and (row.get("kind") != "plan"
-                                                                  or row.get("state") == CR.APPROVED):
-            return              # (that plan was replaced by the card in front, or its Proceed started it already)
-        CR.put_up(sid, "plan", None, CR.title("plan"), rows=_plan_rows(session), what=what)
+        step, what = plan_step(a, row, getattr(session, "user_notes", None), time.time())
+        if step == "withdraw":
+            CR.withdraw(sid)
+        elif step == "put":
+            CR.put_up(sid, "plan", None, CR.title("plan"), rows=_plan_rows(session), what=what)
     except Exception:  # noqa: BLE001 - the card stays as it was
         logger.warning("card press: the plan's card was not brought up to date - session=%s", sid, exc_info=True)
 
@@ -201,16 +207,7 @@ def repair_hint(session_id: str) -> tuple[bool, str]:
     except Exception:  # noqa: BLE001 - no suggestion
         logger.info("card press: the part check's findings were not read - session=%s", session_id, exc_info=True)
         return False, ""
-    found = [words for keys, words in _REPAIR_HINTS if codes & keys]
-    if not found:
-        return False, ""
-    said = found[0] if len(found) == 1 else ", ".join(found[:-1]) + " and " + found[-1]
-    return True, f"The part check found {said}."
-
-
-#: the reading marker's states (application/engineer_part, preread.json) as the page is told them
-_READING_STATE = {"queued": "running", "reading": "running", "waits_check": "running", "lost": "running",
-                  "done": "done", "failed": "failed"}
+    return hint_of(codes)
 
 
 def _reading_marker(session_id: str) -> dict[str, Any] | None:
@@ -224,10 +221,6 @@ def _reading_marker(session_id: str) -> dict[str, Any] | None:
         return None
     got = json.loads(store.get_bytes(object_key=key))
     return got if isinstance(got, dict) else None
-
-
-#: how long after the reading ended the page waits for the turn it woke before it is told there is none
-WAKE_WAIT_S = 30.0
 
 
 def _store_json(key: str) -> dict[str, Any] | None:
@@ -249,13 +242,11 @@ def _woken(session_id: str, m: dict[str, Any], now: float) -> tuple[bool, str | 
     from meshpipeline.artifact_keys import engineer_chat_key
     since = float(m.get("since") or 0.0)
     wake = _store_json(engineer_chat_key(session_id, EC.WAKE)) or {}
-    if wake and float(wake.get("at") or 0.0) >= since:
-        return True, (str(wake["key"]) if wake.get("key") else None)
+    got = wake_key(wake, since)
+    if got is not None:
+        return got
     asked = _store_json(engineer_chat_key(session_id, "preread-asked.json")) or {}
-    if not asked or asked.get("sha") != m.get("sha"):
-        return True, None
-    ended = since + float(m.get("seconds") or 0.0)
-    return now - ended > WAKE_WAIT_S, None
+    return asked_wait(asked, m, now)
 
 
 def part_reading(session_id: str, *, now: float | None = None) -> dict[str, Any] | None:
@@ -269,26 +260,18 @@ def part_reading(session_id: str, *, now: float | None = None) -> dict[str, Any]
     except Exception:  # noqa: BLE001 - not known now; the page asks again
         logger.info("card press: the part's reading was not looked up - session=%s", session_id, exc_info=True)
         return None
-    state = _READING_STATE.get(str((m or {}).get("state") or ""))
+    state = reading_state(m)
     if state is None:
         return None
-    since = float(m.get("since") or 0.0)
     now = now if now is not None else time.time()
-    key = None
+    known, key = True, None
     if state != "running":
         try:
             known, key = _woken(str(session_id), m, now)
         except Exception:  # noqa: BLE001 - the reply shows after a reload
             logger.info("card press: the wake turn was not looked up - session=%s", session_id, exc_info=True)
             known, key = True, None
-        if not known:
-            state = "running"
-    if state == "running":
-        seconds = round(max(0.0, now - since), 1) if since else None
-    else:
-        seconds = round(float(m["seconds"]), 1) if isinstance(m.get("seconds"), (int, float)) else None
-    return {"state": state, "why": str(m.get("why") or "") if state == "failed" else "", "seconds": seconds,
-            "reply_key": key}
+    return reading_view(m, state, now, known=known, key=key)
 
 
 async def _row(session: Any) -> dict[str, Any] | None:
@@ -304,17 +287,9 @@ async def current(session: Any, *, db_factory: Callable[[], Any]) -> dict[str, A
         return None
     row = await _row(session)
     hint = await asyncio.to_thread(repair_hint, str(session.id)) if row is not None else (False, "")
-    if row is not None and row.get("kind") == "plan":
-        row = {**row, "rows": [*(row.get("rows") or []), *await asyncio.to_thread(said_rows, session, row.get("rows"))]}
-    return CR.shown(row, missing=await missing(session, row, db_factory=db_factory), suggest=hint)
-
-
-#: the part's unit, in words
-_UNIT_WORDS = {"mm": "millimetres", "cm": "centimetres", "m": "metres", "in": "inches"}
-
-
-def _norm(text: Any) -> str:
-    return " ".join(str(text or "").lower().split())
+    extra = await asyncio.to_thread(said_rows, session, row.get("rows")) \
+        if row is not None and row.get("kind") == "plan" else []
+    return live_card(row, extra, await missing(session, row, db_factory=db_factory), hint)
 
 
 def said_rows(session: Any, rows: list) -> list[list[str]]:
@@ -324,21 +299,11 @@ def said_rows(session: Any, rows: list) -> list[list[str]]:
     out: list[list[str]] = []
     try:
         from meshpipeline.contracts import user_notes as un
-        have = [_norm(v) for _k, v in rows or [] if v]
-        for n in un.clean(getattr(session, "user_notes", None) or []):
-            text = str(n.get("text") or "").strip()
-            if not text or n.get("source") not in (un.SOURCE_CHAT, un.SOURCE_CONSOLE) or un.system_written(text):
-                continue
-            if any(h and (h in _norm(text) or _norm(text) in h) for h in have):
-                continue
-            faces = [str(f.get("label") or f.get("name") or "") for f in n.get("faces") or [] if isinstance(f, dict)]
-            label = ", ".join(dict.fromkeys(f for f in faces if f)) or "Your note"
-            out.append([label[:1].upper() + label[1:], text[:200]])
+        out += note_rows(un.clean(getattr(session, "user_notes", None) or []), rows)
         from meshpipeline.application.engineer_part import bound_unit
         unit = (bound_unit(str(session.id)) or {}).get("unit") if getattr(session, "geometry_interpretation_id", None) \
             else None
-        if unit and not any(str(k).lower() == "unit" for k, _v in rows or []):
-            out.append(["Unit", _UNIT_WORDS.get(str(unit), str(unit))])
+        out += unit_rows(unit, rows)
     except Exception:  # noqa: BLE001 - the card's own rows stand
         logger.info("card press: the user's notes were not read for the card - session=%s", getattr(session, "id", ""),
                     exc_info=True)
@@ -365,9 +330,7 @@ async def choose_repair(session_id: uuid.UUID, owner_id: str, card_id: str, revi
     card = await current(await held(), db_factory=db_factory)
     if got == CR.OK:
         return Pressed(True, card)
-    why = {CR.NONE: NO_CARD, CR.OLD: OLD_CARD, CR.BUSY: STILL_STARTING}.get(
-        got, REPAIR_FIXED.format(why=CR.REPAIR_LOCKED.get(str((row or {}).get("kind")), "").rstrip(".").lower()))
-    return Pressed(False, card, reply=why)
+    return Pressed(False, card, reply=repair_refusal(got, row))
 
 
 @dataclass(frozen=True)
@@ -415,12 +378,7 @@ async def save_card(session_id: uuid.UUID, owner_id: str, card_id: str, revision
         return Saved(True, await current(await held(), db_factory=db_factory))
     if isinstance(why, list):
         return await refused(SAVE_ROWS, why)
-    return await refused(why or {CR.NONE: NO_CARD, CR.OLD: OLD_CARD, CR.BUSY: STILL_STARTING}.get(got, OLD_CARD))
-
-
-# ------------------------------------------------------------------------------------------------------ the press
-def _is(row: dict[str, Any] | None, card_id: str, revision: int) -> bool:
-    return row is not None and str(row.get("id")) == str(card_id) and int(row.get("revision") or 0) == int(revision)
+    return await refused(save_refusal(got, why))
 
 
 async def press(session_id: uuid.UUID, owner_id: str, card_id: str, revision: int, *, organization_id: str = "",
@@ -452,12 +410,11 @@ async def press(session_id: uuid.UUID, owner_id: str, card_id: str, revision: in
     while got == CR.BUSY and time.monotonic() - t0 < BUSY_WAIT_S:
         await asyncio.sleep(0.5)
         row = await asyncio.to_thread(CR.front, str(session_id))
-        if row is None or row.get("state") != CR.STARTING:
-            got = CR.AGAIN if _is(row, card_id, revision) and (row or {}).get("state") == CR.APPROVED else CR.OLD
+        got = busy_after(row, card_id, revision)
     if got == CR.AGAIN:
         return _answer(row or {}, (row or {}).get("started") or {})
     if got != CR.OK or row is None:
-        return await refused({CR.NONE: NO_CARD, CR.OLD: OLD_CARD}.get(got, STILL_STARTING))
+        return await refused(press_refusal(got))
     try:
         with GATE.pressed(GATE.CARD, session_id=str(session_id), card_id=str(card_id), revision=int(revision),
                           kind=str(row.get("kind")), ref=str(row.get("ref") or "")):
@@ -470,8 +427,7 @@ async def press(session_id: uuid.UUID, owner_id: str, card_id: str, revision: in
         await asyncio.to_thread(CR.not_started, str(session_id), str(card_id))
         logger.exception("card press: card %s revision %s did not start - session=%s", card_id, revision, session_id)
         # (a service's own plain refusal carries its words: the credits, the limits, a mesh no longer kept)
-        why = str(getattr(exc, "detail", "") or "") or "something went wrong on our side"
-        return await refused(NOT_STARTED.format(why=why.rstrip(".")))
+        return await refused(failed_words(getattr(exc, "detail", "")))
     row = await asyncio.to_thread(CR.started, str(session_id), str(card_id), what) or row
     logger.info("card press: card %s revision %s (%s) started %s - session=%s", card_id, revision, row.get("kind"),
                 {k: v for k, v in what.items() if k != "reply"}, session_id)
@@ -479,8 +435,7 @@ async def press(session_id: uuid.UUID, owner_id: str, card_id: str, revision: in
 
 
 def _answer(row: dict[str, Any], what: dict[str, Any]) -> Pressed:
-    return Pressed(True, CR.shown(row), reply=str(what.get("reply") or ""), job_id=what.get("job_id"),
-                   study_id=what.get("study_id"), change_of=what.get("change_of"))
+    return Pressed(True, **answer_of(row, what))
 
 
 async def _say(ask: _Ask, line: str, *, job_id: str = "", also: dict[str, Any] | None = None) -> None:
@@ -545,9 +500,7 @@ async def _start_plan(ask: _Ask, session: Any, row: dict[str, Any]) -> dict[str,
         raise Refused(got.message)
     # A CHANGE TO THE DELIVERED MESH (19 Dec: change_of came back null): the run it changes is the one the session held
     # before this press - the page holds that mesh as "being changed"
-    of = str(getattr(session, "job_id", None) or "")
-    changes = bool((row.get("data") or {}).get(CR.OF_DELIVERED)) and of and of != str(got.job_id)
-    return {"reply": got.message, "job_id": str(got.job_id), **({"change_of": of} if changes else {})}
+    return plan_started(row, got.message, got.job_id, str(getattr(session, "job_id", None) or ""))
 
 
 async def _start_study(ask: _Ask, session: Any, row: dict[str, Any]) -> dict[str, Any]:
@@ -555,11 +508,9 @@ async def _start_study(ask: _Ask, session: Any, row: dict[str, Any]) -> dict[str
     try:
         got = await asyncio.to_thread(LEAD.start_first_round, str(ask.session_id), str(row.get("ref") or ""))
     except LEAD.Refused as exc:
-        raise Refused(NOT_STARTED.format(why=str(exc).rstrip("."))) from exc
-    n = len(got.get("builds") or [])
+        raise Refused(not_started_why(str(exc))) from exc
     # (a plain notice, no first person: Opus is woken after the round and writes then - application/study_lead)
-    line = (f"The study has started: {n} build{'' if n == 1 else 's'} at once. Opus reports on "
-            f"{'it' if n == 1 else 'them'} in the chat when this round is done.")
+    line = study_line(len(got.get("builds") or []))
     await _say(ask, line)
     return {"reply": line, "study_id": str(row.get("ref"))}
 
@@ -569,12 +520,8 @@ async def _start_family(ask: _Ask, session: Any, row: dict[str, Any]) -> dict[st
     try:
         got = await VS.start_family(str(ask.session_id), str(row.get("ref") or ""))
     except VS.VersionError as exc:
-        raise Refused(NOT_STARTED.format(why=str(exc).rstrip("."))) from exc
-    n = len(got["started"])
-    line = (f"The mesh family has started: {n} meshes at once. They are shown side by side when they are done."
-            if not got.get("added") else
-            f"Building {n} more mesh{'es' if n > 1 else ''} in the family. {'They are' if n > 1 else 'It is'} "
-            "shown with the others when done.")
+        raise Refused(not_started_why(str(exc))) from exc
+    line = family_line(len(got["started"]), got.get("added"))
     await _say(ask, line)
     return {"reply": line, "study_id": str(row.get("ref"))}
 
@@ -584,8 +531,8 @@ async def _start_version(ask: _Ask, session: Any, row: dict[str, Any]) -> dict[s
     try:
         v = await VS.make(str(ask.session_id), str(row.get("ref") or ""))
     except VS.VersionError as exc:
-        raise Refused(f"It was not saved: {str(exc).rstrip('.')}. Press Proceed to try again.") from exc
-    line = f"Saved {v['name']} v{v['number']}. It is in the Versions window."
+        raise Refused(not_saved(str(exc))) from exc
+    line = saved_line(v)
     await _say(ask, line)
     return {"reply": line}
 
@@ -614,24 +561,10 @@ async def _start_change(ask: _Ask, session: Any, row: dict[str, Any]) -> dict[st
                 raise ValueError("the mesh it changes is no longer kept")
             new = await FU.start_change(db, job, notes)
     except ValueError as exc:
-        raise Refused(NOT_STARTED.format(why=str(exc).rstrip("."))) from exc
+        raise Refused(not_started_why(str(exc))) from exc
     line = FU.CHANGING + FU.quoted(notes) + "."
     await _say(ask, line, job_id=new, also={"change_of": of_job})
     return {"reply": line, "job_id": new, "change_of": of_job}
-
-
-#: AN OLDER CHANGE CARD PRESSED ON A PART THAT IS OPUS'S NOW (re-audit #2 application R8): the turn nobody typed that
-#: hands its messages to Opus - nothing is started by the press; Opus's own card does it
-CHANGE_PRESSED_KIND = "change card pressed"
-CHANGE_PRESSED_TEXT = ("[Nobody typed this. The user pressed Proceed on a change card put up before this part was yours. "
-                       "It held these messages they sent: {said}. Read them now. Where they ask for a change, plan it on "
-                       "the mesh last delivered, set it and state the plan: your plan is the part's card, and only its "
-                       "Proceed builds it - never say it has started. One or two short sentences.]")
-#: what the user reads at that press (a plain notice: Opus's own reply follows in the chat)
-CHANGE_TO_OPUS = "Sent to Opus: {said}. Its plan for the change goes on the card; nothing has started yet."
-#: ... when Opus could not be asked, even twice: nothing started, and the card waits again
-CHANGE_NOT_ASKED = ("Opus isn't answering right now, so the change you sent was not read and nothing has started. "
-                    "Press Proceed again to send it.")
 
 
 async def _change_to_opus(ask: _Ask, session: Any, of_job: str, notes: list[dict[str, Any]]) -> dict[str, Any]:

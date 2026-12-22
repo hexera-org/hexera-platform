@@ -14,6 +14,24 @@ from typing import Any
 import meshpipeline.settings.policy as polcfg
 from meshpipeline.agents.intake import approval as ap
 from meshpipeline.agents.intake import unit_clarification as uc
+from meshpipeline.agents.intake.message_runs import (  # noqa: F401 - the old names stay importable here
+    REOPEN_WHILE_RUNNING,
+    previous_run_state,
+    typed_at_plan_of,
+)
+from meshpipeline.agents.intake.message_runs import intake_submission as _intake_submission
+from meshpipeline.agents.intake.message_runs import marked_runs as _marked_runs
+from meshpipeline.agents.intake.message_runs import while_running_line as _while_running_line
+from meshpipeline.agents.intake.message_words import (  # noqa: F401 - the old names stay importable here
+    asks_since_run,
+    fea_words,
+    typed_purpose_answer,
+)
+from meshpipeline.agents.intake.message_words import declared_analysis as _declared_analysis
+from meshpipeline.agents.intake.message_words import ours as _ours
+from meshpipeline.agents.intake.message_words import plan_line as _plan_line
+from meshpipeline.agents.intake.message_words import route_said as _route_said
+from meshpipeline.agents.intake.message_words import words_owed_an_answer as _words_owed_an_answer
 from meshpipeline.agents.intake.plan_talk import PRESS_PROCEED
 from meshpipeline.application.final_result import GO_AGAIN
 from meshpipeline.pipeline import opus_run as _opus_run
@@ -110,10 +128,8 @@ class PreviousRun:
     earlier_job_id: str = ""
 
     def as_state(self) -> dict:
-        out: dict = {"job_id": self.job_id, "status": self.status, "outcome": self.outcome}
-        out.update({k: v for k, v in (("cells", self.cells), ("engine", self.engine),
-                                      ("purpose", self.purpose), ("earlier_job_id", self.earlier_job_id)) if v})
-        return out
+        return previous_run_state(self.job_id, self.status, self.outcome, self.cells, self.engine, self.purpose,
+                                  self.earlier_job_id)
 
 
 @dataclass(frozen=True)
@@ -161,19 +177,6 @@ class MessageOutcome:
 STAGE_CHECKING = "checking"
 #: the part check waits for nothing but the file's unit: their words answered, the unit question after them
 STAGE_UNIT = "unit"
-
-
-def _words_owed_an_answer(text: str) -> bool:
-    """CHAT-llm5: a message with words of its own - not a button's text, not a bare "ok" - gets the model's answer
-    while the part is drawn."""
-    from meshpipeline.agents.intake import plan_talk as PT
-    from meshpipeline.application.geometry_hold import CONTINUE_TEXT
-    t = str(text or "").strip()
-    words = PT.words_of(t).split()
-    return bool(words) and t != CONTINUE_TEXT and not (len(words) <= 2 and set(words) <= _ACKS)
-
-
-_ACKS = frozenset({"ok", "okay", "k", "yes", "yep", "sure", "fine", "cool", "go", "proceed", "continue", "next"})
 
 
 #: The answer while this session's run is still in flight. It says what the user CAN do; the
@@ -235,17 +238,6 @@ def _outcome_of(job) -> str:
         return render_message(FinalResult.from_dict(dict(stored)))[:1500]
     except Exception:                                # noqa: BLE001 - context, never a gate
         return str(stored.get("outcome_code") or "")
-
-
-def _marked_runs(messages: Sequence[Any]) -> list[str]:
-    """The runs the conversation marks, in the order they started (a run's id rides on the message it started after:
-    the approval's link, and a change run's kept reply - keep_change_request). Pure."""
-    out: list[str] = []
-    for m in messages or ():
-        raw = m.get("job_id") if isinstance(m, dict) else None
-        if raw and str(raw) not in out:
-            out.append(str(raw))
-    return out
 
 
 def _run_chain(base: Any, messages: Sequence[Any]) -> tuple[Any, str]:
@@ -712,62 +704,12 @@ def yes_with_nothing_pending(content: str, gate: dict, run, messages: list) -> t
     return _plan_line(messages, approval), again
 
 
-def _plan_line(messages, approval=None) -> str:
-    """The plan step's line for this plan (flow.plan_line: a repair-only one asks for no mesh requirements)."""
-    from meshpipeline.agents.intake import flow as _flow
-    return _flow.plan_line(messages or (), (approval or {}).get("payload") if isinstance(approval, dict) else None)
-
-
 def typed_at_plan(locked) -> bool:
     """CHAT-new5: whether the user typed a requirement once the plan stood - a note from the notes box, or a chat
     note of a turn after the plan was proposed (its approval's `proposal_msg_count`). The first answer and the
-    answers before the plan are not: the run reads them itself."""
-    from meshpipeline.contracts.user_notes import SOURCE_CHAT, SOURCE_CONSOLE, own_notes, system_written
-    approval = (getattr(locked, "intake_gate", None) or {}).get("approval") or {}
-    try:
-        users_then = int(approval.get("proposal_msg_count") or 0)
-    except (TypeError, ValueError):
-        users_then = 0
-    # a note's turn counts the user's OWN messages (contracts/user_notes); the proposal counted every user message
-    planned_at, seen = 0, 0
-    for m in getattr(locked, "messages", None) or []:
-        if not isinstance(m, dict) or m.get("role") != "user":
-            continue
-        seen += 1
-        if seen > users_then:
-            break
-        if not m.get("_synthetic") and not system_written(m.get("content")):
-            planned_at += 1
-    for n in own_notes(getattr(locked, "user_notes", None) or []):
-        if n.get("source") == SOURCE_CONSOLE:
-            return True
-        turn = n.get("turn")
-        if n.get("source") == SOURCE_CHAT and isinstance(turn, int) and turn > planned_at:
-            return True
-    return False
-
-
-def fea_words(messages: list) -> bool:
-    """Whether the user's words so far take the job to the FEA path (application/purpose_map)."""
-    from meshpipeline.application import purpose_map as pm
-
-    return pm.reading_for(messages).route == pm.ROUTE_FEA
-
-
-def typed_purpose_answer(content: str, messages: list) -> bool:
-    """CFDREQ-37: the message is a typed answer to the purpose question - the upload's "What are you meshing this
-    for?" or the one two-button question - never a click on its buttons, the stage's own turn, or a question."""
-    from meshpipeline.agents.intake import flow
-    from meshpipeline.application import purpose_map as pm
-    from meshpipeline.application.geometry_hold import CONTINUE_TEXT
-
-    t = str(content or "").strip()
-    if not t or t == CONTINUE_TEXT or flow.asks_something(t):
-        return False
-    asked = next((str(m.get("content") or "").strip() for m in reversed(messages[:-1])
-                  if isinstance(m, dict) and m.get("role") == "assistant"), "")
-    return asked.endswith("What are you meshing this for?") or flow.is_upload_greeting(asked) or any(
-        asked == q or asked.endswith("\n\n" + q) for q in pm.QUESTIONS.values())
+    answers before the plan are not: the run reads them itself. (agents/intake/message_runs.typed_at_plan_of)"""
+    return typed_at_plan_of(getattr(locked, "intake_gate", None), getattr(locked, "messages", None),
+                            getattr(locked, "user_notes", None))
 
 
 async def _settle_route_change(inbound: InboundMessage, db, *, locked, messages: list,
@@ -846,27 +788,6 @@ REOPEN_FAILED = ("The part check could not be opened again here, so what the mes
 #: said when Opus asked to run a part check that did not finish again and its step could not be queued
 CHECK_NOT_RERUN = ("The part check could not be run again just now. The upload box is below the chat: uploading the "
                    "part again starts a new part check.")
-#: said when Opus asked to open the part check again while a run of the part is going
-REOPEN_WHILE_RUNNING = "A run of this part is going, so the part check cannot open again until that run ends or is stopped."
-
-
-def _while_running_line() -> str:
-    """REOPEN_WHILE_RUNNING with Opus's way on (fea_engineer.NEXT_STEP): no word the user must type."""
-    from meshpipeline.engines.fea_engineer import NEXT_STEP
-    return f"{REOPEN_WHILE_RUNNING} {NEXT_STEP}"
-
-
-def _declared_analysis(messages: list) -> str:
-    """The analysis the part was confirmed for (a purpose_map.SET_ANALYSES key), from the stage's own declaration."""
-    from meshpipeline.agents.intake import flow
-    from meshpipeline.application.geometry_confirmation import fea_declared
-    if fea_declared(messages):
-        return "fea"
-    said = flow.latest_declaration(messages)
-    return ("external_cfd" if "the fluid flows around it" in said else
-            "internal_cfd" if "the fluid flows through it" in said else "cfd")
-
-
 async def reopen_part_check(session_id, owner_id: str, *, said: str, analysis: str = "", why: str = "",
                             organization_id: str = "", session_repo, db_factory) -> tuple[str, str]:
     """OPUS OPENED THE PART CHECK AGAIN (its reopen_part_check: code found `said` in the user's message): on another
@@ -1003,15 +924,6 @@ async def _opus_early(inbound: InboundMessage, db, *, locked, messages: list,
     logger.info("intake message: Opus's part before the plan step - bookkeeping only (naming %s) - session=%s",
                 "queued" if queued else "not queued", sid)
     return MessageOutcome(status=MessageStatus.opus_reads, queued_naming=queued)
-
-
-def _route_said(messages: list) -> str:
-    """The route Opus's part is on before the plan step, as engineer_chat.early_route reads it (purpose_map.opus_route:
-    what Opus set with set_route / reopen_part_check wins): pm.ROUTE_FEA, pm.ROUTE_FLOW, or "" while nothing says."""
-    from meshpipeline.application import purpose_map as pm
-
-    route = pm.opus_route(messages)[1].route
-    return route if route in (pm.ROUTE_FEA, pm.ROUTE_FLOW) else ""
 
 
 async def _part_check_bookkeeping(db, locked, *, owner_id: str, organization_id: str, messages: list,
@@ -1586,13 +1498,6 @@ async def arm_for_press(session_id, owner_id: str, *, organization_id: str = "",
         return "", await session_repo.get_for_owner(db, session_id, owner_id, organization_id=organization_id)
 
 
-def _intake_submission(approval: dict | None) -> bool:
-    """An approval whose payload the older intake submitted (its own request), not the engineer's routing payload
-    (approval.engineer_payload). Pure."""
-    payload = (approval or {}).get("payload")
-    return isinstance(payload, dict) and payload.get("request_txt") != ap.ENGINEER_REQUEST
-
-
 async def _engineer_approval(db, locked, owner_id: str, gate: dict, *, session_repo) -> dict | None:
     """THE APPROVAL RECORD OF A PLAN OPUS MADE BEFORE THE INTAKE'S PLAN STEP (18 Dec): made at the press, under its lock,
     for the route Opus set (an FEA solid, or flow round or through a body) - or, at the plan step, the route the
@@ -1838,18 +1743,6 @@ async def keep_change_request(session_id: uuid.UUID, owner_id: str, *, said: str
     return True
 
 
-def _ours(content: str, messages: list) -> bool:
-    """A turn the application wrote in the user's name (the stage's Proceed), or a click on a button we offered under
-    our last message: never a requirement of the user's (contracts/user_notes.capture leaves both out too)."""
-    from meshpipeline.application.purpose_map import choices_for
-    from meshpipeline.contracts.user_notes import clicked, system_written
-    if system_written(content):
-        return True
-    asked = next((str(m.get("content") or "") for m in reversed(messages[:-1])
-                  if isinstance(m, dict) and m.get("role") == "assistant"), "")
-    return clicked(content, asked, choices_for)
-
-
 async def _keep_requirement(inbound: InboundMessage, db, *, messages: list, session_repo,
                             answers: str = "") -> dict:
     """NOTE-18: a requirement typed in the chat at the plan step, kept as the user's note exactly as typed, with the
@@ -1865,33 +1758,6 @@ async def _keep_requirement(inbound: InboundMessage, db, *, messages: list, sess
                 faces=faces, answers=answers)
     await session_repo.set_user_notes(db, inbound.session_id, [note])
     return note
-
-
-def asks_since_run(messages: list) -> list[tuple[int, dict]]:
-    """NOTE-53: the user's messages after the last run started (the message that carries its job id: since the press
-    writes no user turn, an approved run's id rides on the message before it, often the plan's reply), less a turn the
-    application wrote, a click on a button we offered and a plain go - as (the note's turn, the message). Read at the
-    card's press, which is no turn of its own, so the last message counts too. [] when no run started in this
-    conversation."""
-    from meshpipeline.agents.intake import plan_go as PG
-    from meshpipeline.agents.intake import plan_talk as PT
-    from meshpipeline.contracts.user_notes import system_written
-    own = [m for m in messages if isinstance(m, dict) and not m.get("_synthetic")]
-    marks = [i for i, m in enumerate(own) if m.get("job_id")]
-    if not marks:
-        return []
-    out, turn = [], 0
-    for i, m in enumerate(own):
-        if m.get("role") != "user" or system_written(m.get("content")):
-            continue
-        turn += 1
-        text = str(m.get("content") or "")
-        if i <= marks[-1] or not (text.strip() or m.get("faces") or m.get("attachments")):
-            continue
-        if _ours(text, own[:i + 1]) or PG._PLAIN_GO.match(PT.words_of(text)):
-            continue
-        out.append((turn, m))
-    return out
 
 
 async def keep_asks_since_run(inbound: InboundMessage, db, *, locked, messages: list, session_repo, logger) -> list:

@@ -1681,3 +1681,7 @@
 {"fn": "engine_param_words", "args": [{"mesh_engine": "gmsh", "engine_params": {"element_order": "Within-Limit"}}]}
 {"fn": "engine_param_words", "args": [{"selected_engine": "snappy", "purpose": "structural", "engine_params": {"narrow_gaps": 1e+300, "unknown_key": "internal flow", "element_order": -0.0}}]}
 {"fn": "unable_note", "args": ["snappy_multiregion", ["snapgrid", "snappy_multiregion"], {"$tuple": ["flow", ""]}, "cad", {"$tuple": ["flow", ""]}]}
+{"fn": "normalize_declared_patches_data", "args": [{"purpose": "external_cfd", "patches": [{"$object": {"$object": {"name": "floor"}}}, {"name": "floor", "type": "wall"}]}]}
+{"fn": "normalize_declared_patches_data", "args": [{"purpose": "external_cfd", "patches": [{"$object": {"$tuple": [1]}}, {"name": "ground plane", "role": "wall"}]}]}
+{"fn": "normalize_declared_patches_data", "args": [{"purpose": "internal_cfd", "patches": [{"$dict": [[1, "x"], ["name", "car wall"], ["role", "velocity inlet"]]}, {"name": "car-wall", "type": "wall"}]}]}
+{"fn": "normalize_declared_patches_data", "args": [{"purpose": "external_cfd", "patches": [{"$x": 1}, {"name": "Floor", "type": "wall"}, {"$object": {"$set": ["inlet"]}}]}]}
