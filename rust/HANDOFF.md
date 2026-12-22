@@ -48,9 +48,8 @@ step at a time through `rust/capped.sh`).
      take unit-clarification for them). A split module must not reuse an existing file's name: look first (mesh_as.py exists).
   1b. Main #635 (merged 2026-12-21): its pure units are ported and gated (build-graph, build-graph-detail,
      build-details, quality-metrics, stage-words); its seven routes are in python_routes.rs and still answered by
-     Python through the front door. Next: wire GET .../builds/{n}/details (build_details.details_of over
-     build_ledger_record::builds, build_views::spreads_for, surface_of + quality_metrics::available, the outputs and
-     final result), .../builds/{n}/quality (quality_metrics::field), .../builds/{n}/graph and .../studies/{id}/graph
+     Python through the front door, but for GET .../builds/{n}/details and .../builds/{n}/quality, which are in
+     Rust (build_views.rs; check_build_views.sh asks both per random view). Next: .../builds/{n}/graph and .../studies/{id}/graph
      (build_graph over the trace, the run's event log, the check, the repair section, the outputs, the views),
      .../stage-views/{build_id}/{name} and .../pictures/{name}.png (stored files) - each recorded with `app record`,
      checked by a live script, then replayed. POST .../chat/card/{sid}/save needs application/card_form ported first.
