@@ -284,6 +284,12 @@ def _take_back(store, object_key: str, *, ours: bytes, earlier: bytes | None, se
         logger.warning("geometry check: could not take back the stored confirmation - session_id=%s", session_id)
 
 
+def _set_flow(session) -> str:
+    """The flow Opus set for this part (engineer_chat.set_flow), "" when none."""
+    from meshpipeline.application.engineer_chat import set_flow
+    return set_flow(session)
+
+
 async def _opus_reads(session) -> bool:
     """A PART OPUS OWNS (engineer_chat.owns, the one check, from the upload on; clean-out 20 Dec). Opus reads every word
     the user says and plans its own mesh, so on such a part the stage serves none of the older route's readings: no
@@ -384,7 +390,8 @@ async def get_check(session_id: uuid.UUID, owner_id: str = Depends(owner_dep),
         await _kept_wire("the older stage's readings and rule card (api/v1/geometry.get_check)", session)
     if session.job_id is None:
         from meshpipeline.application.geometry_check import sync_opus_stage
-        if await asyncio.to_thread(sync_opus_stage, str(session_id), _owned, stored):
+        if await asyncio.to_thread(sync_opus_stage, str(session_id), _owned, stored,
+                                   _set_flow(session) if _owned else ""):
             stored = await asyncio.to_thread(_read_json, check_object_key(str(session_id), "scout.json")) or stored
     async with get_db() as db:
         interpretation = await gh.interpretation_payload(db, session, owner_id, organization_id)
@@ -1020,6 +1027,9 @@ async def confirm_check(session_id: uuid.UUID, body: ConfirmIn, owner_id: str = 
     # A BODY IN A FLOW HAS NO OPENINGS, whatever rows came with it: the check keeps the openings a part
     # read as a body would have if the fluid flowed through it (so a flip to "through" has some), and
     # a client that confirms "around" with them still in hand must not store them as the body's ports
+    if silent and (flow := _set_flow(session)) and body.flow != flow:
+        # (Opus's flow, never the page's: a page drawn before Opus set it still holds the check's guess)
+        body = body.model_copy(update={"flow": flow})
     if body.flow == "external" and body.openings:
         body = body.model_copy(update={"openings": []})
     named_apart = distinct_opening_names(body.openings)

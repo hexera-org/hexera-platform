@@ -676,7 +676,7 @@ def _cad(page, session="ws-cad"):
     })()""".replace("__SKIN__", json.dumps(_skin())).replace("__CHECK__", json.dumps({**_check(), "go": True}))
        .replace("__S__", session), timeout=60)
     page.wait_for(f"window._vdbg && window._vdbg['gstage:{session}'] && document.getElementById('app').classList.contains('intake')"
-                  " && !!document.querySelector('#workbench > .viewer.gc-stage.info-tab:not([hidden])')",
+                  " && !!document.querySelector('#workbench > .viewer.gc-stage.no-panel:not([hidden])')",
                   timeout=90, what="the CAD stage")
 
 
@@ -830,38 +830,6 @@ def test_the_top_left_corner_lines_up_and_the_crumbs_start_after_the_fold(page, 
         _unsized(page)
 
 
-def test_the_part_panel_folds_like_the_result_panel(page, base_url):
-    """Areen, 18 Dec: the CAD stage's panel (Size, Check, Features) had no way to fold it."""
-    _sized(page, 1440, 900)
-    try:
-        _demo(page, base_url)
-        _cad(page)
-        page.settle(0.4)
-        state = """(() => { const b = document.querySelector('#workbench > .rf-pfold'), r = b.getBoundingClientRect();
-          const v = document.querySelector('#workbench > .viewer.gc-stage:not([hidden])'), bar = v.querySelector(':scope > .v-bar');
-          const canvas = v.querySelector(':scope > .v-canvas').getBoundingClientRect(), p = bar.getBoundingClientRect();
-          const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-          return { shown: r.width > 0, onTop: hit === b, label: b.getAttribute('aria-label'), panel: p.width > 0,
-                   inCorner: p.width > 0 ? (r.right <= p.right && r.right >= p.right - 40 && r.top >= p.top && r.top <= p.top + 30) : null,
-                   canvas: Math.round(canvas.width), gap: Math.round((p.width > 0 ? p.left : canvas.right) - canvas.left) }; })()"""
-        before = page.evaluate(state)
-        assert before["shown"] and before["onTop"] and before["panel"] and before["inCorner"], before
-        assert before["label"] == "Hide panel", before
-        page.evaluate("document.querySelector('#workbench > .rf-pfold').click(); true")
-        page.settle(0.4)
-        folded = page.evaluate(state)
-        assert folded["shown"] and folded["onTop"] and not folded["panel"] and folded["label"] == "Show panel", folded
-        # the canvas already runs under the panel (live 21 Dec): folded, the open gap takes the panel's room
-        assert folded["canvas"] == before["canvas"] and folded["gap"] > before["gap"] + 200, (before, folded)
-        page.evaluate("document.querySelector('#workbench > .rf-pfold').click(); true")
-        page.settle(0.4)
-        assert page.evaluate(state)["panel"] is True
-        assert_clean(page, "the part panel folded and back")
-    finally:
-        page.evaluate("localStorage.removeItem('hexera.panel'); document.getElementById('app').classList.remove('rf-nopanel'); true")
-        _unsized(page)
-
-
 def _fea_check(bodies: int = 9) -> dict:
     """An FEA assembly as the server serves it before its parts are measured (assembly_9.stp, live 21 Dec: 9 bodies,
     the check clean, the assembly's record still to come): the server's own view (application/fea_check)."""
@@ -874,7 +842,7 @@ def _fea_check(bodies: int = 9) -> dict:
 
 
 def _fea_cad(page, session="ws-fea"):
-    """The real FEA CAD stage (the part before meshing, .viewer.gc-stage.fea-stage.info-tab) opened over the demo."""
+    """The real FEA CAD stage (the part before meshing, .viewer.gc-stage.fea-stage.no-panel) opened over the demo."""
     from test_geometry_stage import _skin
     page.evaluate("""(async () => {
       const SKIN = __SKIN__, CHECK = __CHECK__;
@@ -888,7 +856,7 @@ def _fea_cad(page, session="ws-fea"):
     })()""".replace("__SKIN__", json.dumps(_skin())).replace("__CHECK__", json.dumps(_fea_check()))
        .replace("__S__", session), timeout=60)
     page.wait_for(f"window._vdbg && window._vdbg['gstage:{session}'] && document.getElementById('app').classList.contains('intake')"
-                  " && !!document.querySelector('#workbench > .viewer.gc-stage.info-tab:not([hidden])')",
+                  " && !!document.querySelector('#workbench > .viewer.gc-stage.no-panel:not([hidden])')",
                   timeout=90, what="the FEA CAD stage")
 
 
@@ -917,12 +885,9 @@ _OVER = """((sid) => { const r = (e) => e.getBoundingClientRect();
 
 
 @pytest.mark.parametrize("w,h", [(1920, 1080), (1440, 900)])
-def test_the_part_panel_floats_over_the_render_as_on_the_mesh_view(page, base_url, w, h):
-    """Areen, live 21 Dec (assembly_9.stp, 9 bodies): on the CAD stage the panel sat in a column of its own, so the canvas
-    stopped at it and a black slab stood behind the glass card. As on the mesh view (refit.css "the glass work area"):
-    the canvas runs the whole work area, the panel is the floating glass card with the same margins, the toolbar sits in
-    the middle of the open gap between the chat and the panel, the part is framed in that gap, and folding the panel
-    gives the gap the room."""
+def test_the_part_has_the_whole_work_area_and_no_panel(page, base_url, w, h):
+    """Areen, 22 Dec: no panel beside an FEA, CFD or shell part. The canvas runs the whole work area, nothing folds, the
+    toolbar sits in the middle of the room beside the chat, and the part is framed there."""
     import os
 
     from _shots import screenshot
@@ -935,12 +900,9 @@ def test_the_part_panel_floats_over_the_render_as_on_the_mesh_view(page, base_ur
         tag = os.environ.get("SHOTS_TAG", "after")
         screenshot(page, f"{tag}_{w}x{h}.png")
         got = page.evaluate(f"({_OVER})('{sid}')")
-        # the canvas runs under the panel: the whole work area wide
         assert got["canvasL"] == got["viewerL"] and got["canvasR"] == got["viewerR"] == got["viewerL"] + got["wbW"], got
-        assert got["canvasUnder"], got
-        # the same glass card as the mesh view's result panel, with its margins (refit.css .v-glass)
-        assert "blur(26px)" in got["backdrop"] and "gradient" in got["bgImage"], got
-        assert got["radius"] == "14px" and got["marginR"] == 10 and got["marginT"] == 10 and int(got["z"]) >= 6, got
+        assert not got["panel"] and got["gapR"] == got["canvasR"], got
+        assert page.evaluate("document.querySelector('#workbench > .rf-pfold').getBoundingClientRect().width") == 0
         # the toolbar in the middle of the open gap, wholly inside it
         mid = (got["chatR"] + got["gapR"]) / 2
         assert abs(got["toolbarMid"] - mid) <= 3, (got, mid)
@@ -948,17 +910,7 @@ def test_the_part_panel_floats_over_the_render_as_on_the_mesh_view(page, base_ur
         # the part framed in that gap: the camera's window centre is the gap's (viewer.js seenInset)
         il, ir = got["chatR"] - got["canvasL"], got["canvasR"] - got["gapR"]
         assert abs(got["centre"] - (ir - il) / got["canvasW"]) < 0.01, got
-        # folding the panel gives the room to the part: the gap runs to the canvas's right edge
-        page.evaluate("document.querySelector('#workbench > .rf-pfold').click(); true")
-        page.settle(0.6)
-        screenshot(page, f"{tag}_{w}x{h}_panel_folded.png")
-        folded = page.evaluate(f"({_OVER})('{sid}')")
-        assert not folded["panel"] and folded["canvasW"] == got["canvasW"] and folded["gapR"] == folded["canvasR"], folded
-        assert folded["gapR"] - folded["chatR"] > got["gapR"] - got["chatR"] + 200, (got, folded)
-        assert abs(folded["toolbarMid"] - (folded["chatR"] + folded["gapR"]) / 2) <= 3, folded
-        il = folded["chatR"] - folded["canvasL"]
-        assert abs(folded["centre"] + il / folded["canvasW"]) < 0.01, folded
-        assert_clean(page, "the part panel over the render")
+        assert_clean(page, "the part alone in the work area")
     finally:
         page.evaluate("localStorage.removeItem('hexera.panel'); document.getElementById('app').classList.remove('rf-nopanel'); true")
         _unsized(page)
@@ -1327,7 +1279,7 @@ def test_the_chat_is_see_through_once_a_part_is_shown(page, base_url, w, h):
         assert cad["veil"] and cad["canvasLeft"] == 0, cad
         gap_mid = (cad["chatRight"] + cad["gapRight"]) / 2
         assert abs(cad["toolbarMid"] - gap_mid) <= 3, (cad, gap_mid)
-        assert cad["canvasRight"] > cad["gapRight"], cad              # the canvas runs on under the panel
+        assert cad["canvasRight"] == cad["gapRight"], cad             # (no panel beside the part)
         centre = "window._vdbg['gstage:ws-cad'].cam().getWindowCenter()[0]"
 
         def gap_centre(g):

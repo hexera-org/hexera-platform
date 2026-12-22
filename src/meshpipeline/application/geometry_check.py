@@ -559,7 +559,7 @@ def restage(session_id: str) -> dict | None:
     return record
 
 
-def sync_opus_stage(session_id: str, owned: bool, stored: dict | None = None) -> bool:
+def sync_opus_stage(session_id: str, owned: bool, stored: dict | None = None, flow: str = "") -> bool:
     """Every read of the check (api/v1/geometry GET /check, which knows the session): the marker follows whether Opus
     owns the part now, and a named stage drawn under the other reading is drawn again (restage). `stored`: the check
     as just read (read again when not given). True when the stage was drawn again. Never raises."""
@@ -571,6 +571,12 @@ def sync_opus_stage(session_id: str, owned: bool, stored: dict | None = None) ->
         elif not owned and current is not None:
             keep_opus_stage(session_id, None)
             current = None
+        if owned and flow and current is not None and current.get("flow") != flow:
+            # (what Opus set the mesh for, engineer_chat.set_flow: a direction or the ground belong to a flow around)
+            kept = {k: v for k, v in current.items()
+                    if flow == "external" or not k.startswith(("flow_axis", "up_axis", "grounded"))}
+            current = {**kept, "flow": flow, "flow_said": "", "flow_why": "the flow Opus set for this part"}
+            keep_opus_stage(session_id, current)
         stored = (read_check(session_id) if stored is None else stored) or {}
         if stored.get("status") == STATUS_READY and stored.get("named") and stored.get("opus_stage") != current \
                 and isinstance(stored.get("vision"), dict) and stored.get("vision"):

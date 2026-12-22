@@ -110,7 +110,7 @@ def test_the_check_opens_as_a_stage_and_goes_on_by_itself(live):
       split: document.getElementById('app').classList.contains('intake'),
       wb: document.getElementById('app').classList.contains('wb')}}))()""")
     # THE INTAKE'S ONE VIEWER: the part stays beside the conversation until the run starts, its facts beside it
-    assert kept == {"kept": True, "panel": True, "split": True, "wb": True}, kept
+    assert kept == {"kept": True, "panel": False, "split": True, "wb": True}, kept
     done = live.evaluate(f"""(async () => {{
       const {{ endIntake }} = await import('/static/js/viewer/intake_view.js');
       endIntake();
