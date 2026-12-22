@@ -8,7 +8,8 @@
 //   payloads they name; it decodes them with the viewer's own readers (scene/vtk_load, section_volume, compare/payload)
 //   and colours with its own maps (health_view's findings colours, the shape ramp the viewer and Compare share). It
 //   draws no spine, no step text and no panel: the pipeline view places what it returns.
-// Rules it keeps: no mesh picture while a build runs (only the CAD's own views), a node with no view has no entry, one
+// Rules it keeps: a mesh picture only of a step that has finished (while the later ones still run too), each step from
+//   the side Opus chose for it (node.look), a node with no view has no entry, one
 //   colour per part, the part framed (never the far-field box), never a fixed box or a hand-set angle.
 
 import { b64f32, b64u32, b64u8, loadVtk } from "../../viewer/scene/vtk_load.js";
@@ -75,7 +76,12 @@ export function viewOf(node, live) {
   if (vs[0]) return vs[0];
   // a kind this module does not know is drawn by stage_views_light.js; it may show a mesh, so it is offered on the
   // same terms as one: a finished step of a finished build
-  return (!live && node.status === "done" && all.find((v) => !VIEW_ORDER.includes(v.kind))) || null;
+  return (node.status === "done" && all.find((v) => !VIEW_ORDER.includes(v.kind))) || null;
+}
+/** OPUS'S VIEW OF A STEP (render/stage_looks): {dir, up, zoom?, at?, cut?} on its node, or null (the build's own camera). */
+export function lookOf(node) {
+  const l = node && node.look, v3 = (a) => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite);
+  return l && v3(l.dir) && v3(l.up) ? l : null;
 }
 const isLive = (g) => !!(g && (g.live || g.status === "building"));
 /** EXPORT SHIPS THE DELIVERED MESH: on a finished build an export with no view of its own is pictured by the view of the
@@ -232,7 +238,7 @@ function surfaceLayers(surf, C, { quality = false } = {}) {
    faces showing the elements across the part (section_volume.crinkle, as the viewer's Section cuts). The plane is
    square to the part's longest axis (its profile: an L-bracket's L, a pipe's ring), the half kept the one whose cut
    faces the camera (the camera looks a little along that axis, so the cut is seen three-quarter on). */
-function sectionLayers(vol, k, cam, C) {
+function sectionLayers(vol, k, cam, C, cut = null) {
   if (vol.scaledBy !== k) {
     const by = k / (vol.scaledBy || 1);
     for (let i = 0; i < vol.pts.length; i++) vol.pts[i] *= by;
@@ -240,8 +246,8 @@ function sectionLayers(vol, k, cam, C) {
     vol.scaledBy = k;
   }
   const b = grow(EMPTY(), vol.pts), ext = [b[1] - b[0], b[3] - b[2], b[5] - b[4]];
-  const ax = [0, 1, 2].sort((x, y) => ext[y] - ext[x] || Math.abs(cam.dir[y]) - Math.abs(cam.dir[x]))[0];
-  const at = (b[2 * ax] + b[2 * ax + 1]) / 2;
+  const ax = cut ? cut.axis : [0, 1, 2].sort((x, y) => ext[y] - ext[x] || Math.abs(cam.dir[y]) - Math.abs(cam.dir[x]))[0];
+  const at = cut ? cut.at : (b[2 * ax] + b[2 * ax + 1]) / 2;
   const flip = cam.dir[ax] < 0;
   const out = crinkle(vol, ax, at, flip, null);
   return { cut: { axis: ax, at, kept: flip ? "above" : "below" }, layers: [
@@ -367,6 +373,11 @@ function place(cam, spec, bounds, aspect, sample) {
   cam.setViewUp(...spec.up);
   fitBounds(cam, bounds, aspect, FIT_FILL);
   if (!spec.parallel) refine(cam, sample, aspect, FIT_FILL);
+  if (spec.zoom > 1 && spec.at) {                          // closer, on the point Opus chose
+    const v = sub(cam.getPosition(), cam.getFocalPoint()).map((x) => x / spec.zoom);
+    cam.setFocalPoint(...spec.at);
+    cam.setPosition(spec.at[0] + v[0], spec.at[1] + v[1], spec.at[2] + v[2]);
+  }
 }
 
 // ------------------------------------------------------------------------------------------------- the one renderer
@@ -442,14 +453,6 @@ function actorOf(V, l) {
   return { actor, mapper, pd };
 }
 
-/** screen pixels an element needs for the eye to read it; below it the large picture gets a close-up */
-const READABLE_PX = 7;
-/** and below this its edges are only noise over the part: none are drawn */
-const CROWDED_PX = 1.6;
-/** the finest element's size on screen in a close-up */
-const CLOSE_PX = 18;
-/** the pictures that show the mesh itself (not a colour on it): a fine one is shown as the part and a close-up */
-const PLAIN_MESH = (st) => st.layers.some((l) => l.edges) && !st.layers.some((l) => l.rgb);
 /** Up to `most` of the points these layers really draw (a cut's points are the whole mesh's), and their bounds. */
 function shownPoints(layers, most = 24000) {
   const used = layers.filter((l) => l.type === "surface" && l.part);
@@ -461,83 +464,30 @@ function shownPoints(layers, most = 24000) {
   const pts = new Float32Array(out);
   return { pts, bounds: grow(EMPTY(), pts) };
 }
-/** Where a point stands in the picture the camera makes: [x, y] from its left and top, 0 to 1. */
-function placeIn(cam, at, aspect) {
-  const eye = cam.getPosition(), v = unit(sub(cam.getFocalPoint(), eye)), right = unit(cross(v, cam.getViewUp()));
-  const up = cross(right, v), d = sub(at, eye), depth = dot(d, v), t = Math.tan((cam.getViewAngle() * Math.PI / 180) / 2);
-  return [0.5 + dot(d, right) / (2 * depth * t * aspect), 0.5 - dot(d, up) / (2 * depth * t)];
-}
-/** THE CLOSE-UP'S SPOT: the finest elements in plain sight. The part is looked at along the build's camera direction
- *  through a coarse grid; in each square the front-most element is the visible one, and a square counts only when the
- *  squares around it are filled and at about its depth (a face, not a rim or a hole). -> {at, half} (mm) or null. */
-function finestSpot(layers, spec, height) {
-  const d = spec.dir, right = unit(cross(spec.up, d)), up = cross(d, right), N = 40;
-  const els = [];
-  for (const l of layers) {
-    if (l.type !== "surface" || !l.part || !l.edges) continue;
-    const p = l.pts, q = l.polys;
-    for (let i = 0; i < q.length; i += q[i] + 1) {
-      const a = 3 * q[i + 1], b = 3 * q[i + 2], c = 3 * q[i + 3];
-      const at = [0, 1, 2].map((k) => (p[a + k] + p[b + k] + p[c + k]) / 3);
-      els.push({ at, x: dot(at, right), y: dot(at, up), z: dot(at, d),
-                 size: Math.max(Math.hypot(p[b] - p[a], p[b + 1] - p[a + 1], p[b + 2] - p[a + 2]),
-                                Math.hypot(p[c] - p[a], p[c + 1] - p[a + 1], p[c + 2] - p[a + 2])) });
-    }
-  }
-  if (!els.length) return null;
-  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-  for (const e of els) { x0 = Math.min(x0, e.x); x1 = Math.max(x1, e.x); y0 = Math.min(y0, e.y); y1 = Math.max(y1, e.y); }
-  const step = Math.max(x1 - x0, y1 - y0) / N || 1, front = new Map();
-  const key = (i, j) => i * 1000 + j;
-  for (const e of els) {
-    const k = key(Math.floor((e.x - x0) / step), Math.floor((e.y - y0) / step)), f = front.get(k);
-    if (!f || e.z > f.z) front.set(k, e);
-  }
-  let best = null, any = null;
-  front.forEach((e, k) => {
-    if (!any || e.z > any.z) any = e;
-    const i = Math.floor(k / 1000), j = k % 1000;
-    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
-      const o = front.get(key(i + a, j + b));
-      if (!o || Math.abs(o.z - e.z) > 3 * step) return;
-    }
-    if (!best || e.size < best.size) best = e;
-  });
-  const e = best || any;
-  return { at: e.at, half: e.size * height / (2 * CLOSE_PX) };
-}
-function placeClose(cam, spec, { at, half }) {
-  cam.setParallelProjection(true);
-  cam.setParallelScale(half);
-  cam.setFocalPoint(...at);
-  cam.setPosition(at[0] + spec.dir[0] * half * 4, at[1] + spec.dir[1] * half * 4, at[2] + spec.dir[2] * half * 4);
-  cam.setViewUp(...spec.up);
-}
-
 /** Draw `layers` through the camera into a PNG (data URL) of w x h CSS pixels at `scale`. */
-function draw(layers, spec, frame, w, h, scale, close = null) {
+function draw(layers, spec, frame, w, h, scale) {
   const job = queue.then(async () => {
     const V = window.vtk, g = renderer();
     const pw = Math.max(1, Math.round(w * scale)), ph = Math.max(1, Math.round(h * scale));
     g.view.setSize(pw, ph);
     const cam = g.ren.getActiveCamera();
-    if (close) placeClose(cam, spec, close); else place(cam, spec, frame, pw / ph, spec.sample);
-    // THE ELEMENT EDGES: full strength and a full pixel wide where an element has room on screen, thinner and fainter as
-    // they crowd, and none where an element is about a pixel (they would paint over the part's shading, or the quality
-    // colours): there the close-up shows the mesh. An element's room: the part's surface seen from one side (a quarter
-    // of its area, as for any closed surface) over the elements on that side.
+    place(cam, spec, frame, pw / ph, spec.sample);
+    // THE ELEMENT EDGES, always drawn on a mesh's picture: full strength and a full pixel wide where an element has room
+    // on screen, thinner and fainter as they crowd, so the part's shading (or the quality colours) still reads. An
+    // element's room: the part's surface seen from one side (a quarter of its area, as for any closed surface) over the
+    // elements on that side.
     const meshed = layers.filter((l) => l.edges);
     let fade = 1, room = null;
-    if (meshed.length && !close) {
+    if (meshed.length) {
       const dist = Math.hypot(...sub(cam.getPosition(), cam.getFocalPoint()));
       const mmPerPx = 2 * Math.tan((cam.getViewAngle() * Math.PI / 180) / 2) * dist / ph;
       const cells = meshed.reduce((n, l) => n + count(l.polys), 0), area = meshed.reduce((n, l) => n + areaOf(l), 0);
       room = Math.sqrt((area / 4) / (mmPerPx * mmPerPx) / Math.max(1, cells / 2)) / scale;
       fade = Math.min(1, Math.max(0, (room - 1.5) / 6));
     }
-    const made = layers.map((l) => actorOf(V, { ...l, width: (l.width || 1) * scale * (l.edges && room !== null ? Math.min(1, room / 5) : 1), size: l.size ? l.size * scale : 0,
-      edges: !l.edges || (room !== null && room < CROWDED_PX) || (l.rgb && fade < 0.15) ? null
-        : mix(l.colour, l.edges, l.rgb ? fade : 0.4 + 0.6 * fade) }));
+    const made = layers.map((l) => actorOf(V, { ...l, width: (l.width || 1) * scale * (l.edges && room !== null ? Math.min(1, Math.max(0.35, room / 5)) : 1), size: l.size ? l.size * scale : 0,
+      edges: !l.edges || (l.rgb && fade < 0.15) ? null
+        : mix(l.colour, l.edges, l.rgb ? fade : 0.35 + 0.65 * fade) }));
     made.forEach((m) => g.ren.addActor(m.actor));
     g.ren.resetCameraClippingRange();
     const shot = g.view.captureNextImage("image/png");
@@ -548,8 +498,7 @@ function draw(layers, spec, frame, w, h, scale, close = null) {
     g.ren.removeAllViewProps();
     made.forEach((m) => { try { m.actor.delete(); m.mapper.delete(); m.pd.delete(); } catch (e) { /* gone */ } });
     g.pictures++;
-    const spotAt = !close && spec.spot ? placeIn(cam, spec.spot.at, pw / ph) : null;
-    return { url, camera, room, spotAt };
+    return { url, camera, room };
   });
   queue = job.catch(() => null);
   return job;
@@ -582,7 +531,7 @@ async function lightStage(graph, node, v, opts, C) {
   const as = /\.bin(\?|$)/.test(v.url) ? "bin" : "json";
   const payload = await load(v.url, as, opts);
   const got = await mod.lightView(v.kind, payload, {
-    url: v.url, node, graph, colours: C, load: (u, a) => load(u, a || "json", opts),
+    url: v.url, node, look: lookOf(node), graph, colours: C, load: (u, a) => load(u, a || "json", opts),
     skinLayers: (skin, c) => skinLayers(skin, c || C), surfaceLayers: (surf, c, o) => surfaceLayers(surf, c || C, o || {}), mm,
   });
   if (!got) return null;
@@ -679,9 +628,11 @@ async function drawAll(jobs, opts) {
   const C2 = C;
   for (const j of jobs) {
     if (!j.stage || j.draw === false) continue;
+    // (each step from the side Opus chose for it, else through the build's one camera)
+    const look = lookOf(j.node), seenFrom = look ? { ...spec, dir: look.dir, up: look.up, zoom: look.zoom, at: look.at } : spec;
     const el = pictureEl(j.node.id, j.stage.view, w, h);
     if (j.stage.image) { el.appendChild(imgEl("sp-part", j.stage.image)); j.el = el; j.bounds = null; continue; }
-    if (j.stage.vol) { const sl = sectionLayers(j.stage.vol, j.stage.volScale, spec, C2); j.stage.layers = sl.layers; j.cut = sl.cut; }
+    if (j.stage.vol) { const sl = sectionLayers(j.stage.vol, j.stage.volScale, seenFrom, C2, look && look.cut); j.stage.layers = sl.layers; j.cut = sl.cut; }
     const domain = j.stage.domain || (opts.domainBox && validBounds(opts.domainBox) ? opts.domainBox : null);
     if (domain) j.domain = domain.slice();
     if (domain && opts.domainInset) {
@@ -695,27 +646,15 @@ async function drawAll(jobs, opts) {
         ...speck], { ...spec, parallel: true, sample: null }, domain, iw, ih, scale);
       j.inset = d.url;
     }
-    // (the large picture alone is framed on what it shows: a mesh cut in half is centred, not left where the whole was)
-    let own = spec, frame = all;
-    if (opts.frameShown) {
+    // (the large picture, and one Opus chose the side of, are framed on what they show: a mesh cut in half is centred, not left where the whole was)
+    let own = seenFrom, frame = all;
+    if (opts.frameShown || look) {
       const seen = shownPoints(j.stage.layers);
-      if (validBounds(seen.bounds)) { own = { ...spec, sample: seen.pts }; frame = seen.bounds; }
+      if (validBounds(seen.bounds)) { own = { ...seenFrom, sample: seen.pts }; frame = seen.bounds; }
     }
-    const spot = opts.closeUp ? finestSpot(j.stage.layers, spec, opts.closeUp.height) : null;
-    const got = await draw(j.stage.layers, { ...own, spot }, frame, w, h, scale);
-    if (opts.split && got.room && got.room < READABLE_PX && PLAIN_MESH(j.stage)) {
-      // a small picture of a fine mesh: the part on the left, its elements close up on the right
-      const cw = Math.round(w * 0.44), near = finestSpot(j.stage.layers, spec, h);
-      const part = await draw(j.stage.layers, own, frame, w - cw, h, scale), close = await draw(j.stage.layers, spec, all, cw, h, scale, near);
-      el.appendChild(imgEl("sp-part", part.url, `right:auto;width:${w - cw}px`));
-      el.appendChild(imgEl("sp-near", close.url, `left:auto;width:${cw}px`));
-      el.style.overflow = "hidden";
-    } else el.appendChild(imgEl("sp-part", got.url));
+    const got = await draw(j.stage.layers, own, frame, w, h, scale);
+    el.appendChild(imgEl("sp-part", got.url));
     j.el = el; j.camera = got.camera; j.room = got.room;
-    if (spot) {
-      j.closeUp = (await draw(j.stage.layers, spec, all, opts.closeUp.width, opts.closeUp.height, scale, spot)).url;
-      j.spotAt = got.spotAt;
-    }
     j.stage.layers = null;                                  // the geometry goes; the image stays
   }
   return jobs;
@@ -724,10 +663,8 @@ async function drawAll(jobs, opts) {
 /**
  * THE PICTURES OF A BUILD: Map nodeId -> {el, bounds, view, camera[, domain]} - a picture per node that has a view.
  * `graph`: GET /parts/{sid}/builds/{n}/graph.
- * opts: width, height (CSS px of one picture), scale (drawing px per CSS px), split (a small picture
- * of a fine mesh is the part and a close-up side by side), only (node ids), fetch(url, "json"|"bin")
- * (the payloads; default: the API with the session's headers), closeUp {width, height} (a mesh too fine to read whole
- * also gets `closeUp`, a picture of its finest visible spot).
+ * opts: width, height (CSS px of one picture), scale (drawing px per CSS px), only (node ids), fetch(url, "json"|"bin")
+ * (the payloads; default: the API with the session's headers).
  */
 export async function stagePictures(graph, opts = {}) {
   const out = new Map();
@@ -742,7 +679,7 @@ export async function stagePictures(graph, opts = {}) {
     if (!j.el) return;
     out.set(j.key, { el: j.el, bounds: j.bounds, view: j.stage.view, camera: j.camera || null,
       ...(j.domain ? { domain: j.domain } : {}), ...(j.cut ? { cut: j.cut } : {}), ...(j.inset ? { inset: j.inset } : {}),
-      ...(j.room ? { room: j.room } : {}), ...(j.closeUp ? { closeUp: j.closeUp, spotAt: j.spotAt } : {}) });
+      ...(j.room ? { room: j.room } : {}) });
   });
   return out;
 }
@@ -811,13 +748,10 @@ export function stageStack(graph, nodeId, host, opts = {}) {
     const wantsBox = FLOW_KINDS.has(chosen.kind);
     const iw = Math.round(Math.min(W0 * 0.24, 220)), ih = Math.round(iw * 0.62);
     // the inset keeps a column of its own at the right, so it never lies over the part
-    const column = Math.max(120, W0 - iw - 16), closeW = Math.round(Math.min(W0 * 0.56, bigH * 1.5));
-    const drawBig = (width, more = {}) => stagePictures(graph, { ...opts, only: [shownId], width, height: bigH, domainBox, frameShown: true,
-      ...(wantsBox ? { domainInset: { width: iw, height: ih } } : {}), ...more });
-    let big = shownId ? await drawBig(wantsBox && domainBox ? column : W0) : new Map();
-    // a mesh whose elements are too small to read even this large shares the room with a close-up of them
-    const first = big.get(shownId);
-    if (!gone && first && first.room && first.room < READABLE_PX) big = await drawBig(W0 - closeW - 12, { closeUp: { width: closeW, height: bigH } });
+    const column = Math.max(120, W0 - iw - 16);
+    const drawBig = (width) => stagePictures(graph, { ...opts, only: [shownId], width, height: bigH, domainBox, frameShown: true,
+      ...(wantsBox ? { domainInset: { width: iw, height: ih } } : {}) });
+    const big = shownId ? await drawBig(wantsBox && domainBox ? column : W0) : new Map();
     if (gone) return null;
     const e = big.get(shownId);
     if (e) {
@@ -830,23 +764,6 @@ export function stageStack(graph, nodeId, host, opts = {}) {
         const from = (graph.nodes || []).find((n) => n.id === shownId) || {};
         wrap.appendChild(note("sp-from", `The part as after ${from.label || shownId}`,
           `left:0;top:${H0 - bigH}px`));
-      }
-      if (e.closeUp) {
-        const f = document.createElement("figure");
-        f.className = "sp-pic sp-close";
-        f.style.cssText = `position:absolute;right:0;top:${H0 - bigH}px;margin:0;width:${closeW}px;height:${bigH}px;overflow:hidden;border-radius:8px;pointer-events:none`;
-        f.appendChild(imgEl("sp-close-img", e.closeUp));
-        const cap = document.createElement("figcaption");
-        cap.textContent = "Close-up";
-        cap.style.cssText = "position:absolute;left:10px;top:8px;padding:2px 7px;border-radius:5px;font-size:11px;line-height:1.5;color:var(--text);background:var(--background)";
-        f.appendChild(cap);
-        wrap.appendChild(f);
-        if (e.spotAt) {
-          const at = document.createElement("i");            // where on the part the close-up is
-          at.className = "sp-spot";
-          at.style.cssText = `position:absolute;left:${(e.spotAt[0] * 100).toFixed(2)}%;top:${(e.spotAt[1] * 100).toFixed(2)}%;width:16px;height:16px;margin:-8px 0 0 -8px;border:1.5px solid var(--text-bright);border-radius:4px;box-shadow:0 0 0 1px rgba(0,0,0,.6)`;
-          e.el.appendChild(at);
-        }
       }
       if (e.inset && e.domain) {
         const box = document.createElement("figure");

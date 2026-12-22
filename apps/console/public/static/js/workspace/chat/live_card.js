@@ -297,13 +297,15 @@ export function createLiveCard(host, deps) {
     const st = status(), sub = subLine(card);
     return `<div class="lc-top"><button type="button" class="lc-name" aria-expanded="${!folded}">`
       + `<span class="lc-title">${esc(card.title)}</span>${sub ? `<span class="lc-sub">· ${esc(sub)}</span>` : ""}</button>`
-      + `<span class="lc-state" aria-live="polite">${esc(st.word)}</span></div>`
-      + (folded ? "" : `<div class="lc-body">${formHtml()}</div>`)
+      + `<span class="lc-state" aria-live="polite">${esc(st.word)}</span>`
+      + `<button type="button" class="lc-min" aria-label="${folded ? "Open the card" : "Minimize the card"}" title="${folded ? "Open" : "Minimize"}">${CHEV}</button></div>`
+      // minimized: one slim bar, so the chat above it can be read; a click anywhere on it opens the card again
+      + (folded ? "" : `<div class="lc-body">${formHtml()}</div>`
       + `<div class="lc-foot"><span class="lc-says" role="status">${esc(st.foot)}</span>`
       + `<button type="button" class="lc-save"${st.canSave ? "" : " disabled"}>Save</button>`
       // starting: the shared working look (press.css), its spinner before the word
       + `<button type="button" class="lc-go"${st.go ? "" : " disabled"}${sending ? ` aria-busy="true"` : ""}>`
-      + `${sending ? `<span class="press-spin" aria-hidden="true"></span>` : ""}${esc(card.button || "Proceed")}</button></div>`;
+      + `${sending ? `<span class="press-spin" aria-hidden="true"></span>` : ""}${esc(card.button || "Proceed")}</button></div>`);
   }
 
   /* what a keystroke changes: the marks, the state word, the line and the two buttons - the inputs stay as typed */
@@ -320,6 +322,7 @@ export function createLiveCard(host, deps) {
       if (was) was.textContent = on && r.dataset.was ? r.dataset.was : "";
     }
     el.querySelector(".lc-state").textContent = st.word;
+    if (folded) return;                                    // (the bar alone: no line, no buttons)
     el.querySelector(".lc-says").textContent = st.foot;
     el.querySelector(".lc-save").disabled = !st.canSave;
     el.querySelector(".lc-go").disabled = !st.go;
@@ -421,8 +424,15 @@ export function createLiveCard(host, deps) {
 
   function onClick(ev) {
     const b = ev.target && ev.target.closest && ev.target.closest("button");
-    if (!b || !card) return;
-    if (b.classList.contains("lc-name")) { folded = !folded; draw(); return; }
+    if (!card || mode() !== "card") return;
+    if (folded || (b && (b.classList.contains("lc-name") || b.classList.contains("lc-min")))) {
+      folded = !folded;
+      draw();
+      const m = el && el.querySelector(".lc-min");
+      if (m) m.focus({ preventScroll: true });
+      return;
+    }
+    if (!b) return;
     if (b.dataset.remove) {
       const id = b.dataset.remove, i = ed.added.findIndex((a) => `limit:${a.metric}` === id);
       if (i >= 0) ed.added.splice(i, 1); else { ed.removed.add(id); ed.edits.delete(id); }

@@ -7,6 +7,7 @@ import logging
 import math
 import tempfile
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -30,6 +31,11 @@ _EDGES = {
 }
 
 
+def _how_read(reading: dict[str, Any] | None) -> dict[str, Any]:
+    from meshpipeline.engineer.gmsh_prep import reading_of
+    return reading_of(reading)
+
+
 #: what a child imports as triangles (engineer/part_input: a mesh upload's canonical STL, or a CAD part's own surface)
 SURFACE_SUFFIXES = (".stl",)
 #: OpenCascade's STEP reader takes a target unit; its IGES and BREP readers do not (17 Dec, dev: every IGES chat turn
@@ -37,11 +43,13 @@ SURFACE_SUFFIXES = (".stl",)
 _TARGET_UNIT_SUFFIXES = (".step", ".stp")
 
 
-def load(gmsh, cad_path: str, unit_to_mm: float = 1.0) -> dict[str, Any]:
+def load(gmsh, cad_path: str, unit_to_mm: float = 1.0, reading: dict[str, Any] | None = None) -> dict[str, Any]:
     """Import the part, scale it to millimetres, and make an assembly conformal (bonded parts share their faces), the
     same way in every child, so a number the engineer saw in the scene names the same entity in the build. A CAD file
     comes in as the product reads it (an IGES through cad/iges_read, the reader the staging and the check use); an
-    STL (SURFACE_SUFFIXES) as a triangle surface split into faces at its folds (load_surface)."""
+    STL (SURFACE_SUFFIXES) as a triangle surface split into faces at its folds (load_surface).
+    `reading`: how Opus asked for it to be read after a build failed (gmsh_prep.READING); none: as below."""
+    how = _how_read(reading)
     gmsh.model.add("part")
     k = float(unit_to_mm or 1.0)
     if Path(str(cad_path)).suffix.lower() in SURFACE_SUFFIXES:
@@ -59,10 +67,14 @@ def load(gmsh, cad_path: str, unit_to_mm: float = 1.0) -> dict[str, Any]:
         # THE MESHER'S PREPARATION (ASM9, 21 Dec: a tube's vent holes on its seam left 6-micron edges that hung every
         # surface mesher, and skins over its boss holes made the fragment misread it): edges shorter than their own
         # tolerance dropped, zero-thickness skins left out of the mesh (engineer/gmsh_prep.prepare_solids)
-        dropped = PREP.prepare_solids(gmsh)
-        if abs(k - 1.0) > 1e-12:
-            gmsh.model.occ.dilate(gmsh.model.getEntities(), 0.0, 0.0, 0.0, k, k, k)
-            gmsh.model.occ.synchronize()
+        # in millimetres first, so every later step sees the same part whatever unit it was staged in
+        if how["scaling"] == "gmsh":
+            PREP.dilate(gmsh, k)
+        else:
+            PREP.to_mm(gmsh, k)
+        if how["heal"]:
+            PREP.heal(gmsh)
+        dropped = PREP.prepare_solids(gmsh) if how["prepare"] else None
         return closed, dropped
 
     def again() -> None:
@@ -74,7 +86,7 @@ def load(gmsh, cad_path: str, unit_to_mm: float = 1.0) -> dict[str, Any]:
     closed, dropped = read()
     # A CONFORMAL ASSEMBLY ONLY WHEN THE FRAGMENT IS RIGHT (ASM9, 21 Dec: bolts through a tube; OpenCascade gave the
     # tube the bolts, washers and a plate, and every build failed): a body the fragment gets wrong is meshed as drawn
-    bonding = PREP.bond(gmsh, again)
+    bonding = PREP.bond(gmsh, again) if how["bond"] else PREP.unbonded(gmsh)
     out: dict[str, Any] = {"volumes": len(gmsh.model.getEntities(3)), "bonded": bool(bonding.get("bonded")),
                            "unit_to_mm": k}
     if bonding.get("apart"):
@@ -196,8 +208,14 @@ def drop_back_to_back(tris: np.ndarray) -> tuple[np.ndarray, int]:
 
 
 def splits_in_time(stl: Path, limit_s: float) -> bool:
-    """Whether gmsh splits this triangle surface into faces within the limit: tried in a child process of its own, which
-    is stopped at the limit (a C loop inside gmsh cannot be stopped from here)."""
+    """Whether gmsh splits this triangle surface into faces within the limit (split_reason says why not)."""
+    return split_reason(stl, limit_s) is None
+
+
+def split_reason(stl: Path, limit_s: float) -> str | None:
+    """None when gmsh splits this triangle surface into faces within the limit, else why not, in words: tried in a
+    child process of its own, which is stopped at the limit (a C loop inside gmsh cannot be stopped from here). (21 Dec,
+    tri: a split that RAISED was said as "did not split within 120 s"; it is now said with gmsh's own error.)"""
     import subprocess
     import sys
     try:
@@ -205,8 +223,13 @@ def splits_in_time(stl: Path, limit_s: float) -> bool:
                             capture_output=True, timeout=limit_s, check=False)
     except subprocess.TimeoutExpired:
         logger.warning("gmsh did not split %s into faces within %.0f s", stl, limit_s)
-        return False
-    return rc.returncode == 0
+        return f"gmsh did not split the surface into faces within {limit_s:.0f} s"
+    if rc.returncode == 0:
+        return None
+    text = (rc.stderr or b"").decode("utf-8", "replace") + (rc.stdout or b"").decode("utf-8", "replace")
+    said = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    last = next((ln for ln in reversed(said) if "Error" in ln or "Exception" in ln), said[-1] if said else "")
+    return f"gmsh's split into faces failed (exit {rc.returncode}): {last[:160]}".rstrip(": ")
 
 
 def _split_only(stl: str) -> None:
@@ -242,13 +265,21 @@ def load_surface(gmsh, path: str | Path, unit_to_mm: float = 1.0) -> dict[str, A
     with tempfile.TemporaryDirectory(prefix="engineer_surface_") as tmp:
         mm = Path(tmp) / "surface_mm.stl"
         _write_stl(mm, tris)
-        splits = splits_in_time(mm, limit)
+        why = split_reason(mm, limit)
         gmsh.merge(str(mm))
     gmsh.model.mesh.removeDuplicateNodes()
-    if not splits:
-        # LOCAL FIX, NEVER FATAL: the part is read as one face of its triangles rather than waited on
+    if why is not None:
+        # LOCAL FIX, NEVER FATAL: the part is read as one face of its triangles rather than waited on; a closed one
+        # still bounds its volume (21 Dec, tri: b002_054 got no volume at all, so every build made no elements)
         out["faces_from"] = "the triangle surface as one face (it could not be split into faces)"
-        out["geometry_note"] = f"gmsh did not split the surface into faces within {limit:.0f} s"
+        out["geometry_note"] = why
+        if closed:
+            try:
+                bodies, cavities = surface_volumes(gmsh, tris)
+                if bodies > 1 or cavities:
+                    out["bodies"], out["sealed_cavities"] = bodies, cavities
+            except Exception as exc:      # noqa: BLE001 - faces only, said
+                out["volume_note"] = f"{type(exc).__name__}: {exc}"[:200]
         out["volumes"] = len(gmsh.model.getEntities(3))
         return out
     try:
@@ -927,18 +958,27 @@ GMSH_TET10_TO_SOLVER = (0, 1, 2, 3, 4, 5, 6, 7, 9, 8)
 _TET_KEYS = ("scaled_jacobian", "aspect", "jac_ratio", "min_dihedral", "max_dihedral")
 
 
+#: tetrahedra measured at a time: a chunk's arrays stay near the processor's cache
+_TET_CHUNK = 20_000
+
+
 def tet_measures(X: np.ndarray) -> dict[str, np.ndarray]:
     """engines/fea_quality.element_measures on one block of tetrahedra (E, 4|10, 3; midside nodes in the solver's
-    order), in chunks: the corner scaled Jacobian (#1130: one figure for 4- and 10-node tets, below 0 when invalid,
+    order), in chunks on the job's cores: the corner scaled Jacobian (#1130: one figure for 4- and 10-node tets, below 0 when invalid,
     curved included), the aspect and Jacobian ratios, the dihedral angles."""
+    from meshpipeline.engines.determinism import job_cpus
     from meshpipeline.engines.fea_quality import element_measures
 
-    got: dict[str, list[np.ndarray]] = {k: [] for k in _TET_KEYS}
-    for at in range(0, len(X), 200_000):
-        m = element_measures(X[at:at + 200_000])
-        for key in _TET_KEYS:
-            got[key].append(np.asarray(m[key], dtype=float))
-    return {k: np.concatenate(v) if v else np.zeros(0) for k, v in got.items()}
+    def one(at: int) -> list[np.ndarray]:
+        m = element_measures(X[at:at + _TET_CHUNK])
+        return [np.asarray(m[key], dtype=float) for key in _TET_KEYS]
+    starts = range(0, len(X), _TET_CHUNK)
+    if len(starts) < 2:
+        got = [one(at) for at in starts]
+    else:                                 # (numpy lets go of Python's lock while it computes)
+        with ThreadPoolExecutor(max_workers=max(1, min(int(job_cpus()), len(starts)))) as pool:
+            got = list(pool.map(one, starts))
+    return {k: np.concatenate([g[i] for g in got]) if got else np.zeros(0) for i, k in enumerate(_TET_KEYS)}
 
 
 def shape_measures(blocks: list[np.ndarray], measured: list[dict[str, np.ndarray]] | None = None) -> dict[str, Any]:

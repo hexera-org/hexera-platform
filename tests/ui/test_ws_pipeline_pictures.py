@@ -105,15 +105,15 @@ def test_idle_and_volume_selected_draw_the_real_part(live, base_url, size):
 
 
 @pytest.mark.parametrize("size", SIZES, ids=lambda s: f"{s[0]}x{s[1]}")
-def test_running_has_cad_pictures_only(live, base_url, size):
+def test_running_has_a_picture_of_each_finished_step(live, base_url, size):
     _open(live, base_url, graph=running_graph(), builds=[{"number": 14, "status": "building"}], size=size)
     live.wait_for(f"{PANE}.querySelector('.wpl-step.is-running')", what="the running step")
-    got = _pictured(live, 2, "the CAD pictures")
-    assert sorted({g[0] for g in got}) == ["cad", "check"], got
-    # while it runs every mesh step waits in a dashed slot, done or not (p3_running); the CAD stages show their pictures
+    got = _pictured(live, 3, "the finished steps' pictures")
+    assert sorted({g[0] for g in got}) == ["cad", "check", "surface"], got
+    # the step still running waits in a dashed slot; each finished one shows its picture (Areen, 21 Dec)
     slots = _slots(live)
     dashed = {x[0] for x in slots if x[2] == "dashed"}
-    assert dashed == {"surface", "volume"}, slots
+    assert dashed == {"volume"}, slots
     assert not [x for x in slots if x[7] and x[2] == "dashed"], slots
     _one_box(slots)
     _shoot(live, f"running_{size[0]}x{size[1]}.png")

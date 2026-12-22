@@ -58,6 +58,28 @@ def _int(text: str) -> int | None:
         return None
 
 
+#: gmsh's surface stage as its log tells it: a surface started (its tag and algorithm), the stage begun and done
+SURFACE_LINE = re.compile(r"Meshing surface (\d+)\s*\(([^)]*)\)")
+START_2D_LINE = re.compile(r"Meshing 2D")
+END_2D_LINE = re.compile(r"Done meshing 2D")
+_CROSSINGS = re.compile(r"^surface_cross: \d+ crossing\(s\) -> (\d+)", re.M)
+
+
+_BETWEEN = re.compile(r"^surface_cross: .* (\d+) of them between two bodies", re.M)
+
+
+def crossings_between(text: str) -> int:
+    """How many of the crossings left were between two bodies, by the build's log."""
+    n = _BETWEEN.findall(text)
+    return int(n[-1]) if n else 0
+
+
+def crossings_left(text: str) -> int:
+    """How many places a build's surface still crossed itself after its last mend, by its log."""
+    left = _CROSSINGS.findall(text)
+    return int(left[-1]) if left else 0
+
+
 def parse_line(line: str) -> dict[str, Any]:
     """What one gmsh log line says: {"stage"?, "pct"?, "elements"?, "nodes"?} (empty when it says none of them)."""
     out: dict[str, Any] = {}

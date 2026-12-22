@@ -61,6 +61,11 @@ class Run:
     jailed: bool = False
 
 
+#: a mesh script's room: the machine's memory is the build's own (the worker's cgroup holds it), and it is stopped
+#: only when it runs far past any build's volume stage
+MESH_WALL_S = 3600.0
+
+
 def _granted_whole() -> list[str]:
     """The folders the interpreter needs, outermost only: the system folders, and the interpreter's own (the venv, the
     base install, its stdlib and site-packages); never a folder that holds the repository or a home."""
@@ -139,8 +144,21 @@ def _env(work: Path) -> dict[str, str]:
             "LANG": "C.UTF-8", "PYTHONDONTWRITEBYTECODE": "1"}
 
 
-def run(code: str, data: Mapping[str, bytes], *, limits: Limits = Limits()) -> Run:
-    """Run `code` jailed over `data` ({relative path: bytes}, copied into the read-only data folder)."""
+def run_mesh(code: str, part: bytes, keep: Path, *, cores: int = 1) -> Run:
+    """Run Opus's meshing script jailed on `part` (a BREP in mm); its mesh, as plain arrays, is copied to `keep`."""
+    try:
+        total = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
+    except (ValueError, OSError):
+        total = 16 * 1024 ** 3
+    lim = Limits(memory_bytes=max(8 * 1024 ** 3, int(total)), cpu_s=int(MESH_WALL_S * max(1, cores)),
+                 wall_s=MESH_WALL_S, file_bytes=8 * 1024 ** 3)
+    return run(code, {"part.brep": part}, limits=lim, mesh_to=Path(keep), cores=max(1, int(cores)))
+
+
+def run(code: str, data: Mapping[str, bytes], *, limits: Limits = Limits(), mesh_to: Path | None = None,
+        cores: int = 1) -> Run:
+    """Run `code` jailed over `data` ({relative path: bytes}, copied into the read-only data folder). `mesh_to`: the
+    code is a meshing script (picture_child._mesh_run) and its mesh goes there."""
     t0 = time.monotonic()
     root = Path(tempfile.mkdtemp(prefix="hx-pic-"))
     try:
@@ -160,6 +178,7 @@ def run(code: str, data: Mapping[str, bytes], *, limits: Limits = Limits()) -> R
         spec = {"code_file": str(work / "code.py"), "data_dir": str(data_dir), "lib_dir": str(lib_dir),
                 "work_dir": str(work), "out_dir": str(out), "read_only": runtime_roots(),
                 "list_only": list_roots(),
+                **({"mesh": True, "cores": cores} if mesh_to is not None else {}),
                 "limits": {"memory_bytes": limits.memory_bytes, "cpu_s": limits.cpu_s,
                            "file_bytes": limits.file_bytes, "open_files": limits.open_files,
                            "pictures": limits.pictures}}
@@ -168,7 +187,8 @@ def run(code: str, data: Mapping[str, bytes], *, limits: Limits = Limits()) -> R
             for p in sorted(d.rglob("*"), reverse=True):
                 p.chmod(0o444 if p.is_file() else 0o555)
             d.chmod(0o555)
-        proc = subprocess.Popen([sys.executable, "-I", "-B", str(CHILD), str(root / "spec.json")], env=_env(work),
+        proc = subprocess.Popen([sys.executable, "-I", "-B", str(CHILD), str(root / "spec.json")],
+                                env={**_env(work), **({"OMP_NUM_THREADS": str(cores)} if mesh_to is not None else {})},
                                 cwd=str(work), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                 stderr=subprocess.PIPE, close_fds=True, start_new_session=True)
         try:
@@ -188,6 +208,12 @@ def run(code: str, data: Mapping[str, bytes], *, limits: Limits = Limits()) -> R
             why = _signal_words(proc.returncode) or (se or b"").decode("utf-8", "replace")[-1500:]
             return Run(False, printed=printed, error=f"the code stopped: {why}".strip(), jailed=True,
                        seconds=time.monotonic() - t0)
+        if mesh_to is not None:
+            made = out / "mesh.npz"
+            if not result.get("error") and made.is_file():
+                shutil.move(str(made), str(mesh_to))
+                return Run(True, [], printed, "", time.monotonic() - t0, True)
+            return Run(False, [], printed, str(result.get("error") or "it made no mesh"), time.monotonic() - t0, True)
         pics = []
         for name in result.get("saved") or []:
             p = out / Path(str(name)).name

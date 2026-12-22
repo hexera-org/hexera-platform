@@ -180,6 +180,8 @@ export async function pressCard(of = {}, tell = (line) => sayUnder("chat", line)
     const d = await approveCard(sessionId, card.id, card.revision);
     sayUnder("chat", "");
     noteCard(d.card);
+    // (the part's list of builds is read again at once: the new one is in the tree while it runs)
+    window.dispatchEvent(new CustomEvent("hexera:run-started", { detail: { sessionId } }));
     if (d.change_of && d.job_id) {
       if (d.reply) deps.chat("assistant", d.reply);
       deps.onChangeStarted(d.change_of, d.job_id, { sessionId });

@@ -384,13 +384,14 @@ def _stage_brep(ws: Path, route: Any) -> None:
         gmsh.initialize(["-noenv"], interruptible=False)
     try:
         gmsh.option.setNumber("General.Terminal", 0)
+        from meshpipeline.engineer import gmsh_prep as PREP
         gmsh.model.add("study_measure_cad")
         if cad.suffix.lower() in (".brep", ".brp"):
             # a B-rep carries no unit: the route's own millimetres per unit, to metres
             gmsh.model.occ.importShapes(str(cad))
             k = float(getattr(route, "k", 1.0) or 1.0) * 1e-3
-            ents = gmsh.model.occ.getEntities(3) or gmsh.model.occ.getEntities(2)
-            gmsh.model.occ.dilate(ents, 0, 0, 0, k, k, k)
+            gmsh.model.occ.synchronize()
+            PREP.to_mm(gmsh, k)                      # (an exact scale by k, here to metres)
         else:
             gmsh.option.setString("Geometry.OCCTargetUnit", "M")
             gmsh.model.occ.importShapes(str(cad))

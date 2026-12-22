@@ -80,6 +80,7 @@ class Volume:
     patch_names: list[str] = field(default_factory=list)
     tets: np.ndarray | None = None
     tet_order: int = 1
+    quality: tuple[np.ndarray, dict[str, Any]] | None = None     # cell_quality's answer, once measured (payloads)
 
     @property
     def n_faces(self) -> int:
@@ -176,6 +177,43 @@ def from_polymesh(polymesh_dir: Path | str, *, to_mm: float = 1000.0) -> Volume:
                   wall, patch_of, names)
 
 
+#: how long the reading of one build's mesh.msh may take: it catches a hang, it is not a budget
+READ_MSH_S = 600.0
+
+_READ_MSH = """
+import pickle, sys
+from meshpipeline.engines.gmsh.viewer_surface import read_msh
+got = read_msh(sys.argv[1], by_face=False)
+with open(sys.argv[2], "wb") as f:
+    pickle.dump(got, f, protocol=pickle.HIGHEST_PROTOCOL)
+"""
+
+
+def _read_msh_apart(folder: Path) -> dict | None:
+    """mesh.msh as read_msh gives it, read IN A PROCESS OF ITS OWN. gmsh keeps one model for the whole process and is not
+    thread-safe, and these views are made on a thread of their own while the run goes on to write its delivery with
+    gmsh: two threads in it at once end the worker with a segmentation fault. None when it could not be read (logged)."""
+    import os
+    import pickle
+    import subprocess
+    import sys
+    import tempfile
+    with tempfile.TemporaryDirectory(prefix="stage_views_") as tmp:
+        out = Path(tmp) / "mesh.pickle"
+        env = {**os.environ, "PYTHONPATH": os.pathsep.join(p for p in sys.path if p)}
+        try:
+            run = subprocess.run([sys.executable, "-c", _READ_MSH, str(folder), str(out)], env=env,
+                                 capture_output=True, text=True, timeout=READ_MSH_S)
+        except subprocess.TimeoutExpired:
+            logger.warning("stage views: reading the mesh in %s took over %.0f s", folder, READ_MSH_S)
+            return None
+        if run.returncode or not out.exists():
+            logger.warning("stage views: the mesh in %s was not read (rc %s): %s", folder, run.returncode,
+                           (run.stderr or "")[-400:])
+            return None
+        return pickle.loads(out.read_bytes())  # noqa: S301 - written just now by our own child process
+
+
 def read_build(mesh_path: str | Path, *, scale_hint: float | None = None) -> Volume | None:
     """The build's own mesh (its record's mesh_path): a polyMesh folder or a gmsh mesh.msh. None when there is none to
     read. `scale_hint`: the part's diagonal in mm (the scene's), to tell the mesh's unit when the file does not."""
@@ -185,8 +223,7 @@ def read_build(mesh_path: str | Path, *, scale_hint: float | None = None) -> Vol
             return None
         v = from_polymesh(p)
     elif p.suffix == ".msh" and p.exists() and p.stat().st_size:
-        from meshpipeline.engines.gmsh.viewer_surface import read_msh
-        got = read_msh(p.parent, by_face=False)
+        got = _read_msh_apart(p.parent)
         if not got or not got.get("cells"):
             return None
         order = 2 if any(len(t) and np.asarray(t).shape[1] == 10 for t in got.get("tets") or []) else 1
@@ -428,11 +465,12 @@ def cut_plane(v: Volume) -> tuple[int, float] | None:
     return ax, (b[2 * ax] + b[2 * ax + 1]) / 2.0
 
 
-def volume_cut(v: Volume) -> dict[str, Any] | None:
+def volume_cut(v: Volume, plane: tuple[int, float] | None = None) -> dict[str, Any] | None:
     """THE MESH CUT OPEN (Volume step): the cells on each side of the plane, their skins (side -1 / +1), and the cell
     faces on the plane (side 0) - whole cells, as the Section's crinkle cut shows them. Around a flow part only the
-    plane's cells near the part are kept, and the domain's own boundary is left out."""
-    pl = cut_plane(v)
+    plane's cells near the part are kept, and the domain's own boundary is left out. `plane` (axis, mm): the cut Opus
+    chose (render/stage_looks); the middle of the longest axis when it chose none."""
+    pl = plane or cut_plane(v)
     if pl is None:
         return None
     ax, at = pl
@@ -589,7 +627,7 @@ def payloads(v: Volume, *, polymesh: Path | str | None = None, asked: int | None
     if v.n_cells > MAX_CELLS:
         logger.info("stage views: %d cells is past %d, no views read", v.n_cells, MAX_CELLS)
         return out
-    q = cell_quality(v)
+    q = v.quality = cell_quality(v)
     makers = {"surface": lambda: surface(v, q), "volume_cut": lambda: volume_cut(v), "far_field": lambda: far_field(v)}
     if polymesh is not None and asked:
         makers["layers"] = lambda: layers(v, layer_counts(polymesh, v, asked), asked)
@@ -671,8 +709,57 @@ def store_views(job_id: str, build_id: str, made: Mapping[str, Mapping[str, Any]
     return kept
 
 
+def keep_surface(job_id: str, build_id: str, path: Path, folder: Path, *, choose: Any = None, still: Any = None,
+                 store: Any = None) -> dict[str, int]:
+    """THE SURFACE STEP OF A BUILD STILL AT WORK on its volume: the finished surface mesh the mesher wrote (gmsh_prep.
+    STAGE_SURFACE), stored as the build's surface view until its own at the end takes its place. `still()`: whether the
+    build is still running - one that has ended meanwhile is not written over."""
+    from meshpipeline.render import stage_looks as SL
+    with np.load(path) as z:
+        P, T = z["P"], z["T"]
+    flat, sizes = T.reshape(-1), np.full(len(T), 3, np.int64)
+    s = pack(P, flat, sizes)
+    made = {"surface": {"version": VERSION, "kind": "surface", "units": "mm", "cells": 0, "faces": int(len(T)),
+                        "surfaces": [s], "decimated": s["decimated"]}}
+    if still is not None and not still():
+        return {}
+    kept = store_views(job_id, build_id, made, folder, store=store)
+    if choose is not None:
+        Q, tri, _bad = SL._tris(P, flat, sizes, MAX_FACES)
+        looks = choose([("the surface mesh from the numbered sides", SL.sheet_of(Q, tri))], _box(P), ["surface"])
+        if still is None or still():
+            SL.keep(job_id, build_id, looks, folder, store=store)
+    return kept
+
+
+def _choose_looks(v: Volume, made: Mapping[str, Mapping[str, Any]], choose: Any) -> dict[str, dict[str, Any]]:
+    """Opus's view of each step this build has a payload for (render/stage_looks)."""
+    from meshpipeline.render import stage_looks as SL
+    steps = [s for s, name in (("surface", "surface"), ("volume", "volume_cut"), ("layers", "layers"),
+                               ("far_field", "far_field"), ("quality", "surface")) if name in made]
+    box = part_box(v)
+    if not steps or box is None:
+        return {}
+    ids = v.n_internal + np.flatnonzero(v.wall)
+    q = v.quality
+    bad = None
+    if q is not None:
+        vals = q[0][v.owner[ids]]
+        k = min(len(vals) - 1, 60)          # (the worst faces, whatever the measure: enough to be seen as a place)
+        low = bool(q[1].get("low", True))
+        edge = np.partition(vals if low else -vals, k)[k]
+        bad = (vals if low else -vals) <= edge
+    P, T, red = SL._tris(v.points, *_faces_of(v, ids), MAX_FACES, bad)
+    sheets = [("the surface mesh from the numbered sides, the worst elements red", SL.sheet_of(P, T, red))]
+    if "volume" in steps:
+        cuts = SL.cut_sheet(v)
+        if cuts is not None:
+            sheets.append(("the volume mesh cut open through its middle: across x, across y, across z (the cut is yellow)", cuts))
+    return choose(sheets, box, steps)
+
+
 def keep_build(job_id: str, build: Mapping[str, Any], folder: Path, *, diag_mm: float | None = None,
-               store: Any = None) -> dict[str, int]:
+               store: Any = None, choose: Any = None) -> dict[str, int]:
     """THE VIEWS OF ONE FINISHED BUILD (any route: its record's mesh_path), made and stored. {name: bytes} stored, {}
     when it has no mesh to read. Never raises: a view that fails is logged and skipped, never the build."""
     import time
@@ -688,6 +775,16 @@ def keep_build(job_id: str, build: Mapping[str, Any], folder: Path, *, diag_mm: 
         poly = mp if mp.name == "polyMesh" else None
         made = payloads(v, polymesh=poly, asked=asked_layers(build.get("controls")))
         kept = store_views(str(job_id), bid, made, Path(folder), store=store)
+        if choose is not None and made:
+            from meshpipeline.render import stage_looks as SL
+            looks = _choose_looks(v, made, choose)
+            cut = (looks.get("volume") or {}).get("cut")
+            if cut and "volume_cut" in made:
+                # (the plane it chose, cut and stored before the look that names it)
+                again = volume_cut(v, (int(cut["axis"]), float(cut["at"])))
+                if again is not None:
+                    kept.update(store_views(str(job_id), bid, {"volume_cut": again}, Path(folder), store=store))
+            SL.keep(str(job_id), bid, looks, Path(folder), store=store)
         logger.info("stage views: build %s of job %s kept %s in %.1fs", bid, job_id, kept, time.monotonic() - t0)
         return kept
     except Exception:  # noqa: BLE001

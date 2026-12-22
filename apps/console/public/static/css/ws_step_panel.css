@@ -107,4 +107,4 @@ a.sp-file:hover .sp-dl{color:var(--text)}
 a.sp-file:focus-visible{outline:1px solid var(--border-bright);outline-offset:2px}
 
 .sp-fig{margin:4px 0 0}
-.sp-pic{display:block;width:100%;border-radius:6px;background:var(--surface-2)}
+.sp-pic{display:block;width:100%;border-radius:8px;background:var(--surface-2);box-shadow:inset 0 0 0 1px var(--divider)}

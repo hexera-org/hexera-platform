@@ -110,7 +110,7 @@ def test_merges_that_crash_the_mesher_are_built_again_as_drawn(tmp_path, monkeyp
     # face as drawn, said in the row and the notes
     from meshpipeline.engineer.routes import gmsh_fea
     from meshpipeline.engineer.routes.base import BuildResult
-    route = gmsh_fea.GmshFea.__new__(gmsh_fea.GmshFea)
+    route = gmsh_fea.GmshFea("part.step")
     calls = []
 
     def once(run_dir, build_id, controls, *, stall_s):

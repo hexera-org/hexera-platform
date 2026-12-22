@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from meshpipeline.contracts.quality_limits import NON_ORTHO_LIMIT, SKEWNESS_LIMIT
-from meshpipeline.engineer.routes.base import STALL_S, STALLED, BuildResult, run_child, write_json
+from meshpipeline.engineer.routes.base import STALL_S, STALLED, BuildResult, exit_words, run_child, write_json
 from meshpipeline.engineer.routes.gmsh_cfd import GmshCfd
 from meshpipeline.engines.bodyfit.hexcore import L3_FLOOR as _L3_FLOOR
 
@@ -165,7 +165,7 @@ class HexCore(GmshCfd):
             if code != 0 or not res.get("planned"):
                 return failed(str(res.get("error") or (
                     "it made no progress for a long stretch, so it was stopped" if code == STALLED
-                    else f"the hex core could not plan the case (exit {code}): {tail}")))
+                    else f"the hex core could not plan the case ({exit_words(code)}): {tail}")))
         try:
             ran = run_case(out / "case", job_id=self.job_id, pass_no=self._pass(run_dir))
         except Exception as exc:  # noqa: BLE001 - one bad build is reported, never fatal to the run
@@ -182,7 +182,7 @@ class HexCore(GmshCfd):
         res = _result(out)
         r = BuildResult.from_dict({**res, "build_id": build_id, "seconds": round(time.monotonic() - t0, 1)})
         if code != 0 and r.ok:
-            r.ok, r.error = False, f"the mesh was built but could not be measured (exit {code}): {tail}"
+            r.ok, r.error = False, f"the mesh was built but could not be measured ({exit_words(code)}): {tail}"
         return r
 
 
@@ -1964,6 +1964,16 @@ def build_choices(out: Path, q: dict[str, Any]) -> dict[str, Any]:
             rec = json.loads((out / "case" / name).read_text())
         except (OSError, ValueError):
             continue
+        join = rec.get("join") if isinstance(rec, dict) else None
+        if isinstance(join, dict) and join.get("words") and "join" not in told:
+            # WALL-tmp40 / WALL-tmp25: what the wall stage did to join the part's solids (skins left out, pieces a
+            # hair apart joined), in its own words
+            told["join"] = {"words": str(join["words"])}
+        if isinstance(rec, dict) and rec.get("read_prep") and "read_prep" not in told:
+            # WALL-tmp43: what the wall's read did to the file (edges shorter than their own tolerance merged)
+            from meshpipeline.engines.bodyfit.bodyfit_mesh import read_prep_words
+            told["read_prep"] = {"words": read_prep_words(rec), **{k: v for k, v in rec["read_prep"].items()
+                                                                    if k in ("edges", "parts")}}
         n = int((rec or {}).get("wall_refits") or 0) if isinstance(rec, dict) else 0
         if n:
             told["wall_refit"] = {"passes": n, "words": rec.get("wall_refit_words") or (
@@ -2029,6 +2039,10 @@ def _measure(job: dict[str, Any]) -> None:
                         "far_cell_mm": round(float(plan["far_m"]) * 1e3, 4),
                         "layer_coverage_pct": q.get("layer_coverage_pct"), "route": (q.get("bodyfit") or {}).get("route"),
                         **build_choices(out, q)}
+        if (facts["cfd"].get("read_prep") or {}).get("words"):
+            result["notes"].append("read: " + str(facts["cfd"]["read_prep"]["words"]))
+        if (facts["cfd"].get("join") or {}).get("words"):
+            result["notes"].append("join: " + str(facts["cfd"]["join"]["words"]))
         if (facts["cfd"].get("ceiling_retry") or {}).get("words"):
             result["notes"].append("cell ceiling: " + str(facts["cfd"]["ceiling_retry"]["words"]))
         jump = q.get("layer_to_core_jump") or {}

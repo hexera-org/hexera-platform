@@ -221,7 +221,7 @@
    "label": "Repair",
    "status": "skipped",
    "skipped": {
-    "why": "Repair skipped at your request; meshing your file as uploaded",
+    "why": "Repair not used; meshing your file as uploaded",
     "by": "request",
     "check_errors": 3
    }

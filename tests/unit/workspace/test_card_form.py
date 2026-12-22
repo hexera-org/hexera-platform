@@ -95,7 +95,7 @@ def test_the_plan_form_is_opus_record_row_by_row():
     CardForm.model_validate(form)
     assert form["goal"] == {"analysis": "fea", "text": PLAN}
     keys = [(r["stage"], r["key"], r["value"]) for r in form["settings"]]
-    assert keys == [("Mesher", "mesher", "gmsh"), ("Mesher", "volume_mesher", "delaunay"),
+    assert keys == [("Mesher", "mesher", "gmsh"), ("Mesher", "volume_mesher", "hxt"),
                     ("Elements", "elements.kind", "tetrahedra"), ("Elements", "elements.order", 2),
                     ("Sizes", "size.base", 2.5), ("Sizes", "size.local", 0.8), ("Sizes", "refinement", True),
                     ("Sizes", "refinement.points_per_circle", 12)]
@@ -116,11 +116,15 @@ def test_the_plan_form_is_opus_record_row_by_row():
 def test_nothing_the_plan_does_not_have_is_on_the_form():
     form = CF.plan_form(_record([]), purpose="fea")
     assert [r["key"] for r in form["settings"]] == ["mesher", "volume_mesher", "elements.kind", "elements.order"]
-    from meshpipeline.engineer.routes.gmsh_fea import DEFAULT_ORDER, DEFAULT_VOLUME_MESHER, ELEMENT_KINDS
+    from meshpipeline.engineer.routes.gmsh_fea import DEFAULT_ORDER, ELEMENT_KINDS, default_mesher
     # (what the route builds when none is set, from the route's own constants)
     assert _row(form, "elements.kind")["value"] == ELEMENT_KINDS[0]
     assert _row(form, "elements.order")["value"] == DEFAULT_ORDER
-    assert _row(form, "volume_mesher")["value"] == DEFAULT_VOLUME_MESHER
+    # the mesher shown is the one the route builds with on this kind of part (21 Dec: it said Delaunay and built HXT)
+    for facts in (None, {"loaded": {"volumes": 1}}, {"loaded": {"volumes": 3}}, {"loaded": {"solid_from_faces": True}}):
+        shown = _row(CF.plan_form(_record([]), purpose="fea", facts=facts), "volume_mesher")["value"]
+        assert shown == default_mesher(facts)
+    assert _row(form, "volume_mesher")["value"] == "hxt"
     assert form["limits"] == [] and _row(form, "size.base") is None and _row(form, "growth") is None
 
 
