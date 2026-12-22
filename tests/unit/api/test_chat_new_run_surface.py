@@ -30,15 +30,20 @@ def test_the_composer_offers_to_run_again_and_the_one_chat_box_takes_changes():
 
 def test_the_offer_is_made_when_the_run_ends_and_withdrawn_when_one_starts():
     main = (UI / "js" / "main.js").read_text()
-    on_terminal = main.split("onTerminal(job, how) {", 1)[1].split("},", 1)[0]
-    assert "offerNewRun()" in on_terminal and "enableInput()" in on_terminal
+    on_terminal = main.split("onTerminal(job, how) {", 1)[1].split("\n  },", 1)[0]
+    # The run's end opens the box and makes the offer through main.js openForNext (c1e1e9e80, "a finished run
+    # opened by its link takes the next word, as one watched live"; landed on main in #620 af42cd7d1)
+    assert "openForNext();" in on_terminal
+    open_next = main.split("function openForNext() {", 1)[1].split("\n}", 1)[0]
+    assert "offerNewRun()" in open_next and "enableInput()" in open_next
     assert "Start a new simulation" not in main, (
         "the composer still tells the user to start over instead of continuing")
     attach = main.split("function attachJob(", 1)[1].split("\n}", 1)[0]
-    # a run starting closes the composer, and that withdraws the offer (shell/composer.js holdForRun)
-    assert "holdForRun()" in attach
+    # a run starting closes the composer, and that withdraws the offer (shell/composer.js holdForRun); a change
+    # keeps the box's own words (8cf61ebd6, "fewer words while a change applies"; landed in #620 af42cd7d1)
+    assert "holdForRun({ keepPrompt: change });" in attach
     composer = (UI / "js" / "shell" / "composer.js").read_text()
-    hold = composer.split("export function holdForRun()", 1)[1].split("\n}", 1)[0]
+    hold = composer.split("export function holdForRun({ keepPrompt = false } = {})", 1)[1].split("\n}", 1)[0]
     assert "clearNewRunOffer()" in hold
 
 
@@ -89,8 +94,16 @@ def test_a_re_review_belongs_to_the_disputed_runs_conversation():
     # the re-review must not adopt the upload's session, or its "run again" proposes a run on the
     # wrong part. The dispute names the disputed run, and the re-review takes that run's origin.
     dispute = (UI / "js" / "viewer" / "dispute.js").read_text()
-    assert dispute.count("onRerun(d.job_id,") == 2
-    for call in dispute.split("onRerun(d.job_id,")[1:]:
+    # Two re-review calls: the accept-against-a-bar answer (d.job_id), and a change asked in the chat
+    # (adoptChange's newJob). The results-panel sendChange was removed on purpose - picks are chat chips and a
+    # change is asked in the chat (1c590307e addendum 2, 774528d22 CHAT-llm13; landed on main in #620 af42cd7d1)
+    assert dispute.count("onRerun(d.job_id,") == 1
+    assert dispute.count("onRerun(newJob,") == 1
+    adopt = dispute.split("export function adoptChange(", 1)[1].split("\n}", 1)[0]
+    assert "onRerun(newJob," in adopt
+    calls = dispute.split("onRerun(d.job_id,")[1:] + dispute.split("onRerun(newJob,")[1:]
+    assert len(calls) == 2
+    for call in calls:
         # the disputed run is always named (third argument); a change may also name the conversation its new
         # run belongs to, which is the disputed run's own session
         args = [a.strip() for a in call.split(");", 1)[0].split(",")]
