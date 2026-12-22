@@ -2243,7 +2243,8 @@ def _hold_at(mesh, rows: np.ndarray, mode: str = "finer") -> float:
     too (it used to keep the area's own worst, so a coarser size on a thin wall - where larger elements are naturally
     flatter - was refused after minutes of tries although the mesh's worst and its limits held; the user's size wins
     over our own minimums, and the note says how the area's worst moved). `mode` is kept for the callers."""
-    whole = float(_sj(mesh, np.arange(len(mesh.elements))).min())
+    ix = _Ix(mesh)
+    whole = float(_mesh_limits(mesh, ix, 2 if ix.M is not None else 1)["worst_shape"])
     return whole + SHAPE_SLACK   # SHAPE_SLACK is taken off again where it is compared
 
 
