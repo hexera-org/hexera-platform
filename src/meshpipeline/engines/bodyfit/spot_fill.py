@@ -118,8 +118,9 @@ def run(ws: Path, spec: dict, record: dict, *, route_fn: Callable[..., dict], pr
                                       "wrap": record.get("wrap"), GROWN_BROKEN: bool(kept.get(GROWN_BROKEN))}, default=float))
     fill = str((fixes(spec, "fill_with") or [{}])[-1].get("fill") or "")
     if core and not core.get("ok") and core.get("why") != HX.WHY_RULE and fill != "tetrahedra":
-        return _stop(ws, spec, record, "cubes", str(core.get("why") or "the cubes could not be built"),
-                     core.get("places_mm") or (core.get("fallback") or {}).get("places_mm") or [], log_lines)
+        _stop(ws, spec, record, "cubes", str(core.get("why") or "the cubes could not be built"),
+              core.get("places_mm") or (core.get("fallback") or {}).get("places_mm") or [], log_lines)
+        return None
     route = _way(spec, fill)
     asked = route
     if route == "A" and fixes(spec, "layers"):
@@ -140,24 +141,29 @@ def run(ws: Path, spec: dict, record: dict, *, route_fn: Callable[..., dict], pr
         (ws / FILL_SURFACE).unlink(missing_ok=True)
         return r
     if "mesh_ok" in r:
-        return _broken_cells(ws, spec, record, r, log_lines)
+        _broken_cells(ws, spec, record, r, log_lines)
+        return None
     why = str(r.get("why") or "it stopped")
     if r.get("stopped"):
         got = {} if r["stopped"] == "memory" else _silent_fill(ws, spec)
-        return _stop(ws, spec, record, "memory" if r["stopped"] == "memory" else "fill" if got else "quiet", why,
-                     got.get("fill_points_mm") or [], log_lines, crossings=got.get("stop_crossings"),
-                     **{k: (got.get("fill_place") or {}).get(k) for k in ("suspected", "found_by")})
+        _stop(ws, spec, record, "memory" if r["stopped"] == "memory" else "fill" if got else "quiet", why,
+              got.get("fill_points_mm") or [], log_lines, crossings=got.get("stop_crossings"),
+              **{k: (got.get("fill_place") or {}).get(k) for k in ("suspected", "found_by")})
+        return None
     if why.startswith("hex core: "):
-        return _stop(ws, spec, record, "join", why[len("hex core: "):], join_places(ws), log_lines)
+        _stop(ws, spec, record, "join", why[len("hex core: "):], join_places(ws), log_lines)
+        return None
     if r.get("p_stitch_cells") or r.get("p_stitch_room_gb") or stage.get("p_memory_room_gb", 1e9) < stage.get(
             "p_memory_estimate_gb", 0.0):
-        return _stop(ws, spec, record, "memory", why, [], log_lines, layers_that_fit=stage.get("spot_layers_fit"))
+        _stop(ws, spec, record, "memory", why, [], log_lines, layers_that_fit=stage.get("spot_layers_fit"))
+        return None
     kind = "fill" if stage.get("fill_threads") or route == "iB" else "layers"
     pts = stage.get("fill_points_mm") or []
     if not pts and stage.get("crossing_at_mm"):
         pts = stage["crossing_at_mm"]
-    return _stop(ws, spec, record, kind, why, pts, log_lines, crossings=stage.get("stop_crossings"),
-                 suspected=(stage.get("fill_place") or {}).get("suspected"), found_by=(stage.get("fill_place") or {}).get("found_by"))
+    _stop(ws, spec, record, kind, why, pts, log_lines, crossings=stage.get("stop_crossings"),
+          suspected=(stage.get("fill_place") or {}).get("suspected"), found_by=(stage.get("fill_place") or {}).get("found_by"))
+    return None
 
 
 def _way(spec: dict, fill: str) -> str:

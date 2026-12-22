@@ -249,9 +249,13 @@ def split_once(m: dict, patches: list[dict], cells: np.ndarray, B: dict) -> dict
     def add(a: int, b: int, loop: np.ndarray) -> None:
         """An internal face facing from cell a to cell b, stored owner < neighbour."""
         if a < b:
-            int_o.append(a), int_n.append(b), int_v.append(loop)
+            int_o.append(a)
+            int_n.append(b)
+            int_v.append(loop)
         else:
-            int_o.append(b), int_n.append(a), int_v.append(loop[::-1])
+            int_o.append(b)
+            int_n.append(a)
+            int_v.append(loop[::-1])
 
     lat_pt = np.zeros(nP + len(newP), bool)
     lat_pt[lat.reshape(-1)] = True
@@ -266,9 +270,9 @@ def split_once(m: dict, patches: list[dict], cells: np.ndarray, B: dict) -> dict
                 for t in range(k):
                     a, b = int(loop[t]), int(loop[(t + 1) % k])
                     out.append(a)
-                    mid = edge_mid.get((a, b) if a < b else (b, a))
-                    if mid is not None:
-                        out.append(mid)
+                    em = edge_mid.get((a, b) if a < b else (b, a))
+                    if em is not None:
+                        out.append(em)
                 loop = np.asarray(out, np.int64)
             if n < 0:
                 bnd[patch_of[f]].append((int(new_id[o]), loop))
@@ -283,14 +287,14 @@ def split_once(m: dict, patches: list[dict], cells: np.ndarray, B: dict) -> dict
         val = int(abc[0, ax])
         u, v = (ax + 1) % 3, (ax + 2) % 3
         whole = abc[:, u].min() == 0 and abc[:, u].max() == 2 and abc[:, v].min() == 0 and abc[:, v].max() == 2
-        pieces = []
+        pieces: list[tuple[int, np.ndarray]] = []
         if whole:
             for i in (0, 1):
                 for j in (0, 1):
-                    q = quad(s, ax, val, i, j)
+                    qd = quad(s, ax, val, i, j)
                     bits = [0, 0, 0]
                     bits[ax], bits[u], bits[v] = int(val == 2), i, j
-                    pieces.append((child(s, bits), q if val == 2 else q[::-1]))
+                    pieces.append((child(s, bits), qd if val == 2 else qd[::-1]))
         else:                                                              # a quarter of the side: one child's
             bits = [0, 0, 0]
             bits[ax], bits[u], bits[v] = int(val == 2), int(abc[:, u].min() >= 1), int(abc[:, v].min() >= 1)

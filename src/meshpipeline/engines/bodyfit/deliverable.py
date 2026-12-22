@@ -87,8 +87,8 @@ def plain(why) -> str:
     for pat, words in _PLAIN_WHOLE:
         if pat.search(text):
             return words
-    for pat, words in _PLAIN_PARTS:
-        text = pat.sub(words, text)
+    for pat, repl in _PLAIN_PARTS:
+        text = pat.sub(repl, text)
     text = re.sub(r"\s+([,;:.)])", r"\1", re.sub(r"\(\s*\)", "", text))
     text = re.sub(r"\s{2,}", " ", text).strip(" :;,-")
     text = re.sub(r"(the mesher )+", "the mesher ", text)
@@ -151,7 +151,8 @@ def _outcome_words(ws: Path) -> str:
         return ""
     if not isinstance(o, dict):
         return ""
-    prob = o.get("problem") if isinstance(o.get("problem"), dict) else {}
+    prob_ = o.get("problem")
+    prob = prob_ if isinstance(prob_, dict) else {}
     words = str(prob.get("words") or o.get("words") or "").strip()
     if o.get("stepped_aside") and words:
         return f"hex core stepped aside for this part: {plain(words)}"

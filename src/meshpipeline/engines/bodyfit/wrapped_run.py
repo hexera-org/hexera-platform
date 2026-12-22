@@ -393,7 +393,7 @@ def _bigger_machine(ws: Path) -> bool:
         return True
 
 
-def _gib(x: object) -> str:
+def _gib(x: float | str | None) -> str:
     return f"{float(x or 0.0):.1f}"
 
 

@@ -243,7 +243,7 @@ def regions_of(X: np.ndarray, T: np.ndarray) -> list[tuple[np.ndarray, list[np.n
     inside = [[j for j in range(len(S)) if j != i and abs(winding(X[T[S[i][0], 0]], X, TC[S[j]])) > 0.5]
               for i in range(len(S))]
     depth = [len(v) for v in inside]
-    out = {i: [] for i in range(len(S)) if depth[i] % 2 == 0}
+    out: dict[int, list[np.ndarray]] = {i: [] for i in range(len(S)) if depth[i] % 2 == 0}
     for i in range(len(S)):
         if depth[i] % 2:
             holder = max((j for j in inside[i] if depth[j] == depth[i] - 1), key=lambda j: depth[j], default=None)
@@ -499,6 +499,7 @@ def graded_size(T: np.ndarray, P_m: np.ndarray, target_mm: float | None, inner_m
             if inner is None:
                 return hb
             _, j = inner.query(x, k=1)
+            assert inner_size_mm is not None, "inner_mm comes with inner_size_mm"
             want = inner_size_mm[j]
         else:
             want = np.full(len(x), float(target_mm))
@@ -1198,9 +1199,11 @@ def _refine(m: dict, patches: list[dict], pm: Path, picked: np.ndarray, area: np
     B = CS.boxes(mA, cand)
     cube = np.zeros(nA, bool)
     cube[cand[B["ok"]]] = True
+    want: np.ndarray
     if scale is not None:
         want = np.full(nA, int(round(np.log2(1.0 / float(scale)))), np.int64)
     else:
+        assert target is not None, "a refine is asked by a scale or a target"
         want = np.round(np.log2(np.maximum(hA * 1000.0, 1e-12) / float(target))).astype(np.int64)
     want = np.clip(want, 0, CUBE_STEPS_MAX)
     lvl = CS.plan_levels(mA, areaA, frozenA, want, hA, cube, loose, rim=True)
@@ -1390,8 +1393,8 @@ def level_pattern(O: np.ndarray, n: int) -> dict:
                 "new_pos": [0, *np.cumsum(pieces).tolist()]}
     keep = list(range(n_old + 1))
     while len(keep) - 1 > n:
-        th = [O[keep[k + 1]] - O[keep[k - 1]] for k in range(1, len(keep) - 1)]
-        del keep[1 + int(np.argmin(th))]
+        gaps = [O[keep[k + 1]] - O[keep[k - 1]] for k in range(1, len(keep) - 1)]
+        del keep[1 + int(np.argmin(gaps))]
     return {"kind": "keep", "keep": keep, "old_pos": keep, "new_pos": list(range(n + 1))}
 
 
@@ -1407,10 +1410,10 @@ def eased_heights(O: np.ndarray, H: np.ndarray, row: int, pat: dict | None = Non
     if pat is None or pat["kind"] == "none":           # a column unlike the area's usual stack
         return _eased_free(O, H, row)
     if pat["kind"] == "split":
-        R = [O[0]]
+        levels = [O[0]]
         for j, p in enumerate(pat["split"]):
-            R += [O[j] + (O[j + 1] - O[j]) * q / p for q in range(1, p + 1)]
-        R = np.asarray(R)
+            levels += [O[j] + (O[j + 1] - O[j]) * q / p for q in range(1, p + 1)]
+        R = np.asarray(levels)
     else:
         R = O[pat["keep"]]
     a = (row - 1) / RIM_ROWS
@@ -1866,7 +1869,7 @@ def stitch_cells(m: dict, patches: list[dict], area: np.ndarray, new_pts_m: np.n
     K = int(keep.sum())
     P = np.vstack([m["points"], np.asarray(new_pts_m, float).reshape(-1, 3)])
     # the faces round the hole: whole (key) and split (triangle keys)
-    old_whole: dict[tuple, tuple[int, str, int]] = {}      # key -> (face, "in"|"patch", kept cell | patch)
+    old_whole: dict[tuple, tuple[int, str, int, np.ndarray]] = {}      # key -> (face, "in"|"patch", kept cell | patch)
     old_tri: dict[tuple, tuple[int, np.ndarray, str, int]] = {}
     patch_of = np.full(len(own), -1)
     for pi, p in enumerate(patches):
@@ -1945,14 +1948,15 @@ def stitch_cells(m: dict, patches: list[dict], area: np.ndarray, new_pts_m: np.n
         if f not in covered_whole and not (sz_f > 3 and covered_tri.get(f, 0) == sz_f - 2):
             raise RuntimeError("a face round the hole is not covered by the new cells")
     kept_int = np.flatnonzero(keep[own[:ni]] & keep[nei])
-    rows = [(int(new_id[own[f]]), int(new_id[nei[f]]), None, int(f)) for f in kept_int.tolist()]
-    rows += [(o, n_, v, -1) for o, n_, v in int_rows]
+    rows: list[tuple[int, int, np.ndarray | None, int]] = [
+        (int(new_id[own[f]]), int(new_id[nei[f]]), None, int(f)) for f in kept_int.tolist()]
+    rows += [(o, n_, fv, -1) for o, n_, fv in int_rows]
     rows.sort(key=lambda r: (r[0], r[1]))
     out_v: list[np.ndarray] = []
     out_o: list[int] = []
     out_n: list[int] = []
-    for o, n_, v, f in rows:
-        out_v.append(verts[start[f]:start[f] + size[f]] if f >= 0 else np.asarray(v, np.int64))
+    for o, n_, fv, f in rows:
+        out_v.append(verts[start[f]:start[f] + size[f]] if f >= 0 else np.asarray(fv, np.int64))
         out_o.append(o)
         out_n.append(n_)
     new_patches = []
@@ -2518,13 +2522,14 @@ def run_reworks(workspace, *, bashrc: str) -> dict:
                                                             "failed_checks")}
                 views += [{**v, "rework": c.get("id"), "rework_index": k, "tool": tool}
                           for v in rec.get("views") or []]
-                old, new = rec.get("_made") or (None, None)
-                if new is not None:
-                    n0 = len(old) if old is not None else len(new)
+                made_old, made_new = rec.get("_made") or (None, None)
+                if made_new is not None:
+                    n0 = len(made_old) if made_old is not None else len(made_new)
                     made = made if made is not None and len(made) == n0 else np.zeros(n0, np.int16)
-                    if old is not None:
-                        made = np.concatenate([made[~old], np.zeros(len(new) - int((~old).sum()), np.int16)])
-                    made[np.asarray(new, bool)] = k
+                    if made_old is not None:
+                        made = np.concatenate([made[~made_old],
+                                               np.zeros(len(made_new) - int((~made_old).sum()), np.int16)])
+                    made[np.asarray(made_new, bool)] = k
         shutil.rmtree(keep, ignore_errors=True)
         rows.append({"id": c.get("id"), "op": "rework", "done": bool(rec.get("changed")),
                      "note": rework_words(c, rec, base),

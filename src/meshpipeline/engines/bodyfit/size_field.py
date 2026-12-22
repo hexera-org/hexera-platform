@@ -41,10 +41,12 @@ def octree(law: Law, lo, hi, *, most: int) -> tuple[np.ndarray, np.ndarray] | No
     edge = max(float(ext.min()), float(ext.max()) / 64.0)
     n = np.maximum(np.ceil(ext / edge * (1.0 + 1e-9)).astype(np.int64), 1)
     at = np.stack(np.meshgrid(*[np.arange(k) for k in n], indexing="ij"), -1).reshape(-1, 3)
+    many = law.many
+    assert many is not None, "an octree needs a law read many points at once (its callers check)"
     levels: list[np.ndarray] = []
     done, e = 0, edge
     while len(at):
-        split = e > CELLS_LONG * np.asarray(law.many(lo + (at + 0.5) * e, 0.5 * np.sqrt(3.0) * e), float)
+        split = e > CELLS_LONG * np.asarray(many(lo + (at + 0.5) * e, 0.5 * np.sqrt(3.0) * e), float)
         levels.append(at[~split])
         done += int((~split).sum())
         if done + 8 * int(split.sum()) > most:

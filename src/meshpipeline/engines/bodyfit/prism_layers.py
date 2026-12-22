@@ -1348,7 +1348,7 @@ def _fan_local_undo(stack: LayerStack, s_plain: np.ndarray, E, ds, ms: float, ca
     bad = ang > FAN_FACE_MAX
     first = left = int(bad.sum())
     for _ in range(FAN_UNDO_PASSES):
-        if not left:
+        if not left or who is None:              # (who is None only with no layered cell: nothing is past)
             break
         nodes = np.unique(who[bad].ravel())
         nodes = nodes[stack.s[nodes] > s_plain[nodes] + 1e-12]
