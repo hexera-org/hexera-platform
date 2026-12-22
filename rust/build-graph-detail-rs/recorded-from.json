@@ -1,12 +1,12 @@
 {
   "unit": "src/meshpipeline/application/build_graph_detail.py",
   "files": 4,
-  "fingerprint": "f172446a06be2163",
+  "fingerprint": "1538d2163d01d527",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
     "src/meshpipeline/application/build_graph_detail.py": "acf1db8b7c05f7607dd80d8c9ca7bbff6fb5db9e4422a4040b2ff8e0d8d08240",
-    "src/meshpipeline/application/geometry_check.py": "4e9877f2551d7f22fcfe0b0467c392d6bca1edcee151cc8d72af07848321bb96"
+    "src/meshpipeline/application/geometry_check.py": "b87b993be695758667a6f5f6e514f10383ad251282e04b3e08f7d54c11cdeea6"
   },
   "closure": 2,
   "loosened": {
