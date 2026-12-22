@@ -4478,6 +4478,20 @@ def _sanitize_vision(vision, facts: dict | None = None, *, derived: bool = False
         return {"error": MALFORMED}
 
 
+def cut_at_word(text: str, limit: int) -> str:
+    """`text` within `limit` characters, never cut inside a word: whole, else its whole sentences when they are most of
+    it, else its whole words and an ellipsis. (22 Dec: a note on the page ended "If it's a puller-type propeller with
+    the poi".)"""
+    text = " ".join(str(text or "").split())
+    if len(text) <= limit:
+        return text
+    head = text[:limit]
+    end = max(head.rfind(mark) for mark in (". ", "! ", "? "))
+    if end >= limit // 2:
+        return head[:end + 1]
+    return head[:limit - 1].rsplit(" ", 1)[0].rstrip(" ,;:-") + "\u2026"
+
+
 def _sanitized(vision, facts: dict, derived: bool) -> dict:
     from meshpipeline.contracts.geometry_fields import UP_AXES
 
@@ -4489,7 +4503,7 @@ def _sanitized(vision, facts: dict, derived: bool) -> dict:
         return {"error": str(vision["error"])[:200]}
     out: dict = {}
     if isinstance(vision.get("part"), str) and vision["part"].strip():
-        out["part"] = vision["part"].strip()[:120]
+        out["part"] = cut_at_word(vision["part"], 120)
     for key, allowed in (("flow", ("internal", "external")), ("input_kind", _KINDS),
                          ("nose_view", _NOSE_VIEWS), ("nose_side", _NOSE_SIDES),
                          ("nose_axis", (*_AXES, "unknown")), ("flow_axis", (*_AXES, "unknown"))):
@@ -4501,7 +4515,7 @@ def _sanitized(vision, facts: dict, derived: bool) -> dict:
     if isinstance(real, (int, float)) and not isinstance(real, bool) and math.isfinite(real) and 0 < real < 1e6:
         out["real_length_m"] = float(real)
     if isinstance(vision.get("notes"), str) and vision["notes"].strip():
-        out["notes"] = vision["notes"].strip()[:300]
+        out["notes"] = cut_at_word(vision["notes"], 300)
     measured = {_opening_id(o.get("id")) for o in facts.get("openings") or [] if isinstance(o, dict)}
     named: list[dict] = []
     raw = vision.get("openings")
@@ -4774,7 +4788,7 @@ def _upright(proposal: dict, facts: dict, vision: dict | None, flow_axis, words:
         # ON OPUS'S PART the panel takes no input: the openings, the file's kind, the reference length, the leaks, the
         # holes' and the air region's answers are what Opus set from the user's words (engineer/ws_tools/stage_inputs)
         from meshpipeline.engineer.ws_tools.stage_inputs import apply as opus_inputs
-        opus_inputs(proposal, opus)
+        opus_inputs(proposal, opus, facts.get("scale_to_m"))
     return proposal
 
 

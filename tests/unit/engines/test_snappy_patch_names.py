@@ -85,7 +85,8 @@ _mesh() {
     echo "    Removed group 'wall' which clashes with patch 1 of the same name."
     echo "[1] wall not found in table.  Valid entries: 1(processor)"; return 1
   fi
-  _poly; echo "Leak closed: closure faces written"; echo "Finished meshing without any errors"; return 0
+  _poly; for r in . processor0; do [ -d $r ] && for k in 1 2 3; do mkdir -p $r/$k; cp -r constant/polyMesh $r/$k/; done; done
+  echo "Leak closed: closure faces written"; echo "Finished meshing without any errors"; return 0
 }
 blockMesh() { mkdir -p constant/polyMesh; echo "End"; }
 surfaceFeatureExtract() { echo "End"; }

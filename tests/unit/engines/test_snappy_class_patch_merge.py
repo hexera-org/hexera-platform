@@ -61,6 +61,9 @@ def test_the_native_run_merges_only_when_the_dict_exists(tmp_path, monkeypatch):
         (ws / "constant" / "polyMesh").mkdir(parents=True, exist_ok=True)
         for f in ("points", "faces", "owner", "neighbour", "boundary"):
             (ws / "constant" / "polyMesh" / f).write_text("x\n")
+            for k in "123" if "snappyHexMesh" in str(cmd[-1]) else "":       # (each stage writes a time of its own)
+                (ws / k / "polyMesh").mkdir(parents=True, exist_ok=True)
+                (ws / k / "polyMesh" / f).write_text("x\n")
         return _Done()
 
     monkeypatch.setattr(N, "run_guarded", fake_run)

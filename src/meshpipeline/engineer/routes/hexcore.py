@@ -555,6 +555,7 @@ def plan_overrides(plan: dict[str, Any], controls: list[dict[str, Any]], scene: 
                             "attempt_lifted": f"the engineer's time allowance of {minutes:g} minutes"}
             done(f"the wrapped attempt may take {minutes:g} minutes (usually {usual:g}); it is used only when the file "
                  "is wrapped first (not one clean closed solid, or a triangle file)")
+    _one_wall_size(plan, controls, applied)
     groups = [g for g in groups if g["faces"]]
     if groups:
         _layer_groups(plan, groups, whole, applied)
@@ -566,6 +567,28 @@ def plan_overrides(plan: dict[str, Any], controls: list[dict[str, Any]], scene: 
                             "note": f"the hex core has no setting for {str(c.get('op')).replace('_', ' ')}; nothing "
                                     "changed for it"})
     return plan
+
+
+def _one_wall_size(plan: dict[str, Any], controls: list[dict[str, Any]], applied: list[dict[str, Any]]) -> None:
+    """A WALL SIZE AND A CELL COUNT SET THE SAME WALL CELL, and the later command is the one built: the earlier one's row
+    says so. (22 Dec, a finned body with 4 mm wall cells and about 2,000,000 cells: 1.75 mm was built while the 4 mm row
+    said it was carried out.)"""
+    built = float(plan.get("wall_m") or 0.0) * 1e3
+    whole = [r for c in controls for r in applied if r.get("id") == c.get("id") and r.get("done")
+             and (c.get("op") == "count_target" or str(r.get("note") or "").startswith("wall cells "))]
+    if len(whole) < 2 or not any(r["op"] == "count_target" for r in whole):
+        return
+    size = {c.get("id"): float(c["size_mm"]) for c in controls if c.get("op") == "size" and c.get("size_mm")}
+    count = {c.get("id"): float(c["elements"]) for c in controls if c.get("op") == "count_target"}
+    for r in whole[:-1]:
+        if r["id"] in size and abs(size[r["id"]] - built) > 1e-3 * built:
+            r["done"] = False
+            r["note"] = (f"not kept: the cell count set after it needs wall cells of {built:.3g} mm, not "
+                         f"{size[r['id']]:g} mm; keep the size or the count, not both")
+        elif r["id"] in count and whole[-1]["id"] in size:
+            r["done"] = False
+            r["note"] = (f"not kept: the wall cells of {built:.3g} mm set after it decide the count, not the "
+                         f"{int(count[r['id']]):,} cells asked; keep the size or the count, not both")
 
 
 def _domain_words(plan: dict[str, Any], c: dict[str, Any]) -> str:
@@ -591,6 +614,8 @@ def _domain_words(plan: dict[str, Any], c: dict[str, Any]) -> str:
     if c.get("bottom") and not g and c.get("top") is not None and abs(float(c["bottom"]) - float(c["top"])) > 1e-9:
         words += ("; the hex core keeps the box the same distance above and below a body in free air, so "
                   f"{float(c['top']):g} is used for both (a ground would lay the floor where the body meets it)")
+    elif c.get("bottom") and g:
+        words += "; the ground is the box's floor, so the distance below the body has nothing to set"
     return words
 
 
@@ -1791,7 +1816,7 @@ def _limits_planned(plan: dict[str, Any], c: dict[str, Any]) -> str:
             words.append(f"cells grow at most {float(g):g}x from one to the next (the hex core's rate set to "
                          f"{rate:.3g} mm per mm, which also gives more cells)")
         else:
-            words.append(f"cells already grow under {float(g):g}x (the hex core's rate {plan.get('growth_rate')})")
+            words.append(f"cells already grow under {float(g):g}x (the hex core's rate {float(plan.get('growth_rate') or 0.0):.3g})")
     n = c.get("max_non_ortho")
     if n is not None:
         words.append(f"non-orthogonality under {float(n):g} degrees: " + (

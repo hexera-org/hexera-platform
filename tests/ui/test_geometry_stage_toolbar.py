@@ -25,7 +25,8 @@ def test_the_cad_stage_has_view_measure_and_snapshot_and_a_mid_tone_part(live):
                old: !!root.querySelector('.v-tools'), ruler: !!root.querySelector('.gc-measure'),
                css: getComputedStyle(document.documentElement).getPropertyValue('--part-body').trim(),
                material: {H}.material(), bg: {H}.background()}}; }})()""")
-    assert seen["tools"] == ["View", "Measure", "Snapshot"], seen
+    # (a flow through the part: an opening is added from the bar - viewer/openings.js)
+    assert seen["tools"] == ["View", "Measure", "Snapshot", "Add opening"], seen
     assert not seen["old"] and not seen["ruler"], seen
     # the part: the theme's body colour (one olive grey per part, the 16 Dec refit), little ambient, little shine
     assert seen["css"] == "#8c8874", seen

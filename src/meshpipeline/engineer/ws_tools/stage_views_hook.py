@@ -48,30 +48,47 @@ def _words(session: Any) -> str:
 
 
 class Chooser:
-    """Opus asked from a worker thread, on the loop the session runs on (the model client belongs to it)."""
+    """Opus asked from a worker thread, on the loop the session runs on (the model client belongs to it). A step it gave
+    no view for is asked for again (SL.TRIES); one still without a view is written in the run's picture record."""
 
-    def __init__(self, job_id: str, words: str = "", loop: Any = None):
-        self.job_id, self.words, self.loop = job_id, words, loop
+    def __init__(self, job_id: str, words: str = "", loop: Any = None, *, build: str = "", folder: Path | None = None):
+        self.job_id, self.words, self.loop, self.build, self.folder = job_id, words, loop, build, folder
 
     def __call__(self, sheets: list, box: list[float], steps: list[str]) -> dict:
         from meshpipeline.render import stage_looks as SL
-        if self.loop is None or not self.loop.is_running():
-            return {}
-        fut = asyncio.run_coroutine_threadsafe(
-            SL.ask(sheets, box, steps, words=self.words, job_id=self.job_id), self.loop)
-        try:
-            return fut.result(SL.WAIT_S + 5)
-        except Exception:  # noqa: BLE001 - no choice: the page's own framing
-            fut.cancel()
-            return {}
+        got: dict = {}
+        why: list[str] = []
+        for n in range(SL.TRIES):
+            left = [s for s in steps if s not in got]
+            if not left:
+                break
+            if self.loop is None or not self.loop.is_running():
+                why.append("the run's loop had ended")
+                break
+            if n:
+                time.sleep(POLL_S * n)
+            fut = asyncio.run_coroutine_threadsafe(
+                SL.ask(sheets, box, left, words=self.words, job_id=self.job_id, why=why), self.loop)
+            try:
+                got.update(fut.result(SL.WAIT_S + 5))
+            except Exception as exc:  # noqa: BLE001 - asked again, else the page's own framing
+                fut.cancel()
+                why.append(f"{type(exc).__name__}: {exc}"[:300])
+        left = [s for s in steps if s not in got]
+        if left and self.folder is not None:
+            from meshpipeline.render.stage_views import note
+            note(self.job_id, self.build, "no view chosen", self.folder, steps=left, why=why)
+        return got
 
 
-def _go(job_id: str, name: str, fn: Any, *args: Any, **kw: Any) -> threading.Thread:
+def _go(job_id: str, name: str, folder: Path, fn: Any, *args: Any, **kw: Any) -> threading.Thread:
     def run() -> None:
         try:
             fn(*args, **kw)
-        except Exception:  # noqa: BLE001 - a picture, never the run
+        except Exception as exc:  # noqa: BLE001 - a picture, never the run
             logger.warning("stage views: %s of job %s was not kept", name, job_id, exc_info=True)
+            from meshpipeline.render.stage_views import note, why_of
+            note(job_id, name, "not kept", folder / "stage_views", why=why_of(exc))
     # (not a daemon: the process waits for it at exit)
     th = threading.Thread(target=run, name=f"stage-views-{name}", daemon=False)
     with _LOCK:
@@ -85,7 +102,7 @@ def start(job_id: str, build: dict, folder: Path, choose: Any = None) -> threadi
     if not job_id or not build.get("ok") or not build.get("mesh_path"):
         return None
     from meshpipeline.render.stage_views import keep_build
-    return _go(job_id, str(build.get("id")), keep_build, job_id, dict(build), folder / "stage_views",
+    return _go(job_id, str(build.get("id")), folder, keep_build, job_id, dict(build), folder / "stage_views",
                diag_mm=_diag_of(folder), choose=choose)
 
 
@@ -123,20 +140,25 @@ def wait(job_id: str, timeout: float = JOIN_S) -> None:
         th.join(max(0.0, end - time.monotonic()))
 
 
+def _chooser(session: Any, job: str, build: str) -> Chooser:
+    return Chooser(job, _words(session), asyncio.get_running_loop(), build=build,
+                   folder=Path(session.dir) / "stage_views")
+
+
 @R.hook("before_build")
 async def watch_steps(session: Any, build_id: str) -> None:
     job = str(getattr(session, "job_id", "") or "")
     if not job:
         return
-    folder, choose = Path(session.dir), Chooser(job, _words(session), asyncio.get_running_loop())
+    folder, choose = Path(session.dir), _chooser(session, job, str(build_id))
     ended = threading.Event()
     with _LOCK:
         first = job not in _PARTS
         _PARTS.add(job)
         _RUNNING[(job, str(build_id))] = ended
     if first:
-        _go(job, "part", _part, job, folder, choose)
-    _go(job, f"{build_id}-surface", _surface, job, str(build_id), folder, ended, choose)
+        _go(job, "part", folder, _part, job, folder, _chooser(session, job, "part"))
+    _go(job, f"{build_id}-surface", folder, _surface, job, str(build_id), folder, ended, choose)
 
 
 @R.hook("after_build")
@@ -146,7 +168,7 @@ async def keep_stage_views(session: Any, build: dict) -> None:
         ended = _RUNNING.pop((job, str(build.get("id"))), None)
     if ended is not None:
         ended.set()
-    start(job, build, Path(session.dir), Chooser(job, _words(session), asyncio.get_running_loop()))
+    start(job, build, Path(session.dir), _chooser(session, job, str(build.get("id"))))
 
 
 @R.hook("job_end")

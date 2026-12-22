@@ -107,8 +107,44 @@ def _padded(polygons: Sequence[Sequence[int]], patch: str) -> np.ndarray:
     return out
 
 
+def _same_rows(keys: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """(the group each row of `keys` (N,4) belongs to, each group's row count), the groups in the rows' own order:
+    np.unique(axis=0)'s inverse and counts, several times faster (two integer sorts, never one over whole rows)."""
+    if not len(keys):
+        return np.zeros(0, np.int64), np.zeros(0, np.int64)
+    k = keys.astype(np.int64) + 1                                         # (a pad, -1, becomes 0)
+    n = int(k.max()) + 1                                                  # (n * n fits: n is a point count)
+    hi, lo = k[:, 0] * n + k[:, 1], k[:, 2] * n + k[:, 3]
+    order = np.lexsort((lo, hi))
+    hi, lo = hi[order], lo[order]
+    new = np.ones(len(k), dtype=bool)
+    new[1:] = (hi[1:] != hi[:-1]) | (lo[1:] != lo[:-1])
+    group = np.empty(len(k), dtype=np.int64)
+    group[order] = np.cumsum(new) - 1
+    return group, np.bincount(group)
+
+
+def _paired_by_side(points: np.ndarray, rows: np.ndarray, keys: np.ndarray, inv: np.ndarray, counts: np.ndarray
+                    ) -> tuple[np.ndarray, np.ndarray]:
+    """The groups again, none of them over two rows: where more than two cells stand on one face, a cell on one side is
+    paired with a cell on the other, and one left without a partner keeps that face as its own boundary."""
+    many = np.flatnonzero(counts[inv] > 2)
+    # (three of the face's corners in their one sorted order: the same normal for every cell that stands on it)
+    k = keys[many]
+    corners = np.where(k[:, :1] < 0, k[:, 1:], k[:, :3])
+    drawn = _area_vectors(points, np.c_[corners, np.full(len(k), _PAD)])
+    side = np.einsum("ij,ij->i", _area_vectors(points, rows[many]), drawn) >= 0
+    order = np.lexsort((side, inv[many]))
+    run = inv[many][order] * 2 + side[order]
+    first = np.concatenate([[True], run[1:] != run[:-1]])
+    nth = np.arange(len(run)) - np.flatnonzero(first)[np.cumsum(first) - 1]
+    split = np.zeros(len(inv), dtype=np.int64)
+    split[many[order]] = nth
+    return _same_rows(np.c_[inv, split, np.zeros((len(inv), 2), np.int64)])
+
+
 def mesh_from_volume(points, cells: Sequence[np.ndarray],
-                     boundary: Sequence[tuple[str, Sequence[Sequence[int]]]]) -> _Mesh:
+                     boundary: Sequence[tuple[str, Sequence[Sequence[int]]]], *, overlaps: bool = False) -> _Mesh:
     """The face-based mesh of a volume mesh, with its boundary patches in the viewer's order.
 
     `points` is (P,3). `cells` is a list of (n,k) corner-node arrays, one block per cell kind,
@@ -121,7 +157,10 @@ def mesh_from_volume(points, cells: Sequence[np.ndarray],
 
     Faces come out internal first (owner the lower cell id, wound from owner to neighbour), then
     every boundary face once, whether or not a patch draws it - a cell must be closed for its
-    centre and volume to mean anything - and each patch names its faces explicitly."""
+    centre and volume to mean anything - and each patch names its faces explicitly.
+
+    `overlaps`: a face more than two cells stand on (an assembly whose bodies share it or pass into each other) is
+    paired side by side (_paired_by_side) instead of refusing the mesh - for a picture, never for a verdict."""
     points = np.ascontiguousarray(np.asarray(points, dtype=np.float64))
     if points.ndim != 2 or points.shape[1] != 3:
         raise UnreadableMesh("points must be (P,3)")
@@ -129,8 +168,9 @@ def mesh_from_volume(points, cells: Sequence[np.ndarray],
     if len(rows) > 2 * MAX_FACES_FOR_FIELDS:
         raise UnreadableMesh(f"{len(rows)} cell faces exceed the {MAX_FACES_FOR_FIELDS} cap")
 
-    _uniq, inv, counts = np.unique(keys, axis=0, return_inverse=True, return_counts=True)
-    inv = np.asarray(inv).reshape(-1)
+    inv, counts = _same_rows(keys)
+    if int(counts.max()) > 2 and overlaps:
+        inv, counts = _paired_by_side(points, rows, keys, inv, counts)
     if int(counts.max()) > 2:
         raise UnreadableMesh("a face is shared by more than two cells (non-manifold volume)")
     order = np.argsort(inv, kind="stable")
@@ -155,9 +195,8 @@ def mesh_from_volume(points, cells: Sequence[np.ndarray],
         query = np.vstack(query_blocks) if query_blocks else np.zeros((0, 4), np.int64)
         if len(query):
             both = np.vstack([boundary_keys, np.sort(query, axis=1)])
-            _u, inv2 = np.unique(both, axis=0, return_inverse=True)
-            inv2 = np.asarray(inv2).reshape(-1)
-            first = np.full(len(_u), -1, dtype=np.int64)
+            inv2, seen = _same_rows(both)
+            first = np.full(len(seen), -1, dtype=np.int64)
             first[inv2[:n_bnd]] = np.arange(n_bnd)
             match = first[inv2[n_bnd:]]
             if (match < 0).any():

@@ -34,11 +34,11 @@ OPUS_ANSWERING = "Opus is still reading your last message. The card may change."
 SAVE_WHILE_OPUS = "Opus is still answering. Save when it has, so its plan does not go over your changes."
 SAVE_ROWS = "Some values can't work. They are said on their rows."
 #: flow through a part before the plan step (only ever on Opus's part: engineer_chat.early_through): the run needs the
-#: inlet and the outlet, which Opus sets from the chat (its set_stage_openings) - the page's flow panel takes nothing there
-OPENINGS_FIRST = ("The inlet and outlet are not set yet: tell Opus in the chat which openings they are. "
+#: inlet and the outlet, which Opus sets from the chat (its set_stage_openings) or the user sets on the part (viewer/openings.js)
+OPENINGS_FIRST = ("The inlet and outlet are not set yet: click the openings on the part, or tell Opus in the chat which they are. "
                   "Proceed opens when they are set.")
-#: the kept routes: the unit box on the part's check sets it
-UNIT_FIRST = "The file's unit is not settled yet (mm, cm, m or inches). It is set in the unit box on the part's check."
+#: the kept routes: the chat sets it (the part has no unit box)
+UNIT_FIRST = "The file's unit is not settled yet (mm, cm, m or inches). Tell Hexera in the chat which it is."
 #: on Opus's part there is no unit box to use: Opus sets the unit from the chat (its set_unit)
 UNIT_TO_OPUS = "The file's unit is not settled yet (mm, cm, m or inches): tell Opus in the chat which it is."
 #: why a press was refused, in plain words; the card as it is now goes with each

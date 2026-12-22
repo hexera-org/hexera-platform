@@ -18,6 +18,7 @@ import { buildName } from "../builds/picker.js";
 export { stepTime };
 
 const BEAT_MS = 1000;          // the clock's beat while a build runs
+const LATE_MS = 600000;        // how long after a build's end its last pictures are still looked for (the job's own wait for them)
 const SLIDE_MS = 300;          // the slide (css --wpl-t)
 // the stages whose pictures are CAD, not mesh: the only ones drawn while a build runs (no mid-run mesh on screen)
 /** the steps with a picture of the mesh, made as the step ends */
@@ -371,15 +372,23 @@ export function createPipelineView(deps) {
   const isLive = () => !!S.graph && !!S.graph.live;
   const familyLive = () => !!S.family && S.members.some((m) => m.status === "building");
 
+  /** The build ended within LATE_MS: its last pictures and Opus's view of them may still be on their way. */
+  const justEnded = () => {
+    const t = S.graph && !isLive() ? Date.parse(S.graph.ended_at || "") : NaN;
+    return isFinite(t) && serverNow() - t < LATE_MS;
+  };
+
   /** Every second while a build runs: the clocks move, and a change in the run box's own steps reads the graph again. */
   function beat() {
-    if (!S.el || !S.graph || !(isLive() || familyLive())) return;
-    tick();
+    if (!S.el || !S.graph) return;
+    const going = isLive() || familyLive();
+    if (!going && !justEnded()) return;
+    if (going) tick();
     // a step that has ended and whose picture, or Opus's view of it, is still on its way: asked for again
     const waits = S.graph.nodes.some((n) => PICTURED.has(n.kind) && n.status === "done" && (!(n.views || []).length || !n.look));
     S.beats = (S.beats || 0) + 1;
-    if (waits && S.beats % 5 === 0) refreshSoon(0);
-    if (!run) return;
+    if (waits && S.beats % (going ? 5 : 10) === 0) refreshSoon(0);
+    if (!going || !run) return;
     const r = run() || {};
     const steps = r.run ? [...(r.run.steps || []), ...(r.run.repair ? [r.run.repair] : [])] : [];
     const sig = JSON.stringify([r.job, steps.map((s) => [s.key, s.state, (s.steps || []).length]), !!(r.run && r.run.ended)]);

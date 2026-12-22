@@ -78,11 +78,11 @@ def test_opus_growth_is_the_expansion_ratio_snappy_writes(monkeypatch, tmp_path)
     assert s["expansion_ratio"] == 1.35 and "growing 1.35" in rows["C1"]["note"]
     out, d = _render(tmp_path / "a", s)
     assert "expansionRatio 1.35;" in d and out["expansion_ratio"] == 1.35
-    # with a first layer and a wall size, the last layer is worked out with the same growth the dict carries
+    # with a first layer, the height asked goes into the dict in metres, with the growth asked
     s, rows = _strategy([{"id": "C2", "op": "size", "size_mm": 2.0, "where": ["all"]},
                          {"id": "C1", "op": "layers", "count": 4, "first_mm": 0.1, "growth": 1.3, "where": ["all"]}],
                         monkeypatch)
-    assert s["expansion_ratio"] == 1.3 and s["last_layer_rel"] == round(0.1e-3 * 1.3 ** 3 / 2e-3, 4)
+    assert s["expansion_ratio"] == 1.3 and s["first_layer_m"] == pytest.approx(0.1e-3)
     assert rows["C1"]["note"].count("growing") == 1
     # no growth set: the mesher's own, the number its defaults told
     _out, d = _render(tmp_path / "b", {"n_layers": 3})
