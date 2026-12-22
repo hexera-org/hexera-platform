@@ -143,6 +143,7 @@ provision_tier() {
     product="$(api products create \
       --name "$name" \
       --description "$desc" \
+      -d "tax_code=$PRODUCT_TAX_CODE" \
       -d "metadata[hexera_tier]=$slug" \
       -d "metadata[included_credits]=$included" | json_field id)"
     echo "tier $slug: created product $product"
@@ -193,8 +194,12 @@ else
   pack_product="$(api products create \
     --name "Hexera extra credits" \
     --description "A one-time pack of ${EXTRA_CREDITS_AMOUNT} credits, granted when Checkout completes." \
+    -d "tax_code=$PRODUCT_TAX_CODE" \
     -d "metadata[credits]=$EXTRA_CREDITS_AMOUNT" | json_field id)"
 fi
+# Set on every run, not only at creation: the pack product shipped without a tax code and a
+# `payment`-mode checkout refuses it, so an account provisioned before this fix is cured by a rerun.
+api products update "$pack_product" -d "tax_code=$PRODUCT_TAX_CODE" >/dev/null
 ensure_price "$pack_product" "$pack_key" "$EXTRA_CREDITS_CENTS"
 echo "  STRIPE_PRICE_EXTRA_CREDITS=$(price_id_for "$pack_key")"
 echo "  EXTRA_CREDITS_AMOUNT=$EXTRA_CREDITS_AMOUNT"
