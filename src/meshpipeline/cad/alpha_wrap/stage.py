@@ -652,7 +652,7 @@ def _clean_wall(rec: dict, workdir: Path, Vp, WsF, lab, Tc, wet, *, fl, offset: 
                                 target=None if (lift_target or cap) else RM.WALL_TARGET, early=early, patch=lab,
                                 sizes=sizes, ridge_deg=ridge_deg, fit=None if (lift_target or cap) else fit,
                                 panel_hausd_share=None if tight else RM.WRAP_PANEL_HAUSD_SHARE,
-                                **({"cap": cap, "edge_scale": edge_scale} if cap else {}))
+                                edge_scale=edge_scale, **({"cap": cap} if cap else {}))
     except RM.StepAside as exc:
         refuse(exc.words, {"remesh": exc.record, "stepped_aside_after_first_pass": True})
     except RuntimeError as exc:

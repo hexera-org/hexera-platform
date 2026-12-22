@@ -122,7 +122,7 @@ def test_a_reply_quotes_only_meshes_the_user_was_given(tmp_path):
 
 
 @gmsh_needed
-def test_after_two_refusals_the_invented_numbers_never_reach_the_user(tmp_path):
+def test_said_again_and_again_the_invented_numbers_never_reach_the_user(tmp_path):
     from tests.unit.engineer import synthetic_parts as SP
     from tests.unit.engineer.recorded import checker_passes, session
     bad = reply(("reply", {"message": "About 111,000 elements at 8.49 mm, our default.",
@@ -136,7 +136,7 @@ def test_after_two_refusals_the_invented_numbers_never_reach_the_user(tmp_path):
     assert "22,398" in said                                       # the record-only reply
     assert not s.s.get("card_plan")
     kept = s.s["turns"][-1]["unchecked_numbers"][-1]
-    assert kept["numbers"] and kept["sent"] == said
+    assert "number 111,000" in kept["wrong"] and kept["sent"] == said
 
 
 # ------------------------------------------------------------------------- 4. under the floor: a fix first

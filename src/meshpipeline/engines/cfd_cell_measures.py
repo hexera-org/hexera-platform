@@ -325,13 +325,26 @@ def _blocks(nf: int):
         yield f0, min(nf, f0 + FACE_BLOCK)
 
 
+def _each_block(fn, m: dict):
+    """fn(f0, f1) of every block of `m`'s faces, in order, on this process's cores (engines/in_order) - as many blocks at
+    once as the measure's share of the memory (MEMORY_SHARE) holds beside the mesh and its figures."""
+    from meshpipeline.engines.in_order import in_order
+    nf = len(m["size"])
+    # (a wall measured by its faces alone holds no cells: engines/cfd_picked)
+    held = working_set(points=len(m["points"]), cells=m.get("n_cells", 0), faces=nf, face_verts=len(m["verts"])) - BLOCK_BYTES
+    return in_order(lambda b: fn(*b), _blocks(nf), piece_bytes=BLOCK_BYTES, room_bytes=MEMORY_SHARE * _limit_bytes() - held)
+
+
 def _faces(m: dict) -> tuple[np.ndarray, np.ndarray]:
     """(face centres, face area vectors) of every face of `m`, a block at a time."""
     P, V, first, size = m["points"], m["verts"], m["start"], m["size"]
     nf = len(size)
     ctr, area = np.empty((nf, 3)), np.empty((nf, 3))
-    for f0, f1 in _blocks(nf):
+
+    def of(f0: int, f1: int) -> None:
         ctr[f0:f1], area[f0:f1], _p, _f = _face_block(P, V, first, size, f0, f1)
+    for _ in _each_block(of, m):
+        pass
     return ctr, area
 
 
@@ -390,14 +403,13 @@ def volumes_and_centres(m: dict) -> tuple[np.ndarray, np.ndarray]:
     and 2 of measure(), shared with the measures that need only the volumes (engines/size_smoothness)."""
     nc, own, nei = m["n_cells"], m["owner"], m["neighbour"]
     P, V, first, size = m["points"], m["verts"], m["start"], m["size"]
-    nf, ni = len(own), len(nei)
+    ni = len(nei)
     acc = _acc
 
     # pass 1 - cells' estimated centres (the mean of their face centres)
     nfc = (np.bincount(own, minlength=nc) + np.bincount(nei, minlength=nc)).astype(np.float64)
     cEst = np.zeros((nc, 3))
-    for f0, f1 in _blocks(nf):
-        Cf, _S, _p, _f = _face_block(P, V, first, size, f0, f1)
+    for f0, f1, Cf in _each_block(lambda f0, f1: (f0, f1, _face_block(P, V, first, size, f0, f1)[0]), m):
         o, i1 = own[f0:f1], min(f1, ni)
         for k in range(3):
             acc(cEst[:, k], o, Cf[:, k])
@@ -409,21 +421,22 @@ def volumes_and_centres(m: dict) -> tuple[np.ndarray, np.ndarray]:
     # pass 2 - volumes and centres by pyramids (makeCellCentresAndVols)
     vol = np.zeros(nc)
     cc = np.zeros((nc, 3))
-    for f0, f1 in _blocks(nf):
+
+    def pyramids(f0: int, f1: int) -> list[tuple[np.ndarray, np.ndarray, np.ndarray]]:
         Cf, Sf, _p, _f = _face_block(P, V, first, size, f0, f1)
         o, i1 = own[f0:f1], min(f1, ni)
         pv_o = np.einsum("ij,ij->i", Sf, Cf - cEst[o]) / 3.0
-        pc_o = 0.75 * Cf + 0.25 * cEst[o]
-        acc(vol, o, pv_o)
-        for k in range(3):
-            acc(cc[:, k], o, pv_o * pc_o[:, k])
+        out = [(o, pv_o, pv_o[:, None] * (0.75 * Cf + 0.25 * cEst[o]))]
         if i1 > f0:
             n_ = nei[f0:i1]
             pv_n = np.einsum("ij,ij->i", Sf[:i1 - f0], cEst[n_] - Cf[:i1 - f0]) / 3.0
-            pc_n = 0.75 * Cf[:i1 - f0] + 0.25 * cEst[n_]
-            acc(vol, n_, pv_n)
+            out.append((n_, pv_n, pv_n[:, None] * (0.75 * Cf[:i1 - f0] + 0.25 * cEst[n_])))
+        return out
+    for sides in _each_block(pyramids, m):
+        for cells, pv, pvc in sides:
+            acc(vol, cells, pv)
             for k in range(3):
-                acc(cc[:, k], n_, pv_n * pc_n[:, k])
+                acc(cc[:, k], cells, pvc[:, k])
     with np.errstate(divide="ignore", invalid="ignore"):
         cc = np.where(np.abs(vol)[:, None] > 0, cc / vol[:, None], cEst)
     return vol, cc
@@ -478,12 +491,13 @@ def kind_volume_shares(case) -> dict:
     return {k: round(100.0 * float(by[i]) / tot, 1) for i, k in enumerate(KINDS) if by[i] > 0}
 
 
-def _measure(m: dict) -> dict:
+def _measure(m: dict, volumes: tuple[np.ndarray, np.ndarray] | None = None) -> dict:
+    """measure()'s figures of a mesh as read() reads it. `volumes`: its volumes_and_centres where they are known."""
     nc, own, nei = m["n_cells"], m["owner"], m["neighbour"]
     P, V, first, size = m["points"], m["verts"], m["start"], m["size"]
-    nf, ni = len(own), len(nei)
+    ni = len(nei)
     acc = _acc
-    vol, cc = volumes_and_centres(m)
+    vol, cc = volumes if volumes is not None else volumes_and_centres(m)
 
     # pass 3 - the figures, face by face, kept as each cell's worst
     non_ortho = np.full(nc, -np.inf)
@@ -493,7 +507,8 @@ def _measure(m: dict) -> dict:
     T6 = np.zeros((nc, 6))
     sumA = np.zeros(nc)
     pairs = ((0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2))
-    for f0, f1 in _blocks(nf):
+
+    def figures(f0: int, f1: int) -> tuple:
         Cf, Sf, pts, fid = _face_block(P, V, first, size, f0, f1)
         o, i1 = own[f0:f1], min(f1, ni)
         k_in = i1 - f0 if i1 > f0 else 0
@@ -505,8 +520,6 @@ def _measure(m: dict) -> dict:
             cos = np.einsum("ij,ij->i", Sf[:k_in], d) / (magS[:k_in] * np.linalg.norm(d, axis=1))
         q_d = np.nan_to_num(cos, nan=1.0)
         ortho = np.degrees(np.arccos(np.clip(q_d, -1.0, 1.0)))
-        np.maximum.at(non_ortho, o[:k_in], ortho)
-        np.maximum.at(non_ortho, n_, ortho)
         # skewness, every face (faceSkewness / boundaryFaceSkewness)
         Cpf = Cf - cc[o]
         dd = np.empty_like(Cf)
@@ -521,27 +534,30 @@ def _measure(m: dict) -> dict:
         fb = (first[f0:f1] - int(first[f0])).astype(np.int64)
         fd = np.maximum(0.2 * np.linalg.norm(dd, axis=1), np.maximum.reduceat(reach, fb)) + 1e-300
         sk = msv / fd
-        np.maximum.at(skew, o, sk)
-        np.maximum.at(skew, n_, sk[:k_in])
         # aspect ratio and determinant sums (cellClosedness, cellDeterminant)
         absS = np.abs(Sf)
         w = 1.0 / np.maximum(magS, 1e-300)
-        for k in range(3):
-            acc(smc[:, k], o, absS[:, k])
-            acc(smc[:, k], n_, absS[:k_in, k])
-        for j, (a, b) in enumerate(pairs):
-            v = Sf[:, a] * Sf[:, b] * w
-            acc(T6[:, j], o, v)
-            acc(T6[:, j], n_, v[:k_in])
-        acc(sumA, o, magS)
-        acc(sumA, n_, magS[:k_in])
+        v6 = np.stack([Sf[:, a] * Sf[:, b] * w for a, b in pairs], axis=1)
         # orthogonal quality
         with np.errstate(divide="ignore", invalid="ignore"):
             q_own = np.einsum("ij,ij->i", Sf, Cpf) / (magS * np.linalg.norm(Cpf, axis=1))
             fn = Cf[:k_in] - cc[n_]
             q_nei = np.einsum("ij,ij->i", -Sf[:k_in], fn) / (magS[:k_in] * np.linalg.norm(fn, axis=1))
-        np.minimum.at(oq, o, np.minimum(np.nan_to_num(q_own, nan=1.0), np.r_[q_d, np.ones(len(o) - k_in)]))
-        np.minimum.at(oq, n_, np.minimum(np.nan_to_num(q_nei, nan=1.0), q_d))
+        return (o, n_, k_in, ortho, sk, absS, v6, magS,
+                np.minimum(np.nan_to_num(q_own, nan=1.0), np.r_[q_d, np.ones(len(o) - k_in)]),
+                np.minimum(np.nan_to_num(q_nei, nan=1.0), q_d))
+    for o, n_, k_in, ortho, sk, absS, v6, magS, q_o, q_n in _each_block(figures, m):
+        for cells, top in ((o, slice(None)), (n_, slice(k_in))):
+            np.maximum.at(skew, cells, sk[top])
+            for k in range(3):
+                acc(smc[:, k], cells, absS[top, k])
+            for j in range(len(pairs)):
+                acc(T6[:, j], cells, v6[top, j])
+            acc(sumA, cells, magS[top])
+        np.maximum.at(non_ortho, o[:k_in], ortho)
+        np.maximum.at(non_ortho, n_, ortho)
+        np.minimum.at(oq, o, q_o)
+        np.minimum.at(oq, n_, q_n)
     non_ortho[~np.isfinite(non_ortho)] = 0.0
     oq[~np.isfinite(oq)] = 1.0
     with np.errstate(divide="ignore", invalid="ignore"):

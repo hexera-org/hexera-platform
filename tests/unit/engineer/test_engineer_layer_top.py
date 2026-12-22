@@ -11,7 +11,7 @@ from tests.unit.engineer.recorded import reply
 
 from meshpipeline.engineer import picture_set as PS
 from meshpipeline.engineer.routes.hexcore import layer_top_fix
-from meshpipeline.engineer.session import EngineerSession
+from meshpipeline.engineer.session import Caps, EngineerSession
 from meshpipeline.engines import layer_census as LC
 
 
@@ -118,9 +118,10 @@ class _Review:
 def _reporting(review) -> EngineerSession:
     b = {"b11": {"ok": True, "elements": 1200, "verdicts": {"L1": False, "L2": False, "L3": True},
                  "measured": {"L1": 0.616, "L2": 2.25, "L3": 0}, "review": {"notes": {"L1": "worst on the flange"}}}}
-    s = _bare_session(b, LINES, best="b11", phase="must_report", number_refusals=0)
+    s = _bare_session(b, LINES, best="b11", phase="must_report")
+    s.caps = Caps()
     s.checker = review
-    s._allowed_numbers = lambda kind: [1200, 0.616, 2.25, 0.62, 0.45, 1.7]
+    s._allowed_numbers = lambda *a: [1200, 0.616, 2.25, 0.62, 0.45, 1.7]
     s._user_meshes = lambda also=None: {"b11": 1}
     s._median_moved = lambda bid: ""
     said = []
@@ -138,11 +139,11 @@ def test_the_review_reads_the_report_and_sends_it_back_with_its_reason():
     got = asyncio.run(s._t_report({"message": "Your shell mesh is ready. It has 1,200 elements."}, None))
     assert "sent it back" in got["refused"] and "evenness 0.616" in got["refused"]
     # the engineer has the verdict as data: every failed line, its number and the review's note on it
-    failed = got["delivering"]["failed_lines"]
-    assert [f["id"] for f in failed] == ["L1", "L2"] and failed[0]["measured"] == 0.616
-    assert failed[0]["review_note"] == "worst on the flange"
+    failed = got["delivering"]["not_met"]["rows"]
+    assert [f["id"] for f in failed] == ["L1", "L2"] and failed[0]["built"] == "0.616"
+    assert failed[0]["note"] == "worst on the flange"
     # the review read the report against that same data
-    assert "Your shell mesh is ready" in review.asked[0][1]["content"] and "failed_lines" in review.asked[0][1]["content"]
+    assert "Your shell mesh is ready" in review.asked[0][1]["content"] and "not_met" in review.asked[0][1]["content"]
     ok = "The mesh has 1,200 elements. Evenness is 0.62 against 0.45 and growth 2.25 against 1.7, both not met."
     res, _p, done = asyncio.run(s._t_report({"message": ok}, None))
     assert done and s.said == [ok]           # its words go out as written: no code text added

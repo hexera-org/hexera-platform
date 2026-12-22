@@ -420,6 +420,7 @@ def census(polymesh, n_layers: int, patches, planned_first_m: float | None = Non
     res = {}
     # CFDREQ-new11: the first layer's height over the whole wall (every patch pooled), for its median and spread
     pool_h, pool_a, pool_total = [], [], 0.0
+    pool_s, pool_at = [], []
     # CFDREQ-65: `patches` may name sets of wall faces instead ({name: global face ids}, a picked place's faces)
     sets = patches if isinstance(patches, Mapping) else None
     for name in patches:
@@ -502,6 +503,8 @@ def census(polymesh, n_layers: int, patches, planned_first_m: float | None = Non
         two = count >= 2
         pool_h.append(heights[with_any, 0])
         pool_a.append(A[with_any])
+        pool_s.append(heights[with_any].sum(axis=1))
+        pool_at.append(wc[with_any])
         pool_total += total
         spread = {int(k): round(float(A[count == k].sum() / total), 4)
                   for k in range(0, int(count.max()) + 1) if (count == k).any()}
@@ -635,6 +638,12 @@ def census(polymesh, n_layers: int, patches, planned_first_m: float | None = Non
         spread = {"median_m": _median(h_all, a_all), "p10_m": _quantile(h_all, a_all, 0.10),
                   "p90_m": _quantile(h_all, a_all, 0.90),
                   "area_pct": round(float(100.0 * a_all.sum() / pool_total), 2) if pool_total > 0 else 0.0}
+        if len(h_all):
+            s_all, at = np.concatenate(pool_s), np.vstack(pool_at)
+            spread.update(least_m=float(h_all.min()), least_at_m=[float(v) for v in at[h_all.argmin()]],
+                          stack={"median_m": _median(s_all, a_all), "p10_m": _quantile(s_all, a_all, 0.10),
+                                 "p90_m": _quantile(s_all, a_all, 0.90), "least_m": float(s_all.min()),
+                                 "least_at_m": [float(v) for v in at[s_all.argmin()]]})
         for v in res.values():
             v[WALL_FIRST_LAYER] = spread
     return res, ""
@@ -642,21 +651,25 @@ def census(polymesh, n_layers: int, patches, planned_first_m: float | None = Non
 
 #: CFDREQ-new11: the key of census()'s whole-wall first-layer record (on every patch's entry)
 WALL_FIRST_LAYER = "wall_first_layer"
+#: its figures and their endings in the quality record (after layer_first_layer and layer_stack)
+SPREAD = (("median_m", "_m"), ("p10_m", "_p10_m"), ("p90_m", "_p90_m"), ("least_m", "_least_m"),
+          ("least_at_m", "_least_at_m"))
 
 
 def first_layer_quality(per: dict) -> dict:
     """CFDREQ-new11: the quality record's keys for the first layer as built over the whole wall (census()'s
-    WALL_FIRST_LAYER): layer_first_layer_m (median), layer_first_layer_p10_m, layer_first_layer_p90_m and
+    WALL_FIRST_LAYER): layer_first_layer_m (median), layer_first_layer_p10_m, layer_first_layer_p90_m, the thinnest and
+    where it is (layer_first_layer_least_m, _least_at_m), the whole stack's height the same way (layer_stack_...) and
     layer_first_layer_area_pct (the share of the wall with a layer). {} when census() measured no wall."""
     rec = next((v.get(WALL_FIRST_LAYER) for v in (per or {}).values()
                 if isinstance(v, dict) and isinstance(v.get(WALL_FIRST_LAYER), dict)), None)
     if not rec:
         return {}
     out = {"layer_first_layer_area_pct": rec.get("area_pct")}
-    for k, key in (("median_m", "layer_first_layer_m"), ("p10_m", "layer_first_layer_p10_m"),
-                   ("p90_m", "layer_first_layer_p90_m")):
-        if rec.get(k) is not None:
-            out[key] = rec[k]
+    for of, name in ((rec, "layer_first_layer"), (rec.get("stack") or {}, "layer_stack")):
+        for k, key in SPREAD:
+            if of.get(k) is not None:
+                out[name + key] = of[k]
     return out
 
 

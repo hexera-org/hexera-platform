@@ -1058,6 +1058,22 @@ def _wall_stopped(ws: Path, spec: dict, record: dict, surf: dict) -> dict:
     return out
 
 
+def same_mesh(ws: Path, spec: dict, record: dict, surf: dict) -> dict | None:
+    """THE SAME MESH IS NOT BUILT TWICE: a wall that came out as a finished build's, with nothing after it asked to differ
+    (size_rules.same), stops the build here. None when it is another wall, or a fix goes on from here."""
+    from meshpipeline.engines.bodyfit import size_rules as SR
+    from meshpipeline.sandbox.safe_exec import describe_native_result
+    again = None if spec.get(SF.FIXES) or spec.get(SF.RESUME) else SR.same(spec, surf)
+    if again is None:
+        return None
+    record[SR.SAME_AS] = again
+    (ws / REPORT_FILE).write_text(json.dumps(record, indent=1, default=str))
+    out = describe_native_result(returncode=1, args=[MODULE], stage="bodyfit",
+                                 output=f"[BODYFIT_SAME_MESH] the wall came out as {again['build']}'s")
+    out["bodyfit"] = record
+    return out
+
+
 def _run_bodyfit_once(workspace, *, timeout: int = 3600, bashrc: str = _DEFAULT_BASHRC, **_ignored) -> dict:
     """One hex core run: the wall, then the planned routes in their counted order (LAD-cfd-17/19/18). INT-tmp48: every
     route runs to its end while it progresses and gives way only on a stall or a crawl; nothing is skipped for the time
@@ -1107,6 +1123,8 @@ def _run_bodyfit_once(workspace, *, timeout: int = 3600, bashrc: str = _DEFAULT_
         rc_s, surf = _surface_or_heal(ws, threads=threads)
     record["surface"] = surf
     timing["surface_s"] = surf.get("seconds")
+    if rc_s == 0 and kept is None and (again := same_mesh(ws, spec, record, surf)):
+        return again
     built: dict | None = None
     a: dict | None = None
     b = a2 = p = None
@@ -1381,6 +1399,16 @@ def _run_bodyfit_once(workspace, *, timeout: int = 3600, bashrc: str = _DEFAULT_
         if mfit is not None:
             from meshpipeline.engines.bodyfit.bodyfit_mesh import memory_words
             record["pick"]["memory_words"] = memory_words(mfit)
+        # (the volume file for the pictures is written while the layers are counted: both only read the finished mesh)
+        from concurrent.futures import ThreadPoolExecutor
+
+        def _volume_file() -> float:
+            t_v = time.monotonic()
+            export_volume_vtk(ws, bashrc=bashrc)
+            return round(time.monotonic() - t_v, 1)
+        beside = ThreadPoolExecutor(1)
+        volume_file = beside.submit(_volume_file)
+        beside.shutdown(wait=False)
         q.update(_census(ws, [spec["wall_name"]], n_built, spec.get("first_m")))
         if spec.get("layer_groups"):
             # CFDREQ-64: the delivered mesh's stack told where it was asked (the gates and the words read these)
@@ -1426,9 +1454,7 @@ def _run_bodyfit_once(workspace, *, timeout: int = 3600, bashrc: str = _DEFAULT_
             # WRAP-6: a mesh built on a wrapped wall says so, with its own numbers, wherever the mesh's record goes
             q["wrap"] = WRP.delivered(record)
         try:
-            t = time.monotonic()
-            export_volume_vtk(ws, bashrc=bashrc)
-            timing["foamToVTK_s"] = round(time.monotonic() - t, 1)
+            timing["foamToVTK_s"] = volume_file.result()
         except Exception:  # noqa: BLE001 - an export never loses a mesh
             logger.warning("bodyfit: foamToVTK failed", exc_info=True)
         (ws / QUALITY_FILE).write_text(json.dumps(q, default=str))

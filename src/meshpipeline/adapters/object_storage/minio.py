@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from datetime import UTC, timedelta
 from pathlib import Path
 
@@ -196,6 +196,8 @@ class MinioStore:
     #: The part a streamed upload is sent in: the memory one stream holds, and at the store's limit
     #: of 10,000 parts a ceiling of 640 GB on one object.
     STREAM_PART_BYTES = 64 * 1024 * 1024
+    #: how much of a stored object is read at once when it is passed on as it is stored
+    READ_PIECE_BYTES = 1024 * 1024
 
     def upload_stream(self, *, chunks, object_key: str,
                       content_type: str | None = None) -> StoredObject:
@@ -231,6 +233,24 @@ class MinioStore:
             if resp is not None:
                 resp.close()
                 resp.release_conn()
+
+    def open_pieces(self, *, object_key: str) -> Iterator[bytes]:
+        from minio.error import S3Error
+        key = normalize_key(object_key)
+        try:
+            resp = self._client().get_object(self._bucket, key)
+        except S3Error as exc:
+            if exc.code in ("NoSuchKey", "NoSuchObject"):
+                raise ObjectNotFound(f"object not found: {key}") from exc
+            raise StorageError(f"could not read {key}") from exc
+
+        def pieces() -> Iterator[bytes]:
+            try:
+                yield from resp.stream(self.READ_PIECE_BYTES)
+            finally:
+                resp.close()
+                resp.release_conn()
+        return pieces()
 
     def download_file(self, *, object_key: str, destination: Path) -> None:
         key = normalize_key(object_key)

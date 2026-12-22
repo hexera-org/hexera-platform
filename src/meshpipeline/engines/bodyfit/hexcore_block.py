@@ -110,9 +110,12 @@ class WallDistance:
         self.inc = inc
 
     def __call__(self, P, chunk: int = 100_000) -> np.ndarray:
+        from meshpipeline.engines.cfd_cell_measures import MEMORY_SHARE, _limit_bytes
+        from meshpipeline.engines.in_order import in_order
         P = np.asarray(P, float).reshape(-1, 3)
         D = np.empty(len(P))
-        for s in range(0, len(P), chunk):
+
+        def of(s: int) -> None:
             p = P[s:s + chunk]
             _, ct = self.tc.query(p, k=self.k)
             ct = np.asarray(ct).reshape(len(p), -1)
@@ -127,6 +130,10 @@ class WallDistance:
             d = np.linalg.norm(q - pp, axis=1)
             d[~valid] = np.inf
             D[s:s + chunk] = d.reshape(len(p), n).min(axis=1)
+        # (a piece holds some 30 numbers for each of its points' candidates: _closest_on_triangles)
+        for _ in in_order(of, range(0, len(P), chunk), room_bytes=MEMORY_SHARE * _limit_bytes(),
+                          piece_bytes=30.0 * 8 * min(chunk, max(len(P), 1)) * (self.k + self.inc.shape[1])):
+            pass
         return D
 
 

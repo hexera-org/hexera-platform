@@ -7,6 +7,8 @@ import hmac
 import logging
 import time
 
+from starlette.datastructures import MutableHeaders
+
 import meshpipeline.settings.runtime as rtcfg
 from meshpipeline.contracts.rate_limit import incr_window
 from meshpipeline.settings import plans
@@ -165,9 +167,22 @@ class RateLimitMiddleware:
         return await self.app(scope, receive, send)
 
 
-async def security_headers_middleware(request, call_next):
-    resp = await call_next(request)
-    resp.headers.setdefault("X-Content-Type-Options", "nosniff")
-    resp.headers.setdefault("X-Frame-Options", "DENY")
-    resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-    return resp
+class SecurityHeadersMiddleware:
+    """The same few headers on every reply that does not set its own. It passes a reply's messages on as they come: a
+    request/response middleware re-sends the body itself and ends it properly even when the reply broke off part way,
+    so a browser took half a mesh for a whole one."""
+
+    HEADERS = {"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY",
+               "Referrer-Policy": "strict-origin-when-cross-origin"}
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        async def with_headers(message):
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                for name, value in self.HEADERS.items():
+                    headers.setdefault(name, value)
+            await send(message)
+        await self.app(scope, receive, with_headers if scope["type"] == "http" else send)

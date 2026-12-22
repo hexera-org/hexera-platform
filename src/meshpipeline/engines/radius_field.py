@@ -64,7 +64,7 @@ def every_kth(n: int, cap: int) -> np.ndarray:
 
 def local_radius(points: np.ndarray, faces: np.ndarray, interior_point, r_lo: float,
                  r_hi: float, *, oriented: bool = False,
-                 read_sharp_edges: bool = False) -> np.ndarray:
+                 read_sharp_edges: bool = False, own_passage: bool = False) -> np.ndarray:
     """The lumen's local radius at every wall point: half the chord from the point along its
     INWARD normal to the opposite wall, median-filtered over the 1-ring, clipped to
     [r_lo, r_hi], floored to the smallest radius within RADIUS_MIN_REACH of its own, and
@@ -80,6 +80,9 @@ def local_radius(points: np.ndarray, faces: np.ndarray, interior_point, r_lo: fl
     detected. Target not reached", tee_wye_003 and manifold_002 on every clean surface tried,
     2026-09-11) and vmtkmeshgenerator then crashes on the nonsense sizing field. A chord along
     the normal needs no diagram, no seeds and no luck; the generator only needs a size per point.
+
+    `own_passage`: a point takes a narrower reading only from a passage it borders (_passage_min), not from any
+    within its own radius: the trunk round a small branch's mouth keeps the trunk's radius.
 
     `oriented`: the faces are already wound with their normals OUT of the fluid, piece by piece
     (engines/passage.orient_fluid_boundary), so no vote against the interior point is taken - with
@@ -135,6 +138,7 @@ def local_radius(points: np.ndarray, faces: np.ndarray, interior_point, r_lo: fl
     # reading the same field, said 13. Each face meeting such an edge is read from its centroid
     # along its own normal, and the edge point keeps the narrowest valid reading.
     sharp = _sharp_points(f, fn, len(pts)) if read_sharp_edges else np.zeros(len(pts), bool)
+    across_faces: tuple[np.ndarray, np.ndarray] | None = None       # the sharp edges' own chords: middle, half length
     if sharp.any():
         cent = pts[f].mean(axis=1)
         fold_f = fold[f].mean(axis=1)
@@ -173,6 +177,8 @@ def local_radius(points: np.ndarray, faces: np.ndarray, interior_point, r_lo: fl
         for k in range(3):
             on = sharp[f[:, k]] & ~np.isnan(face_r)
             np.fmin.at(r, f[on, k], face_r[on])
+        read = ~np.isnan(face_r)
+        across_faces = cent[read] - fn[read] * face_r[read][:, None], face_r[read]
     if np.isnan(r).all() and not np.isnan(first).all():
         # nothing read as a passage (a surface wound against its own normals?): the raw first
         # hits, as this field read before the chords were judged, rather than r_lo everywhere
@@ -211,7 +217,15 @@ def local_radius(points: np.ndarray, faces: np.ndarray, interior_point, r_lo: fl
         for i in np.flatnonzero(miss):
             r[i] = rv[loc.FindClosestPoint(pts[i])]
     r = np.clip(r, r_lo, r_hi)
-    r = _ball_min(pts, r, RADIUS_MIN_REACH)
+    if own_passage:
+        mid, half = pts - n * r[:, None], r
+        if across_faces is not None:
+            # (a sharp edge's point has no one normal: its reading's middle is its face's)
+            on = ~sharp
+            mid, half = np.vstack([mid[on], across_faces[0]]), np.concatenate([half[on], across_faces[1]])
+        r = _passage_min(pts, r, mid, np.clip(half, r_lo, r_hi))
+    else:
+        r = _ball_min(pts, r, RADIUS_MIN_REACH)
     e = np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]])
     acc = (np.bincount(e[:, 0], weights=r[e[:, 1]], minlength=len(pts))
            + np.bincount(e[:, 1], weights=r[e[:, 0]], minlength=len(pts)))
@@ -332,6 +346,45 @@ def _ball_min(pts: np.ndarray, r: np.ndarray, reach: float) -> np.ndarray:
     for i in range(0, len(pts), step):
         balls = tree.query_ball_point(pts[i:i + step], r[i:i + step] * float(reach) + pad)
         out[i:i + step] = [min(out[i + j], vmin[b].min()) for j, b in enumerate(balls)]
+    return out
+
+
+#: chords' middles closer together than this share of their half length are read as one (a passage's middles crowd on its
+#: middle line), and a wall point borders a passage within as much more than its half width
+MIDDLE_SHARE = 0.2
+
+
+def _passage_min(pts: np.ndarray, r: np.ndarray, mid: np.ndarray, half: np.ndarray) -> np.ndarray:
+    """Each point takes the smallest half width of the passages it borders: of every chord read (its middle `mid`, its
+    `half` length) whose ball - the round space the passage has there - the point stands at, among those within the
+    point's own radius (so never less than _ball_min gives). A flat duct's side walls stand at the balls of its narrow
+    height and take it (transition_013, RADIUS_MIN_REACH's case); a wide pipe's wall 20 mm from the mouth of an 8 mm
+    branch stands at none of the branch's, and keeps the pipe's: taken from everywhere within its radius, 8 mm was read
+    on the 50 mm pipe a whole pipe radius round the mouth, "9.9 cells across" where there were 57, and the wall there
+    was made finer until it read 13 (a manifold, 22 Dec: 789 thousand cells planned, 3.27 million made)."""
+    from scipy.spatial import cKDTree
+    pts, r = np.asarray(pts, float), np.asarray(r, float)
+    out = r.copy()
+    ok = np.isfinite(half) & (half > 0.0) & np.isfinite(mid).all(axis=1)
+    mid, half = np.asarray(mid, float)[ok], np.asarray(half, float)[ok]
+    tree = cKDTree(pts)
+    size = np.floor(np.log2(np.maximum(half, 1e-300))).astype(np.int64)
+    for k in np.unique(size):
+        i = np.flatnonzero(size == k)
+        i = i[np.argsort(half[i], kind="stable")]           # (of the middles read as one, the narrowest)
+        cell = MIDDLE_SHARE / np.sqrt(3.0) * 2.0 ** int(k)
+        _u, first = np.unique(np.floor(mid[i] / cell).astype(np.int64), axis=0, return_index=True)
+        i = i[first]
+        for a in range(0, len(i), 4096):
+            j = i[a:a + 4096]
+            at = tree.query_ball_point(mid[j], (1.0 + MIDDLE_SHARE) * half[j], workers=-1)
+            n = np.array([len(q) for q in at], np.int64)
+            if not n.sum():
+                continue
+            q = np.concatenate([np.asarray(q, np.int64) for q in at if q])
+            h, m = np.repeat(half[j], n), np.repeat(mid[j], n, axis=0)
+            near = np.linalg.norm(pts[q] - m, axis=1) <= r[q] + h       # (within the point's own radius)
+            np.minimum.at(out, q[near], h[near])
     return out
 
 

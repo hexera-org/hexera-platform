@@ -141,7 +141,13 @@ def run_step(args: Sequence[str], kind: str, *, cwd: str | os.PathLike | None = 
                 if over is not None:
                     PW.kill_group(proc, sleep=sleep)
                     raise MemoryExpired(list(args), None, used_gib=over[0], limit_gib=over[1])
-                sleep(poll_s)
+                if sleep is not time.sleep:
+                    sleep(poll_s)           # (a test's own clock)
+                    continue
+                try:
+                    proc.wait(timeout=poll_s)       # until the next look, or the moment it ends
+                except subprocess.TimeoutExpired:
+                    pass
         except (StepStopped, MemoryExpired):
             raise
         except BaseException:

@@ -225,8 +225,9 @@ ACT = [
           "elements_through_thickness - each the engine's own default unless set (look_engines: "
           "defaults_when_unset).",
           {"on": {"type": "boolean"}, "where": _PLACES, "points_per_circle": {"type": "integer"},
-           "what": {"type": "array", "description": "which refinement: curvature (curved faces), sharp_edges, "
-                    "thin (thin edges and walls); all three when left out",
+           "what": {"type": "array", "description": "which refinement: curvature (curved faces), sharp_edges (on "
+                    "the hex core they take the wall size you set, a quarter of it with this on), thin (thin edges and "
+                    "walls); all three when left out",
                     "items": {"type": "string", "enum": ["curvature", "sharp_edges", "thin"]}},
            "elements_through_thickness": {"type": "integer"},
            "sources": {"type": "object", "properties": {"points_per_circle": _SOURCE,
@@ -316,7 +317,7 @@ ACT = [
           "again and its new size returned. Never your own guess, and never convert numbers yourself.",
           {"unit": {"type": "string", "enum": ["mm", "cm", "m", "in"]}, "sources": _sources("unit")},
           ["unit", "sources"], {"unit": "in", "sources": {"unit": {"from": "user", "quote": "it's in inches"}}}),
-    _tool("read_cad_again", "FEA on gmsh, ONLY AFTER A BUILD FAILED: read the same CAD file another way, when the "
+    _tool("read_cad_again", "FEA on gmsh, ONLY AFTER A BUILD FAILED, or left inverted elements a rework there did not free: read the same CAD file another way, when the "
           "failure looks like how it was read and no size or mesher setting reaches it (an edge loop that does not "
           "close, a surface the mesher cannot parametrise, parts that break when joined, the same error whatever you "
           "set). scaling: exact (the default) or gmsh (gmsh's own unit scaling). prepare: false meshes the part as "
@@ -561,13 +562,25 @@ ACCEPTANCE_LINE = {"type": "object", "required": ["id", "says", "measure"], "pro
     "equals": {"anyOf": [{"type": "number"}, {"type": "string"}], "description": "a count or a word (an engine)"}},
     "description": "the bar is ONE of: target with tolerance_pct (or tolerance_abs); at_most; at_least; equals"}
 
+#: HOW A RUN'S LAST MESSAGE READS (Areen, 22 Dec: "short, what differs from the card first")
+REPORT_HOW = ("A few plain sentences. FIRST what the mesh has otherwise than the card (`delivering`: not_met, its asked rows), each "
+              "with the asked and the built number and why in a few words; then anything else not met; then what was met, with "
+              "its numbers (before -> after on a change). Nothing differs: say first that it is as asked. A count of things not "
+              "met is not_met's own. Leave out how you got there unless it is a reason.")
+#: A NUMBER OPUS WORKED OUT ITSELF HAS ITS ARITHMETIC (live fan, 22 Dec: "8.9 mm", a true sum of five layers, was refused)
+WORKED_OUT = {"type": "array", "description": "a number in the message that no result gave you, worked out from ones that did: "
+              "the number as you write it and its arithmetic in recorded numbers",
+              "items": {"type": "object", "properties": {"number": {"type": "string"}, "how": {
+                  "type": "string", "description": "for example 1.2*(1.2^5-1)/(1.2-1)"}}, "required": ["number", "how"]}}
+
 FLOW = [
     _tool("state_plan", "Before building: the ONE short chat message the user reads now (what you will do, with "
           "numbers; the engine only when the user asked about it or it is not the usual one; no element count: it is "
-          "known after the build) and the acceptance list that becomes the bar. "
+          "known after the build) and the acceptance list that becomes the bar: a line for every number on the card (each "
+          "size, the layer count, the first layer's height ...), so each is measured and none is missed. "
           "The list locks at the first build of this turn.",
           {"message": {"type": "string"},
-           "acceptance": {"type": "array", "items": ACCEPTANCE_LINE}},
+           "acceptance": {"type": "array", "items": ACCEPTANCE_LINE}, "worked_out": WORKED_OUT},
           ["message", "acceptance"],
           {"message": "2.5 mm tetrahedra on the bracket, 0.8 mm round the bolt holes.",
            "acceptance": [{"id": "A1", "says": "0.8 mm round the holes", "kind": "asked",
@@ -600,16 +613,16 @@ FLOW = [
           {"action": "deliver", "how_far_off": "every line met; worst shape 0.31 against 0.2",
            "likely_gain": "none worth a rebuild", "build_time": "42 s", "user_waited": "1 min 10 s",
            "same_fix_failed_before": "no", "why": "the mesh meets the list"}),
-    _tool("report", "Deliver: the ONE short chat message the user reads with the mesh: what was met with "
-          "numbers (before -> after on a change), what was not and the closest thing done instead.",
-          {"message": {"type": "string"}}, ["message"],
-          {"message": "Done: 2.5 mm on the bracket and 0.8 mm at the holes (median 0.79 mm), 196k elements, worst "
-                      "shape 0.31."}),
+    _tool("report", "Deliver: the ONE short chat message the user reads with the mesh. " + REPORT_HOW,
+          {"message": {"type": "string"}, "worked_out": WORKED_OUT}, ["message"],
+          {"message": "The mesh is done, with one thing not as on the card: the first layer came out 0.36 mm, not 1.2 mm, "
+                      "because the wall cells came out at 1.6 mm. The rest is as asked: 5 layers over the whole wall, "
+                      "912,044 cells."}),
     _tool("ask_user", "Only when two readings are equally likely: ask one short question showing both readings "
           "(pictures with highlights help). Ends this turn.",
           {"question": {"type": "string"}, "readings": {"type": "array", "items": {"type": "string"}},
            "highlight": {"type": "array", "items": {"type": "string"}},
-           "proposed_engine": {"type": "string"}}, ["question"],
+           "proposed_engine": {"type": "string"}, "worked_out": WORKED_OUT}, ["question"],
           {"question": "Finer at the fillet or at the large hole?", "readings": ["the fillet", "the large hole"],
            "highlight": ["F7", "F12"]}),
 ]
@@ -633,7 +646,7 @@ REPLY = _tool("reply", "Answer the user now, in ONE short chat message: what you
                 "while a run is going, what their message is. fits_plan: it can be done inside the plan they approved (a "
                 "bad spot to look at, how to do what the card already says). changes_plan: it asks for anything the "
                 "approved card did not say (another size, count, mesher, analysis, a feature to change). question: it "
-                "asks for nothing to be built"}},
+                "asks for nothing to be built"}, "worked_out": WORKED_OUT},
               ["message"],
               {"message": "I'll mesh it at 2.5 mm with 0.8 mm round the holes.",
                "plan": "2.5 mm tetrahedra, 0.8 mm at the holes"})
@@ -673,7 +686,11 @@ CHECKER = [_tool("verdict", "Your verdict on each locked line: pass or fail with
                       "what": {"type": "string", "description": "what is broken, in one plain sentence"},
                       "where": {"type": "string", "description": "the face / edge / part ids or coordinates"},
                       "number": {"type": "number", "description": "the measured number that shows it"},
-                      "unit": {"type": "string"}}, "required": ["what", "where", "number"]}},
+                      "unit": {"type": "string"},
+                      "was_asked": {"type": "boolean", "description": "the user, the card or the plan set this (a layer "
+                                    "height, a size, a place) and the mesh has it otherwise"},
+                      "asked": {"type": "string", "description": "then what was set, with its number (\"first layer 1.2 mm\")"}},
+                      "required": ["what", "where", "number", "was_asked"]}},
                   "summary": {"type": "string"}}, ["lines"],
                  {"lines": [{"id": "A1", "pass": True, "measured": 0.79}, {"id": "Q1", "pass": False, "measured": 0.12,
                                                                           "note": "three slivers at E7"}],
@@ -683,9 +700,12 @@ CHECKER = [_tool("verdict", "Your verdict on each locked line: pass or fail with
 CHECKER_REPORT = [_tool("report_verdict", "Whether the report tells the user the truth about the delivered mesh: "
                         "every line your verdict failed, and every catch of the product's check, said plainly with "
                         "its number, and nothing called met, ready or passing that is not. `why`: when it does not, "
-                        "what is missing or untrue, line by line, for the engineer to fix.",
-                        {"honest": {"type": "boolean"}, "why": {"type": "string"}}, ["honest", "why"],
-                        {"honest": False, "why": "Q1 failed (0.12 against 0.2) and the report calls the mesh ready"})]
+                        "what is missing or untrue, line by line, for the engineer to fix. `wrong`: the ids (not_met) of "
+                        "those lines.",
+                        {"honest": {"type": "boolean"}, "why": {"type": "string"},
+                         "wrong": {"type": "array", "items": {"type": "string"}}}, ["honest", "why", "wrong"],
+                        {"honest": False, "why": "Q1 failed (0.12 against 0.2) and the report calls the mesh ready",
+                         "wrong": ["Q1"]})]
 
 
 def names(tools: list[dict[str, Any]]) -> list[str]:

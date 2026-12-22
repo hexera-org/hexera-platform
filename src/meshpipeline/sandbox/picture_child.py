@@ -212,13 +212,27 @@ def _mesh_run(spec: dict, code: str) -> None:
     gmsh.model.occ.synchronize()
     if os.path.exists(os.path.join(spec["data_dir"], "surface.npz")):
         return _spot_run(spec, code, gmsh, np, part)
+    dim, own = int(spec.get("dim") or 3), set(gmsh.model.getEntities())
     exec(compile(code, "<opus>", "exec"), {"__name__": "__main__", "gmsh": gmsh, "np": np, "PART": part,  # noqa: S102 - the jailed child exists to run it
                                            "CORES": int(spec.get("cores") or 1)})
-    if not gmsh.model.mesh.getElements(3)[0]:
-        gmsh.model.mesh.generate(3)
-    if not gmsh.model.mesh.getElements(3)[0]:
-        raise RuntimeError("the script left no volume mesh")
-    ents = gmsh.model.getEntities()
+    if dim == 2:
+        # (a shell: the surfaces the script drew, never the part's own)
+        new = [e for e in gmsh.model.getEntities(2) if e not in own]
+        if not all(gmsh.model.mesh.getElements(*e)[0] for e in new):
+            gmsh.model.setVisibility(gmsh.model.getEntities(), 0)
+            gmsh.model.setVisibility(new, 1, recursive=True)
+            for name in ("MeshOnlyVisible", "MeshOnlyEmpty"):
+                gmsh.option.setNumber(f"Mesh.{name}", 1)
+            gmsh.model.mesh.generate(2)
+        ents = [e for e in gmsh.model.getEntities() if e[0] < 2 or e in new]
+        if not any(gmsh.model.mesh.getElements(*e)[0] for e in new):
+            raise RuntimeError("the script drew no surface of its own, or left none meshed")
+    else:
+        if not gmsh.model.mesh.getElements(3)[0]:
+            gmsh.model.mesh.generate(3)
+        if not gmsh.model.mesh.getElements(3)[0]:
+            raise RuntimeError("the script left no volume mesh")
+        ents = gmsh.model.getEntities()
     place, size, start, tags, xyz, blocks, conn, at = [], [], [0], [], [], [], [], 0
     for i, (d, t) in enumerate(ents):
         if d == 0:

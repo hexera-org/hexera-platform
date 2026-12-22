@@ -9,7 +9,7 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 
 import meshpipeline.settings.policy as polcfg
 from meshpipeline.api import pagination
@@ -91,7 +91,11 @@ async def _viewer_data_or_empty(job_id: uuid.UUID, owner_id: str, db=None, *,
 async def _viewer_data(job_id: uuid.UUID, owner_id: str, db=None, *,
                        organization_id: str = "") -> dict:
     import json as _json
+    return await _viewer_read(job_id, owner_id, _json.loads, db, organization_id=organization_id)
 
+
+async def _viewer_read(job_id: uuid.UUID, owner_id: str, read, db=None, *, organization_id: str = ""):
+    """What `read` makes of the job's stored viewer payload (its bytes), or the plain-word failure."""
     from meshpipeline.application.viewer_payload import VIEWER_LOGICAL_KEY
     from meshpipeline.contracts.object_storage import get_object_store
     from meshpipeline.persistence.repositories.artifact_repository import ArtifactRepository
@@ -123,7 +127,7 @@ async def _viewer_data(job_id: uuid.UUID, owner_id: str, db=None, *,
         logger.warning("viewer data unreadable for job %s: %s", job_id, type(exc).__name__)
         raise HTTPException(503, "Viewer data is temporarily unavailable") from exc
     try:
-        return _json.loads(raw)
+        return await asyncio.to_thread(read, raw)
     except MemoryError as exc:
         # TOO BIG TO READ HERE is not corrupt: said as what it is (a 14 M-element FEA job's view showed "surface 500")
         logger.error("viewer data for job %s too big to read (%d bytes)", job_id, len(raw or b""))
@@ -532,10 +536,12 @@ def worker_wake_estimate(job) -> int | None:
 
 
 @router.get("/{job_id}/surface")
-async def get_surface(job_id: uuid.UUID, owner_id: str = Depends(owner_dep),
+async def get_surface(request: Request, job_id: uuid.UUID, owner_id: str = Depends(owner_dep),
                       organization_id: str = Depends(org_dep)):
-    data = await _viewer_data(job_id, owner_id, organization_id=organization_id)
-    surface = data.get("surface")
+    from meshpipeline.api.middleware.pieces import in_pieces
+    from meshpipeline.application.held_payload import Held
+    held = await _viewer_read(job_id, owner_id, Held, organization_id=organization_id)
+    surface = held.data.get("surface")
     if not surface:
         raise HTTPException(404, "No renderable surface was delivered for this job")
     # CHAT-llm13: the place index is the chat's (read server-side, application/mesh_lookup), never the browser's
@@ -545,7 +551,7 @@ async def get_surface(job_id: uuid.UUID, owner_id: str = Depends(owner_dep),
     up = await _up_axis_of(job_id, owner_id, organization_id)
     if up:
         out["up_axis"] = up
-    return out
+    return in_pieces(request, held.pieces(out), media_type="application/json")
 
 
 async def _up_axis_of(job_id: uuid.UUID, owner_id: str, organization_id: str) -> str | None:
@@ -567,15 +573,14 @@ async def _up_axis_of(job_id: uuid.UUID, owner_id: str, organization_id: str) ->
 
 
 @router.get("/{job_id}/surface.vtk")
-async def get_surface_vtk(job_id: uuid.UUID, owner_id: str = Depends(owner_dep),
+async def get_surface_vtk(request: Request, job_id: uuid.UUID, owner_id: str = Depends(owner_dep),
                           organization_id: str = Depends(org_dep)):
     """The delivered boundary with its quality fields as a legacy VTK file, for ParaView. The
     arrays are the viewer's own, so what ParaView colours is what the heatmap coloured. Built from
     the stored viewer payload - no workspace is read. A polyMesh surface and the triangle surface
     of a tetrahedral engine's DELIVERED mesh (VMTK, Gmsh: kind=stl marked is_mesh) both export;
     an input skin shown in place of a mesh never does."""
-    from fastapi.responses import Response
-
+    from meshpipeline.api.middleware.pieces import in_pieces
     from meshpipeline.render.vtk_export import surface_to_vtk
     data = await _viewer_data(job_id, owner_id, organization_id=organization_id)
     surface = data.get("surface")
@@ -586,18 +591,18 @@ async def get_surface_vtk(job_id: uuid.UUID, owner_id: str = Depends(owner_dep),
         body = await asyncio.to_thread(surface_to_vtk, surface)
     except ValueError as exc:
         raise HTTPException(404, str(exc)) from exc
-    return Response(content=body, media_type="application/octet-stream",
-                    headers={"Content-Disposition":
-                             f'attachment; filename="mesh_quality_{str(job_id)[:8]}.vtk"'})
+    return in_pieces(request, [body], media_type="application/octet-stream",
+                     headers={"Content-Disposition": f'attachment; filename="mesh_quality_{str(job_id)[:8]}.vtk"'})
 
 
 @router.get("/{job_id}/section.bin")
 async def get_section_volume(job_id: uuid.UUID, owner_id: str = Depends(owner_dep),
                              organization_id: str = Depends(org_dep)):
     """THE INSIDE OF AN FEA SOLID for the viewer's Section (engines/fea_section): the tetrahedra, their neighbours and
-    each element's quality, packed small and read the first time Section is turned on. Served gzipped as stored (the
-    browser unpacks it). 404 when the job stored none - the view then clips the surface."""
-    from fastapi.responses import Response
+    each element's quality, packed small and read the first time Section is turned on. Passed on from the store a piece
+    at a time, gzipped as stored (the browser unpacks it). 404 when the job stored none - the view then clips the
+    surface."""
+    from fastapi.responses import StreamingResponse
 
     from meshpipeline.contracts.object_storage import get_object_store
     from meshpipeline.engines.fea_section import SECTION_LOGICAL_KEY
@@ -613,13 +618,13 @@ async def get_section_volume(job_id: uuid.UUID, owner_id: str = Depends(owner_de
     if row is None:
         raise HTTPException(404, "No section view was stored for this job")
     try:
-        raw = await asyncio.to_thread(lambda: get_object_store().get_bytes(object_key=row.storage_key))
+        stored = await asyncio.to_thread(lambda: get_object_store().open_pieces(object_key=row.storage_key))
     except Exception as exc:  # noqa: BLE001 - the object store is a dependency, not the caller
         logger.warning("section view unreadable for job %s: %s", job_id, type(exc).__name__)
         raise HTTPException(503, "The section view is temporarily unavailable") from exc
-    return Response(content=raw, media_type="application/octet-stream",
-                    headers={"Content-Encoding": "gzip", "Cache-Control": "private, max-age=3600",
-                             "X-Content-Type-Options": "nosniff"})
+    return StreamingResponse(stored, media_type="application/octet-stream",
+                             headers={"Content-Encoding": "gzip", "Cache-Control": "private, max-age=3600",
+                                      "X-Content-Type-Options": "nosniff"})
 
 
 @router.get("/{job_id}/report.html")

@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
@@ -63,6 +63,11 @@ class ObjectStore(Protocol):
     #: that a request must return synchronously; large artifacts still go through download_file
     #: or a signed URL so nothing unbounded is buffered in a request.
     def get_bytes(self, *, object_key: str) -> bytes: ...
+
+    #: Read an object of ANY size a piece at a time, for a reply passed on as it is stored: nothing but the piece in
+    #: hand is held. It is opened before this returns, so an object that is not there (ObjectNotFound) or a store that
+    #: cannot be reached is known before a reply has begun.
+    def open_pieces(self, *, object_key: str) -> Iterator[bytes]: ...
 
     #: A URL a browser can GET one object from until `expires_in` runs out (a resumed download is
     #: checked again, so the life must cover the whole transfer). With `download_name` the store

@@ -328,6 +328,7 @@ def commands(controls: list[dict[str, Any]], scene: dict[str, Any], scene_npz: P
     cmd: dict[str, Any] = {}
     limits: list[dict[str, Any]] = []
     m = 1e-3
+    sized = edges_on = False
     for c in controls:
         op, cid = c.get("op"), c.get("id")
 
@@ -338,9 +339,10 @@ def commands(controls: list[dict[str, Any]], scene: dict[str, Any], scene_npz: P
             place = _wall_place(c.get("where") or [], scene)
             size = float(c["size_mm"])
             if place == "wall":
-                cmd["wall_m"] = size * m
+                cmd["wall_m"], sized = size * m, True
                 cmd["min_m"] = min(float(cmd.get("min_m") or size * m), size * m)
-                done(f"wall cells {size:g} mm on the whole wetted wall")
+                done(f"wall cells {size:g} mm on the whole wetted wall, its sharp edges too: finer only where an edge is "
+                     "thin, a face curves or a passage is narrow")
             elif place == "region":
                 said = []
                 for r in (x for x in c["where"] if isinstance(x, dict)):
@@ -422,7 +424,7 @@ def commands(controls: list[dict[str, Any]], scene: dict[str, Any], scene_npz: P
         elif op == "graded_size":
             near, far, over = float(c["near_mm"]), float(c["far_mm"]), float(c["over_mm"])
             if _wall_place(c.get("from") or [], scene) == "wall" and over > 0 and far >= near:
-                cmd["wall_m"], cmd["max_m"] = near * m, far * m
+                cmd["wall_m"], cmd["max_m"], sized = near * m, far * m, True
                 cmd["size_growth"] = 1.0 + max((far - near) / over, 0.01)
                 done(f"{near:g} mm at the wall, growing to {far:g} mm {over:g} mm in")
             else:
@@ -452,6 +454,7 @@ def commands(controls: list[dict[str, Any]], scene: dict[str, Any], scene_npz: P
                     done("inside a part only the finer cells on curved faces and sharp edges switch off; the cells "
                          "across narrow passages are the plan's own (set a size there instead)", ok=False)
             else:
+                edges_on = "sharp_edges" in (c.get("what") or ("sharp_edges",))
                 ppc = c.get("points_per_circle")
                 through = c.get("elements_through_thickness")
                 if ppc:
@@ -480,6 +483,9 @@ def commands(controls: list[dict[str, Any]], scene: dict[str, Any], scene_npz: P
                                                                      "max_aspect_ratio", "min_quality", "max_growth")
                           if lc.get(k) is not None}
         cmd["_limits_id"] = limits[-1].get("id")
+    if sized and not edges_on:
+        from meshpipeline.engines.bodyfit.edge_sizing import AS_THE_WALL
+        cmd["edge_scale"] = AS_THE_WALL             # (the size asked holds at the wall's edges: routes/hexcore)
     rowed = {r.get("id") for r in applied}
     for c in controls:
         if c.get("id") not in rowed and c.get("op") not in ("engine", "rework", "fix_wall"):
@@ -543,8 +549,9 @@ def _plan(job: dict[str, Any]) -> None:
         CW.carry_inside(job, plan, controls, scene_path.with_suffix(".npz"), result["applied"])
         if cmd.get("_limits"):
             plan["_limits"], plan["_limits_id"] = cmd["_limits"], cmd.get("_limits_id")
-        P.write_spec(ws, plan)
+        from meshpipeline.engines.bodyfit import size_rules as SR
         write_json(out / "plan.json", plan)
+        P.write_spec(ws, {**plan, SR.BEFORE: SR.finished(out, plan, controls)})
         result["notes"].append(IP.plan_words(plan))
         result["estimated_cells"] = int(plan.get("estimated_cells") or 0)
         result["planned"] = True

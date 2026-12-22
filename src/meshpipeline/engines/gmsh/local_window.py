@@ -43,6 +43,18 @@ class Whole:
     each: dict[str, np.ndarray] = field(default_factory=dict)
     #: the CAD faces whose triangles or nodes a change touched
     changed_faces: set[int] = field(default_factory=set)
+    _round: tuple | None = None
+
+    def round_node(self, r: int) -> list[int]:
+        """The elements that hold the node in row `r` as a corner."""
+        if self._round is None:
+            from scipy.sparse import coo_matrix
+            n = len(self.conn)
+            at = coo_matrix((np.ones(4 * n, np.int8), (self.row[self.conn[:, :4]].ravel(), np.repeat(np.arange(n), 4))),
+                            shape=(len(self.ids), n)).tocsr()
+            self._round = (at.indptr, at.indices)
+        ptr, el = self._round
+        return el[ptr[r]:ptr[r + 1]].tolist()
 
     @classmethod
     def of(cls, msh: MshFile, each: dict[str, np.ndarray]) -> Whole:
@@ -108,7 +120,11 @@ def _cut(w: Whole, rows: np.ndarray, reach: float) -> tuple[SolidMesh, np.ndarra
     """(the elements within `reach` of the area as a mesh of their own in metres, their rows in the whole, its rim -
     None when it is the whole mesh)."""
     sel = near(w.mid, w.mid[rows], reach)
-    sel[rows] = True
+    # (and always every element on a corner of the area: what is read on the area's corners - the surface a line
+    # across a wall starts from - is all there, however narrow the cut)
+    own = np.zeros(len(w.row), bool)
+    own[w.conn[rows][:, :4].ravel()] = True
+    sel |= own[w.conn[:, :4]].any(axis=1)
     if sel.mean() > WHOLE_SHARE:
         sel[:] = True
     mine = np.flatnonzero(sel)
@@ -139,12 +155,69 @@ def _cut(w: Whole, rows: np.ndarray, reach: float) -> tuple[SolidMesh, np.ndarra
         on[conn[near_rim][:, :4].ravel()] = True
     past, worst = w.each["past"][~sel], w.each["held_shape"][~sel]
     return mesh, mine, RT.Rim(tags=np.sort(mesh.element_tags[near_rim]), nodes=shared,
-                              outside=RT.limits_of_bits(past, worst))
+                              outside=RT.limits_of_bits(past, worst), rest=_Rest(w, sel))
 
 
-def rework(w: Whole, cad, tool: str, rows: np.ndarray, args: dict) -> RT.ToolResult:
-    """One region tool on the area `rows`, on a cut wide enough that it never reaches its rim. The result's mesh is the
-    cut's (put_back takes it); its counts of elements past a limit are the whole mesh's."""
+def rework(w: Whole, cad, tool: str, rows: np.ndarray, args: dict, measure: Callable) -> tuple[Whole, RT.ToolResult]:
+    """One region tool on the area `rows`: (the whole mesh with the change in it, the tool's answer). An area that
+    reaches into several bonded bodies is worked one body at a time, each on a cut of its own and put back before the
+    next: a body that needs a wider cut costs the others nothing (22 Dec: the search on one body, 63 s, was made
+    twice over because the next one reached the rim)."""
+    with RT.remembering():
+        return _rework(w, cad, tool, rows, args, measure)
+
+
+def _rework(w: Whole, cad, tool: str, rows: np.ndarray, args: dict, measure: Callable) -> tuple[Whole, RT.ToolResult]:
+    bodies = RT.bodies_of(w.vol, rows)
+    if not bodies:
+        got = _on_a_cut(w, cad, tool, rows, args)
+        return (put_back(w, got, cad, measure) if got.ok else w), got
+    tags, results = w.tags, []
+    for b, mine in bodies:
+        got = _on_a_cut(w, cad, tool, np.flatnonzero(np.isin(w.tags, tags[mine])), args)
+        if got.ok:
+            w = put_back(w, got, cad, measure)
+        results.append((b, got))
+    return w, RT.together(None, results, [])
+
+
+class _Rest:
+    """The whole mesh outside a cut, for a line that runs on past the cut's edge (fea_region_tools._Cells): nothing there
+    changes, so it is walked as it is, and left for the cut again where the line comes back into it."""
+
+    def __init__(self, w: Whole, cut: np.ndarray):
+        self.w, self.cut, self.back = w, cut, None
+
+    def corners(self, t: int) -> np.ndarray:
+        w = self.w
+        return w.xyz[w.row[w.conn[t, :4]]] * 1e-3
+
+    def enter(self, cells, face: np.ndarray) -> tuple | None:
+        """From the cut's `cells` through its face with these node tags."""
+        self.back = cells
+        return self._behind(face, -1, inside=False)
+
+    def across(self, t: int, k: int) -> tuple | None:
+        return self._behind(self.w.conn[t, list(RT.TET_FACES[k])], t, inside=True)
+
+    def _behind(self, face: np.ndarray, t: int, *, inside: bool) -> tuple | None:
+        w = self.w
+        a, b, c = (set(w.round_node(int(r))) for r in w.row[face])
+        for e in a & b & c:
+            if e == t or (self.cut[e] and not inside):
+                continue
+            skip = int(np.flatnonzero(~np.isin(w.conn[e, :4], face))[0])
+            if not self.cut[e]:
+                return self, e, skip
+            row = self.back.row_of(int(w.tags[e]))           # (its corners in the cut's own order)
+            tags = self.back.rim.known[2][self.back.C[row]]
+            return self.back, row, int(np.flatnonzero(~np.isin(tags, face))[0])
+        return None
+
+
+def _on_a_cut(w: Whole, cad, tool: str, rows: np.ndarray, args: dict) -> RT.ToolResult:
+    """The tool on a cut wide enough that it never reaches its rim. The result's mesh is the cut's (put_back takes it);
+    its counts of elements past a limit are the whole mesh's."""
     if not len(rows):
         return RT.ToolResult(False, None, note="the region is empty")
     reach = REACH * w.edge(rows)

@@ -15,7 +15,7 @@ from __future__ import annotations
 import asyncio
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from meshpipeline.api.v1.workspace.deps import part_session
 
@@ -59,10 +59,11 @@ async def _mesh_of(sid: str, n: int):
     return m
 
 
-async def _surface_of(m) -> dict:
-    from meshpipeline.application.build_mesh import ViewBeingMade, ViewNotMade, asurface
+async def _read(m, read):
+    """What `read(m)` reads of the build's mesh, or the plain-word reason it cannot be shown."""
+    from meshpipeline.application.build_mesh import ViewBeingMade, ViewNotMade
     try:
-        surface = await asurface(m)
+        got = await read(m)
     except ViewBeingMade as exc:
         raise HTTPException(503, BEING_MADE) from exc
     except ViewNotMade as exc:
@@ -71,26 +72,39 @@ async def _surface_of(m) -> dict:
     except MemoryError as exc:
         raise HTTPException(503, TOO_BIG) from exc
     except Exception as exc:  # noqa: BLE001 - the store is a dependency, never the caller's fault
-        logger.warning("workspace surface unreadable for %s: %s", m.label, type(exc).__name__)
+        logger.warning("workspace mesh view unreadable for %s: %s", m.label, type(exc).__name__)
         raise HTTPException(503, STORE_DOWN) from exc
+    if not got:
+        raise HTTPException(404, NO_MESH)
+    return got
+
+
+async def _surface_of(m) -> dict:
+    """The build's whole surface payload, its numbers read (the measures)."""
+    from meshpipeline.application.build_mesh import asurface
+    return await _read(m, asurface)
+
+
+def _sent(request: Request, held, m, n: int, surface, **more):
+    """The build's payload as the workspace serves it, sent in pieces: its meshes go from the stored bytes as they are."""
+    from meshpipeline.api.middleware.pieces import in_pieces
+    from meshpipeline.render.surface_extras import with_regions
     if not surface:
         raise HTTPException(404, NO_MESH)
-    return surface
+    # (the place index is the chat's own)
+    out = {"job_id": m.job_id, "build": int(n), **{k: v for k, v in surface.items() if k != "place_index"}, **more}
+    return in_pieces(request, held.pieces(with_regions(out)), media_type="application/json")
 
 
 @router.get("/parts/{sid}/builds/{n}/surface")
-async def build_surface(n: int, part=Depends(part_session)):
+async def build_surface(request: Request, n: int, part=Depends(part_session)):
     """Today's viewer payload of the build's job, plus the size-type measures it was measured with and `regions`."""
-    from meshpipeline.render.surface_extras import with_regions
+    from meshpipeline.application.build_mesh import aheld
     sid = _sid_of(part)
     m = await _mesh_of(sid, n)
-    surface = await _surface_of(m)
-    out = {"job_id": m.job_id, "build": int(n),
-           **{k: v for k, v in surface.items() if k != "place_index"}}   # the place index is the chat's own
+    held = await _read(m, aheld)
     up = await _up_axis(sid)
-    if up:
-        out["up_axis"] = up
-    return with_regions(out)
+    return _sent(request, held, m, n, held.data.get("surface"), **({"up_axis": up} if up else {}))
 
 
 async def _up_axis(sid: str) -> str | None:
@@ -104,28 +118,12 @@ async def _up_axis(sid: str) -> str | None:
 
 
 @router.get("/parts/{sid}/builds/{n}/grid-surface")
-async def build_grid_surface(n: int, part=Depends(part_session)):
+async def build_grid_surface(request: Request, n: int, part=Depends(part_session)):
     """The same shape thinned to at most about 300 k faces, every measure carried (worst kept in sight)."""
-    from meshpipeline.application.build_mesh import ViewBeingMade, ViewNotMade, astored_grid
-    from meshpipeline.render.surface_extras import with_regions
-    sid = _sid_of(part)
-    m = await _mesh_of(sid, n)
-    try:
-        grid = await astored_grid(m)
-    except ViewBeingMade as exc:
-        raise HTTPException(503, BEING_MADE) from exc
-    except ViewNotMade as exc:
-        from meshpipeline.application.build_slots import this_build
-        raise HTTPException(404, NOT_MADE.format(why=this_build(exc))) from exc
-    except MemoryError as exc:
-        raise HTTPException(503, TOO_BIG) from exc
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("workspace grid unreadable for %s: %s", m.label, type(exc).__name__)
-        raise HTTPException(503, STORE_DOWN) from exc
-    if not grid:
-        raise HTTPException(404, NO_MESH)
-    out = {"job_id": m.job_id, "build": int(n), **{k: v for k, v in grid.items() if k != "place_index"}}
-    return with_regions(out)
+    from meshpipeline.application.build_mesh import agrid_held
+    m = await _mesh_of(_sid_of(part), n)
+    held = await _read(m, agrid_held)
+    return _sent(request, held, m, n, held.data)
 
 
 NO_METRIC = "This build has no per-element {what} to colour its mesh by."

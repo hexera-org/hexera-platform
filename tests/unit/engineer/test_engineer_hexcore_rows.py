@@ -114,14 +114,17 @@ def test_the_built_wall_says_when_the_faces_were_not_set_as_one(tmp_path):
 
 def test_the_built_size_is_said_on_the_row_and_a_miss_says_why(tmp_path):
     rep = {"surface": {"marks_found": [{"id": "C1", "surfaces": [1]}, {"id": "C2", "surfaces": [1]}],
-                       "marks": [{"id": "C1", "target_mm": 1.0, "built_mm": 0.56},
+                       "marks": [{"id": "C1", "target_mm": 1.0, "built_mm": 0.56, "finer_by": [
+                           {"what": "sharp_edges", "area_pct": 90.0, "built_mm": 0.55, "least_mm": 0.5, "at_mm": [0, 0, 0]}]},
                                  {"id": "C2", "target_mm": 0.3, "built_mm": 0.31}]}}
     (tmp_path / "bodyfit_report.json").write_text(json.dumps(rep))
     applied = [{"id": "C1", "op": "size", "done": True, "note": "a band of 1 mm cells along E1"},
                {"id": "C2", "op": "size", "done": True, "note": "a band of 0.3 mm cells along E3"}]
     HC._built_marks(tmp_path, {"marks": [{"id": "C1", "what": "size"}, {"id": "C2", "what": "size"}],
                                "curvature_points": 48}, applied)
-    assert "built 0.56 mm there, finer than asked" in applied[0]["note"] and "48 points per circle" in applied[0]["note"]
+    assert "built 0.56 mm there, finer than asked" in applied[0]["note"]
+    # (the rule measured there is named, never the plan's points per circle, which set nothing here)
+    assert "sharp_edges" in applied[0]["note"] and "per circle" not in applied[0]["note"]
     assert applied[1]["note"].endswith("(built 0.31 mm)")
 
 

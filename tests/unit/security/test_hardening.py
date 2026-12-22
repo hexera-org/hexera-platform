@@ -49,7 +49,7 @@ def _client(monkeypatch, limit, fake):
         return {"ok": True}
 
     app.add_middleware(hardening.RateLimitMiddleware)
-    app.middleware("http")(hardening.security_headers_middleware)
+    app.add_middleware(hardening.SecurityHeadersMiddleware)
     client = TestClient(app)
     rate_limit.set_rate_limit_store(fake)     # runtime composition's job, done here by hand
     return client

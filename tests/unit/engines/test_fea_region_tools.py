@@ -164,9 +164,9 @@ def test_elements_past_a_limit_are_found_one_by_one():
 
 def test_mending_never_raises():
     assert RT._mend_past(None, None, None, {}, {}, None, None) is None
-    assert RT._grow_past(None, None, [], None, {}, {}, target_m=None, mode="same", core_rows=None, surface=False,
-                         optimise=False) is None
-    assert RT._edge_out(None, [], RT.ToolResult(False, None), 0.3, lambda rr: None) is None
+    assert RT._seam_past(None, None, None, {}, {}, None, None, 0) is None
+    res = RT.ToolResult(True, None)
+    assert RT._seam_mend(None, res, 0.3, 10) is res
 
 
 def test_graded_reach_is_whole_layers_at_the_route_growth():
@@ -220,26 +220,38 @@ def test_a_size_asked_on_an_area_alone_is_given_room(loaded):
     assert res.measured["elements"][0] > len(area.elements)
 
 
-def test_moving_the_area_edge_out_keeps_the_first_result_that_holds_the_shape(loaded):
-    """The worst new elements under the shape to keep: the change is made again over a larger area, round them only,
-    and that result is taken only when it holds the shape (the run's own hard checks apply to it)."""
-    import numpy as np
+def test_a_bad_spot_at_the_seam_is_mended_there_with_the_kept_elements_round_it(loaded):
+    """The worst new element under the shape to keep: refilled where it is, with the kept elements round it, never the
+    whole change again; no more kept elements are taken than the room given, and the rest stay as they were."""
     mesh, cad = loaded
     rows = np.array(sorted(RT.region_from_ball(mesh, [0.02, 0.01, 0.003], 0.012).elements))
     first = RT.apply_tool(mesh, cad, "improve_quality", {"region": RT.Region(frozenset(rows.tolist()))})
     assert first.ok
+    worst, nk = RT._new_worst(first), len(first.mesh.elements) - len(first.touched)
+    assert RT._seam_mend(cad, first, worst - 0.1, len(rows)) is first              # already holding
     asked = []
 
-    def run(rr):
-        asked.append(len(rr))
-        return first
-    worst = RT._new_worst(first)
-    # already holding: nothing is redone
-    assert RT._edge_out(mesh, rows, first, worst - 0.1, run) is None and not asked
-    # a shape it cannot hold: redone over larger areas each time, then given up (None: the caller keeps its result)
-    assert RT._edge_out(mesh, rows, first, worst + 0.5, run) is None
-    assert 1 <= len(asked) <= RT.MEND_PAST_GROW and asked == sorted(asked) and asked[0] >= len(rows)
-    assert max(asked) <= (1 + RT.EDGE_OUT_MAX) * len(rows)     # never past twice the area asked
+    def judge(m, new):
+        """The new element nearest the seam, until it is another one."""
+        asked.append(len(m.elements) - len(new))
+        ix = RT._Ix(m)
+        on = np.zeros(len(ix.X), bool)
+        on[ix.C[: len(m.elements) - len(new)].ravel()] = True
+        return None if len(asked) > 1 else (0.0, int(new[int(np.argmax(on[ix.C[new]].sum(axis=1)))]))
+    m, left, still, spots = RT._mend_outward(cad, first.mesh, nk, len(rows), judge)
+    assert spots == 1 and left == int(still.sum()) and 0 < nk - left <= len(rows)
+    assert np.array_equal(np.asarray(m.elements)[:left], np.asarray(first.mesh.elements)[:nk][still])
+    a, b = RT._Ix(first.mesh), RT._Ix(m)
+    ids = np.unique(np.asarray(m.elements)[:left].ravel())
+    assert np.array_equal(a.X[a.row[ids]], b.X[b.row[ids]]) and not RT._misjoined(b, m)
+    # with no room for a kept element it is left as it is
+    asked.clear()
+    assert RT._mend_outward(cad, first.mesh, nk, 0, judge)[3] == 0
+    # what a rebuild says it changed, read back from the two meshes
+    kept = np.isin(np.asarray(mesh.element_tags), np.asarray(first.mesh.element_tags)[:nk])
+    f = RT._facts_after(mesh, first.mesh, kept, 2)
+    ch = RT._checks(mesh, first.mesh, f, cad, None, None)
+    assert ch["frozen_ok"] and ch["conforming"] and ch["limits_after"]["past"] == first.limits_after["past"]
 
 
 def test_a_fill_that_misses_the_kept_faces_is_made_again_on_an_even_edge(loaded, monkeypatch):
@@ -275,12 +287,12 @@ def test_a_fill_that_misses_the_kept_faces_is_made_again_on_an_even_edge(loaded,
 
 
 def test_a_size_that_cannot_hold_the_shape_is_refused_after_the_nearest_step(loaded, monkeypatch):
-    """VER-mark28: when the size asked would leave a worse worst element, the smallest step back is tried first; if
-    even it does not hold the shape the ask is refused there (two tries, not one per step); if it holds, the
-    coarsest step that holds is given."""
+    """VER-mark28: when the size asked would leave a worse worst element, the smallest change that is one (REACHED) is
+    tried first; if even it does not hold the shape the ask is refused there (two tries); if it holds, the next sizes
+    are read from the shapes measured, until the last that holds and the first that does not are one size."""
     mesh, cad = loaded
     core = RT.region_from_ball(mesh, np.array([0.006, 0.006, 0.006]), 0.004)
-    reg = RT.with_room(mesh, core, 0.003)
+    reg = RT.with_room(mesh, core, 0.0015)
     asked = []
 
     def fake(worst_at):
@@ -289,23 +301,70 @@ def test_a_size_that_cannot_hold_the_shape_is_refused_after_the_nearest_step(loa
             return RT.ToolResult(True, m, status="done", note="made", measured={"worst_shape": [0.3, worst_at(target_m)]},
                                  limits_before={"past": 0, "inverted": 0}, limits_after={"past": 0, "inverted": 0})
         return run
-    monkeypatch.setattr(RT, "_mend", lambda m, c, r, hold: r)
-    monkeypatch.setattr(RT, "_edge_out", lambda *a, **k: None)
+    monkeypatch.setattr(RT, "_mended", lambda m, c, r, hold, rows: r)
     monkeypatch.setattr(RT, "_hold_at", lambda *a, **k: 0.2)
     monkeypatch.setattr(RT, "_run", fake(lambda t: 0.1))                      # nothing holds
-    res = RT.apply_tool(mesh, cad, "remesh_size", {"region": reg, "core": core, "size_mm": 3.0})
+    res = RT.apply_tool(mesh, cad, "remesh_size", {"region": reg, "core": core, "size_mm": 1.5})
     assert not res.ok and "refused" in res.note and len(asked) == 2
     asked.clear()
     h0 = None
 
     def holds_near(t):                                                         # only sizes near the mesh's own hold
-        return 0.3 if abs(t - h0) < 0.3 * abs(0.003 - h0) else 0.1
+        return 0.3 if abs(t - h0) < 0.3 * abs(0.0015 - h0) else 0.1
     ix = RT._Ix(mesh)
     h0 = float(np.median(RT._edge_len(ix.X, ix.C[np.array(sorted(core.elements))])))
     monkeypatch.setattr(RT, "_run", fake(holds_near))
-    res = RT.apply_tool(mesh, cad, "remesh_size", {"region": reg, "core": core, "size_mm": 3.0})
+    res = RT.apply_tool(mesh, cad, "remesh_size", {"region": reg, "core": core, "size_mm": 1.5})
     assert res.ok and res.status == "partly" and "stopped at" in res.note
-    assert abs(asked[1] - h0) == min(abs(t - h0) for t in asked[1:]) and len(asked) == 1 + len(RT.STEP_BACK)
+    assert abs(asked[1] - h0) == min(abs(t - h0) for t in asked[1:]) and len(set(asked)) == len(asked)
+    held = [t for t in asked if holds_near(t) >= 0.2]
+    # nothing is left to try between what holds and what does not
+    assert min(held) / max(t for t in asked if t not in held) <= (1 + RT.REACHED) ** 2 * (1 + 1e-9)
+
+
+def test_the_same_cavity_is_filled_once(loaded, monkeypatch):
+    """22 Dec: a tool that came to the edge of its cut began again on a wider one and made every fill again."""
+    mesh, cad = loaded
+    area = RT.region_from_ball(mesh, np.array([0.006, 0.006, 0.006]), 0.004)
+    real, made = RT._fill_made, []
+    monkeypatch.setattr(RT, "_fill_made", lambda *a, **k: made.append(len(a[1])) or real(*a, **k))
+    with RT.remembering():
+        a = RT.apply_tool(mesh, cad, "remesh_size", {"region": area, "size_mm": 1.5})
+        once = len(made)
+        b = RT.apply_tool(mesh, cad, "remesh_size", {"region": area, "size_mm": 1.5})
+    assert once and len(made) == once and np.array_equal(a.mesh.xyz, b.mesh.xyz) and a.note == b.note
+    RT.apply_tool(mesh, cad, "remesh_size", {"region": area, "size_mm": 1.5})
+    assert len(made) == 2 * once                                                # and forgotten with the change
+
+
+def test_a_walls_size_is_set_on_the_lines_that_are_short_and_each_try_counts(loaded, monkeypatch):
+    """22 Dec: set on the marked area alone the size graded back part way through the wall, and set on all the room
+    round it a second try made three times the elements the wall needed; 0.384 and 0.353 mm gave the same count."""
+    mesh, cad = loaded
+    area = RT.region_from_ball(mesh, np.array([0.006, 0.006, 0.003]), 0.004)
+    had = RT.wall_layers(mesh, area)
+    assert not len(RT.wall_layers(mesh, area, under=0.0)["short"])
+    lines = set(RT.wall_layers(mesh, area, under=1e9)["short"].tolist())
+    real, tried = RT._rebuilt, []
+    monkeypatch.setattr(RT, "_rebuilt", lambda *a, **k: tried.append((k["target_m"], set(k["core_rows"].tolist())))
+                        or real(*a, **k))
+    n = int(np.ceil(had["layers"])) + 2
+    res = RT.apply_tool(mesh, cad, "n_through_wall", {"region": area, "n": n})
+    assert tried and all(area.elements < on <= area.elements | lines for _t, on in tried)
+    sizes = [t for t, _on in tried]
+    assert all(a / b >= 1.0 + RT.REACHED - 1e-9 for a, b in zip(sizes, sizes[1:], strict=False)), sizes
+    if res.ok:
+        assert res.measured["layers"][1] > had["layers"], res.note
+
+
+def test_a_wall_left_with_no_more_layers_is_not_changed(loaded, monkeypatch):
+    """22 Dec: a wall asked for 7 layers had 5.6; the finest size that kept the worst shape left 5.4, and was kept."""
+    mesh, cad = loaded
+    area = RT.region_from_ball(mesh, np.array([0.006, 0.006, 0.003]), 0.004)
+    had = RT.wall_layers(mesh, area)
+    monkeypatch.setattr(RT, "_wall_after", lambda *a: {**had, "layers": had["layers"] - 0.2})
+    res = RT.apply_tool(mesh, cad, "n_through_wall", {"region": area, "n": int(had["layers"]) + 2})
+    assert not res.ok and res.mesh is mesh and "no more than it had" in res.note
 
 
 def test_a_coarser_ask_keeps_the_meshs_worst_shape_not_the_areas(loaded):

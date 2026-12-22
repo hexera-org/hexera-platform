@@ -19,7 +19,7 @@ import { healthColours } from "../../viewer/health_view.js";
 import { themeRgb } from "../../viewer/toolbar.js";
 import { decodePatches, faceValues, measuresOf } from "../compare/payload.js";
 import { flipFor, shapeRamp } from "../compare/shape_ramp.js";
-import { headers } from "../../api/client.js";
+import { loadMesh, whyNot } from "../../api/client.js";
 
 /** The views a node may be pictured by, the first one it has wins (a fix round has its surface, section and quality
  *  colours: the quality colours say most about a round). */
@@ -110,16 +110,10 @@ async function gunzipped(buf) {
   if (u[0] !== 0x1f || u[1] !== 0x8b) return buf;
   return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
 }
-function defaultFetch(url, as) {
-  return fetch(url, { headers: headers() }).then((r) => {
-    if (!r.ok) throw new Error(`${r.status} ${url}`);
-    return as === "bin" ? r.arrayBuffer() : r.json();
-  });
-}
 function load(url, as, opts) {
   const key = `${as}:${url}`;
   if (CACHE.has(key)) { const p = CACHE.get(key); CACHE.delete(key); CACHE.set(key, p); return p; }
-  const get = opts.fetch || defaultFetch;
+  const get = opts.fetch || loadMesh;
   const p = Promise.resolve(get(url, as)).then(async (d) => (as === "bin" ? readSection(await gunzipped(d)) : d));
   p.catch(() => CACHE.delete(key));
   CACHE.set(key, p);
@@ -606,6 +600,7 @@ async function drawAll(jobs, opts) {
     try { j.stage = await stageOf(j.graph, j.node, isLive(j.graph), opts, C); } catch (e) {
       console.warn("stage pictures: the view of", j.node && j.node.id, "did not load", e);
       j.stage = null;
+      j.failed = `The picture could not be loaded. ${whyNot(e)}`.trim();
     }
   }));
   const drawn = jobs.filter((j) => j.stage && !j.stage.image);
@@ -662,6 +657,7 @@ async function drawAll(jobs, opts) {
 
 /**
  * THE PICTURES OF A BUILD: Map nodeId -> {el, bounds, view, camera[, domain]} - a picture per node that has a view.
+ * Its `failed` (Map nodeId -> words) says why a view did not load.
  * `graph`: GET /parts/{sid}/builds/{n}/graph.
  * opts: width, height (CSS px of one picture), scale (drawing px per CSS px), only (node ids), fetch(url, "json"|"bin")
  * (the payloads; default: the API with the session's headers).
@@ -675,6 +671,7 @@ export async function stagePictures(graph, opts = {}) {
   const nodes = graph.nodes.filter((n) => n && n.id);
   const jobs = nodes.map((node) => ({ key: node.id, graph, node, draw: !only || only.has(node.id) }));
   await drawAll(jobs, opts);
+  out.failed = new Map(jobs.filter((j) => j.failed).map((j) => [j.key, j.failed]));
   jobs.forEach((j) => {
     if (!j.el) return;
     out.set(j.key, { el: j.el, bounds: j.bounds, view: j.stage.view, camera: j.camera || null,
@@ -753,7 +750,8 @@ export function stageStack(graph, nodeId, host, opts = {}) {
       ...(wantsBox ? { domainInset: { width: iw, height: ih } } : {}) });
     const big = shownId ? await drawBig(wantsBox && domainBox ? column : W0) : new Map();
     if (gone) return null;
-    const e = big.get(shownId);
+    const e = big.get(shownId), failed = back.failed.get(nodeId) || "";
+    if (failed) wrap.appendChild(note("sp-failed", failed, `left:0;top:${H0 - bigH - 18}px`));
     if (e) {
       e.el.classList.add("sp-big");
       e.el.style.position = "absolute";

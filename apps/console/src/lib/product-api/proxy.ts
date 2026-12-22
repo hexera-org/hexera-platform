@@ -39,6 +39,7 @@ export async function buildProductApiRequest({
 
   const headers = forwardedHeaders(request.headers);
   headers.set("x-user-id", ownerId);
+  headers.set(LEAVE_PACKED, "1");
 
   if (userTokenSecret) {
     headers.set("x-user-sig", signOwnerId(ownerId, userTokenSecret));
@@ -93,13 +94,25 @@ export async function proxyProductApiRequest(
 // and every other header, and lets the runtime describe the body it actually sends.
 const UPSTREAM_WIRE_HEADERS = new Set(["content-encoding", "content-length", "transfer-encoding"]);
 
+//
+// A LONG BODY IS NOT UNPACKED ON THE WAY. The API is asked (LEAVE_PACKED) to name a gzipped body's packing in its own
+// header (PACKED) rather than in `content-encoding`, so fetch hands the bytes over as they are and the browser unpacks
+// them: a mesh of tens of megabytes is neither unpacked and packed again here nor sent in its long form. The API packs
+// only for a browser that takes gzip (its `accept-encoding` is forwarded).
+const LEAVE_PACKED = "x-relay-encoding";
+const PACKED = "x-relay-encoded";
+
 export function relayedResponse(upstream: Response): Response {
   const headers = new Headers();
   upstream.headers.forEach((value, key) => {
-    if (!UPSTREAM_WIRE_HEADERS.has(key.toLowerCase())) {
+    if (!UPSTREAM_WIRE_HEADERS.has(key.toLowerCase()) && key.toLowerCase() !== PACKED) {
       headers.set(key, value);
     }
   });
+  const packed = upstream.headers.get(PACKED);
+  if (packed) {
+    headers.set("content-encoding", packed);
+  }
   return new Response(upstream.body, {
     headers,
     status: upstream.status,

@@ -232,3 +232,37 @@ def test_a_three_triangle_fan_near_the_point_is_made_one_triangle(model):
     gmsh.model.add("far")
     s = _fan(model, (5.0, 2.5, 0.0))
     assert CUSP._drop_fans(gmsh, {"face": s, "point": 1, "at": [100.0, 0.0, 0.0], "reach": 8.0}) == 0  # out of reach
+
+
+def test_a_place_beside_a_closed_cusp_can_be_meshed_again(model):
+    """22 Dec, an aircraft: the closed cusp's split line stands on the other edge's node, and the repair of the crossings
+    beside it stopped on a KeyError; meshed again alone, either edge would leave the other's faces on nodes gone."""
+    from meshpipeline.engineer import spot as SPOT
+    from meshpipeline.engineer import surface_cross as CROSS
+    from meshpipeline.engineer.routes.gmsh_fea import _cusped, _still_closed
+    _plate()
+    _sizes(1.5)
+    done = _cusped(gmsh, {}, CUSP.plan(gmsh))
+    pairs = CROSS.lent(gmsh)
+    assert done and pairs and _still_closed(gmsh, done) == done
+
+    def closed() -> bool:
+        E = np.sort(np.concatenate([_triangles()[:, k] for k in ([0, 1], [1, 2], [2, 0])]), axis=1)
+        return bool((np.unique(E, axis=0, return_counts=True)[1] == 2).all())
+    assert closed()
+    X, T, own = CROSS.surface(gmsh)
+    spots = CROSS.Spots(1e-3, CROSS.growth_rate(gmsh))
+    spots.add(np.array([POINT]), np.array([1.0]))
+    assert spots.stale(gmsh, X, T, own, CROSS.Walls(1e-3), set())          # (the KeyError)
+    keep = SPOT.holder(gmsh)
+    tied = {c for k, of in pairs.items() for c in {k} | of}
+    on = {int(f) for c in tied for f in gmsh.model.getAdjacencies(1, c)[0]}
+    for what in [[(1, c), *((2, int(f)) for f in gmsh.model.getAdjacencies(1, c)[0])] for c in sorted(tied)] \
+            + [[(2, f)] for f in sorted(on)]:
+        CROSS.again(gmsh, what)
+        assert closed() and not SPOT.empty(gmsh), what
+        gmsh.model.mesh.generate(3)
+        assert gmsh.model.mesh.getElementsByType(4)[0].size
+        keep()
+    CROSS.again(gmsh, [(1, c) for c in sorted(tied)] + [(2, f) for f in sorted(on)])
+    assert _still_closed(gmsh, done) == [] and all("meshed again" in c["left"] for c in done)

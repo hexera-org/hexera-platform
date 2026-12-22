@@ -57,6 +57,12 @@ def test_a_slow_step_that_keeps_progressing_is_never_cut(tmp_path):
     assert ran > 3 * PW.STAGE_KINDS["fill"].window_s and ran > 2700.0
 
 
+def test_a_finished_step_is_seen_at_once_not_at_the_next_look(tmp_path):
+    t = time.monotonic()
+    done = WS.run_step(_child(0.1), "fill", log_path=tmp_path / "log.step", poll_s=30.0)
+    assert done.returncode == 0 and time.monotonic() - t < 10.0
+
+
 def test_a_stalled_step_is_stopped_with_its_record_and_plain_words(tmp_path):
     t, clock, sleep = _fake_time(1000.0)
     with pytest.raises(WS.StepStopped) as got:

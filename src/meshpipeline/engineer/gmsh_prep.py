@@ -7,9 +7,11 @@
 # Collaborates with: engineer/gmsh_facts.py (load), engineer/routes/gmsh_fea.py (the build says what was done).
 from __future__ import annotations
 
+import json
 import logging
 import tempfile
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -178,6 +180,98 @@ def to_mm(gmsh, k: float) -> None:
         dilate(gmsh, k)
 
 
+#: the prepared part beside the scene (Prepared), and what was done to it
+KEPT_BREP, KEPT_FACTS = "prepared.brep", "prepared.json"
+#: whether a part is being prepared to be kept, and the BREP the model now in gmsh was last read back from (_read_back)
+_LAST: dict[str, Any] = {"hold": False, "brep": None}
+
+
+class Prepared:
+    """THE PREPARED PART, KEPT FOR EVERY BUILD (22 Dec: each build prepared the same part again, 7 s of an aircraft's 55):
+    the scene child keeps the model it numbered the faces on, and a build reads that very file back, so F numbers are
+    the same by the same reading. Where the preparation found nothing to do, only that is kept, and the CAD is read as
+    always. A part read another way after a failed build (healed, or in gmsh's own scaling) is prepared each time, and
+    so is one with any trouble here."""
+
+    def __init__(self, cad: str | Path, k: float, how: dict[str, Any]) -> None:
+        p = Path(str(cad))
+        self.k = float(k)
+        self.cad = p
+        self.how = dict(how)
+        self.plain = bool(how.get("prepare")) and not how.get("heal") and how.get("scaling") == "exact"
+
+    def _key(self) -> dict[str, Any]:
+        import hashlib
+        h = hashlib.sha256()
+        with open(self.cad, "rb") as fh:
+            for block in iter(lambda: fh.read(1 << 20), b""):
+                h.update(block)
+        return {"cad": h.hexdigest(), "unit_to_mm": self.k, "how": self.how}
+
+    def hold(self, folder: Path | None) -> None:
+        """The part is about to be read and prepared: its last BREP is held for `put`."""
+        _LAST.update(hold=folder is not None and self.plain, brep=None)
+
+    def put(self, gmsh, folder: Path | None, closed: int, dropped: dict[str, Any] | None) -> None:
+        if folder is None or not self.plain:
+            return
+        try:
+            brep = _LAST["brep"]
+            if brep is not None:
+                (folder / KEPT_BREP).write_bytes(brep)
+            (folder / KEPT_FACTS).write_text(json.dumps({
+                **self._key(), "rewritten": brep is not None, "closed": closed, "dropped": dropped,
+                "names": {str(t): gmsh.model.getEntityName(3, t) for _d, t in gmsh.model.getEntities(3)},
+                "faces": len(gmsh.model.getEntities(2))}), encoding="utf-8")
+        except Exception as exc:  # noqa: BLE001 - every build prepares the part itself
+            logger.warning("prepared part: not kept (%s)", str(exc)[:200])
+        finally:
+            _LAST.update(hold=False, brep=None)
+
+    def _was(self, folder: Path | None) -> dict[str, Any] | None:
+        """What the scene kept of this very CAD, unit and reading; None when it kept none."""
+        if folder is None or not self.plain or not (Path(folder) / KEPT_FACTS).exists():
+            return None
+        try:
+            was = json.loads((Path(folder) / KEPT_FACTS).read_text(encoding="utf-8"))
+            return was if {k: was.get(k) for k in ("cad", "unit_to_mm", "how")} == self._key() else None
+        except Exception as exc:  # noqa: BLE001 - prepared again, as before
+            logger.warning("prepared part: not read (%s)", str(exc)[:200])
+            return None
+
+    def nothing_to_do(self, folder: Path | None) -> bool:
+        """Whether the scene's own preparation left this part as it was read."""
+        was = self._was(folder)
+        return was is not None and not was.get("rewritten")
+
+    def take(self, gmsh, folder: Path | None) -> tuple[int, dict[str, Any] | None] | None:
+        """(closed, dropped) with the kept part in the model; None (the model as it was) when there is none for this
+        CAD, unit and reading."""
+        was = self._was(folder)
+        if folder is None or was is None or not was.get("rewritten"):
+            return None
+        model = gmsh.model.getCurrent()
+        unit = gmsh.option.getString("Geometry.OCCTargetUnit")
+        try:
+            gmsh.option.setString("Geometry.OCCTargetUnit", "")
+            gmsh.model.occ.importShapes(str(Path(folder) / KEPT_BREP))
+            gmsh.model.occ.synchronize()
+            names = {int(t): n for t, n in was["names"].items()}
+            if sorted(names) != [t for _d, t in gmsh.model.getEntities(3)] or was["faces"] != len(gmsh.model.getEntities(2)):
+                raise RuntimeError("the kept part did not read back as it was")
+            for t, n in names.items():
+                if n:
+                    gmsh.model.setEntityName(3, t, n)
+            return int(was["closed"]), was["dropped"]
+        except Exception as exc:  # noqa: BLE001 - prepared again, as before
+            logger.warning("prepared part: prepared again (%s)", str(exc)[:200])
+            gmsh.model.remove()
+            gmsh.model.add(model)
+            return None
+        finally:
+            gmsh.option.setString("Geometry.OCCTargetUnit", unit)
+
+
 def _read_back(gmsh, brep: Path, names: dict[int, str], centres: dict[int, Any], expect: list[int] | None = None) -> None:
     """The model replaced by `brep` (millimetres); each part keeps its name: the solid read back whose centre is
     nearest the one it was. `expect`: how many volumes and faces it must hold, else the model is left and it raises."""
@@ -202,6 +296,8 @@ def _read_back(gmsh, brep: Path, names: dict[int, str], centres: dict[int, Any],
     finally:
         gmsh.option.setString("Geometry.OCCTargetUnit", unit)
     gmsh.model.occ.synchronize()
+    if _LAST["hold"]:
+        _LAST["brep"] = Path(brep).read_bytes()
     for _d, t in gmsh.model.getEntities(3):
         c = np.array(gmsh.model.occ.getCenterOfMass(3, t))
         was = min(centres, key=lambda key: float(np.linalg.norm(centres[key] - c)))
@@ -291,10 +387,26 @@ def _conserved(before: float, pieces: list[tuple[int, int]], gmsh) -> bool:
     return abs(after - before) <= CONSERVE_SHARE * abs(before) + 1e-9
 
 
+#: two points this close are one to the CAD kernel (OpenCascade's Precision::Confusion, in the model's units)
+SAME_POINT = 1e-7
+
+
+def _no_width(gmsh, bodies: list[int]) -> int:
+    """How many faces of these bodies are narrower than the CAD kernel tells two points apart: no element fits on one,
+    and every element that stands on it is flat or inside out."""
+    n = 0
+    for _d, f in gmsh.model.getBoundary([(3, t) for t in bodies], combined=False, oriented=False):
+        round_it = sum(float(gmsh.model.occ.getMass(1, c))
+                       for _e, c in gmsh.model.getBoundary([(2, f)], combined=False, oriented=False))
+        n += round_it > 0 and 2.0 * float(gmsh.model.occ.getMass(2, f)) / round_it < SAME_POINT
+    return n
+
+
 def bond(gmsh, rebuild: Callable[[], None]) -> dict[str, Any]:
     """The bodies fragmented into one conformal model (bonded parts share the faces where they touch or overlap), and
     the fragment checked: every body's pieces must add up to the body (OpenCascade misreading a body as solid where it
-    is hollow hands it the pieces of its neighbours, or loses some of it). A wrong fragment is undone (`rebuild` reads
+    is hollow hands it the pieces of its neighbours, or loses some of it), and no body may gain a face of no width (two
+    edges a hair apart, taken for two: a folding chair's elements there were inside out). A wrong fragment is undone (`rebuild` reads
     the part again, nothing fragmented) and made again without the bodies it got wrong; they are left as drawn, each
     its own volume, joined to the rest where they touch by the joints the build writes. A fragment that fails outright
     leaves every body as drawn. Never raises.
@@ -304,28 +416,33 @@ def bond(gmsh, rebuild: Callable[[], None]) -> dict[str, Any]:
     if len(vols) < 2:
         return {"bonded": False, "apart": []}
     apart: list[int] = []
-    why = ""
+    why, whys = "", []
     for _round in range(BOND_ROUNDS):
         joined = [t for t in vols if t not in apart]
         if len(joined) < 2:
             break
         before = {t: float(gmsh.model.occ.getMass(3, t)) for t in joined}
+        flat = {t: _no_width(gmsh, [t]) for t in joined}
         try:
             _o, m = gmsh.model.occ.fragment([(3, joined[0])], [(3, t) for t in joined[1:]])
             gmsh.model.occ.synchronize()
             bad = [t for t, pieces in zip(joined, m, strict=True) if not _conserved(before[t], pieces, gmsh)]
+            thin = [t for t, pieces in zip(joined, m, strict=True)
+                    if t not in bad and _no_width(gmsh, [v for d, v in pieces if d == 3]) > flat[t]]
         except Exception as exc:  # noqa: BLE001 - undone below, the bodies as drawn
             why = f"the fragment failed ({str(exc)[:120]})"
             bad = None
-        if bad == []:
+        if bad == [] and not thin:
             break
         rebuild()
         vols = [t for _d, t in gmsh.model.getEntities(3)]
         if bad is None:
             apart = list(vols)
             break
-        why = "OpenCascade's fragment misread them (their pieces did not add up to the part)"
-        apart += [t for t in bad if t not in apart]
+        whys += ["OpenCascade's fragment misread them (their pieces did not add up to the part)"] if bad else []
+        whys += ["joining left a face of no width there"] if thin else []
+        why = " and ".join(dict.fromkeys(whys))
+        apart += [t for t in [*bad, *thin] if t not in apart]
     else:
         apart = list(vols)           # every round went wrong: the last one was undone, every body as drawn
     if not apart:
@@ -427,8 +544,66 @@ def surface_once(gmsh) -> None:
     """The surface mesh, made only when there is none. gmsh makes it again from nothing every time it is asked for the
     second dimension, so asking twice threw away what was done to it in between: the cusps closed, the nodes put back
     on the CAD, the places it crossed itself mended (mesh hunt, 21 Dec)."""
-    if not any(len(e) for e in gmsh.model.mesh.getElements(2)[1]):
-        gmsh.model.mesh.generate(2)
+    raw = from_triangles(gmsh) and MADE not in gmsh.model.getAttributeNames()
+    if raw or not any(len(e) for e in gmsh.model.mesh.getElements(2)[1]):
+        make_surface(gmsh)
+
+
+#: on the model: its faces hold a surface mesh, not the triangles the part was read from
+MADE = "meshpipeline.surface_made"
+
+
+def make_surface(gmsh) -> None:
+    """gmsh's surface mesh from nothing, known as one from then on (surface_once)."""
+    gmsh.model.mesh.generate(2)
+    gmsh.model.setAttribute(MADE, ["1"])
+
+
+def can_mesh_again(gmsh) -> bool:
+    """Whether every face can be cleared and meshed again: always on CAD; on faces read from triangles only when gmsh
+    made them a geometry of their own (else the triangles are all there is of the part)."""
+    if not from_triangles(gmsh):
+        return True
+    for _d, t in gmsh.model.getEntities(2):
+        try:
+            lo, hi = gmsh.model.getParametrizationBounds(2, t)
+            if not all(b > a for a, b in zip(lo, hi, strict=True)):
+                return False
+        except Exception:  # noqa: BLE001 - no geometry on it
+            return False
+    return True
+
+
+@contextmanager
+def counted_as_made(gmsh) -> Iterator[None]:
+    """gmsh never counts the mesh on faces read from triangles, so it makes them all again before it fills a volume or
+    meshes one face, whatever is hidden. It looks for ONE face of another kind that is meshed: a triangle of its own,
+    hidden, stands in the model meanwhile (22 Dec: 315 s of surface meshing again before every volume of a mixer)."""
+    if not from_triangles(gmsh):
+        yield
+        return
+    geo, mesh = gmsh.model.geo, gmsh.model.mesh
+    lo = gmsh.model.getBoundingBox(-1, -1)[:3]
+    at = [(lo[0] + x, lo[1] + y, lo[2]) for x, y in ((0, 0), (1, 0), (0, 1))]
+    p = [geo.addPoint(*x) for x in at]
+    c = [geo.addLine(p[i], p[(i + 1) % 3]) for i in range(3)]
+    s = geo.addPlaneSurface([geo.addCurveLoop(c)])
+    geo.synchronize()
+    own = [(2, s)] + [(1, t) for t in c] + [(0, t) for t in p]
+    n = int(mesh.getMaxNodeTag()) + 1
+    for i in range(3):
+        mesh.addNodes(0, p[i], [n + i], at[i])
+    for i in range(3):
+        mesh.addElementsByType(c[i], 1, [], [n + i, n + (i + 1) % 3])
+    mesh.addElementsByType(s, 2, [], [n, n + 1, n + 2])
+    gmsh.model.setVisibility(own, 0)
+    try:
+        yield
+    finally:
+        mesh.clear(own)
+        for d in (2, 1, 0):
+            geo.remove([e for e in own if e[0] == d])
+        geo.synchronize()
 
 
 def generate_volumes(gmsh) -> None:
@@ -441,29 +616,20 @@ def generate_volumes(gmsh) -> None:
     any visible face does not carry its own "done" mark - and a surface put back from a build that stopped
     (engineer/spot) carries none. A hidden face is used as it is. A group that fails is hung on the error (`parts`)."""
     groups = mesh_groups(gmsh)
-    # (a part read from triangles: the triangles it stands on look like a surface already made, and gmsh makes the real
-    # one on the way to the volume, so its faces stay visible)
-    whole = from_triangles(gmsh)
-    if whole and len(groups) < 2:
-        try:
-            gmsh.model.mesh.generate(3)
-        except Exception as exc:
-            exc.parts = [t for g in groups for t in g]  # type: ignore[attr-defined]
-            raise
-        return
     surface_once(gmsh)
     only = gmsh.option.getNumber("Mesh.MeshOnlyVisible")
     gmsh.option.setNumber("Mesh.MeshOnlyVisible", 1)
     try:
-        for group in groups:
-            gmsh.model.setVisibility(gmsh.model.getEntities(), 0)
-            gmsh.model.setVisibility([(3, t) for t in group], 1, recursive=whole)
-            print("filling: " + " ".join(f"P{t}" for t in group), flush=True)   # (read by spot.from_log after a crash)
-            try:
-                gmsh.model.mesh.generate(3)
-            except Exception as exc:
-                exc.parts = list(group)  # type: ignore[attr-defined]
-                raise
+        with counted_as_made(gmsh):
+            for group in groups:
+                gmsh.model.setVisibility(gmsh.model.getEntities(), 0)
+                gmsh.model.setVisibility([(3, t) for t in group], 1)
+                print("filling: " + " ".join(f"P{t}" for t in group), flush=True)   # (read by spot.from_log)
+                try:
+                    gmsh.model.mesh.generate(3)
+                except Exception as exc:
+                    exc.parts = list(group)  # type: ignore[attr-defined]
+                    raise
     finally:
         gmsh.model.setVisibility(gmsh.model.getEntities(), 1)
         gmsh.option.setNumber("Mesh.MeshOnlyVisible", only)

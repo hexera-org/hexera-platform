@@ -23,16 +23,20 @@ MAX_ROUNDS = 12
 FLAT = 0.05
 
 
-def _volumes(gmsh, kinds) -> dict[int, float]:
-    """Each volume's size by its curved elements (signed inside one element, so a folded one still counts true)."""
-    out: dict[int, float] = {}
-    for kind in kinds:
-        uvw, w = gmsh.model.mesh.getIntegrationPoints(kind, "Gauss4")
-        for _d, v in gmsh.model.getEntities(3):
-            if len(gmsh.model.mesh.getElementsByType(kind, v)[0]):
-                det = np.asarray(gmsh.model.mesh.getJacobians(kind, uvw, v)[1]).reshape(-1, len(w))
-                out[v] = out.get(v, 0.0) + abs(float((det @ np.asarray(w)).sum()))
-    return out
+#: elements whose volume is worked out at a time
+_CHUNK = 200_000
+
+
+def _signed(gmsh, kind: int, nodes: np.ndarray, X: np.ndarray) -> float:
+    """The signed volume of these curved elements, their nodes standing at X."""
+    mesh = gmsh.model.mesh
+    uvw, w = mesh.getIntegrationPoints(kind, "Gauss4")
+    grad = np.asarray(mesh.getBasisFunctions(kind, uvw, "GradLagrange")[1]).reshape(len(w), nodes.shape[1], 3)
+    total = 0.0
+    for i in range(0, len(nodes), _CHUNK):
+        J = np.einsum("pni,enj->epij", grad, X[nodes[i:i + _CHUNK]], optimize=True)
+        total += float((np.linalg.det(J) @ np.asarray(w)).sum())
+    return total
 
 
 def unfold(gmsh) -> dict[str, Any] | None:
@@ -41,67 +45,79 @@ def unfold(gmsh) -> dict[str, Any] | None:
     thin tube: the bore's nodes went straight, the outside stayed round, and the wall grew by 9%). None when nothing was
     folded; else {"folded": how many elements were at first, "straight": how many midside nodes were straightened, "of":
     every midside node, "whole": the volumes straightened whole, "left": the elements still folded (then the caller
-    straightens all)}."""
+    straightens all), "worst": the worst shape (minSICN) of each kind now}.
+
+    Only what can differ is worked on (22 Dec: a minute of a two-million-element build went on moving every midside node
+    to and fro and measuring the whole mesh again): an element whose midside nodes already lie on the middle of its
+    edges, nearly all of them inside a part, has the same volume curved or straight, and an element none of whose nodes
+    moved has the shape it had."""
     mesh = gmsh.model.mesh
     kinds = []
     for kind, (corners, edges) in MIDSIDES.items():
-        tags, nodes = mesh.getElementsByType(kind)
-        if len(tags):
-            kinds.append((kind, np.asarray(tags), np.asarray(nodes, dtype=np.int64).reshape(len(tags), -1), corners, edges))
-    if not kinds:
-        return None
-
-    def shapes(tags):
-        return np.asarray(mesh.getElementQualities(tags, "minSICN"))
-
-    folded = sum(int((shapes(tags) <= 0.0).sum()) for _k, tags, _n, _c, _e in kinds)
+        rows = []
+        for _d, v in gmsh.model.getEntities(3):
+            tags, nodes = mesh.getElementsByType(kind, v)
+            if len(tags):
+                rows.append((np.asarray(tags), np.asarray(nodes, dtype=np.int64).reshape(len(tags), -1),
+                             np.full(len(tags), v)))
+        if rows:
+            tags, nodes, own = (np.concatenate([r[i] for r in rows]) for i in range(3))
+            q = np.array(mesh.getElementQualities(tags, "minSICN"))
+            kinds.append((kind, tags, nodes, own, corners, edges, q))
+    folded = sum(int((k[-1] <= 0.0).sum()) for k in kinds)
     if not folded:
         return None
     ntags, xyz, _ = mesh.getNodes()
     at = np.zeros((int(ntags.max()) + 1, 3))
     at[np.asarray(ntags, dtype=np.int64)] = np.asarray(xyz, dtype=float).reshape(-1, 3)
-    middle: dict[int, np.ndarray] = {}
-    for _k, _t, nodes, corners, edges in kinds:
+    middle, is_mid = at.copy(), np.zeros(len(at), dtype=bool)
+    for _k, _t, nodes, _o, corners, edges, _q in kinds:
         for k, (a, b) in enumerate(edges):
-            mids, first = np.unique(nodes[:, corners + k], return_index=True)
-            middle.update(zip(mids.tolist(), 0.5 * (at[nodes[first, a]] + at[nodes[first, b]]), strict=True))
-    straight: set[int] = set()
+            middle[nodes[:, corners + k]] = 0.5 * (at[nodes[:, a]] + at[nodes[:, b]])
+            is_mid[nodes[:, corners + k]] = True
+    off = np.abs(at - middle).max(axis=1) > 1e-12 * float(np.abs(at).max())     # (the nodes curving really moved)
+    straight = np.zeros(len(at), dtype=bool)
 
-    def put(mids, back: bool = False) -> None:
-        for m in mids:
-            mesh.setNode(m, (at[m] if back else middle[m]).tolist(), [])
+    def put(go: np.ndarray) -> None:
+        for m in np.flatnonzero(go & off).tolist():
+            mesh.setNode(m, middle[m].tolist(), [])
+        straight[go] = True
+        for _k, tags, nodes, _o, corners, _e, q in kinds:
+            on = np.flatnonzero((go & off)[nodes[:, corners:]].any(axis=1))
+            if len(on):
+                q[on] = mesh.getElementQualities(tags[on], "minSICN")
 
     def settle() -> int:
         """The folded and the flat straightened till none is left that can be; how many are still folded."""
         for i in range(MAX_ROUNDS + 1):
-            left, go = 0, set()
-            for _k, tags, nodes, corners, _e in kinds:
-                q = shapes(tags)
+            left, go = 0, np.zeros(len(at), dtype=bool)
+            for _k, _t, nodes, _o, corners, _e, q in kinds:
                 left += int((q <= 0.0).sum())
-                go |= set(nodes[q <= FLAT][:, corners:].ravel().tolist())
-            go -= straight
-            if not go or i == MAX_ROUNDS:
+                go[nodes[q <= FLAT][:, corners:]] = True
+            go &= ~straight
+            if not go.any() or i == MAX_ROUNDS:
                 return left
             put(go)
-            straight.update(go)
         return left
 
-    names = [k[0] for k in kinds]
-    true = _volumes(gmsh, names)
     left = settle()
-    now = _volumes(gmsh, names)
-    rest = set(middle) - straight
-    put(rest)
-    flat = _volumes(gmsh, names)
-    put(rest, back=True)
-    whole = [v for v in true if abs(now[v] - true[v]) > abs(flat[v] - true[v]) + 1e-9 * true[v]]
+    now_at = np.where(straight[:, None], middle, at)
+    whole = []
+    for v in {int(v) for k in kinds for v in np.unique(k[3])}:
+        true = now = flat = 0.0
+        for kind, _t, nodes, own, corners, _e, _q in kinds:
+            bent = nodes[(own == v) & off[nodes[:, corners:]].any(axis=1)]
+            if len(bent):
+                # (one kind may be numbered inside out: its size counts, as it always did)
+                a, b, c = (_signed(gmsh, kind, bent, X) for X in (at, now_at, middle))
+                true, now, flat = true + abs(a), now + abs(b), flat + abs(c)
+        if abs(now - true) > abs(flat - true) + 1e-9 * true:
+            whole.append(v)
     if whole:
-        go: set[int] = set()
-        for v in whole:
-            for kind, _t, _n, corners, _e in kinds:
-                nodes = np.asarray(mesh.getElementsByType(kind, v)[1], dtype=np.int64)
-                go |= set(nodes.reshape(-1, corners + len(MIDSIDES[kind][1]))[:, corners:].ravel().tolist())
-        put(go - straight)
-        straight |= go
+        go = np.zeros(len(at), dtype=bool)
+        for _k, _t, nodes, own, corners, _e, _q in kinds:
+            go[nodes[np.isin(own, whole)][:, corners:]] = True
+        put(go & ~straight)
         left = settle()
-    return {"folded": folded, "straight": len(straight), "of": len(middle), "whole": len(whole), "left": left}
+    return {"folded": folded, "straight": int(straight.sum()), "of": int(is_mid.sum()), "whole": len(whole),
+            "left": left, "worst": {k[0]: float(k[-1].min()) for k in kinds}}

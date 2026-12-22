@@ -41,6 +41,9 @@ class _Store:
             raise FileNotFoundError(key)
         return self.blobs[key]
 
+    def open_pieces(self, *, object_key: str):
+        return iter([self.get_bytes(object_key=object_key)])
+
 
 def _client(monkeypatch, *, row=True, store=None, owner=OWNER, job_owner=OWNER, dispatch_payload=None):
     import meshpipeline.contracts.object_storage as osmod

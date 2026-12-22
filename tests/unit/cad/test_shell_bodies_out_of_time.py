@@ -45,7 +45,7 @@ def test_a_body_still_joining_at_the_budgets_end_is_given_back_and_the_others_ke
 
 def test_the_words_of_a_whole_part_stopped_by_the_deadline_say_the_solid():
     why = ms.whole_part_out_of_time(1800.0)
-    assert why == "the mid-surface ran out of time (30 min); meshing the part as solid instead"
+    assert why == "the mid-surface stood still for 30 min; meshing the part as solid instead"
     said = shell_run.words({"made": False, "why": why})
     assert said == f"No shell mesh was made: {why}."
 

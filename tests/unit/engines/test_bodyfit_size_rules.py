@@ -1,0 +1,154 @@
+# Responsibility: Verify the wall's sizes as asked and as told: a wall size asked holds at the sharp edges and only a thin edge or a curve goes finer; the rule named at each finer place is the one that set it; a rebuild whose wall comes out as a finished build's is stopped; the built layer heights (middle, thinnest, where) stand beside the asked ones.
+# Boundaries: gmsh in process for one small plate's wall mesh; plain records otherwise.
+from __future__ import annotations
+
+import json
+
+import numpy as np
+import pytest
+
+from meshpipeline.engines.bodyfit import edge_sizing as ES
+from meshpipeline.engines.bodyfit import size_rules as SR
+
+WALL = 0.004
+
+
+def _plate(ws, **spec):
+    """The wall stage on a 60 x 40 x 12 mm block with a 2 mm thick, 20 mm wide tab on one end and a 6 mm hole."""
+    from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
+    gmsh = pytest.importorskip("gmsh")
+    ws.mkdir(parents=True, exist_ok=True)
+    if not (ws / "body.brep").exists():
+        gmsh.initialize(interruptible=False)
+        try:
+            gmsh.option.setNumber("General.Terminal", 0)
+            occ = gmsh.model.occ
+            b, tab = occ.addBox(0, 0, 0, 0.06, 0.04, 0.012), occ.addBox(0.06, 0.01, 0, 0.02, 0.02, 0.002)
+            hole = occ.addCylinder(0.03, 0.02, -0.01, 0, 0, 0.03, 0.003)
+            both, _ = occ.fuse([(3, b)], [(3, tab)])
+            occ.cut(both, [(3, hole)])
+            occ.synchronize()
+            gmsh.write(str(ws / "body.brep"))
+        finally:
+            gmsh.finalize()
+    (ws / "bodyfit_cad.json").write_text(json.dumps({"file": "body.brep", "to_metres": 1.0}))
+    (ws / "bodyfit_spec.json").write_text(json.dumps({"wall_m": WALL, "min_m": 0.0001, "curvature_points": 24, "layers": 5,
+                                                       "estimated_cells": 100_000, "budget": 4_000_000,
+                                                       "wall_area_m2": 0.008, "flow_axis": 0, **spec}))
+    assert BM.main([str(ws), "surface", "2"]) == 0
+    return json.loads((ws / "bodyfit_surface.json").read_text())
+
+
+def test_a_wall_size_asked_holds_at_the_sharp_edges(tmp_path):
+    rec = _plate(tmp_path / "a", edge_scale=ES.AS_THE_WALL)
+    by = {b["what"]: b for b in rec["sizes"]["by"]}
+    assert "sharp_edges" not in by
+    assert by["thin_edges"]["least_mm"] < 1.3               # (the tab is 2 mm thick: two cells across it)
+    assert by["curvature"]["least_mm"] == pytest.approx(2 * np.pi * 3 / 24, rel=0.4)
+    assert by.get("none", {"area_pct": 0.0})["area_pct"] < 3.0
+    own = _plate(tmp_path / "b")
+    assert {b["what"]: b for b in own["sizes"]["by"]}["sharp_edges"]["area_pct"] > 20.0
+    assert own["triangles"] > 2 * rec["triangles"]
+
+
+def test_only_what_is_thin_is_thin():
+    assert ES.edge_size(4.0, None, 0.1, ES.AS_THE_WALL) == 4.0
+    assert ES.edge_size(4.0, 40.0, 0.1, ES.AS_THE_WALL) == 4.0
+    assert ES.edge_size(4.0, 2.0, 0.1, ES.AS_THE_WALL) == 1.0
+    assert ES.edge_size(4.0, 0.01, 0.1, ES.AS_THE_WALL) == 0.25          # (a knife edge asks no less than before)
+    assert ES.edge_size(4.0, None, 0.1) == 1.0
+
+
+def _finished(root, name, rec, plan, ops=(), ok=True):
+    b = root / name
+    (b / "case").mkdir(parents=True)
+    (b / "result.json").write_text(json.dumps({"ok": ok}))
+    (b / "job.json").write_text(json.dumps({"controls": list(ops)}))
+    (b / "plan.json").write_text(json.dumps(plan))
+    (b / "case" / "bodyfit_surface.json").write_text(json.dumps(rec))
+
+
+def test_a_rebuild_that_gives_the_same_wall_stops_there(tmp_path):
+    from meshpipeline.engines.bodyfit import runner as R
+    plan = {"wall_m": WALL, "layers": 5, "curvature_points": 24, "edge_scale": 4.0}
+    first = _plate(tmp_path / "w", edge_scale=ES.AS_THE_WALL)
+    _finished(tmp_path / "builds", "b1", first, plan, [{"id": "C1", "op": "size", "where": ["all"], "size_mm": 4}])
+    out = tmp_path / "builds" / "b2"
+    out.mkdir()
+    # fewer points round a curve where 12 are the least a circle ever gets: nothing on this wall moves
+    asked = [{"id": "C1", "op": "size", "where": ["all"], "size_mm": 4}, {"id": "C2", "op": "auto_refinement", "on": True}]
+    before = SR.finished(out, {**plan, "sharp_edges": True}, asked)
+    assert [b["build"] for b in before] == ["b1"]
+    again = _plate(tmp_path / "w", edge_scale=ES.AS_THE_WALL, sharp_edges=True)
+    rec: dict = {}
+    got = R.same_mesh(tmp_path, {SR.BEFORE: before}, rec, again)
+    assert got["rc"] != 0 and rec[SR.SAME_AS]["build"] == "b1" and got["bodyfit"] is rec
+    # (a fix that goes on from a build meets that build's wall on purpose)
+    assert R.same_mesh(tmp_path, {SR.BEFORE: before, R.SF.FIXES: [{"how": "layers"}]}, {}, again) is None
+    moved = _plate(tmp_path / "w", edge_scale=ES.AS_THE_WALL, curvature_points=60)
+    assert R.same_mesh(tmp_path, {SR.BEFORE: before}, {}, moved) is None
+    # another stack, another download or a build that did not finish: nothing to compare with
+    assert not SR.finished(out, {**plan, "layers": 8}, asked)
+    assert not SR.finished(out, plan, [*asked, {"id": "C3", "op": "exports", "formats": ["fluent"]}])
+    _finished(tmp_path / "other", "b1", first, plan, ok=False)
+    (tmp_path / "other" / "b2").mkdir()
+    assert not SR.finished(tmp_path / "other" / "b2", plan, [])
+
+
+Q = {"layer_first_layer_m": 1.3516e-5, "layer_first_layer_p10_m": 3.63e-6, "layer_first_layer_p90_m": 2.0e-5,
+     "layer_first_layer_least_m": 1.1e-6, "layer_first_layer_least_at_m": [0.0461, -0.0081, 0.0434],
+     "layer_stack_m": 3.144e-3, "layer_built": {"stack_planned_m": 6.3233e-3}, "layer_area_full_pct": 99.94}
+
+
+def test_the_built_first_layer_is_said_beside_the_asked_one():
+    from meshpipeline.engineer.routes import built_sizes as BS
+    got = BS.layers(Q, {"first_m": 2.9e-5, "layers": 18}, None)
+    assert got["first_layer_mm"] == {"asked": 0.029, "built": 0.01352, "built_over_asked": 0.47, "most_of_the_wall": [0.00363, 0.02],
+                                     "thinnest": 0.0011, "thinnest_at_mm": [46.1, -8.1, 43.4]}
+    assert got["whole_stack_mm"]["built_over_asked"] == 0.5
+    words = BS.layer_words(got)
+    assert "0.01352 mm in the middle of the wall where 0.029 was asked" in words and "0.0011 at the thinnest" in words
+    assert BS.layers({"layer_area_full_pct": 0.0}, {"first_m": 1e-5}, None) is None
+    assert "asked" not in BS.layers(Q, {"first_m": 2.9e-5, "layer_groups": [{"id": "C1"}]}, None)["first_layer_mm"]
+
+
+def test_opus_is_told_why_the_stack_is_lower_than_asked(tmp_path):
+    from meshpipeline.engineer.routes import built_sizes as BS
+    (tmp_path / "bodyfit_P.json").write_text(json.dumps({"nodes_on_the_wall": 1000, "flat_top": 0.45, "nodes_lowered_flat_top": 905,
+                                                         "nodes_lowered_cell_angle": 23, "nodes_cut_slot_core": 0}))
+    q, plan = {**Q, "bodyfit": {"route": "P"}}, {"first_m": 2.9e-5, "layers": 18, "layer_growth": 1.25}
+    facts, rows = {}, [{"id": "C2", "op": "layers", "done": True, "note": "18 layers"}]
+    BS.onto(facts, rows, case=tmp_path, q=q, plan=plan, controls=[{"id": "C2", "op": "layers"}], scene_npz=None)
+    low = facts["wall_layers"]["lowered_by"]
+    assert [r["wall_pct"] for r in low] == [90.5, 2.3]
+    assert "last layer (1.29 mm) would be taller than 0.45" in low[0]["why"] and "fewer layers" in low[0]["lets_it_stand"]
+    assert "0.01352 mm" in rows[0]["note"] and "lowered on 90.5% of the wall" in rows[0]["note"]
+
+
+def test_the_rule_that_set_a_size_is_named_and_no_other():
+    from meshpipeline.engineer.routes import built_sizes as BS
+    row = {"built_mm": 0.71, "target_mm": 3.0, "finer_by": [
+        {"what": "sharp_edges", "area_pct": 61.0, "built_mm": 0.71, "least_mm": 0.7, "at_mm": [0, 0, 0]}]}
+    said = BS.size_words(row)
+    assert "0.71 mm there, finer than asked" in said and "sharp_edges" in said and "curv" not in said
+    assert BS.size_words({"built_mm": 0.71, "target_mm": 3.0}).endswith("no rule was found for it")
+    assert BS.size_words({"built_mm": 2.8, "target_mm": 3.0}) == " (built 2.8 mm)"
+    assert "coarser than the 3 mm asked" in BS.size_words({"built_mm": 4.4, "target_mm": 3.0})
+    assert "the size C7 asked beside it" in BS.size_words({**row, "finer_by": [{**row["finer_by"][0], "what": "asked:C7"}]})
+
+
+def test_the_engineers_wall_size_reaches_the_edges_unless_it_says_otherwise():
+    from meshpipeline.engineer.routes.hexcore import plan_overrides, wall_triangles
+    scene = {"parts": [{"id": "P1"}], "faces": [{"id": "F1", "parts": ["P1"]}], "edges": []}
+    base = {"wall_m": 0.01, "far_m": 0.1, "min_m": 1e-4, "layers": 5, "first_m": 1e-4, "layer_growth": 1.2, "edge_m": 3.0,
+            "wall_area_m2": 0.1, "estimated_cells": 100_000, "growth_rate": 0.15}
+    size = {"id": "C1", "op": "size", "where": ["all"], "size_mm": 3}
+    asked = plan_overrides(dict(base), [size], scene, [])
+    assert asked["edge_scale"] == ES.AS_THE_WALL
+    fine = plan_overrides(dict(base), [size, {"id": "C2", "op": "auto_refinement", "on": True, "what": ["sharp_edges"]}], scene, [])
+    assert "edge_scale" not in fine
+    curved = plan_overrides(dict(base), [size, {"id": "C2", "op": "auto_refinement", "on": True, "what": ["curvature"],
+                                                "points_per_circle": 36}], scene, [])
+    assert curved["edge_scale"] == ES.AS_THE_WALL and curved["curvature_points"] == 36
+    assert "edge_scale" not in plan_overrides(dict(base), [{"id": "C1", "op": "count_target", "elements": 5e5}], scene, [])
+    assert wall_triangles(asked) < wall_triangles(fine)

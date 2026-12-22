@@ -778,11 +778,11 @@ def passage_of_surface(points, faces, *, max_points: int = MAX_MEASURE_POINTS,
             return {}
         if oriented:
             cf = wind_like(cpts, cf, pts, f)
-        r = local_radius(cpts, cf, interior, diag * 1e-5, diag / 2.0, oriented=oriented)
+        r = local_radius(cpts, cf, interior, diag * 1e-5, diag / 2.0, oriented=oriented, own_passage=True)
         r = r[cKDTree(cpts).query(pts)[1]]
         logger.info("passage measure: %d boundary points, chords cast on %d", len(pts), len(cpts))
     else:
-        r = local_radius(pts, f, interior, diag * 1e-5, diag / 2.0, oriented=oriented)
+        r = local_radius(pts, f, interior, diag * 1e-5, diag / 2.0, oriented=oriented, own_passage=True)
     t1 = time.monotonic()
     out = {"passage_radius": radius_stats(r),
            "passage_cells_across_local": measure_passage(pts, f, r, edges=edges)}
@@ -810,8 +810,7 @@ def under_floor_regions(points, radius, edge, *, floor: float = PASSAGE_FLOOR_CE
     the wall points reading under `floor` cells across, grouped in bins about one passage wide
     (coarser while there are more than `max_regions` groups), each boxed tight round its points
     (two of their cells out). A narrow branch's box spans the branch, wall to wall; a wider
-    passage's wall that reads a narrow neighbour's radius (the measure floors every point to the
-    narrowest within its reach - the trunk round a branch's mouth) gets a box hugging that wall,
+    passage's wall that borders a narrow one (a branch's mouth) gets a box hugging that wall,
     not its whole passage. {"points": wall points measured, "regions": [{min, max (metres),
     radius_m (the passage there, median), edge_m (the cell at the wall there, median), cells
     (5th percentile there), points}]}; {} when no point is under. Measured on the mesh, so it
@@ -1287,7 +1286,7 @@ def _compact(pts: np.ndarray, faces: np.ndarray, keep_faces: np.ndarray) -> tupl
 
 def passage_field_of_stls(paths, *, interior_point=None, cap_paths=(), port_centroids=(),
                           max_points: int = FIELD_MAX_POINTS, hollow_wall: bool = True,
-                          read_sharp_edges: bool = False, fluid_seed=None):
+                          read_sharp_edges: bool = False, fluid_seed=None, own_passage: bool = False):
     """(points, faces, radius at each point) of the staged WALL (open at the ports) BEFORE
     meshing, read the way VMTK's staging reads them (a ray leaving through a port borrows its
     neighbour). The chords are oriented from a point deep in the cavity found from the port
@@ -1394,7 +1393,7 @@ def passage_field_of_stls(paths, *, interior_point=None, cap_paths=(), port_cent
             # flow faces away from it) - after the edge halving, which does not keep the winding
             pts, faces = orient_fluid_boundary(pts, faces, caps)
         r = local_radius(pts, faces, deep, diag * 1e-5, diag / 2.0, oriented=oriented,
-                         read_sharp_edges=read_sharp_edges)
+                         read_sharp_edges=read_sharp_edges, own_passage=own_passage)
         r = np.asarray(r, dtype=float)
         return pts, faces, r
     except Exception:  # noqa: BLE001 - sizing aid, not a verdict
@@ -1553,13 +1552,14 @@ def at_field_spacing(points, faces, diag: float, max_points: int = FIELD_MAX_POI
 
 def staged_passage_field(t: dict, srcs: dict, wall_key: str, declaration, *,
                          corrected: bool = True, field=None, read_sharp_edges: bool = False,
-                         fluid_seed=None):
+                         fluid_seed=None, own_passage: bool = False):
     """(points, faces, radius) of an internal-flow staging's cavity wall - the record
     tessellate_internal returns (`openings` with their centroids) and its surfaces by patch
     (`srcs`: the wall under `wall_key`, the port caps the rest) - with the radius held near each
     declared port to that port's half flow-width (port_corrected_radius) unless `corrected` is
     False. A `field` already read (uncorrected) is corrected rather than read again. None when
-    the wall cannot be read. `read_sharp_edges` as in passage_field_of_stls."""
+    the wall cannot be read. `read_sharp_edges` as in passage_field_of_stls, `own_passage` as in
+    radius_field.local_radius."""
     openings = t.get("openings") or {}
     if field is None:
         wall_src = srcs.get(wall_key) or []
@@ -1571,7 +1571,7 @@ def staged_passage_field(t: dict, srcs: dict, wall_key: str, declaration, *,
         # a record that does not say is read as a hollow wall, as before
         field = passage_field_of_stls(wall_paths, cap_paths=cap_paths, port_centroids=centroids,
                                       hollow_wall=not t.get("wall_bounds_fluid"),
-                                      read_sharp_edges=read_sharp_edges, fluid_seed=fluid_seed)
+                                      read_sharp_edges=read_sharp_edges, fluid_seed=fluid_seed, own_passage=own_passage)
     if field is None:
         return None
     pts, faces, r = field
@@ -1610,7 +1610,7 @@ def part_passage_field(path: str) -> tuple[np.ndarray, np.ndarray] | None:
         if len(F) >= 4:
             diag = float(np.linalg.norm(np.ptp(V, axis=0)))
             pts, fs = at_field_spacing(V, F, diag)
-            r = local_radius(pts, fs, None, diag * 1e-5, diag / 2.0, oriented=True, read_sharp_edges=True)
+            r = local_radius(pts, fs, None, diag * 1e-5, diag / 2.0, oriented=True, read_sharp_edges=True, own_passage=True)
             out = (np.asarray(pts, float), np.asarray(r, float))
     except Exception:  # noqa: BLE001 - the wall's own reading stands
         logger.debug("passage: the part's own field was not read", exc_info=True)

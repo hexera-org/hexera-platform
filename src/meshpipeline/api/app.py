@@ -127,16 +127,24 @@ app = FastAPI(
     swagger_ui_oauth2_redirect_url=None if _HARDENED else "/docs/oauth2-redirect",
 )
 
-from meshpipeline.api.middleware.hardening import RateLimitMiddleware, security_headers_middleware
+from meshpipeline.api.middleware.hardening import RateLimitMiddleware, SecurityHeadersMiddleware
+from meshpipeline.api.middleware.pieces import LEVEL, InPieces, RelayEncoding
+
+# NO REPLY IS SENT WHOLE (api/middleware/pieces): the hosted front end refuses one over 32 MiB, and a mesh's view, its
+# section and its downloads are. Inside the gzip, which then packs a long body piece by piece.
+app.add_middleware(InPieces)
 
 # The mesh-viewer surface payloads are tens of MB of base64 - gzip pays for
 # itself immediately; everything else small stays untouched (minimum_size).
-app.add_middleware(GZipMiddleware, minimum_size=8192)
+app.add_middleware(GZipMiddleware, minimum_size=8192, compresslevel=LEVEL)
+
+# the console's relay passes a compressed body on as it is
+app.add_middleware(RelayEncoding)
 
 # Request throttling per identity (X-User-Id, else client IP); fail-open.
 app.add_middleware(RateLimitMiddleware)
 
-app.middleware("http")(security_headers_middleware)
+app.add_middleware(SecurityHeadersMiddleware)
 
 _cors_origins = polcfg.CORS_ORIGINS
 _allow_creds = "*" not in _cors_origins

@@ -16,6 +16,7 @@ from typing import Any
 
 from meshpipeline.contracts.quality_limits import NON_ORTHO_LIMIT, SKEWNESS_LIMIT
 from meshpipeline.engineer import cfd_wall as CW
+from meshpipeline.engineer.routes import built_sizes as BS
 from meshpipeline.engineer.routes import hexcore_spot as SC
 from meshpipeline.engineer.routes.base import STALL_S, STALLED, BuildResult, exit_words, run_child, write_json
 from meshpipeline.engineer.routes.gmsh_cfd import GmshCfd
@@ -205,6 +206,9 @@ class HexCore(GmshCfd):
             res["applied"] = [r for r in res.get("applied") or [] if r.get("op") != SC.OP] \
                 + SC.fix_rows(controls, ran.get("bodyfit") or {})
             write_json(out / "result.json", res)
+        again = (ran.get("bodyfit") or {}).get("same_as")
+        if isinstance(again, dict):
+            return failed(BS.same_words(again, out / "case", Path(job["scene"]).with_suffix(".npz")))
         spot = (ran.get("bodyfit") or {}).get("spot")
         if isinstance(spot, dict):
             return failed(SC.words(SC.say(out, spot, Path(job["scene"]))))
@@ -364,10 +368,12 @@ def _wall_place(where: list[Any], scene: dict[str, Any]) -> str:
 def plan_overrides(plan: dict[str, Any], controls: list[dict[str, Any]], scene: dict[str, Any],
                    applied: list[dict[str, Any]]) -> dict[str, Any]:
     """The engineer's commands written over the hex core plan (sizes in metres there). Pure: no files."""
+    from meshpipeline.engines.bodyfit import edge_sizing as ES
     plan = dict(plan)
     m = 1e-3
     groups: list[dict[str, Any]] = []
     whole: dict[str, Any] | None = None
+    sized = edges_on = False
     for c in controls:
         op, cid = c.get("op"), c.get("id")
 
@@ -381,7 +387,9 @@ def plan_overrides(plan: dict[str, Any], controls: list[dict[str, Any]], scene: 
                 plan["wall_m"] = size * m
                 plan["wall_why"] = "the engineer's size on the wall"
                 plan["min_m"] = min(float(plan.get("min_m") or size * m), size * m)
-                done(f"wall cells {size:g} mm on the whole body")
+                sized = True
+                done(f"wall cells {size:g} mm on the whole body, its sharp edges too: finer only where an edge is thin or a "
+                     "face curves")
             elif place == "region":
                 # REFINEMENT REGIONS: each box, sphere, cylinder, cone or point-with-radius its own region (cubes at the
                 # level that fits the size, the tetrahedra round them held to it); the planner's wake box stays
@@ -480,7 +488,7 @@ def plan_overrides(plan: dict[str, Any], controls: list[dict[str, Any]], scene: 
                 plan["wall_m"], plan["far_m"] = near * m, far * m
                 plan["growth_rate"] = max((far - near) / over, 0.01)
                 plan["min_m"] = min(float(plan.get("min_m") or near * m), near * m)
-                plan["wall_why"] = "the engineer's graded size"
+                plan["wall_why"], sized = "the engineer's graded size", True
                 done(f"{near:g} mm at the wall, growing to {far:g} mm {over:g} mm out")
             elif place == "faces" and _faces_of(c.get("from") or [], scene):
                 faces = _faces_of(c.get("from") or [], scene)
@@ -574,14 +582,20 @@ def plan_overrides(plan: dict[str, Any], controls: list[dict[str, Any]], scene: 
                         "keep it elsewhere, size those places instead)" if part else ""), ok=not part)
             else:
                 ppc = c.get("points_per_circle")
+                edges_on = "sharp_edges" in (c.get("what") or ("sharp_edges",))
                 if ppc:
                     plan["curvature_points"] = int(ppc)
                 note = (f"curved faces get {int(ppc)} cells round a full circle" if ppc else
                         "the hex core refines curved and thin places on its own")
+                if edges_on:
+                    note += f"; sharp edges get cells {1.0 / ES.EDGE_DIV:g} of the wall cell"
                 if c.get("elements_through_thickness"):
                     note += ("; the cells through a thin wall are the hex core's own (half the local thickness), "
                              "not a setting")
                 done(note, ok=bool(ppc) or not c.get("elements_through_thickness"))
+    if sized and not edges_on:
+        # THE SIZE ASKED WINS: the wall's sharp edges take it too, and only a thin edge or a curve goes finer
+        plan["edge_scale"] = ES.AS_THE_WALL
     _one_wall_size(plan, controls, applied)
     groups = [g for g in groups if g["faces"]]
     if groups:
@@ -825,12 +839,14 @@ def wall_triangles(plan: dict[str, Any], face_area_m2: dict[str, float] | None =
     area = float(plan.get("wall_area_m2") or 0.0)
     plain = area / (P.TRI_AREA_PER_H2 * h * h)
     rate = float(plan.get("growth_rate") or P.GROWTH_RATE)
+    edge_m = 0.0 if plan.get("sharp_edges") is False or float(plan.get("edge_scale") or 1.0) > 1.0 \
+        else float(plan.get("edge_m") or 0.0)
     if curved is not None:
         plain_and_curved = PLAIN_WALL_FACTOR * curved
-        fine = P.fine_triangles(float(plan.get("edge_m") or 0.0), h, 0.0, rate)
+        fine = P.fine_triangles(edge_m, h, 0.0, rate)
     else:
         plain_and_curved = PLAIN_WALL_FACTOR * plain
-        fine = P.fine_triangles(float(plan.get("edge_m") or 0.0), h, float(plan.get("curve_triangles") or 0.0), rate)
+        fine = P.fine_triangles(edge_m, h, float(plan.get("curve_triangles") or 0.0), rate)
     marked = 0.0
     for m in ([] if curved is not None else plan.get("marks") or []):
         if str(m.get("what") or "size") != "size":
@@ -1214,8 +1230,9 @@ def _plan(job: dict[str, Any]) -> None:
             _write_marks(plan, scene_path.with_suffix(".npz"), scene)
         _regions_estimate(plan, result, scene_path.with_suffix(".npz"))
         CW.carry(job, plan, controls, ws, scene_path.with_suffix(".npz"), result["applied"])
-        P.write_spec(ws, plan)
+        from meshpipeline.engines.bodyfit import size_rules as SR
         write_json(out / "plan.json", plan)
+        P.write_spec(ws, {**plan, SR.BEFORE: SR.finished(out, plan, controls)})
         result["notes"].append(P.plan_words(plan))
         result["planned"] = True
     except Exception as exc:      # noqa: BLE001 - one bad build is reported, never fatal to the run
@@ -1556,6 +1573,7 @@ def _air_cells(ws: Path, plan: dict[str, Any]):
         V, C = CM.volumes_and_centres(mesh)
     except Exception:  # noqa: BLE001 - the air's sizes are a measure less; the build stands
         return None
+    known = (V, C)
     C = np.asarray(C, float) * 1e3
     Hc = np.cbrt(np.clip(np.asarray(V, float), 0.0, None)) * 1e3
     from meshpipeline.engineer.gmsh_facts import _stats
@@ -1601,7 +1619,7 @@ def _air_cells(ws: Path, plan: dict[str, Any]):
     if rows:
         out["regions"] = rows
     try:
-        out["bad_cells"] = _bad_cells(mesh, C, Hc)
+        out["bad_cells"] = _bad_cells(mesh, C, Hc, known)
     except Exception:  # noqa: BLE001 - the worst cells are a figure less, never a build less
         pass
     return C.astype(np.float32), Hc.astype(np.float32), out
@@ -1614,7 +1632,7 @@ NON_ORTHO_FLAG, SKEW_FLAG = NON_ORTHO_LIMIT, SKEWNESS_LIMIT
 CELL_KINDS = ("hexahedron (cube)", "prism (layer)", "tetrahedron (band)", "pyramid", "polyhedron (join)")
 
 
-def _bad_cells(mesh: dict, C, Hc) -> dict[str, Any]:
+def _bad_cells(mesh: dict, C, Hc, volumes=None) -> dict[str, Any]:
     """THE WORST CELLS of a hex core mesh, so the engineer can look at them and fix them where they are (Areen, 16 Dec:
     the AI decides what to look at - bad cells, bad areas): the cells with the highest non-orthogonality and skewness
     (checkMesh's measures, engines/cfd_cell_measures), each with its centre (mm), its kind (a cube, a layer prism, a
@@ -1622,7 +1640,7 @@ def _bad_cells(mesh: dict, C, Hc) -> dict[str, Any]:
     import numpy as np
 
     from meshpipeline.engines import cfd_cell_measures as CM
-    meas = CM._measure(mesh)
+    meas = CM._measure(mesh, volumes)
     kind = CM.kind_of_cells(mesh)
     no, sk = np.asarray(meas["non_orthogonality"], float), np.asarray(meas["skewness"], float)
 
@@ -1822,7 +1840,8 @@ def _built_marks(ws: Path, plan: dict[str, Any], applied: list[dict[str, Any]],
             row["done"] = False
             row["note"] += " - but the wall stage did not find those faces on the wall, so they kept the wall's cells"
         elif mk.get("what") == "size" and mid in built:
-            row["note"] += _size_miss(built[mid], plan)
+            if (words := BS.size_words(built[mid])) not in row["note"]:      # (one ask on several edges: said once)
+                row["note"] += words
             on = (edges or {}).get(str(mk.get("edge") or ""))
             on = on.get("median") if isinstance(on, dict) else on     # facts["edges"][E] is that edge's figures
             if isinstance(on, (int, float)) and "coarser than" in row["note"]:
@@ -1958,29 +1977,6 @@ def _band_mend_note(bm: dict, limit: float) -> str:
     return said
 
 
-#: a size held within this share of the ask is as asked
-SIZE_TOLERANCE = 0.25
-
-
-def _size_miss(m: dict[str, Any], plan: dict[str, Any]) -> str:
-    """What the built wall made of one size (VER-mark7's built_mm against target_mm), said when it missed: finer than
-    asked is the curved-face refinement holding the cells to the shape (the engineer can switch it off or lower its
-    points per circle); coarser is said with the number."""
-    try:
-        got, want = float(m["built_mm"]), float(m["target_mm"])
-    except (KeyError, TypeError, ValueError):
-        return ""
-    if want <= 0 or abs(got - want) <= SIZE_TOLERANCE * want:
-        return f" (built {got:.3g} mm)"
-    if got < want:
-        pts = plan.get("curvature_points")
-        return (f" - built {got:.3g} mm there, finer than asked: the refinement on curved faces"
-                + (f" ({int(pts)} points per circle)" if pts else "")
-                + " keeps cells finer to follow the shape; switching it off (or fewer points per circle) lets "
-                  f"{want:g} mm hold")
-    return f" - built {got:.3g} mm there, coarser than the {want:g} mm asked"
-
-
 def downloads(ws: Path) -> dict[str, Any]:
     """B11: the flow downloads of this build - what was written and what was left out with why, from the export record
     beside the mesh; with no record yet, the formats the delivery writes (on the mesh machine, after the build)."""
@@ -2099,6 +2095,8 @@ def _measure(job: dict[str, Any]) -> None:
             _built_marks(ws, plan, result["applied"], facts.get("edges") or {})
         except Exception as exc:  # noqa: BLE001 - the rows' built figures are words; the mesh stands without them
             result.setdefault("notes", []).append(f"the built sizes at the marks could not be read back ({exc})"[:300])
+        BS.onto(facts, result["applied"], case=ws, q=q, plan=plan, controls=list(job.get("controls") or []),
+                scene_npz=scene_npz)
         if plan.get("_limits"):
             facts["limits"] = _limits_built(ws, plan, q, result["applied"])
         facts["cfd"] = {"wall_cell_mm": round(float(plan["wall_m"]) * 1e3, 5),

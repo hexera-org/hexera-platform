@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from meshpipeline.engineer import spot as SPOT
-from meshpipeline.engineer.routes.gmsh_fea import GmshFea
+from meshpipeline.engineer.routes.gmsh_fea import GmshFea, _landing
 from meshpipeline.sandbox import picture_jail
 
 SIZE = [{"id": "C1", "op": "elements", "kind": "tetrahedra", "order": 1},
@@ -342,3 +342,260 @@ def test_a_local_repair_works_on_a_build_with_a_spot_fixed_and_a_refused_one_is_
     assert r.ok, r.error
     r = route.build(run, "r2", [*controls, {**here, "base": "b99"}])
     assert not r.ok and "rework could not run" in r.error and SPOT.read(run / "builds" / "r2") is None
+
+
+@pytest.fixture(scope="module")
+def stl(tmp_path_factory):
+    import gmsh
+    f = str(tmp_path_factory.mktemp("stl") / "part.stl")
+    gmsh.initialize(["-noenv"], interruptible=False)
+    try:
+        gmsh.option.setNumber("General.Terminal", 0)
+        occ = gmsh.model.occ
+        occ.cut([(3, occ.addBox(0, 0, 0, 40, 30, 10))], [(3, occ.addCylinder(20, 15, -1, 0, 0, 12, 6))])
+        occ.synchronize()
+        gmsh.option.setNumber("Mesh.MeshSizeMax", 6)
+        gmsh.model.mesh.generate(2)
+        gmsh.write(f)
+    finally:
+        gmsh.finalize()
+    return f
+
+
+def test_a_part_read_from_triangles_goes_on_from_its_surface_too(stl, tmp_path, monkeypatch):
+    """22 Dec: a mixer's surface took 315 s to mesh, again before every volume, as gmsh never counts it as made."""
+    import gmsh
+
+    from meshpipeline.engineer import gmsh_facts as GF
+    from meshpipeline.engineer import gmsh_prep as PREP
+    from meshpipeline.engineer import surface_cross as CROSS
+    gmsh.initialize(["-noenv"], interruptible=False)
+    try:
+        gmsh.option.setNumber("General.Terminal", 0)
+        GF.load(gmsh, stl)
+        assert PREP.from_triangles(gmsh) and PREP.can_mesh_again(gmsh)
+        # its faces are meshed at the volume's own factor (coarser ones gave three times the poor elements)
+        whole, volume = _landing(gmsh)
+        assert whole < 1 and volume == 1
+        raw = gmsh.model.mesh.getNodes(2, -1, True)[1].copy()
+        gmsh.option.setNumber("Mesh.MeshSizeMax", 3)
+        PREP.surface_once(gmsh)
+        ents = gmsh.model.getEntities()
+
+        def face(t):
+            return np.sort(gmsh.model.mesh.getNodes(2, t, True)[1].reshape(-1, 3), axis=0)
+
+        def all_of():
+            return {t: face(t) for _d, t in gmsh.model.getEntities(2)}
+
+        made = all_of()
+        assert sum(map(len, made.values())) * 3 != len(raw)            # its real surface, not the triangles read
+        SPOT.keep(gmsh, tmp_path)
+        gmsh.option.setNumber("Mesh.MeshSizeMax", 5)
+        CROSS.again(gmsh, None)
+        assert sum(map(len, all_of().values())) < sum(map(len, made.values())) and gmsh.model.getEntities() == ents
+        gmsh.option.setNumber("Mesh.MeshSizeMax", 3)
+        assert SPOT.restore(gmsh, tmp_path)
+        PREP.generate_volumes(gmsh)
+        now = all_of()
+        assert all(np.array_equal(made[t], now[t]) for t in made)
+        assert gmsh.model.mesh.getElementsByType(4)[0].size and gmsh.model.getEntities() == ents
+        assert SPOT.restore(gmsh, tmp_path)
+        big = max(made, key=lambda t: len(made[t]))
+        SPOT.fix(gmsh, {"how": "remesh", "faces": [f"F{big}"], "mesher": "meshadapt"}, cores=1)
+        now = all_of()
+        assert all(np.allclose(made[t], now[t]) for t in made if t != big) and len(now[big]) > 3
+        assert CROSS.find(gmsh)["count"] == 0 and gmsh.model.getEntities() == ents
+        PREP.generate_volumes(gmsh)
+        assert gmsh.model.mesh.getElementsByType(4)[0].size
+        with pytest.raises(RuntimeError, match="read from triangles"):
+            SPOT.fix(gmsh, {"how": "script", "faces": [f"F{big}"], "code": "pass"}, cores=1)
+    finally:
+        gmsh.finalize()
+
+
+def test_a_fix_the_mesher_dies_in_leaves_the_good_surface_where_it_was(stopped, monkeypatch):
+    """22 Dec: a face asked far too fine hung the mesher, and the next fix began from an empty surface."""
+    route, run, _r = stopped
+    from meshpipeline.engineer.routes import gmsh_fea as ROUTE
+
+    def dies(self, run_dir, build_id, controls, **_how):
+        out = run_dir / "builds" / build_id
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "job.json").write_text(json.dumps({"controls": controls}), encoding="utf-8")
+        (out / "build.log").write_text("Info    : Meshing surface 3 (Plane, Frontal-Delaunay)\n", encoding="utf-8")
+        return ROUTE.BuildResult(build_id=build_id, ok=False, seconds=1.0, engine="gmsh", applied=[], notes=[],
+                                 error="exit -11")
+
+    monkeypatch.setattr(GmshFea, "_build_once", dies)
+    route.build(run, "d2", [*SIZE, {"id": "C3", "op": "fix_spot", "base": "b1", "how": "remesh", "faces": ["F3"],
+                                    "size_mm": 1e-6}])
+    at = SPOT.read(run / "builds" / "d2")
+    assert at["kind"] == "fix" and "F3" in at["faces"] and "as it was in b1" in at["why"]
+
+
+@pytest.fixture
+def g():
+    import gmsh
+    gmsh.initialize(["-noenv"], interruptible=False)
+    gmsh.option.setNumber("General.Terminal", 0)
+    yield gmsh
+    gmsh.finalize()
+
+
+def _where(gmsh, kind, of=None):
+    return [t for _d, t in (gmsh.model.getBoundary([(3, of)], oriented=False) if of else gmsh.model.getEntities(2))
+            if gmsh.model.getType(2, t) == kind]
+
+
+@pytest.mark.skipif(not picture_jail.available()[0], reason="no locked box on this machine")
+def test_a_script_may_mesh_a_tiny_hole_as_coarsely_as_the_edge_round_it(g):
+    """Four edges round a blind hole: its bottom is a square then, 36% less than the CAD's circle."""
+    occ = g.model.occ
+    occ.cut([(3, occ.addBox(0, 0, 0, 20, 20, 10))], [(3, occ.addCylinder(10, 10, 7, 0, 0, 5, 1))])
+    occ.synchronize()
+    g.option.setNumber("Mesh.MeshSizeMin", 1.6)
+    g.option.setNumber("Mesh.MeshSizeMax", 1.6)
+    for _d, c in g.model.getEntities(1):
+        if g.model.getType(1, c) == "Circle":
+            g.model.mesh.setTransfiniteCurve(c, 5)
+    g.model.mesh.generate(2)
+    wall = _where(g, "Cylinder")[0]
+    bottom = next(t for t in _where(g, "Plane") if abs(occ.getMass(2, t) - np.pi) < 1e-6)
+    assert [len(g.model.mesh.getElements(1, c)[1][0]) for c in SPOT.curves_of(g, [bottom])] == [4]
+    said = SPOT.fix(g, {"how": "script", "faces": [f"F{wall}", f"F{bottom}"], "code": "gmsh.model.mesh.generate(2)"},
+                    cores=1)
+    assert "the edges round it up to 0.29" in said, said
+    _fills(g)
+
+
+def _fills(g):
+    from meshpipeline.engineer import gmsh_prep as PREP
+    PREP.generate_volumes(g)
+    assert g.model.mesh.getElementsByType(4)[0].size
+
+
+def test_a_scripts_mesh_must_leave_the_part_closed(g):
+    occ, mesh = g.model.occ, g.model.mesh
+    # half a round bar, its straight edges one segment long
+    occ.intersect([(3, occ.addCylinder(0, 0, 0, 0, 0, 10, 5))], [(3, occ.addBox(-6, 0, -1, 12, 6, 12))])
+    occ.synchronize()
+    f = _where(g, "Cylinder")[0]
+    for _d, c in g.model.getEntities(1):
+        mesh.setTransfiniteCurve(c, 2 if g.model.getType(1, c) == "Line" else 7)
+    mesh.generate(2)
+    assert all(SPOT.covers(g, [t]) for _d, t in g.model.getEntities(2))        # (gmsh's own meshes pass)
+    els, nodes = (mesh.getElements(2, f)[i][0] for i in (1, 2))
+    top = int(mesh.getMaxElementTag()) + 1
+    mesh.addElementsByType(f, 2, [top], nodes[:3])
+    with pytest.raises(RuntimeError, match="more than once"):
+        SPOT.covers(g, [f])
+    mesh.removeElements(2, f, [top, int(els[0])])
+    with pytest.raises(RuntimeError, match="open: .* on one side only"):
+        SPOT.covers(g, [f])
+    # closed, but flat across the bar instead of round it: taken, with how far off it stands, for Opus to judge
+    mesh.removeElements(2, f, els[1:])
+    ends = []
+    for _d, c in g.model.getBoundary([(2, f)], oriented=False):
+        if g.model.getType(1, c) != "Line":
+            n, x, _p = mesh.getNodes(1, c, True)
+            ends.append(n[np.argsort(np.reshape(x, (-1, 3))[:, 0])])
+    a, b = sorted(ends, key=lambda n: mesh.getNode(int(n[0]))[0][2])
+    flat = [[a[0], a[-1], b[-1]], [a[0], b[-1], b[0]]]
+    flat += [[a[0], a[i], a[i + 1]] for i in range(1, len(a) - 1)] + [[b[0], b[i + 1], b[i]] for i in range(1, len(b) - 1)]
+    mesh.addElementsByType(f, 2, [], np.array(flat).ravel())
+    said = SPOT.covers(g, [f])
+    assert "the edges round it up to 0.17 mm" in said and "face away from it" in said, said
+    assert float(said.split("stands up to ")[1].split()[0]) > 3
+
+
+def test_a_face_meshed_finer_grows_at_the_builds_own_rate_and_lands_at_its_size(g):
+    from meshpipeline.engineer import gmsh_sizes as SIZES
+    from meshpipeline.engineer import surface_cross as CROSS
+    g.model.occ.addBox(0, 0, 0, 60, 60, 6)
+    g.model.occ.synchronize()
+    g.option.setNumber("Mesh.MeshSizeMax", 6)
+    g.option.setNumber("Mesh.MeshSizeFactor", 0.8)          # (as a count asked for sets it)
+    g.model.mesh.generate(2)
+    side = next(t for _d, t in g.model.getEntities(2) if g.model.occ.getCenterOfMass(2, t)[0] < 1e-6)
+    made = {}
+    for rate in (1.1, 1.6):
+        SIZES.set_background(g, None)
+        g.model.setAttribute(CROSS.GROWTH_ATTRIBUTE, [repr(rate)])
+        SPOT.fix(g, {"how": "remesh", "faces": [f"F{side}"], "size_mm": 1.5}, cores=1)
+        X, T, own = CROSS.surface(g)
+        long = np.linalg.norm(X[T[own == side]] - np.roll(X[T[own == side]], 1, axis=1), axis=2)
+        assert np.median(long) == pytest.approx(1.5, rel=0.15)
+        made[rate] = len(T)
+    assert made[1.1] > 1.5 * made[1.6], made
+
+
+def test_opus_is_told_when_its_finer_mesh_itself_fails(stopped, monkeypatch):
+    """22 Dec: the repair died on a KeyError that only the log said, and Opus saw the same crossing again."""
+    import gmsh
+
+    from meshpipeline.engineer import surface_cross as CROSS
+    from meshpipeline.engineer.routes import gmsh_fea as ROUTE
+    _route_, run, _r = stopped
+    gmsh.initialize(["-noenv"], interruptible=False)
+    try:
+        gmsh.option.setNumber("General.Terminal", 0)
+        from meshpipeline.engineer import gmsh_facts as GF
+        GF.load(gmsh, _route_.cad)
+        assert SPOT.restore(gmsh, run / "builds" / "b1")
+        n = len(gmsh.model.mesh.getNodes()[0])
+
+        def dies(gmsh, remesh, *_a, **_k):
+            gmsh.model.mesh.clear(gmsh.model.getEntities(2)[:1])
+            raise KeyError(2357)
+        monkeypatch.setattr(CROSS, "mend", dies)
+        with pytest.raises(SPOT.Stopped, match="this fix did not work .KeyError: 2357") as got:
+            ROUTE._uncross(gmsh, [], None, True)
+        assert got.value.kind == "fix" and len(gmsh.model.mesh.getNodes()[0]) == n and not SPOT.empty(gmsh)
+        ROUTE._uncross(gmsh, [], None, False)       # (without Opus: the volume mesher judges the surface as it is)
+    finally:
+        gmsh.finalize()
+
+
+def test_an_open_surface_is_told_by_its_place_not_as_a_failed_fill(g):
+    """22 Dec, a hinge: "HXT 3D mesh failed" with no face named, on a surface gmsh had left open at one hole."""
+    occ, mesh = g.model.occ, g.model.mesh
+    occ.cut([(3, occ.addBox(0, 0, 0, 20, 20, 10))], [(3, occ.addCylinder(10, 10, -1, 0, 0, 12, 3))])
+    occ.addBox(40, 0, 0, 5, 5, 5)
+    occ.synchronize()
+    g.option.setNumber("Mesh.MeshSizeMax", 3)
+    mesh.generate(2)
+    parts = [t for _d, t in g.model.getEntities(3)]
+    assert SPOT.left_open(g, parts) is None
+    assert SPOT.failed(g, RuntimeError("HXT 3D mesh failed")).kind == "volume"
+    f = _where(g, "Cylinder")[0]
+    mesh.removeElements(2, f, [int(mesh.getElements(2, f)[1][0][0])])
+    exc = RuntimeError("HXT 3D mesh failed")
+    exc.parts = parts
+    got = SPOT.failed(g, exc)
+    assert got.kind == "open" and f in got.faces and "HXT 3D mesh failed" in str(got) and got.count == 3, got
+    assert got.parts == [p for p in parts if f in SPOT._skin(g, p)] and np.allclose(np.hypot(*(np.array(got.at)[:, :2] - 10).T), 3, atol=0.5)
+    with pytest.raises(SPOT.Stopped, match="open at 3 edge"):
+        SPOT.filled(g)
+
+
+def test_a_file_with_no_solid_is_told_before_it_is_meshed_with_where_its_faces_are_open(g):
+    """22 Dec, a dome: only faces in the file, and four builds ended in "gmsh made no volume elements"."""
+    occ = g.model.occ
+    occ.cut([(3, occ.addBox(0, 0, 0, 20, 20, 10))], [(3, occ.addSphere(10, 10, 5, 2)), (3, occ.addCylinder(4, 4, -1, 0, 0, 12, 1))])
+    occ.synchronize()
+    SPOT.solid(g)                                                                # (a solid: nothing to say)
+    v = g.model.getEntities(3)[0][1]
+    occ.remove([(3, v)])
+    occ.synchronize()
+    with pytest.raises(SPOT.Stopped, match="no solid.*the faces do close") as got:      # (seams and poles are not gaps)
+        SPOT.solid(g)
+    assert got.value.kind == "no_solid" and got.value.faces == []
+    top = next(t for _d, t in g.model.getEntities(2) if g.model.getBoundingBox(2, t)[2] > 9)
+    rim = {c for _k, c in g.model.getBoundary([(2, top)], oriented=False)}
+    beside = {t for _d, t in g.model.getEntities(2) if {c for _k, c in g.model.getBoundary([(2, t)], oriented=False)} & rim} - {top}
+    occ.remove([(2, top)])
+    occ.synchronize()
+    with pytest.raises(SPOT.Stopped, match=f"{len(rim)} of their .* edges belong to one face only") as got:
+        SPOT.solid(g)
+    assert len(rim) == 5 and set(got.value.faces) == beside and all(abs(p[2] - 10) < 1e-6 for p in got.value.at)

@@ -71,6 +71,9 @@ GUARD_S = 1800
 #: 34 s on a quiet machine and 97 s on a busy one for both converters and the three zips
 #: (~/cfdexport_lab, 2026-11-14): 0.25 s a MB, busy.
 BUSY_S_PER_MB = 0.25
+#: the memory a converter holds at its peak, by the polyMesh files' bytes (22 Dec, a fan's 4.41 M cells, 628 MB: Fluent
+#: 1,118 MB, EnSight 1,344 MB)
+CONVERTER_BYTES = 2.2
 #: The exports are started only when they have twice the busy time of a mesh this size, and never
 #: less than this (the converters' own start-up), left of the run's wall after their own way home
 #: (export_send_s).
@@ -539,6 +542,18 @@ def skipped(workspace) -> set[str]:
     return {str(f) for f in got if f in FILES} if isinstance(got, list) else set()
 
 
+def _side_by_side(jobs: list, root: Path) -> None:
+    """The formats written at the same time, each its own converter and zip: the time of the longest, not their sum. One
+    after another where this machine has no room for two converters' copies of the mesh at once."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from meshpipeline.engines.cfd_cell_measures import _limit_bytes
+    held = CONVERTER_BYTES * sum(p.stat().st_size for p in (root / "constant" / "polyMesh").glob("*") if p.is_file())
+    with ThreadPoolExecutor(len(jobs) if 2 * held < _limit_bytes() / 2 else 1) as pool:
+        for job in jobs:
+            pool.submit(job)
+
+
 def write_exports(workspace, *, bashrc: str, guard_s: float = GUARD_S) -> dict:
     """Write the flow downloads of the finished mesh in `workspace` (the module text). Returns the
     record also written to EXPORTS_FILE: {files: {file: {bytes, seconds}}, left_out: {file: why},
@@ -563,25 +578,28 @@ def write_exports(workspace, *, bashrc: str, guard_s: float = GUARD_S) -> dict:
     skip = skipped(ws)
     if skip:
         record["not_asked"] = sorted(skip)
-    # THE OPENFOAM CASE: constant/ and system/ as built, under one folder
-    t = time.monotonic()
-    try:
-        if OPENFOAM_ZIP not in skip:
+
+    def openfoam() -> None:
+        # THE OPENFOAM CASE: constant/ and system/ as built, under one folder
+        t = time.monotonic()
+        try:
             entries = _tree(root, "constant", "openfoam_case") + _tree(root, "system", "openfoam_case")
             n = _zip(ws / OPENFOAM_ZIP, entries, deadline=deadline)
             record["files"][OPENFOAM_ZIP] = {"bytes": n, "seconds": round(time.monotonic() - t, 1)}
-    except Exception as exc:  # noqa: BLE001 - an export is never a reason to lose the mesh
-        logger.warning("cfd exports: the OpenFOAM case zip was not written: %s", _why(exc),
-                       exc_info=not isinstance(exc, OutOfTime))
-        (ws / (OPENFOAM_ZIP + ".part")).unlink(missing_ok=True)
-        record["left_out"][OPENFOAM_ZIP] = _why(exc)
+        except Exception as exc:  # noqa: BLE001 - an export is never a reason to lose the mesh
+            logger.warning("cfd exports: the OpenFOAM case zip was not written: %s", _why(exc),
+                           exc_info=not isinstance(exc, OutOfTime))
+            (ws / (OPENFOAM_ZIP + ".part")).unlink(missing_ok=True)
+            record["left_out"][OPENFOAM_ZIP] = _why(exc)
+    jobs = [] if OPENFOAM_ZIP in skip else [openfoam]
 
     converted = [f for f in (FLUENT_ZIP, ENSIGHT_ZIP) if f not in skip]
-    if not converted:
-        return _finish(ws, record, t_all)
-    if is_multi_region(root):
+    if converted and is_multi_region(root):
         for f in converted:
             record["left_out"][f] = "a multi-region mesh is delivered as its OpenFOAM case only"
+        converted = []
+    if not converted:
+        _side_by_side(jobs, root)
         return _finish(ws, record, t_all)
 
     poly = root / "constant" / "polyMesh"
@@ -598,10 +616,11 @@ def write_exports(workspace, *, bashrc: str, guard_s: float = GUARD_S) -> dict:
         for f in converted:
             record["left_out"][f] = f"scratch case: {exc}"[:300]
         shutil.rmtree(ws / SCRATCH, ignore_errors=True)
+        _side_by_side(jobs, root)
         return _finish(ws, record, t_all)
 
-    # ANSYS FLUENT: foamMeshToFluent writes fluentInterface/<case>.msh
-    if FLUENT_ZIP in converted:
+    def fluent() -> None:
+        # ANSYS FLUENT: foamMeshToFluent writes fluentInterface/<case>.msh
         t = time.monotonic()
         try:
             rc, tail = _run("foamMeshToFluent", case, bashrc=bashrc, timeout=left())
@@ -629,8 +648,8 @@ def write_exports(workspace, *, bashrc: str, guard_s: float = GUARD_S) -> dict:
             (ws / (FLUENT_ZIP + ".part")).unlink(missing_ok=True)
             record["left_out"][FLUENT_ZIP] = _why(exc)
 
-    # ENSIGHT: foamToEnsight writes EnSight/<case>.case and its geometry, one part per patch
-    if ENSIGHT_ZIP in converted:
+    def ensight() -> None:
+        # ENSIGHT: foamToEnsight writes EnSight/<case>.case and its geometry, one part per patch
         t = time.monotonic()
         try:
             rc, tail = _run("foamToEnsight -constant -no-fields -no-lagrangian", case, bashrc=bashrc,
@@ -648,6 +667,7 @@ def write_exports(workspace, *, bashrc: str, guard_s: float = GUARD_S) -> dict:
             (ws / (ENSIGHT_ZIP + ".part")).unlink(missing_ok=True)
             record["left_out"][ENSIGHT_ZIP] = _why(exc)
 
+    _side_by_side([*jobs, *(job for f, job in ((FLUENT_ZIP, fluent), (ENSIGHT_ZIP, ensight)) if f in converted)], root)
     shutil.rmtree(ws / SCRATCH, ignore_errors=True)
     return _finish(ws, record, t_all)
 

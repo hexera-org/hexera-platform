@@ -43,12 +43,15 @@ SURFACE_SUFFIXES = (".stl",)
 _TARGET_UNIT_SUFFIXES = (".step", ".stp")
 
 
-def load(gmsh, cad_path: str, unit_to_mm: float = 1.0, reading: dict[str, Any] | None = None) -> dict[str, Any]:
+def load(gmsh, cad_path: str, unit_to_mm: float = 1.0, reading: dict[str, Any] | None = None, *,
+         keep: Path | None = None, kept: Path | None = None) -> dict[str, Any]:
     """Import the part, scale it to millimetres, and make an assembly conformal (bonded parts share their faces), the
     same way in every child, so a number the engineer saw in the scene names the same entity in the build. A CAD file
     comes in as the product reads it (an IGES through cad/iges_read, the reader the staging and the check use); an
     STL (SURFACE_SUFFIXES) as a triangle surface split into faces at its folds (load_surface).
-    `reading`: how Opus asked for it to be read after a build failed (gmsh_prep.READING); none: as below."""
+    `reading`: how Opus asked for it to be read after a build failed (gmsh_prep.READING); none: as below.
+    `keep`: the folder where the prepared part is kept for the builds after this one; `kept`: the folder a build takes
+    it from (gmsh_prep.Prepared), instead of preparing the same part again."""
     how = _how_read(reading)
     gmsh.model.add("part")
     k = float(unit_to_mm or 1.0)
@@ -57,7 +60,13 @@ def load(gmsh, cad_path: str, unit_to_mm: float = 1.0, reading: dict[str, Any] |
     from meshpipeline.cad.iges_read import gmsh_import_path
     from meshpipeline.engineer import gmsh_prep as PREP
 
+    ready = PREP.Prepared(cad_path, k, how)
+
     def read() -> tuple[int, dict[str, Any] | None]:
+        got = ready.take(gmsh, kept)
+        if got is not None:
+            return got
+        ready.hold(keep)
         with gmsh_import_path(cad_path) as imported:
             unit = "MM" if Path(imported).suffix.lower() in _TARGET_UNIT_SUFFIXES else ""
             gmsh.option.setString("Geometry.OCCTargetUnit", unit)
@@ -74,7 +83,8 @@ def load(gmsh, cad_path: str, unit_to_mm: float = 1.0, reading: dict[str, Any] |
             PREP.to_mm(gmsh, k)
         if how["heal"]:
             PREP.heal(gmsh)
-        dropped = PREP.prepare_solids(gmsh) if how["prepare"] else None
+        dropped = PREP.prepare_solids(gmsh) if how["prepare"] and not ready.nothing_to_do(kept) else None
+        ready.put(gmsh, keep, closed, dropped)
         return closed, dropped
 
     def again() -> None:
@@ -872,6 +882,17 @@ def bad_elements(gmsh, index: np.ndarray, X: np.ndarray, blocks: list[dict[str, 
     return {"floor": floor, "under_floor": under, "listed": len(rows), "worst": rows, "metric": metric}
 
 
+def keep_arrays(path: Path, arrays: dict[str, np.ndarray]) -> None:
+    """np.savez_compressed at zlib's fastest level: the same file to np.load, a few percent larger, written several times
+    faster (its coordinates hardly pack at any level)."""
+    import zipfile
+
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED, compresslevel=1, allowZip64=True) as z:
+        for name, a in arrays.items():
+            with z.open(f"{name}.npy", "w", force_zip64=True) as fh:
+                np.lib.format.write_array(fh, np.asanyarray(a), allow_pickle=False)
+
+
 def growth(blocks: list[dict[str, Any]], X: np.ndarray | None = None) -> dict[str, Any] | None:
     """How fast the element size changes between neighbours (elements sharing a face): the largest ratio of the two
     sizes, and the 99th percentile of it."""
@@ -1083,7 +1104,7 @@ def mesh_facts(gmsh, unit_to_mm: float = 1.0, each: dict[str, np.ndarray] | None
     # every element's shape, place, size and corners, for the worst-element list and the growth rate
     blocks: list[dict[str, Any]] = []
     tet_x: list[np.ndarray] = []
-    used: list[np.ndarray] = []     # every node the volume elements hold (their mid-side nodes too)
+    used = np.zeros(len(tags), dtype=bool)     # every node the volume elements hold (their mid-side nodes too)
     tet_m: list[dict[str, np.ndarray] | None] = []
     # the kinds read on gmsh minSICN, and why a tetrahedron block's scaled Jacobian could not be measured
     sicn_kinds: set[str] = set()
@@ -1099,7 +1120,7 @@ def mesh_facts(gmsh, unit_to_mm: float = 1.0, each: dict[str, np.ndarray] | None
             if c is None:
                 continue
             nn = gmsh.model.mesh.getElementProperties(int(t))[3]
-            used.append(np.unique(np.asarray(n, dtype=np.int64)))
+            used[index[np.asarray(n, dtype=np.int64)]] = True
             conn = index[np.asarray(n, dtype=np.int64).reshape(-1, nn)[:, :c]]
             tets = int(t) in (4, 11)
             h = known["size"][at:at + len(conn)] if tets and known is not None else _edge_lengths(X, conn)
@@ -1161,8 +1182,8 @@ def mesh_facts(gmsh, unit_to_mm: float = 1.0, each: dict[str, np.ndarray] | None
     # THE NODES OF THE SOLID MESH (16 Dec): the model's node list also holds nodes no volume element uses - the
     # mid-side nodes of a second-order surface on linear tets (the demo shaft: 48,653 listed, 21,383 in its tets) -
     # so the count is of the nodes the volume elements hold, the figure a solver deck carries
-    if used:
-        out["nodes"] = int(len(np.unique(np.concatenate(used))))
+    if used.any():
+        out["nodes"] = int(used.sum())
     q_all = np.concatenate(worst) if worst else np.zeros(0)
     metric, limit = SJ_METRIC, SHAPE_FLOOR
     if any(b["kind"] in _SOLID_CARD for b in blocks):

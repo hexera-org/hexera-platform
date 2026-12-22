@@ -1024,6 +1024,9 @@ def _measure(job: dict[str, Any]) -> None:
         if built is not None:
             facts["layers"] = {"all": built, **{p["id"]: built for p in scene["parts"]},
                                **{f["id"]: built for f in scene["faces"]}}
+        from meshpipeline.engineer.routes.built_sizes import onto
+        onto(facts, result["applied"], case=ws, q=q, plan=plan, controls=list(job.get("controls") or []),
+             scene_npz=scene_path.with_suffix(".npz"))
         facts["cfd"] = {"engine": engine, "patches": [p["name"] for p in patches],
                         "layer_coverage_pct": q.get("layer_coverage_pct")}
         if plan.get("flow") == "internal":

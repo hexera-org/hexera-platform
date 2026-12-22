@@ -14,6 +14,7 @@
 // picker's; the meshes are drawn by grid.js in one WebGL context. Every state is drawn: nothing finished, none ticked,
 // loading, a build that will not load (the others still show).
 
+import { NotLoaded } from "../../api/client.js";
 import { decodePatches, faceValues, measuresOf, worstOf } from "./payload.js";
 import { flipFor, keyWindow, shapeRamp } from "./shape_ramp.js";
 import { mountScene } from "./grid.js";
@@ -342,11 +343,12 @@ export function compareWindow(deps) {
     let e;
     try {
       const vtk = deps.loadVtk ? Promise.resolve(deps.loadVtk()).catch(() => null) : null;
-      // the workspace API answers null when a call fails (it never throws): that is "could not be loaded" too
       const surf = await deps.gridSurface(sid, n);
       await vtk;
-      e = surf ? entry(n, surf) : { n, error: "Could not be loaded." };
-    } catch { e = { n, error: "Could not be loaded." }; }
+      e = entry(n, surf);
+    } catch (why) {
+      e = { n, error: why instanceof NotLoaded ? `Could not be loaded. ${why.message}` : "Could not be loaded." };
+    }
     if (!root || sid !== state.sid || !loading.delete(n)) return;
     // (let go while it was read: a failure then is not held against it)
     if (e.error && !state.nums.includes(n)) { pump(); return; }
