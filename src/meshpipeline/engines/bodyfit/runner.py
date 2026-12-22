@@ -623,6 +623,7 @@ def _route_once(ws: Path, route: str, spec: dict, *, bashrc: str, threads: int, 
                                           "wall_slot_thinned_share", "wall_slot_bare_share", "slot_scale_min",
                                           "slot_first_layer_min_mm", "slot_gap_max_mm", "first_cells",
                                           "nodes_bare_asked", "plan_scale_min", "plan_scale_p50",
+                                          "first_short", "spread_nodes", "lean_back_nodes", "lean_back_faces_left", "lean_most_deg",
                                           "filler_hxt_retries", "filler_crossings_not_the_stack", "memory_fit",
                                           "p_stitch_estimate_gb", "p_stitch_room_gb", "p_stitch_cells",
                                           "fill_points_mm", "band_flat_lowered", "sharp_edge_nodes",
@@ -644,6 +645,7 @@ def _route_once(ws: Path, route: str, spec: dict, *, bashrc: str, threads: int, 
             return entry
         shutil.rmtree(pm, ignore_errors=True)
         (ws / "constant").mkdir(exist_ok=True)
+        note_stage(ws, "joining", "joining the pieces")
         crc = _foam(ws, f"gmshToFoam {msh.name}", f"log.gmshToFoam.{route}", bashrc=bashrc)
         msh.unlink(missing_ok=True)
         missing = [f for f in _POLYMESH if not (pm / f).is_file() or (pm / f).stat().st_size == 0]
@@ -836,11 +838,11 @@ def _route_p(ws: Path, spec: dict, *, bashrc: str, threads: int, record: dict,
 
 def _snappy_ranks(spec: dict | None = None) -> int:
     """REPEATABLE (engines/determinism.py): route B's snappy ranks. LAD-cfd-tmp73: from the vCPUs of the machine the
-    product gives this plan (bodyfit_mesh.tier_cpus) - never the box's CPU quota: a 10-CPU lab slot and the plan's
-    32-vCPU machine decomposed differently, and the decomposition is part of the result."""
+    run has (bodyfit_mesh.tier_cpus, engines/mesher_cores)."""
     from meshpipeline.engines import determinism as det
     from meshpipeline.engines.bodyfit.bodyfit_mesh import tier_cpus
-    ranks, basis = det.snappy_ranks(tier_cpus(spec or {}), 0)
+    from meshpipeline.engines.mesher_cores import CORES
+    ranks, basis = det.snappy_ranks(tier_cpus(spec or {}), 0, hard_max=CORES["hexcore"])
     det.note_setting("bodyfit_snappy_ranks", ranks, basis)
     return int(ranks)
 
@@ -1103,8 +1105,7 @@ def _run_bodyfit_once(workspace, *, timeout: int = 3600, bashrc: str = _DEFAULT_
     if not spec or not ((ws / "bodyfit_cad.json").exists() or tri_file):
         return {"rc": 1, "timed_out": False,
                 "log_tail": "bodyfit: no plan (bodyfit_spec.json) or no staged CAD - the mesher was not started"}
-    # LAD-cfd-tmp73: the threads of the machine the product gives this plan (bodyfit_mesh.tier_cpus), never the box's
-    # cores - the same count on every box; the fill itself stays on one thread (LAD-cfd-tmp28)
+    # (the machine's cores, up to the measured best: engines/mesher_cores)
     from meshpipeline.engines.bodyfit.bodyfit_mesh import tier_cpus
     threads = tier_cpus(spec)
     _write_system(ws)

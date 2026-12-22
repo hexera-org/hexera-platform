@@ -154,8 +154,8 @@ export const Stage = {
     // run's "Attempt 1" header went missing and its mesh bar never appeared (the old, detached
     // one still counted as open).
     this._engineAsked=false;this._builderOn=false;this._att=null;this._attSep=null;this._built=new Set();this._seq=0;this.meshBar=null;this._ended=false;
-    // the build's attempts (each with its steps), the machine sentence and a switch of engine waiting for its attempt
-    this._tries=[];this._triesOf=0;this._machine='';this._switchWhy='';this._noun='';
+    // the build's attempts (each with its steps) and a switch of engine waiting for its attempt
+    this._tries=[];this._triesOf=0;this._switchWhy='';this._noun='';
     // ...and so did the stopped clock and the last event's time
     this.finished=false;this._evt=0;this._t1=0;this._shownMax=0;this._lastEvt=0;this.t0=0;Run.reset();
     // the repair lane and a repair-only run's shape are the run's own
@@ -564,14 +564,14 @@ export const Stage = {
     return row;},
 
   // WAITING FOR A WORKER. The poller hands every status here; a non-empty `text` is the wait (with the
-  // backend's estimate), an empty one means a worker has it. It is said ONCE, on the run's live line, and only until
-  // the first step starts (S03-10 / S05-10: the header still said it beside a finished "Choosing the engine").
+  // backend's estimate), an empty one means a worker has it. It is said ONCE, on the run's live line, for as long as it
+  // is true: the steps said before a worker has the job (the check of the part) do not end it (dev-areen 22 Dec: three
+  // minutes of nothing under "The geometry is clean").
   // `sub` is the header's own line (the live steps not reaching the page). A finished run is left alone.
   waiting(text,sub){if(!this.proc||this.proc.classList.contains('done'))return;
     const s=this.proc.querySelector('#proc-sub');if(!s)return;
     s.textContent=sub||'';
-    const started=Object.values(this.rows||{}).some(r=>r.state&&r.state!=='todo');
-    Run.waiting(started?'':text);this.drawLive();},
+    Run.waiting(text);this.drawLive();},
   // The Cancel control is shown ONLY for a run this page is attached to live. A replayed run
   // renders the same card, and a control that could stop nothing must not be on it.
   /* THE RUN'S STEP LOG COULD NOT BE READ BACK (main.js replay): the steps in this box are incomplete. Said in the box's
@@ -786,12 +786,12 @@ export const Stage = {
     let html='';
     if(row.key==='design'){
       // THE DESIGN'S FOUR FACTS (core/run_format.designFacts): element type, base size, finest size and where, the
-      // planned count and machine - from the design receipt's rows and the design's own lines; the rest (the notes,
+      // planned count - from the design receipt's rows and the design's own lines; the rest (the notes,
       // other decisions) open with "and N more". Nothing is said while the design is still being made.
       const rec=(row.receipt&&row.receipt.rows)||[];
       const says=[...row.lines.entries()].filter(([k])=>k!=='plan').map(([,t])=>t);
       if(!rec.length&&!says.length&&row.lines.has('plan'))says.push(row.lines.get('plan'));
-      if(row.state!=='active'||rec.length){const f=designFacts(rec,says,this._machine);html+=this._factsHtml(row,f.facts,f.more);}}
+      if(row.state!=='active'||rec.length){const f=designFacts(rec,says);html+=this._factsHtml(row,f.facts,f.more);}}
     else if(row.key==='engine'){
       // THE ENGINE'S TWO FACTS: the engine in plain words and why; a warning opens below
       const f=engineFacts(row.lines.get('engine'));
@@ -909,7 +909,8 @@ export const Stage = {
       return;}
     let key=null;
     // a review whose verdict is in is not "Reviewing the mesh…" any more (verdict below)
-    if(!ended&&v.live)key=this._activeKey&&this.rows[this._activeKey].state==='active'
+    if(!ended&&v.live&&v.waiting)key=ROW_KEYS.find(k=>this.rows[k].state==='todo')||null;
+    else if(!ended&&v.live)key=this._activeKey&&this.rows[this._activeKey].state==='active'
       &&!this.rows[this._activeKey].reviewed?this._activeKey
       :(v.state==='queued'?(ROW_KEYS.find(k=>this.rows[k].state==='todo')||null):null);
     // THE ONE BAR: while a section runs it carries exactly one bar and one caption, the same on every route
@@ -927,7 +928,7 @@ export const Stage = {
         cap=caption({doing:st.doing||stepTitle(st.key,noun),n:st.n,of:st.of,unit:st.unit,noun,elapsed:(t-st.t0)/1000});}
       else{
         const s=r.now&&r.state==='active'&&r.now.t0>=(r.t0||0)?r.now:null;
-        const doing=v.state==='queued'?(String(v.current||'').replace(/…$/,'')||'Waiting for a mesh machine')
+        const doing=v.state==='queued'?(String(v.current||'').replace(/…$/,'')||'Waiting for a free machine')
           :s?s.doing:k==='review'&&r.lane==='reviewer'?'Reviewing the mesh against your brief'
           :k==='repair'&&r.prep?'Getting your part ready':RUNNING[k];
         cap=caption({doing,n:s&&s.n,of:s&&s.of,unit:s&&s.unit,noun,elapsed:(t-((s&&s.t0)||r.t0||this.t0||t))/1000});}
@@ -960,8 +961,6 @@ export const Stage = {
     const row=this.node(agent),t=String(ev.text).trim();
     if(/^(cells|elements|shell elements)$/.test(String(ev.unit||'')))this._unit=String(ev.unit);
     if(/^(cells|elements)$/.test(String(ev.unit||''))&&!this._noun)this._noun=String(ev.unit);
-    // the machine the mesh runs on joins the design's planned count
-    if(ev.kind==='machine'&&/^Meshing on /.test(t)&&this._machine!==t){this._machine=t;this._drawSaid(this.rows.design);}
     // WHAT A SECTION OTHER THAN THE BUILD IS DOING NOW, for its caption ("Measuring your part · 120 of 925 faces")
     if(row.key!=='build'&&ev.kind!=='say'&&!/^Still /.test(t)){
       const was=row.now&&row.now.doing===t;

@@ -122,9 +122,11 @@ def test_details_hold_the_rest_once(live):
     d = " | ".join(out["details"])
     # the facts, the standing words and the row's own detail, each once
     for said in ("Measured on the built mesh: Face_7", "The mesh is valid: no broken or inverted elements.",
-                 "Built on the standard machine.", "Part and mesh: 12 x 11 x 5.93 mm, the same.",
+                 "Part and mesh: 12 x 11 x 5.93 mm, the same.",
                  "Engine", "Tetrahedral mesh (10-node tetrahedra)", "Face 31", "0.6 → 0.3 mm"):
         assert said.replace("x", "×") in d or said in d, (said, out["details"])
+    # (the size line of an older result names its machine: read, never shown)
+    assert "machine" not in d
     # the verdict the headline already says is not said again under it
     assert "passed, with notes" not in d
 
@@ -153,7 +155,7 @@ def test_a_mesh_with_nothing_to_look_at_is_one_headline_and_details(live):
     out = _outcome(live, text, {})
     assert out["head"] == ["Mesh ready: 48,120 quadratic tets."]
     assert out["shown"] == out["head"], out["shown"]
-    assert out["details"] == ["Built on the standard machine.", "Engine", "Tetrahedral mesh (10-node tetrahedra)"]
+    assert out["details"] == ["Engine", "Tetrahedral mesh (10-node tetrahedra)"]
 
 
 def test_a_failed_run_keeps_its_reason_and_way_forward_in_full(live):

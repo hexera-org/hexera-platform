@@ -275,6 +275,25 @@ class ClaimingMeshExecutor:
         if renew is not None:
             renew(job_id)
 
+    def warm_session(self, session_id: str) -> str:
+        """A machine ready before Proceed (RUN-20): no run is submitted by it, so it needs no claim."""
+        fn = getattr(self._inner, "warm_session", None)
+        return str(fn(session_id)) if fn is not None else "none"
+
+    def adopt_session(self, job_id: str, session_id: str) -> str:
+        fn = getattr(self._inner, "adopt_session", None)
+        return str(fn(job_id, session_id)) if fn is not None else ""
+
+    def ready_machine(self, job_id: str) -> str:
+        fn = getattr(self._inner, "ready_machine", None)
+        return str(fn(job_id)) if fn is not None else ""
+
+    def machine_up_now(self) -> str:
+        """The machine this run's own job holds, when it is up now."""
+        from meshpipeline.application import execution_fence as fence
+        own, fn = fence.current_ownership(), getattr(self._inner, "machine_up_now", None)
+        return str(fn(own.job_id)) if fn is not None and own is not None else ""
+
     def release_job(self, job_id: str) -> None:
         """The job has ended: the machines held for it (RUN-4) are released (contracts/mesh_execution)."""
         release = getattr(self._inner, "release_job", None)

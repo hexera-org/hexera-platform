@@ -46,6 +46,8 @@ def problems(c: dict[str, Any]) -> list[str]:
             break
     if num("reach_mm") is not None and num("reach_mm") <= 0:
         out.append("reach_mm: above 0")
+    if c.get("box_mm") is not None and not _is_box(c["box_mm"]):
+        out.append("box_mm: its two corners, [[x, y, z], [x, y, z]] in mm")
     if how == "layers":
         n, h = num("count"), num("height")
         if (n is None) == (h is None):
@@ -107,6 +109,34 @@ def _faces_at(P: np.ndarray, scene_npz: Path) -> list[tuple[str, float]]:
     return [(f"F{int(a['F'][k])}", float(d)) for d, k in zip(off, tri, strict=True)]
 
 
+def _columns(ws: Path, c: dict[str, Any], scene_npz: Path, cell_mm: float) -> np.ndarray:
+    """The wall's nodes (mm) a fix names by its faces or its box: where its layer columns stand. A face's rim is the face's
+    too: a node as near to it as to any other, within a twentieth of a wall cell."""
+    from meshpipeline.engines.bodyfit import spot_fill as SF
+    V, T = SF.wall_nodes(ws)
+    V = V[np.unique(T)]
+    if c.get("box_mm"):
+        lo, hi = np.sort(np.asarray(c["box_mm"], dtype=float), axis=0)
+        return V[((V >= lo) & (V <= hi)).all(axis=1)]
+    from meshpipeline.engineer.cad_gap import nearest
+    a = np.load(scene_npz)
+    tris = np.asarray(a["X"], dtype=float)[a["T"]]
+    of = np.isin(a["F"], [int(str(f)[1:]) for f in c["faces"] if str(f)[1:].isdigit()])
+    if not len(V) or not of.any():
+        return V[:0]
+    return V[nearest(V, tris[of])[0] <= nearest(V, tris)[0] + cell_mm / 20]
+
+
+def cured(before: dict[str, Any], P: np.ndarray, near: float) -> dict[str, int]:
+    """What the last fix did to the places it was made for: how many of them are still bad (within `near` mm)."""
+    from scipy.spatial import cKDTree
+    B = np.asarray(before.get("all_mm") or [], dtype=float).reshape(-1, 3)
+    if not len(B):
+        return {}
+    still = int((cKDTree(P).query(B)[0] <= near).sum()) if len(P) else 0
+    return {"were": len(B), "still": still, "cured": len(B) - still}
+
+
 def sample(n: int, most: int) -> list[int]:
     """Which of `n` rows are shown when only `most` are: the first and the rest evenly."""
     return sorted({int(k) for k in np.linspace(0, n - 1, most)}) if n > most else list(range(n))
@@ -143,6 +173,10 @@ def say(out: Path, spot: dict[str, Any], scene: Path) -> dict[str, Any]:
            **{k: spot[k] for k in ("checks", "in_the_layers", "in_the_fill", "crossings", "found_by", "suspected", "layers_that_fit", "space",
                                   "openings")
               if spot.get(k)}}
+    last = (of(_json(out / "job.json").get("controls") or []) or [{}])[-1]
+    before = read(out.parent / str(last.get("base") or "")) if last.get("base") else None
+    if before and before.get("kind") == got["kind"] and (did := cured(before, P, wall / 2)):
+        got["of_the_places_fixed"] = {"build": str(last["base"]), **did}
     (out / FILE).write_text(json.dumps(got), encoding="utf-8")
     return got
 
@@ -186,6 +220,9 @@ def words(spot: dict[str, Any]) -> str:
     if spot.get("in_the_layers") or spot.get("in_the_fill"):
         where += (f" ({int(spot.get('in_the_layers') or 0):,} of the broken ones in the wall layers, which no other filler changes, "
                   f"{int(spot.get('in_the_fill') or 0):,} in the fill)")
+    did = spot.get("of_the_places_fixed") or {}
+    if did:
+        where += f" (of the {did['were']:,} places the last fix was made at, {did['cured']:,} are cured and {did['still']:,} are still bad)"
     return f"stopped {'at one spot' if n < 2 else 'at ' + str(n) + ' spots'}, {where}: {spot.get('why')}" + (f" - at {at}" if at else " - no place was named")
 
 
@@ -232,6 +269,12 @@ def arm(run_dir: Path, out: Path, controls: list[dict[str, Any]], *, resumed: bo
         spot = read(run_dir / "builds" / str(c.get("base") or "")) or {}
         at = c.get("at_mm") or spot.get("all_mm") or []
         how, cid, reach = str(c.get("how")), c.get("id"), float(c.get("reach_mm") or 0.0)
+        if c.get("faces") or c.get("box_mm"):
+            cell = float(spec.get("wall_m") or 0.0) * 1e3
+            at = _columns(ws, c, run_dir / "scene" / "scene.npz", cell).tolist()
+            if not at:
+                return f"{cid}: no layer column stands there, so nothing would change"
+            reach = cell / 20                               # (those columns, not the ones round them)
         if how != "fill_with" and how != "layer_script" and not at:
             return f"{cid}: the stop named no place, so give at_mm (the places in mm)"
         if how == "layers":
@@ -365,8 +408,8 @@ def fix_rows(controls: list[dict[str, Any]], record: dict[str, Any]) -> list[dic
                     f"{r['columns']} of {r['of']} layer columns set"
                     + (f", {r['tapered']} beside them tapered" if r["tapered"] else "")
                     + (f", {r['bare_now']} with no layers now" if r["bare_now"] else "") + (f", {low} there were lower already" if low else "")
-                    + ("; gmsh's own extrusion cannot leave layers out at a place, so all the layers were built column by "
-                       "column" if r.get("by_columns") else "; every other column as it was"))
+                    + ("; gmsh's own extrusion cannot leave layers out at a place and does not see its columns run into each other, "
+                       "so all the layers were built column by column" if r.get("by_columns") else "; every other column as it was"))
             done = bool(r and r["columns"])
         elif how == "finer_cells":
             note, done = f"cells of {float(c['size_mm']):g} mm round the place; the cubes were cut again", True
@@ -393,7 +436,8 @@ def ways(raw: dict[str, Any]) -> dict[str, Way]:
     out: dict[str, Way] = {}
     if int(raw.get("layers") or 0) > 0:
         out["layers"] = Way("tapered into the layers round it (a tight corner, a slot, two walls the stacks meet between). Each "
-                            "place says layers_share_now: ask lower than that", needs=("count|height", *at))
+                            "place says layers_share_now: ask lower than that. Where: at_mm, faces, or more.box_mm (two "
+                            "corners: every column standing in it)", needs=("count|height", *(("at_mm|faces|box_mm",) if at else ())))
     out["size"] = Way("the cubes are cut again on the kept wall (the fill or the join pinched between layers and cubes)",
                       needs=("size_mm", *at))
     out["again"] = Way("the whole fill. Right when no place was named: the surface was sound and the filler gave up. "
@@ -405,12 +449,32 @@ def ways(raw: dict[str, Any]) -> dict[str, Way]:
     return out
 
 
+#: what each way takes here: anything else is refused by name, never dropped (22 Dec, the live fan: Opus gave a box round every blade root,
+#: the box was lost without a word and 319 of 80,877 columns changed)
+TAKES = {"layers": ("count", "height", "at_mm", "reach_mm", "faces", "box_mm"), "size": ("size_mm", "at_mm", "reach_mm"),
+         "again": ("by",), "script": ("code",), "repair": ()}
+
+
+def _is_box(b: Any) -> bool:
+    return isinstance(b, (list, tuple)) and len(b) == 2 and all(
+        isinstance(p, (list, tuple)) and len(p) == 3 and all(isinstance(v, (int, float)) for v in p) for p in b)
+
+
 def own(a: dict[str, Any], raw: dict[str, Any]) -> dict[str, Any]:
     """Opus's answer as this step's own command."""
     how = str(a["how"])
-    if a.get("faces") and not a.get("at_mm"):
-        raise ValueError("faces: at this step say where with at_mm (left out, it is the stop's own places)")
-    at = {k: a[k] for k in ("at_mm", "reach_mm") if a.get(k) is not None}
+    more = dict(a.get("more") or {})
+    given = {k: v for k, v in {**more, **a}.items() if k not in ("more", "why") and v not in (None, "", [], {})}
+    if extra := [k for k in given if k != "how" and k not in TAKES[how]]:
+        raise ValueError(f"{', '.join(extra)}: {how} does not use {'it' if len(extra) == 1 else 'them'} at this step and nothing was "
+                         f"set; it takes {', '.join(TAKES[how])}")
+    if len(where := [k for k in ("at_mm", "faces", "box_mm") if k in given]) > 1:
+        raise ValueError(f"{' and '.join(where)}: say where one way")
+    if "box_mm" in given and not _is_box(given["box_mm"]):
+        raise ValueError("box_mm: its two corners, [[x, y, z], [x, y, z]] in mm")
+    if "reach_mm" in given and "at_mm" not in given and where:
+        raise ValueError("reach_mm: it goes with at_mm (or with the stop's own places)")
+    at = {k: given[k] for k in ("at_mm", "reach_mm", "faces", "box_mm") if k in given}
     if how == "layers":
         return {"op": OP, "how": "layers", **at, **{k: a[k] for k in ("count", "height") if a.get(k) is not None}}
     if how == "size":

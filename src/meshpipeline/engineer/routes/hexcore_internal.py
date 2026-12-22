@@ -120,6 +120,15 @@ class HexCoreInternal(HexCore):
                                       source_path=_source(here)))
         return (str(here), "") if got.get("ok") else ("", str(got.get("words") or "no fluid was found to mesh"))
 
+    def before(self, run_dir: Path, build_id: str, controls: list[dict[str, Any]], **kw) -> str:
+        if CW.wrap_choice(controls) is not None:
+            return ""                             # (a wrap goes on from a build whose layers were already weighed)
+        base, _why = self._staged_base(Path(run_dir))
+        if not base:
+            return ""
+        self.base = base
+        return super().before(run_dir, build_id, controls, **kw)
+
     def build(self, run_dir: Path, build_id: str, controls: list[dict[str, Any]], **kw):
         from meshpipeline.engineer.routes.base import BuildResult
         base, why = self._staged_base(Path(run_dir))
@@ -598,6 +607,9 @@ def _plan(job: dict[str, Any]) -> None:
         P.write_spec(ws, {**plan, SR.BEFORE: SR.finished(out, plan, controls)})
         result["notes"].append(IP.plan_words(plan))
         result["estimated_cells"] = int(plan.get("estimated_cells") or 0)
+        from meshpipeline.engineer.routes import layer_fit as LF
+        result["layer_fit"] = LF.of(plan)
+        result["notes"] += [r["note"] for r in result["layer_fit"] if r.get("note")]
         result["planned"] = True
     except Exception as exc:      # noqa: BLE001 - one bad build is reported, never fatal to the run
         result["error"] = f"{type(exc).__name__}: {exc}"

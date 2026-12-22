@@ -41,6 +41,42 @@ def canonical_join(xyz: np.ndarray, tris: np.ndarray) -> tuple[np.ndarray, np.nd
     return xyz[order], t
 
 
+def inside_of(p: np.ndarray, X: np.ndarray, T: np.ndarray) -> bool:
+    """Whether the point p is inside the closed surface (X, T): the turns the surface makes round it."""
+    a, b, c = (np.asarray(X, float)[T[:, k]] - p for k in range(3))
+    la, lb, lc = (np.linalg.norm(v, axis=1) for v in (a, b, c))
+    up = np.einsum("ij,ij->i", a, np.cross(b, c))
+    down = la * lb * lc + np.einsum("ij,ij->i", a, b) * lc + np.einsum("ij,ij->i", b, c) * la + np.einsum("ij,ij->i", c, a) * lb
+    return bool(abs(np.arctan2(up, down).sum()) > np.pi)            # (these are half angles: 2 pi inside, 0 outside)
+
+
+def rooms(X: np.ndarray, parts: list[np.ndarray], bodies_at: list[np.ndarray]) -> list[tuple[list[int], list[int]]]:
+    """THE BAND IS ONE ROOM FOR EACH CLOSED PIECE OF THE JOIN, not one volume for all: (the join's pieces round and in it,
+    its bodies' places in `bodies_at`, a point of each). Two bodies far enough apart for cubes between them have a band
+    each, and gmsh finds nothing to fill in one volume made of two (22 Dec, two cylinders side by side: HXT stopped,
+    Delaunay left it empty). Everything in one room when a piece's room cannot be told."""
+    def around(p) -> list[int]:
+        return [k for k, T in enumerate(parts) if inside_of(np.asarray(p, float), X, T)]
+    whole = [(list(range(len(parts))), list(range(len(bodies_at))))]
+    if len(parts) < 2:
+        return whole
+    over = [[k for k in around(X[T[0, 0]]) if k != i] for i, T in enumerate(parts)]
+    out = {k: ([k], []) for k in range(len(parts)) if len(over[k]) % 2 == 0}
+    for k in range(len(parts)):
+        if k not in out:                    # (cubes standing free in a band: a hole of the room round them)
+            up = [j for j in over[k] if len(over[j]) == len(over[k]) - 1]
+            if len(up) != 1 or up[0] not in out:
+                return whole
+            out[up[0]][0].append(k)
+    for b, p in enumerate(bodies_at):
+        at = around(p)
+        k = max(at, key=lambda j: len(over[j]), default=None)
+        if k is None or k not in out:
+            return whole
+        out[k][1].append(b)
+    return list(out.values())
+
+
 #: close_on_join's answer when route P's `generate` lowered the filler's columns where gmsh stopped: fill again
 FILL_AGAIN = -1
 #: the routes whose band is filled by gmsh's Delaunay filler, as their plain fill is (bodyfit_mesh.volume)
@@ -64,18 +100,33 @@ def close_on_join(gmsh, ws: Path, spec: dict, route: str, rec: dict, *, base: li
     rec["join_order_rule"] = RULE_JOIN_ORDER
     # LAD-cfd-tmp1: the band's largest cell is the wall cell; the finer cubes' own join triangles size it finer there
     hband = float(j["band_max_mm"]) if "band_max_mm" in j.files else float(j["cube_min_mm"])
-    s_join = gmsh.model.addDiscreteEntity(2)
     off = int(gmsh.model.mesh.getMaxNodeTag()) + 1
-    gmsh.model.mesh.addNodes(2, s_join, (np.arange(len(xyz)) + off).tolist(), xyz.ravel().tolist())
-    gmsh.model.mesh.addElementsByType(s_join, 2, [], (tris + off).ravel().tolist())
+    s_join, parts, given = [], [], np.zeros(len(xyz), bool)
+    from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
+    at = np.zeros(len(tris), np.int64) if "floor_axis" in j.files else BM.bodies(tris)
+    for k in range(int(at.max()) + 1 if len(at) else 0):
+        T = tris[at == k]
+        used = np.unique(T)
+        new = used[~given[used]]
+        given[new] = True
+        s = gmsh.model.addDiscreteEntity(2)
+        gmsh.model.mesh.addNodes(2, s, (new + off).tolist(), xyz[new].ravel().tolist())
+        gmsh.model.mesh.addElementsByType(s, 2, [], (T + off).ravel().tolist())
+        s_join.append(s)
+        parts.append(T)
     s_floor = None
     if "floor_axis" in j.files:
         # LAD-cfd-20 + 21: the body stands on the floor; the cut reached it, so the band is closed by its own piece of
         # floor - from the cubes' edge on the floor to the wall's contact with it
         s_floor = _floor_piece(gmsh, j, tris, off, inner, hband, rec)
-        vband = geo.addVolume([geo.addSurfaceLoop([s_join, s_floor, *inner])])
+        vband = [geo.addVolume([geo.addSurfaceLoop([*s_join, s_floor, *inner])])]
     else:
-        vband = geo.addVolume([geo.addSurfaceLoop([s_join]), geo.addSurfaceLoop(inner)])
+        # (route A's layer tops have no nodes yet: they stand on the one wall, in one room)
+        first = [gmsh.model.mesh.getNodes(2, s, includeBoundary=True)[1][:3] for s in inner]
+        told = rooms(xyz, parts, first) if all(len(p) for p in first) else [(list(range(len(parts))), list(range(len(inner))))]
+        rec["band_rooms"] = len(told)
+        vband = [geo.addVolume([*(geo.addSurfaceLoop([s_join[k]]) for k in ks),
+                                *([geo.addSurfaceLoop([inner[b] for b in bs])] if bs else [])]) for ks, bs in told]
     geo.synchronize()
     # LAD-cfd-23: the band's cells on the layer top (the wall cell, finer under a thin last layer)
     h0 = HX.top_size(float(spec["wall_m"]), HX.last_layer(spec)) * MM
@@ -93,7 +144,7 @@ def close_on_join(gmsh, ws: Path, spec: dict, route: str, rec: dict, *, base: li
         # wall cell within BAND_GRADE_CELLS wall cells, not across the whole band (gmsh's interpolation between the
         # two boundaries, which kept the band's cells near the top's size for most of its height)
         fe = gmsh.model.mesh.field.add("Extend")
-        gmsh.model.mesh.field.setNumbers(fe, "SurfacesList", [*inner, s_join] + ([s_floor] if s_floor is not None else []))
+        gmsh.model.mesh.field.setNumbers(fe, "SurfacesList", [*inner, *s_join] + ([s_floor] if s_floor is not None else []))
         gmsh.model.mesh.field.setNumber(fe, "DistMax", grade)
         gmsh.model.mesh.field.setNumber(fe, "SizeMax", hcube)
         gmsh.model.mesh.field.setNumber(fe, "Power", 1.0)
@@ -117,10 +168,10 @@ def close_on_join(gmsh, ws: Path, spec: dict, route: str, rec: dict, *, base: li
     gmsh.option.setNumber("Mesh.Algorithm3D", 1 if bare_tags or route in DELAUNAY_ROUTES else filler(spec))
     gmsh.option.setNumber("Mesh.Optimize", 1)
     gmsh.model.addPhysicalGroup(2, [s[1] for s in base] + list(bare_tags), name=spec["wall_name"])
-    gmsh.model.addPhysicalGroup(2, [s_join], name=HX.JOIN_BAND)
+    gmsh.model.addPhysicalGroup(2, s_join, name=HX.JOIN_BAND)
     if s_floor is not None:
         gmsh.model.addPhysicalGroup(2, [s_floor], name=str(spec["ground"]["name"]))
-    gmsh.model.addPhysicalGroup(3, [vband, *layer_vols], name="fluid")
+    gmsh.model.addPhysicalGroup(3, [*vband, *layer_vols], name="fluid")
     rec["filler"] = HX.CUBES
     rec["join_triangles"] = int(len(tris))
     t = time.monotonic()
@@ -244,7 +295,7 @@ RULE_JOIN_ORDER = "LAD-cfd-tmp28"
 FLAT_MEND_METHODS = ("Relocate3D", "Netgen", "")
 
 
-def _mend_flat(gmsh, size: float, vband: int, rec: dict) -> int:
+def _mend_flat(gmsh, size: float, vband: list[int], rec: dict) -> int:
     """LAD-cfd-tmp29: the band's flat tetrahedra after gmsh's optimisers on the band alone, each method in turn until
     none is left; each method's count recorded (band_flat_mend)."""
     seen: list = []
@@ -252,7 +303,7 @@ def _mend_flat(gmsh, size: float, vband: int, rec: dict) -> int:
     for m in FLAT_MEND_METHODS:
         try:
             with heard(gmsh):
-                gmsh.model.mesh.optimize(m, force=True, niter=2, dimTags=[(3, vband)])
+                gmsh.model.mesh.optimize(m, force=True, niter=2, dimTags=[(3, v) for v in vband])
         except Exception as exc:  # noqa: BLE001 - an optimiser that stops leaves the band as it was
             seen.append({"method": m or "gmsh", "stopped": str(exc)[:120]})
             continue

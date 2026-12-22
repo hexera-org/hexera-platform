@@ -11,6 +11,7 @@ import numpy as np
 import pytest
 
 from meshpipeline.contracts import mesh_progress
+from meshpipeline.contracts import narration as N
 from meshpipeline.engines import mesher_stage
 from meshpipeline.engines import shell_progress as P
 
@@ -217,13 +218,13 @@ def test_watched_starts_the_build_says_each_step_and_points_to_no_frame(tmp_path
         mesh_progress.report({"preview_path": str(frame)})
 
     async def _go() -> None:
-        async with P.watched(tmp_path, pub, job_id="job-1", budget_s=2400, machine="Meshing on the mesh machine"):
+        async with P.watched(tmp_path, pub, job_id="job-1", budget_s=2400):
             await asyncio.to_thread(_run_side)
             await asyncio.sleep(0.05)
 
     asyncio.run(_go())
     ev = pub.events
-    assert ev[0] == ("narrate", "machine", "Meshing on the mesh machine", None, None, "")
+    assert ev[0] == ("narrate", "machine", N.MESHER_STARTS, None, None, "")
     assert ev[1] == ("meshing", "gmsh", 2400)
     said = [e[2] for e in ev if e[0] == "narrate"][1:]
     assert said == ["Making the mid-surface", "Meshing the faces", "First mesh done: 9,412 elements, 96% quads"]

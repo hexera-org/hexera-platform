@@ -29,7 +29,6 @@ from __future__ import annotations
 import contextlib
 import logging
 import math
-import os
 import time
 from pathlib import Path
 from typing import Any
@@ -253,18 +252,11 @@ def coalesced(steps: list[dict]) -> list[dict]:
     return out
 
 
-def machine_words() -> str:
-    """Where a shell run on this machine meshes, in the user's words."""
-    n = os.cpu_count() or 1
-    return f"Meshing on this machine ({n} core{'' if n == 1 else 's'})"
-
-
 @contextlib.asynccontextmanager
-async def watched(workspace, publish, *, job_id: str, budget_s: float, engine: str = "gmsh",
-                  machine: str | None = None):
+async def watched(workspace, publish, *, job_id: str, budget_s: float, engine: str = "gmsh"):
     """THE SHELL RUN, SEEN. Inside this block, a shell or surface run started through shell_adapter.run_following (or
-    the mesh machine's beacon) reports to the run's stream: its first note starts the build - the machine line
-    (`machine`, else machine_words) and the mesher's clock (`budget_s`), which is when "Designing the mesh" ends and
+    the mesh machine's beacon) reports to the run's stream: its first note starts the build - its first line
+    (narration.MESHER_STARTS) and the mesher's clock (`budget_s`), which is when "Designing the mesh" ends and
     "Creating the mesh" starts - every step is a line under it (contracts/mesh_progress.publishing_sink, in
     contracts/narration's words or the step's own). No frame of the mesh so far is stored or pointed to: the viewer
     shows the mesh only once it is delivered. `job_id` is kept for the callers' sake. A run that notes nothing (a file that is not a surface after all) says nothing. With no publisher
@@ -283,7 +275,7 @@ async def watched(workspace, publish, *, job_id: str, budget_s: float, engine: s
     state: dict[str, Any] = {"begun": False}
 
     async def _begin() -> None:
-        await N.astep(publish, "machine", machine or machine_words(), op_id=f"{prefix}:machine")
+        await N.astep(publish, "machine", N.MESHER_STARTS, op_id=f"{prefix}:machine")
         meshing = getattr(publish, "ameshing", None)
         if meshing is not None:
             await meshing(engine, int(budget_s), None, op_id=f"{prefix}:meshing")
@@ -303,6 +295,6 @@ async def watched(workspace, publish, *, job_id: str, budget_s: float, engine: s
         yield
 
 
-__all__ = ["BEAT_AFTER_S", "PASS_EVERY_S", "Relay", "active", "coalesced", "count", "first_mesh", "machine_words",
+__all__ = ["BEAT_AFTER_S", "PASS_EVERY_S", "Relay", "active", "coalesced", "count", "first_mesh",
            "mesh_made", "mesh_words", "pass_words", "quality_begins", "quality_end", "quality_pass", "quiet", "start",
            "step", "stops_words", "watched"]

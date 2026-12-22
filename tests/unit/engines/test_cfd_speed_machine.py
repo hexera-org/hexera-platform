@@ -14,7 +14,6 @@ from tests.unit.engines.test_mesh_on_a_vm import remote  # noqa: F401 - the in-m
 from meshpipeline.adapters.mesh_execution import cloud_run_client as C
 from meshpipeline.adapters.mesh_execution import gce_vm as G
 from meshpipeline.contracts import mesh_machine as MM
-from meshpipeline.contracts import narration as N
 from meshpipeline.contracts.native_time import CLOUD_RUN_WALL_S
 from meshpipeline.engines import determinism as D
 from meshpipeline.engines.cfmesh import cfmesh_runner as CF
@@ -38,8 +37,7 @@ def test_the_threshold_is_at_or_above_and_below_it_nothing_changes(tmp_path):
     car = _flow(4_000_000)
     assert car["machine"] == MM.SPEED_MACHINE_NAME and "4 M cells" in car["words"] and "16 cores" in car["words"]
     assert "c2d" not in car["words"]
-    assert N.machine_words(car) == "Meshing on a faster machine (16 cores)"
-    assert N.machine_words(_flow(1_000_000)) == "Meshing on the standard machine"
+    assert _flow(1_000_000)["where"] == "cloud_run"
     # no cell count given: no speed rule (the FEA call is untouched)
     cloud = MM.choose(process_gib=1.0, workspace_gib=1.0)
     assert MM.for_time(cloud, planned_s=60.0, wall_s=CLOUD_RUN_WALL_S) is cloud
@@ -154,4 +152,4 @@ def test_the_settings_help_says_what_the_code_does():
 
     from meshpipeline.settings import inventory as I
     text = Path(I.__file__).read_text()
-    assert "at most 12" not in text and "CPU quota (at most 64)" in text     # snappy's ranks: RANKS_MAX
+    assert "one for each real core of the job's CPU quota (at most 32)" in text     # snappy's ranks: mesher_cores

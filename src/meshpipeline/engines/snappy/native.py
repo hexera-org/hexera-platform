@@ -12,6 +12,7 @@ import subprocess
 import time as _time
 from pathlib import Path
 
+from meshpipeline.engines.mesher_cores import cores
 from meshpipeline.engines.snappy.foam_exec import (
     _DEFAULT_BASHRC,
     _foam_env,
@@ -201,10 +202,6 @@ def _container_mem_bytes() -> int:
     return 0
 
 
-#: The most MPI ranks one snappy run takes: the biggest mesh VM's cores (contracts/mesh_machine,
-#: n2-highmem-64). The Cloud Run job's quota (8) sets its own count far below it. It was 12, which
-#: left 52 of a 64-core VM's cores idle on the very meshes that were sent there for their size.
-RANKS_MAX = 64
 #: TIME-tmp1, THE KEPT PASS: a snappyHexMesh run stopped by its time after it wrote its SNAPPED mesh (the castellated
 #: cells snapped to the wall, no layers yet) hands that mesh back - a real, body-fitted mesh, its missing layers a note -
 #: instead of nothing. The castellated mesh alone (a staircase wall) and blockMesh's background box are never kept.
@@ -235,8 +232,9 @@ def kept_snapped_phase(ws: Path, log_text: str, *, ranks: int) -> dict | None:
     return {"rule": RULE_KEPT_PASS, "phase": "snapped", "time": "constant", "cells": cells}
 
 
-def _rank_count(*, hard_max: int = RANKS_MAX, gib_per_rank: float = 3.0) -> int:
-    """How many MPI ranks this container can afford - bounded by MEMORY, not just CPU.
+def _rank_count(*, gib_per_rank: float = 3.0) -> int:
+    """How many MPI ranks this container runs: one on each real core it has (RUN-21, engines/mesher_cores), fewer when
+    its MEMORY holds fewer.
 
     Two bugs lived in the one-liner this replaces (`min(os.cpu_count() or 1, 12)`):
 
@@ -254,8 +252,9 @@ def _rank_count(*, hard_max: int = RANKS_MAX, gib_per_rank: float = 3.0) -> int:
     # so it comes from the job's configuration (its CPU quota, or a pinned value), never from
     # the host it lands on; memory may only lower it, and the stamp says when it did.
     from meshpipeline.engines import determinism as det
-    ranks, basis = det.snappy_ranks(_container_cpus(0) or None, _container_mem_bytes(),
-                                    hard_max=hard_max, gib_per_rank=gib_per_rank,
+    quota = _container_cpus(0) or None
+    ranks, basis = det.snappy_ranks(quota, _container_mem_bytes(), gib_per_rank=gib_per_rank,
+                                    hard_max=cores("snappy", quota or os.cpu_count() or 1),
                                     host_cpus=os.cpu_count())
     det.note_setting("snappy_ranks", ranks, basis)
     det.note_setting("snappy_decomposition", det.SNAPPY_DECOMPOSITION if ranks >= 2 else "serial")

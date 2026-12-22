@@ -85,7 +85,9 @@ export function createRunProgress(now = () => Date.now()) {
   return {
     reset,
     lane(agent, at) { touch(at); const k = LANE_STEP[agent]; if (!k) return;
+      waitingText = "";      // (a step of the run: a worker has it)
       const s = start(k, at); s.doing = LANE_DOING[agent] || STEPS[idx(k)][1]; },
+    /** `text`: no worker has the run yet; "" once one has */
     waiting(text) { waitingText = text || ""; },
     /** the engine lane's own words: "Mesh engine: <engine> - <why>" (contracts/display_names.MESH_ENGINE_WHY) */
     engine(text, at) {
@@ -203,6 +205,12 @@ export function createRunProgress(now = () => Date.now()) {
           // (no line of its own on the way on: the run's closing message says it - final_result.GO_AGAIN / Opus)
           advice: "", can_retry: false };
       }
+      // NO WORKER HAS THE JOB (core/state.waitingCopy: the server's own word): whatever was said before, that is what
+      // the run is waiting for
+      if (waitingText) {
+        return { state: "queued", live: true, waiting: true, steps: shown, current: waitingText, note: "",
+                 elapsed_s: null };
+      }
       const active = steps.find((s) => s.state === "active");
       if (!active) {
         const started = steps.some((s) => s.state !== "todo");
@@ -213,9 +221,8 @@ export function createRunProgress(now = () => Date.now()) {
           return { state: "running", live: true, steps: shown, current: `${prefix}${pre.stage}…`, note: "",
                    elapsed_s: Math.max(0, (t - pre.at) / 1000), kind: pre.kind, progress: null, detail: "" };
         }
-        // the wait for a machine is said once: as the line itself, with its upper bound when the server sent one
         return { state: "queued", live: true, steps: shown,
-          current: started ? prefix + "Getting the next step ready…" : waitingText || "Waiting for a mesh machine to start…",
+          current: started ? prefix + "Getting the next step ready…" : "Waiting for a free machine…",
           note: "", elapsed_s: null };
       }
       const elapsed = Math.max(0, (t - active.t0) / 1000);

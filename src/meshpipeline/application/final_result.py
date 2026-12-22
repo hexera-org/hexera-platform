@@ -714,7 +714,6 @@ def mesh_size_record(outcome: RunOutcome, workspace) -> dict:
     try:
         from meshpipeline.contracts import mesh_machine as MM
         d = MM.read(workspace) if workspace else None
-        out["machine"] = MM.phrase(d)
         out["machine_type"] = str((d or {}).get("machine") or "") if (d or {}).get("where") == "gce" else "cloud_run"
     except Exception:  # noqa: BLE001 - a record, never a reason to fail a delivery
         logging.getLogger(__name__).debug("mesh size: machine not read", exc_info=True)
@@ -770,17 +769,16 @@ def mesh_size_record(outcome: RunOutcome, workspace) -> dict:
 
 
 def _mesh_size_line(fr: FinalResult) -> str:
-    """RUN-19: 'Size: 15 million cells, built on the standard machine. This part needs about 18 million cells for a
-    good mesh.' The need is said here unless the size note (PART_NEEDS_MORE) already says it."""
+    """RUN-19: 'Size: 15,230,000 cells. This part needs about 18 million cells for a good mesh.' The need
+    is said here unless the size note (PART_NEEDS_MORE) already says it."""
     s = fr.mesh_size or {}
     cells = s.get("cells")
     if isinstance(cells, bool) or not isinstance(cells, (int, float)) or cells <= 0:
         return ""
     from meshpipeline.engines.cell_need import need_words
-    # RESULT-3: the count in the route's own word, and the machine it was built on (RUN-19). WORD-tmp7: a BUILT count
+    # RESULT-3: the count in the route's own word. WORD-tmp7: a BUILT count
     # is said in full digits ("1,553,935 cells", never "1.55 million" or "190k"): it is a measured number, not an estimate
-    machine = str(s.get("machine") or "")
-    line = f"Size: {int(round(float(cells))):,} {count_noun_of(fr)}" + (f", built on {machine}" if machine else "") + "."
+    line = f"Size: {int(round(float(cells))):,} {count_noun_of(fr)}."
     need = s.get("needs_cells")
     if isinstance(need, (int, float)) and not isinstance(need, bool) and need > 0 and not s.get("held"):
         w = need_words(need)

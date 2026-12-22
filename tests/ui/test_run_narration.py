@@ -49,9 +49,8 @@ def test_the_run_says_what_it_decided_and_what_it_is_doing(live):
     # nothing is said while the design is made; its caption is the one format
     p = out["planning"]
     assert p["row"] == "design" and p["said"] == [] and re.match(r"^Still designing the mesh · \d", p["now"]), p
-    # once done, the design's line is said once (it came twice), with the machine the mesh runs on
-    said = ["The 26 fillets and 3 holes carry the stress, so they get the finest cells.",
-            "Meshing on a large machine (256 GB)"]
+    # once done, the design's line is said once (it came twice); the machine the mesh runs on is not the user's to read
+    said = ["The 26 fillets and 3 holes carry the stress, so they get the finest cells."]
     m = out["machine"]
     assert m["said"] == said, m["said"]
     # the build's steps are the five fixed names, the running one marked; its caption carries the count and total

@@ -41,13 +41,13 @@ def _build(route_cls, tmp_path, monkeypatch, configured: dict, *, before_run=Non
     return route.build(tmp_path / "run", "b1", []), seen.get("machine")
 
 
-def test_a_snappy_build_at_the_default_plan_runs_on_the_speed_machine_and_says_so(tmp_path, monkeypatch):
+def test_a_snappy_build_at_the_default_plan_runs_on_the_speed_machine_with_nothing_said(tmp_path, monkeypatch):
     from meshpipeline.contracts import decision_record as DR
     from meshpipeline.engineer.routes import foam_cfd as FC
     got, machine = _build(FC.SnappyCfd, tmp_path, monkeypatch, {"max_cells": 8_000_000})
     assert machine is not None and machine["where"] == "gce" and machine["machine"] == MM.SPEED_MACHINE_NAME
     assert machine["why"] == "speed"
-    assert machine["words"] in got.notes
+    assert not any("machine" in n for n in got.notes)       # which machine is not Opus's or the user's to weigh
     cited = [e for e in DR.cited_for("job-machine") if e.get("stage") == "snappy_machine"]
     assert cited and cited[-1]["rule"] == "RUN-13" and cited[-1]["value"] == MM.SPEED_MACHINE_NAME
 
@@ -76,7 +76,7 @@ def test_snappy_through_a_part_is_routed_on_its_cases_cells_too(tmp_path, monkey
 
 
 @pytest.mark.parametrize("route", ["CfMeshCfd", "CfMeshInside"])
-def test_a_cfmesh_build_keeps_the_decision_its_run_plan_wrote_and_tells_it(route, tmp_path, monkeypatch):
+def test_a_cfmesh_build_keeps_the_decision_its_run_plan_wrote_and_tells_only_a_plan_made_coarser(route, tmp_path, monkeypatch):
     from meshpipeline.engineer.routes import foam_cfd as FC
     cls = getattr(FC, route)
     assert cls.planned_cells(cls.__new__(cls), {"max_cells": 30_000_000}) is None
@@ -85,7 +85,11 @@ def test_a_cfmesh_build_keeps_the_decision_its_run_plan_wrote_and_tells_it(route
                           wall_s=1e9, cells=4e6)
     got, machine = _build(cls, tmp_path, monkeypatch, {}, before_run=lambda case: MM.write(case, planned))
     assert machine == planned
-    assert planned["words"] in got.notes
+    assert planned["words"] not in got.notes
+    coarser = MM.choose(process_gib=5_000.0, workspace_gib=30.0)
+    assert coarser["over_ceiling"]
+    held, _m = _build(cls, tmp_path / "held", monkeypatch, {}, before_run=lambda case: MM.write(case, coarser))
+    assert coarser["words"] in held.notes
     # nothing written by its plan: the standard machine, nothing said
     got2, machine2 = _build(cls, tmp_path / "small", monkeypatch, {})
     assert machine2 is None and not any("machine" in n for n in got2.notes)

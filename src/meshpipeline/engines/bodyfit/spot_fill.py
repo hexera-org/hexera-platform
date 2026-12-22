@@ -152,7 +152,10 @@ def run(ws: Path, spec: dict, record: dict, *, route_fn: Callable[..., dict], pr
     if r.get("p_stitch_cells") or r.get("p_stitch_room_gb") or stage.get("p_memory_room_gb", 1e9) < stage.get(
             "p_memory_estimate_gb", 0.0):
         return _stop(ws, spec, record, "memory", why, [], log_lines, layers_that_fit=stage.get("spot_layers_fit"))
-    kind = "fill" if stage.get("fill_threads") or route == "iB" else "layers"
+    from meshpipeline.engines.bodyfit.bodyfit_mesh import LAYERS_FOLD
+    if stage.get(LAYERS_FOLD):
+        _grown_broken(ws)
+    kind = "layers" if stage.get(LAYERS_FOLD) else "fill" if stage.get("fill_threads") or route == "iB" else "layers"
     pts = stage.get("fill_points_mm") or []
     if not pts and stage.get("crossing_at_mm"):
         pts = stage["crossing_at_mm"]
@@ -183,9 +186,14 @@ def _stage_record(ws: Path, route: str) -> dict:
         return {}
 
 
+def note_columns(ws: Path, V: np.ndarray, T: np.ndarray, s: np.ndarray) -> None:
+    """Where each column of layers stands (mm) and its share of the full stack's height, whoever grew them."""
+    np.savez_compressed(ws / COLUMNS, V=V, T=T, s=s)
+
+
 def note_heights(ws: Path, stack, spec: dict) -> None:
     if driven(spec):
-        np.savez_compressed(ws / COLUMNS, V=stack.V, T=stack.T, s=stack.s)
+        note_columns(ws, stack.V, stack.T, stack.s)
 
 
 def wall_nodes(ws: Path) -> tuple[np.ndarray, np.ndarray]:
@@ -376,11 +384,15 @@ def _on_hand(ws: Path, record: dict) -> list[str]:
     return ["wall"] + (["cubes"] if (record.get("hexcore") or {}).get("ok") and (ws / HX.JOIN_FILE).is_file() else [])
 
 
+def _grown_broken(ws: Path) -> None:
+    (ws / KEPT).write_text(json.dumps({**_kept(ws), GROWN_BROKEN: True}, default=float))
+
+
 def _broken_cells(ws: Path, spec: dict, record: dict, r: dict, log_lines: list) -> None:
     """A mesh was made and some of its cells are broken: where checkMesh put them, in the layers or in the fill."""
     from meshpipeline.engines.bodyfit.bad_cells import bad_places
     try:
-        places, counts = bad_places(ws, most=None)
+        places, counts = bad_places(ws, most=None, broken=True)
     except (OSError, ValueError):
         places, counts = np.zeros((0, 3)), {}
     inside: dict[str, int] = {}
@@ -393,7 +405,7 @@ def _broken_cells(ws: Path, spec: dict, record: dict, r: dict, log_lines: list) 
         except (OSError, ValueError):
             inside = {}
     if r.get("route") in ("A", "A2") and inside.get("in_the_layers"):
-        (ws / KEPT).write_text(json.dumps({**_kept(ws), GROWN_BROKEN: True}, default=float))
+        _grown_broken(ws)
     return _stop(ws, spec, record, "cells", "the mesh has " + ", ".join(map(str, r.get("fatal") or [])), places * MM,
                  log_lines, checks={k: v for k, v in counts.items() if v}, **inside)
 

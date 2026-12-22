@@ -154,25 +154,25 @@ async def test_a_real_http_upload_becomes_durable_state(api_server, tmp_path):
                    if k not in ("object_key",)), row
 
 
-async def test_a_step_upload_is_opus_s_and_no_fixed_greeting_is_said_or_replayed(api_server):
-    # (clean-out, 20 Dec: Opus owns a CAD part from the upload on and speaks after the read; the fixed sentence is kept
-    # only for an upload no Opus path owns - api/v1/upload.upload_greeting)
+async def test_a_step_upload_is_opus_s_and_the_long_greeting_is_never_said_or_replayed(api_server):
+    # (clean-out, 20 Dec: Opus owns a CAD part from the upload on and speaks after the read: until then the one fixed
+    # line is PART_RECEIVED. The long sentence is kept only for an upload no Opus path owns - api/v1/upload.upload_greeting)
     import httpx
 
-    from meshpipeline.api.v1.upload import UPLOAD_ACKNOWLEDGEMENT
+    from meshpipeline.api.v1.upload import PART_RECEIVED, UPLOAD_ACKNOWLEDGEMENT
 
     resp = await _upload(api_server, _payload("greeting"))
     assert resp.status_code == 200, resp.text
     body = resp.json()
-    assert body["intake_greeting"] == ""
+    assert body["intake_greeting"] == PART_RECEIVED
 
     async with httpx.AsyncClient(base_url=api_server["base"], timeout=30.0) as c:
         for _ in range(3):                       # a reconnecting client re-reads history
             hist = await c.get(f"/api/v1/chat/history/{body['session_id']}", headers=_headers())
             assert hist.status_code == 200, hist.text
-            greetings = [m for m in hist.json()["messages"]
-                         if m["content"] == UPLOAD_ACKNOWLEDGEMENT]
-            assert greetings == []
+            said = [m["content"] for m in hist.json()["messages"]]
+            assert UPLOAD_ACKNOWLEDGEMENT not in said
+            assert said.count(PART_RECEIVED) <= 1, "the fixed line was replayed"
 
 
 async def test_public_http_text_leaks_no_storage_detail(api_server):

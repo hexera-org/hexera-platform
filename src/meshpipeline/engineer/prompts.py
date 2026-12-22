@@ -297,8 +297,8 @@ TURN_LEAD = "The user says: "
 def engineer() -> str:
     """THE ENGINEER'S SYSTEM PROMPT with the product's own numbers read where they live, never copied (clean-out wave 3,
     end_to_end R11): the cells built without asking (settings/policy.CELL_BUILD_WITHOUT_ASKING) and the layer top's
-    aim (routes/hexcore.LAYER_TOP_AIM_JUMP)."""
-    from meshpipeline.engineer.routes.hexcore import LAYER_TOP_AIM_JUMP
+    aim (routes/layer_fit.LAYER_TOP_AIM_JUMP)."""
+    from meshpipeline.engineer.routes.layer_fit import LAYER_TOP_AIM_JUMP
     return (ENGINEER.replace("<<CELLS_M>>", f"{cells_without_asking() / 1e6:.3g}")
             .replace("<<LAYER_TOP_AIM>>", f"{LAYER_TOP_AIM_JUMP:.2g}"))
 

@@ -24,6 +24,8 @@ import subprocess
 import time
 from pathlib import Path
 
+from meshpipeline.engines.mesher_stage import note as note_stage
+
 logger = logging.getLogger(__name__)
 
 RULE_ROUTES = "LAD-cfd-25"
@@ -58,7 +60,6 @@ def ladder_order(spec: dict, *, hxt_fills: bool | None = True) -> tuple[str, ...
 def _stage(ws: Path, stage: str, *, threads: int, extra: tuple[str, ...] = ()) -> tuple[int, dict]:
     """One internal native stage (runner._stage on this module's mesher): watched, never clocked (INT-tmp48)."""
     from meshpipeline.engines.bodyfit import runner as R
-    from meshpipeline.engines.mesher_stage import note as note_stage
     # THE STEP IT STARTS WITH, for the run's live line: the wall, the layers (route iP fills after them), else the fill
     note_stage(ws, "wall" if stage == "isurface" else "layers" if stage in ("iP", "iP1") else "cells", stage)
     return R._stage(ws, stage, threads=threads, extra=extra, module=MODULE)
@@ -239,6 +240,7 @@ def _route_once(ws: Path, route: str, spec: dict, *, bashrc: str, threads: int, 
             return entry
         shutil.rmtree(pm, ignore_errors=True)
         (ws / "constant").mkdir(exist_ok=True)
+        note_stage(ws, "joining", "joining the pieces")
         crc = R._foam(ws, f"gmshToFoam {msh.name}", f"log.gmshToFoam.{route}", bashrc=bashrc)
         msh.unlink(missing_ok=True)
         missing = [f for f in R._POLYMESH if not (pm / f).is_file() or (pm / f).stat().st_size == 0]

@@ -49,6 +49,23 @@ FINE_FILE = "cad_fine.npz"
 _CACHE: dict[str, tuple[float, Any]] = {}
 
 
+def at_hand(scene_path: str | Path, cad: str) -> None:
+    """THE CAD THE SCENE NAMES IS THE ONE THIS RUN HOLDS. A part read ahead of the run (in the API) leaves a scene whose
+    job names the CAD where that process had it; the run finds its scene ready and no file there, so the fine copy was
+    never made and the gap was measured against a coarse one (a fan, 22 Dec: 0.89 mm said, 0.074 mm real). The run's own
+    file takes its place in the scene's job."""
+    job_path = Path(scene_path).parent / "job.json"
+    if not cad or not Path(cad).is_file() or not job_path.exists():
+        return
+    try:
+        job = json.loads(job_path.read_text(encoding="utf-8"))
+        if isinstance(job, dict) and job.get("cad") != cad and not Path(str(job.get("cad") or "")).is_file():
+            from meshpipeline.engineer.routes.base import write_json
+            write_json(job_path, {**job, "cad": cad})
+    except (OSError, ValueError):
+        logger.info("cad gap: the scene's job was not read", exc_info=True)
+
+
 def fine_cad(scene_path: str | Path) -> tuple[np.ndarray, np.ndarray] | None:
     """The part's fine tessellation (nodes mm, triangles) kept beside the scene as cad_fine.npz, made once per run
     in a child (routes/gmsh_fea `fine`); None when the scene has no job to make it from or the child made none."""

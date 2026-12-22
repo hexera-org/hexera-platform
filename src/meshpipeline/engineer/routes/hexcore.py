@@ -19,9 +19,9 @@ from meshpipeline.contracts.quality_limits import NON_ORTHO_LIMIT, SKEWNESS_LIMI
 from meshpipeline.engineer import cfd_wall as CW
 from meshpipeline.engineer.routes import built_sizes as BS
 from meshpipeline.engineer.routes import hexcore_spot as SC
+from meshpipeline.engineer.routes import layer_fit as LF
 from meshpipeline.engineer.routes.base import STALL_S, STALLED, BuildResult, exit_words, run_child, write_json
 from meshpipeline.engineer.routes.gmsh_cfd import GmshCfd
-from meshpipeline.engines.bodyfit.hexcore import L3_FLOOR as _L3_FLOOR
 
 MODULE = "meshpipeline.engineer.routes.hexcore"
 #: what the hex core planner reads of the run's state (engines/bodyfit/driver.plan_case, ground_of, may_wrap): the
@@ -78,6 +78,8 @@ def run_case(ws: Path, *, job_id: str = "", pass_no: int = 1, engine: str = "bod
     from meshpipeline.contracts.native_time import run_off_the_wall
     from meshpipeline.engines.runtime import get_engine
     note_native_pass(ws, pass_no)
+    from meshpipeline.contracts import mesh_machine
+    mesh_machine.use_ready(ws, job_id)          # RUN-20: the machine made ready before Proceed, when the job has one
     runner = get_engine(engine)
     return dict(run_off_the_wall(ws, lambda cap: runner.run_cartesian_mesh(ws, timeout=cap), engine=engine,
                                  job_id=job_id) or {})
@@ -171,13 +173,44 @@ class HexCore(GmshCfd):
         f.write_text(str(n))
         return PASS_BASE + n
 
+    def _job(self, run_dir: Path, out: Path, controls: list[dict[str, Any]]) -> dict[str, Any]:
+        return {"cad": self.cad, "unit_to_mm": self.k, "out": str(out), "controls": controls,
+                "scene": str(run_dir / "scene" / "scene.json"), "threads": self.threads, "base": self.base,
+                "state": self.state, "spots": self.spots, **self.job_extra()}
+
+    @staticmethod
+    def _planned(out: Path, job: dict[str, Any]) -> bool:
+        """Whether `out` holds this very job planned and not yet built (before)."""
+        try:
+            return bool(_result(out).get("planned_only")) and \
+                json.loads((out / "job.json").read_text(encoding="utf-8")) == json.loads(json.dumps(job, default=str))
+        except (OSError, ValueError):
+            return False
+
+    def before(self, run_dir: Path, build_id: str, controls: list[dict[str, Any]], *, stall_s: float = STALL_S) -> str:
+        """WHAT OPUS HAS TO CHOOSE BEFORE THIS BUILD IS SPENT, "" when nothing: the case is planned, and where the layers
+        asked and the wall cell cannot go together the numbers and the ways out are said (layer_fit). The plan is kept
+        for the build. A plan that fails is the build's own to say."""
+        if any(c.get("op") in ("rework", SC.OP) for c in controls):
+            return ""                             # (these go on from a build whose stack stands)
+        out = run_dir / "builds" / build_id
+        job = self._job(run_dir, out, controls)
+        if not self._planned(out, job):
+            shutil.rmtree(out / "case", ignore_errors=True)       # (an earlier plan of this build with other commands)
+            write_json(out / "job.json", job)
+            run_child(self.module, ["plan", str(out / "job.json")], stall_s=stall_s, log=out / "plan.log", watch=out)
+            res = _result(out)
+            if not res.get("planned"):
+                return ""
+            write_json(out / "result.json", {**res, "planned_only": True})
+        return LF.ask(list(_result(out).get("layer_fit") or []))
+
     def build(self, run_dir: Path, build_id: str, controls: list[dict[str, Any]], *,
               stall_s: float = STALL_S) -> BuildResult:
         out = run_dir / "builds" / build_id
-        job = {"cad": self.cad, "unit_to_mm": self.k, "out": str(out), "controls": controls,
-               "scene": str(run_dir / "scene" / "scene.json"), "threads": self.threads, "base": self.base,
-               "state": self.state, "spots": self.spots, **self.job_extra()}
+        job = self._job(run_dir, out, controls)
         t0 = time.monotonic()
+        planned = self._planned(out, job)
 
         def failed(why: str) -> BuildResult:
             res = _result(out)
@@ -196,7 +229,7 @@ class HexCore(GmshCfd):
         fixing = bool(self.spots or SC.of(controls)) and refused is None and self.stops_at_spots
         (out / SC.FILE).unlink(missing_ok=True)
         going_on = fixing and SC.go_on(run_dir, out, controls, job)
-        if refused is None and not going_on:
+        if refused is None and not going_on and not planned:
             code, _s, tail = run_child(self.module, ["plan", str(out / "job.json")], stall_s=stall_s,
                                        log=out / "plan.log", watch=out)
             res = _result(out)
@@ -1247,6 +1280,8 @@ def _plan(job: dict[str, Any]) -> None:
         if plan.get("_face_sizes") or plan.get("_edge_sizes") or plan.get("_as_one") or plan.get("_formula_bands"):
             _write_marks(plan, scene_path.with_suffix(".npz"), scene)
         _regions_estimate(plan, result, scene_path.with_suffix(".npz"))
+        result["layer_fit"] = LF.of(plan)
+        result["notes"] += [r["note"] for r in result["layer_fit"] if r.get("note")]
         CW.carry(job, plan, controls, ws, scene_path.with_suffix(".npz"), result["applied"])
         from meshpipeline.engines.bodyfit import size_rules as SR
         write_json(out / "plan.json", plan)
@@ -1679,9 +1714,7 @@ def _bad_cells(mesh: dict, C, Hc, volumes=None) -> dict[str, Any]:
 #: THE LAYER TOP IS CLOSED BY THE STACK (16 Dec lab; the missile: 5.3x with 5 layers at 1.2, 3.9x with 5 at 1.3 at the
 #: same cells, 3.7x with 7 at 1.2 at +8% cells - on v2412 that one put 6 faces past 70 degrees at the nose): the first air cell stands on the layer top's own triangle, so
 #: finer air cells over it barely move it (the Ahmed body: 9.0 -> 9.04 mm with the band's cells on the top 2.6 times
-#: finer, at more cells) - a last layer nearer that cell does. The stack the record gives aims at our own floor: the
-#: last layer at least L3_FLOOR (0.30) of the first air cell, a jump of at most 1 / 0.30 = 3.3x
-LAYER_TOP_AIM_JUMP = 1.0 / _L3_FLOOR
+#: finer, at more cells) - a last layer nearer that cell does (layer_fit.LAYER_TOP_AIM_JUMP)
 
 
 def mesher_defaults(box_mm: list[float] | None) -> dict[str, Any]:
@@ -1691,6 +1724,7 @@ def mesher_defaults(box_mm: list[float] | None) -> dict[str, Any]:
     from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
     from meshpipeline.engines.bodyfit import enclosed_air as EA
     from meshpipeline.engines.bodyfit import plan as P
+    from meshpipeline.engines.bodyfit.hexcore import FIRST_CELL_PER_SIZE
     ext = None
     if box_mm and len(box_mm) == 6:
         ext = max(float(box_mm[i + 3]) - float(box_mm[i]) for i in range(3))
@@ -1710,7 +1744,11 @@ def mesher_defaults(box_mm: list[float] | None) -> dict[str, Any]:
         "wake": {"rule": f"a box from the body's back to {P.WAKE_RULERS:g} body lengths behind it, cells the larger "
                  f"of twice the wall cell and the body length over {P.WAKE_CELLS_PER_RULER:g}"},
         "layers": {"count": n, "growth": g, "first_mm": mm(first * 1e3) if first else None,
-                   "rule": f"{n} layers growing {g:g}, the last {P.LAST_LAYER_REL:g} of the wall cell"},
+                   "rule": f"{n} layers growing {g:g}, the last {P.LAST_LAYER_REL:g} of the wall cell. The first layer "
+                           "asked is the one built wherever the stack has room; the layers stop growing where the next "
+                           "would be taller than the first cell outside them, about "
+                           f"{FIRST_CELL_PER_SIZE:g} of the wall cell. A last layer under 1/{LF.LAYER_TOP_AIM_JUMP:g} of "
+                           "that cell leaves a step there: the build is not started until you chose what closes it"},
         "curved_faces": {"points_per_circle": P.CURVATURE_POINTS},
         "cells_without_asking": P.cell_aim(),
         "layer_routes": {"order": list(P.ROUTE_ORDER), "words": dict(P.ROUTE_WORDS),
@@ -1748,12 +1786,12 @@ def _ceiling_margin() -> float:
 
 def layer_top_fix(plan: dict[str, Any], median: float, warn: float, *, cells: int | None = None,
                   prisms: int | None = None) -> dict[str, Any]:
-    """For a measured layer-top jump over our aim (LAYER_TOP_AIM_JUMP): whether it is past the product's `warn` too,
+    """For a measured layer-top jump over our aim (layer_fit.LAYER_TOP_AIM_JUMP): whether it is past the product's `warn` too,
     and the stacks that would bring it to the aim - the cell over the stack stays, so the last layer must grow by
     median / aim - as the plan's count at a faster growth, or more layers at the plan's growth (with the cells that
     adds, from the prisms per layer). {} when the jump is within the aim or the plan has no stack."""
     n, g, first = int(plan.get("layers") or 0), float(plan.get("layer_growth") or 1.2), float(plan.get("first_m") or 0)
-    aim = LAYER_TOP_AIM_JUMP
+    aim = LF.LAYER_TOP_AIM_JUMP
     if median <= aim or n <= 0 or first <= 0:
         return {}
     last = first * g ** (n - 1)

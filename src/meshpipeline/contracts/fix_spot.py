@@ -130,6 +130,8 @@ def wrong(a: Mapping[str, Any], ways: Mapping[str, Way]) -> str:
     how = str(a.get("how") or "")
     if how not in ways:
         return f"how: here one of {', '.join(ways)}"
+    if extra := [k for k in a if k not in PROPERTIES]:
+        return f"{', '.join(extra)}: not part of a fix, so nothing was set; it takes {', '.join(PROPERTIES)}"
     w = ways[how]
     given = {**dict(a.get("more") or {}), **a}
     for need in w.needs:

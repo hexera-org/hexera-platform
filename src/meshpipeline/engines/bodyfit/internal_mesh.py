@@ -24,9 +24,11 @@ from pathlib import Path
 
 import numpy as np
 
+from meshpipeline.engines.bodyfit import heard as heard_by
 from meshpipeline.engines.bodyfit import internal_plan as _IP
 from meshpipeline.engines.bodyfit import wall_spot as WS
 from meshpipeline.engines.bodyfit.heard import heard
+from meshpipeline.engines.mesher_stage import note as note_stage
 from meshpipeline.engines.signs_of_life import leave_marks
 
 MM = 1000.0
@@ -46,9 +48,7 @@ def curvature_points(spec: dict) -> int:
         return CURVATURE_POINTS if v is None else max(int(v), 0)
     except (TypeError, ValueError):
         return CURVATURE_POINTS
-#: route iA's collision cut (as the external route's, engines/bodyfit/bodyfit_mesh._layer_scale): converging normals
-#: 0.4 of where the tops would meet, a facing wall 0.25 of the gap, never under MIN_SCALE of the stack
-CONVERGE_SHARE = 0.4
+#: route iA's columns (engines/bodyfit/grown_layers): a facing wall 0.25 of the gap, never under MIN_SCALE of the stack
 GAP_SHARE = 0.25
 MIN_SCALE = 0.05
 #: LAD-cfd-25, route iA AT AN OPENING'S RIM: a rim node whose layer direction leans out through the opening carries the
@@ -1304,97 +1304,19 @@ def route_b(ws: Path, spec: dict, rec: dict) -> int:
         gmsh.finalize()
 
 
-def cap_bulge(X: np.ndarray, T: np.ndarray, sc: np.ndarray, total: float, rims) -> list[tuple]:
-    """LAD-cfd-25: how far route iA's layer top stands out of each opening's plane at its rim: `rims` [(name, node
-    indices on the rim, the opening's outward normal, the opening's area)] -> [(name, height out (m), fluid added
-    (m3))]."""
-    a, b, c = X[T[:, 0]], X[T[:, 1]], X[T[:, 2]]
-    fn = np.cross(b - a, c - a)
-    N = np.zeros_like(X)
-    for k in range(3):
-        np.add.at(N, T[:, k], fn)
-    N /= np.maximum(np.linalg.norm(N, axis=1)[:, None], 1e-300)
+def cap_bulge(columns: np.ndarray, rims) -> list[tuple]:
+    """LAD-cfd-25: how far route iA's layer top stands out of each opening's plane at its rim: `columns` each wall node's
+    column (m), `rims` [(name, node indices on the rim, the opening's outward normal, the opening's area)] -> [(name,
+    height out (m), fluid added (m3))]."""
     out = []
     for name, nodes, n_out, area in rims or ():
         nodes = np.asarray(nodes, np.int64)
         if not len(nodes):
             continue
         u = np.asarray(n_out, float) / max(float(np.linalg.norm(n_out)), 1e-300)
-        h = float(max(0.0, float(np.max(float(total) * sc[nodes] * (N[nodes] @ u)))))
+        h = max(0.0, float(np.max(columns[nodes] @ u)))
         out.append((name, h, h * float(area)))
     return out
-
-
-def layer_scale(X: np.ndarray, T: np.ndarray, total: float, rec: dict) -> np.ndarray:
-    """Route iA's layer height scale per wall node (0-1), on wall triangles that point into the fluid: cut where
-    neighbouring normals converge, where a ray along the normal meets a FACING wall within reach, and where a
-    layer-top triangle would fold; smoothed to its neighbours (the external route's rules, engines/bodyfit/
-    bodyfit_mesh._layer_scale, on a wall with open rims at the openings)."""
-    import vtk
-    from vtk.util.numpy_support import numpy_to_vtk, numpy_to_vtkIdTypeArray
-    a, b, c = X[T[:, 0]], X[T[:, 1]], X[T[:, 2]]
-    fn = np.cross(b - a, c - a)
-    N = np.zeros_like(X)
-    for k in range(3):
-        np.add.at(N, T[:, k], fn)
-    N /= np.maximum(np.linalg.norm(N, axis=1)[:, None], 1e-300)
-    E = np.unique(np.sort(np.vstack([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]), axis=1), axis=0)
-    d = X[E[:, 1]] - X[E[:, 0]]
-    dn = N[E[:, 1]] - N[E[:, 0]]
-    dd = np.einsum("ij,ij->i", d, dn)
-    l2 = np.einsum("ij,ij->i", d, d)
-    tstar = np.where(dd < 0, -l2 / np.where(dd < 0, dd, -1), np.inf)
-    sc = np.ones(len(X))
-    lim = np.minimum(1.0, CONVERGE_SHARE * tstar / total)
-    np.minimum.at(sc, E[:, 0], lim)
-    np.minimum.at(sc, E[:, 1], lim)
-    fnu = fn / np.maximum(np.linalg.norm(fn, axis=1)[:, None], 1e-300)
-    vp = vtk.vtkPoints()
-    vp.SetData(numpy_to_vtk(X.copy(), deep=True))
-    ca = vtk.vtkCellArray()
-    ca.SetCells(len(T), numpy_to_vtkIdTypeArray(np.hstack([np.full((len(T), 1), 3), T]).ravel().astype(np.int64),
-                                                deep=True))
-    pd = vtk.vtkPolyData()
-    pd.SetPoints(vp)
-    pd.SetPolys(ca)
-    obb = vtk.vtkOBBTree()
-    obb.SetDataSet(pd)
-    obb.BuildLocator()
-    used = np.unique(T)
-    ng = 0
-    for i in used:
-        hp, hid = vtk.vtkPoints(), vtk.vtkIdList()
-        obb.IntersectWithLine(X[i] + 1e-3 * total * N[i], X[i] + 3.0 * total / GAP_SHARE * N[i], hp, hid)
-        for j in range(hp.GetNumberOfPoints()):
-            if fnu[hid.GetId(j)] @ N[i] < -0.3:
-                gd = float(np.linalg.norm(np.array(hp.GetPoint(j)) - X[i]))
-                sc[i] = min(sc[i], GAP_SHARE * gd / total)
-                ng += 1
-                break
-    rec["bl_gap_limited_nodes"] = ng
-    for _ in range(5):
-        nb = np.full(len(X), 2.0)
-        np.minimum.at(nb, E[:, 0], sc[E[:, 1]])
-        np.minimum.at(nb, E[:, 1], sc[E[:, 0]])
-        sc = np.minimum(sc, 0.5 * (sc + nb))
-    sc = np.maximum(sc, MIN_SCALE)
-    A0 = 0.5 * np.linalg.norm(fn, axis=1)
-    bad = np.zeros(len(T), bool)
-    for _ in range(40):
-        Y = X + (total * sc)[:, None] * N
-        ft = np.cross(Y[T[:, 1]] - Y[T[:, 0]], Y[T[:, 2]] - Y[T[:, 0]])
-        At = 0.5 * np.linalg.norm(ft, axis=1)
-        cosang = np.einsum("ij,ij->i", ft, fnu) / np.maximum(2 * At, 1e-300)
-        bad = (cosang < 0.5) | (At < 0.2 * A0)
-        if not bad.any():
-            break
-        sc[np.unique(T[bad].ravel())] *= 0.7
-    rec["bl_untangle_bad_left"] = int(bad.sum())
-    s_face = sc[T].min(axis=1)
-    tot = float(A0.sum()) or 1.0
-    rec["wall_full_stack_share"] = float(A0[s_face >= 0.999].sum() / tot)
-    rec["bl_scale_min"] = float(sc[used].min()) if len(used) else 1.0
-    return sc
 
 
 def route_a(ws: Path, spec: dict, rec: dict) -> int:
@@ -1429,8 +1351,9 @@ def route_a(ws: Path, spec: dict, rec: dict) -> int:
         # the scale on every wall node at once (the pieces share their rim nodes)
         remap = -np.ones(int(used.max()) + 1, int)
         remap[used] = np.arange(len(used))
-        sc = layer_scale(X[used], remap[Tw], float(hs[-1]), rec)
-        # LAD-cfd-25: no cap that would stand out of the part (CAP_BULGE_SHARE)
+        from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
+        from meshpipeline.engines.bodyfit import grown_layers as GL
+        from meshpipeline.engines.bodyfit import spot_fill as SF
         rims = []
         wall_nodes = set(used.tolist())
         for i, k in enumerate(ports):
@@ -1438,18 +1361,21 @@ def route_a(ws: Path, spec: dict, rec: dict) -> int:
             cr = np.cross(X[Tp[:, 1]] - X[Tp[:, 0]], X[Tp[:, 2]] - X[Tp[:, 0]])
             rim = np.array(sorted(wall_nodes & set(np.unique(Tp).tolist())), np.int64)
             rims.append((k, remap[rim], cr.sum(axis=0), 0.5 * float(np.linalg.norm(cr, axis=1).sum()) / MM ** 2))
+        U, sc, bad = GL.columns(X[used], remap[Tw], hs, rec, gap_share=GAP_SHARE, floor=MIN_SCALE,
+                                rims=[(rim, out) for _k, rim, out, _a in rims if len(rim)])
+        BM.stop_where_no_layers_stand(ws, spec, X[used], remap[Tw], sc, bad, rec)
+        # LAD-cfd-25: no cap that would stand out of the part (CAP_BULGE_SHARE)
         vol = float(spec.get("volume_m3") or 0.0)
-        bulge = cap_bulge(X[used] / MM, remap[Tw], sc, float(hs[-1]) / MM, rims)
+        bulge = cap_bulge(U * float(hs[-1]) / MM, rims)
         rec["cap_bulge_mm"] = {k: round(h * 1e3, 4) for k, h, _v in bulge}
         worst = max(bulge, key=lambda e: e[2], default=None)
         if worst is not None and vol > 0.0 and worst[2] > CAP_BULGE_SHARE * vol:
             rec["why"] = (f"the layers at the {worst[0]} rim would stand its cap {worst[1] * 1e3:.2f} mm out of the part "
                           "(the wall meets the opening almost along it): route iB adds the layers instead")
             return FAILED
-        vt = gmsh.view.add("blscale")
-        gmsh.view.addModelData(vt, 0, "iA", "NodeData", used.tolist(), [[float(s)] for s in sc])
         gmsh.option.setNumber("Geometry.ExtrudeReturnLateralEntities", 0)
-        ext = gmsh.model.geo.extrudeBoundaryLayer(WL, [1] * n, hs.tolist(), True, False, gmsh.view.getIndex(vt))
+        ext = gmsh.model.geo.extrudeBoundaryLayer(WL, [1] * n, hs.tolist(), True, False,
+                                                   GL.view(gmsh, used.tolist(), "iA", U))
         top = [ext[i - 1] for i in range(1, len(ext)) if ext[i][0] == 3]
         blv = [x[1] for x in ext if x[0] == 3]
         gmsh.model.geo.synchronize()
@@ -1473,7 +1399,9 @@ def route_a(ws: Path, spec: dict, rec: dict) -> int:
         gmsh.model.geo.synchronize()
         _volume_options(gmsh, spec, ws, rec)
         t = time.monotonic()
-        _gen3(gmsh, rec)
+        # (Opus drives: the filler it chose and no other in its place)
+        rec["fill_threads"] = int(gmsh.option.getNumber("Mesh.MaxNumThreads3D"))
+        _gen3(gmsh, rec, SF.filler(spec) if SF.driven(spec) else 0)
         rec["volume_s"] = round(time.monotonic() - t, 1)
         known = {w[1] for w in WL} | {t_[1] for t_ in top}
         other = [s for _, s in gmsh.model.getEntities(2) if s not in known]
@@ -1655,8 +1583,8 @@ def _stack_and_caps(X, allT, grp, n_ports, V, T, remap, h1, g, n, rec, ws=None, 
             idx0 = remap.copy()
             idx0[inner0] = len(V) + np.arange(len(inner0))
             closing = (X[inner0], np.vstack([idx0[allT[grp == i + 1]] for i in bare_ports]))
-        stack = PL.build(V, T, first=h1, growth=g, n=n, rec=rec, bare_nodes=bare, closing=closing, keep_first=False,
-                         meets=meets or None, stepped=SF.counted(spec or {}))
+        stack = PL.build(V, T, first=h1, growth=g, n=n, rec=rec, bare_nodes=bare, closing=closing, meets=meets or None,
+                         stepped=SF.counted(spec or {}))
         if ws is not None and SF.driven(spec or {}):
             SF.shape(stack, spec, rec)
             SF.note_heights(ws, stack, spec)
@@ -1853,7 +1781,6 @@ def route_p(ws: Path, spec: dict, rec: dict, *, delaunay: bool = False, cubes: b
     g, h1 = float(spec["layer_growth"]), float(spec["first_m"]) * MM
     stack, Pall0, Fall, cap_keys, capof = _stack_and_caps(X, allT, grp, len(ports), V, T, remap, h1, g, n, rec, ws, spec)
     # the layers are grown: the fill is the step now, for the live line (engines/mesher_stage)
-    from meshpipeline.engines.mesher_stage import note as note_stage
     note_stage(ws, "cells", "filling the volume")
     _start(gmsh, volume=True)
     try:
@@ -2032,6 +1959,7 @@ def main(argv: list[str]) -> int:
     t0 = time.monotonic()
     rc = FAILED
     leave_marks(ws, stage)
+    heard_by.tells = lambda words: note_stage(ws, "cells", stage, words=words)
     try:
         if stage == "isurface":
             rc = surface(ws, spec, rec)
