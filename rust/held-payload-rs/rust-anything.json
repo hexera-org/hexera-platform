@@ -1,0 +1,63 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/held_payload.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "held-payload-rs",
+  "exports": [
+    {
+      "name": "held_data",
+      "file": "src/meshpipeline/application/held_payload.py",
+      "line": 72,
+      "params": [
+        {
+          "name": "raw",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "held_pieces",
+      "file": "src/meshpipeline/application/held_payload.py",
+      "line": 77,
+      "params": [
+        {
+          "name": "raw",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "body",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "pybytes",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "Held",
+      "file": "src/meshpipeline/application/held_payload.py",
+      "line": 22,
+      "reason": "class: public attribute `data` set by `__init__`, public attribute `raw` set by `__init__`"
+    }
+  ],
+  "messages": true,
+  "end_state": "replace"
+}

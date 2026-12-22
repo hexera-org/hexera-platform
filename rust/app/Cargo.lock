@@ -1402,6 +1402,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
 
 [[package]]
+name = "held-payload-rs"
+version = "0.1.0"
+dependencies = [
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+]
+
+[[package]]
 name = "hex"
 version = "0.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2769,6 +2780,7 @@ dependencies = [
  "futures-util",
  "geometry-units-rs",
  "getrandom 0.3.4",
+ "held-payload-rs",
  "hmac",
  "hyper",
  "hyper-util",

@@ -199,134 +199,29 @@ pub fn from_port(v: Value) -> Value {
     }
 }
 
-/// `held_payload.Held.pieces`' text: `json.dumps(v, ensure_ascii=False, allow_nan=False, separators=(",", ":"))`
-/// as UTF-8. Err where Python raises: a NaN or an infinity (ValueError), half of a surrogate pair (the UTF-8 encode).
-pub fn held_json(v: &Value) -> Result<Vec<u8>, String> {
-    if unsendable(v, false) {
-        return Err("ValueError: Out of range float values are not JSON compliant".into());
-    }
-    // the ASCII form, its `\uXXXX` escapes from U+007F up written as the characters (as ensure_ascii=False writes
-    // them: only `"`, `\\` and the control characters stay escaped)
-    let ascii = compact(v);
-    let mut out = String::with_capacity(ascii.len());
-    let mut chars = ascii.chars().peekable();
-    let hex = |it: &mut std::iter::Peekable<std::str::Chars<'_>>| -> Option<u32> {
-        let digits: String = (0..4).filter_map(|_| it.next()).collect();
-        u32::from_str_radix(&digits, 16).ok()
-    };
-    while let Some(c) = chars.next() {
-        if c != '\\' {
-            out.push(c);
-            continue;
-        }
-        match chars.next() {
-            Some('u') => {
-                let Some(unit) = hex(&mut chars) else {
-                    return Err("an escape compact() never writes".into());
-                };
-                if unit < 0x7f {
-                    out.push_str(&format!("\\u{unit:04x}"));
-                } else if (0xD800..0xDC00).contains(&unit) {
-                    // (a pair: the half after it follows as its own escape)
-                    let (Some('\\'), Some('u')) = (chars.next(), chars.next()) else {
-                        return Err("half of a surrogate pair".into());
-                    };
-                    let low = hex(&mut chars).ok_or("half of a surrogate pair")?;
-                    let code = 0x10000 + ((unit - 0xD800) << 10) + (low - 0xDC00);
-                    out.push(char::from_u32(code).ok_or("half of a surrogate pair")?);
-                } else {
-                    out.push(char::from_u32(unit).ok_or("half of a surrogate pair")?);
-                }
-            }
-            Some(other) => {
-                out.push('\\');
-                out.push(other);
-            }
-            None => out.push('\\'),
-        }
-    }
-    Ok(out.into_bytes())
-}
-
-/// `held_payload.LONG`: a text this long is left in the stored bytes.
-const LONG: usize = 4096;
-
-/// `held_payload.Held`: a stored JSON document held once - each text longer than `LONG` (between its quotes, as
-/// stored) a stand-in in `data`, its bytes left where they are and put back as they are by `pieces`.
+/// `held_payload.Held` (held-payload-rs): a stored JSON document held once - each text longer than `LONG` (between its
+/// quotes, as stored) a stand-in in `data`, its bytes left where they are and put back as they are by `pieces`.
 pub struct Held {
-    raw: Vec<u8>,
-    spans: Vec<(usize, usize)>,
-    mark: String,
-    /// The document as `json.loads` reads it, each long text a stand-in the routes may move or drop.
+    held: held_payload_rs::port::Held,
+    /// The document as `json.loads` reads it, each long text a stand-in the routes may move or drop; values as the
+    /// ported units take them (`{"$num": "NaN"}`, `{"$int": "…"}`, `{"$utf16": […]}`, `{"$object": {…}}`).
     pub data: Value,
 }
 
-/// `held_payload._escaped`: whether the quote at `i` is written with a backslash (an odd run of them before it).
-fn escaped(raw: &[u8], i: usize) -> bool {
-    raw[..i].iter().rev().take_while(|&&b| b == b'\\').count() % 2 == 1
-}
-
 impl Held {
-    /// `Held(raw)`; Err where `json.loads` raises on what is left.
+    /// `Held(raw)`; Err where `json.loads` raises on what is left (Python's error, as the crate words it).
     pub fn new(raw: Vec<u8>) -> Result<Held, String> {
-        let mark = format!("held-{}-", &uuid::Uuid::new_v4().simple().to_string()[..16]);
-        let quote = |from: usize| raw.get(from..)?.iter().position(|&b| b == b'"').map(|p| p + from);
-        let (mut out, mut spans, mut done) = (Vec::new(), Vec::new(), 0usize);
-        let mut at = quote(0);
-        while let Some(i) = at {
-            let mut end = quote(i + 1);
-            while let Some(e) = end.filter(|&e| escaped(&raw, e)) {
-                end = quote(e + 1);
-            }
-            let Some(end) = end else {
-                break; // (not JSON: json.loads says so below)
-            };
-            if end - i > LONG {
-                out.extend_from_slice(&raw[done..i]);
-                out.extend_from_slice(format!("\"{mark}{}\"", spans.len()).as_bytes());
-                spans.push((i + 1, end));
-                done = end + 1;
-            }
-            at = quote(end + 1);
-        }
-        out.extend_from_slice(&raw[done..]);
-        let data = loads(&out).ok_or("JSONDecodeError: the stored payload is not JSON")?;
-        Ok(Held {
-            raw,
-            spans,
-            mark,
-            data,
-        })
+        // `secrets.token_hex(8)`
+        let token = uuid::Uuid::new_v4().simple().to_string()[..16].to_owned();
+        let mut held = held_payload_rs::port::Held::new(raw, &token)?;
+        let data = std::mem::take(&mut held.data);
+        Ok(Held { held, data })
     }
 
-    /// `Held.pieces(body)`: `body` (made from `data`) as JSON bytes, every stand-in the stored text it stands for.
+    /// `b"".join(Held.pieces(body))`: `body` (made from `data`) as JSON bytes, every stand-in the stored text it
+    /// stands for. Err where Python raises: a NaN or an infinity, half of a surrogate pair, a value JSON cannot hold.
     pub fn pieces(&self, body: &Value) -> Result<Vec<u8>, String> {
-        let text = held_json(body)?;
-        let mark = format!("\"{}", self.mark);
-        let mark = mark.as_bytes();
-        let (mut out, mut at) = (Vec::with_capacity(self.raw.len()), 0usize);
-        while let Some(i) = text
-            .get(at..)
-            .and_then(|t| t.windows(mark.len()).position(|w| w == mark))
-            .map(|p| p + at)
-        {
-            let digits_at = i + mark.len();
-            let end = text[digits_at..]
-                .iter()
-                .position(|&b| b == b'"')
-                .map(|p| p + digits_at)
-                .ok_or("a stand-in with no end")?;
-            let n: usize = std::str::from_utf8(&text[digits_at..end])
-                .ok()
-                .and_then(|d| d.parse().ok())
-                .ok_or("a stand-in with no number")?;
-            let (a, b) = *self.spans.get(n).ok_or("a stand-in held nowhere")?;
-            out.extend_from_slice(&text[at..=i]);
-            out.extend_from_slice(&self.raw[a..b]);
-            at = end;
-        }
-        out.extend_from_slice(&text[at..]);
-        Ok(out)
+        self.held.pieces(body)
     }
 }
 
@@ -423,11 +318,13 @@ mod tests {
     }
 
     #[test]
-    fn held_json_writes_what_ensure_ascii_false_writes() {
-        let v = super::loads("{\"a\": \"\u{e9} \\ud83d\\ude00 \\u007f \\u0001 \\\\u00e9 \\\"\"}".as_bytes()).unwrap_or_default();
-        let got = String::from_utf8(super::held_json(&v).unwrap_or_default()).unwrap_or_default();
+    fn pieces_writes_what_ensure_ascii_false_writes() {
+        let raw = "{\"a\": \"\u{e9} \\ud83d\\ude00 \\u007f \\u0001 \\\\u00e9 \\\"\"}".as_bytes().to_vec();
+        let held = super::Held::new(raw).unwrap_or_else(|e| panic!("{e}"));
+        let got = String::from_utf8(held.pieces(&held.data).unwrap_or_default()).unwrap_or_default();
         assert_eq!(got, "{\"a\":\"\u{e9} \u{1f600} \u{7f} \\u0001 \\\\u00e9 \\\"\"}");
-        assert!(super::held_json(&super::loads(b"[NaN]").unwrap_or_default()).is_err());
+        let nan = super::Held::new(b"[NaN]".to_vec()).unwrap_or_else(|e| panic!("{e}"));
+        assert!(nan.pieces(&nan.data).is_err());
     }
 
     #[test]

@@ -2,7 +2,7 @@
 #   packed numbers (base64 text). Reading it whole, changing a fact and writing it out again made four or five copies
 #   of those megabytes in the server for each browser that opened the mesh. Here the long texts stay where they are in
 #   the stored bytes; only the facts are read, changed by the route as before, and the reply is put together from both.
-# Owns: Held (read, and pieces).
+# Owns: Held (read, and pieces); held_data and held_pieces, the same as plain data with a fixed stand-in (for the Rust port).
 # Boundaries: JSON in, JSON out; it knows no key of the payload. A long text is a stand-in while held: a caller that
 #   needs its value reads the whole payload instead (json.loads(held.raw)).
 # Collaborates with: render/grid_payload.py and application/build_mesh.py (read), the mesh routes (serve).
@@ -22,10 +22,10 @@ PIECE = 1024 * 1024
 class Held:
     """`raw`: the stored JSON. `data`: it as Python holds it, each long text a stand-in the routes may move or drop."""
 
-    def __init__(self, raw: bytes) -> None:
+    def __init__(self, raw: bytes, token: str | None = None) -> None:
         self.raw = raw
         self._at: list[tuple[int, int]] = []
-        self._mark = f"held-{secrets.token_hex(8)}-"
+        self._mark = f"held-{secrets.token_hex(8) if token is None else token}-"
         out, done, i = [], 0, raw.find(b'"')
         while i >= 0:
             end = raw.find(b'"', i + 1)
@@ -65,4 +65,18 @@ def _escaped(raw: bytes, i: int) -> bool:
     return n % 2 == 1
 
 
-__all__ = ["LONG", "Held"]
+#: the stand-ins' token in `held_data` and `held_pieces`, so the same stored bytes always give the same data
+FIXED = "0" * 16
+
+
+def held_data(raw: bytes) -> Any:
+    """`Held(raw).data`, each long text the stand-in `held-<FIXED>-<n>`."""
+    return Held(raw, FIXED).data
+
+
+def held_pieces(raw: bytes, body: Any) -> bytes:
+    """`Held(raw).pieces(body)` joined, `body` made from `held_data(raw)`."""
+    return b"".join(Held(raw, FIXED).pieces(body))
+
+
+__all__ = ["LONG", "Held", "held_data", "held_pieces"]

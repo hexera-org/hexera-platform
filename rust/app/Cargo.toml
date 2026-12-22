@@ -89,5 +89,6 @@ part-matches-notes-rs = { path = "../part-matches-notes-rs", default-features = 
 part-matches-rows-rs = { path = "../part-matches-rows-rs", default-features = false }
 part-matches-view-rs = { path = "../part-matches-view-rs", default-features = false }
 parts-poll-rs = { path = "../parts-poll-rs", default-features = false }
+held-payload-rs = { path = "../held-payload-rs", default-features = false }
 
 [workspace]

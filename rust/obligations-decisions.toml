@@ -1,0 +1,8 @@
+# Owner decisions the gate reads (rust-anything docs/how-it-works.md). Each cites its ADR in rust/DECISIONS.md.
+
+[[size]]
+adr = "ADR-016"
+date = "2026-12-22"
+reason = "rebuilds the standard library's json.loads on bytes and json.dumps(ensure_ascii=False, allow_nan=False), which no crate reproduces"
+unit = "src/meshpipeline/application/held_payload.py"
+max = 11

@@ -163,3 +163,14 @@ the PyO3 bindings, the recordings and the front door's proxy. A Python module go
 original as it then is, its exhaustive check agrees, and a reviewer who did not write it has looked for differences.
 Consequences: nothing may be built that needs `rust/` to stay. Geometry that stays Python (ADR-012) is a service the
 Rust backend calls, never the backend itself. Any change on main to a ported module is recorded and compared again.
+
+## ADR-016: A size allowance for `src/meshpipeline/application/held_payload.py`
+Status: accepted (2026-12-22, owner: "Allow held-payload-rs"). Amends ADR-014 for this one unit only.
+Context: held_payload.py is 54 lines because Python's standard library does its work: `json.loads` on bytes (encoding
+detection, UTF-8/16/32 with surrogatepass, the C scanner's exact error texts) and `json.dumps(ensure_ascii=False,
+allow_nan=False, separators=(",", ":"))` with its UTF-8 encode. No crate and no gated port reproduces those exactly, so
+the port (rust/held-payload-rs) rebuilds them: 607 lines, over the 3x + 50 limit. It matches Python on 593/593 recorded
+cases and 91 held-out ones, every line reached.
+Decision: `[[size]]` for this unit, up to 11x (rust/obligations-decisions.toml). Every other unit stays under ADR-014.
+Consequences: a later shared, gated port of stdlib json would let this crate shrink back under the limit and the
+allowance be removed.
