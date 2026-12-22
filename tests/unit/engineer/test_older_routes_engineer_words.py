@@ -73,7 +73,7 @@ def test_the_prompt_and_the_count_check_read_the_cells_built_without_asking(monk
     import meshpipeline.settings.policy as policy
     from meshpipeline.engineer import controls as CTL
     from meshpipeline.engineer import prompts as PR
-    from meshpipeline.engineer.routes.hexcore import LAYER_TOP_AIM_JUMP
+    from meshpipeline.engineer.routes.layer_fit import LAYER_TOP_AIM_JUMP
     monkeypatch.setattr(policy, "CELL_BUILD_WITHOUT_ASKING", 30_000_000)
     text = " ".join(PR.engineer().split())
     assert "Above about 30 M cells needs the user's OK" in text and "about 30 million cells needs no question" in text

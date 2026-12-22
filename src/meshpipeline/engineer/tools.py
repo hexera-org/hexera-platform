@@ -512,10 +512,12 @@ FLOW = [
                            "measure": {"what": "min_quality"}, "at_least": 0.2}]}),
     _tool("build", "Build the mesh with the commands set now. Returns its measured numbers against the "
           "acceptance list. After 2 whole-part rebuilds in a row that did not beat the best, a build is sent back once "
-          "with the numbers unless it reworks spots on the best build; `even_so` (why) builds anyway.",
+          "with the numbers unless it reworks spots on the best build. A build whose layers and wall size cannot go "
+          "together is sent back before it starts, with the numbers and what closes it: you choose. `even_so` (why) "
+          "builds anyway.",
           {"note": {"type": "string", "description": "what changed since the last build"},
-           "even_so": {"type": "string", "description": "why you build anyway after the warning that whole-part "
-                                                        "rebuilds have not gained"}}, [],
+           "even_so": {"type": "string", "description": "why you build anyway after the numbers you were sent "
+                                                        "back with"}}, [],
           {"note": "0.8 mm at the holes"}),
     _tool("decide", "After a build, reason out loud and decide: rebuild (change commands, then build) or deliver "
           "(the best mesh so far, or the build you name, goes to the checker). A mesh is REVIEWED only when you "

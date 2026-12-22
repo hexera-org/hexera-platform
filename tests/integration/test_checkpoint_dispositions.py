@@ -63,6 +63,15 @@ OWNER = os.environ.get("F1_OWNER", "")
 DIE_BEFORE_FIRST_STEP = os.environ.get("DIE_BEFORE_FIRST_STEP", "")
 
 
+def _machine_gone():
+    # THE WHOLE MACHINE, not this process alone: a worker that dies by itself leaves its lease keeper
+    # (application/lease_keeper), which ends the claim and has the job picked up at once. A machine that
+    # is taken away takes the keeper with it, and the job is found by its lease. `_child` gives the
+    # worker a process group of its own, so this reaches the two of them and nothing else.
+    import signal
+    os.killpg(0, signal.SIGKILL)
+
+
 class _S(TypedDict, total=False):
     geometry: dict
     hops: int
@@ -187,7 +196,7 @@ def _mk(name, last=False):
         if DIE == name:
             await (_wait_for_completed_node(state, int(DIE_AFTER_HOPS))
                if DIE_AFTER_HOPS else _wait_for_checkpoint(state))
-            os._exit(9)
+            _machine_gone()
         LEDGER.open("a").write(json.dumps({"node": name, "path": geometry_path(state)}) + "\n")
         if EFFECTS:
             op_id = await _durable_effects(state, name)
@@ -203,7 +212,7 @@ def _mk(name, last=False):
                 await _wait_for_checkpoint(state)
                 LEDGER.open("a").write(json.dumps({"barrier": "effects_committed",
                                                    "node": name, "op_id": op_id}) + "\n")
-                os._exit(9)
+                _machine_gone()
         out = {"hops": int(state.get("hops", 0)) + 1}
         if last:
             out.update(reviewer_verdict="PASS", outcome_message="done")
@@ -218,7 +227,7 @@ async def _final(state):
     if DIE == "final":
         await (_wait_for_completed_node(state, int(DIE_AFTER_HOPS))
            if DIE_AFTER_HOPS else _wait_for_checkpoint(state))
-        os._exit(9)
+        _machine_gone()
     LEDGER.open("a").write(json.dumps({"node": "final", "path": geometry_path(state)}) + "\n")
     if DIE_AFTER_GRAPH:
         import asyncio as _a
@@ -266,7 +275,7 @@ if DIE_BEFORE_FIRST_STEP:
         if (metadata or {}).get("step", -1) >= 0:
             if DIE_BEFORE_FIRST_STEP == "input_and_start_writes":
                 await _wait_for_start_writes()
-            os._exit(9)
+            _machine_gone()
         return await _real_aput(self, config, checkpoint, metadata, new_versions)
 
     async def _aput_writes(self, config, writes, task_id, task_path=""):
@@ -286,7 +295,7 @@ if DIE_AFTER_GRAPH:
     _orig = _fr.build_final_result
 
     def _boom(*a, **k):
-        os._exit(9)
+        _machine_gone()
     _fr.build_final_result = _boom
 
 print("RESULT " + json.dumps({"pid": os.getpid(),
@@ -329,7 +338,8 @@ def _child(job_id, geom, workspace: Path, ledger: Path, *, execution_id, die_at=
            **(extra_env or {})}
     proc = subprocess.run([sys.executable, "-c", _CHILD, job_id, str(workspace),
                            json.dumps(kwargs)],
-                          cwd=workspace, capture_output=True, text=True, timeout=300, env=env)
+                          cwd=workspace, start_new_session=True, capture_output=True, text=True,
+                          timeout=300, env=env)
     lines = [ln for ln in proc.stdout.splitlines() if ln.startswith("RESULT ")]
     return (json.loads(lines[-1][len("RESULT "):]) if lines else {}), proc
 

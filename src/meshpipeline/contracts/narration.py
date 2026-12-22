@@ -24,7 +24,7 @@ KINDS = ("read", "measure", "plan", "refine", "layer", "fill", "check", "export"
 #: the machine ready, read/measure/refine = meshing the surface, fill = filling the volume, layer = boundary layers,
 #: check/export = improving the elements. A mesher that fills before it snaps (snappy) keeps its snap in the fill.
 STAGES: dict[str, tuple[str, str]] = {
-    "uploading":    ("machine", "Sending your part to the mesh machine"),
+    "uploading":    ("machine", "Sending your part to the mesher"),
     "starting":     ("machine", "Getting the mesher ready"),
     "background":   ("fill",    "Laying out the starting cells"),
     "features":     ("measure", "Finding the sharp edges"),
@@ -158,12 +158,9 @@ def stage_words(key: str) -> tuple[str, str]:
     return STAGES.get(str(key or "").strip().lower(), UNKNOWN_STAGE)
 
 
-def machine_words(machine: dict | None) -> str:
-    """The machine sentence: "Meshing on a faster machine (16 cores)", from the run's machine decision
-    (contracts/mesh_machine.phrase; RUN-10: a big FEA mesh is sent to a faster machine, so its cores are what the user
-    can weigh). Its name and route are internal."""
-    from meshpipeline.contracts.mesh_machine import phrase
-    return f"Meshing on {phrase(machine)}"
+#: a build starts, on every route. Which machine it runs on is not said: it is picked once the build has started, and
+#: the user has nothing to do with it (both CFD runs said "the standard machine" on the fastest one, dev-areen 22 Dec)
+MESHER_STARTS = "Starting the mesher"
 
 
 def again_words(words: str) -> str:
@@ -607,6 +604,6 @@ def _points(keys) -> str:
 
 __all__ = ["KINDS", "MAX_CHARS", "QUALITY_TITLE",
            "review_notes", "where_words", "wrap_note", "quality_facts", "STAGES", "UNKNOWN_STAGE", "again_words", "asay", "astep", "count_noun", "leaks",
-           "machine_words", "plain", "quality_line", "review_line",
+           "MESHER_STARTS", "plain", "quality_line", "review_line",
            "grid_plan_lines", "layer_cover_words", "soften",
            "stage_words", "still_words"]

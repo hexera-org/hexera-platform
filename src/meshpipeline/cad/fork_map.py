@@ -35,7 +35,7 @@ logger = logging.getLogger(__name__)
 
 #: the most children at once. Measured (Dec 2026, 19 parts at 1-32 workers, same answer at every count): the time
 #: stops falling at 8-16 children; 32 helps only 20-body assemblies a little (51 -> 48 s)
-MAX_WORKERS = 16
+MAX_WORKERS = 16        # (engines/mesher_cores.CORES["sheet"], held equal by a test: cad reads no engine)
 #: the least memory each child is planned to need on top of the parent's, MB. A child is planned at the PARENT'S OWN
 #: SIZE when that is more: it is forked from a parent holding the whole model, and the copy-on-write pages it touches
 #: become its own. Measured on satbox.step (6 plates; the whole process tree's PSS, sampled every 0.1 s): parent 0.3 GB;

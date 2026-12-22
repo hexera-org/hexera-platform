@@ -93,7 +93,7 @@ export const RUNNING = {
 };
 
 /* THE DESIGN'S FOUR FACTS, always these four and in this order: element type, base size and why, the finest size and
- * where, the planned count and the machine. Each is read from the design receipt's labelled rows
+ * where, and the planned count. Each is read from the design receipt's labelled rows
  * (contracts/mesh_design) or, on a route that says its design as lines, from those lines. */
 const DESIGN_SLOTS = [
   { key: "element", label: /^(element|elements|element type|cells?)$/i,
@@ -110,10 +110,9 @@ function finestMm(t) {
 }
 
 /** THE DESIGN SECTION'S FACTS: {facts: [4 or fewer lines, in slot order], more: [every other line]}. `rows` are the
- *  design receipt's rows ({label, why|value}), `said` the design's own lines in the order they came, `machine` the
- *  machine sentence ("Meshing on a faster machine (16 cores)") or "". Nothing is reworded except the machine, which
- *  joins the planned count ("About 1M elements planned · on a faster machine (16 cores)"). */
-export function designFacts(rows, said, machine) {
+ *  design receipt's rows ({label, why|value}), `said` the design's own lines in the order they came. Nothing is
+ *  reworded. */
+export function designFacts(rows, said) {
   const lines = [];
   (rows || []).forEach((r) => { const t = String(r.why || r.value || "").trim(); if (t) lines.push({ label: String(r.label || ""), t }); });
   (said || []).forEach((t) => { if (t && !lines.some((l) => l.t === t)) lines.push({ label: "", t }); });
@@ -136,8 +135,6 @@ export function designFacts(rows, said, machine) {
     slot.base = a.replace(/[.,]?$/, ".");
     slot.finest = b ? b.charAt(0).toUpperCase() + b.slice(1) : "";
   }
-  const m = String(machine || "").trim().replace(/^Meshing on\s+/i, "on ");
-  if (m) slot.planned = slot.planned ? `${slot.planned.replace(/\.$/, "")} · ${m}` : `Meshing ${m}`;
   const facts = DESIGN_SLOTS.map((s) => slot[s.key]).filter(Boolean);
   const more = lines.filter((_, i) => !used.has(i)).map((l) => l.t).filter((t) => !facts.includes(t));
   return { facts, more };

@@ -172,6 +172,27 @@ def staged_cad(ws: Path) -> Path | None:
     return f if rec.get("file") and f.is_file() else None
 
 
+def lay_out_cad(ws: Path, state: Mapping | None) -> Path | None:
+    """THE CAD BODY BESIDE THE CASE, WHICHEVER MESHER BUILDS: only the hex core's own staging copies it there, and a run
+    starts on the mesher on the card - so a Snappy run was read from its triangle copy (22 Dec: other faces than the
+    user saw on the card, and silent minutes while gmsh tried to split them). None for a triangle file, or where it
+    cannot be laid out: the surface is read, as before. Never raises."""
+    try:
+        got = staged_cad(ws)
+        if got is not None:
+            return got
+        from meshpipeline.cad.staging import staged_surface
+        from meshpipeline.engines.bodyfit.staging import stage_cad
+        from meshpipeline.pipeline.geometry_state import materialized
+        geometry = materialized(state or {})
+        if geometry is None:
+            return None
+        return stage_cad(geometry.path, ws, staged_surface(geometry, Path(ws) / "input.stl").consumed)
+    except Exception:  # noqa: BLE001 - LOCAL FIX, NEVER FATAL: the staged surface is read instead
+        logger.warning("cfd engineer: the CAD was not laid out beside the case - its surface is read", exc_info=True)
+        return None
+
+
 def staged_body(ws: Path) -> Path | None:
     """What the engineer reads of the staged part: its CAD body, else - a triangle file (STL, OBJ, GLB, 3DM, staged as
     one metre surface) - that surface. None with neither."""
@@ -436,6 +457,8 @@ def card_engine(session_id: str, state: Mapping | None) -> str:
 async def drive(workspace, state, *, job_id: str, publish, run, source_path: str = ""):
     """engines/bodyfit/driver.drive's contract, the engineer meshing every CFD run: the air round a body (CAD or a
     triangle file) or the fluid through a part - on the run's engine, which is the mesher on the card (start_engine)."""
+    import asyncio
     kind = job_for(state)
+    await asyncio.to_thread(lay_out_cad, Path(workspace), state)
     return await drive_with(workspace, state, job_id=job_id, publish=publish, run=run, source_path=source_path,
                             kind=kind)

@@ -72,12 +72,13 @@ def test_2d_merge_targets_the_contracted_empty_patch(tmp_path, monkeypatch):
 
 
 def test_2d_requires_exactly_one_empty_patch(tmp_path, monkeypatch):
+    # (none named: the front and back take OpenFOAM's own name - engines/declared_boundary.boundary_of)
     no_empty = [p for p in _CONTRACT if p["type"] != "empty"]
     out = _configure(tmp_path, monkeypatch, contract=no_empty)
-    assert not out.get("success") and "empty" in out["error"]
+    assert out.get("success") and "frontAndBack" in (tmp_path / "system" / "createPatchDict").read_text()
     two = _CONTRACT + [{"name": "alsoEmpty", "type": "empty"}]
     out = _configure(tmp_path, monkeypatch, contract=two)
-    assert not out.get("success") and "EXACTLY ONE" in out["error"]
+    assert not out.get("success") and "Name one" in out["error"]
 
 
 def test_2d_rejects_a_flat_profile_needs_a_ribbon(tmp_path, monkeypatch):

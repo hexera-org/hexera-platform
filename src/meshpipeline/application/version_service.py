@@ -27,55 +27,19 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Protocol, cast
 
 import sqlalchemy as sa
-from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 
 from meshpipeline.application import gci as G
+from meshpipeline.persistence.models import MeshVersion, VersionProposal
 
 logger = logging.getLogger(__name__)
 
 # ----------------------------------------------------------------------------------------------------------- records
-#: The two tables of revision 0030, in their own metadata (not the ORM Base: the schema stays the migration's).
-_MD = sa.MetaData()
-VERSIONS = sa.Table(
-    "mesh_versions", _MD,
-    sa.Column("id", sa.String(64), primary_key=True),
-    sa.Column("session_id", PG_UUID(as_uuid=True), nullable=False),
-    sa.Column("name", sa.Text(), nullable=False),
-    sa.Column("major", sa.Integer(), nullable=False),
-    sa.Column("minor", sa.Integer(), nullable=False),
-    sa.Column("build_id", sa.String(64), nullable=True),
-    sa.Column("build_number", sa.Integer(), nullable=False),
-    sa.Column("follows_id", sa.String(64), nullable=True),
-    sa.Column("note", sa.Text(), nullable=False),
-    sa.Column("bundle_key", sa.String(1024), nullable=True),
-    sa.Column("bundle", JSONB(), nullable=False),
-    sa.Column("key_numbers", JSONB(), nullable=False),
-    sa.Column("settings", JSONB(), nullable=False),
-    sa.Column("facts", JSONB(), nullable=False),
-    sa.Column("family", JSONB(), nullable=True),
-    sa.Column("study_id", sa.String(64), nullable=True),
-    sa.Column("proposal_id", sa.String(64), nullable=True),
-    sa.Column("created_by", sa.Text(), nullable=False),
-    sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
-    sa.Column("deleted_at", sa.DateTime(timezone=True), nullable=True),
-)
-PROPOSALS = sa.Table(
-    "version_proposals", _MD,
-    sa.Column("id", sa.String(64), primary_key=True),
-    sa.Column("session_id", PG_UUID(as_uuid=True), nullable=False),
-    sa.Column("kind", sa.String(16), nullable=False),
-    sa.Column("status", sa.String(16), nullable=False),
-    sa.Column("study_id", sa.String(64), nullable=True),
-    sa.Column("build_number", sa.Integer(), nullable=True),
-    sa.Column("payload", JSONB(), nullable=False),
-    sa.Column("version_id", sa.String(64), nullable=True),
-    sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
-    sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
-)
+#: The two tables of revision 0030, as the ORM declares them (persistence/models.py)
+VERSIONS = cast(sa.Table, MeshVersion.__table__)
+PROPOSALS = cast(sa.Table, VersionProposal.__table__)
 
 
 class VersionError(Exception):

@@ -238,3 +238,25 @@ def test_the_fine_copy_of_the_cad_holds_a_tiny_round_on_a_long_part(tmp_path):
     round_ = r < 0.6
     assert round_.sum() >= 2 * 60 and np.abs(r[round_] - 0.5).max() < 1e-6
     assert not (tmp_path / "cad_fine.brep").exists()
+
+
+def test_the_scene_made_elsewhere_takes_the_cad_this_run_holds(tmp_path):
+    # the part was read ahead by another process: the job names the CAD where that one had it (a fan, 22 Dec: no fine
+    # copy was made, and 0.89 mm was said against a coarse one where 0.074 mm was real)
+    sdir = tmp_path / "scene"
+    sdir.mkdir()
+    cad = tmp_path / "part.step"
+    cad.write_text("x")
+    job = sdir / "job.json"
+    job.write_text(json.dumps({"cad": "/gone/part.step", "unit_to_mm": 1.0}))
+    GAP.at_hand(sdir / "scene.json", str(cad))
+    assert json.loads(job.read_text()) == {"cad": str(cad), "unit_to_mm": 1.0}
+    # a CAD that is there is left as named; a run with no file of its own changes nothing
+    other = tmp_path / "other.step"
+    other.write_text("y")
+    GAP.at_hand(sdir / "scene.json", str(other))
+    assert json.loads(job.read_text())["cad"] == str(cad)
+    job.write_text(json.dumps({"cad": "/gone/part.step"}))
+    GAP.at_hand(sdir / "scene.json", "/nowhere/part.step")
+    GAP.at_hand(tmp_path / "none" / "scene.json", str(cad))
+    assert json.loads(job.read_text())["cad"] == "/gone/part.step"

@@ -46,20 +46,15 @@ def _row(table, s: float) -> np.ndarray:
     return PL.scaled_heights(H, [s], table)[0]
 
 
-def test_a_column_lowered_a_little_is_scaled_whole():
-    t = PL.profile_table(H, True, 0.6)
-    assert np.allclose(_row(t, 0.8), 0.8 * H, rtol=1e-3)
-
-
-def test_a_column_lowered_past_the_floor_keeps_its_first_layer_at_the_floor():
-    t = PL.profile_table(H, True, 0.6)
-    r = _row(t, 0.5)
-    assert abs(r[1] - 0.6) < 0.01 and abs(r[-1] - 0.5 * H[-1]) < 1e-3
+def test_a_lowered_column_keeps_its_first_layer():
+    t = PL.profile_table(H)
+    r = _row(t, 0.75)
+    assert abs(r[1] - H[1]) < 0.01 and abs(r[-1] - 0.75 * H[-1]) < 1e-3
     assert np.all(np.diff(np.diff(r)) >= -1e-9)                          # still growing, more slowly
 
 
-def test_a_column_too_low_for_its_floor_layers_is_even_layers():
-    t = PL.profile_table(H, True, 0.6)
+def test_a_column_too_low_for_its_count_of_first_layers_is_even_layers():
+    t = PL.profile_table(H)
     r = _row(t, 0.3)
     assert np.allclose(np.diff(r), 0.3 * H[-1] / 5, rtol=1e-3)
 

@@ -1517,7 +1517,9 @@ async def arm_for_press(session_id, owner_id: str, *, organization_id: str = "",
         owns = await asyncio.to_thread(EC.owns, locked)
         if owns:
             approval = await _engineer_approval(db, locked, str(owner_id), gate, plan or {}, session_repo=session_repo)
-        if not approval or not approval.get("payload") or approval.get(ap.PART_REOPENED):
+        # (a plan the user's correction withdrew is never armed again, also when the press waited here for that message)
+        if not approval or not approval.get("payload") or approval.get(ap.PART_REOPENED) \
+                or approval.get("status") == ap.INVALIDATED:
             return NO_PLAN_AT_PRESS, None
         if run is not None and getattr(locked, "job_id", None):
             await session_repo.release_job(db, session_id)

@@ -1040,7 +1040,7 @@ def _build_box(publish: ExecutionEventPublisher, here: Path, kind: Any, session:
     A line that cannot be said never stops the build."""
     import contextlib
 
-    from meshpipeline.contracts import mesh_machine, mesh_progress
+    from meshpipeline.contracts import mesh_progress
     from meshpipeline.contracts import narration as N
     unit = "cells" if str(kind.purpose).startswith("cfd") else "elements"
     seq = [0]
@@ -1054,11 +1054,10 @@ def _build_box(publish: ExecutionEventPublisher, here: Path, kind: Any, session:
         seq[0] += 1
         n = seq[0]
         engine = engine_chosen(session)[0] if kind.picks_engine else str(session.s.get("engine") or kind.route_name)
-        machine = mesh_machine.read(here.parent) or mesh_machine.read(here)
         try:
-            await N.astep(publish, "machine", N.machine_words(machine), op_id=f"engineer:machine:{bid}")
+            await N.astep(publish, "machine", N.MESHER_STARTS, op_id=f"engineer:machine:{bid}")
         except Exception:  # noqa: BLE001 - a line not said is a line not said
-            logger.info("engineer: the run box's machine line was not said", exc_info=True)
+            logger.info("engineer: the run box's first line of the build was not said", exc_info=True)
         try:
             meshing = getattr(publish, "ameshing", None)
             if meshing is not None:

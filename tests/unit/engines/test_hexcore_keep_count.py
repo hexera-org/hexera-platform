@@ -49,26 +49,26 @@ FIRST, GROWTH, N = 0.3, 1.2, 5
 
 
 def _kept(V, T, **kw):
-    plan = PL.local_plan_scale(V, T, first=FIRST, growth=GROWTH, n=N, mean_width=True)
-    return PL.build(V, T, first=FIRST, growth=GROWTH, n=N, plan_scale=plan, keep_count=True, **kw)
+    return PL.build(V, T, first=FIRST, growth=GROWTH, n=N, keep_count=True, **kw)
 
 
-def test_tmp36_every_spot_keeps_the_asked_count_its_heights_scaled_to_fit():
-    V, T = _graded_box()
-    st = _kept(V, T)
+def test_tmp36_every_spot_keeps_the_asked_count_and_first_layer_and_stops_growing_where_the_cells_are_small():
+    V, T = _graded_box(power=1.5)
+    st = PL.build(V, T, first=0.05, growth=1.5, n=N, keep_count=True)
     assert st.record["keep_count_rule"] == PL.RULE_KEEP_COUNT == "LAD-cfd-tmp36"
     k = st.counts()
     assert set(k[st.s > 0].tolist()) == {N}                        # every column holds every asked layer
-    fc = PL.first_cells(st, FIRST)
+    fc = PL.first_cells(st, 0.05)
     assert fc["by_count"].get(N, 0.0) > 0.9                         # ...over nearly all the wall
     hz = st.heights(np.arange(len(V)))
     live = st.s > 0
-    assert hz[live, 1].min() < 0.5 * FIRST                          # the first layer thinner where the cells are small
-    top = hz[live, -1] - hz[live, -2]
-    assert (top <= PL.FLAT_TOP * PL.node_width(V, T)[live] * (1 + 1e-9)).all()   # the top layer flat on its spot
+    assert np.median(hz[live, 1]) == pytest.approx(0.05, rel=1e-6)   # the first layer the one asked
+    top, width = hz[live, -1] - hz[live, -2], PL.node_width(V, T)[live]
+    assert (top <= np.maximum(PL.FLAT_TOP * width, 0.05) * (1 + 1e-6)).all()   # no taller than the first cell on it
+    small = PL.FLAT_TOP * width < 0.05 * 1.5 ** (N - 1)
+    assert small.any() and hz[live, -1][small].max() < hz[live, -1].max()        # ...so lower where the cells are small
     # the same wall counted the tmp25 way: one thin layer where the first asked layer is taller than the room
-    st25 = PL.build(V, T, first=FIRST, growth=GROWTH, n=N, stepped=True,
-                    plan_scale=PL.local_plan_scale(V, T, first=FIRST, growth=GROWTH, n=N, stepped=True))
+    st25 = PL.build(V, T, first=FIRST, growth=GROWTH, n=N, stepped=True)
     assert 1 in set(st25.counts()[st25.s > 0].tolist())
 
 
@@ -100,7 +100,7 @@ def test_tmp37_the_cut_stands_on_the_local_stack():
     spec = {"wrapped": True, "layers": N, "first_m": FIRST / 1000.0, "layer_growth": GROWTH}
     t = BM.planned_tops(V, T, spec)
     total = float(PL.stack_heights(FIRST, GROWTH, N)[-1])
-    assert t.shape == (len(V),) and np.allclose(t, total)          # a room-capped wall: the planned stack (tmp40)
+    assert t.shape == (len(V),) and np.allclose(t, total)          # the planned stack is the tallest a column can be
     st = _kept(V, T)
     built = st.heights(np.arange(len(V)))[:, -1]
     assert (built <= t + 1e-9).all()                                # never under the real stack: the cut stays clear
@@ -157,36 +157,6 @@ def test_tmp39_a_thin_stack_is_said_as_a_problem():
     good = LC.built_layers({"body": {"area_m2": 1.0, "layers_by_area": {3: 0.7, 1: 0.3}}}, 3)
     assert good["median_built"] == 3 and P.thin_layers_words(good) == ""
     assert P.thin_layers_words({}) == ""
-
-
-def test_tmp40_the_room_holds_the_stack_not_the_cell_width():
-    V, T = _graded_box()
-    width = PL.node_width(V, T)
-    st_w = _kept(V, T)                                              # tmp36: the width cap
-    st_r = PL.build(V, T, first=FIRST, growth=GROWTH, n=N, keep_count=True, room_cap=True)
-    assert st_r.record["cap_rule"] == PL.RULE_ROOM_CAP == "LAD-cfd-tmp40"
-    assert set(st_r.counts()[st_r.s > 0].tolist()) == {N}          # the count kept
-    total = float(PL.stack_heights(FIRST, GROWTH, N)[-1])
-    top_r = st_r.heights(np.arange(len(V)))[:, -1]
-    top_w = st_w.heights(np.arange(len(V)))[:, -1]
-    small = (V[:, 0] < 0.2) & (st_r.s > 0)
-    assert small.any() and (top_r[small] > 2.0 * PL.FLAT_TOP * width[small]).any()   # taller than the width allows
-    fr, fw = PL.first_cells(st_r, FIRST), PL.first_cells(st_w, FIRST)
-    assert fr["stack_planned_mm"] == pytest.approx(total)
-    assert fr["stack_half_height_share"] > fw["stack_half_height_share"]
-    assert fr["stack_built_p50_mm"] >= fw["stack_built_p50_mm"]
-    assert top_r.max() <= total + 1e-9                              # never over the plan
-    assert st_r.record.get("prisms_failed_pass_0", 0) >= 0 and st_r.prism_live().any()
-
-
-def test_tmp40_room_capped_walls_have_no_width_plan():
-    from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
-    V, T = _graded_box()
-    spec = {"wrapped": True, "layers": N, "first_m": FIRST / 1000.0, "layer_growth": GROWTH}
-    assert BM.room_capped(spec) and BM.layer_mode(spec) == (False, True)
-    assert not BM.room_capped({**spec, "wrapped": False})
-    t = BM.planned_tops(V, T, spec)
-    assert np.allclose(t, float(PL.stack_heights(FIRST, GROWTH, N)[-1]))
 
 
 def test_tmp41_a_bad_place_bares_only_the_column_it_is_in(tmp_path, monkeypatch):

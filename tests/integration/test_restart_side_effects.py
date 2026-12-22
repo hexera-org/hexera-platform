@@ -47,6 +47,15 @@ LEDGER = Path(os.environ["LEDGER"])
 DIE = os.environ.get("DIE_AT", "")
 
 
+def _machine_gone():
+    # THE WHOLE MACHINE, not this process alone: a worker that dies by itself leaves its lease keeper
+    # (application/lease_keeper), which ends the claim and has the job picked up at once. A machine that
+    # is taken away takes the keeper with it, and the job is found by its lease. `_child` gives the
+    # worker a process group of its own, so this reaches the two of them and nothing else.
+    import signal
+    os.killpg(0, signal.SIGKILL)
+
+
 class _S(TypedDict, total=False):
     geometry: dict
     hops: int
@@ -176,7 +185,7 @@ def _mk(name):
                     _record({"event": "durable_completion_observed", "node": name,
                              "attempt": attempt, "checkpoint_id": row[0], "step": row[1],
                              "hops": row[2], "channel_values": row[3], "pid": os.getpid()})
-                    os._exit(9)
+                    _machine_gone()
             raise AssertionError(
                 f"no consolidated checkpoint with hops>={EXPECT_HOPS} for {_thread_of(state)}; "
                 f"last observed={last}")
@@ -192,7 +201,7 @@ def _mk(name):
                 if rows:
                     _record({"event": "first_write_visible", "task_id": task, "attempt": attempt,
                              "rows": rows, "pid": os.getpid()})
-                    os._exit(9)
+                    _machine_gone()
             raise AssertionError(
                 f"first's task write {task} never became visible on {real_thread}; "
                 f"last={last}")
@@ -203,7 +212,7 @@ def _mk(name):
             # After the effect, before the return. LangGraph checkpoints a node only once it
             # returns, so nothing recording this node can be durable yet - no query needed.
             _record({"event": "killed_pre_durable", "node": name, "pid": os.getpid()})
-            os._exit(9)
+            _machine_gone()
         return {"hops": int(state.get("hops", 0)) + 1}
     return _node
 
@@ -303,7 +312,7 @@ class _RecordingSaver(BaseCheckpointSaver):
                      "ns": (config or {}).get("configurable", {}).get("checkpoint_ns"),
                      "thread": (config or {}).get("configurable", {}).get("thread_id"),
                      "pid": os.getpid()})
-            os._exit(9)
+            _machine_gone()
         return r
 
     async def aput(self, config, checkpoint, metadata, new_versions, *a, **kw):
@@ -333,7 +342,7 @@ class _RecordingSaver(BaseCheckpointSaver):
                      "thread": (config or {}).get("configurable", {}).get("thread_id"),
                      "ns": (config or {}).get("configurable", {}).get("checkpoint_ns"),
                      "pid": os.getpid()})
-            os._exit(9)
+            _machine_gone()
         # Window C: the EXACT step-1 consolidation - the one carrying first's result and gate
         # pending. Identified by step and by branch:to:gate in both updated and channel_values,
         # never by a hops threshold, which would also match steps 2 and 3.
@@ -344,7 +353,7 @@ class _RecordingSaver(BaseCheckpointSaver):
                      "returned": (out or {}).get("configurable", {}).get("checkpoint_id"),
                      "step": 1, "channel_values": scalars, "updated": sorted(new_versions or {}),
                      "pid": os.getpid()})
-            os._exit(9)
+            _machine_gone()
         return out
 
 
@@ -400,7 +409,8 @@ def _child(job_id, geom, workspace: Path, ledger: Path, *, execution_id, die_at=
         env["OBSERVED"] = str(observed)
     proc = subprocess.run([sys.executable, "-c", _CHILD, job_id, str(workspace),
                            json.dumps(kwargs)],
-                          cwd=workspace, capture_output=True, text=True, timeout=300, env=env)
+                          cwd=workspace, start_new_session=True, capture_output=True, text=True,
+                          timeout=300, env=env)
     lines = [ln for ln in proc.stdout.splitlines() if ln.startswith("RESULT ")]
     out = json.loads(lines[-1][len("RESULT "):]) if lines else {}
     if expect_clean_exit:

@@ -61,10 +61,33 @@ SHELL_BEACON_EVERY_S = 3.0
 #: the newest steps a beacon carries (engines/mesher_stage.read_steps): the worker reads it every few seconds, and
 #: says each step once by its number (`seq`)
 STEPS_KEPT = 40
+#: an engineer's build is watched by its log on the worker (engines/build_machine): the beacon looks this often
+BUILD_BEACON_EVERY_S = 2.0
+
+
+def _build_said(ws: str, output_uri: str, told: dict) -> dict | None:
+    """RUN-20: what an engineer's build has written since the last look, None when nothing new; and the worker's word to
+    stop it, passed on to the child's watch. Never raises."""
+    from meshpipeline.adapters.mesh_execution.gcs_exchange import download_exchange_bytes, split_gs
+    from meshpipeline.artifact_keys import stop_key_beside
+    from meshpipeline.engines import build_machine as BM
+    try:
+        bucket, key = split_gs(output_uri)
+        if not told.get("stop") and download_exchange_bytes(stop_key_beside(key), bucket=bucket) is not None:
+            told["stop"] = True
+            (Path(ws) / BM.STOP_FILE).touch()
+        said = BM.said(ws)
+    except Exception:  # noqa: BLE001 - the next look tries again
+        return None
+    mark = (said["from"] + len(said["text"].encode()), said["moves"])
+    if mark == told.get("mark"):
+        return None
+    told["mark"] = mark
+    return said
 
 
 def _beacon(ws: str, output_uri: str, stop, *, every_s: float | None = None,
-            pulse_s: float | None = None, returning=None) -> None:
+            pulse_s: float | None = None, returning=None, build: bool = False) -> None:
     """THE MESHER'S STAGE AND ITS PROGRESS, said while the runner lives: every few seconds the newest
     log is read (engines/mesher_stage) and written beside the result for the waiting worker - when the
     stage has moved on, and at least every `pulse_s` regardless (the pulse). `progress_at` is when the
@@ -89,6 +112,7 @@ def _beacon(ws: str, output_uri: str, stop, *, every_s: float | None = None,
     # alone is only the newest, and a run that notes three steps between two beacons would lose two
     steps: list[dict] = []
     steps_at, seq = 0, 0
+    told: dict = {}
     while not stop.wait(every_s):
         now = time.time()
         handing_back = returning is not None and returning.is_set()
@@ -105,7 +129,8 @@ def _beacon(ws: str, output_uri: str, stop, *, every_s: float | None = None,
             seq += 1
             steps.append({**st, "seq": seq})
         del steps[:-STEPS_KEPT]
-        if not (new_stage or got or now - sent_at >= pulse_s):
+        child = _build_said(ws, output_uri, told) if build else None
+        if not (new_stage or got or child or now - sent_at >= pulse_s):
             continue
         try:
             # looked at once per beacon written, not at every glance at the logs: the process tree is
@@ -116,6 +141,7 @@ def _beacon(ws: str, output_uri: str, stop, *, every_s: float | None = None,
             pass
         try:
             upload_progress(output_uri, {**(stage or {}), **({"steps": list(steps)} if steps else {}),
+                                         **({"build": child} if child else {}),
                                          "at": now, "progress_at": moved_at, "alive_at": alive_at})
             said = (stage or {}).get("key", said)
             sent_at = now
@@ -165,11 +191,13 @@ def run(input_uri: str, output_uri: str, engine: str, timeout: int, contract: st
             upload_result(output_uri, empty, refused)
         return refused
     ws = download_workspace(input_uri)
+    from meshpipeline.engines.build_machine import is_job as _is_build
     from meshpipeline.engines.shell_machine import is_job as _is_shell_job
-    shell = _is_shell_job(ws)
+    shell, build = _is_shell_job(ws), _is_build(ws)
     stop, returning = threading.Event(), threading.Event()
     beacon = threading.Thread(target=_beacon, args=(ws, output_uri, stop),
                               kwargs={"returning": returning,
+                                      **({"every_s": BUILD_BEACON_EVERY_S, "build": True} if build else {}),
                                       **({"every_s": SHELL_BEACON_EVERY_S} if shell else {})}, daemon=True)
     beacon.start()
     try:

@@ -17,14 +17,18 @@ RULES = {
     "wall": ("the wall cell", "a coarser wall size"),
     "none": ("no rule was found for it", ""),
 }
-#: what the column builder lowers a stack for (its own record's counts, prism_layers), in words, and what lets it stand taller
-LOWERED = {
-    "nodes_lowered_flat_top": ("its last layer{last} would be taller than {flat:g} of the width of the cell it stands on",
-                               "fewer layers, a slower growth or larger wall cells"),
-    "nodes_cut_slot_core": ("the gap to the wall facing it is too narrow", "fewer or thinner layers there"),
-    "nodes_lowered_top_shape": ("the layer tops would crowd or stretch round a corner", "fewer or thinner layers there"),
-    "nodes_lowered_cell_angle": ("its cells would lean too far", "fewer or thinner layers there"),
+#: why the first layer is thinner than asked at a place (prism_layers.SHORT_WHY), in words
+SHORT = {
+    "corner": "the wall turns inward too sharply for the stack",
+    "facing": "the wall facing it is too near",
+    "beside": "the stack comes down towards a place beside it with less room",
+    "top": "the layer tops would crowd or stretch round a corner",
+    "lean": "its cells would lean too far",
+    "cross": "the layer tops would run into each other",
+    "bare": "the stack comes down to a place with no layers",
 }
+#: what gives the first layer its room at such a place
+SHORT_LETS = "fewer layers or a slower growth there, or finer wall cells round it"
 #: a build not made again because its mesh would be an earlier one's
 SAME = "not built again: "
 
@@ -93,18 +97,39 @@ def size_words(m: dict[str, Any]) -> str:
     return f" - built {got:.3g} mm there, finer than asked: " + (_by_words(by) if by else RULES["none"][0])
 
 
-def lowered_by(case: Path, q: dict[str, Any], plan: dict[str, Any]) -> list[dict[str, Any]]:
-    """Why the built stack is lower than asked, as its builder recorded it: [{why, wall_pct, lets_it_stand}], most first."""
+def _builder(case: Path, q: dict[str, Any]) -> dict[str, Any]:
     try:
         rec = json.loads((case / f"bodyfit_{(q.get('bodyfit') or {}).get('route')}.json").read_text(encoding="utf-8"))
-        nodes = int(rec["nodes_on_the_wall"])
-    except (OSError, ValueError, KeyError, TypeError):
-        return []
+        return rec if isinstance(rec, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def thinner_first(case: Path, q: dict[str, Any], scene_npz: Path | None) -> dict[str, Any] | None:
+    """Where the first layer is thinner than asked and why, as the column builder recorded it: {wall_pct, by: [{why,
+    wall_pct, built_mm, least_mm, at_mm, on}], lets_it_stand}. None where the builder kept no such record."""
+    got = _builder(case, q).get("first_short")
+    if not isinstance(got, dict):
+        return None
+    by = [{"why": SHORT.get(str(b.get("why")), "its room"), "wall_pct": round(100.0 * float(b["wall_share"]), 1),
+           "built_mm": b["first_mm"], "least_mm": b["least_mm"], "at_mm": b["at_mm"]} for b in got.get("by") or []]
+    for b, f in zip(by, _named([b["at_mm"] for b in by], scene_npz), strict=True):
+        b.update({"on": f} if f else {})
+    return {"wall_pct": round(100.0 * float(got.get("wall_share") or 0.0), 1), "by": by,
+            **({"lets_it_stand": SHORT_LETS} if by else {})}
+
+
+def slower_growth(case: Path, q: dict[str, Any], plan: dict[str, Any]) -> dict[str, Any] | None:
+    """Where the layers grow more slowly than asked, so the last is no taller than the first cell outside: {wall_pct,
+    why}. The first layer and the count are the ones asked there. None where they grow as asked."""
+    rec = _builder(case, q)
+    nodes, low = int(rec.get("nodes_on_the_wall") or 0), int(rec.get("nodes_lowered_flat_top") or 0)
+    if not nodes or 100.0 * low / nodes < 1.0:
+        return None
     n, g, first = int(plan.get("layers") or 0), float(plan.get("layer_growth") or 1.0), float(plan.get("first_m") or 0.0)
     last = f" ({first * 1e3 * g ** (n - 1):.3g} mm)" if n > 0 and first > 0 and not plan.get("layer_groups") else ""
-    rows = [{"why": why.format(last=last, flat=float(rec.get("flat_top") or 0.0)), "wall_pct": round(100.0 * int(rec.get(k) or 0) / nodes, 1),
-             "lets_it_stand": lets} for k, (why, lets) in LOWERED.items() if nodes and rec.get(k)]
-    return sorted((r for r in rows if r["wall_pct"] >= 1.0), key=lambda r: -r["wall_pct"])
+    return {"wall_pct": round(100.0 * low / nodes, 1),
+            "why": f"the last layer{last} would stand taller than the first cell outside it on the wall's smaller cells"}
 
 
 def layers(q: dict[str, Any], plan: dict[str, Any], scene_npz: Path | None) -> dict[str, Any] | None:
@@ -150,8 +175,12 @@ def layer_words(got: dict[str, Any]) -> str:
                         + (f", {most[0]:g} to {most[1]:g} on most of it" if most else "")
                         + (f", {r['thinnest']:g} at the thinnest" + (f" ({r['thinnest_on']})" if r.get("thinnest_on") else "")
                            if r.get("thinnest") is not None else ""))
-    low = "".join(f"; lowered on {r['wall_pct']:g}% of the wall because {r['why']} ({r['lets_it_stand']} lets it stand)"
-                  for r in got.get("lowered_by") or [])
+    slow, thin = got.get("slower_growth"), got.get("thinner_first") or {}
+    low = (f"; the layers grow more slowly on {slow['wall_pct']:g}% of the wall, because {slow['why']}" if slow else "")
+    if thin.get("by"):
+        low += (f"; the first layer is thinner than asked on {thin['wall_pct']:g}% of the wall: " + "; ".join(
+            f"{b['wall_pct']:g}% because {b['why']}, {b['built_mm']:.3g} mm in the middle and {b['least_mm']:.3g} at the "
+            f"thinnest" + (f" ({b['on']})" if b.get("on") else "") for b in thin["by"]) + f" ({thin['lets_it_stand']} lets it stand)")
     return " - built, measured: " + "; ".join(said) + low if said else ""
 
 
@@ -161,8 +190,10 @@ def onto(facts: dict[str, Any], applied: list[dict[str, Any]], *, case: Path, q:
     by_id = {r.get("id"): r for r in applied if r.get("done")}
     lay, size = layers(q, plan, scene_npz), wall_sizes(case, scene_npz)
     if lay:
-        if low := lowered_by(case, q, plan):
-            lay["lowered_by"] = low
+        if thin := thinner_first(case, q, scene_npz):
+            lay["thinner_first"] = thin
+        if slow := slower_growth(case, q, plan):
+            lay["slower_growth"] = slow
         facts["wall_layers"] = lay
         for r in by_id.values():
             if r.get("op") == "layers" and not plan.get("layer_groups") and "built, measured" not in str(r.get("note")):

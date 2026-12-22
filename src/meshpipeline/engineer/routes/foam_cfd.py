@@ -271,12 +271,12 @@ class FoamCfd(GmshCfd):
         # what the mesher's own plan decided by itself (wake, thin parts, budget raises and cuts), told with the build
         notes += [str(x) for x in got.get("told") or [] if str(x).strip()]
         write_json(out / "plan.json", {**plan, "controls": controls, "configured": {k: v for k, v in got.items() if k not in ("next",)}})
-        # RUN-9 / RUN-13: a big plan meshes on a bigger or faster machine, decided before it meshes and told with the
-        # build (contracts/mesh_machine.route_build)
+        # RUN-9 / RUN-13: a big plan meshes on a bigger or faster machine, decided before it meshes; told only when the
+        # plan was coarsened to fit the biggest one (contracts/mesh_machine.route_build)
         from meshpipeline.contracts import mesh_machine as MM
         machine = MM.route_build(case, self.planned_cells(got), engine=self.name, job_id=self.job_id)
-        if machine is not None:
-            notes.append(str(machine.get("words") or f"this build meshes on {MM.phrase(machine)}"))
+        if machine is not None and machine.get("over_ceiling"):
+            notes.append(str(machine["words"]))
         try:
             from meshpipeline.engineer.routes.hexcore import run_case
             from meshpipeline.engines import cfd_exports

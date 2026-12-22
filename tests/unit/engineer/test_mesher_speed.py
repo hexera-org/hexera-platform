@@ -65,6 +65,7 @@ def test_the_ledger_keeps_the_builds_sample():
 
 def test_hxt_runs_on_every_vcpu_of_the_machine_and_delaunay_keeps_its_threads():
     from meshpipeline.engineer.routes import gmsh_fea as GF
+    from meshpipeline.engines.mesher_cores import CORES
 
     class G:
         def __init__(self):
@@ -82,7 +83,7 @@ def test_hxt_runs_on_every_vcpu_of_the_machine_and_delaunay_keeps_its_threads():
     GF._machine_threads(g, "hxt", {"machine_cpus": 16})
     assert g.n == 16
     GF._machine_threads(g, "hxt", {})
-    assert g.n == GF.machine_cpus()
+    assert g.n == min(GF.machine_cpus(), CORES["hxt"])
 
 
 # ------------------------------------------------------------------------------------- one build, no options given

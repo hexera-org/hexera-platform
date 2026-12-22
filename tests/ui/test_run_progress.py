@@ -41,6 +41,24 @@ SETUP = """
 """
 
 
+def test_a_run_no_worker_has_says_so_under_a_finished_check(live):
+    """dev-areen, 22 Dec: the part's check was already in the box, and the run showed nothing for the three minutes it
+    waited for a worker."""
+    out = live.evaluate("(async () => {" + SETUP + """
+      Stage.ensureProc();
+      Stage.rows.repair.state = 'done';
+      Stage.waiting('Waiting for a free machine (this can take up to 4 minutes).');
+      const waiting = line();
+      ev({type:'stage', stage:'builder'});
+      const planning = line();
+      Stage.waiting('');
+      return {waiting, planning};
+    })()""", timeout=60)
+    w = out["waiting"]
+    assert w["live"] and w["row"] == "engine" and "waiting for a free machine" in w["now"].lower(), w
+    assert out["planning"]["row"] == "design" and "Waiting" not in out["planning"]["now"], out["planning"]
+
+
 def test_the_run_line_follows_the_run_row_by_row(live):
     out = live.evaluate("(async () => {" + SETUP + """
       Stage.ensureProc();

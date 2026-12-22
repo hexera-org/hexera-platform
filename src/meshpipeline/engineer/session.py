@@ -136,6 +136,7 @@ ENDING_SYSTEM = ("You are the mesh engineer. This turn is ending now, for the re
 DOING = {"look_parts": "Looking at the part…", "look_faces_edges": "Looking at the faces and edges…",
          "look_picture": "Looking at the picture…", "look_record": "Reading what was built so far…",
          "look_plan": "Reading the plan…", "look_engines": "Weighing the engines…",
+         "look_views": "Looking at the mesh…", "look_y_plus": "Working out the first layer…",
          "look_mesh_sizes": "Measuring the element sizes…", "look_bad_elements": "Looking at the worst elements…",
          "state_plan": "Writing the plan…", "decide": "Checking the mesh against your request…",
          "ask_user": "Writing a question…", "reply": "Checking the answer…", "report": "Checking the report…",
@@ -663,6 +664,8 @@ class EngineerSession:
             if not path.exists():
                 route = self._route() or next(iter(self.routes.values()))
                 path = route.scene(self.dir)
+            from meshpipeline.engineer import cad_gap as CG
+            CG.at_hand(path, str(getattr(self._route(), "cad", "") or ""))
             self.scene = Scene(path)
         return self.scene
 
@@ -2709,6 +2712,20 @@ class EngineerSession:
             # (clean-out E5, 18 Dec: such a build quietly became a full remesh) refused before a rebuild is spent
             return {"refused": f"the rework cannot run: {blocked}. Remove the rework for a full rebuild from the CAD, "
                                "or rework another build"}
+        if hasattr(route, "spots"):
+            route.spots = True          # (a build that fails at a spot stops there: fix_spot, fix_wall)
+        why = str(a.get("even_so") or "").strip()
+        if hasattr(route, "before") and not (self.t["builds"] and not self.t.get("rebuild_decided")):
+            # WHAT CANNOT GO TOGETHER IS OPUS'S TO CHOOSE BEFORE THE BUILD (22 Dec: 5 layers from 0.029 mm under 6 mm wall
+            # cells were built without a word, and the cells jumped 50 times at their top): its numbers, once planned
+            self.s["controls"] = CTL.one_size(self.s["controls"])[0]
+            ask = await asyncio.to_thread(route.before, self.dir, f"b{self.s['next_build']}",
+                                          self._with_room([dict(c) for c in self.s["controls"]], route),
+                                          stall_s=self.caps.stall_s)
+            if ask and not why:
+                return {"refused": ask}
+            if ask:
+                self.t.setdefault("even_so", []).append({"tool": "build", "warned": "layers_and_wall_size", "why": why})
         if self.t["builds"]:
             if self.t["rebuilds"] >= self.caps.rebuilds and not self.t.get("spot_next"):
                 return {"refused": f"no rebuilds left (at most {self.caps.rebuilds} per turn): decide deliver"}

@@ -53,13 +53,11 @@ def test_the_owners_857k_plan_fits_the_job_but_runs_on_the_faster_machine():
     assert got["where"] == "gce" and got["machine"] == "c2d-standard-32" and got["cpus"] == 32
     assert got["why"] == "speed" and got["cloud_fits"] is True
     assert "c2d" not in got["words"] and "16 cores" in got["words"]
-    assert N.machine_words(got) == "Meshing on a faster machine (16 cores)"
 
 
 def test_a_100k_plan_stays_on_the_cloud_run_job():
     got = _run_machine(100_000)
     assert got["where"] == "cloud_run" and got["machine"] is None
-    assert N.machine_words(got) == "Meshing on the standard machine"
 
 
 def test_the_threshold_is_at_or_above():
@@ -91,7 +89,6 @@ def test_the_fallback_order_is_c2d_then_n2_highmem_16_then_the_job():
     second = MM.fallback(fast)
     assert second["where"] == "gce" and second["machine"] == "n2-highmem-16" and second["why"] == "speed_fallback"
     assert second["cloud_fits"] is True and "could not be started" in second["words"]
-    assert N.machine_words(second) == "Meshing on a faster machine (8 cores)"
     third = MM.fallback(second)
     assert third["where"] == "cloud_run" and third["why"] == "vm_unavailable"
     assert "standard machine" in third["words"]

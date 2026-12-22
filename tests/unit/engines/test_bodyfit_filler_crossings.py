@@ -86,7 +86,7 @@ class _FakeMesh:
 
 class _FakeGmsh:
     def __init__(self, fail_with):
-        self.model = type("M", (), {})()
+        self.model = type("M", (), {"getEntities": staticmethod(lambda dim: [])})()
         self.model.mesh = _FakeMesh(fail_with)
 
 

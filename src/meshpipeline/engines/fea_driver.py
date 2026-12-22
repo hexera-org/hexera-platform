@@ -2516,8 +2516,7 @@ async def drive(workspace, state, *, job_id: str, publish: ExecutionEventPublish
         # SURF-11: the user's count and the notes' mesh requirements, read as the solid route reads them
         target, asked = await surface_asks(ws, state, job_id=job_id, run=run, publish=publish)
         # (the surface run's steps and its mesh so far, seen while it works: engines/shell_progress)
-        async with PROG.watched(ws, publish, job_id=job_id, budget_s=SR.run_limits(attempt_left_s(run))[0],
-                                machine=SMACH.machine_words()):
+        async with PROG.watched(ws, publish, job_id=job_id, budget_s=SR.run_limits(attempt_left_s(run))[0]):
             surfaced = await SR.surface_pass(ws, state, job_id=job_id, run=run, cite=_cite,
                                              left_s=attempt_left_s(run), target=target, env=shell_env())
         if surfaced is not None:
@@ -2535,8 +2534,7 @@ async def drive(workspace, state, *, job_id: str, publish: ExecutionEventPublish
                             "words": SR.CLOSED_SKIN_UNFINISHED}])
         if skin:
             target, asked = await surface_asks(ws, state, job_id=job_id, run=run, publish=publish)
-            async with PROG.watched(ws, publish, job_id=job_id, budget_s=SR.run_limits(attempt_left_s(run))[0],
-                                    machine=SMACH.machine_words()):
+            async with PROG.watched(ws, publish, job_id=job_id, budget_s=SR.run_limits(attempt_left_s(run))[0]):
                 surfaced = await SR.surface_pass(ws, state, job_id=job_id, run=run, cite=_cite,
                                                  left_s=attempt_left_s(run), target=target, closed_skin=True,
                                                  env=shell_env())
@@ -2721,8 +2719,7 @@ async def drive(workspace, state, *, job_id: str, publish: ExecutionEventPublish
     if kept_marks and kept_marks.get("job"):
         await asyncio.to_thread(SM.fetch_parent, ws, str(kept_marks["job"]))
     # (the shell run's steps and its mesh so far, seen while it works: engines/shell_progress)
-    async with PROG.watched(ws, publish, job_id=job_id, budget_s=shell_run_limits(run)[0],
-                            machine=SMACH.machine_words()):
+    async with PROG.watched(ws, publish, job_id=job_id, budget_s=shell_run_limits(run)[0]):
         shelled = await shell_pass(ws, state, job_id=job_id, run=run, target=target)
     if shelled and shelled.get("places"):
         from meshpipeline.engines import shell_places as SP

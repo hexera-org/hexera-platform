@@ -50,7 +50,7 @@ LEAKY = [
 
 PLAIN = [
     "Filling the volume",
-    "Meshing on a 32-core machine",
+    N.MESHER_STARTS,
     "The 26 fillets and 3 holes carry the stress, so they get the finest cells.",
     "Two parts sit 0.2 mm apart, which reads as a weld. Joining them.",
     "Quality looks good: worst element 0.25, every wall at least 2 cells thick.",
@@ -104,19 +104,17 @@ def test_an_unknown_stage_still_narrates_and_never_as_its_label():
     assert N.stage_words("brand_new_phase") == N.UNKNOWN_STAGE
 
 
-def test_the_machine_is_told_by_its_cores_never_its_name():
-    # RUN-10: a big FEA mesh goes to more cores, so the cores are what the line names
+def test_a_machine_is_told_by_its_cores_never_its_name():
+    from meshpipeline.contracts.mesh_machine import phrase
     # a VM's vCPU is half a core: n2-highmem-32 has 16 cores, n2-highmem-16 8
-    assert N.machine_words({"where": "gce", "machine": "n2-highmem-32", "memory_gib": 256}) == \
-        "Meshing on a 16-core machine"
-    assert N.machine_words({"where": "gce", "machine": "n2-highmem-16", "memory_gib": 128}) == \
-        "Meshing on an 8-core machine"
+    assert phrase({"where": "gce", "machine": "n2-highmem-32", "memory_gib": 256}) == "a 16-core machine"
+    assert phrase({"where": "gce", "machine": "n2-highmem-16", "memory_gib": 128}) == "an 8-core machine"
     fast = {"where": "gce", "machine": "c2d-standard-32", "memory_gib": 128, "why": "speed"}
-    assert N.machine_words(fast) == "Meshing on a faster machine (16 cores)"
-    assert N.machine_words({"where": "cloud_run", "memory_gib": 32}) == "Meshing on the standard machine"
-    assert N.machine_words(None) == "Meshing on the standard machine"
+    assert phrase(fast) == "a faster machine (16 cores)"
+    assert phrase({"where": "cloud_run", "memory_gib": 32}) == "the standard machine"
+    assert phrase(None) == "the standard machine"
     for m in (fast, {"where": "gce", "machine": "n2-highmem-32", "memory_gib": 256}):
-        assert not any(t in N.machine_words(m) for t in ("n2", "c2d", "highmem", "standard-32"))
+        assert not any(t in phrase(m) for t in ("n2", "c2d", "highmem", "standard-32"))
 
 
 def test_the_heartbeat_reads_as_still_working():

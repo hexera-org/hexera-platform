@@ -1202,6 +1202,14 @@ async def stage_fluid(workspace, state, *, job_id: str, publish, source_path: st
         for line in lines:
             await _tell(publish, line, "bodyfit:passages")
 
+    async def doing(what: str) -> None:
+        """What the run is doing until the next line (the elbow of 22 Dec: 107 s of the CAD kernel, nothing said)."""
+        from meshpipeline.contracts import narration as N
+        try:
+            await N.astep(publish, "read", what, op_id=f"bodyfit:fluid:{what}")
+        except Exception:  # noqa: BLE001 - a line said is a courtesy; the staging goes on without it
+            logger.debug("bodyfit internal: line not said", exc_info=True)
+
     geometry_path = source_path or ""
     # INT-tmp1: a triangle file (no CAD record, the staged metre surface input.stl) is staged the shared way and its
     # staged wall meshed; with neither there is nothing to mesh
@@ -1210,6 +1218,7 @@ async def stage_fluid(workspace, state, *, job_id: str, publish, source_path: st
         return await aside("not_cad", FS.aside_words("not_cad"))
     from meshpipeline.engines.bodyfit import leak_close as LC
     fallback: dict | None = None        # INT-tmp15: the triangle wall meshed instead, when it is
+    await doing("Finding the space the fluid fills")
     try:
         # INT-tmp13: a leak by a hole no wider than its wall cell is closed and staged again once; a wider one asks
         rec = await LC.staged(ws, state, publish, lambda: stage(ws, state, geometry_path or str(ws / "input.stl")))
@@ -1247,6 +1256,7 @@ async def stage_fluid(workspace, state, *, job_id: str, publish, source_path: st
         from meshpipeline.engines.bodyfit import triangle_wall as TW
         fluid = TW.staged_fluid(ws)         # INT-tmp1: a triangle file's staged wall (no CAD fluid solid)
     else:
+        await doing("Building the fluid from your CAD's faces")
         job = await asyncio.to_thread(fluid_job, ws, rec)
         # INT-tmp21 / INT-tmp48: the CAD kernel's try runs while it progresses; on a stall the ways after it take over
         fluid = await asyncio.to_thread(build_fluid, ws, job)

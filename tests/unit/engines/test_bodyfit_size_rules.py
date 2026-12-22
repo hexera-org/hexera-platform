@@ -112,17 +112,22 @@ def test_the_built_first_layer_is_said_beside_the_asked_one():
     assert "asked" not in BS.layers(Q, {"first_m": 2.9e-5, "layer_groups": [{"id": "C1"}]}, None)["first_layer_mm"]
 
 
-def test_opus_is_told_why_the_stack_is_lower_than_asked(tmp_path):
+def test_opus_is_told_where_the_first_layer_is_thinner_than_asked_and_why(tmp_path):
     from meshpipeline.engineer.routes import built_sizes as BS
-    (tmp_path / "bodyfit_P.json").write_text(json.dumps({"nodes_on_the_wall": 1000, "flat_top": 0.45, "nodes_lowered_flat_top": 905,
-                                                         "nodes_lowered_cell_angle": 23, "nodes_cut_slot_core": 0}))
+    short = {"asked_mm": 0.029, "wall_share": 0.08, "by": [
+        {"why": "facing", "wall_share": 0.05, "first_mm": 0.012, "least_mm": 0.004, "at_mm": [1.0, 2.0, 3.0]},
+        {"why": "corner", "wall_share": 0.03, "first_mm": 0.02, "least_mm": 0.01, "at_mm": [4.0, 2.0, 3.0]}]}
+    (tmp_path / "bodyfit_P.json").write_text(json.dumps({"nodes_on_the_wall": 1000, "nodes_lowered_flat_top": 905, "first_short": short}))
     q, plan = {**Q, "bodyfit": {"route": "P"}}, {"first_m": 2.9e-5, "layers": 18, "layer_growth": 1.25}
     facts, rows = {}, [{"id": "C2", "op": "layers", "done": True, "note": "18 layers"}]
     BS.onto(facts, rows, case=tmp_path, q=q, plan=plan, controls=[{"id": "C2", "op": "layers"}], scene_npz=None)
-    low = facts["wall_layers"]["lowered_by"]
-    assert [r["wall_pct"] for r in low] == [90.5, 2.3]
-    assert "last layer (1.29 mm) would be taller than 0.45" in low[0]["why"] and "fewer layers" in low[0]["lets_it_stand"]
-    assert "0.01352 mm" in rows[0]["note"] and "lowered on 90.5% of the wall" in rows[0]["note"]
+    thin, slow = facts["wall_layers"]["thinner_first"], facts["wall_layers"]["slower_growth"]
+    assert thin["wall_pct"] == 8.0 and [r["wall_pct"] for r in thin["by"]] == [5.0, 3.0] and thin["by"][0]["at_mm"] == [1.0, 2.0, 3.0]
+    assert "facing it is too near" in thin["by"][0]["why"] and slow["wall_pct"] == 90.5 and "(1.29 mm)" in slow["why"]
+    note = rows[0]["note"]
+    assert "grow more slowly on 90.5% of the wall" in note and "thinner than asked on 8% of the wall" in note and "0.004 at the thinnest" in note
+    from meshpipeline.engines.bodyfit import prism_layers as PL
+    assert set(BS.SHORT) == {w for w in PL.SHORT_WHY if w}                    # every reason the builder notes has its words
 
 
 def test_the_rule_that_set_a_size_is_named_and_no_other():

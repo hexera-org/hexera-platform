@@ -307,6 +307,36 @@ def off_the_wall(decision: dict | None) -> dict | None:
     return _on_a_vm(prev, machine, words=words, why="cloud_run_wall")
 
 
+#: RUN-20: THE MACHINE MADE READY BEFORE PROCEED for every mesh, whatever its size (Areen, 22 Dec). Its size is the largest
+#: any mesher gains from (engines/mesher_cores.CORES).
+READY_MACHINE_NAME = SPEED_MACHINE_NAME
+
+
+def held(name: str) -> dict:
+    """The decision for a run on the machine its job holds already."""
+    m = _by_name(name) or SPEED_MACHINE
+    return {**_on_a_vm({}, m, why="speed", words=(
+        f"It runs on a faster machine ({m.cores} cores), made ready while the plan was being discussed.")), "cloud_fits": True}
+
+
+def use_ready(workspace, job_id: str) -> dict | None:
+    """RUN-20, BEFORE A CASE MESHES: a case that would run on the standard machine runs on the machine its job
+    already has, when it is up and its memory holds the mesher. A plan sent to a VM by its size keeps that decision
+    (the same machine type is the same VM). None: nothing changed."""
+    have = read(workspace)
+    if have and (have.get("where") != "cloud_run" or have.get("why") == "vm_unavailable"):
+        return None
+    from meshpipeline.contracts import mesh_execution as ME
+    m = _by_name(ME.ready_machine(job_id))
+    if m is None or float((have or {}).get("process_gib") or 0.0) > usable_gib(m):
+        return None
+    got = {**_on_a_vm(have or {}, m, why="speed", words=(
+        f"It runs on a faster machine ({m.cores} cores), made ready while the plan was being discussed.")),
+        "cloud_fits": True}
+    write(workspace, got)
+    return got
+
+
 def write(workspace, decision: dict) -> None:
     (Path(workspace) / MACHINE_FILE).write_text(json.dumps(decision, indent=1, sort_keys=True))
 

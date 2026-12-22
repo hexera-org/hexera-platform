@@ -342,6 +342,80 @@ def release_job_machines(job_id: Any) -> None:
         logger.warning("the machines held for job %s were not released (%s)", job_id, type(exc).__name__)
 
 
+def _asked(what: str, *args: str) -> str:
+    """One question to the executor about the machine made ready before Proceed (RUN-20). "" with no executor, one that
+    has no such machine, or any failure: the run then goes where it always went."""
+    fn = getattr(_executor, what, None)
+    if fn is None or not all(args):
+        return ""
+    try:
+        return str(fn(*args) or "")
+    except Exception as exc:  # noqa: BLE001 - a machine made ready is never needed
+        logger.warning("the machine made ready before Proceed: %s failed (%s)", what, type(exc).__name__)
+        return ""
+
+
+#: the conversations whose machine is being asked for now, by this process: one question at a time each
+_WARMING: set[str] = set()
+
+
+def warm_for_session(session_id: Any) -> None:
+    """RUN-20: A MESH IS COMING IN THIS CONVERSATION. Its machine is started, or kept, on a thread of its own: the
+    turn never waits for it. Called at every turn of the conversation, which is what keeps the machine."""
+    import threading
+    sid = str(session_id or "")
+    if not sid or getattr(_executor, "warm_session", None) is None or sid in _WARMING:
+        return
+    _WARMING.add(sid)
+
+    def go() -> None:
+        try:
+            _asked("warm_session", sid)
+        finally:
+            _WARMING.discard(sid)
+    threading.Thread(target=go, name=f"vm-warm-{sid}", daemon=True).start()
+
+
+def adopt_for_job(job_id: Any, session_id: Any) -> str:
+    """The job Proceed started takes the machine made ready for its conversation; its type, "" with none."""
+    return _asked("adopt_session", str(job_id or ""), str(session_id or ""))
+
+
+def machine_up_now() -> str:
+    """The machine the job of this run holds, when it is up with its image now; "" with none, and never waited for."""
+    fn = getattr(_executor, "machine_up_now", None)
+    if fn is None:
+        return ""
+    try:
+        return str(fn() or "")
+    except Exception as exc:  # noqa: BLE001 - then the build runs here
+        logger.warning("the job's machine could not be asked for (%s)", type(exc).__name__)
+        return ""
+
+
+#: THE BUILD CHILD WAITED FOR (RUN-20, engines/build_machine.MachineChild): what its machine says of it goes to `heard`,
+#: and it is stopped there when `stopping` says so. None for every other run.
+_build_child: ContextVar[Any] = ContextVar("mesh_build_child", default=None)
+
+
+@contextmanager
+def build_child(child: Any) -> Iterator[None]:
+    token = _build_child.set(child)
+    try:
+        yield
+    finally:
+        _build_child.reset(token)
+
+
+def waited_build() -> Any:
+    return _build_child.get()
+
+
+def ready_machine(job_id: Any) -> str:
+    """The machine of `job_id` that would start a run at once, "" with none."""
+    return _asked("ready_machine", str(job_id or ""))
+
+
 #: WHY A WAIT WAS GIVEN UP, as the watch says it (application/native_submission). Only the first
 #: stops the remote run: a cancelled job's mesh is read by nobody. The second - the job taken over,
 #: or its lease lapsed - leaves the remote to finish, its result landing in the exchange for whoever

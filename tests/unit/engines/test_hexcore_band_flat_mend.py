@@ -31,7 +31,7 @@ def test_a_flat_band_cell_is_mended_on_the_band_alone(monkeypatch):
     g = _Gmsh(fixes_at="Netgen", broken="Relocate3D")
     monkeypatch.setattr(HBD, "_flat_band", lambda gm, size: gm.flat)
     rec: dict = {}
-    assert HBD._mend_flat(g, 1.0, 7, rec) == 0
+    assert HBD._mend_flat(g, 1.0, [7], rec) == 0
     assert [c[0] for c in g.calls] == ["Relocate3D", "Netgen"]          # stops once none is left
     assert all(c[1] == [(3, 7)] for c in g.calls)                      # the band's volume only
     assert rec["band_flat_mend"][0]["stopped"] and rec["band_flat_mend"][1] == {"method": "Netgen", "flat_left": 0}
@@ -41,7 +41,7 @@ def test_a_flat_cell_the_optimisers_leave_is_still_counted(monkeypatch):
     g = _Gmsh(fixes_at=None)
     monkeypatch.setattr(HBD, "_flat_band", lambda gm, size: gm.flat)
     rec: dict = {}
-    assert HBD._mend_flat(g, 1.0, 3, rec) == 2 and rec["band_flat_tets_left"] == 2
+    assert HBD._mend_flat(g, 1.0, [3], rec) == 2 and rec["band_flat_tets_left"] == 2
     assert len(g.calls) == len(HBD.FLAT_MEND_METHODS)
 
 

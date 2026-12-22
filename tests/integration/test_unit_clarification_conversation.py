@@ -95,7 +95,8 @@ async def test_the_question_is_asked_once_and_stored_in_the_session_history(db, 
     reply = await _say(session_id, "Mesh this 2D duct section for 5 m/s inlet flow.")
 
     assert reply.reply == uc.QUESTION
-    assert reply.awaiting_confirmation
+    # (awaiting_confirmation is the plan's card waiting for its Proceed - api/v1/chat, 18 Dec: no plan is up yet)
+    assert reply.card is None and not reply.awaiting_confirmation
 
     session = await _session(session_id)
     roles = [(m.get("role"), m.get("content")) for m in (session.messages or [])]
