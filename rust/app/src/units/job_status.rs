@@ -620,12 +620,21 @@ pub async fn stored_up_axis(session_id: &str) -> Option<String> {
 }
 
 /// `GET /{job_id}/surface`: the delivered surface for the viewer, and which way is up.
-pub async fn surface(p: &Principal, job: uuid::Uuid) -> Result<Result<Value, Refused>, String> {
-    let data = match stored_payload(p, job, &VIEWER).await? {
-        Ok(d) => d,
+/// The payload held once (`_viewer_read(job_id, owner_id, Held)`): its long texts left as stored, put back by
+/// `Held::pieces`.
+pub async fn surface(
+    p: &Principal,
+    job: uuid::Uuid,
+) -> Result<Result<(Value, crate::stored_json::Held), Refused>, String> {
+    let raw = match stored_bytes(p, job, &VIEWER).await? {
+        Ok(raw) => raw,
         Err(refused) => return Ok(Err(refused)),
     };
-    let data = dict(&data).ok_or("AttributeError: the viewer payload is not a dict")?;
+    let held = match crate::stored_json::Held::new(raw) {
+        Ok(held) => held,
+        Err(_) => return Ok(Err((500, VIEWER.corrupt.into()))),
+    };
+    let data = dict(&held.data).ok_or("AttributeError: the viewer payload is not a dict")?;
     let surface = match data.get("surface").filter(|s| py_compat::truthy(s)) {
         None => {
             return Ok(Err((
@@ -660,7 +669,7 @@ pub async fn surface(p: &Principal, job: uuid::Uuid) -> Result<Result<Value, Ref
     {
         out.insert("up_axis".into(), json!(up));
     }
-    Ok(Ok(Value::Object(out)))
+    Ok(Ok((Value::Object(out), held)))
 }
 
 /// `GET /{job_id}/repair/surfaces`: the repair view's two parts.

@@ -248,6 +248,88 @@ pub fn held_json(v: &Value) -> Result<Vec<u8>, String> {
     Ok(out.into_bytes())
 }
 
+/// `held_payload.LONG`: a text this long is left in the stored bytes.
+const LONG: usize = 4096;
+
+/// `held_payload.Held`: a stored JSON document held once - each text longer than `LONG` (between its quotes, as
+/// stored) a stand-in in `data`, its bytes left where they are and put back as they are by `pieces`.
+pub struct Held {
+    raw: Vec<u8>,
+    spans: Vec<(usize, usize)>,
+    mark: String,
+    /// The document as `json.loads` reads it, each long text a stand-in the routes may move or drop.
+    pub data: Value,
+}
+
+/// `held_payload._escaped`: whether the quote at `i` is written with a backslash (an odd run of them before it).
+fn escaped(raw: &[u8], i: usize) -> bool {
+    raw[..i].iter().rev().take_while(|&&b| b == b'\\').count() % 2 == 1
+}
+
+impl Held {
+    /// `Held(raw)`; Err where `json.loads` raises on what is left.
+    pub fn new(raw: Vec<u8>) -> Result<Held, String> {
+        let mark = format!("held-{}-", &uuid::Uuid::new_v4().simple().to_string()[..16]);
+        let quote = |from: usize| raw.get(from..)?.iter().position(|&b| b == b'"').map(|p| p + from);
+        let (mut out, mut spans, mut done) = (Vec::new(), Vec::new(), 0usize);
+        let mut at = quote(0);
+        while let Some(i) = at {
+            let mut end = quote(i + 1);
+            while let Some(e) = end.filter(|&e| escaped(&raw, e)) {
+                end = quote(e + 1);
+            }
+            let Some(end) = end else {
+                break; // (not JSON: json.loads says so below)
+            };
+            if end - i > LONG {
+                out.extend_from_slice(&raw[done..i]);
+                out.extend_from_slice(format!("\"{mark}{}\"", spans.len()).as_bytes());
+                spans.push((i + 1, end));
+                done = end + 1;
+            }
+            at = quote(end + 1);
+        }
+        out.extend_from_slice(&raw[done..]);
+        let data = loads(&out).ok_or("JSONDecodeError: the stored payload is not JSON")?;
+        Ok(Held {
+            raw,
+            spans,
+            mark,
+            data,
+        })
+    }
+
+    /// `Held.pieces(body)`: `body` (made from `data`) as JSON bytes, every stand-in the stored text it stands for.
+    pub fn pieces(&self, body: &Value) -> Result<Vec<u8>, String> {
+        let text = held_json(body)?;
+        let mark = format!("\"{}", self.mark);
+        let mark = mark.as_bytes();
+        let (mut out, mut at) = (Vec::with_capacity(self.raw.len()), 0usize);
+        while let Some(i) = text
+            .get(at..)
+            .and_then(|t| t.windows(mark.len()).position(|w| w == mark))
+            .map(|p| p + at)
+        {
+            let digits_at = i + mark.len();
+            let end = text[digits_at..]
+                .iter()
+                .position(|&b| b == b'"')
+                .map(|p| p + digits_at)
+                .ok_or("a stand-in with no end")?;
+            let n: usize = std::str::from_utf8(&text[digits_at..end])
+                .ok()
+                .and_then(|d| d.parse().ok())
+                .ok_or("a stand-in with no number")?;
+            let (a, b) = *self.spans.get(n).ok_or("a stand-in held nowhere")?;
+            out.extend_from_slice(&text[at..=i]);
+            out.extend_from_slice(&self.raw[a..b]);
+            at = end;
+        }
+        out.extend_from_slice(&text[at..]);
+        Ok(out)
+    }
+}
+
 /// `json.dumps(v, separators=(",", ":"))`.
 pub fn compact(v: &Value) -> String {
     written(v, ",", ":")
@@ -328,6 +410,18 @@ fn written(v: &Value, comma: &str, colon: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_held_long_text_goes_out_as_stored() {
+        let long = format!("{}\\u00e9\\\"{}", "A".repeat(5000), "B".repeat(10));
+        let raw = format!("{{\"s\": \"{long}\", \"short\": \"\\u00e9\", \"n\": 1.5}}").into_bytes();
+        let held = super::Held::new(raw).unwrap_or_else(|e| panic!("{e}"));
+        let text = held.data["s"].as_str().unwrap_or_default().to_owned();
+        assert!(text.starts_with("held-"));
+        let body = serde_json::json!({"t": text, "short": held.data["short"], "n": held.data["n"]});
+        let out = String::from_utf8(held.pieces(&body).unwrap_or_default()).unwrap_or_default();
+        assert_eq!(out, format!("{{\"t\":\"{long}\",\"short\":\"\u{e9}\",\"n\":1.5}}"));
+    }
+
     #[test]
     fn held_json_writes_what_ensure_ascii_false_writes() {
         let v = super::loads("{\"a\": \"\u{e9} \\ud83d\\ude00 \\u007f \\u0001 \\\\u00e9 \\\"\"}".as_bytes()).unwrap_or_default();

@@ -1027,24 +1027,31 @@ async fn stored_route(
             Err(e) => python_api::server_error("job_status", e),
         };
     }
-    let got = if route.ends_with("/surface") {
-        job_status::surface(&principal, job).await
-    } else if route.ends_with("/repair/surfaces") {
+    if route.ends_with("/surface") {
+        // `get_surface`: `in_pieces(request, held.pieces(out))` (main #658)
+        return match job_status::surface(&principal, job).await {
+            Ok(Ok((body, held))) => match held.pieces(&crate::stored_json::from_port(body)) {
+                Ok(bytes) => python_api::in_pieces(
+                    python_api::accepts_gzip(&headers),
+                    bytes,
+                    "application/json",
+                    &[],
+                ),
+                Err(e) => python_api::server_error("job_status", e),
+            },
+            Ok(Err((status, detail))) => python_api::json_dumps(
+                StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
+                &json!({ "detail": detail }),
+            ),
+            Err(e) => python_api::server_error("job_status", e),
+        };
+    }
+    let got = if route.ends_with("/repair/surfaces") {
         job_status::repair_surfaces(&principal, job).await
     } else {
         job_status::repair_report(&principal, job).await
     };
     match got {
-        // `get_surface`: `in_pieces(request, held.pieces(out))` (main #658): ensure_ascii=False, allow_nan=False
-        Ok(Ok(body)) if route.ends_with("/surface") => match stored_json_held(&body) {
-            Ok(bytes) => python_api::in_pieces(
-                python_api::accepts_gzip(&headers),
-                bytes,
-                "application/json",
-                &[],
-            ),
-            Err(e) => python_api::server_error("job_status", e),
-        },
         Ok(Ok(body)) => python_api::json_dumps(StatusCode::OK, &body),
         Ok(Err((status, detail))) => python_api::json_dumps(
             StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
@@ -1178,9 +1185,4 @@ async fn attachment_entry(
         },
         _ => None,
     })
-}
-
-/// The JSON `held_payload.Held.pieces` writes.
-fn stored_json_held(body: &Value) -> Result<Vec<u8>, String> {
-    crate::stored_json::held_json(&crate::stored_json::from_port(body.clone()))
 }

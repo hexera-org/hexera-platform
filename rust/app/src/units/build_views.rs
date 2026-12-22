@@ -161,6 +161,89 @@ async fn read_json(key: &str) -> Result<Option<Value>, String> {
     Ok(Some(got).filter(|v| dict(v).is_some()))
 }
 
+/// `exists` then `get_bytes`: the stored object's bytes, none when there is no object.
+async fn read_bytes(key: &str) -> Result<Option<Vec<u8>>, String> {
+    if !crate::storage::exists(key).await? {
+        return Ok(None);
+    }
+    Ok(Some(crate::storage::get_bytes(key).await?))
+}
+
+/// `grid_payload.viewer_bytes`: a job's stored view as stored, by its artifact row.
+async fn job_bytes(job: uuid::Uuid) -> Result<Option<Vec<u8>>, String> {
+    let pool = crate::db::pool().ok_or("database settings unreadable")?;
+    let rows = sqlx::query("SELECT artifacts.storage_key FROM artifacts WHERE artifacts.job_id = $1 AND artifacts.logical_key = 'viewer_data'")
+        .bind(job)
+        .fetch_all(pool)
+        .await
+        .map_err(|e| e.to_string())?;
+    if rows.len() > 1 {
+        return Err("MultipleResultsFound: more than one view is stored".into());
+    }
+    let Some(row) = rows.first() else {
+        return Ok(None);
+    };
+    let key: String = row.try_get("storage_key").map_err(|e| e.to_string())?;
+    Ok(Some(crate::storage::get_bytes(&key).await?))
+}
+
+/// `build_mesh.aheld`: the build's view held once (`_study_view` for a study build: asked for once and waited for),
+/// none when there is none or it holds no dict.
+async fn held_of(m: &Mesh, wait: Duration) -> Result<Option<stored_json::Held>, Unread> {
+    let raw = if let Some(job) = m.job {
+        job_bytes(job).await?
+    } else {
+        let view = m.key("viewer_data.json");
+        let seen = |got: Vec<u8>| {
+            if let Ok(mut k) = known().lock() {
+                k.insert(m.label());
+            }
+            Some(got)
+        };
+        match read_bytes(&view).await? {
+            Some(got) => seen(got),
+            None => {
+                ask_remake(&m.study, m.number).await?;
+                let asked = Instant::now();
+                loop {
+                    if let Some(why) = Remake::of(&m.study, m.number).await.failed() {
+                        return Err(Unread::NotMade(why));
+                    }
+                    if asked.elapsed() >= wait {
+                        return Err(Unread::BeingMade);
+                    }
+                    tokio::time::sleep(REMAKE_POLL).await;
+                    if let Some(got) = read_bytes(&view).await? {
+                        break seen(got);
+                    }
+                }
+            }
+        }
+    };
+    let Some(raw) = raw else { return Ok(None) };
+    let held = stored_json::Held::new(raw).map_err(Unread::Store)?;
+    Ok(dict(&held.data).is_some().then_some(held))
+}
+
+/// `_read(m, read)`'s refusals for a view that cannot be read.
+fn unread_view(m: &Mesh, e: Unread) -> Refusal {
+    match e {
+        Unread::BeingMade => unavailable(
+            "The 3D view of this build is being made from its mesh. Try again in a minute.",
+        ),
+        Unread::NotMade(why) => match build_slots_rs::port::this_build(json!(why), "this build".into()) {
+            Ok(why) => missing(format!(
+                "The 3D view of this build could not be made: {why}. Its downloads have the full mesh."
+            )),
+            Err(e) => Refusal::Failed(e),
+        },
+        Unread::Store(e) => {
+            eprintln!("workspace mesh view unreadable for {}: {e}", m.label());
+            unavailable(STORE_DOWN)
+        }
+    }
+}
+
 /// `grid_payload.viewer_payload`: a job's stored view, by its artifact row.
 async fn job_payload(job: uuid::Uuid) -> Result<Option<Value>, String> {
     let pool = crate::db::pool().ok_or("database settings unreadable")?;
@@ -247,16 +330,27 @@ fn headed(m: &Mesh, n: i64, view: &Map<String, Value>) -> Map<String, Value> {
     out
 }
 
-/// `build_surface`: the stored view, which way is up, and its groups.
-pub(super) async fn surface(sid: uuid::Uuid, n: i64) -> Served<Value> {
+/// `build_surface`: the stored view held once (`aheld`), which way is up, and its groups; the held view puts its long
+/// texts back as stored (`_sent`: `held.pieces(with_regions(out))`).
+pub(super) async fn surface(sid: uuid::Uuid, n: i64) -> Served<(Value, stored_json::Held)> {
     let m = mesh(sid, n).await?;
-    let surface = surface_of(&m).await?;
-    let surface = dict(&surface).ok_or_else(|| "the surface is not a dict".to_owned())?;
+    let held = held_of(&m, REMAKE_WAIT)
+        .await
+        .map_err(|e| unread_view(&m, e))?
+        .ok_or_else(no_mesh)?;
+    let up = job_status::stored_up_axis(&sid.to_string()).await;
+    let surface = held
+        .data
+        .get("surface")
+        .filter(|s| truthy(s))
+        .ok_or_else(no_mesh)?;
+    let surface = dict(surface).ok_or_else(|| "the surface is not a dict".to_owned())?;
     let mut out = headed(&m, n, surface);
-    if let Some(up) = job_status::stored_up_axis(&sid.to_string()).await {
+    if let Some(up) = up {
         out.insert("up_axis".into(), json!(up));
     }
-    Ok(view_shape_rs::port::with_regions(&mut Value::Object(out))?)
+    let out = view_shape_rs::port::with_regions(&mut Value::Object(out))?;
+    Ok((out, held))
 }
 
 /// `build_quality`: every measure build `n`'s mesh can be coloured by, and with `metric` that measure's per-face values.
@@ -310,30 +404,38 @@ async fn keep(key: &str, body: &Value) {
     }
 }
 
-/// `build_grid_surface`: the kept grid, else made now from the view.
-pub(super) async fn grid(sid: uuid::Uuid, n: i64) -> Served<Value> {
+/// `build_grid_surface`: the kept grid held once (`grid_held_at`), else made now from the view and held as written.
+pub(super) async fn grid(sid: uuid::Uuid, n: i64) -> Served<(Value, stored_json::Held)> {
     let m = mesh(sid, n).await?;
     let key = m.key("viewer_grid.json");
-    let kept = match read_json(&key).await {
-        Ok(kept) => kept.filter(|g| g.get("patches").is_some_and(|p| !p.is_null())),
+    let kept = match read_bytes(&key).await.and_then(|raw| raw.map(stored_json::Held::new).transpose()) {
+        Ok(kept) => kept.filter(|g| {
+            dict(&g.data).is_some() && g.data.get("patches").is_some_and(|p| !p.is_null())
+        }),
         Err(e) => {
             eprintln!("grid payload cache unreadable for {}: {e}", m.label());
             None
         }
     };
-    let grid = match kept {
-        Some(grid) => grid,
+    let held = match kept {
+        Some(held) => held,
         None => {
             let surface = surface_of(&m).await?;
-            made(&m, &key, &surface).await.map_err(|e| {
+            let grid = made(&m, &key, &surface).await.map_err(|e| {
+                eprintln!("workspace grid unreadable for {}: {e}", m.label());
+                unavailable(STORE_DOWN)
+            })?;
+            // (`Held(grid)`: the grid as `_json_bytes` wrote it)
+            stored_json::Held::new(stored_json::compact(&grid).into_bytes()).map_err(|e| {
                 eprintln!("workspace grid unreadable for {}: {e}", m.label());
                 unavailable(STORE_DOWN)
             })?
         }
     };
-    let grid = dict(&grid).ok_or_else(|| "the grid is not a dict".to_owned())?;
+    let grid = dict(&held.data).ok_or_else(|| "the grid is not a dict".to_owned())?;
     let mut out = Value::Object(headed(&m, n, grid));
-    Ok(view_shape_rs::port::with_regions(&mut out)?)
+    let out = view_shape_rs::port::with_regions(&mut out)?;
+    Ok((out, held))
 }
 
 /// The grid made from the view and kept; past the cap the geometry service does both.

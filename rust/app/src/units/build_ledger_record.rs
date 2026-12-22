@@ -94,7 +94,7 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
                 build_views::grid(sid, n).await
             };
             return match got {
-                Ok(body) => match crate::stored_json::held_json(&crate::stored_json::from_port(body)) {
+                Ok((body, held)) => match held.pieces(&crate::stored_json::from_port(body)) {
                     Ok(bytes) => python_api::in_pieces(
                         python_api::accepts_gzip(&headers),
                         bytes,
