@@ -49,7 +49,7 @@
 }
 /* THE STUDIO LIGHT (the default set): the site's black at the top, a soft neutral lift at the foot - never flat black,
    never brown - so the part and the glass over it read */
-[data-viewport="charcoal"]{--viewer-canvas-top:#0a0a0a;--viewer-canvas:#3a3935}
+:root:where(:not([data-viewport])),[data-viewport="charcoal"]{--viewer-canvas-top:#0a0a0a;--viewer-canvas:#3a3935}
 
 /* ============================== the glass work area ============================== */
 /* The mesh fills the whole work area under the top row, as with the chat folded; the chat column and the result panel

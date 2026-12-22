@@ -166,11 +166,11 @@
    shell/appearance.js sets data-viewport on <html> before the first paint; the viewers re-read the gradient when it
    changes ("hexera:theme"). The menu's swatches wear the same attribute, so each swatch is drawn from its own block
    here and no colour is written twice.
-     Classic CAE is the default when nothing is saved (14 Dec, Areen: a bluish viewport). Charcoal is the midnight
+     Charcoal is the default, also on a page that has set nothing yet (22 Dec, Areen: keep it black): it is the midnight
    look of :root above, exactly; Neutral is the old navy-to-slate. The panel sets keep the chat on --background and
    the input strip on --surface-2, one step lighter, as the midnight look does.
 / */
-[data-viewport="charcoal"],[data-viewport="softblue"],[data-viewport="neutral"],[data-viewport="studio"]{
+:root:where(:not([data-viewport])),[data-viewport="charcoal"],[data-viewport="softblue"],[data-viewport="neutral"],[data-viewport="studio"]{
   /* the midnight panels, as :root has them */
   --canvas:#050505;
   --background:#0c0c0c;
@@ -186,11 +186,11 @@
   --text-muted:#b9b8ad;
   --text-faint:#86857c;
 }
-[data-viewport="charcoal"]{--viewer-canvas-top:#141311;--viewer-canvas:#38332e}
+:root:where(:not([data-viewport])),[data-viewport="charcoal"]{--viewer-canvas-top:#141311;--viewer-canvas:#38332e}
 [data-viewport="softblue"]{--viewer-canvas-top:#121a24;--viewer-canvas:#46586c}
 [data-viewport="neutral"]{--viewer-canvas-top:#0c182a;--viewer-canvas:#32455a}     /* navy to slate */
 [data-viewport="studio"]{--viewer-canvas-top:#3a3d42;--viewer-canvas:#a3a8ae}      /* studio grey */
-:root:where(:not([data-viewport])),[data-viewport="cae"]{
+[data-viewport="cae"]{
   /* Classic CAE: cool graphite panels, a bright blue viewport */
   --canvas:#0f1114;
   --background:#14171b;
