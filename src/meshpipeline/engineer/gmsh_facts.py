@@ -754,8 +754,11 @@ def scene_facts(gmsh, unit_to_mm: float = 1.0, *, surface: bool = False) -> tupl
     return facts, arrays
 
 
-def _edge_lengths(X: np.ndarray, conn: np.ndarray) -> np.ndarray:
-    """Mean edge length of each element from its corner nodes (rows of `conn`, corners first)."""
+def _edge_lengths(X: np.ndarray, conn: np.ndarray | None = None) -> np.ndarray:
+    """Mean edge length of each element from its corner nodes (rows of `conn`, corners first); without `conn`, X is
+    tetrahedra's own coordinates (E, 4 or more, 3)."""
+    if conn is None:
+        return sum(np.linalg.norm(X[:, a] - X[:, b], axis=1) for a, b in _EDGES[4]) / len(_EDGES[4])
     corners = conn.shape[1]
     pairs = _EDGES.get(corners)
     if pairs is None:            # a triangle (3) or a quad (4 in 2D is handled by the caller)
@@ -803,6 +806,14 @@ _FACES = {4: [(0, 1, 2, -1), (0, 1, 3, -1), (0, 2, 3, -1), (1, 2, 3, -1)],
           5: [(0, 1, 2, 3), (0, 1, 4, -1), (1, 2, 4, -1), (2, 3, 4, -1), (3, 0, 4, -1)]}
 
 
+def _least(v: np.ndarray, n: int) -> np.ndarray:
+    """The places of the n smallest values, smallest first, ties in the order they stand."""
+    if n >= len(v):
+        return np.argsort(v, kind="stable")
+    at = np.flatnonzero(v <= np.partition(v, n - 1)[n - 1])
+    return at[np.argsort(v[at], kind="stable")][:n]
+
+
 def _node_places(gmsh, index: np.ndarray, n: int) -> tuple[np.ndarray, np.ndarray]:
     """For every node row: the dimension (0 corner, 1 edge, 2 face, 3 inside) and tag of the CAD entity it lies on."""
     dim = np.full(n, 3, dtype=np.int64)
@@ -827,9 +838,9 @@ def bad_elements(gmsh, index: np.ndarray, X: np.ndarray, blocks: list[dict[str, 
     C = np.vstack([b["c"] for b in blocks])
     H = np.concatenate([b["h"] for b in blocks])
     starts = np.cumsum([0] + [len(b["q"]) for b in blocks])
+    x = C[:, 0]
     under = int((q < floor).sum())
-    order = np.argsort(q, kind="stable")
-    pick = order[:max(WORST_LISTED, min(under, WORST_CAP))]
+    pick = _least(q, max(WORST_LISTED, min(under, WORST_CAP)))
     ndim, ntag = _node_places(gmsh, index, len(X))
     on_face = np.flatnonzero(ndim == 2)
     prefix = {0: "V", 1: "E", 2: "F"}
@@ -852,9 +863,10 @@ def bad_elements(gmsh, index: np.ndarray, X: np.ndarray, blocks: list[dict[str, 
         if k < 40:
             # its corners, so a picture can outline the element itself
             row["corners_mm"] = [[_r7(x) for x in p] for p in pts]
-            near = np.linalg.norm(C - C[i], axis=1) <= 3.0 * max(float(H[i]), 1e-12)
-            near[i] = False
-            if near.any():
+            r = 3.0 * max(float(H[i]), 1e-12)
+            near = np.flatnonzero(np.abs(x - C[i, 0]) <= r)
+            near = near[(np.linalg.norm(C[near] - C[i], axis=1) <= r) & (near != i)]
+            if len(near):
                 row["neighbours_size_mm"] = _r(float(np.median(H[near])))
         rows.append(row)
     return {"floor": floor, "under_floor": under, "listed": len(rows), "worst": rows, "metric": metric}
@@ -866,6 +878,7 @@ def growth(blocks: list[dict[str, Any]], X: np.ndarray | None = None) -> dict[st
     keys, owner = [], []
     H = np.concatenate([b["h"] for b in blocks])
     start = 0
+    mix = np.int64(-7046029254386353131)        # spreads a face's nodes over one 64-bit number (wrapping)
     for b in blocks:
         faces = _FACES.get(b["conn"].shape[1])
         if faces is None:
@@ -873,20 +886,21 @@ def growth(blocks: list[dict[str, Any]], X: np.ndarray | None = None) -> dict[st
             continue
         conn = b["conn"]
         for f in faces:
-            cols = [conn[:, j] if j >= 0 else np.full(len(conn), -1, dtype=np.int64) for j in f]
-            keys.append(np.sort(np.stack(cols, axis=1), axis=1))
+            four = [conn[:, j] if j >= 0 else np.full(len(conn), -1, dtype=np.int64) for j in f]
+            c = np.sort(np.stack(four, axis=1), axis=1)
+            keys.append(((c[:, 0] * mix + c[:, 1]) * mix + c[:, 2]) * mix + c[:, 3])
             owner.append(np.arange(len(conn), dtype=np.int64) + start)
         start += len(b["h"])
     if not keys:
         return None
-    K = np.vstack(keys)
+    K = np.concatenate(keys)
     O = np.concatenate(owner)
-    order = np.lexsort(K.T[::-1])
+    order = np.argsort(K)
     K, O = K[order], O[order]
-    same = np.all(K[1:] == K[:-1], axis=1)
+    same = K[1:] == K[:-1]
     if not same.any():
         return None
-    a, b = O[:-1][same], O[1:][same]
+    a, b = np.minimum(O[:-1][same], O[1:][same]), np.maximum(O[:-1][same], O[1:][same])
     ratio = np.maximum(H[a], H[b]) / np.maximum(np.minimum(H[a], H[b]), 1e-12)
     starts = np.cumsum([0] + [len(blk["h"]) for blk in blocks])
 
@@ -913,7 +927,7 @@ def _r7(v) -> float:
 def _jumps(C: np.ndarray, H: np.ndarray, a: np.ndarray, b: np.ndarray, ratio: np.ndarray,
            corners=None) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
-    for k in np.argsort(-ratio, kind="stable")[:400]:
+    for k in _least(-ratio, 400):
         i, j = int(a[k]), int(b[k])
         at = (C[i] + C[j]) / 2
         small = float(min(H[i], H[j]))
@@ -956,6 +970,11 @@ GMSH_TET10_TO_SOLVER = (0, 1, 2, 3, 4, 5, 6, 7, 9, 8)
 
 #: the solver measures kept per tetrahedron block (engines/fea_quality.element_measures)
 _TET_KEYS = ("scaled_jacobian", "aspect", "jac_ratio", "min_dihedral", "max_dihedral")
+#: WHAT IS KEPT OF EVERY TETRAHEDRON BESIDE THE MESH, in the mesh file's order, so a local fix on it measures only the
+#: elements it changes: the solver measures, the mean edge, the limits it is past (fea_region_tools.past_bits) and the shape the region
+#: tools hold
+EACH = (*_TET_KEYS, "past", "held_shape", "size")
+EACH_FILE = "elements.npz"
 
 
 #: tetrahedra measured at a time: a chunk's arrays stay near the processor's cache
@@ -968,17 +987,42 @@ def tet_measures(X: np.ndarray) -> dict[str, np.ndarray]:
     curved included), the aspect and Jacobian ratios, the dihedral angles."""
     from meshpipeline.engines.determinism import job_cpus
     from meshpipeline.engines.fea_quality import element_measures
+    from meshpipeline.engines.gmsh.fea_region_tools import past_bits
 
     def one(at: int) -> list[np.ndarray]:
         m = element_measures(X[at:at + _TET_CHUNK])
-        return [np.asarray(m[key], dtype=float) for key in _TET_KEYS]
+        return [*(np.asarray(m[key], dtype=float) for key in _TET_KEYS), past_bits(m, 2 if X.shape[1] == 10 else 1),
+                np.asarray(m["scaled_jacobian_curved"], dtype=float), _edge_lengths(X[at:at + _TET_CHUNK])]
     starts = range(0, len(X), _TET_CHUNK)
     if len(starts) < 2:
         got = [one(at) for at in starts]
     else:                                 # (numpy lets go of Python's lock while it computes)
         with ThreadPoolExecutor(max_workers=max(1, min(int(job_cpus()), len(starts)))) as pool:
             got = list(pool.map(one, starts))
-    return {k: np.concatenate([g[i] for g in got]) if got else np.zeros(0) for i, k in enumerate(_TET_KEYS)}
+    return {k: np.concatenate([g[i] for g in got]) if got else np.zeros(0) for i, k in enumerate(EACH)}
+
+
+def keep_each(folder: Path, tags: np.ndarray, each: dict[str, np.ndarray]) -> None:
+    np.savez(folder / EACH_FILE, tags=tags, **each)
+
+
+def each_of(folder: Path, msh) -> dict[str, np.ndarray]:
+    """Every tetrahedron's kept measures (EACH) of the build in `folder` whose mesh file is `msh` (msh_file.MshFile):
+    as the build kept them when they are of this very mesh, else measured now."""
+    _k, tags, nodes = msh.getElements(3)
+    try:
+        with np.load(folder / EACH_FILE) as got:
+            if np.array_equal(got["tags"], tags[0]):
+                return {k: got[k] for k in EACH}
+    except (OSError, KeyError, ValueError):
+        pass
+    ids, xyz, _p = msh.getNodes()
+    row = np.zeros(int(ids.max()) + 1, dtype=np.int64)
+    row[ids] = np.arange(len(ids))
+    c = row[nodes[0]].reshape(len(tags[0]), -1)
+    if c.shape[1] == 10:
+        c = c[:, list(GMSH_TET10_TO_SOLVER)]
+    return tet_measures(xyz.reshape(-1, 3)[c])
 
 
 def shape_measures(blocks: list[np.ndarray], measured: list[dict[str, np.ndarray]] | None = None) -> dict[str, Any]:
@@ -1017,13 +1061,16 @@ def through_wall(scene: dict[str, Any], faces: dict[str, Any]) -> dict[str, floa
     return out
 
 
-def mesh_facts(gmsh, unit_to_mm: float = 1.0) -> tuple[dict[str, Any], dict[str, np.ndarray]]:
+def mesh_facts(gmsh, unit_to_mm: float = 1.0, each: dict[str, np.ndarray] | None = None
+               ) -> tuple[dict[str, Any], dict[str, np.ndarray]]:
     """The measured element size of the built mesh on every part, face and edge (mean edge length of each element,
     then its spread), the element kinds and counts, and the shape figure; plus element centroids and sizes for
     lookups anywhere. The shape figure (an FEA solid mesh, the one route that builds with gmsh here): the corner
     scaled Jacobian of every tetrahedron (#1130, held to SHAPE_FLOOR; a 10-node tet invalid when curved reads below 0)
     and Verdict's corner scaled Jacobian on its hexahedra, prisms and pyramids (engines/solid_shape); gmsh minSICN for
-    any block that cannot be measured so, said in the metric."""
+    any block that cannot be measured so, said in the metric. `gmsh`: gmsh itself, or a mesh file (msh_file.MshFile).
+    `each`: every tetrahedron's measures (EACH) in the mesh's order, taken as they are; given empty, filled with those
+    taken here (and their element "tags"), when the mesh is tetrahedra alone."""
     k = float(unit_to_mm)
     tags, xyz, _ = gmsh.model.mesh.getNodes()
     index = np.full(int(tags.max()) + 1 if len(tags) else 1, -1, dtype=np.int64)
@@ -1041,6 +1088,8 @@ def mesh_facts(gmsh, unit_to_mm: float = 1.0) -> tuple[dict[str, Any], dict[str,
     # the kinds read on gmsh minSICN, and why a tetrahedron block's scaled Jacobian could not be measured
     sicn_kinds: set[str] = set()
     sj_missing: list[str] = []
+    known, at = each if each else None, 0
+    tet_tags: list[np.ndarray] = []
     for _d, v in gmsh.model.getEntities(3):
         types, etags, nodes = gmsh.model.mesh.getElements(3, v)
         per = []
@@ -1052,7 +1101,8 @@ def mesh_facts(gmsh, unit_to_mm: float = 1.0) -> tuple[dict[str, Any], dict[str,
             nn = gmsh.model.mesh.getElementProperties(int(t))[3]
             used.append(np.unique(np.asarray(n, dtype=np.int64)))
             conn = index[np.asarray(n, dtype=np.int64).reshape(-1, nn)[:, :c]]
-            h = _edge_lengths(X, conn)
+            tets = int(t) in (4, 11)
+            h = known["size"][at:at + len(conn)] if tets and known is not None else _edge_lengths(X, conn)
             per.append(h)
             cents.append(X[conn].mean(axis=1))
             sizes.append(h)
@@ -1061,17 +1111,23 @@ def mesh_facts(gmsh, unit_to_mm: float = 1.0) -> tuple[dict[str, Any], dict[str,
             out["kinds"][kind] = out["kinds"].get(kind, 0) + int(len(h))
             out["elements"] += int(len(h))
             q = None
-            if int(t) in (4, 11):
+            if tets:
                 # C (16 Dec): the solver's shape measures on the tetrahedra, midside nodes in the solver's order
-                full = index[np.asarray(n, dtype=np.int64).reshape(-1, nn)]
-                if nn == 10:
-                    full = full[:, list(GMSH_TET10_TO_SOLVER)]
-                tet_x.append(X[full])
                 tet_m.append(None)
+                tet_tags.append(np.asarray(et, dtype=np.int64))
+                if known is not None:
+                    tet_m[-1] = {key: known[key][at:at + len(h)] for key in EACH}
+                    at += len(h)
+                    tet_x.append(np.zeros((0, nn, 3)))
+                else:
+                    full = index[np.asarray(n, dtype=np.int64).reshape(-1, nn)]
+                    if nn == 10:
+                        full = full[:, list(GMSH_TET10_TO_SOLVER)]
+                    tet_x.append(X[full])
                 # THE FEA SHAPE FIGURE (#1130): the corner scaled Jacobian, the one the limit, the list and the
                 # panel read. LOCAL FIX, NEVER FATAL: a block it cannot be measured on reads gmsh minSICN, said
                 try:
-                    tet_m[-1] = tet_measures(tet_x[-1])
+                    tet_m[-1] = tet_m[-1] or tet_measures(tet_x[-1])
                     q = tet_m[-1]["scaled_jacobian"]
                 except Exception as exc:      # noqa: BLE001
                     sj_missing.append(f"{kind} in P{v}: {type(exc).__name__}: {exc}"[:200])
@@ -1100,6 +1156,8 @@ def mesh_facts(gmsh, unit_to_mm: float = 1.0) -> tuple[dict[str, Any], dict[str,
             out["shape"] = shape_measures(tet_x, tet_m)
         except Exception as exc:      # noqa: BLE001 - the solver measures are a LOOK; the mesh stands without them
             out["shape"] = {"error": f"{type(exc).__name__}: {exc}"[:200]}
+    if each is not None and known is None and tet_m and all(tet_m) and set(out["kinds"]) == {"tetrahedra"}:
+        each.update({key: np.concatenate([m[key] for m in tet_m]) for key in EACH}, tags=np.concatenate(tet_tags))
     # THE NODES OF THE SOLID MESH (16 Dec): the model's node list also holds nodes no volume element uses - the
     # mid-side nodes of a second-order surface on linear tets (the demo shaft: 48,653 listed, 21,383 in its tets) -
     # so the count is of the nodes the volume elements hold, the figure a solver deck carries
@@ -1171,8 +1229,10 @@ def mesh_facts(gmsh, unit_to_mm: float = 1.0) -> tuple[dict[str, Any], dict[str,
                 conn = np.vstack([conn[:, [0, 1, 2]], conn[:, [0, 2, 3]]])
             tris.append(conn)
             towner.append(np.full(len(conn), s, dtype=np.int64))
-    arrays = {"C": C, "H": H, "O": O, "MX": X,
-              "MT": np.vstack(tris) if tris else np.zeros((0, 3), dtype=np.int64),
+    # (only the surface's own nodes go with it: the solid's are most of them and nothing draws those)
+    T = np.vstack(tris) if tris else np.zeros((0, 3), dtype=np.int64)
+    on = np.unique(T)
+    arrays = {"C": C, "H": H, "O": O, "MX": X[on], "MT": np.searchsorted(on, T),
               "MF": np.concatenate(towner) if towner else np.zeros(0, dtype=np.int64)}
     return out, arrays
 

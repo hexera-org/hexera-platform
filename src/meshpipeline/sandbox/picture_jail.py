@@ -144,15 +144,16 @@ def _env(work: Path) -> dict[str, str]:
             "LANG": "C.UTF-8", "PYTHONDONTWRITEBYTECODE": "1"}
 
 
-def run_mesh(code: str, part: bytes, keep: Path, *, cores: int = 1) -> Run:
-    """Run Opus's meshing script jailed on `part` (a BREP in mm); its mesh, as plain arrays, is copied to `keep`."""
+def run_mesh(code: str, part: bytes, keep: Path, *, cores: int = 1, surface: bytes | None = None) -> Run:
+    """Run Opus's meshing script jailed on `part` (a BREP in mm); its mesh, as plain arrays, is copied to `keep`.
+    `surface`: the script is for one spot of this surface mesh (engineer/spot), and only the spot's mesh comes back."""
     try:
         total = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
     except (ValueError, OSError):
         total = 16 * 1024 ** 3
     lim = Limits(memory_bytes=max(8 * 1024 ** 3, int(total)), cpu_s=int(MESH_WALL_S * max(1, cores)),
                  wall_s=MESH_WALL_S, file_bytes=8 * 1024 ** 3)
-    return run(code, {"part.brep": part}, limits=lim, mesh_to=Path(keep), cores=max(1, int(cores)))
+    return run(code, {"part.brep": part, **({"surface.npz": surface} if surface else {})}, limits=lim, mesh_to=Path(keep), cores=max(1, int(cores)))
 
 
 def run(code: str, data: Mapping[str, bytes], *, limits: Limits = Limits(), mesh_to: Path | None = None,

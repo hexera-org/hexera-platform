@@ -189,3 +189,31 @@ def test_a_build_with_invalid_cells_stops_for_opus_instead_of_being_built_again(
     assert spot["faces"] == ["F1"] and spot["kind"] == "layered" and spot["at_mm"] == [[20, 20, 0]]
     route.build(run, "b2", [*SIZE, {"op": "fix_spot", "base": "b1", "how": "layer_check"}])
     assert calls == [False, True]
+
+
+def test_one_tool_serves_both_meshers_and_each_is_held_to_its_own_fixes():
+    from meshpipeline.engineer import cfd_wall, spot
+    from meshpipeline.engineer import controls as C
+    from meshpipeline.engineer.routes import hexcore_spot as HCS
+    from meshpipeline.engineer.routes.foam_cfd import CfMeshCfd, SnappyCfd
+    from meshpipeline.engineer.routes.gmsh_fea import GmshFea
+    from meshpipeline.engineer.routes.hexcore import HexCore
+    assert SnappyCfd.fixer is FS and CfMeshCfd.fixer is None
+    assert GmshFea.fixer is spot and HexCore.fixer is HCS
+    assert {m.FILE for m in C.spot_modules()} == {cfd_wall.FILE}
+    for m in C.spot_modules():
+        assert {"OP", "HOWS", "problems", "read"} <= set(dir(m)) and m.OP == "fix_spot"
+    assert FS.problems({"how": "finer_cells", "size_mm": 1}) and HCS.problems({"how": "snap", "tolerance": 2})
+    assert not FS.problems({"how": "layers", "count": 0})
+    assert spot.problems({"how": "layers", "count": 0}) and spot.problems({"how": "remesh", "faces": ["F1"]})
+    assert not spot.problems({"how": "fill_with", "volume_mesher": "hxt"})
+    # everything any of them does can be asked for with the one tool
+    from meshpipeline.engineer.tools import ACT
+    tool = next(t["function"] for t in ACT if t["function"]["name"] == "fix_spot")
+    assert set(tool["parameters"]["properties"]["how"]["enum"]) == {h for m in C.spot_modules() for h in m.HOWS}
+
+
+def test_fixes_that_get_nowhere_are_counted():
+    a = {"kind": "layered", "faces": ["F1"], "count": 5}
+    assert FS.no_progress([a, a, a]) == 2
+    assert FS.no_progress([a, {**a, "count": 3}]) == 0 and FS.no_progress([a, {**a, "kind": "snapped"}]) == 0

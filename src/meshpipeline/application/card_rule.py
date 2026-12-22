@@ -278,6 +278,15 @@ def set_repair(session_id: str, card_id: str | None, revision: int | None, choic
     return OK, row
 
 
+def repair_when_over(session_id: str, why: str) -> bool:
+    """OPUS SENDS THE CAD TO REPAIR (fix_wall): kept on the started card, and carried out when its run ends (repair_again,
+    by the job_end hook), so the card never changes under a run that is still going."""
+    row = front(session_id)
+    if row is None or row.get("state") != APPROVED or row.get("kind") in REPAIR_LOCKED:
+        return False
+    return bool(_write(session_id, {**row, "repair_next": str(why or "")}))
+
+
 def repair_again(session_id: str, why: str, *, job_id: str = "") -> dict[str, Any] | None:
     """A DIRECT RUN WHOSE CAD COULD NOT BE MESHED: its card comes back waiting, the same card as its next revision, with
     "repair" chosen and why. Nothing starts: its Proceed does. None when the card in front is no longer that run's."""
@@ -286,7 +295,7 @@ def repair_again(session_id: str, why: str, *, job_id: str = "") -> dict[str, An
             or repair_of(row)["choice"] != DIRECT \
             or (job_id and str((row.get("started") or {}).get("job_id") or "") != str(job_id)):
         return None
-    row = {**{k: v for k, v in row.items() if k not in ("started", "approved_at", "pressed_at")}, "state": WAITING,
+    row = {**{k: v for k, v in row.items() if k not in ("started", "approved_at", "pressed_at", "repair_next")}, "state": WAITING,
            "revision": int(row.get("revision") or 1) + 1, "at": time.time(),
            "repair": {"choice": REPAIR, "why": str(why or ""), "by": "run"}}
     if not _write(session_id, row):

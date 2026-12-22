@@ -92,12 +92,13 @@ def geometry_digest(shape) -> str:
 
 
 def cache_key(shape, *, mm_per_unit: float, budget_s: float | None = None, plates: bool = True,
-              slivers: bool = True) -> str:
+              slivers: bool = True, walls_out: list | None = None) -> str:
     from meshpipeline.cad.midsurface import VERSION
 
     settings = {"geometry": geometry_digest(shape), "mm": repr(round(float(mm_per_unit), 12)),
                 "budget": None if budget_s is None else repr(float(budget_s)), "plates": bool(plates),
-                "slivers": bool(slivers), "version": VERSION, "code": _code_digest()}
+                "slivers": bool(slivers), "version": VERSION, "code": _code_digest(),
+                **({"walls_out": sorted(map(sorted, walls_out))} if walls_out else {})}
     return hashlib.sha256(json.dumps(settings, sort_keys=True).encode()).hexdigest()
 
 
@@ -136,14 +137,15 @@ def fingerprint(shape, mm_per_unit: float) -> str:
 
 
 def alias_key(shape, *, mm_per_unit: float, budget_s: float | None = None, plates: bool = True,
-              slivers: bool = True, finger: str | None = None) -> str:
+              slivers: bool = True, walls_out: list | None = None, finger: str | None = None) -> str:
     """THE SECOND KEY: cache_key with the faces' fingerprint for the geometry's bytes. `finger`: fingerprint(shape),
     when it was read already."""
     from meshpipeline.cad.midsurface import VERSION
 
     settings = {"faces": finger or fingerprint(shape, mm_per_unit), "mm": repr(round(float(mm_per_unit), 12)),
                 "budget": None if budget_s is None else repr(float(budget_s)), "plates": bool(plates),
-                "slivers": bool(slivers), "version": VERSION, "code": _code_digest(), "alias": 1}
+                "slivers": bool(slivers), "version": VERSION, "code": _code_digest(),
+                **({"walls_out": sorted(map(sorted, walls_out))} if walls_out else {}), "alias": 1}
     return hashlib.sha256(json.dumps(settings, sort_keys=True).encode()).hexdigest()
 
 

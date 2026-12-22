@@ -25,6 +25,7 @@ from pathlib import Path
 import numpy as np
 
 from meshpipeline.engines.bodyfit import internal_plan as _IP
+from meshpipeline.engines.bodyfit import wall_spot as WS
 
 MM = 1000.0
 FAILED = 4
@@ -732,15 +733,21 @@ def surface_from_wrap(ws: Path, spec: dict, rec: dict) -> int:
     _start(gmsh)
     try:
         gmsh.model.add("fluid")
-        tags = {k: gmsh.model.addDiscreteEntity(2) for k in range(len(names)) if (L2 == k).any()}
-        first = next(iter(tags.values()))
+        # (one surface per closed body on the wall too: bodyfit_mesh.add_bodies)
+        from meshpipeline.engines.bodyfit.bodyfit_mesh import bodies
+        body = bodies(WF2)
+        groups = {k: [np.flatnonzero((L2 == k) & (body == b)) for b in np.unique(body[L2 == k])]
+                  for k in range(len(names)) if (L2 == k).any()}
+        tags = {k: [gmsh.model.addDiscreteEntity(2) for _g in g] for k, g in groups.items()}
+        first = next(iter(tags.values()))[0]
         gmsh.model.mesh.addNodes(2, first, list(range(1, len(W2) + 1)), W2.ravel().tolist())
         etag = 1
-        for k, tag in tags.items():
-            f = WF2[L2 == k]
-            gmsh.model.mesh.addElementsByType(tag, 2, list(range(etag, etag + len(f))), (f + 1).ravel().tolist())
-            etag += len(f)
-            gmsh.model.addPhysicalGroup(2, [tag], name=names[k])
+        for k, own in tags.items():
+            for tag, rows in zip(own, groups[k], strict=True):
+                f = WF2[rows]
+                gmsh.model.mesh.addElementsByType(tag, 2, list(range(etag, etag + len(f))), (f + 1).ravel().tolist())
+                etag += len(f)
+            gmsh.model.addPhysicalGroup(2, own, name=names[k])
         rec["triangles"] = int(len(WF2))
         gmsh.option.setNumber("Mesh.SaveAll", 0)
         gmsh.option.setNumber("Mesh.Binary", 1)
@@ -748,6 +755,15 @@ def surface_from_wrap(ws: Path, spec: dict, rec: dict) -> int:
         return 0
     finally:
         gmsh.finalize()
+
+
+def _failed_first(gmsh, bare: list[int]) -> list[int]:
+    """The faces gmsh itself names after a stop first, else every bare one."""
+    try:
+        named = [int(t) for d, t in gmsh.model.mesh.getLastEntityError() if int(d) == 2 and int(t) in bare]
+    except Exception:  # noqa: BLE001 - a gmsh that does not say
+        named = []
+    return named or bare
 
 
 def surface(ws: Path, spec: dict, rec: dict) -> int:
@@ -842,7 +858,20 @@ def surface(ws: Path, spec: dict, rec: dict) -> int:
         ES.set_background(gmsh, e_ids)
         gmsh.option.setNumber("Mesh.MeshSizeFromCurvature", curvature_points(spec))
         gmsh.option.setNumber("Mesh.MeshSizeExtendFromBoundary", 0)
-        _gate_generate(gmsh, rec, "wall")
+        if WS.asks(spec):
+            WS.keep(gmsh, ws, mesh=False)
+        for f in spec.get(WS.FIXES) or []:
+            WS.set_before(gmsh, f, rec, size_law(ws, spec, floor))
+        try:
+            _gate_generate(gmsh, rec, "wall")
+        except Exception as exc:
+            bare = [int(s) for _d, s in gmsh.model.getEntities(2) if not len(gmsh.model.mesh.getElementsByType(2, s)[0])]
+            if WS.asks(spec) and bare:
+                rec["spot"] = WS.spot("faces", f"gmsh stopped on the wall inside the part ({str(exc)[:160]}): "
+                                      f"{len(bare)} face(s) have no triangles", WS.of_faces(gmsh, _failed_first(gmsh, bare)),
+                                      count=len(bare), surface_kept=False)
+                rec["spot"]["ways"] = [w for w in rec["spot"]["ways"] if w != "script"]
+            raise
         marked: list[dict] = []
         from meshpipeline.engines.bodyfit import mark_sizing as MKS
         if spec.get(MKS.PLAN_KEY):
@@ -1101,9 +1130,16 @@ def _outward(X: np.ndarray, T: np.ndarray, groups: np.ndarray) -> np.ndarray:
     return T
 
 
-def _gen3(gmsh, rec: dict) -> None:
+def _gen3(gmsh, rec: dict, only: int = 0) -> None:
     """LAD-cfd-25: HXT first; when it refuses the surface, Delaunay, then frontal."""
     notes = rec.setdefault("notes", [])
+    if only:
+        # (the engineer drives: the filler it chose, and a stop with its place where that one stops)
+        from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
+        gmsh.option.setNumber("Mesh.Algorithm3D", only)
+        BM._generate_named(gmsh, rec)
+        rec["algo3d"] = only
+        return
     for alg in ALGORITHMS_3D:
         gmsh.option.setNumber("Mesh.Algorithm3D", alg)
         try:
@@ -1197,7 +1233,16 @@ def route_b(ws: Path, spec: dict, rec: dict) -> int:
         gmsh.model.addPhysicalGroup(3, [vol], name="fluid")
         _volume_options(gmsh, spec, ws)
         t = time.monotonic()
-        _gen3(gmsh, rec)
+        from meshpipeline.engines.bodyfit import spot_fill as SF
+        if SF.driven(spec):
+            from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
+            try:
+                _gen3(gmsh, rec, only=SF.filler(spec))
+            except Exception:
+                SF.name_a_place(ws, spec, rec, *BM._wall_mesh(gmsh, None))
+                raise
+        else:
+            _gen3(gmsh, rec)
         rec["volume_s"] = round(time.monotonic() - t, 1)
         _write(gmsh, ws, "iB", rec)
         return 0
@@ -1525,11 +1570,12 @@ def cap_inside_rings(P: np.ndarray, loops: list[np.ndarray], normal) -> tuple[np
     return xyz[~on], T
 
 
-def _stack_and_caps(X, allT, grp, n_ports, V, T, remap, h1, g, n, rec):
+def _stack_and_caps(X, allT, grp, n_ports, V, T, remap, h1, g, n, rec, ws=None, spec=None):
     """Route iP's stack and the triangles that close its filler surface at the openings: (stack, points (the stack's,
     then the caps' own), filler surface + caps, {sorted cap triangle: port}, port per point for the rim's prism sides
     (0: none)). Flat caps meet the stack in their plane (ENG-15); the others close as staged, their rims bare."""
     from meshpipeline.engines.bodyfit import prism_layers as PL
+    from meshpipeline.engines.bodyfit import spot_fill as SF
     planes = cap_planes(X, allT, grp, n_ports)
     meet_ports = [i for i, c in enumerate(planes) if c["flat"]]
     rec["caps_flat"] = len(meet_ports)
@@ -1556,7 +1602,10 @@ def _stack_and_caps(X, allT, grp, n_ports, V, T, remap, h1, g, n, rec):
             idx0[inner0] = len(V) + np.arange(len(inner0))
             closing = (X[inner0], np.vstack([idx0[allT[grp == i + 1]] for i in bare_ports]))
         stack = PL.build(V, T, first=h1, growth=g, n=n, rec=rec, bare_nodes=bare, closing=closing, keep_first=False,
-                         meets=meets or None)
+                         meets=meets or None, stepped=SF.counted(spec or {}))
+        if ws is not None and SF.driven(spec or {}):
+            SF.shape(stack, spec, rec)
+            SF.note_heights(ws, stack, spec)
         Pp, F = stack.filler_surface()
         kept = [m["port"] for m in meets if any(np.array_equal(m["nodes"], k["nodes"]) for k in stack.meets or [])]
         if len(kept) != len(meets):
@@ -1701,6 +1750,12 @@ def _add_join(gmsh, ws: Path, first_tag: int, rec: dict) -> tuple[list[int], np.
     return tags, xyz, float(j["band_max_mm"]) if "band_max_mm" in j.files else float(j["cube_min_mm"])
 
 
+def _flat_places(P: np.ndarray, tets: np.ndarray, h: float) -> list[list[float]]:
+    """The middles (mm) of a band's tetrahedra with no height, every one hexcore_band.flat_tets counts."""
+    from meshpipeline.engines.bodyfit.hexcore_band import flat_mask
+    return P[tets[flat_mask(P, tets, h)]].mean(axis=1).round(6).tolist()
+
+
 def route_p(ws: Path, spec: dict, rec: dict, *, delaunay: bool = False, cubes: bool = False) -> int:
     """Route iP (LAD-cfd-25, the external route P's layers on an internal wall): the stack grown by
     engines/bodyfit/prism_layers on the wall's own triangles, NO layers at the nodes on an opening's rim (the stack
@@ -1711,6 +1766,7 @@ def route_p(ws: Path, spec: dict, rec: dict, *, delaunay: bool = False, cubes: b
     from scipy.spatial import cKDTree
 
     from meshpipeline.engines.bodyfit import prism_layers as PL
+    from meshpipeline.engines.bodyfit import spot_fill as SF
     n = int(spec.get("layers") or 0)
     if n <= 0:
         rec["why"] = "no layers planned"
@@ -1733,17 +1789,15 @@ def route_p(ws: Path, spec: dict, rec: dict, *, delaunay: bool = False, cubes: b
     remap[wn] = np.arange(len(wn))
     V, T = X[wn], remap[Tw]
     g, h1 = float(spec["layer_growth"]), float(spec["first_m"]) * MM
-    stack, Pall0, Fall, cap_keys, capof = _stack_and_caps(X, allT, grp, len(ports), V, T, remap, h1, g, n, rec)
-    used = np.unique(Fall)
+    stack, Pall0, Fall, cap_keys, capof = _stack_and_caps(X, allT, grp, len(ports), V, T, remap, h1, g, n, rec, ws, spec)
     # the layers are grown: the fill is the step now, for the live line (engines/mesher_stage)
     from meshpipeline.engines.mesher_stage import note as note_stage
     note_stage(ws, "cells", "filling the volume")
     _start(gmsh, volume=True)
     try:
         gmsh.model.add("iP")
-        tag = gmsh.model.addDiscreteEntity(2)
-        gmsh.model.mesh.addNodes(2, tag, (used + 1).tolist(), Pall0[used].ravel().tolist())
-        gmsh.model.mesh.addElementsByType(tag, 2, [], (Fall + 1).ravel().tolist())
+        from meshpipeline.engines.bodyfit.bodyfit_mesh import add_bodies
+        tags = add_bodies(gmsh, Pall0, Fall)
         geo = gmsh.model.geo
         join_tags: list[int] = []
         join_xyz = np.zeros((0, 3))
@@ -1752,9 +1806,9 @@ def route_p(ws: Path, spec: dict, rec: dict, *, delaunay: bool = False, cubes: b
             # surfaces are the volume's holes (external flow's band is the other way round: the join outside, the layer
             # top the hole, hexcore_band.close_on_join)
             join_tags, join_xyz, cube_mm = _add_join(gmsh, ws, len(Pall0) + 1, rec)
-            geo.addVolume([geo.addSurfaceLoop([tag]), *[geo.addSurfaceLoop([s]) for s in join_tags]])
+            geo.addVolume([geo.addSurfaceLoop(tags), *[geo.addSurfaceLoop([s]) for s in join_tags]])
         else:
-            geo.addVolume([geo.addSurfaceLoop([tag])])
+            geo.addVolume([geo.addSurfaceLoop(tags)])
         geo.synchronize()
         _volume_options(gmsh, spec, ws)
         law = size_law(ws, spec)
@@ -1780,7 +1834,19 @@ def route_p(ws: Path, spec: dict, rec: dict, *, delaunay: bool = False, cubes: b
             gmsh.model.mesh.setSizeCallback(law)
         gmsh.option.setNumber("Mesh.Algorithm3D", 1 if delaunay else 10)
         t0 = time.monotonic()
-        _generate(gmsh, 3)
+        if SF.driven(spec):
+            # a stop here goes to the engineer with its place (spot_fill)
+            from meshpipeline.engines import determinism as det
+            from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
+            rec["fill_threads"] = int(gmsh.option.getNumber("General.NumThreads"))
+            gmsh.option.setNumber("Mesh.RandomSeed", int(det.GMSH_RANDOM_SEED))
+            try:
+                BM._generate_named(gmsh, rec)
+            except Exception:
+                SF.name_a_place(ws, spec, rec, *BM._wall_mesh(gmsh, None))
+                raise
+        else:
+            _generate(gmsh, 3)
         rec["volume_s"] = round(time.monotonic() - t0, 1)
         tags, xyz, fill = _fill_now(gmsh)
         opts = tuple(spec.get("core_optimisers", CORE_OPTIMISERS) or ())
@@ -1830,6 +1896,7 @@ def route_p(ws: Path, spec: dict, rec: dict, *, delaunay: bool = False, cubes: b
             # LAD-cfd-23's guard on the band: a tetrahedron with no height is a broken cell; the route is built with
             # plain tetrahedra instead (hexcore_block.filled)
             rec["why"] = f"{flat} band tetrahedra have no height"
+            rec["fill_points_mm"] = _flat_places(Pall, tets, float(spec["wall_m"]) * MM)
             return FAILED
         jd, jn = cKDTree(Pall).query(join_xyz, k=1)
         on_join[jn[jd <= 1e-9 * span]] = True

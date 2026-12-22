@@ -1098,6 +1098,11 @@ def cut_core(m: dict, centre: np.ndarray, edge: np.ndarray, dist: np.ndarray, sp
         out = [own[p["startFace"]:p["startFace"] + p["nFaces"]] for p in patches if p["name"] in names]
         return np.unique(np.concatenate(out)) if out else np.zeros(0, np.int64)
     body_cells = owners({HX.BODY_PATCH})
+    if not internal:
+        # a sheet thinner than a cube leaves no cube out of the octree, so it has no face of the body's patch and its
+        # cut was put back as a stray one (b001_011, 1.5 mm in 4.8 mm cubes: every cube kept, no join): a cube the wall
+        # passes within half an edge of its middle holds the wall, whatever the patch says
+        body_cells = np.union1d(body_cells, np.where(dist < 0.5 * edge)[0])
     if internal:
         leaked = owners({p["name"] for p in patches if p["name"] != HX.BODY_PATCH and p["nFaces"] > 0})
         if len(leaked):

@@ -52,6 +52,23 @@ def wrong(c: dict[str, Any]) -> str:
     return ""
 
 
+def problems(c: dict[str, Any]) -> list[str]:
+    """What is wrong with a fix, in words (engineer/controls)."""
+    return [said] if (said := wrong(c)) else []
+
+
+def no_progress(stops: list[dict[str, Any]]) -> int:
+    """How many fixes in a row, up to the last stop, left the same stage failing on the same faces with no fewer bad
+    cells (`stops`: oldest first)."""
+    n = 0
+    for was, now in zip(reversed(stops[:-1]), reversed(stops[1:]), strict=True):
+        if was.get("kind") != now.get("kind") or set(was.get("faces") or []) != set(now.get("faces") or []) \
+                or int(now.get("count") or 0) < int(was.get("count") or 0):
+            break
+        n += 1
+    return n
+
+
 def read(folder: Path) -> dict[str, Any] | None:
     try:
         return json.loads((Path(folder) / FILE).read_text(encoding="utf-8"))
@@ -211,11 +228,6 @@ def _volume(a: dict[str, Any]) -> float:
         math.prod(abs(b[i + 3] - b[i]) for i in range(3)) for b in a["boxes"])
 
 
-def _once(pattern: str, repl, text: str) -> str:
-    from meshpipeline.engines.snappy import stages
-    return stages.edit_once(pattern, repl, text)
-
-
 def write(case: Path, run_dir: Path, controls: list[dict[str, Any]], got: dict[str, Any], scene_npz: Path,
           applied: list[dict[str, Any]], notes: list[str]) -> None:
     """Every fix into the case just written, and the stage it goes on from beside it (engines/snappy/stages.PLAN)."""
@@ -259,11 +271,7 @@ def write(case: Path, run_dir: Path, controls: list[dict[str, Any]], got: dict[s
                 reg += f" fix{k}f {{ mode distance; levels (({4 * size * 1e-3:.6g} {level})); }}"
                 area = float(np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1).sum()) / 2
                 grow += 8.0 * area / (size * 1e-3) ** 2
-            text = _once(r"(\bgeometry\s*\{)", lambda m, g=geo: m.group(1) + g, text)
-            text = _once(r"(\brefinementRegions\s*\{)", lambda m, g=reg: m.group(1) + g, text)
-            text = ST.more_cells(text, grow)
-            # (the smallest cell volume allowed is set from the finest cells of the case: finer ones need a smaller one)
-            text = _once(r"\bminVol ([0-9.eE+-]+);", lambda m, n=level - top: f"minVol {float(m.group(1)) / 8 ** n:.3g};", text)
+            text = ST.refined(text, geometry=geo, regions=reg, more_cells=grow, finer=level - top)
             from meshpipeline.engines.size_brake import PLAN_CELLS_FILE
             plan = case / PLAN_CELLS_FILE
             if plan.exists():
@@ -279,7 +287,7 @@ def write(case: Path, run_dir: Path, controls: list[dict[str, Any]], got: dict[s
             for key, word in SNAP.items():
                 if c.get(key):
                     v = float(c[key])
-                    text = _once(rf"\b{word} [0-9.]+;", f"{word} {v if key == 'tolerance' else int(v):g};", text)
+                    text = ST.valued(text, word, v if key == "tolerance" else int(v))
             said = ("the wall moved onto the part again with " + ", ".join(f"{k_} {c[k_]}" for k_ in SNAP if c.get(k_))
                     + " (snappyHexMesh snaps the whole wall at once: this is not only at the spot)")
         else:

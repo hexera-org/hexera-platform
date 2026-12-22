@@ -399,7 +399,9 @@ def kept_ahead(extract_s: float, budget_s: float) -> str:
 
 def _build_kept(step, out: Path, mm_per_unit: float, requirements: dict | None, record: dict, target: dict | None):
     from meshpipeline.engines import mixed_run as mr
+    from meshpipeline.engines import shell_spot as SPOT
 
+    SPOT.begin(None)        # (a second try beside the shell: Opus is asked about the shell alone)
     sub: dict = {}
     joined = mr.build(step, out, mm_per_unit=mm_per_unit, rec=sub, requirements=requirements, record=record,
                       target=target)
@@ -936,6 +938,48 @@ def _deliver_kept(ws: Path, joined, sub: dict, record: dict, rec: dict, *, sourc
         rec["why"] = "the solver files could not all be written"
 
 
+def _walls(step, out: Path, how: dict, rec: dict, mm_per_unit: float) -> dict:
+    """The part's mid-surface read as `how` says; where it stops at walls, Opus is asked what to do with them and it is
+    made again (engines/shell_spot), until it is made or Opus has nothing more to try (said). What was read before the
+    stop (the faces, the wall pairs) is kept for the next reading."""
+    import contextlib
+
+    from meshpipeline.cad import midsurface as ms
+    from meshpipeline.engines import shell_spot as SPOT
+
+    with ms.warm_extractions() if SPOT.on() else contextlib.nullcontext():
+        while True:
+            record = ms.extract_file(step, out, mm_per_unit=mm_per_unit, **how)
+            if not (record.get("stopped_at") and SPOT.on()):
+                return record
+            try:
+                new = SPOT.joined(how, SPOT.ask(SPOT.walls_spot(record["stopped_at"]), out / ms.PART_FILE))
+            except SPOT.GivenUp as exc:
+                rec["spot_gave_up"] = str(exc)
+                return record
+            how.clear()
+            how.update(new)
+
+
+def _join_for(exc: Exception, record: dict, out: Path, mm_per_unit: float) -> dict:
+    """What Opus wants of the walls after a mesh that stopped: said at a face (Rejoin), or asked here when the mesh
+    failed with no face to name. The mesher's own error when it cannot be asked or has nothing to try."""
+    from meshpipeline.engines import shell_spot as SPOT
+    from meshpipeline.engines.gmsh import shell_adapter as sa
+
+    if isinstance(exc, SPOT.Rejoin):
+        return exc.how
+    if not SPOT.on() or past_limit(exc) or SPOT.GAVE_UP in str(exc):
+        raise exc
+    whole = {"stage": "mid-surface", "why": f"no face could be named; the mesher said: {sa.said_words(exc) or exc}"[:600],
+             "faces": [], "cad_faces": [], "walls": [], "at_mm": [], "mm_per_unit": float(mm_per_unit),
+             "parts": [str(b.get("body")) for b in record.get("bodies") or []][:40]}
+    try:
+        return SPOT.ask(SPOT.walls_spot(whole), out / "midsurface.brep")
+    except SPOT.GivenUp:
+        raise exc from None
+
+
 def _seed(ws: Path) -> None:
     # SHELL CACHE: the stage's extraction, copied into this run's folder (engines/fea_driver.fetch_kept_shell), kept
     # where extract_file finds it - reused only when its key is this run's own
@@ -954,6 +998,7 @@ def run(workspace: Path | str, step: Path | str, *, mm_per_unit: float, source: 
     the assembly staging named them (name_parts)."""
     from meshpipeline.cad import midsurface as ms
     from meshpipeline.engines import shell_progress as PROG
+    from meshpipeline.engines import shell_spot as SPOT
     from meshpipeline.engines import shell_writers as sw
     from meshpipeline.engines.gmsh import shell_adapter as sa
 
@@ -981,7 +1026,9 @@ def run(workspace: Path | str, step: Path | str, *, mm_per_unit: float, source: 
         out.mkdir(parents=True, exist_ok=True)
         PROG.step("midsurface")
         _seed(ws)
-        record = ms.extract_file(step, out, mm_per_unit=mm_per_unit)
+        SPOT.begin(out)
+        how: dict = {}
+        record = _walls(step, out, how, rec, mm_per_unit)
         rec.update(extract_s=round(time.time() - started, 1), advice=str(record.get("advice") or ""))
         _again(rec, record)
         kept_record = record
@@ -1018,8 +1065,18 @@ def run(workspace: Path | str, step: Path | str, *, mm_per_unit: float, source: 
                 if mark.get("mesh") is not None:
                     mesh, applied = mark["mesh"], mark["applied"]
                 else:
-                    mesh, applied = sa.mesh_run(out, mm_per_unit=mm_per_unit, target=target,
-                                                requirements=requirements)
+                    while True:
+                        try:
+                            mesh, applied = sa.mesh_run(out, mm_per_unit=mm_per_unit, target=target,
+                                                        requirements=requirements)
+                            break
+                        except (SPOT.Rejoin, ValueError) as exc:
+                            # Opus wants the walls read otherwise: the mid-surface again, then its mesh
+                            how = SPOT.joined(how, _join_for(exc, record, out, mm_per_unit))
+                            record = _walls(step, out, how, rec, mm_per_unit)
+                            _again(rec, record)
+                            if not record.get("surface_faces"):
+                                raise ValueError(no_shell_why(record)) from exc
             except ValueError as exc:
                 if past_limit(exc) or not (ms.has_plates(record) or (SLIVERS_AGAIN and ms.has_slivers(record))):
                     raise
@@ -1135,6 +1192,9 @@ def run(workspace: Path | str, step: Path | str, *, mm_per_unit: float, source: 
                 logger.warning("shell run: kept-solid mesh not delivered (%s)", str(exc2)[:300])
         if not kept:
             rec.update(made=False, why=said_words(exc) or f"the shell mesh could not be made ({type(exc).__name__})")
+    if SPOT.fixes():
+        rec["spots"] = SPOT.fixes()         # what Opus did at each spot the mesh stopped at
+    SPOT.begin(None)
     rec["seconds"] = round(time.time() - started, 1)
     rec["words"] = words(rec)
     (ws / RECORD).write_text(json.dumps(rec, indent=1, sort_keys=True, default=float))

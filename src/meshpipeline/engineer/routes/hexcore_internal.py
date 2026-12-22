@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from meshpipeline.engineer import cfd_wall as CW
 from meshpipeline.engineer.routes.base import write_json
 from meshpipeline.engineer.routes.hexcore import (
     LAYER_BUILDERS,
@@ -43,6 +44,7 @@ class HexCoreInternal(HexCore):
     passages with room for them when the engineer sets hexahedra), the openings as named patches - an OpenFOAM case. `base` is the run's staged
     workspace with its fluid found (engines/bodyfit/internal.STAGED_FLUID); a route with no such base finds the fluid
     itself once, under its run folder, from its CAD and the openings in its state."""
+
 
     module = MODULE
     #: the engines a chat on this route may settle for the run to build (engineer/catalog.connected): every one with a
@@ -126,8 +128,22 @@ class HexCoreInternal(HexCore):
             return BuildResult(build_id=build_id, ok=False, seconds=0.0, engine=self.name, applied=[], notes=[],
                                error=why)
         self.base = base
+        from meshpipeline.engineer.routes import hexcore_spot as SC
+        out = Path(run_dir) / "builds" / build_id
+        if self.spots:
+            # OPUS DRIVES: the wall is wrapped from the part's inside when Opus chose it, never by code
+            chose = CW.wrap_choice(controls)
+            self._rewrap = chose is not None
+            try:
+                got = super().build(run_dir, build_id, controls, **kw)
+            finally:
+                self._rewrap = False
+            if not got.ok and chose is None and SC.read(out) is None and wall_not_meshed(out):
+                told = CW.tell(Path(run_dir), out, _wall_stop(out, got.error))
+                got.error = f"stopped at the wall surface: {told['why']}"
+            return got
         got = super().build(run_dir, build_id, controls, **kw)
-        if got.ok or not wall_not_meshed(Path(run_dir) / "builds" / build_id):
+        if got.ok or SC.read(out) or not wall_not_meshed(out):
             return got
         # INS-54, ONE TRY INSIDE THIS BUILD: the fluid's CAD faces could not be meshed - the wall wrapped from the
         # part's inside is built instead, with the same commands, and said on the build
@@ -155,6 +171,21 @@ def _source(here: Path) -> str:
         return str(here / read_cad_record(here)["file"])
     except Exception:  # noqa: BLE001 - a triangle file: its staged surface
         return str(here / "input.stl")
+
+
+def _wall_stop(out: Path, error: str) -> dict[str, Any]:
+    """Where the inside's wall failed (internal_mesh.surface's own spot), or that it could not be filled."""
+    from meshpipeline.engines.bodyfit import wall_spot as WS
+    try:
+        surf = (json.loads((out / "native.json").read_text()).get("bodyfit") or {}).get("surface") or {}
+    except (OSError, ValueError):
+        surf = {}
+    if isinstance(surf.get("spot"), dict):
+        return surf["spot"]
+    if surf.get("ok"):
+        return {**WS.spot("open_edges", "the wall inside the part was meshed, but no filler made cells from it", []),
+                "kind": "unfilled", "ways": ["repair", "wrap"]}
+    return WS.spot("died", str(surf.get("why") or error), [])
 
 
 def wall_not_meshed(out: Path) -> bool:
@@ -446,7 +477,7 @@ def commands(controls: list[dict[str, Any]], scene: dict[str, Any], scene_npz: P
         cmd["_limits_id"] = limits[-1].get("id")
     rowed = {r.get("id") for r in applied}
     for c in controls:
-        if c.get("id") not in rowed and c.get("op") not in ("engine", "rework"):
+        if c.get("id") not in rowed and c.get("op") not in ("engine", "rework", "fix_wall"):
             applied.append({"id": c.get("id"), "op": c.get("op"), "done": False,
                             "note": f"the hex core inside a part has no setting for "
                                     f"{str(c.get('op')).replace('_', ' ')}; nothing changed for it"})
@@ -504,6 +535,7 @@ def _plan(job: dict[str, Any]) -> None:
         if plan is None:
             result["error"] = "the hex core found no wall inside the part to plan on"
             return
+        CW.carry_inside(job, plan, controls, scene_path.with_suffix(".npz"), result["applied"])
         if cmd.get("_limits"):
             plan["_limits"], plan["_limits_id"] = cmd["_limits"], cmd.get("_limits_id")
         P.write_spec(ws, plan)

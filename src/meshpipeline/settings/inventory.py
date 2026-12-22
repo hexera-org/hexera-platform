@@ -203,7 +203,7 @@ ROUTE_MATRIX: list[tuple[str, str, str, str, str, str, str, str, str, str]] = [
     # AILOOP-11: the shell AI fix loop's eyes (engines/shell_ai_decide), its own role so it can be
     # pointed at another model without moving the visual reviewer. Shares terra's domain, so the same budget.
     ("shell_fixer", "SHELL_FIXER",      "openai",    "gpt-5.6-terra",
-     "300.0",  "2", "5.0",  "60.0",  "256", "30.0"),
+     "1800.0", "2", "5.0",  "60.0",  "256", "30.0"),
 ]
 
 #: suffix -> (kind, help). The per-route default comes from ROUTE_MATRIX; everything else about
@@ -743,9 +743,8 @@ INVENTORY: list[Group] = [
                help="the most a whole flow run is held to, every engine included (TIME-tmp1): the "
                     "run's bound is set from its plan's cells and machine, never past this; each attempt gets a share"),
         EnvVar("BODYFIT_WRAPPED_ATTEMPT_MAX_S", "3600", kind="int",
-               help="the most a hex core attempt on a WRAPPED surface may plan to take, on top of its 60% share of "
-                    "the job (LAD-cfd-30); the engineer (Opus) lifts it with its own minutes (set_time_allowance) "
-                    "when the user says to wait - no word list reads the user's text"),
+               help="the planned minutes of a hex core attempt on a WRAPPED surface the record gives at most, on top of "
+                    "its 60% share of the job (LAD-cfd-30): information only, nothing is stopped or sized by it"),
         EnvVar("MESH_SCRIPT_SCAN_ENABLED", "true", kind="bool"),
         EnvVar("RUN_PYTHON_REQUIRE_SANDBOX", "true", kind="bool", help="refuse to run generated Python outside the seccomp/Landlock jail"),
         EnvVar("CELL_HARD_LIMIT", "8000000", kind="int", help="the cells the STANDARD mesh machine is sized for: a flow plan past it runs on a bigger machine (RUN-9); still the cap for the flow engines not yet on RUN-18"),

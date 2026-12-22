@@ -36,6 +36,8 @@ from typing import Any
 WRAP_COUNTER = {"gates": r"^\[aw\] gates (\d+)"}
 #: ...and the Steiner points it has placed so far (WALL-tmp29: the count a wrap heading far past its plan is judged by)
 WRAP_STEINER = r"^\[aw\] gates \d+ steiner (\d+)"
+#: a pass of the re-mesher: "66758 splitted,      108 collapsed,    13457 swapped"
+REMESH_CHANGES = r"(\d+) (?:splitted|collapsed|swapped)"
 #: the program version from which it prints progress lines
 WRAP_TICKS_FROM = 3
 #: the re-mesher's verbosity under the watch: its passes are printed (output only, the mesh is the same)
@@ -47,11 +49,31 @@ _VERSION: dict[str, int] = {}
 SAY_EVERY_S = 5.0
 #: ... and an echoed line is cut to this many characters
 SAY_CHARS = 200
+#: a pass is going round when this many times its own list's length of tries, and at least so many, took nothing off it
+ROUND_TIMES = 3
+ROUND_LEAST = 5000
 
 
 def say(line: str) -> None:
     """One progress line on the stage's own output (WALL-tmp28) - what the stage's watcher reads as a token."""
     print(f"[wall] {line}"[:SAY_CHARS], flush=True)
+
+
+#: the workspace the wall stage notes its steps in (bodyfit_mesh.wrap sets it); None: nothing is noted
+NOTE_IN: list[Path | None] = [None]
+_DOING: dict[str, Any] = {}
+
+
+def doing(words: str, n: int | None = None, unit: str = "") -> None:
+    """THE STEP THE WRAP IS ON, FOR THE USER, with a count that moves only when the work does ("Cleaning the wall",
+    12,400 "thin triangles left"): the run's live line. Never raises, never changes the wall."""
+    from meshpipeline.engines.mesher_stage import note
+    now = time.monotonic()
+    if words == _DOING.get("words") and (n == _DOING.get("n") or now - float(_DOING.get("at") or 0.0) < SAY_EVERY_S):
+        return
+    _DOING.update(words=words, n=n, at=now)
+    if NOTE_IN[0] is not None:
+        note(NOTE_IN[0], "wrap", words, n=n, unit=unit, words=words)
 
 
 def _newest_line(path: Path, start: int) -> tuple[str, int]:
@@ -139,6 +161,12 @@ def run_child(cmd: Sequence[str], kind: str, *, log_path: Path, cwd: str | os.Pa
             line, start = _newest_line(Path(log_path), start)
             if line:
                 print(f"[{kind}] {line}"[:SAY_CHARS], flush=True)
+                placed = re.search(WRAP_STEINER, line)
+                if placed:
+                    doing("Wrapping the part in a closed skin", int(placed.group(1)), "points placed")
+                elif len(changed := re.findall(REMESH_CHANGES, line)) >= 2:
+                    # (its passes change less and less until the wall is done)
+                    doing("Making the wall's triangles", sum(int(c) for c in changed), "changes in the last pass")
             m = capped.search(line) if (capped is not None and cap is not None and line) else None
             if m is not None and cap is not None and float(m.group(1)) > float(cap[1]):
                 PW.kill_group(proc, sleep=sleep)
@@ -178,6 +206,37 @@ class Loop:
         self.verdict: Any = None
         self.what = what
         self._said = time.monotonic()
+        self._words, self._unit = "", ""
+        self._low: float | None = None
+        self._first = self._idle = 0
+        #: the passes stopped for going round without getting anywhere (`left` never lower), each in plain words
+        self.rounds: list[str] = []
+
+    def begin(self, words: str, unit: str, left: int) -> None:
+        """A pass that works down a list starts: `left` items on it. Its progress is that number going down."""
+        self._words, self._unit = words, unit
+        self._low, self._first, self._idle = float(left), int(left), 0
+        doing(words, int(left), unit)
+
+    def round_and_round(self, left: int, show: int | None = None) -> bool:
+        """REAL PROGRESS, not movement: True once the list has not been shorter than its shortest for several times
+        its own length (a count of tries, never a clock) - each move makes as much new work as it takes away. `show`: what the user reads as
+        left, when the pass ends by a count before its list does."""
+        if self._low is None:
+            return False
+        if left < self._low:
+            self._low, self._idle = float(left), 0
+        else:
+            self._idle += 1
+        if self._n % self.every == 0:
+            doing(self._words, int(self._low if show is None else show), self._unit)
+        if self._idle <= max(ROUND_LEAST, ROUND_TIMES * self._first):
+            return False
+        self.rounds.append(f"{self._words.lower()} stopped getting anywhere at {int(self._low):,} {self._unit} "
+                           f"({self._idle:,} more tries took none away)")
+        say(self.rounds[-1])
+        self._low = None
+        return True
 
     def tick(self, done: float | None = None) -> bool:
         """Report progress; True once the loop is stuck (stop it, take the next planned step)."""
@@ -218,4 +277,4 @@ class Loop:
 
 
 __all__ = ["QUIET", "REMESH_VERBOSITY", "RULE_BEYOND", "SAY_EVERY_S", "WRAP_COUNTER", "WRAP_STEINER", "Beyond", "Loop",
-           "program_version", "run_child", "say", "wrap_kind"]
+           "doing", "program_version", "run_child", "say", "wrap_kind"]
