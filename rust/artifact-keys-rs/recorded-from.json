@@ -1,10 +1,10 @@
 {
   "unit": "src/meshpipeline/artifact_keys.py",
   "files": 2,
-  "fingerprint": "29a304e4d8101294",
+  "fingerprint": "d60b3b14ca8a1ed3",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
-    "src/meshpipeline/artifact_keys.py": "575c92730a9d9533f9b7ab46e65cac724250ccc6d29be27e79c2b59251af717c"
+    "src/meshpipeline/artifact_keys.py": "282aa9105b6cbe66c981c37b65f2260a39540945864096efa19ec4f92a2b02a7"
   },
   "closure": 2,
   "loosened": {
@@ -26,14 +26,14 @@
   "cases": 5685,
   "cases_hash": "5b268ebb540b3a12",
   "coverage": {
-    "lines": 58,
-    "reached": 56,
+    "lines": 60,
+    "reached": 57,
     "files": [
       {
         "file": "src/meshpipeline/artifact_keys.py",
-        "lines": 58,
-        "reached": 56,
-        "missed": "136-137"
+        "lines": 60,
+        "reached": 57,
+        "missed": "94, 141-142"
       }
     ]
   },

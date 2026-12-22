@@ -1,7 +1,7 @@
 {
   "unit": "src/meshpipeline/api/v1/upload.py",
   "files": 36,
-  "fingerprint": "52861ae7775d9d3d",
+  "fingerprint": "c6a2679c7705e8dd",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/api/__init__.py": "c2a4ba353236ba3096d58bd2e25c8951c83a598639bc4b39f4ede268adb57fc6",
@@ -12,7 +12,7 @@
     "src/meshpipeline/application/account_service.py": "e567a2e0af142d74532859bcd7a637b746541609720a9f60ab8bb70c2308bd10",
     "src/meshpipeline/application/credit_service.py": "f9c8334c814b7a5cb10bc6eba398c0ebde2a6f6795e2278f6282ea5bd9662c71",
     "src/meshpipeline/application/mesh_as_table.py": "a67e4bd2b94d68250cc088e93cc72929049491846d8c3f4b34adf47e0f32663e",
-    "src/meshpipeline/application/purpose_map.py": "d4d14d1c71a7c3b07412fdb00bd086000bd6d7d7bbf9203eb0911d8fb296876d",
+    "src/meshpipeline/application/purpose_map.py": "4ba68d1ea0b25158fa841889ab23f4460d748e48f7574e99a6b54625f7cce611",
     "src/meshpipeline/application/signup_claims.py": "fd058dc9a4bcc7370cf6ba68e788645a77e5cd161818124555a484634a88ca3b",
     "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
     "src/meshpipeline/contracts/api_key.py": "d07ab9f4a799354f14a8bb38ef50c27f424af3169bb3092e74fdf0e8d0261bb7",
@@ -32,11 +32,11 @@
     "src/meshpipeline/persistence/session.py": "757db90879130dd9d06d91fa970ae1af8a6c7c9f58c16dc1624d4b084fdb0730",
     "src/meshpipeline/settings/__init__.py": "0976c40e07735e3c5005c3d35a36bc00379c957f3ecd97abf98beec3666a16ac",
     "src/meshpipeline/settings/env.py": "2b1a87c39e718506c23e8898a4ecf943af1d720d40a291c5d9ccaef81607dc0d",
-    "src/meshpipeline/settings/inventory.py": "462526cd258afe746bf0d03735b470ae0ca116b970d69659c3981cb0ad00b0ba",
+    "src/meshpipeline/settings/inventory.py": "dfe756c22bc7f0211ba636e45c1c1e91c962268366489a104071a683369bf809",
     "src/meshpipeline/settings/modes.py": "5d895bc8122dfa536157fbe24f581e55c1575e317e22509fb17990b2d53ea5b9",
     "src/meshpipeline/settings/observability.py": "3520c694facbf244cc01e1aa6a78146d4a6065b6fb9e92a0b122fa6a3b90da35",
     "src/meshpipeline/settings/plans.py": "b48a1b81bb6a1c403ff9f648ee78b61d97b0b69dbee142c2401d169d5de9d052",
-    "src/meshpipeline/settings/policy.py": "191a9cc88b548c2f86875a3763eafd6aaf77f319707f1cc84f9394e4e96139ee",
+    "src/meshpipeline/settings/policy.py": "e6b5751274a89a7517613b8f323d42614397eeb88166a17be22861900f3d28cf",
     "src/meshpipeline/settings/providers.py": "7e5c146cb4e5a6508f7ad9d2feba9bf06fada89921935b8d6c42c5f485248b04",
     "src/meshpipeline/settings/runtime.py": "2f00e0e0e911339dbed7950e0db32896e060dc65392339e540b3f1418cbc15a2"
   },

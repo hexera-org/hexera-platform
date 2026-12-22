@@ -322,7 +322,7 @@
     {
       "name": "stage_looks_key",
       "file": "src/meshpipeline/artifact_keys.py",
-      "line": 92,
+      "line": 97,
       "params": [
         {
           "name": "job",
@@ -340,7 +340,7 @@
     {
       "name": "investigation_trace_key",
       "file": "src/meshpipeline/artifact_keys.py",
-      "line": 97,
+      "line": 102,
       "params": [
         {
           "name": "job",
@@ -364,7 +364,7 @@
     {
       "name": "repaired_cad_key",
       "file": "src/meshpipeline/artifact_keys.py",
-      "line": 102,
+      "line": 107,
       "params": [
         {
           "name": "job",
@@ -395,7 +395,7 @@
     {
       "name": "returned_cad_key",
       "file": "src/meshpipeline/artifact_keys.py",
-      "line": 108,
+      "line": 113,
       "params": [
         {
           "name": "job",
@@ -426,7 +426,7 @@
     {
       "name": "held_cad_key",
       "file": "src/meshpipeline/artifact_keys.py",
-      "line": 115,
+      "line": 120,
       "params": [
         {
           "name": "job",
@@ -451,7 +451,7 @@
     {
       "name": "held_record_key",
       "file": "src/meshpipeline/artifact_keys.py",
-      "line": 128,
+      "line": 133,
       "params": [
         {
           "name": "job",
@@ -476,7 +476,7 @@
     {
       "name": "mesh_hints_key",
       "file": "src/meshpipeline/artifact_keys.py",
-      "line": 140,
+      "line": 145,
       "params": [
         {
           "name": "job",
@@ -500,7 +500,7 @@
     {
       "name": "repair_viewer_key",
       "file": "src/meshpipeline/artifact_keys.py",
-      "line": 145,
+      "line": 150,
       "params": [
         {
           "name": "job",
@@ -524,7 +524,7 @@
     {
       "name": "result_key_beside",
       "file": "src/meshpipeline/artifact_keys.py",
-      "line": 150,
+      "line": 155,
       "params": [
         {
           "name": "output_object_key",
@@ -542,7 +542,7 @@
     {
       "name": "progress_key_beside",
       "file": "src/meshpipeline/artifact_keys.py",
-      "line": 154,
+      "line": 159,
       "params": [
         {
           "name": "output_object_key",
