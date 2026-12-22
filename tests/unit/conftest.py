@@ -297,8 +297,11 @@ def pytest_pyfunc_call(pyfuncitem):
     got = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", pyfuncitem.nodeid],
                          cwd=str(pyfuncitem.config.rootpath), env={**os.environ, "SHMESH140_FRESH": "1"},
                          capture_output=True, text=True, timeout=3600, check=False)
+    # The child's tail, not a sliver of it: at 3000 characters the pytest summary pushed the traceback out
+    # of the message, so a failure here said only THAT the child failed. That is what left the shell family
+    # unexplained from CI logs alone (SHMESH-140), and the evidence costs nothing but log lines.
     assert got.returncode == 0, ("run in a fresh process (this one cannot fork gmsh's quad mesher, SHMESH-140): "
-                                 + (got.stdout + got.stderr)[-3000:])
+                                 + (got.stdout + got.stderr)[-20000:])
     return True
 
 
