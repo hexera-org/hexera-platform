@@ -73,14 +73,16 @@ class PlateShell:
 def _record(pr: pp.Prism, size_mm: float, part: str) -> dict:
     """The record the shell mesher reads for the cells (cad/midsurface's shell.json, its keys the mesher reads):
     one mid-face per cell, its wall the cell's occupied height, all of one sheet as wide as the plate."""
+    assert pr.cell_points is not None and pr.cell_areas is not None  # (set with the cells: plate_prism.read)
+    areas = pr.cell_areas
     lo = np.array([np.dot(p, pr.e1) for p in pr.cell_points])
-    span = float(max(np.sqrt(pr.cell_areas.sum()), np.ptp(lo) if len(lo) else 0.0, size_mm))
+    span = float(max(np.sqrt(areas.sum()), np.ptp(lo) if len(lo) else 0.0, size_mm))
     mids, pairs = [], []
     for k in range(len(pr.cells)):
         t, _ = pr.column(k)
         mid, pair = f"Mid_{k + 1}", f"P{k + 1}"
         mids.append({"id": mid, "pair": pair, "body": part, "faces": [], "thickness_mm": float(size_mm), "shell": True,
-                     "area_mm2": round(float(pr.cell_areas[k]), 4), "kind": "plane", "extended": []})
+                     "area_mm2": round(float(areas[k]), 4), "kind": "plane", "extended": []})
         pairs.append({"id": pair, "faces": [], "thickness_mm": float(size_mm), "spread": 0.0, "rays": 0, "even": True,
                       "why": "", "sheet": "S1", "size_mm": span, "width_mm": round(t, 6), "ratio": span / max(t, 1e-9),
                       "shell": True, "mids": [mid]})
@@ -110,6 +112,7 @@ def mesh_flat(pr: pp.Prism, work: Path | str, *, size_mm: float, level: float | 
     work = Path(work)
     work.mkdir(parents=True, exist_ok=True)
     lev = pr.levels[0] if level is None else float(level)
+    assert pr.cell_areas is not None  # (set with the cells: plate_prism.read)
     key = (f"{size_mm:.6g}|{lev:.9g}|{len(pr.cells)}|{float(pr.cell_areas.sum()):.6f}|{quads}|{len(washers or [])}"
            f"|{RULE_ROWS}|{RULE_STEPS}|{RULE_HELD}|{_rg.RULE_COUNT}")   # (a section kept from before a rule is made again)
     kept = work / "flat.npz"
@@ -771,18 +774,21 @@ def sweep(pr: pp.Prism, flat: Flat, size_mm: float, min_layers: int = MIN_LAYERS
             xyz.append(flat.xyz[i] + pr.axis * (grid[j] - flat.level))
         return got
 
-    hexa, penta = [], []
+    hexa: list[list[int]] = []
+    penta: list[list[int]] = []
+    occupied = pr.occupied
+    assert occupied is not None  # (set with the cells: plate_prism.read)
     elems = [(flat.quads[i], i) for i in range(nq)] + [(flat.trias[i], nq + i) for i in range(len(flat.trias))]
     for conn, e in elems:
         c = int(flat.cell[e])
         if c < 0:
             continue
         conn = list(conn) if up[e] > 0 else list(conn)[::-1]
-        for s, slab in enumerate(pr.slabs):
-            if not (slab.prismatic and pr.occupied[c, s]):
+        for si, slab in enumerate(pr.slabs):
+            if not (slab.prismatic and occupied[c, si]):
                 continue
-            for layer in range(n[s]):
-                j = start[s] + layer
+            for layer in range(n[si]):
+                j = start[si] + layer
                 lower = [nid(i, j) for i in conn]
                 upper = [nid(i, j + 1) for i in conn]
                 (hexa if len(conn) == 4 else penta).append(lower + upper)

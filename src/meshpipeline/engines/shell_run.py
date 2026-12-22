@@ -952,6 +952,7 @@ def _walls(step, out: Path, how: dict, rec: dict, mm_per_unit: float) -> dict:
     from meshpipeline.cad import midsurface as ms
     from meshpipeline.engines import shell_spot as SPOT
 
+    answer: dict | None
     with ms.warm_extractions() if SPOT.on() else contextlib.nullcontext():
         while True:
             record = ms.extract_file(step, out, mm_per_unit=mm_per_unit, **how)
@@ -1179,6 +1180,7 @@ def run(workspace: Path | str, step: Path | str, *, mm_per_unit: float, source: 
                     raise
                 again = None
                 plates = True
+                failed: ValueError = exc          # (the last failure, said with the slivers kept)
                 if ms.has_plates(record):
                     # SHELL-26: a shell whose short plates the mesher could not close is made as before them, said
                     plates = False
@@ -1192,12 +1194,12 @@ def run(workspace: Path | str, step: Path | str, *, mm_per_unit: float, source: 
                     except ValueError as exc2:
                         if past_limit(exc2) or not (SLIVERS_AGAIN and ms.has_slivers(record)):
                             raise
-                        exc = exc2
+                        failed = exc2
                 if again is None:
                     # SHELL-59: the surface sewn across its dropped slivers (SHELL-16) the mesher could not mesh: the
                     # part is read again with its slivers kept, and meshed once more, said
                     record = ms.extract_file(step, out, mm_per_unit=mm_per_unit, plates=plates, slivers=False)
-                    rec.update(slivers_kept=SLIVERS_KEPT, slivers_mesh_error=str(exc)[:300])
+                    rec.update(slivers_kept=SLIVERS_KEPT, slivers_mesh_error=str(failed)[:300])
                     _again(rec, record)
                     if not record.get("surface_faces"):
                         raise

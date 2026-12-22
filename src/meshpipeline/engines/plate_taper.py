@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import logging
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
 import numpy as np
@@ -841,7 +842,7 @@ _PENTA_EDGES = ((0, 1), (1, 2), (2, 0), (3, 4), (4, 5), (5, 3), (0, 3), (1, 4), 
 
 
 def _smooth(start: np.ndarray, moved: np.ndarray, pinned: np.ndarray, hexa, penta, reach: float,
-            lines: list[tuple] = ()) -> np.ndarray:
+            lines: Sequence[tuple] = ()) -> np.ndarray:
     """PLAN-hex20: `moved` (the steps' own nodes on their slanted faces, every other node where it was) with the
     nodes within `reach` of a step moved smoothly after them. `pinned`: the steps' nodes. `lines`: _mitre_lines."""
     from scipy.sparse import coo_matrix
@@ -1156,8 +1157,8 @@ def split_creased(xyz: np.ndarray, hexa, penta, gap, warp_deg: float = CREASE_WA
             if h in cut or any(h == c[0] for c in column):
                 whole = False
                 break
-            at = {int(n): i for i, n in enumerate(hexa[h])}
-            far = [int(hexa[h][_ACROSS[f][at[n]]]) for n in q]
+            corner_at = {int(n): i for i, n in enumerate(hexa[h])}
+            far = [int(hexa[h][_ACROSS[f][corner_at[n]]]) for n in q]
             column.append((h, q, far))
             beyond = [o for o in owner[tuple(sorted(far))] if o[0] != h]
             if not beyond:

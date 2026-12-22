@@ -338,8 +338,8 @@ def at_fault(ws: Path, sh: Callable[[str, str], bool], *, fatal: bool, skewed: i
         said = (ws / "checkMesh.snapped.log").read_text(errors="replace")
     except OSError:
         said = ""
-    n = re.search(r"(\d+)\s+highly skew faces", said)
-    before = int(n.group(1)) if n else 0
+    skew = re.search(r"(\d+)\s+highly skew faces", said)
+    before = int(skew.group(1)) if skew else 0
     first = bool(fatal_defects(said)) if fatal else before >= skewed
     shutil.rmtree(case, ignore_errors=True)
     for n in names:
@@ -541,6 +541,7 @@ def close_faces(ws: Path, sh: Callable[[str, str], bool]) -> dict[str, Any]:
     for name in ("topoSetDict", "collapseDict"):
         (ws / "system" / name).unlink(missing_ok=True)
     if left < before:
+        assert old is not None  # (read when anything was flagged)
         from scipy.spatial import cKDTree
         new = _points(poly)
         row = np.dtype((np.void, 24))

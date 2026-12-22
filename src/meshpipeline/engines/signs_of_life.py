@@ -29,7 +29,8 @@ def new_places(frame, seen: set[tuple[str, int]]) -> list[str]:
 
 def leave_marks(ws: str | Path, stage: str, *, every_s: float = EVERY_S) -> threading.Event:
     """Marks of the calling thread's work in ws/FILE until the process ends (or the event given back is set)."""
-    who, stop, seen = threading.get_ident(), threading.Event(), set()
+    who, stop = threading.get_ident(), threading.Event()
+    seen: set[tuple[str, int]] = set()
 
     def look() -> None:
         while not stop.wait(every_s):

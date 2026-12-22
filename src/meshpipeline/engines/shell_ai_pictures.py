@@ -434,7 +434,8 @@ def overview_pictures(mesh: ShellMesh, findings, *, px: int = 900) -> list[bytes
         n = d / max(float(np.linalg.norm(d)), 1e-300)
         u = np.cross(n, np.eye(3)[int(np.argmin(np.abs(n)))])
         u = u / max(float(np.linalg.norm(u)), 1e-300)
-        cam = Camera(centre=tuple(map(float, centre)), normal=tuple(map(float, n)), u_dir=tuple(map(float, u)),
+        cam = Camera(centre=(float(centre[0]), float(centre[1]), float(centre[2])),
+                     normal=(float(n[0]), float(n[1]), float(n[2])), u_dir=(float(u[0]), float(u[1]), float(u[2])),
                      half_mm=half, depth_mm=None)
         out.append(render_mesh(mesh, cam, tint=tint, knots=np.flatnonzero(findings.irregular), marks=marks,
                                label=f"view {k + 1} of {len(dirs)}", px=px))

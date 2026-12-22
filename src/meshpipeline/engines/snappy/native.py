@@ -459,7 +459,7 @@ def _run_snappy_local(workspace, *, bashrc: str = _DEFAULT_BASHRC,
     if "layered" in todo and not ST.wants_layers(ws) and not any(int(a.get("layers") or 0) for a in areas):
         todo.remove("layered")
 
-    def _snappy() -> ps.StageResult:
+    def _snappy() -> ps.StageResult | None:
         """The stages still to make, each written to a time of its own; the wall split into the areas with their own
         layers between snapping and layers when the plan has them."""
         runs = ([[s for s in todo if s != "layered"], ["layered"]] if areas and "layered" in todo else [todo])
@@ -554,7 +554,7 @@ def _run_snappy_local(workspace, *, bashrc: str = _DEFAULT_BASHRC,
                 shutil.rmtree(pd, ignore_errors=True)
     else:
         sm = _snappy()
-        if sm.ok:
+        if sm is not None and sm.ok:          # (None: no stage was left to run)
             _merge_class_patches()
             _close()
 
