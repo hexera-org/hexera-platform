@@ -188,7 +188,6 @@ class PipelineState(TypedDict):
     reviewer_result:         str
     reviewer_verdict:        str
     reviewer_feedback:       str
-    reviewer_patch_checks:   dict
     reviewer_axis_findings: list # canonical typed list: one entry per composed rubric axis
                                        # {axis_key, owner, passed, finding, evidence_ids, attempt}
     reviewer_rebuild_required: bool    # reviewer says the APPROACH is wrong -> rebuild, not retry

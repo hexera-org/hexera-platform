@@ -75,8 +75,9 @@ def _run(tmp_path, monkeypatch, record, flow):
             self.s = json.loads((Path(folder) / "session.json").read_text())
             self.t = {}
 
-        async def turn(self, words):
-            seen["words"], seen["engine"] = words, self.s["engine"]
+        async def turn(self, words, pressed=""):
+            # (the worker's brief and engine line are the turn's facts: lead decision 2, wave 13)
+            seen["words"], seen["engine"] = words + pressed, self.s["engine"]
             return types.SimpleNamespace(delivered=None, mesh_path=None)
 
         def save(self):

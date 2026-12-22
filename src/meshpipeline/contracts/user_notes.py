@@ -96,9 +96,9 @@ CONSUMERS: dict[str, str] = {
                          "quality limits, a cell count, boundary layers, sizes in a named place - read into one "
                          "checked set (NOTE-7, NOTE-10), applied by the shell and solid FEA meshes and by every CFD "
                          "engine (engines/cfd_requirements.py), and told asked against delivered",
-    "snappy_part_levels": "application/part_matches.py: the same reading on the flow route (the parts checklist, "
-                          "under engines/snappy/part_levels.CONSUMER), shown before the plan step; Opus sizes the "
-                          "3D flow mesh itself",
+    "flow_2d_parts": "application/part_matches.py: the same reading on the kept 2D flow route (the parts checklist, "
+                     "under engines/flow_2d_parts.CONSUMER), shown before the plan step; on a 3D flow part Opus "
+                     "reads the notes and sizes the mesh itself",
     "reviewer": "agents/reviewer/visual.py: shown as context, never as criteria",
     "delivery": "application/final_result.py: a step's 'From your notes' line on the result",
     "chat": "agents/intake/chat_facts.py: every chat answer, before and after the run, is given "
@@ -108,7 +108,7 @@ CONSUMERS: dict[str, str] = {
 COMMON_CONSUMERS = ("intake", "builder_workspace", "reviewer", "delivery", "chat")
 #: Each route of application/purpose_map.ROUTES, and the AI steps that read the notes on it.
 ROUTE_CONSUMERS: dict[str, tuple[str, ...]] = {
-    "flow": (*COMMON_CONSUMERS, "builder_model", "snappy_part_levels", "mesh_requirements"),
+    "flow": (*COMMON_CONSUMERS, "builder_model", "flow_2d_parts", "mesh_requirements"),
     "fea": (*COMMON_CONSUMERS, "fea_ai", "fea_part_sizes", "mesh_requirements", "builder_model"),
     # an ECXML model is built by snapgrid's deterministic driver: no AI step in the build, so the
     # intake sets what fits a field and the reviewer reads them beside the result

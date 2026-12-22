@@ -51,7 +51,7 @@ def test_the_run_line_follows_the_run_row_by_row(live):
       ev({type:'stage', stage:'builder'});
       const planning = line();
       ev({type:'plan', stage:'builder', summary:'about 2.1M cells, 5 wall layers, finer cells in the wake'});
-      ev({type:'meshing', stage:'builder', engine:'snappy', budget_s:1800, history:{typical_s:240, p10_s:200, p90_s:300, n:12}});
+      ev({type:'meshing', stage:'builder', engine:'Cube mesh (cut and snapped to the wall)', budget_s:1800, history:{typical_s:240, p10_s:200, p90_s:300, n:12}});
       ev({type:'mesh_stage', stage:'builder', key:'layers', label:'adding wall layers'});
       const meshing = line();
       ev({type:'meshed', stage:'builder', cells:2081224});
@@ -92,13 +92,13 @@ def test_a_rebuild_runs_the_rows_again_and_a_failed_run_stops_where_it_was(live)
     out = live.evaluate("(async () => {" + SETUP + """
       ev({type:'attempt', n:1});
       ev({type:'stage', stage:'builder'});
-      ev({type:'meshing', stage:'builder', engine:'cfmesh', budget_s:600});
+      ev({type:'meshing', stage:'builder', engine:'Cube mesh (even layer along the wall)', budget_s:600});
       ev({type:'meshed', stage:'builder', cells:900000});
       ev({type:'stage', stage:'reviewer'});
       ev({type:'verdict', stage:'reviewer', verdict:'FAIL'});
       ev({type:'attempt', n:2});
       ev({type:'stage', stage:'builder'});
-      ev({type:'meshing', stage:'builder', engine:'cfmesh', budget_s:600});
+      ev({type:'meshing', stage:'builder', engine:'Cube mesh (even layer along the wall)', budget_s:600});
       const second = line();
       Stage.final({pass:false, createdAt:'2026-10-19T10:00:00Z', endedAt:'2026-10-19T10:30:00Z'});
       return {second, ended: line()};
@@ -142,7 +142,7 @@ def test_a_count_with_an_estimate_draws_a_bar_under_the_words_and_a_count_alone_
         return i ? {width: i.style.width, moving: i.parentElement.classList.contains('moving'),
                     hidden: i.parentElement.getAttribute('aria-hidden')} : null; };
       ev({type:'stage', stage:'builder'});
-      ev({type:'meshing', stage:'builder', engine:'cfmesh', budget_s:1800});
+      ev({type:'meshing', stage:'builder', engine:'Cube mesh (even layer along the wall)', budget_s:1800});
       ev({type:'narrate', stage:'builder', kind:'fill', text:'Filling the volume', n:1220000, unit:'cells'});
       const countOnly = {now: line().now, step: line().step, bar: bar()};
       ev({type:'narrate', stage:'builder', kind:'fill', text:'Filling the volume', n:1220000, of:1900000, unit:'cells'});
@@ -198,7 +198,7 @@ def test_passing_the_estimate_holds_the_bar_at_full_and_the_next_mesh_starts_wit
       const say = (n, of) => ev({type:'narrate', stage:'builder', kind:'fill',
                                  text:'Filling the volume', n, of, unit:'cells'});
       ev({type:'stage', stage:'builder'});
-      ev({type:'meshing', stage:'builder', engine:'cfmesh', budget_s:1800});
+      ev({type:'meshing', stage:'builder', engine:'Cube mesh (even layer along the wall)', budget_s:1800});
       say(1800000, 1900000);
       const nearly = {now: line().now, bar: bar()};
       // PAST THE ESTIMATE: contracts/mesh_progress stops sending `of`, so the words drop their
@@ -212,7 +212,7 @@ def test_passing_the_estimate_holds_the_bar_at_full_and_the_next_mesh_starts_wit
       ev({type:'meshed', stage:'builder', cells:2900000});
       ev({type:'attempt', n:2});
       ev({type:'stage', stage:'builder'});
-      ev({type:'meshing', stage:'builder', engine:'cfmesh', budget_s:1800});
+      ev({type:'meshing', stage:'builder', engine:'Cube mesh (even layer along the wall)', budget_s:1800});
       const rebuilt = {now: line().now, bar: bar()};
       say(300000, undefined);
       return {nearly, past, quiet, rebuilt, countOnlyRebuild: bar()};

@@ -47,22 +47,42 @@ def load(gmsh, cad_path: str, unit_to_mm: float = 1.0) -> dict[str, Any]:
     if Path(str(cad_path)).suffix.lower() in SURFACE_SUFFIXES:
         return load_surface(gmsh, cad_path, k)
     from meshpipeline.cad.iges_read import gmsh_import_path
-    with gmsh_import_path(cad_path) as imported:
-        unit = "MM" if Path(imported).suffix.lower() in _TARGET_UNIT_SUFFIXES else ""
-        gmsh.option.setString("Geometry.OCCTargetUnit", unit)
-        gmsh.model.occ.importShapes(str(imported))
-        gmsh.model.occ.synchronize()
-        closed = close_faces(gmsh, lambda: gmsh.model.occ.importShapes(str(imported)), Path(imported).name)
-    if abs(k - 1.0) > 1e-12:
-        gmsh.model.occ.dilate(gmsh.model.getEntities(), 0.0, 0.0, 0.0, k, k, k)
-        gmsh.model.occ.synchronize()
-    vols = gmsh.model.getEntities(3)
-    fused = False
-    if len(vols) > 1:
-        gmsh.model.occ.fragment(vols[:1], vols[1:])
-        gmsh.model.occ.synchronize()
-        fused = True
-    out = {"volumes": len(gmsh.model.getEntities(3)), "bonded": fused, "unit_to_mm": k}
+    from meshpipeline.engineer import gmsh_prep as PREP
+
+    def read() -> tuple[int, dict[str, Any] | None]:
+        with gmsh_import_path(cad_path) as imported:
+            unit = "MM" if Path(imported).suffix.lower() in _TARGET_UNIT_SUFFIXES else ""
+            gmsh.option.setString("Geometry.OCCTargetUnit", unit)
+            gmsh.model.occ.importShapes(str(imported))
+            gmsh.model.occ.synchronize()
+            closed = close_faces(gmsh, lambda: gmsh.model.occ.importShapes(str(imported)), Path(imported).name)
+        # THE MESHER'S PREPARATION (ASM9, 21 Dec: a tube's vent holes on its seam left 6-micron edges that hung every
+        # surface mesher, and skins over its boss holes made the fragment misread it): edges shorter than their own
+        # tolerance dropped, zero-thickness skins left out of the mesh (engineer/gmsh_prep.prepare_solids)
+        dropped = PREP.prepare_solids(gmsh)
+        if abs(k - 1.0) > 1e-12:
+            gmsh.model.occ.dilate(gmsh.model.getEntities(), 0.0, 0.0, 0.0, k, k, k)
+            gmsh.model.occ.synchronize()
+        return closed, dropped
+
+    def again() -> None:
+        model = gmsh.model.getCurrent()
+        gmsh.model.remove()
+        gmsh.model.add(model)
+        read()
+
+    closed, dropped = read()
+    # A CONFORMAL ASSEMBLY ONLY WHEN THE FRAGMENT IS RIGHT (ASM9, 21 Dec: bolts through a tube; OpenCascade gave the
+    # tube the bolts, washers and a plate, and every build failed): a body the fragment gets wrong is meshed as drawn
+    bonding = PREP.bond(gmsh, again)
+    out: dict[str, Any] = {"volumes": len(gmsh.model.getEntities(3)), "bonded": bool(bonding.get("bonded")),
+                           "unit_to_mm": k}
+    if bonding.get("apart"):
+        PREP.mark_apart(gmsh, list(bonding["apart"]))
+        out["apart"] = list(bonding["apart"])
+        out["bond_words"] = str(bonding.get("words") or "")
+    if dropped:
+        out["prepared"] = dropped
     if closed:
         out["solid_from_faces"] = closed
     return out
@@ -365,7 +385,7 @@ def tessellate(gmsh, diag: float, *, keep: bool = False) -> tuple[np.ndarray, np
         gmsh.option.setNumber("Mesh.MeshSizeMin", diag / 3000.0)
         gmsh.option.setNumber("Mesh.MeshSizeFromCurvature", 16)
         gmsh.option.setNumber("Mesh.Algorithm", 6)
-        # NO FALL-BACK TO MESHADAPT (21 Dec, SIM1, a 9-body assembly): where Frontal-Delaunay fails on a face gmsh
+        # NO FALL-BACK TO MESHADAPT (21 Dec, ASM9, a 9-body assembly): where Frontal-Delaunay fails on a face gmsh
         # switches to MeshAdapt, which looped on two of its cylinders for 30+ min ("Impossible case in triangle
         # search") while the plan card waited on this reading; without the switch the whole part took ~20 s. A face
         # left unmeshed only loses its triangles here (pictures, rays, picks), never the reading.

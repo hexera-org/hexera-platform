@@ -35,7 +35,7 @@ def test_a_statement_kept_at_the_plan_step_is_in_the_users_notes_and_in_the_runs
         kept["notes"] = UN.merge(kept.get("notes"), notes)
     repo = SimpleNamespace(set_user_notes=set_user_notes)
     inbound = SimpleNamespace(content="make it look nice", session_id=uuid.uuid4())
-    asyncio.run(M._keep_requirement(inbound, None, locked=None, messages=[{"role": "user", "content": "make it look nice"}],
+    asyncio.run(M._keep_requirement(inbound, None, messages=[{"role": "user", "content": "make it look nice"}],
                                     session_repo=repo))
     assert [n["text"] for n in UN.own_notes(kept["notes"])] == ["make it look nice"]
     assert UN.write_file(tmp_path, kept["notes"]) and "make it look nice" in (tmp_path / UN.NOTES_FILE).read_text()

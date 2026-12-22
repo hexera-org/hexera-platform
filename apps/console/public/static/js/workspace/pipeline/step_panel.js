@@ -64,6 +64,16 @@ function boxSize(box) {
   if (b.length !== 6 || !b.every(isNum)) return "";
   return `${[0, 1, 2].map((i) => num(Math.abs(b[i + 3] - b[i]))).join(" \u00d7 ")} mm`;
 }
+/** A check's own sentence as a person writes it: "4 pair(s) of faces cross" -> "4 pairs of faces cross". */
+export function plain(text) {
+  let t = String(text || "").trim(), n = null;
+  t = t.replace(/(\d[\d,]*)|\b(\w+)\((s|es)\)/g, (all, d, w, end) => {
+    if (d) { n = Number(d.replace(/,/g, "")); return all; }
+    if (n === 1) return w;
+    return w === "vertex" ? "vertices" : w + end;
+  });
+  return t ? t.charAt(0).toUpperCase() + t.slice(1) : "";
+}
 function where(w) {
   if (typeof w === "string") return w;
   const o = obj(w);
@@ -118,6 +128,12 @@ function row(label, value, note, mark) {
     h("span", "sp-v", h("span", mark || String(value).length <= 18 ? "sp-n" : "", mark ? dot(mark) : null, String(value)),
       note ? h("span", "sp-note", ` ${note}`) : null));
   r.dataset.k = label;
+  return r;
+}
+/** A KEY NUMBER of the step: the row at the panel's top, the value large over its few words. */
+function fact(label, value, note, mark) {
+  const r = row(label, value, note, mark);
+  if (r) r.classList.add("sp-fact");
   return r;
 }
 function sub(text) { return has(text) ? h("div", "sp-sub", String(text)) : null; }
@@ -238,7 +254,7 @@ function checksSection(checks, title = "Checks") {
     const lim = has(x.op) && has(x.limit) ? `${{ ">=": "\u2265", "<=": "\u2264" }[x.op] || x.op} ${num(x.limit)}` : "";
     const val = has(x.value) ? num(x.value) : x.result === "not_judged" ? "not judged"
       : x.of > 1 ? `${num(x.passed)} of ${num(x.of)}` : "";
-    const r = row(x.name, val || (x.result === "passed" ? "passed" : x.result === "failed" ? "failed" : ""),
+    const r = row(plain(x.name), val || (x.result === "passed" ? "passed" : x.result === "failed" ? "failed" : ""),
       [lim, BY[x.by] && !String(x.name).toLowerCase().includes(BY[x.by]) ? BY[x.by] : ""].filter(Boolean).join(" \u00b7 "), markOf(x.of > 1 ? (x.passed === x.of) : x.result));
     return r;
   }));
@@ -251,11 +267,6 @@ function picturesSection(pictures) {
     img.src = x.url; img.alt = x.caption || ""; img.loading = "lazy";
     return h("figure", "sp-fig", img, has(x.caption) ? h("figcaption", "sp-sub", x.caption) : null);
   }));
-}
-function hero(value, words_, note) {
-  if (!has(value) && value !== 0) return null;
-  return h("div", "sp-hero", h("span", "sp-big", String(value)), h("span", "sp-hero-w", words_),
-    note ? h("span", "sp-note", ` ${note}`) : null);
 }
 function stats(label, m, unit = "") {
   const o = obj(m);
@@ -275,20 +286,23 @@ function cad(n) {
   const reader = [r.name ? `${r.name}${r.version ? ` ${r.version}` : ""}` : "",
                   r.occ_version ? `OpenCASCADE ${r.occ_version}` : ""].filter(Boolean).join(" \u00b7 ");
   return {
+    facts: [fact("Bounding box", boxSize(d.box_mm)), fact("Bodies", num(c.bodies)), fact("Faces", num(c.faces)),
+            fact("Edges", num(c.edges))],
     a: [sec("File", "", row("Name", d.file), row("Format", fmt), row("Size", bytes(d.bytes)),
-            row("Units", unit, u.assumed === true ? "assumed" : u.assumed === false ? "from the file" : ""),
-            row("Read by", reader))],
-    b: [sec("Part", "", row("Bounding box", boxSize(d.box_mm)), row("Diagonal", mm(d.diag_mm)),
-            row("Bodies", num(c.bodies)), row("Faces", num(c.faces)), row("Edges", num(c.edges)),
-            row("Closed", yes(s.closed)), row("Bonded", yes(s.bonded)), row("Surfaces only", yes(s.surface)),
-            row("Triangles", num(s.triangles)), row("Faces from", s.faces_from),
-            row("Solid made from faces", yes(s.solid_from_faces)))],
+            row("Units", unit, u.assumed === true ? "assumed" : u.assumed === false ? "from the file" : ""))],
+    more: [sec("Part", "", row("Diagonal", mm(d.diag_mm)), row("Closed", yes(s.closed)), row("Bonded", yes(s.bonded)),
+               row("Surfaces only", yes(s.surface)), row("Triangles", num(s.triangles)), row("Faces from", s.faces_from),
+               row("Solid made from faces", yes(s.solid_from_faces)), row("Read by", reader))],
   };
 }
 
+/** what the check measured, in words, with the unit it is in ("" none, "u" the part's own, "u3" its cube) */
+const MEASURED = { solids: ["Solids", ""], shells: ["Shells", ""], bodies: ["Bodies", ""], faces: ["Faces", ""],
+                   edges: ["Edges", ""], diag: ["Diagonal", "u"], max_tolerance: ["Largest tolerance", "u"],
+                   faces_outside_shells: ["Loose faces", ""], volume_mm3: ["Volume", "mm\u00b3"],
+                   check_triangles: ["Triangles tested", ""], crossing_pairs_tested: ["Face pairs tested", ""] };
 function check(n, graph, opts) {
-  const d = obj(n.detail), f = list(d.findings);
-  const SEV = { error: "warn", warning: null, info: null };
+  const d = obj(n.detail), f = list(d.findings), m = obj(d.measured);
   const unit = d.units || "";
   const findings = f.map((x, i) => {
     const places = list(x.places).slice(0, 3).map((p, j) => {
@@ -296,7 +310,7 @@ function check(n, graph, opts) {
       const bits = [at.length === 3 ? `at ${at.map(num).join(", ")}${unit ? ` ${unit}` : ""}` : "",
                     isNum(p.size) ? `${num(p.size)}${unit ? ` ${unit}` : ""} across` : "",
                     isNum(p.length) ? `${num(p.length)}${unit ? ` ${unit}` : ""} long` : "",
-                    isNum(p.count) ? plural(p.count, "spot") : ""].filter(Boolean).join(" \u00b7 ");
+                    isNum(p.count) && p.count > 1 ? plural(p.count, "spot") : ""].filter(Boolean).join(" \u00b7 ");
       if (!bits) return null;
       const el = h(opts.onPlace ? "button" : "div", "sp-place", bits);
       if (opts.onPlace) {
@@ -307,20 +321,30 @@ function check(n, graph, opts) {
       return el;
     });
     const more = list(x.places).length - places.length;
-    const r = h("div", "sp-item", row(x.message || words(x.code), isNum(x.count) ? num(x.count) : "",
-      "", SEV[x.severity]) || h("div", "sp-row", h("span", "sp-k", x.message || words(x.code))),
-      places, more > 0 ? sub(`${more} more places`) : null);
+    const says = plain(x.message) || words(x.code);
+    // the count is said once: beside the words only when they do not hold it
+    const count = isNum(x.count) && !new RegExp(`(^|\\D)${num(x.count)}(\\D|$)`).test(says) ? num(x.count) : "";
+    const r = h("div", "sp-find", h("div", "sp-find-w", dot(x.severity === "error" ? "warn" : "quiet"),
+      h("span", "sp-txt", says), count ? h("span", "sp-note", count) : null),
+      places, more > 0 ? h("div", "sp-place", `and ${more} more places`) : null);
     r.dataset.code = x.code || "";
     return r;
   });
-  const total = f.reduce((s, x) => s + (isNum(x.count) ? x.count : 1), 0);
-  const m = obj(d.measured);
+  const total = f.reduce((t, x) => t + (isNum(x.count) ? x.count : 1), 0);
+  const size = (v, u) => (u === "u" ? unit : u);
+  const measured = Object.entries(m).filter(([, v]) => isNum(v));
+  const top = isNum(m.bodies) ? ["bodies", "faces", "edges"] : ["solids", "faces", "edges"];
   return {
-    a: [sec("Found", f.length ? `${num(total)} in ${plural(f.length, "kind")}` : "", findings)],
-    b: [sec("Result", "", row("Clean", yes(d.clean), "", d.clean === false ? "warn" : null),
-            row("Complete", yes(d.complete)),
-            Object.entries(m).filter(([, v]) => isNum(v)).map(([k, v]) => row(`${words(k)} measured`, num(v))),
-            row("Version", d.version), row("Time", stepTime(d.seconds) || (isNum(d.seconds) ? "under 1 s" : "")))],
+    facts: [f.length ? fact("Problems found", num(total), "", "warn") : fact("Clean", yes(d.clean), "", markOf(d.clean)),
+            top.map((k) => fact(MEASURED[k][0], num(m[k]))),
+            d.complete === false ? fact("Check", "not finished", "", "warn") : null,
+            fact("Time", stepTime(d.seconds) || (isNum(d.seconds) ? "under 1 s" : ""))],
+    a: [sec("Found", "", h("div", "sp-finds", findings))],
+    wide: true,
+    more: [sec("Measured", "", measured.filter(([k]) => !top.includes(k)).map(([k, v]) => {
+      const [label, u] = MEASURED[k] || [words(k), /_mm$/.test(k) ? "mm" : ""];
+      return row(label, [num(v), size(v, u)].filter(Boolean).join(" "));
+    }), row("Check version", d.version))],
   };
 }
 
@@ -333,10 +357,12 @@ function repair(n, graph) {
     const kept = list(obj(chk && chk.detail).findings).filter((x) => x.severity === "error");
     const cadNode = list(graph && graph.nodes).find((x) => x.kind === "cad");
     return {
-      top: [hero(isNum(s.check_errors) ? num(s.check_errors) : "", s.check_errors === 1 ? "problem kept" : "problems kept"),
-            has(s.why) ? h("p", "sp-lead", String(s.why)) : null],
-      a: [sec("Kept as found", "", kept.map((x) => row(x.message || words(x.code), isNum(x.count) ? num(x.count) : "")))],
-      b: [sec("Set by", "", row("Repair", s.by === "request" ? "off, at your request" : s.by ? `off, by ${s.by}` : "")),
+      facts: [fact(s.check_errors === 1 ? "Problem kept" : "Problems kept", isNum(s.check_errors) ? num(s.check_errors) : "")],
+      top: [has(s.why) ? h("p", "sp-lead", String(s.why)) : null],
+      a: [sec("Kept as found", "", h("div", "sp-finds", kept.map((x) => h("div", "sp-find", h("div", "sp-find-w", dot("warn"),
+        h("span", "sp-txt", plain(x.message) || words(x.code)))))))],
+      wide: true,
+      more: [sec("Set by", "", row("Repair", s.by === "request" ? "off, at your request" : s.by ? `off, by ${s.by}` : "")),
           sec("In and out", "", row("Out", summary(cadNode), "as read, unchanged"))],
     };
   }
@@ -354,17 +380,17 @@ function repair(n, graph) {
   const log = list(n.log).filter((l) => !(l && !l.at && l.text === d.summary));
   return {
     log,
-    a: [sec("Changed", changes.length ? plural(changes.length, "change") : "", changes),
-        sec("Problems", isNum(c.found) && isNum(c.fixed) ? `${num(c.fixed)} of ${num(c.found)} fixed` : "", problems)],
-    b: [sec("Same part?", "", row("Largest change", mm(d.max_change_mm),
-                                  isNum(d.allowed_change_mm) ? `allowed ${mm(d.allowed_change_mm)}` : ""),
-            row("Volume", ratio(d.volume_ratio)), row("Size", ratio(d.size_ratio)),
-            row("Meshes with Hexera", yes(d.meshes_with_hexera), "", markOf(d.meshes_with_hexera)),
-            has(d.check) ? sub(d.check) : null),
-        sec("Summary", "", has(d.summary) ? h("p", "sp-why", String(d.summary)) : null),
-        sec("In and out", "", row("Out", OUTCOME[d.outcome] || words(d.outcome)),
-            row("Engine", { crs: "CAD repair", v5: "CAD repair v5", v3: "CAD repair v3" }[d.engine] || d.engine),
-            row("Time", stepTime(d.seconds)))],
+    facts: [fact("Problems fixed", isNum(c.found) && isNum(c.fixed) ? `${num(c.fixed)} of ${num(c.found)}` : ""),
+            fact("Largest change", mm(d.max_change_mm), isNum(d.allowed_change_mm) ? `allowed ${mm(d.allowed_change_mm)}` : ""),
+            fact("Meshes with Hexera", yes(d.meshes_with_hexera), "", markOf(d.meshes_with_hexera)),
+            fact("Time", stepTime(d.seconds))],
+    a: [sec("Changed", "", changes)],
+    b: [sec("Problems", "", problems)],
+    more: [sec("Same part?", "", row("Volume", ratio(d.volume_ratio)), row("Size", ratio(d.size_ratio)),
+               has(d.check) ? sub(d.check) : null),
+           sec("Summary", "", has(d.summary) ? h("p", "sp-why", String(d.summary)) : null),
+           sec("In and out", "", row("Out", OUTCOME[d.outcome] || words(d.outcome)),
+               row("Engine", { crs: "CAD repair", v5: "CAD repair v5", v3: "CAD repair v3" }[d.engine] || d.engine))],
   };
 }
 
@@ -375,21 +401,23 @@ function surface(n, graph) {
   const d = obj(n.detail);
   const parts = Object.entries(obj(d.measured_by_part));
   return {
+    facts: [fact("Triangles", num(d.triangles)), isNum(d.quads) && d.quads > 0 ? fact("Quads", num(d.quads)) : null,
+            asFact(stats("Edge lengths", d.measured, " mm"))],
     a: [sec("Sizes asked", "", asked(d.asked))],
-    b: [sec("In and out", "", inRows(n, graph), row("Triangles", num(d.triangles)),
-            isNum(d.quads) && d.quads > 0 ? row("Quads", num(d.quads)) : null,
-            stats("Edge lengths", d.measured, " mm"),
-            parts.length > 1 ? parts.map(([k, v]) => stats(k, v, " mm")) : null)],
+    more: [sec("In and out", "", inRows(n, graph)),
+           parts.length > 1 ? sec("Edge lengths by part", "", parts.map(([k, v]) => stats(k, v, " mm"))) : null],
   };
 }
+const asFact = (r) => { if (r) r.classList.add("sp-fact"); return r; };
 function farField(n, graph) {
   const d = obj(n.detail), b = list(d.box_mm);
   const corner = (i) => b.slice(i, i + 3).map(num).join(", ");
   return {
     a: [sec("Asked", "", asked(d.asked))],
-    b: [sec("Domain box", "", row("Size", boxSize(d.box_mm)),
+    facts: [fact("Size", boxSize(d.box_mm)), fact("Flow", d.flow)],
+    more: [sec("Domain box", "",
             b.length === 6 && b.every(isNum) ? sub(`from ${corner(0)} to ${corner(3)} mm`) : null,
-            row("Flow", d.flow), row("Patches", list(d.patches).join(", ")),
+            row("Patches", list(d.patches).join(", ")),
             row("Openings", list(d.openings).map((o) => (typeof o === "string" ? o : o.name || o.id)).filter(Boolean)
               .join(", ")),
             typeof d.fluid === "string" ? row("Fluid", d.fluid)
@@ -409,30 +437,30 @@ function volume(n, graph) {
   const kinds = Object.entries(obj(d.kinds)).filter(([, v]) => isNum(v));
   const ORDER = { 1: "linear", 2: "quadratic" };
   return {
+    facts: [kinds.length === 1
+      ? fact(`${ORDER[d.order] ? `${words(ORDER[d.order])} ` : ""}${kinds.length && ORDER[d.order] ? kinds[0][0] : words(kinds[0][0])}`, num(kinds[0][1]))
+      : fact(`${ORDER[d.order] ? `${words(ORDER[d.order])} elements` : "Elements"}`, num(d.elements)),
+            fact("Nodes", num(d.nodes)), fact("Mesher", mesher), fact("Mesher's own time", stepTime(d.mesh_seconds))],
     a: [sec("Why this tool", why.length ? "Opus" : "", why)],
-    b: [sec("In and out", "", inRows(n, graph), row("Mesher", mesher), row("Threads", num(d.threads)),
-            elemCmd ? row("Elements asked", commandValue(elemCmd)) : null,
-            kinds.length === 1 ? row("Out", `${num(kinds[0][1])} ${ORDER[d.order] ? `${ORDER[d.order]} ` : ""}${kinds[0][0]}`)
-              : kinds.length ? [row("Out", plural(d.elements, "element"), ORDER[d.order] || ""),
-                                kinds.map(([k, v]) => row(words(k), num(v)))]
-                : row("Out", isNum(d.elements) ? plural(d.elements, "element") : "", ORDER[d.order] || ""),
-            row("Nodes", num(d.nodes)), row("Mesher's own time", stepTime(d.mesh_seconds)))],
+    b: [kinds.length > 1 ? sec("Elements", "", kinds.map(([k, v]) => row(words(k), num(v)))) : null],
+    more: [sec("In and out", "", inRows(n, graph), elemCmd ? row("Elements asked", commandValue(elemCmd)) : null,
+               row("Threads", num(d.threads)))],
   };
 }
 function layers(n, graph) {
   const d = obj(n.detail), j = obj(d.top_jump);
   return {
-    top: [hero(isNum(d.cover_pct) ? `${num(d.cover_pct)} %` : "", "of the wall has layers")],
-    a: [sec("Asked", "", asked(d.asked))],
-    b: [sec("Built", "", row("Layers, on average", num(d.built)),
-            row("Top layer jump", isNum(j.median) ? `${num(j.median)}` : "", isNum(j.warn_above)
+    facts: [fact("Wall with layers", isNum(d.cover_pct) ? `${num(d.cover_pct)} %` : ""), fact("Layers, on average", num(d.built)),
+            fact("Top layer jump", isNum(j.median) ? `${num(j.median)}` : "", isNum(j.warn_above)
               ? `median \u00b7 warns above ${num(j.warn_above)}` : "median",
-              isNum(j.median) && isNum(j.warn_above) && j.median > j.warn_above ? "warn" : null),
+              isNum(j.median) && isNum(j.warn_above) && j.median > j.warn_above ? "warn" : null)],
+    a: [sec("Asked", "", asked(d.asked))],
+    b: [sec("Built", "",
             list(d.found).map((g, i) => row(g.id ? words(g.id) : `Group ${i + 1}`,
               isNum(g.any_pct) ? pct(g.any_pct) : isNum(g.cover) && g.cover <= 1 ? pct(g.cover * 100) : "",
               [list(g.faces).length ? plural(g.faces.length, "face") : "", isNum(g.asked) ? `${g.asked} asked` : "",
-               isNum(g.median) ? `median ${num(g.median)}` : ""].filter(Boolean).join(" \u00b7 ")))),
-        sec("In and out", "", inRows(n, graph))],
+               isNum(g.median) ? `median ${num(g.median)}` : ""].filter(Boolean).join(" \u00b7 "))))],
+    more: [sec("In and out", "", inRows(n, graph))],
   };
 }
 function spotWords(w) {
@@ -447,16 +475,16 @@ function quality(n) {
   const others = Object.entries(q).filter(([k, v]) => !["min", "p1", "median", "max"].includes(k)
     && (isNum(v) || typeof v === "string" || typeof v === "boolean"));
   return {
-    top: [hero(isNum(q.min) ? num(q.min) : "", "worst", isNum(d.floor) ? `limit ${num(d.floor)}` : ""),
-          row("Under the limit", isNum(d.under_floor) ? (d.under_floor ? plural(d.under_floor, "element") : "none") : "",
-              "", isNum(d.under_floor) && d.under_floor > 0 ? "bad" : null)],
+    facts: [fact("Worst", num(q.min), isNum(d.floor) ? `limit ${num(d.floor)}` : ""),
+            fact("Under the limit", isNum(d.under_floor) ? (d.under_floor ? plural(d.under_floor, "element") : "none") : "",
+              "", isNum(d.under_floor) && d.under_floor > 0 ? "bad" : null),
+            fact("Worst 1 %", num(q.p1)), fact("Median", num(q.median))],
     a: [checksSection(d.checks || n.checks, "Each limit")],
-    b: [sec("Shape", "", row("Worst", num(q.min)), row("Worst 1 %", num(q.p1)), row("Median", num(q.median)),
-            others.map(([k, v]) => row(words(k), typeof v === "boolean" ? yes(v) : num(v))),
-            stats("Growth", d.growth), stats("Gap to CAD", d.gap_to_cad, " mm")),
-        sec("Worst spots", list(d.worst_elements).length ? plural(list(d.worst_elements).length, "spot") : "",
+    b: [sec("Worst spots", list(d.worst_elements).length ? plural(list(d.worst_elements).length, "spot") : "",
             list(d.worst_elements).map((w, i) => row(spotWords(w) || `Spot ${i + 1}`, num(w.shape ?? w.value)))),
         picturesSection(n.pictures)],
+    more: [sec("Shape", "", others.map(([k, v]) => row(words(k), typeof v === "boolean" ? yes(v) : num(v))),
+               stats("Growth", d.growth), stats("Gap to CAD", d.gap_to_cad, " mm"))],
   };
 }
 
@@ -524,12 +552,12 @@ function fix(n, graph) {
     .join(" \u00b7 ");
   const out = Object.fromEntries(list(n.outputs).map((o) => [o.key, o.value]));
   return {
+    facts: [fact("Elements", num(out.elements)), fact("Nodes", num(out.nodes)), fact("Mesher", mesher)],
     a: [sec("Why this round", "Opus", has(obj(r.decided).why) ? h("p", "sp-why", String(r.decided.why)) : null),
         sec("Changed", "", changedRows(r.changed))],
     b: [r.before ? beforeAfter(r) : null,
-        sec("In and out", "", inRows(n, graph), row("Mesher", mesher),
-            row("Out", isNum(out.elements) ? plural(out.elements, "element") : ""), row("Nodes", num(out.nodes))),
         checksSection(n.checks)],
+    more: [sec("In and out", "", inRows(n, graph))],
   };
 }
 function exportKind(n, graph, opts) {
@@ -569,21 +597,10 @@ function exportKind(n, graph, opts) {
   return {
     top: [sec("Files", files.length ? `${plural(files.length, "file")}${total ? ` \u00b7 ${bytes(total)}` : ""}` : "", rows),
         ],
-    a: [sec("Asked for", "", row("Formats", list(d.formats).map((x) => `.${x}`).join(", ")))],
-    b: [sec("In and out", "", inRows(n, graph))],
+    more: [sec("Asked for", "", row("Formats", list(d.formats).map((x) => `.${x}`).join(", "))),
+           sec("In and out", "", inRows(n, graph))],
   };
 }
-/** A family's or a study's step: how many of its meshes are past it, and each check over them. */
-function family(n) {
-  const f = obj(n.finished);
-  return {
-    top: [hero(isNum(f.n) && isNum(f.of) ? `${num(f.n)} of ${num(f.of)}` : "", "finished",
-               [isNum(n.running) ? `${num(n.running)} running` : "", isNum(n.failed) ? `${num(n.failed)} failed` : ""]
-                 .filter(Boolean).join(" \u00b7 "))],
-    a: [checksSection(n.checks)],
-  };
-}
-
 const KINDS = { cad, check, repair, surface, far_field: farField, volume, layers, quality, review, fix,
                 export: exportKind };
 /** Which steps' own times go in the bars: the node's (the volume's steps live on the node and its detail alike). */
@@ -596,26 +613,35 @@ export function stepPanel(node, graph, opts = {}) {
   const root = h("div", "sp");
   root.dataset.kind = n.kind || "";
   if (n.id) root.dataset.node = n.id;
-  let parts = { top: [], a: [], b: [] };
+  let parts = {};
   try {
-    const fn = n.finished && !n.detail ? family : KINDS[n.kind];
-    parts = { top: [], a: [], b: [], ...(fn ? fn(n, graph || {}, opts || {}) : {}) };
+    const fn = KINDS[n.kind];
+    parts = fn ? fn(n, graph || {}, opts || {}) : {};
   } catch (e) {
     try { console.warn("step panel:", e); } catch { /* no console */ }
   }
-  // every step with times: its sub-steps as bars on the left; its log on the right, last
+  const nodes = (v) => list(v).flat(Infinity).filter((x) => x instanceof Node);
+  const facts = nodes(parts.facts), top = nodes(parts.top), a = nodes(parts.a), b = nodes(parts.b), more = nodes(parts.more);
+  // a step whose kind draws no checks of its own still shows them
+  if (!["quality", "fix", "check"].includes(n.kind)) b.push(...nodes([checksSection(n.checks)]));
+  // every step with times: its sub-steps as bars, in the shorter column
   const steps = n.kind === "review" ? null : stepsSection(stepsOf(n), graph);
-  if (steps) parts.a.push(steps);
-  // a step whose kind draws no checks of its own still shows them (the family's step draws its own)
-  if (!["quality", "fix"].includes(n.kind) && !(n.finished && !n.detail) && list(n.checks).length && n.kind !== "check")
-    parts.b.push(checksSection(n.checks));
-  parts.b.push(logSection(parts.log || n.log));
-  const top = list(parts.top).flat(Infinity).filter((x) => x instanceof Node);
-  const a = list(parts.a).flat(Infinity).filter((x) => x instanceof Node);
-  const b = list(parts.b).flat(Infinity).filter((x) => x instanceof Node);
+  if (steps) (b.length < a.length ? b : a).push(steps);
+  const log = logSection(parts.log || n.log);
+  if (log) more.push(log);
+  // THE SAME THREE PARTS FOR EVERY STEP (Areen, 21 Dec): its key numbers, what matters, and the rest folded away
+  if (facts.length) root.append(h("div", "sp-facts", facts));
   if (top.length) root.append(h("div", "sp-top", top));
-  if (a.length || b.length) root.append(h("div", "sp-cols", a.length ? h("div", "sp-col", a) : null,
-                                          b.length ? h("div", "sp-col", b) : null));
-  if (!top.length && !a.length && !b.length) root.dataset.empty = "";
+  if (a.length || b.length) {
+    const cols = h("div", `sp-cols${!(a.length && b.length) ? " is-one" : ""}${parts.wide && !b.length ? " is-wide" : ""}`,
+      a.length ? h("div", "sp-col", a) : null, b.length ? h("div", "sp-col", b) : null);
+    root.append(cols);
+  }
+  if (more.length) {
+    const d = h("details", "sp-more", h("summary", "", "Details"), h("div", "sp-more-in", more));
+    d.open = n.status === "running" || !(facts.length || top.length || a.length || b.length);
+    root.append(d);
+  }
+  if (!root.childNodes.length) root.dataset.empty = "";
   return root;
 }

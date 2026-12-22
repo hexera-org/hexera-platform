@@ -1,6 +1,6 @@
 # Responsibility: Verify the v3 step panel (workspace/pipeline/step_panel.js) in a real browser: mounted for every node
 #   kind of the mock graphs (an FEA build reviewed and fixed once, a CFD build with a repair, far field and layers, a
-#   build still running, a family), each kind draws its own real fields; a field the data lacks draws nothing (no
+#   build still running), each kind draws its own real fields; a field the data lacks draws nothing (no
 #   placeholder, no "undefined"); the sub-step bars are as long as each step took and sit where it ran; Opus's review
 #   shows each round before -> after; a skipped repair says why; an export link is read again at the click; a finding's
 #   place goes out through onPlace. Screenshots of each kind at the panel's width in p3_step_selected, and composites.
@@ -21,7 +21,7 @@ pytestmark = pytest.mark.ui
 #: the panel's width under the stage stack in p3_step_selected at 1440 wide
 PANEL_W = 484
 SHOTS = Path(os.environ.get("SHOTS_DIR", str(Path.home() / "ui" / "shots" / "v3-step-panels")))
-GRAPHS = ("build_graph", "build_graph_cfd", "build_graph_live", "study_graph")
+GRAPHS = ("build_graph", "build_graph_cfd", "build_graph_live")
 
 SETUP = """
   (async () => {
@@ -57,7 +57,9 @@ SETUP = """
               secs: [...p.querySelectorAll('.sp-sec')].map((s) => s.dataset.sec),
               asides: Object.fromEntries([...p.querySelectorAll('.sp-sec')].map((s) =>
                 [s.dataset.sec, (s.querySelector('.sp-aside') || {}).textContent || ''])),
-              hero: [...p.querySelectorAll('.sp-hero')].map((x) => x.textContent),
+              facts: Object.fromEntries([...p.querySelectorAll('.sp-facts .sp-fact')].map((x) => [x.dataset.k, x.querySelector('.sp-v').textContent])),
+              found: [...p.querySelectorAll('.sp-find-w')].map((x) => [x.textContent, [...x.querySelector('.sp-dot').classList].find((c) => c.startsWith('is-'))]),
+              folded: [...p.querySelectorAll('.sp-more .sp-sec')].map((x) => x.dataset.sec), open: !!p.querySelector('.sp-more[open]'),
               rows, children: p.children.length};
     };
     return true;
@@ -99,12 +101,14 @@ def test_every_kind_draws_its_own_real_fields(live):
 
     chk = mount(live, "build_graph", "check")
     r = rows(chk)
-    assert r["2 edges are open"] == "2" and r["6 edges are shorter than 0.05 mm"] == "6", r
-    assert chk["asides"]["Found"] == "9 in 3 kinds", chk["asides"]
+    assert chk["facts"] == {"Problems found": "9", "Faces": "48", "Edges": "126", "Time": "3 s"}, chk["facts"]
+    # each finding once, its count in its own words; an error is a warning dot, never red: the check is not a failure
+    assert chk["found"] == [["2 edges are open", "is-warn"], ["1 edge carries a tolerance that hides a gap", "is-warn"],
+                            ["6 edges are shorter than 0.05 mm", "is-quiet"]], chk["found"]
     assert "at 12, 4, 30 mm" in chk["text"], chk["text"]
-    # an error is a warning dot, never red: the check is not a failure
-    assert [m for k, _, m in chk["rows"] if k == "2 edges are open"] == ["is-warn"], chk["rows"]
-    assert r["Clean"] == "no" and r["Complete"] == "yes" and r["Version"] == "clean-1", r
+    # the rest of what it measured is folded away, closed, in plain words
+    assert "Measured" in chk["folded"] and not chk["open"] and r["Check version"] == "clean-1", chk
+    assert " measured" not in " ".join(r), r
 
     surf = mount(live, "build_graph", "surface")
     r = rows(surf)
@@ -121,17 +125,17 @@ def test_every_kind_draws_its_own_real_fields(live):
     assert "Worked out: \u201cone solid, 48 faces, about 400k elements\u201d" in vol["text"]
     assert vol["asides"]["Why this tool"] == "Opus", vol["asides"]
     assert r["Mesher"] == "gmsh 4.15.2 \u00b7 Delaunay" and r["Threads"] == "16", r
-    assert r["Out"] == "398,112 quadratic tetrahedra" and r["Nodes"] == "581,004", r
+    assert vol["facts"]["Quadratic tetrahedra"] == "398,112" and r["Nodes"] == "581,004", r
     assert r["In"] == "51,230 triangles from Surface mesh" and r["Elements asked"] == "tetrahedra, order 2", r
     assert r["Mesher's own time"] == "3 min 23 s", r
 
     q = mount(live, "build_graph", "quality")
     r = rows(q)
-    assert q["hero"] == ["0.04worst limit 0.1"], q["hero"]
+    assert q["facts"]["Worst"] == "0.04 limit 0.1", q["facts"]
     assert r["Under the limit"] == "37 elements", r
     assert [m for k, _, m in q["rows"] if k == "Under the limit"] == ["is-bad"]
     assert q["asides"]["Each limit"] == "1 of 3 pass", q["asides"]
-    assert (r["Worst"], r["Worst 1 %"], r["Median"]) == ("0.04", "0.31", "0.71"), r
+    assert (r["Worst 1 %"], r["Median"]) == ("0.31", "0.71"), r
     assert r["rib"] == "0.04", r                            # the worst spot, named by the part it is in
 
     ex = mount(live, "build_graph", "export")
@@ -150,33 +154,28 @@ def test_every_kind_draws_its_own_real_fields(live):
     r = rows(rep)
     assert "Sewed two gaps on the mirror's lip (0.04 mm and 0.03 mm)" in rep["text"]
     assert r["Largest change"] == "0.09 mm allowed 2.4 mm" and r["Volume"] == "\u22120.002 %", r
-    assert r["Meshes with Hexera"] == "yes" and rep["asides"]["Problems"] == "3 of 3 fixed", rep
+    assert r["Meshes with Hexera"] == "yes" and rep["facts"]["Problems fixed"] == "3 of 3", rep
     assert r["Out"] == "Repaired" and r["Engine"] == "CAD repair", r
     assert "Steps, from the log" in rep["secs"], rep["secs"]
 
     ff = mount(live, "build_graph_cfd", "far_field")
     r = rows(ff)
-    assert r["Size"] == "2,200 \u00d7 1,100 \u00d7 1,100 mm" and r["Flow"] == "external", r
+    assert ff["facts"] == {"Size": "2,200 \u00d7 1,100 \u00d7 1,100 mm", "Flow": "external"}, ff["facts"]
     assert r["Patches"] == "inlet, outlet, farfield, mirror", r
     assert r["Flow"] and "You said: \u201cair comes along x\u201d" in ff["text"], ff["text"]
     assert "three lengths ahead and six behind" in ff["text"]
 
     lay = mount(live, "build_graph_cfd", "layers")
     r = rows(lay)
-    assert lay["hero"] == ["94.1 %of the wall has layers"], lay["hero"]
+    assert lay["facts"]["Wall with layers"] == "94.1 %", lay["facts"]
     assert r["Layers, on average"] == "4.7" and r["Top layer jump"] == "1.6 median \u00b7 warns above 2.5", r
     assert r["Wall"] == "94.1 % 4 faces \u00b7 5 asked", r
     assert r["Layers"] == "5, first 0.05 mm, growth 1.2 on 4 faces", r
 
     cvol = mount(live, "build_graph_cfd", "volume")
     r = rows(cvol)
-    assert r["Out"] == "2,184,330 elements linear" and r["Hexahedra"] == "1,987,740" and r["Prisms"] == "196,590", r
+    assert cvol["facts"]["Linear elements"] == "2,184,330" and r["Hexahedra"] == "1,987,740" and r["Prisms"] == "196,590", r
     assert "snappyHexMesh gives hex cells with wall layers" in cvol["text"]
-
-    fam = mount(live, "study_graph", "volume")
-    assert fam["hero"] == ["2 of 3finished"], fam["hero"]
-    fq = mount(live, "study_graph", "quality")
-    assert rows(fq)["0.8 mm on the bolt holes"] == "2 of 2 Opus", fq["rows"]
     assert_clean(live, "every kind's panel")
 
 
@@ -186,7 +185,7 @@ def test_no_panel_says_undefined_or_guesses(live):
       for (const [name, g] of Object.entries(window.__G)) for (const n of g.nodes) {
         window.__mount(name, n.id); const r = window.__read(); out.push([name, n.id, r.text, r.empty]); }
       return out; })()""")
-    assert len(every) >= 30, len(every)
+    assert len(every) >= 20, len(every)
     for name, nid, text, empty in every:
         assert not empty, (name, nid)
         for bad in ("undefined", "NaN", "null", "[object Object]", "Infinity"):
@@ -206,10 +205,10 @@ def test_missing_fields_draw_nothing(live):
     got = mount_node(live, "build_graph", bare)
     r = rows(got)
     assert "Mesher" not in r and "Nodes" not in r and "Why this tool" not in got["secs"], got
-    assert r["Out"] == "398,112 elements", r
+    assert got["facts"] == {"Elements": "398,112"}, got
     # a quality step with no numbers draws no worst value, no "Under the limit"
     got = mount_node(live, "build_graph", {"id": "quality", "kind": "quality", "detail": {"floor": 0.1}})
-    assert got["hero"] == [] and "Under the limit" not in rows(got), got
+    assert got["facts"] == {} and "Under the limit" not in rows(got), got
     # a step the records hold nothing for is an empty panel, not a placeholder
     got = mount_node(live, "build_graph", {"id": "x", "kind": "volume"})
     assert got["empty"] and got["children"] == 0 and got["text"] == "", got
@@ -283,11 +282,11 @@ def test_opus_review_shows_each_round_before_and_after(live):
 def test_a_skipped_repair_says_why_and_what_was_kept(live):
     setup(live)
     got = mount(live, "build_graph", "repair")
-    assert got["hero"] == ["3problems kept"], got["hero"]
+    assert got["facts"] == {"Problems kept": "3"}, got["facts"]
     assert "Repair skipped at your request; meshing your file as uploaded" in got["text"]
     r = rows(got)
-    assert r["2 edges are open"] == "2" and r["1 edge carries a tolerance that hides a gap"] == "1", r
-    assert "6 edges are shorter than 0.05 mm" not in r       # a warning is not an error the repair would fix
+    # a warning is not an error the repair would fix
+    assert [x[0] for x in got["found"]] == ["2 edges are open", "1 edge carries a tolerance that hides a gap"], got["found"]
     assert r["Repair"] == "off, at your request" and r["Out"] == "1 body \u00b7 48 faces as read, unchanged", r
     assert_clean(live, "a skipped repair")
 
@@ -322,7 +321,7 @@ SHOT_SET = [("build_graph", "cad"), ("build_graph", "check"), ("build_graph", "r
             ("build_graph", "surface"), ("build_graph_cfd", "far_field"), ("build_graph", "volume"),
             ("build_graph_cfd", "volume"), ("build_graph_cfd", "layers"), ("build_graph", "quality"),
             ("build_graph", "review"), ("build_graph", "fix:b2"), ("build_graph", "export"),
-            ("build_graph_live", "fix:2"), ("study_graph", "quality")]
+            ("build_graph_live", "fix:2")]
 
 
 def test_screenshots_of_each_kind(live, monkeypatch):
@@ -360,3 +359,11 @@ def test_screenshots_of_each_kind(live, monkeypatch):
         live.settle(0.3)
         _shots.screenshot(live, f"composite_{size[0]}x{size[1]}.png")
     assert_clean(live, "the screenshots")
+
+
+def test_the_checks_words_are_a_persons(live):
+    setup(live)
+    got = live.evaluate("""['the surface passes through itself: 4 pair(s) of faces cross', '1 pair(s) of separate bodies pass into each other',
+      '224 edge(s)/vertex(es) carry a tolerance', '1,024 face(s) are tiny', ''].map(window.__sp.plain)""")
+    assert got == ["The surface passes through itself: 4 pairs of faces cross", "1 pair of separate bodies pass into each other",
+                   "224 edges/vertices carry a tolerance", "1,024 faces are tiny", ""], got

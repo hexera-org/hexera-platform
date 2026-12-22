@@ -1126,9 +1126,6 @@ def _run_bodyfit_once(workspace, *, timeout: int = 3600, bashrc: str = _DEFAULT_
         out["bodyfit"] = record
         return out
 
-    def sound(*rs) -> bool:
-        return any(r and "mesh_ok" in r and not r.get("fatal") for r in rs)
-
     # LAD-cfd-tmp60: the last rung's planned time (from the wall's triangles, fixed rates), recorded only - the routes
     # never hold it back (LAD-cfd-tmp69: the reserve is off; INT-tmp48: each route runs while it progresses)
     reserve = LR.reserve_seconds(int(surf.get("triangles") or 0))

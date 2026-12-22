@@ -162,9 +162,11 @@ def _engine_label(engine: str) -> str:
 
 def typed_no_route_line(engine: str, reason: str, *, typed: bool = True) -> str:
     """The refusal said on Opus's run when the run's engine (the one the user asked for, `typed`) has no Opus route
-    (pipeline R4): the mesher's own reason, that nothing was built, and why no other mesher follows."""
-    who = f"You asked for the {engine} mesher, and" if typed else f"This run was started on the {engine} mesher, and"
-    return (f"{reason} Nothing was built. {who} Opus has no route that builds with {engine} yet, so Opus did not "
+    (pipeline R4): the mesher's own reason, that nothing was built, and why no other mesher follows. The mesher is
+    said by what it builds (engines/base._label), never by its catalog key, a tool name (WORD-tmp9; wave 12 B)."""
+    label = _engine_label(engine)
+    who = f"You asked for a {label}, and" if typed else f"This run was started on a {label}, and"
+    return (f"{reason} Nothing was built. {who} Opus has no route that builds one yet, so Opus did not "
             "build or review a mesh on this run and no other mesher was tried.")
 
 

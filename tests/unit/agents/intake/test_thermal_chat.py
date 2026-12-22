@@ -394,3 +394,7 @@ def test_the_prompt_tells_the_intake_to_ask_nothing_of_a_thermal_model():
     for said in ("ASK NOTHING", "propose_engine_selection", "preview_selected_admission",
                  "submit_requirements", "patches []", "Never ask about the unit"):
         assert said in block, said
+    # the delivery format is said as a fact; no promise that naming a solver gets it added
+    flat = " ".join(block.split())
+    assert "today the delivery is an OpenFOAM multi-region case." in flat
+    assert "helps us" not in flat and "naming their solver" not in flat

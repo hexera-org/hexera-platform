@@ -1,7 +1,7 @@
 # Responsibility: The pipeline's stage pictures in a real browser (js/workspace/pipeline/stage_pictures.js) on all
 #   sorts of geometry - a thin shell, a long tube, a 9-body assembly, a flow case in its far-field box, a hex-core part
-#   and a family of three: every stage's part fills its picture within margins, one camera for every stage of a build,
-#   the flow part is framed (not the box), a running build has no mesh picture, a family has one picture per member.
+#  : every stage's part fills its picture within margins, one camera for every stage of a build,
+#   the flow part is framed (not the box), a running build has no mesh picture.
 # Boundaries: the module and its viewer readers as shipped; the payloads are tests/ui/fixtures/stage_pictures.py's, in
 #   the formats the real endpoints serve, handed to the page through the module's fetch hook.
 from __future__ import annotations
@@ -26,7 +26,7 @@ SHOTS = Path(os.environ.get("SHOTS_DIR", str(Path.home() / "ui" / "shots" / "v3-
 MESH = {"surface_mesh", "section", "quality_colours"}
 #: the stack's chosen step per case: the stage that shows each part best
 CHOSEN = {"thin_shell": "volume", "long_tube": "quality", "assembly_9": "volume", "cfd_case": "far_field",
-          "hex_core": "surface", "running": "check", "family": "volume"}
+          "hex_core": "surface", "running": "check"}
 
 
 def _open(page, base_url, width=1440, height=900):
@@ -46,9 +46,8 @@ def _show(page, base_url, name, chosen=None, width=1440, height=900):
     _open(page, base_url, width, height)
     c = F.case(name)
     _send_files(page, c["files"])
-    members = json.dumps({str(k): g for k, g in c.get("members", {}).items()}) if c.get("members") else "null"
     title = f"Pipeline · {name.replace('_', ' ')}"
-    got = page.evaluate(f"window.__show({json.dumps(c['graph'])}, {json.dumps(chosen)}, {members}, "
+    got = page.evaluate(f"window.__show({json.dumps(c['graph'])}, {json.dumps(chosen)}, "
                         f"{json.dumps(title)})", timeout=180)
     return c, got
 
@@ -173,35 +172,45 @@ def test_running_build_shows_no_mesh(page, base_url):
     assert "surface" not in got["entries"] and "volume" not in got["entries"]
 
 
-def test_family_has_one_picture_per_member(page, base_url):
-    c, got = _show(page, base_url, "family", CHOSEN["family"])
-    _shot(page, "family_1440")
-    runs = [r["number"] for r in c["graph"]["runs"]]
-    for nid, e in got["entries"].items():
-        assert [m["number"] for m in e["members"]] == runs, (nid, e["members"])
-    # the CAD of every member; the meshes of the two done ones, an empty slot for the one still running
-    assert all(m["has"] for m in got["entries"]["cad"]["members"])
-    assert [m["has"] for m in got["entries"]["volume"]["members"]] == [True, False, True]
-    slots = page.evaluate("[...document.querySelectorAll('#rows [data-node=volume] .sp-pic')].map((e) => e.className)")
-    assert slots == ["sp-pic", "sp-pic sp-wait", "sp-pic"], slots
-    # one camera for the whole family: the coarse, medium and fine part sit the same in every picture
-    _same_camera([m["camera"] for e in got["entries"].values() for m in e["members"] if m["camera"]], "family")
-    for nid, e in got["entries"].items():
-        for r in e["rects"]:
-            _fills(r, f"family/{nid}", least=0.4 if e["view"] == "section" else 0.72)
-    for m in got["entries"]["volume"]["members"]:
-        if m["cut"]:
-            _cut_faces_camera(m["cut"], m["camera"], f"family {m['number']}")
-    assert_clean(page, "a family's stage pictures")
-
-
 def test_one_renderer_for_every_picture(page, base_url):
     _show(page, base_url, "assembly_9", "volume")
     n = page.evaluate("document.querySelectorAll('canvas').length")
     assert n == 1, f"{n} canvases: the pictures must share one offscreen renderer"
 
 
-@pytest.mark.parametrize("name", ["thin_shell", "assembly_9", "cfd_case", "family"])
+@pytest.mark.parametrize("name", ["thin_shell", "assembly_9", "cfd_case"])
 def test_screens_at_1920(page, base_url, name):
     _show(page, base_url, name, CHOSEN[name], width=1920, height=1080)
     _shot(page, f"{name}_1920")
+
+
+def test_a_fine_mesh_is_seen_close_up_and_the_part_fills_its_room(page, base_url):
+    """Areen, 21 Dec: a fine surface mesh could not be seen, and the large picture left the right of the pane empty.
+    A mesh too fine to read is the part and a large close-up side by side, in the pipeline's small picture too."""
+    _c, got = _show(page, base_url, "fine", "surface")
+    _shot(page, "fine_1440")
+    assert got["entries"]["surface"]["room"] < 7 and got["stack"]["big"]["closeUp"] is True, got
+    changes = """(async (sel) => { const im = document.querySelector(sel); await im.decode();
+      const k = document.createElement('canvas'); k.width = im.naturalWidth; k.height = im.naturalHeight;
+      const g = k.getContext('2d'); g.drawImage(im, 0, 0);
+      let best = 0; for (const f of [0.4, 0.5, 0.6]) { const d = g.getImageData(0, Math.floor(k.height * f), k.width, 1).data;
+        let n = 0; for (let i = 4; i < d.length; i += 4) if (Math.abs(d[i] - d[i - 4]) > 12) n++; best = Math.max(best, n); }
+      return best; })"""
+    # many edges cross a row of each close-up: the elements are really there to see
+    assert page.evaluate(changes + "('.sp-close-img')") >= 20
+    assert page.evaluate(changes + "('#rows [data-node=surface] img.sp-near')") >= 6
+    room = """(() => { const s = document.querySelector('.sp-stack').getBoundingClientRect(), r = (q) => {
+        const e = document.querySelector(q); return e && e.getBoundingClientRect(); };
+      const b = r('.sp-big'), c = r('.sp-close'), at = r('.sp-spot');
+      return { left: b.left - s.left, right: s.right - (c || b).right, gap: c ? c.left - b.right : null,
+        inside: !at || (at.left >= b.left && at.right <= b.right && at.top >= b.top && at.bottom <= b.bottom) }; })()"""
+    side = page.evaluate(room)
+    assert abs(side["left"]) <= 1 and abs(side["right"]) <= 1 and 8 <= side["gap"] <= 16 and side["inside"], side
+    # a mesh that reads at this size has the whole width, and a cut half stands in its middle
+    _c, got = _show(page, base_url, "hex_core", "surface")
+    side = page.evaluate(room)
+    assert side["gap"] is None and abs(side["left"]) <= 1 and abs(side["right"]) <= 1, side
+    _c, got = _show(page, base_url, "long_tube", "volume")
+    x0, y0, x1, y1 = got["stack"]["big"]["rects"][0]
+    assert abs((x0 + x1) / 2 - 0.5) < 0.06 and abs((y0 + y1) / 2 - 0.5) < 0.06, got["stack"]["big"]["rects"]
+    assert_clean(page, "a fine mesh")

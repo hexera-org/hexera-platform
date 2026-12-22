@@ -70,7 +70,6 @@
 .v-probe b{color:var(--glass-bright);font-weight:600}
 .v-probe .over{color:var(--danger);font-weight:600}
 .v-probe .ok{color:var(--ok)}
-.v-probe .why{margin-top:6px;color:var(--text-muted)}
 .v-probe .acts{display:flex;gap:8px;margin-top:8px}
 
 /* THE GEOMETRY STAGE - the part with a numbered sticker on every opening, the form beside it.

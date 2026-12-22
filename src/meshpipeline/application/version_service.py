@@ -948,12 +948,6 @@ async def delete(version_id: str) -> None:
 ROLES = ("coarse", "medium", "fine")
 
 
-def _dims(build: Any) -> int:
-    """3 for a volume mesh; 2 for a shell (surface) mesh, where h = (A / N)^(1/2)."""
-    words = " ".join(str(_g(build, k) or "") for k in ("engine", "route")).casefold()
-    return 2 if "shell" in words else 3
-
-
 def family_targets(cells: float, ratio: float, *, base_as: str = "medium", dims: int = 3) -> list[dict]:
     """The three members' cell targets and size scales from the base build's cells and the ratio per direction:
     coarse has every size x ratio, fine every size / ratio, around the base's role."""
@@ -1166,8 +1160,7 @@ def scaled_commands(commands: Iterable[Any], scale: float, how: str, *, dims: in
 
 async def propose_family(session_id: str, *, base_build: int | None = None, ratio: float, commands: Iterable[Any],
                          keep: Iterable[Any] = (), count: int = 3, base_as: str = "medium",
-                         name: str | None = None, cells: float | None = None, shell: bool = False,
-                         mode: str = "fix") -> dict:
+                         name: str | None = None, cells: float | None = None, mode: str = "fix") -> dict:
     """Make the family study (kind "family", waiting for its card's Proceed) and return {"study", "card", "warnings"}.
 
     ON A FRESH PART (Areen, 18 Dec: "give me a coarse, medium and fine mesh" gets this card straight away; no mesh is
@@ -1177,7 +1170,9 @@ async def propose_family(session_id: str, *, base_build: int | None = None, rati
     the other two are built, from its `commands`.
     EVERY LEVEL LOOKS AND FIXES (Areen, 19 Dec): `mode` "fix" (the default) has each level's worker fix its bad spots
     with commands every level can take, and the same fix then goes on every level; "as_set" (built once, bad spots
-    left) only when the user's own words asked for it (the tool checks them)."""
+    left) only when the user's own words asked for it (the tool checks them).
+    EVERY MEMBER IS A VOLUME MESH (wave 12 decision 5): the members are Opus's builds (study_workers.engineer_runner),
+    and Opus builds no shell, so the counts scale in 3D; the 2D "shell" family mode is gone."""
     if mode not in FAMILY_MODES:
         raise VersionError("a family's mode is fix (the default) or as_set (only when the user asked for untouched "
                            "meshes)")
@@ -1209,7 +1204,7 @@ async def propose_family(session_id: str, *, base_build: int | None = None, rati
         if not n_cells:
             raise VersionError(f"build #{int(base_build)} has no cell count. Leave base_build out and give about how "
                                "many cells the medium mesh will have")
-        dims, engine = _dims(b), engine or _g(b, "engine") or None
+        engine = engine or _g(b, "engine") or None
     else:
         n_cells = _num(cells)
         if not n_cells or n_cells <= 0:
@@ -1218,10 +1213,10 @@ async def propose_family(session_id: str, *, base_build: int | None = None, rati
         if not has_size(commands):
             raise VersionError("these commands set no size, so the three meshes would be the same: give the "
                                f"{base_as} mesh's size (or a count target) first")
-        dims = 2 if shell else 3
+    dims = 3
     plan = family_targets(n_cells, r, base_as=base_as, dims=dims)
     count_fit, probe_words = None, ""
-    if not base_build and dims == 3 and (engine or "gmsh") == "gmsh":
+    if not base_build and (engine or "gmsh") == "gmsh":
         # (a base build's members are sized by a count target around its real count: no probe)
         probed, count_fit, probe_words = await asyncio.to_thread(probed_plan, str(session_id), commands, r, n_cells,
                                                                  base_as=base_as, engine=engine)

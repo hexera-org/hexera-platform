@@ -53,7 +53,7 @@ def test_opus_reads_and_says_no_mark_and_the_chat_answer_carries_none():
     from meshpipeline.api.v1 import chat
     from meshpipeline.application import engineer_chat as EC
     talk = inspect.getsource(EC._talk)
-    assert "words = without_lead(text).strip() or FIRST_ASK" in talk
+    assert "words = without_lead(text).strip()" in talk and 'ctx["pressed"], words = words or unworded(' in talk
     assert "reply = without_lead(" in talk and "on_reply(without_lead(text)" in talk
     assert "out.reply = without_lead(out.reply)" in inspect.getsource(chat.chat_message)
 

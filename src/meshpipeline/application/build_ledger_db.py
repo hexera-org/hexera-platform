@@ -70,6 +70,8 @@ def to_build(row: Any, *, numbers: Mapping[Any, int]) -> dict[str, Any]:
         "status": status,
         "status_words": R.STATUS_WORDS.get(status, status),
         "engine": str(getattr(row, "engine", "") or ""),
+        # the engine in the words the user reads (never the key): the console shows these, it maps no key itself
+        "engine_words": R.engine_words(getattr(row, "engine", "")),
         "started_by": "opus" if str(getattr(row, "started_by", "") or "") == "opus" else "user",
         "worker_mode": getattr(row, "worker_mode", None),
         "started_at": _iso(started),

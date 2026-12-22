@@ -8,6 +8,7 @@ from unittest.mock import patch
 from tests.unit.agents.intake import kept_part as KP
 
 import meshpipeline.agents.intake.agent as intake
+import meshpipeline.agents.intake.approval as ap
 import meshpipeline.api.v1.chat as chat
 
 _REQ = ("2D external aerodynamics on a NACA 0012 section. The geometry is a body surface needing a "
@@ -26,7 +27,7 @@ def _session(**over):
         "id": "00000000-0000-4000-8000-000000000000",
         "messages": [*KP.opus_off_2d([{"role": "user", "content": "2D external aero NACA0012 section, cfMesh, 20 chords"}],
                                      "external_cfd"),
-                     {"role": "assistant", "content": "Shall I proceed with mesh generation?"},
+                     {"role": "assistant", "content": ap.PROCEED_ASK},
                      {"role": "user", "content": "yes, proceed"}],
         "geometry_source": KP.step_upload("naca0012.step"), "request_txt": _REQ, "review_brief_txt": _BRIEF,
         "domain": "naca external aero", "mesh_engine": "cfmesh", "engine_params": {},
@@ -110,7 +111,6 @@ def test_realpath_confirmation_block_reflects_exact_values():
     assert "(unset)" not in header and "(none)" not in header
     # the model cannot dispatch - a plain approval never reaches it (see the approval lifecycle
     # suite); the reconstructed session fields still equal the approved/displayed values.
-    assert out.get("dispatch_confirmed") is False
     assert (session.mesh_engine, session.purpose, session.input_kind, session.dimensionality) \
         == ("cfmesh", "external_cfd", "body-surface", "2D")
 
@@ -178,4 +178,6 @@ def test_patch_replacement_shows_current_snapshot():
 def test_a_confirmation_turn_never_dispatches_from_the_model():
     session = _session()
     _, out, _ = _run_confirm(session, quote="yes")
-    assert out.get("dispatch_confirmed") is False
+    # a run starts only from the card's Proceed on an approval: the turn writes neither requirements nor one
+    assert "request_txt" not in out
+    assert out["intake_gate"]["approval"] is None

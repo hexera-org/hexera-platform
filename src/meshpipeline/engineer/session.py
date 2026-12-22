@@ -36,6 +36,8 @@ from meshpipeline.engineer.controls import QUALITY_LIMITS, Checker
 from meshpipeline.engineer.drawing import drawn
 from meshpipeline.engineer.mesh_facts import MeshFacts
 from meshpipeline.engineer.ports import timed_checker
+from meshpipeline.engineer.record import TOLD as NOTE_TOLD
+from meshpipeline.engineer.record import typed as note_typed
 from meshpipeline.engineer.routes.base import STALL_S, BuildResult, write_json
 from meshpipeline.engineer.scene import Scene, named_camera, view_basis
 from meshpipeline.engines import size_claims as BND
@@ -143,6 +145,18 @@ ONLY_WHAT_WAS_ASKED = ("\nA MESH WAS DELIVERED: a change sets only what the user
                        "words, and do not set; the card carries only what they asked. Set it once they agree, and quote "
                        "their words agreeing as its source.")
 
+#: A MESSAGE NOBODY TYPED, SENT DURING A RUN (record.TOLD: a send-back card's press, a turn the app asked itself): what
+#: Opus is told of it - in the turn's fact slot (prompts.turn_text `pressed`), never as the user's words (lead decision,
+#: wave 13). Its text follows.
+MIDRUN_TOLD = ("Sent during the last run by the app, not typed by the user (a fact of this turn: take up what it asks; "
+               "never quote it as their words): ")
+#: ... and one taken into the running build before its first build (session._take_inbox)
+INBOX_TOLD = ("[Nobody typed this: the app sent it during this run, before its first build - take what it asks into "
+              "this mesh now (the plan is not locked yet: set it and say the plan again with state_plan); never quote "
+              "it as the user's words.] ")
+#: what the user is told when only such a message goes into this mesh (no words of theirs to quote)
+INBOX_TOLD_SAID = "What was sent during the run is going into this mesh."
+
 FOLLOWUP_FROM = {
     "delivered": "That run's mesh was handed over as its own version: start from it.",
     "earlier": ("That run delivered no mesh. Start from the last mesh delivered before it, and say so in your first "
@@ -186,6 +200,55 @@ def _effective(controls: list[dict[str, Any]]) -> set[str]:
         key = json.dumps([what.get("op"), what.get("where")], sort_keys=True, default=str)
         seen.setdefault(key, json.dumps(what, sort_keys=True, default=str))
     return set(seen.values())
+
+
+def _part_of(route: Any) -> str:
+    """The part a route builds from, without opening it: a rebuild of the same commands on another part (a repaired
+    one) is a new try. "" when the route does not say."""
+    return str(getattr(route, "_cad", "") or "")
+
+
+def _first_line(error: Any) -> str:
+    return (str(error or "").strip().splitlines() or ["no words"])[0][:300]
+
+
+def _failure_kind(error: Any) -> str:
+    """A failure's words without its numbers (a coordinate, an entity id, a count), so the same failure at another
+    size reads the same."""
+    return " ".join("#" if any(c.isdigit() for c in w) else w for w in _first_line(error).lower().split())
+
+
+#: failures that say nothing about the commands (the build was stopped from outside: a stall on a busy machine, a kill)
+#: - the same commands may be built again after one of these
+_NOT_JUDGED = ("made no progress", "went quiet", "(exit -9)", "(exit -15)", "(exit 137)", "(exit 143)")
+
+
+def _failed_before(builds: dict[str, Any], engine: str, controls: list[dict[str, Any]],
+                   part: str) -> tuple[str, dict[str, Any]] | None:
+    """The newest earlier build of ANY turn that failed with these same commands on the same engine and part:
+    (build id, its record), or None. A build that made a mesh is not matched here (the turn's own rules decide
+    whether to build its commands again), nor one stopped from outside (_NOT_JUDGED)."""
+    now = _effective(controls)
+    for bid in reversed(list(builds)):
+        b = builds[bid]
+        if b.get("ok") or b.get("engine") != engine or any(w in str(b.get("error") or "") for w in _NOT_JUDGED):
+            continue
+        if str(b.get("part") or part) != part:
+            continue
+        if _effective(b.get("controls") or []) == now:
+            return bid, b
+    return None
+
+
+def _same_failure(builds: dict[str, Any], engine: str, rec: dict[str, Any]) -> list[str]:
+    """The earlier failed builds (any turn, same engine and part) whose failure reads the same as this one's."""
+    kind = _failure_kind(rec.get("error"))
+    if not kind:
+        return []
+    part = str(rec.get("part") or "")
+    return [bid for bid, b in builds.items()
+            if not b.get("ok") and b.get("engine") == engine and str(b.get("part") or part) == part
+            and _failure_kind(b.get("error")) == kind]
 
 
 def _not_for_shell(controls: list[dict[str, Any]]) -> list[str]:
@@ -655,7 +718,9 @@ class EngineerSession:
         started straight away (their words, pictures and the answer they were given are its input). `pressed`: what the
         user DID to start it with no words of their own (the card's Proceed): the model is told it as a fact of the
         turn; it is never kept as their words (s["said"], which the quote check reads) nor as a user message in the
-        record's chat, which keeps it as a "told" entry (lead decision 1, wave 8: no fake "Proceed" user message)."""
+        record's chat, which keeps it as a "told" entry (lead decision 1, wave 8: no fake "Proceed" user message). With
+        words typed, `pressed` is what the app tells with them (the run's facts): said after their words, and kept the
+        same way - never as theirs (wave 12 decision 1)."""
         return await self._turn(words, picks, camera, mode="build", images=images, notes=notes, pressed=pressed)
 
     async def talk(self, words: str, *, picks: list[dict[str, Any]] | None = None,
@@ -705,27 +770,29 @@ class EngineerSession:
             urls.append(f"data:{mime};base64," + base64.b64encode(bytes(data)).decode("ascii"))
         return names, urls
 
-    def _notes_said(self, notes: list[dict[str, Any]]) -> tuple[str, list[str]]:
-        """Messages sent during a run, for the engineer: their words with the answer given, and their pictures."""
+    def _notes_said(self, notes: list[dict[str, Any]]) -> tuple[str, list[str], str]:
+        """Messages sent during a run, for the engineer: (the user's words with the answer given, every note's
+        pictures, the text of those NOBODY TYPED - record.TOLD - for the turn's fact slot, never as their words)."""
         urls: list[str] = []
-        said = []
+        said: list[str] = []
+        told: list[str] = []
         for n in notes:
             answer = f" (you answered: \"{n['answer']}\")" if n.get("answer") else ""
             picked = [f"{p.get('face')}" + (f" (“{p['label']}”)" if p.get("label") else "")
                       for p in n.get("picks") or [] if isinstance(p, dict) and p.get("face")]
-            said.append(f'"{n.get("words") or ""}"' + (f" (with {', '.join(picked)} picked)" if picked else "")
-                        + answer)
+            (said if note_typed(n) else told).append(
+                f'"{n.get("words") or ""}"' + (f" (with {', '.join(picked)} picked)" if picked else "") + answer)
             for name in n.get("pictures") or []:
                 p = self.dir / "pictures" / str(name)
                 mime = {".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp"}.get(p.suffix)
                 if mime and p.exists():
                     urls.append(f"data:{mime};base64," + base64.b64encode(p.read_bytes()).decode("ascii"))
-        return "; ".join(said), urls
+        return "; ".join(said), urls, "; ".join(told)
 
     def take_in(self, notes: list[dict[str, Any]], how: str) -> None:
         """Messages sent during this run (record.read_midrun: their pictures already in pictures/), into the record
-        now: the chat in time order, the user's words, each note marked taken - `how`: "this build" or "next build".
-        The record's own merge then skips them (midrun_merged)."""
+        now: the chat in time order, the user's words (never one nobody typed: record.TOLD), each note marked taken -
+        `how`: "this build" or "next build". The record's own merge then skips them (midrun_merged)."""
         done = set(self.s.get("midrun_merged") or [])
         turn = len(self.s["turns"]) + 1
         for n in notes:
@@ -736,9 +803,11 @@ class EngineerSession:
                         kept.update(taken=turn, applied=how)
                 continue
             self.s["chat"].extend(n.get("chat") or [])
-            self.s["said"].append(str(n.get("words") or ""))
+            if note_typed(n):
+                self.s["said"].append(str(n.get("words") or ""))
             self.s.setdefault("midrun", []).append({**{k: n.get(k) for k in ("id", "time", "words", "picks",
                                                                              "pictures", "answer")},
+                                                    **({NOTE_TOLD: True} if not note_typed(n) else {}),
                                                     "taken": turn, "applied": how})
             done.add(n.get("id"))
         self.s["chat"].sort(key=lambda e: float(e.get("time") or 0))
@@ -775,41 +844,53 @@ class EngineerSession:
         if not notes:
             return 0
         self.take_in(notes, "this build")
-        said, urls = self._notes_said(notes)
-        text = ("THE USER WROTE DURING THIS RUN, before its first build - take it into this mesh now (the plan is not "
-                "locked yet: set what it asks and say the plan again with state_plan): " + said + ".")
+        said, urls, told = self._notes_said(notes)
+        lines = []
+        if said:
+            lines.append("THE USER WROTE DURING THIS RUN, before its first build - take it into this mesh now (the plan "
+                         "is not locked yet: set what it asks and say the plan again with state_plan): " + said + ".")
+        if told:
+            # (a message nobody typed: told as a fact, never as the user's words - record.TOLD)
+            lines.append(INBOX_TOLD + told + ".")
+        text = "\n".join(lines)
         self.live.append({"role": "user", "content": [{"type": "text", "text": text},
                                                       *[{"type": "image_url", "image_url": {"url": u}} for u in urls]]}
                          if urls else {"role": "user", "content": text})
-        quoted = "; ".join(f"“{n.get('words') or ''}”" for n in notes)
-        await self.tell(f"Your message is going into this mesh: {quoted}.")
+        quoted = "; ".join(f"“{n.get('words') or ''}”" for n in notes if note_typed(n))
+        await self.tell(f"Your message is going into this mesh: {quoted}." if quoted else INBOX_TOLD_SAID)
         return len(notes)
 
-    def _midrun_taken_up(self, text: str) -> tuple[str, list[str]]:
+    def _midrun_taken_up(self) -> tuple[str, list[str], str]:
         """Messages the user sent while the last run was going that no run took up (one that came as it ended): this
-        talk turn takes them up - their words in the turn's text, their pictures shown again. Each is taken up once."""
+        talk turn takes them up - their words in the turn's text, their pictures shown again, and the text of those
+        nobody typed (record.TOLD) for the turn's fact slot. Each is taken up once. Returns (the line for the turn's
+        text, "" for none; the pictures; the told text, "" for none)."""
         pending = [n for n in self.s.get("midrun") or [] if not n.get("taken")]
         if not pending:
-            return text, []
+            return "", [], ""
         for n in pending:
             n["taken"] = len(self.s["turns"]) + 1
             n["applied"] = "this conversation"
-        said, urls = self._notes_said(pending)
+        said, urls, told = self._notes_said(pending)
         self.t["midrun"] = [n.get("id") for n in pending]
-        text += ("\nWHILE THE LAST RUN WAS GOING the user wrote (that run could not change; take these up now, with "
-                 "this message): " + said + ".")
-        return text, urls
+        line = ("\nWHILE THE LAST RUN WAS GOING the user wrote (that run could not change; take these up now, with "
+                "this message): " + said + ".") if said else ""
+        return line, urls, told
 
     def midrun_note(self) -> dict[str, Any]:
         """This talk turn, sent while a run was going, as one note for the record (record.add_midrun): the user's
         words, picks and pictures and the engineer's answer, verbatim, to be taken in when the run has ended."""
         entries = self.s["chat"][getattr(self, "_chat_from", 0):]
-        user = next((e for e in entries if e.get("role") == "user"), {})
+        user = next((e for e in entries if e.get("role") == "user"), None)
+        # (a turn nobody typed has no user row: its "told" row is the message, and the note is marked so - record.TOLD)
+        told = None if user is not None else next((e for e in entries if e.get("role") == "told"), None)
+        said = user or told or {}
         answer = " ".join(e.get("text") or "" for e in entries if e.get("role") == "assistant").strip()
         # (two workers may keep a message in the same millisecond: the id is unique anyway)
-        return {"id": f"m{int(time.time() * 1000)}-{uuid.uuid4().hex[:8]}", "time": user.get("time"), "words": user.get("text") or "",
-                "picks": user.get("picks") or [], "pictures": user.get("pictures") or [], "answer": answer,
-                "chat": entries, "about": str(self.t.get("about_run") or "")}
+        return {"id": f"m{int(time.time() * 1000)}-{uuid.uuid4().hex[:8]}", "time": said.get("time"),
+                "words": said.get("text") or "", "picks": said.get("picks") or [], "pictures": said.get("pictures") or [],
+                "answer": answer, "chat": entries, "about": str(self.t.get("about_run") or ""),
+                **({NOTE_TOLD: True} if told is not None else {})}
 
     def _user_meshes(self, also: str | None = None) -> dict[str, int]:
         """Each delivered build's number as the USER knows it: the 1st, 2nd... mesh they were given in this chat
@@ -850,8 +931,8 @@ class EngineerSession:
                     notes: list[dict[str, Any]] | None = None, into: str = "",
                     context: dict[str, Any] | None = None, pressed: str = "") -> TurnOutcome:
         sc = self._ensure_scene()
-        pressed = "" if words else pressed
-        if not pressed:
+        if words or not pressed:
+            # (only the user's typed words: a fact the app tells with them - `pressed` - is never kept as theirs)
             self.s["said"].append(words)
         before = self._last_delivered()
         self.t = {"words": words, **({"pressed": pressed} if pressed else {}),
@@ -879,10 +960,11 @@ class EngineerSession:
             shown, urls = self._keep_pictures(self.t["picks"], images, camera,
                                               tag=f"run{int(time.time() * 1000)}" if running else "")
             self.t["pictures_s"] = round(time.monotonic() - t_pics, 2)
-            if pressed:
-                self._chat("told", pressed, picks=self.t["picks"], mode=mode, pictures=shown)
-            else:
+            if words or not pressed:
                 self._chat("user", words, picks=self.t["picks"], mode=mode, pictures=shown, during_run=running)
+            if pressed:
+                self._chat("told", pressed, picks=[] if words else self.t["picks"], mode=mode,
+                           pictures=[] if words else shown)
         if not self.s["messages"]:
             # (the default is said only of the default engine: a typed engine is the user's - end_to_end R3)
             is_default = self.s["engine"] == CAT.default_engine(self.purpose)
@@ -910,7 +992,20 @@ class EngineerSession:
                 self.live[0] = {**self.live[0], "content": self._system_text(self.live[0]["content"])}
             if time.time() - float(self.s.get("last_model_at") or 0.0) > _cache_cold_s():
                 self._trim_pictures(cold=True)
-        text = PR.turn_text(words, self.t["picks"], camera is not None, before, pressed=pressed)
+        # MESSAGES NOBODY TYPED, SENT DURING THE LAST RUN (record.TOLD): this turn takes them up as facts, in the turn's
+        # fact slot after anything the app tells with it - never as the user's words (lead decision, wave 13)
+        taken_up: tuple[str, list[str], str] = ("", [], "")
+        if notes:
+            told_now = self._notes_said(notes)[2]
+        elif mode == "talk" and not running:
+            taken_up = self._midrun_taken_up()
+            told_now = taken_up[2]
+        else:
+            told_now = ""
+        facts = pressed
+        if told_now:
+            facts = (pressed.strip() + "\n\n" if pressed.strip() else "") + MIDRUN_TOLD + told_now + "."
+        text = PR.turn_text(words, self.t["picks"], camera is not None, before, pressed=facts)
         self.t["running"] = running
         more: list[str] = []
         if self.t["running"] and into in ("this", "next"):
@@ -931,16 +1026,19 @@ class EngineerSession:
                      "then. Never say anything is done or will start by itself.")
             text += self._running_build_fact()
         elif notes:
-            said, more = self._notes_said(notes)
+            said, more, _told = self._notes_said(notes)
             urls = more + urls
-            text += ("\nTHE USER WROTE THESE DURING THE LAST RUN, after its first build had started. This run is the "
-                     "change they asked for, approved on its card: " + said + ". "
-                     + FOLLOWUP_FROM.get(self.followup_from, FOLLOWUP_FROM["delivered"])
+            lead = (("\nTHE USER WROTE THESE DURING THE LAST RUN, after its first build had started. This run is the "
+                     "change they asked for, approved on its card: " + said + ". ") if said else
+                    ("\nWHAT WAS SENT DURING THE LAST RUN (told above: nobody typed it), after its first build had "
+                     "started, is the change this run builds, approved on its card. "))
+            text += (lead + FOLLOWUP_FROM.get(self.followup_from, FOLLOWUP_FROM["delivered"])
                      + " Then plan, build, check and report as always.")
         elif mode == "talk":
             # (a build turn runs the plan the user approved; a message from the last run that no run took up is taken
-            # up by the conversation before the next build)
-            text, more = self._midrun_taken_up(text)
+            # up by the conversation before the next build - taken up above, before the turn's text)
+            line, more, _told = taken_up
+            text += line
             urls = more + urls
             text += ("\nThis is the conversation about the plan (no build now): look, set the commands you would "
                      "build with, and answer with reply.")
@@ -2237,6 +2335,16 @@ class EngineerSession:
         route = self._route()
         if route is None:
             return {"refused": f"{self.s['engine']} is not connected here; set_engine to a connected one"}
+        failed = _failed_before(self.s["builds"], self.s["engine"], self.s["controls"], _part_of(route))
+        if failed is not None:
+            # NO REPEAT OF A FAILED BUILD (ASM9, 21 Dec: the same failing commands were built 4 to 7 times across the
+            # run's turns, every one failing the same way): the same engine, commands and part fail the same way again,
+            # whatever turn asks - the build is not run and Opus is told
+            fb, fr = failed
+            return {"refused": f"already tried, same failure: these commands were built as {fb} on this part (turn "
+                               f"{fr.get('turn')}) and failed: {_first_line(fr.get('error'))}. Building them again "
+                               "fails the same way: change a command that reaches that failure, or deliver the best "
+                               "mesh, or tell the user plainly what stops this part"}
         blocked = self._rework_blocked()
         if blocked:
             # (clean-out E5, 18 Dec: such a build quietly became a full remesh) refused before a rebuild is spent
@@ -2294,7 +2402,9 @@ class EngineerSession:
                 res = await asyncio.to_thread(route.build, self.dir, bid, controls, stall_s=self.caps.stall_s)
                 seen["result"] = res
         rec = {**res.to_dict(), "engine": self.s["engine"], "controls": [dict(c) for c in self.s["controls"]],
-               "note": str(a.get("note") or ""), "turn": len(self.s["turns"]), "time": round(time.time(), 3)}
+               "note": str(a.get("note") or ""), "turn": len(self.s["turns"]), "time": round(time.time(), 3),
+               "part": _part_of(route)}
+        same_way = [] if res.ok else _same_failure(self.s["builds"], self.s["engine"], rec)
         from meshpipeline.engineer.ports import keep_row
         keep_row({"role": "build", "build": bid, "seconds": res.seconds, "ok": bool(res.ok),
                   "elements": getattr(res, "elements", None), "error": str(res.error or "")[:600]}, self.timings)
@@ -2370,6 +2480,11 @@ class EngineerSession:
                                 "best: a fix never makes the mesh worse. Try the other way to the same goal once (another "
                                 "option the record gives, another lever), then deliver the better and say which you kept "
                                 "and why"} if rec.get("not_kept") else {}),
+                **({"same_failure_as": same_way,
+                    "about_the_failure": f"this build failed the same way as {', '.join(same_way)} with other commands: "
+                                         "the commands changed did not reach the cause. Change one that does (read "
+                                         "where the error says it failed), or deliver the best mesh, or tell the user "
+                                         "plainly what stops this part"} if same_way else {}),
                 **({"same_complaint_no_gain": stuck,
                     "about_that": "the same line failed again with no gain: stop trying that fix - try something "
                                   "different once, or deliver with a note"} if stuck else {}),
@@ -3205,11 +3320,18 @@ class EngineerSession:
         if size is not None:
             controls.append({"id": "S1", "op": "size", "where": ["all"], "size_mm": size,
                              "sources": {"size_mm": {"from": "derived", "how": f"safety mesh: {size_from}"}}})
+        failed = _failed_before(self.s["builds"], engine, controls, _part_of(route))
+        if failed is not None:
+            # NO REPEAT OF A FAILED BUILD (ASM9, 21 Dec; Areen: never resend settings that just failed the same way):
+            # a safety mesh whose settings already failed on this part - Opus's build or an earlier safety mesh, this
+            # turn or another - is not run
+            logger.info("engineer: safety build not repeated: the same settings failed as %s", failed[0])
+            return None
         bid = f"b{self.s['next_build']}"
         self.s["next_build"] += 1
         res = await asyncio.to_thread(route.build, self.dir, bid, controls, stall_s=self.caps.stall_s)
         rec = {**res.to_dict(), "engine": engine, "controls": controls, "note": "safety build",
-               "turn": len(self.s["turns"]),
+               "turn": len(self.s["turns"]), "part": _part_of(route),
                "safety": {"why": why, "size_mm": size, "size_from": size_from, "mesher": engine, "reviewed": False}}
         if res.ok and res.facts_path:
             mesh = MeshFacts(res.facts_path, res.arrays_path)

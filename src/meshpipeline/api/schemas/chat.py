@@ -69,8 +69,9 @@ class ChatResponse(BaseModel):
     # mesh is for, when the words did not say, and an FEA part's analysis type. Each is
     # {label, send, soon}; a click sends `send` as an ordinary message. Empty for any other reply.
     choices: list[dict[str, Any]] = []
-    # ONE MORE MESSAGE AFTER THE REPLY (CFDREQ-37): the flow conditions the plan assumed, asked under the plan card -
-    # {reply, choices}, drawn after the card; stored as its own message. None for any other turn.
+    # ONE MORE MESSAGE AFTER THE REPLY: {reply, choices?}, drawn after the reply and stored as its own message - the
+    # kept plan step's count line (v1/chat NOTE-26) and, on the engineer poll, the line after Opus's reopen of the
+    # part check. None for any other turn.
     then: dict[str, Any] | None = None
     # THE PART'S ONE LIVE CARD after this turn (contracts/workspace.LiveCard): its Proceed is the only thing that starts
     # a build (POST /chat/card/{session_id}/approve with the id and the revision shown). None with no card.

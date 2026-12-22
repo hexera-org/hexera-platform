@@ -119,6 +119,7 @@ export function demoPart(seed, now = Date.now()) {
       number, id: `b_mock_${number}`, job_id: `mockjob-${number}`, parent: o.parent || null,
       study_id: o.study ? seed.study.id : null, round: o.round || null, version: o.version || null,
       status: o.status, status_words: STATUS_WORDS[o.status], engine: "hexcore",
+      engine_words: "Hex core (wall layers + cube core)",
       started_by: o.study ? "opus" : "user", worker_mode: o.study ? seed.study.worker_mode : null,
       started_at: iso(start), facts: f, checks: checksFor(f, seed),
       tries: o.tries || [{ id: "b1", kept: true, why: "first build met every limit" }],

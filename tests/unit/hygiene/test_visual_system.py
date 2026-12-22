@@ -56,13 +56,6 @@ def test_the_page_bg_layers_two_glows_not_a_darkening_vignette():
         )
 
 
-def test_the_nav_bar_eases_into_its_stuck_state():
-    chrome = (CSS / "chrome.css").read_text()
-    start = chrome.index(".nav{")
-    base_nav = chrome[start:start + 300]
-    assert "transition" in base_nav, ".nav lost the transition that eases it into .is-stuck"
-
-
 def test_the_console_ships_no_second_accent():
     # One hot colour. A stray hex that is neither the accent, the stone linework nor a status
     # role is how a palette becomes six colours nobody chose. The retired looks are named here:

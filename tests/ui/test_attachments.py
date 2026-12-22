@@ -66,7 +66,7 @@ def test_the_chat_box_takes_a_pasted_picture_a_dropped_file_and_says_its_limits(
     out = live.evaluate("(async () => {" + SETUP + """
       const inp = document.getElementById('chat-input');
       const clip = document.querySelector('#input-inner > .attach-clip');
-      const before = {clip: !!clip, tip: clip && clip.title, chips: row('chat'),
+      const before = {clip: !!clip, tip: clip && clip.title, opus: S.get.opus(), chips: row('chat'),
                       first: clip.nextElementSibling.id};
       // words on the clipboard are pasted as words
       const textPaste = paste(inp, [], 'mesh it at 2 mm');
@@ -94,7 +94,10 @@ def test_the_chat_box_takes_a_pasted_picture_a_dropped_file_and_says_its_limits(
       return {before, textPaste, took, going, busy, held, withFile, afterRemove, kindLine, cleared, bigLine,
               limitLine: line(), count: row('chat').length, calls: window.__calls};
     })()""")
-    assert out["before"]["clip"] and out["before"]["tip"] == "Attach a picture or a file. It is sent to Opus with your words.", out
+    # the tip names Opus only on Opus's part, as the box's prompt does (wave 13 decision 9)
+    tip = ("Attach a picture or a file. It is sent to Opus with your words." if out["before"]["opus"]
+           else "Attach a picture or a file. It is sent with your words.")
+    assert out["before"]["clip"] and out["before"]["tip"] == tip, out
     assert out["before"]["first"] == "chat-input" and out["before"]["chips"] == [], out
     assert out["textPaste"] is False, "words on the clipboard were taken as a file"
     assert out["took"] is True and out["busy"] is True, out

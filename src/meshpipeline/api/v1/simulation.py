@@ -1162,9 +1162,12 @@ def _tied_marks(session_id: str, flags: list[dict]):
 
 
 def _send_back_words(comment: str, flags: list[dict], marks, *, mode: str, of_job: str, marks_lost: bool,
-                     pressed: bool = False) -> str:
-    """What Opus reads for a send-back: where it was sent from, the person's words as typed, then a line per mark - the
-    faces it ties and what they put on it (its own words, its button, a size typed beside it), as sent. Facts only:
+                     pressed: bool = False) -> tuple[str, str]:
+    """What Opus reads for a send-back, as (the person's words as typed, the facts told with them). THE WORDS ARE ONLY
+    WHAT THEY TYPED (lead decision 1, wave 13): the comment alone - "" when nothing was typed, or when a card's press
+    sent it (the card's held text is not words of theirs). Everything code writes - where it was sent from, "(no words,
+    only the marks)", a line per mark (the faces it ties and what they put on it: its own words, its button, a size
+    typed beside it, as sent) - is the turn's fact slot (engineer_chat.ask `told`), never the user's words. Facts only:
     nothing here reads what they mean - that is Opus's to read."""
     from meshpipeline.cad.face_map import plain_label
 
@@ -1178,7 +1181,12 @@ def _send_back_words(comment: str, flags: list[dict], marks, *, mode: str, of_jo
     if pressed:
         head = ("[They pressed Proceed on a change card put up for this part before you had it; it starts nothing "
                 "by itself. What the card held follows.]\n" + head)
-    lines = [head, str(comment or "").strip() or "(no words, only the marks)"]
+    typed = "" if pressed else str(comment or "").strip()
+    if not typed:
+        # (a press's held text, or no words: told as what was sent, never as typed)
+        lines = [head, str(comment or "").strip() or "(no words, only the marks)"]
+    else:
+        lines = [head.replace(" Their words:]", " Their words are this turn's message; the marks follow.]")]
     for i, f in enumerate(flags, 1):
         m = marks[i - 1] if i - 1 < len(marks) else None
         if m is not None and m.tied:
@@ -1191,7 +1199,7 @@ def _send_back_words(comment: str, flags: list[dict], marks, *, mode: str, of_jo
         put += [f"button: {f['ask']}"] if f.get("ask") else []
         put += [f"size typed: {f['size_mm']:g} mm"] if f.get("size_mm") else []
         lines.append(f"Mark {i} {where}" + (f"; {'; '.join(put)}" if put else ""))
-    return "\n".join(lines)
+    return typed, "\n".join(lines)
 
 
 def _run_is_opus(payload) -> bool:
@@ -1258,19 +1266,19 @@ async def _to_opus(job_id: uuid.UUID, body: DisputeIn, *, mode: str, owner_id: s
     flags = [f.model_dump(exclude_none=True) for f in body.flags]
     marks, lost = await asyncio.to_thread(_tied_marks, sid, flags)
     faces = CR.faces_of(marks)
-    text = _send_back_words(body.comment or "", flags, marks, mode=mode, of_job=str(job_id), marks_lost=lost,
-                            pressed=pressed)
-    if not from_chat and not pressed:
+    typed, told = _send_back_words(body.comment or "", flags, marks, mode=mode, of_job=str(job_id),
+                                   marks_lost=lost, pressed=pressed)
+    if not from_chat and typed:
         # the person's side in the conversation first (the chat keeps its own message itself), so Opus's answer follows
-        # it. A card's press is no words of theirs: nothing is written in their name (Opus is told of the press in its
-        # turn, by _send_back_words with the press; lead decision 1, wave 8)
-        said = CR.said_in_chat(
-            body.comment, marks=len(flags), where=CR.ChangeFacts(kind=CR.KIND_CHANGE, words="", faces=faces).where())
+        # it: ONLY THE WORDS THEY TYPED (lead decision 1, wave 13) - no row when nothing was typed, never a code line of
+        # the marks (they are told to Opus in the turn's fact slot). A card's press is no words of theirs: nothing is
+        # written in their name (lead decision 1, wave 8)
         async with get_db() as db:
-            await repo.append_message(db, session.id, "user", said)
+            await repo.append_message(db, session.id, "user", typed)
             await db.commit()
-    got = await CHAT._engineer_reply(repo, owner_id, session.id, organization_id, text=text, faces=faces,
-                                     session=session, **({"pressed": True} if pressed else {}))
+    # (typed words are the turn's text, the code's lines its facts; with nothing typed the whole is a turn nobody typed)
+    got = await CHAT._engineer_reply(repo, owner_id, session.id, organization_id, text=typed or told, faces=faces,
+                                     session=session, **({"told": told} if typed else {"pressed": True}))
     key = str(getattr(got, "engineer_reply", "") or "")
     logger.info("send-back on run %s to Opus (%s, %d mark(s), %d face(s)) - session=%s key=%s", job_id, mode,
                 len(flags), len(faces), sid, key or "not queued")

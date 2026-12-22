@@ -124,7 +124,9 @@ def test_a_part_that_cannot_be_meshed_ends_with_the_reason_never_the_old_pipelin
     ok, marker, _outcome = asyncio.run(FE.drive(ws, {"purpose": "structural", "user_notes": []}, job_id="j0",
                                                 publish=None, run=_Run()))
     assert not ok and marker == FD.BUILD_FAILED
-    assert said and said[-1][0] == FE.OP_STOPPED and "could not read this part" in said[-1][1]
+    assert said and said[-1][0] == FE.OP_STOPPED and FE.UNREADABLE in said[-1][1]
+    # (a plain fact: no guessed cause or remedy - lead decision 4, wave 13)
+    assert "usually fixes" not in said[-1][1] and "Re-export" not in said[-1][1]
 
 
 @pytest.mark.parametrize(("kinds", "meaning", "name", "why"), [

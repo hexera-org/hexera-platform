@@ -46,7 +46,7 @@ VERSION = 8
 #: the part's thinnest wall when it is under the read one. 7 did not have it, and a measurement kept under 7 was reused
 #: for the same file, so a propeller re-uploaded after the change still said the hub's 3.17 mm.
 #: 7 (10 Dec): thin spots are local pieces, every face's rays its own stream, and the junctions are listed
-#: (cad/fea_features.THIN_PIECE, SAME_FACE_SAME_RAYS, junctions: PLAN-fea-37/37).
+#: (cad/fea_features.THIN_PIECE, each face's own ray stream in wall_thickness, junctions: PLAN-fea-37/37).
 #: 6 (6 Dec): a ray leaving through its own face under that face's tessellation error reads no wall
 #: (cad/fea_features.SELF_BAND).
 #: 3 (21 Oct): the record lists the CAD's cusps (cad_cusps, PLAN-fea-10).

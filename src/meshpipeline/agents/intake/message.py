@@ -487,7 +487,7 @@ async def _settle(inbound: InboundMessage, db, *, gate: dict, locked, messages: 
         if talk == PT.BOTH:
             # "use cfMesh at 2 mm": the size is kept as the user's requirement now, and the turn goes on to the
             # intake, which switches the plan as it always did (the note is not kept twice: capture keys it alike)
-            await _keep_requirement(inbound, db, locked=locked, messages=messages, session_repo=session_repo)
+            await _keep_requirement(inbound, db, messages=messages, session_repo=session_repo)
             logger.info("intake message: a requirement with a plan change - kept, and the plan changes (%s) - "
                         "session=%s", PT.RULE, inbound.session_id)
         if uc.needs_confirmation(locked):
@@ -538,8 +538,7 @@ async def _settle(inbound: InboundMessage, db, *, gate: dict, locked, messages: 
                 await session_repo.append_message(db, inbound.session_id, "assistant", line)
                 return MessageOutcome(
                     status=MessageStatus.approval_deferred, reply=line, awaiting_confirmation=True)
-            await _keep_requirement(inbound, db, locked=locked, messages=messages, session_repo=session_repo,
-                                    answers=answers)
+            await _keep_requirement(inbound, db, messages=messages, session_repo=session_repo, answers=answers)
             await session_repo.set_intake_gate(db, inbound.session_id, gate)
             logger.info("intake message: a requirement at the plan step, kept as a note (%s%s) - session=%s",
                         PT.RULE, f", a click answering the waiting ask: {PT.CLICK_RULE}" if answers else "",
@@ -1852,7 +1851,7 @@ def _ours(content: str, messages: list) -> bool:
     return clicked(content, asked, choices_for)
 
 
-async def _keep_requirement(inbound: InboundMessage, db, *, locked, messages: list, session_repo,
+async def _keep_requirement(inbound: InboundMessage, db, *, messages: list, session_repo,
                             answers: str = "") -> dict:
     """NOTE-18: a requirement typed in the chat at the plan step, kept as the user's note exactly as typed, with the
     files and faces the turn carries - the chat note of that turn (contracts/user_notes.capture keys it the same way,
@@ -1863,20 +1862,6 @@ async def _keep_requirement(inbound: InboundMessage, db, *, locked, messages: li
                and not system_written(m.get("content")))
     last = messages[-1] if messages and isinstance(messages[-1], dict) else {}
     faces = list(last.get("faces") or ())
-    if not faces and str(inbound.content or "").strip():
-        # PLAN-fea-46: A YES IN WORDS TO AN OFFER TO MESH OVER SMALL FEATURES ("yes, coarsen the small fillets") is the
-        # ask the stage's button sends - the offer's faces, its words what this message answers (NOTE-22) - so the
-        # notes path reads it as typed with those faces picked. Which offer (or none) is the intake model's reading.
-        import asyncio
-
-        from meshpipeline.agents.intake import offer_yes as OY
-        said_last = next((str(m.get("content") or "") for m in reversed(messages[:-1])
-                          if isinstance(m, dict) and m.get("role") == "assistant"), "")
-        offer = await OY.taken(inbound.content, said_last, str(inbound.session_id), user_id=str(getattr(inbound, "owner_id", "") or ""),
-                               notes=getattr(locked, "user_notes", None))
-        picked = await asyncio.to_thread(OY.faces_of, str(inbound.session_id), offer) if offer else []
-        if picked:
-            faces, answers = picked, f"{answers} {offer['ask']}".strip()
     note = make(inbound.content, source=SOURCE_CHAT, turn=turn, attachments=list(last.get("attachments") or ()),
                 faces=faces, answers=answers)
     await session_repo.set_user_notes(db, inbound.session_id, [note])

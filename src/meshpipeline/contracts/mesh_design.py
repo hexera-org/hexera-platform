@@ -135,20 +135,30 @@ def _decision_rows(job_id: str) -> list[dict]:
 _SAYS_WHOSE = ("From your ", "Not applied", "Not for this mesh", "Your saved meshing standard")
 
 
-def _notes_rows(workspace: Any) -> list[dict]:
+def _notes_rows(workspace: Any, *, opus: bool = False) -> list[dict]:
     from meshpipeline.contracts.user_notes import NOTES_FILE, read_remarks
 
-    if not workspace:
+    if not workspace or opus:
+        # OPUS'S RUN (re-audit 12 contracts_cad R1): Opus reads the user's words in its chat and says in its report
+        # what it did; an engine's own remark ("A hole of 2 mm ... was closed") is never a "Your notes" row there
         return []
     rows = []
     raw = read_remarks(workspace, raw=True)
     if any(r.get("by") == "mesh_engineer" for r in raw):
         # ADDENDUM 1: the AI mesh engineer's FEA solid - its own report is the closing; no notes rows beside it
         return []
+    try:
+        has_notes = bool((Path(workspace) / NOTES_FILE).read_text(encoding="utf-8").strip())
+    except OSError:
+        has_notes = False
     for r in read_remarks(workspace):
         # said as the result says it ("From your notes: ..."), so the row reads alone; a remark that already says
         # whose it is ("From your settings: ...", "Not for this mesh: ...") is said once, as it stands
         own = str(r).startswith(_SAYS_WHOSE)
+        if not own and not has_notes:
+            # NO NOTES GIVEN (none typed, no saved standard's guidance): an engine's own remark is its fact, never
+            # said as "From your notes" (contracts_cad R1)
+            continue
         words = _plain(str(r) if own else f"From your notes: {r}")
         if words:
             rows.append(_row("Your settings" if str(r).startswith("From your settings") else "Your notes", words))
@@ -158,19 +168,15 @@ def _notes_rows(workspace: Any) -> list[dict]:
         # the reading already said what the notes asked and what was done with them: "no step reported a change"
         # beside "From your notes: global element size 4 mm" read as a contradiction (dev-areen job 735f7acb)
         return []
-    try:
-        has_notes = bool((Path(workspace) / NOTES_FILE).read_text(encoding="utf-8").strip())
-    except OSError:
-        has_notes = False
     said = "Your notes were read as guidance; no step reported a change for them."
     return [_row("Your notes", said)] if has_notes else []
 
 
 def design_rows(job_id: str, workspace: Any, planned: tuple | None = None,
-                extra: list[tuple[str, str]] | None = None) -> list[dict]:
+                extra: list[tuple[str, str]] | None = None, *, opus: bool = False) -> list[dict]:
     """The design receipt's rows for this run, in reading order: the planned size, the engine's own design facts
-    (`extra`: (label, words) - the element type and base size a route says itself), the decisions, then the notes.
-    [] when there is nothing on record. Never raises."""
+    (`extra`: (label, words) - the element type and base size a route says itself), the decisions, then the notes
+    (none on Opus's run: `opus`). [] when there is nothing on record. Never raises."""
     rows: list[dict] = []
     try:
         size = _size_row(planned)
@@ -181,18 +187,19 @@ def design_rows(job_id: str, workspace: Any, planned: tuple | None = None,
             if said:
                 rows.append(_row(str(label), said))
         rows += _decision_rows(job_id) if job_id else []
-        rows += _notes_rows(workspace)
+        rows += _notes_rows(workspace, opus=opus)
     except Exception:  # noqa: BLE001 - the design receipt is a courtesy, never a reason to fail
         logger.debug("mesh design: rows not read", exc_info=True)
     return rows[:12]
 
 
 async def apublish(publish: Any, *, job_id: str, workspace: Any, planned: tuple | None = None,
-                   attempt: int = 0, unsaid_only: bool = False, extra: list[tuple[str, str]] | None = None) -> bool:
+                   attempt: int = 0, unsaid_only: bool = False, extra: list[tuple[str, str]] | None = None,
+                   opus: bool = False) -> bool:
     """Publish the design receipt (once per distinct content per attempt). `planned` is the
     engine's own (count, noun) for the case, when it recorded one; `unsaid_only` is the builder
     attempt's catch-all, which says nothing when the engine's own path already said the design
-    since the attempt began. False when nothing was published. A lost claim (EventStreamError) is
+    since the attempt began; `opus` is Opus's run (no notes rows). False when nothing was published. A lost claim (EventStreamError) is
     raised, as at every fenced boundary; any other failure is swallowed."""
     send = getattr(publish, "areceipt", None) if publish is not None else None
     # TIME-tmp1: a flow run's bound is said once, before its first mesher starts - every route calls this first
@@ -201,7 +208,7 @@ async def apublish(publish: Any, *, job_id: str, workspace: Any, planned: tuple 
         await run_clock.asay_plan(publish, workspace)
     if send is None or (unsaid_only and _SAID.get(str(job_id))):
         return False
-    rows = design_rows(job_id, workspace, planned, extra)
+    rows = design_rows(job_id, workspace, planned, extra, opus=opus)
     if not rows:
         return False
     digest = hashlib.sha1(json.dumps(rows, sort_keys=True).encode()).hexdigest()[:10]

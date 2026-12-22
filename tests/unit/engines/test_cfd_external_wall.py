@@ -6,6 +6,7 @@ import math
 import re
 
 import pytest
+from tests.unit.engines.stored_conditions import stored
 
 from meshpipeline.contracts import flow_conditions as FC
 from meshpipeline.engines import cfd_requirements as CR
@@ -14,7 +15,7 @@ from meshpipeline.engines import mesh_requirements as MR
 
 def _ext(speed: str) -> str:
     return ("External flow around the car, confirmed by the user on the geometry stage. "
-            + FC.sentence("air at 20 °C", speed, "functions", internal=False, wall_said=False)
+            + stored("air at 20 °C", speed, "functions", internal=False, wall_said=False)
             + f" The flow travels along +x. {FC.ACCEPTED_LEAD} the fluid, its speed, the wall treatment.")
 
 
@@ -83,7 +84,7 @@ def test_a_small_slow_body_is_resolved_not_left_in_the_buffer_layer():
 def test_wall_functions_the_user_chose_on_a_small_body_are_the_nearest_there_is():
     # said in so many words (the conditions step's button), not only accepted: never a silent switch
     txt = ("External flow around the car, confirmed by the user on the geometry stage. "
-           + FC.sentence("air at 20 °C", "10 m/s", "functions", internal=False, wall_said=True)
+           + stored("air at 20 °C", "10 m/s", "functions", internal=False, wall_said=True)
            + " The flow travels along +x.")
     sec = CR.with_conditions(MR.section("none"), {"request_txt": txt, "intake_patches": [], "purpose": "external_cfd"})
     ask = CR.Ask(MR.requirements_of(sec), "snappy")

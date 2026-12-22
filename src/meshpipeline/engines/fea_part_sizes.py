@@ -227,7 +227,7 @@ def edge_asks(ps: Mapping | None) -> list[dict]:
 
 
 #: PLAN-fea-36: "finer" or "coarser" on a whole part with no number - the part's own size halved or doubled, the
-#: same one step the flow route's part levels take (engines/snappy/part_levels: one octree level)
+#: same one step the retired snappy per-part levels took (one octree level)
 SCALES = {"refine": 0.5, "coarsen": 2.0}
 #: VER-18: what a marked spot's ask carries from the second look to the result's line (engines/marked_spots)
 _MARKED = ("marked", "finding", "marked_where")
@@ -483,7 +483,7 @@ def _finer_words(row: Mapping) -> str:
     hi, lo = float(row["there_mm"]), float(row["there_low_mm"])
     there = f"{_mm(lo * 1e-3)}-{_mm(hi * 1e-3)}" if lo < 0.9 * hi and _mm(lo * 1e-3) != _mm(hi * 1e-3) else _mm(hi * 1e-3)
     return (f"You asked for finer elements at {row['name']}: the mesh there is already about {there} mm, finer than "
-            f"half of {around}, so it keeps that size. Give a size if you want it finer still.")
+            f"half of {around}, so it keeps that size.")
 
 
 def settled(scaled: Mapping[str, Mapping] | None) -> dict[str, dict]:

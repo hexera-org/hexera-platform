@@ -82,5 +82,4 @@ def test_an_area_the_rules_already_make_finer_than_half_the_mesh_round_it_keeps_
     assert not [z for z in zones.values() if z["kind"] == "area"]
     words = P.user_words({"user_sizes": sizes, "zones": list(zones.values())})
     assert words[0] == ("You asked for finer elements at 2 rounded edges (fillets), radius 0.141 mm: the mesh there is "
-                        "already about 0.055 mm, finer than half of the part's 3 mm, so it keeps that size. Give a "
-                        "size if you want it finer still.")
+                        "already about 0.055 mm, finer than half of the part's 3 mm, so it keeps that size.")   # wave 13 decision 8

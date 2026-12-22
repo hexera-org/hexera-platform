@@ -12,6 +12,7 @@ import math
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
+from meshpipeline.contracts.display_names import MESH_ENGINE_ALIASES, MESH_ENGINE_BUILDS
 from meshpipeline.contracts.workspace import ENGINEER_FILE
 
 #: the contract's status words (contracts/workspace.BuildStatus)
@@ -34,6 +35,19 @@ KIND_STEP = {"machine": "ready", "read": "surface", "measure": "surface", "refin
 #: the FEA run's own step keys (engines/fea_times.NAMES) that narration.STAGES does not name, by their step
 _FEA_STEP = {"measuring": "surface", "planning": "surface", "quality_pass": "improve", "comparison": "volume",
              "refill": "volume", "delivering": "improve"}
+
+
+# ------------------------------------------------------------------------------------------------------------ engine
+def engine_words(engine: Any) -> str:
+    """A build's engine as the user reads it - what it builds (contracts/display_names.MESH_ENGINE_BUILDS, the run box's
+    own words) - from its key or a name a record kept for it ("hexcore", "snappyHexMesh"); "" for anything else, so an
+    id never reaches a user. The console maps no key itself: it shows these words (wave 13 decision 9)."""
+    k = str(engine or "").strip()
+    if k in MESH_ENGINE_BUILDS:
+        return MESH_ENGINE_BUILDS[k]
+    low = k.lower()
+    key = next((e for e, names in MESH_ENGINE_ALIASES.items() if low in (n.lower() for n in names)), "") if low else ""
+    return MESH_ENGINE_BUILDS.get(key, "")
 
 
 # ------------------------------------------------------------------------------------------------------------ status
@@ -363,6 +377,6 @@ def summary_of(status: str, facts: Mapping, final_result: Mapping | None = None)
     return line + ("; not reviewed." if status == "not_reviewed" else ".")
 
 
-__all__ = ["CONCERN_OUTCOMES", "ENGINEER_FILE", "NOT_REVIEWED_OUTCOMES", "STATUS_WORDS", "STEP_NAMES", "clean_facts", "count_words", "facts_of", "speed_of",
+__all__ = ["CONCERN_OUTCOMES", "ENGINEER_FILE", "NOT_REVIEWED_OUTCOMES", "STATUS_WORDS", "STEP_NAMES", "clean_facts", "count_words", "engine_words", "facts_of", "speed_of",
            "measured_of", "notes_of", "num", "parent_job_of", "settings_of", "status_of", "steps_of", "study_of",
            "summary_of", "tries_of"]

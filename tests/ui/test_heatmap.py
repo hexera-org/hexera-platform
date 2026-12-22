@@ -161,7 +161,7 @@ def test_the_heatmap_colours_the_mesh_and_explains_a_face(live, tmp_path):
     assert after["edges"]["color"] == pytest.approx(HEAT_EDGE), after
 
     # a probe on the outlet (cell 2) reads the sheared angle and says it is over the bar; the
-    # inlet (cell 0) reads zero. The reason names the cell's shape.
+    # inlet (cell 0) reads zero. No cause is guessed from the cell's shape (wave 13 decision 9).
     probe = live.evaluate(f"""(() => {{
       const h = window._vdbg['{JOB}:heat'];
       const out = h.probe('outlet', 0);
@@ -173,7 +173,7 @@ def test_the_heatmap_colours_the_mesh_and_explains_a_face(live, tmp_path):
     assert probe["out"]["over"] == ["non_ortho"] and probe["out"]["cellFaces"] == 6
     # plain words only: no cell-shape jargon ("6-face hex") and no boundary name or face number
     assert "over the 70.0° limit" in probe["text"] and "hex" not in probe["text"] and "· face" not in probe["text"]
-    assert "likely:" in probe["text"]
+    assert "likely" not in probe["text"]
     assert probe["inl"]["values"]["non_ortho"] == pytest.approx(0.0, abs=1e-5)
     assert probe["inl"]["over"] == []
 
@@ -361,6 +361,26 @@ def test_problem_areas_gather_the_bad_faces_and_a_click_chooses_one_without_movi
     assert grey["back"] == grey["before"]["good"] != NEUTRAL, grey
     assert grey["state"] is False and grey["pressed"] == "false", grey
     assert_clean(live, "the problem areas")
+
+
+def test_a_problem_area_says_where_it_is_from_the_recorded_boundary_type_never_its_name(live):
+    # wave 12 decision 8 (re-audit 11 console R1): a wall Opus names "floor" (a car's road) was told as "the outer
+    # boundary" by a word list over the name. The row and the probe read the patch's recorded type instead.
+    payload = _plate_payload()
+    payload["patches"][0]["name"] = "floor"
+    payload["quality_fields"]["patches"] = {"floor": payload["quality_fields"]["patches"]["plate"]}
+    _open(live, payload, "floor-job")
+    st = live.evaluate("""(async () => {
+      const h = window._vdbg['floor-job:heat']; h.set('non_ortho');
+      const rows = [...document.querySelectorAll('#v-shape-floor-job button.v-area .ar-p')].map((e) => e.textContent);
+      const { placeWords } = await import('/static/js/viewer/viewer.js');
+      const P = [{name: 'inlet', type: 'wall'}, {name: 'x', type: 'patch'}, {name: 'mid', type: 'symmetryPlane'},
+                 {name: 'side', type: 'patch', encloses_domain: true}];
+      return {rows, words: ['inlet', 'x', 'mid', 'side', 'farfield'].map((n) => placeWords(n, P))};
+    })()""")
+    assert st["rows"] and all(r.startswith("The part") for r in st["rows"]), st
+    assert st["words"] == ["the part", "an open boundary", "the symmetry plane", "the outer boundary", "the part"], st
+    assert_clean(live, "a problem area on a wall named floor")
 
 
 def test_colour_by_is_reached_and_worked_from_the_keyboard(live, tmp_path):

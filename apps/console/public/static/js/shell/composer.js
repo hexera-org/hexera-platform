@@ -20,7 +20,7 @@ import { flushIntake, intakeBox } from "../viewer/intake_view.js";
 import { startAsks, startFormats, startOn, startSays } from "../viewer/start_view.js";
 import * as chips from "./chips.js";
 import { busy } from "../core/press.js";
-import { idle, mountAttach, onPartFiles, onPickPart, say as sayUnder, sentRows } from "./attach.js";
+import { followOwner as followAttachTip, idle, mountAttach, onPartFiles, onPickPart, say as sayUnder, sentRows } from "./attach.js";
 import { RETRY_WORDS, createTurn } from "../render/thinking.js";
 import { showReading } from "./reading_line.js";
 import * as wsReg from "../workspace/registry.js";
@@ -79,6 +79,7 @@ export function messagePrompt() { return getState.opus() ? OPUS_PROMPT : HEXERA_
 function followOwner() {
   const i = $("chat-input");
   if (i && (i.placeholder === OPUS_PROMPT || i.placeholder === HEXERA_PROMPT)) i.placeholder = messagePrompt();
+  followAttachTip();
 }
 /** The buttons under an application question - only on the routes with no Opus path (a shell, a thermal model). */
 function offerChoices(list) { deps.choices(getState.opus() ? [] : (list || []), sendText); }
@@ -203,6 +204,7 @@ export function enableInput() {
   const i = $("chat-input");
   i.disabled = false;
   i.placeholder = messagePrompt();
+  followAttachTip();
   $("send-btn").disabled = false;
   i.focus();
   syncSend();
@@ -708,7 +710,7 @@ export function holdPush(sessionId, on) { if (sessionId && on) ensurePush(sessio
 /* STOP: the turn Opus is writing stops; what it wrote stays, marked "Stopped" (its stopped push and reply) */
 async function stopTurn() {
   const sessionId = getState.sessionId();
-  if (!sessionId || _stopping || !turnGoing()) return;
+  if (!sessionId || _stopping || !turnGoing() || !getState.opus()) return;
   _stopping = running() || going()[0];
   syncSend();
   try { await stopTalk(sessionId); } catch (e) {
@@ -860,7 +862,7 @@ async function watchCheck(sessionId) {
       offerChoices(next.choices);
       if (next.card !== undefined) noteCard(next.card); else refreshCard(sessionId);
       deps.brief(next.brief);
-      // ONE MORE MESSAGE AFTER THE PLAN (CFDREQ-37): the flow conditions the plan assumed, asked under the card
+      // ONE MORE MESSAGE AFTER THE REPLY (`then`): the kept plan step's count line, its own message after the card
       if (next.then && next.then.reply) {
         deps.chat("assistant", next.then.reply); offerChoices(next.then.choices); }
       // NOTE-19: the reply comes later, with the card's poll of the reading - the mark waits where it will be
@@ -1068,7 +1070,8 @@ async function send() {
 export function syncSend() {
   const btn = $("send-btn"), inp = $("chat-input");
   if (!btn || !inp) return;
-  const stop = turnGoing();
+  // (Stop is Opus's: on a kept route - a shell, a thermal model - nothing of Opus's runs, so Send never becomes Stop)
+  const stop = turnGoing() && getState.opus();
   btn.classList.toggle("is-stop", stop);
   btn.textContent = stop ? (_stopping ? "Stopping…" : "Stop") : "Send";
   if (stop) { btn.setAttribute("aria-label", "Stop Opus"); btn.disabled = !!_stopping; return; }
@@ -1129,7 +1132,7 @@ async function sendTurn(txt, sessionId, extra, carries, drawn = null) {
       if (!startsRun(d) && !d.reply_later) deps.chat("assistant", d.reply);
       offerChoices(d.choices);
       noteCard(d.card);
-      // ONE MORE MESSAGE AFTER THE PLAN (CFDREQ-37, an older route): the flow conditions the plan assumed
+      // ONE MORE MESSAGE AFTER THE REPLY (`then`, an older route): the plan step's count line, after the card
       if (d.then && d.then.reply) { deps.chat("assistant", d.then.reply); offerChoices(d.then.choices); }
       if (d.reply_later) deps.replyLater(deps.pending());
     }

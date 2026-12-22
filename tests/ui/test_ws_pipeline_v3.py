@@ -2,7 +2,7 @@
 #   server's build graph: the steps are the graph's nodes in its order with its labels, tools and key numbers; each time
 #   bar is the step's real share of the build's seconds; a fix round is a dashed loop back up to the volume mesh; while a
 #   build runs no mesh stage has a picture (even when one is offered), the running step shows its real sub-steps against
-#   the one clock and no estimate; a family shows "N of M" per step and one slot per mesh; a click slides the spine aside
+#   the one clock and no estimate; a family is a folder in the tree and the chosen mesh's spine; a click slides the spine aside
 #   (its transform after 300 ms) and brings the stage stack and the step's panel forward, another click switches, and
 #   Esc, a click outside or x slide back; every step is reachable and openable from the keyboard.
 # Boundaries: the view module in the console page; the workspace api, the stage pictures and the step panel are stood in
@@ -171,7 +171,7 @@ def test_the_spine_is_the_graphs_nodes_in_order_with_their_words(live):
     assert by["cad"]["tool"] == "gmsh 4.15.2 \u00b7 OpenCASCADE 7.8.1"
     assert by["cad"]["key"] == ["1 body, 48 faces"]
     assert by["cad"]["lines"] == ["bracket_v4.step \u00b7 mm", "120 \u00d7 40 \u00d7 30 mm"]
-    assert by["check"]["time"] == "3 s" and by["check"]["tool"] == "clean check clean-1"
+    assert by["check"]["time"] == "3 s" and by["check"]["tool"] == ""
     assert by["check"]["key"] == ["2 edges are open, 1 edge carries a tolerance that hides a gap, 6 edges are shorter than 0.05 mm"]
     assert by["repair"]["time"] == "skipped" and by["repair"]["key"] == ["3 check problems kept"]
     assert by["repair"]["tool"] == "Repair skipped at your request; meshing your file as uploaded"
@@ -216,16 +216,30 @@ def test_time_bars_are_each_steps_real_share_of_the_build(live):
     assert max(got.values(), key=lambda s: s["share"] or 0)["id"] == "fix:b2"
 
 
-def test_a_fix_round_is_a_dashed_loop_back_up_to_the_volume_mesh(live):
-    setup(live)
-    loop = live.evaluate("""(() => { const p = document.querySelector('#t-host .wpl-loop');
-      return p && [p.dataset.from, p.dataset.to, getComputedStyle(p).strokeDasharray !== 'none'
-        && getComputedStyle(p).strokeDasharray !== '', p.getBBox().height]; })()""")
-    assert loop and loop[:3] == ["fix:b2", "volume", True], loop
-    ys = live.evaluate("""['volume', 'fix:b2'].map((id) => document.querySelector(`#t-host .wpl-step[data-node="${id}"] .wpl-mk`)
-      .getBoundingClientRect().top)""")
-    assert loop[3] >= (ys[1] - ys[0]) - 2, "the loop runs from the fix round up to the volume mesh"
-    assert live.evaluate("document.querySelectorAll('#t-host .wpl-spine').length") == len(GRAPH["nodes"]) - 1
+def test_the_connectors_are_one_straight_line_and_one_return_track(live):
+    """Every marker sits on one line, with a step chosen too; two fix rounds share one track up to the mesh they remade."""
+    g = copy.deepcopy(GRAPH)
+    fix = next(n for n in g["nodes"] if n["id"] == "fix:b2")
+    second = {**copy.deepcopy(fix), "id": "fix:b9", "label": "Fix 2"}
+    g["nodes"].insert(g["nodes"].index(fix) + 1, second)
+    g["edges"].append({**next(e for e in g["edges"] if e.get("kind") == "loop"), "to": "fix:b9"})
+    setup(live, graph=g)
+    look = """(() => { const S = [...document.querySelectorAll('#t-host .wpl-spine')];
+      const m = [...document.querySelectorAll('#t-host .wpl-mk')].map((x) => { const r = x.getBoundingClientRect(); return r.left + r.width / 2; });
+      const o = document.querySelector('#t-host .wpl-lines').getBoundingClientRect().left;
+      return { n: S.length, xs: [...new Set(S.flatMap((l) => [l.getAttribute('x1'), l.getAttribute('x2')]))].map(Number),
+        off: Math.max(...m.map((x) => Math.abs(x - o - Number(S[0].getAttribute('x1'))))),
+        loops: [...document.querySelectorAll('#t-host .wpl-loop')].map((p) => [p.dataset.from, p.dataset.to, Math.round(p.getBBox().x)]),
+        heads: document.querySelectorAll('#t-host .wpl-ah').length }; })()"""
+    for chosen in (False, True):
+        if chosen:
+            live.evaluate("window.__view.openStep('surface')")
+            slid(live)
+            live.evaluate("window.__view.refreshSoon(0); new Promise((r) => setTimeout(r, 400))")
+        got = live.evaluate(look)
+        assert got["n"] == len(g["nodes"]) - 1 and len(got["xs"]) == 1 and got["off"] <= 1.5, (chosen, got)
+        assert [x[:2] for x in got["loops"]] == [["fix:b2", "volume"], ["fix:b9", "volume"]], got
+        assert len({x[2] for x in got["loops"]}) == 1 and got["heads"] == 1, got
 
 
 # ---------------------------------------------------------------- a build being made
@@ -281,37 +295,28 @@ def test_a_change_in_the_run_box_reads_the_graph_again(live):
 # ---------------------------------------------------------------- a family
 
 
-def test_a_family_is_one_spine_with_n_of_m_and_a_slot_per_mesh(live):
+def test_a_family_is_a_folder_of_meshes_and_the_chosen_ones_whole_spine(live):
     setup(live, study=STUDY, members=member_graphs())
-    live.wait_for("document.querySelector('#t-host .wpl-work.is-family')", what="the family spine")
-    got = steps(live)
-    assert [s["id"] for s in got] == [n["id"] for n in STUDY["nodes"]]
-    by = {s["id"]: s for s in got}
-    for n in STUDY["nodes"]:
-        f = n["finished"]
-        assert by[n["id"]]["time"] == f"{f['n']} of {f['of']}", n["id"]
-        assert len(by[n["id"]]["pics"]) == 3
-    assert live.evaluate("[...document.querySelectorAll('#t-host .wpl-famh span')].map((s) => s.textContent)") == [
-        "Coarse", "Medium", "Fine"]
-    assert live.evaluate("document.querySelector('#t-host .wpl-status').textContent") == "2 of 3 finished"
-    # Medium is being made: its CAD pictures, no mesh picture; Coarse and Fine have theirs
-    assert by["cad"]["pics"] == ["cad", "cad", "cad"]
-    assert by["volume"]["pics"] == ["volume", "empty", "volume"]
-    assert by["fix"]["pics"] == ["fix:b2", "empty", "fix:b2"]
-    # one call for the whole family: its meshes share one camera, so Coarse, Medium and Fine read as one view
-    asked = [c for c in live.evaluate("window.__calls") if c[0] == "pictures"]
-    assert asked == [["pictures", "family"]], asked
-    # each mesh's own numbers for a step, by its name
-    assert by["volume"]["lines"] == ["Coarse: 398,112 tetrahedra \u00b7 order 2", "Medium: running",
-                                     "Fine: 398,112 tetrahedra \u00b7 order 2"]
-    fix = next(n for n in STUDY["nodes"] if n["id"] == "fix")
-    judged = [c for c in fix["checks"] if "passed" in c]
-    assert by["fix"]["key"] == [f"{sum(c['passed'] for c in judged)} of {sum(c['of'] for c in judged)} pass"]
-    assert all(s["share"] is None for s in got)
-    # what all three meshes share is said once; a step every mesh skipped is skipped
-    assert by["cad"]["lines"] == ["all 3: 1 body, 48 faces"]
-    assert "is-skipped" in by["repair"]["cls"] and "is-skip" in by["repair"]["mark"]
-    assert_clean(live, "the family spine")
+    live.wait_for("document.querySelectorAll('#t-host .wpl-tree ul ul .wpl-mesh').length === 3", what="a row for each mesh")
+    tabs = """[...document.querySelectorAll('#t-host .wpl-tree ul ul .wpl-mesh')].map((b) => [b.querySelector('.wpl-tn').textContent,
+      b.dataset.role, b.getAttribute('aria-current')])"""
+    assert live.evaluate(tabs) == [["Coarse", "ok", None], ["Medium", "busy", None], ["Fine", "ok", "true"]]
+    assert live.evaluate("document.querySelector('#t-host .wpl-folder .wpl-tc').textContent") == "2/3"
+    # the header is the shown mesh's own: its status and its time
+    assert live.evaluate("document.querySelector('#t-host .wpl-status').textContent") == "Passed"
+    # Fine, the newest finished, whole: its own steps, one picture each, its own numbers
+    got = {s["id"]: s for s in steps(live)}
+    assert list(got) == [n["id"] for n in GRAPH["nodes"]]
+    assert all(len(s["pics"]) == 1 for s in got.values())
+    assert got["volume"]["key"] == ["398,112 tetrahedra \u00b7 order 2"] and got["volume"]["share"]
+    # Medium is one click away: it is being made, so it shows its CAD pictures and no mesh
+    live.evaluate("document.querySelector('#t-host .wpl-mesh[data-mesh=\"15\"]').click()")
+    live.wait_for("window.__view.state.build === 15", what="Medium")
+    live.evaluate("new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))")
+    got = {s["id"]: s for s in steps(live)}
+    assert got["cad"]["pics"] == ["cad"] and got["volume"]["pics"] == ["empty"]
+    assert [t[2] for t in live.evaluate(tabs)] == [None, "true", None]
+    assert_clean(live, "a family in the tree")
 
 
 # ---------------------------------------------------------------- the slide

@@ -46,6 +46,14 @@ def test_a_review_that_did_not_finish_is_never_a_passed_build():
     assert R.status_of("succeeded", rec) == "not_reviewed"
 
 
+def test_a_review_that_did_not_finish_is_never_passed_even_when_the_measured_limits_held():
+    # wave 13 decision 5: the measured branch read REVIEW_INCONCLUSIVE never, so this record read "passed"
+    rec = _measured()
+    rec["requirement_caveats"].append({"kind": fr.REVIEW_INCONCLUSIVE, "marker": "reviewer_timeout"})
+    assert fr.review_outcome_of(rec) == "review_inconclusive"
+    assert R.status_of("succeeded", rec) == "not_reviewed"
+
+
 def test_a_reviewed_build_keeps_passed_and_notes_and_the_others_their_own():
     assert R.status_of("succeeded", _measured()) == "passed"           # a plain measured pass is a pass (wave 7)
     assert R.status_of("succeeded", {"status": "succeeded", "reviewer_verdict": "passed"}) == "passed"

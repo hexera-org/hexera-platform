@@ -26,6 +26,8 @@ from pathlib import Path
 import pytest
 from conftest import assert_clean
 
+from meshpipeline.agents.intake.approval import PROCEED_ASK
+
 pytestmark = pytest.mark.ui
 
 REPO = Path(__file__).parents[2]
@@ -33,7 +35,7 @@ REPO = Path(__file__).parents[2]
 SHOTS = os.environ.get("INFOPANEL_SHOTS", "")
 
 PLAN = {"purpose": "structural", "engine": "gmsh", "user_notes": [],
-        "proceed_ask": "Here's the plan. Tell me any mesh requirements here, then say go or press Proceed."}
+        "proceed_ask": PROCEED_ASK}
 
 
 def _shot(live, name: str) -> None:

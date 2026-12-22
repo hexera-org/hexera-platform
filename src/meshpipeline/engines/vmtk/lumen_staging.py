@@ -14,11 +14,7 @@ from pathlib import Path
 
 import numpy as np
 
-from meshpipeline.engines.radius_field import (  # noqa: F401 - re-exported: the radius field lived here
-    RADIUS_MIN_REACH,
-    _ball_min,
-    local_radius,
-)
+from meshpipeline.engines.radius_field import local_radius  # (engines/passage reads it from here too)
 
 logger = logging.getLogger(__name__)
 

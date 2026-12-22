@@ -1,14 +1,14 @@
-# Responsibility: THE CFD FLOW CONDITIONS THE USER CONFIRMED (docs/RULES.md CFDREQ-8): the one sentence the plan carries for the fluid, its speed and the wall treatment, written and read back here, and what it asks of the first boundary layer - so what the card says and what the mesh uses are one thing.
+# Responsibility: THE CFD FLOW CONDITIONS THE USER CONFIRMED (docs/RULES.md CFDREQ-8): the one sentence a stored plan carries for the fluid, its speed and the wall treatment, read back here, and what it asks of the first boundary layer - so what the card said and what the mesh uses are one thing.
 # Boundaries: pure over plain strings and dicts; no model, no I/O. It never invents a number: a speed it cannot turn into metres per second, or a fluid with no viscosity here, is said, and the first layer keeps the mesher's own sizing.
-# Collaborates with: agents/intake/flow.py (asks the question, writes the sentence into request_txt), engines/cfd_requirements.py (reads it back at the run and applies it through the same y+ seam a typed y+ uses).
-"""THE FLOW CONDITIONS, WRITTEN ONCE AND READ BACK.
+# Collaborates with: engines/cfd_requirements.py (reads it back at the run and applies it through the same y+ seam a typed y+ uses). Nothing writes the sentence any more: the older intake's 3D-flow conditions step is gone (wave 11), and its writer went in wave 12; a stored plan's request_txt may still carry it.
+"""THE FLOW CONDITIONS, READ BACK FROM A STORED PLAN.
 
-The intake's conditions step asks what flows, how fast, and how the wall is treated. The plan's summary
-(request_txt) carries the answer as one fixed sentence:
+The older intake's conditions step asked what flows, how fast, and how the wall is treated. The plan's summary
+(request_txt) carried the answer as one fixed sentence:
 
     Fluid: <fluid> at <speed>[ at the inlet]. Near the walls: <wall>; <what the first layer does>.
 
-`sentence` writes it; `read` reads it back from the summary the run carries. The wall treatment sets the
+`read` reads it back from the summary the run carries. The wall treatment sets the
 y+ the first layer is sized for (WALL_Y_PLUS): a resolved wall y+ 1, wall functions y+ 50 (inside their
 30-300 band, with room below for slower regions). The fluid gives the viscosity (NU) and the speed is
 turned into metres per second (SPEEDS; a Mach number for air; a volume or mass flow through the one inlet
@@ -116,21 +116,7 @@ def conditions(fluid_words: str, speed_words: str, wall: str,
             "y_plus": WALL_Y_PLUS[wall], "why": why}
 
 
-def sizing_words(c: Mapping) -> str:
-    """What the first layer does, in the plan's words."""
-    if c.get("why"):
-        return f"the first layer keeps the mesher's own sizing, because {c['why']}"
-    if c.get("wall") == "resolved":
-        return "the first layer is sized for y⁺ ≈ 1 at that speed"
-    return f"the first layer is sized for y⁺ ≈ {c['y_plus']:g}, inside 30–300, at that speed"
-
-
-#: what the plan says of a wall treatment the user only accepted (the proposal's wall functions): CFDREQ-13 sizes the
-#: first layer for them as for a chosen one, fitted to the wall cells (engines/cfd_requirements.wall_fit)
-PROPOSED_WORDS = ("the first layer is sized for wall functions (its cell centre at y⁺ about 50) at that speed; where "
-                  "the cells a passage needs at the wall are too fine for that, the wall is resolved instead (y⁺ about "
-                  "1), and the result says which")
-#: how the plan says what the user left to the proposal (agents/intake/flow), read back by `accepted`. Saying nothing
+#: how a stored plan says what the user left to the proposal (the older intake wrote it), read back by `accepted`. Saying nothing
 #: is no yes: the user pressed no OK on it (s09, 3 Dec: "the proposal you accepted" on a tee nobody accepted anything on)
 ACCEPTED_LEAD = "Not chosen by the user, so the application's default:"
 #: the words older plans carry, still read back
@@ -145,40 +131,10 @@ OLD_DEFAULT_WORDS = "our default"
 LEFT_ALL = frozenset({"the fluid", "its speed", "the wall treatment"})
 
 
-def sentence(fluid_words: str, speed_words: str, wall: str, *, internal: bool,
-             patches: Iterable[Mapping] | None = None, wall_said: bool = True) -> str:
-    """THE ONE SENTENCE the plan carries (read back by `read`). `wall_said` False: the user only accepted the proposed
-    wall treatment, and the plan says the layers keep the mesher's own sizing."""
-    c = conditions(fluid_words, speed_words, wall, patches)
-    how = PROPOSED_WORDS if (not wall_said and c["wall"] == "functions" and not c["why"]) else sizing_words(c)
-    return (f"Fluid: {fluid_words} at {speed_words}{' at the inlet' if internal else ''}. Near the walls: "
-            f"{WALL_WORDS[c['wall']]}; {how}.")
-
-
 def accepted(request_txt: str) -> set[str]:
     """What the plan says the user left to the proposal ("the fluid", "its speed", "the wall treatment")."""
     m = _ACCEPTED.search(str(request_txt or ""))
     return {w.strip() for w in m.group(1).split(",") if w.strip()} if m else set()
-
-
-#: the rest of the conditions sentence after its wall words: what the first layer does, to the sentence's full stop
-#: (a decimal point is no full stop)
-_SENTENCE_REST = re.compile(r"(?:[^.]|\.(?=\S))*\.?")
-
-
-def without(request_txt: str) -> str:
-    """The summary with its conditions sentence and its what-was-left-to-the-proposal clause taken out (a summary
-    that carries none: as it is). Read back by `read` as None."""
-    text = str(request_txt or "")
-    m = _SENTENCE.search(text)
-    if m:
-        end = m.end()
-        rest = _SENTENCE_REST.match(text, end) if text[end - 1] == ";" else None
-        if rest is not None:
-            end = rest.end()
-        text = text[:m.start()] + text[end:]
-    text = _ACCEPTED.sub("", text)
-    return " ".join(text.split())
 
 
 def read(request_txt: str, patches: Iterable[Mapping] | None = None) -> dict | None:
@@ -194,6 +150,6 @@ def read(request_txt: str, patches: Iterable[Mapping] | None = None) -> dict | N
     return out
 
 
-__all__ = ["ACCEPTED_LEAD", "DEFAULT_WORDS", "OLD_DEFAULT_WORDS", "LEFT_ALL", "FLOWS", "FLUIDS", "MASS_FLOWS", "NU", "PROPOSED_WORDS", "RHO", "SPEED", "SPEEDS",
-           "WALL_FUNCTIONS", "WALL_RESOLVED", "WALL_WORDS", "WALL_Y_PLUS", "accepted", "conditions", "fluid_key", "read",
-           "sentence", "sizing_words", "speed_ms", "without"]
+__all__ = ["ACCEPTED_LEAD", "DEFAULT_WORDS", "OLD_DEFAULT_WORDS", "LEFT_ALL", "FLOWS", "FLUIDS", "MASS_FLOWS", "NU", "RHO",
+           "SPEED", "SPEEDS", "WALL_FUNCTIONS", "WALL_RESOLVED", "WALL_WORDS", "WALL_Y_PLUS", "accepted", "conditions",
+           "fluid_key", "read", "speed_ms"]

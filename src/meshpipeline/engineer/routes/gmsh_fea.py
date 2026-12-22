@@ -120,9 +120,51 @@ class GmshFea:
             return BuildResult(build_id=build_id, ok=False, seconds=0.0, engine=self.name, applied=[], notes=[],
                                error=f"no solid can be meshed from this part: {self.no_solid}")
         r = self._build_once(run_dir, build_id, controls, stall_s=stall_s)
-        merge = next((c for c in reversed(controls) if c.get("op") == "small_features" and c.get("merge", True)), None)
-        if r.ok or merge is None or r.facts_path:
+        r, used = self._plain_again(run_dir, build_id, controls, r, stall_s)
+        return self._each_part_again(run_dir, build_id, used, r, stall_s)
+
+    def _each_part_again(self, run_dir: Path, build_id: str, controls: list[dict[str, Any]], r: BuildResult,
+                         stall_s: float) -> BuildResult:
+        """PARTS THAT CANNOT BE MESHED TOGETHER (ASM9, 21 Dec: a bolt's under-head fillet grazes its washer's bore along
+        a line; the two surface meshes cross there and the volume mesh of the assembly failed): local fix, never fatal -
+        an assembly's failed build is made again once, in a fresh child (a failed volume mesh leaves gmsh meshing
+        nothing more), with every part volume-meshed on its own (engineer/gmsh_prep.mark_each); faces the parts share
+        stay shared, and the joints tie them where they only touch. Said."""
+        if r.ok or r.facts_path or any(c.get("op") == "rework" for c in controls) or self._parts(run_dir) < 2:
             return r
+        out = run_dir / "builds" / build_id
+        if (out / "build.log").exists():
+            (out / "build.log").replace(out / "build_together.log")
+        again = self._build_once(run_dir, build_id, controls, stall_s=stall_s, each_part=True)
+        said = (f"the parts could not be meshed together ({str(r.error)[:160]}), so the build was made again with each "
+                "part volume-meshed on its own: faces the parts share are still shared, and where they only touch the "
+                "joints tie them")
+        again.notes = [*(again.notes or []), said]
+        again.seconds = round(float(again.seconds or 0.0) + float(r.seconds or 0.0), 1)
+        res_path = out / "result.json"
+        if res_path.exists():
+            res = json.loads(res_path.read_text(encoding="utf-8"))
+            res.update({"notes": again.notes})
+            write_json(res_path, res)
+        return again
+
+    @staticmethod
+    def _parts(run_dir: Path) -> int:
+        try:
+            scene = json.loads((run_dir / "scene" / "scene.json").read_text(encoding="utf-8"))
+            return len(scene.get("parts") or [])
+        except (OSError, ValueError):
+            return 0
+
+    def _plain_again(self, run_dir: Path, build_id: str, controls: list[dict[str, Any]], r: BuildResult,
+                     stall_s: float) -> tuple[BuildResult, list[dict[str, Any]]]:
+        """The build made again with every face as drawn when merged tiny faces failed it; (the result, the commands
+        it was built with)."""
+        merge = next((c for c in reversed(controls) if c.get("op") == "small_features" and c.get("merge", True)), None)
+        if r.ok or merge is None or r.facts_path or _volume_stage(r.error):
+            # (a volume mesh that failed is not the merged faces': their surfaces were meshed - the parts go on their
+            # own instead, _each_part_again)
+            return r, controls
         # MERGES THAT CRASH OR HANG THE MESHER (live job 0402ab09, 18 Dec: faces under 1 mm merged on a valve housing;
         # gmsh died on one merged surface in two runs and hung on another in a third): local fix, never fatal - built
         # again once with every face as drawn, said
@@ -148,12 +190,13 @@ class GmshFea:
             res = json.loads(res_path.read_text(encoding="utf-8"))
             res.update({"applied": rows, "notes": again.notes})
             write_json(res_path, res)
-        return again
+        return again, plain
 
     def _build_once(self, run_dir: Path, build_id: str, controls: list[dict[str, Any]], *,
-                    stall_s: float = STALL_S) -> BuildResult:
+                    stall_s: float = STALL_S, each_part: bool = False) -> BuildResult:
         out = run_dir / "builds" / build_id
         job = {"cad": self.cad, "unit_to_mm": self.k, "out": str(out), "controls": controls,
+               **({"each_part": True} if each_part else {}),
                "scene": str(run_dir / "scene" / "scene.json"), "threads": self.threads,
                # (the vCPUs HXT runs on: this machine's)
                "machine_cpus": machine_cpus()}
@@ -180,6 +223,14 @@ class GmshFea:
                if code == STALLED else f"the mesher stopped (exit {code})")
         return BuildResult(build_id=build_id, ok=False, seconds=round(seconds, 1), engine=self.name,
                            error=f"{why}: {tail}")
+
+
+#: what gmsh says when the VOLUME mesh fails (every surface was meshed): the merged faces are not the cause
+VOLUME_STAGE_WORDS = ("3D mesh failed", "PLC Error", "facet intersect", "recover constrained")
+
+
+def _volume_stage(error: Any) -> bool:
+    return any(w in str(error or "") for w in VOLUME_STAGE_WORDS)
 
 
 def _stall_note(fact: dict[str, Any]) -> str:
@@ -804,16 +855,25 @@ def _landing(gmsh) -> tuple[float, float]:
 
 def _volume(gmsh, volume_factor: float) -> None:
     """The volume, meshed volume_factor times the size field (the faces already meshed at it)."""
+    from meshpipeline.engineer.gmsh_prep import generate_volumes
+
+    # (parts the load left as drawn are meshed on their own, after the conformal rest: gmsh_prep.generate_volumes)
     if abs(volume_factor - 1.0) < 1e-9:
-        gmsh.model.mesh.generate(3)
+        generate_volumes(gmsh)
         return
     gmsh.model.mesh.generate(2)
     f0 = float(gmsh.option.getNumber("Mesh.MeshSizeFactor"))
     gmsh.option.setNumber("Mesh.MeshSizeFactor", f0 * volume_factor)
     try:
-        gmsh.model.mesh.generate(3)
+        generate_volumes(gmsh)
     finally:
         gmsh.option.setNumber("Mesh.MeshSizeFactor", f0)
+
+
+#: the build's note when engineer/split_hex could not split the mesh and gmsh's own split was used (wave 12 decision 2:
+#: every never-fatal rail is said, so Opus reviews the build with that fact)
+SPLIT_FELL_BACK = ("the hexahedra were split by gmsh's own split, not the one that keeps them valid: that split failed "
+                   "({why}). gmsh's own split can put new nodes across a hole's seam and fold hexahedra there")
 
 
 def _generate(gmsh, merges: dict[str, Any], cusps: list[dict[str, Any]] | None = None,
@@ -835,7 +895,7 @@ def _generate(gmsh, merges: dict[str, Any], cusps: list[dict[str, Any]] | None =
         print(f"split_hex failed, gmsh's split instead: {exc}", file=sys.stderr)
         if not len(gmsh.model.mesh.getElementsByType(5)[0]):
             gmsh.model.mesh.refine()
-        said = ""
+        said = SPLIT_FELL_BACK.format(why=(str(exc).strip() or type(exc).__name__)[:160])
     if said and notes is not None:
         notes.append(said)
     return done
@@ -1002,6 +1062,10 @@ def _prepared(gmsh, job: dict[str, Any], controls: list[dict[str, Any]], scene: 
     from meshpipeline.engineer.gmsh_sizes import Sizer, set_background
 
     loaded = GF.load(gmsh, job["cad"], float(job.get("unit_to_mm") or 1.0))
+    into["notes"] += load_notes(loaded)
+    if job.get("each_part"):
+        from meshpipeline.engineer.gmsh_prep import mark_each
+        mark_each(gmsh)
     sizer = Sizer(gmsh, scene)
     field = sizer.run(controls)
     into["applied"] += sizer.applied
@@ -1066,6 +1130,23 @@ def tool_of(gmsh, *, settings: bool = True) -> dict[str, Any]:
             continue
         out[key] = names.get(n, f"{option} {n}")
     return out
+
+
+def load_notes(loaded: dict[str, Any]) -> list[str]:
+    """What the mesher's own preparation of the part did (engineer/gmsh_prep), said with every build: degenerate edges
+    dropped, and parts left as drawn where the fragment into one conformal mesh went wrong."""
+    notes = []
+    d = loaded.get("prepared") or {}
+    if d.get("edges"):
+        notes.append(f"{d['edges']} edge(s) shorter than the CAD's own tolerance on {d.get('parts', 1)} part(s) were "
+                     "merged into their neighbours before meshing (they stop the surface mesher)")
+    if d.get("skins"):
+        notes.append(f"{d['skins']} zero-thickness skin(s) on {d.get('skin_parts', 1)} part(s) - a face lying on "
+                     "another face of the same part with no material between them - were left out of the mesh (the CAD "
+                     "is unchanged; no material was removed)")
+    if loaded.get("bond_words"):
+        notes.append(str(loaded["bond_words"]))
+    return notes
 
 
 def _build(job: dict[str, Any]) -> None:

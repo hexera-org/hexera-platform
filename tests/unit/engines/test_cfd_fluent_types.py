@@ -6,7 +6,8 @@ import json
 import re
 import zipfile
 
-from meshpipeline.contracts import flow_conditions as FC
+from tests.unit.engines.stored_conditions import stored
+
 from meshpipeline.engines import cfd_exports as CE
 
 # what foamMeshToFluent writes (the mesh image, 20 Nov): every non-wall zone "pressure-outlet" in its zone section and
@@ -24,7 +25,7 @@ def _ws(tmp_path, ports, speed="1 m/s"):
     (tmp_path / CE.PORTS_FILE).write_text(json.dumps(ports))
     (tmp_path / CE.REQUEST_FILE).write_text(
         "Internal flow through the pipe, confirmed by the user on the geometry stage. "
-        + FC.sentence("water at 20 °C", speed, "functions", internal=True, patches=ports))
+        + stored("water at 20 °C", speed, "functions", internal=True))
     return tmp_path
 
 

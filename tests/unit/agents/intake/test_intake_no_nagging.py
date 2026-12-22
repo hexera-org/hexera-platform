@@ -202,7 +202,6 @@ def test_asking_again_is_sent_back_and_the_moved_on_reply_is_delivered():
     assert len(calls) == 2, "the repeat was not sent back"
     assert calls[1][-1] == {"role": "user", "content": turn.REPEAT_NUDGE}
     assert out["messages"][-1]["content"] == plain(_MOVED_ON)
-    assert out.get("dispatch_confirmed") is False
 
 
 def test_a_reply_that_moves_on_is_delivered_in_one_round():

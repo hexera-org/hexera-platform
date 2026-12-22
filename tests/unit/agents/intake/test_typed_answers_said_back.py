@@ -18,7 +18,6 @@ from tests.unit.agents.intake.test_standard_questionnaire import (
 
 import meshpipeline.agents.intake.approval as ap
 from meshpipeline.agents.intake import step_ack as SA
-from meshpipeline.contracts import flow_conditions as FC
 
 
 def _last(world) -> str:
@@ -34,14 +33,6 @@ def _model_says(monkeypatch, text: str) -> list:
         return text
     monkeypatch.setattr(SA, "_ask", _ask)
     return calls
-
-
-# ------------------------------------------------------------- the conditions sentence (the run's) ----
-
-def test_the_conditions_sentence_is_taken_out_whole():
-    s = FC.sentence("oil", "2.5 m/s", "functions", internal=True)
-    text = f"Internal flow. {s} {FC.ACCEPTED_LEAD} the wall treatment. Openings: a, b."
-    assert FC.without(text) == "Internal flow. Openings: a, b."
 
 
 # ------------------------------------------------------------------------------ the analysis ----

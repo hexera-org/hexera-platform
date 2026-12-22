@@ -207,7 +207,9 @@ def build_viewer_payload(workspace: Path) -> dict[str, Any]:
     asked = mq.get("requirements") if isinstance(mq, dict) else None
     rows = [r for r in (asked.get("rows") or []) if isinstance(r, dict)] if isinstance(asked, dict) else []
     if rows:
-        # (NOTE-14: a limit the user said is flexible says so - present only then)
+        # (NOTE-14: a limit the user said is flexible says so - present only then; `proposed`: a row nobody typed, the
+        # app's own default, which the report never says as "You asked" nor counts as an ask - reviewer_render R1)
         payload["asked"] = {"rows": [{**{k: r.get(k) for k in ("asked", "delivered", "met", "applied", "from")},
-                                      **{k: True for k in ("flexible", "layer_cells", "finer_than_asked") if r.get(k)}} for r in rows]}
+                                      **{k: True for k in ("flexible", "layer_cells", "finer_than_asked") if r.get(k)},
+                                      **({"proposed": True} if r.get("proposed") is True else {})} for r in rows]}
     return payload

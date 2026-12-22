@@ -121,3 +121,32 @@ def test_opus_s_own_route_still_gets_the_refusal_back_while_attempts_are_left(ju
     assert OR.drives(st)
     out = asyncio.run(ex.node_executor(st))
     assert out["executor_success"] is False
+
+
+#: a valid mesh that misses 70% of the CAD surface: the last resort (LAD-cfd-tmp30)
+FAR = {**QUALITY, "min_sicn": 0.2, "cad_fidelity": {"surface": {"cad_to_mesh": {"cad_missed_share": 0.7},
+                                                                 "mesh_to_cad": {"wall_off_share": 0.1}},
+                                                     "volume": {"error": 0.05}}}
+
+
+def test_a_last_resort_on_opus_s_run_says_what_was_measured_never_that_no_engine_built_closer(judged, monkeypatch):
+    """Wave 12 B (pipeline_runtime D2): "No engine built a closer one, so this valid mesh is delivered as the best there
+    was" claims a comparison between engines - on Opus's run no ladder runs, so only the measured share is said. A kept
+    run's ladder still says the whole sentence."""
+    from meshpipeline.pipeline import engine_fallback as lad
+    (judged / "mesh_manifest.json").write_text(json.dumps({"schema_version": 1, "patches": ["body", "farfield"],
+                                                           "quality": FAR}))
+    refused = GT.refuse("[CAD_FIDELITY] 70% of the CAD surface missed", "cad_fidelity")
+    monkeypatch.setattr(GT, "run_gates", lambda gates, ctx, on_result=None: (False, "cad_fidelity", refused))
+    st = _typed_gmsh(judged)
+    out = asyncio.run(ex.node_executor(st))
+    assert out["executor_success"] is True, out.get("executor_failed_gate")
+    concern = [c for c in out["requirement_caveats"] if c.get("gate") == "cad_fidelity"]
+    assert concern and concern[0]["last_resort"] == lad.LAD_FAR_FROM_CAD
+    words = concern[0]["words"]
+    assert words.startswith("About 70% ") and "much of the part's shape is missing from this mesh" in words
+    assert "No engine" not in words and "best there was" not in words
+    assert lad.MEASURED_WORDS not in concern[0] and "way_on" not in concern[0]
+    # the kept ladder's concern (no owner in it) keeps its own sentence
+    kept = lad.deliverable_refusal("cad_fidelity", FAR, {})
+    assert kept["words"].endswith(lad.LADDER_BEST_THERE_WAS) and kept["words"].startswith(words)

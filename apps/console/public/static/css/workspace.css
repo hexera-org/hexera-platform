@@ -183,7 +183,6 @@ a.ws-cr:hover{color:var(--text)}
   max-height:min(60vh,520px);overflow:auto;padding:6px;border-radius:8px;background:var(--surface-raised);
   box-shadow:inset 0 0 0 1px var(--border),0 10px 30px rgba(0,0,0,.45)}
 .bp-pop .bp-row{font-size:13px}
-.wpl-pick{font:400 var(--fs-md)/1.3 var(--sans)}
 .bh-pick .bp-btn{color:var(--text);border-bottom-color:var(--border)}
 .ws-cmp-pick{font:400 var(--fs-sm)/1.3 var(--sans)}
 

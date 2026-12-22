@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from meshpipeline.contracts.display_names import MESH_ENGINE_WHY, engine_builds
-from meshpipeline.engines.fea_engineer import EngineerJob, drive_with
+from meshpipeline.engines.fea_engineer import UNREADABLE, EngineerJob, drive_with
 
 logger = logging.getLogger(__name__)
 
@@ -183,16 +183,48 @@ def staged_to_metres(ws: Path) -> float:
     return k if k > 0 else 1.0
 
 
+#: checkMesh's own bars for the checks that are SAID, never gated (its skewness bar 4, its severe non-orthogonality 70
+#: degrees): a mesh whose only failed checks are these is valid - its fatal faults are engines/checkmesh_validity's
+SAID_SKEWNESS, SAID_NON_ORTHO = 4.0, 70.0
+#: checkMesh's failed-check lines that are said, never gated (the words it uses for skewness, non-orthogonality and
+#: aspect ratio; its fatal classes are read separately into the quality record's `fatal`)
+SAID_WORDS = ("skew", "non-orthogonal", "aspect ratio")
+
+
 def final_check(rec: Mapping, facts: Mapping) -> list[dict]:
     """The CFD gating bar on a built case, inside the engineer's loop: no fatal checkMesh fault (the platform's own
-    gating criterion, engines/openfoam_criteria.FATAL_TOPOLOGY). Non-orthogonality and skewness are said, not gated."""
+    gating criterion, engines/openfoam_criteria.FATAL_TOPOLOGY). Non-orthogonality and skewness are said, not gated:
+    checkMesh's "Failed n mesh checks" (mesh_ok false) gates only when something other than them failed (the nine-body assembly, mesh
+    hunt 21 Dec: a valid snappyHexMesh build, no fatal fault, 3-5 boundary faces at skewness 7 past checkMesh's 4, was
+    called "checkMesh faults: 1" and could never pass)."""
     q = dict(facts.get("quality") or {})
     misses: list[dict] = []
     if int(q.get("inverted") or 0):
         misses.append({"what": "checkMesh faults", "measured": int(q["inverted"]), "floor": 0, "op": "=="})
-    elif q.get("mesh_ok") is False:
+    elif q.get("mesh_ok") is False and not _only_said(q):
         misses.append({"what": "checkMesh faults", "measured": 1, "floor": 0, "op": "=="})
+    from meshpipeline.pipeline.engine_fallback import SOLVER_HARD_NON_ORTHO
+    worst = q.get("max_non_ortho")
+    if isinstance(worst, (int, float)) and worst > SOLVER_HARD_NON_ORTHO:
+        # the platform verdict's own solver-safe row (engines/verdict_limits.gating_rows, LAD-cfd-11): gated there,
+        # so gated here - the engineer's bar is the platform's, no looser and no stricter
+        misses.append({"what": "non-orthogonality the solver can run", "measured": float(worst),
+                       "floor": SOLVER_HARD_NON_ORTHO, "op": "<="})
     return misses
+
+
+def _only_said(q: Mapping) -> bool:
+    """Whether a mesh checkMesh failed, with no fatal fault, failed only on what is said (skewness, non-orthogonality,
+    aspect ratio): its failed-check lines when the record has them, else its measured skewness or non-orthogonality
+    past checkMesh's own bar. Unknown is gated."""
+    lines = [str(x).lower() for x in q.get("checkmesh_failed") or []]
+    if lines:
+        return all(any(w in ln for w in SAID_WORDS) for ln in lines)
+    try:
+        return (float(q.get("max_skewness") or 0.0) > SAID_SKEWNESS
+                or float(q.get("max_non_ortho") or 0.0) > SAID_NON_ORTHO)
+    except (TypeError, ValueError):
+        return False
 
 
 def deliver_case(ws: Path, case: Path, *, build: Mapping, report: str, floor: Mapping, delivered: str) -> None:
@@ -264,8 +296,7 @@ class CfdJob(EngineerJob):
     failure_marker = BUILD_FAILED
     hands_off = False
     no_part = "The body did not reach the mesher, so no mesh was made. Please upload the file again."
-    unreadable = ("The body's CAD could not be read, so no mesh was made. Re-exporting it from your CAD tool as STEP "
-                  "usually fixes this.")
+    unreadable = UNREADABLE       # (a plain fact, no guessed remedy: lead decision 4, wave 13)
 
     def staged(self, ws: Path) -> Path | None:
         return staged_body(ws)

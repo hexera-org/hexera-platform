@@ -45,8 +45,10 @@ def _run(tmp_path, monkeypatch, info, record=None):
             self.s = json.loads((Path(folder) / "session.json").read_text())
             self.t = {}
 
-        async def turn(self, words):
-            seen["words"] = words
+        async def turn(self, words, pressed=""):
+            # (the brief, the engine line and the named faces are the turn's facts, never words typed: lead decision 2,
+            # wave 13 - seen["words"] is what the worker is told)
+            seen["typed"], seen["words"] = words, pressed
             return types.SimpleNamespace(delivered=None, mesh_path=None)
 
         def save(self):
@@ -75,6 +77,7 @@ def _run(tmp_path, monkeypatch, info, record=None):
 def test_a_family_worker_is_told_the_named_faces_and_its_check_holds_each_as_a_group(tmp_path, monkeypatch):
     seen = _run(tmp_path, monkeypatch, (None, "fea", NAMED))
     assert "fixed_base" in seen["words"] and "motor_face" in seen["words"] and "support" in seen["words"]
+    assert seen["typed"] == "", "the worker's brief was handed as words a user typed"
     assert seen["told"] == NAMED
     misses = seen["final_check"]({"controls": GROUPS[:1], "applied": []}, {})
     assert [m["what"] for m in misses] == [FE.named_misses(NAMED, GROUPS[:1])[0]["what"]]

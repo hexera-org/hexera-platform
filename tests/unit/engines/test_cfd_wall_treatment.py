@@ -6,6 +6,7 @@ import math
 import re
 
 import pytest
+from tests.unit.engines.stored_conditions import stored
 from tests.unit.engines.test_cfd_requirements import _read
 
 from meshpipeline.contracts import flow_conditions as FC
@@ -13,12 +14,12 @@ from meshpipeline.engines import cfd_requirements as CR
 from meshpipeline.engines import mesh_requirements as MR
 
 OK_INTERNAL = ("Internal flow through the pipe, confirmed by the user on the geometry stage. "
-               + FC.sentence("water at 20 °C", "1 m/s", "functions", internal=True, wall_said=False)
+               + stored("water at 20 °C", "1 m/s", "functions", internal=True, wall_said=False)
                + f" Openings: inlet (inlet, 200 mm across). {FC.ACCEPTED_LEAD} the fluid, its speed, the wall treatment.")
 RESOLVED_INTERNAL = ("Internal flow through the pipe, confirmed by the user on the geometry stage. "
-                     + FC.sentence("water at 20 °C", "1 m/s", "resolved", internal=True) + " Openings: inlet (inlet).")
+                     + stored("water at 20 °C", "1 m/s", "resolved", internal=True) + " Openings: inlet (inlet).")
 OK_EXTERNAL = ("External flow around the car, confirmed by the user on the geometry stage. "
-               + FC.sentence("air at 20 °C", "20 m/s", "functions", internal=False, wall_said=False)
+               + stored("air at 20 °C", "20 m/s", "functions", internal=False, wall_said=False)
                + f" The flow travels along +x. {FC.ACCEPTED_LEAD} the fluid, its speed, the wall treatment.")
 PATCHES = [{"name": "inlet", "type": "inlet", "diameter_mm": 200.0}, {"name": "outlet", "type": "outlet"}]
 
@@ -87,7 +88,7 @@ def test_conditions_nobody_typed_are_ours_never_the_users(request_txt):
 
 def test_conditions_partly_typed_and_wholly_typed_say_whose_they_are():
     part = ("Internal flow through the pipe, confirmed by the user on the geometry stage. "
-            + FC.sentence("water at 20 °C", "1 m/s", "functions", internal=True, wall_said=False)
+            + stored("water at 20 °C", "1 m/s", "functions", internal=True, wall_said=False)
             + f" {FC.ACCEPTED_LEAD} the wall treatment.")
     sec = CR.with_conditions(MR.section("none"), {"request_txt": part, "intake_patches": PATCHES})
     assert MR.words(sec)[0].startswith("From the flow conditions: ") and "the default" in MR.words(sec)[0]
@@ -100,7 +101,6 @@ def test_a_plan_stored_with_the_old_words_still_reads_what_was_left():
     old = OK_INTERNAL.replace(FC.ACCEPTED_LEAD, "Left to the application's proposal, which the user accepted:")
     assert FC.accepted(old) == {"the fluid", "its speed", "the wall treatment"}
     assert FC.read(old)["wall_said"] is False
-    assert "accepted" not in FC.without(old)
 
 
 def test_the_y_plus_said_is_the_one_the_same_estimate_gives():

@@ -25,6 +25,7 @@ SOURCE_REQUIRING_STATES: frozenset[JobStatus] = frozenset({
     JobStatus.running,
     JobStatus.pending_review,
 })
+#: Every status that no longer needs the uploaded source (privacy_service's erasure and export read it).
 TERMINAL_STATES: frozenset[JobStatus] = frozenset(set(JobStatus) - set(SOURCE_REQUIRING_STATES))
 
 #: How long a purge claim may be held before another worker may take it. Long enough for a slow

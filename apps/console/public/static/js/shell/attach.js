@@ -17,7 +17,7 @@
  * Errors are one plain line under the box. The server checks every file again by its bytes; its line is shown as is.
  */
 import { attachmentBlobUrl, uploadAttachment } from "../api/endpoints.js";
-import { get as getState } from "../core/state.js";
+import { get as getState, watch } from "../core/state.js";
 import * as chips from "./chips.js";
 
 export const MAX_FILES = 5;
@@ -33,7 +33,16 @@ const FILE_SUFFIXES = new Set([".pdf", ".txt", ".md", ".csv", ".docx", ".eml"]);
 const ACCEPT = `image/png,image/jpeg,image/webp,application/pdf,text/plain,text/markdown,text/csv,${DOCX},message/rfc822,`
   + ".png,.jpg,.jpeg,.webp,.pdf,.txt,.md,.csv,.docx,.eml";
 
-export const TIP = "Attach a picture or a file. It is sent to Opus with your words.";
+/* THE CLIP'S TIP FOLLOWS WHO ANSWERS, as the box's own prompt does (composer messagePrompt): Opus only on its part */
+export const TIP_OPUS = "Attach a picture or a file. It is sent to Opus with your words.";
+export const TIP_HEXERA = "Attach a picture or a file. It is sent with your words.";
+export function tip() { return getState.opus() ? TIP_OPUS : TIP_HEXERA; }
+/** The owner changed (composer noteOwner): every clip's tip says it again. */
+export function followOwner() {
+  for (const c of document.querySelectorAll(".attach-clip")) c.title = tip();
+}
+// another conversation is another owner (state.js: what the server last said of THAT one)
+watch("sessionId", () => followOwner());
 export const TOO_MANY = `Only ${MAX_FILES} files per message.`;
 export const NOT_THIS_KIND = "That kind of file cannot be attached. Pictures, PDF, Word, email and text files can.";
 export const TOO_LARGE_FILE = "That file is too large: 20 MB is the most.";
@@ -153,7 +162,7 @@ export function wire(name, { input, row, msg = null }) {
   picker.className = "attach-picker";
   // (the chat box's + is in the page itself, so the box has its full height from the first paint)
   const clip = row.querySelector(":scope > .attach-clip") || document.createElement("button");
-  clip.type = "button"; clip.className = "attach-clip"; clip.title = TIP;
+  clip.type = "button"; clip.className = "attach-clip"; clip.title = tip();
   clip.setAttribute("aria-label", "Attach a picture or a file");
   clip.innerHTML = CLIP_SVG;
   clip.disabled = input.disabled;

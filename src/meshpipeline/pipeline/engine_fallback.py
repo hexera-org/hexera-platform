@@ -313,6 +313,11 @@ SIGNED_SHAPE_CHECKS = frozenset({"min_sicn", "sicn", "min_quality", "min_scaled_
 NOT_THE_PART_SHARE = 0.5
 #: THE RULE for a valid mesh past NOT_THE_PART_SHARE (docs/RULES.md): the last resort, never nothing.
 LAD_FAR_FROM_CAD = "LAD-cfd-tmp30"
+#: LAD-cfd-tmp30: the ladder's own clause on a last-resort mesh. True only on a kept run, where other engines were
+#: tried; on Opus's run no ladder runs, so the executor says the measured words alone (MEASURED_WORDS)
+LADDER_BEST_THERE_WAS = "No engine built a closer one, so this valid mesh is delivered as the best there was"
+#: the concern's words with the measurement only (no claim about other engines), for a run Opus owns
+MEASURED_WORDS = "measured_words"
 #: Non-orthogonality a solver cannot take (OpenFOAM's practical bound, the board's CB-V3a).
 SOLVER_HARD_NON_ORTHO = 85.0
 #: The quality bars that measure plain cell shape (engines/*/criteria.py keys).
@@ -525,9 +530,9 @@ def _named_concern(gate: str, q: Mapping, f: Mapping) -> dict | None:
             what = ("of your CAD surface the flow reaches is more than two cells from the mesh" if worst == missed else
                     "of the mesh's wall lies more than a cell off your CAD surface" if worst == off else
                     "is the error of the mesh's fluid volume against your CAD's")
+            measured = f"About {worst * 100:.0f}% {what}: much of the part's shape is missing from this mesh"
             return {"kind": GATE_CONCERN, "gate": gate, "last_resort": LAD_FAR_FROM_CAD,
-                    "words": (f"About {worst * 100:.0f}% {what}: much of the part's shape is missing from this mesh. "
-                              "No engine built a closer one, so this valid mesh is delivered as the best there was"),
+                    "words": f"{measured}. {LADDER_BEST_THERE_WAS}", MEASURED_WORDS: measured,
                     "way_on": "check the part is the one you meant to mesh; finer cells at the walls, or the part with "
                               "its thin details removed, usually bring the mesh closer to it"}
         from meshpipeline.engines.cad_fidelity import REBUILD

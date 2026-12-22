@@ -290,9 +290,10 @@ async def node_builder(state: PipelineState) -> dict:
     # path says it as its mesher starts; this catches a path that never did.
     if _staging is None:
         from meshpipeline.engines.live_estimate import planned_live_count
+        from meshpipeline.pipeline import opus_run
         await mesh_design.apublish(_publish, job_id=job_id, workspace=attempt.workspace,
                                    planned=planned_live_count(attempt.engine, attempt.workspace),
-                                   attempt=attempt.retry_count, unsaid_only=True)
+                                   attempt=attempt.retry_count, unsaid_only=True, opus=opus_run.owns(state))
     await _publish.anote(
         _staging_note(attempt, _staging) if _staging is not None
         else _closing_note(attempt, _steps,
