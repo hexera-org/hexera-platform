@@ -463,7 +463,7 @@ def write_inp(path: Path | str, mesh: SolidMesh, aliases: dict[str, list[int]] |
     elements = np.asarray(mesh.elements, dtype=np.int64)
     mixed = non_tet(mesh)
     en = np.asarray(mesh.element_nodes, dtype=np.int64) if mixed else None
-    if mixed:
+    if en is not None:
         counts = kind_counts(en)
         # the deck's word for each kind: a pyramid is a collapsed brick (PYRAMID_AS_BRICK)
         abq = {k.name: k.abaqus + (" collapsed to a pyramid" if k.family == "pyr" else "") for k in KINDS.values()}
@@ -497,7 +497,7 @@ def write_inp(path: Path | str, mesh: SolidMesh, aliases: dict[str, list[int]] |
     pairs = [f"{f.name} = CAD face {f.tag}"
              + (f" ({cad_names[f.name]})" if f.name in cad_names else "") for f in fsets]
     head.extend("**   " + ", ".join(pairs[i:i + 6]) for i in range(0, len(pairs), 6))
-    pyramids = mixed and any(KINDS[n].family == "pyr" for n in np.unique(en).tolist())
+    pyramids = en is not None and any(KINDS[n].family == "pyr" for n in np.unique(en).tolist())
     if pyramids:
         head.append("** Pyramids: written as bricks collapsed onto the apex - C3D8 with nodes 5-8 the apex, C3D20 with")
         head.append("**   nodes 5-8 and 13-16 the apex (CalculiX has no pyramid element, Abaqus no 13-node one);")

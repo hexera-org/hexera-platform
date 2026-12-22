@@ -141,7 +141,7 @@ class ToolResult:
     limits_after: dict = field(default_factory=dict)
     measured: dict = field(default_factory=dict)
     #: the mesh the tool started from, when it was a cut of a larger one (engines/gmsh/local_window)
-    base: object = None
+    base: Any = None
 
 
 # --------------------------------------------------------------------------------- a cut of a larger mesh

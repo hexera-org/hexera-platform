@@ -515,10 +515,10 @@ def size_fields(gmsh, plan: dict, surfaces: set[int], face_tags: dict[str, list[
                 # never a step to the neighbour's size in one element layer (a small part bonded on a plate left a
                 # rectangle of fine elements in the plate with a hard edge round it, 6 Dec): a Threshold off the
                 # part's surfaces, out to where it reaches the base
-                own = sorted({abs(int(t)) for v in vols for _d, t in
-                              gmsh.model.getBoundary([(3, int(v))], oriented=False)})
-                fade = PART_FADE[0] and size < base / max(1.0 + g1, 1.0) and own
-                for part_tags, n in (sampled_parts(gmsh, own, size) if fade else []):
+                own_faces = sorted({abs(int(t)) for v in vols for _d, t in
+                                    gmsh.model.getBoundary([(3, int(v))], oriented=False)})
+                fade = PART_FADE[0] and size < base / max(1.0 + g1, 1.0) and own_faces
+                for part_tags, n in (sampled_parts(gmsh, own_faces, size) if fade else []):
                     dist = gmsh.model.mesh.field.add("Distance")
                     gmsh.model.mesh.field.setNumbers(dist, "SurfacesList", part_tags)
                     gmsh.model.mesh.field.setNumber(dist, "Sampling", n)
@@ -977,15 +977,15 @@ def reach_restricted(gmsh, ids: list[int], bounds: list[dict], base: float, repo
         if dim == 2 and not b.get("balls") and b.get("sampling"):
             # ON ITS OWN FACE a Threshold is near its smallest: no point of the face (or of the curves and
             # points bounding it) is further than own_cover from a point the field sampled on it
-            own = np.full(len(dim_tags), np.inf)
+            own_low = np.full(len(dim_tags), np.inf)
             for t in dict.fromkeys(int(t) for t in b["tags"]):
                 cover = own_cover(gmsh, t, source_box[(2, t)], int(b["sampling"]))
                 if cover is None:
                     continue
                 rows = [row[(2, t)]] + [row[dt] for dt in _closure_of(gmsh, t) if dt in row]
-                own[rows] = np.minimum(own[rows], cover)
+                own_low[rows] = np.minimum(own_low[rows], cover)
                 face_laws.setdefault(t, []).append((law, cover))
-            high = np.minimum(high, _threshold_low(own, *law))
+            high = np.minimum(high, _threshold_low(own_low, *law))
         lows[int(fid)] = low
         ceiling = np.minimum(ceiling, high)
     # INSIDE A SOLID every point is within half its box's thinnest side of a boundary face (along that side
