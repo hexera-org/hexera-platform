@@ -136,6 +136,7 @@ ENDING_SYSTEM = ("You are the mesh engineer. This turn is ending now, for the re
 DOING = {"look_parts": "Looking at the part…", "look_faces_edges": "Looking at the faces and edges…",
          "look_picture": "Looking at the picture…", "look_record": "Reading what was built so far…",
          "look_plan": "Reading the plan…", "look_engines": "Weighing the engines…",
+         "look_views": "Looking at the mesh…", "look_y_plus": "Working out the first layer…",
          "look_mesh_sizes": "Measuring the element sizes…", "look_bad_elements": "Looking at the worst elements…",
          "state_plan": "Writing the plan…", "decide": "Checking the mesh against your request…",
          "ask_user": "Writing a question…", "reply": "Checking the answer…", "report": "Checking the report…",

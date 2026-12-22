@@ -3,6 +3,8 @@
 # Collaborates with: engineer/scene.py and engineer/mesh_facts.py (read what this writes), engineer/routes/gmsh_fea.py, engineer/part_input.py (what is loaded).
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 import math
 import tempfile
@@ -188,6 +190,8 @@ def closed_surface(tris: np.ndarray) -> bool:
 #: the talk waited on it for good)
 SPLIT_LIMIT_S = 120.0
 SPLIT_S_PER_TRIANGLE = 5e-4
+#: the note beside a triangle file whose split failed (_split_once)
+SPLIT_NOTE = ".split.json"
 
 
 def drop_back_to_back(tris: np.ndarray) -> tuple[np.ndarray, int]:
@@ -242,6 +246,27 @@ def split_reason(stl: Path, limit_s: float) -> str | None:
     return f"gmsh's split into faces failed (exit {rc.returncode}): {last[:160]}".rstrip(": ")
 
 
+def _split_once(source: Path, mm: Path, limit_s: float) -> str | None:
+    """split_reason, TRIED ONCE PER FILE: a split that failed is noted beside the file with the file's own hash, and
+    every later reader of it (the part's faces, each build, each picture is a process of its own) takes the note
+    instead of waiting for the limit again (22 Dec: a pipe's run waited two minutes at every look at its mesh)."""
+    note = source.with_name(source.name + SPLIT_NOTE)
+    sha = hashlib.sha256(source.read_bytes()).hexdigest()
+    try:
+        seen = json.loads(note.read_text(encoding="utf-8"))
+        if seen.get("sha256") == sha and seen.get("why"):
+            return str(seen["why"])
+    except (OSError, ValueError, AttributeError):
+        pass
+    why = split_reason(mm, limit_s)
+    if why is not None:
+        try:
+            note.write_text(json.dumps({"sha256": sha, "why": why}), encoding="utf-8")
+        except OSError:
+            logger.info("the split's note was not written beside %s", source, exc_info=True)
+    return why
+
+
 def _split_only(stl: str) -> None:
     import gmsh
     gmsh.initialize(["-noenv"])
@@ -275,7 +300,7 @@ def load_surface(gmsh, path: str | Path, unit_to_mm: float = 1.0) -> dict[str, A
     with tempfile.TemporaryDirectory(prefix="engineer_surface_") as tmp:
         mm = Path(tmp) / "surface_mm.stl"
         _write_stl(mm, tris)
-        why = split_reason(mm, limit)
+        why = _split_once(path, mm, limit)
         gmsh.merge(str(mm))
     gmsh.model.mesh.removeDuplicateNodes()
     if why is not None:

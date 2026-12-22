@@ -290,23 +290,8 @@ def finalize(workspace_dir: str, intake_patches: list, engine: str, domain: str 
             body_bbox = (_bi["bbox_min"], _bi["bbox_max"])
     except Exception:
         logger.exception("Executor: body bbox read failed (non-fatal)")
-    patch_types = {p.get("name"): p.get("type")
-                   for p in (intake_patches or []) if p.get("name")}
-    if not patch_types and internal_flow:
-        # internal flow: derive roles from the (deterministic) patch NAMES, not an external-aero
-        # index fallback - that mislabels inlet→wall and calls the wall 'farfield' (there is no
-        # farfield inside a cavity), corrupting the reviewer's + contract's view of the boundary.
-        def _role(n: str) -> str:
-            ln = n.lower()
-            if "inlet" in ln:
-                return "inlet"
-            if "outlet" in ln:
-                return "outlet"
-            return "wall"
-        patch_types = {n: _role(n) for n in patch_entities.keys()}
-    elif not patch_types:
-        patch_types = {n: ("wall" if i == 0 else "farfield")
-                       for i, n in enumerate(patch_entities.keys())}
+    from meshpipeline.engines.boundary_types import roles_of
+    patch_types = roles_of(ws, engine, patch_entities, intake_patches, internal=internal_flow)
     # SURFACE-CAPTURE ANCHOR - the OBJECTIVE 'surface capture' number (a vision reviewer
     # cannot read snap quality from a render; it confabulates 'good' from face counts or
     # 'staircased' from a blur). The ENGINE DECLARES which surfaces to compare - its snapped

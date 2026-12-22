@@ -26,9 +26,11 @@ from meshpipeline.contracts.quality_limits import NON_ORTHO_LIMIT as _NON_ORTHO_
 from meshpipeline.engines.ground_contact import GroundContact, measure_contact
 from meshpipeline.engines.ground_plane import (
     DEFAULT_FLOOR,
-    VERTICAL_AXIS,
+    floor_of,
+    from_up_frame,
     ground_patch_name,
     is_ground,
+    to_up_frame,
 )
 from meshpipeline.engines.manifest import write_manifest  # noqa: F401
 from meshpipeline.engines.snappy.finalize import finalize  # noqa: F401  (engine-adapter seam)
@@ -500,11 +502,11 @@ def _lay_floor(dmin: list, bmin, contact: GroundContact | None = None, *,
 
 
 def fit_box(dmin: list, dmax: list, bbox_min, *, ground: bool, contact: GroundContact | None = None,
-            symmetry: dict | None = None) -> None:
+            symmetry: dict | None = None, bbox_max=None, floor: tuple[int, str] = DEFAULT_FLOOR) -> None:
     """The far-field box given to configure_mesh, fitted to the body in place: a grounded body stands on its floor
     (_lay_floor), a symmetry plane is the face on the cut, and a slab's two planes are its two end caps."""
     if ground:
-        _lay_floor(dmin, bbox_min, contact)
+        _lay_floor(dmin, bbox_min, contact, dmax=dmax, bmax=bbox_max, floor=floor)
     if symmetry and symmetry.get("slab"):
         ax = int(symmetry["axis"])
         dmin[ax], dmax[ax] = symmetry["pos_lo"], symmetry["pos_hi"]
@@ -522,10 +524,10 @@ def fit_box(dmin: list, dmax: list, bbox_min, *, ground: bool, contact: GroundCo
 CONTACT_LINE_FILE = "ground-contact.eMesh"
 
 
-def _contact_line_emesh(contact: GroundContact) -> str:
-    """The contact line as an OpenFOAM featureEdgeMesh: the points, then the edges joining them -
-    the same form surfaceFeatureExtract writes, so snappyHexMesh reads it as a feature file."""
-    pts = "".join(f"({x:.9g} {y:.9g} {z:.9g})\n" for x, y, z in contact.line_points)
+def _contact_line_emesh(contact: GroundContact, floor: tuple[int, str] = DEFAULT_FLOOR) -> str:
+    """The contact line as an OpenFOAM featureEdgeMesh: the points (measured in the up frame, written in the file's own),
+    then the edges joining them - the same form surfaceFeatureExtract writes, so snappyHexMesh reads it as a feature file."""
+    pts = "".join(f"({x:.9g} {y:.9g} {z:.9g})\n" for x, y, z in from_up_frame(contact.line_points, floor))
     edges = "".join(f"({a} {b})\n" for a, b in contact.line_edges)
     return (_HDR.format(cls="featureEdgeMesh", obj=CONTACT_LINE_FILE)
             + f"{len(contact.line_points)}\n(\n{pts})\n{len(contact.line_edges)}\n(\n{edges})\n")
@@ -700,7 +702,7 @@ def render_snappy_case(workspace, *, surface_name: str, feature_file: str, analy
                        strategy: dict | None = None, dimensionality: str = "3D",
                        symmetry: dict | None = None,
                        surface_regions: list | None = None,
-                       ground: str | None = None,
+                       ground: str | None = None, ground_face: tuple[int, str] = DEFAULT_FLOOR,
                        farfield: str = "farfield",
                        wake: WakeRequest | None = None,
                        contact: GroundContact | None = None) -> dict:
@@ -784,7 +786,7 @@ def render_snappy_case(workspace, *, surface_name: str, feature_file: str, analy
         clevel = int(math.ceil(math.log2(max(base_actual / contact.penetration_m, 1.0)) - 1e-9))
         clevel = min(_HARD_MAX_LEVEL, smax + 2, max(smax, clevel))
         _contact_file.parent.mkdir(parents=True, exist_ok=True)
-        _contact_file.write_text(_contact_line_emesh(contact))
+        _contact_file.write_text(_contact_line_emesh(contact, ground_face))
         _contact_feature = f' {{ file "{CONTACT_LINE_FILE}"; level {clevel}; }}'
         told.append(f"the line where the body meets the raised floor ({contact.penetration_m * 1e3:.3g} mm into it) "
                     f"is refined to cells of about {base_actual / 2 ** clevel * 1e3:.3g} mm and snapped to")
@@ -816,10 +818,10 @@ def render_snappy_case(workspace, *, surface_name: str, feature_file: str, analy
         _claims.append((symmetry["name"], "symmetryPlane",
                         _BOX_FACES[(symmetry["axis"], symmetry["side"])]))
     if ground:
-        _floor = _BOX_FACES[(int(DEFAULT_FLOOR[0]), DEFAULT_FLOOR[1])]
+        _floor = _BOX_FACES[(int(ground_face[0]), ground_face[1])]
         if any(face == _floor for _, _, face in _claims):
             raise ValueError(f"the ground plane '{ground}' and a symmetry plane both claim the "
-                             f"box's {'xyz'[int(DEFAULT_FLOOR[0])]}-{DEFAULT_FLOOR[1]} face")
+                             f"box's {'xyz'[int(ground_face[0])]}-{ground_face[1]} face")
         _claims.append((ground, "wall", _floor))
     _ff = "".join(f for f in _ALL_BOX_FACES if f not in {face for _, _, face in _claims})
     _boundary = ("boundary (" + " ".join(
@@ -904,7 +906,7 @@ def render_snappy_case(workspace, *, surface_name: str, feature_file: str, analy
                           domain_min=domain_min, domain_max=domain_max,
                           flow_axis=wake.flow_axis, base_cell=base_actual, surface_level=_wake_level,
                           budget_cells=max_cells, knobs=wake.knobs, ruler_m=wake.ruler_m,
-                          grounded=bool(ground), floor=DEFAULT_FLOOR,
+                          grounded=bool(ground), floor=ground_face,
                           # what the body itself costs, so the wake never starves the wall's
                           # refinement of the budget snappyHexMesh stops refining at
                           body_cells=_body_cast())
@@ -1109,11 +1111,10 @@ mergeTolerance 1e-6; debug 0;
         told.append(f"the finished mesh is estimated at about {int(_final or 0):,} cells with its layers, so "
                     f"castellation stops at {cast_cells:,} to leave room for them")
     if ground:
-        _floor_rec: dict = {"patch": ground,
-                            "floor_z": round(float(domain_min[VERTICAL_AXIS]), 6)}
-        _fax, _fside = int(DEFAULT_FLOOR[0]), DEFAULT_FLOOR[1]
-        out["ground_floor"] = {"axis": _fax, "side": _fside,
-                               "at": round(float((domain_min if _fside == "min" else domain_max)[_fax]), 6)}
+        _fax, _fside = int(ground_face[0]), ground_face[1]
+        _at = round(float((domain_min if _fside == "min" else domain_max)[_fax]), 6)
+        _floor_rec: dict = {"patch": ground, "floor_z": _at}
+        out["ground_floor"] = {"axis": _fax, "side": _fside, "at": _at}
         if contact is not None:
             _floor_rec.update({"contact": contact.kind,
                                "penetration_m": round(float(contact.penetration_m), 6),
@@ -1154,10 +1155,11 @@ def configure_mesh(workspace, *, geometry_file: str, strategy: dict, wall_patch:
     analysis = analyze_surface(measured)
     import meshpipeline.settings.policy as polcfg
     rec = recommend_refinement(analysis, max_cells=int(strategy.get("max_cells", polcfg.CELL_HARD_LIMIT)))
-    # a declared ground plane is the box's floor, laid by the domain whichever path authors it -
-    # and where it sits is the body's contact's call, the same on both paths
+    # a declared ground plane is the box's floor, laid by the domain whichever path authors it - on the side under the
+    # body for the way that is up in the file (INS-9), and where it sits is the body's contact's call, measured in that frame
     ground = ground_patch_name(contract_patches)
-    contact = measure_contact(read_stl_triangles(Path(measured.path))) if ground else None
+    floor = floor_of(args.get("up_axis"))
+    contact = measure_contact(to_up_frame(read_stl_triangles(Path(measured.path)), floor)) if ground else None
     # the far field and the body walls under the names the user approved - never the model's args
     farfield = farfield_name(contract_patches)
     # THE DECLARED SYMMETRY: one patch is a half-model cut on a plane, two the end caps of a swept slab - placed on the
@@ -1175,7 +1177,8 @@ def configure_mesh(workspace, *, geometry_file: str, strategy: dict, wall_patch:
                 "whole body without symmetry, or upload the half-model")}
     if args.get("domain_min") and args.get("domain_max"):
         dmin, dmax = list(args["domain_min"]), list(args["domain_max"])
-        fit_box(dmin, dmax, analysis["bbox_min"], ground=bool(ground), contact=contact, symmetry=symmetry)
+        fit_box(dmin, dmax, analysis["bbox_min"], ground=bool(ground), contact=contact, symmetry=symmetry,
+                bbox_max=analysis["bbox_max"], floor=floor)
     else:
         # the far-field box is laid by the engineer's route (engineer/routes/foam_cfd.far_box, the platform's one
         # far-field rule); no builder loop sizes one here any more
@@ -1189,8 +1192,8 @@ def configure_mesh(workspace, *, geometry_file: str, strategy: dict, wall_patch:
     summary = render_snappy_case(
         workspace, surface_name=prep["surface_name"], feature_file=prep["feature_file"],
         analysis=analysis, recommendation=rec, domain_min=dmin, domain_max=dmax,
-        strategy=strategy, dimensionality=args.get("dimensionality", "3D"), ground=ground, symmetry=symmetry,
-        surface_regions=prep.get("surface_regions") or None, farfield=farfield,
+        strategy=strategy, dimensionality=args.get("dimensionality", "3D"), ground=ground, ground_face=floor,
+        symmetry=symmetry, surface_regions=prep.get("surface_regions") or None, farfield=farfield,
         # no flow axis reaches this tool: the wake goes where the box has the most room behind
         # the body, which is downstream by every margin this function sizes
         wake=WakeRequest(knobs=strategy.get("wake"),

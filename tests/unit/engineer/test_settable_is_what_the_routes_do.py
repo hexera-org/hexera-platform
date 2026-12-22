@@ -72,8 +72,9 @@ def _foam_round(cls):
         route = cls.__new__(cls)
         box = F.far_box(BODY, controls, {}, applied, notes)
         got = route.strategy(controls, SCENE, BODY, applied, notes)
+        ground = route.ground(controls, [], None, applied)
         route._last_rows(controls, applied)
-        return {"box": box, "strategy": got}, {r["id"]: r for r in applied}
+        return {"box": box, "strategy": got, "ground": ground}, {r["id"]: r for r in applied}
     return run
 
 
@@ -266,6 +267,7 @@ def test_a_count_on_cfmesh_round_a_body_sizes_its_wall(tmp_path, monkeypatch):
     import meshpipeline.cad.analysis as A
     monkeypatch.setattr(A, "analyze_surface", lambda s: BODY)
     route = F.CfMeshCfd.__new__(F.CfMeshCfd)
+    route.state = {}
     monkeypatch.setattr(route, "_stage", lambda *a: "", raising=False)
     monkeypatch.setattr(route, "_surface", lambda *a: None, raising=False)
     (tmp_path / "scene.json").write_text(json.dumps(SCENE))

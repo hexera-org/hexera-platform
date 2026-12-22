@@ -45,16 +45,36 @@ SPOT_ELEMENTS = 3.0
 #: (the far-field box) are not the wall
 OUTSIDE_SHARE = 0.02
 FINE_FILE = "cad_fine.npz"
+#: beside the scene once the child made no fine tessellation (fine_cad)
+FINE_TRIED = "cad_fine.none"
 
 _CACHE: dict[str, tuple[float, Any]] = {}
 
 
+def _own_triangles(sdir: Path) -> tuple[np.ndarray, np.ndarray] | None:
+    """The scene's own triangles (nodes mm, triangles) when the part was read from a triangle file; None for a CAD."""
+    try:
+        if not (json.loads((sdir / "scene.json").read_text(encoding="utf-8")).get("loaded") or {}).get("surface"):
+            return None
+        a = np.load(sdir / "scene.npz")
+        return np.asarray(a["X"], float), np.asarray(a["T"], np.int64)
+    except (OSError, ValueError, KeyError):
+        return None
+
+
 def fine_cad(scene_path: str | Path) -> tuple[np.ndarray, np.ndarray] | None:
     """The part's fine tessellation (nodes mm, triangles) kept beside the scene as cad_fine.npz, made once per run
-    in a child (routes/gmsh_fea `fine`); None when the scene has no job to make it from or the child made none."""
+    in a child (routes/gmsh_fea `fine`); None when the scene has no job to make it from or the child made none - which
+    is noted beside the scene, so it is not tried again at every cut. A part read from triangles has no CAD to
+    tessellate: its own triangles are the finest there are."""
     sdir = Path(scene_path).parent
-    npz = sdir / FINE_FILE
+    npz, tried = sdir / FINE_FILE, sdir / FINE_TRIED
     if not npz.exists():
+        if tried.exists():
+            return None
+        own = _own_triangles(sdir)
+        if own is not None:
+            return own
         job_path = sdir / "job.json"
         if not job_path.exists():
             return None
@@ -64,6 +84,7 @@ def fine_cad(scene_path: str | Path) -> tuple[np.ndarray, np.ndarray] | None:
         write_json(fj, {"cad": job["cad"], "unit_to_mm": job.get("unit_to_mm", 1.0), "out": str(sdir)})
         run_child("meshpipeline.engineer.routes.gmsh_fea", ["fine", str(fj)], log=sdir / "fine.log", watch=sdir)
         if not npz.exists():
+            tried.touch()
             return None
     a = np.load(npz)
     return np.asarray(a["X"], float), np.asarray(a["T"], np.int64)

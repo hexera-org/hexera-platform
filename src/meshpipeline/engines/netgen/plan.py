@@ -258,7 +258,8 @@ def plan_words(plan: dict) -> str:
 
 
 #: what the mesh machine receives of a planned case (the staged boundary, the plan, the size file, the case files)
-PAYLOAD = ("fluid_boundary.stl", SPEC_FILE, SIZE_FILE, "system", "patches_contract.txt", "engine_params.json",
+PAYLOAD = ("fluid_boundary.stl", SPEC_FILE, SIZE_FILE, "system", "port_declaration.json", "patches_contract.txt",
+           "engine_params.json",
            "flow_topology", "input_kind", "purpose", "port_openings.json", "netgen_staging.json")
 
 

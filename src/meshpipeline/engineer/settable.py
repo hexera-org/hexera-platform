@@ -33,6 +33,9 @@ class Settable:
     #: what else of a plan it carries out, by the command ("joints") or its field ("layers.builder"): the card's closed
     #: lines (application/card_details)
     details: frozenset[str] = frozenset()
+    #: rows and lines that stay on the card though this mesher cannot make them: Proceed is refused, with why and what to do instead
+    #: (application/card_part.run_of), so what was asked is never built without it in silence
+    stays: frozenset[str] = frozenset()
     #: a cell count can be aimed at
     count: bool = True
     #: of a first layer and a total height set together, the one built
@@ -80,10 +83,12 @@ _TABLE: Mapping[tuple[str, str], Callable[[], Settable]] = MappingProxyType({
     ("bodyfit", INTERNAL): lambda: _of(
         "elements.kind", "size.local", "growth", *_REFINE, *_LAYERS, limits=_HEX_LIMITS, sizes=_ANYWHERE,
         whole=frozenset({"auto_refinement"}), details=frozenset({"graded_size", "layers.builder", "auto_refinement.what"})),
-    ("snappy", EXTERNAL): lambda: _of(*_LAYERS, *_BOX, limits=_strict_skewness(), whole=frozenset({"layers"})),
+    ("snappy", EXTERNAL): lambda: _of(*_LAYERS, *_BOX, "ground", limits=_strict_skewness(), whole=frozenset({"layers"}),
+                                      details=frozenset({"ground.up"})),
     ("snappy", INTERNAL): lambda: _of("size.local", *_LAYERS, limits=_strict_skewness(), sizes=frozenset({WALL, REGION})),
     ("cfmesh", EXTERNAL): lambda: _of("size.local", *_LAYERS, *_BOX, limits={"max_non_ortho": {}},
-                                      sizes=frozenset({WALL, REGION}), whole=frozenset({"layers"})),
+                                      sizes=frozenset({WALL, REGION}), whole=frozenset({"layers"}),
+                                      stays=frozenset({"ground", "ground.up"})),
     ("cfmesh", INTERNAL): lambda: _of("size.local", *_LAYERS, limits={"max_non_ortho": {}},
                                       sizes=frozenset({WALL, REGION})),
     ("netgen", INTERNAL): lambda: _of(*_LAYERS, whole=frozenset({"layers"})),

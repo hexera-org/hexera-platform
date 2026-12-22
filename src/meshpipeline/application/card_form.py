@@ -452,7 +452,7 @@ def _not_used(row: dict[str, Any], rows: list[dict[str, Any]], table: Any, place
     """Whether the mesher does nothing with this row, set beside `rows`."""
     key = row["key"]
     if key not in table.rows:
-        return True
+        return key not in table.stays
     op = SETTINGS[key][2]
     if key not in _PLACED:
         return False
@@ -1081,8 +1081,9 @@ def save(session_id: str, card_id: str, revision: int, ops: Any, *,
         return "refused", row, None, exc.rows
     except EditError as exc:
         return "refused", row, None, str(exc)
-    up = str((((holds or row.get("part")) or {}).get("stage") or {}).get("up_axis") or "+z")
+    from meshpipeline.application.card_part import up_of
     # (the ground lies under the body: which way is up goes with it)
+    up = up_of(form, ((holds or row.get("part")) or {}).get("stage") or {}) or "+z"
     ops = [{**op, "up": up} if op.get("key") == "ground" else op for op in ops]
     now = time.time()
     change = {"id": f"cs_{uuid.uuid4().hex[:12]}", "card_id": str(row["id"]), "kind": row.get("kind"),

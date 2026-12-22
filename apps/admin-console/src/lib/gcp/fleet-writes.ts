@@ -169,8 +169,11 @@ export async function updateScalingPolicy(
   return { after, before, operationId: operationIdOf(operation) };
 }
 
+// GROWING ONLY. A smaller size leaves the choice of VM to Compute Engine, and it cannot be told which
+// ones are running a job - the reason the autoscaler only scales out (create-worker-fleet.sh). An idle
+// worker takes its own VM out of the group; one that has to go now is deleted by name.
 export async function resizeFleet(
-  clients: { instanceGroupManagers: ManagerWriter },
+  clients: { instanceGroupManagers: ManagerReader & ManagerWriter },
   target: FleetTarget,
   size: number,
   limits: ScalingLimits,
@@ -179,6 +182,19 @@ export async function resizeFleet(
   if (size > limits.maxAllowedReplicas) {
     throw new Error(
       `A size of ${size} exceeds this deployment's cap of ${limits.maxAllowedReplicas}.`,
+    );
+  }
+
+  const [manager] = await clients.instanceGroupManagers.get({
+    instanceGroupManager: target.migName,
+    project: target.projectId,
+    zone: target.migZone,
+  });
+  const current = manager.targetSize ?? 0;
+  if (size < current) {
+    throw new Error(
+      `The group has ${current} machines, and making it smaller could remove one that is running a job. ` +
+        `Idle workers leave by themselves within minutes. To remove a machine now, delete it by name.`,
     );
   }
 
