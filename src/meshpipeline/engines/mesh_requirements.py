@@ -3468,32 +3468,6 @@ def asks_tally(rep: Mapping | None) -> dict:
     return {"total": len(rows), "missed": len(missed), **({"unchecked": unchecked} if unchecked else {})}
 
 
-def asks_missed_words(missed: int, total: int = 0, unchecked: int = 0) -> str:
-    """WORD-tmp1: the typed asks the built mesh missed, in the words the headline, the review line and the closing
-    message share: "1 of the 3 things you asked for was not met" ("2 things you asked for were not met" when the
-    total is not known). NOTE-33: asks the run could not check at all are said so ("the 2 things you asked for could
-    not be checked") - never a pass. "" with none missed. (apps/console/public/static/js/render/outcome.js asksWords says the same.)"""
-    n, of, u = int(missed or 0), int(total or 0), max(0, min(int(unchecked or 0), int(missed or 0)))
-    if n <= 0:
-        return ""
-    if u:
-        if u == n:
-            if of == n:
-                return ("the one thing you asked for could not be checked" if n == 1 else
-                        f"the {n} things you asked for could not be checked")
-            return f"{n} of the {of} things you asked for could not be checked" if of > n else \
-                f"{n} thing{'' if n == 1 else 's'} you asked for could not be checked"
-        miss = n - u
-        head = f"{miss} of the {of} things you asked for" if of >= n else f"{miss} thing{'' if miss == 1 else 's'} you asked for"
-        return f"{head} {'was' if miss == 1 else 'were'} not met and {u} could not be checked"
-    verb = "was" if n == 1 else "were"
-    if of == 1 and n == 1:
-        return "the one thing you asked for was not met"
-    if of >= n:
-        return f"{n} of the {of} thing{'' if of == 1 else 's'} you asked for {verb} not met"
-    return f"{n} thing{'' if n == 1 else 's'} you asked for {verb} not met"
-
-
 def report_words(rep: Mapping | None) -> list[str]:
     """A report in plain words, one line per requirement ([] with none)."""
     return [line(r) for r in (rep or {}).get("rows") or []]
