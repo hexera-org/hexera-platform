@@ -13,10 +13,10 @@ use plan_talk_rs::port::words_of;
 use purpose_map_rs::port::{opus_route_data, own_choices, reading_for_data};
 use said_kind_rs::port::Words;
 use serde_json::{Value, json};
-use turn_rs::port::carry::{relone, unlone};
-use turn_rs::port::{at, at_or, is_mapping, text_at};
+use turn_rs::port::carry::{call, relone, unlone};
+use turn_rs::port::{at, at_or, is_mapping, str_or_empty, text_at};
 use user_notes_rs::port::{clicked_among, system_written};
-use vocabulary_rs::port::{str_or_empty, truthy};
+use vocabulary_rs::port::truthy;
 
 /// `_ACKS`: the words a bare acknowledgement is made of.
 const ACKS: [&str; 12] = [
@@ -79,6 +79,7 @@ fn said_last(messages: &[Value]) -> Result<String, String> {
 
 /// Port of `words_owed_an_answer`.
 pub fn words_owed_an_answer(text: Value) -> Result<bool, String> {
+    let _call = call();
     let text = str_or_empty(&unlone(text)?)?;
     let t = strip(&text);
     let said = words_of(t.to_owned())?;
@@ -89,6 +90,7 @@ pub fn words_owed_an_answer(text: Value) -> Result<bool, String> {
 
 /// Port of `plan_line`.
 pub fn plan_line(messages: Value, approval: Option<Value>) -> Result<Value, String> {
+    let _call = call();
     let (messages, approval) = (unlone(messages)?, unlone(approval.unwrap_or_default())?);
     let messages = if truthy(&messages) {
         messages
@@ -105,11 +107,13 @@ pub fn plan_line(messages: Value, approval: Option<Value>) -> Result<Value, Stri
 
 /// Port of `fea_words`.
 pub fn fea_words(messages: Value) -> Result<bool, String> {
+    let _call = call();
     Ok(reading_for_data(unlone(messages)?)?["route"] == ROUTE_FEA)
 }
 
 /// Port of `typed_purpose_answer`.
 pub fn typed_purpose_answer(content: Value, messages: Value) -> Result<bool, String> {
+    let _call = call();
     let (content, messages) = (str_or_empty(&unlone(content)?)?, unlone(messages)?);
     let t = strip(&content);
     if t.is_empty() || t == stage_continue()? || asks_something(json!(t))? {
@@ -128,6 +132,7 @@ pub fn typed_purpose_answer(content: Value, messages: Value) -> Result<bool, Str
 
 /// Port of `declared_analysis`.
 pub fn declared_analysis(messages: Value) -> Result<String, String> {
+    let _call = call();
     let messages = unlone(messages)?;
     if fea_declared(Some(messages.clone()))? {
         return Ok("fea".to_owned());
@@ -145,6 +150,7 @@ pub fn declared_analysis(messages: Value) -> Result<String, String> {
 
 /// Port of `route_said`.
 pub fn route_said(messages: Value) -> Result<String, String> {
+    let _call = call();
     let set = opus_route_data(unlone(messages)?)?;
     let route = &set["$tuple"][1]["route"];
     Ok(match route.as_str() {
@@ -181,6 +187,7 @@ fn ours_in(content: &Value, before: &[Value]) -> Result<bool, String> {
 
 /// Port of `ours`.
 pub fn ours(content: Value, messages: Value) -> Result<bool, String> {
+    let _call = call();
     let content = unlone(content)?;
     if system_written(content.clone())? {
         return Ok(true);
@@ -190,6 +197,7 @@ pub fn ours(content: Value, messages: Value) -> Result<bool, String> {
 
 /// Port of `asks_since_run`.
 pub fn asks_since_run(messages: Value) -> Result<Vec<Value>, String> {
+    let _call = call();
     static PLAIN: OnceLock<Words> = OnceLock::new();
     let plain = PLAIN.get_or_init(|| Words::new(PLAIN_GO));
     let mut own = Vec::new();
@@ -252,6 +260,8 @@ mod tests {
     fn a_lone_surrogate_is_carried_and_given_back() {
         let cut = json!({"$utf16": [104, 105, 32, 0xD83D]});
         assert!(words_owed_an_answer(cut.clone()).unwrap());
+        // the call carried, and nothing it carried outlives it
+        assert!(!turn_rs::port::carry::carrying());
         assert_eq!(
             relone(unlone(cut).unwrap()),
             json!({"$codepoints": [104, 105, 32, 0xD83D]})

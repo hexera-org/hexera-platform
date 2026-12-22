@@ -513,3 +513,6 @@
 {"fn": "asked_of", "args": ["Which one?", [[{"$utf16": [55357]}], {"k": {"$utf16": [55357]}}, {"$tuple": [{"$utf16": [55357]}, "it's"]}, "plain"]]}
 {"fn": "answered_of", "args": [{"asked": {"question": [{"$utf16": [55357]}, "size?"]}}, {"answer": [{"$utf16": [55357]}, "ok"]}]}
 {"fn": "reply_extras", "args": [{"steps": [[{"$utf16": [55357]}, "mesh"]], "asked": {"question": "q", "choices": []}}, {"answer": {"v": {"$utf16": [55357]}}}]}
+{"fn": "asked_of", "args": [[{"$utf16": [55357]}], null]}
+{"fn": "asked_of", "args": [["Load on", {"$utf16": [116, 111, 112, 32, 55357]}], [{"$utf16": [104, 55357]}, "Yes"]]}
+{"fn": "step_words", "args": [{"$tuple": ["Meshing", {"$utf16": [55357]}]}, ""]}

@@ -6,10 +6,10 @@ use num_bigint::BigInt;
 use num_traits::FromPrimitive;
 use serde_json::{Value, json};
 pub use turn_rs::port::carry::unlone as un;
-use turn_rs::port::carry::{out_err, point, relone as re};
+use turn_rs::port::carry::{call, out_err, point, relone as re};
 use turn_rs::port::dicts::{hashable, items_of, marker, py_type};
-use turn_rs::port::{at, equal, known_case, number, py_int, py_str};
-use vocabulary_rs::port::{str_or_empty, truthy};
+use turn_rs::port::{at, equal, known_case, number, py_int, py_str, str_or_empty};
+use vocabulary_rs::port::truthy;
 
 pub type R<T> = Result<T, String>;
 
@@ -294,6 +294,7 @@ pub fn un_o(v: Option<Value>) -> R<Value> {
 
 /// An export's answer for the bindings: its value with lone surrogates back as Python's, its error as Python's.
 pub fn go<T: serde::Serialize>(f: impl FnOnce() -> R<T>) -> Result<Value, String> {
+    let _call = call();
     f().map(|t| re(serde_json::to_value(t).unwrap_or_default()))
         .map_err(out_err)
 }

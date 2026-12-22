@@ -173,3 +173,32 @@ fn a_users_dict_that_reads_like_a_marker_stays_a_dict() {
     assert_eq!(carry::answer(Ok(json!(1))), Ok(json!(1)));
     assert_eq!(py_str(&json!(["\u{10fffd}"])).unwrap(), r"['\U0010fffd']");
 }
+
+#[test]
+fn nothing_carried_outlives_its_call() {
+    // a carrying export whose way out is `relone`, not `answer`
+    let carrying_export = |v: Value| {
+        let _call = carry::call();
+        let held = carry::unlone(v).unwrap();
+        let shown = py_str(&json!([held.clone()])).unwrap();
+        (carry::relone(held), shown)
+    };
+    let (back, shown) = carrying_export(json!({"$utf16": [0xd83d]}));
+    assert_eq!(back, json!({"$codepoints": [0xd83d]}));
+    assert_eq!(shown, r"['\ud83d']");
+    // the next conversion on this thread carries nothing: a plane-16 character is itself
+    assert_eq!(py_str(&json!(["\u{10f83d}"])).unwrap(), r"['\U0010f83d']");
+    assert_eq!(
+        str_or_empty(&json!({"k": "\u{10f83d}"})).unwrap(),
+        r"{'k': '\U0010f83d'}"
+    );
+    // a call made inside another starts with nothing carried and leaves the outer call's carry as it was
+    let half = carry::unlone(json!({"$utf16": [0xd83d]})).unwrap();
+    {
+        let _inner = carry::call();
+        assert_eq!(py_str(&json!(["\u{10f83d}"])).unwrap(), r"['\U0010f83d']");
+    }
+    assert_eq!(py_str(&json!([half])).unwrap(), r"['\ud83d']");
+    assert_eq!(carry::answer(Ok(json!(1))), Ok(json!(1)));
+    assert_eq!(py_str(&json!(["\u{10f83d}"])).unwrap(), r"['\U0010f83d']");
+}

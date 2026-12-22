@@ -8,10 +8,12 @@ use display_names_rs::port::{INPUT_KINDS, py_space};
 use geometry_declaration_rs::port::is_declaration;
 use patch_names_rs::port::casefold;
 use serde_json::{Value, json};
-use turn_rs::port::carry::{relone, unlone};
+use turn_rs::port::carry::{call, relone, unlone};
 use turn_rs::port::dicts::{dict_value, hashable, items_of, iterate, py_type};
-use turn_rs::port::{at, at_or, equal, is_mapping, items, joined, mappings, py_str, text_at};
-use vocabulary_rs::port::{str_or_empty, truthy};
+use turn_rs::port::{
+    at, at_or, equal, is_mapping, items, joined, mappings, py_str, str_or_empty, text_at,
+};
+use vocabulary_rs::port::truthy;
 
 /// `INTAKE_CATEGORIES`: each intake tool's category.
 const INTAKE_CATEGORIES: [(&str, &str); 7] = [
@@ -87,6 +89,7 @@ fn tuple(items: Vec<Value>) -> Value {
 
 /// Port of `same_submission`: every value equal, and the same notes in the same words.
 pub fn same_submission(a: Value, b: Value) -> Result<bool, String> {
+    let _call = call();
     fn plain(p: Value) -> Result<Vec<(Value, Value)>, String> {
         let mut p = turn_rs::port::dicts::py_dict(&Some(unlone(p)?))?;
         let notes = p.iter().find(|(k, _)| k.as_str() == Some("user_notes"));
@@ -134,6 +137,7 @@ fn same(a: &Value, b: &Value) -> bool {
 
 /// Port of `category_of`: `INTAKE_CATEGORIES.get(tool, "unknown")`.
 pub fn category_of(tool: Value) -> Result<String, String> {
+    let _call = call();
     let tool = unlone(tool)?;
     hashable(&tool)?;
     let found = INTAKE_CATEGORIES.iter().find(|(t, _)| tool == *t);
@@ -142,6 +146,7 @@ pub fn category_of(tool: Value) -> Result<String, String> {
 
 /// Port of `said_after_stage`: the user's own messages after the latest stage confirmation; None without one.
 pub fn said_after_stage(conversation: Value) -> Result<Value, String> {
+    let _call = call();
     Ok(relone(json!(after_stage(&unlone(conversation)?)?)))
 }
 
@@ -171,6 +176,7 @@ fn after_stage(conversation: &Value) -> Result<Option<Vec<String>>, String> {
 
 /// Port of `plan_line`: the plan step's line for this plan (`flow.plan_line`).
 pub fn plan_line(conversation: Value, payload: Option<Value>) -> Result<String, String> {
+    let _call = call();
     let conversation = unlone(conversation)?;
     let conversation = if truthy(&conversation) {
         conversation
@@ -182,6 +188,7 @@ pub fn plan_line(conversation: Value, payload: Option<Value>) -> Result<String, 
 
 /// Port of `fea_part_kind`: a structural request's input kind is the part itself, whatever the model wrote.
 pub fn fea_part_kind(given: Value) -> Result<Value, String> {
+    let _call = call();
     let args = unlone(given.clone())?;
     if is_mapping(&args)
         && text_at(&args, "purpose")? == STRUCTURAL
@@ -195,6 +202,7 @@ pub fn fea_part_kind(given: Value) -> Result<Value, String> {
 /// Port of `stage_part_kind`: the input kind the user confirmed on the stage, over any other word the model wrote
 /// for it; (args, note).
 pub fn stage_part_kind(given: Value, declared_case: Value) -> Result<Value, String> {
+    let _call = call();
     let (args, declared_case) = (unlone(given.clone())?, unlone(declared_case)?);
     let unchanged = Ok(tuple(vec![given, json!("")]));
     if !is_mapping(&args) || !truthy(&declared_case) {
@@ -242,6 +250,7 @@ pub fn kind_said_by_user(
     quote: Value,
     said_after: Value,
 ) -> Result<bool, String> {
+    let _call = call();
     let (args, declared_case) = (unlone(args)?, unlone(declared_case)?);
     let (quote, said_after) = (unlone(quote)?, unlone(said_after)?);
     if !is_mapping(&args) || !truthy(&declared_case) || !truthy(&said_after) {
@@ -274,6 +283,7 @@ pub fn authorization_signature_of(
     pending: Value,
     approval: Value,
 ) -> Result<Value, String> {
+    let _call = call();
     let (selection, pending, approval) = (unlone(selection)?, unlone(pending)?, unlone(approval)?);
     let field = |v: &Value, key: &str| str_or_empty(&at_or(v, key)?);
     let signature = [
@@ -393,6 +403,7 @@ pub fn current_purpose_data(
     conversation: Value,
     user_texts: Value,
 ) -> Result<Value, String> {
+    let _call = call();
     Ok(relone(
         Session::of(declared_case, conversation, user_texts)?.purpose()?,
     ))
@@ -404,6 +415,7 @@ pub fn fea_path_data(
     conversation: Value,
     user_texts: Value,
 ) -> Result<bool, String> {
+    let _call = call();
     let st = Session::of(declared_case, conversation, user_texts)?;
     let case = st.case()?;
     if let Some(stage) = case.first() {
@@ -423,6 +435,7 @@ pub fn case_now_data(
     conversation: Value,
     user_texts: Value,
 ) -> Result<Option<Value>, String> {
+    let _call = call();
     let st = Session::of(declared_case, conversation, user_texts)?;
     let pair = |p: &Value, k: &Value| Ok(Some(relone(tuple(vec![p.clone(), k.clone()]))));
     let said = match truthy(&st.conversation) {
@@ -461,6 +474,7 @@ pub fn analysis_changed_since_naming_data(
     user_texts: Value,
     engine: Value,
 ) -> Result<bool, String> {
+    let _call = call();
     let st = Session::of(declared_case, conversation, user_texts)?;
     let engine = unlone(engine)?;
     let conv = mappings(&st.conversation)?;

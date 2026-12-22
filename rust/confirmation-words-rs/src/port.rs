@@ -16,8 +16,8 @@ use num_bigint::BigInt;
 use serde_json::{Value, json};
 use turn_rs::port::carry::{answer, unlone};
 use turn_rs::port::dicts::{items_of, marker, py_type};
-use turn_rs::port::{at, equal, is_mapping, items, number, py_int};
-use vocabulary_rs::port::{str_or_empty, truthy};
+use turn_rs::port::{at, equal, is_mapping, items, number, py_int, str_or_empty};
+use vocabulary_rs::port::truthy;
 
 const CONFIRMED_MARK: &str = "GEOMETRY CHECK (confirmed by the user):";
 const ROLES_MARK: &str = "Roles as the file declares them:";

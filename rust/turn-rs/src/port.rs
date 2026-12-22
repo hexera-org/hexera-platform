@@ -120,8 +120,8 @@ const ASKING_PHRASES: &str = "explain|you mean|mean by|what is|what are|what doe
 // Python's values as the bindings send them
 
 /// `str(v or "")`: a str as it is; in a call that carried a lone surrogate, one inside a container's repr written as
-/// Python writes the surrogate (`\ud83d`), not as its stand-in.
-fn text(v: &Value) -> Result<String, String> {
+/// Python writes the surrogate (`\ud83d`), not as its stand-in (vocabulary-rs's `str_or_empty` writes `\U0010f83d`).
+pub fn str_or_empty(v: &Value) -> Result<String, String> {
     match v {
         Value::String(s) => Ok(s.clone()),
         _ if carry::carrying() => {
@@ -138,7 +138,7 @@ fn truthy(v: &Value) -> Result<bool, String> {
 /// `str(v)`, a falsy value included.
 pub fn py_str(v: &Value) -> Result<String, String> {
     if truthy(v)? {
-        return text(v);
+        return str_or_empty(v);
     }
     Ok(match (v, v.as_object().and_then(marker).map(|(k, _)| k)) {
         (Value::Null, _) => "None",
@@ -209,7 +209,7 @@ fn texts_from(state_messages: &Value, role: &str) -> Result<Vec<String>, String>
 
 /// Port of `defers_to_default`: whether the message hands the open question back.
 pub fn defers_to_default(text: Value) -> Result<bool, String> {
-    let raw = self::text(&text)?;
+    let raw = str_or_empty(&text)?;
     if raw.contains('?') {
         return Ok(false);
     }
@@ -268,7 +268,7 @@ fn words_of(content: &Value) -> Result<String, String> {
     let mut out = Vec::new();
     for p in parts.iter().filter_map(dict) {
         out.push(if get(&p, "type") == "text" {
-            text(get(&p, "text"))?
+            str_or_empty(get(&p, "text"))?
         } else {
             "[picture]".into()
         });
@@ -457,7 +457,7 @@ pub fn py_int(v: &Value) -> Result<BigInt, String> {
         (_, Value::String(s)) => match int_of(&int_text(s))? {
             Some(n) => Ok(n),
             None => Err(no_int(
-                text(&json!([v])).map(|l| l[1..l.len() - 1].to_owned())?,
+                str_or_empty(&json!([v])).map(|l| l[1..l.len() - 1].to_owned())?,
             )),
         },
         ("bytes", Value::Object(m)) => {
@@ -569,7 +569,7 @@ pub fn at_or(v: &Value, key: &str) -> Result<Value, String> {
 
 /// `str(v.get(key) or "")`.
 pub fn text_at(v: &Value, key: &str) -> Result<String, String> {
-    text(&at(v, key)?)
+    str_or_empty(&at(v, key)?)
 }
 
 /// `str(v.get(first) or v.get(second) or "")`.
@@ -849,14 +849,31 @@ pub mod carry {
     }
 
     thread_local! {
-        /// Whether this thread's call carried a lone surrogate: from `unlone` making a stand-in to `answer` / `out_err`.
-        /// Only then is a character past U+10F800 a stand-in; a port that carries nothing reads it as itself.
+        /// Whether this thread's call carried a lone surrogate: from `unlone` making a stand-in to `answer` / `out_err`
+        /// or the end of the call's `Call`. Only then is a character past U+10F800 a stand-in; a port that carries
+        /// nothing reads it as itself.
         static CARRIED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     }
 
     /// Whether the current call carried a lone surrogate (see `CARRIED`).
     pub fn carrying() -> bool {
         CARRIED.with(std::cell::Cell::get)
+    }
+
+    /// A port call's carry, held from its first statement (`let _call = carry::call();`): the call starts with nothing
+    /// carried, and however it ends (`relone`, a plain value, `?`) the carry is as it was before it, so nothing carried
+    /// outlives the call and a call made inside another leaves the outer one's as it was.
+    pub struct Call(bool);
+
+    #[must_use]
+    pub fn call() -> Call {
+        Call(CARRIED.with(|c| c.replace(false)))
+    }
+
+    impl Drop for Call {
+        fn drop(&mut self) {
+            CARRIED.with(|c| c.set(self.0));
+        }
     }
 
     fn held(s: &str) -> bool {

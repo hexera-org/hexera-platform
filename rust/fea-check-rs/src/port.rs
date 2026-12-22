@@ -10,8 +10,8 @@ use display_names_rs::port::lower;
 use num_bigint::BigInt;
 use serde_json::{Map, Value, json};
 use turn_rs::port::dicts::{dict_value, items_of, py_type};
-use turn_rs::port::{at, equal, is_mapping, py_int, py_str};
-use vocabulary_rs::port::{str_or_empty, truthy};
+use turn_rs::port::{at, equal, is_mapping, py_int, py_str, str_or_empty};
+use vocabulary_rs::port::truthy;
 
 mod assembly;
 mod plan;

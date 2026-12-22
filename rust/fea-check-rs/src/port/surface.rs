@@ -4,8 +4,8 @@
 
 use num_bigint::BigInt;
 use serde_json::{Value, json};
-use turn_rs::port::{at, commas, is_mapping, items};
-use vocabulary_rs::port::{str_or_empty, truthy};
+use turn_rs::port::{at, commas, is_mapping, items, str_or_empty};
+use vocabulary_rs::port::truthy;
 
 use super::py::{R, contains, count, float0, get, join, list_or, or_empty, shown, text};
 

@@ -30,8 +30,8 @@
     "LC_MESSAGES": null,
     "LANG": "en_US.UTF-8"
   },
-  "cases": 5572,
-  "cases_hash": "40c05a90c02ab5b3",
+  "cases": 5573,
+  "cases_hash": "55d73d62cc75ef23",
   "coverage": {
     "lines": 271,
     "reached": 271,
@@ -44,7 +44,7 @@
       }
     ]
   },
-  "generated": 5572,
+  "generated": 5573,
   "dropped": 0,
   "inapplicable": 0,
   "explored": [],

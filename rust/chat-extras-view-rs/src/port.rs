@@ -15,8 +15,10 @@ use num_traits::FromPrimitive;
 use serde_json::{Map, Value, json};
 use turn_rs::port::carry::{answer, point, unlone};
 use turn_rs::port::dicts::{dict_value, hashable, items_of, marker, py_dict};
-use turn_rs::port::{at, equal, int, is_mapping, items, joined, number, py_int, py_str, sort_keys};
-use vocabulary_rs::port::{str_or_empty, truthy};
+use turn_rs::port::{
+    at, equal, int, is_mapping, items, joined, number, py_int, py_str, sort_keys, str_or_empty,
+};
+use vocabulary_rs::port::truthy;
 
 type R<T> = Result<T, String>;
 

@@ -14,7 +14,7 @@ use patch_names_rs::port::casefold;
 pub use said_kind_rs::port::capital;
 use said_kind_rs::port::{asks, get};
 use serde_json::{Map, Value, json};
-use vocabulary_rs::port::str_or_empty;
+use turn_rs::port::str_or_empty;
 
 const QUESTION: &str = concat!(
     "Anything specific about this simulation? For example, a region that needs finer cells, a ",
@@ -1062,8 +1062,8 @@ pub mod py {
     use serde_json::{Value, json};
     use turn_rs::port::carry::{answer, unlone};
     use turn_rs::port::dicts::{dict_value, items_of, iterate};
-    use turn_rs::port::{at, equal, number, py_int, py_str};
-    use vocabulary_rs::port::{str_or_empty, truthy};
+    use turn_rs::port::{at, equal, number, py_int, py_str, str_or_empty};
+    use vocabulary_rs::port::truthy;
 
     pub type R<T> = Result<T, String>;
     pub type Pairs = Vec<(Value, Value)>;
@@ -1215,10 +1215,7 @@ pub mod py {
                 .unwrap_or_default()
                 .into_iter()
                 .find(|(x, _)| is_number(x) == is_number(key) && equal(x, key));
-            let shown = || {
-                vocabulary_rs::port::str_or_empty(&json!([key]))
-                    .map(|l| l[1..l.len() - 1].to_owned())
-            };
+            let shown = || str_or_empty(&json!([key])).map(|l| l[1..l.len() - 1].to_owned());
             return found
                 .map(|(_, x)| x)
                 .ok_or_else(|| shown().map_or_else(|e| e, |s| format!("KeyError: {s}")));
@@ -1295,6 +1292,13 @@ mod tests {
             minus(&json!("x"), 1.0).unwrap_err(),
             "TypeError: unsupported operand type(s) for -: 'str' and 'float'"
         );
+        // a carried lone surrogate inside a container is written as Python writes it, not as its stand-in
+        let half = arg(Some(json!({"$utf16": [0xd83d]}))).unwrap();
+        assert_eq!(text_or(&json!([half])).unwrap(), r"['\ud83d']");
+        let key = subscript(&json!({"k": 1}), &json!({"$tuple": [half]}));
+        assert_eq!(key.unwrap_err(), r"KeyError: ('\ud83d',)");
+        assert_eq!(go(Ok(json!(0))), Ok(json!(0)));
+        assert_eq!(text_or(&json!(["\u{10f83d}"])).unwrap(), r"['\U0010f83d']");
     }
 
     #[test]
