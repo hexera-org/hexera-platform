@@ -5,10 +5,10 @@
 
 use std::sync::OnceLock;
 
+use display_names_rs::port::lower;
 use engine_text_rs::port::{compile, found, translate};
 use fancy_regex::Regex;
 use patch_names_rs::port::casefold;
-use unit_clarification_rs::port::lower;
 use vocabulary_rs::port::engines_named_in;
 
 const CHANGE_WORDS: &str = "make change set switch increase decrease raise lower add remove drop refine finer coarser \

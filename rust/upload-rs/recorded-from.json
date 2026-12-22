@@ -1,7 +1,7 @@
 {
   "unit": "src/meshpipeline/api/v1/upload.py",
-  "files": 35,
-  "fingerprint": "6859611289f82345",
+  "files": 36,
+  "fingerprint": "6b77d4262472e22a",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/api/__init__.py": "c2a4ba353236ba3096d58bd2e25c8951c83a598639bc4b39f4ede268adb57fc6",
@@ -11,7 +11,8 @@
     "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
     "src/meshpipeline/application/account_service.py": "e567a2e0af142d74532859bcd7a637b746541609720a9f60ab8bb70c2308bd10",
     "src/meshpipeline/application/credit_service.py": "f9c8334c814b7a5cb10bc6eba398c0ebde2a6f6795e2278f6282ea5bd9662c71",
-    "src/meshpipeline/application/purpose_map.py": "5ff59f0b7e8de56aa8e6c5d7dcfe2774abce8d4337802cd39816b1d4340d1a87",
+    "src/meshpipeline/application/mesh_as_table.py": "a67e4bd2b94d68250cc088e93cc72929049491846d8c3f4b34adf47e0f32663e",
+    "src/meshpipeline/application/purpose_map.py": "d4d14d1c71a7c3b07412fdb00bd086000bd6d7d7bbf9203eb0911d8fb296876d",
     "src/meshpipeline/application/signup_claims.py": "fd058dc9a4bcc7370cf6ba68e788645a77e5cd161818124555a484634a88ca3b",
     "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
     "src/meshpipeline/contracts/api_key.py": "d07ab9f4a799354f14a8bb38ef50c27f424af3169bb3092e74fdf0e8d0261bb7",
@@ -83,6 +84,7 @@
     "src/meshpipeline/application/__init__.py",
     "src/meshpipeline/application/account_service.py",
     "src/meshpipeline/application/credit_service.py",
+    "src/meshpipeline/application/mesh_as_table.py",
     "src/meshpipeline/application/purpose_map.py",
     "src/meshpipeline/application/signup_claims.py",
     "src/meshpipeline/contracts/__init__.py",

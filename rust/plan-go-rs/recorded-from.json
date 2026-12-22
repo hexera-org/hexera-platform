@@ -1,7 +1,7 @@
 {
   "unit": "src/meshpipeline/agents/intake/plan_go.py",
-  "files": 60,
-  "fingerprint": "0126e349ee06a20c",
+  "files": 61,
+  "fingerprint": "9c9b1a3ca8fcfa81",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/agents/__init__.py": "5cd9206ff2bfd4e01a7364758d798e890014445ffc8bafc3ae94f0c0a44c2d42",
@@ -10,7 +10,8 @@
     "src/meshpipeline/agents/intake/plan_talk.py": "bd388af5db435312e7f8e5fbf0c047b2abc151e0b0ec9fbba5dcb7f9bc73c73e",
     "src/meshpipeline/agents/intake/vocabulary.py": "d0a230b9a0b4892d330ae7913ea1b78b615ed1f025fdba31b3a14e281e0e1d95",
     "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
-    "src/meshpipeline/application/purpose_map.py": "5ff59f0b7e8de56aa8e6c5d7dcfe2774abce8d4337802cd39816b1d4340d1a87",
+    "src/meshpipeline/application/mesh_as_table.py": "a67e4bd2b94d68250cc088e93cc72929049491846d8c3f4b34adf47e0f32663e",
+    "src/meshpipeline/application/purpose_map.py": "d4d14d1c71a7c3b07412fdb00bd086000bd6d7d7bbf9203eb0911d8fb296876d",
     "src/meshpipeline/cad/__init__.py": "22e4ababe6d0fe9a284fcc2d1af7f7a56bc98ba94536c73bed00625ad531b0b4",
     "src/meshpipeline/cad/fluid_passages.py": "312c2ecf00cb4d3275a0a8222784c2a31a946ce3307530049a5140a9003d40b8",
     "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
@@ -107,6 +108,7 @@
     "src/meshpipeline/agents/intake/plan_talk.py",
     "src/meshpipeline/agents/intake/vocabulary.py",
     "src/meshpipeline/application/__init__.py",
+    "src/meshpipeline/application/mesh_as_table.py",
     "src/meshpipeline/application/purpose_map.py",
     "src/meshpipeline/cad/__init__.py",
     "src/meshpipeline/cad/fluid_passages.py",

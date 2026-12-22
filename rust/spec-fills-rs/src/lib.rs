@@ -456,7 +456,7 @@ fn unpickled_error(py: Python<'_>, kind: &str, text: &str) -> Py<PyAny> {
 }
 
 fn asks_only_inner(words: Bound<'_, PyAny>) -> Result<Vec<serde_json::Value>, String> {
-    let words: Vec<serde_json::Value> = crate::pyconv::FromPy::from_py(&words)?;
+    let words: serde_json::Value = crate::pyconv::FromPy::from_py(&words)?;
     let out = port::asks_only(words)?;
     Ok(out)
 }
@@ -518,7 +518,7 @@ fn with_missed_treatments_inner(
     facts: Bound<'_, PyAny>,
 ) -> Result<serde_json::Value, String> {
     let spec: serde_json::Value = crate::pyconv::FromPy::from_py(&spec)?;
-    let words: Vec<serde_json::Value> = crate::pyconv::FromPy::from_py(&words)?;
+    let words: serde_json::Value = crate::pyconv::FromPy::from_py(&words)?;
     let facts: serde_json::Value = crate::pyconv::FromPy::from_py(&facts)?;
     let out = port::with_missed_treatments(spec, words, facts)?;
     Ok(out)

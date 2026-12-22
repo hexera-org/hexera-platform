@@ -5,12 +5,13 @@
 
 use std::sync::OnceLock;
 
+use display_names_rs::port::lower;
 use engine_text_rs::port::{compile, found, translate};
 use fancy_regex::Regex;
 use said_kind_rs::port::get;
 use serde_json::{Map, Value, json};
+use turn_rs::port::dicts::py_dict;
 use turn_rs::port::{at, equal, general, int, is_mapping, items, number, py_int, py_str, text_at};
-use unit_clarification_rs::port::{lower, py_dict};
 use vocabulary_rs::port::{str_or_empty, truthy};
 
 type R<T> = Result<T, String>;

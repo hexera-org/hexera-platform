@@ -7,11 +7,11 @@
 use std::cmp::Ordering;
 use std::sync::OnceLock;
 
+use display_names_rs::port::lower;
 use ground_plane_rs::port::{iterate, type_name};
 use measured_setup_rs::port::float_caught;
 use said_kind_rs::port::{Words, fold, get as field};
 use serde_json::{Value, json};
-use unit_clarification_rs::port::lower;
 use vocabulary_rs::port::str_or_empty;
 
 const INTERNAL: &str = "internal";

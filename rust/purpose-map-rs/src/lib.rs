@@ -100,7 +100,7 @@ fn encoded_error(message: &str) -> Option<PyErr> {
             "dataclasses",
             "meshpipeline.application.flow_kind",
             "meshpipeline.application.geometry_hold",
-            "meshpipeline.contracts.element_words",
+            "meshpipeline.application.mesh_as_table",
             "re",
         ];
         const ORIGINAL_PACKAGES: &[&str] = &["meshpipeline"];
@@ -271,7 +271,7 @@ fn error(message: String) -> PyErr {
         "dataclasses",
         "meshpipeline.application.flow_kind",
         "meshpipeline.application.geometry_hold",
-        "meshpipeline.contracts.element_words",
+        "meshpipeline.application.mesh_as_table",
         "re",
     ];
     const ORIGINAL_PACKAGES: &[&str] = &["meshpipeline"];
@@ -528,50 +528,6 @@ fn analysis_of_py(
     analysis_of_inner(text).map_err(crate::error)
 }
 
-fn solid_is_kept_inner(text: String) -> Result<bool, String> {
-    let out = port::solid_is_kept(text)?;
-    Ok(out)
-}
-
-/// `solid_is_kept`.
-#[pyfunction]
-#[pyo3(name = "solid_is_kept", signature = (text))]
-fn solid_is_kept_py(
-    #[pyo3(from_py_with = crate::py_str::one_text)] text: String,
-) -> PyResult<bool> {
-    solid_is_kept_inner(text).map_err(crate::error)
-}
-
-fn mesh_as_of_data_inner(text: String) -> Result<serde_json::Value, String> {
-    let out = port::mesh_as_of_data(text)?;
-    Ok(out)
-}
-
-/// `mesh_as_of_data`.
-#[pyfunction]
-#[pyo3(name = "mesh_as_of_data", signature = (text))]
-fn mesh_as_of_data_py(
-    py: Python<'_>,
-    #[pyo3(from_py_with = crate::py_str::one_text)] text: String,
-) -> PyResult<Py<PyAny>> {
-    mesh_as_of_data_inner(text)
-        .map_err(crate::error)
-        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
-}
-
-fn mesh_as_answer_inner(value: Bound<'_, PyAny>) -> Result<String, String> {
-    let value: serde_json::Value = crate::pyconv::FromPy::from_py(&value)?;
-    let out = port::mesh_as_answer(value)?;
-    Ok(out)
-}
-
-/// `mesh_as_answer`.
-#[pyfunction]
-#[pyo3(name = "mesh_as_answer", signature = (value))]
-fn mesh_as_answer_py(value: Bound<'_, PyAny>) -> PyResult<String> {
-    mesh_as_answer_inner(value).map_err(crate::error)
-}
-
 fn read_purpose_data_inner(text: String) -> Result<serde_json::Value, String> {
     let out = port::read_purpose_data(text)?;
     Ok(out)
@@ -812,9 +768,6 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(crate::unpickled_error, m)?)?;
     m.add_function(wrap_pyfunction!(crate::replay_error, m)?)?;
     m.add_function(wrap_pyfunction!(crate::analysis_of_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::solid_is_kept_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::mesh_as_of_data_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::mesh_as_answer_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::read_purpose_data_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::named_analysis_data_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::question_asked_py, m)?)?;

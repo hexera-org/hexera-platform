@@ -21,7 +21,6 @@ turn-rs = { path = "../turn-rs", default-features = false }
 engine-text-rs = { path = "../engine-text-rs", default-features = false }
 engineering-text-rs = { path = "../engineering-text-rs", default-features = false }
 patch-names-rs = { path = "../patch-names-rs", default-features = false }
-unit-clarification-rs = { path = "../unit-clarification-rs", default-features = false }
 admission-rules-rs = { path = "../admission-rules-rs", default-features = false }
 engine-selection-rs = { path = "../engine-selection-rs", default-features = false }
 

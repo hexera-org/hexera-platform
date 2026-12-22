@@ -7,37 +7,21 @@
 
 use std::sync::OnceLock;
 
-use display_names_rs::port::{MESH_ENGINES, NAMED_ENGINES, TOOL_NAMES, lookup};
+use display_names_rs::port::{MESH_ENGINES, NAMED_ENGINES, TOOL_NAMES, lookup, lower};
 use fancy_regex::{Captures, Regex};
 use serde_json::Value;
 use unicode_general_category::{GeneralCategory as G, get_general_category};
 
 const OWN_ERROR: &str = "the mesher stopped on an error of its own";
-const KNOWN: [(&str, &str); 8] = [
-    (r"PLC Error", "the wall mesh crossed itself at {spots}"),
-    (
-        r"Invalid boundary mesh \(overlapping facets\)",
-        "the wall mesh overlapped itself where two faces meet",
-    ),
-    (
-        r"Could not recover (?:the )?boundary mesh",
-        "the volume fill could not keep the wall mesh as its boundary",
-    ),
-    (
-        r"\b[UV] parameters out of range",
-        "a curved face of the CAD could not be read where it is trimmed",
-    ),
-    (
-        r"\bMemoryError\b|\bbad_alloc\b|Cannot allocate memory",
-        "it ran out of memory",
-    ),
-    (
-        r"Segmentation fault|SIGSEGV|core dumped",
-        "the mesher crashed",
-    ),
-    (r"\bTimeout(?:Error|Expired)\b", "it ran out of time"),
-    (r"No elements in volume", "it made no cells"),
-];
+/// `_KNOWN`: a known error's pattern and its plain meaning, one `pattern => words` a line.
+const KNOWN: &str = r"PLC Error => the wall mesh crossed itself at {spots}
+Invalid boundary mesh \(overlapping facets\) => the wall mesh overlapped itself where two faces meet
+Could not recover (?:the )?boundary mesh => the volume fill could not keep the wall mesh as its boundary
+\b[UV] parameters out of range => a curved face of the CAD could not be read where it is trimmed
+\bMemoryError\b|\bbad_alloc\b|Cannot allocate memory => it ran out of memory
+Segmentation fault|SIGSEGV|core dumped => the mesher crashed
+\bTimeout(?:Error|Expired)\b => it ran out of time
+No elements in volume => it made no cells";
 /// `_ENGINE_OF`: an engine's tool name and the engine it is, as `name=key` pairs.
 const ENGINE_OF: &str = "snappyhexmesh multi-region=snappy_multiregion|snappyhexmesh=snappy|snappy hex mesh=snappy|\
     snappy=snappy|cfmesh=cfmesh|cartesianmesh=cfmesh|gmsh=gmsh|netgen=netgen|vmtk=vmtk|snap-grid=snapgrid";
@@ -57,34 +41,54 @@ const SPACE: &str = r"[\s\x{1C}-\x{1F}]";
 // Python's text rules (CPython 3.12, Unicode 15.0)
 
 /// A Python pattern (the subset this module writes) as a fancy-regex one with Python's classes; with `ignorecase`,
-/// each ASCII letter as the class `_sre` matches it under re.IGNORECASE.
+/// each ASCII letter as the class `_sre` matches it under re.IGNORECASE. Inside a set (`[...]`) a letter, or a range
+/// of letters, stands for its folded characters there, and `\b` is a backspace, as in Python.
+/// `_sre`'s extra cases of a letter under re.IGNORECASE.
+const FOLDS: [&str; 3] = ["k\\x{212A}", "s\\x{17F}", "i\\x{130}\\x{131}"];
+
 pub fn translate(pattern: &str, ignorecase: bool) -> String {
-    let mut out = String::new();
-    let mut chars = pattern.chars();
+    let folded = |c: char| {
+        let (lo, up) = (c.to_ascii_lowercase(), c.to_ascii_uppercase());
+        let more = FOLDS.iter().find_map(|x| x.strip_prefix(lo));
+        format!("{lo}{up}{}", more.unwrap_or(""))
+    };
+    let (mut out, mut in_set, mut chars) = (String::new(), false, pattern.chars().peekable());
     while let Some(c) = chars.next() {
-        match c {
-            '\\' => match chars.next() {
-                Some('d') => out.push_str(DIGIT),
-                Some('s') => out.push_str(SPACE),
-                Some('S') => out.push_str(&SPACE.replacen('[', "[^", 1)),
-                Some('w') => out.push_str(WORD),
-                Some('b') => {
-                    out.push_str(&format!("(?:(?<={WORD})(?!{WORD})|(?<!{WORD})(?={WORD}))"))
-                }
-                Some(e) => out.extend(['\\', e]),
-                None => out.push('\\'),
-            },
-            c if ignorecase && c.is_ascii_alphabetic() => {
-                let (lo, up) = (c.to_ascii_lowercase(), c.to_ascii_uppercase());
-                let extra = match lo {
-                    'k' => "\\x{212A}",
-                    's' => "\\x{17F}",
-                    'i' => "\\x{130}\\x{131}",
-                    _ => "",
-                };
-                out.push_str(&format!("[{lo}{up}{extra}]"));
+        match (c, chars.peek().copied()) {
+            ('\\', Some(e)) => {
+                chars.next();
+                out.push_str(&match e {
+                    'd' => DIGIT.to_owned(),
+                    's' => SPACE.to_owned(),
+                    'S' => SPACE.replacen('[', "[^", 1),
+                    'w' => WORD.to_owned(),
+                    'b' if in_set => "\\x{8}".to_owned(),
+                    'b' => format!("(?:(?<={WORD})(?!{WORD})|(?<!{WORD})(?={WORD}))"),
+                    e => format!("\\{e}"),
+                });
             }
-            c => out.push(c),
+            ('[', _) if !in_set => {
+                in_set = true;
+                out.push('[');
+                out.extend(chars.next_if_eq(&'^'));
+                if chars.next_if_eq(&']').is_some() {
+                    out.push_str("\\]");
+                }
+            }
+            ('[' | '&' | '~', _) if in_set => out.extend(['\\', c]),
+            (']', _) if in_set => (in_set, out) = (false, out + "]"),
+            (c, _) if in_set && ignorecase && c.is_ascii_alphabetic() => {
+                let mut ahead = chars.clone();
+                let hi = (ahead.next() == Some('-')).then(|| ahead.next()).flatten();
+                let same = |h: &char| h.is_ascii_lowercase() == c.is_ascii_lowercase();
+                let hi = hi.filter(char::is_ascii_alphabetic).filter(same);
+                if hi.is_some() {
+                    chars = ahead;
+                }
+                (c..=hi.unwrap_or(c)).for_each(|l| out.push_str(&folded(l)));
+            }
+            (c, _) if ignorecase && c.is_ascii_alphabetic() => out += &format!("[{}]", folded(c)),
+            (c, _) => out.push(c),
         }
     }
     out
@@ -158,14 +162,13 @@ pattern!(repeat, translate(r"\b(mesh|fill)\s+", true));
 pattern!(word_start, format!("^{WORD}"));
 pattern!(articles, translate(r"\b(the|a|an)\s+(?:the|a|an)\s+", true));
 
-fn known_rx() -> &'static [Regex] {
-    static R: OnceLock<Vec<Regex>> = OnceLock::new();
-    R.get_or_init(|| {
-        KNOWN
-            .iter()
-            .map(|(p, _)| compile(&translate(p, true)))
-            .collect()
-    })
+fn known_rx() -> &'static [(Regex, &'static str)] {
+    static R: OnceLock<Vec<(Regex, &str)>> = OnceLock::new();
+    let row = |l: &'static str| {
+        l.split_once(" => ")
+            .map(|(p, w)| (compile(&translate(p, true)), w))
+    };
+    R.get_or_init(|| KNOWN.lines().filter_map(row).collect())
 }
 
 /// A `name=words|...` table's pairs.
@@ -187,28 +190,6 @@ fn space(c: char) -> bool {
 
 fn unassigned(c: char) -> bool {
     get_general_category(c) == G::Unassigned
-}
-
-/// `str.lower()`: sigma's final form decided in context (Rust's rule, the same one), with a character Unicode 15.0
-/// has not assigned kept as it is and, like NUL, neither cased nor case-ignorable there.
-fn lower(s: &str) -> String {
-    let neutral: String = s
-        .chars()
-        .map(|c| if unassigned(c) { '\0' } else { c })
-        .collect();
-    let whole: Vec<char> = neutral.to_lowercase().chars().collect();
-    let mut out = String::new();
-    let mut at = 0;
-    for (c, n) in s.chars().zip(neutral.chars()) {
-        let len = n.to_lowercase().count();
-        if unassigned(c) {
-            out.push(c)
-        } else {
-            out.extend(&whole[at..at + len])
-        }
-        at += len;
-    }
-    out
 }
 
 /// `_sre`'s `unicode_tolower`: the simple lowercase of one character.
@@ -250,7 +231,7 @@ fn spots(text: &str) -> String {
 }
 
 fn meaning(text: &str) -> String {
-    for (r, (_, words)) in known_rx().iter().zip(KNOWN) {
+    for (r, words) in known_rx() {
         if found(r, text) {
             return words.replace("{spots}", &spots(text));
         }
@@ -413,6 +394,26 @@ pub fn plain_reason(text: Value) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn a_set_keeps_its_ranges_under_ignorecase() {
+        let cases = [
+            (r"(?<![a-z])face", true, "Face 3", true),
+            (r"(?<![a-z])face", true, "surface 3", false),
+            (r"(?<![a-z])face", true, "SurFACE 3", false),
+            (r"\bon\s+([a-z][a-z-]*)", true, "on the threads", true),
+            (r"^[a-c]$", true, "B", true),
+            (r"^[j-l]$", true, "\u{212A}", true),
+            (r"^[^a-z]$", true, "Q", false),
+            (r"^[\b]$", false, "\u{8}", true),
+            (r"^[&~[]+$", false, "&~[", true),
+            (r"^[]a]+$", false, "]a", true),
+        ];
+        for (p, i, t, hit) in cases {
+            assert_eq!(found(&compile(&translate(p, i)), t), hit, "{p} on {t}");
+        }
+    }
+
     use super::*;
 
     #[test]

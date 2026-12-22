@@ -1,0 +1,155 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/contracts/spec_file.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "spec-file-rs",
+  "exports": [
+    {
+      "name": "builds_model",
+      "file": "src/meshpipeline/contracts/spec_file.py",
+      "line": 42,
+      "params": [
+        {
+          "name": "spec",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "in_file",
+      "file": "src/meshpipeline/contracts/spec_file.py",
+      "line": 51,
+      "params": [
+        {
+          "name": "piece",
+          "ts_type": "string | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "spec",
+          "ts_type": "Mapping | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "pieces_of",
+      "file": "src/meshpipeline/contracts/spec_file.py",
+      "line": 59,
+      "params": [
+        {
+          "name": "path",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "value",
+          "ts_type": "unknown",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "asked_of_file",
+      "file": "src/meshpipeline/contracts/spec_file.py",
+      "line": 84,
+      "params": [
+        {
+          "name": "path",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "value",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "spec",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "not_in_file",
+      "file": "src/meshpipeline/contracts/spec_file.py",
+      "line": 94,
+      "params": [
+        {
+          "name": "pieces",
+          "ts_type": "string[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "spec",
+          "ts_type": "Mapping | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "treatments",
+      "file": "src/meshpipeline/contracts/spec_file.py",
+      "line": 102,
+      "params": [
+        {
+          "name": "spec",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, string>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

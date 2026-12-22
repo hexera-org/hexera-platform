@@ -210,7 +210,6 @@ dependencies = [
  "serde",
  "serde_json",
  "turn-rs",
- "unit-clarification-rs",
  "vocabulary-rs",
 ]
 
@@ -241,7 +240,6 @@ dependencies = [
  "serde",
  "serde_json",
  "turn-rs",
- "unit-clarification-rs",
  "vocabulary-rs",
 ]
 
@@ -476,6 +474,7 @@ dependencies = [
  "mimalloc",
  "pyo3",
  "serde_json",
+ "unicode-general-category",
 ]
 
 [[package]]
@@ -507,7 +506,6 @@ dependencies = [
  "serde",
  "serde_json",
  "turn-rs",
- "unit-clarification-rs",
  "vocabulary-rs",
 ]
 
@@ -597,6 +595,7 @@ dependencies = [
 name = "fea-check-rs"
 version = "0.1.0"
 dependencies = [
+ "display-names-rs",
  "ground-plane-rs",
  "mimalloc",
  "num-bigint",
@@ -605,7 +604,6 @@ dependencies = [
  "serde",
  "serde_json",
  "turn-rs",
- "unit-clarification-rs",
  "vocabulary-rs",
 ]
 
@@ -2299,7 +2297,6 @@ dependencies = [
  "serde",
  "serde_json",
  "turn-rs",
- "unit-clarification-rs",
  "view-shape-rs",
  "vocabulary-rs",
  "vtk-export-rs",
@@ -2833,6 +2830,7 @@ name = "unit-clarification-rs"
 version = "0.1.0"
 dependencies = [
  "consent-rs",
+ "display-names-rs",
  "fancy-regex 0.16.2",
  "geometry-units-rs",
  "ground-plane-rs",
@@ -2840,6 +2838,7 @@ dependencies = [
  "pyo3",
  "serde",
  "serde_json",
+ "turn-rs",
  "unicode-general-category",
  "unit-plausibility-rs",
  "vocabulary-rs",
@@ -2945,13 +2944,13 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 name = "view-shape-rs"
 version = "0.1.0"
 dependencies = [
+ "display-names-rs",
  "ground-plane-rs",
  "mimalloc",
  "pyo3",
  "serde",
  "serde_json",
  "turn-rs",
- "unit-clarification-rs",
  "vocabulary-rs",
 ]
 

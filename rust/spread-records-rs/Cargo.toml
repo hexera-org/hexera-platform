@@ -18,7 +18,6 @@ num-bigint = "0.4"
 ground-plane-rs = { path = "../ground-plane-rs", default-features = false }
 measured-setup-rs = { path = "../measured-setup-rs", default-features = false }
 turn-rs = { path = "../turn-rs", default-features = false }
-unit-clarification-rs = { path = "../unit-clarification-rs", default-features = false }
 view-shape-rs = { path = "../view-shape-rs", default-features = false }
 vocabulary-rs = { path = "../vocabulary-rs", default-features = false }
 vtk-export-rs = { path = "../vtk-export-rs", default-features = false }

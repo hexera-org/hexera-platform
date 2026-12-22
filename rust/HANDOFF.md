@@ -41,7 +41,11 @@ step at a time through `rust/capped.sh`).
 - Next (2026-12-20; rust/REMAINING.md has every route left by blocker, rust/PORT_MAP.md the measured units):
   1. No unit is parked. `/repair/report.html`, and every builds route are in Rust (`units/build_ledger_record.rs`,
      `units/build_views.rs`; the light grid needs `GEOMETRY_SERVICE_URL`, else it is Python's). Next: the intake (step 3): `contracts/model_spec` is ported (spec-fields, spec-edits,
-     spec-card); `brief_reader`'s pure parts are ported (ask-words, brief-prompt, brief-rows); then `model_spec_reader`, `measured_choice`, the rest of `fea_check`, `executor`, `message`, `agent`.
+     spec-card, spec-file); `brief_reader`'s pure parts are ported (ask-words, brief-prompt, brief-rows); `model_spec_reader`'s are too
+     (spec-rules, spec-fills; its `read` is the model call, for the agents). Then `measured_choice`, the rest of `fea_check`, `executor`, `message`, `agent`.
+     The checker reads at most 20 path crates per port: before adding a dependency, count the closure (shared Python-value
+     helpers live low: `str.lower` in display-names-rs, `dict()` and friends in `turn_rs::port::dicts`, so a port need not
+     take unit-clarification for them). A split module must not reuse an existing file's name: look first (mesh_as.py exists).
   2. The geometry service (ADR-012, accepted): served by runtime/geometry_service.py, called by rust/app/src/geometry.rs,
      each function checked against the in-process call by check_geometry_service.sh (48 requests). Done: face_at and
      face_among (both faces/at routes), wall_map.payload (Thickness), plan_sizes.next_payload (Sizes), model_spec.view

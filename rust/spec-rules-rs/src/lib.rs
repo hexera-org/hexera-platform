@@ -548,7 +548,7 @@ fn rules_read_inner(
     words: Bound<'_, PyAny>,
     facts: Bound<'_, PyAny>,
 ) -> Result<serde_json::Value, String> {
-    let words: Vec<serde_json::Value> = crate::pyconv::FromPy::from_py(&words)?;
+    let words: serde_json::Value = crate::pyconv::FromPy::from_py(&words)?;
     let facts: serde_json::Value = crate::pyconv::FromPy::from_py(&facts)?;
     let out = port::rules_read(words, facts)?;
     Ok(out)

@@ -9,47 +9,11 @@
     {
       "name": "analysis_of",
       "file": "src/meshpipeline/application/purpose_map.py",
-      "line": 210,
+      "line": 222,
       "params": [
         {
           "name": "text",
           "ts_type": "string",
-          "optional": false,
-          "rest": false
-        }
-      ],
-      "returns": "string",
-      "is_async": false,
-      "is_generator": false,
-      "type_params": [],
-      "uses_instanceof": false
-    },
-    {
-      "name": "solid_is_kept",
-      "file": "src/meshpipeline/application/purpose_map.py",
-      "line": 298,
-      "params": [
-        {
-          "name": "text",
-          "ts_type": "string",
-          "optional": false,
-          "rest": false
-        }
-      ],
-      "returns": "boolean",
-      "is_async": false,
-      "is_generator": false,
-      "type_params": [],
-      "uses_instanceof": false
-    },
-    {
-      "name": "mesh_as_answer",
-      "file": "src/meshpipeline/application/purpose_map.py",
-      "line": 330,
-      "params": [
-        {
-          "name": "value",
-          "ts_type": "unknown",
           "optional": false,
           "rest": false
         }
@@ -63,7 +27,7 @@
     {
       "name": "question_asked",
       "file": "src/meshpipeline/application/purpose_map.py",
-      "line": 440,
+      "line": 335,
       "params": [
         {
           "name": "messages",
@@ -81,7 +45,7 @@
     {
       "name": "general_question",
       "file": "src/meshpipeline/application/purpose_map.py",
-      "line": 460,
+      "line": 355,
       "params": [
         {
           "name": "text",
@@ -99,7 +63,7 @@
     {
       "name": "with_analysis",
       "file": "src/meshpipeline/application/purpose_map.py",
-      "line": 495,
+      "line": 390,
       "params": [
         {
           "name": "messages",
@@ -123,7 +87,7 @@
     {
       "name": "set_analysis_line",
       "file": "src/meshpipeline/application/purpose_map.py",
-      "line": 535,
+      "line": 430,
       "params": [
         {
           "name": "messages",
@@ -149,7 +113,7 @@
     {
       "name": "own_choices",
       "file": "src/meshpipeline/application/purpose_map.py",
-      "line": 592,
+      "line": 487,
       "params": [
         {
           "name": "reply",
@@ -167,7 +131,7 @@
     {
       "name": "coming_soon_note",
       "file": "src/meshpipeline/application/purpose_map.py",
-      "line": 621,
+      "line": 516,
       "params": [
         {
           "name": "analysis",
@@ -185,7 +149,7 @@
     {
       "name": "with_route_set",
       "file": "src/meshpipeline/application/purpose_map.py",
-      "line": 671,
+      "line": 565,
       "params": [
         {
           "name": "messages",
@@ -225,7 +189,7 @@
     {
       "name": "two_d_set",
       "file": "src/meshpipeline/application/purpose_map.py",
-      "line": 688,
+      "line": 582,
       "params": [
         {
           "name": "messages",
@@ -243,7 +207,7 @@
     {
       "name": "read_purpose_data",
       "file": "src/meshpipeline/application/purpose_map.py",
-      "line": 743,
+      "line": 637,
       "params": [
         {
           "name": "text",
@@ -261,7 +225,7 @@
     {
       "name": "named_analysis_data",
       "file": "src/meshpipeline/application/purpose_map.py",
-      "line": 748,
+      "line": 642,
       "params": [
         {
           "name": "text",
@@ -279,7 +243,7 @@
     {
       "name": "reading_for_data",
       "file": "src/meshpipeline/application/purpose_map.py",
-      "line": 753,
+      "line": 647,
       "params": [
         {
           "name": "messages",
@@ -295,27 +259,9 @@
       "uses_instanceof": false
     },
     {
-      "name": "mesh_as_of_data",
-      "file": "src/meshpipeline/application/purpose_map.py",
-      "line": 758,
-      "params": [
-        {
-          "name": "text",
-          "ts_type": "string",
-          "optional": false,
-          "rest": false
-        }
-      ],
-      "returns": "dict",
-      "is_async": false,
-      "is_generator": false,
-      "type_params": [],
-      "uses_instanceof": false
-    },
-    {
       "name": "opus_route_data",
       "file": "src/meshpipeline/application/purpose_map.py",
-      "line": 763,
+      "line": 652,
       "params": [
         {
           "name": "messages",
@@ -333,7 +279,7 @@
     {
       "name": "fea_hold_text_data",
       "file": "src/meshpipeline/application/purpose_map.py",
-      "line": 769,
+      "line": 658,
       "params": [
         {
           "name": "reading",
@@ -359,7 +305,7 @@
     {
       "name": "solid_fea_data",
       "file": "src/meshpipeline/application/purpose_map.py",
-      "line": 774,
+      "line": 663,
       "params": [
         {
           "name": "reading",

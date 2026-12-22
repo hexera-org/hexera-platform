@@ -6,6 +6,7 @@
 
 use std::sync::OnceLock;
 
+use display_names_rs::port::lower;
 use engine_text_rs::port::{compile, translate};
 use fancy_regex::{Captures, Regex};
 use flow_conditions_rs::port as fc;
@@ -14,7 +15,7 @@ use ground_plane_rs::port::{dict, digit, iterate, type_name};
 use measured_setup_rs::port::{float, g};
 use said_kind_rs::port::{Words, fold, get};
 use serde_json::{Map, Value, json};
-use unit_clarification_rs::port::{dict_value, lower, py_dict};
+use turn_rs::port::dicts::{dict_value, py_dict};
 use vocabulary_rs::port::{str_or_empty, to_display, truthy};
 
 const FEA_LEAD: &str = "a solid part for structural analysis (FEA)";

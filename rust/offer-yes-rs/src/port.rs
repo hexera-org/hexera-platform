@@ -9,7 +9,7 @@ use engine_text_rs::port::{compile, found, translate};
 use fancy_regex::Regex;
 use num_bigint::BigInt;
 use serde_json::{Value, json};
-use unit_clarification_rs::port as uc;
+use turn_rs::port::dicts as uc;
 use vocabulary_rs::port::str_or_empty;
 
 const ABOUT: &str = concat!(
@@ -71,7 +71,7 @@ pub fn worth_asking(text: String, last_line: String, offers: Value) -> Result<bo
             }
         }
     }
-    Ok(named || uc::lower(&last_line).contains("size around"))
+    Ok(named || display_names_rs::port::lower(&last_line).contains("size around"))
 }
 
 /// Port of `pick`: the offer the model's answer names, or None.

@@ -102,6 +102,7 @@ fn encoded_error(message: &str) -> Option<PyErr> {
             "meshpipeline.contracts",
             "meshpipeline.contracts.spec_edits",
             "meshpipeline.contracts.spec_fields",
+            "meshpipeline.contracts.spec_file",
             "re",
             "typing",
         ];
@@ -275,6 +276,7 @@ fn error(message: String) -> PyErr {
         "meshpipeline.contracts",
         "meshpipeline.contracts.spec_edits",
         "meshpipeline.contracts.spec_fields",
+        "meshpipeline.contracts.spec_file",
         "re",
         "typing",
     ];
@@ -501,10 +503,6 @@ mod py_str {
         })
     }
 
-    pub fn list_pieces(obj: &Bound<'_, PyAny>) -> PyResult<Vec<String>> {
-        list(obj, "pieces")
-    }
-
     pub fn one_bid(obj: &Bound<'_, PyAny>) -> PyResult<String> {
         one(obj, "bid")
     }
@@ -512,115 +510,6 @@ mod py_str {
     pub fn one_key(obj: &Bound<'_, PyAny>) -> PyResult<String> {
         one(obj, "key")
     }
-
-    pub fn one_path(obj: &Bound<'_, PyAny>) -> PyResult<String> {
-        one(obj, "path")
-    }
-
-    pub fn optional_piece(obj: &Bound<'_, PyAny>) -> PyResult<Option<String>> {
-        optional(obj, "piece")
-    }
-}
-
-fn builds_model_inner(spec: Option<Bound<'_, PyAny>>) -> Result<bool, String> {
-    let spec: Option<serde_json::Value> = match &spec {
-        None => None,
-        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
-    };
-    let out = port::builds_model(spec)?;
-    Ok(out)
-}
-
-/// `builds_model`.
-#[pyfunction]
-#[pyo3(name = "builds_model", signature = (spec))]
-fn builds_model_py(spec: Option<Bound<'_, PyAny>>) -> PyResult<bool> {
-    builds_model_inner(spec).map_err(crate::error)
-}
-
-fn in_file_inner(piece: Option<String>, spec: Option<Bound<'_, PyAny>>) -> Result<bool, String> {
-    let spec: Option<serde_json::Value> = match &spec {
-        None => None,
-        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
-    };
-    let out = port::in_file(piece, spec)?;
-    Ok(out)
-}
-
-/// `in_file`.
-#[pyfunction]
-#[pyo3(name = "in_file", signature = (piece, spec=None))]
-fn in_file_py(
-    #[pyo3(from_py_with = crate::py_str::optional_piece)] piece: Option<String>,
-    spec: Option<Bound<'_, PyAny>>,
-) -> PyResult<bool> {
-    in_file_inner(piece, spec).map_err(crate::error)
-}
-
-fn pieces_of_inner(path: String, value: Option<Bound<'_, PyAny>>) -> Result<Vec<String>, String> {
-    let value: Option<serde_json::Value> = match &value {
-        None => None,
-        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
-    };
-    let out = port::pieces_of(path, value)?;
-    Ok(out)
-}
-
-/// `pieces_of`.
-#[pyfunction]
-#[pyo3(name = "pieces_of", signature = (path, value=None))]
-fn pieces_of_py(
-    #[pyo3(from_py_with = crate::py_str::one_path)] path: String,
-    value: Option<Bound<'_, PyAny>>,
-) -> PyResult<Vec<String>> {
-    pieces_of_inner(path, value).map_err(crate::error)
-}
-
-fn asked_of_file_inner(
-    path: String,
-    value: Bound<'_, PyAny>,
-    spec: Option<Bound<'_, PyAny>>,
-) -> Result<Vec<String>, String> {
-    let value: serde_json::Value = crate::pyconv::FromPy::from_py(&value)?;
-    let spec: Option<serde_json::Value> = match &spec {
-        None => None,
-        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
-    };
-    let out = port::asked_of_file(path, value, spec)?;
-    Ok(out)
-}
-
-/// `asked_of_file`.
-#[pyfunction]
-#[pyo3(name = "asked_of_file", signature = (path, value, spec))]
-fn asked_of_file_py(
-    #[pyo3(from_py_with = crate::py_str::one_path)] path: String,
-    value: Bound<'_, PyAny>,
-    spec: Option<Bound<'_, PyAny>>,
-) -> PyResult<Vec<String>> {
-    asked_of_file_inner(path, value, spec).map_err(crate::error)
-}
-
-fn not_in_file_inner(
-    pieces: Vec<String>,
-    spec: Option<Bound<'_, PyAny>>,
-) -> Result<String, String> {
-    let spec: Option<serde_json::Value> = match &spec {
-        None => None,
-        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
-    };
-    let out = port::not_in_file(pieces, spec)?;
-    Ok(out)
-}
-
-/// `not_in_file`.
-#[pyfunction]
-#[pyo3(name = "not_in_file", signature = (pieces, spec=None))]
-fn not_in_file_py(
-    #[pyo3(from_py_with = crate::py_str::list_pieces)] pieces: Vec<String>,
-    spec: Option<Bound<'_, PyAny>>,
-) -> PyResult<String> {
-    not_in_file_inner(pieces, spec).map_err(crate::error)
 }
 
 fn said_anything_inner(spec: Option<Bound<'_, PyAny>>) -> Result<bool, String> {
@@ -637,24 +526,6 @@ fn said_anything_inner(spec: Option<Bound<'_, PyAny>>) -> Result<bool, String> {
 #[pyo3(name = "said_anything", signature = (spec))]
 fn said_anything_py(spec: Option<Bound<'_, PyAny>>) -> PyResult<bool> {
     said_anything_inner(spec).map_err(crate::error)
-}
-
-fn treatments_inner(spec: Option<Bound<'_, PyAny>>) -> Result<serde_json::Value, String> {
-    let spec: Option<serde_json::Value> = match &spec {
-        None => None,
-        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
-    };
-    let out = port::treatments(spec)?;
-    Ok(out)
-}
-
-/// `treatments`.
-#[pyfunction]
-#[pyo3(name = "treatments", signature = (spec))]
-fn treatments_py(py: Python<'_>, spec: Option<Bound<'_, PyAny>>) -> PyResult<Py<PyAny>> {
-    treatments_inner(spec)
-        .map_err(crate::error)
-        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
 fn mesh_as_inner(spec: Option<Bound<'_, PyAny>>) -> Result<String, String> {
@@ -1012,13 +883,7 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     let _ = crate::NATIVE.set(m.py(), m.clone().unbind());
     m.add_function(wrap_pyfunction!(crate::unpickled_error, m)?)?;
     m.add_function(wrap_pyfunction!(crate::replay_error, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::builds_model_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::in_file_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::pieces_of_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::asked_of_file_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::not_in_file_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::said_anything_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::treatments_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::mesh_as_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::kept_solid_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::left_out_py, m)?)?;

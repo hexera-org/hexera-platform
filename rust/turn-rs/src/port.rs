@@ -717,6 +717,170 @@ pub fn joined(text: &str) -> String {
     words.join(" ")
 }
 
+/// Python's dict and its keys as the bindings carry them: `dict(v or {})`, `v.get(key)`, `iter(v)`, `hash(k)`, shared by
+/// the ports (first written for unit-clarification-rs, which re-exports them).
+pub mod dicts {
+    use serde_json::{Map, Value, json};
+
+    fn truthy(v: &Value) -> Result<bool, String> {
+        Ok(vocabulary_rs::port::truthy(v))
+    }
+
+    /// The bindings' single-key marker an object is, if it is one (`{"$tuple": [...]}`, `{"$num": "NaN"}`, ...).
+    pub fn marker(v: &Value) -> Option<(&str, &Value)> {
+        v.as_object().and_then(vocabulary_rs::port::marker)
+    }
+
+    /// Python's type name for a value as the bindings send it.
+    pub fn py_type(v: &Value) -> &'static str {
+        ground_plane_rs::port::type_name(v)
+    }
+
+    /// A dict's items, in order, when the value is one (a dict with other keys than str crosses as `{"$dict": pairs}`).
+    pub fn items_of(v: &Value) -> Option<Vec<(Value, Value)>> {
+        let str_keyed =
+            |m: &Map<String, Value>| m.iter().map(|(k, x)| (json!(k), x.clone())).collect();
+        match (marker(v), v) {
+            (Some(("$object", Value::Object(m))), _) => Some(str_keyed(m)),
+            (Some(("$dict", Value::Array(ps))), _) => Some(
+                ps.iter()
+                    .filter_map(Value::as_array)
+                    .filter(|p| p.len() == 2)
+                    .map(|p| (p[0].clone(), p[1].clone()))
+                    .collect(),
+            ),
+            (Some(_), _) => None,
+            (None, Value::Object(m)) => Some(str_keyed(m)),
+            _ => None,
+        }
+    }
+
+    /// `iter(v)` for the values the bindings send: a list's or tuple's items, a str's characters, a dict's keys.
+    pub fn iterate(v: &Value) -> Option<Vec<Value>> {
+        if let Some(items) = items_of(v) {
+            return Some(items.into_iter().map(|(k, _)| k).collect());
+        }
+        match (marker(v), v) {
+            (Some(("$tuple" | "$set" | "$bytes", Value::Array(a))), _)
+            | (None, Value::Array(a)) => Some(a.clone()),
+            (None, Value::String(s)) => Some(s.chars().map(|c| json!(c.to_string())).collect()),
+            _ => None,
+        }
+    }
+
+    /// `hash(k)` raising for what cannot be a key.
+    pub fn hashable(k: &Value) -> Result<(), String> {
+        match marker(k) {
+            Some(("$tuple", Value::Array(a))) => a.iter().try_for_each(hashable),
+            Some(("$set", _)) => Err("TypeError: unhashable type: 'set'".into()),
+            Some(_) => Ok(()),
+            None if k.is_array() || k.is_object() => {
+                Err(format!("TypeError: unhashable type: '{}'", py_type(k)))
+            }
+            None => Ok(()),
+        }
+    }
+
+    /// A number's value for key equality (`1 == 1.0 == True`); NaN equals nothing.
+    fn number(v: &Value) -> Option<f64> {
+        match (marker(v), v) {
+            (None, Value::Bool(b)) => Some(f64::from(u8::from(*b))),
+            (None, Value::Number(n)) => n.as_f64(),
+            (Some(("$num", Value::String(s))), _) => match s.as_str() {
+                "Infinity" => Some(f64::INFINITY),
+                "-Infinity" => Some(f64::NEG_INFINITY),
+                "-0" => Some(0.0),
+                _ => None,
+            },
+            (Some(("$int", Value::String(s))), _) => s.parse().ok(),
+            _ => None,
+        }
+    }
+
+    /// `a == b` for two dict keys.
+    fn key_eq(a: &Value, b: &Value) -> bool {
+        match (number(a), number(b), marker(a), marker(b)) {
+            (Some(x), Some(y), _, _) => x == y,
+            (_, _, Some(("$tuple", Value::Array(x))), Some(("$tuple", Value::Array(y)))) => {
+                x.len() == y.len() && x.iter().zip(y).all(|(p, q)| key_eq(p, q))
+            }
+            _ => {
+                number(a).is_none()
+                    && number(b).is_none()
+                    && !matches!(marker(a), Some(("$num", _)))
+                    && a == b
+            }
+        }
+    }
+
+    /// `(v or {}).get(key)`: Python's AttributeError for a truthy value that is no dict.
+    pub fn get_in(v: &Value, key: &str) -> Result<Value, String> {
+        if !truthy(v)? {
+            return Ok(Value::Null);
+        }
+        let items = items_of(v).ok_or_else(|| {
+            format!(
+                "AttributeError: '{}' object has no attribute 'get'",
+                py_type(v)
+            )
+        })?;
+        Ok(items
+            .into_iter()
+            .find(|(k, _)| k.as_str() == Some(key))
+            .map_or(Value::Null, |(_, x)| x))
+    }
+
+    /// `dict(v or {})`, with Python's errors for a value that is neither a mapping nor a sequence of pairs.
+    pub fn py_dict(v: &Option<Value>) -> Result<Vec<(Value, Value)>, String> {
+        let v = v.clone().unwrap_or(Value::Null);
+        if !truthy(&v)? {
+            return Ok(Vec::new());
+        }
+        if let Some(items) = items_of(&v) {
+            return Ok(items);
+        }
+        let seq = iterate(&v)
+            .ok_or_else(|| format!("TypeError: '{}' object is not iterable", py_type(&v)))?;
+        let mut out: Vec<(Value, Value)> = Vec::new();
+        for (i, el) in seq.iter().enumerate() {
+            let pair = iterate(el).ok_or_else(|| {
+                format!(
+                    "TypeError: cannot convert dictionary update sequence element #{i} to a sequence"
+                )
+            })?;
+            if pair.len() != 2 {
+                let n = pair.len();
+                return Err(format!(
+                    "ValueError: dictionary update sequence element #{i} has length {n}; 2 is required"
+                ));
+            }
+            hashable(&pair[0])?;
+            match out.iter_mut().find(|(k, _)| key_eq(k, &pair[0])) {
+                Some(slot) => slot.1 = pair[1].clone(),
+                None => out.push((pair[0].clone(), pair[1].clone())),
+            }
+        }
+        Ok(out)
+    }
+
+    /// A dict as the bindings carry it back: one that reads like a marker goes as `{"$object": {...}}`.
+    pub fn dict_value(items: Vec<(Value, Value)>) -> Value {
+        if items.iter().any(|(k, _)| !k.is_string()) {
+            return json!({ "$dict": items.into_iter().map(|(k, x)| json!([k, x])).collect::<Vec<_>>() });
+        }
+        let m: Map<String, Value> = items
+            .into_iter()
+            .map(|(k, x)| (k.as_str().unwrap_or_default().to_owned(), x))
+            .collect();
+        let plain = Value::Object(m);
+        if marker(&plain).is_some() {
+            json!({ "$object": plain })
+        } else {
+            plain
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

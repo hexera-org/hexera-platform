@@ -1,14 +1,15 @@
 {
   "unit": "src/meshpipeline/contracts/spec_card.py",
-  "files": 6,
-  "fingerprint": "e38ddf7e06833841",
+  "files": 7,
+  "fingerprint": "869113d6d41d8b46",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
     "src/meshpipeline/contracts/body_names.py": "3d9b579e7f0a5edea8391dc98392d871b3c763fdc494d1bdee0ae6e2f55003a2",
-    "src/meshpipeline/contracts/spec_card.py": "0d25841b7ff4b496832fcbc8e0c26d3334a4d3209ad9a2fb53027de5efba8d95",
+    "src/meshpipeline/contracts/spec_card.py": "b42612f76bb88ea184ca5af5dbf43670b28e85205dd5408076e90735249160ae",
     "src/meshpipeline/contracts/spec_edits.py": "24d53de14777d148984c1b707621ac15d62c5b1351d4f10f3030e6089132e6f9",
-    "src/meshpipeline/contracts/spec_fields.py": "ba33d86d3340223db060530d3664cbb54333f4d038a87e8f025427f68a24fa1f"
+    "src/meshpipeline/contracts/spec_fields.py": "ba33d86d3340223db060530d3664cbb54333f4d038a87e8f025427f68a24fa1f",
+    "src/meshpipeline/contracts/spec_file.py": "27ffaefbbb076c1fc7c742b358134f8941aae9079ece36a3a627f6a707fcd4e9"
   },
   "closure": 2,
   "loosened": {
@@ -27,21 +28,21 @@
     "LC_MESSAGES": null,
     "LANG": "en_US.UTF-8"
   },
-  "cases": 6432,
-  "cases_hash": "3a671417cc515097",
+  "cases": 6457,
+  "cases_hash": "075fcbb4e9efc7db",
   "coverage": {
-    "lines": 476,
-    "reached": 476,
+    "lines": 424,
+    "reached": 424,
     "files": [
       {
         "file": "src/meshpipeline/contracts/spec_card.py",
-        "lines": 476,
-        "reached": 476,
+        "lines": 424,
+        "reached": 424,
         "missed": ""
       }
     ]
   },
-  "generated": 6432,
+  "generated": 6457,
   "dropped": 0,
   "inapplicable": 0,
   "explored": [],
@@ -51,7 +52,8 @@
     "src/meshpipeline/contracts/__init__.py",
     "src/meshpipeline/contracts/body_names.py",
     "src/meshpipeline/contracts/spec_edits.py",
-    "src/meshpipeline/contracts/spec_fields.py"
+    "src/meshpipeline/contracts/spec_fields.py",
+    "src/meshpipeline/contracts/spec_file.py"
   ],
   "runtime": {
     "program": "python3",

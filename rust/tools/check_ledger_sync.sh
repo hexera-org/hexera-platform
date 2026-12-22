@@ -4,7 +4,8 @@
 # number its study reserved, and a delivered study build with no 3D view, whose read asks a worker to
 # make one (a mark in the store, a Celery message). The same reads go to the Python API alone and to
 # the Rust front door, each from a fresh database; the ledger rows (ids aside, parents by number), the
-# answers (build ids masked) and what was queued must be the same. Deleting a version relabels its build
+# answers (build ids masked) and what was queued must be the same (as a set: the view backfills are queued by work that
+# runs after each answer, so their order is a race in Python as much as in Rust). Deleting a version relabels its build
 # through the same ledger (part_builds.version), which the recording cannot observe across paths.
 # Needs the recording stack up and rust/app built (target/debug/run_api). Exit 0 when they agree.
 set -euo pipefail
@@ -64,7 +65,7 @@ for line in sys.stdin:
     line=line.strip()
     if not line: continue
     m=json.loads(line); h=m["headers"]
-    print(h["task"], h["kwargsrepr"], h["id"].rsplit("-",1)[0])' > "$OUT/$2.queued"
+    print(h["task"], h["kwargsrepr"], h["id"].rsplit("-",1)[0])' | sort > "$OUT/$2.queued"
   docker exec hexera-record-minio-1 sh -c 'ls /data/mesh-artifacts/studies/st-7/b7/ 2>/dev/null' > "$OUT/$2.marks" || true
 }
 

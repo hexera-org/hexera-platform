@@ -8,6 +8,7 @@
 #![forbid(unsafe_code)]
 
 use admission_rules_rs::port::{self as rules, tables::PURPOSES};
+use display_names_rs::port::lower;
 use domain_extent_gate_rs::port::{
     Fail, dict, get, items, iterate, repr, requested_in_words, text, to_float, to_str, truthy,
     type_name,
@@ -15,7 +16,6 @@ use domain_extent_gate_rs::port::{
 use patch_names_rs::port::{self as names, casefold};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
-use unit_clarification_rs::port::lower;
 use vocabulary_rs::port::{choices_text, humanize, to_display};
 
 const DIMENSIONALITIES: [&str; 2] = ["2D", "3D"];

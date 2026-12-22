@@ -9,7 +9,7 @@
     {
       "name": "asks_of",
       "file": "src/meshpipeline/agents/intake/spec_rules.py",
-      "line": 30,
+      "line": 31,
       "params": [
         {
           "name": "text",
@@ -27,7 +27,7 @@
     {
       "name": "up_axis",
       "file": "src/meshpipeline/agents/intake/spec_rules.py",
-      "line": 166,
+      "line": 167,
       "params": [
         {
           "name": "facts",
@@ -52,7 +52,7 @@
     {
       "name": "rules_read",
       "file": "src/meshpipeline/agents/intake/spec_rules.py",
-      "line": 398,
+      "line": 397,
       "params": [
         {
           "name": "words",
@@ -83,5 +83,6 @@
       "reason": "class: the class rules_read builds inside itself; its port is rules_read's own"
     }
   ],
+  "messages": true,
   "end_state": "replace"
 }

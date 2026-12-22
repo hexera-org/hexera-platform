@@ -14,9 +14,10 @@ pyo3 = { version = "0.30", features = ["extension-module", "abi3-py39"] }
 serde = "1"
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip", "unbounded_depth"] }
 mimalloc = { version = "0.1", features = ["local_dynamic_tls"] }
+display-names-rs = { path = "../display-names-rs", default-features = false }
 vocabulary-rs = { path = "../vocabulary-rs", default-features = false }
 ground-plane-rs = { path = "../ground-plane-rs", default-features = false }
-unit-clarification-rs = { path = "../unit-clarification-rs", default-features = false }
+mesh-as-table-rs = { path = "../mesh-as-table-rs", default-features = false }
 said-kind-rs = { path = "../said-kind-rs", default-features = false }
 flow-kind-rs = { path = "../flow-kind-rs", default-features = false }
 

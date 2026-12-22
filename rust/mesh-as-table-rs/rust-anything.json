@@ -1,0 +1,81 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/mesh_as_table.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "mesh-as-table-rs",
+  "exports": [
+    {
+      "name": "solid_is_kept",
+      "file": "src/meshpipeline/application/mesh_as_table.py",
+      "line": 103,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "mesh_as_answer",
+      "file": "src/meshpipeline/application/mesh_as_table.py",
+      "line": 135,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "mesh_as_of_data",
+      "file": "src/meshpipeline/application/mesh_as_table.py",
+      "line": 141,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "MeshAsReading",
+      "file": "src/meshpipeline/application/mesh_as_table.py",
+      "line": 58,
+      "reason": "class: decorated with `@dataclass`, public class attribute `by`, public class attribute `unsure`, public class attribute `value`, public class attribute `why`"
+    },
+    {
+      "name": "mesh_as_of",
+      "file": "src/meshpipeline/application/mesh_as_table.py",
+      "line": 113,
+      "reason": "returns an instance of `MeshAsReading`, which would cross as plain data, not as the class"
+    }
+  ],
+  "messages": true,
+  "end_state": "replace"
+}

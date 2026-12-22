@@ -7,15 +7,16 @@
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
+use display_names_rs::port::lower;
 use engine_text_rs::port::{compile, found, translate};
 use fancy_regex::Regex;
 use flow_rs::port as flow;
 use ground_plane_rs::port::{dict, iterate, type_name};
-use purpose_map_rs::port::{analysis_of, mesh_as_of_data};
+use mesh_as_table_rs::port::mesh_as_of_data;
+use purpose_map_rs::port::analysis_of;
 use reply_rules_rs::port::{cites_a_rule, dumps, is_banned, is_filler};
 use said_kind_rs::port::{Words, capital, fold, get};
 use serde_json::{Map, Value, json};
-use unit_clarification_rs::port::lower;
 use vocabulary_rs::port::{str_or_empty, truthy};
 
 const MAX_CHARS: usize = 160;
@@ -359,8 +360,8 @@ pub fn messages_for(f: Value) -> Result<Vec<Value>, String> {
             if !truthy(&f) {
                 iterate(&f)?;
             }
-            let held = unit_clarification_rs::port::py_dict(&Some(f.clone()))?;
-            let made = unit_clarification_rs::port::dict_value(held);
+            let held = turn_rs::port::dicts::py_dict(&Some(f.clone()))?;
+            let made = turn_rs::port::dicts::dict_value(held);
             without(&made, "", "items")?;
             return Err(format!(
                 "AttributeError: '{}' object has no attribute 'get'",

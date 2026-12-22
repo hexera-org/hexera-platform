@@ -13,8 +13,9 @@ import random
 import sys
 from multiprocessing import get_context
 sys.modules["dotenv"] = None
-sys.path[:0] = ["src", *(f"rust/spec-{n}-rs/python" for n in ("fields", "edits", "card"))]
+sys.path[:0] = ["src", *(f"rust/spec-{n}-rs/python" for n in ("fields", "edits", "card", "file"))]
 import spec_card_rs
+import spec_file_rs
 import spec_edits_rs
 import spec_fields_rs
 from meshpipeline.contracts import spec_card, spec_edits, spec_fields
@@ -84,6 +85,7 @@ def run(seed):
             bad.append((fn, repr((args, kw))[:700], a[:400], b[:400]))
         return got
     F, E, C = (spec_fields, spec_fields_rs), (spec_edits, spec_edits_rs), (spec_card, spec_card_rs)
+    D = (spec_card, spec_file_rs)  # what the solver file carries: moved to spec_file.py, re-exported by spec_card
     for _ in range(4000 if os.environ.get("FULL") else 400):
         odd[0] = r.random() < .25
         read = both(*F, "clean", spec(), bodies=few(None, None, PARTS, PARTS[:2]), faces=few(None, FACES[:1]))
@@ -101,11 +103,13 @@ def run(seed):
             if isinstance(s, dict):
                 both(*C, "requirements", s, **kw)
                 both(*C, "view", s, **kw)
-                for fn in ("builds_model", "said_anything", "treatments", "mesh_as", "kept_solid", "left_out", "face_sizes"):
+                for fn in ("said_anything", "mesh_as", "kept_solid", "left_out", "face_sizes"):
                     both(*C, fn, s)
+                for fn in ("builds_model", "treatments"):
+                    both(*D, fn, s)
         for p in (path(), path()):
             both(*F, "edit_ok", p, value(p))
-            both(*C, "asked_of_file", p, value(p), read)
+            both(*D, "asked_of_file", p, value(p), read)
             both(*E, "set_at", read, p, value(p))
             both(*E, "get_at", read, p)
         say = "; ".join(few("mesh size {} mm", "first {} modes", "up to {} Hz", "{} elements through each wall", "{} elements across the slot", "{} cells across", "{} boundary layers", "first layer {} mm", "{} mm elsewhere", "the whole part at {} mm", "steel").format(few(3, 20, "0.25", 150, 2.5, "٣")) for _ in range(r.randint(1, 3)))

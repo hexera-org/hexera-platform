@@ -94,6 +94,7 @@ dependencies = [
  "mimalloc",
  "pyo3",
  "serde_json",
+ "unicode-general-category",
 ]
 
 [[package]]
@@ -254,7 +255,6 @@ dependencies = [
  "serde",
  "serde_json",
  "turn-rs",
- "unit-clarification-rs",
  "vocabulary-rs",
 ]
 
@@ -557,6 +557,7 @@ name = "unit-clarification-rs"
 version = "0.1.0"
 dependencies = [
  "consent-rs",
+ "display-names-rs",
  "fancy-regex",
  "geometry-units-rs",
  "ground-plane-rs",
@@ -564,6 +565,7 @@ dependencies = [
  "pyo3",
  "serde",
  "serde_json",
+ "turn-rs",
  "unicode-general-category",
  "unit-plausibility-rs",
  "vocabulary-rs",

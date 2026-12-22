@@ -2,6 +2,8 @@
 
 #![forbid(unsafe_code)]
 
+use unicode_general_category::{GeneralCategory as G, get_general_category};
+
 /// Python `str.isspace` for one character: Rust's `char::is_whitespace` plus U+001C..U+001F.
 fn py_space(c: char) -> bool {
     c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c)
@@ -129,6 +131,30 @@ pub fn display_name(vocabulary: String, key: String) -> Result<String, String> {
         .find(|(v, _)| *v == vocabulary)
         .map(|(_, t)| *t);
     Ok(table.and_then(|t| lookup(t, k)).unwrap_or(k).to_owned())
+}
+
+/// `str.lower()`: sigma's final form decided in context (Rust's rule, the same one), with a character Unicode 15.0
+/// has not assigned kept as it is and, like NUL, neither cased nor case-ignorable there.
+/// Shared by the ports as CPython 3.12's own `str.lower`.
+pub fn lower(s: &str) -> String {
+    let unassigned = |c: char| get_general_category(c) == G::Unassigned;
+    let neutral: String = s
+        .chars()
+        .map(|c| if unassigned(c) { '\0' } else { c })
+        .collect();
+    let whole: Vec<char> = neutral.to_lowercase().chars().collect();
+    let mut out = String::new();
+    let mut at = 0;
+    for (c, n) in s.chars().zip(neutral.chars()) {
+        let len = n.to_lowercase().count();
+        if unassigned(c) {
+            out.push(c)
+        } else {
+            out.extend(&whole[at..at + len])
+        }
+        at += len;
+    }
+    out
 }
 
 #[cfg(test)]

@@ -1,12 +1,13 @@
 {
   "unit": "src/meshpipeline/application/purpose_map.py",
-  "files": 6,
-  "fingerprint": "6762bf17111596b1",
+  "files": 7,
+  "fingerprint": "9faf2972fed6f8d0",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
     "src/meshpipeline/application/flow_kind.py": "53198ef5600f5acd1e68ecfd2e35aa6aacbca52d9d1ff52190bbc3d32bce9663",
-    "src/meshpipeline/application/purpose_map.py": "5ff59f0b7e8de56aa8e6c5d7dcfe2774abce8d4337802cd39816b1d4340d1a87",
+    "src/meshpipeline/application/mesh_as_table.py": "a67e4bd2b94d68250cc088e93cc72929049491846d8c3f4b34adf47e0f32663e",
+    "src/meshpipeline/application/purpose_map.py": "d4d14d1c71a7c3b07412fdb00bd086000bd6d7d7bbf9203eb0911d8fb296876d",
     "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
     "src/meshpipeline/contracts/element_words.py": "f1522c4d13c0b476953c2921d888190504f9bbfd112fb4da8ac996cb345281e3"
   },
@@ -27,21 +28,21 @@
     "LC_MESSAGES": null,
     "LANG": "en_US.UTF-8"
   },
-  "cases": 12627,
-  "cases_hash": "ea613e8a7dd9cf14",
+  "cases": 12652,
+  "cases_hash": "fe1c3766cc5ba347",
   "coverage": {
-    "lines": 403,
-    "reached": 395,
+    "lines": 334,
+    "reached": 326,
     "files": [
       {
         "file": "src/meshpipeline/application/purpose_map.py",
-        "lines": 403,
-        "reached": 395,
-        "missed": "579-582, 584-586, 589"
+        "lines": 334,
+        "reached": 326,
+        "missed": "474-477, 479-481, 484"
       }
     ]
   },
-  "generated": 12627,
+  "generated": 12652,
   "dropped": 0,
   "inapplicable": 0,
   "explored": [],
@@ -50,6 +51,7 @@
     "src/meshpipeline/__init__.py",
     "src/meshpipeline/application/__init__.py",
     "src/meshpipeline/application/flow_kind.py",
+    "src/meshpipeline/application/mesh_as_table.py",
     "src/meshpipeline/contracts/__init__.py",
     "src/meshpipeline/contracts/element_words.py"
   ],

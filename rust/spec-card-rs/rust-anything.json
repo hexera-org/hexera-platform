@@ -7,132 +7,9 @@
   "crate_name": "spec-card-rs",
   "exports": [
     {
-      "name": "builds_model",
-      "file": "src/meshpipeline/contracts/spec_card.py",
-      "line": 68,
-      "params": [
-        {
-          "name": "spec",
-          "ts_type": "Mapping | undefined",
-          "optional": false,
-          "rest": false
-        }
-      ],
-      "returns": "boolean",
-      "is_async": false,
-      "is_generator": false,
-      "type_params": [],
-      "uses_instanceof": false
-    },
-    {
-      "name": "in_file",
-      "file": "src/meshpipeline/contracts/spec_card.py",
-      "line": 77,
-      "params": [
-        {
-          "name": "piece",
-          "ts_type": "string | undefined",
-          "optional": false,
-          "rest": false
-        },
-        {
-          "name": "spec",
-          "ts_type": "Mapping | undefined",
-          "optional": true,
-          "rest": false,
-          "default": "None"
-        }
-      ],
-      "returns": "boolean",
-      "is_async": false,
-      "is_generator": false,
-      "type_params": [],
-      "uses_instanceof": false
-    },
-    {
-      "name": "pieces_of",
-      "file": "src/meshpipeline/contracts/spec_card.py",
-      "line": 85,
-      "params": [
-        {
-          "name": "path",
-          "ts_type": "string",
-          "optional": false,
-          "rest": false
-        },
-        {
-          "name": "value",
-          "ts_type": "unknown",
-          "optional": true,
-          "rest": false,
-          "default": "None"
-        }
-      ],
-      "returns": "string[]",
-      "is_async": false,
-      "is_generator": false,
-      "type_params": [],
-      "uses_instanceof": false
-    },
-    {
-      "name": "asked_of_file",
-      "file": "src/meshpipeline/contracts/spec_card.py",
-      "line": 110,
-      "params": [
-        {
-          "name": "path",
-          "ts_type": "string",
-          "optional": false,
-          "rest": false
-        },
-        {
-          "name": "value",
-          "ts_type": "unknown",
-          "optional": false,
-          "rest": false
-        },
-        {
-          "name": "spec",
-          "ts_type": "Mapping | undefined",
-          "optional": false,
-          "rest": false
-        }
-      ],
-      "returns": "string[]",
-      "is_async": false,
-      "is_generator": false,
-      "type_params": [],
-      "uses_instanceof": false
-    },
-    {
-      "name": "not_in_file",
-      "file": "src/meshpipeline/contracts/spec_card.py",
-      "line": 120,
-      "params": [
-        {
-          "name": "pieces",
-          "ts_type": "string[]",
-          "optional": false,
-          "rest": false
-        },
-        {
-          "name": "spec",
-          "ts_type": "Mapping | undefined",
-          "optional": true,
-          "rest": false,
-          "default": "None"
-        }
-      ],
-      "returns": "string",
-      "is_async": false,
-      "is_generator": false,
-      "type_params": [],
-      "uses_instanceof": false
-    },
-    {
       "name": "said_anything",
       "file": "src/meshpipeline/contracts/spec_card.py",
-      "line": 135,
+      "line": 56,
       "params": [
         {
           "name": "spec",
@@ -142,24 +19,6 @@
         }
       ],
       "returns": "boolean",
-      "is_async": false,
-      "is_generator": false,
-      "type_params": [],
-      "uses_instanceof": false
-    },
-    {
-      "name": "treatments",
-      "file": "src/meshpipeline/contracts/spec_card.py",
-      "line": 145,
-      "params": [
-        {
-          "name": "spec",
-          "ts_type": "Mapping | undefined",
-          "optional": false,
-          "rest": false
-        }
-      ],
-      "returns": "Record<string, string>",
       "is_async": false,
       "is_generator": false,
       "type_params": [],
@@ -168,7 +27,7 @@
     {
       "name": "mesh_as",
       "file": "src/meshpipeline/contracts/spec_card.py",
-      "line": 151,
+      "line": 66,
       "params": [
         {
           "name": "spec",
@@ -186,7 +45,7 @@
     {
       "name": "kept_solid",
       "file": "src/meshpipeline/contracts/spec_card.py",
-      "line": 162,
+      "line": 77,
       "params": [
         {
           "name": "spec",
@@ -204,7 +63,7 @@
     {
       "name": "left_out",
       "file": "src/meshpipeline/contracts/spec_card.py",
-      "line": 167,
+      "line": 82,
       "params": [
         {
           "name": "spec",
@@ -222,7 +81,7 @@
     {
       "name": "per_body",
       "file": "src/meshpipeline/contracts/spec_card.py",
-      "line": 171,
+      "line": 86,
       "params": [
         {
           "name": "spec",
@@ -246,7 +105,7 @@
     {
       "name": "face_sizes",
       "file": "src/meshpipeline/contracts/spec_card.py",
-      "line": 177,
+      "line": 92,
       "params": [
         {
           "name": "spec",
@@ -264,7 +123,7 @@
     {
       "name": "body_line",
       "file": "src/meshpipeline/contracts/spec_card.py",
-      "line": 196,
+      "line": 111,
       "params": [
         {
           "name": "bid",
@@ -288,7 +147,7 @@
     {
       "name": "name_of",
       "file": "src/meshpipeline/contracts/spec_card.py",
-      "line": 210,
+      "line": 125,
       "params": [
         {
           "name": "bid",
@@ -319,7 +178,7 @@
     {
       "name": "connection_line",
       "file": "src/meshpipeline/contracts/spec_card.py",
-      "line": 234,
+      "line": 149,
       "params": [
         {
           "name": "c",
@@ -350,7 +209,7 @@
     {
       "name": "constraint_line",
       "file": "src/meshpipeline/contracts/spec_card.py",
-      "line": 241,
+      "line": 156,
       "params": [
         {
           "name": "c",
@@ -381,7 +240,7 @@
     {
       "name": "load_line",
       "file": "src/meshpipeline/contracts/spec_card.py",
-      "line": 247,
+      "line": 162,
       "params": [
         {
           "name": "load",
@@ -399,7 +258,7 @@
     {
       "name": "analysis_line",
       "file": "src/meshpipeline/contracts/spec_card.py",
-      "line": 256,
+      "line": 171,
       "params": [
         {
           "name": "spec",
@@ -417,7 +276,7 @@
     {
       "name": "deck_lines",
       "file": "src/meshpipeline/contracts/spec_card.py",
-      "line": 263,
+      "line": 178,
       "params": [
         {
           "name": "spec",
@@ -442,7 +301,7 @@
     {
       "name": "requirements",
       "file": "src/meshpipeline/contracts/spec_card.py",
-      "line": 315,
+      "line": 230,
       "params": [
         {
           "name": "spec",
@@ -508,7 +367,7 @@
     {
       "name": "view",
       "file": "src/meshpipeline/contracts/spec_card.py",
-      "line": 617,
+      "line": 532,
       "params": [
         {
           "name": "spec",

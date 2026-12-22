@@ -154,13 +154,7 @@ def _method(name, positions, names, json_result):
     call.__name__ = name
     return call
 
-builds_model = _native.builds_model
-in_file = _native.in_file
-pieces_of = _native.pieces_of
-asked_of_file = _native.asked_of_file
-not_in_file = _native.not_in_file
 said_anything = _native.said_anything
-treatments = _native.treatments
 mesh_as = _native.mesh_as
 kept_solid = _native.kept_solid
 left_out = _native.left_out
@@ -192,4 +186,4 @@ def view(spec, *, parts=_UNSET, names=_UNSET, edited=_UNSET, centres=_UNSET, box
 
 
 
-__all__ = ['builds_model', 'in_file', 'pieces_of', 'asked_of_file', 'not_in_file', 'said_anything', 'treatments', 'mesh_as', 'kept_solid', 'left_out', 'per_body', 'face_sizes', 'body_line', 'name_of', 'connection_line', 'constraint_line', 'load_line', 'analysis_line', 'deck_lines', 'requirements', 'view']
+__all__ = ['said_anything', 'mesh_as', 'kept_solid', 'left_out', 'per_body', 'face_sizes', 'body_line', 'name_of', 'connection_line', 'constraint_line', 'load_line', 'analysis_line', 'deck_lines', 'requirements', 'view']

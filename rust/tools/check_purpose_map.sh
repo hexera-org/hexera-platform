@@ -9,9 +9,19 @@ cd "$ROOT"
 import sys
 from multiprocessing import get_context
 sys.modules["dotenv"] = None
-sys.path[:0] = ["src", "rust/purpose-map-rs/python"]
+sys.path[:0] = ["src", "rust/purpose-map-rs/python", "rust/mesh-as-table-rs/python"]
 from meshpipeline.application import purpose_map as P
-import purpose_map_rs as R
+import mesh_as_table_rs
+import purpose_map_rs
+
+
+class R:
+    """purpose_map's Rust side: the shell/solid table moved to mesh-as-table-rs (purpose_map re-exports it)."""
+    def __getattr__(self, fn):
+        return getattr(mesh_as_table_rs if hasattr(mesh_as_table_rs, fn) else purpose_map_rs, fn)
+
+
+R = R()
 
 
 def run(part):

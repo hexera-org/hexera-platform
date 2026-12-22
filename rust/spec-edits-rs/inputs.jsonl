@@ -3570,3 +3570,9 @@
 {"fn": "edits_overtaken", "args": [[], null, {"analysis": ["modal"], "bodies": 5, "faces": {"Part_1_Face_3": {"size_mm": 1.5, "role": ""}}, "shell_elements": "quads", "connections": [{"kind": "bolt", "between": ["Part_1", "Part_2"], "at": "holes", "element": "CBUSH", "stiffness": null}], "constraints": [], "loads": [{"kind": "grav", "g": 1.0, "axes": ["x"], "separate_subcases": true}], "options": {"modes": 20}, "said": [], "question": "", "brief": [{"id": "B1", "quote": "2 mm on the whole part", "weight": "passing", "point": "p", "status": "applied", "why": "", "set": [{"path": "bodies.Part_1.size_mm", "value": 3}]}, {"id": "B1", "quote": "others", "weight": "passing", "point": "p", "status": "applied", "why": "", "set": [{"path": "bodies.a.b.c", "value": "x"}, {"path": "bodies", "value": [1]}, {"path": "options", "value": "Shell"}]}, {"id": 3, "quote": "2 mm on the whole part", "weight": "stated", "point": "p", "status": "applied", "why": "", "set": [{"path": "bodies.Part_2.size_mm", "value": 2}]}, {"id": "B4", "quote": "everywhere ELSE 3 mm", "weight": "stated", "point": "p", "status": "applied", "why": "", "set": [{"path": "constraints", "value": [{"kind": "held", "via": "rbe2"}]}]}]}]}
 {"fn": "edits_overtaken", "args": [[{"path": "options.modes", "value": 1}], {"options": {"modes": 20}}, {"options": {"modes": 20.0}}]}
 {"fn": "edits_overtaken", "args": [[{"path": "a", "value": 1}], {"a": true}, {"a": 1}]}
+{"fn": "get_at", "args": [{"loads": [], "options": [1, 2]}, "lOads.²"]}
+{"fn": "get_at", "args": [{"loads": [], "options": [1, 2]}, "options.1"]}
+{"fn": "get_at", "args": [{"loads": [], "options": [1, 2]}, "options.7.x"]}
+{"fn": "get_at", "args": [{"loads": [], "options": [1, 2]}, "options.²"]}
+{"fn": "get_at", "args": [{"loads": [], "options": [1, 2]}, "bodies.².x"]}
+{"fn": "get_at", "args": [{"loads": [], "options": [1, 2]}, "options.٣"]}

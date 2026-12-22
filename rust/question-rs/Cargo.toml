@@ -13,9 +13,9 @@ crate-type = ["cdylib", "rlib"]
 pyo3 = { version = "0.30", features = ["extension-module", "abi3-py39"] }
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip", "unbounded_depth"] }
 mimalloc = { version = "0.1", features = ["local_dynamic_tls"] }
+display-names-rs = { path = "../display-names-rs", default-features = false }
 fancy-regex = "0.16"
 vocabulary-rs = { path = "../vocabulary-rs", default-features = false }
-unit-clarification-rs = { path = "../unit-clarification-rs", default-features = false }
 engine-text-rs = { path = "../engine-text-rs", default-features = false }
 patch-names-rs = { path = "../patch-names-rs", default-features = false }
 

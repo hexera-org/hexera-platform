@@ -60,6 +60,7 @@ dependencies = [
  "mimalloc",
  "pyo3",
  "serde_json",
+ "unicode-general-category",
 ]
 
 [[package]]

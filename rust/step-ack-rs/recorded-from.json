@@ -1,7 +1,7 @@
 {
   "unit": "src/meshpipeline/agents/intake/step_ack.py",
-  "files": 12,
-  "fingerprint": "b82f1ad82002cc76",
+  "files": 13,
+  "fingerprint": "a7246208d85e4513",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/agents/__init__.py": "5cd9206ff2bfd4e01a7364758d798e890014445ffc8bafc3ae94f0c0a44c2d42",
@@ -12,7 +12,8 @@
     "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
     "src/meshpipeline/application/flow_kind.py": "53198ef5600f5acd1e68ecfd2e35aa6aacbca52d9d1ff52190bbc3d32bce9663",
     "src/meshpipeline/application/geometry_hold.py": "e56565d1f86970d2c40de0ec3082b3c1ce78e36c8d935279df9be9e05c15249f",
-    "src/meshpipeline/application/purpose_map.py": "5ff59f0b7e8de56aa8e6c5d7dcfe2774abce8d4337802cd39816b1d4340d1a87",
+    "src/meshpipeline/application/mesh_as_table.py": "a67e4bd2b94d68250cc088e93cc72929049491846d8c3f4b34adf47e0f32663e",
+    "src/meshpipeline/application/purpose_map.py": "d4d14d1c71a7c3b07412fdb00bd086000bd6d7d7bbf9203eb0911d8fb296876d",
     "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
     "src/meshpipeline/contracts/element_words.py": "f1522c4d13c0b476953c2921d888190504f9bbfd112fb4da8ac996cb345281e3"
   },
@@ -61,6 +62,7 @@
     "src/meshpipeline/application/__init__.py",
     "src/meshpipeline/application/flow_kind.py",
     "src/meshpipeline/application/geometry_hold.py",
+    "src/meshpipeline/application/mesh_as_table.py",
     "src/meshpipeline/application/purpose_map.py",
     "src/meshpipeline/contracts/__init__.py",
     "src/meshpipeline/contracts/element_words.py"

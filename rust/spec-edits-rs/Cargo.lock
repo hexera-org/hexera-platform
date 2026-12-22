@@ -60,6 +60,7 @@ dependencies = [
  "mimalloc",
  "pyo3",
  "serde_json",
+ "unicode-general-category",
 ]
 
 [[package]]
@@ -104,17 +105,6 @@ name = "foldhash"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
-
-[[package]]
-name = "geometry-units-rs"
-version = "0.1.0"
-dependencies = [
- "mimalloc",
- "pyo3",
- "serde",
- "serde_json",
- "vocabulary-rs",
-]
 
 [[package]]
 name = "ground-plane-rs"
@@ -449,7 +439,6 @@ dependencies = [
  "serde_json",
  "spec-fields-rs",
  "turn-rs",
- "unit-clarification-rs",
  "user-notes-rs",
  "vocabulary-rs",
 ]
@@ -458,6 +447,7 @@ dependencies = [
 name = "spec-fields-rs"
 version = "0.1.0"
 dependencies = [
+ "display-names-rs",
  "engine-text-rs",
  "fancy-regex",
  "ground-plane-rs",
@@ -467,7 +457,6 @@ dependencies = [
  "serde",
  "serde_json",
  "turn-rs",
- "unit-clarification-rs",
  "vocabulary-rs",
 ]
 
@@ -516,38 +505,6 @@ name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
-
-[[package]]
-name = "unit-clarification-rs"
-version = "0.1.0"
-dependencies = [
- "consent-rs",
- "fancy-regex",
- "geometry-units-rs",
- "ground-plane-rs",
- "mimalloc",
- "pyo3",
- "serde",
- "serde_json",
- "unicode-general-category",
- "unit-plausibility-rs",
- "vocabulary-rs",
-]
-
-[[package]]
-name = "unit-plausibility-rs"
-version = "0.1.0"
-dependencies = [
- "geometry-units-rs",
- "ground-plane-rs",
- "measured-setup-rs",
- "mimalloc",
- "pyo3",
- "serde",
- "serde_json",
- "unicode-general-category",
- "vocabulary-rs",
-]
 
 [[package]]
 name = "user-notes-rs"

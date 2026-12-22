@@ -6,11 +6,11 @@
 use std::sync::LazyLock;
 use turn_rs::port::{at, at_or, either, general, joined, number, py_str, text_at};
 
+use display_names_rs::port::lower;
 use ground_plane_rs::port::{iterate, type_name};
 use patch_names_rs::port::casefold;
 use said_kind_rs::port::{Words, fold, get};
 use serde_json::{Map, Value, json};
-use unit_clarification_rs::port::lower;
 use vocabulary_rs::port::{str_or_empty, truthy};
 
 pub const SET: &str = "set";
@@ -403,7 +403,7 @@ pub fn own_dict(v: &Value) -> Result<Map<String, Value>, String> {
     if !truthy(v) && !matches!(kind, "dict" | "list" | "tuple" | "str" | "set" | "bytes") {
         return Err(format!("TypeError: '{kind}' object is not iterable"));
     }
-    let pairs = unit_clarification_rs::port::py_dict(&Some(v.clone()))?;
+    let pairs = turn_rs::port::dicts::py_dict(&Some(v.clone()))?;
     pairs
         .into_iter()
         .map(|(k, x)| Ok((py_str(&k)?, x)))

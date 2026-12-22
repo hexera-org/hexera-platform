@@ -6,6 +6,7 @@
 
 use std::sync::OnceLock;
 
+use display_names_rs::port::lower;
 use engine_text_rs::port::{compile, found as finds, translate};
 use fancy_regex::Regex;
 use flow_conditions_rs::port::{FLUIDS, SPEED, WALL_FUNCTIONS, WALL_RESOLVED};
@@ -15,7 +16,6 @@ use ground_plane_rs::port::iterate;
 use purpose_map_rs::port as purpose;
 use said_kind_rs::port::{Words, fold, get};
 use serde_json::{Value, json};
-use unit_clarification_rs::port::lower;
 use vocabulary_rs::port::{str_or_empty, truthy};
 
 /// The leads of the old CFD conditions question, as a stored conversation holds them.

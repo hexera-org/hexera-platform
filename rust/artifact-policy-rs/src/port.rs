@@ -7,8 +7,8 @@
 mod tables;
 
 use serde_json::Value;
+use turn_rs::port::dicts as uc;
 use turn_rs::port::py_str;
-use unit_clarification_rs::port as uc;
 use vocabulary_rs::port::str_or_empty;
 
 /// `ARTIFACT_POLICY_VERSION`, for the approval that binds it.
@@ -22,7 +22,7 @@ fn strip(s: &str) -> &str {
 }
 
 fn required(engine: &Value, purpose: Option<&str>) -> Result<&'static [&'static str], String> {
-    let name = uc::lower(strip(&str_or_empty(engine)?));
+    let name = display_names_rs::port::lower(strip(&str_or_empty(engine)?));
     let delivers = tables::DELIVERS
         .iter()
         .any(|(n, delivers)| *n == name && *delivers);

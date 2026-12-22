@@ -10,15 +10,16 @@ use std::sync::OnceLock;
 use ask_words_rs::port::{
     holes_words, names_bolts, names_flanges, names_holes, plain_size_mm, says_whole_mesh,
 };
+use display_names_rs::port::lower;
 use engine_text_rs::port::{compile, found as matches, translate};
 use fancy_regex::Regex;
 use ground_plane_rs::port::{iterate, type_name};
 use said_kind_rs::port::clause_kind;
 use serde_json::{Map, Value, json};
-use spec_card_rs::port::{not_in_file, pieces_of};
 use spec_fields_rs::port::brief_rows;
+use spec_file_rs::port::{not_in_file, pieces_of};
+use turn_rs::port::dicts::{dict_value, py_dict};
 use turn_rs::port::{at, is_mapping, items, mappings, number, py_str, text_at};
-use unit_clarification_rs::port::{dict_value, lower, py_dict};
 use vocabulary_rs::port::{str_or_empty, truthy};
 
 type R<T> = Result<T, String>;
@@ -897,6 +898,7 @@ impl Scanner<'_> {
                 .ok_or(Stop::Refused("Invalid \\uXXXX escape", end + 1))?;
             units.push(unit);
             end += 6;
+            // recorded-literal: json.decoder.py_scanstring's own high-surrogate range, `0xd800 <= uni <= 0xdbff`
             let pair = (0xd800..=0xdbff).contains(&unit)
                 && end + 6 < self.s.len()
                 && self.at(end) == Some('\\');

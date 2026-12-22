@@ -21,7 +21,6 @@ vocabulary-rs = { path = "../vocabulary-rs", default-features = false }
 ground-plane-rs = { path = "../ground-plane-rs", default-features = false }
 said-kind-rs = { path = "../said-kind-rs", default-features = false }
 turn-rs = { path = "../turn-rs", default-features = false }
-unit-clarification-rs = { path = "../unit-clarification-rs", default-features = false }
 
 [features]
 python-module = ["global-allocator"]

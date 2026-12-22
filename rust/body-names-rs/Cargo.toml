@@ -18,7 +18,6 @@ vocabulary-rs = { path = "../vocabulary-rs", default-features = false }
 ground-plane-rs = { path = "../ground-plane-rs", default-features = false }
 engine-text-rs = { path = "../engine-text-rs", default-features = false }
 turn-rs = { path = "../turn-rs", default-features = false }
-unit-clarification-rs = { path = "../unit-clarification-rs", default-features = false }
 fancy-regex = "0.16"
 
 [features]

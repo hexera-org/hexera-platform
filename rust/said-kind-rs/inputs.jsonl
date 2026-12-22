@@ -3009,3 +3009,5 @@
 {"fn": "parse", "args": ["[\"ask\"]", -1]}
 {"fn": "parse", "args": ["[]", -1]}
 {"fn": "messages_for", "args": [[{"$dict": [[1, 2], ["text", "use hex"]]}, {"$object": {"$tuple": 1}}]]}
+{"fn": "clause_kind", "args": ["2 mm on the bore"]}
+{"fn": "clause_kind", "args": ["could you use 2 mm on the bore please"]}

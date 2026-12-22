@@ -1,0 +1,94 @@
+{
+  "unit": "src/meshpipeline/agents/intake/spec_rules.py",
+  "files": 18,
+  "fingerprint": "6802f17986e75421",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/agents/__init__.py": "5cd9206ff2bfd4e01a7364758d798e890014445ffc8bafc3ae94f0c0a44c2d42",
+    "src/meshpipeline/agents/intake/__init__.py": "3ddb8da793fcda7da956a80fe8a56771b6e56a9e17330867a06e97e9d5fb5d89",
+    "src/meshpipeline/agents/intake/brief_prompt.py": "26aded32f0f493c96984cba8f0c289990c54b32f51fb09c10d5dc3060fdc5426",
+    "src/meshpipeline/agents/intake/brief_rows.py": "bea268e548b69cbc3c2eb3e7d3ed4284eb9e4721e58a05815a6233f74a36b9d9",
+    "src/meshpipeline/agents/intake/spec_rules.py": "8b72f2cb51a82bd51973efb03fedb5ed7d4f7dc1ebb05dd2477a578e2ac60b36",
+    "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
+    "src/meshpipeline/application/mesh_as_table.py": "a67e4bd2b94d68250cc088e93cc72929049491846d8c3f4b34adf47e0f32663e",
+    "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
+    "src/meshpipeline/contracts/ask_words.py": "a5fe3cd60c4ceeba7f709a6f1ced26ff0a4a3527c353b7a7ce3d5122c0a06865",
+    "src/meshpipeline/contracts/body_names.py": "3d9b579e7f0a5edea8391dc98392d871b3c763fdc494d1bdee0ae6e2f55003a2",
+    "src/meshpipeline/contracts/element_words.py": "f1522c4d13c0b476953c2921d888190504f9bbfd112fb4da8ac996cb345281e3",
+    "src/meshpipeline/contracts/model_spec.py": "9b589902c41030368119f20dddc16a13db737a88fe9a170f996bb77251e612cb",
+    "src/meshpipeline/contracts/said_kind.py": "f8d7b1098de9155d85ff7fc331df722c383538d1cbfcbc4f5bbc150df6e942bc",
+    "src/meshpipeline/contracts/spec_card.py": "b42612f76bb88ea184ca5af5dbf43670b28e85205dd5408076e90735249160ae",
+    "src/meshpipeline/contracts/spec_edits.py": "24d53de14777d148984c1b707621ac15d62c5b1351d4f10f3030e6089132e6f9",
+    "src/meshpipeline/contracts/spec_fields.py": "ba33d86d3340223db060530d3664cbb54333f4d038a87e8f025427f68a24fa1f",
+    "src/meshpipeline/contracts/spec_file.py": "27ffaefbbb076c1fc7c742b358134f8941aae9079ece36a3a627f6a707fcd4e9"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 1336,
+  "cases_hash": "8c940c22c89ab340",
+  "coverage": {
+    "lines": 608,
+    "reached": 602,
+    "files": [
+      {
+        "file": "src/meshpipeline/agents/intake/spec_rules.py",
+        "lines": 608,
+        "reached": 602,
+        "missed": "350, 355, 570, 644, 690-691"
+      }
+    ]
+  },
+  "generated": 1336,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/agents/__init__.py",
+    "src/meshpipeline/agents/intake/__init__.py",
+    "src/meshpipeline/agents/intake/brief_prompt.py",
+    "src/meshpipeline/agents/intake/brief_rows.py",
+    "src/meshpipeline/application/__init__.py",
+    "src/meshpipeline/application/mesh_as_table.py",
+    "src/meshpipeline/contracts/__init__.py",
+    "src/meshpipeline/contracts/ask_words.py",
+    "src/meshpipeline/contracts/body_names.py",
+    "src/meshpipeline/contracts/element_words.py",
+    "src/meshpipeline/contracts/model_spec.py",
+    "src/meshpipeline/contracts/said_kind.py",
+    "src/meshpipeline/contracts/spec_card.py",
+    "src/meshpipeline/contracts/spec_edits.py",
+    "src/meshpipeline/contracts/spec_fields.py",
+    "src/meshpipeline/contracts/spec_file.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "spec-rules-rs",
+      "--messages",
+      "--inputs",
+      "spec-rules-rs/inputs.jsonl"
+    ],
+    "cwd": ".."
+  }
+}

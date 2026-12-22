@@ -235,3 +235,59 @@
 {"fn": "provider_failure_patch", "args": ["", {}], "kwargs": {}}
 {"fn": "provider_failure_patch", "args": ["provider_down", null], "kwargs": {}}
 {"fn": "provider_failure_patch", "args": ["x", [1, 2]], "kwargs": {}}
+{"fn": "defers_to_default", "args": ["i do not know"], "kwargs": {}}
+{"fn": "defers_to_default", "args": ["i dont know"], "kwargs": {}}
+{"fn": "defers_to_default", "args": ["i don t know"], "kwargs": {}}
+{"fn": "defers_to_default", "args": ["dont know"], "kwargs": {}}
+{"fn": "defers_to_default", "args": ["don t know"], "kwargs": {}}
+{"fn": "defers_to_default", "args": ["no idea"], "kwargs": {}}
+{"fn": "defers_to_default", "args": ["you decide"], "kwargs": {}}
+{"fn": "defers_to_default", "args": ["you choose"], "kwargs": {}}
+{"fn": "defers_to_default", "args": ["you pick"], "kwargs": {}}
+{"fn": "defers_to_default", "args": ["your call"], "kwargs": {}}
+{"fn": "defers_to_default", "args": ["up to you"], "kwargs": {}}
+{"fn": "defers_to_default", "args": ["whatever you think"], "kwargs": {}}
+{"fn": "defers_to_default", "args": ["whatever you suggest"], "kwargs": {}}
+{"fn": "defers_to_default", "args": ["use a default"], "kwargs": {}}
+{"fn": "defers_to_default", "args": ["use the default"], "kwargs": {}}
+{"fn": "defers_to_default", "args": ["use defaults"], "kwargs": {}}
+{"fn": "defers_to_default", "args": ["sensible default"], "kwargs": {}}
+{"fn": "defers_to_default", "args": ["reasonable default"], "kwargs": {}}
+{"fn": "defers_to_default", "args": ["standard default"], "kwargs": {}}
+{"fn": "defers_to_default", "args": ["whatever is standard"], "kwargs": {}}
+{"fn": "defers_to_default", "args": ["whatever is typical"], "kwargs": {}}
+{"fn": "defers_to_default", "args": ["whatever is usual"], "kwargs": {}}
+{"fn": "defers_to_default", "args": ["as you suggest"], "kwargs": {}}
+{"fn": "defers_to_default", "args": ["as you suggested"], "kwargs": {}}
+{"fn": "defers_to_default", "args": ["as you proposed"], "kwargs": {}}
+{"fn": "defers_to_default", "args": ["go with your"], "kwargs": {}}
+{"fn": "defers_to_default", "args": ["your suggestion"], "kwargs": {}}
+{"fn": "defers_to_default", "args": ["your proposal"], "kwargs": {}}
+{"fn": "latest_user_text", "args": [[{"role": "user", "content": "Mesh it for FEA"}, {"role": "assistant", "content": "What size?"}, {"role": "user", "content": "i do not know"}]], "kwargs": {}}
+{"fn": "latest_user_text", "args": [[{"role": "user", "content": "Mesh it for FEA"}, {"role": "assistant", "content": "What size?"}, {"role": "user", "content": "i dont know"}]], "kwargs": {}}
+{"fn": "latest_user_text", "args": [[{"role": "user", "content": "Mesh it for FEA"}, {"role": "assistant", "content": "What size?"}, {"role": "user", "content": "i don t know"}]], "kwargs": {}}
+{"fn": "latest_user_text", "args": [[{"role": "user", "content": "Mesh it for FEA"}, {"role": "assistant", "content": "What size?"}, {"role": "user", "content": "dont know"}]], "kwargs": {}}
+{"fn": "latest_user_text", "args": [[{"role": "user", "content": "Mesh it for FEA"}, {"role": "assistant", "content": "What size?"}, {"role": "user", "content": "don t know"}]], "kwargs": {}}
+{"fn": "latest_user_text", "args": [[{"role": "user", "content": "Mesh it for FEA"}, {"role": "assistant", "content": "What size?"}, {"role": "user", "content": "no idea"}]], "kwargs": {}}
+{"fn": "latest_user_text", "args": [[{"role": "user", "content": "Mesh it for FEA"}, {"role": "assistant", "content": "What size?"}, {"role": "user", "content": "you decide"}]], "kwargs": {}}
+{"fn": "latest_user_text", "args": [[{"role": "user", "content": "Mesh it for FEA"}, {"role": "assistant", "content": "What size?"}, {"role": "user", "content": "you choose"}]], "kwargs": {}}
+{"fn": "latest_user_text", "args": [[{"role": "user", "content": "Mesh it for FEA"}, {"role": "assistant", "content": "What size?"}, {"role": "user", "content": "you pick"}]], "kwargs": {}}
+{"fn": "latest_user_text", "args": [[{"role": "user", "content": "Mesh it for FEA"}, {"role": "assistant", "content": "What size?"}, {"role": "user", "content": "your call"}]], "kwargs": {}}
+{"fn": "latest_user_text", "args": [[{"role": "user", "content": "Mesh it for FEA"}, {"role": "assistant", "content": "What size?"}, {"role": "user", "content": "up to you"}]], "kwargs": {}}
+{"fn": "latest_user_text", "args": [[{"role": "user", "content": "Mesh it for FEA"}, {"role": "assistant", "content": "What size?"}, {"role": "user", "content": "whatever you think"}]], "kwargs": {}}
+{"fn": "latest_user_text", "args": [[{"role": "user", "content": "Mesh it for FEA"}, {"role": "assistant", "content": "What size?"}, {"role": "user", "content": "whatever you suggest"}]], "kwargs": {}}
+{"fn": "latest_user_text", "args": [[{"role": "user", "content": "Mesh it for FEA"}, {"role": "assistant", "content": "What size?"}, {"role": "user", "content": "use a default"}]], "kwargs": {}}
+{"fn": "latest_user_text", "args": [[{"role": "user", "content": "Mesh it for FEA"}, {"role": "assistant", "content": "What size?"}, {"role": "user", "content": "use the default"}]], "kwargs": {}}
+{"fn": "latest_user_text", "args": [[{"role": "user", "content": "Mesh it for FEA"}, {"role": "assistant", "content": "What size?"}, {"role": "user", "content": "use defaults"}]], "kwargs": {}}
+{"fn": "latest_user_text", "args": [[{"role": "user", "content": "Mesh it for FEA"}, {"role": "assistant", "content": "What size?"}, {"role": "user", "content": "sensible default"}]], "kwargs": {}}
+{"fn": "latest_user_text", "args": [[{"role": "user", "content": "Mesh it for FEA"}, {"role": "assistant", "content": "What size?"}, {"role": "user", "content": "reasonable default"}]], "kwargs": {}}
+{"fn": "latest_user_text", "args": [[{"role": "user", "content": "Mesh it for FEA"}, {"role": "assistant", "content": "What size?"}, {"role": "user", "content": "standard default"}]], "kwargs": {}}
+{"fn": "latest_user_text", "args": [[{"role": "user", "content": "Mesh it for FEA"}, {"role": "assistant", "content": "What size?"}, {"role": "user", "content": "whatever is standard"}]], "kwargs": {}}
+{"fn": "latest_user_text", "args": [[{"role": "user", "content": "Mesh it for FEA"}, {"role": "assistant", "content": "What size?"}, {"role": "user", "content": "whatever is typical"}]], "kwargs": {}}
+{"fn": "latest_user_text", "args": [[{"role": "user", "content": "Mesh it for FEA"}, {"role": "assistant", "content": "What size?"}, {"role": "user", "content": "whatever is usual"}]], "kwargs": {}}
+{"fn": "latest_user_text", "args": [[{"role": "user", "content": "Mesh it for FEA"}, {"role": "assistant", "content": "What size?"}, {"role": "user", "content": "as you suggest"}]], "kwargs": {}}
+{"fn": "latest_user_text", "args": [[{"role": "user", "content": "Mesh it for FEA"}, {"role": "assistant", "content": "What size?"}, {"role": "user", "content": "as you suggested"}]], "kwargs": {}}
+{"fn": "latest_user_text", "args": [[{"role": "user", "content": "Mesh it for FEA"}, {"role": "assistant", "content": "What size?"}, {"role": "user", "content": "as you proposed"}]], "kwargs": {}}
+{"fn": "latest_user_text", "args": [[{"role": "user", "content": "Mesh it for FEA"}, {"role": "assistant", "content": "What size?"}, {"role": "user", "content": "go with your"}]], "kwargs": {}}
+{"fn": "latest_user_text", "args": [[{"role": "user", "content": "Mesh it for FEA"}, {"role": "assistant", "content": "What size?"}, {"role": "user", "content": "your suggestion"}]], "kwargs": {}}
+{"fn": "latest_user_text", "args": [[{"role": "user", "content": "Mesh it for FEA"}, {"role": "assistant", "content": "What size?"}, {"role": "user", "content": "your proposal"}]], "kwargs": {}}

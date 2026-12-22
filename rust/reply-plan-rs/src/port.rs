@@ -6,6 +6,7 @@
 use std::sync::LazyLock;
 use turn_rs::port::{at, at_or, number, py_int, py_str, text_at};
 
+use display_names_rs::port::lower;
 use engine_text_rs::port::{compile, translate};
 use fancy_regex::Regex;
 use patch_names_rs::port::casefold;
@@ -15,7 +16,6 @@ use reply_guard_rs::port::is_internal;
 use reply_rules_rs::port::dumps;
 use said_kind_rs::port::{Words, fold};
 use serde_json::{Map, Value, json};
-use unit_clarification_rs::port::lower;
 use vocabulary_rs::port::truthy;
 
 const ENGINE_NOT_CHOSEN: &str = concat!(

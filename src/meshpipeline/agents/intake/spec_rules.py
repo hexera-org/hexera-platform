@@ -4,7 +4,7 @@
 #   body is not found. The fallback when the model gives no reading, and the floor under its reading.
 # Boundaries: reads words and measured facts; stores nothing, asks no model.
 # Collaborates with: agents/intake/model_spec_reader.py (which re-exports it), contracts/model_spec.py (the spec's shape),
-#   application/purpose_map.py (shell and solid words), agents/intake/brief_rows.py (words addressed to the system).
+#   application/mesh_as_table.py (shell and solid words), agents/intake/brief_rows.py (words addressed to the system).
 from __future__ import annotations
 
 import json
@@ -14,6 +14,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
 from meshpipeline.agents.intake.brief_rows import _DIRECTIVE
+from meshpipeline.application import mesh_as_table as MT
 from meshpipeline.contracts import element_words as EW
 from meshpipeline.contracts import model_spec as MS
 from meshpipeline.contracts.ask_words import says_whole_mesh
@@ -339,12 +340,10 @@ _REST = re.compile(r"\b(?:the rest|everything else|all else|anything else|otherw
 
 def _shell_with_kept_solid(head: str, faces, B: Bodies) -> tuple[list[str], list[str]] | None:
     """NOTE-spec7: a clause set that asks for a shell and keeps part of the model solid: (the bodies to shell, the
-    bodies named to keep solid) - every solid clause keeps something (application/purpose_map._kept_solid_clause) or
+    bodies named to keep solid) - every solid clause keeps something (application/mesh_as_table._kept_solid_clause) or
     names a body with no shell word, and some clause asks for a shell alone. None otherwise (the words are read as
     before)."""
-    from meshpipeline.application import purpose_map as pm
-
-    clauses = [c for c in pm._CLAUSES.split(head) if c and c.strip()]
+    clauses = [c for c in MT._CLAUSES.split(head) if c and c.strip()]
     solid = [c for c in clauses if _SOLID.search(c)]
     shell = [c for c in clauses if _SHELL.search(c) and not _SOLID.search(c)]
     if not solid or not shell:
@@ -352,7 +351,7 @@ def _shell_with_kept_solid(head: str, faces, B: Bodies) -> tuple[list[str], list
     kept: list[str] = []
     for c in solid:
         named = B.named(c, faces)
-        if not (pm._kept_solid_clause(c) or (named and not _SHELL.search(c))):
+        if not (MT._kept_solid_clause(c) or (named and not _SHELL.search(c))):
             return None
         kept += [pid for pid in named if pid not in kept]
     asked = [pid for c in shell for pid in B.named(c, faces)]
@@ -399,14 +398,12 @@ def rules_read(words: Sequence[Mapping], facts: Mapping) -> dict:
     """The draft by fixed word rules (always made; the spec when no model answers). Each ask it finds is applied to
     the bodies its words name, later asks over earlier ones; each is told in `said`; an ask about a body it cannot find
     becomes the one question."""
-    from meshpipeline.application import purpose_map as pm
-
     spec = MS.empty()
     all_text = " ".join(str(w.get("text") or "") for w in words)
     B = Bodies(facts, all_text)
     # NOTE-spec7: whether some of the words ask for a shell - then "keep thick regions solid" said on its own names no
     # body and turns none solid (the shell run keeps what is too thick); before, it made every body solid
-    shell_asked = any(pm.mesh_as_of(str(w.get("text") or "")).value == pm.MESH_SHELL for w in words)
+    shell_asked = any(MT.mesh_as_of(str(w.get("text") or "")).value == MT.MESH_SHELL for w in words)
     neighbours = [list(p) for p in facts.get("neighbours") or [] if len(p) == 2]
     question = ""
     welds: dict[str, list[str]] = {}            # a weld's label ("W3") -> the parts its words name
@@ -503,7 +500,7 @@ def rules_read(words: Sequence[Mapping], facts: Mapping) -> dict:
                 ids = target or B.ids
                 _treat(spec, named_now,ids, "shell")
                 done.append(f"{_list(ids, spec, B)} as shells")
-            elif solid_w and not shell_w and not named_any and shell_asked and pm._kept_solid_clause(head):
+            elif solid_w and not shell_w and not named_any and shell_asked and MT._kept_solid_clause(head):
                 # NOTE-spec7: a keep-solid sentence beside a shell ask, naming no body: "the rest" / "everything
                 # else" is every body no ask set yet; "thick regions" is the shell run's to find (it keeps them solid)
                 rest = [pid for pid in B.ids if pid not in MS.treatments(spec)] if _REST.search(head) else []

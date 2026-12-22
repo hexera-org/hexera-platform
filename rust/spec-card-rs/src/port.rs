@@ -6,21 +6,25 @@
 use std::sync::OnceLock;
 
 use body_names_rs::port as names_of;
+use display_names_rs::port::lower;
 use engine_text_rs::port::{compile, sub, translate};
 use fancy_regex::Regex;
 use ground_plane_rs::port::{iterate, type_name};
 use num_bigint::BigInt;
 use serde_json::{Map, Value, json};
 use spec_edits_rs::port::get_at;
-use spec_fields_rs::port::{CARRIED_BY_NOTES, STATUSES, TREATMENTS, is_option, steps};
+use spec_fields_rs::port::{CARRIED_BY_NOTES, STATUSES, is_option, steps};
+use spec_file_rs::port::{
+    NOT_BUILT_WHY, NOT_IN_FILE, Pairs, as_dict, asked_of_file, dict, given, in_file, no_key,
+    not_in_file, or_empty, pairs, pieces_of, rows_of, treated, words,
+};
+use turn_rs::port::dicts::{dict_value, py_dict};
 use turn_rs::port::{
     at, capitalize, equal, general, is_mapping, items, mappings, number, py_int, py_str, text_at,
 };
-use unit_clarification_rs::port::{dict_value, lower, py_dict};
 use vocabulary_rs::port::{str_or_empty, truthy};
 
 type R<T> = Result<T, String>;
-type Pairs = Vec<(Value, Value)>;
 
 const BODY_KEYS: [&str; 5] = [
     "treatment",
@@ -28,34 +32,6 @@ const BODY_KEYS: [&str; 5] = [
     "material",
     "element_order",
     "size_mm",
-];
-/// `DECK_WRITTEN`: the pieces the deck writer writes into the delivered file.
-const DECK_WRITTEN: [&str; 5] = ["bolts", "supports", "gravity", "analysis", "materials"];
-const NOT_BUILT_WHY: &str = "not in the solver file: the analysis model is written when your model has bolts, supports or a \
-    load - the file holds the mesh only";
-const NOT_JOINED: &str =
-    "not in the solver file yet - it holds the mesh only, so these parts are not joined in it";
-const NOT_LOADED: &str =
-    "not in the solver file yet - it holds the mesh only; add the load before you solve";
-/// `NOT_IN_FILE`: why a piece is not in the file yet.
-const NOT_IN_FILE: [(&str, &str); 8] = [
-    ("bolts", NOT_JOINED),
-    ("contact", NOT_JOINED),
-    (
-        "supports",
-        "not in the solver file yet - it holds the mesh only; add the supports before you solve",
-    ),
-    ("gravity", NOT_LOADED),
-    ("forces", NOT_LOADED),
-    ("loads", NOT_LOADED),
-    (
-        "analysis",
-        "not in the solver file yet - it holds the mesh only; add the solution cards before you solve",
-    ),
-    (
-        "materials",
-        "not in the solver file yet - each part names a material number for you to fill in",
-    ),
 ];
 const NOT_IN_FILE_LINE: &str = " - not in the file yet";
 const NO_SETTING_WHY: &str = "no setting for this in the model yet - kept with your notes";
@@ -146,35 +122,6 @@ pattern!(
     r"^(central_node_of|bolts_of|holes_of):([^\n]+)(?:\n?\z)"
 );
 
-/// Python's error for a key that is not there, or that no dict could hold.
-fn no_key(key: &Value) -> R<String> {
-    if let kind @ ("list" | "dict" | "set") = type_name(key) {
-        return Ok(format!("TypeError: unhashable type: '{kind}'"));
-    }
-    let said = py_str(&json!([key]))?;
-    Ok(format!("KeyError: {}", &said[1..said.len() - 1]))
-}
-
-fn dict(v: &Value) -> R<Pairs> {
-    py_dict(&Some(v.clone()))
-}
-
-/// `(v or {}).<method>()`, as pairs.
-fn pairs(v: &Value, method: &str) -> R<Pairs> {
-    if truthy(v) && !is_mapping(v) {
-        let kind = type_name(v);
-        return Err(format!(
-            "AttributeError: '{kind}' object has no attribute '{method}'"
-        ));
-    }
-    dict(v)
-}
-
-/// `v or {}`.
-fn or_empty(v: Value) -> Value {
-    if truthy(&v) { v } else { json!({}) }
-}
-
 /// `(spec or {})[key] or {}`.
 fn part_of(spec: &Value, key: &str) -> R<Value> {
     Ok(or_empty(at(spec, key)?))
@@ -197,11 +144,6 @@ fn with(d: &Value, more: &[(&str, Value)]) -> R<Value> {
     Ok(dict_value(all))
 }
 
-/// Whether a value was said: `v not in (None, "")`.
-fn given(v: &Value) -> bool {
-    !v.is_null() && v != ""
-}
-
 /// Whether a value is this whole number.
 fn is(v: &Value, n: i64) -> bool {
     equal(v, &json!(n))
@@ -210,11 +152,6 @@ fn is(v: &Value, n: i64) -> bool {
 /// `f"{v:g} mm"`.
 fn mm(v: &Value) -> R<String> {
     Ok(format!("{} mm", general(&json!(number(v)?))?))
-}
-
-/// The words a table has for a key, else the key's own.
-fn words<'a>(table: &[(&str, &'a str)], key: &str) -> Option<&'a str> {
-    table.iter().find(|(k, _)| *k == key).map(|(_, w)| *w)
 }
 
 fn analysis_words(a: &str) -> String {
@@ -250,94 +187,6 @@ fn axes_said(axes: &[Value]) -> R<String> {
 }
 
 // ------------------------------------------------------------------------------------- what the solver file carries
-/// Port of `builds_model`: whether the run builds the analysis model.
-pub fn builds_model(spec: Option<Value>) -> Result<bool, String> {
-    let Some(spec) = spec.filter(is_mapping) else {
-        return Ok(false);
-    };
-    for key in ["connections", "constraints", "loads"] {
-        if truthy(&at(&spec, key)?) {
-            return Ok(true);
-        }
-    }
-    Ok(treated(&spec)?.iter().any(|(_, t)| t == "solid_hex"))
-}
-
-/// Port of `in_file`: whether the delivered solver file carries this piece.
-pub fn in_file(piece: Option<String>, spec: Option<Value>) -> Result<bool, String> {
-    let Some(piece) = piece else {
-        return Ok(true);
-    };
-    let written = DECK_WRITTEN.contains(&piece.as_str());
-    Ok(written && (spec.is_none() || builds_model(spec)?))
-}
-
-/// Port of `pieces_of`: the deck pieces one setting asks for.
-pub fn pieces_of(path: String, value: Option<Value>) -> Result<Vec<String>, String> {
-    let value = value.unwrap_or_default();
-    let rows = match &value {
-        Value::Array(rows) => rows.clone(),
-        one if is_mapping(one) => vec![one.clone()],
-        _ => Vec::new(),
-    };
-    let mut kinds = Vec::new();
-    for r in rows.iter().filter(|r| is_mapping(r)) {
-        kinds.push(py_str(&at(r, "kind")?)?);
-    }
-    let some = |here: bool, piece: &str| if here { vec![piece.to_owned()] } else { vec![] };
-    Ok(match steps(&path)[..] {
-        ["connections"] => {
-            let has = |kind: &str| kinds.iter().any(|k| k == kind);
-            [some(has("bolt"), "bolts"), some(has("contact"), "contact")].concat()
-        }
-        ["connections", ..] => some(true, "bolts"),
-        ["constraints", ref rest @ ..] => some(!rows.is_empty() || !rest.is_empty(), "supports"),
-        ["loads", ref rest @ ..] => {
-            let has = |f: &dyn Fn(&str) -> bool| kinds.iter().any(|k| f(k));
-            let named = [
-                some(has(&|k| k == "force"), "forces"),
-                some(has(&|k| k == "grav"), "gravity"),
-                some(has(&|k| k != "grav" && k != "force"), "loads"),
-            ]
-            .concat();
-            if named.is_empty() {
-                some(!rest.is_empty(), "loads")
-            } else {
-                named
-            }
-        }
-        ["analysis", ..] => some(truthy(&value), "analysis"),
-        ["options", "modes" | "freq_max_hz"] => some(true, "analysis"),
-        ["bodies", _, "material"] => some(given(&value), "materials"),
-        _ => Vec::new(),
-    })
-}
-
-/// Port of `asked_of_file`: `pieces_of`, where naming the analysis alone asks nothing of the file.
-pub fn asked_of_file(
-    path: String,
-    value: Value,
-    spec: Option<Value>,
-) -> Result<Vec<String>, String> {
-    if steps(&path) == ["analysis"] && !builds_model(spec)? {
-        return Ok(Vec::new());
-    }
-    pieces_of(path, Some(value))
-}
-
-/// Port of `not_in_file`: the plain reason a row is not in the file yet.
-pub fn not_in_file(pieces: Vec<String>, spec: Option<Value>) -> Result<String, String> {
-    for piece in pieces {
-        if !in_file(Some(piece.clone()), spec.clone())? {
-            if DECK_WRITTEN.contains(&piece.as_str()) {
-                return Ok(NOT_BUILT_WHY.into());
-            }
-            let why = words(&NOT_IN_FILE, &piece);
-            return why.map_or_else(|| Err(no_key(&json!(piece))?), |why| Ok(why.into()));
-        }
-    }
-    Ok(String::new())
-}
 
 /// `_deck_status`: "not possible yet", saying so, when a piece is not in the file.
 fn deck_status(pieces: Vec<String>, spec: &Value) -> R<(&'static str, String)> {
@@ -372,39 +221,6 @@ pub fn said_anything(spec: Option<Value>) -> Result<bool, String> {
         }
     }
     Ok(false)
-}
-
-/// `((spec or {}).get(key) or {}).items()`, those that are mappings, with their ids as words.
-fn rows_of(spec: &Value, key: &str) -> R<Vec<(String, Value)>> {
-    let rows = at(&or_empty(spec.clone()), key)?;
-    let rows = pairs(&rows, "items")?;
-    let rows = rows.into_iter().filter(|(_, v)| is_mapping(v));
-    rows.map(|(k, v)| Ok((py_str(&k)?, v))).collect()
-}
-
-fn as_dict<T: Into<Value>>(rows: Vec<(String, T)>) -> Value {
-    let mut out = Map::new();
-    for (k, v) in rows {
-        out.insert(k, v.into());
-    }
-    dict_value(out.into_iter().map(|(k, v)| (json!(k), v)).collect())
-}
-
-/// `treatments(spec).items()`.
-fn treated(spec: &Value) -> R<Vec<(String, String)>> {
-    let mut out = Vec::new();
-    for (id, b) in rows_of(spec, "bodies")? {
-        let t = at(&b, "treatment")?;
-        if let Some(t) = TREATMENTS.iter().find(|known| t == **known) {
-            out.push((id, (*t).to_owned()));
-        }
-    }
-    Ok(out)
-}
-
-/// Port of `treatments`: body id -> the treatment said for it.
-pub fn treatments(spec: Option<Value>) -> Result<Value, String> {
-    Ok(as_dict(treated(&spec.unwrap_or_default())?))
 }
 
 fn meshed_as(spec: &Value) -> R<&'static str> {

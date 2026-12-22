@@ -11,8 +11,8 @@ use ground_plane_rs::port::{iterate, type_name};
 use num_bigint::BigInt;
 use serde_json::{Value, json};
 use spec_fields_rs::port::{clean, empty, is_option, length, steps};
+use turn_rs::port::dicts::{dict_value, py_dict};
 use turn_rs::port::{at, equal, general, is_mapping, items, number, py_int, py_str, text_at};
-use unit_clarification_rs::port::{dict_value, py_dict};
 use user_notes_rs::port::is_digit;
 use vocabulary_rs::port::truthy;
 
@@ -183,10 +183,12 @@ pub fn get_at(spec: Value, path: String) -> Result<Value, String> {
     for name in steps(&path) {
         held = if is_mapping(&held) {
             at(&held, name)?
-        } else if let (Value::Array(rows), Some(i)) = (&held, place(name)?) {
-            within(&i, rows.len()).map_or(Value::Null, |i| rows[i].clone())
+        } else if let Value::Array(rows) = &held
+            && let Some(i) = place(name)?.and_then(|i| within(&i, rows.len()))
+        {
+            rows[i].clone()
         } else {
-            Value::Null
+            return Ok(Value::Null);
         };
     }
     Ok(held)
@@ -376,6 +378,15 @@ pub fn edits_overtaken(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_path_past_what_is_there_is_none() {
+        let spec = json!({"loads": [], "options": [1, 2]});
+        assert_eq!(get_at(spec.clone(), "lOads.\u{b2}".into()), Ok(Value::Null));
+        assert_eq!(get_at(spec.clone(), "options.1".into()), Ok(json!(2)));
+        assert_eq!(get_at(spec.clone(), "options.7.x".into()), Ok(Value::Null));
+        assert!(get_at(spec, "options.\u{b2}".into()).is_err());
+    }
 
     #[test]
     fn a_later_whole_size_replaces_a_body_size() {

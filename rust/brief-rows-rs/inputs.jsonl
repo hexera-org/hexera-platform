@@ -4416,3 +4416,9 @@
 {"fn": "bound_places", "args": [[{"about": null}], {}]}
 {"fn": "placed", "args": [[{"x": 1}]]}
 {"fn": "bound_places", "args": [[{"x": 1}], {}]}
+{"fn": "question_kept", "args": ["Which surface 3 do you mean? Click it on the model.", [{"name": "the flanges"}], [{"text": "refine here", "faces": [{"id": "Part_1_Face_3", "label": "Face 3"}]}]]}
+{"fn": "question_kept", "args": ["Where is the interface 2 - click it.", [{"name": "the flanges"}], [{"text": "refine here", "faces": [{"id": "Part_2_Face_2", "label": "Face 2"}]}]]}
+{"fn": "question_kept", "args": ["Is the preface 12 the one?", [{"name": "the flanges"}], [{"text": "refine here", "faces": [{"id": "Part_1_Face_12", "label": "Face 12"}]}]]}
+{"fn": "question_kept", "args": ["Which face 3 do you mean?", [{"name": "the flanges"}], [{"text": "refine here", "faces": [{"id": "Part_1_Face_3", "label": "Face 3"}]}]]}
+{"fn": "question_kept", "args": ["Is it SURFACE_3 or Face 4?", [{"name": "the flanges"}], [{"text": "refine here", "faces": [{"id": "Part_1_Face_4", "label": "Face 4"}]}]]}
+{"fn": "question_kept", "args": ["Where on the Surface 3 should it go?", [{"name": "the flanges"}], [{"text": "refine here", "faces": [{"id": "Part_1_Face_3", "label": "Face 3"}]}]]}
