@@ -25,7 +25,8 @@ MODULE = "meshpipeline.engineer.routes.hexcore"
 #: what the hex core planner reads of the run's state (engines/bodyfit/driver.plan_case, ground_of, may_wrap): the
 #: openings and ground the user marked, the up axis, the flow's kind - never the user's words or a fidelity pick read
 #: from them (the audit, 16 Dec: those are the engineer's to read, and reach a build only as its commands)
-PLAN_STATE = ("intake_patches", "up_axis", "flow_topology")
+#: ("far_field": what a build with no staged run is given of the flow round the body - a study's: card_part.around_of)
+PLAN_STATE = ("intake_patches", "up_axis", "flow_topology", "far_field")
 #: the run's own outputs in a staged workspace - never copied into a build's case (each build writes its own)
 NOT_INPUTS = ("mesh_quality.json", "bodyfit_spec.json", "bodyfit_report.json", "bodyfit_outcome.json",
               ".native_pass", "result.json")
@@ -580,7 +581,7 @@ def plan_overrides(plan: dict[str, Any], controls: list[dict[str, Any]], scene: 
                 if c.get("elements_through_thickness"):
                     note += ("; the cells through a thin wall are the hex core's own (half the local thickness), "
                              "not a setting")
-                done(note)
+                done(note, ok=bool(ppc) or not c.get("elements_through_thickness"))
     _one_wall_size(plan, controls, applied)
     groups = [g for g in groups if g["faces"]]
     if groups:
@@ -1108,6 +1109,14 @@ def commands_only(ws: Path, state: dict[str, Any] | None) -> dict[str, Any]:
     return {k: v for k, v in dict(state or {}).items() if k not in WORDS_STATE}
 
 
+def flow_round(ws: Path, state: dict[str, Any] | None) -> None:
+    """The flow's direction and reference length into a case that no run staged (a study's or family's build), where a
+    run's staging writes them (agents/builder/workspace)."""
+    ff = dict((state or {}).get("far_field") or {})
+    if ff and not (ws / "far_field_request.json").exists():
+        (ws / "far_field_request.json").write_text(json.dumps(ff), encoding="utf-8")
+
+
 def _from_base(base: Path, ws: Path) -> bool:
     """The run's staged inputs copied into this build's case (files only; the run's own outputs left behind)."""
     if not base.is_dir():
@@ -1139,6 +1148,7 @@ def _plan(job: dict[str, Any]) -> None:
         base = str(job.get("base") or "")
         if not (base and _from_base(Path(base), ws)):
             _stage(job, ws, scene_path.with_suffix(".npz"))
+        flow_round(ws, job.get("state"))
         state = commands_only(ws, job.get("state"))
         flow = next((str(c["direction"]) for c in reversed(controls) if c.get("op") == "flow"), "")
         if flow:      # the hex core reads a declared flow axis from the far-field request, beside what the run set

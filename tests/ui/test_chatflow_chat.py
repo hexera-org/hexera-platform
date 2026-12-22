@@ -334,8 +334,7 @@ def test_a_retried_model_call_shows_one_plain_line_then_the_answer(live):
 
 
 #: the server's own line for a failed turn (application/engineer_chat.NO_ANSWER)
-SERVER_NO_ANSWER = ("Opus could not answer that just now. Send the message again, or press Proceed to build the plan as "
-                    "it stands.")
+SERVER_NO_ANSWER = ("Opus could not answer that just now. Send the message again.")
 
 
 def test_a_failed_turn_says_the_servers_own_line(live):

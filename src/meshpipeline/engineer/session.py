@@ -202,6 +202,11 @@ def _effective(controls: list[dict[str, Any]]) -> set[str]:
     return set(seen.values())
 
 
+def _size_or_count(c: dict[str, Any]) -> str:
+    return (f"the count of about {int(c['elements']):,}" if c.get("op") == "count_target"
+            else f"the base size of {float(c['size_mm']):g} mm")
+
+
 def _part_of(route: Any) -> str:
     """The part a route builds from, without opening it: a rebuild of the same commands on another part (a repaired
     one) is a new try. "" when the route does not say."""
@@ -493,6 +498,9 @@ class EngineerSession:
         #: said just before this run's first build (record.mark_building): a message kept from then on goes into the
         #: next run unless this run's last look claims it (claim_this: record.decide_midrun) - the run sets both
         self.on_lock: Callable[[], None] | None = None
+        #: WHAT THE PART IS MESHED FOR CHANGED IN THIS TURN (engineer/ws_tools/route_set): given the analysis, the chat
+        #: binds this session to its route (adopt) and gives back the new job's header; None outside a chat turn
+        self.on_route: Callable[[str], Awaitable[dict[str, Any]]] | None = None
         self.claim_this: Callable[[str], bool] | None = None
         #: a change run started for messages sent during the last run: where it begins (FOLLOWUP_FROM's keys)
         self.followup_from = "delivered"
@@ -504,10 +512,61 @@ class EngineerSession:
         """THE USER CHANGED WHAT THE MESH IS FOR (FEA to CFD or back: the part check was opened again and confirmed):
         the record goes on as that job's. The engine, the commands and the plan were the old job's and go; the model
         starts a new thread whose header says the new job; the chat, the builds and their numbers stay to be read."""
-        was = str(self.s.get("purpose") or "")
-        self.s.update(purpose=purpose, engine=CAT.default_engine(purpose), engine_as_asked=False, proposed_engine=None,
+        was = self._job_name()
+        self.s.update(purpose=purpose, flow=None, engine=CAT.default_engine(purpose), engine_as_asked=False, proposed_engine=None,
                       controls=[], messages=[], effort_mark="", delivered=None, card_plan="", plan_to_build=False,
                       changed_from=was, facts_said={})
+
+    def _job_name(self) -> str:
+        """What this record's mesh is for, in a few words: FEA, or CFD with the flow it is planned for."""
+        flow = {"external": " (flow around the part)", "internal": " (flow through the part)"}.get(
+            str(self.s.get("flow") or ""), "")
+        return str(self.s.get("purpose") or "").upper() + flow
+
+    def on_flow(self, flow: str) -> None:
+        """THE FLOW THIS TURN PLANS FOR ("external", "internal", "" on FEA): a record that was planned for the other one
+        starts again as another analysis does - its mesher, commands and plan were that flow's."""
+        had = self.s.get("flow")
+        if had is not None and had != flow:
+            self._analysis_changed(self.purpose)
+        self.s["flow"] = flow
+
+    def adopt(self, *, purpose: str, flow: str, routes: dict[str, Any], final_check: Any,
+              reading: dict[str, Any]) -> dict[str, Any]:
+        """THIS TURN GOES ON AS ANOTHER JOB (the user's message meant another analysis): the record starts that job's plan
+        from nothing, the turn's tools work on its route, the conversation goes on. The new job's header, for Opus."""
+        if purpose != self.purpose:
+            self._analysis_changed(purpose)
+        self.purpose = purpose
+        self.on_flow(flow)
+        self.routes, self.final_check, self.part_reading = routes, final_check, reading
+        self.scene = None
+        for held in ("_volumes", "_cutters", "_part_builds"):
+            self.__dict__.pop(held, None)
+        self.t.update(proposed_engine=None, best=None, best_scores=None, plan_given=False, part_reading=dict(reading))
+        return {"job": self._job_header(self._ensure_scene())}
+
+    def _job_header(self, sc: Scene) -> str:
+        """What the job is, the part, the mesher in force and what was named: how a thread starts."""
+        # (the default is said only of the default engine: a typed engine is the user's - end_to_end R3)
+        is_default = self.s["engine"] == CAT.default_engine(self.purpose)
+        now = self._job_name() or self.purpose.upper()
+        header = (f"Job: {now} mesh. The part: {json.dumps(sc.summary())}. "
+                  f"Engine now: {self.s['engine']} ("
+                  + (f"the default for {self.purpose.upper()}" if is_default else "not the default: set for this job")
+                  + "; change it with set_engine when the user's meaning calls for another).")
+        if self.s.get("changed_from"):
+            header += (f" The user changed what this mesh is for: it was {self.s['changed_from']}, it is "
+                       f"{now} now. The old commands and plan are gone; look_record has the "
+                       "conversation so far and the old builds.")
+        kind = self._job_words()
+        if kind:
+            header += " " + kind
+        named = self._named()
+        if named:
+            header += (" Named in this run (the user's own names; the delivered case carries them as they are): "
+                       + json.dumps(named))
+        return header
 
     # ------------------------------------------------------------------------------------------------ persistence
     def save(self) -> None:
@@ -970,23 +1029,7 @@ class EngineerSession:
                 self._chat("told", pressed, picks=[] if words else self.t["picks"], mode=mode,
                            pictures=[] if words else shown)
         if not self.s["messages"]:
-            # (the default is said only of the default engine: a typed engine is the user's - end_to_end R3)
-            is_default = self.s["engine"] == CAT.default_engine(self.purpose)
-            header = (f"Job: {self.purpose.upper()} mesh. The part: {json.dumps(sc.summary())}. "
-                      f"Engine now: {self.s['engine']} ("
-                      + (f"the default for {self.purpose.upper()}" if is_default else "not the default: set for this job")
-                      + "; change it with set_engine when the user's meaning calls for another).")
-            if self.s.get("changed_from"):
-                header += (f" The user changed what this mesh is for: it was {str(self.s['changed_from']).upper()}, it is "
-                           f"{self.purpose.upper()} now. The old commands and plan are gone; look_record has the "
-                           "conversation so far and the old builds.")
-            kind = self._job_words()
-            if kind:
-                header += " " + kind
-            named = self._named()
-            if named:
-                header += (" Named in this run (the user's own names; the delivered case carries them as they are): "
-                           + json.dumps(named))
+            header = self._job_header(sc)
             self.live = [{"role": "system", "content": self._system_text(PR.engineer())},
                          {"role": "user", "content": header}]
         else:
@@ -1667,8 +1710,16 @@ class EngineerSession:
         if problems:
             return {"refused": problems}
         control = {"id": f"C{self.s['next_control']}", **control}
+        kept, gone = CTL.one_size([*self.s["controls"], control])
+        if any(c is control for c in gone):
+            other = next(c for c in reversed(kept) if CTL.base_size(c) or c.get("op") == "count_target")
+            return {"refused": [f"{_size_or_count(other)} is in force ({other.get('id')}) and a base size and an element "
+                                "count set the same thing: remove it first to use this instead"]}
         self.s["next_control"] += 1
-        self.s["controls"].append(control)
+        self.s["controls"] = kept
+        if gone:
+            warnings = [*warnings, f"{', '.join(_size_or_count(c) for c in gone)} is gone: a base size and an element "
+                                   "count set the same thing, and this one is in force now"]
         self.t["warnings"] += warnings
         return {"set": control["id"], "warnings": warnings, "commands_now": len(self.s["controls"])}
 
@@ -2588,6 +2639,7 @@ class EngineerSession:
             self.t["locked"] = ACC.digest(self.t["lines"])
         bid = f"b{self.s['next_build']}"
         self.s["next_build"] += 1
+        self.s["controls"] = CTL.one_size(self.s["controls"])[0]         # (a record from before the rule)
         controls = self._with_room([dict(c) for c in self.s["controls"]], route)
         if hasattr(route, "spots"):
             route.spots = True          # (a build that fails at a spot stops there: fix_spot, fix_wall)
@@ -3329,6 +3381,7 @@ class EngineerSession:
         # THE WORKSPACE'S OWN CHECKS OF A REPLY (ws_registry hook reply_check, engineer/ws_tools/lead_promises: no
         # promise of a later action with no room for it; a study's budget said in words). A check sends the reply back
         # for Opus to rewrite; it never edits Opus's words
+        self.t["reply_plan"] = plan
         for got in WS.run_hooks("reply_check", self, message):
             if isinstance(got, dict) and got.get("refused"):
                 return {"refused": str(got["refused"])}
@@ -3338,6 +3391,7 @@ class EngineerSession:
             return refused
         if plan:
             self.s["card_plan"] = plan
+            self.s["card_plan_controls"] = [dict(c) for c in self.s["controls"]]    # (what it was written for)
             self.s["plan_to_build"] = True
             self.t["plan_given"] = True         # (the plan goes on the live card: engineer_chat._plan_card)
         elif self.s.get("delivered"):

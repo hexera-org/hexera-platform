@@ -144,12 +144,14 @@ def repair_of(row: dict[str, Any] | None) -> dict[str, Any]:
 
 def put_up(session_id: str, kind: str, ref: Any, card_title: str, *, rows: Any = (), what: str = "",
            data: dict[str, Any] | None = None, turn: str = "",
-           repair: dict[str, Any] | None = None, form: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+           repair: dict[str, Any] | None = None, form: dict[str, Any] | None = None,
+           part: dict[str, Any] | None = None) -> list[dict[str, Any]]:
     """WHAT WILL BE BUILT IS NOW THIS. The card that waits is changed in place: same id, the next revision; with none
     waiting (none yet, or the last was approved) a new card goes up. The same content again changes nothing. `what`: the
     mark of its content (finger), when its rows do not say all of it; `data`: what its press needs to start exactly
     this; `turn`: the reply that put it up; `repair`: the repair choice it carries (else the card's own as it was, and
-    direct on a new card); `form`: the plan as a form (application/card_form), None for a card with none. Returns the older studies, families or versions it replaced."""
+    direct on a new card); `form`: the plan as a form (application/card_form), None for a card with none; `part`: the part
+    that plan is for, as this revision holds it (application/card_part.part_of). Returns the older studies, families or versions it replaced."""
     sid = str(session_id)
     rows = [[str(x) for x in r] for r in rows or () if isinstance(r, list | tuple) and len(r) == 2]
     mark = finger(kind, ref, card_title, rows, what)
@@ -174,6 +176,7 @@ def put_up(session_id: str, kind: str, ref: Any, card_title: str, *, rows: Any =
            "revision": int(prev.get("revision") or 1) + 1 if live else 1,
            "kind": kind, "ref": ref, "title": card_title, "rows": rows, "finger": mark, "state": WAITING, "at": now,
            "turn": turn, "data": dict(data or {}), "form": dict(form) if form else None,
+           "part": dict(part) if part else None,
            "repair": repair_of({"repair": repair}) if repair is not None else repair_of(prev if live else None),
            # (the last plan of Opus's that was on the card: the same plan still kept in its record is not a new one)
            "last_plan": what if kind == "plan" else (prev or {}).get("last_plan") or ""}
@@ -184,6 +187,21 @@ def put_up(session_id: str, kind: str, ref: Any, card_title: str, *, rows: Any =
     logger.info("card rule: card %s revision %s is %s, in place of %s - session=%s", row["id"], row["revision"], kind,
                 [f"{r.get('kind')}:{r.get('ref')}" for r in replaced] or "nothing", sid)
     return replaced
+
+
+def hold_part(session_id: str, card_id: str, revision: int, part: dict[str, Any]) -> bool:
+    """THE PART MOVED ON UNDER THE CARD (Opus set another flow, a role was set, the check measured more): the waiting card
+    holds it at its next revision, so a press is always of what is drawn. A card that held none yet (one from before the
+    part was kept on it) takes it as it stands: nothing it showed changed. False when the card is not the one read."""
+    row = front(str(session_id))
+    if row is None or row.get("state") != WAITING or row.get("id") != card_id \
+            or int(row.get("revision") or 0) != int(revision):
+        return False
+    if not _write(str(session_id), {**row, "part": part,
+                                     "revision": int(revision) + (1 if (row.get("part") or {}).get("analysis") else 0)}):
+        return False
+    push_changed(str(session_id))
+    return True
 
 
 def _waiting_studies(session_id: str) -> list[dict[str, Any]]:
@@ -342,13 +360,14 @@ def not_started(session_id: str, card_id: str) -> None:
         _write(session_id, {**{k: v for k, v in row.items() if k != "pressed_at"}, "state": WAITING})
 
 
-def shown(row: dict[str, Any] | None, *, missing: str = "",
+def shown(row: dict[str, Any] | None, *, missing: str = "", missing_row: str = "",
           suggest: tuple[bool, str] = (False, "")) -> dict[str, Any] | None:
     """The card as the page draws it (contracts/workspace.LiveCard). None when there is none to show. `suggest`: whether
     the part check's findings suggest repairing first, and why. Its form (when it has one) carries the revision its
     `saved` values are at: the card's."""
     if row is None or row.get("state") == WITHDRAWN:
         return None
+    from meshpipeline.application.card_form import page_form
     approved = row.get("state") == APPROVED
     kept = repair_of(row)
     locked = REPAIR_LOCKED.get(str(row.get("kind")), "")
@@ -358,11 +377,12 @@ def shown(row: dict[str, Any] | None, *, missing: str = "",
     return {"id": str(row.get("id")), "revision": int(row.get("revision") or 1), "kind": row.get("kind"),
             "ref": row.get("ref"), "title": str(row.get("title") or title(str(row.get("kind")))),
             "rows": list(row.get("rows") or []), "state": APPROVED if approved else WAITING,
-            "can_approve": not approved and not missing, "missing": "" if approved else missing, "button": BUTTON,
+            "can_approve": not approved and not missing, "missing": "" if approved else missing,
+            **({"missing_row": missing_row} if missing_row and not approved else {}), "button": BUTTON,
             "started": {"job_id": (row.get("started") or {}).get("job_id"),
                         "study_id": (row.get("started") or {}).get("study_id")} if approved else None,
             "repair": repair,
-            **({"form": {**row["form"], "revision": int(row.get("revision") or 1)}} if row.get("form") else {})}
+            **({"form": {**page_form(row["form"]), "revision": int(row.get("revision") or 1)}} if row.get("form") else {})}
 
 
 def said_to_opus(session_id: str) -> str:
@@ -470,10 +490,10 @@ def quoted(session: Any, said: Any) -> str:
     return ""
 
 
-def ask_part_again(session_id: str, key: str, *, said: str, why: str, analysis: str) -> bool:
-    """OPUS READ THAT THE PART CHECK MUST OPEN AGAIN (its reopen_part_check, once quoted() passed): kept for the turn
+def ask_part_again(session_id: str, key: str, *, said: str, why: str) -> bool:
+    """OPUS READ THAT A PART CHECK THAT DID NOT FINISH MUST RUN AGAIN (its reopen_part_check, once quoted() passed): kept for the turn
     `key`; the API opens it through the message authority when it collects that turn's reply."""
-    return _write(session_id, {"key": str(key), "said": str(said), "why": str(why), "analysis": str(analysis),
+    return _write(session_id, {"key": str(key), "said": str(said), "why": str(why),
                                "state": ASKED, "at": time.time()}, PART_AGAIN)
 
 

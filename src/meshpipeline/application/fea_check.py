@@ -55,7 +55,7 @@ def stage_route(stored: dict | None, messages, *, opus: str | None = None) -> st
 
 def opus_stage(session) -> str:
     """THE STAGE OF A PART OPUS OWNS (clean-out, 20 Dec): the route the one ownership check stands on
-    (engineer_chat.early_route before the plan step - what Opus set with set_route / reopen_part_check wins there -,
+    (engineer_chat.early_route before the plan step - what Opus set with set_route wins there -,
     the session's own route at it and after), so the stage, who answers and the card agree; never a second reading of
     the words. "" while the purpose is still open (Opus asks). Never raises: unknown is "" (no stage yet)."""
     try:

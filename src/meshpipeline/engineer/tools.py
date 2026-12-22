@@ -265,7 +265,8 @@ ACT = [
           {"min_quality": 0.2, "sources": {"min_quality": {"from": "user", "quote": "no element worse than 0.2"}}}),
     _tool("set_count_target", "Aim for about this many elements: every size is scaled together by the factor a "
           "quick surface mesh of the part says lands it, so ONE build lands near it (never exact); it is built again "
-          "only when the real count lands far off, and the build says so. "
+          "only when the real count lands far off, and the build says so. A count and a base size on the whole part set "
+          "the same thing: one is in force, the one set last by the user, else the base size. "
           "Above the cells built without asking (the system prompt gives the number) needs the user's own words.",
           {"elements": {"type": "integer"}, "sources": _sources("elements")}, ["elements", "sources"],
           {"elements": 500000, "sources": {"elements": {"from": "user", "quote": "about half a million cells"}}}),
@@ -624,7 +625,8 @@ ABOUT_RUN = ("fits_plan", "changes_plan", "question")
 REPLY = _tool("reply", "Answer the user now, in ONE short chat message: what you will do with the numbers as "
               "targets, or the answer to their question with real numbers from the record. Ends this turn. "
               "`plan`: the plan in one line of targets - it goes on the part's card, which only its Proceed button starts. Give "
-              "it whenever what should be built changed (leave it out when nothing changed: the card stays as it is). "
+              "it whenever what should be built changed (leave it out when nothing changed: the card stays as it is). Its "
+              "numbers are the ones your commands set: the card shows both. "
               "`about_run`: only while a run is going.",
               {"message": {"type": "string"}, "plan": {"type": "string"},
                "about_run": {"type": "string", "enum": list(ABOUT_RUN), "description":

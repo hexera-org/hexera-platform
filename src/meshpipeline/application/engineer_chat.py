@@ -39,10 +39,9 @@ PART_NOT_READ_TEXT = ("[Nobody typed this, and the user does not see it. The par
                       "was being read. Tell them in one plain sentence, say what you can still do from the geometry "
                       "check's facts or what file would work, and answer anything they sent since that is still "
                       "open. Never mention this note or any message they did not write.]")
-#: said when a talk turn could not be answered (the plan still stands; the user may send again or Proceed). A plain
-#: notice of the code's, never in Opus's first person (wave 4 decision 2)
-NO_ANSWER = ("Opus could not answer that just now. Send the message again, or press Proceed to build the plan as it "
-             "stands.")
+#: said when a talk turn could not be answered: the card does not have that message, so its Proceed waits until Opus has
+#: read it (card_press.OPUS_MISSED). A plain notice of the code's, never in Opus's first person (wave 4 decision 2)
+NO_ANSWER = "Opus could not answer that just now. Send the message again."
 #: the same before any plan was given: there is nothing to press Proceed on
 NO_PLAN_YET = "Opus could not finish that just now, so there is no plan yet. The next message asks Opus again."
 #: the engineer's first turn at the plan step, when the conversation has no talk yet: told to Opus as a fact of a turn
@@ -125,11 +124,31 @@ def handed_off(session) -> bool:
     stage settled a solid (the shell could not be made: the part is meshed as a solid, by Opus), nor once a later
     message took the route back (purpose_map._opus_set). Unknown raises: owns reads that as its unknown owner."""
     from meshpipeline.application import purpose_map as pm
-    if pm.opus_route(list(getattr(session, "messages", None) or []))[0] != pm.OPUS_NOT:
+    if route_read(session)[0] != pm.OPUS_NOT:
         return False
     from meshpipeline.application import shell_check
     mesh_as, settled = shell_check.stage_settled(str(getattr(session, "id", "") or ""))
     return not (settled and mesh_as == pm.MESH_SOLID)
+
+
+def route_read(session) -> tuple[str, Any]:
+    """WHAT THE PART IS MESHED FOR, as purpose_map.opus_route says it: the plan's one record (application/plan_record) once
+    Opus or a Save of the card set it; else what a session from before that record carries on its messages, where a part
+    Opus handed to an older route (opus_meshes false) is kept too."""
+    from meshpipeline.application import plan_record as PLAN
+    from meshpipeline.application import purpose_map as pm
+    to = PLAN.analysis(PLAN.read(getattr(session, "id", None)))
+    return pm.set_route_of(to) if to else pm.opus_route(list(getattr(session, "messages", None) or []))
+
+
+def _route_state(session) -> dict:
+    """The purpose and dimensionality the part is on: the record's once it is set (Opus meshes solids and 3D flows), else
+    the session's own columns, as its last plan wrote them."""
+    from meshpipeline.application import plan_record as PLAN
+    purpose = PLAN.RUN_PURPOSE.get(PLAN.analysis(PLAN.read(getattr(session, "id", None))))
+    if purpose:
+        return {"purpose": purpose, "dimensionality": "3D"}
+    return {"purpose": getattr(session, "purpose", None) or "", "dimensionality": getattr(session, "dimensionality", None) or ""}
 
 
 def solid_path(session) -> bool:
@@ -141,8 +160,7 @@ def solid_path(session) -> bool:
     if session is None or not getattr(session, "id", None):
         return False
     from meshpipeline.engines import fea_driver as FD
-    state = {"purpose": getattr(session, "purpose", None) or "",
-             "dimensionality": getattr(session, "dimensionality", None) or "",
+    state = {**_route_state(session),
              "intake_patches": list(getattr(session, "intake_patches", None) or [])}
     return FD.applies(state) and _stage_says_solid(session)
 
@@ -153,53 +171,50 @@ def cfd_path(session) -> bool:
     if session is None or not getattr(session, "id", None):
         return False
     from meshpipeline.engines import cfd_engineer as CE
-    return CE.applies({"purpose": getattr(session, "purpose", None) or "",
-                       "dimensionality": getattr(session, "dimensionality", None) or ""}) \
+    return CE.applies(_route_state(session)) \
         and CE.engineer_upload(getattr(session, "geometry_source", None))
 
 
-def flow_of(session) -> dict:
-    """What the talk's route needs of a CFD session's flow: through a part, its kind and the openings the user
-    approved (the run's intake_patches); {} round a body or for anything else."""
-    from meshpipeline.engines import cfd_engineer as CE
-    if session is None or not (CE.internal_flow({"purpose": getattr(session, "purpose", None) or ""})
-                               or early_through(session)):
-        return {}
-    patches = [dict(p) for p in getattr(session, "intake_patches", None) or [] if isinstance(p, dict)]
-    return {"flow_topology": "internal", "intake_patches": patches}
+def on_record(session) -> bool:
+    """What the part is meshed for is on the plan's one record (application/plan_record)."""
+    from meshpipeline.application import plan_record as PLAN
+    return bool(PLAN.analysis(PLAN.read(getattr(session, "id", None))))
 
 
-def early_through(session) -> bool:
-    """Before the plan step, with no purpose written yet: the flow goes through the part (the early route's internal
-    CFD) - as Opus set it (its set_route, purpose_map.opus_route); no word pattern reads it. Never raises."""
-    if session is None or str(getattr(session, "purpose", "") or "").strip():
+def flow_through(session) -> bool:
+    """The flow goes through the part: as it is set (route_read), else as the session's last plan was. Never raises."""
+    if session is None:
         return False
     try:
         from meshpipeline.application import purpose_map as pm
-        _kind, reading = pm.opus_route(list(getattr(session, "messages", None) or []))
-        return reading.route == pm.ROUTE_FLOW and reading.topology == "internal"
+        _kind, reading = route_read(session)
+        if reading.route:
+            return reading.route == pm.ROUTE_FLOW and reading.topology == "internal"
+        from meshpipeline.engines import cfd_engineer as CE
+        return CE.internal_flow({"purpose": getattr(session, "purpose", None) or ""})
     except Exception:  # noqa: BLE001 - unknown: round a body, as before
         return False
 
 
-def set_flow(session) -> str:
-    """The flow Opus set for this part with its set_route - "internal" (through it) or "external" (around it) - "" when
-    it set none. The part check follows it: its own guess from the shape never stands against it (Areen, 22 Dec: a
-    propeller planned as external flow was shown with an inlet and six outlets). Never raises."""
-    try:
-        from meshpipeline.application import purpose_map as pm
-        _kind, reading = pm.opus_route(list(getattr(session, "messages", None) or []))
-        topology = str(reading.topology or "") if reading.route == pm.ROUTE_FLOW else ""
-        return topology if topology in ("internal", "external") else ""
-    except Exception:  # noqa: BLE001 - unknown: nothing set
-        return ""
+def flow_of(session) -> dict:
+    """What the talk's route needs of a flow through the part: its kind and its openings - the ones set for it
+    (application/card_part.patches_of), else a session's from before the plan's record; {} for anything else."""
+    if session is None or not flow_through(session):
+        return {}
+    from meshpipeline.application import plan_record as PLAN
+    if PLAN.flow(PLAN.read(getattr(session, "id", None))) == "internal":
+        return flow_set(str(session.id)) or {}
+    return {"flow_topology": "internal", "intake_patches": [
+        dict(p) for p in getattr(session, "intake_patches", None) or [] if isinstance(p, dict)]}
 
 
-def through_confirmed(session) -> bool:
-    """Through a part: the part check confirmed what the run needs - an inlet and an outlet among the openings
-    (intake_patches) and what the file is (input_kind) - nothing assumed in their place."""
-    kinds = {str(p.get("type") or "") for p in getattr(session, "intake_patches", None) or [] if isinstance(p, dict)}
-    return {"inlet", "outlet"} <= kinds and bool(str(getattr(session, "input_kind", "") or "").strip())
+def flow_set(session_id: str) -> dict | None:
+    """flow_of, from the plan's record alone: None round a body, on FEA, or with nothing set."""
+    from meshpipeline.application import card_part as CARD
+    from meshpipeline.application import plan_record as PLAN
+    if PLAN.flow(PLAN.read(session_id)) != "internal":
+        return None
+    return {"flow_topology": "internal", "intake_patches": CARD.patches_of(CARD.stage_of(session_id))}
 
 
 def purpose_of(session) -> str:
@@ -259,9 +274,8 @@ def early_route(session) -> str | None:
     going, no upload yet, a whole thermal model or a drawing file, a shell or shell + solid the stage settled, or a
     route Opus itself said it does not mesh (set_route with opus_meshes false: a shell, shell + solid, 2D plane stress,
     a 2D flow).
-    The route is purpose_map.opus_route's: what Opus set with its set_route (engineer/ws_tools/route_set); no word
-    table reads the user's words here (decision 3, 20 Dec). (Through a part the intake still asks for the openings on
-    the part check - its stage turns are its own - and Proceed waits for them: card_press.OPENINGS_FIRST.)"""
+    The route is what Opus set with its set_route (route_read); no word table reads the user's words here (decision 3,
+    20 Dec)."""
     if session is None or not getattr(session, "id", None) or getattr(session, "job_id", None):
         return None
     ref = getattr(session, "geometry_source", None)
@@ -269,10 +283,9 @@ def early_route(session) -> str | None:
         return None
     from meshpipeline.application import purpose_map as pm
     from meshpipeline.engines import cfd_engineer as CE
-    messages = list(getattr(session, "messages", None) or [])
     # (THE LATEST ROUTE OPUS SET WINS: a session whose analysis changed after its check carries the old one in its
     # purpose until the new plan is pressed)
-    kind, reading = pm.opus_route(messages)
+    kind, reading = route_read(session)
     if kind == pm.OPUS_NOT:
         return None
     if not reading.route and str(getattr(session, "purpose", "") or ""):
@@ -313,28 +326,19 @@ def mark_early(session_id: str, route: str | None) -> None:
 
 def _route_now(session_id: str, purpose: str, flow: dict | None) -> tuple[str, dict | None]:
     """THE ROUTE IN FORCE AS A TURN STARTS (dev-areen, 20 Dec, session 0ce4b579: a message queued behind the one whose
-    turn set the route was asked "what is it for?" again): the early marker (mark_early) is written as each message is
-    queued - before an earlier turn's set_route is applied, or even made. So before the plan step a turn starting now
-    reads it again: the route Opus set that the API has not applied yet (route_set.pending), else - on a marker that
-    says nothing is set - the session's row as it stands (the route applied since the message was queued). The marker
-    is written again and the turn's purpose and flow follow it. (the turn's purpose, its flow); as given when nothing
-    changed. Never raises."""
+    turn set the route was asked "what is it for?" again): a message is queued before an earlier turn has set the route,
+    so the turn reads the plan's record as it stands now, and the early marker follows it. (the turn's purpose, its
+    flow); as given when nothing is set on the record. Never raises."""
+    from meshpipeline.application import plan_record as PLAN
     from meshpipeline.engineer.ws_tools import route_set as RS
     try:
-        early = RS._early(session_id)
-        if early is None or early == "plan":
+        to = PLAN.analysis(PLAN.read(session_id))
+        if to not in PLAN.RUN_PURPOSE:
             return purpose, flow
-        purpose_now, flow_now, route = RS.carry(session_id, RS.pending(session_id), purpose, flow)
-        if not route and early == EARLY_UNSAID:
-            row, run_going = _load_row(session_id)
-            route = (turn_route(row) or "") if row is not None and not run_going else ""
-            if route:
-                purpose_now, flow_now = purpose_of(row), flow_of(row) or None
-        if not route or (route == early and purpose_now == purpose):
-            return purpose, flow
-        mark_early(session_id, route)
-        logger.info("engineer chat: the turn starts on the route set before it (%s) - session=%s", route, session_id)
-        return purpose_now, flow_now
+        now, topology = PLAN.ANALYSES[to]
+        if RS._early(session_id) not in (None, "plan", now):
+            mark_early(session_id, now)
+        return now, flow_set(session_id) if topology == "internal" else None
     except Exception:  # noqa: BLE001 - the turn goes on the route it was asked on
         logger.warning("engineer chat: the route in force was not read again - session=%s", session_id, exc_info=True)
         return purpose, flow
@@ -535,6 +539,21 @@ def busy(session_id: str) -> bool:
         return False
 
 
+def missed(session_id: str) -> float:
+    """When the newest message was sent, if Opus never answered it (its turn failed or was lost): what the user said is
+    not in any plan. 0 when it was answered, is being answered, was stopped by the user, or nobody typed it. Never
+    raises."""
+    from meshpipeline.application import chat_extras as CX
+    try:
+        row = owed(str(session_id)) or {}
+        if not row or going(row) or str(row.get("status") or "") not in (*GOING, "failed") \
+                or CX.unasked(str(session_id), str(row.get("key") or "")) is not None:
+            return 0.0
+        return float(row.get("since") or 0.0)
+    except Exception:  # noqa: BLE001 - unknown: nothing missed
+        return 0.0
+
+
 def superseded(session_id: str, key: str) -> bool:
     """Whether a newer message of the user's than `key` has already been answered: what turn `key` asked the app to do
     (open the part check again, set the route) was not in that answer, so it is dropped. A newer message still queued
@@ -700,8 +719,8 @@ def ask(session, *, owner_id: str, text: str, faces: list | tuple = (), images: 
 def _named_of(session) -> list[dict]:
     """The faces the user named with a role on an FEA session (the intake's patches), for Opus to place: [] on any
     other session, or with none."""
-    if purpose_of(session) == "cfd":
-        return []
+    if purpose_of(session) == "cfd" or on_record(session):
+        return []           # (Opus's plan keeps none: what a flow run was given is no named face of an FEA mesh)
     from meshpipeline.engines.fea_engineer import named_roles
     return named_roles({"intake_patches": list(getattr(session, "intake_patches", None) or [])})
 
@@ -1379,7 +1398,10 @@ def _plan_card(session_id: str, session, began: float) -> None:
                 CR.withdraw(sid)
             return
         plan = str(s.get("card_plan") or "").strip()
-        what = CR.finger(plan, sorted(_effective(s.get("controls") or [])), s.get("engine"), s.get("delivered"))
+        purpose = str(getattr(session, "purpose", "") or s.get("purpose") or "fea")
+        flow = str(s.get("flow") or "")
+        what = CR.finger(plan, sorted(_effective(s.get("controls") or [])), s.get("engine"), s.get("delivered"), purpose,
+                         flow)
         # (a card taken back - CR.front still returns it, WITHDRAWN - is in front of nothing: the plan goes up)
         if row is not None and row.get("kind") != "plan" and row.get("state") != CR.WITHDRAWN:
             if float(row.get("at") or 0.0) >= began:
@@ -1389,17 +1411,16 @@ def _plan_card(session_id: str, session, began: float) -> None:
         from meshpipeline.application import card_form as CF
         if row is not None and row.get("kind") == "plan" and row.get("state") == CR.WAITING and CF.untaken(sid, s):
             return      # (the user saved the card after this turn began: the card stays as saved; the next turn takes it)
-        rows = [["Plan", without_tool_names(plan or str(session.t.get("reply") or "") or "The changes set in this chat")]]
-        purpose = str(getattr(session, "purpose", "") or s.get("purpose") or "")
+        rows = [["Plan", without_tool_names(CF.plan_line(s) or ("" if plan else str(session.t.get("reply") or "")) or "The changes set in this chat")]]
         rows += requirement_rows(s.get("controls"), purpose)
         # (with a mesh delivered, Opus's next plan is a change to it: the card says so)
         title = CR.title("change", "the delivered mesh") if s.get("delivered") else CR.title("plan")
         # (its press names the run it changes, so the page holds that mesh as "being changed": card_press._start_plan)
         # THE CARD AS A FORM (brief item 5): the same plan, row by row, from the record (application/card_form)
+        from meshpipeline.application import card_part as CARD
         CR.put_up(sid, "plan", None, title, rows=rows, what=what,
                   **({"data": {CR.OF_DELIVERED: True}} if s.get("delivered") else {}),
-                  form=CF.plan_form(s, purpose=str(getattr(session, "purpose", "") or "fea"),
-                                    facts=_scene_facts(session)))
+                  form=CF.plan_form(s, purpose=purpose, facts=_scene_facts(session), flow=flow), part=CARD.part_of(sid))
     except Exception:  # noqa: BLE001 - the reply stands; the card in front is unchanged
         logger.warning("engineer chat: the plan's card was not brought up to date - session=%s", sid, exc_info=True)
 
@@ -1440,20 +1461,31 @@ async def _talk(here: Path, *, session_id: str, owner_id: str, text: str, faces:
                               # (the workspace's tools and hooks know whose chat this is: engineer/ws_registry)
                               session_id=session_id)
     session.part_reading = part.reading
+    if not running:
+        session.on_flow("" if purpose != "cfd" else "internal" if flow else "external")
     session.on_tool = on_tool
+
+    async def on_route(analysis: str) -> dict:
+        # THE MESSAGE MEANT ANOTHER ANALYSIS (engineer/ws_tools/route_set): this turn goes on as that job, on its route
+        from meshpipeline.application import plan_record as PLAN
+        to, topology = PLAN.ANALYSES[analysis]
+        through = await asyncio.to_thread(flow_set, session_id) if topology == "internal" else None
+        now = await asyncio.to_thread(chat_part, here, session_id, owner_id, source, to, on_tool,
+                                      **({"flow": through} if through else {}))
+        mark_early(session_id, to)
+        return session.adopt(purpose=to, flow=topology, routes={now.name: now.route}, final_check=now.check,
+                             reading=now.reading)
+    session.on_route = on_route
     session.on_live = on_live
     # THE PART'S BUILDS (workspace A1): look_builds / look_build read the ledger's copy beside the record
     session.builds_of = lambda: read_builds(session_id)
     # ...and its looks read any build of the part by its number, a family's or a study's too (19 Dec)
     from meshpipeline.application.study_workers import ledger_entry
     session.ledger_build = lambda n: ledger_entry(session_id, n, here / "part_builds")
-    # (nothing said yet of what the mesh is for: no plan, so no card - 18 Dec; until Opus's set_route puts the FEA
-    # solid in force in this very turn - route_set.IN_TURN: its plan goes on the card in this reply, 20 Dec)
-    from meshpipeline.engineer.ws_tools.route_set import IN_TURN
-    unsaid_at_start = await asyncio.to_thread(purpose_unsaid, session_id)
-
+    # (nothing said yet of what the mesh is for: no plan, so no card - 18 Dec; until Opus's set_route sets it in this
+    # very turn: its plan goes on the card in this reply)
     def unsaid() -> bool:
-        return unsaid_at_start and not (getattr(session, "t", None) or {}).get(IN_TURN)
+        return purpose_unsaid(session_id)
     if on_reply is not None:
         # (the reply with what the plan card shows, as the turn's end would write it - the card first, so a page that
         # fetches the reply finds the card it speaks of)
@@ -1517,5 +1549,5 @@ async def _talk(here: Path, *, session_id: str, owner_id: str, text: str, faces:
 
 __all__ = ["EARLY_CFD", "EARLY_FEA", "EARLY_UNSAID", "FIRST_ASK", "NO_ANSWER", "OWED", "PART_READ_KIND",
            "OVERDUE_S", "RETRY_WORDS", "STOPPED", "UNSAID_LINE", "WAKE", "applies", "ask", "busy", "collect",
-           "early_route", "handed_off", "keep_unasked", "mark_early", "owed", "owns", "purpose_unsaid", "requirement_rows",
-           "run_talk", "running_key", "slot", "solid_path", "superseded", "turn_keys", "turn_route", "wake_reading"]
+           "early_route", "flow_set", "flow_through", "handed_off", "keep_unasked", "mark_early", "owed", "owns", "purpose_unsaid", "requirement_rows",
+           "route_read", "run_talk", "running_key", "slot", "solid_path", "superseded", "turn_keys", "turn_route", "wake_reading"]

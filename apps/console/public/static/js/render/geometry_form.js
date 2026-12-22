@@ -250,10 +250,10 @@ export function airRegionHtml(p) {
 
 /** OPUS OWNS THE PART (the check's `opus`, application/engineer_chat.owns): chat is the only input, so the panel shows
  *  what is set and takes nothing - every control on it is said in the chat and set by Opus's own tools: the flow,
- *  which way is up, its direction and the ground (engineer/ws_tools/stage_flow set_stage_flow; at the plan set_flow,
- *  set_ground), the far field (set_domain), the openings - names, roles, added, removed, a diameter - (ws_tools/
- *  stage_inputs set_stage_openings) and what the file is, the reference length, the leaks, the holes' and the air
- *  region's answers (set_stage_inputs); reopen_part_check for through or around once confirmed. */
+ *  through or around (engineer/ws_tools/route_set set_route), which way is up, its direction and the ground (stage_flow
+ *  set_stage_flow; set_flow, set_ground), the far field (set_domain), the openings - names, roles, added, removed, a
+ *  diameter - (stage_inputs set_stage_openings) and what the file is, the reference length, the leaks, the holes' and the
+ *  air region's answers (set_stage_inputs). */
 export const SAID_IN_CHAT = "input, select, button, textarea";
 export const SET_BY_OPUS = "Opus sets this from the chat.";
 export const PLAN_ON_CARD = "What the part check read. The settings the mesh uses are on the plan card: change them there.";

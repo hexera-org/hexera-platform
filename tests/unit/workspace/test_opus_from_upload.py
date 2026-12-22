@@ -253,7 +253,8 @@ async def test_on_the_kept_shell_route_the_older_sync_still_takes_a_stale_plan_c
 # ------------------------------------------------------------------------------- the approval record at the press
 @pytest.mark.parametrize("route", [EC.EARLY_FEA, EC.EARLY_CFD])
 def test_the_record_made_at_the_press_is_one_the_authority_accepts(route):
-    payload = ap.engineer_payload(route, domain="bracket.step")
+    payload = ap.engineer_payload({"analysis": "external_cfd" if route == EC.EARLY_CFD else "fea"},
+                                  domain="bracket.step")
     snap, sel = ap.create_for_engineer(owner_id="alice", session_id=str(SID), payload=payload, source_ref=STEP,
                                        revision="r1", proposal_msg_count=4)
     assert payload["purpose"] == ("external_cfd" if route == EC.EARLY_CFD else "structural")
@@ -292,6 +293,9 @@ async def test_the_press_makes_the_record_for_a_plan_made_before_the_plan_step(m
         async def set_input_kind(self, db, sid, v):
             calls.append(("input_kind", v))
 
+        async def set_intake_patches(self, db, sid, v):
+            calls.append(("intake_patches", v))
+
     @asynccontextmanager
     async def db():
         class _D:
@@ -311,7 +315,8 @@ async def test_the_press_makes_the_record_for_a_plan_made_before_the_plan_step(m
     monkeypatch.setattr(GM, "source_ref_for_session", ref)
     monkeypatch.setattr(msg, "_last_run", no_run)
     monkeypatch.setattr(msg, "keep_asks_since_run", nothing)
-    why, held = await msg.arm_for_press(SID, "alice", session_repo=Repo(row), db_factory=db)
+    why, held = await msg.arm_for_press(SID, "alice", session_repo=Repo(row), db_factory=db,
+                                        plan={"analysis": "fea"})
     assert why == "" and held is row
     gate = row.intake_gate
     assert gate["approval"]["status"] == ap.AWAITING and gate["approval"]["payload"]["purpose"] == "structural"
@@ -354,35 +359,24 @@ OPENINGS = [{"name": "inlet", "type": "inlet", "area_mm2": 314.0}, {"name": "out
 def test_flow_through_a_part_is_opus_s_set_route_before_the_purpose_is_written():
     # (the words alone set nothing: no pattern reads through or around)
     words = [{"role": "user", "content": "Mesh the water flowing through this pipe for CFD"}]
-    assert not EC.early_through(_session(messages=words, geometry_source=STL))
+    assert not EC.flow_through(_session(messages=words, geometry_source=STL))
     row = _session(messages=THROUGH, geometry_source=STL)
     assert EC.early_route(row) == EC.EARLY_CFD and EC.purpose_of(row) == "cfd"
-    assert EC.early_through(row) and EC.flow_of(row) == {"flow_topology": "internal", "intake_patches": []}
-    assert not EC.through_confirmed(row)
-    row = _session(messages=THROUGH, geometry_source=STL, intake_patches=OPENINGS)
-    assert not EC.through_confirmed(row)                  # (what the file is not confirmed yet: nothing assumed)
-    row = _session(messages=THROUGH, geometry_source=STL, intake_patches=OPENINGS, input_kind="solid-body")
-    assert EC.through_confirmed(row) and EC.flow_of(row)["intake_patches"] == OPENINGS
-    # a purpose written wins over the words: round a body stays round a body
-    assert not EC.early_through(_session(messages=THROUGH, purpose="external_cfd"))
+    assert EC.flow_through(row) and EC.flow_of(row) == {"flow_topology": "internal", "intake_patches": []}
+    # what Opus set wins over the purpose the last run left on the session
+    assert EC.flow_through(_session(messages=THROUGH, purpose="external_cfd"))
+    assert EC.flow_of(_session(messages=AROUND, purpose="internal_cfd", intake_patches=OPENINGS)) == {}
 
 
 def test_the_record_made_at_the_press_through_a_part_carries_its_openings():
-    payload = ap.engineer_payload(EC.EARLY_CFD, domain="duct.stl", patches=OPENINGS, through=True,
-                                  input_kind="solid-body")
+    run = {"analysis": "internal_cfd", "patches": OPENINGS, "input_kind": "solid-body"}
+    payload = ap.engineer_payload(run, domain="duct.stl")
     assert payload["purpose"] == "internal_cfd" and payload["patches"] == OPENINGS
     assert payload["mesh_engine"] == "bodyfit" and payload["input_kind"] == "solid-body"
-    with pytest.raises(ValueError):
-        ap.engineer_payload(EC.EARLY_CFD, patches=OPENINGS, through=True)      # never an assumed input kind
+    for lacks in ({"input_kind": ""}, {"patches": OPENINGS[:1]}):              # never an assumed kind or opening
+        with pytest.raises(ValueError):
+            ap.engineer_payload({**run, **lacks})
     snap, sel = ap.create_for_engineer(owner_id="alice", session_id=str(SID), payload=payload, source_ref=STEP,
                                        revision="r1", proposal_msg_count=4)
     ok, why = ap.verify(ap.rearm(snap, user_msg_count=4), owner_id="alice", session_id=str(SID), selection=sel)
     assert ok, why
-
-
-def test_proceed_waits_for_the_openings_through_a_part():
-    assert CP._openings_due(_session(messages=THROUGH, geometry_source=STL)) is True
-    assert CP._openings_due(_session(messages=THROUGH, geometry_source=STL, intake_patches=OPENINGS)) is True
-    assert CP._openings_due(_session(messages=THROUGH, geometry_source=STL, intake_patches=OPENINGS,
-                                     input_kind="solid-body")) is False
-    assert CP._openings_due(_session(messages=AROUND, geometry_source=STL)) is False

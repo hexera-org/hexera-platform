@@ -453,8 +453,13 @@ def commands(controls: list[dict[str, Any]], scene: dict[str, Any], scene_npz: P
                          "across narrow passages are the plan's own (set a size there instead)", ok=False)
             else:
                 ppc = c.get("points_per_circle")
+                through = c.get("elements_through_thickness")
                 if ppc:
                     cmd["curvature_points"] = max(int(ppc), 0)
+                if through and not ppc:
+                    done("the cells across a narrow passage are the hex core's own, not a setting (set a size there)",
+                         ok=False)
+                    continue
                 done(f"curved faces get {int(ppc)} cells round a full circle" if ppc else
                      f"the hex core refines curved faces ({_curvature_points()} cells a turn), sharp edges and narrow "
                      "passages on its own inside a part")

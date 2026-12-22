@@ -20,8 +20,10 @@ from fastapi import HTTPException
 from tests.unit.api.test_chatflow_upload_check import SAID, SID, part  # noqa: F401 - the route's fixture
 
 from meshpipeline.api.v1 import geometry as route
+from meshpipeline.application import card_part as CARD
 from meshpipeline.application import engineer_chat as EC
 from meshpipeline.application import geometry_check as GC
+from meshpipeline.application import plan_record as PLAN
 from meshpipeline.application import purpose_map as pm
 from meshpipeline.engineer.ws_tools import stage_inputs as SI
 
@@ -71,7 +73,12 @@ class Stage:
                                  .map(e => e.textContent)"""))
 
     def patches(self) -> dict[str, str]:
-        return {p["name"]: p["type"] for p in self.session.intake_patches if p["type"] != "wall"}
+        """The openings the card gives the run: its one record's."""
+        return {p["name"]: p["type"] for p in self.run_patches() if p["type"] != "wall"}
+
+    @staticmethod
+    def run_patches() -> list[dict]:
+        return CARD.patches_of(GC.read_check(S)["proposal"])
 
     def at(self, xyz_mm) -> tuple[float, float]:
         x, y = self.ev(f"{H}.screenOf({json.dumps([v / 1000 for v in xyz_mm])})")
@@ -105,10 +112,13 @@ def stage(live, part, monkeypatch):  # noqa: F811
     def _open(name: str, reload: bool = False) -> Stage:
         session, store = make()
         session.messages = pm.with_route_set([{"role": "user", "content": SAID}], "internal_cfd")
-        assert EC.owns(session) and EC.set_flow(session) == "internal"
+        assert EC.owns(session) and PLAN.OF_FLOW["internal"] == PLAN.INTERNAL
         facts, skin = (json.loads(x) for x in FP.read(name))
-        opus = {"flow": "internal"}
+        opus = {"analysis": PLAN.INTERNAL, "flow": "internal"}
         vision = {"part": name, "openings": [], "confidence": 0.8}
+        proposal = GC._proposal(json.loads(json.dumps(facts)), dict(vision), words="", opus=opus)
+        # (Opus took the suggested roles)
+        opus[SI.INPUTS] = {"openings": {str(o["id"]): {"role": o["role"]} for o in proposal["openings"]}}
         proposal = GC._proposal(json.loads(json.dumps(facts)), dict(vision), words="", opus=opus)
         record = {"status": "ready", "named": True, "written_at": 1.0, "facts": facts, "vision": vision,
                   "proposal": proposal, "purpose_text": "", "opus_stage": opus, "snapshots": []}
@@ -211,7 +221,7 @@ def test_a_manifold_an_outlet_is_removed_undone_removed_and_snapped_back_on(stag
     assert st.patches() == {"inlet": "inlet", "inlet_2": "inlet", "outlet_1": "outlet", "outlet_3": "outlet",
                             "outlet_4": "outlet"}
     assert st.camera() == cam
-    near = {p["name"]: p["near_mm"] for p in st.session.intake_patches if p.get("near_mm")}
+    near = {p["name"]: p["near_mm"] for p in st.run_patches() if p.get("near_mm")}
     assert near["inlet_2"] == pytest.approx([170, 0, 70], abs=0.1)
     # OPUS'S LATER CHANGE, from the user's words, wins over theirs; a read of the check then shows it
     from meshpipeline.application import card_rule as CR

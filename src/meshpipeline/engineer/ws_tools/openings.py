@@ -51,9 +51,9 @@ def _run_route(session) -> Any:
 
 
 def _patches_of(p: dict[str, Any]) -> list[dict[str, Any]]:
-    from meshpipeline.application.geometry_confirmation import body_of, patches_from
-    return patches_from(body_of({"flow": "internal", "input_kind": p.get("input_kind") or "",
-                                 "openings": [dict(o) for o in p.get("openings") or [] if o.get("centroid_mm")]}))
+    """The openings as the card gives them to the run: only those with a role set."""
+    from meshpipeline.application.card_part import patches_of
+    return patches_of(p)
 
 
 def _gather(session, need_tris: bool = True) -> dict[str, Any]:

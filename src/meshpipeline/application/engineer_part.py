@@ -72,7 +72,7 @@ def _route_for(here: Path, session_id: str, owner_id: str, source: dict | None, 
         job = CE.job_for({"purpose": "internal_cfd" if inside else "external_cfd", **dict(flow or {}),
                           "engine": str(engine or CE.ROUTE_ENGINE)})
         # (no staged run here: an inside route finds the fluid itself under the worker's folder)
-        cls = partial(job.route, ws="", state=dict(flow or {}) if inside else None, job_id="")
+        cls = partial(job.route, ws="", state=dict(flow) if flow else None, job_id="")
         name, check = job.route_name, CE.final_check
     elif purpose == "cfd":
         # (the talk builds nothing: the run plans each hex core case from the run's staged body and state)
