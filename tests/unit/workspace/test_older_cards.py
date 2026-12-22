@@ -132,6 +132,17 @@ async def test_every_card_an_older_version_wrote_opens_and_a_plan_that_waits_is_
         assert _rows(got.card.model_dump(mode="json"))["size.base"]["value"] == 3.5
 
 
+@pytest.mark.parametrize("kind", SAY)
+async def test_an_older_plan_card_that_was_taken_back_stays_away(older, kind):
+    """A card taken back was not shown before, and does not come back with a Proceed button (a project of 22 Dec)."""
+    it = await older(kind, _old(kind, *(_far() if kind == "external" else [])), state=CR.WITHDRAWN)
+    was = CR.front(str(SID))
+    assert await it.card() is None
+    with pytest.raises(HTTPException):        # (a page that still draws it)
+        await it.live.press(was["id"], was["revision"])
+    assert not it.live.jobs and CR.front(str(SID))["state"] == CR.WITHDRAWN and CR.said_to_opus(str(SID)) == ""
+
+
 async def test_what_nothing_takes_now_is_said_and_the_rest_carried_over(older):
     form = _old("external", *_far(), _r("Sizes", "wake.length", "Wake", 40, "mm"),
                 {"key": "layers.count", "value": "12", "where": "all"}, {"key": "size.local", "value": 0.5, "unit": "cm", "where": ["F1"]},
@@ -157,7 +168,8 @@ async def test_what_nothing_takes_now_is_said_and_the_rest_carried_over(older):
 
 @pytest.mark.parametrize("form", [
     _old("external", _r("Mesher", "mesher", "Mesher", "tgrid")) | {"settings": [_r("Mesher", "mesher", "Mesher", "tgrid")]},
-    {"settings": "none"}, ["a", "list"], "words", {"version": 9}], ids=["a_mesher_gone", "no_rows", "a_list", "words", "other"])
+    _old("external") | {"settings": [_r("Mesher", "mesher", "Mesher", "vmtk")]},
+    {"settings": "none"}, ["a", "list"], "words", {"version": 9}], ids=["a_mesher_gone", "a_mesher_of_another_flow", "no_rows", "a_list", "words", "other"])
 async def test_a_plan_that_cannot_be_read_asks_for_a_new_one_which_replaces_it(older, form):
     it = await older("external", form)
     card = await it.card()
@@ -232,12 +244,10 @@ def _forms():
            {"op": "domain", "upstream": 3, "top": 4, "unit": "lengths"}, {"op": "quality_limits", "max_non_ortho": 65},
            {"op": "count_target", "elements": 100000}, {"op": "exports", "leave_out": ["export_ensight"]},
            {"op": "group", "name": "rims", "faces": ["F1", "F2"]}, {"op": "elements", "kind": "hexahedra"}]
-    from meshpipeline.engineer import catalog as CAT
-    for engine, e in CAT.ENGINES.items():
-        for purpose in e["purposes"]:
-            for flow in (("external", "internal") if purpose == "cfd" else ("",)):
-                yield f"{engine}-{flow or purpose}", CF.plan_form({"engine": engine, "controls": ctl, "card_plan": "A plan."},
-                                                                  purpose=purpose, flow=flow)
+    for purpose, flow in (("fea", ""), ("cfd", "external"), ("cfd", "internal")):
+        for engine in (o["value"] for o in CF.options("mesher", purpose, flow)):
+            yield f"{engine}-{flow or purpose}", CF.plan_form({"engine": engine, "controls": ctl, "card_plan": "A plan."},
+                                                              purpose=purpose, flow=flow)
 
 
 @pytest.mark.parametrize("form", [pytest.param(f, id=i) for i, f in _forms()])

@@ -66,6 +66,13 @@ def test_a_file_that_is_not_clean_goes_to_the_wrap_and_says_what_was_found(case,
     assert Fo is None and found in rec["why"]
     said = DI.words(rec)
     assert said.startswith("Your triangle file is not one clean closed surface") and "wrapped" in said
+    where = {"open": [], "shared": [[10, 10, 5]], "pinched": [[10, 10, 10]], "nested": None}.get(case)
+    if case == "crossing":
+        assert len(rec["at_mm"]) == rec["crossing_triangles"]
+    elif where is None:
+        assert len(rec["at_mm"]) == 1 and all(3 <= x <= 5 for x in rec["at_mm"][0])
+    else:
+        assert rec["at_mm"] == where
 
 
 def _fake_remesh(calls):

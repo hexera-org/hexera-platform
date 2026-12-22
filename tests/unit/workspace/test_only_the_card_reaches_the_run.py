@@ -138,6 +138,10 @@ MAY_READ = {
         "_read_notes_first": "the kept routes' notes"},
     "application/card_part.py": {"settle_record": "one conversion of a session from before the record"},
     "application/card_rule.py": {},
+    "application/pipeline_run.py": {}, "application/version_service.py": {}, "application/engineer_part.py": {},
+    "engines/cfd_engineer.py": {}, "engines/fea_engineer.py": {}, "engineer/session.py": {},
+    "agents/intake/approval.py": {"_build_dispatch_payload": "a kept route's notes"},
+    "api/v1/simulation.py": {"_amended_brief": "what the parent was run with (_parent_intake), not the session"},
     "application/plan_record.py": {},
     "application/study_workers.py": {"_session_info": "named faces of a session from before the record", "read": "the same"},
     "application/engineer_chat.py": {

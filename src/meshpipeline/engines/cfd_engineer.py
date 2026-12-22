@@ -100,6 +100,10 @@ def route_name(engine: str, state: Mapping | None) -> str | None:
     return name
 
 
+#: the run box's engine row on a run whose card has another mesher than the hex core: why this one
+CARD_LINE = "the mesher on your card; Opus builds it, looks at it and fixes it"
+
+
 def typed_line(engine: str) -> str:
     """The run box's engine row when the user asked for the engine: what it builds, and that it was their choice."""
     return f"Mesh engine: {engine_builds(engine)} - you asked for this mesher; Opus builds it, looks at it and fixes it"
@@ -386,7 +390,7 @@ def job_for(state: Mapping | None) -> CfdJob:
 
 def _stage_for(workspace, state: Mapping | None, engine: str) -> None:
     """The engine's own staging of the declared openings (agents/builder/attempt._stage_declared, the step a typed
-    start runs before the run) for a passage mesher settled with Opus in the chat. A failure is recorded there with
+    start runs before the run) for a passage mesher on the card. A failure is recorded there with
     its reason, and the job tells Opus (engineer/routes/passage_cfd.PassageCfdJob.turn_facts). Never raises."""
     try:
         from meshpipeline.agents.builder.attempt import _stage_declared
@@ -396,10 +400,11 @@ def _stage_for(workspace, state: Mapping | None, engine: str) -> None:
         logger.exception("cfd engineer: the %s staging did not run", engine)
 
 
-def asked_in_record(workspace, state: Mapping | None) -> str:
-    """THE ENGINE OPUS SETTLED WITH THE USER IN THE CHAT (set_engine, as they asked): the conversation's record restored
-    into the run's engineer folder (as engines/fea_engineer.drive_with would) and its engine read - the engineer's
-    route name when the user asked for an engine the engineer builds here, else ''. Never raises."""
+def on_the_card(workspace, state: Mapping | None) -> str:
+    """THE MESHER ON THE CARD THAT WAS PROCEEDED WITH, whoever set it: the user in words or on the card, or Opus (22 Dec:
+    one saved on the card with no message after it, and one Opus chose unasked, were both built on the hex core). The
+    conversation's record is restored into the run's engineer folder (as engines/fea_engineer.drive_with would) and read
+    with the card's Saves over it: the engineer's route name, '' for the hex core or with no record. Never raises."""
     from meshpipeline.engines.fea_engineer import ENGINEER_DIR
     s = state or {}
     sid = str(s.get("session_id") or "")
@@ -408,21 +413,21 @@ def asked_in_record(workspace, state: Mapping | None) -> str:
         if sid and not (here / "session.json").exists():
             from meshpipeline.engineer import record as REC
             REC.restore(sid, here)
-        rec = json.loads((here / "session.json").read_text(encoding="utf-8"))
+        from meshpipeline.application.card_form import mesher_now
+        name = route_name(mesher_now(sid, json.loads((here / "session.json").read_text(encoding="utf-8"))), s)
     except Exception:  # noqa: BLE001 - no record: the run's own engine stands
         return ""
-    name = route_name(str(rec.get("engine") or ""), s) if rec.get("engine_as_asked") else None
     return name if name and name != ROUTE_ENGINE else ""
 
 
 async def drive(workspace, state, *, job_id: str, publish, run, source_path: str = ""):
     """engines/bodyfit/driver.drive's contract, the engineer meshing every 3D CFD run: the air round a body (CAD or a
-    triangle file) or the fluid through a part - on the hex core, or on the engine the user asked for (typed at
-    intake, or settled with Opus in the chat), said in the run box with why."""
+    triangle file) or the fluid through a part - on the mesher on the card (or typed at intake, on an older route),
+    said in the run box with why."""
     import asyncio
     kind = job_for(state)
     if kind.route_name == ROUTE_ENGINE:
-        asked = await asyncio.to_thread(asked_in_record, workspace, state)
+        asked = await asyncio.to_thread(on_the_card, workspace, state)
         if asked:
             engine = next((e for e, r in ROUTE_OF.items() if r == asked), asked)
             # the job kind of that engine on this run, as a typed start takes it (a passage mesher's own job through
@@ -431,10 +436,9 @@ async def drive(workspace, state, *, job_id: str, publish, run, source_path: str
             kind = job_for({**dict(state or {}), "engine": engine})
             if engine in ONLY_THROUGH_A_PART:
                 await asyncio.to_thread(_stage_for, workspace, state, engine)
-            logger.info("cfd engineer: the user asked Opus for %s - it builds this run - job_id=%s", asked, job_id)
+            logger.info("cfd engineer: %s is on the card - it builds this run - job_id=%s", asked, job_id)
             if job_id and publish is not None:
                 from meshpipeline.pipeline.engine_select import say_chosen
-                said = typed_line(engine).split(" - ", 1)
-                await say_chosen(str(job_id), said[0].removeprefix("Mesh engine: "), said[1], op_id="pinned")
+                await say_chosen(str(job_id), engine_builds(engine), CARD_LINE, op_id="pinned")
     return await drive_with(workspace, state, job_id=job_id, publish=publish, run=run, source_path=source_path,
                             kind=kind)

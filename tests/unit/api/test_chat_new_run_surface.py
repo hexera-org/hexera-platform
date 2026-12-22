@@ -180,12 +180,14 @@ def test_a_disputed_run_whose_session_moved_on_inherits_its_own_dispatch_payload
     # the amended brief reads the same context object
     assert simulation._amended_brief(got, "accept", "fine for me").startswith("the brief")
 
-    # a linked session still wins, exactly as before
+    # a session still linked changes none of it: what it holds may be from another plan
     session = SimpleNamespace(id="sess-9", review_brief_txt="live brief", intake_patches=[],
                               dimensionality="2D", purpose="internal_cfd", input_kind="solid-body")
     linked = simulation._parent_intake(session, _PAYLOAD)
-    assert linked.session_id == "sess-9" and linked.purpose == "internal_cfd"
-    assert linked.intake_patches == [] and linked.review_brief_txt == "live brief"
+    assert linked.session_id == "sess-9" and linked.purpose == "external_cfd"
+    assert linked.intake_patches == [{"name": "wing", "type": "wall"}] and linked.review_brief_txt == "the brief"
+    # ...and is read for a run whose own payload is gone
+    assert simulation._parent_intake(session, {}).purpose == "internal_cfd"
 
     # a run with neither (older than dispatch payloads, session gone) degrades to nothing
     none = simulation._parent_intake(None, None)

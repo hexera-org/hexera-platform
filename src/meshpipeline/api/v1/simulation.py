@@ -7,6 +7,7 @@ import logging
 import re
 import uuid
 from dataclasses import dataclass, field
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
 
@@ -59,30 +60,18 @@ class _ParentIntake:
 
 
 def _parent_intake(parent_session, dispatch_payload) -> _ParentIntake:
-    """The parent's intake context: its session while the session is still linked to it, else
-    the parent's own dispatch payload - the exact set it was approved and run with.
-
-    The session is not the durable record of a run. Once a run has ended the conversation moves
-    on (agents/intake/message.py releases the link and a later run rewrites the columns), so a
-    dispute raised after that found no session and ran the child with no purpose, no patches
-    and no brief. The payload has carried all of them since dispatch.
-    """
-    if parent_session is not None:
-        return _ParentIntake(
-            session_id=str(parent_session.id),
-            review_brief_txt=str(parent_session.review_brief_txt or ""),
-            intake_patches=list(parent_session.intake_patches or []),
-            dimensionality=str(parent_session.dimensionality or ""),
-            purpose=str(parent_session.purpose or ""),
-            input_kind=str(parent_session.input_kind or ""))
+    """The parent's intake context: its own dispatch payload, the exact set it was approved and run with. The session is
+    read only for what the payload does not carry (a run whose payload retention cleared): it is not the record of a run,
+    and what it holds may be from an earlier plan or a later one."""
     payload = dict(dispatch_payload or {})
+
+    def of(key: str, empty: Any) -> Any:
+        got = payload[key] if key in payload else getattr(parent_session, key, None)
+        return got or empty
     return _ParentIntake(
-        session_id=str(payload.get("session_id") or ""),
-        review_brief_txt=str(payload.get("review_brief_txt") or ""),
-        intake_patches=list(payload.get("intake_patches") or []),
-        dimensionality=str(payload.get("dimensionality") or ""),
-        purpose=str(payload.get("purpose") or ""),
-        input_kind=str(payload.get("input_kind") or ""))
+        session_id=str(getattr(parent_session, "id", "") or payload.get("session_id") or ""),
+        review_brief_txt=str(of("review_brief_txt", "")), intake_patches=list(of("intake_patches", [])),
+        dimensionality=str(of("dimensionality", "")), purpose=str(of("purpose", "")), input_kind=str(of("input_kind", "")))
 
 
 async def _viewer_data_or_empty(job_id: uuid.UUID, owner_id: str, db=None, *,

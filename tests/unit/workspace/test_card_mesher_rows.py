@@ -165,6 +165,41 @@ def test_the_record_takes_a_count_over_the_base_size_and_a_base_size_over_a_coun
         assert [c["op"] for c in s["controls"]] == [left]
 
 
+# ------------------------------------------------------------------------------------- the run's own mesher
+@pytest.mark.parametrize("flow", ["external", "internal"])
+@pytest.mark.parametrize("asked", [True, False], ids=["the_user_s", "opus_s_choice"])
+def test_the_run_builds_on_the_mesher_on_the_card_whoever_set_it(live, tmp_path, flow, asked):
+    """Opus's mesher, then each other one saved on the card with no message after it (22 Dec: both were built on the hex
+    core), and back: the run starts on that mesher's route, and its session takes the Save and refuses none."""
+    import json
+
+    from meshpipeline.engines import cfd_engineer as CE
+    from meshpipeline.engines.fea_engineer import ENGINEER_DIR
+    sid, state = str(SID), {"session_id": str(SID), "purpose": f"{flow}_cfd"}
+    first = "snappy"
+    s = {"engine": first, "engine_as_asked": asked, "controls": [dict(FULL[0])], "said": ["x"], "looks": [], "next_control": 9}
+
+    def run():
+        ws = tmp_path / f"run{len(list(tmp_path.iterdir()))}"
+        (ws / ENGINEER_DIR).mkdir(parents=True)
+        (ws / ENGINEER_DIR / "session.json").write_text(json.dumps(s))
+        return CE.on_the_card(ws, state) or CE.ROUTE_ENGINE
+    CR.put_up(sid, "plan", None, "Single mesh", rows=[["Plan", "x"]], what="p",
+              form=CF.plan_form(s, purpose="cfd", flow=flow))
+    assert run() == first
+    row = next(r for r in CR.front(sid)["form"]["settings"] if r["key"] == "mesher")
+    others = [a["value"] for a in row["allowed"]]
+    assert set(others) == {e for e in CE.ROUTE_OF if CE.route_name(e, state)}        # (each one offered is one that builds it)
+    for engine in [*(e for e in others if e != first), first]:
+        card = CR.front(sid)
+        assert CF.save(sid, card["id"], card["revision"], [_set("mesher", engine)])[0] == CR.OK
+        assert run() == engine                       # (the record still says the one before)
+    rec = Record(s, "cfd")
+    rec.routes = {run(): object()}                   # (the run's own route, the only one it has)
+    CF.take(rec, sid, for_next_turn=False)
+    assert s["engine"] == first == run() and not s["card_changes"][CF.changes(sid)[-1]["id"]]["refused"]
+
+
 # ------------------------------------------------------------------------------- values the part cannot have
 SIZE = {"size_mm": [120.0, 60.0, 30.0]}
 

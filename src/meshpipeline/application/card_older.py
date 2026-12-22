@@ -75,15 +75,15 @@ def _plan(was: dict[str, Any]) -> dict[str, Any]:
     from meshpipeline.engineer import catalog as CAT
     rows = [r for r in _dicts(was.get("settings")) if isinstance(r.get("key"), str)]
     engine = next((r.get("value") for r in rows if r["key"] == "mesher"), None)
-    if engine not in CAT.ENGINES:
-        raise ValueError(f"the plan names no mesher there is now ({engine!r})")
     goal = _goal(was.get("goal"))
-    purposes = CAT.ENGINES[engine].get("purposes") or []
+    purposes = (CAT.ENGINES.get(engine) or {}).get("purposes") or [] if isinstance(engine, str) else []
     if goal.get("analysis") not in purposes and len(purposes) == 1:
         goal["analysis"] = purposes[0]
+    if engine not in [o["value"] for o in CF.options("mesher", str(goal.get("analysis") or ""), str(goal.get("flow") or ""))]:
+        raise ValueError(f"no mesher there is now makes this plan's mesh ({engine!r})")
     said = [str(x) for x in _list(was.get("earlier"))]
     settings, limits = _rows(rows, goal, said), _limits(was.get("limits"), said)
-    other = was.get("other") if isinstance(was.get("other"), dict) else {}
+    other = _dict(was.get("other"))
     aside: list[str] = []                    # (kept aside: it was not on the card)
     got = {**{k: was[k] for k in ("version", "add_local_size") if k in was}, "version": 1, "goal": goal,
            "settings": settings, "limits": limits, "variables": [],
@@ -132,7 +132,7 @@ def _row(r: dict[str, Any], key: str, goal: dict[str, Any]) -> dict[str, Any] | 
     # (a flow mesh's cell shapes come with its mesher: said, not chosen)
     editable = bool(r.get("editable", not (key == "elements.kind" and goal.get("analysis") == "cfd")))
     if rng is None:
-        options = CF.options(key, str(goal.get("analysis") or "fea"))
+        options = CF.options(key, str(goal.get("analysis") or "fea"), str(goal.get("flow") or ""))
         value = next((o["value"] for o in options if o["value"] == r.get("value") or str(o["value"]) == str(r.get("value"))),
                      None)
         if value is None and editable:
