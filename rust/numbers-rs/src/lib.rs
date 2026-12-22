@@ -95,7 +95,12 @@ fn encoded_error(message: &str) -> Option<PyErr> {
     Python::attach(|py| {
         use pyo3::types::{PyList, PyString, PyType};
 
-        const IMPORTED_MODULES: &[&str] = &["collections.abc", "numpy", "typing"];
+        const IMPORTED_MODULES: &[&str] = &[
+            "collections.abc",
+            "meshpipeline.engineer.formula",
+            "numpy",
+            "typing",
+        ];
         const ORIGINAL_PACKAGES: &[&str] = &["meshpipeline"];
         /// The module as the unit's own imports load it (`binascii` through `base64`, `json.decoder`
         /// through `json`): each imported module is imported, then `sys.modules` is read again. The
@@ -259,7 +264,12 @@ fn error(message: String) -> PyErr {
         return error;
     }
     use pyo3::exceptions as e;
-    const IMPORTED_MODULES: &[&str] = &["collections.abc", "numpy", "typing"];
+    const IMPORTED_MODULES: &[&str] = &[
+        "collections.abc",
+        "meshpipeline.engineer.formula",
+        "numpy",
+        "typing",
+    ];
     const ORIGINAL_PACKAGES: &[&str] = &["meshpipeline"];
     /// The module as the unit's own imports load it (`binascii` through `base64`, `json.decoder`
     /// through `json`): each imported module is imported, then `sys.modules` is read again. The

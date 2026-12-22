@@ -1,12 +1,12 @@
 {
   "unit": "src/meshpipeline/application/terminal_closing.py",
   "files": 43,
-  "fingerprint": "74ebaaea318b04ff",
+  "fingerprint": "85ae4e5fef91f195",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
     "src/meshpipeline/application/artifact_policy.py": "5976a8c0ecd451f5a86b51dc0a3a1387a5caa63aedf284f43b5b7e0ca1385078",
-    "src/meshpipeline/application/final_result.py": "a1e9b4429dae245c92bdf04fbb04d3711110ae4df0b1bf7a47f61669bbce9486",
+    "src/meshpipeline/application/final_result.py": "44750103d6f111480d558739f20fd28e2390c22af4874718eef6f7195e653685",
     "src/meshpipeline/application/terminal_closing.py": "eebf6eb25b83163476e9ade81ba43af1104c34c6e20ef8a98ae08028b167c687",
     "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
     "src/meshpipeline/contracts/display_names.py": "6ae40617a4da3c9d62300d927d3b334c7fba6f95b41fc2b0d8764032a5cca50f",
@@ -27,7 +27,7 @@
     "src/meshpipeline/engines/fea_review.py": "2309266e41d6faaf438731f308561846c29c47068916de6b670b850e896b99c6",
     "src/meshpipeline/engines/gap_sizing.py": "30e6b68bf33b4ea0baa46523a02120259fbfbf399078b55cfa9b1dff6d0d8330",
     "src/meshpipeline/engines/ground_plane.py": "fcdfb91a94f366fd3bc16fbf054c23bbc1cdd9d7672456b832412aeb5ac3d1a5",
-    "src/meshpipeline/engines/passage.py": "60510db68df875d00de813f02593d6408790100e48f7e51b948d6833efc58bf7",
+    "src/meshpipeline/engines/passage.py": "c0d84746b304465ac433c58d26667b88dd2020cf383c6ed9a99210178dab62ba",
     "src/meshpipeline/engines/purpose_review_axes.py": "1165df3b8725e5013d7544fef2b72030e4e28086de81a53a9506d8ecac9fa7e0",
     "src/meshpipeline/engines/purposes.py": "e44db2b5f5a21013491251b9d9303302686b5c25ade68136265a416e874b7889",
     "src/meshpipeline/engines/resolution_policy.py": "e084e0e5b4e4ca106066daf1384b0e1db7acd98e2bbabe20ff29cc52902b68ae",

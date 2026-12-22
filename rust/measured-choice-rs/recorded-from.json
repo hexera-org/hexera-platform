@@ -1,7 +1,7 @@
 {
   "unit": "src/meshpipeline/agents/intake/choice_facts.py",
   "files": 68,
-  "fingerprint": "8bfb341ad7dec844",
+  "fingerprint": "2309107d6b79890b",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/agents/__init__.py": "5cd9206ff2bfd4e01a7364758d798e890014445ffc8bafc3ae94f0c0a44c2d42",
@@ -20,7 +20,7 @@
     "src/meshpipeline/contracts/quality_limits.py": "b597553948f729a5312e093417d758e2a83f9fca18e48b9defd1104f65f8b88b",
     "src/meshpipeline/contracts/review_evidence.py": "a7be2ccadadf15a94e030475151d6032ddd323674da15de6b1066edcd78e0d5b",
     "src/meshpipeline/engineer/__init__.py": "3ac1c0c6b81b1421b68714e4e52205082a8a5efdbd28ba9951a72519f05d09b5",
-    "src/meshpipeline/engineer/catalog.py": "17a5ed81b461182dd7e1fdeb65392842b93b6ec4ab1229e078ab53f5779e4e83",
+    "src/meshpipeline/engineer/catalog.py": "64105dcff9af91994955a24126f7d98c61528de3082ee6398f22220d2ed25526",
     "src/meshpipeline/engines/__init__.py": "fc267deb3a699bcdb0aa4c06c48c12badf4464017e97292383c249ec7b83f8b9",
     "src/meshpipeline/engines/admission.py": "5ba210cc201eacec822ca5c91a047a38e971feb6062a7c02990b23ca64234d53",
     "src/meshpipeline/engines/admission_rules.py": "3d969d5ef56ac34a7d74b4b938afa1764f2666bc08ad84bb9cda3614efff8efd",
@@ -44,7 +44,7 @@
     "src/meshpipeline/engines/netgen/_shared.py": "efa0bdec14abc90702dd5cfcc2ce2e833c45d624fcceb6bd016dd8e492380d9d",
     "src/meshpipeline/engines/netgen/builder_guidance.py": "286415b5a07a7ea5b5d85b1f4faff41c5559dcf4c7793a71f608a7d1dc32a9b5",
     "src/meshpipeline/engines/netgen/spec.py": "780e073f212e9b5353916765862147bc015569c1d1630ba0488c656868fdae67",
-    "src/meshpipeline/engines/passage.py": "60510db68df875d00de813f02593d6408790100e48f7e51b948d6833efc58bf7",
+    "src/meshpipeline/engines/passage.py": "c0d84746b304465ac433c58d26667b88dd2020cf383c6ed9a99210178dab62ba",
     "src/meshpipeline/engines/purpose_review_axes.py": "1165df3b8725e5013d7544fef2b72030e4e28086de81a53a9506d8ecac9fa7e0",
     "src/meshpipeline/engines/purposes.py": "e44db2b5f5a21013491251b9d9303302686b5c25ade68136265a416e874b7889",
     "src/meshpipeline/engines/registry.py": "8dcf6fa3da2a280330064e16d28116f48ced3468c4c6f53caac193361dac3050",

@@ -1,11 +1,11 @@
 {
   "unit": "src/meshpipeline/engineer/numbers.py",
   "files": 3,
-  "fingerprint": "dc3d66a2d8dcfebe",
+  "fingerprint": "01a59f6ce881a53a",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/engineer/__init__.py": "3ac1c0c6b81b1421b68714e4e52205082a8a5efdbd28ba9951a72519f05d09b5",
-    "src/meshpipeline/engineer/numbers.py": "38f4ab303033dbbf32d794e815e3767b5f2a8ba306be8949b15b11d800d1b13e"
+    "src/meshpipeline/engineer/numbers.py": "d1647b9d4a1da64c9d8a3f22d384277c5b6b05d19de9a307df9465fe14aa0934"
   },
   "closure": 2,
   "loosened": {
@@ -27,14 +27,14 @@
   "cases": 1135,
   "cases_hash": "e048c66521990102",
   "coverage": {
-    "lines": 111,
-    "reached": 94,
+    "lines": 139,
+    "reached": 97,
     "files": [
       {
         "file": "src/meshpipeline/engineer/numbers.py",
-        "lines": 111,
-        "reached": 94,
-        "missed": "106-122"
+        "lines": 139,
+        "reached": 97,
+        "missed": "106-122, 127-132, 134-135, 140-145, 160-170"
       }
     ]
   },

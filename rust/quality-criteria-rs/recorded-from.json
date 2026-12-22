@@ -1,7 +1,7 @@
 {
   "unit": "src/meshpipeline/engines/quality_criteria.py",
   "files": 64,
-  "fingerprint": "1e7698835c5ed1e0",
+  "fingerprint": "601ea7dac7fd7839",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/cad/__init__.py": "22e4ababe6d0fe9a284fcc2d1af7f7a56bc98ba94536c73bed00625ad531b0b4",
@@ -11,7 +11,7 @@
     "src/meshpipeline/contracts/quality_limits.py": "b597553948f729a5312e093417d758e2a83f9fca18e48b9defd1104f65f8b88b",
     "src/meshpipeline/contracts/review_evidence.py": "a7be2ccadadf15a94e030475151d6032ddd323674da15de6b1066edcd78e0d5b",
     "src/meshpipeline/engineer/__init__.py": "3ac1c0c6b81b1421b68714e4e52205082a8a5efdbd28ba9951a72519f05d09b5",
-    "src/meshpipeline/engineer/catalog.py": "17a5ed81b461182dd7e1fdeb65392842b93b6ec4ab1229e078ab53f5779e4e83",
+    "src/meshpipeline/engineer/catalog.py": "64105dcff9af91994955a24126f7d98c61528de3082ee6398f22220d2ed25526",
     "src/meshpipeline/engines/__init__.py": "fc267deb3a699bcdb0aa4c06c48c12badf4464017e97292383c249ec7b83f8b9",
     "src/meshpipeline/engines/admission_rules.py": "3d969d5ef56ac34a7d74b4b938afa1764f2666bc08ad84bb9cda3614efff8efd",
     "src/meshpipeline/engines/base.py": "bd533441ce06dab1c0d3280b205f9d7edf0ff1b29795784fdd6846e13f473f17",
@@ -37,7 +37,7 @@
     "src/meshpipeline/engines/netgen/criteria.py": "cc306a097422dfc3856732dc05c9da0805dd431a90d7c8158d776b70177b52c1",
     "src/meshpipeline/engines/netgen/spec.py": "780e073f212e9b5353916765862147bc015569c1d1630ba0488c656868fdae67",
     "src/meshpipeline/engines/openfoam_criteria.py": "499a8f0f9759d262e3ca249bfa71df0dfa722a4cfdc738474664bb47934f5d89",
-    "src/meshpipeline/engines/passage.py": "60510db68df875d00de813f02593d6408790100e48f7e51b948d6833efc58bf7",
+    "src/meshpipeline/engines/passage.py": "c0d84746b304465ac433c58d26667b88dd2020cf383c6ed9a99210178dab62ba",
     "src/meshpipeline/engines/purpose_review_axes.py": "1165df3b8725e5013d7544fef2b72030e4e28086de81a53a9506d8ecac9fa7e0",
     "src/meshpipeline/engines/purposes.py": "e44db2b5f5a21013491251b9d9303302686b5c25ade68136265a416e874b7889",
     "src/meshpipeline/engines/quality_criteria.py": "783bfa4f6965a5f54e07d599077fd521d5ffbf982044d15e4db34d770f1ccf32",

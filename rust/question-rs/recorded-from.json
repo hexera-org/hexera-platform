@@ -1,7 +1,7 @@
 {
   "unit": "src/meshpipeline/agents/intake/question.py",
   "files": 55,
-  "fingerprint": "03e15f710ade9248",
+  "fingerprint": "32a270c6262c17d0",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/agents/__init__.py": "5cd9206ff2bfd4e01a7364758d798e890014445ffc8bafc3ae94f0c0a44c2d42",
@@ -33,7 +33,7 @@
     "src/meshpipeline/engines/netgen/_shared.py": "efa0bdec14abc90702dd5cfcc2ce2e833c45d624fcceb6bd016dd8e492380d9d",
     "src/meshpipeline/engines/netgen/builder_guidance.py": "286415b5a07a7ea5b5d85b1f4faff41c5559dcf4c7793a71f608a7d1dc32a9b5",
     "src/meshpipeline/engines/netgen/spec.py": "780e073f212e9b5353916765862147bc015569c1d1630ba0488c656868fdae67",
-    "src/meshpipeline/engines/passage.py": "60510db68df875d00de813f02593d6408790100e48f7e51b948d6833efc58bf7",
+    "src/meshpipeline/engines/passage.py": "c0d84746b304465ac433c58d26667b88dd2020cf383c6ed9a99210178dab62ba",
     "src/meshpipeline/engines/purpose_review_axes.py": "1165df3b8725e5013d7544fef2b72030e4e28086de81a53a9506d8ecac9fa7e0",
     "src/meshpipeline/engines/purposes.py": "e44db2b5f5a21013491251b9d9303302686b5c25ade68136265a416e874b7889",
     "src/meshpipeline/engines/registry.py": "8dcf6fa3da2a280330064e16d28116f48ced3468c4c6f53caac193361dac3050",

@@ -1,7 +1,7 @@
 {
   "unit": "src/meshpipeline/application/build_ledger_record.py",
   "files": 12,
-  "fingerprint": "2edd80d18dd52566",
+  "fingerprint": "f46c3d17689c6a7d",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
@@ -14,7 +14,7 @@
     "src/meshpipeline/contracts/quality_limits.py": "b597553948f729a5312e093417d758e2a83f9fca18e48b9defd1104f65f8b88b",
     "src/meshpipeline/contracts/run_outcome.py": "323de814cd5d7d03b1b2caa9327bc9d1ad3d38e7dc7459717024f30abe70b32b",
     "src/meshpipeline/contracts/stage_words.py": "fb06200224192736b4192a933ef59f4988d8c376bc48da3dfdb3f6b6bfd006cf",
-    "src/meshpipeline/contracts/workspace.py": "21d45e4b0b361e2335f1823f193ffc1a4a518db45aa979d869fdf7c88b3255f4"
+    "src/meshpipeline/contracts/workspace.py": "1acb6b9610a8b1dfe8805d95874dca2941e330ba1457e6f125f75c3cfe4250bc"
   },
   "closure": 2,
   "loosened": {
