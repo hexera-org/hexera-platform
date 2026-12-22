@@ -29,21 +29,78 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 api() { stripe "$@" --api-key "$STRIPE_KEY"; }
 
+# EVERYTHING THE CLI PRINTS BEFORE THE FIRST `{` IS DROPPED. The Stripe CLI is not guaranteed to
+# print JSON and nothing else: a plugin hint line was observed ahead of the body on a cold
+# subcommand, and `json.load` on that dies with "Expecting value: line 1 column 1" - which reads
+# like a Stripe failure and is not one. Slicing from the first brace makes every parse below
+# indifferent to whatever preamble is in front of it.
+json_only() { sed -n '/^[[{]/,$p'; }
+
+# Cents as dollars. `bc` prints ".15" for 15 cents, with no leading zero, and these lines are what
+# an operator reads to confirm a price change.
+dollars() { printf '%d.%02d' "$(( $1 / 100 ))" "$(( $1 % 100 ))"; }
+
 # A price's id by lookup key, blank when it does not exist yet. The lookup key is what makes this
 # script safe to re-run: Stripe enforces it unique per account among active prices.
 price_id_for() {
-  api prices list --lookup-keys "$1" --limit 1 2>/dev/null \
+  api prices list --lookup-keys "$1" --limit 1 2>/dev/null | json_only \
     | python3 -c 'import json,sys; d=json.load(sys.stdin).get("data") or [{}]; print(d[0].get("id",""))' 2>/dev/null \
     || true
 }
 
-json_field() { python3 -c 'import json,sys; print(json.load(sys.stdin).get(sys.argv[1],""))' "$1"; }
+json_field() { json_only | python3 -c 'import json,sys; print(json.load(sys.stdin).get(sys.argv[1],""))' "$1"; }
+
+# A price's CURRENT amount by lookup key, blank when there is no such price.
+price_amount_for() {
+  api prices list --lookup-keys "$1" --limit 1 2>/dev/null | json_only \
+    | python3 -c 'import json,sys; d=json.load(sys.stdin).get("data") or [{}]; a=d[0].get("unit_amount"); print("" if a is None else a)' 2>/dev/null \
+    || true
+}
+
+# ENSURE ONE PRICE AT ONE AMOUNT. $1 product, $2 lookup key, $3 amount in cents, then any extra
+# `stripe prices create` arguments (the recurring shape).
+#
+# WHY THIS IS NOT JUST "CREATE IF ABSENT". A STRIPE PRICE IS IMMUTABLE: its `unit_amount` cannot be
+# edited. So repricing is not an update, it is a new price plus `transfer_lookup_key`, which moves
+# the key off the old price and onto the new one. Without this, a second run of the script against
+# an account that already had prices found the key taken and silently kept the OLD amount - which
+# is exactly what happened to shared dev, where Starter sat at the September placeholder of $49
+# while this file said $149, and nothing anywhere reported a disagreement.
+#
+# EXISTING SUBSCRIPTIONS ARE NOT REPRICED, deliberately. They keep billing on the old price object,
+# which is still there, merely archived and without the key. Customers are grandfathered until
+# somebody migrates them on purpose; this script does not touch a live subscription.
+ensure_price() {
+  local product="$1" key="$2" want="$3"; shift 3
+  local have
+  have="$(price_amount_for "$key")"
+
+  if [ "$have" = "$want" ]; then
+    echo "    $key: already \$$(dollars "$want") - unchanged"
+    return
+  fi
+
+  if [ -n "$have" ]; then
+    local old_id
+    old_id="$(price_id_for "$key")"
+    echo "    $key: REPRICED \$$(dollars "$have") -> \$$(dollars "$want") (was $old_id)"
+    api prices create --product "$product" --currency usd --unit-amount "$want" \
+      --lookup-key "$key" -d "transfer_lookup_key=true" "$@" >/dev/null
+    # Archived only AFTER the key has moved, so a failure above leaves the old price still sellable
+    # rather than leaving the tier with no price at all.
+    api prices update "$old_id" --active=false >/dev/null
+  else
+    echo "    $key: created at \$$(dollars "$want")"
+    api prices create --product "$product" --currency usd --unit-amount "$want" \
+      --lookup-key "$key" "$@" >/dev/null
+  fi
+}
 
 # ---------------------------------------------------------------- the meter
 # The event name is fixed in code (adapters/stripe_billing.OVERAGE_EVENT_NAME). A wrong name does
 # not fail anything: usage simply accumulates in a meter nobody bills on.
 meter_id="$(
-  api billing meters list --limit 100 2>/dev/null \
+  api billing meters list --limit 100 2>/dev/null | json_only \
     | python3 -c '
 import json,sys
 data = json.load(sys.stdin).get("data") or []
@@ -87,32 +144,23 @@ provision_tier() {
     echo "tier $slug: created product $product"
   fi
 
-  if [ -z "$(price_id_for "$flat_key")" ]; then
-    api prices create --product "$product" --currency usd \
-      --unit-amount "$monthly" -d "recurring[interval]=month" \
-      --lookup-key "$flat_key" -d "metadata[hexera_tier]=$slug" >/dev/null
-  fi
+  ensure_price "$product" "$flat_key" "$monthly" \
+    -d "recurring[interval]=month" -d "metadata[hexera_tier]=$slug"
   # THE ANNUAL PRICE IS CREATED BUT NOTHING SELLS IT YET. settings/billing.py resolves only the
   # monthly and overage ids, so `price_for` cannot return this one and no checkout can reach it.
   # It is created now because the price list is the thing being decided in this change, and an
   # existing price is what a later annual-checkout change needs; selling it additionally wants an
   # env var in billing.py, a row in settings/inventory.py and a monthly/annual choice in the
   # console. Until then it sits inert in Stripe, which costs nothing.
-  if [ -z "$(price_id_for "$annual_key")" ]; then
-    api prices create --product "$product" --currency usd \
-      --unit-amount "$annual" -d "recurring[interval]=year" \
-      --lookup-key "$annual_key" -d "metadata[hexera_tier]=$slug" >/dev/null
-  fi
+  ensure_price "$product" "$annual_key" "$annual" \
+    -d "recurring[interval]=year" -d "metadata[hexera_tier]=$slug"
   # The overage price is metered on the meter above and billed in arrears beside the flat fee. Its
   # unit is ONE CREDIT, which is what the meter sweep reports.
-  if [ -z "$(price_id_for "$over_key")" ]; then
-    api prices create --product "$product" --currency usd \
-      --unit-amount "$overage" \
-      -d "recurring[interval]=month" \
-      -d "recurring[usage_type]=metered" \
-      -d "recurring[meter]=$meter_id" \
-      --lookup-key "$over_key" -d "metadata[hexera_tier]=$slug" >/dev/null
-  fi
+  ensure_price "$product" "$over_key" "$overage" \
+    -d "recurring[interval]=month" \
+    -d "recurring[usage_type]=metered" \
+    -d "recurring[meter]=$meter_id" \
+    -d "metadata[hexera_tier]=$slug"
 
   # `tr`, not `${slug^^}`: macOS ships bash 3.2, where the case-expansion form is a syntax error.
   local upper
@@ -134,14 +182,16 @@ provision_tier team "Hexera Team" \
 
 # ---------------------------------------------------------- the credit pack
 pack_key="hexera_extra_credits"
-if [ -z "$(price_id_for "$pack_key")" ]; then
+pack_existing="$(price_id_for "$pack_key")"
+if [ -n "$pack_existing" ]; then
+  pack_product="$(api prices retrieve "$pack_existing" | json_field product)"
+else
   pack_product="$(api products create \
     --name "Hexera extra credits" \
     --description "A one-time pack of ${EXTRA_CREDITS_AMOUNT} credits, granted when Checkout completes." \
     -d "metadata[credits]=$EXTRA_CREDITS_AMOUNT" | json_field id)"
-  api prices create --product "$pack_product" --currency usd \
-    --unit-amount "$EXTRA_CREDITS_CENTS" --lookup-key "$pack_key" >/dev/null
 fi
+ensure_price "$pack_product" "$pack_key" "$EXTRA_CREDITS_CENTS"
 echo "  STRIPE_PRICE_EXTRA_CREDITS=$(price_id_for "$pack_key")"
 echo "  EXTRA_CREDITS_AMOUNT=$EXTRA_CREDITS_AMOUNT"
 
