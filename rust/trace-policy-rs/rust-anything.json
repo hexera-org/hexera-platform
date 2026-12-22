@@ -1,0 +1,134 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/trace/policy.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "trace-policy-rs",
+  "exports": [
+    {
+      "name": "project_reasoning",
+      "file": "src/meshpipeline/trace/policy.py",
+      "line": 56,
+      "params": [
+        {
+          "name": "data",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "mode",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "project_tool_call",
+      "file": "src/meshpipeline/trace/policy.py",
+      "line": 81,
+      "params": [
+        {
+          "name": "data",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "mode",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "project_tool_result",
+      "file": "src/meshpipeline/trace/policy.py",
+      "line": 97,
+      "params": [
+        {
+          "name": "data",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "mode",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "project_screenshot",
+      "file": "src/meshpipeline/trace/policy.py",
+      "line": 118,
+      "params": [
+        {
+          "name": "data",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "mode",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown> | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "project_in",
+      "file": "src/meshpipeline/trace/policy.py",
+      "line": 147,
+      "params": [
+        {
+          "name": "wire",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "mode",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown> | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

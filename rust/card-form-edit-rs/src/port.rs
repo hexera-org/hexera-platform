@@ -70,6 +70,43 @@ const DEFAULT_ORDER: i64 = 2;
 const ELEMENT_KINDS: &str = "tetrahedra hexahedra hexahedra_by_splitting";
 const VOLUME_MESHERS: &str = "delaunay frontal hxt";
 const DEFAULT_VOLUME_MESHER: &str = "delaunay";
+/// engineer/mesher_speed.json's quality rows as devtools/mesher_speed_bench wrote them: (class, Delaunay's and HXT's
+/// [elements, elements outside the FEA limits, 1st-percentile minSICN]). tests/seed.rs holds this table to the file.
+pub const SEED_QUALITY: [(&str, [f64; 3], [f64; 3]); 7] = [
+    (
+        "one_solid",
+        [537471.0, 0.0, 0.3649],
+        [494472.0, 0.0, 0.4109],
+    ),
+    (
+        "sewn_faces",
+        [537552.0, 0.0, 0.3637],
+        [492971.0, 0.0, 0.4122],
+    ),
+    ("assembly", [576017.0, 0.0, 0.3741], [514446.0, 0.0, 0.4112]),
+    (
+        "one_solid",
+        [603583.0, 0.0, 0.3696],
+        [561975.0, 0.0, 0.4117],
+    ),
+    (
+        "assembly",
+        [1597095.0, 1.0, 0.3726],
+        [1523910.0, 0.0, 0.4117],
+    ),
+    (
+        "one_solid",
+        [1023464.0, 0.0, 0.3711],
+        [928022.0, 0.0, 0.4109],
+    ),
+    (
+        "one_solid",
+        [3903440.0, 0.0, 0.3719],
+        [3505153.0, 0.0, 0.4117],
+    ),
+];
+const HXT_OFF_LIMITS_PER_MILLION: f64 = 20.0;
+const HXT_SICN_P1_DROP: f64 = 0.02;
 // engines/bucket_files: DECKS, then FEA_MESH
 const DECKS: &str = "mesh.inp mesh.bdf mesh.cdb mesh.unv mesh.msh";
 // engines/cfd_exports: the flow engines, and each export's key|label (its words before " - " are shown)
@@ -750,8 +787,59 @@ fn int_or0(n: f64) -> R<Value> {
     if n == 0.0 { Ok(json!(0)) } else { int_of(n) }
 }
 
+/// `default_mesher(facts)` of engineer/routes/gmsh_fea: HXT where the seed measured it keeping Delaunay's quality on
+/// this kind of part, else DEFAULT_VOLUME_MESHER (also when anything fails: it never raises).
+fn default_mesher(facts: &Value) -> &'static str {
+    let facts = if is_dict(facts) {
+        facts.clone()
+    } else {
+        json!({})
+    };
+    match part_class(&facts) {
+        Ok(cls) if hxt_keeps_quality(cls) => "hxt",
+        _ => DEFAULT_VOLUME_MESHER,
+    }
+}
+
+/// `part_class` of engineer/mesher_speed: sewn from loose faces, an assembly of two or more bodies, or one solid.
+fn part_class(f: &Value) -> R<&'static str> {
+    let got = get(f, "loaded")?;
+    let loaded = if is_dict(&got) { got } else { json!({}) };
+    if truthy(&get(&loaded, "solid_from_faces")?) {
+        return Ok("sewn_faces");
+    }
+    let vols = get(&loaded, "volumes")?;
+    if type_name(&vols) == "int" && py_int(&vols)? >= BigInt::from(2) {
+        return Ok("assembly");
+    }
+    let parts = get(f, "parts")?;
+    let many = truthy(&parts) && iterate(&parts)?.len() >= 2;
+    Ok(if many { "assembly" } else { "one_solid" })
+}
+
+/// `hxt_keeps_quality(seed(), cls)[0]` of engineer/mesher_speed: on every benchmarked part of this class (of every
+/// part when it has none of it), HXT made at most HXT_OFF_LIMITS_PER_MILLION more elements outside the limits per
+/// million and its 1st-percentile minSICN is at most HXT_SICN_P1_DROP lower. No row at all: not offered.
+fn hxt_keeps_quality(cls: &str) -> bool {
+    let mine: Vec<_> = SEED_QUALITY.iter().filter(|r| r.0 == cls).collect();
+    let mine = if mine.is_empty() {
+        SEED_QUALITY.iter().collect()
+    } else {
+        mine
+    };
+    let per_m = |q: &[f64; 3]| 1e6 * q[1] / q[0];
+    let keeps = |d: &[f64; 3], h: &[f64; 3]| {
+        let p1 = d[2].is_finite() && d[2] > 0.0;
+        d[0] == 0.0
+            || h[0] != 0.0
+                && per_m(h) - per_m(d) <= HXT_OFF_LIMITS_PER_MILLION
+                && !(p1 && h[2] < d[2] - HXT_SICN_P1_DROP)
+    };
+    !mine.is_empty() && mine.iter().all(|(_, d, h)| keeps(d, h))
+}
+
 /// The form's rows from Opus's record.
-fn plan(s: &Value, purpose: &str) -> R<Value> {
+fn plan(s: &Value, purpose: &str, facts: &Value) -> R<Value> {
     let purpose = pick(purpose.starts_with("cfd"), "cfd", "fea");
     let engine = text_or_empty(&get(s, "engine")?)?;
     let ctl = commands(&get(s, "controls")?)?;
@@ -773,7 +861,12 @@ fn plan(s: &Value, purpose: &str) -> R<Value> {
     let el = or_dict(last(&ctl, "elements", &Value::Null, true)?);
     if engine == "gmsh" {
         let vm = or_dict(last(&ctl, "volume_mesher", &Value::Null, true)?);
-        let algorithm = json!(text_or(&get(&vm, "algorithm")?, DEFAULT_VOLUME_MESHER)?);
+        let algorithm = get(&vm, "algorithm")?;
+        let algorithm = json!(if truthy(&algorithm) {
+            text(&algorithm)?
+        } else {
+            default_mesher(facts).into()
+        });
         let shown = |k: &str| pick(k == "hxt", "HXT".into(), capitalize(k));
         let meshers = VOLUME_MESHERS
             .split(' ')
@@ -1623,9 +1716,14 @@ pub fn place_words(
 }
 
 /// Port of `plan_form` (`src/meshpipeline/application/card_form_edit.py:212`).
-pub fn plan_form(s: serde_json::Value, purpose: String) -> Result<serde_json::Value, String> {
+pub fn plan_form(
+    s: serde_json::Value,
+    purpose: String,
+    facts: Option<serde_json::Value>,
+) -> Result<serde_json::Value, String> {
+    let facts = unlone(facts.unwrap_or(Value::Null));
     unlone(s)
-        .and_then(|s| plan(&s, &purpose))
+        .and_then(|s| plan(&s, &purpose, &facts?))
         .map(relone)
         .map_err(out_err)
 }

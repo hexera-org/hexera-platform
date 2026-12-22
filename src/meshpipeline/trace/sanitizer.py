@@ -6,6 +6,8 @@ import math
 import re
 from typing import Any, Final
 
+__all__ = ["scrub_text", "sanitize_payload"]
+
 REDACTED: Final = "[redacted]"
 MODEL_MARK: Final = "[model]"
 TRUNCATED: Final = "…[truncated]"

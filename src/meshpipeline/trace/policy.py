@@ -11,6 +11,9 @@ from meshpipeline.trace.sanitizer import (
     scrub_text,
 )
 
+__all__ = ["project_in", "project_reasoning", "project_tool_call", "project_tool_result",
+           "project_screenshot"]
+
 SAFE: Final = "safe"
 RAW: Final = "raw"
 
@@ -135,12 +138,20 @@ def project_screenshot(data: dict[str, Any], mode: str) -> dict[str, Any] | None
 
 
 def project(wire: dict[str, Any], mode: str | None = None) -> dict[str, Any] | None:
+    # the mode in force is read only for a trace event, as it always was
+    if isinstance(wire, dict) and wire.get("type") in TRACE_TYPES:
+        return project_in(wire, mode or current_mode())
+    return project_in(wire, SAFE)
+
+
+def project_in(wire: Any, mode: str) -> dict[str, Any] | None:
+    """`project` under a mode given rather than read from settings (plain data in and out)."""
     if not isinstance(wire, dict):
         return None
     kind = wire.get("type")
     if kind not in TRACE_TYPES:
         return wire
-    m = mode or current_mode()
+    m = mode
 
     if kind == "screenshot":
         shot = project_screenshot(wire, m)

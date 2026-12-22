@@ -16,6 +16,7 @@ serde_json = { version = "1", features = ["preserve_order", "float_roundtrip", "
 mimalloc = { version = "0.1", features = ["local_dynamic_tls"] }
 brief-rows-rs = { path = "../brief-rows-rs", default-features = false }
 build-graph-detail-rs = { path = "../build-graph-detail-rs", default-features = false }
+stage-look-nodes-rs = { path = "../stage-look-nodes-rs", default-features = false }
 build-ledger-record-rs = { path = "../build-ledger-record-rs", default-features = false }
 ground-plane-rs = { path = "../ground-plane-rs", default-features = false }
 stage-words-rs = { path = "../stage-words-rs", default-features = false }

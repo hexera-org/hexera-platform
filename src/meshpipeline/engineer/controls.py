@@ -285,6 +285,9 @@ class Checker:
                 add("where: faces [F12...], a box [x0,y0,z0,x1,y1,z1] mm, or a point [x,y,z] with radius_mm")
             elif w_.get("faces"):
                 add(self.places(list(w_["faces"]), "where.faces"))
+        elif op == "script":
+            if not str(c.get("code") or "").strip():
+                add("code: the python to run")
         elif op == "small_features":
             if not isinstance(c.get("merge", True), bool) or not isinstance(c.get("size", True), bool):
                 add("merge and size are true or false")

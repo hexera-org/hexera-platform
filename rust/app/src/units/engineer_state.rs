@@ -124,33 +124,6 @@ fn text_or_empty(v: Option<&Value>) -> Result<Option<String>, String> {
     }
 }
 
-/// A port's `$codepoints` text as the store's `$utf16` (what `stored_json::dumps` writes as `json.dumps` does).
-fn as_utf16(v: Value) -> Value {
-    match v {
-        Value::Object(m) if m.len() == 1 && m.contains_key("$codepoints") => {
-            let mut units: Vec<u32> = Vec::new();
-            for cp in m["$codepoints"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(Value::as_u64)
-            {
-                match u32::try_from(cp) {
-                    Ok(c) if c > 0xFFFF => {
-                        let c = c - 0x1_0000;
-                        units.extend([0xD800 + (c >> 10), 0xDC00 + (c & 0x3FF)]);
-                    }
-                    Ok(c) => units.push(c),
-                    Err(_) => {}
-                }
-            }
-            json!({ "$utf16": units })
-        }
-        Value::Array(items) => Value::Array(items.into_iter().map(as_utf16).collect()),
-        other => other,
-    }
-}
-
 /// `engineer_chat.owed`: the newest message's pointer with its slot read in, and the plan the conversation holds.
 async fn owed(sid: &str) -> Result<Value, String> {
     let Some(pointer) = read_dict(sid, "owed.json").await else {
@@ -209,7 +182,9 @@ async fn request_stop(sid: &str) -> Result<bool, String> {
         return Ok(false);
     }
     let at = (now * 1000.0).round() / 1000.0; // round(time.time(), 3)
-    let body = stored_json::dumps(&json!({ "keys": as_utf16(Value::Array(keys)), "at": at }));
+    let body = stored_json::dumps(
+        &json!({ "keys": stored_json::from_port(Value::Array(keys)), "at": at }),
+    );
     crate::storage::put_bytes(
         &key(sid, "extras/stop.json"),
         body.into_bytes(),

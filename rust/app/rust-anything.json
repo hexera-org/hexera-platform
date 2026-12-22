@@ -205,6 +205,17 @@
         "POST /api/v1/chat/engineer/{session_id}/stop"
       ],
       "switch": "RUST_ANYTHING_UNIT_ENGINEER_STATE"
+    },
+    {
+      "name": "trace-policy",
+      "crate": "trace-policy-rs",
+      "path": "../trace-policy-rs",
+      "commands": [],
+      "routes": [
+        "GET /api/v1/ws/{job_id}/stream",
+        "GET /api/v1/ws/chat/{session_id}/stream"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_TRACE_POLICY"
     }
   ],
   "kind": "http",

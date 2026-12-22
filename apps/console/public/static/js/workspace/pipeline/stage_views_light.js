@@ -104,7 +104,8 @@ function gatherOf(list) {
 
 /** THE HALF OF A CUT THAT FACES THE CAMERA: the build's camera is made from the part itself (stage_pictures
  *  cameraFor), so the same rule here turns the same way - the half kept is the one whose cut faces it. */
-export function keptSide(parts, axis) {
+export function keptSide(parts, axis, look = null) {
+  if (look) return look.dir[axis] >= 0 ? -1 : 1;
   const b = boundsOf(parts);
   if (!(b[1] >= b[0])) return -1;
   const dir = cameraFor(b, { gather: gatherOf(parts) }).dir;
@@ -125,7 +126,7 @@ export function lightView(kind, payload, ctx = {}) {
   if (kind === "volume_cut") {
     const axis = (payload.cut && payload.cut.axis) | 0;
     const parts = surfs.filter((s) => s.role === "part");
-    const keep = keptSide(parts.length ? parts : surfs, axis);
+    const keep = keptSide(parts.length ? parts : surfs, axis, ctx && ctx.look);
     const layers = [];
     surfs.forEach((s) => {
       if (s.role === "cut") layers.push(surfaceLayer(s, cutColour));

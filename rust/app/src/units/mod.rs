@@ -18,6 +18,7 @@ mod pagination;
 mod projects;
 mod repair_job_state;
 mod tenant_scope;
+mod trace_policy;
 mod upload;
 mod version_service;
 
@@ -282,9 +283,11 @@ pub fn router() -> Router<Original> {
         .route("/api/v1/versions/{version_id}/diff", any(path_92))
         .route("/api/v1/webhooks/stripe", any(path_93))
         .route("/api/v1/ws/chat-ticket", any(path_94))
-        .route("/api/v1/ws/ticket", any(path_95))
-        .route("/auth/session", any(path_96))
-        .route("/health", any(path_97))
+        .route("/api/v1/ws/chat/{session_id}/stream", any(path_95))
+        .route("/api/v1/ws/ticket", any(path_96))
+        .route("/api/v1/ws/{job_id}/stream", any(path_97))
+        .route("/auth/session", any(path_98))
+        .route("/health", any(path_99))
         .fallback(original::proxy)
 }
 
@@ -1063,16 +1066,32 @@ async fn path_94(State(original): State<Original>, req: Request) -> Response {
     }
 }
 
-/// The methods of `/api/v1/ws/ticket` a unit answers; every other method goes on as it came.
+/// The methods of `/api/v1/ws/chat/{session_id}/stream` a unit answers; every other method goes on as it came.
 async fn path_95(State(original): State<Original>, req: Request) -> Response {
+    match req.method().as_str() {
+        "GET" => route_105(State(original), req).await,
+        _ => original::proxy(State(original), req).await,
+    }
+}
+
+/// The methods of `/api/v1/ws/ticket` a unit answers; every other method goes on as it came.
+async fn path_96(State(original): State<Original>, req: Request) -> Response {
     match req.method().as_str() {
         "POST" => route_40(State(original), req).await,
         _ => original::proxy(State(original), req).await,
     }
 }
 
+/// The methods of `/api/v1/ws/{job_id}/stream` a unit answers; every other method goes on as it came.
+async fn path_97(State(original): State<Original>, req: Request) -> Response {
+    match req.method().as_str() {
+        "GET" => route_104(State(original), req).await,
+        _ => original::proxy(State(original), req).await,
+    }
+}
+
 /// The methods of `/auth/session` a unit answers; every other method goes on as it came.
-async fn path_96(State(original): State<Original>, req: Request) -> Response {
+async fn path_98(State(original): State<Original>, req: Request) -> Response {
     match req.method().as_str() {
         "POST" => route_45(State(original), req).await,
         _ => original::proxy(State(original), req).await,
@@ -1080,7 +1099,7 @@ async fn path_96(State(original): State<Original>, req: Request) -> Response {
 }
 
 /// The methods of `/health` a unit answers; every other method goes on as it came.
-async fn path_97(State(original): State<Original>, req: Request) -> Response {
+async fn path_99(State(original): State<Original>, req: Request) -> Response {
     match req.method().as_str() {
         "GET" => route_1(State(original), req).await,
         _ => original::proxy(State(original), req).await,
@@ -2278,6 +2297,30 @@ async fn route_103(State(original): State<Original>, req: Request) -> Response {
     engineer_state::handle(
         "POST /api/v1/chat/engineer/{session_id}/stop",
         path_params("/api/v1/chat/engineer/{session_id}/stop", req.uri().path()),
+        req,
+    )
+    .await
+}
+
+async fn route_104(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("TRACE_POLICY") {
+        return original::proxy(State(original), req).await;
+    }
+    trace_policy::handle(
+        "GET /api/v1/ws/{job_id}/stream",
+        path_params("/api/v1/ws/{job_id}/stream", req.uri().path()),
+        req,
+    )
+    .await
+}
+
+async fn route_105(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("TRACE_POLICY") {
+        return original::proxy(State(original), req).await;
+    }
+    trace_policy::handle(
+        "GET /api/v1/ws/chat/{session_id}/stream",
+        path_params("/api/v1/ws/chat/{session_id}/stream", req.uri().path()),
         req,
     )
     .await

@@ -81,6 +81,15 @@ pub fn dumps(v: &serde_json::Value) -> String {
 pub fn render(v: &serde_json::Value, floats: Floats) -> String {
     fn write(v: &serde_json::Value, out: &mut String, floats: Floats) {
         use serde_json::Value;
+        // a dict the ports' bindings wrapped because it reads like one of their markers: the dict it is
+        if let Some(inner) = v
+            .as_object()
+            .filter(|m| m.len() == 1)
+            .and_then(|m| m.get("$object"))
+            .filter(|i| i.is_object())
+        {
+            return write_map(inner, out, floats);
+        }
         match crate::stored_json::marked(v) {
             // pydantic-core's null; `json.dumps` writes the name (a response refuses it first: `json_with`)
             Some(Marked::NonFinite(name)) => {
@@ -110,20 +119,21 @@ pub fn render(v: &serde_json::Value, floats: Floats) -> String {
                 }
                 out.push(']');
             }
-            Value::Object(map) => {
-                out.push('{');
-                for (i, (k, item)) in map.iter().enumerate() {
-                    if i > 0 {
-                        out.push(',');
-                    }
-                    out.push_str(&Value::String(k.clone()).to_string());
-                    out.push(':');
-                    write(item, out, floats);
-                }
-                out.push('}');
-            }
+            Value::Object(_) => write_map(v, out, floats),
             other => out.push_str(&other.to_string()),
         }
+    }
+    fn write_map(v: &serde_json::Value, out: &mut String, floats: Floats) {
+        out.push('{');
+        for (i, (k, item)) in v.as_object().into_iter().flatten().enumerate() {
+            if i > 0 {
+                out.push(',');
+            }
+            out.push_str(&serde_json::Value::String(k.clone()).to_string());
+            out.push(':');
+            write(item, out, floats);
+        }
+        out.push('}');
     }
     let mut out = String::new();
     write(v, &mut out, floats);

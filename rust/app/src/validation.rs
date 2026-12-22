@@ -697,7 +697,7 @@ fn default_of(d: Default) -> Option<Val> {
 
 /// Starlette's `QueryParams`: `parse_qsl(query.decode("latin-1"), keep_blank_values=True)`, each
 /// name and value `unquote_plus`ed (UTF-8, `errors="replace"`). `None` for raw non-ASCII bytes.
-fn query_params(query: Option<&str>) -> Option<Vec<(String, String)>> {
+pub(crate) fn query_params(query: Option<&str>) -> Option<Vec<(String, String)>> {
     let q = query.unwrap_or("");
     if !q.is_ascii() {
         return None;

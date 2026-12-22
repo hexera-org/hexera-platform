@@ -3315,6 +3315,217 @@
 {"fn": "stage_views_index_key", "args": ["aⅠb Ⅻ"], "ok": "jobs/aⅠb Ⅻ/stage_views/index.json", "post": true}
 {"fn": "stage_views_index_key", "args": ["a𐐀b 𝐀bc"], "ok": "jobs/a𐐀b 𝐀bc/stage_views/index.json", "post": true}
 {"fn": "stage_views_index_key", "args": ["कि ٣٤"], "ok": "jobs/कि ٣٤/stage_views/index.json", "post": true}
+{"fn": "stage_looks_key", "args": ["a😀b😀c"], "ok": "jobs/a😀b😀c/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["emoji 👍🏽 mix"], "ok": "jobs/emoji 👍🏽 mix/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": [":"], "ok": "jobs/:/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["ns:key.path"], "ok": "jobs/ns:key.path/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["ΣΊΣΥΦΟΣ"], "ok": "jobs/ΣΊΣΥΦΟΣ/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": [".leading"], "ok": "jobs/.leading/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["ΣΊΣΥΦΟΣa.b.c"], "ok": "jobs/ΣΊΣΥΦΟΣa.b.c/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["Hello World"], "ok": "jobs/Hello World/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["atab\tseparated"], "ok": "jobs/atab\tseparated/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["line1\nline2  padded  "], "ok": "jobs/line1\nline2  padded  /stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["a.b.c"], "ok": "jobs/a.b.c/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["abc"], "ok": "jobs/abc/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["日本語のテキスト"], "ok": "jobs/日本語のテキスト/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["﻿bomtrailing."], "ok": "jobs/﻿bomtrailing./stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["HELLO"], "ok": "jobs/HELLO/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["a😀b😀ca😀b😀c"], "ok": "jobs/a😀b😀ca😀b😀c/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["﻿bom"], "ok": "jobs/﻿bom/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["line1\nline2"], "ok": "jobs/line1\nline2/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["emoji 👍🏽 mix:"], "ok": "jobs/emoji 👍🏽 mix:/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["é"], "ok": "jobs/é/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["hello worldtrailing."], "ok": "jobs/hello worldtrailing./stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": [""], "ok": "jobs//stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["ab"], "ok": "jobs/ab/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["hello world"], "ok": "jobs/hello world/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["{name} has {count} items"], "ok": "jobs/{name} has {count} items/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["straße"], "ok": "jobs/straße/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["key_name-1"], "ok": "jobs/key_name-1/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["é日本語のテキスト"], "ok": "jobs/é日本語のテキスト/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["src/a/b.ts"], "ok": "jobs/src/a/b.ts/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["aünïcödé"], "ok": "jobs/aünïcödé/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["a:b:c"], "ok": "jobs/a:b:c/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["./x/**/*.json"], "ok": "jobs/./x/**/*.json/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["😀"], "ok": "jobs/😀/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["a.b.ctab\tseparated"], "ok": "jobs/a.b.ctab\tseparated/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["line1\nline2a..b"], "ok": "jobs/line1\nline2a..b/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["hello"], "ok": "jobs/hello/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["ns:key.patha.b.c"], "ok": "jobs/ns:key.patha.b.c/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["src/a/b.tsline1\nline2"], "ok": "jobs/src/a/b.tsline1\nline2/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["abca.b.c"], "ok": "jobs/abca.b.c/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["tab\tseparated"], "ok": "jobs/tab\tseparated/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["ünïcödé"], "ok": "jobs/ünïcödé/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["./x/**/*.json./x/**/*.json"], "ok": "jobs/./x/**/*.json./x/**/*.json/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["a..b"], "ok": "jobs/a..b/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["  padded  "], "ok": "jobs/  padded  /stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["日本語のテキストHELLO"], "ok": "jobs/日本語のテキストHELLO/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["tab\tseparatedΣΊΣΥΦΟΣ"], "ok": "jobs/tab\tseparatedΣΊΣΥΦΟΣ/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["a"], "ok": "jobs/a/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["abns:key.path"], "ok": "jobs/abns:key.path/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["trailing."], "ok": "jobs/trailing./stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["a:b:cHello World"], "ok": "jobs/a:b:cHello World/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["İstanbulhello"], "ok": "jobs/İstanbulhello/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["src/a/b.ts:"], "ok": "jobs/src/a/b.ts:/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["  padded  a..b"], "ok": "jobs/  padded  a..b/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["a.b.cHELLO"], "ok": "jobs/a.b.cHELLO/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["straßeİstanbul"], "ok": "jobs/straßeİstanbul/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["key_name-1ünïcödé"], "ok": "jobs/key_name-1ünïcödé/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["line1\nline2ab"], "ok": "jobs/line1\nline2ab/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["﻿bomHELLO"], "ok": "jobs/﻿bomHELLO/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["﻿bomemoji 👍🏽 mix"], "ok": "jobs/﻿bomemoji 👍🏽 mix/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["Hello Worldünïcödé"], "ok": "jobs/Hello Worldünïcödé/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["ünïcödétrailing."], "ok": "jobs/ünïcödétrailing./stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["./x/**/*.json日本語のテキスト"], "ok": "jobs/./x/**/*.json日本語のテキスト/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["src/a/b.tstrailing."], "ok": "jobs/src/a/b.tstrailing./stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["{name} has {count} items😀"], "ok": "jobs/{name} has {count} items😀/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["İstanbulsrc/a/b.ts"], "ok": "jobs/İstanbulsrc/a/b.ts/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["a:b:cİstanbul"], "ok": "jobs/a:b:cİstanbul/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["éline1\nline2"], "ok": "jobs/éline1\nline2/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["./x/**/*.jsonhello"], "ok": "jobs/./x/**/*.jsonhello/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["src/a/b.tsstraße"], "ok": "jobs/src/a/b.tsstraße/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["{name} has {count} items./x/**/*.json"], "ok": "jobs/{name} has {count} items./x/**/*.json/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["日本語のテキスト:"], "ok": "jobs/日本語のテキスト:/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["éa:b:c"], "ok": "jobs/éa:b:c/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["HELLOhello world"], "ok": "jobs/HELLOhello world/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["hello world./x/**/*.json"], "ok": "jobs/hello world./x/**/*.json/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["key_name-1straße"], "ok": "jobs/key_name-1straße/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["﻿boma😀b😀c"], "ok": "jobs/﻿boma😀b😀c/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["hello worldns:key.path"], "ok": "jobs/hello worldns:key.path/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": [":hello"], "ok": "jobs/:hello/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["İstanbula:b:c"], "ok": "jobs/İstanbula:b:c/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["a.b.chello"], "ok": "jobs/a.b.chello/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["﻿bom./x/**/*.json"], "ok": "jobs/﻿bom./x/**/*.json/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["İstanbul"], "ok": "jobs/İstanbul/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": [".leading{name} has {count} items"], "ok": "jobs/.leading{name} has {count} items/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["tab\tseparated./x/**/*.json"], "ok": "jobs/tab\tseparated./x/**/*.json/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["😀ΣΊΣΥΦΟΣ"], "ok": "jobs/😀ΣΊΣΥΦΟΣ/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["日本語のテキスト﻿bom"], "ok": "jobs/日本語のテキスト﻿bom/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["ΣΊΣΥΦΟΣ﻿bom"], "ok": "jobs/ΣΊΣΥΦΟΣ﻿bom/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["  padded  ΣΊΣΥΦΟΣ"], "ok": "jobs/  padded  ΣΊΣΥΦΟΣ/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["aba"], "ok": "jobs/aba/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["HELLOtrailing."], "ok": "jobs/HELLOtrailing./stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["abcns:key.path"], "ok": "jobs/abcns:key.path/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["  padded  ﻿bom"], "ok": "jobs/  padded  ﻿bom/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["helloHELLO"], "ok": "jobs/helloHELLO/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["a..bns:key.path"], "ok": "jobs/a..bns:key.path/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["﻿bomsrc/a/b.ts"], "ok": "jobs/﻿bomsrc/a/b.ts/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["aa😀b😀c"], "ok": "jobs/aa😀b😀c/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["ns:key.path  padded  "], "ok": "jobs/ns:key.path  padded  /stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["İstanbulhello world"], "ok": "jobs/İstanbulhello world/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["src/a/b.tsabc"], "ok": "jobs/src/a/b.tsabc/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["😀tab\tseparated"], "ok": "jobs/😀tab\tseparated/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["emoji 👍🏽 mixİstanbul"], "ok": "jobs/emoji 👍🏽 mixİstanbul/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["ab.leading"], "ok": "jobs/ab.leading/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["tab\tseparatedé"], "ok": "jobs/tab\tseparatedé/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["a😀b😀cabc"], "ok": "jobs/a😀b😀cabc/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["emoji 👍🏽 mix😀"], "ok": "jobs/emoji 👍🏽 mix😀/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["ns:key.pathé"], "ok": "jobs/ns:key.pathé/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["line1\nline2:"], "ok": "jobs/line1\nline2:/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["./x/**/*.jsona.b.c"], "ok": "jobs/./x/**/*.jsona.b.c/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["src/a/b.tsΣΊΣΥΦΟΣ"], "ok": "jobs/src/a/b.tsΣΊΣΥΦΟΣ/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["ünïcödéünïcödé"], "ok": "jobs/ünïcödéünïcödé/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["a.b.ca😀b😀c"], "ok": "jobs/a.b.ca😀b😀c/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["a.b.cİstanbul"], "ok": "jobs/a.b.cİstanbul/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["a:"], "ok": "jobs/a:/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["line1\nline2trailing."], "ok": "jobs/line1\nline2trailing./stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["HELLO:"], "ok": "jobs/HELLO:/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["HELLOstraße"], "ok": "jobs/HELLOstraße/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["tab\tseparatedabc"], "ok": "jobs/tab\tseparatedabc/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["{name} has {count} itemsİstanbul"], "ok": "jobs/{name} has {count} itemsİstanbul/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["a:b:cline1\nline2"], "ok": "jobs/a:b:cline1\nline2/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["日本語のテキストemoji 👍🏽 mix"], "ok": "jobs/日本語のテキストemoji 👍🏽 mix/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": [".leading日本語のテキスト"], "ok": "jobs/.leading日本語のテキスト/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["Hello Worldkey_name-1"], "ok": "jobs/Hello Worldkey_name-1/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["abckey_name-1"], "ok": "jobs/abckey_name-1/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["emoji 👍🏽 mixa"], "ok": "jobs/emoji 👍🏽 mixa/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["::"], "ok": "jobs/::/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["Hello Worldsrc/a/b.ts"], "ok": "jobs/Hello Worldsrc/a/b.ts/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["line1\nline2ΣΊΣΥΦΟΣ"], "ok": "jobs/line1\nline2ΣΊΣΥΦΟΣ/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["ΣΊΣΥΦΟΣa😀b😀c"], "ok": "jobs/ΣΊΣΥΦΟΣa😀b😀c/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["aHello World"], "ok": "jobs/aHello World/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["trailing.ΣΊΣΥΦΟΣ"], "ok": "jobs/trailing.ΣΊΣΥΦΟΣ/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["line1\nline2😀"], "ok": "jobs/line1\nline2😀/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["./x/**/*.jsonHELLO"], "ok": "jobs/./x/**/*.jsonHELLO/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["ahello world"], "ok": "jobs/ahello world/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["a😀b😀cİstanbul"], "ok": "jobs/a😀b😀cİstanbul/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["a..b日本語のテキスト"], "ok": "jobs/a..b日本語のテキスト/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["hellosrc/a/b.ts"], "ok": "jobs/hellosrc/a/b.ts/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["Hello World./x/**/*.json"], "ok": "jobs/Hello World./x/**/*.json/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["straße  padded  "], "ok": "jobs/straße  padded  /stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["abé"], "ok": "jobs/abé/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["tab\tseparatedab"], "ok": "jobs/tab\tseparatedab/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["a.b.c  padded  "], "ok": "jobs/a.b.c  padded  /stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["﻿boma"], "ok": "jobs/﻿boma/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["helloa..b"], "ok": "jobs/helloa..b/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["hello worldé"], "ok": "jobs/hello worldé/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["a:b:c./x/**/*.json"], "ok": "jobs/a:b:c./x/**/*.json/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["straßeΣΊΣΥΦΟΣ"], "ok": "jobs/straßeΣΊΣΥΦΟΣ/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["a..bline1\nline2"], "ok": "jobs/a..bline1\nline2/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["emoji 👍🏽 mixhello"], "ok": "jobs/emoji 👍🏽 mixhello/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": [":{name} has {count} items"], "ok": "jobs/:{name} has {count} items/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["tab\tseparated😀"], "ok": "jobs/tab\tseparated😀/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["ünïcödéab"], "ok": "jobs/ünïcödéab/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["key_name-1İstanbul"], "ok": "jobs/key_name-1İstanbul/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["日本語のテキストtrailing."], "ok": "jobs/日本語のテキストtrailing./stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["a.b.cé"], "ok": "jobs/a.b.cé/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["a:b:chello"], "ok": "jobs/a:b:chello/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["a..bemoji 👍🏽 mix"], "ok": "jobs/a..bemoji 👍🏽 mix/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["a﻿bom"], "ok": "jobs/a﻿bom/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["{name} has {count} itemsa😀b😀c"], "ok": "jobs/{name} has {count} itemsa😀b😀c/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["a.b.ca.b.c"], "ok": "jobs/a.b.ca.b.c/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["key_name-1a:b:c"], "ok": "jobs/key_name-1a:b:c/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["a..bİstanbul"], "ok": "jobs/a..bİstanbul/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["abc.leading"], "ok": "jobs/abc.leading/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["  padded  a😀b😀c"], "ok": "jobs/  padded  a😀b😀c/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["ns:key.pathstraße"], "ok": "jobs/ns:key.pathstraße/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["a.b.cstraße"], "ok": "jobs/a.b.cstraße/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["emoji 👍🏽 mixHELLO"], "ok": "jobs/emoji 👍🏽 mixHELLO/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": [":HELLO"], "ok": "jobs/:HELLO/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["./x/**/*.jsonab"], "ok": "jobs/./x/**/*.jsonab/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["a:b:cünïcödé"], "ok": "jobs/a:b:cünïcödé/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["hello{name} has {count} items"], "ok": "jobs/hello{name} has {count} items/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["tab\tseparateda😀b😀c"], "ok": "jobs/tab\tseparateda😀b😀c/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["ΣΊΣΥΦΟΣemoji 👍🏽 mix"], "ok": "jobs/ΣΊΣΥΦΟΣemoji 👍🏽 mix/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["straßeabc"], "ok": "jobs/straßeabc/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["emoji 👍🏽 mixünïcödé"], "ok": "jobs/emoji 👍🏽 mixünïcödé/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["{name} has {count} items﻿bom"], "ok": "jobs/{name} has {count} items﻿bom/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["hello world日本語のテキスト"], "ok": "jobs/hello world日本語のテキスト/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["a.b.ca"], "ok": "jobs/a.b.ca/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["a..b﻿bom"], "ok": "jobs/a..b﻿bom/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["日本語のテキストab"], "ok": "jobs/日本語のテキストab/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["hello./x/**/*.json"], "ok": "jobs/hello./x/**/*.json/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["hello﻿bom"], "ok": "jobs/hello﻿bom/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["日本語のテキストsrc/a/b.ts"], "ok": "jobs/日本語のテキストsrc/a/b.ts/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["straßeemoji 👍🏽 mix"], "ok": "jobs/straßeemoji 👍🏽 mix/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["abca"], "ok": "jobs/abca/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["ünïcödéhello world"], "ok": "jobs/ünïcödéhello world/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["{name} has {count} itemshello"], "ok": "jobs/{name} has {count} itemshello/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["aba..b"], "ok": "jobs/aba..b/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["😀trailing."], "ok": "jobs/😀trailing./stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["a..btab\tseparated"], "ok": "jobs/a..btab\tseparated/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": [":日本語のテキスト"], "ok": "jobs/:日本語のテキスト/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["key_name-1hello world"], "ok": "jobs/key_name-1hello world/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["éa..b"], "ok": "jobs/éa..b/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["key_name-1tab\tseparated"], "ok": "jobs/key_name-1tab\tseparated/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": [":ΣΊΣΥΦΟΣ"], "ok": "jobs/:ΣΊΣΥΦΟΣ/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["İstanbulline1\nline2"], "ok": "jobs/İstanbulline1\nline2/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["  padded  straße"], "ok": "jobs/  padded  straße/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["ab﻿bom"], "ok": "jobs/ab﻿bom/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["HELLOkey_name-1"], "ok": "jobs/HELLOkey_name-1/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["éemoji 👍🏽 mix"], "ok": "jobs/éemoji 👍🏽 mix/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["😀ünïcödé"], "ok": "jobs/😀ünïcödé/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["héllo wörld"], "ok": "jobs/héllo wörld/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["👍🏽 thumbs"], "ok": "jobs/👍🏽 thumbs/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["日本語"], "ok": "jobs/日本語/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["ılık ırmak"], "ok": "jobs/ılık ırmak/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["👨‍👩‍👧 family"], "ok": "jobs/👨‍👩‍👧 family/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["a b"], "ok": "jobs/a b/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["a😀b"], "ok": "jobs/a😀b/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["a²b x½ y①"], "ok": "jobs/a²b x½ y①/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["aⅠb Ⅻ"], "ok": "jobs/aⅠb Ⅻ/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["a𐐀b 𝐀bc"], "ok": "jobs/a𐐀b 𝐀bc/stage_views/looks.json", "post": true}
+{"fn": "stage_looks_key", "args": ["कि ٣٤"], "ok": "jobs/कि ٣٤/stage_views/looks.json", "post": true}
 {"fn": "investigation_trace_key", "args": [".leadingns:key.path", "HELLO"], "ok": "jobs/.leadingns:key.path/investigation-trace-HELLO.jsonl", "post": true}
 {"fn": "investigation_trace_key", "args": ["abc日本語のテキスト", "a.b.c"], "ok": "jobs/abc日本語のテキスト/investigation-trace-a.b.c.jsonl", "post": true}
 {"fn": "investigation_trace_key", "args": ["ΣΊΣΥΦΟΣ", "ünïcödé"], "ok": "jobs/ΣΊΣΥΦΟΣ/investigation-trace-ünïcödé.jsonl", "post": true}
@@ -5358,3 +5569,117 @@
 {"fn": "progress_key_beside", "args": ["aⅠb Ⅻ"], "ok": "aⅠb Ⅻ/progress.json", "post": true}
 {"fn": "progress_key_beside", "args": ["a𐐀b 𝐀bc"], "ok": "a𐐀b 𝐀bc/progress.json", "post": true}
 {"fn": "progress_key_beside", "args": ["कि ٣٤"], "ok": "कि ٣٤/progress.json", "post": true}
+{"fn": "build_trace_key", "args": ["4f1c0e2a-0000-4000-8000-000000000001"], "ok": "jobs/4f1c0e2a-0000-4000-8000-000000000001/build_trace.json", "post": true,"from":{"source":"inputs","line":1,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_views_index_key", "args": ["4f1c0e2a-0000-4000-8000-000000000001"], "ok": "jobs/4f1c0e2a-0000-4000-8000-000000000001/stage_views/index.json", "post": true,"from":{"source":"inputs","line":2,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["4f1c0e2a-0000-4000-8000-000000000001", "b1", "surface"], "ok": "jobs/4f1c0e2a-0000-4000-8000-000000000001/stage_views/b1/surface.json.gz", "post": true,"from":{"source":"inputs","line":3,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["4f1c0e2a-0000-4000-8000-000000000001", "b1", "volume_cut"], "ok": "jobs/4f1c0e2a-0000-4000-8000-000000000001/stage_views/b1/volume_cut.json.gz", "post": true,"from":{"source":"inputs","line":4,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["4f1c0e2a-0000-4000-8000-000000000001", "b1", "layers"], "ok": "jobs/4f1c0e2a-0000-4000-8000-000000000001/stage_views/b1/layers.json.gz", "post": true,"from":{"source":"inputs","line":5,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["4f1c0e2a-0000-4000-8000-000000000001", "b1", ""], "ok": "jobs/4f1c0e2a-0000-4000-8000-000000000001/stage_views/b1/.json.gz", "post": true,"from":{"source":"inputs","line":6,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["4f1c0e2a-0000-4000-8000-000000000001", "0", "surface"], "ok": "jobs/4f1c0e2a-0000-4000-8000-000000000001/stage_views/0/surface.json.gz", "post": true,"from":{"source":"inputs","line":7,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["4f1c0e2a-0000-4000-8000-000000000001", "0", "volume_cut"], "ok": "jobs/4f1c0e2a-0000-4000-8000-000000000001/stage_views/0/volume_cut.json.gz", "post": true,"from":{"source":"inputs","line":8,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["4f1c0e2a-0000-4000-8000-000000000001", "0", "layers"], "ok": "jobs/4f1c0e2a-0000-4000-8000-000000000001/stage_views/0/layers.json.gz", "post": true,"from":{"source":"inputs","line":9,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["4f1c0e2a-0000-4000-8000-000000000001", "0", ""], "ok": "jobs/4f1c0e2a-0000-4000-8000-000000000001/stage_views/0/.json.gz", "post": true,"from":{"source":"inputs","line":10,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["4f1c0e2a-0000-4000-8000-000000000001", "", "surface"], "ok": "jobs/4f1c0e2a-0000-4000-8000-000000000001/stage_views//surface.json.gz", "post": true,"from":{"source":"inputs","line":11,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["4f1c0e2a-0000-4000-8000-000000000001", "", "volume_cut"], "ok": "jobs/4f1c0e2a-0000-4000-8000-000000000001/stage_views//volume_cut.json.gz", "post": true,"from":{"source":"inputs","line":12,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["4f1c0e2a-0000-4000-8000-000000000001", "", "layers"], "ok": "jobs/4f1c0e2a-0000-4000-8000-000000000001/stage_views//layers.json.gz", "post": true,"from":{"source":"inputs","line":13,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["4f1c0e2a-0000-4000-8000-000000000001", "", ""], "ok": "jobs/4f1c0e2a-0000-4000-8000-000000000001/stage_views//.json.gz", "post": true,"from":{"source":"inputs","line":14,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["4f1c0e2a-0000-4000-8000-000000000001", "fix 2", "surface"], "ok": "jobs/4f1c0e2a-0000-4000-8000-000000000001/stage_views/fix 2/surface.json.gz", "post": true,"from":{"source":"inputs","line":15,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["4f1c0e2a-0000-4000-8000-000000000001", "fix 2", "volume_cut"], "ok": "jobs/4f1c0e2a-0000-4000-8000-000000000001/stage_views/fix 2/volume_cut.json.gz", "post": true,"from":{"source":"inputs","line":16,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["4f1c0e2a-0000-4000-8000-000000000001", "fix 2", "layers"], "ok": "jobs/4f1c0e2a-0000-4000-8000-000000000001/stage_views/fix 2/layers.json.gz", "post": true,"from":{"source":"inputs","line":17,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["4f1c0e2a-0000-4000-8000-000000000001", "fix 2", ""], "ok": "jobs/4f1c0e2a-0000-4000-8000-000000000001/stage_views/fix 2/.json.gz", "post": true,"from":{"source":"inputs","line":18,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "build_trace_key", "args": ["job-1"], "ok": "jobs/job-1/build_trace.json", "post": true,"from":{"source":"inputs","line":19,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_views_index_key", "args": ["job-1"], "ok": "jobs/job-1/stage_views/index.json", "post": true,"from":{"source":"inputs","line":20,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["job-1", "b1", "surface"], "ok": "jobs/job-1/stage_views/b1/surface.json.gz", "post": true,"from":{"source":"inputs","line":21,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["job-1", "b1", "volume_cut"], "ok": "jobs/job-1/stage_views/b1/volume_cut.json.gz", "post": true,"from":{"source":"inputs","line":22,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["job-1", "b1", "layers"], "ok": "jobs/job-1/stage_views/b1/layers.json.gz", "post": true,"from":{"source":"inputs","line":23,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["job-1", "b1", ""], "ok": "jobs/job-1/stage_views/b1/.json.gz", "post": true,"from":{"source":"inputs","line":24,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["job-1", "0", "surface"], "ok": "jobs/job-1/stage_views/0/surface.json.gz", "post": true,"from":{"source":"inputs","line":25,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["job-1", "0", "volume_cut"], "ok": "jobs/job-1/stage_views/0/volume_cut.json.gz", "post": true,"from":{"source":"inputs","line":26,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["job-1", "0", "layers"], "ok": "jobs/job-1/stage_views/0/layers.json.gz", "post": true,"from":{"source":"inputs","line":27,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["job-1", "0", ""], "ok": "jobs/job-1/stage_views/0/.json.gz", "post": true,"from":{"source":"inputs","line":28,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["job-1", "", "surface"], "ok": "jobs/job-1/stage_views//surface.json.gz", "post": true,"from":{"source":"inputs","line":29,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["job-1", "", "volume_cut"], "ok": "jobs/job-1/stage_views//volume_cut.json.gz", "post": true,"from":{"source":"inputs","line":30,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["job-1", "", "layers"], "ok": "jobs/job-1/stage_views//layers.json.gz", "post": true,"from":{"source":"inputs","line":31,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["job-1", "", ""], "ok": "jobs/job-1/stage_views//.json.gz", "post": true,"from":{"source":"inputs","line":32,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["job-1", "fix 2", "surface"], "ok": "jobs/job-1/stage_views/fix 2/surface.json.gz", "post": true,"from":{"source":"inputs","line":33,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["job-1", "fix 2", "volume_cut"], "ok": "jobs/job-1/stage_views/fix 2/volume_cut.json.gz", "post": true,"from":{"source":"inputs","line":34,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["job-1", "fix 2", "layers"], "ok": "jobs/job-1/stage_views/fix 2/layers.json.gz", "post": true,"from":{"source":"inputs","line":35,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["job-1", "fix 2", ""], "ok": "jobs/job-1/stage_views/fix 2/.json.gz", "post": true,"from":{"source":"inputs","line":36,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "build_trace_key", "args": [""], "ok": "jobs//build_trace.json", "post": true,"from":{"source":"inputs","line":37,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_views_index_key", "args": [""], "ok": "jobs//stage_views/index.json", "post": true,"from":{"source":"inputs","line":38,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["", "b1", "surface"], "ok": "jobs//stage_views/b1/surface.json.gz", "post": true,"from":{"source":"inputs","line":39,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["", "b1", "volume_cut"], "ok": "jobs//stage_views/b1/volume_cut.json.gz", "post": true,"from":{"source":"inputs","line":40,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["", "b1", "layers"], "ok": "jobs//stage_views/b1/layers.json.gz", "post": true,"from":{"source":"inputs","line":41,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["", "b1", ""], "ok": "jobs//stage_views/b1/.json.gz", "post": true,"from":{"source":"inputs","line":42,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["", "0", "surface"], "ok": "jobs//stage_views/0/surface.json.gz", "post": true,"from":{"source":"inputs","line":43,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["", "0", "volume_cut"], "ok": "jobs//stage_views/0/volume_cut.json.gz", "post": true,"from":{"source":"inputs","line":44,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["", "0", "layers"], "ok": "jobs//stage_views/0/layers.json.gz", "post": true,"from":{"source":"inputs","line":45,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["", "0", ""], "ok": "jobs//stage_views/0/.json.gz", "post": true,"from":{"source":"inputs","line":46,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["", "", "surface"], "ok": "jobs//stage_views//surface.json.gz", "post": true,"from":{"source":"inputs","line":47,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["", "", "volume_cut"], "ok": "jobs//stage_views//volume_cut.json.gz", "post": true,"from":{"source":"inputs","line":48,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["", "", "layers"], "ok": "jobs//stage_views//layers.json.gz", "post": true,"from":{"source":"inputs","line":49,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["", "", ""], "ok": "jobs//stage_views//.json.gz", "post": true,"from":{"source":"inputs","line":50,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["", "fix 2", "surface"], "ok": "jobs//stage_views/fix 2/surface.json.gz", "post": true,"from":{"source":"inputs","line":51,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["", "fix 2", "volume_cut"], "ok": "jobs//stage_views/fix 2/volume_cut.json.gz", "post": true,"from":{"source":"inputs","line":52,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["", "fix 2", "layers"], "ok": "jobs//stage_views/fix 2/layers.json.gz", "post": true,"from":{"source":"inputs","line":53,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["", "fix 2", ""], "ok": "jobs//stage_views/fix 2/.json.gz", "post": true,"from":{"source":"inputs","line":54,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "build_trace_key", "args": ["a/b"], "ok": "jobs/a/b/build_trace.json", "post": true,"from":{"source":"inputs","line":55,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_views_index_key", "args": ["a/b"], "ok": "jobs/a/b/stage_views/index.json", "post": true,"from":{"source":"inputs","line":56,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["a/b", "b1", "surface"], "ok": "jobs/a/b/stage_views/b1/surface.json.gz", "post": true,"from":{"source":"inputs","line":57,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["a/b", "b1", "volume_cut"], "ok": "jobs/a/b/stage_views/b1/volume_cut.json.gz", "post": true,"from":{"source":"inputs","line":58,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["a/b", "b1", "layers"], "ok": "jobs/a/b/stage_views/b1/layers.json.gz", "post": true,"from":{"source":"inputs","line":59,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["a/b", "b1", ""], "ok": "jobs/a/b/stage_views/b1/.json.gz", "post": true,"from":{"source":"inputs","line":60,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["a/b", "0", "surface"], "ok": "jobs/a/b/stage_views/0/surface.json.gz", "post": true,"from":{"source":"inputs","line":61,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["a/b", "0", "volume_cut"], "ok": "jobs/a/b/stage_views/0/volume_cut.json.gz", "post": true,"from":{"source":"inputs","line":62,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["a/b", "0", "layers"], "ok": "jobs/a/b/stage_views/0/layers.json.gz", "post": true,"from":{"source":"inputs","line":63,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["a/b", "0", ""], "ok": "jobs/a/b/stage_views/0/.json.gz", "post": true,"from":{"source":"inputs","line":64,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["a/b", "", "surface"], "ok": "jobs/a/b/stage_views//surface.json.gz", "post": true,"from":{"source":"inputs","line":65,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["a/b", "", "volume_cut"], "ok": "jobs/a/b/stage_views//volume_cut.json.gz", "post": true,"from":{"source":"inputs","line":66,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["a/b", "", "layers"], "ok": "jobs/a/b/stage_views//layers.json.gz", "post": true,"from":{"source":"inputs","line":67,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["a/b", "", ""], "ok": "jobs/a/b/stage_views//.json.gz", "post": true,"from":{"source":"inputs","line":68,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["a/b", "fix 2", "surface"], "ok": "jobs/a/b/stage_views/fix 2/surface.json.gz", "post": true,"from":{"source":"inputs","line":69,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["a/b", "fix 2", "volume_cut"], "ok": "jobs/a/b/stage_views/fix 2/volume_cut.json.gz", "post": true,"from":{"source":"inputs","line":70,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["a/b", "fix 2", "layers"], "ok": "jobs/a/b/stage_views/fix 2/layers.json.gz", "post": true,"from":{"source":"inputs","line":71,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["a/b", "fix 2", ""], "ok": "jobs/a/b/stage_views/fix 2/.json.gz", "post": true,"from":{"source":"inputs","line":72,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "build_trace_key", "args": ["é"], "ok": "jobs/é/build_trace.json", "post": true,"from":{"source":"inputs","line":73,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_views_index_key", "args": ["é"], "ok": "jobs/é/stage_views/index.json", "post": true,"from":{"source":"inputs","line":74,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["é", "b1", "surface"], "ok": "jobs/é/stage_views/b1/surface.json.gz", "post": true,"from":{"source":"inputs","line":75,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["é", "b1", "volume_cut"], "ok": "jobs/é/stage_views/b1/volume_cut.json.gz", "post": true,"from":{"source":"inputs","line":76,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["é", "b1", "layers"], "ok": "jobs/é/stage_views/b1/layers.json.gz", "post": true,"from":{"source":"inputs","line":77,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["é", "b1", ""], "ok": "jobs/é/stage_views/b1/.json.gz", "post": true,"from":{"source":"inputs","line":78,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["é", "0", "surface"], "ok": "jobs/é/stage_views/0/surface.json.gz", "post": true,"from":{"source":"inputs","line":79,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["é", "0", "volume_cut"], "ok": "jobs/é/stage_views/0/volume_cut.json.gz", "post": true,"from":{"source":"inputs","line":80,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["é", "0", "layers"], "ok": "jobs/é/stage_views/0/layers.json.gz", "post": true,"from":{"source":"inputs","line":81,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["é", "0", ""], "ok": "jobs/é/stage_views/0/.json.gz", "post": true,"from":{"source":"inputs","line":82,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["é", "", "surface"], "ok": "jobs/é/stage_views//surface.json.gz", "post": true,"from":{"source":"inputs","line":83,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["é", "", "volume_cut"], "ok": "jobs/é/stage_views//volume_cut.json.gz", "post": true,"from":{"source":"inputs","line":84,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["é", "", "layers"], "ok": "jobs/é/stage_views//layers.json.gz", "post": true,"from":{"source":"inputs","line":85,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["é", "", ""], "ok": "jobs/é/stage_views//.json.gz", "post": true,"from":{"source":"inputs","line":86,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["é", "fix 2", "surface"], "ok": "jobs/é/stage_views/fix 2/surface.json.gz", "post": true,"from":{"source":"inputs","line":87,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["é", "fix 2", "volume_cut"], "ok": "jobs/é/stage_views/fix 2/volume_cut.json.gz", "post": true,"from":{"source":"inputs","line":88,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["é", "fix 2", "layers"], "ok": "jobs/é/stage_views/fix 2/layers.json.gz", "post": true,"from":{"source":"inputs","line":89,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["é", "fix 2", ""], "ok": "jobs/é/stage_views/fix 2/.json.gz", "post": true,"from":{"source":"inputs","line":90,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "build_trace_key", "args": ["../x"], "ok": "jobs/../x/build_trace.json", "post": true,"from":{"source":"inputs","line":91,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_views_index_key", "args": ["../x"], "ok": "jobs/../x/stage_views/index.json", "post": true,"from":{"source":"inputs","line":92,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["../x", "b1", "surface"], "ok": "jobs/../x/stage_views/b1/surface.json.gz", "post": true,"from":{"source":"inputs","line":93,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["../x", "b1", "volume_cut"], "ok": "jobs/../x/stage_views/b1/volume_cut.json.gz", "post": true,"from":{"source":"inputs","line":94,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["../x", "b1", "layers"], "ok": "jobs/../x/stage_views/b1/layers.json.gz", "post": true,"from":{"source":"inputs","line":95,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["../x", "b1", ""], "ok": "jobs/../x/stage_views/b1/.json.gz", "post": true,"from":{"source":"inputs","line":96,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["../x", "0", "surface"], "ok": "jobs/../x/stage_views/0/surface.json.gz", "post": true,"from":{"source":"inputs","line":97,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["../x", "0", "volume_cut"], "ok": "jobs/../x/stage_views/0/volume_cut.json.gz", "post": true,"from":{"source":"inputs","line":98,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["../x", "0", "layers"], "ok": "jobs/../x/stage_views/0/layers.json.gz", "post": true,"from":{"source":"inputs","line":99,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["../x", "0", ""], "ok": "jobs/../x/stage_views/0/.json.gz", "post": true,"from":{"source":"inputs","line":100,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["../x", "", "surface"], "ok": "jobs/../x/stage_views//surface.json.gz", "post": true,"from":{"source":"inputs","line":101,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["../x", "", "volume_cut"], "ok": "jobs/../x/stage_views//volume_cut.json.gz", "post": true,"from":{"source":"inputs","line":102,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["../x", "", "layers"], "ok": "jobs/../x/stage_views//layers.json.gz", "post": true,"from":{"source":"inputs","line":103,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["../x", "", ""], "ok": "jobs/../x/stage_views//.json.gz", "post": true,"from":{"source":"inputs","line":104,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["../x", "fix 2", "surface"], "ok": "jobs/../x/stage_views/fix 2/surface.json.gz", "post": true,"from":{"source":"inputs","line":105,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["../x", "fix 2", "volume_cut"], "ok": "jobs/../x/stage_views/fix 2/volume_cut.json.gz", "post": true,"from":{"source":"inputs","line":106,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["../x", "fix 2", "layers"], "ok": "jobs/../x/stage_views/fix 2/layers.json.gz", "post": true,"from":{"source":"inputs","line":107,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_view_key", "args": ["../x", "fix 2", ""], "ok": "jobs/../x/stage_views/fix 2/.json.gz", "post": true,"from":{"source":"inputs","line":108,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_looks_key", "args": ["4f1c0e2a-0000-4000-8000-000000000001"], "ok": "jobs/4f1c0e2a-0000-4000-8000-000000000001/stage_views/looks.json", "post": true,"from":{"source":"inputs","line":109,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_looks_key", "args": ["job-1"], "ok": "jobs/job-1/stage_views/looks.json", "post": true,"from":{"source":"inputs","line":110,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_looks_key", "args": [""], "ok": "jobs//stage_views/looks.json", "post": true,"from":{"source":"inputs","line":111,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_looks_key", "args": ["a/b"], "ok": "jobs/a/b/stage_views/looks.json", "post": true,"from":{"source":"inputs","line":112,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_looks_key", "args": ["é"], "ok": "jobs/é/stage_views/looks.json", "post": true,"from":{"source":"inputs","line":113,"file":"rust/artifact-keys-rs/inputs.jsonl"}}
+{"fn": "stage_looks_key", "args": ["../x"], "ok": "jobs/../x/stage_views/looks.json", "post": true,"from":{"source":"inputs","line":114,"file":"rust/artifact-keys-rs/inputs.jsonl"}}

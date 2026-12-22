@@ -155,7 +155,7 @@ CHECK = {"status": "ready", "source": {"size_bytes": 2400000}, "facts": {
                                "message": "6 edges are shorter than 0.05 mm", "count": 6}],
                  "notes": [], "measured": {"faces": 48, "edges": 126}, "units": "mm", "seconds": 3.41}}}
 REPAIR_OFF = {"choice": "off", "ran": False, "needs_review": False, "auto_accepted": False, "review_bypass": False,
-              "skipped_by_request": True, "summary": "Repair skipped at your request; meshing your file as uploaded"}
+              "skipped_by_request": True, "summary": "Repair not used; meshing your file as uploaded"}
 SIGNED = "https://storage.example/jobs/4f1c0e2a/{}?X-Goog-Expires=3600&X-Goog-Signature=0f3a"
 OUTPUTS = [{"kind": "mesh", "label": "CalculiX / Abaqus deck (.inp)", "name": "mesh.inp", "bytes": 41200000,
             "url": SIGNED.format("mesh.inp")},

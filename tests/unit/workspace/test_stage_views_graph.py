@@ -32,28 +32,30 @@ def test_a_flow_build_pictures_its_far_field_cut_and_layers():
     assert kinds["surface"] == ["surface_mesh", "round_surface"]
 
 
-def test_no_light_view_while_the_build_runs_or_on_a_step_not_done():
+def test_a_light_view_only_on_a_finished_step_while_the_build_runs_too():
     g = BG.graph_of(R.build_row("building"), trace=R.trace(done=False), events=R.events(done=False),
                     check=R.CHECK, repair=R.REPAIR_OFF, now=R.NOW, views=R.VIEWS)
-    assert not {v["kind"] for n in g["nodes"] for v in n.get("views") or []} & set(D.LIGHT_KINDS)
+    lit = [n for n in g["nodes"] if {v["kind"] for v in n.get("views") or []} & set(D.LIGHT_KINDS)]
+    assert lit and all(n["status"] == "done" for n in lit)
+    assert not {v["kind"] for n in g["nodes"] for v in n.get("views") or []} & set(D.MESH_VIEWS)
     nodes = [{"id": "volume", "kind": "volume", "status": "failed", "build": "b1"},
              {"id": "quality", "kind": "quality", "status": "done", "build": "b9"}]
     D.views(nodes, {"volume_cut@b1": "/x", "round_quality@b1": "/y"}, live=False)
     assert all("views" not in n for n in nodes)                     # failed; another round's
 
 
-def test_view_refs_name_each_rounds_files_only_once_the_build_is_done():
+def test_view_refs_name_each_rounds_files_as_they_are_kept():
     from meshpipeline.api.v1.workspace.builds import view_refs
     light = {"b1": {"surface": 9, "volume_cut": 9}, "b2": {"far_field": 9, "layers": 9}}
     refs = view_refs("s1", {"number": 4, "status": "passed", "job_id": ""}, check_views=set(), job_keys=set(),
                      outputs=[], light=light)
-    assert refs == {"round_quality@b1": "/api/v1/parts/s1/builds/4/stage-views/b1/surface",
-                    "round_surface@b1": "/api/v1/parts/s1/builds/4/stage-views/b1/surface",
-                    "volume_cut@b1": "/api/v1/parts/s1/builds/4/stage-views/b1/volume_cut",
-                    "far_field_box@b2": "/api/v1/parts/s1/builds/4/stage-views/b2/far_field",
-                    "layer_cover@b2": "/api/v1/parts/s1/builds/4/stage-views/b2/layers"}
+    assert refs == {"round_quality@b1": "/api/v1/parts/s1/builds/4/stage-views/b1/surface?v=9",
+                    "round_surface@b1": "/api/v1/parts/s1/builds/4/stage-views/b1/surface?v=9",
+                    "volume_cut@b1": "/api/v1/parts/s1/builds/4/stage-views/b1/volume_cut?v=9",
+                    "far_field_box@b2": "/api/v1/parts/s1/builds/4/stage-views/b2/far_field?v=9",
+                    "layer_cover@b2": "/api/v1/parts/s1/builds/4/stage-views/b2/layers?v=9"}
     assert view_refs("s1", {"number": 4, "status": "building"}, check_views=set(), job_keys=set(), outputs=[],
-                     light=light) == {}
+                     light=light) == refs
 
 
 # --------------------------------------------------------------------------------------------------- the endpoint
@@ -123,15 +125,13 @@ def test_the_route_serves_a_rounds_view_and_the_graph_offers_it(client, fake_led
     fake_ledger.attach_job(SID, n, JOB)
     payload = {"version": 1, "kind": "volume_cut", "surfaces": []}
     SV.store_views(JOB, "b1", {"volume_cut": payload}, tmp_path, store=client.store)
-    # while it runs: neither offered nor served
-    g = client.get(f"/api/v1/parts/{SID}/builds/{n}/graph").json()
-    assert not [v for x in g["nodes"] for v in x.get("views", []) if v["kind"] in D.LIGHT_KINDS]
-    got = client.get(f"/api/v1/parts/{SID}/builds/{n}/stage-views/b1/volume_cut")
-    assert got.status_code == 404 and "still running" in got.json()["detail"]
+    # stored as its step ended: served while the build's later steps still run
+    assert client.get(f"/api/v1/parts/{SID}/builds/{n}/stage-views/b1/volume_cut").status_code == 200
     BL.finish_build(SID, n, status="passed", facts={"cells": 1}, steps=[], summary="Passed.")
     g = client.get(f"/api/v1/parts/{SID}/builds/{n}/graph").json()
     vol = _by(g)["volume"]["views"]
-    assert vol == [{"kind": "volume_cut", "url": f"/api/v1/parts/{SID}/builds/{n}/stage-views/b1/volume_cut"}]
+    size = len(client.store.objects[f"jobs/{JOB}/stage_views/b1/volume_cut.json.gz"])
+    assert vol == [{"kind": "volume_cut", "url": f"/api/v1/parts/{SID}/builds/{n}/stage-views/b1/volume_cut?v={size}"}]
     got = client.get(vol[0]["url"], headers={"Accept-Encoding": "identity"})
     assert got.status_code == 200 and got.json() == payload            # (the test client unzips it, as a browser)
     raw = client.store.objects[f"jobs/{JOB}/stage_views/b1/volume_cut.json.gz"]

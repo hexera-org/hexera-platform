@@ -10,7 +10,7 @@ name = "run_api"
 path = "src/main.rs"
 
 [dependencies]
-axum = "0.8"
+axum = { version = "0.8", features = ["ws"] }
 reqwest = { version = "0.12.4", default-features = false, features = ["stream", "rustls-tls"] }
 tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "time", "io-util", "fs"] }
 futures-util = { version = "0.3", default-features = false }
@@ -58,6 +58,9 @@ build-graph-rs = { path = "../build-graph-rs", default-features = false }
 engineer-state-rs = { path = "../engineer-state-rs", default-features = false }
 chat-extras-view-rs = { path = "../chat-extras-view-rs", default-features = false }
 turn-rs = { path = "../turn-rs", default-features = false }
+event-wire-rs = { path = "../event-wire-rs", default-features = false }
+trace-policy-rs = { path = "../trace-policy-rs", default-features = false }
+terminal-closing-rs = { path = "../terminal-closing-rs", default-features = false }
 vocabulary-rs = { path = "../vocabulary-rs", default-features = false }
 edge-health-rs = { path = "../edge-health-rs", default-features = false }
 fea-check-rs = { path = "../fea-check-rs", default-features = false }

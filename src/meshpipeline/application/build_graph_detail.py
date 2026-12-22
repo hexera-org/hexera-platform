@@ -50,7 +50,7 @@ MESH_VIEWS = ("surface_mesh", "section", "quality_colours")
 #: THE LIGHT VIEWS (render/stage_views, stored per build of a run): kind -> (its file, the nodes it pictures), in the
 #: order a node prefers them (the Pipeline draws a node by its first view: a round's quality colours say most about it,
 #: then its cut, its layers, its far field, its bare surface). Each is a build's own: offered to the nodes of the build
-#: that made it (refs key "<kind>@<build id>"), only on a finished step of a finished build - they show a mesh.
+#: that made it (refs key "<kind>@<build id>"), only on a finished step - while the build's later steps still run too.
 LIGHT_KINDS = {
     "round_quality": ("surface", ("quality", "review", "fix")),
     "volume_cut": ("volume_cut", ("volume", "fix")),
@@ -67,7 +67,7 @@ OP_STAGE = {"size": "surface", "graded_size": "surface", "expression_size": "sur
             "domain": "far_field", "flow": "far_field", "ground": "far_field", "layers": "layers"}
 
 #: a control's fields that are bookkeeping, not a value
-_CONTROL_META = ("id", "op", "sources", "note", "warnings")
+_CONTROL_META = ("id", "op", "sources", "note", "warnings", "code")
 
 
 def _changed(prev: list[Mapping[str, Any]], now: list[Mapping[str, Any]]) -> list[dict[str, Any]]:
@@ -341,8 +341,8 @@ def views(nodes: list[dict[str, Any]], refs: Mapping[str, str] | None, *, live: 
     """Each node's `views` (in place): {kind, url} of each stored artifact that shows the part at that step. `refs`:
     view kind -> its url, only for artifacts that are stored. The stored mesh is the delivered build's, so its views go
     to that build's nodes only (`delivered`: its id; None when the run kept no trace - its one build's). The light
-    views (LIGHT_KINDS, refs "<kind>@<build id>") go to the nodes of their own build, every round. While the build
-    runs only the CAD's own views are given, never a partial mesh."""
+    views (LIGHT_KINDS, refs "<kind>@<build id>") go to the finished steps of their own build, every round, as each
+    step ends: never a partial mesh."""
     if not refs:
         return
     for n in nodes:
@@ -353,7 +353,7 @@ def views(nodes: list[dict[str, Any]], refs: Mapping[str, str] | None, *, live: 
             if kind in MESH_VIEWS and (live or n.get("status") != "done" or n.get("build") != delivered):
                 continue
             got.append({"kind": kind, "url": refs[kind]})
-        if not live and n.get("status") == "done" and n.get("build"):
+        if n.get("status") == "done" and n.get("build"):
             for kind, (_file, owners) in LIGHT_KINDS.items():
                 url = refs.get(f"{kind}@{n['build']}")
                 if url and n.get("kind") in owners:

@@ -23,12 +23,12 @@ pub enum Credential {
     Proxy,
 }
 
-fn py_strip(s: &str) -> &str {
+pub(crate) fn py_strip(s: &str) -> &str {
     s.trim_matches(|c: char| c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c))
 }
 
 /// A header as Starlette reads it (latin-1), `None` when absent.
-fn header(h: &HeaderMap, name: &str) -> Option<String> {
+pub(crate) fn header(h: &HeaderMap, name: &str) -> Option<String> {
     h.get(name)
         .map(|v| v.as_bytes().iter().map(|&b| char::from(b)).collect())
 }
@@ -95,36 +95,11 @@ pub async fn resolve(h: &HeaderMap) -> Credential {
     if scheme.to_lowercase() == "bearer" && !py_strip(value).is_empty() {
         return Credential::Proxy;
     }
-    // verify_identity
-    let x_api_key = header(h, "x-api-key");
-    let mesh_api_key = optional_env("MESH_API_KEY", "");
-    if !mesh_api_key.is_empty()
-        && !x_api_key
-            .as_deref()
-            .is_some_and(|k| !k.is_empty() && same(k, &mesh_api_key))
-    {
-        return refuse("Invalid or missing X-API-Key header");
-    }
-    let user_id = header(h, "x-user-id")
-        .map(|u| py_strip(&u).to_owned())
-        .unwrap_or_default();
-    let secret = optional_env("USER_TOKEN_SECRET", "");
-    let owner_id = if !secret.is_empty() {
-        if user_id.is_empty() {
-            return refuse("Missing X-User-Id header");
-        }
-        let sig = header(h, "x-user-sig").unwrap_or_default();
-        if sig.is_empty() || !same(&sig, &expected_user_sig(&secret, &user_id)) {
-            return refuse("Invalid or missing X-User-Sig for the given X-User-Id");
-        }
-        user_id
-    } else if !user_id.is_empty() {
-        user_id
-    } else {
-        x_api_key
-            .filter(|k| !k.is_empty())
-            .unwrap_or_else(|| "dev-user".into())
+    let owner_id = match verify_identity(h) {
+        Ok(owner_id) => owner_id,
+        Err(words) => return refuse(words),
     };
+    let secret = optional_env("USER_TOKEN_SECRET", "");
     let organization_id = organization_for(&owner_id).await;
     if organization_id.is_empty() && !secret.is_empty() && account_missing(&owner_id).await {
         return refuse("Invalid or expired session");
@@ -132,6 +107,54 @@ pub async fn resolve(h: &HeaderMap) -> Credential {
     Credential::Resolved(Principal {
         owner_id,
         organization_id,
+    })
+}
+
+/// `api/security.verify_identity`: the caller's owner id from `X-API-Key`, `X-User-Id` and `X-User-Sig`, or the
+/// refusal's words (its 401). A caller whose compare would raise in Python is Python's (`needs_python`).
+pub fn verify_identity(h: &HeaderMap) -> Result<String, &'static str> {
+    verify(
+        header(h, "x-api-key"),
+        header(h, "x-user-id"),
+        header(h, "x-user-sig"),
+    )
+}
+
+/// `verify_identity(x_api_key, x_user_id, x_user_sig)` over the three values as given (the job stream strips the id
+/// and the signature first).
+pub fn verify(
+    x_api_key: Option<String>,
+    x_user_id: Option<String>,
+    x_user_sig: Option<String>,
+) -> Result<String, &'static str> {
+    let mesh_api_key = optional_env("MESH_API_KEY", "");
+    if !mesh_api_key.is_empty()
+        && !x_api_key
+            .as_deref()
+            .is_some_and(|k| !k.is_empty() && same(k, &mesh_api_key))
+    {
+        return Err("Invalid or missing X-API-Key header");
+    }
+    let user_id = x_user_id
+        .map(|u| py_strip(&u).to_owned())
+        .unwrap_or_default();
+    let secret = optional_env("USER_TOKEN_SECRET", "");
+    if !secret.is_empty() {
+        if user_id.is_empty() {
+            return Err("Missing X-User-Id header");
+        }
+        let sig = x_user_sig.unwrap_or_default();
+        if sig.is_empty() || !same(&sig, &expected_user_sig(&secret, &user_id)) {
+            return Err("Invalid or missing X-User-Sig for the given X-User-Id");
+        }
+        return Ok(user_id);
+    }
+    Ok(if !user_id.is_empty() {
+        user_id
+    } else {
+        x_api_key
+            .filter(|k| !k.is_empty())
+            .unwrap_or_else(|| "dev-user".into())
     })
 }
 

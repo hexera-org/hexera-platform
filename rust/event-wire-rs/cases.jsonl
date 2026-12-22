@@ -1,0 +1,696 @@
+{"fn": "is_event_type", "args": [[]], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "is_event_type", "args": [{}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "is_event_type", "args": [true], "ok": false, "post": true}
+{"fn": "is_event_type", "args": [null], "ok": false, "post": true}
+{"fn": "is_event_type", "args": [{"a": "b"}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "is_event_type", "args": ["x"], "ok": false, "post": true}
+{"fn": "is_event_type", "args": [{"a": {"b": "c"}}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "is_event_type", "args": [["a", 1]], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "is_event_type", "args": [0], "ok": false, "post": true}
+{"fn": "is_event_type", "args": [{"zebra": 1, "apple": 2, "10": 3, "2": 4, "é": 5, "Apple": 6}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "is_event_type", "args": [{"n": 9007199254740993, "f": 1e+21, "t": 0.1, "neg": -7}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "is_event_type", "args": [{"extra": {"keep": "v1"}}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "is_event_type", "args": [{"extra": {"keep": "v1"}, "value": null}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "is_event_type", "args": [{"extra": {"keep": "v1"}, "value": false}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "is_event_type", "args": [{"extra": {"keep": "v1"}, "value": 0}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "is_event_type", "args": [[3, 1, 2]], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "wire_of", "args": [true, [], {}, []], "ok": {"type": true, "stage": [], "ts": []}, "post": true}
+{"fn": "wire_of", "args": [[], {"a": "b"}, "x", {}], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [0, 0, true, {"a": "b"}], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": ["x", {"a": {"b": "c"}}, {}, true], "ok": {"type": "x", "stage": {"a": {"b": "c"}}, "ts": true}, "post": true}
+{"fn": "wire_of", "args": [true, 0, {}, ["a", 1]], "ok": {"type": true, "stage": 0, "ts": ["a", 1]}, "post": true}
+{"fn": "wire_of", "args": [[], true, "x", true], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [[], 0, null, {"a": "b"}], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": ["x", "x", "x", ["a", 1]], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [{"a": {"b": "c"}}, "x", [], {"a": "b"}], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [true, {}, {"a": "b"}, "x"], "ok": {"type": true, "stage": {}, "ts": "x", "a": "b"}, "post": true}
+{"fn": "wire_of", "args": [0, true, 0, ["a", 1]], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [[], "x", "x", 0], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": ["x", ["a", 1], {"a": "b"}, null], "ok": {"type": "x", "stage": ["a", 1], "ts": null, "a": "b"}, "post": true}
+{"fn": "wire_of", "args": [null, ["a", 1], {"a": "b"}, ["a", 1]], "ok": {"type": null, "stage": ["a", 1], "ts": ["a", 1], "a": "b"}, "post": true}
+{"fn": "wire_of", "args": [[], 0, {"a": {"b": "c"}}, {"a": {"b": "c"}}], "ok": {"type": [], "stage": 0, "ts": {"a": {"b": "c"}}, "a": {"b": "c"}}, "post": true}
+{"fn": "wire_of", "args": [["a", 1], [], null, 0], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [{"a": "b"}, {"a": {"b": "c"}}, true, {"a": "b"}], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [{"a": "b"}, {"a": {"b": "c"}}, 0, true], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [0, 0, "x", null], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [{"a": "b"}, true, 0, ["a", 1]], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [{"a": "b"}, {}, null, "x"], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [{"a": {"b": "c"}}, null, 0, {}], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": ["x", true, true, {}], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [null, {"a": {"b": "c"}}, null, {"a": {"b": "c"}}], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": ["x", {"a": "b"}, 0, ["a", 1]], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [{}, ["a", 1], {"a": {"b": "c"}}, {"a": {"b": "c"}}], "ok": {"type": {}, "stage": ["a", 1], "ts": {"a": {"b": "c"}}, "a": {"b": "c"}}, "post": true}
+{"fn": "wire_of", "args": [["a", 1], null, "x", ["a", 1]], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [0, {"a": {"b": "c"}}, {"a": "b"}, []], "ok": {"type": 0, "stage": {"a": {"b": "c"}}, "ts": [], "a": "b"}, "post": true}
+{"fn": "wire_of", "args": [0, true, ["a", 1], {"a": {"b": "c"}}], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [true, true, "x", null], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [0, ["a", 1], [], "x"], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [["a", 1], true, {"a": "b"}, true], "ok": {"type": ["a", 1], "stage": true, "ts": true, "a": "b"}, "post": true}
+{"fn": "wire_of", "args": [["a", 1], "x", ["a", 1], []], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [[], true, null, {"a": "b"}], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": ["x", {}, {"a": "b"}, []], "ok": {"type": "x", "stage": {}, "ts": [], "a": "b"}, "post": true}
+{"fn": "wire_of", "args": ["x", {"a": "b"}, {}, null], "ok": {"type": "x", "stage": {"a": "b"}, "ts": null}, "post": true}
+{"fn": "wire_of", "args": [{"a": "b"}, "x", {}, {}], "ok": {"type": {"a": "b"}, "stage": "x", "ts": {}}, "post": true}
+{"fn": "wire_of", "args": [0, true, {"a": "b"}, true], "ok": {"type": 0, "stage": true, "ts": true, "a": "b"}, "post": true}
+{"fn": "wire_of", "args": [{"a": {"b": "c"}}, "x", "x", ["a", 1]], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [{"a": {"b": "c"}}, 0, "x", {"a": {"b": "c"}}], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [{"a": {"b": "c"}}, [], {"a": "b"}, []], "ok": {"type": {"a": {"b": "c"}}, "stage": [], "ts": [], "a": "b"}, "post": true}
+{"fn": "wire_of", "args": [0, {"a": "b"}, "x", ["a", 1]], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [[], null, {"a": {"b": "c"}}, {"a": {"b": "c"}}], "ok": {"type": [], "stage": null, "ts": {"a": {"b": "c"}}, "a": {"b": "c"}}, "post": true}
+{"fn": "wire_of", "args": [[], {"a": "b"}, ["a", 1], []], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [null, {"a": "b"}, {"a": "b"}, ["a", 1]], "ok": {"type": null, "stage": {"a": "b"}, "ts": ["a", 1], "a": "b"}, "post": true}
+{"fn": "wire_of", "args": [["a", 1], {}, ["a", 1], "x"], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [[], [], [], {}], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [null, {"a": "b"}, {"a": "b"}, []], "ok": {"type": null, "stage": {"a": "b"}, "ts": [], "a": "b"}, "post": true}
+{"fn": "wire_of", "args": [[], ["a", 1], 0, 0], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": ["x", ["a", 1], 0, "x"], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [null, [], {"a": "b"}, true], "ok": {"type": null, "stage": [], "ts": true, "a": "b"}, "post": true}
+{"fn": "wire_of", "args": ["x", {"a": {"b": "c"}}, {"a": {"b": "c"}}, []], "ok": {"type": "x", "stage": {"a": {"b": "c"}}, "ts": [], "a": {"b": "c"}}, "post": true}
+{"fn": "wire_of", "args": [{"a": {"b": "c"}}, null, {"a": "b"}, null], "ok": {"type": {"a": {"b": "c"}}, "stage": null, "ts": null, "a": "b"}, "post": true}
+{"fn": "wire_of", "args": [true, 0, {"a": {"b": "c"}}, {}], "ok": {"type": true, "stage": 0, "ts": {}, "a": {"b": "c"}}, "post": true}
+{"fn": "wire_of", "args": [{"a": "b"}, ["a", 1], 0, true], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [0, 0, {}, {}], "ok": {"type": 0, "stage": 0, "ts": {}}, "post": true}
+{"fn": "wire_of", "args": [0, [], 0, "x"], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [{"a": {"b": "c"}}, true, true, 0], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [true, {}, "x", {}], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [[], {"a": "b"}, true, null], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [{}, "x", null, true], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [[], 0, {}, ["a", 1]], "ok": {"type": [], "stage": 0, "ts": ["a", 1]}, "post": true}
+{"fn": "wire_of", "args": [["a", 1], 0, "x", {"a": {"b": "c"}}], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [["a", 1], {}, ["a", 1], true], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [{"a": "b"}, {"a": "b"}, true, 0], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [null, {"a": {"b": "c"}}, null, []], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [null, [], {}, {}], "ok": {"type": null, "stage": [], "ts": {}}, "post": true}
+{"fn": "wire_of", "args": [0, {"a": "b"}, [], []], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [[], 0, "x", []], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [["a", 1], {"a": {"b": "c"}}, 0, {"a": {"b": "c"}}], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [{}, 0, null, true], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [{"a": {"b": "c"}}, "x", {"a": {"b": "c"}}, {"a": "b"}], "ok": {"type": {"a": {"b": "c"}}, "stage": "x", "ts": {"a": "b"}, "a": {"b": "c"}}, "post": true}
+{"fn": "wire_of", "args": [{"a": "b"}, {"a": {"b": "c"}}, null, {}], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [{"a": {"b": "c"}}, [], true, 0], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [["a", 1], "x", true, []], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [["a", 1], null, ["a", 1], 0], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [true, "x", ["a", 1], {}], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [true, {"a": "b"}, "x", []], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [["a", 1], 0, "x", 0], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [{"a": "b"}, {}, {"a": "b"}, "x"], "ok": {"type": {"a": "b"}, "stage": {}, "ts": "x", "a": "b"}, "post": true}
+{"fn": "wire_of", "args": [{"a": {"b": "c"}}, [], {"a": {"b": "c"}}, {"a": "b"}], "ok": {"type": {"a": {"b": "c"}}, "stage": [], "ts": {"a": "b"}, "a": {"b": "c"}}, "post": true}
+{"fn": "wire_of", "args": [{}, null, null, {"a": "b"}], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [0, {"a": "b"}, true, {"a": {"b": "c"}}], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": ["x", {}, true, {"a": {"b": "c"}}], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [null, {}, {}, {}], "ok": {"type": null, "stage": {}, "ts": {}}, "post": true}
+{"fn": "wire_of", "args": ["x", true, {}, []], "ok": {"type": "x", "stage": true, "ts": []}, "post": true}
+{"fn": "wire_of", "args": [[], "x", {"a": {"b": "c"}}, []], "ok": {"type": [], "stage": "x", "ts": [], "a": {"b": "c"}}, "post": true}
+{"fn": "wire_of", "args": [{"a": "b"}, {"a": "b"}, "x", {"a": {"b": "c"}}], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": ["x", {"a": "b"}, {"a": "b"}, {}], "ok": {"type": "x", "stage": {"a": "b"}, "ts": {}, "a": "b"}, "post": true}
+{"fn": "wire_of", "args": [true, ["a", 1], "x", {"a": {"b": "c"}}], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [{"a": {"b": "c"}}, {"a": "b"}, [], {"a": {"b": "c"}}], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [{"a": {"b": "c"}}, {}, ["a", 1], "x"], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [null, {"a": {"b": "c"}}, ["a", 1], []], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [{}, 0, null, "x"], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [["a", 1], true, "x", []], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [{"a": {"b": "c"}}, {"a": "b"}, 0, ["a", 1]], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [null, null, ["a", 1], null], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [{}, "x", "x", {"a": {"b": "c"}}], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [{"a": {"b": "c"}}, {}, "x", true], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [null, null, "x", null], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": ["x", 0, [], {"a": "b"}], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": ["x", true, {"a": "b"}, true], "ok": {"type": "x", "stage": true, "ts": true, "a": "b"}, "post": true}
+{"fn": "wire_of", "args": [{"a": "b"}, {"a": {"b": "c"}}, true, "x"], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [null, null, "x", {"a": "b"}], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [{}, {}, 0, 0], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [{"a": "b"}, [], "x", true], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [true, true, {"a": {"b": "c"}}, true], "ok": {"type": true, "stage": true, "ts": true, "a": {"b": "c"}}, "post": true}
+{"fn": "wire_of", "args": [0, ["a", 1], null, ["a", 1]], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [{"a": {"b": "c"}}, "x", {"a": {"b": "c"}}, true], "ok": {"type": {"a": {"b": "c"}}, "stage": "x", "ts": true, "a": {"b": "c"}}, "post": true}
+{"fn": "wire_of", "args": [["a", 1], ["a", 1], ["a", 1], {"a": {"b": "c"}}], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [["a", 1], [], {"a": "b"}, null], "ok": {"type": ["a", 1], "stage": [], "ts": null, "a": "b"}, "post": true}
+{"fn": "wire_of", "args": [0, {}, {}, {"a": {"b": "c"}}], "ok": {"type": 0, "stage": {}, "ts": {"a": {"b": "c"}}}, "post": true}
+{"fn": "wire_of", "args": [{}, {"a": {"b": "c"}}, {}, {"a": "b"}], "ok": {"type": {}, "stage": {"a": {"b": "c"}}, "ts": {"a": "b"}}, "post": true}
+{"fn": "wire_of", "args": [0, {"a": {"b": "c"}}, "x", []], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [{"a": "b"}, [], 0, {}], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [["a", 1], {"a": {"b": "c"}}, ["a", 1], []], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [null, ["a", 1], ["a", 1], "x"], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [["a", 1], true, "x", 0], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": ["x", [], 0, true], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [0, ["a", 1], 0, ["a", 1]], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [{}, ["a", 1], ["a", 1], 0], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [{}, [], null, "x"], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [{}, {"a": "b"}, true, {}], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [{"a": "b"}, true, "x", {"a": "b"}], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [true, "x", true, ["a", 1]], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [[], null, 0, 0], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [{}, null, [], {"a": "b"}], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": ["x", {"a": {"b": "c"}}, {}, {"a": "b"}], "ok": {"type": "x", "stage": {"a": {"b": "c"}}, "ts": {"a": "b"}}, "post": true}
+{"fn": "wire_of", "args": [null, {"a": {"b": "c"}}, {"a": "b"}, {}], "ok": {"type": null, "stage": {"a": {"b": "c"}}, "ts": {}, "a": "b"}, "post": true}
+{"fn": "wire_of", "args": [[], true, {}, null], "ok": {"type": [], "stage": true, "ts": null}, "post": true}
+{"fn": "wire_of", "args": [0, {}, {}, 0], "ok": {"type": 0, "stage": {}, "ts": 0}, "post": true}
+{"fn": "wire_of", "args": [{}, {"a": "b"}, null, null], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [[], "x", null, 0], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [null, [], {}, 0], "ok": {"type": null, "stage": [], "ts": 0}, "post": true}
+{"fn": "wire_of", "args": [{"a": {"b": "c"}}, {"a": {"b": "c"}}, "x", {"a": {"b": "c"}}], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [["a", 1], ["a", 1], ["a", 1], []], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [[], {}, true, true], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [{"a": "b"}, {}, {"a": "b"}, null], "ok": {"type": {"a": "b"}, "stage": {}, "ts": null, "a": "b"}, "post": true}
+{"fn": "wire_of", "args": [null, "x", 0, {"a": {"b": "c"}}], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [{"a": {"b": "c"}}, null, null, {}], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [{"a": {"b": "c"}}, null, {"a": {"b": "c"}}, null], "ok": {"type": {"a": {"b": "c"}}, "stage": null, "ts": null, "a": {"b": "c"}}, "post": true}
+{"fn": "wire_of", "args": [[], [], "x", true], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [{"a": {"b": "c"}}, 0, {"a": "b"}, {"a": "b"}], "ok": {"type": {"a": {"b": "c"}}, "stage": 0, "ts": {"a": "b"}, "a": "b"}, "post": true}
+{"fn": "wire_of", "args": [[], {}, null, {"a": "b"}], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [true, ["a", 1], "x", true], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [[], ["a", 1], {}, {"a": {"b": "c"}}], "ok": {"type": [], "stage": ["a", 1], "ts": {"a": {"b": "c"}}}, "post": true}
+{"fn": "wire_of", "args": [true, true, {}, ["a", 1]], "ok": {"type": true, "stage": true, "ts": ["a", 1]}, "post": true}
+{"fn": "wire_of", "args": [{"a": "b"}, "x", {}, ["a", 1]], "ok": {"type": {"a": "b"}, "stage": "x", "ts": ["a", 1]}, "post": true}
+{"fn": "wire_of", "args": [{"a": {"b": "c"}}, true, {"a": "b"}, {}], "ok": {"type": {"a": {"b": "c"}}, "stage": true, "ts": {}, "a": "b"}, "post": true}
+{"fn": "wire_of", "args": ["x", ["a", 1], true, true], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [{}, [], {"a": "b"}, ["a", 1]], "ok": {"type": {}, "stage": [], "ts": ["a", 1], "a": "b"}, "post": true}
+{"fn": "wire_of", "args": [{}, {}, {"a": "b"}, {}], "ok": {"type": {}, "stage": {}, "ts": {}, "a": "b"}, "post": true}
+{"fn": "wire_of", "args": [{"a": "b"}, ["a", 1], 0, "x"], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [true, "x", {"a": "b"}, "x"], "ok": {"type": true, "stage": "x", "ts": "x", "a": "b"}, "post": true}
+{"fn": "wire_of", "args": [[], "x", ["a", 1], {"a": "b"}], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [{"a": {"b": "c"}}, ["a", 1], true, true], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [{"a": {"b": "c"}}, true, [], {"a": {"b": "c"}}], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [[], {"a": {"b": "c"}}, ["a", 1], "x"], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [[], ["a", 1], null, {"a": "b"}], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [true, [], {"a": {"b": "c"}}, ["a", 1]], "ok": {"type": true, "stage": [], "ts": ["a", 1], "a": {"b": "c"}}, "post": true}
+{"fn": "wire_of", "args": [0, 0, ["a", 1], {"a": "b"}], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [true, null, true, 0], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": ["x", true, "x", 0], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [[], null, null, null], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [true, "x", [], []], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [{"a": "b"}, {"a": {"b": "c"}}, "x", {}], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [[], ["a", 1], {"a": {"b": "c"}}, true], "ok": {"type": [], "stage": ["a", 1], "ts": true, "a": {"b": "c"}}, "post": true}
+{"fn": "wire_of", "args": [{"a": {"b": "c"}}, null, 0, {"a": "b"}], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [0, null, 0, null], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [{"a": {"b": "c"}}, null, true, ["a", 1]], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [true, null, {"a": {"b": "c"}}, true], "ok": {"type": true, "stage": null, "ts": true, "a": {"b": "c"}}, "post": true}
+{"fn": "wire_of", "args": ["x", {"a": "b"}, null, ["a", 1]], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [0, [], "x", ["a", 1]], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [["a", 1], {"a": "b"}, {}, null], "ok": {"type": ["a", 1], "stage": {"a": "b"}, "ts": null}, "post": true}
+{"fn": "wire_of", "args": [null, {}, null, {"a": {"b": "c"}}], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [[], null, [], "x"], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [{}, null, {"a": {"b": "c"}}, {"a": "b"}], "ok": {"type": {}, "stage": null, "ts": {"a": "b"}, "a": {"b": "c"}}, "post": true}
+{"fn": "wire_of", "args": [{"a": "b"}, {"a": "b"}, {"a": {"b": "c"}}, true], "ok": {"type": {"a": "b"}, "stage": {"a": "b"}, "ts": true, "a": {"b": "c"}}, "post": true}
+{"fn": "wire_of", "args": [{"a": {"b": "c"}}, null, 0, ["a", 1]], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": ["x", {"a": "b"}, true, {}], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [["a", 1], "x", {"a": {"b": "c"}}, ["a", 1]], "ok": {"type": ["a", 1], "stage": "x", "ts": ["a", 1], "a": {"b": "c"}}, "post": true}
+{"fn": "wire_of", "args": [0, true, null, {"a": "b"}], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [true, {"a": "b"}, true, "x"], "error": "TypeError: 'bool' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [{}, ["a", 1], [], 0], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [true, true, "x", ["a", 1]], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [{"a": {"b": "c"}}, true, 0, {}], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": ["x", ["a", 1], {"a": {"b": "c"}}, []], "ok": {"type": "x", "stage": ["a", 1], "ts": [], "a": {"b": "c"}}, "post": true}
+{"fn": "wire_of", "args": [[], {"a": "b"}, 0, null], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [true, true, {}, {}], "ok": {"type": true, "stage": true, "ts": {}}, "post": true}
+{"fn": "wire_of", "args": [0, 0, null, 0], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [{}, null, 0, []], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [[], [], ["a", 1], {"a": "b"}], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [null, {}, {"a": {"b": "c"}}, "x"], "ok": {"type": null, "stage": {}, "ts": "x", "a": {"b": "c"}}, "post": true}
+{"fn": "wire_of", "args": [true, {"a": {"b": "c"}}, 0, {}], "error": "TypeError: 'int' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [[], true, null, []], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [["a", 1], null, null, ["a", 1]], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [0, {"a": {"b": "c"}}, null, "x"], "error": "TypeError: 'NoneType' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [null, {}, {}, {"a": "b"}], "ok": {"type": null, "stage": {}, "ts": {"a": "b"}}, "post": true}
+{"fn": "wire_of", "args": [["a", 1], "x", [], true], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [null, {"a": {"b": "c"}}, "x", []], "error": "TypeError: 'str' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [{"zebra": 1, "apple": 2, "10": 3, "2": 4, "é": 5, "Apple": 6}, [], {}, []], "ok": {"type": {"zebra": 1, "apple": 2, "10": 3, "2": 4, "é": 5, "Apple": 6}, "stage": [], "ts": []}, "post": true}
+{"fn": "wire_of", "args": [{"n": 9007199254740993, "f": 1e+21, "t": 0.1, "neg": -7}, [], {}, []], "ok": {"type": {"n": {"$int": "9007199254740993"}, "f": {"$float": "1e+21"}, "t": 0.1, "neg": -7}, "stage": [], "ts": []}, "post": true}
+{"fn": "wire_of", "args": [{"extra": {"keep": "v1"}}, [], {}, []], "ok": {"type": {"extra": {"keep": "v1"}}, "stage": [], "ts": []}, "post": true}
+{"fn": "wire_of", "args": [{"extra": {"keep": "v1"}, "value": null}, [], {}, []], "ok": {"type": {"extra": {"keep": "v1"}, "value": null}, "stage": [], "ts": []}, "post": true}
+{"fn": "wire_of", "args": [{"extra": {"keep": "v1"}, "value": false}, [], {}, []], "ok": {"type": {"extra": {"keep": "v1"}, "value": false}, "stage": [], "ts": []}, "post": true}
+{"fn": "wire_of", "args": [{"extra": {"keep": "v1"}, "value": 0}, [], {}, []], "ok": {"type": {"extra": {"keep": "v1"}, "value": 0}, "stage": [], "ts": []}, "post": true}
+{"fn": "wire_of", "args": [[3, 1, 2], [], {}, []], "ok": {"type": [3, 1, 2], "stage": [], "ts": []}, "post": true}
+{"fn": "wire_of", "args": [{}, [], {}, []], "ok": {"type": {}, "stage": [], "ts": []}, "post": true}
+{"fn": "wire_of", "args": [true, {"zebra": 1, "apple": 2, "10": 3, "2": 4, "é": 5, "Apple": 6}, {}, []], "ok": {"type": true, "stage": {"zebra": 1, "apple": 2, "10": 3, "2": 4, "é": 5, "Apple": 6}, "ts": []}, "post": true}
+{"fn": "wire_of", "args": [true, {"n": 9007199254740993, "f": 1e+21, "t": 0.1, "neg": -7}, {}, []], "ok": {"type": true, "stage": {"n": {"$int": "9007199254740993"}, "f": {"$float": "1e+21"}, "t": 0.1, "neg": -7}, "ts": []}, "post": true}
+{"fn": "wire_of", "args": [true, {"extra": {"keep": "v1"}}, {}, []], "ok": {"type": true, "stage": {"extra": {"keep": "v1"}}, "ts": []}, "post": true}
+{"fn": "wire_of", "args": [true, {"extra": {"keep": "v1"}, "value": null}, {}, []], "ok": {"type": true, "stage": {"extra": {"keep": "v1"}, "value": null}, "ts": []}, "post": true}
+{"fn": "wire_of", "args": [true, {"extra": {"keep": "v1"}, "value": false}, {}, []], "ok": {"type": true, "stage": {"extra": {"keep": "v1"}, "value": false}, "ts": []}, "post": true}
+{"fn": "wire_of", "args": [true, {"extra": {"keep": "v1"}, "value": 0}, {}, []], "ok": {"type": true, "stage": {"extra": {"keep": "v1"}, "value": 0}, "ts": []}, "post": true}
+{"fn": "wire_of", "args": [true, [3, 1, 2], {}, []], "ok": {"type": true, "stage": [3, 1, 2], "ts": []}, "post": true}
+{"fn": "wire_of", "args": [true, {}, {}, []], "ok": {"type": true, "stage": {}, "ts": []}, "post": true}
+{"fn": "wire_of", "args": [true, [], {"zebra": 1, "apple": 2, "10": 3, "2": 4, "é": 5, "Apple": 6}, []], "ok": {"type": true, "stage": [], "ts": [], "zebra": 1, "apple": 2, "10": 3, "2": 4, "é": 5, "Apple": 6}, "post": true}
+{"fn": "wire_of", "args": [true, [], {"n": 9007199254740993, "f": 1e+21, "t": 0.1, "neg": -7}, []], "ok": {"type": true, "stage": [], "ts": [], "n": {"$int": "9007199254740993"}, "f": {"$float": "1e+21"}, "t": 0.1, "neg": -7}, "post": true}
+{"fn": "wire_of", "args": [true, [], {"extra": {"keep": "v1"}}, []], "ok": {"type": true, "stage": [], "ts": [], "extra": {"keep": "v1"}}, "post": true}
+{"fn": "wire_of", "args": [true, [], {"extra": {"keep": "v1"}, "value": null}, []], "ok": {"type": true, "stage": [], "ts": [], "extra": {"keep": "v1"}, "value": null}, "post": true}
+{"fn": "wire_of", "args": [true, [], {"extra": {"keep": "v1"}, "value": false}, []], "ok": {"type": true, "stage": [], "ts": [], "extra": {"keep": "v1"}, "value": false}, "post": true}
+{"fn": "wire_of", "args": [true, [], {"extra": {"keep": "v1"}, "value": 0}, []], "ok": {"type": true, "stage": [], "ts": [], "extra": {"keep": "v1"}, "value": 0}, "post": true}
+{"fn": "wire_of", "args": [true, [], [3, 1, 2], []], "error": "TypeError: 'list' object is not a mapping", "post": true}
+{"fn": "wire_of", "args": [true, [], {}, {"zebra": 1, "apple": 2, "10": 3, "2": 4, "é": 5, "Apple": 6}], "ok": {"type": true, "stage": [], "ts": {"zebra": 1, "apple": 2, "10": 3, "2": 4, "é": 5, "Apple": 6}}, "post": true}
+{"fn": "wire_of", "args": [true, [], {}, {"n": 9007199254740993, "f": 1e+21, "t": 0.1, "neg": -7}], "ok": {"type": true, "stage": [], "ts": {"n": {"$int": "9007199254740993"}, "f": {"$float": "1e+21"}, "t": 0.1, "neg": -7}}, "post": true}
+{"fn": "wire_of", "args": [true, [], {}, {"extra": {"keep": "v1"}}], "ok": {"type": true, "stage": [], "ts": {"extra": {"keep": "v1"}}}, "post": true}
+{"fn": "wire_of", "args": [true, [], {}, {"extra": {"keep": "v1"}, "value": null}], "ok": {"type": true, "stage": [], "ts": {"extra": {"keep": "v1"}, "value": null}}, "post": true}
+{"fn": "wire_of", "args": [true, [], {}, {"extra": {"keep": "v1"}, "value": false}], "ok": {"type": true, "stage": [], "ts": {"extra": {"keep": "v1"}, "value": false}}, "post": true}
+{"fn": "wire_of", "args": [true, [], {}, {"extra": {"keep": "v1"}, "value": 0}], "ok": {"type": true, "stage": [], "ts": {"extra": {"keep": "v1"}, "value": 0}}, "post": true}
+{"fn": "wire_of", "args": [true, [], {}, [3, 1, 2]], "ok": {"type": true, "stage": [], "ts": [3, 1, 2]}, "post": true}
+{"fn": "wire_of", "args": [true, [], {}, {}], "ok": {"type": true, "stage": [], "ts": {}}, "post": true}
+{"fn": "closing_data", "args": [[], {"a": "b"}], "ok": {"text": "[]", "event_id": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_data", "args": [null, ["a", 1]], "ok": {"text": "None", "event_id": "['a', 1]"}, "post": true}
+{"fn": "closing_data", "args": [["a", 1], {"$undefined": true}], "ok": {"text": "['a', 1]"}, "post": true}
+{"fn": "closing_data", "args": ["x", {"$undefined": true}], "ok": {"text": "x"}, "post": true}
+{"fn": "closing_data", "args": [{}, ["a", 1]], "ok": {"text": "{}", "event_id": "['a', 1]"}, "post": true}
+{"fn": "closing_data", "args": [null, "x"], "ok": {"text": "None", "event_id": "x"}, "post": true}
+{"fn": "closing_data", "args": [true, {}], "ok": {"text": "True"}, "post": true}
+{"fn": "closing_data", "args": [null, 0], "ok": {"text": "None"}, "post": true}
+{"fn": "closing_data", "args": [[], ["a", 1]], "ok": {"text": "[]", "event_id": "['a', 1]"}, "post": true}
+{"fn": "closing_data", "args": ["x", 0], "ok": {"text": "x"}, "post": true}
+{"fn": "closing_data", "args": [null, {"a": {"b": "c"}}], "ok": {"text": "None", "event_id": "{'a': {'b': 'c'}}"}, "post": true}
+{"fn": "closing_data", "args": [0, true], "ok": {"text": "0", "event_id": "True"}, "post": true}
+{"fn": "closing_data", "args": [[]], "ok": {"text": "[]"}, "post": true}
+{"fn": "closing_data", "args": [null, {"a": "b"}], "ok": {"text": "None", "event_id": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_data", "args": [[], {"$undefined": true}], "ok": {"text": "[]"}, "post": true}
+{"fn": "closing_data", "args": [["a", 1], null], "ok": {"text": "['a', 1]"}, "post": true}
+{"fn": "closing_data", "args": [[], null], "ok": {"text": "[]"}, "post": true}
+{"fn": "closing_data", "args": [["a", 1], []], "ok": {"text": "['a', 1]"}, "post": true}
+{"fn": "closing_data", "args": [null, {}], "ok": {"text": "None"}, "post": true}
+{"fn": "closing_data", "args": [null, null], "ok": {"text": "None"}, "post": true}
+{"fn": "closing_data", "args": [[], {}], "ok": {"text": "[]"}, "post": true}
+{"fn": "closing_data", "args": [{}, true], "ok": {"text": "{}", "event_id": "True"}, "post": true}
+{"fn": "closing_data", "args": [true, 0], "ok": {"text": "True"}, "post": true}
+{"fn": "closing_data", "args": [null, true], "ok": {"text": "None", "event_id": "True"}, "post": true}
+{"fn": "closing_data", "args": [{"a": "b"}, 0], "ok": {"text": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_data", "args": [{"a": "b"}, ["a", 1]], "ok": {"text": "{'a': 'b'}", "event_id": "['a', 1]"}, "post": true}
+{"fn": "closing_data", "args": [["a", 1], "x"], "ok": {"text": "['a', 1]", "event_id": "x"}, "post": true}
+{"fn": "closing_data", "args": [0, {"$undefined": true}], "ok": {"text": "0"}, "post": true}
+{"fn": "closing_data", "args": [null, []], "ok": {"text": "None"}, "post": true}
+{"fn": "closing_data", "args": [[], true], "ok": {"text": "[]", "event_id": "True"}, "post": true}
+{"fn": "closing_data", "args": [{}, {"$undefined": true}], "ok": {"text": "{}"}, "post": true}
+{"fn": "closing_data", "args": [0, {"a": "b"}], "ok": {"text": "0", "event_id": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_data", "args": [true, {"$undefined": true}], "ok": {"text": "True"}, "post": true}
+{"fn": "closing_data", "args": [{"a": "b"}, "x"], "ok": {"text": "{'a': 'b'}", "event_id": "x"}, "post": true}
+{"fn": "closing_data", "args": [{"a": "b"}, {"a": "b"}], "ok": {"text": "{'a': 'b'}", "event_id": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_data", "args": [{"a": {"b": "c"}}, {"a": {"b": "c"}}], "ok": {"text": "{'a': {'b': 'c'}}", "event_id": "{'a': {'b': 'c'}}"}, "post": true}
+{"fn": "closing_data", "args": [["a", 1], 0], "ok": {"text": "['a', 1]"}, "post": true}
+{"fn": "closing_data", "args": [{"a": {"b": "c"}}, ["a", 1]], "ok": {"text": "{'a': {'b': 'c'}}", "event_id": "['a', 1]"}, "post": true}
+{"fn": "closing_data", "args": [{}, {}], "ok": {"text": "{}"}, "post": true}
+{"fn": "closing_data", "args": [0, {"a": {"b": "c"}}], "ok": {"text": "0", "event_id": "{'a': {'b': 'c'}}"}, "post": true}
+{"fn": "closing_data", "args": [{"a": "b"}], "ok": {"text": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_data", "args": ["x", {"a": "b"}], "ok": {"text": "x", "event_id": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_data", "args": [{"a": "b"}, null], "ok": {"text": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_data", "args": ["x", {}], "ok": {"text": "x"}, "post": true}
+{"fn": "closing_data", "args": [{}, []], "ok": {"text": "{}"}, "post": true}
+{"fn": "closing_data", "args": [true, "x"], "ok": {"text": "True", "event_id": "x"}, "post": true}
+{"fn": "closing_data", "args": [{"a": "b"}, {}], "ok": {"text": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_data", "args": [{"a": {"b": "c"}}, []], "ok": {"text": "{'a': {'b': 'c'}}"}, "post": true}
+{"fn": "closing_data", "args": [null, {"$undefined": true}], "ok": {"text": "None"}, "post": true}
+{"fn": "closing_data", "args": [["a", 1], {}], "ok": {"text": "['a', 1]"}, "post": true}
+{"fn": "closing_data", "args": [{"a": "b"}, []], "ok": {"text": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_data", "args": [[], []], "ok": {"text": "[]"}, "post": true}
+{"fn": "closing_data", "args": [{"a": "b"}, {"a": {"b": "c"}}], "ok": {"text": "{'a': 'b'}", "event_id": "{'a': {'b': 'c'}}"}, "post": true}
+{"fn": "closing_data", "args": [{"a": {"b": "c"}}, 0], "ok": {"text": "{'a': {'b': 'c'}}"}, "post": true}
+{"fn": "closing_data", "args": [null], "ok": {"text": "None"}, "post": true}
+{"fn": "closing_data", "args": [["a", 1], {"a": "b"}], "ok": {"text": "['a', 1]", "event_id": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_data", "args": [{"a": "b"}, {"$undefined": true}], "ok": {"text": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_data", "args": [{}, null], "ok": {"text": "{}"}, "post": true}
+{"fn": "closing_data", "args": [0, 0], "ok": {"text": "0"}, "post": true}
+{"fn": "closing_data", "args": [0, []], "ok": {"text": "0"}, "post": true}
+{"fn": "closing_data", "args": [{"a": {"b": "c"}}, {"$undefined": true}], "ok": {"text": "{'a': {'b': 'c'}}"}, "post": true}
+{"fn": "closing_data", "args": [[], {"a": {"b": "c"}}], "ok": {"text": "[]", "event_id": "{'a': {'b': 'c'}}"}, "post": true}
+{"fn": "closing_data", "args": [[], 0], "ok": {"text": "[]"}, "post": true}
+{"fn": "closing_data", "args": [[], "x"], "ok": {"text": "[]", "event_id": "x"}, "post": true}
+{"fn": "closing_data", "args": [{}, {"a": "b"}], "ok": {"text": "{}", "event_id": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_data", "args": [0, "x"], "ok": {"text": "0", "event_id": "x"}, "post": true}
+{"fn": "closing_data", "args": ["x", []], "ok": {"text": "x"}, "post": true}
+{"fn": "closing_data", "args": [true, null], "ok": {"text": "True"}, "post": true}
+{"fn": "closing_data", "args": [{"a": {"b": "c"}}], "ok": {"text": "{'a': {'b': 'c'}}"}, "post": true}
+{"fn": "closing_data", "args": [{}, 0], "ok": {"text": "{}"}, "post": true}
+{"fn": "closing_data", "args": ["x", "x"], "ok": {"text": "x", "event_id": "x"}, "post": true}
+{"fn": "closing_data", "args": [0, {}], "ok": {"text": "0"}, "post": true}
+{"fn": "closing_data", "args": [true, {"a": "b"}], "ok": {"text": "True", "event_id": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_data", "args": [{"a": {"b": "c"}}, true], "ok": {"text": "{'a': {'b': 'c'}}", "event_id": "True"}, "post": true}
+{"fn": "closing_data", "args": [0, ["a", 1]], "ok": {"text": "0", "event_id": "['a', 1]"}, "post": true}
+{"fn": "closing_data", "args": [0], "ok": {"text": "0"}, "post": true}
+{"fn": "closing_data", "args": [{"a": {"b": "c"}}, {"a": "b"}], "ok": {"text": "{'a': {'b': 'c'}}", "event_id": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_data", "args": [["a", 1], true], "ok": {"text": "['a', 1]", "event_id": "True"}, "post": true}
+{"fn": "closing_data", "args": [{}, "x"], "ok": {"text": "{}", "event_id": "x"}, "post": true}
+{"fn": "closing_data", "args": [{}], "ok": {"text": "{}"}, "post": true}
+{"fn": "closing_data", "args": [{"a": "b"}, true], "ok": {"text": "{'a': 'b'}", "event_id": "True"}, "post": true}
+{"fn": "closing_data", "args": ["x", {"a": {"b": "c"}}], "ok": {"text": "x", "event_id": "{'a': {'b': 'c'}}"}, "post": true}
+{"fn": "closing_data", "args": [{"a": {"b": "c"}}, null], "ok": {"text": "{'a': {'b': 'c'}}"}, "post": true}
+{"fn": "closing_data", "args": ["x"], "ok": {"text": "x"}, "post": true}
+{"fn": "closing_data", "args": ["x", null], "ok": {"text": "x"}, "post": true}
+{"fn": "closing_data", "args": [["a", 1]], "ok": {"text": "['a', 1]"}, "post": true}
+{"fn": "closing_data", "args": [true, ["a", 1]], "ok": {"text": "True", "event_id": "['a', 1]"}, "post": true}
+{"fn": "closing_data", "args": ["x", true], "ok": {"text": "x", "event_id": "True"}, "post": true}
+{"fn": "closing_data", "args": [true], "ok": {"text": "True"}, "post": true}
+{"fn": "closing_data", "args": [{"a": {"b": "c"}}, "x"], "ok": {"text": "{'a': {'b': 'c'}}", "event_id": "x"}, "post": true}
+{"fn": "closing_data", "args": [{"a": {"b": "c"}}, {}], "ok": {"text": "{'a': {'b': 'c'}}"}, "post": true}
+{"fn": "closing_data", "args": [["a", 1], {"a": {"b": "c"}}], "ok": {"text": "['a', 1]", "event_id": "{'a': {'b': 'c'}}"}, "post": true}
+{"fn": "closing_data", "args": [true, {"a": {"b": "c"}}], "ok": {"text": "True", "event_id": "{'a': {'b': 'c'}}"}, "post": true}
+{"fn": "closing_data", "args": [{}, {"a": {"b": "c"}}], "ok": {"text": "{}", "event_id": "{'a': {'b': 'c'}}"}, "post": true}
+{"fn": "closing_data", "args": [true, true], "ok": {"text": "True", "event_id": "True"}, "post": true}
+{"fn": "closing_data", "args": [["a", 1], ["a", 1]], "ok": {"text": "['a', 1]", "event_id": "['a', 1]"}, "post": true}
+{"fn": "closing_data", "args": [true, []], "ok": {"text": "True"}, "post": true}
+{"fn": "closing_data", "args": [0, null], "ok": {"text": "0"}, "post": true}
+{"fn": "closing_data", "args": ["x", ["a", 1]], "ok": {"text": "x", "event_id": "['a', 1]"}, "post": true}
+{"fn": "closing_data", "args": ["x", "X"], "ok": {"text": "x", "event_id": "X"}, "post": true}
+{"fn": "closing_data", "args": [{"zebra": 1, "apple": 2, "10": 3, "2": 4, "é": 5, "Apple": 6}, {"a": "b"}], "ok": {"text": "{'zebra': 1, 'apple': 2, '10': 3, '2': 4, 'é': 5, 'Apple': 6}", "event_id": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_data", "args": [{"n": 9007199254740993, "f": 1e+21, "t": 0.1, "neg": -7}, {"a": "b"}], "ok": {"text": "{'n': 9007199254740993, 'f': 1e+21, 't': 0.1, 'neg': -7}", "event_id": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_data", "args": [{"extra": {"keep": "v1"}}, {"a": "b"}], "ok": {"text": "{'extra': {'keep': 'v1'}}", "event_id": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_data", "args": [{"extra": {"keep": "v1"}, "value": null}, {"a": "b"}], "ok": {"text": "{'extra': {'keep': 'v1'}, 'value': None}", "event_id": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_data", "args": [{"extra": {"keep": "v1"}, "value": false}, {"a": "b"}], "ok": {"text": "{'extra': {'keep': 'v1'}, 'value': False}", "event_id": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_data", "args": [{"extra": {"keep": "v1"}, "value": 0}, {"a": "b"}], "ok": {"text": "{'extra': {'keep': 'v1'}, 'value': 0}", "event_id": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_data", "args": [[3, 1, 2], {"a": "b"}], "ok": {"text": "[3, 1, 2]", "event_id": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_wire", "args": ["x", "x", {}], "ok": {"type": "closing", "stage": "", "ts": {}, "text": "x", "event_id": "x"}, "post": true}
+{"fn": "closing_wire", "args": ["x", {"a": {"b": "c"}}, []], "ok": {"type": "closing", "stage": "", "ts": [], "text": "x", "event_id": "{'a': {'b': 'c'}}"}, "post": true}
+{"fn": "closing_wire", "args": [null, ["a", 1], true], "ok": {"type": "closing", "stage": "", "ts": true, "text": "None", "event_id": "['a', 1]"}, "post": true}
+{"fn": "closing_wire", "args": [[], {}, {"a": {"b": "c"}}], "ok": {"type": "closing", "stage": "", "ts": {"a": {"b": "c"}}, "text": "[]"}, "post": true}
+{"fn": "closing_wire", "args": [null, {}, {"a": "b"}], "ok": {"type": "closing", "stage": "", "ts": {"a": "b"}, "text": "None"}, "post": true}
+{"fn": "closing_wire", "args": [["a", 1], {"a": "b"}, true], "ok": {"type": "closing", "stage": "", "ts": true, "text": "['a', 1]", "event_id": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_wire", "args": ["x", "x", ["a", 1]], "ok": {"type": "closing", "stage": "", "ts": ["a", 1], "text": "x", "event_id": "x"}, "post": true}
+{"fn": "closing_wire", "args": ["x", null, {"a": {"b": "c"}}], "ok": {"type": "closing", "stage": "", "ts": {"a": {"b": "c"}}, "text": "x"}, "post": true}
+{"fn": "closing_wire", "args": [{"a": "b"}, {"a": "b"}, ["a", 1]], "ok": {"type": "closing", "stage": "", "ts": ["a", 1], "text": "{'a': 'b'}", "event_id": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_wire", "args": ["x", {"a": "b"}, 0], "ok": {"type": "closing", "stage": "", "ts": 0, "text": "x", "event_id": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_wire", "args": [{"a": {"b": "c"}}, "x", {}], "ok": {"type": "closing", "stage": "", "ts": {}, "text": "{'a': {'b': 'c'}}", "event_id": "x"}, "post": true}
+{"fn": "closing_wire", "args": [[], true, {"a": "b"}], "ok": {"type": "closing", "stage": "", "ts": {"a": "b"}, "text": "[]", "event_id": "True"}, "post": true}
+{"fn": "closing_wire", "args": [["a", 1], [], {"a": "b"}], "ok": {"type": "closing", "stage": "", "ts": {"a": "b"}, "text": "['a', 1]"}, "post": true}
+{"fn": "closing_wire", "args": [{}, {"a": {"b": "c"}}, ["a", 1]], "ok": {"type": "closing", "stage": "", "ts": ["a", 1], "text": "{}", "event_id": "{'a': {'b': 'c'}}"}, "post": true}
+{"fn": "closing_wire", "args": ["x", 0, {}], "ok": {"type": "closing", "stage": "", "ts": {}, "text": "x"}, "post": true}
+{"fn": "closing_wire", "args": [true, ["a", 1], true], "ok": {"type": "closing", "stage": "", "ts": true, "text": "True", "event_id": "['a', 1]"}, "post": true}
+{"fn": "closing_wire", "args": [{}, {"a": {"b": "c"}}, {"a": "b"}], "ok": {"type": "closing", "stage": "", "ts": {"a": "b"}, "text": "{}", "event_id": "{'a': {'b': 'c'}}"}, "post": true}
+{"fn": "closing_wire", "args": [[], "x", {"a": "b"}], "ok": {"type": "closing", "stage": "", "ts": {"a": "b"}, "text": "[]", "event_id": "x"}, "post": true}
+{"fn": "closing_wire", "args": [{"a": {"b": "c"}}, ["a", 1], null], "ok": {"type": "closing", "stage": "", "ts": null, "text": "{'a': {'b': 'c'}}", "event_id": "['a', 1]"}, "post": true}
+{"fn": "closing_wire", "args": [true, "x", 0], "ok": {"type": "closing", "stage": "", "ts": 0, "text": "True", "event_id": "x"}, "post": true}
+{"fn": "closing_wire", "args": [null, "x", null], "ok": {"type": "closing", "stage": "", "ts": null, "text": "None", "event_id": "x"}, "post": true}
+{"fn": "closing_wire", "args": [{"a": "b"}, {"a": "b"}, true], "ok": {"type": "closing", "stage": "", "ts": true, "text": "{'a': 'b'}", "event_id": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_wire", "args": [[], null, "x"], "ok": {"type": "closing", "stage": "", "ts": "x", "text": "[]"}, "post": true}
+{"fn": "closing_wire", "args": [0, {"a": "b"}, []], "ok": {"type": "closing", "stage": "", "ts": [], "text": "0", "event_id": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_wire", "args": [{"a": "b"}, [], "x"], "ok": {"type": "closing", "stage": "", "ts": "x", "text": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_wire", "args": [["a", 1], [], []], "ok": {"type": "closing", "stage": "", "ts": [], "text": "['a', 1]"}, "post": true}
+{"fn": "closing_wire", "args": [{}, ["a", 1], {}], "ok": {"type": "closing", "stage": "", "ts": {}, "text": "{}", "event_id": "['a', 1]"}, "post": true}
+{"fn": "closing_wire", "args": [true, [], ["a", 1]], "ok": {"type": "closing", "stage": "", "ts": ["a", 1], "text": "True"}, "post": true}
+{"fn": "closing_wire", "args": [null, {"a": "b"}, {}], "ok": {"type": "closing", "stage": "", "ts": {}, "text": "None", "event_id": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_wire", "args": [true, {"a": {"b": "c"}}, "x"], "ok": {"type": "closing", "stage": "", "ts": "x", "text": "True", "event_id": "{'a': {'b': 'c'}}"}, "post": true}
+{"fn": "closing_wire", "args": [{}, ["a", 1], "x"], "ok": {"type": "closing", "stage": "", "ts": "x", "text": "{}", "event_id": "['a', 1]"}, "post": true}
+{"fn": "closing_wire", "args": [true, {"a": {"b": "c"}}, {"a": {"b": "c"}}], "ok": {"type": "closing", "stage": "", "ts": {"a": {"b": "c"}}, "text": "True", "event_id": "{'a': {'b': 'c'}}"}, "post": true}
+{"fn": "closing_wire", "args": ["x", {"a": {"b": "c"}}, {}], "ok": {"type": "closing", "stage": "", "ts": {}, "text": "x", "event_id": "{'a': {'b': 'c'}}"}, "post": true}
+{"fn": "closing_wire", "args": [{"a": {"b": "c"}}, 0, []], "ok": {"type": "closing", "stage": "", "ts": [], "text": "{'a': {'b': 'c'}}"}, "post": true}
+{"fn": "closing_wire", "args": [{"a": {"b": "c"}}, "x", {"a": "b"}], "ok": {"type": "closing", "stage": "", "ts": {"a": "b"}, "text": "{'a': {'b': 'c'}}", "event_id": "x"}, "post": true}
+{"fn": "closing_wire", "args": [0, "x", 0], "ok": {"type": "closing", "stage": "", "ts": 0, "text": "0", "event_id": "x"}, "post": true}
+{"fn": "closing_wire", "args": [true, {}, true], "ok": {"type": "closing", "stage": "", "ts": true, "text": "True"}, "post": true}
+{"fn": "closing_wire", "args": [["a", 1], ["a", 1], "x"], "ok": {"type": "closing", "stage": "", "ts": "x", "text": "['a', 1]", "event_id": "['a', 1]"}, "post": true}
+{"fn": "closing_wire", "args": [[], {"a": {"b": "c"}}, "x"], "ok": {"type": "closing", "stage": "", "ts": "x", "text": "[]", "event_id": "{'a': {'b': 'c'}}"}, "post": true}
+{"fn": "closing_wire", "args": [null, {}, "x"], "ok": {"type": "closing", "stage": "", "ts": "x", "text": "None"}, "post": true}
+{"fn": "closing_wire", "args": [0, ["a", 1], ["a", 1]], "ok": {"type": "closing", "stage": "", "ts": ["a", 1], "text": "0", "event_id": "['a', 1]"}, "post": true}
+{"fn": "closing_wire", "args": [{"a": {"b": "c"}}, null, 0], "ok": {"type": "closing", "stage": "", "ts": 0, "text": "{'a': {'b': 'c'}}"}, "post": true}
+{"fn": "closing_wire", "args": ["x", [], ["a", 1]], "ok": {"type": "closing", "stage": "", "ts": ["a", 1], "text": "x"}, "post": true}
+{"fn": "closing_wire", "args": ["x", 0, []], "ok": {"type": "closing", "stage": "", "ts": [], "text": "x"}, "post": true}
+{"fn": "closing_wire", "args": [{}, {}, true], "ok": {"type": "closing", "stage": "", "ts": true, "text": "{}"}, "post": true}
+{"fn": "closing_wire", "args": [true, true, {}], "ok": {"type": "closing", "stage": "", "ts": {}, "text": "True", "event_id": "True"}, "post": true}
+{"fn": "closing_wire", "args": [[], null, ["a", 1]], "ok": {"type": "closing", "stage": "", "ts": ["a", 1], "text": "[]"}, "post": true}
+{"fn": "closing_wire", "args": [[], "x", true], "ok": {"type": "closing", "stage": "", "ts": true, "text": "[]", "event_id": "x"}, "post": true}
+{"fn": "closing_wire", "args": [["a", 1], 0, "x"], "ok": {"type": "closing", "stage": "", "ts": "x", "text": "['a', 1]"}, "post": true}
+{"fn": "closing_wire", "args": [{"a": {"b": "c"}}, "x", {"a": {"b": "c"}}], "ok": {"type": "closing", "stage": "", "ts": {"a": {"b": "c"}}, "text": "{'a': {'b': 'c'}}", "event_id": "x"}, "post": true}
+{"fn": "closing_wire", "args": [{"a": "b"}, null, {"a": "b"}], "ok": {"type": "closing", "stage": "", "ts": {"a": "b"}, "text": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_wire", "args": [null, {"a": {"b": "c"}}, {"a": {"b": "c"}}], "ok": {"type": "closing", "stage": "", "ts": {"a": {"b": "c"}}, "text": "None", "event_id": "{'a': {'b': 'c'}}"}, "post": true}
+{"fn": "closing_wire", "args": [{"a": "b"}, 0, {"a": "b"}], "ok": {"type": "closing", "stage": "", "ts": {"a": "b"}, "text": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_wire", "args": [0, {"a": {"b": "c"}}, {"a": {"b": "c"}}], "ok": {"type": "closing", "stage": "", "ts": {"a": {"b": "c"}}, "text": "0", "event_id": "{'a': {'b': 'c'}}"}, "post": true}
+{"fn": "closing_wire", "args": [["a", 1], {}, null], "ok": {"type": "closing", "stage": "", "ts": null, "text": "['a', 1]"}, "post": true}
+{"fn": "closing_wire", "args": [true, {"a": "b"}, {}], "ok": {"type": "closing", "stage": "", "ts": {}, "text": "True", "event_id": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_wire", "args": [true, {"a": {"b": "c"}}, 0], "ok": {"type": "closing", "stage": "", "ts": 0, "text": "True", "event_id": "{'a': {'b': 'c'}}"}, "post": true}
+{"fn": "closing_wire", "args": [true, {"a": {"b": "c"}}, true], "ok": {"type": "closing", "stage": "", "ts": true, "text": "True", "event_id": "{'a': {'b': 'c'}}"}, "post": true}
+{"fn": "closing_wire", "args": [true, ["a", 1], null], "ok": {"type": "closing", "stage": "", "ts": null, "text": "True", "event_id": "['a', 1]"}, "post": true}
+{"fn": "closing_wire", "args": [{"a": {"b": "c"}}, {"a": "b"}, {}], "ok": {"type": "closing", "stage": "", "ts": {}, "text": "{'a': {'b': 'c'}}", "event_id": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_wire", "args": [true, {"a": "b"}, {"a": {"b": "c"}}], "ok": {"type": "closing", "stage": "", "ts": {"a": {"b": "c"}}, "text": "True", "event_id": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_wire", "args": [{"a": {"b": "c"}}, [], ["a", 1]], "ok": {"type": "closing", "stage": "", "ts": ["a", 1], "text": "{'a': {'b': 'c'}}"}, "post": true}
+{"fn": "closing_wire", "args": [{}, [], {"a": "b"}], "ok": {"type": "closing", "stage": "", "ts": {"a": "b"}, "text": "{}"}, "post": true}
+{"fn": "closing_wire", "args": [[], null, {"a": {"b": "c"}}], "ok": {"type": "closing", "stage": "", "ts": {"a": {"b": "c"}}, "text": "[]"}, "post": true}
+{"fn": "closing_wire", "args": [[], ["a", 1], {"a": "b"}], "ok": {"type": "closing", "stage": "", "ts": {"a": "b"}, "text": "[]", "event_id": "['a', 1]"}, "post": true}
+{"fn": "closing_wire", "args": [{"a": "b"}, "x", {}], "ok": {"type": "closing", "stage": "", "ts": {}, "text": "{'a': 'b'}", "event_id": "x"}, "post": true}
+{"fn": "closing_wire", "args": [["a", 1], ["a", 1], {}], "ok": {"type": "closing", "stage": "", "ts": {}, "text": "['a', 1]", "event_id": "['a', 1]"}, "post": true}
+{"fn": "closing_wire", "args": [{"a": "b"}, {}, ["a", 1]], "ok": {"type": "closing", "stage": "", "ts": ["a", 1], "text": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_wire", "args": [{"a": "b"}, 0, 0], "ok": {"type": "closing", "stage": "", "ts": 0, "text": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_wire", "args": [true, null, {"a": {"b": "c"}}], "ok": {"type": "closing", "stage": "", "ts": {"a": {"b": "c"}}, "text": "True"}, "post": true}
+{"fn": "closing_wire", "args": [["a", 1], {"a": "b"}, null], "ok": {"type": "closing", "stage": "", "ts": null, "text": "['a', 1]", "event_id": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_wire", "args": [{"a": "b"}, ["a", 1], {}], "ok": {"type": "closing", "stage": "", "ts": {}, "text": "{'a': 'b'}", "event_id": "['a', 1]"}, "post": true}
+{"fn": "closing_wire", "args": [{}, null, true], "ok": {"type": "closing", "stage": "", "ts": true, "text": "{}"}, "post": true}
+{"fn": "closing_wire", "args": [{"a": "b"}, [], ["a", 1]], "ok": {"type": "closing", "stage": "", "ts": ["a", 1], "text": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_wire", "args": [true, ["a", 1], ["a", 1]], "ok": {"type": "closing", "stage": "", "ts": ["a", 1], "text": "True", "event_id": "['a', 1]"}, "post": true}
+{"fn": "closing_wire", "args": [null, null, "x"], "ok": {"type": "closing", "stage": "", "ts": "x", "text": "None"}, "post": true}
+{"fn": "closing_wire", "args": [null, true, {"a": {"b": "c"}}], "ok": {"type": "closing", "stage": "", "ts": {"a": {"b": "c"}}, "text": "None", "event_id": "True"}, "post": true}
+{"fn": "closing_wire", "args": [true, {"a": "b"}, true], "ok": {"type": "closing", "stage": "", "ts": true, "text": "True", "event_id": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_wire", "args": [true, {}, []], "ok": {"type": "closing", "stage": "", "ts": [], "text": "True"}, "post": true}
+{"fn": "closing_wire", "args": [{"a": "b"}, ["a", 1], 0], "ok": {"type": "closing", "stage": "", "ts": 0, "text": "{'a': 'b'}", "event_id": "['a', 1]"}, "post": true}
+{"fn": "closing_wire", "args": ["x", [], {"a": "b"}], "ok": {"type": "closing", "stage": "", "ts": {"a": "b"}, "text": "x"}, "post": true}
+{"fn": "closing_wire", "args": [{"a": "b"}, {}, {"a": {"b": "c"}}], "ok": {"type": "closing", "stage": "", "ts": {"a": {"b": "c"}}, "text": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_wire", "args": [["a", 1], {}, ["a", 1]], "ok": {"type": "closing", "stage": "", "ts": ["a", 1], "text": "['a', 1]"}, "post": true}
+{"fn": "closing_wire", "args": ["x", {"a": "b"}, {"a": {"b": "c"}}], "ok": {"type": "closing", "stage": "", "ts": {"a": {"b": "c"}}, "text": "x", "event_id": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_wire", "args": [{"a": "b"}, {"a": {"b": "c"}}, {"a": {"b": "c"}}], "ok": {"type": "closing", "stage": "", "ts": {"a": {"b": "c"}}, "text": "{'a': 'b'}", "event_id": "{'a': {'b': 'c'}}"}, "post": true}
+{"fn": "closing_wire", "args": [[], 0, []], "ok": {"type": "closing", "stage": "", "ts": [], "text": "[]"}, "post": true}
+{"fn": "closing_wire", "args": [null, "x", []], "ok": {"type": "closing", "stage": "", "ts": [], "text": "None", "event_id": "x"}, "post": true}
+{"fn": "closing_wire", "args": [["a", 1], true, {}], "ok": {"type": "closing", "stage": "", "ts": {}, "text": "['a', 1]", "event_id": "True"}, "post": true}
+{"fn": "closing_wire", "args": [0, [], {"a": "b"}], "ok": {"type": "closing", "stage": "", "ts": {"a": "b"}, "text": "0"}, "post": true}
+{"fn": "closing_wire", "args": [[], true, null], "ok": {"type": "closing", "stage": "", "ts": null, "text": "[]", "event_id": "True"}, "post": true}
+{"fn": "closing_wire", "args": [{"a": "b"}, {}, []], "ok": {"type": "closing", "stage": "", "ts": [], "text": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_wire", "args": [0, {"a": {"b": "c"}}, []], "ok": {"type": "closing", "stage": "", "ts": [], "text": "0", "event_id": "{'a': {'b': 'c'}}"}, "post": true}
+{"fn": "closing_wire", "args": [{}, 0, {}], "ok": {"type": "closing", "stage": "", "ts": {}, "text": "{}"}, "post": true}
+{"fn": "closing_wire", "args": [{}, null, {"a": {"b": "c"}}], "ok": {"type": "closing", "stage": "", "ts": {"a": {"b": "c"}}, "text": "{}"}, "post": true}
+{"fn": "closing_wire", "args": [{"a": {"b": "c"}}, [], {"a": {"b": "c"}}], "ok": {"type": "closing", "stage": "", "ts": {"a": {"b": "c"}}, "text": "{'a': {'b': 'c'}}"}, "post": true}
+{"fn": "closing_wire", "args": ["x", null, {"a": "b"}], "ok": {"type": "closing", "stage": "", "ts": {"a": "b"}, "text": "x"}, "post": true}
+{"fn": "closing_wire", "args": [null, null, true], "ok": {"type": "closing", "stage": "", "ts": true, "text": "None"}, "post": true}
+{"fn": "closing_wire", "args": [[], ["a", 1], true], "ok": {"type": "closing", "stage": "", "ts": true, "text": "[]", "event_id": "['a', 1]"}, "post": true}
+{"fn": "closing_wire", "args": [0, null, {"a": "b"}], "ok": {"type": "closing", "stage": "", "ts": {"a": "b"}, "text": "0"}, "post": true}
+{"fn": "closing_wire", "args": [{"a": "b"}, null, 0], "ok": {"type": "closing", "stage": "", "ts": 0, "text": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_wire", "args": [true, ["a", 1], {}], "ok": {"type": "closing", "stage": "", "ts": {}, "text": "True", "event_id": "['a', 1]"}, "post": true}
+{"fn": "closing_wire", "args": [[], {"a": "b"}, {}], "ok": {"type": "closing", "stage": "", "ts": {}, "text": "[]", "event_id": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_wire", "args": [{"a": {"b": "c"}}, ["a", 1], "x"], "ok": {"type": "closing", "stage": "", "ts": "x", "text": "{'a': {'b': 'c'}}", "event_id": "['a', 1]"}, "post": true}
+{"fn": "closing_wire", "args": ["x", ["a", 1], {"a": {"b": "c"}}], "ok": {"type": "closing", "stage": "", "ts": {"a": {"b": "c"}}, "text": "x", "event_id": "['a', 1]"}, "post": true}
+{"fn": "closing_wire", "args": [["a", 1], true, ["a", 1]], "ok": {"type": "closing", "stage": "", "ts": ["a", 1], "text": "['a', 1]", "event_id": "True"}, "post": true}
+{"fn": "closing_wire", "args": [{}, true, {"a": {"b": "c"}}], "ok": {"type": "closing", "stage": "", "ts": {"a": {"b": "c"}}, "text": "{}", "event_id": "True"}, "post": true}
+{"fn": "closing_wire", "args": [[], {"a": {"b": "c"}}, {"a": "b"}], "ok": {"type": "closing", "stage": "", "ts": {"a": "b"}, "text": "[]", "event_id": "{'a': {'b': 'c'}}"}, "post": true}
+{"fn": "closing_wire", "args": [true, null, "x"], "ok": {"type": "closing", "stage": "", "ts": "x", "text": "True"}, "post": true}
+{"fn": "closing_wire", "args": [{}, "x", {}], "ok": {"type": "closing", "stage": "", "ts": {}, "text": "{}", "event_id": "x"}, "post": true}
+{"fn": "closing_wire", "args": [{"a": {"b": "c"}}, 0, {"a": "b"}], "ok": {"type": "closing", "stage": "", "ts": {"a": "b"}, "text": "{'a': {'b': 'c'}}"}, "post": true}
+{"fn": "closing_wire", "args": [true, 0, []], "ok": {"type": "closing", "stage": "", "ts": [], "text": "True"}, "post": true}
+{"fn": "closing_wire", "args": [null, {"a": "b"}, "x"], "ok": {"type": "closing", "stage": "", "ts": "x", "text": "None", "event_id": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_wire", "args": [0, true, true], "ok": {"type": "closing", "stage": "", "ts": true, "text": "0", "event_id": "True"}, "post": true}
+{"fn": "closing_wire", "args": [0, ["a", 1], []], "ok": {"type": "closing", "stage": "", "ts": [], "text": "0", "event_id": "['a', 1]"}, "post": true}
+{"fn": "closing_wire", "args": [["a", 1], "x", {"a": {"b": "c"}}], "ok": {"type": "closing", "stage": "", "ts": {"a": {"b": "c"}}, "text": "['a', 1]", "event_id": "x"}, "post": true}
+{"fn": "closing_wire", "args": ["x", ["a", 1], true], "ok": {"type": "closing", "stage": "", "ts": true, "text": "x", "event_id": "['a', 1]"}, "post": true}
+{"fn": "closing_wire", "args": [null, ["a", 1], null], "ok": {"type": "closing", "stage": "", "ts": null, "text": "None", "event_id": "['a', 1]"}, "post": true}
+{"fn": "closing_wire", "args": [["a", 1], [], ["a", 1]], "ok": {"type": "closing", "stage": "", "ts": ["a", 1], "text": "['a', 1]"}, "post": true}
+{"fn": "closing_wire", "args": ["x", null, true], "ok": {"type": "closing", "stage": "", "ts": true, "text": "x"}, "post": true}
+{"fn": "closing_wire", "args": [[], null, {"a": "b"}], "ok": {"type": "closing", "stage": "", "ts": {"a": "b"}, "text": "[]"}, "post": true}
+{"fn": "closing_wire", "args": [true, true, []], "ok": {"type": "closing", "stage": "", "ts": [], "text": "True", "event_id": "True"}, "post": true}
+{"fn": "closing_wire", "args": ["x", {}, []], "ok": {"type": "closing", "stage": "", "ts": [], "text": "x"}, "post": true}
+{"fn": "closing_wire", "args": [[], "x", []], "ok": {"type": "closing", "stage": "", "ts": [], "text": "[]", "event_id": "x"}, "post": true}
+{"fn": "closing_wire", "args": [null, null, []], "ok": {"type": "closing", "stage": "", "ts": [], "text": "None"}, "post": true}
+{"fn": "closing_wire", "args": [true, {"a": "b"}, "x"], "ok": {"type": "closing", "stage": "", "ts": "x", "text": "True", "event_id": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_wire", "args": [null, {"a": {"b": "c"}}, []], "ok": {"type": "closing", "stage": "", "ts": [], "text": "None", "event_id": "{'a': {'b': 'c'}}"}, "post": true}
+{"fn": "closing_wire", "args": [[], [], true], "ok": {"type": "closing", "stage": "", "ts": true, "text": "[]"}, "post": true}
+{"fn": "closing_wire", "args": [{"a": {"b": "c"}}, true, ["a", 1]], "ok": {"type": "closing", "stage": "", "ts": ["a", 1], "text": "{'a': {'b': 'c'}}", "event_id": "True"}, "post": true}
+{"fn": "closing_wire", "args": [{}, {}, {}], "ok": {"type": "closing", "stage": "", "ts": {}, "text": "{}"}, "post": true}
+{"fn": "closing_wire", "args": [[], true, {"a": {"b": "c"}}], "ok": {"type": "closing", "stage": "", "ts": {"a": {"b": "c"}}, "text": "[]", "event_id": "True"}, "post": true}
+{"fn": "closing_wire", "args": [["a", 1], true, []], "ok": {"type": "closing", "stage": "", "ts": [], "text": "['a', 1]", "event_id": "True"}, "post": true}
+{"fn": "closing_wire", "args": [0, {}, []], "ok": {"type": "closing", "stage": "", "ts": [], "text": "0"}, "post": true}
+{"fn": "closing_wire", "args": [{"a": {"b": "c"}}, "x", "x"], "ok": {"type": "closing", "stage": "", "ts": "x", "text": "{'a': {'b': 'c'}}", "event_id": "x"}, "post": true}
+{"fn": "closing_wire", "args": ["x", "x", {"a": {"b": "c"}}], "ok": {"type": "closing", "stage": "", "ts": {"a": {"b": "c"}}, "text": "x", "event_id": "x"}, "post": true}
+{"fn": "closing_wire", "args": [null, {}, ["a", 1]], "ok": {"type": "closing", "stage": "", "ts": ["a", 1], "text": "None"}, "post": true}
+{"fn": "closing_wire", "args": [[], {"a": "b"}, {"a": {"b": "c"}}], "ok": {"type": "closing", "stage": "", "ts": {"a": {"b": "c"}}, "text": "[]", "event_id": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_wire", "args": [["a", 1], "x", 0], "ok": {"type": "closing", "stage": "", "ts": 0, "text": "['a', 1]", "event_id": "x"}, "post": true}
+{"fn": "closing_wire", "args": [[], ["a", 1], ["a", 1]], "ok": {"type": "closing", "stage": "", "ts": ["a", 1], "text": "[]", "event_id": "['a', 1]"}, "post": true}
+{"fn": "closing_wire", "args": [true, null, {"a": "b"}], "ok": {"type": "closing", "stage": "", "ts": {"a": "b"}, "text": "True"}, "post": true}
+{"fn": "closing_wire", "args": [true, "x", true], "ok": {"type": "closing", "stage": "", "ts": true, "text": "True", "event_id": "x"}, "post": true}
+{"fn": "closing_wire", "args": ["x", {"a": "b"}, "x"], "ok": {"type": "closing", "stage": "", "ts": "x", "text": "x", "event_id": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_wire", "args": [0, [], {"a": {"b": "c"}}], "ok": {"type": "closing", "stage": "", "ts": {"a": {"b": "c"}}, "text": "0"}, "post": true}
+{"fn": "closing_wire", "args": [{}, {"a": "b"}, {}], "ok": {"type": "closing", "stage": "", "ts": {}, "text": "{}", "event_id": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_wire", "args": ["x", {"a": {"b": "c"}}, null], "ok": {"type": "closing", "stage": "", "ts": null, "text": "x", "event_id": "{'a': {'b': 'c'}}"}, "post": true}
+{"fn": "closing_wire", "args": ["x", [], []], "ok": {"type": "closing", "stage": "", "ts": [], "text": "x"}, "post": true}
+{"fn": "closing_wire", "args": [{}, true, "x"], "ok": {"type": "closing", "stage": "", "ts": "x", "text": "{}", "event_id": "True"}, "post": true}
+{"fn": "closing_wire", "args": ["x", true, 0], "ok": {"type": "closing", "stage": "", "ts": 0, "text": "x", "event_id": "True"}, "post": true}
+{"fn": "closing_wire", "args": [{"a": {"b": "c"}}, ["a", 1], ["a", 1]], "ok": {"type": "closing", "stage": "", "ts": ["a", 1], "text": "{'a': {'b': 'c'}}", "event_id": "['a', 1]"}, "post": true}
+{"fn": "closing_wire", "args": [{"a": "b"}, 0, "x"], "ok": {"type": "closing", "stage": "", "ts": "x", "text": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_wire", "args": [{"a": {"b": "c"}}, "x", true], "ok": {"type": "closing", "stage": "", "ts": true, "text": "{'a': {'b': 'c'}}", "event_id": "x"}, "post": true}
+{"fn": "closing_wire", "args": [{"a": {"b": "c"}}, true, true], "ok": {"type": "closing", "stage": "", "ts": true, "text": "{'a': {'b': 'c'}}", "event_id": "True"}, "post": true}
+{"fn": "closing_wire", "args": [{"a": "b"}, ["a", 1], null], "ok": {"type": "closing", "stage": "", "ts": null, "text": "{'a': 'b'}", "event_id": "['a', 1]"}, "post": true}
+{"fn": "closing_wire", "args": [null, {}, []], "ok": {"type": "closing", "stage": "", "ts": [], "text": "None"}, "post": true}
+{"fn": "closing_wire", "args": [[], 0, 0], "ok": {"type": "closing", "stage": "", "ts": 0, "text": "[]"}, "post": true}
+{"fn": "closing_wire", "args": [0, null, "x"], "ok": {"type": "closing", "stage": "", "ts": "x", "text": "0"}, "post": true}
+{"fn": "closing_wire", "args": [{"a": {"b": "c"}}, {"a": {"b": "c"}}, {}], "ok": {"type": "closing", "stage": "", "ts": {}, "text": "{'a': {'b': 'c'}}", "event_id": "{'a': {'b': 'c'}}"}, "post": true}
+{"fn": "closing_wire", "args": [["a", 1], true, {"a": "b"}], "ok": {"type": "closing", "stage": "", "ts": {"a": "b"}, "text": "['a', 1]", "event_id": "True"}, "post": true}
+{"fn": "closing_wire", "args": [{}, {}, 0], "ok": {"type": "closing", "stage": "", "ts": 0, "text": "{}"}, "post": true}
+{"fn": "closing_wire", "args": [true, true, 0], "ok": {"type": "closing", "stage": "", "ts": 0, "text": "True", "event_id": "True"}, "post": true}
+{"fn": "closing_wire", "args": [[], [], []], "ok": {"type": "closing", "stage": "", "ts": [], "text": "[]"}, "post": true}
+{"fn": "closing_wire", "args": ["x", "x", true], "ok": {"type": "closing", "stage": "", "ts": true, "text": "x", "event_id": "x"}, "post": true}
+{"fn": "closing_wire", "args": ["x", {"a": {"b": "c"}}, "x"], "ok": {"type": "closing", "stage": "", "ts": "x", "text": "x", "event_id": "{'a': {'b': 'c'}}"}, "post": true}
+{"fn": "closing_wire", "args": [0, ["a", 1], {}], "ok": {"type": "closing", "stage": "", "ts": {}, "text": "0", "event_id": "['a', 1]"}, "post": true}
+{"fn": "closing_wire", "args": [[], {"a": "b"}, ["a", 1]], "ok": {"type": "closing", "stage": "", "ts": ["a", 1], "text": "[]", "event_id": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_wire", "args": [{}, {"a": {"b": "c"}}, 0], "ok": {"type": "closing", "stage": "", "ts": 0, "text": "{}", "event_id": "{'a': {'b': 'c'}}"}, "post": true}
+{"fn": "closing_wire", "args": [0, [], true], "ok": {"type": "closing", "stage": "", "ts": true, "text": "0"}, "post": true}
+{"fn": "closing_wire", "args": [true, null, {}], "ok": {"type": "closing", "stage": "", "ts": {}, "text": "True"}, "post": true}
+{"fn": "closing_wire", "args": [0, ["a", 1], null], "ok": {"type": "closing", "stage": "", "ts": null, "text": "0", "event_id": "['a', 1]"}, "post": true}
+{"fn": "closing_wire", "args": ["x", [], {"a": {"b": "c"}}], "ok": {"type": "closing", "stage": "", "ts": {"a": {"b": "c"}}, "text": "x"}, "post": true}
+{"fn": "closing_wire", "args": ["x", {"a": "b"}, true], "ok": {"type": "closing", "stage": "", "ts": true, "text": "x", "event_id": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_wire", "args": [["a", 1], true, true], "ok": {"type": "closing", "stage": "", "ts": true, "text": "['a', 1]", "event_id": "True"}, "post": true}
+{"fn": "closing_wire", "args": [0, 0, "x"], "ok": {"type": "closing", "stage": "", "ts": "x", "text": "0"}, "post": true}
+{"fn": "closing_wire", "args": [{"a": {"b": "c"}}, "x", ["a", 1]], "ok": {"type": "closing", "stage": "", "ts": ["a", 1], "text": "{'a': {'b': 'c'}}", "event_id": "x"}, "post": true}
+{"fn": "closing_wire", "args": [["a", 1], {}, {"a": {"b": "c"}}], "ok": {"type": "closing", "stage": "", "ts": {"a": {"b": "c"}}, "text": "['a', 1]"}, "post": true}
+{"fn": "closing_wire", "args": [{"a": "b"}, {"a": {"b": "c"}}, null], "ok": {"type": "closing", "stage": "", "ts": null, "text": "{'a': 'b'}", "event_id": "{'a': {'b': 'c'}}"}, "post": true}
+{"fn": "closing_wire", "args": [{}, {"a": {"b": "c"}}, {}], "ok": {"type": "closing", "stage": "", "ts": {}, "text": "{}", "event_id": "{'a': {'b': 'c'}}"}, "post": true}
+{"fn": "closing_wire", "args": [{"a": "b"}, null, {"a": {"b": "c"}}], "ok": {"type": "closing", "stage": "", "ts": {"a": {"b": "c"}}, "text": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_wire", "args": [null, 0, {"a": {"b": "c"}}], "ok": {"type": "closing", "stage": "", "ts": {"a": {"b": "c"}}, "text": "None"}, "post": true}
+{"fn": "closing_wire", "args": ["x", 0, {"a": {"b": "c"}}], "ok": {"type": "closing", "stage": "", "ts": {"a": {"b": "c"}}, "text": "x"}, "post": true}
+{"fn": "closing_wire", "args": [null, 0, null], "ok": {"type": "closing", "stage": "", "ts": null, "text": "None"}, "post": true}
+{"fn": "closing_wire", "args": [{"a": {"b": "c"}}, {}, {"a": {"b": "c"}}], "ok": {"type": "closing", "stage": "", "ts": {"a": {"b": "c"}}, "text": "{'a': {'b': 'c'}}"}, "post": true}
+{"fn": "closing_wire", "args": [[], [], {"a": {"b": "c"}}], "ok": {"type": "closing", "stage": "", "ts": {"a": {"b": "c"}}, "text": "[]"}, "post": true}
+{"fn": "closing_wire", "args": [["a", 1], 0, {}], "ok": {"type": "closing", "stage": "", "ts": {}, "text": "['a', 1]"}, "post": true}
+{"fn": "closing_wire", "args": [[], 0, "x"], "ok": {"type": "closing", "stage": "", "ts": "x", "text": "[]"}, "post": true}
+{"fn": "closing_wire", "args": [{"a": "b"}, 0, null], "ok": {"type": "closing", "stage": "", "ts": null, "text": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_wire", "args": [{"a": {"b": "c"}}, null, ["a", 1]], "ok": {"type": "closing", "stage": "", "ts": ["a", 1], "text": "{'a': {'b': 'c'}}"}, "post": true}
+{"fn": "closing_wire", "args": [0, {"a": {"b": "c"}}, null], "ok": {"type": "closing", "stage": "", "ts": null, "text": "0", "event_id": "{'a': {'b': 'c'}}"}, "post": true}
+{"fn": "closing_wire", "args": [null, null, null], "ok": {"type": "closing", "stage": "", "ts": null, "text": "None"}, "post": true}
+{"fn": "closing_wire", "args": [true, [], {}], "ok": {"type": "closing", "stage": "", "ts": {}, "text": "True"}, "post": true}
+{"fn": "closing_wire", "args": [[], {}, "x"], "ok": {"type": "closing", "stage": "", "ts": "x", "text": "[]"}, "post": true}
+{"fn": "closing_wire", "args": [0, null, {}], "ok": {"type": "closing", "stage": "", "ts": {}, "text": "0"}, "post": true}
+{"fn": "closing_wire", "args": [0, true, {}], "ok": {"type": "closing", "stage": "", "ts": {}, "text": "0", "event_id": "True"}, "post": true}
+{"fn": "closing_wire", "args": [["a", 1], {"a": {"b": "c"}}, 0], "ok": {"type": "closing", "stage": "", "ts": 0, "text": "['a', 1]", "event_id": "{'a': {'b': 'c'}}"}, "post": true}
+{"fn": "closing_wire", "args": [{"a": {"b": "c"}}, {"a": {"b": "c"}}, "x"], "ok": {"type": "closing", "stage": "", "ts": "x", "text": "{'a': {'b': 'c'}}", "event_id": "{'a': {'b': 'c'}}"}, "post": true}
+{"fn": "closing_wire", "args": ["x", 0, null], "ok": {"type": "closing", "stage": "", "ts": null, "text": "x"}, "post": true}
+{"fn": "closing_wire", "args": [0, true, null], "ok": {"type": "closing", "stage": "", "ts": null, "text": "0", "event_id": "True"}, "post": true}
+{"fn": "closing_wire", "args": [true, {"a": "b"}, []], "ok": {"type": "closing", "stage": "", "ts": [], "text": "True", "event_id": "{'a': 'b'}"}, "post": true}
+{"fn": "closing_wire", "args": [["a", 1], ["a", 1], true], "ok": {"type": "closing", "stage": "", "ts": true, "text": "['a', 1]", "event_id": "['a', 1]"}, "post": true}
+{"fn": "closing_wire", "args": [null, 0, 0], "ok": {"type": "closing", "stage": "", "ts": 0, "text": "None"}, "post": true}
+{"fn": "closing_wire", "args": ["x", ["a", 1], null], "ok": {"type": "closing", "stage": "", "ts": null, "text": "x", "event_id": "['a', 1]"}, "post": true}
+{"fn": "closing_wire", "args": [{"zebra": 1, "apple": 2, "10": 3, "2": 4, "é": 5, "Apple": 6}, "x", {}], "ok": {"type": "closing", "stage": "", "ts": {}, "text": "{'zebra': 1, 'apple': 2, '10': 3, '2': 4, 'é': 5, 'Apple': 6}", "event_id": "x"}, "post": true}
+{"fn": "closing_wire", "args": [{"n": 9007199254740993, "f": 1e+21, "t": 0.1, "neg": -7}, "x", {}], "ok": {"type": "closing", "stage": "", "ts": {}, "text": "{'n': 9007199254740993, 'f': 1e+21, 't': 0.1, 'neg': -7}", "event_id": "x"}, "post": true}
+{"fn": "closing_wire", "args": [{"extra": {"keep": "v1"}}, "x", {}], "ok": {"type": "closing", "stage": "", "ts": {}, "text": "{'extra': {'keep': 'v1'}}", "event_id": "x"}, "post": true}
+{"fn": "closing_wire", "args": [{"extra": {"keep": "v1"}, "value": null}, "x", {}], "ok": {"type": "closing", "stage": "", "ts": {}, "text": "{'extra': {'keep': 'v1'}, 'value': None}", "event_id": "x"}, "post": true}
+{"fn": "closing_wire", "args": [{"extra": {"keep": "v1"}, "value": false}, "x", {}], "ok": {"type": "closing", "stage": "", "ts": {}, "text": "{'extra': {'keep': 'v1'}, 'value': False}", "event_id": "x"}, "post": true}
+{"fn": "closing_wire", "args": [{"extra": {"keep": "v1"}, "value": 0}, "x", {}], "ok": {"type": "closing", "stage": "", "ts": {}, "text": "{'extra': {'keep': 'v1'}, 'value': 0}", "event_id": "x"}, "post": true}
+{"fn": "closing_wire", "args": [[3, 1, 2], "x", {}], "ok": {"type": "closing", "stage": "", "ts": {}, "text": "[3, 1, 2]", "event_id": "x"}, "post": true}
+{"fn": "closing_wire", "args": ["x", {"zebra": 1, "apple": 2, "10": 3, "2": 4, "é": 5, "Apple": 6}, {}], "ok": {"type": "closing", "stage": "", "ts": {}, "text": "x", "event_id": "{'zebra': 1, 'apple': 2, '10': 3, '2': 4, 'é': 5, 'Apple': 6}"}, "post": true}
+{"fn": "closing_wire", "args": ["x", {"n": 9007199254740993, "f": 1e+21, "t": 0.1, "neg": -7}, {}], "ok": {"type": "closing", "stage": "", "ts": {}, "text": "x", "event_id": "{'n': 9007199254740993, 'f': 1e+21, 't': 0.1, 'neg': -7}"}, "post": true}
+{"fn": "closing_wire", "args": ["x", {"extra": {"keep": "v1"}}, {}], "ok": {"type": "closing", "stage": "", "ts": {}, "text": "x", "event_id": "{'extra': {'keep': 'v1'}}"}, "post": true}
+{"fn": "closing_wire", "args": ["x", {"extra": {"keep": "v1"}, "value": null}, {}], "ok": {"type": "closing", "stage": "", "ts": {}, "text": "x", "event_id": "{'extra': {'keep': 'v1'}, 'value': None}"}, "post": true}
+{"fn": "closing_wire", "args": ["x", {"extra": {"keep": "v1"}, "value": false}, {}], "ok": {"type": "closing", "stage": "", "ts": {}, "text": "x", "event_id": "{'extra': {'keep': 'v1'}, 'value': False}"}, "post": true}
+{"fn": "closing_wire", "args": ["x", {"extra": {"keep": "v1"}, "value": 0}, {}], "ok": {"type": "closing", "stage": "", "ts": {}, "text": "x", "event_id": "{'extra': {'keep': 'v1'}, 'value': 0}"}, "post": true}
+{"fn": "closing_wire", "args": ["x", [3, 1, 2], {}], "ok": {"type": "closing", "stage": "", "ts": {}, "text": "x", "event_id": "[3, 1, 2]"}, "post": true}
+{"fn": "closing_wire", "args": ["x", {}, {}], "ok": {"type": "closing", "stage": "", "ts": {}, "text": "x"}, "post": true}
+{"fn": "closing_wire", "args": ["x", "x", {"zebra": 1, "apple": 2, "10": 3, "2": 4, "é": 5, "Apple": 6}], "ok": {"type": "closing", "stage": "", "ts": {"zebra": 1, "apple": 2, "10": 3, "2": 4, "é": 5, "Apple": 6}, "text": "x", "event_id": "x"}, "post": true}
+{"fn": "closing_wire", "args": ["x", "x", {"n": 9007199254740993, "f": 1e+21, "t": 0.1, "neg": -7}], "ok": {"type": "closing", "stage": "", "ts": {"n": {"$int": "9007199254740993"}, "f": {"$float": "1e+21"}, "t": 0.1, "neg": -7}, "text": "x", "event_id": "x"}, "post": true}
+{"fn": "closing_wire", "args": ["x", "x", {"extra": {"keep": "v1"}}], "ok": {"type": "closing", "stage": "", "ts": {"extra": {"keep": "v1"}}, "text": "x", "event_id": "x"}, "post": true}
+{"fn": "closing_wire", "args": ["x", "x", {"extra": {"keep": "v1"}, "value": null}], "ok": {"type": "closing", "stage": "", "ts": {"extra": {"keep": "v1"}, "value": null}, "text": "x", "event_id": "x"}, "post": true}
+{"fn": "closing_wire", "args": ["x", "x", {"extra": {"keep": "v1"}, "value": false}], "ok": {"type": "closing", "stage": "", "ts": {"extra": {"keep": "v1"}, "value": false}, "text": "x", "event_id": "x"}, "post": true}
+{"fn": "closing_wire", "args": ["x", "x", {"extra": {"keep": "v1"}, "value": 0}], "ok": {"type": "closing", "stage": "", "ts": {"extra": {"keep": "v1"}, "value": 0}, "text": "x", "event_id": "x"}, "post": true}
+{"fn": "closing_wire", "args": ["x", "x", [3, 1, 2]], "ok": {"type": "closing", "stage": "", "ts": [3, 1, 2], "text": "x", "event_id": "x"}, "post": true}
+{"fn": "is_event_type", "args": ["stage"], "ok": true, "post": true,"from":{"source":"inputs","line":1,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "is_event_type", "args": ["attempt"], "ok": true, "post": true,"from":{"source":"inputs","line":2,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "is_event_type", "args": ["note"], "ok": true, "post": true,"from":{"source":"inputs","line":3,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "is_event_type", "args": ["check"], "ok": true, "post": true,"from":{"source":"inputs","line":4,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "is_event_type", "args": ["action"], "ok": true, "post": true,"from":{"source":"inputs","line":5,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "is_event_type", "args": ["search"], "ok": true, "post": true,"from":{"source":"inputs","line":6,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "is_event_type", "args": ["screenshot"], "ok": true, "post": true,"from":{"source":"inputs","line":7,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "is_event_type", "args": ["file"], "ok": true, "post": true,"from":{"source":"inputs","line":8,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "is_event_type", "args": ["reasoning"], "ok": true, "post": true,"from":{"source":"inputs","line":9,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "is_event_type", "args": ["rationale"], "ok": true, "post": true,"from":{"source":"inputs","line":10,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "is_event_type", "args": ["tool_call"], "ok": true, "post": true,"from":{"source":"inputs","line":11,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "is_event_type", "args": ["tool_result"], "ok": true, "post": true,"from":{"source":"inputs","line":12,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "is_event_type", "args": ["meshing"], "ok": true, "post": true,"from":{"source":"inputs","line":13,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "is_event_type", "args": ["meshed"], "ok": true, "post": true,"from":{"source":"inputs","line":14,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "is_event_type", "args": ["plan"], "ok": true, "post": true,"from":{"source":"inputs","line":15,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "is_event_type", "args": ["mesh_stage"], "ok": true, "post": true,"from":{"source":"inputs","line":16,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "is_event_type", "args": ["narrate"], "ok": true, "post": true,"from":{"source":"inputs","line":17,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "is_event_type", "args": ["repair_progress"], "ok": true, "post": true,"from":{"source":"inputs","line":18,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "is_event_type", "args": ["receipt"], "ok": true, "post": true,"from":{"source":"inputs","line":19,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "is_event_type", "args": ["verdict"], "ok": true, "post": true,"from":{"source":"inputs","line":20,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "is_event_type", "args": ["closing"], "ok": true, "post": true,"from":{"source":"inputs","line":21,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "is_event_type", "args": ["log"], "ok": false, "post": true,"from":{"source":"inputs","line":22,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "is_event_type", "args": [""], "ok": false, "post": true,"from":{"source":"inputs","line":23,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "is_event_type", "args": ["Closing"], "ok": false, "post": true,"from":{"source":"inputs","line":24,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "is_event_type", "args": ["closing "], "ok": false, "post": true,"from":{"source":"inputs","line":25,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "is_event_type", "args": [null], "ok": false, "post": true,"from":{"source":"inputs","line":26,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "is_event_type", "args": [1], "ok": false, "post": true,"from":{"source":"inputs","line":27,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "is_event_type", "args": [0.5], "ok": false, "post": true,"from":{"source":"inputs","line":28,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "is_event_type", "args": [true], "ok": false, "post": true,"from":{"source":"inputs","line":29,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "is_event_type", "args": [["note"]], "error": "TypeError: unhashable type: 'list'", "post": true,"from":{"source":"inputs","line":30,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "is_event_type", "args": [{"type": "note"}], "error": "TypeError: unhashable type: 'dict'", "post": true,"from":{"source":"inputs","line":31,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "is_event_type", "args": [{"$tuple": ["note"]}], "ok": false, "post": true,"from":{"source":"inputs","line":32,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "is_event_type", "args": [{"$tuple": [["x"]]}], "error": "TypeError: unhashable type: 'list'", "post": true,"from":{"source":"inputs","line":33,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "is_event_type", "args": [{"$utf16": [55357]}], "ok": false, "post": true,"from":{"source":"inputs","line":34,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "is_event_type", "args": [{"$num": "NaN"}], "ok": false, "post": true,"from":{"source":"inputs","line":35,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "is_event_type", "args": [{"$bytes": [110]}], "ok": false, "post": true,"from":{"source":"inputs","line":36,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "wire_of", "args": ["note", "builder", {"text": "Meshing the bracket with 2.5 mm cells.", "tone": "info"}, "2026-12-21T10:14:03.512044+00:00"], "ok": {"type": "note", "stage": "builder", "ts": "2026-12-21T10:14:03.512044+00:00", "text": "Meshing the bracket with 2.5 mm cells.", "tone": "info"}, "post": true,"from":{"source":"inputs","line":37,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "wire_of", "args": ["check", "geometry_admission", {"statement": "The model is watertight", "ok": false, "detail": "3 open edges"}, "2026-12-21T10:14:03.512044+00:00"], "ok": {"type": "check", "stage": "geometry_admission", "ts": "2026-12-21T10:14:03.512044+00:00", "statement": "The model is watertight", "ok": false, "detail": "3 open edges"}, "post": true,"from":{"source":"inputs","line":38,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "wire_of", "args": ["file", "builder", {"display_path": "case/system/blockMeshDict", "byte_count": 2048, "operation": "created", "status": "ok"}, "2026-12-21T10:14:03.512044+00:00"], "ok": {"type": "file", "stage": "builder", "ts": "2026-12-21T10:14:03.512044+00:00", "display_path": "case/system/blockMeshDict", "byte_count": 2048, "operation": "created", "status": "ok"}, "post": true,"from":{"source":"inputs","line":39,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "wire_of", "args": ["attempt", "builder", {"n": 2, "of": 3}, "2026-12-21T10:14:03.512044+00:00"], "ok": {"type": "attempt", "stage": "builder", "ts": "2026-12-21T10:14:03.512044+00:00", "n": 2, "of": 3}, "post": true,"from":{"source":"inputs","line":40,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "wire_of", "args": ["meshed", "executor", {"cells": 2100000, "unit": "cells"}, "2026-12-21T10:14:03.512044+00:00"], "ok": {"type": "meshed", "stage": "executor", "ts": "2026-12-21T10:14:03.512044+00:00", "cells": 2100000, "unit": "cells"}, "post": true,"from":{"source":"inputs","line":41,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "wire_of", "args": ["narrate", "builder", {"kind": "say", "text": "Sizing the cells to the 0.8 mm fillets.", "n": 1, "of": 4}, "2026-12-21T10:14:03.512044+00:00"], "ok": {"type": "narrate", "stage": "builder", "ts": "2026-12-21T10:14:03.512044+00:00", "kind": "say", "text": "Sizing the cells to the 0.8 mm fillets.", "n": 1, "of": 4}, "post": true,"from":{"source":"inputs","line":42,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "wire_of", "args": ["repair_progress", "repair", {"problem_index": 1, "problem_total": 3, "problem_type": "sliver face", "text": "Fixing 1 of 3", "result": null, "problems_fixed": 0, "problems_new": null, "step": "repairing", "progress": {"stage": "repairing", "problem_index": 1}}, "2026-12-21T10:14:03.512044+00:00"], "ok": {"type": "repair_progress", "stage": "repair", "ts": "2026-12-21T10:14:03.512044+00:00", "problem_index": 1, "problem_total": 3, "problem_type": "sliver face", "text": "Fixing 1 of 3", "result": null, "problems_fixed": 0, "problems_new": null, "step": "repairing", "progress": {"stage": "repairing", "problem_index": 1}}, "post": true,"from":{"source":"inputs","line":43,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "wire_of", "args": ["stage", "intake", {}, "2026-12-21T10:14:03.512044+00:00"], "ok": {"type": "stage", "stage": "intake", "ts": "2026-12-21T10:14:03.512044+00:00"}, "post": true,"from":{"source":"inputs","line":44,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "wire_of", "args": ["verdict", "reviewer", {"verdict": "accept", "summary": "Clean mesh.", "rebuild": true}, "2026-12-21T10:14:03.512044+00:00"], "ok": {"type": "verdict", "stage": "reviewer", "ts": "2026-12-21T10:14:03.512044+00:00", "verdict": "accept", "summary": "Clean mesh.", "rebuild": true}, "post": true,"from":{"source":"inputs","line":45,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "wire_of", "args": ["note", "builder", {"type": "closing", "stage": "x", "ts": "later", "text": "overrides"}, "2026-12-21T10:14:03.512044+00:00"], "ok": {"type": "closing", "stage": "x", "ts": "later", "text": "overrides"}, "post": true,"from":{"source":"inputs","line":46,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "wire_of", "args": ["note", "", {"$dict": [[1, "int key"], ["text", "t"], [null, "none"]]}, "2026-12-21T10:14:03.512044+00:00"], "ok": {"$dict": [["type", "note"], ["stage", ""], ["ts", "2026-12-21T10:14:03.512044+00:00"], [1, "int key"], ["text", "t"], [null, "none"]]}, "post": true,"from":{"source":"inputs","line":47,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "wire_of", "args": ["note", "", {"$object": {"$tuple": "looks like a marker"}}, "2026-12-21T10:14:03.512044+00:00"], "ok": {"type": "note", "stage": "", "ts": "2026-12-21T10:14:03.512044+00:00", "$tuple": "looks like a marker"}, "post": true,"from":{"source":"inputs","line":48,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "wire_of", "args": ["note", "builder", {"text": {"$utf16": [104, 105, 55357]}, "tone": "warn"}, "2026-12-21T10:14:03.512044+00:00"], "ok": {"type": "note", "stage": "builder", "ts": "2026-12-21T10:14:03.512044+00:00", "text": {"$utf16": [104, 105, 55357]}, "tone": "warn"}, "post": true,"from":{"source":"inputs","line":49,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "wire_of", "args": [{"$utf16": [55357]}, {"$utf16": [56320]}, {"k": 1}, "2026-12-21T10:14:03.512044+00:00"], "ok": {"type": {"$utf16": [55357]}, "stage": {"$utf16": [56320]}, "ts": "2026-12-21T10:14:03.512044+00:00", "k": 1}, "post": true,"from":{"source":"inputs","line":50,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "wire_of", "args": ["note", "builder", {"text": "x"}, "2026-12-21T10:14:03+00:00"], "ok": {"type": "note", "stage": "builder", "ts": "2026-12-21T10:14:03+00:00", "text": "x"}, "post": true,"from":{"source":"inputs","line":51,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "wire_of", "args": ["note", "builder", {"text": "x"}, null], "ok": {"type": "note", "stage": "builder", "ts": null, "text": "x"}, "post": true,"from":{"source":"inputs","line":52,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "wire_of", "args": ["note", "builder", null, "2026-12-21T10:14:03.512044+00:00"], "error": "TypeError: 'NoneType' object is not a mapping", "post": true,"from":{"source":"inputs","line":53,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "wire_of", "args": ["note", "builder", ["text", "x"], "2026-12-21T10:14:03.512044+00:00"], "error": "TypeError: 'list' object is not a mapping", "post": true,"from":{"source":"inputs","line":54,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "wire_of", "args": ["note", "builder", "text", "2026-12-21T10:14:03.512044+00:00"], "error": "TypeError: 'str' object is not a mapping", "post": true,"from":{"source":"inputs","line":55,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "wire_of", "args": ["note", "builder", 5, "2026-12-21T10:14:03.512044+00:00"], "error": "TypeError: 'int' object is not a mapping", "post": true,"from":{"source":"inputs","line":56,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "wire_of", "args": ["note", "builder", [["text", "x"]], "2026-12-21T10:14:03.512044+00:00"], "error": "TypeError: 'list' object is not a mapping", "post": true,"from":{"source":"inputs","line":57,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "wire_of", "args": ["note", "builder", {"$tuple": [["a", 1]]}, "2026-12-21T10:14:03.512044+00:00"], "error": "TypeError: 'tuple' object is not a mapping", "post": true,"from":{"source":"inputs","line":58,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "wire_of", "args": ["note", "builder", {"$set": []}, "2026-12-21T10:14:03.512044+00:00"], "error": "TypeError: 'set' object is not a mapping", "post": true,"from":{"source":"inputs","line":59,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_data", "args": ["Your mesh is ready: 2.1M cells, every check passed.", "ev-1"], "ok": {"text": "Your mesh is ready: 2.1M cells, every check passed.", "event_id": "ev-1"}, "post": true,"from":{"source":"inputs","line":60,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_wire", "args": ["Your mesh is ready: 2.1M cells, every check passed.", "ev-1", "2026-12-21T10:14:03.512044+00:00"], "ok": {"type": "closing", "stage": "", "ts": "2026-12-21T10:14:03.512044+00:00", "text": "Your mesh is ready: 2.1M cells, every check passed.", "event_id": "ev-1"}, "post": true,"from":{"source":"inputs","line":61,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_data", "args": ["This run was marked failed before a result record was written. To go again, say so in this chat, with anything to change first; the new run starts when you press Proceed on its card.", "ev-1"], "ok": {"text": "This run was marked failed before a result record was written. To go again, say so in this chat, with anything to change first; the new run starts when you press Proceed on its card.", "event_id": "ev-1"}, "post": true,"from":{"source":"inputs","line":62,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_wire", "args": ["This run was marked failed before a result record was written. To go again, say so in this chat, with anything to change first; the new run starts when you press Proceed on its card.", "ev-1", "2026-12-21T10:14:03.512044+00:00"], "ok": {"type": "closing", "stage": "", "ts": "2026-12-21T10:14:03.512044+00:00", "text": "This run was marked failed before a result record was written. To go again, say so in this chat, with anything to change first; the new run starts when you press Proceed on its card.", "event_id": "ev-1"}, "post": true,"from":{"source":"inputs","line":63,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_data", "args": ["Cancelled by you. No mesh was delivered.", "ev-1"], "ok": {"text": "Cancelled by you. No mesh was delivered.", "event_id": "ev-1"}, "post": true,"from":{"source":"inputs","line":64,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_wire", "args": ["Cancelled by you. No mesh was delivered.", "ev-1", "2026-12-21T10:14:03.512044+00:00"], "ok": {"type": "closing", "stage": "", "ts": "2026-12-21T10:14:03.512044+00:00", "text": "Cancelled by you. No mesh was delivered.", "event_id": "ev-1"}, "post": true,"from":{"source":"inputs","line":65,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_data", "args": ["", "ev-1"], "ok": {"text": "", "event_id": "ev-1"}, "post": true,"from":{"source":"inputs","line":66,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_wire", "args": ["", "ev-1", "2026-12-21T10:14:03.512044+00:00"], "ok": {"type": "closing", "stage": "", "ts": "2026-12-21T10:14:03.512044+00:00", "text": "", "event_id": "ev-1"}, "post": true,"from":{"source":"inputs","line":67,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_data", "args": ["line one\nline two", "ev-1"], "ok": {"text": "line one\nline two", "event_id": "ev-1"}, "post": true,"from":{"source":"inputs","line":68,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_wire", "args": ["line one\nline two", "ev-1", "2026-12-21T10:14:03.512044+00:00"], "ok": {"type": "closing", "stage": "", "ts": "2026-12-21T10:14:03.512044+00:00", "text": "line one\nline two", "event_id": "ev-1"}, "post": true,"from":{"source":"inputs","line":69,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_data", "args": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "ev-1"], "ok": {"text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "event_id": "ev-1"}, "post": true,"from":{"source":"inputs","line":70,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_wire", "args": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "ev-1", "2026-12-21T10:14:03.512044+00:00"], "ok": {"type": "closing", "stage": "", "ts": "2026-12-21T10:14:03.512044+00:00", "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "event_id": "ev-1"}, "post": true,"from":{"source":"inputs","line":71,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_data", "args": [{"$utf16": [79, 107, 55357]}, "ev-1"], "ok": {"text": {"$utf16": [79, 107, 55357]}, "event_id": "ev-1"}, "post": true,"from":{"source":"inputs","line":72,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_wire", "args": [{"$utf16": [79, 107, 55357]}, "ev-1", "2026-12-21T10:14:03.512044+00:00"], "ok": {"type": "closing", "stage": "", "ts": "2026-12-21T10:14:03.512044+00:00", "text": {"$utf16": [79, 107, 55357]}, "event_id": "ev-1"}, "post": true,"from":{"source":"inputs","line":73,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_data", "args": [null, "ev-1"], "ok": {"text": "None", "event_id": "ev-1"}, "post": true,"from":{"source":"inputs","line":74,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_wire", "args": [null, "ev-1", "2026-12-21T10:14:03.512044+00:00"], "ok": {"type": "closing", "stage": "", "ts": "2026-12-21T10:14:03.512044+00:00", "text": "None", "event_id": "ev-1"}, "post": true,"from":{"source":"inputs","line":75,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_data", "args": [0, "ev-1"], "ok": {"text": "0", "event_id": "ev-1"}, "post": true,"from":{"source":"inputs","line":76,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_wire", "args": [0, "ev-1", "2026-12-21T10:14:03.512044+00:00"], "ok": {"type": "closing", "stage": "", "ts": "2026-12-21T10:14:03.512044+00:00", "text": "0", "event_id": "ev-1"}, "post": true,"from":{"source":"inputs","line":77,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_data", "args": [12, "ev-1"], "ok": {"text": "12", "event_id": "ev-1"}, "post": true,"from":{"source":"inputs","line":78,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_wire", "args": [12, "ev-1", "2026-12-21T10:14:03.512044+00:00"], "ok": {"type": "closing", "stage": "", "ts": "2026-12-21T10:14:03.512044+00:00", "text": "12", "event_id": "ev-1"}, "post": true,"from":{"source":"inputs","line":79,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_data", "args": [2.5, "ev-1"], "ok": {"text": "2.5", "event_id": "ev-1"}, "post": true,"from":{"source":"inputs","line":80,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_wire", "args": [2.5, "ev-1", "2026-12-21T10:14:03.512044+00:00"], "ok": {"type": "closing", "stage": "", "ts": "2026-12-21T10:14:03.512044+00:00", "text": "2.5", "event_id": "ev-1"}, "post": true,"from":{"source":"inputs","line":81,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_data", "args": [true, "ev-1"], "ok": {"text": "True", "event_id": "ev-1"}, "post": true,"from":{"source":"inputs","line":82,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_wire", "args": [true, "ev-1", "2026-12-21T10:14:03.512044+00:00"], "ok": {"type": "closing", "stage": "", "ts": "2026-12-21T10:14:03.512044+00:00", "text": "True", "event_id": "ev-1"}, "post": true,"from":{"source":"inputs","line":83,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_data", "args": [false, "ev-1"], "ok": {"text": "False", "event_id": "ev-1"}, "post": true,"from":{"source":"inputs","line":84,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_wire", "args": [false, "ev-1", "2026-12-21T10:14:03.512044+00:00"], "ok": {"type": "closing", "stage": "", "ts": "2026-12-21T10:14:03.512044+00:00", "text": "False", "event_id": "ev-1"}, "post": true,"from":{"source":"inputs","line":85,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_data", "args": [[], "ev-1"], "ok": {"text": "[]", "event_id": "ev-1"}, "post": true,"from":{"source":"inputs","line":86,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_wire", "args": [[], "ev-1", "2026-12-21T10:14:03.512044+00:00"], "ok": {"type": "closing", "stage": "", "ts": "2026-12-21T10:14:03.512044+00:00", "text": "[]", "event_id": "ev-1"}, "post": true,"from":{"source":"inputs","line":87,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_data", "args": [["a"], "ev-1"], "ok": {"text": "['a']", "event_id": "ev-1"}, "post": true,"from":{"source":"inputs","line":88,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_wire", "args": [["a"], "ev-1", "2026-12-21T10:14:03.512044+00:00"], "ok": {"type": "closing", "stage": "", "ts": "2026-12-21T10:14:03.512044+00:00", "text": "['a']", "event_id": "ev-1"}, "post": true,"from":{"source":"inputs","line":89,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_data", "args": [{"k": "v"}, "ev-1"], "ok": {"text": "{'k': 'v'}", "event_id": "ev-1"}, "post": true,"from":{"source":"inputs","line":90,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_wire", "args": [{"k": "v"}, "ev-1", "2026-12-21T10:14:03.512044+00:00"], "ok": {"type": "closing", "stage": "", "ts": "2026-12-21T10:14:03.512044+00:00", "text": "{'k': 'v'}", "event_id": "ev-1"}, "post": true,"from":{"source":"inputs","line":91,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_data", "args": [{"$tuple": ["a", 1]}, "ev-1"], "ok": {"text": "('a', 1)", "event_id": "ev-1"}, "post": true,"from":{"source":"inputs","line":92,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_wire", "args": [{"$tuple": ["a", 1]}, "ev-1", "2026-12-21T10:14:03.512044+00:00"], "ok": {"type": "closing", "stage": "", "ts": "2026-12-21T10:14:03.512044+00:00", "text": "('a', 1)", "event_id": "ev-1"}, "post": true,"from":{"source":"inputs","line":93,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_data", "args": [{"$set": [1]}, "ev-1"], "ok": {"text": "{1}", "event_id": "ev-1"}, "post": true,"from":{"source":"inputs","line":94,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_wire", "args": [{"$set": [1]}, "ev-1", "2026-12-21T10:14:03.512044+00:00"], "ok": {"type": "closing", "stage": "", "ts": "2026-12-21T10:14:03.512044+00:00", "text": "{1}", "event_id": "ev-1"}, "post": true,"from":{"source":"inputs","line":95,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_data", "args": [{"$bytes": [104]}, "ev-1"], "ok": {"text": "b'h'", "event_id": "ev-1"}, "post": true,"from":{"source":"inputs","line":96,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_wire", "args": [{"$bytes": [104]}, "ev-1", "2026-12-21T10:14:03.512044+00:00"], "ok": {"type": "closing", "stage": "", "ts": "2026-12-21T10:14:03.512044+00:00", "text": "b'h'", "event_id": "ev-1"}, "post": true,"from":{"source":"inputs","line":97,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_data", "args": ["Your mesh is ready: 2.1M cells, every check passed.", ""], "ok": {"text": "Your mesh is ready: 2.1M cells, every check passed."}, "post": true,"from":{"source":"inputs","line":98,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_wire", "args": ["Your mesh is ready: 2.1M cells, every check passed.", "", "2026-12-21T10:14:03+00:00"], "ok": {"type": "closing", "stage": "", "ts": "2026-12-21T10:14:03+00:00", "text": "Your mesh is ready: 2.1M cells, every check passed."}, "post": true,"from":{"source":"inputs","line":99,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_data", "args": ["Your mesh is ready: 2.1M cells, every check passed.", "ev-9"], "ok": {"text": "Your mesh is ready: 2.1M cells, every check passed.", "event_id": "ev-9"}, "post": true,"from":{"source":"inputs","line":100,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_wire", "args": ["Your mesh is ready: 2.1M cells, every check passed.", "ev-9", "2026-12-21T10:14:03+00:00"], "ok": {"type": "closing", "stage": "", "ts": "2026-12-21T10:14:03+00:00", "text": "Your mesh is ready: 2.1M cells, every check passed.", "event_id": "ev-9"}, "post": true,"from":{"source":"inputs","line":101,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_data", "args": ["Your mesh is ready: 2.1M cells, every check passed.", "op-3f2b8c1e:closing"], "ok": {"text": "Your mesh is ready: 2.1M cells, every check passed.", "event_id": "op-3f2b8c1e:closing"}, "post": true,"from":{"source":"inputs","line":102,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_wire", "args": ["Your mesh is ready: 2.1M cells, every check passed.", "op-3f2b8c1e:closing", "2026-12-21T10:14:03+00:00"], "ok": {"type": "closing", "stage": "", "ts": "2026-12-21T10:14:03+00:00", "text": "Your mesh is ready: 2.1M cells, every check passed.", "event_id": "op-3f2b8c1e:closing"}, "post": true,"from":{"source":"inputs","line":103,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_data", "args": ["Your mesh is ready: 2.1M cells, every check passed.", null], "ok": {"text": "Your mesh is ready: 2.1M cells, every check passed."}, "post": true,"from":{"source":"inputs","line":104,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_wire", "args": ["Your mesh is ready: 2.1M cells, every check passed.", null, "2026-12-21T10:14:03+00:00"], "ok": {"type": "closing", "stage": "", "ts": "2026-12-21T10:14:03+00:00", "text": "Your mesh is ready: 2.1M cells, every check passed."}, "post": true,"from":{"source":"inputs","line":105,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_data", "args": ["Your mesh is ready: 2.1M cells, every check passed.", 0], "ok": {"text": "Your mesh is ready: 2.1M cells, every check passed."}, "post": true,"from":{"source":"inputs","line":106,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_wire", "args": ["Your mesh is ready: 2.1M cells, every check passed.", 0, "2026-12-21T10:14:03+00:00"], "ok": {"type": "closing", "stage": "", "ts": "2026-12-21T10:14:03+00:00", "text": "Your mesh is ready: 2.1M cells, every check passed."}, "post": true,"from":{"source":"inputs","line":107,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_data", "args": ["Your mesh is ready: 2.1M cells, every check passed.", false], "ok": {"text": "Your mesh is ready: 2.1M cells, every check passed."}, "post": true,"from":{"source":"inputs","line":108,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_wire", "args": ["Your mesh is ready: 2.1M cells, every check passed.", false, "2026-12-21T10:14:03+00:00"], "ok": {"type": "closing", "stage": "", "ts": "2026-12-21T10:14:03+00:00", "text": "Your mesh is ready: 2.1M cells, every check passed."}, "post": true,"from":{"source":"inputs","line":109,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_data", "args": ["Your mesh is ready: 2.1M cells, every check passed.", 7], "ok": {"text": "Your mesh is ready: 2.1M cells, every check passed.", "event_id": "7"}, "post": true,"from":{"source":"inputs","line":110,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_wire", "args": ["Your mesh is ready: 2.1M cells, every check passed.", 7, "2026-12-21T10:14:03+00:00"], "ok": {"type": "closing", "stage": "", "ts": "2026-12-21T10:14:03+00:00", "text": "Your mesh is ready: 2.1M cells, every check passed.", "event_id": "7"}, "post": true,"from":{"source":"inputs","line":111,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_data", "args": ["Your mesh is ready: 2.1M cells, every check passed.", []], "ok": {"text": "Your mesh is ready: 2.1M cells, every check passed."}, "post": true,"from":{"source":"inputs","line":112,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_wire", "args": ["Your mesh is ready: 2.1M cells, every check passed.", [], "2026-12-21T10:14:03+00:00"], "ok": {"type": "closing", "stage": "", "ts": "2026-12-21T10:14:03+00:00", "text": "Your mesh is ready: 2.1M cells, every check passed."}, "post": true,"from":{"source":"inputs","line":113,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_data", "args": ["Your mesh is ready: 2.1M cells, every check passed.", ["x"]], "ok": {"text": "Your mesh is ready: 2.1M cells, every check passed.", "event_id": "['x']"}, "post": true,"from":{"source":"inputs","line":114,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_wire", "args": ["Your mesh is ready: 2.1M cells, every check passed.", ["x"], "2026-12-21T10:14:03+00:00"], "ok": {"type": "closing", "stage": "", "ts": "2026-12-21T10:14:03+00:00", "text": "Your mesh is ready: 2.1M cells, every check passed.", "event_id": "['x']"}, "post": true,"from":{"source":"inputs","line":115,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_data", "args": ["Your mesh is ready: 2.1M cells, every check passed.", {"$utf16": [55357]}], "ok": {"text": "Your mesh is ready: 2.1M cells, every check passed.", "event_id": {"$utf16": [55357]}}, "post": true,"from":{"source":"inputs","line":116,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_wire", "args": ["Your mesh is ready: 2.1M cells, every check passed.", {"$utf16": [55357]}, "2026-12-21T10:14:03+00:00"], "ok": {"type": "closing", "stage": "", "ts": "2026-12-21T10:14:03+00:00", "text": "Your mesh is ready: 2.1M cells, every check passed.", "event_id": {"$utf16": [55357]}}, "post": true,"from":{"source":"inputs","line":117,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_data", "args": ["Your mesh is ready: 2.1M cells, every check passed.", {"a": 1}], "ok": {"text": "Your mesh is ready: 2.1M cells, every check passed.", "event_id": "{'a': 1}"}, "post": true,"from":{"source":"inputs","line":118,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_wire", "args": ["Your mesh is ready: 2.1M cells, every check passed.", {"a": 1}, "2026-12-21T10:14:03+00:00"], "ok": {"type": "closing", "stage": "", "ts": "2026-12-21T10:14:03+00:00", "text": "Your mesh is ready: 2.1M cells, every check passed.", "event_id": "{'a': 1}"}, "post": true,"from":{"source":"inputs","line":119,"file":"rust/event-wire-rs/inputs.jsonl"}}
+{"fn": "closing_data", "args": ["Your mesh is ready."], "ok": {"text": "Your mesh is ready."}, "post": true,"from":{"source":"inputs","line":120,"file":"rust/event-wire-rs/inputs.jsonl"}}

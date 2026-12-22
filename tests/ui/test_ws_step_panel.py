@@ -283,7 +283,7 @@ def test_a_skipped_repair_says_why_and_what_was_kept(live):
     setup(live)
     got = mount(live, "build_graph", "repair")
     assert got["facts"] == {"Problems kept": "3"}, got["facts"]
-    assert "Repair skipped at your request; meshing your file as uploaded" in got["text"]
+    assert "Repair not used; meshing your file as uploaded" in got["text"]
     r = rows(got)
     # a warning is not an error the repair would fix
     assert [x[0] for x in got["found"]] == ["2 edges are open", "1 edge carries a tolerance that hides a gap"], got["found"]

@@ -290,3 +290,5 @@
 {"fn": "requirement_rows", "args": [[{"op": "size", "where": ["F1"], "sources": {"size_mm": {"from": "user", "quote": {"$utf16": [101, 109, 111, 106, 105, 32, 55357]}}}}], "fea"]}
 {"fn": "requirement_rows", "args": ["abc", "fea"]}
 {"fn": "requirement_rows", "args": [5, "fea"]}
+{"fn": "requirement_rows", "args": [[{"op": "refine", "where": [[{"$utf16": [55357]}]], "sources": {"from": "user", "quote": [{"$utf16": [55357]}]}}]]}
+{"fn": "requirement_rows", "args": [[{"op": "size", "where": ["F12", [{"$utf16": [55357]}, "F13"]], "size_mm": 0.5, "sources": {"size_mm": {"from": "user", "quote": {"said": {"$utf16": [55357]}}}}}]]}

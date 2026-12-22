@@ -251,7 +251,7 @@ def test_the_hook_runs_beside_the_build_and_the_job_end_waits(tmp_path, monkeypa
     from meshpipeline.engineer.ws_tools import stage_views_hook as H
     seen, gate = [], threading.Event()
 
-    def keep(job, build, folder, diag_mm=None):
+    def keep(job, build, folder, diag_mm=None, choose=None):
         gate.wait(5)
         seen.append((job, build["id"], folder.name, diag_mm))
     monkeypatch.setattr(SV, "keep_build", keep)

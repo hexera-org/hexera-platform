@@ -106,3 +106,9 @@
 {"fn": "stage_view_key", "args": ["../x", "fix 2", "volume_cut"]}
 {"fn": "stage_view_key", "args": ["../x", "fix 2", "layers"]}
 {"fn": "stage_view_key", "args": ["../x", "fix 2", ""]}
+{"fn": "stage_looks_key", "args": ["4f1c0e2a-0000-4000-8000-000000000001"]}
+{"fn": "stage_looks_key", "args": ["job-1"]}
+{"fn": "stage_looks_key", "args": [""]}
+{"fn": "stage_looks_key", "args": ["a/b"]}
+{"fn": "stage_looks_key", "args": ["é"]}
+{"fn": "stage_looks_key", "args": ["../x"]}

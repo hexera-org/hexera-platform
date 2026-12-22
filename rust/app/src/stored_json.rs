@@ -21,6 +21,52 @@ pub fn loads(raw: &[u8]) -> Option<Value> {
     py_json::held(raw).map(value)
 }
 
+/// `json.loads(raw)` as the ported units' bindings hand it over: a dict of the document's own that reads like one of
+/// the bindings' markers (`{"$int": ...}`, `{"$utf16": [...]}`, ...) is wrapped as `{"$object": dict}`, so a port never
+/// takes it for a marker (the bindings' own rule, turn-rs `dicts::dict_value`). Use it for values a port reads.
+pub fn loads_for_ports(raw: &[u8]) -> Option<Value> {
+    let long = raw
+        .split(|b| !b.is_ascii_digit())
+        .any(|run| run.len() >= 19);
+    if !long && let Ok(v) = serde_json::from_slice::<Value>(raw) {
+        return Some(wrapped(v));
+    }
+    py_json::held(raw).map(ported)
+}
+
+/// A document's dicts that read like markers, wrapped (`loads_for_ports`, serde's reading: it makes no marker itself).
+fn wrapped(v: Value) -> Value {
+    match v {
+        Value::Object(m) => {
+            let m: serde_json::Map<String, Value> = m.into_iter().map(|(k, x)| (k, wrapped(x))).collect();
+            let plain = Value::Object(m);
+            if turn_rs::port::dicts::marker(&plain).is_some() {
+                json!({ "$object": plain })
+            } else {
+                plain
+            }
+        }
+        Value::Array(items) => Value::Array(items.into_iter().map(wrapped).collect()),
+        other => other,
+    }
+}
+
+/// `value`, a dict of the document's own that reads like a marker wrapped (`loads_for_ports`).
+fn ported(v: Py) -> Value {
+    match v {
+        Py::List(items) => items.into_iter().map(ported).collect(),
+        Py::Dict(pairs) => {
+            let plain = Value::Object(pairs.into_iter().map(|(k, v)| (k, ported(v))).collect());
+            if turn_rs::port::dicts::marker(&plain).is_some() {
+                json!({ "$object": plain })
+            } else {
+                plain
+            }
+        }
+        other => value(other),
+    }
+}
+
 fn value(v: Py) -> Value {
     match v {
         Py::None => Value::Null,
@@ -102,6 +148,35 @@ pub fn dumps(v: &Value) -> String {
     written(v, ", ", ": ")
 }
 
+/// A port's `$codepoints` text (a string holding half of a surrogate pair, as the ported units return it) as the store's
+/// `$utf16`, anywhere in a value, so `dumps` writes it as `json.dumps` does.
+pub fn from_port(v: Value) -> Value {
+    match v {
+        Value::Object(m) if m.len() == 1 && m.contains_key("$codepoints") => {
+            let mut units: Vec<u32> = Vec::new();
+            for cp in m["$codepoints"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_u64)
+            {
+                match u32::try_from(cp) {
+                    Ok(c) if c > 0xFFFF => {
+                        let c = c - 0x1_0000;
+                        units.extend([0xD800 + (c >> 10), 0xDC00 + (c & 0x3FF)]);
+                    }
+                    Ok(c) => units.push(c),
+                    Err(_) => {}
+                }
+            }
+            json!({ "$utf16": units })
+        }
+        Value::Object(m) => Value::Object(m.into_iter().map(|(k, v)| (k, from_port(v))).collect()),
+        Value::Array(items) => Value::Array(items.into_iter().map(from_port).collect()),
+        other => other,
+    }
+}
+
 /// `json.dumps(v, separators=(",", ":"))`.
 pub fn compact(v: &Value) -> String {
     written(v, ",", ":")
@@ -126,6 +201,24 @@ fn written(v: &Value, comma: &str, colon: &str) -> String {
         out.push('"');
     }
     fn write(v: &Value, out: &mut String, comma: &str, colon: &str) {
+        // a dict of the document's own the bindings wrapped (`loads_for_ports`): written as the dict it is
+        if let Some(inner) = v
+            .as_object()
+            .filter(|m| m.len() == 1)
+            .and_then(|m| m.get("$object"))
+            .filter(|i| i.is_object())
+        {
+            let Value::Object(map) = inner else { return };
+            out.push('{');
+            for (i, (k, item)) in map.iter().enumerate() {
+                out.push_str(if i > 0 { comma } else { "" });
+                text(k.encode_utf16(), out);
+                out.push_str(colon);
+                write(item, out, comma, colon);
+            }
+            out.push('}');
+            return;
+        }
         match (marked(v), v) {
             (Some(Marked::NonFinite(s) | Marked::Int(s)), _) => out.push_str(s),
             (Some(Marked::HalfPair), _) => {
@@ -166,6 +259,22 @@ fn written(v: &Value, comma: &str, colon: &str) -> String {
 mod tests {
     use super::*;
     use crate::python_api::{Floats, render};
+
+    #[test]
+    fn a_document_dict_shaped_like_a_marker_stays_a_dict_for_the_ports() {
+        let raw = br#"{"a": {"$int": {"k": "v"}}, "b": {"$utf16": [104]}, "c": 12345678901234567890123}"#;
+        let v = loads_for_ports(raw).unwrap();
+        assert_eq!(v["a"], json!({ "$object": { "$int": { "k": "v" } } }));
+        assert_eq!(v["b"], json!({ "$object": { "$utf16": [104] } }));
+        assert_eq!(v["c"], json!({ "$int": "12345678901234567890123" }));
+        assert_eq!(
+            dumps(&v),
+            r#"{"a": {"$int": {"k": "v"}}, "b": {"$utf16": [104]}, "c": 12345678901234567890123}"#
+        );
+        let fast = loads_for_ports(br#"{"x": {"$num": "NaN"}}"#).unwrap();
+        assert_eq!(fast["x"], json!({ "$object": { "$num": "NaN" } }));
+        assert_eq!(dumps(&fast), r#"{"x": {"$num": "NaN"}}"#);
+    }
 
     #[test]
     fn reads_what_python_writes() {

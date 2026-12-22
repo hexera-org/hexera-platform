@@ -162,8 +162,8 @@ _UNSET = object()
 _native_plan_form = plan_form
 
 
-def plan_form(s, *, purpose):
-    return _native_plan_form(**{k: v for k, v in (('s', s), ('purpose', purpose), ) if v is not _UNSET})
+def plan_form(s, *, purpose, facts=_UNSET):
+    return _native_plan_form(**{k: v for k, v in (('s', s), ('purpose', purpose), ('facts', facts), ) if v is not _UNSET})
 
 
 setting_id = _native.setting_id

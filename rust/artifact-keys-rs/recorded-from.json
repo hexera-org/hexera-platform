@@ -1,16 +1,16 @@
 {
   "unit": "src/meshpipeline/artifact_keys.py",
   "files": 2,
-  "fingerprint": "276b046a2038751d",
+  "fingerprint": "29a304e4d8101294",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
-    "src/meshpipeline/artifact_keys.py": "da74174665604c0d26ae2b29f789583244698435a8f4791919a09dd3555a6a80"
+    "src/meshpipeline/artifact_keys.py": "575c92730a9d9533f9b7ab46e65cac724250ccc6d29be27e79c2b59251af717c"
   },
   "closure": 2,
   "loosened": {
     "float_tolerance": null,
     "ignore_key_order": false,
-    "messages": false,
+    "messages": true,
     "no_messages": false
   },
   "time_zone": {
@@ -23,21 +23,21 @@
     "LC_MESSAGES": null,
     "LANG": "en_US.UTF-8"
   },
-  "cases": 5360,
-  "cases_hash": "4dafc1ee51bb3d15",
+  "cases": 5685,
+  "cases_hash": "5b268ebb540b3a12",
   "coverage": {
-    "lines": 56,
-    "reached": 54,
+    "lines": 58,
+    "reached": 56,
     "files": [
       {
         "file": "src/meshpipeline/artifact_keys.py",
-        "lines": 56,
-        "reached": 54,
-        "missed": "130-131"
+        "lines": 58,
+        "reached": 56,
+        "missed": "136-137"
       }
     ]
   },
-  "generated": 5360,
+  "generated": 5685,
   "dropped": 0,
   "inapplicable": 0,
   "explored": [],
@@ -52,7 +52,10 @@
   "invocation": {
     "args": [
       "record",
-      "rust/artifact-keys-rs"
+      "rust/artifact-keys-rs",
+      "--messages",
+      "--inputs",
+      "rust/artifact-keys-rs/inputs.jsonl"
     ],
     "cwd": "../.."
   }

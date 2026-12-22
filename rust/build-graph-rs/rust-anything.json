@@ -126,6 +126,14 @@
           "rest": false,
           "default": "None",
           "keyword_only": true
+        },
+        {
+          "name": "looks",
+          "ts_type": "Record<string, Record<string, unknown>> | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
         }
       ],
       "returns": "Record<string, unknown>",
@@ -137,7 +145,7 @@
     {
       "name": "family_of",
       "file": "src/meshpipeline/application/build_graph.py",
-      "line": 657,
+      "line": 667,
       "params": [
         {
           "name": "study",

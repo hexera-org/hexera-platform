@@ -442,12 +442,8 @@ pub(super) async fn stage_view(
     if !STAGE_FILES.contains(&name) || !stage_build_id(build_id) {
         return Err(missing("There is no such view of this build.".into()));
     }
+    // (a running build's view is a finished step's: each is kept only as its step ends - main #642)
     let build = listed(sid, n).await?;
-    if text(&build, "status") == "building" {
-        return Err(missing(format!(
-            "Build #{n} is still running: its views show once it is done."
-        )));
-    }
     let job = text(&build, "job_id");
     if job.is_empty() {
         return Err(missing("This build has no mesh yet.".into()));
@@ -492,7 +488,7 @@ const LIGHT_FILES: [(&str, &str); 5] = [
 /// A stored JSON object, or none: not there, not reachable, not JSON or not a dict (the graph stands without it).
 async fn stored_dict(key: &str) -> Option<Value> {
     let raw = crate::storage::get_bytes(key).await.ok()?;
-    stored_json::loads(&raw).filter(|v| dict(v).is_some())
+    stored_json::loads_for_ports(&raw).filter(|v| dict(v).is_some())
 }
 
 /// `build_graph.read_check`: the part's stored geometry check (`scout.json`), none before the scout was queued.
@@ -563,10 +559,17 @@ async fn read_index(job: &str) -> Map<String, Value> {
         let Some(files) = dict(v).filter(|_| stage_build_id(b)) else {
             continue;
         };
+        // `int(n)`: a bool is 0 or 1; a long integer keeps its digits
         let kept = files
             .iter()
             .filter(|(k, n)| STAGE_FILES.contains(&k.as_str()) && whole(n))
-            .map(|(k, n)| (k.clone(), n.clone()));
+            .map(|(k, n)| {
+                (
+                    k.clone(),
+                    n.as_bool()
+                        .map_or_else(|| n.clone(), |b| json!(u8::from(b))),
+                )
+            });
         out.insert(b.clone(), Value::Object(kept.collect()));
     }
     out
@@ -620,11 +623,18 @@ fn view_refs(
             );
         }
     }
-    if done && let Some(light) = light.filter(|l| !l.is_empty()) {
+    // THE LIGHT VIEWS of every build of the run, each stored as its step ended (a running build's too)
+    if let Some(light) = light.filter(|l| !l.is_empty()) {
         for (bid, files) in light {
             for (kind, name) in LIGHT_FILES {
-                if files.get(name).is_some() {
-                    let url = format!("/api/v1/parts/{sid}/builds/{n}/stage-views/{bid}/{name}");
+                if let Some(bytes) = files.get(name) {
+                    // `?v={files[name]}`: the stored size, so a view kept again is fetched again
+                    let v = bytes
+                        .get("$int")
+                        .and_then(Value::as_str)
+                        .map_or_else(|| bytes.to_string(), str::to_owned);
+                    let url =
+                        format!("/api/v1/parts/{sid}/builds/{n}/stage-views/{bid}/{name}?v={v}");
                     put(format!("{kind}@{bid}"), url);
                 }
             }
@@ -707,10 +717,12 @@ pub(super) async fn graph_of(
     {
         check_views.push("cad_pictures");
     }
-    let light = if !job.is_empty() && !building {
-        Some(read_index(&job).await)
+    let (light, looks) = if !job.is_empty() {
+        tokio::join!(async { Some(read_index(&job).await) }, async {
+            Some(read_looks(&job).await)
+        })
     } else {
-        None
+        (None, None)
     };
     let refs = view_refs(
         &sid_text,
@@ -732,7 +744,26 @@ pub(super) async fn graph_of(
         Some(outputs),
         Some(json!(now)),
         Some(Value::Object(refs)),
+        looks,
     )
+    .map(stored_json::from_port)
+}
+
+/// `stage_looks.read`: {build (or "part"): {step: look}} a run kept, `{}` when none.
+async fn read_looks(job: &str) -> Value {
+    let Ok(key) = artifact_keys_rs::port::stage_looks_key(job.to_owned()) else {
+        return json!({});
+    };
+    let Some(got) = stored_dict(&key).await else {
+        return json!({});
+    };
+    let kept: Map<String, Value> = dict(&got)
+        .into_iter()
+        .flatten()
+        .filter(|(_, v)| turn_rs::port::dicts::items_of(v).is_some())
+        .map(|(b, v)| (b.clone(), v.clone()))
+        .collect();
+    Value::Object(kept)
 }
 
 // ------------------------------------------------------------------------------------- the spreads

@@ -1,5 +1,6 @@
 # Responsibility: Define the closed public event vocabulary the browser is allowed to receive.
-# Owns: the event types, the stage sequence, the tone set and the typed event constructors.
+# Owns: the stage sequence, the tone set and the typed event constructors (the event types and the wire's shape are
+#   events/wire.py's, re-exported here).
 # Boundaries: vocabulary and construction only - no transport.
 from __future__ import annotations
 
@@ -7,41 +8,40 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Final
 
+from meshpipeline.events.wire import (  # noqa: F401 - the vocabulary, re-exported
+    ACTION,
+    ATTEMPT,
+    CHECK,
+    CLOSING,
+    EVENT_TYPES,
+    FILE,
+    MESH_STAGE,
+    MESHED,
+    MESHING,
+    NARRATE,
+    NOTE,
+    PLAN,
+    RATIONALE,
+    REASONING,
+    RECEIPT,
+    REPAIR_PROGRESS,
+    SCREENSHOT,
+    SEARCH,
+    STAGE,
+    TOOL_CALL,
+    TOOL_RESULT,
+    VERDICT,
+    closing_data,
+    is_event_type,
+    wire_of,
+)
+
 # the pipeline stages a user sees, in order
 STAGES: Final[tuple[str, ...]] = (
     "intake", "engine_select", "repair", "geometry_admission", "builder",
     "executor", "classifier", "reviewer", "outcome",
 )
 
-# the closed set of event types
-STAGE:      Final = "stage"       # a stage became active
-ATTEMPT:    Final = "attempt"     # a rebuild opened attempt N of M
-NOTE:       Final = "note"        # a line written by a human, for a human
-CHECK:      Final = "check"       # a validation result + what it proves
-ACTION:     Final = "action"      # an agent took a step, in plain words (nothing writes it now: kept so stored logs replay)
-SEARCH:     Final = "search"      # an agent looked something up
-SCREENSHOT: Final = "screenshot"  # the reviewer's view of the mesh
-FILE:       Final = "file"        # a file the run produced, by name and size only
-REASONING:  Final = "reasoning"   # an agent thought: ACTIVITY in safe mode, content in raw
-RATIONALE:  Final = "rationale"   # the APPLICATION's own conclusion, both modes
-TOOL_CALL:  Final = "tool_call"   # a tool was invoked
-TOOL_RESULT: Final = "tool_result"  # …and what came back
-MESHING:    Final = "meshing"     # the mesher started, with the engine's declared budget
-MESHED:     Final = "meshed"      # the mesher finished, with the cell count
-PLAN:       Final = "plan"        # the mesh the run would build (nothing writes it now: kept so stored logs replay)
-MESH_STAGE: Final = "mesh_stage"  # what the running mesher is doing now, as it reports it
-NARRATE:    Final = "narrate"     # a step row or a commentary line, in plain words (contracts/narration)
-REPAIR_PROGRESS: Final = "repair_progress"  # where the CAD repair is, in plain words (pipeline/repair_progress)
-RECEIPT:   Final = "receipt"     # what a stage did, as rows of measured fact - including what it refused
-VERDICT:    Final = "verdict"     # the reviewer's decision
-CLOSING:    Final = "closing"     # the run's final word to the user
-
-EVENT_TYPES: Final[frozenset[str]] = frozenset({
-    STAGE, ATTEMPT, NOTE, CHECK, ACTION, SEARCH, FILE,
-    SCREENSHOT, MESHING, MESHED, VERDICT, CLOSING,
-    REASONING, RATIONALE, TOOL_CALL, TOOL_RESULT, PLAN, MESH_STAGE, NARRATE, RECEIPT,
-    REPAIR_PROGRESS,
-})
 #: types nothing writes any more (their constructors and publisher methods left in wave 10): still in the closed set so
 #: an event log stored before then replays in the console, which keeps their handlers (core/events.js)
 REPLAY_ONLY: Final[frozenset[str]] = frozenset({ACTION, PLAN})
@@ -93,14 +93,13 @@ class UiEvent:
     data:  dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
-        if self.type not in EVENT_TYPES:
+        if not is_event_type(self.type):
             raise ValueError(f"{self.type!r} is not a user-facing event type")
         if self.stage and self.stage not in STAGES:
             raise ValueError(f"{self.stage!r} is not a pipeline stage")
 
     def wire(self) -> dict[str, Any]:
-        return {"type": self.type, "stage": self.stage,
-                "ts": datetime.now(UTC).isoformat(), **self.data}
+        return wire_of(self.type, self.stage, self.data, datetime.now(UTC).isoformat())
 
 
 # constructors: the ONLY way to make an event
@@ -365,7 +364,4 @@ def verdict(stage_: str, verdict_: str, summary: str = "", rebuild: bool = False
 
 
 def closing(text: str, event_id: str = "") -> UiEvent:
-    data: dict[str, Any] = {"text": str(text)}
-    if event_id:
-        data["event_id"] = str(event_id)
-    return UiEvent(CLOSING, "", data)
+    return UiEvent(CLOSING, "", closing_data(text, event_id))

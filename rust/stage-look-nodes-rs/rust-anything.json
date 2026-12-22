@@ -1,0 +1,46 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/render/stage_look_nodes.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "stage-look-nodes-rs",
+  "exports": [
+    {
+      "name": "attach_data",
+      "file": "src/meshpipeline/render/stage_look_nodes.py",
+      "line": 28,
+      "params": [
+        {
+          "name": "nodes",
+          "ts_type": "Record<string, unknown>[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "looks",
+          "ts_type": "Record<string, Record<string, unknown>> | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "Record<string, unknown>[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "attach",
+      "file": "src/meshpipeline/render/stage_look_nodes.py",
+      "line": 18,
+      "reason": "returns nothing: the recording only compares return values, so a port that does nothing would pass"
+    }
+  ],
+  "messages": true,
+  "end_state": "replace"
+}

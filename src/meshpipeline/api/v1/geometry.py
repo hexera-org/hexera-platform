@@ -188,7 +188,7 @@ class ConfirmIn(BaseModel):
             "repair the CAD, then mesh the repaired part. \"standalone\": repair the CAD and return "
             "the repaired STEP; no mesh. \"off\": mesh your file exactly as uploaded - the CAD "
             "repair is skipped entirely (no repair check, no repair), and the run says \"Repair "
-            "skipped at your request; meshing your file as uploaded\". Any other value is refused "
+            "not used; meshing your file as uploaded\". Any other value is refused "
             "with 422."),
         examples=["off"])
     #: "Auto-accept repairs (skip review)": only when the organisation allows it (its owner's

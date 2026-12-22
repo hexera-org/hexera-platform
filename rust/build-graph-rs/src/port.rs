@@ -5,12 +5,16 @@
 #![forbid(unsafe_code)]
 
 use brief_rows_rs::port::loads;
-use build_graph_detail_rs::port::{CONTROL_META, attach, changed, op_stage, views as attach_views};
+use build_graph_detail_rs::port::{
+    CONTROL_META, attach, changed, has, op_stage, views as attach_views,
+};
 use build_ledger_record_rs::port::STEP_NAMES;
 use chrono::{Datelike, Local, NaiveDate, NaiveDateTime, TimeZone, Timelike};
 use ground_plane_rs::port::{iterate, type_name};
 use serde_json::{Map, Value, json};
+use stage_look_nodes_rs::port::attach as attach_looks;
 use stage_words_rs::port::stage;
+use std::collections::BTreeSet;
 use turn_rs::port::dicts::{dict_value, items_of};
 use turn_rs::port::{at, equal, int, is_mapping, items, number, py_int, py_str};
 use vocabulary_rs::port::truthy;
@@ -19,31 +23,7 @@ type R<T> = Result<T, String>;
 type Pairs = Vec<(Value, Value)>;
 
 /// `NODE_FIELDS`: every field a node may carry, in order.
-const NODE_FIELDS: [&str; 23] = [
-    "id",
-    "kind",
-    "label",
-    "status",
-    "build",
-    "tool",
-    "started_at",
-    "ended_at",
-    "seconds",
-    "skipped",
-    "inputs",
-    "checks",
-    "outputs",
-    "steps",
-    "log",
-    "pictures",
-    "review",
-    "decision",
-    "delivered",
-    "kept",
-    "finished",
-    "detail",
-    "views",
-];
+const NODE_FIELDS: &str = "id kind label status build tool started_at ended_at seconds skipped inputs checks outputs steps log pictures review decision delivered kept finished detail views";
 const DONE: &str = "done";
 const RUNNING: &str = "running";
 const FAILED: &str = "failed";
@@ -70,14 +50,7 @@ const SURFACE_STEPS: [&str; 2] = ["ready", "surface"];
 const FAR_FIELD_STEPS: [&str; 1] = ["background"];
 const LAYER_STEPS: [&str; 1] = ["layers"];
 /// `EVENT_TYPES`: the event types the graph reads from a run's log.
-const EVENT_TYPES: [&str; 6] = [
-    "meshing",
-    "meshed",
-    "mesh_stage",
-    "narrate",
-    "repair_progress",
-    "verdict",
-];
+const EVENT_TYPES: &str = "meshing meshed mesh_stage narrate repair_progress verdict";
 
 fn label(key: &str) -> &'static str {
     LABELS
@@ -155,7 +128,7 @@ fn absent(v: &Value) -> bool {
 /// `_node`: the fields that are there, in NODE_FIELDS' order.
 fn node(fields: Vec<(&str, Value)>) -> Value {
     let mut out = Map::new();
-    for key in NODE_FIELDS {
+    for key in NODE_FIELDS.split(' ') {
         if let Some((_, v)) = fields.iter().rev().find(|(k, _)| *k == key)
             && !absent(v)
         {
@@ -556,7 +529,7 @@ pub fn parse_events(raw: Value) -> Result<Vec<Value>, String> {
         };
         if is_mapping(&e) {
             let kind = g(&e, "type");
-            if EVENT_TYPES.iter().any(|t| kind == *t) && iso(&g(&e, "ts"))?.is_some() {
+            if EVENT_TYPES.split(' ').any(|t| kind == t) && iso(&g(&e, "ts"))?.is_some() {
                 out.push(e);
             }
         }
@@ -1757,6 +1730,41 @@ pub fn edges_of(nodes: Value) -> Result<Vec<Value>, String> {
 }
 
 // ------------------------------------------------------------------------------------- the graph
+/// The build at work has no row in the trace yet, so no id: its steps take the one the stored views name and no row
+/// does.
+fn claim(nodes: &mut [Value], trace: &Value, views: &Value) -> R<()> {
+    let mut rows = BTreeSet::new();
+    for r in items(&at(trace, "builds")?)?
+        .iter()
+        .filter(|r| is_mapping(r))
+    {
+        rows.insert(py_str(&at(r, "id")?)?);
+    }
+    let mut named = BTreeSet::new();
+    for k in items(views)? {
+        if has(&k, "@")? {
+            let Some((_, id)) = k.as_str().and_then(|k| k.split_once('@')) else {
+                let kind = type_name(&k);
+                return Err(format!(
+                    "AttributeError: '{kind}' object has no attribute 'split'"
+                ));
+            };
+            named.insert(id.to_owned());
+        }
+    }
+    let new: Vec<&String> = named.difference(&rows).collect();
+    for n in nodes.iter_mut() {
+        let steps = ["surface", "far_field", "volume", "layers", "fix"];
+        if let ([id], Some(o)) = (&new[..], n.as_object_mut())
+            && steps.iter().any(|s| o.get("kind") == Some(&json!(s)))
+            && !o.get("build").is_some_and(truthy)
+        {
+            o.insert("build".into(), json!(id));
+        }
+    }
+    Ok(())
+}
+
 /// Port of `graph_of`: the graph of one build from its records.
 #[expect(
     clippy::too_many_arguments,
@@ -1771,6 +1779,7 @@ pub fn graph_of(
     outputs: Option<Value>,
     now: Option<Value>,
     views: Option<Value>,
+    looks: Option<Value>,
 ) -> Result<Value, String> {
     let trace = dict_of(&trace.unwrap_or_default())?;
     let ev = parse_events(events.unwrap_or_else(|| json!([])))?;
@@ -1789,14 +1798,14 @@ pub fn graph_of(
     }
     nodes.extend(mesh_nodes(&trace, &ev, &build, &outputs)?);
     let live = text(&at(&build, "status")?)? == "building";
+    let views = views.unwrap_or_default();
+    if live {
+        claim(&mut nodes, &trace, &views)?;
+    }
     let mut nodes = Value::Array(nodes);
     attach(&mut nodes, &trace, &check_rec, &repair, &outputs)?;
-    attach_views(
-        &mut nodes,
-        &views.unwrap_or_default(),
-        live,
-        &at(&trace, "delivered")?,
-    )?;
+    attach_views(&mut nodes, &views, live, &at(&trace, "delivered")?)?;
+    attach_looks(&mut nodes, &looks.unwrap_or_default())?;
     let all = nodes.as_array().cloned().unwrap_or_default();
     let mut out = Map::new();
     out.insert("build".into(), at(&build, "number")?);

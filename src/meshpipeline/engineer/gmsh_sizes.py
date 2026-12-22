@@ -88,6 +88,11 @@ def region_field(f, ref: dict, inside: float, outside: float, thickness: float) 
 #: automatic refinement's defaults (the engineer can change both with an auto_refinement command)
 POINTS_PER_CIRCLE = 12
 THROUGH_THICKNESS = 2
+#: the most points one Distance field lays when every face takes the field's one sampling (_sampled); the platform
+#: mesh's own bound (engines/gmsh/fea_adapter.MAX_FIELD_POINTS)
+MAX_FIELD_POINTS = 2_000_000
+#: samples a Distance field takes per length of the size asked
+SAMPLES_PER_SIZE = 2.5
 #: automatic refinement never asks finer than this share of its part's size (a face set finer by name goes finer: the
 #: route's defaults() tells the engineer so, with the size it means on this part)
 AUTO_FLOOR_SHARE = 0.1
@@ -191,7 +196,7 @@ class Sizer:
             x0, y0, z0, x1, y1, z1 = self.g.model.getBoundingBox(dim, t)
             span = max(span, math.dist((x0, y0, z0), (x1, y1, z1)))
         cap = 2000 if dim == 1 else 300
-        return int(min(cap, max(20, 2.5 * span / max(size, 1e-9))))
+        return int(min(cap, max(20, SAMPLES_PER_SIZE * span / max(size, 1e-9))))
 
     def _distance(self, refs: list[Any]) -> tuple[int | None, list[int], list[int], list[int], float]:
         """A Distance field from parts, faces, edges and points named in refs; returns (field, faces, curves,
@@ -431,7 +436,7 @@ class Sizer:
                 d, *_ = self._distance([r])
                 if d is None:
                     continue
-                self.f.setNumber(d, "Sampling", self._sampling(2 if faces else 1, faces or curves, size))
+                d = self._sampled(d, faces, curves, size)
                 self.finer.append(self._threshold(d, size, under, 0.0, self._grow(size, under), True))
             else:
                 const = self.f.add("Constant")
@@ -479,7 +484,7 @@ class Sizer:
         need = abs(far - near) / max(self.growth - 1.0, 1e-6)
         stretched = need > over * 1.0001
         over = max(over, need)
-        self.f.setNumber(d, "Sampling", self._sampling(2 if faces else 1, faces or curves, min(near, far)))
+        d = self._sampled(d, faces, curves, min(near, far))
         within = [v for r in c.get("within") or [] for kind, v in [_ref_kind(r)] if kind == "part" and v in self.vols]
         th = self._threshold(d, near, far, float(c.get("start_mm") or 0.0), over, stop=not within)
         if within:
@@ -522,6 +527,61 @@ class Sizer:
         self._done(c, True, f"size = {c['expression']} (mm, x y z in mm)"
                             + (f" through {', '.join(f'P{v}' for v in within)}" if within else ""))
 
+    def _corners(self, faces: list[int], spacing: float) -> tuple[list[int], set[int]]:
+        """(the faces to sample, the corner points standing for the faces smaller than `spacing`)."""
+        big, small = [], set()
+        for s in faces:
+            x = self.g.model.getBoundingBox(2, s)
+            pts = {int(t) for _d, t in self.g.model.getBoundary([(2, s)], oriented=False, recursive=True)} \
+                if math.dist(x[:3], x[3:]) < spacing else set()
+            if pts:
+                small |= pts
+            else:
+                big.append(s)
+        return big, small
+
+    def _sampled(self, d: int, faces: list[int], curves: list[int], size: float) -> int:
+        """Distance field `d`, sampled finely enough for `size`; returns the field that gives the distance.
+        EACH FACE AT ITS OWN SAMPLING (mesh hunt, 22 Dec): gmsh samples every face of a field at the field's one
+        Sampling, and fills each triangle of the face's drawing at it. On a box of six pocketed panels one 848 mm panel
+        asked 204 a way, 1,251 pocket faces got the same, 663 million points: 24 GB gone before a curve was meshed, and
+        the kill was said as "no progress". Past MAX_FIELD_POINTS the faces go in fields by the sampling their own span
+        needs (the same spacing), and the least of those distances is the distance.
+        A FACE SMALLER THAN THE SPACING IS ITS CORNERS (22 Dec: a torus sliver 0.0015 mm across, which OpenCascade
+        cannot draw, took 24 GB on its own): they give the distance as well as any sample of it would."""
+        faces, small = self._corners(faces, size / SAMPLES_PER_SIZE)
+        if small:
+            self.f.setNumbers(d, "SurfacesList", faces)
+            self.f.setNumbers(d, "PointsList", sorted({int(x) for x in self.f.getNumbers(d, "PointsList")} | small))
+        if not (faces or curves):
+            return d
+        n = self._sampling(2 if faces else 1, faces or curves, size)
+        self.f.setNumber(d, "Sampling", n)
+        if len(faces) * n * n <= MAX_FIELD_POINTS:
+            return d
+        by: dict[int, list[int]] = {}
+        for s in faces:
+            k = 20
+            while k < self._sampling(2, [s], size):
+                k *= 2
+            by.setdefault(min(k, n), []).append(s)
+        if len(by) < 2:
+            return d
+        fields = [d]
+        for i, k in enumerate(sorted(by)):
+            if i:
+                fields.append(self.f.add("Distance"))
+            self.f.setNumbers(fields[-1], "SurfacesList", by[k])
+            self.f.setNumber(fields[-1], "Sampling", k)
+        if curves:
+            self.f.setNumbers(d, "CurvesList", [])
+            fields.append(self.f.add("Distance"))
+            self.f.setNumbers(fields[-1], "CurvesList", curves)
+            self.f.setNumber(fields[-1], "Sampling", self._sampling(1, curves, size))
+        least = self.f.add("Min")
+        self.f.setNumbers(least, "FieldsList", fields)
+        return least
+
     def _automatic(self, face_auto: dict[int, bool]) -> list[int]:
         fields = []
         self.auto_rows: list[dict[str, Any]] = []
@@ -554,7 +614,7 @@ class Sizer:
         for (size, under), faces in groups.items():
             d = self.f.add("Distance")
             self.f.setNumbers(d, "SurfacesList", faces)
-            self.f.setNumber(d, "Sampling", self._sampling(2, faces, size))
+            d = self._sampled(d, faces, [], size)
             fields.append(self._threshold(d, size, under, 0.0, self._grow(size, under), True))
         for rid, owned_faces in self.ramp_owned.items():
             ramp = next(r for r in self.ramps if r["id"] == rid)
@@ -624,9 +684,24 @@ class Sizer:
         return top
 
 
+#: the size field the mesh reads now (gmsh sets it and cannot say it): a later step that asks for finer sizes at a few
+#: spots puts them under it (engineer/surface_cross)
+_BACKGROUND: list[int | None] = [None]
+
+
+def background(gmsh, field: int) -> None:
+    gmsh.model.mesh.field.setAsBackgroundMesh(field)
+    _BACKGROUND[0] = field
+
+
+def background_now() -> int | None:
+    return _BACKGROUND[0]
+
+
 def set_background(gmsh, field: int | None) -> None:
     gmsh.option.setNumber("Mesh.MeshSizeExtendFromBoundary", 0)
     gmsh.option.setNumber("Mesh.MeshSizeFromPoints", 0)
     gmsh.option.setNumber("Mesh.MeshSizeFromCurvature", 0)
+    _BACKGROUND[0] = None
     if field is not None:
-        gmsh.model.mesh.field.setAsBackgroundMesh(field)
+        background(gmsh, field)

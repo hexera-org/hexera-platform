@@ -185,7 +185,8 @@ def test_no_engineer_code_calls_a_word_reader_from_outside_the_engineer_folder()
     engineer code may import one of the platform's word readers, or hand the user's words to an outside function from
     a module that matches patterns."""
     found = []
-    beside = [ENGINEER.parent / "application" / "engineer_chat.py", ENGINEER.parent / "engines" / "fea_engineer.py"]
+    beside = [ENGINEER.parent / "application" / "engineer_chat.py", ENGINEER.parent / "application" / "engineer_state.py",
+              ENGINEER.parent / "engines" / "fea_engineer.py"]
     for path in [*sorted(ENGINEER.rglob("*.py")), *beside]:
         tree = ast.parse(path.read_text(encoding="utf-8"))
         rel = path.relative_to(ENGINEER).as_posix() if ENGINEER in path.parents else path.name
@@ -212,7 +213,8 @@ def test_no_engineer_code_reads_the_users_words_with_word_lists_or_patterns():
     the platform's own yes reader whether a reply is a plain yes. Nothing else may match the user's words."""
     found = []
     # the engineer package, plus the code that carries the user's words to it on the FEA solid route (addendum 1)
-    beside = [ENGINEER.parent / "application" / "engineer_chat.py", ENGINEER.parent / "engines" / "fea_engineer.py"]
+    beside = [ENGINEER.parent / "application" / "engineer_chat.py", ENGINEER.parent / "application" / "engineer_state.py",
+              ENGINEER.parent / "engines" / "fea_engineer.py"]
     for path in [*sorted(ENGINEER.rglob("*.py")), *beside]:
         tree = ast.parse(path.read_text(encoding="utf-8"))
         rel = path.relative_to(ENGINEER).as_posix() if ENGINEER in path.parents else path.name

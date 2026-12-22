@@ -26,8 +26,10 @@ REPAIR_WHY = "The CAD could not be meshed as it is{detail}. Repairing it first s
 
 REG.prompt(
     "Gaps in the CAD. When the turn's facts say GAPS IN THE CAD (the part check found gaps, open edges or overlapping "
-    "bodies) and the card is on Mesh directly, say once in this chat, plainly and in one line, that the build may be "
-    "slow or fail because of them and that Repair CAD first is the safer choice. It blocks nothing: plan as asked, "
+    "bodies) and the card is on Mesh directly: gaps and open edges the mesher cannot close, so say once in this chat, "
+    "plainly and in one line, that the build may be slow or fail because of them and that Repair CAD first is the safer "
+    "choice. Overlapping bodies, tiny edges and faces lying on each other the mesher prepares itself: for those alone "
+    "say nothing of repair, before a build or after one that failed. It blocks nothing: plan as asked, "
     "and the user picks on the card (or tells you, and you set_repair).",
     roles=("lead",))
 

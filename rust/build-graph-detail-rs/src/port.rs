@@ -64,7 +64,7 @@ pub const OP_STAGE: [(&str, &str); 15] = [
     ("", ""),
 ];
 /// `_CONTROL_META`: a control's fields that are bookkeeping, not a value.
-pub const CONTROL_META: [&str; 5] = ["id", "op", "sources", "note", "warnings"];
+pub const CONTROL_META: [&str; 6] = ["id", "op", "sources", "note", "warnings", "code"];
 
 /// `OP_STAGE.get(op, "volume")`.
 pub fn op_stage(op: &str) -> &'static str {
@@ -143,11 +143,16 @@ fn bool_or_none(v: Value) -> Value {
 }
 
 // ------------------------------------------------------------------------------------- commands
-/// `_value`: a command's own fields.
+/// `_value`: a command's own fields (its own list of bookkeeping fields, not `_CONTROL_META`).
 fn value_of(c: &Value) -> Pairs {
+    without(c, &["id", "op", "sources", "note", "warnings"])
+}
+
+/// `{k: v for k, v in c.items() if k not in keys}`.
+fn without(c: &Value, keys: &[&str]) -> Pairs {
     pairs(c)
         .into_iter()
-        .filter(|(k, _)| !CONTROL_META.iter().any(|m| k == m))
+        .filter(|(k, _)| !keys.iter().any(|m| k == m))
         .collect()
 }
 
@@ -232,7 +237,7 @@ pub fn changed(prev: &Value, now: &Value) -> R<Vec<Value>> {
             let all = [
                 kv("key", json!(py_str(&g(&c, "op"))?)),
                 kv("id", g(&c, "id")),
-                kv("value", dict_value(value_of(&c))),
+                kv("value", dict_value(without(&c, &CONTROL_META))),
             ];
             out.push(dict_value(
                 all.into_iter().filter(|(_, v)| truthy(v)).collect(),
@@ -774,7 +779,7 @@ pub fn attach(
 }
 
 /// `n[key] = v` on a node.
-fn set(n: &mut Value, key: &str, v: Value) -> R<()> {
+pub fn set(n: &mut Value, key: &str, v: Value) -> R<()> {
     let kind = type_name(n);
     match n.as_object_mut() {
         Some(o) if kind == "dict" => {
@@ -793,7 +798,7 @@ fn formatted(v: &Value) -> R<String> {
 }
 
 /// `key in refs`, for the refs a caller passes.
-fn has(refs: &Value, key: &str) -> R<bool> {
+pub fn has(refs: &Value, key: &str) -> R<bool> {
     match type_name(refs) {
         _ if is_mapping(refs) => Ok(pairs(refs).iter().any(|(k, _)| k == key)),
         "str" => Ok(refs.as_str().is_some_and(|s| s.contains(key))),
@@ -842,7 +847,7 @@ pub fn views(nodes: &mut Value, refs: &Value, live: bool, delivered: &Value) -> 
             }
             got.push(json!({"kind": view, "url": index(refs, view)?}));
         }
-        if !live && at(n, "status")? == "done" && truthy(&at(n, "build")?) {
+        if at(n, "status")? == "done" && truthy(&at(n, "build")?) {
             for (light, owners) in LIGHT_KINDS {
                 if !is_mapping(refs) {
                     return Err(format!(
@@ -870,7 +875,7 @@ pub fn views(nodes: &mut Value, refs: &Value, live: bool, delivered: &Value) -> 
 
 /// `for n in nodes`, each node given to `f`: a list's or tuple's own, any other iterable's items (copies: Python
 /// cannot fill them either, and says so when it tries).
-fn each(nodes: &mut Value, mut f: impl FnMut(&mut Value) -> R<()>) -> R<()> {
+pub fn each(nodes: &mut Value, mut f: impl FnMut(&mut Value) -> R<()>) -> R<()> {
     let kind = type_name(nodes);
     let own = match nodes {
         Value::Array(a) if kind == "list" => Some(a),

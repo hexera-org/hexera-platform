@@ -623,7 +623,8 @@ def edges_of(nodes: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
 def graph_of(build: Mapping[str, Any], *, trace: Mapping[str, Any] | None = None,
              events: Iterable[Any] = (), check: Mapping[str, Any] | None = None,
              repair: Mapping[str, Any] | None = None, outputs: list[Mapping[str, Any]] | None = None,
-             now: Any = None, views: Mapping[str, str] | None = None) -> dict[str, Any]:
+             now: Any = None, views: Mapping[str, str] | None = None,
+             looks: Mapping[str, Mapping[str, Any]] | None = None) -> dict[str, Any]:
     """THE GRAPH OF ONE BUILD from its records (each optional): `build` the ledger's row, `trace` the run's trace,
     `events` the run's log, `check` the part's geometry check (scout.json), `repair` the job's repair section, `outputs`
     the delivered files ({kind, label, bytes, url}), `views` the stored views of the part (view kind -> url,
@@ -644,8 +645,17 @@ def graph_of(build: Mapping[str, Any], *, trace: Mapping[str, Any] | None = None
         nodes.append(rep)
     nodes += _mesh_nodes(trace, ev, build, outputs)
     live = str(build.get("status") or "") == "building"
+    if live:
+        # the build at work has no row in the trace yet, so no id: the one the stored views name and no row does
+        rows = {str(r.get("id")) for r in trace.get("builds") or [] if isinstance(r, Mapping)}
+        new = sorted({k.split("@", 1)[1] for k in views or {} if "@" in k} - rows)
+        for n in nodes:
+            if len(new) == 1 and n["kind"] in ("surface", "far_field", "volume", "layers", "fix") and not n.get("build"):
+                n["build"] = new[0]
     D.attach(nodes, trace=trace, check=check, repair=repair, outputs=outputs)
     D.views(nodes, views, live=live, delivered=trace.get("delivered"))
+    from meshpipeline.render import stage_looks as SL
+    SL.attach(nodes, looks)
     out = {"build": build.get("number"), "status": build.get("status"), "live": live,
            **_span(build.get("started_at"), build.get("ended_at")), "nodes": nodes, "edges": edges_of(nodes)}
     if live and now is not None:

@@ -20,7 +20,8 @@ export { stepTime };
 const BEAT_MS = 1000;          // the clock's beat while a build runs
 const SLIDE_MS = 300;          // the slide (css --wpl-t)
 // the stages whose pictures are CAD, not mesh: the only ones drawn while a build runs (no mid-run mesh on screen)
-const CAD_KINDS = new Set(["cad", "check", "repair"]);
+/** the steps with a picture of the mesh, made as the step ends */
+const PICTURED = new Set(["surface", "volume", "far_field", "layers", "quality", "fix"]);
 const UNIT_WORDS = { 1: "mm", 10: "cm", 25.4: "in", 1000: "m", 304.8: "ft" };
 const OP = { "<=": "\u2264", ">=": "\u2265", "<": "<", ">": ">", "==": "=" };
 
@@ -185,7 +186,7 @@ export function createPipelineView(deps) {
   const { api = {}, setContext = () => {}, getContext = () => ({}), currentPart = () => ({}), run = null,
           picker = null, pictures = stagePics, stepPanel = defaultStepPanel, onPlace = null } = deps || {};
   const fn = { graph: api.buildGraph, study: api.studyGraph, builds: api.listBuilds };
-  const S = { el: null, sid: null, n: null, graph: null, family: null, members: [], seq: 0, state: "idle",
+  const S = { pics: new Map(), el: null, sid: null, n: null, graph: null, family: null, members: [], seq: 0, state: "idle",
               sel: null, stack: null, timer: 0, beat: 0, skew: 0, runSig: "", ro: null,
               closeTimer: 0 };
   let head, sub, status, clock, tree, treeBtn, body, work, pipe, list, lines, pop, popHead, stageBox, panelBox, hint, empty;
@@ -374,6 +375,10 @@ export function createPipelineView(deps) {
   function beat() {
     if (!S.el || !S.graph || !(isLive() || familyLive())) return;
     tick();
+    // a step that has ended and whose picture, or Opus's view of it, is still on its way: asked for again
+    const waits = S.graph.nodes.some((n) => PICTURED.has(n.kind) && n.status === "done" && (!(n.views || []).length || !n.look));
+    S.beats = (S.beats || 0) + 1;
+    if (waits && S.beats % 5 === 0) refreshSoon(0);
     if (!run) return;
     const r = run() || {};
     const steps = r.run ? [...(r.run.steps || []), ...(r.run.repair ? [r.run.repair] : [])] : [];
@@ -458,21 +463,23 @@ export function createPipelineView(deps) {
     if (known.length || !S.family) return known;
     return [{ key: `s:${S.family.study}`, name: "Build", kind: "", many: true, meshes: own }];
   }
-  function markFor(st) {
-    const role = st === "building" ? "busy" : st ? statusRole(st) : "wait";
-    const word = st === "building" ? "running" : st ? statusWord(st) : "not started";
-    const m = role === "busy" ? h("i", { class: "wpl-ring" }) : h("span", { class: "wpl-tm" },
-      { ok: "\u2713", bad: "\u2717", warn: "!" }[role] || "");
-    m.dataset.role = role;
-    m.title = word;
-    return { m, role, word };
+  /** How a build stands, as the pipeline's own hexagon: a tick, a cross, a mark to look at, a turning edge, or an empty
+   *  dashed one not started. */
+  const TREE_MARK = { ok: "M6.1 9.3 8.2 11.4 12 7.1", bad: "M6.8 6.8 11.2 11.2M11.2 6.8 6.8 11.2", warn: "M9 5.9V9.6M9 12V12.1" };
+  const standing = (st) => (st === "building" ? { role: "busy", word: "running" }
+    : st ? { role: statusRole(st), word: statusWord(st) } : { role: "wait", word: "not started" });
+  function treeMark(role) {
+    const g = sv("svg", { viewBox: "0 0 18 18" });
+    sv("path", { class: "wpl-th", pathLength: 6, d: "M9 1.5 15.5 5.25V12.75L9 16.5 2.5 12.75V5.25Z" }, g);
+    if (TREE_MARK[role]) sv("path", { class: "wpl-ti", d: TREE_MARK[role] }, g);
+    return h("span", { class: "wpl-tm", "data-role": role, "aria-hidden": "true" }, g);
   }
   function leafRow(m, name) {
-    const { m: mark, role, word } = markFor(m.status);
+    const { role, word } = standing(m.status);
     return h("button", { type: "button", class: "wpl-row wpl-mesh", role: "treeitem", tabindex: -1, "data-mesh": m.n, "data-role": role,
                          "aria-current": m.n !== null && m.n === S.n ? "true" : null, disabled: m.n === null,
-                         "aria-label": `${name}, ${word}` },
-      h("span", { class: "wpl-tn" }, name), m.count ? h("span", { class: "wpl-tc" }, m.count) : null, mark);
+                         title: cap(word), "aria-label": `${name}, ${word}` },
+      treeMark(role), h("span", { class: "wpl-tn" }, name), m.count ? h("span", { class: "wpl-tc" }, m.count) : null);
   }
   function setTree() {
     if (!tree) return;
@@ -481,17 +488,21 @@ export function createPipelineView(deps) {
     const groups = treeGroups();
     const cadNode = S.graph && S.graph.nodes.find((x) => x.kind === "cad");
     const file = cadNode && ((((cadNode.inputs || []).find((x) => x.key === "file") || {}).value) || (cadNode.detail || {}).file);
+    // (is-in: the way from the part to the mesh on screen, drawn brighter)
+    const branch = (inside, on) => h("li", { role: "none", class: on ? "is-in" : null }, inside);
     const items = groups.map((g) => {
-      if (!g.many) return h("li", { role: "none" }, leafRow(g.meshes[0], g.name));
+      if (!g.many) return branch(leafRow(g.meshes[0], g.name), g.meshes[0].n === S.n);
       const holds = g.meshes.some((m) => m.n === S.n);
       const on = folds.has(g.key) ? folds.get(g.key) : holds;
       const done = g.meshes.filter((m) => WITH_MESH.has(m.status)).length;
-      return h("li", { role: "none" },
+      return branch([
         h("button", { type: "button", class: "wpl-row wpl-folder", role: "treeitem", tabindex: -1, "data-fold": g.key,
                       "aria-expanded": on ? "true" : "false" },
           h("i", { class: "wpl-chev", "aria-hidden": "true" }), h("span", { class: "wpl-tn" }, g.name),
-          g.kind ? h("span", { class: "wpl-tk" }, g.kind) : null, h("span", { class: "wpl-tc" }, `${done}/${g.meshes.length}`)),
-        on ? h("ul", { role: "group" }, g.meshes.map((m) => h("li", { role: "none" }, leafRow(m, m.name)))) : null);
+          g.kind ? h("span", { class: "wpl-tk" }, g.kind) : null, h("span", { class: "wpl-tc" }, `${done}/${g.meshes.length}`),
+          // one segment a mesh: how the whole study stands, read without opening it
+          h("span", { class: "wpl-tb", "aria-hidden": "true" }, g.meshes.map((m) => h("i", { "data-role": standing(m.status).role })))),
+        on ? h("ul", { role: "group" }, g.meshes.map((m) => branch(leafRow(m, m.name), m.n !== null && m.n === S.n))) : null], holds);
     });
     tree.replaceChildren(...(items.length ? [h("div", { class: "wpl-tree-part", title: file || null }, file || "Part"),
       h("ul", { class: "wpl-tree-list", role: "tree", "aria-label": "Builds" }, items)] : []));
@@ -554,7 +565,7 @@ export function createPipelineView(deps) {
           : st === "running" && node.started_at ? h("span", { class: "wpl-time", "data-since": node.started_at }) : null),
       !todo && tool ? h("div", { class: "wpl-tool" }, tool) : null,
       !todo && key.text ? h("div", { class: "wpl-key", "data-role": key.role || null }, key.text) : null,
-      st === "running" ? h("div", { class: "wpl-key wpl-nomesh" }, "running \u00b7 no mesh shown until done") : null);
+      st === "running" ? h("div", { class: "wpl-key wpl-nomesh" }, "running") : null);
     const mid = h("div", { class: "wpl-mid" });
     if (!todo) {
       // the bar: this step's real share of the build's time (a finished single build only: nothing is estimated)
@@ -615,12 +626,12 @@ export function createPipelineView(deps) {
     fillPictures();
   }
 
-  /** The small pictures (stage_pictures.js): one camera for the build. While a build runs only the CAD stages are
-   *  drawn; a mesh stage's slot stays empty until the build is done. */
+  /** The small pictures (stage_pictures.js): each from the side Opus chose for its step. A step's picture comes as
+   *  the step ends, and stays on screen while the graph is read again (only a new or changed one is drawn). */
   async function fillPictures() {
     const g = S.graph, my = S.seq;
     const allowed = (graph, node) => node && node.status !== "skipped" && node.status !== "waiting"
-      && node.status !== "running" && (!graph.live || CAD_KINDS.has(node.kind));
+      && node.status !== "running";
     const place = (slot, pic) => {
       if (!slot || !pic || !pic.el) return;
       slot.replaceChildren(pic.el);
@@ -634,11 +645,21 @@ export function createPipelineView(deps) {
       return r.width > 0 && r.height > 0 ? { width: Math.round(r.width), height: Math.round(r.height) } : null;
     };
     const sz = sizeOf(".wpl-pic:not(.is-none)");
-    const map = await call(pictures.stagePictures, g, { sid: S.sid, build: S.n, split: true, ...(sz || {}) });
+    const slotOf = (node) => list.querySelector(`.wpl-pic[data-node="${CSS.escape(node.id)}"]`);
+    const keyOf = (node) => JSON.stringify([S.sid, S.n, node.id, (node.views || []).map((v) => v.url.replace(/[?&](X-|sig|Expires).*$/i, "")), node.look, sz]);
+    const due = [];
+    for (const node of g.nodes) {
+      if (!allowed(g, node) || !((node.views || []).length || node.kind === "export")) continue;
+      const kept = S.pics.get(node.id);
+      if (kept && kept.key === keyOf(node)) place(slotOf(node), kept.pic); else due.push(node);
+    }
+    if (!due.length) return;
+    const map = await call(pictures.stagePictures, g, { sid: S.sid, build: S.n, only: due.map((n) => n.id), ...(sz || {}) });
     if (my !== S.seq || !(map instanceof Map)) return;
+    for (const node of due) if (map.get(node.id)) S.pics.set(node.id, { key: keyOf(node), pic: map.get(node.id) });
     for (const node of g.nodes) {
       if (!allowed(g, node)) continue;
-      place(list.querySelector(`.wpl-pic[data-node="${CSS.escape(node.id)}"]`), map.get(node.id));
+      if (map.has(node.id)) place(slotOf(node), map.get(node.id));
     }
   }
 

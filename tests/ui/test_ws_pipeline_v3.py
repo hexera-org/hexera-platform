@@ -174,7 +174,7 @@ def test_the_spine_is_the_graphs_nodes_in_order_with_their_words(live):
     assert by["check"]["time"] == "3 s" and by["check"]["tool"] == ""
     assert by["check"]["key"] == ["2 edges are open, 1 edge carries a tolerance that hides a gap, 6 edges are shorter than 0.05 mm"]
     assert by["repair"]["time"] == "skipped" and by["repair"]["key"] == ["3 check problems kept"]
-    assert by["repair"]["tool"] == "Repair skipped at your request; meshing your file as uploaded"
+    assert by["repair"]["tool"] == "Repair not used; meshing your file as uploaded"
     assert by["surface"]["tool"] == "gmsh 4.15.2 \u00b7 Frontal-Delaunay"
     assert by["surface"]["key"] == ["51,230 triangles"] and by["surface"]["time"] == "48 s"
     assert by["surface"]["lines"] == ["3 mm \u00b7 0.8 mm on 2 faces"]
@@ -245,20 +245,20 @@ def test_the_connectors_are_one_straight_line_and_one_return_track(live):
 # ---------------------------------------------------------------- a build being made
 
 
-def test_running_no_mesh_picture_and_live_sub_steps_on_one_clock(live):
+def test_running_pictures_come_with_each_finished_step_and_live_sub_steps_on_one_clock(live):
     g = running_graph()
     setup(live, graph=g, builds=[{"number": 3, "status": "building"}])
     got = {s["id"]: s for s in steps(live)}
     assert list(got) == ["cad", "check", "repair", "surface", "volume"]
-    # the CAD stages show their CAD pictures; no mesh stage has one, though one was offered for every node
+    # a finished step shows its picture while the next still runs; the running one has none, though one was offered
     assert got["cad"]["pics"] == ["cad"] and got["check"]["pics"] == ["check"]
-    assert got["surface"]["pics"] == ["empty"] and got["volume"]["pics"] == ["empty"]
-    assert live.evaluate("document.querySelectorAll('#t-host .wpl-pic:not(.is-empty) .pic-stub').length") == 2
+    assert got["surface"]["pics"] == ["surface"] and got["volume"]["pics"] == ["empty"]
+    assert live.evaluate("document.querySelectorAll('#t-host .wpl-pic:not(.is-empty) .pic-stub').length") == 3
     # done steps tick with their numbers; the running one says it and shows no bar and no estimate
     assert "is-tick" in got["surface"]["mark"] and got["surface"]["key"] == ["51,230 triangles"]
     assert "is-run" in got["volume"]["mark"] and got["volume"]["time"] == "29 min 44 s"   # since 09:01:28
     assert got["volume"]["share"] is None and all(s["share"] is None for s in got.values())
-    assert got["volume"]["key"] == ["running \u00b7 no mesh shown until done"]
+    assert got["volume"]["key"] == ["running"]
     subs = got["volume"]["subs"]
     assert [s[0] for s in subs] == ["Filling the volume", "Improving the elements", "Curving the elements onto the surface"]
     assert subs[0][1:] == ["1 min 53 s \u2713", False] and subs[1][1:] == ["35 s \u2713", False]

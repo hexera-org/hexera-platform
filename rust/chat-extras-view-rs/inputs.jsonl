@@ -510,3 +510,6 @@
 {"fn": "decorated", "args": [5, {}, [], {}]}
 {"fn": "decorated", "args": [[{"role": "user", "content": {"$utf16": [55357]}}, {"role": "assistant", "reply_key": {"$utf16": [107, 55357]}, "content": "r"}], {"1": {"step": {"$utf16": [115, 55357]}}}, [], {"$dict": [[{"$utf16": [107, 55357]}, {"steps": [{"$utf16": [120, 55357]}]}]]}]}
 {"fn": "decorated", "args": [[{"$dict": [[1, "x"], ["role", "user"]]}, {"role": "assistant", "reply_key": "k1"}], {"1": {"build": 1}}, [], {}]}
+{"fn": "asked_of", "args": ["Which one?", [[{"$utf16": [55357]}], {"k": {"$utf16": [55357]}}, {"$tuple": [{"$utf16": [55357]}, "it's"]}, "plain"]]}
+{"fn": "answered_of", "args": [{"asked": {"question": [{"$utf16": [55357]}, "size?"]}}, {"answer": [{"$utf16": [55357]}, "ok"]}]}
+{"fn": "reply_extras", "args": [{"steps": [[{"$utf16": [55357]}, "mesh"]], "asked": {"question": "q", "choices": []}}, {"answer": {"v": {"$utf16": [55357]}}}]}

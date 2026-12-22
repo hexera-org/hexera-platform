@@ -24,7 +24,7 @@ step at a time through `rust/capped.sh`).
   Export `rust/tools/record.env` with the stack env when replaying through the front door (ADR-011).
 - Wiring loop: write glue in `rust/app/src/units/<unit>.rs`, then with the stack env exported
   (`set -a; . stack.env; set +a`) run `$RA app wire . <unit>-rs --skip-gate [--route ...all routes of that unit...]`.
-- Status: replay 1182/1182 through the front door, fallback 7.6% (1182 cases, 2026-12-22, main at 1f198b18f #636). Replay the build with
+- Status: replay 1182/1182 through the front door, fallback 7.4% (1182 cases, 2026-12-22, main at 159177004 #642). Replay the build with
   `rust-anything app replay . --build "$PWD/rust/app/target/debug/run_api"` (without `--build` it replays the original). Routes in Rust and units: see MAP.md. Shared app
   modules: python_api, rate_limit, auth, db, audit, queue (Celery producer, round-trip proven), storage (presign),
   original (proxy: streams bodies, splices WebSockets). Checks: check_rate_limit.sh, check_websocket.py,
@@ -46,6 +46,12 @@ step at a time through `rust/capped.sh`).
      The checker reads at most 20 path crates per port: before adding a dependency, count the closure (shared Python-value
      helpers live low: `str.lower` in display-names-rs, `dict()` and friends in `turn_rs::port::dicts`, so a port need not
      take unit-clarification for them). A split module must not reuse an existing file's name: look first (mesh_as.py exists).
+  1a. WS /api/v1/ws/{job_id}/stream is in Rust (units/trace_policy.rs: ticket or headers, the owner's job, subscribe then
+     replay the event log after `since` up to its last closing, live events with the 5 s silence check and the session
+     cap, each event projected for the trace mode in force; a refusal before accepting is Starlette's HTTP 403).
+     check_job_stream.sh opens each socket on both servers over random event logs and live publishes: frames and close
+     codes identical. POST /api/v1/chat/engineer/{session_id}/stop is in Rust (units/engineer_state.rs;
+     check_engineer_stop.sh). The chat stream (/api/v1/ws/chat/{session_id}/stream) is still spliced to Python.
   1b. Main #635 and #636 (merged 2026-12-21/22): every #635 route but one is in Rust - .../builds/{n}/details, /quality,
      /stage-views/{build_id}/{name} and /graph, .../studies/{id}/graph (a running study's goes to Python: get_study reaps
      it) and .../pictures/{name}.png; check_build_views.sh and check_build_graph.sh (1400 graphs over random traces, event

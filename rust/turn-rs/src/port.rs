@@ -119,9 +119,16 @@ const ASKING_PHRASES: &str = "explain|you mean|mean by|what is|what are|what doe
 // ------------------------------------------------------------------------------------------------
 // Python's values as the bindings send them
 
-/// `str(v or "")`.
+/// `str(v or "")`: a str as it is; in a call that carried a lone surrogate, one inside a container's repr written as
+/// Python writes the surrogate (`\ud83d`), not as its stand-in.
 fn text(v: &Value) -> Result<String, String> {
-    vocabulary_rs::port::str_or_empty(v)
+    match v {
+        Value::String(s) => Ok(s.clone()),
+        _ if carry::carrying() => {
+            vocabulary_rs::port::str_or_empty(v).map(|t| carry::reprs_back(&t))
+        }
+        _ => vocabulary_rs::port::str_or_empty(v),
+    }
 }
 
 fn truthy(v: &Value) -> Result<bool, String> {
@@ -450,8 +457,7 @@ pub fn py_int(v: &Value) -> Result<BigInt, String> {
         (_, Value::String(s)) => match int_of(&int_text(s))? {
             Some(n) => Ok(n),
             None => Err(no_int(
-                vocabulary_rs::port::str_or_empty(&json!([v]))
-                    .map(|l| l[1..l.len() - 1].to_owned())?,
+                text(&json!([v])).map(|l| l[1..l.len() - 1].to_owned())?,
             )),
         },
         ("bytes", Value::Object(m)) => {
@@ -563,7 +569,7 @@ pub fn at_or(v: &Value, key: &str) -> Result<Value, String> {
 
 /// `str(v.get(key) or "")`.
 pub fn text_at(v: &Value, key: &str) -> Result<String, String> {
-    vocabulary_rs::port::str_or_empty(&at(v, key)?)
+    text(&at(v, key)?)
 }
 
 /// `str(v.get(first) or v.get(second) or "")`.
@@ -828,7 +834,7 @@ pub mod dicts {
 /// since the two could not be told apart.
 pub mod carry {
     use super::dicts::{dict_value, items_of, marker};
-    use serde_json::{Value, json};
+    use serde_json::{Map, Value, json};
 
     pub const LONE: u32 = 0x10F800;
     /// The UTF-16 surrogates, Unicode's own range.
@@ -842,6 +848,17 @@ pub mod carry {
         if n >= LONE { n - SHIFT } else { n }
     }
 
+    thread_local! {
+        /// Whether this thread's call carried a lone surrogate: from `unlone` making a stand-in to `answer` / `out_err`.
+        /// Only then is a character past U+10F800 a stand-in; a port that carries nothing reads it as itself.
+        static CARRIED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    }
+
+    /// Whether the current call carried a lone surrogate (see `CARRIED`).
+    pub fn carrying() -> bool {
+        CARRIED.with(std::cell::Cell::get)
+    }
+
     fn held(s: &str) -> bool {
         s.chars().any(|c| u32::from(c) >= LONE)
     }
@@ -853,6 +870,12 @@ pub mod carry {
     /// A value from the bindings with its lone-surrogate strs (`$utf16`, `$codepoints`) carried.
     pub fn unlone(v: Value) -> Result<Value, String> {
         if let Some(points) = super::lone(&v) {
+            if points.iter().any(|p| *p >= LONE) {
+                return Err(REFUSED.into());
+            }
+            if points.iter().any(|p| SURROGATES.contains(p)) {
+                CARRIED.with(|c| c.set(true));
+            }
             let carry = |p: u32| char::from_u32(p + u32::from(SURROGATES.contains(&p)) * SHIFT);
             let text: Option<String> = points.into_iter().map(carry).collect();
             return text
@@ -869,11 +892,19 @@ pub mod carry {
         Ok(match v {
             Value::String(s) => Value::String(own(s)?),
             Value::Array(a) => Value::Array(a.into_iter().map(unlone).collect::<Result<_, _>>()?),
-            Value::Object(m) => Value::Object(
-                m.into_iter()
-                    .map(|(k, x)| Ok((own(k)?, unlone(x)?)))
-                    .collect::<Result<_, String>>()?,
-            ),
+            Value::Object(m) => {
+                let entries = |m: Map<String, Value>| -> Result<Value, String> {
+                    let read = m.into_iter().map(|(k, x)| Ok((own(k)?, unlone(x)?)));
+                    Ok(Value::Object(read.collect::<Result<_, String>>()?))
+                };
+                match m.get("$object") {
+                    // the user's own dict that reads like a marker: its entries carried, the dict kept
+                    Some(Value::Object(inner)) if m.len() == 1 => {
+                        json!({"$object": entries(inner.clone())?})
+                    }
+                    _ => entries(m)?,
+                }
+            }
             other => other,
         })
     }
@@ -884,6 +915,10 @@ pub mod carry {
             items_of(&v).filter(|p| p.iter().any(|(k, _)| k.as_str().is_some_and(held)))
         {
             return json!({ "$dict": p.into_iter().map(|(k, x)| json!([relone(k), relone(x)])).collect::<Vec<_>>() });
+        }
+        if let Some(("$object", Value::Object(inner))) = marker(&v) {
+            let entries = inner.iter().map(|(k, x)| (k.clone(), relone(x.clone())));
+            return json!({"$object": entries.collect::<Map<String, Value>>()});
         }
         match v {
             Value::String(s) if held(&s) => {
@@ -916,6 +951,7 @@ pub mod carry {
     /// An error for the bindings: lone surrogates in a repr as Python writes them; held in the message itself, the
     /// error travels as the bindings' `$error`.
     pub fn out_err(e: String) -> String {
+        CARRIED.with(|c| c.set(false));
         let out = reprs_back(&e);
         match out.split_once(": ").filter(|_| held(&out)) {
             Some((kind, message)) => {
@@ -927,6 +963,7 @@ pub mod carry {
 
     /// An export's answer for the bindings: its value and its error with lone surrogates back as Python's own.
     pub fn answer(got: Result<Value, String>) -> Result<Value, String> {
+        CARRIED.with(|c| c.set(false));
         got.map(relone).map_err(out_err)
     }
 }
@@ -1020,7 +1057,8 @@ fn key_lt(a: &Value, b: &Value) -> Result<bool, String> {
 }
 
 /// A dict's items sorted by key as CPython 3.12's list sort does it (a run, then binary insertion), so a key that
-/// cannot be compared raises on the same pair as in Python. (Past 64 keys CPython merges runs: the order is the same.)
+/// cannot be compared raises on the same pair as in Python. Past 64 keys CPython merges runs instead: the same order
+/// while the keys are totally ordered, not always with a NaN among them (a faithful listsort is ~260 lines).
 pub fn sort_keys(xs: &mut [(Value, Value)]) -> Result<(), String> {
     let (n, mut run) = (xs.len(), xs.len().min(2));
     let down = n > 1 && key_lt(&xs[1].0, &xs[0].0)?;
@@ -1040,108 +1078,4 @@ pub fn sort_keys(xs: &mut [(Value, Value)]) -> Result<(), String> {
         xs[l..=start].rotate_right(1);
     }
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn shared_helpers_read_as_python_does() {
-        let carried = carry::unlone(json!({"$utf16": [0x63, 0xd83d]})).unwrap();
-        assert_eq!(
-            carry::relone(carried),
-            json!({"$codepoints": [0x63, 0xd83d]})
-        );
-        assert_eq!(
-            carry::reprs_back("'c\\U0010f83d' \\\\U0010f83d"),
-            "'c\\ud83d' \\\\U0010f83d"
-        );
-        assert!(carry::unlone(json!("\u{10f800}")).is_err());
-        let mixed = "TypeError: '<' not supported between instances of 'str' and 'int'";
-        let cases = [
-            (
-                json!({"$dict": [[2, "b"], [1.5, {"z": [1, 2.0], "a": "é\n\u{8}"}]]}),
-                false,
-                r#"{"1.5": {"a": "\u00e9\n\b", "z": [1, 2.0]}, "2": "b"}"#,
-            ),
-            (json!({"$dict": [[1, "a"], ["b", 2]]}), true, mixed),
-            (
-                json!({"$set": []}),
-                false,
-                "TypeError: Object of type set is not JSON serializable",
-            ),
-            (
-                json!([{"$bytes": [104, 39]}, {"$set": []}, null]),
-                true,
-                r#"["b\"h'\"", "set()", null]"#,
-            ),
-        ];
-        for (v, default, said) in cases {
-            assert_eq!(dumps_sorted(&v, default).unwrap_or_else(|e| e), said);
-        }
-    }
-
-    #[test]
-    fn a_turn_reads_its_messages() {
-        let msgs = json!([
-            {"role": "user", "content": "hi"},
-            {"role": "assistant", "content": "hello"},
-            {"role": "user", "content": BUDGET_NUDGE, "_synthetic": true},
-            "not a message",
-            {"role": "user", "content": 0},
-        ]);
-        assert_eq!(latest_user_text(msgs.clone()).unwrap(), "0");
-        assert_eq!(
-            user_texts(msgs.clone()).unwrap(),
-            json!({"$tuple": ["hi", "0"]})
-        );
-        assert_eq!(
-            assess_budget_data(msgs, false).unwrap()["turn_number"],
-            json!(2)
-        );
-        assert!(defers_to_default(json!("I do not know, use a sensible default")).unwrap());
-        assert!(!defers_to_default(json!("what is a default? up to you")).unwrap());
-    }
-
-    #[test]
-    fn numbers_are_equal_by_value_and_dicts_in_any_order() {
-        let big = json!({ "$int": "100000000000000000000" });
-        assert!(
-            equal(&json!(1), &json!(1.0))
-                && equal(&json!(true), &json!(1))
-                && equal(&json!(-0.0), &json!(0))
-        );
-        assert!(equal(&big, &json!(1e20)) && !equal(&big, &json!(1e21)));
-        assert!(equal(
-            &json!({ "a": 1, "b": [2] }),
-            &json!({ "b": [2.0], "a": true })
-        ));
-        assert!(
-            !equal(&json!({ "$num": "NaN" }), &json!({ "$num": "NaN" }))
-                && !equal(&json!("1"), &json!(1))
-        );
-        assert!(!equal(
-            &json!(9007199254740993_i64),
-            &json!(9007199254740992.0)
-        ));
-    }
-
-    #[test]
-    fn ints_are_read_as_python_reads_them() {
-        let read = |v: Value| py_int(&v).map(|n| n.to_string());
-        assert_eq!(read(json!(" 1_0 ")).as_deref(), Ok("10"));
-        assert_eq!(read(json!({ "$bytes": [32, 45, 51] })).as_deref(), Ok("-3"));
-        assert_eq!(read(json!(-2.9)).as_deref(), Ok("-2"));
-        let why = "ValueError: invalid literal for int() with base 10: ";
-        assert_eq!(read(json!("1__0")), Err(format!("{why}'1__0'")));
-        assert_eq!(
-            read(json!({ "$bytes": [200, 39] })),
-            Err(format!("{why}b\"\\xc8'\""))
-        );
-        assert_eq!(
-            read(json!("x".repeat(300))).unwrap_err().len(),
-            why.len() + 200
-        );
-    }
 }

@@ -108,6 +108,7 @@ fn encoded_error(message: &str) -> Option<PyErr> {
             "meshpipeline.contracts.event_stream",
             "meshpipeline.contracts.narration",
             "meshpipeline.contracts.object_storage",
+            "meshpipeline.render",
             "typing",
         ];
         const ORIGINAL_PACKAGES: &[&str] = &["meshpipeline"];
@@ -286,6 +287,7 @@ fn error(message: String) -> PyErr {
         "meshpipeline.contracts.event_stream",
         "meshpipeline.contracts.narration",
         "meshpipeline.contracts.object_storage",
+        "meshpipeline.render",
         "typing",
     ];
     const ORIGINAL_PACKAGES: &[&str] = &["meshpipeline"];
@@ -525,6 +527,7 @@ fn graph_of_inner(
     outputs: Option<Bound<'_, PyAny>>,
     now: Option<Bound<'_, PyAny>>,
     views: Option<Bound<'_, PyAny>>,
+    looks: Option<Bound<'_, PyAny>>,
 ) -> Result<serde_json::Value, String> {
     let build: serde_json::Value = crate::pyconv::FromPy::from_py(&build)?;
     let trace: Option<serde_json::Value> = match &trace {
@@ -555,13 +558,19 @@ fn graph_of_inner(
         None => None,
         Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
     };
-    let out = port::graph_of(build, trace, events, check, repair, outputs, now, views)?;
+    let looks: Option<serde_json::Value> = match &looks {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let out = port::graph_of(
+        build, trace, events, check, repair, outputs, now, views, looks,
+    )?;
     Ok(out)
 }
 
 /// `graph_of`.
 #[pyfunction]
-#[pyo3(name = "graph_of", signature = (build, *, trace=None, events=None, check=None, repair=None, outputs=None, now=None, views=None))]
+#[pyo3(name = "graph_of", signature = (build, *, trace=None, events=None, check=None, repair=None, outputs=None, now=None, views=None, looks=None))]
 fn graph_of_py(
     py: Python<'_>,
     build: Bound<'_, PyAny>,
@@ -572,10 +581,13 @@ fn graph_of_py(
     outputs: Option<Bound<'_, PyAny>>,
     now: Option<Bound<'_, PyAny>>,
     views: Option<Bound<'_, PyAny>>,
+    looks: Option<Bound<'_, PyAny>>,
 ) -> PyResult<Py<PyAny>> {
-    graph_of_inner(build, trace, events, check, repair, outputs, now, views)
-        .map_err(crate::error)
-        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+    graph_of_inner(
+        build, trace, events, check, repair, outputs, now, views, looks,
+    )
+    .map_err(crate::error)
+    .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
 fn family_of_inner(

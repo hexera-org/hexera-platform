@@ -209,11 +209,11 @@ def _outputs(engine: str, controls: list[dict[str, Any]]) -> list[dict[str, Any]
     return []
 
 
-def plan_form(s: dict[str, Any], *, purpose: str) -> dict[str, Any]:
+def plan_form(s: dict[str, Any], *, purpose: str, facts: Any = None) -> dict[str, Any]:
     """THE PLAN'S FORM, from Opus's record as it stands (`s`: engineer/session's s): what it is for, the mesher, the
     element type and order, the sizes, refinement, layers, the limits, the files. Only what the record has (and, on the
-    gmsh FEA route, the element type / order / volume mesher the route builds when none is set, from its own
-    constants)."""
+    gmsh FEA route, the element type / order / volume mesher the route builds when none is set, the
+    route's own answer: `facts`, the part's scene facts, name the mesher this kind of part gets)."""
     purpose = "cfd" if str(purpose or "").startswith("cfd") else "fea"
     engine = str(s.get("engine") or "")
     ctl = effective(s.get("controls"))
@@ -229,12 +229,12 @@ def plan_form(s: dict[str, Any], *, purpose: str) -> dict[str, Any]:
     if engine == "gmsh":
         from meshpipeline.engineer.routes.gmsh_fea import (
             DEFAULT_ORDER,
-            DEFAULT_VOLUME_MESHER,
             ELEMENT_KINDS,
             VOLUME_MESHERS,
+            default_mesher,
         )
         vm = _last(ctl, "volume_mesher", any_where=True) or {}
-        settings.append(_setting("volume_mesher", str(vm.get("algorithm") or DEFAULT_VOLUME_MESHER), editable=True,
+        settings.append(_setting("volume_mesher", str(vm.get("algorithm") or default_mesher(facts)), editable=True,
                                  allowed=[_choice(k, {"hxt": "HXT"}.get(k, k.capitalize())) for k in VOLUME_MESHERS]))
         kind = str(el.get("kind") or ELEMENT_KINDS[0])
         settings.append(_setting("elements.kind", kind, editable=True,

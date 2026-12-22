@@ -81,6 +81,11 @@ pub fn stage_views_index_key(job: String) -> Result<String, String> {
     Ok(format!("{PREFIX}/{job}/stage_views/index.json"))
 }
 
+/// Port of `stage_looks_key`: how Opus chose to picture each step of a run (render/stage_looks).
+pub fn stage_looks_key(job: String) -> Result<String, String> {
+    Ok(format!("{PREFIX}/{job}/stage_views/looks.json"))
+}
+
 /// Port of `engineer_chat_key` (`src/meshpipeline/artifact_keys.py:47`).
 pub fn engineer_chat_key(session: String, name: String) -> Result<String, String> {
     Ok(format!("sessions/{session}/engineer/{name}"))

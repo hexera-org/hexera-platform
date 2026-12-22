@@ -163,8 +163,8 @@ _UNSET = object()
 _native_graph_of = graph_of
 
 
-def graph_of(build, *, trace=_UNSET, events=_UNSET, check=_UNSET, repair=_UNSET, outputs=_UNSET, now=_UNSET, views=_UNSET):
-    return _native_graph_of(**{k: v for k, v in (('build', build), ('trace', trace), ('events', events), ('check', check), ('repair', repair), ('outputs', outputs), ('now', now), ('views', views), ) if v is not _UNSET})
+def graph_of(build, *, trace=_UNSET, events=_UNSET, check=_UNSET, repair=_UNSET, outputs=_UNSET, now=_UNSET, views=_UNSET, looks=_UNSET):
+    return _native_graph_of(**{k: v for k, v in (('build', build), ('trace', trace), ('events', events), ('check', check), ('repair', repair), ('outputs', outputs), ('now', now), ('views', views), ('looks', looks), ) if v is not _UNSET})
 
 
 family_of = _native.family_of

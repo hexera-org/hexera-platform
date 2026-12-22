@@ -34,7 +34,7 @@ sys.modules["dotenv"] = None  # hermetic: settings/env.py never reads the develo
 sys.path.insert(0, "src")
 import redis
 from minio import Minio
-from meshpipeline.artifact_keys import build_trace_key, stage_views_index_key
+from meshpipeline.artifact_keys import build_trace_key, stage_looks_key, stage_views_index_key
 store = Minio(os.environ.get("MINIO_ENDPOINT", "localhost:9000"), access_key=os.environ.get("MINIO_ACCESS_KEY", "minioadmin"),
               secret_key=os.environ.get("MINIO_SECRET_KEY", "minioadmin"), secure=False, region=os.environ.get("MINIO_REGION", "us-east-1"))
 BUCKET = os.environ.get("MINIO_BUCKET", "mesh-artifacts")
@@ -115,12 +115,21 @@ for rnd in range(int(os.environ.get("ROUNDS", "40"))):
     for job in JOBS:
         s = r.choice(SAMPLES)
         # the index names the trace's own rounds (and some it does not), each with a few of the files
-        ids = [b.get("id") for b in ((s.get("trace") or {}).get("builds") or []) if isinstance(b, dict) and b.get("id")]
+        tr = s.get("trace") if isinstance(s.get("trace"), dict) else {}
+        ids = [b.get("id") for b in (tr.get("builds") if isinstance(tr.get("builds"), list) else [])
+               if isinstance(b, dict) and isinstance(b.get("id"), str) and b.get("id")]
         index = {str(i): {f: r.choice([1200, 1200, True, 2.5, "9", 10 ** 20])
                           for f in r.sample(["surface", "volume_cut", "far_field", "layers", "other"], r.randint(1, 5))}
                  for i in ids + [f"b{k}" for k in range(r.randint(0, 2))]}
         index |= r.choice([{}, {"../x": {"surface": 1}}, {"b9": [1]}])
-        for key, value in ((build_trace_key(job), s.get("trace")), (stage_views_index_key(job), index)):
+        # how Opus chose to picture each step (render/stage_looks): the part's CAD steps, and each round's
+        look = lambda: r.choice([{"view": "iso", "zoom": 1.2}, {"cut": {"axis": "z", "at": 0.5}}, {"side": "top"}, "odd", None])
+        looks = {b: {step: look() for step in r.sample(["cad", "surface", "volume", "layers", "far_field", "quality", "nope"],
+                                                        r.randint(0, 4))}
+                 for b in ["part"] + ids + [f"b{k}" for k in range(r.randint(0, 1))]}
+        looks |= r.choice([{}, {"b9": [1]}, {"b8": "x"}])
+        for key, value in ((build_trace_key(job), s.get("trace")), (stage_views_index_key(job), index),
+                           (stage_looks_key(job), looks)):
             kept = record(value) if value is not None else None
             if kept is None:
                 drop(key)
@@ -171,13 +180,15 @@ for rnd in range(int(os.environ.get("ROUNDS", "40"))):
                 rich["light views"] += "/stage-views/" in said
                 rich["check node"] += any(x.get("id") == "check" for x in nodes)
                 rich["live"] += bool(g.get("live"))
+                rich["looks"] = rich.get("looks", 0) + ('"look"' in said)
             if py != rs:
                 bad += 1
                 if bad < 12:
                     print("DIFF", rnd, path, "\n  python", py[0], py[2][:600], "\n  rust  ", rs[0], rs[2][:600])
 # take away everything this check wrote (db_reset, run on exit, puts the seed's own objects back)
 for job in JOBS:
-    drop(build_trace_key(job)); drop(stage_views_index_key(job)); red.delete(PREFIX + f"jobs:{job}:eventlog")
+    drop(build_trace_key(job)); drop(stage_views_index_key(job)); drop(stage_looks_key(job))
+    red.delete(PREFIX + f"jobs:{job}:eventlog")
 for sid in PARTS:
     for name in ("scout.json", "skin.json", "edge_health.json"):
         drop(f"sessions/{sid}/geometry_check/{name}")

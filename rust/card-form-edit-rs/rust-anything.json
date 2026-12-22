@@ -66,6 +66,14 @@
           "optional": false,
           "rest": false,
           "keyword_only": true
+        },
+        {
+          "name": "facts",
+          "ts_type": "unknown",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
         }
       ],
       "returns": "Record<string, unknown>",

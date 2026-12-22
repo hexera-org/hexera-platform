@@ -1,0 +1,120 @@
+{"fn": "is_event_type", "args": ["stage"]}
+{"fn": "is_event_type", "args": ["attempt"]}
+{"fn": "is_event_type", "args": ["note"]}
+{"fn": "is_event_type", "args": ["check"]}
+{"fn": "is_event_type", "args": ["action"]}
+{"fn": "is_event_type", "args": ["search"]}
+{"fn": "is_event_type", "args": ["screenshot"]}
+{"fn": "is_event_type", "args": ["file"]}
+{"fn": "is_event_type", "args": ["reasoning"]}
+{"fn": "is_event_type", "args": ["rationale"]}
+{"fn": "is_event_type", "args": ["tool_call"]}
+{"fn": "is_event_type", "args": ["tool_result"]}
+{"fn": "is_event_type", "args": ["meshing"]}
+{"fn": "is_event_type", "args": ["meshed"]}
+{"fn": "is_event_type", "args": ["plan"]}
+{"fn": "is_event_type", "args": ["mesh_stage"]}
+{"fn": "is_event_type", "args": ["narrate"]}
+{"fn": "is_event_type", "args": ["repair_progress"]}
+{"fn": "is_event_type", "args": ["receipt"]}
+{"fn": "is_event_type", "args": ["verdict"]}
+{"fn": "is_event_type", "args": ["closing"]}
+{"fn": "is_event_type", "args": ["log"]}
+{"fn": "is_event_type", "args": [""]}
+{"fn": "is_event_type", "args": ["Closing"]}
+{"fn": "is_event_type", "args": ["closing "]}
+{"fn": "is_event_type", "args": [null]}
+{"fn": "is_event_type", "args": [1]}
+{"fn": "is_event_type", "args": [0.5]}
+{"fn": "is_event_type", "args": [true]}
+{"fn": "is_event_type", "args": [["note"]]}
+{"fn": "is_event_type", "args": [{"type": "note"}]}
+{"fn": "is_event_type", "args": [{"$tuple": ["note"]}]}
+{"fn": "is_event_type", "args": [{"$tuple": [["x"]]}]}
+{"fn": "is_event_type", "args": [{"$utf16": [55357]}]}
+{"fn": "is_event_type", "args": [{"$num": "NaN"}]}
+{"fn": "is_event_type", "args": [{"$bytes": [110]}]}
+{"fn": "wire_of", "args": ["note", "builder", {"text": "Meshing the bracket with 2.5 mm cells.", "tone": "info"}, "2026-12-21T10:14:03.512044+00:00"]}
+{"fn": "wire_of", "args": ["check", "geometry_admission", {"statement": "The model is watertight", "ok": false, "detail": "3 open edges"}, "2026-12-21T10:14:03.512044+00:00"]}
+{"fn": "wire_of", "args": ["file", "builder", {"display_path": "case/system/blockMeshDict", "byte_count": 2048, "operation": "created", "status": "ok"}, "2026-12-21T10:14:03.512044+00:00"]}
+{"fn": "wire_of", "args": ["attempt", "builder", {"n": 2, "of": 3}, "2026-12-21T10:14:03.512044+00:00"]}
+{"fn": "wire_of", "args": ["meshed", "executor", {"cells": 2100000, "unit": "cells"}, "2026-12-21T10:14:03.512044+00:00"]}
+{"fn": "wire_of", "args": ["narrate", "builder", {"kind": "say", "text": "Sizing the cells to the 0.8 mm fillets.", "n": 1, "of": 4}, "2026-12-21T10:14:03.512044+00:00"]}
+{"fn": "wire_of", "args": ["repair_progress", "repair", {"problem_index": 1, "problem_total": 3, "problem_type": "sliver face", "text": "Fixing 1 of 3", "result": null, "problems_fixed": 0, "problems_new": null, "step": "repairing", "progress": {"stage": "repairing", "problem_index": 1}}, "2026-12-21T10:14:03.512044+00:00"]}
+{"fn": "wire_of", "args": ["stage", "intake", {}, "2026-12-21T10:14:03.512044+00:00"]}
+{"fn": "wire_of", "args": ["verdict", "reviewer", {"verdict": "accept", "summary": "Clean mesh.", "rebuild": true}, "2026-12-21T10:14:03.512044+00:00"]}
+{"fn": "wire_of", "args": ["note", "builder", {"type": "closing", "stage": "x", "ts": "later", "text": "overrides"}, "2026-12-21T10:14:03.512044+00:00"]}
+{"fn": "wire_of", "args": ["note", "", {"$dict": [[1, "int key"], ["text", "t"], [null, "none"]]}, "2026-12-21T10:14:03.512044+00:00"]}
+{"fn": "wire_of", "args": ["note", "", {"$object": {"$tuple": "looks like a marker"}}, "2026-12-21T10:14:03.512044+00:00"]}
+{"fn": "wire_of", "args": ["note", "builder", {"text": {"$utf16": [104, 105, 55357]}, "tone": "warn"}, "2026-12-21T10:14:03.512044+00:00"]}
+{"fn": "wire_of", "args": [{"$utf16": [55357]}, {"$utf16": [56320]}, {"k": 1}, "2026-12-21T10:14:03.512044+00:00"]}
+{"fn": "wire_of", "args": ["note", "builder", {"text": "x"}, "2026-12-21T10:14:03+00:00"]}
+{"fn": "wire_of", "args": ["note", "builder", {"text": "x"}, null]}
+{"fn": "wire_of", "args": ["note", "builder", null, "2026-12-21T10:14:03.512044+00:00"]}
+{"fn": "wire_of", "args": ["note", "builder", ["text", "x"], "2026-12-21T10:14:03.512044+00:00"]}
+{"fn": "wire_of", "args": ["note", "builder", "text", "2026-12-21T10:14:03.512044+00:00"]}
+{"fn": "wire_of", "args": ["note", "builder", 5, "2026-12-21T10:14:03.512044+00:00"]}
+{"fn": "wire_of", "args": ["note", "builder", [["text", "x"]], "2026-12-21T10:14:03.512044+00:00"]}
+{"fn": "wire_of", "args": ["note", "builder", {"$tuple": [["a", 1]]}, "2026-12-21T10:14:03.512044+00:00"]}
+{"fn": "wire_of", "args": ["note", "builder", {"$set": []}, "2026-12-21T10:14:03.512044+00:00"]}
+{"fn": "closing_data", "args": ["Your mesh is ready: 2.1M cells, every check passed.", "ev-1"]}
+{"fn": "closing_wire", "args": ["Your mesh is ready: 2.1M cells, every check passed.", "ev-1", "2026-12-21T10:14:03.512044+00:00"]}
+{"fn": "closing_data", "args": ["This run was marked failed before a result record was written. To go again, say so in this chat, with anything to change first; the new run starts when you press Proceed on its card.", "ev-1"]}
+{"fn": "closing_wire", "args": ["This run was marked failed before a result record was written. To go again, say so in this chat, with anything to change first; the new run starts when you press Proceed on its card.", "ev-1", "2026-12-21T10:14:03.512044+00:00"]}
+{"fn": "closing_data", "args": ["Cancelled by you. No mesh was delivered.", "ev-1"]}
+{"fn": "closing_wire", "args": ["Cancelled by you. No mesh was delivered.", "ev-1", "2026-12-21T10:14:03.512044+00:00"]}
+{"fn": "closing_data", "args": ["", "ev-1"]}
+{"fn": "closing_wire", "args": ["", "ev-1", "2026-12-21T10:14:03.512044+00:00"]}
+{"fn": "closing_data", "args": ["line one\nline two", "ev-1"]}
+{"fn": "closing_wire", "args": ["line one\nline two", "ev-1", "2026-12-21T10:14:03.512044+00:00"]}
+{"fn": "closing_data", "args": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "ev-1"]}
+{"fn": "closing_wire", "args": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "ev-1", "2026-12-21T10:14:03.512044+00:00"]}
+{"fn": "closing_data", "args": [{"$utf16": [79, 107, 55357]}, "ev-1"]}
+{"fn": "closing_wire", "args": [{"$utf16": [79, 107, 55357]}, "ev-1", "2026-12-21T10:14:03.512044+00:00"]}
+{"fn": "closing_data", "args": [null, "ev-1"]}
+{"fn": "closing_wire", "args": [null, "ev-1", "2026-12-21T10:14:03.512044+00:00"]}
+{"fn": "closing_data", "args": [0, "ev-1"]}
+{"fn": "closing_wire", "args": [0, "ev-1", "2026-12-21T10:14:03.512044+00:00"]}
+{"fn": "closing_data", "args": [12, "ev-1"]}
+{"fn": "closing_wire", "args": [12, "ev-1", "2026-12-21T10:14:03.512044+00:00"]}
+{"fn": "closing_data", "args": [2.5, "ev-1"]}
+{"fn": "closing_wire", "args": [2.5, "ev-1", "2026-12-21T10:14:03.512044+00:00"]}
+{"fn": "closing_data", "args": [true, "ev-1"]}
+{"fn": "closing_wire", "args": [true, "ev-1", "2026-12-21T10:14:03.512044+00:00"]}
+{"fn": "closing_data", "args": [false, "ev-1"]}
+{"fn": "closing_wire", "args": [false, "ev-1", "2026-12-21T10:14:03.512044+00:00"]}
+{"fn": "closing_data", "args": [[], "ev-1"]}
+{"fn": "closing_wire", "args": [[], "ev-1", "2026-12-21T10:14:03.512044+00:00"]}
+{"fn": "closing_data", "args": [["a"], "ev-1"]}
+{"fn": "closing_wire", "args": [["a"], "ev-1", "2026-12-21T10:14:03.512044+00:00"]}
+{"fn": "closing_data", "args": [{"k": "v"}, "ev-1"]}
+{"fn": "closing_wire", "args": [{"k": "v"}, "ev-1", "2026-12-21T10:14:03.512044+00:00"]}
+{"fn": "closing_data", "args": [{"$tuple": ["a", 1]}, "ev-1"]}
+{"fn": "closing_wire", "args": [{"$tuple": ["a", 1]}, "ev-1", "2026-12-21T10:14:03.512044+00:00"]}
+{"fn": "closing_data", "args": [{"$set": [1]}, "ev-1"]}
+{"fn": "closing_wire", "args": [{"$set": [1]}, "ev-1", "2026-12-21T10:14:03.512044+00:00"]}
+{"fn": "closing_data", "args": [{"$bytes": [104]}, "ev-1"]}
+{"fn": "closing_wire", "args": [{"$bytes": [104]}, "ev-1", "2026-12-21T10:14:03.512044+00:00"]}
+{"fn": "closing_data", "args": ["Your mesh is ready: 2.1M cells, every check passed.", ""]}
+{"fn": "closing_wire", "args": ["Your mesh is ready: 2.1M cells, every check passed.", "", "2026-12-21T10:14:03+00:00"]}
+{"fn": "closing_data", "args": ["Your mesh is ready: 2.1M cells, every check passed.", "ev-9"]}
+{"fn": "closing_wire", "args": ["Your mesh is ready: 2.1M cells, every check passed.", "ev-9", "2026-12-21T10:14:03+00:00"]}
+{"fn": "closing_data", "args": ["Your mesh is ready: 2.1M cells, every check passed.", "op-3f2b8c1e:closing"]}
+{"fn": "closing_wire", "args": ["Your mesh is ready: 2.1M cells, every check passed.", "op-3f2b8c1e:closing", "2026-12-21T10:14:03+00:00"]}
+{"fn": "closing_data", "args": ["Your mesh is ready: 2.1M cells, every check passed.", null]}
+{"fn": "closing_wire", "args": ["Your mesh is ready: 2.1M cells, every check passed.", null, "2026-12-21T10:14:03+00:00"]}
+{"fn": "closing_data", "args": ["Your mesh is ready: 2.1M cells, every check passed.", 0]}
+{"fn": "closing_wire", "args": ["Your mesh is ready: 2.1M cells, every check passed.", 0, "2026-12-21T10:14:03+00:00"]}
+{"fn": "closing_data", "args": ["Your mesh is ready: 2.1M cells, every check passed.", false]}
+{"fn": "closing_wire", "args": ["Your mesh is ready: 2.1M cells, every check passed.", false, "2026-12-21T10:14:03+00:00"]}
+{"fn": "closing_data", "args": ["Your mesh is ready: 2.1M cells, every check passed.", 7]}
+{"fn": "closing_wire", "args": ["Your mesh is ready: 2.1M cells, every check passed.", 7, "2026-12-21T10:14:03+00:00"]}
+{"fn": "closing_data", "args": ["Your mesh is ready: 2.1M cells, every check passed.", []]}
+{"fn": "closing_wire", "args": ["Your mesh is ready: 2.1M cells, every check passed.", [], "2026-12-21T10:14:03+00:00"]}
+{"fn": "closing_data", "args": ["Your mesh is ready: 2.1M cells, every check passed.", ["x"]]}
+{"fn": "closing_wire", "args": ["Your mesh is ready: 2.1M cells, every check passed.", ["x"], "2026-12-21T10:14:03+00:00"]}
+{"fn": "closing_data", "args": ["Your mesh is ready: 2.1M cells, every check passed.", {"$utf16": [55357]}]}
+{"fn": "closing_wire", "args": ["Your mesh is ready: 2.1M cells, every check passed.", {"$utf16": [55357]}, "2026-12-21T10:14:03+00:00"]}
+{"fn": "closing_data", "args": ["Your mesh is ready: 2.1M cells, every check passed.", {"a": 1}]}
+{"fn": "closing_wire", "args": ["Your mesh is ready: 2.1M cells, every check passed.", {"a": 1}, "2026-12-21T10:14:03+00:00"]}
+{"fn": "closing_data", "args": ["Your mesh is ready."]}

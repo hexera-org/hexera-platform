@@ -104,6 +104,7 @@ dependencies = [
  "pyo3",
  "serde",
  "serde_json",
+ "stage-look-nodes-rs",
  "stage-words-rs",
  "turn-rs",
  "vocabulary-rs",
@@ -683,6 +684,19 @@ dependencies = [
  "serde",
  "serde_json",
  "spec-fields-rs",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "stage-look-nodes-rs"
+version = "0.1.0"
+dependencies = [
+ "build-graph-detail-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
  "turn-rs",
  "vocabulary-rs",
 ]

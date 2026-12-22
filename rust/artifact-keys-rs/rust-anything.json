@@ -320,9 +320,27 @@
       "uses_instanceof": false
     },
     {
+      "name": "stage_looks_key",
+      "file": "src/meshpipeline/artifact_keys.py",
+      "line": 92,
+      "params": [
+        {
+          "name": "job",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
       "name": "investigation_trace_key",
       "file": "src/meshpipeline/artifact_keys.py",
-      "line": 91,
+      "line": 97,
       "params": [
         {
           "name": "job",
@@ -345,37 +363,6 @@
     },
     {
       "name": "repaired_cad_key",
-      "file": "src/meshpipeline/artifact_keys.py",
-      "line": 96,
-      "params": [
-        {
-          "name": "job",
-          "ts_type": "string",
-          "optional": false,
-          "rest": false
-        },
-        {
-          "name": "digest",
-          "ts_type": "string",
-          "optional": false,
-          "rest": false
-        },
-        {
-          "name": "suffix",
-          "ts_type": "string",
-          "optional": true,
-          "rest": false,
-          "default": "\".step\""
-        }
-      ],
-      "returns": "string",
-      "is_async": false,
-      "is_generator": false,
-      "type_params": [],
-      "uses_instanceof": false
-    },
-    {
-      "name": "returned_cad_key",
       "file": "src/meshpipeline/artifact_keys.py",
       "line": 102,
       "params": [
@@ -406,9 +393,40 @@
       "uses_instanceof": false
     },
     {
+      "name": "returned_cad_key",
+      "file": "src/meshpipeline/artifact_keys.py",
+      "line": 108,
+      "params": [
+        {
+          "name": "job",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "digest",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "suffix",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\".step\""
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
       "name": "held_cad_key",
       "file": "src/meshpipeline/artifact_keys.py",
-      "line": 109,
+      "line": 115,
       "params": [
         {
           "name": "job",
@@ -433,7 +451,7 @@
     {
       "name": "held_record_key",
       "file": "src/meshpipeline/artifact_keys.py",
-      "line": 122,
+      "line": 128,
       "params": [
         {
           "name": "job",
@@ -458,7 +476,7 @@
     {
       "name": "mesh_hints_key",
       "file": "src/meshpipeline/artifact_keys.py",
-      "line": 134,
+      "line": 140,
       "params": [
         {
           "name": "job",
@@ -482,7 +500,7 @@
     {
       "name": "repair_viewer_key",
       "file": "src/meshpipeline/artifact_keys.py",
-      "line": 139,
+      "line": 145,
       "params": [
         {
           "name": "job",
@@ -506,7 +524,7 @@
     {
       "name": "result_key_beside",
       "file": "src/meshpipeline/artifact_keys.py",
-      "line": 144,
+      "line": 150,
       "params": [
         {
           "name": "output_object_key",
@@ -524,7 +542,7 @@
     {
       "name": "progress_key_beside",
       "file": "src/meshpipeline/artifact_keys.py",
-      "line": 148,
+      "line": 154,
       "params": [
         {
           "name": "output_object_key",
@@ -549,5 +567,6 @@
       "reason": "unbounded list for huge generation counts; port with its caller application/privacy_service._erase_bytes, where generations comes from a DB column"
     }
   ],
+  "messages": true,
   "end_state": "scaffold"
 }

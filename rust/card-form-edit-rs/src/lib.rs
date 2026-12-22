@@ -567,21 +567,30 @@ fn place_words_py(
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
-fn plan_form_inner(s: Bound<'_, PyAny>, purpose: String) -> Result<serde_json::Value, String> {
+fn plan_form_inner(
+    s: Bound<'_, PyAny>,
+    purpose: String,
+    facts: Option<Bound<'_, PyAny>>,
+) -> Result<serde_json::Value, String> {
     let s: serde_json::Value = crate::pyconv::FromPy::from_py(&s)?;
-    let out = port::plan_form(s, purpose)?;
+    let facts: Option<serde_json::Value> = match &facts {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let out = port::plan_form(s, purpose, facts)?;
     Ok(out)
 }
 
 /// `plan_form`.
 #[pyfunction]
-#[pyo3(name = "plan_form", signature = (s, *, purpose))]
+#[pyo3(name = "plan_form", signature = (s, *, purpose, facts=None))]
 fn plan_form_py(
     py: Python<'_>,
     s: Bound<'_, PyAny>,
     #[pyo3(from_py_with = crate::py_str::one_purpose)] purpose: String,
+    facts: Option<Bound<'_, PyAny>>,
 ) -> PyResult<Py<PyAny>> {
-    plan_form_inner(s, purpose)
+    plan_form_inner(s, purpose, facts)
         .map_err(crate::error)
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }

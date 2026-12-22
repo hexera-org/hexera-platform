@@ -945,6 +945,20 @@ fn stage_views_index_key_py(
     stage_views_index_key_inner(job).map_err(crate::error)
 }
 
+fn stage_looks_key_inner(job: String) -> Result<String, String> {
+    let out = port::stage_looks_key(job)?;
+    Ok(out)
+}
+
+/// `stage_looks_key`.
+#[pyfunction]
+#[pyo3(name = "stage_looks_key", signature = (job))]
+fn stage_looks_key_py(
+    #[pyo3(from_py_with = crate::py_str::one_job)] job: String,
+) -> PyResult<String> {
+    stage_looks_key_inner(job).map_err(crate::error)
+}
+
 fn engineer_chat_key_inner(session: String, name: String) -> Result<String, String> {
     let out = port::engineer_chat_key(session, name)?;
     Ok(out)
@@ -1158,6 +1172,7 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(crate::build_trace_key_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::stage_view_key_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::stage_views_index_key_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::stage_looks_key_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::engineer_chat_key_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::export_key_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::repair_report_key_py, m)?)?;

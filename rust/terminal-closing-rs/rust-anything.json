@@ -1,0 +1,38 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/terminal_closing.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "terminal-closing-rs",
+  "exports": [
+    {
+      "name": "terminal_closing_text_of",
+      "file": "src/meshpipeline/application/terminal_closing.py",
+      "line": 11,
+      "params": [
+        {
+          "name": "final_result",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "status",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

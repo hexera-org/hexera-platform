@@ -16,6 +16,7 @@ from pydantic import BaseModel
 import meshpipeline.events as E
 import meshpipeline.settings.runtime as rtcfg
 from meshpipeline.api.security import org_dep, owner_dep
+from meshpipeline.application.terminal_closing import terminal_closing_text_of
 from meshpipeline.contracts.event_stream import subscription
 from meshpipeline.trace.policy import project as _trace_project
 
@@ -68,32 +69,10 @@ async def issue_ws_ticket(body: _TicketIn, owner_id: str = Depends(owner_dep),
 
 def terminal_closing_text(job) -> str:
     """The closing line for a job that is already terminal when a socket connects and whose
-    event log carries no closing (crash-dropped, then reaped; or the log has expired).
-
-    The durable application-rendered verdict when there is one - a reaped job now carries a
-    `worker_lost` or `never_started` record, so it renders what happened and how to go again.
-    Without a
-    record the line still says what is true and what to do, never the bare "Job already failed."
-    that read as a shrug."""
+    event log carries no closing: application/terminal_closing.terminal_closing_text_of."""
     _frd = getattr(job, "final_result", None) if job is not None else None
-    if _frd:
-        try:
-            from meshpipeline.application.final_result import FinalResult, render_message
-            return render_message(FinalResult.from_dict(_frd))
-        except Exception:  # noqa: BLE001 - an unreadable record must not break the close
-            pass
     _status = getattr(job, "status", None) if job is not None else None
-    _value = getattr(_status, "value", _status)
-    # (api R3: never "say run it again" - a typed go starts nothing; the card's Proceed does: final_result.GO_AGAIN)
-    if _value == "failed":
-        from meshpipeline.application.final_result import GO_AGAIN
-        return f"This run was marked failed before a result record was written. {GO_AGAIN}"
-    if _value == "cancelled":
-        from meshpipeline.application.final_result import CANCELLED_MESSAGE, GO_AGAIN
-        return f"{CANCELLED_MESSAGE} No mesh was delivered. {GO_AGAIN}"
-    if _value == "succeeded":
-        return "This run already succeeded; the result and its downloads are on the job record."
-    return "This run has ended; what happened is on the job record."
+    return terminal_closing_text_of(_frd, getattr(_status, "value", _status))
 
 
 async def _authenticate_ws(websocket: WebSocket, job_id: str) -> str | None:

@@ -137,17 +137,13 @@ pub fn display_name(vocabulary: String, key: String) -> Result<String, String> {
 /// has not assigned kept as it is and, like NUL, neither cased nor case-ignorable there.
 /// Shared by the ports as CPython 3.12's own `str.lower`.
 pub fn lower(s: &str) -> String {
-    let unassigned = |c: char| get_general_category(c) == G::Unassigned;
-    let neutral: String = s
-        .chars()
-        .map(|c| if unassigned(c) { '\0' } else { c })
-        .collect();
+    let neutral: String = s.chars().map(as15).collect();
     let whole: Vec<char> = neutral.to_lowercase().chars().collect();
     let mut out = String::new();
     let mut at = 0;
     for (c, n) in s.chars().zip(neutral.chars()) {
         let len = n.to_lowercase().count();
-        if unassigned(c) {
+        if n != c {
             out.push(c)
         } else {
             out.extend(&whole[at..at + len])
@@ -162,10 +158,23 @@ pub fn unknown_letter(c: char) -> bool {
     get_general_category(c) == G::Unassigned
 }
 
+/// A character as Rust's case tables must read it to give Unicode 15's (CPython 3.12's) casing: one Unicode 15 leaves
+/// unassigned is neither cased nor case-ignorable (U+0378), U+0295 is a cased small letter there (Lo since Unicode 16:
+/// U+0138 stands in, a small letter with no case mapping) and U+1171E a case-ignorable mark (Mc since Unicode 16: U+0300
+/// stands in). None of them has a case mapping in Unicode 15.
+pub fn as15(c: char) -> char {
+    match c {
+        '\u{295}' => '\u{138}',
+        '\u{1171E}' => '\u{300}',
+        _ if unknown_letter(c) => '\u{378}',
+        _ => c,
+    }
+}
+
 /// A case mapping as Unicode 15 (CPython 3.12) has it: a character Unicode 15 leaves unassigned,
 /// or a newer mapping onto one, keeps the character as it is.
 pub fn known_case(c: char, mapped: String) -> String {
-    if unknown_letter(c) || mapped.chars().any(unknown_letter) {
+    if as15(c) != c || mapped.chars().any(unknown_letter) {
         c.into()
     } else {
         mapped
@@ -195,8 +204,7 @@ pub fn title(c: char) -> String {
 /// `s.capitalize()`: the first character in title case, the rest in lower case (final sigma
 /// judged on the whole string).
 pub fn capitalize(s: &str) -> String {
-    // a character Unicode 15 leaves unassigned is neither cased nor case-ignorable there, as U+0378
-    let sub = |c: char| if unknown_letter(c) { '\u{378}' } else { c };
+    let sub = as15;
     let (lower, mut chars) = (
         s.chars().map(sub).collect::<String>().to_lowercase(),
         s.chars(),
@@ -218,7 +226,7 @@ pub fn capitalize(s: &str) -> String {
 /// `s.title()`: each character after a cased one lowered (final sigma read in the whole string), the others in title
 /// case (Unicode 15, as CPython 3.12).
 pub fn title_case(s: &str) -> String {
-    let sub = |c: char| if unknown_letter(c) { '\u{378}' } else { c };
+    let sub = as15;
     let (lower, mut at, mut out, mut cased) = (
         s.chars().map(sub).collect::<String>().to_lowercase(),
         0,
@@ -234,11 +242,11 @@ pub fn title_case(s: &str) -> String {
         };
         at += n;
         // cased: lower, upper or title case (Lt)
-        cased = !unknown_letter(c)
-            && (c.is_lowercase()
-                || c.is_uppercase()
-                || "ǅǈǋǲᾼῌῼ".contains(c)
-                || (0x1F88..0x1FB0).contains(&u32::from(c)) && u32::from(c) & 8 != 0);
+        let k = as15(c);
+        cased = k.is_lowercase()
+            || k.is_uppercase()
+            || "ǅǈǋǲᾼῌῼ".contains(k)
+            || (0x1F88..0x1FB0).contains(&u32::from(k)) && u32::from(k) & 8 != 0;
     }
     out
 }
@@ -254,6 +262,13 @@ mod tests {
             "Hello World O'Neil Σίσυφος ǅx Fine"
         );
         assert_eq!(capitalize("ßtraße"), "Sstraße");
+        // Unicode 15's casing where Rust's newer tables differ: U+0295 cased, U+1171E case-ignorable
+        assert_eq!(title_case("aʕb xΣʕ"), "Aʕb Xσʕ");
+        assert_eq!(
+            lower("A\u{1171E}Σ xΣ\u{1171E}a"),
+            "a\u{1171E}ς xσ\u{1171E}a"
+        );
+        assert_eq!(capitalize("ʕΣ"), "ʕς");
     }
 
     #[test]
