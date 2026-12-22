@@ -45,7 +45,7 @@
     {
       "name": "regions_of",
       "file": "src/meshpipeline/render/view_shape.py",
-      "line": 65,
+      "line": 68,
       "params": [
         {
           "name": "surface",
@@ -63,7 +63,7 @@
     {
       "name": "with_regions",
       "file": "src/meshpipeline/render/view_shape.py",
-      "line": 110,
+      "line": 113,
       "params": [
         {
           "name": "surface",

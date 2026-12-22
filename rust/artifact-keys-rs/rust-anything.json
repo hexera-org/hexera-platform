@@ -159,7 +159,7 @@
     {
       "name": "engineer_chat_key",
       "file": "src/meshpipeline/artifact_keys.py",
-      "line": 47,
+      "line": 52,
       "params": [
         {
           "name": "session",
@@ -183,7 +183,7 @@
     {
       "name": "export_key",
       "file": "src/meshpipeline/artifact_keys.py",
-      "line": 52,
+      "line": 57,
       "params": [
         {
           "name": "job",
@@ -207,7 +207,7 @@
     {
       "name": "repair_report_key",
       "file": "src/meshpipeline/artifact_keys.py",
-      "line": 57,
+      "line": 62,
       "params": [
         {
           "name": "job",
@@ -232,7 +232,7 @@
     {
       "name": "signoff_report_key",
       "file": "src/meshpipeline/artifact_keys.py",
-      "line": 70,
+      "line": 75,
       "params": [
         {
           "name": "job",
@@ -256,7 +256,7 @@
     {
       "name": "investigation_trace_key",
       "file": "src/meshpipeline/artifact_keys.py",
-      "line": 75,
+      "line": 91,
       "params": [
         {
           "name": "job",
@@ -280,7 +280,7 @@
     {
       "name": "repaired_cad_key",
       "file": "src/meshpipeline/artifact_keys.py",
-      "line": 80,
+      "line": 96,
       "params": [
         {
           "name": "job",
@@ -311,7 +311,7 @@
     {
       "name": "returned_cad_key",
       "file": "src/meshpipeline/artifact_keys.py",
-      "line": 86,
+      "line": 102,
       "params": [
         {
           "name": "job",
@@ -342,7 +342,7 @@
     {
       "name": "held_cad_key",
       "file": "src/meshpipeline/artifact_keys.py",
-      "line": 93,
+      "line": 109,
       "params": [
         {
           "name": "job",
@@ -367,7 +367,7 @@
     {
       "name": "held_record_key",
       "file": "src/meshpipeline/artifact_keys.py",
-      "line": 106,
+      "line": 122,
       "params": [
         {
           "name": "job",
@@ -392,7 +392,7 @@
     {
       "name": "mesh_hints_key",
       "file": "src/meshpipeline/artifact_keys.py",
-      "line": 118,
+      "line": 134,
       "params": [
         {
           "name": "job",
@@ -416,7 +416,7 @@
     {
       "name": "repair_viewer_key",
       "file": "src/meshpipeline/artifact_keys.py",
-      "line": 123,
+      "line": 139,
       "params": [
         {
           "name": "job",
@@ -440,7 +440,7 @@
     {
       "name": "result_key_beside",
       "file": "src/meshpipeline/artifact_keys.py",
-      "line": 128,
+      "line": 144,
       "params": [
         {
           "name": "output_object_key",
@@ -458,7 +458,7 @@
     {
       "name": "progress_key_beside",
       "file": "src/meshpipeline/artifact_keys.py",
-      "line": 132,
+      "line": 148,
       "params": [
         {
           "name": "output_object_key",

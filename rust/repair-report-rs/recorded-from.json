@@ -1,14 +1,15 @@
 {
   "unit": "src/meshpipeline/render/repair_report.py",
-  "files": 10,
-  "fingerprint": "3ecc6c2b999e97f0",
+  "files": 11,
+  "fingerprint": "f97765a657ff2ea7",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
     "src/meshpipeline/contracts/event_stream.py": "16c9a3e5dc3b5f8991c8b12cb93a3ff1ef2c6c0f955526b0872c8ddfb412e27b",
-    "src/meshpipeline/contracts/narration.py": "605cdb0ecfd79c0ea06a2045f5744eb42213f92c99b388f083054f302cbebd99",
+    "src/meshpipeline/contracts/narration.py": "e070faa137774c23b4117df7907e6f607b39ff08a09922ec2110b92eaad3b7fa",
     "src/meshpipeline/contracts/quality_limits.py": "b597553948f729a5312e093417d758e2a83f9fca18e48b9defd1104f65f8b88b",
     "src/meshpipeline/contracts/repair_plain.py": "3f5162b66894e7e23346248630e0a4ec4d68fe5433c14ad2edc138269e28f286",
+    "src/meshpipeline/contracts/stage_words.py": "49b4065f689e7c8c212a4300f013312a30291658d4a1a690dd394f12338949cf",
     "src/meshpipeline/pipeline/__init__.py": "81d13633fdcf3b1f208cf38a55136ea9c6fb1bb40da855ff65722f7a3d54280f",
     "src/meshpipeline/pipeline/repair_result.py": "a6e716a2f3cc72ae47380d65629a0150975c3a325a8d6223a1676b36eeb9709f",
     "src/meshpipeline/render/__init__.py": "00bb0915aeddee5fd4e9a706c4356d47b77eb938ba41377950c08eff675a6b20",
@@ -57,6 +58,7 @@
     "src/meshpipeline/contracts/narration.py",
     "src/meshpipeline/contracts/quality_limits.py",
     "src/meshpipeline/contracts/repair_plain.py",
+    "src/meshpipeline/contracts/stage_words.py",
     "src/meshpipeline/pipeline/__init__.py",
     "src/meshpipeline/pipeline/repair_result.py",
     "src/meshpipeline/render/__init__.py"

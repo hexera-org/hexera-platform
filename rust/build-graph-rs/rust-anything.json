@@ -1,0 +1,185 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/build_graph.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "build-graph-rs",
+  "exports": [
+    {
+      "name": "parse_events",
+      "file": "src/meshpipeline/application/build_graph.py",
+      "line": 96,
+      "params": [
+        {
+          "name": "raw",
+          "ts_type": "unknown[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown>[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "mesher_runs",
+      "file": "src/meshpipeline/application/build_graph.py",
+      "line": 109,
+      "params": [
+        {
+          "name": "events",
+          "ts_type": "Record<string, unknown>[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown>[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "edges_of",
+      "file": "src/meshpipeline/application/build_graph.py",
+      "line": 585,
+      "params": [
+        {
+          "name": "nodes",
+          "ts_type": "Record<string, unknown>[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown>[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "graph_of",
+      "file": "src/meshpipeline/application/build_graph.py",
+      "line": 623,
+      "params": [
+        {
+          "name": "build",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "trace",
+          "ts_type": "Record<string, unknown> | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "events",
+          "ts_type": "unknown[]",
+          "optional": true,
+          "rest": false,
+          "default": "()",
+          "keyword_only": true
+        },
+        {
+          "name": "check",
+          "ts_type": "Record<string, unknown> | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "repair",
+          "ts_type": "Record<string, unknown> | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "outputs",
+          "ts_type": "Record<string, unknown>[] | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "now",
+          "ts_type": "unknown",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "views",
+          "ts_type": "Record<string, string> | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        }
+      ],
+      "returns": "Record<string, unknown>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "family_of",
+      "file": "src/meshpipeline/application/build_graph.py",
+      "line": 657,
+      "params": [
+        {
+          "name": "study",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "members",
+          "ts_type": "tuple[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "read_trace",
+      "file": "src/meshpipeline/application/build_graph.py",
+      "line": 719,
+      "reason": "reads the job's trace from the object store; the Rust route reads it"
+    },
+    {
+      "name": "aevents",
+      "file": "src/meshpipeline/application/build_graph.py",
+      "line": 732,
+      "reason": "async: calling it returns a coroutine, not its result"
+    },
+    {
+      "name": "read_check",
+      "file": "src/meshpipeline/application/build_graph.py",
+      "line": 751,
+      "reason": "reads the stored check record; the Rust route reads it"
+    }
+  ],
+  "messages": true,
+  "end_state": "replace"
+}

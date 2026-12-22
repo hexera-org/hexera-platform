@@ -235,6 +235,16 @@ fn rank(key: &str) -> (u8, usize) {
     field(key).map_or((1, 10_000), |(i, f)| (u8::from(f[3] != "s"), i))
 }
 
+/// The keys of `FIELDS` whose kind is "setting", in the catalogue's order.
+pub fn setting_keys() -> Vec<&'static str> {
+    FIELDS
+        .split(';')
+        .map(|f| f.split('|').collect::<Vec<_>>())
+        .filter(|f| f.len() > 3 && f[3] == "s")
+        .map(|f| f[0])
+        .collect()
+}
+
 /// Port of `field_info`.
 pub fn field_info(key: String) -> Result<Value, String> {
     Ok(info(&key))

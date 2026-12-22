@@ -1,0 +1,112 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/build_graph_detail.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "build-graph-detail-rs",
+  "exports": [
+    {
+      "name": "attach_data",
+      "file": "src/meshpipeline/application/build_graph_detail.py",
+      "line": 366,
+      "params": [
+        {
+          "name": "nodes",
+          "ts_type": "Record<string, unknown>[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "trace",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "check",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "repair",
+          "ts_type": "Record<string, unknown> | undefined",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "outputs",
+          "ts_type": "Record<string, unknown>[] | undefined",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        }
+      ],
+      "returns": "Record<string, unknown>[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "views_data",
+      "file": "src/meshpipeline/application/build_graph_detail.py",
+      "line": 373,
+      "params": [
+        {
+          "name": "nodes",
+          "ts_type": "Record<string, unknown>[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "refs",
+          "ts_type": "Record<string, string> | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "live",
+          "ts_type": "boolean",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "delivered",
+          "ts_type": "unknown",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        }
+      ],
+      "returns": "Record<string, unknown>[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "attach",
+      "file": "src/meshpipeline/application/build_graph_detail.py",
+      "line": 266,
+      "reason": "returns nothing: the recording only compares return values, so a port that does nothing would pass"
+    },
+    {
+      "name": "views",
+      "file": "src/meshpipeline/application/build_graph_detail.py",
+      "line": 339,
+      "reason": "returns nothing: the recording only compares return values, so a port that does nothing would pass"
+    }
+  ],
+  "messages": true,
+  "end_state": "replace"
+}

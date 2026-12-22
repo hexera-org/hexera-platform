@@ -1,0 +1,32 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/contracts/stage_words.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "stage-words-rs",
+  "exports": [
+    {
+      "name": "stage_words",
+      "file": "src/meshpipeline/contracts/stage_words.py",
+      "line": 78,
+      "params": [
+        {
+          "name": "key",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

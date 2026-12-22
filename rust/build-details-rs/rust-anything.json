@@ -1,0 +1,144 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/build_details.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "build-details-rs",
+  "exports": [
+    {
+      "name": "measures_of",
+      "file": "src/meshpipeline/application/build_details.py",
+      "line": 65,
+      "params": [
+        {
+          "name": "spreads",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "metrics",
+          "ts_type": "Mapping[] | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "settings_differ",
+      "file": "src/meshpipeline/application/build_details.py",
+      "line": 92,
+      "params": [
+        {
+          "name": "build",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "others",
+          "ts_type": "Mapping[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "verdict_of",
+      "file": "src/meshpipeline/application/build_details.py",
+      "line": 113,
+      "params": [
+        {
+          "name": "build",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "final_result",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "details_of",
+      "file": "src/meshpipeline/application/build_details.py",
+      "line": 128,
+      "params": [
+        {
+          "name": "build",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "others",
+          "ts_type": "Mapping[]",
+          "optional": true,
+          "rest": false,
+          "default": "()",
+          "keyword_only": true
+        },
+        {
+          "name": "spreads",
+          "ts_type": "Mapping | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "metrics",
+          "ts_type": "Mapping[] | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "outputs",
+          "ts_type": "Mapping[] | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "final_result",
+          "ts_type": "Mapping | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

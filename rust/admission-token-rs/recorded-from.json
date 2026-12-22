@@ -1,7 +1,7 @@
 {
   "unit": "src/meshpipeline/agents/intake/admission_token.py",
   "files": 61,
-  "fingerprint": "bb901188c2cd8214",
+  "fingerprint": "9faeb5bdab3e75e3",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/agents/__init__.py": "5cd9206ff2bfd4e01a7364758d798e890014445ffc8bafc3ae94f0c0a44c2d42",
@@ -62,7 +62,7 @@
     "src/meshpipeline/pipeline/enums.py": "f89d6c5bb7cf4399c2ea955886b092fe7f450ccfd97e28c3df532e8ed02e32b5",
     "src/meshpipeline/settings/__init__.py": "0976c40e07735e3c5005c3d35a36bc00379c957f3ecd97abf98beec3666a16ac",
     "src/meshpipeline/settings/env.py": "2b1a87c39e718506c23e8898a4ecf943af1d720d40a291c5d9ccaef81607dc0d",
-    "src/meshpipeline/settings/inventory.py": "c04c2afe15eac6a858f0000cc50cf41d331b2da1a6ce212f2dad536854f60645",
+    "src/meshpipeline/settings/inventory.py": "462526cd258afe746bf0d03735b470ae0ca116b970d69659c3981cb0ad00b0ba",
     "src/meshpipeline/settings/runtime.py": "2f00e0e0e911339dbed7950e0db32896e060dc65392339e540b3f1418cbc15a2"
   },
   "closure": 2,

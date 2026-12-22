@@ -3,28 +3,6 @@
 version = 4
 
 [[package]]
-name = "admission-rules-rs"
-version = "0.1.0"
-dependencies = [
- "capability-rs",
- "display-names-rs",
- "ground-plane-rs",
- "measured-setup-rs",
- "mimalloc",
- "num-bigint",
- "num-traits",
- "patch-names-rs",
- "purposes-rs",
- "pyo3",
- "serde",
- "serde_json",
- "turn-rs",
- "unicode-general-category",
- "unit-clarification-rs",
- "vocabulary-rs",
-]
-
-[[package]]
 name = "aho-corasick"
 version = "1.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -53,18 +31,6 @@ name = "bit-vec"
 version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5e764a1d40d510daf35e07be9eb06e75770908c27d411ee6c92109c9840eaaf7"
-
-[[package]]
-name = "capability-rs"
-version = "0.1.0"
-dependencies = [
- "display-names-rs",
- "mimalloc",
- "pyo3",
- "serde",
- "serde_json",
- "unicode-general-category",
-]
 
 [[package]]
 name = "cc"
@@ -139,17 +105,6 @@ name = "foldhash"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
-
-[[package]]
-name = "geometry-units-rs"
-version = "0.1.0"
-dependencies = [
- "mimalloc",
- "pyo3",
- "serde",
- "serde_json",
- "vocabulary-rs",
-]
 
 [[package]]
 name = "ground-plane-rs"
@@ -408,7 +363,6 @@ dependencies = [
 name = "run-outcome-rs"
 version = "0.1.0"
 dependencies = [
- "admission-rules-rs",
  "ground-plane-rs",
  "mimalloc",
  "num-bigint",
@@ -416,6 +370,7 @@ dependencies = [
  "said-kind-rs",
  "serde",
  "serde_json",
+ "turn-rs",
  "vocabulary-rs",
 ]
 
@@ -530,40 +485,6 @@ name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
-
-[[package]]
-name = "unit-clarification-rs"
-version = "0.1.0"
-dependencies = [
- "consent-rs",
- "display-names-rs",
- "fancy-regex",
- "geometry-units-rs",
- "ground-plane-rs",
- "mimalloc",
- "pyo3",
- "serde",
- "serde_json",
- "turn-rs",
- "unicode-general-category",
- "unit-plausibility-rs",
- "vocabulary-rs",
-]
-
-[[package]]
-name = "unit-plausibility-rs"
-version = "0.1.0"
-dependencies = [
- "geometry-units-rs",
- "ground-plane-rs",
- "measured-setup-rs",
- "mimalloc",
- "pyo3",
- "serde",
- "serde_json",
- "unicode-general-category",
- "vocabulary-rs",
-]
 
 [[package]]
 name = "vocabulary-rs"

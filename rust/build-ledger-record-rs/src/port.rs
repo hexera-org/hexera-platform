@@ -21,7 +21,7 @@ pub const STATUS_WORDS: [(&str, &str); 7] = [
     ("not_delivered", "Not delivered"), ("stopped", "Stopped"),
 ];
 #[rustfmt::skip]
-const STEP_NAMES: [(&str, &str); 5] = [
+pub const STEP_NAMES: [(&str, &str); 5] = [
     ("ready", "Getting the machine ready"), ("surface", "Meshing the surface"),
     ("volume", "Filling the volume"), ("layers", "Boundary layers"), ("improve", "Improving the elements"),
 ];

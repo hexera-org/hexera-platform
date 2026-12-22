@@ -19,6 +19,8 @@ from collections.abc import Iterable, Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any
 
+from meshpipeline.application.build_graph_detail import _CONTROL_META, OP_STAGE, _changed  # noqa: F401 - re-exported
+
 logger = logging.getLogger(__name__)
 
 #: every field a node may carry; a field with no data is absent
@@ -36,20 +38,12 @@ LABELS = {"cad": "CAD in", "check": "Check", "repair": "Repair", "surface": "Sur
 SURFACE_KINDS = ("machine", "read", "measure", "refine")
 #: the ledger's step keys (application/build_ledger_record.STEP_NAMES) that belong to the surface node
 SURFACE_STEPS = ("ready", "surface")
-#: which node a mesher command (the engineer's control `op`) is an input of; an op not named is the volume node's
-OP_STAGE = {"size": "surface", "graded_size": "surface", "expression_size": "surface", "auto_refinement": "surface",
-            "small_features": "surface", "mesh_faces_as_one": "surface", "count_target": "surface",
-            "growth": "surface", "exports": "export", "group": "export",
-            # a flow mesh's far-field box and its boundary layers are nodes of their own when the build set them
-            "domain": "far_field", "flow": "far_field", "ground": "far_field", "layers": "layers"}
 #: the mesher steps (contracts/narration.STAGES keys) of those two nodes: the far-field box's starting cells (snappy's
 #: background mesh) and the layer pass
 FAR_FIELD_STEPS = ("background",)
 LAYER_STEPS = ("layers",)
 #: the event types the graph reads from a run's log (events/)
 EVENT_TYPES = ("meshing", "meshed", "mesh_stage", "narrate", "repair_progress", "verdict")
-#: a control's fields that are bookkeeping, not a value
-_CONTROL_META = ("id", "op", "sources", "note", "warnings")
 
 
 # ------------------------------------------------------------------------------------------------------------ clock
@@ -227,20 +221,6 @@ def _inputs(controls: Iterable[Mapping[str, Any]], stage: str) -> list[dict[str,
             continue
         value = {k: v for k, v in c.items() if k not in _CONTROL_META}
         out.append({k: v for k, v in (("key", str(c["op"])), ("id", c.get("id")), ("value", value)) if v})
-    return out
-
-
-def _changed(prev: list[Mapping[str, Any]], now: list[Mapping[str, Any]]) -> list[dict[str, Any]]:
-    """The commands of a fix round that the build before it did not have (a new or changed command), as inputs."""
-    def sig(c: Mapping[str, Any]) -> str:
-        return json.dumps({k: v for k, v in c.items() if k not in ("id", "sources", "note", "warnings")},
-                          sort_keys=True, default=str)
-    before = {sig(c) for c in prev or [] if isinstance(c, Mapping)}
-    out = []
-    for c in now or []:
-        if isinstance(c, Mapping) and c.get("op") and sig(c) not in before:
-            out.append({k: v for k, v in (("key", str(c["op"])), ("id", c.get("id")),
-                                          ("value", {k: v for k, v in c.items() if k not in _CONTROL_META})) if v})
     return out
 
 

@@ -1,12 +1,12 @@
 {
   "unit": "src/meshpipeline/render/spread_records.py",
   "files": 4,
-  "fingerprint": "f5612b4105437053",
+  "fingerprint": "0b8f1e4bb29356b8",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/render/__init__.py": "00bb0915aeddee5fd4e9a706c4356d47b77eb938ba41377950c08eff675a6b20",
     "src/meshpipeline/render/spread_records.py": "6816a9e1db17a4ad1e3f2d07c03a5d23ecd4ffa224eb3d695cc74070b2a231d5",
-    "src/meshpipeline/render/view_shape.py": "7f3b399b4156a53cc7a45072727f62a107760a7d9b96672edf9c4144881e7171"
+    "src/meshpipeline/render/view_shape.py": "5c867d0387f8e2f77769bd2e52645febaa14bfebefb5ea1461dee21017f9c477"
   },
   "closure": 2,
   "loosened": {

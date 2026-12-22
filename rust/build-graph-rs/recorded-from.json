@@ -1,0 +1,82 @@
+{
+  "unit": "src/meshpipeline/application/build_graph.py",
+  "files": 12,
+  "fingerprint": "024fb5a438c686ad",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
+    "src/meshpipeline/application/build_graph.py": "7ecb4ca8a553c9428c683d5ba44e0cc726522ba4806c39e11b8298c42e56e12a",
+    "src/meshpipeline/application/build_graph_detail.py": "255820372d7536f704183ed255537def6ec4f56917c169d6feae810e3b07724b",
+    "src/meshpipeline/application/build_ledger_record.py": "93ab508224b795653ae5d8917a1d0025c160377ede5dbc2912925f5aa6f3bbb0",
+    "src/meshpipeline/application/geometry_check.py": "db061b998536730ac39634937693847aa7722d37c97a5e584316ba8a6ab8c907",
+    "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
+    "src/meshpipeline/contracts/event_stream.py": "16c9a3e5dc3b5f8991c8b12cb93a3ff1ef2c6c0f955526b0872c8ddfb412e27b",
+    "src/meshpipeline/contracts/narration.py": "e070faa137774c23b4117df7907e6f607b39ff08a09922ec2110b92eaad3b7fa",
+    "src/meshpipeline/contracts/quality_limits.py": "b597553948f729a5312e093417d758e2a83f9fca18e48b9defd1104f65f8b88b",
+    "src/meshpipeline/contracts/stage_words.py": "49b4065f689e7c8c212a4300f013312a30291658d4a1a690dd394f12338949cf",
+    "src/meshpipeline/contracts/workspace.py": "2a18edb3b4650cd91a867f81b53842348a77725717028d65df60dc4235acaf79"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 1801,
+  "cases_hash": "dc3035cbe4a0820d",
+  "coverage": {
+    "lines": 598,
+    "reached": 568,
+    "files": [
+      {
+        "file": "src/meshpipeline/application/build_graph.py",
+        "lines": 598,
+        "reached": 568,
+        "missed": "63, 721-729, 734-743, 745-748, 752-757"
+      }
+    ]
+  },
+  "generated": 1801,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/application/__init__.py",
+    "src/meshpipeline/application/build_graph_detail.py",
+    "src/meshpipeline/application/build_ledger_record.py",
+    "src/meshpipeline/application/geometry_check.py",
+    "src/meshpipeline/contracts/__init__.py",
+    "src/meshpipeline/contracts/event_stream.py",
+    "src/meshpipeline/contracts/narration.py",
+    "src/meshpipeline/contracts/quality_limits.py",
+    "src/meshpipeline/contracts/stage_words.py",
+    "src/meshpipeline/contracts/workspace.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "build-graph-rs",
+      "--messages",
+      "--inputs",
+      "build-graph-rs/inputs.jsonl"
+    ],
+    "cwd": ".."
+  }
+}

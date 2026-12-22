@@ -972,6 +972,20 @@ impl Scanner<'_> {
     }
 }
 
+/// `json.loads(text)` for a str: the value, or None where it raises `JSONDecodeError` (a `ValueError`); any other
+/// error is Python's own. Shared with build-graph-rs, which reads a run's log with it.
+pub fn loads(text: &str) -> Result<Option<Value>, String> {
+    let chars: Vec<char> = text.chars().collect();
+    if chars.first() == Some(&'\u{feff}') {
+        return Ok(None);
+    }
+    let scan = Scanner { s: &chars };
+    match scan.decode(scan.skip(0))? {
+        Ok((got, end)) if scan.skip(end) == chars.len() => Ok(Some(got)),
+        _ => Ok(None),
+    }
+}
+
 // ------------------------------------------------------------------------------------- the answer
 
 /// Port of `parse`: (the answer, "") or (None, why it cannot be read, in plain words with where).

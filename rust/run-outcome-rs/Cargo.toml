@@ -14,10 +14,10 @@ pyo3 = { version = "0.30", features = ["extension-module", "abi3-py39"] }
 serde = "1"
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip", "unbounded_depth"] }
 mimalloc = { version = "0.1", features = ["local_dynamic_tls"] }
+turn-rs = { path = "../turn-rs", default-features = false }
 vocabulary-rs = { path = "../vocabulary-rs", default-features = false }
 ground-plane-rs = { path = "../ground-plane-rs", default-features = false }
 said-kind-rs = { path = "../said-kind-rs", default-features = false }
-admission-rules-rs = { path = "../admission-rules-rs", default-features = false }
 num-bigint = "0.4"
 
 [features]

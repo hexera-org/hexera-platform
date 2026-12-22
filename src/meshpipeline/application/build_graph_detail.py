@@ -13,6 +13,7 @@
 #   artifacts are stored).
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -58,6 +59,30 @@ LIGHT_KINDS = {
     "round_surface": ("surface", ("surface", "fix")),
 }
 
+#: which node a mesher command (the engineer's control `op`) is an input of; an op not named is the volume node's
+OP_STAGE = {"size": "surface", "graded_size": "surface", "expression_size": "surface", "auto_refinement": "surface",
+            "small_features": "surface", "mesh_faces_as_one": "surface", "count_target": "surface",
+            "growth": "surface", "exports": "export", "group": "export",
+            # a flow mesh's far-field box and its boundary layers are nodes of their own when the build set them
+            "domain": "far_field", "flow": "far_field", "ground": "far_field", "layers": "layers"}
+
+#: a control's fields that are bookkeeping, not a value
+_CONTROL_META = ("id", "op", "sources", "note", "warnings")
+
+
+def _changed(prev: list[Mapping[str, Any]], now: list[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """The commands of a fix round that the build before it did not have (a new or changed command), as inputs."""
+    def sig(c: Mapping[str, Any]) -> str:
+        return json.dumps({k: v for k, v in c.items() if k not in ("id", "sources", "note", "warnings")},
+                          sort_keys=True, default=str)
+    before = {sig(c) for c in prev or [] if isinstance(c, Mapping)}
+    out = []
+    for c in now or []:
+        if isinstance(c, Mapping) and c.get("op") and sig(c) not in before:
+            out.append({k: v for k, v in (("key", str(c["op"])), ("id", c.get("id")),
+                                          ("value", {k: v for k, v in c.items() if k not in _CONTROL_META})) if v})
+    return out
+
 
 def _m(v: Any) -> Mapping[str, Any]:
     return v if isinstance(v, Mapping) else {}
@@ -87,7 +112,6 @@ def _why(c: Mapping[str, Any]) -> dict[str, Any]:
 
 def _asked(controls: list[Mapping[str, Any]], ops: tuple[str, ...] | None = None, *,
            stage: str | None = None) -> list[dict[str, Any]]:
-    from meshpipeline.application.build_graph import OP_STAGE
     out = []
     for c in controls:
         op = str(c.get("op") or "")
@@ -242,7 +266,6 @@ def _export(outputs: list[Mapping[str, Any]] | None, controls: list[Mapping[str,
 def attach(nodes: list[dict[str, Any]], *, trace: Mapping[str, Any], check: Mapping[str, Any],
            repair: Mapping[str, Any] | None, outputs: list[Mapping[str, Any]] | None) -> None:
     """Each node's `detail` from the records (in place). A node whose records hold nothing for it gets none."""
-    from meshpipeline.application.build_graph import _changed
     rows = [dict(r) for r in trace.get("builds") or [] if isinstance(r, Mapping)]
     by_id = {str(r.get("id")): r for r in rows if r.get("id")}
     decisions = [d for d in trace.get("decisions") or [] if isinstance(d, Mapping)]
@@ -339,4 +362,20 @@ def views(nodes: list[dict[str, Any]], refs: Mapping[str, str] | None, *, live: 
             n["views"] = got
 
 
-__all__ = ["DETAIL_KEYS", "LIGHT_KINDS", "MESH_VIEWS", "ROUND_NUMBERS", "VIEW_KINDS", "attach", "views"]
+# --------------------------------------------------------------- as plain data (rust/build-graph-detail-rs ports these) ----
+def attach_data(nodes: list[dict[str, Any]], *, trace: Mapping[str, Any], check: Mapping[str, Any],
+                repair: Mapping[str, Any] | None, outputs: list[Mapping[str, Any]] | None) -> list[dict[str, Any]]:
+    """`attach`, with the nodes it filled returned."""
+    attach(nodes, trace=trace, check=check, repair=repair, outputs=outputs)
+    return nodes
+
+
+def views_data(nodes: list[dict[str, Any]], refs: Mapping[str, str] | None, *, live: bool,
+               delivered: Any = None) -> list[dict[str, Any]]:
+    """`views`, with the nodes it filled returned."""
+    views(nodes, refs, live=live, delivered=delivered)
+    return nodes
+
+
+__all__ = ["DETAIL_KEYS", "LIGHT_KINDS", "MESH_VIEWS", "ROUND_NUMBERS", "VIEW_KINDS", "attach", "attach_data", "views",
+           "views_data"]
