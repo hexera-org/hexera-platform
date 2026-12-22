@@ -44,16 +44,6 @@ def _bbox(shape):
     return box
 
 
-def _distance(a, b) -> float | None:
-    from OCP.BRepExtrema import BRepExtrema_DistShapeShape
-
-    try:
-        dist = BRepExtrema_DistShapeShape(a, b)
-        return float(dist.Value()) if dist.IsDone() else None
-    except Exception:  # noqa: BLE001
-        return None
-
-
 def _touch_mm(mesh_size: float) -> float:
     from meshpipeline.cad.repair import mesh_probe
     from meshpipeline.cad.repair.mesh_clash import touching_margin_mm

@@ -1714,7 +1714,8 @@ def investigator_row(records) -> dict:
 
 
 def _outcome_of(record: dict) -> dict:
-    from meshpipeline.cad.repair import investigation_trace
+    # (the v3 record readers, kept in devtools since #628 removed cad/repair/investigation_trace.py)
+    investigation_trace = _load_sibling("investigation_records")
 
     row = investigation_trace.outcome(record)
     verdict = record.get("verdict")
@@ -1727,9 +1728,10 @@ def _outcome_of(record: dict) -> dict:
 
 def review_rows(measured: dict | None) -> dict:
     """The row's `packages` block: every package the session judged, with its review verdict and
-    measured objection (investigation_trace.review_of: prose-free). EMPTY when no region run
+    measured objection (investigation_records.review_of: prose-free). EMPTY when no region run
     judged a package, so a row gains no key it did not have."""
-    from meshpipeline.cad.repair import investigation_trace
+    # (the v3 record readers, kept in devtools since #628 removed cad/repair/investigation_trace.py)
+    investigation_trace = _load_sibling("investigation_records")
 
     packages = ((measured or {}).get("regions") or {}).get("packages") or []
     if not packages:
