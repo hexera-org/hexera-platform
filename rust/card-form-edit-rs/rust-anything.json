@@ -1,0 +1,277 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/card_form_edit.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "card-form-edit-rs",
+  "exports": [
+    {
+      "name": "effective",
+      "file": "src/meshpipeline/application/card_form_edit.py",
+      "line": 97,
+      "params": [
+        {
+          "name": "controls",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown>[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "place_words",
+      "file": "src/meshpipeline/application/card_form_edit.py",
+      "line": 127,
+      "params": [
+        {
+          "name": "where",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "names",
+          "ts_type": "Record<string, string> | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "plan_form",
+      "file": "src/meshpipeline/application/card_form_edit.py",
+      "line": 212,
+      "params": [
+        {
+          "name": "s",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "purpose",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        }
+      ],
+      "returns": "Record<string, unknown>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "setting_id",
+      "file": "src/meshpipeline/application/card_form_edit.py",
+      "line": 289,
+      "params": [
+        {
+          "name": "key",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "where",
+          "ts_type": "unknown",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "finish",
+      "file": "src/meshpipeline/application/card_form_edit.py",
+      "line": 297,
+      "params": [
+        {
+          "name": "form",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "mutates": [
+        "form"
+      ]
+    },
+    {
+      "name": "study_form",
+      "file": "src/meshpipeline/application/card_form_edit.py",
+      "line": 318,
+      "params": [
+        {
+          "name": "study",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "points",
+          "ts_type": "int | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        }
+      ],
+      "returns": "Record<string, unknown>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "family_form",
+      "file": "src/meshpipeline/application/card_form_edit.py",
+      "line": 346,
+      "params": [
+        {
+          "name": "pay",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "edit_form",
+      "file": "src/meshpipeline/application/card_form_edit.py",
+      "line": 451,
+      "params": [
+        {
+          "name": "form",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "ops",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "kind",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "actions",
+      "file": "src/meshpipeline/application/card_form_edit.py",
+      "line": 596,
+      "params": [
+        {
+          "name": "s",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "op",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "change_id",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "edit_result",
+      "file": "src/meshpipeline/application/card_form_edit.py",
+      "line": 654,
+      "params": [
+        {
+          "name": "form",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "ops",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "kind",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        }
+      ],
+      "returns": "Record<string, unknown>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "EditError",
+      "file": "src/meshpipeline/application/card_form_edit.py",
+      "line": 21,
+      "reason": "class: inherits from ValueError"
+    },
+    {
+      "name": "RowErrors",
+      "file": "src/meshpipeline/application/card_form_edit.py",
+      "line": 25,
+      "reason": "class: inherits from ValueError, public attribute `rows` set by `__init__`"
+    }
+  ],
+  "messages": true,
+  "end_state": "replace"
+}

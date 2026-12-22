@@ -14,18 +14,20 @@ import re
 import sys
 from multiprocessing import get_context
 sys.modules["dotenv"] = None
-sys.path[:0] = ["src", "rust/reply-rules-rs/python", "rust/step-ack-rs/python"]
+sys.path[:0] = ["src", "rust/reply-rules-rs/python", "rust/step-ack-rs/python", "rust/reply-guard-rs/python"]
 logging.disable(50)
+import reply_guard_rs
 import reply_rules_rs
 import step_ack_rs
 from meshpipeline.agents.intake import flow as F
+from meshpipeline.agents.intake import reply_guard as RG
 from meshpipeline.agents.intake import reply_rules as RR
 from meshpipeline.agents.intake import step_ack as S
 from meshpipeline.application import geometry_confirmation as GC
 from meshpipeline.application import purpose_map as PM
 from meshpipeline.contracts import flow_conditions as FC
 
-PORT = {RR: reply_rules_rs, S: step_ack_rs}
+PORT = {RR: reply_rules_rs, S: step_ack_rs, RG: reply_guard_rs}
 
 
 def same(calls):
@@ -37,7 +39,7 @@ def same(calls):
                 got.append(repr(getattr(m, fn)(*arg, **kw)))
             except Exception as e:  # noqa: BLE001 - the error is part of the answer
                 got.append(f"{type(e).__name__}: {e}")
-        if got[0] != got[1] and not (fn == "numbers" and eval(got[0]) == eval(got[1])):
+        if got[0] != got[1]:
             bad.append((mod.__name__[-16:], fn, str(arg)[:400], str(kw), *got))
     return n, bad
 
@@ -51,7 +53,11 @@ def points(part):
         if 0xD800 <= cp < 0xE000:
             continue
         c = chr(cp)
-        yield RR, "numbers", (f"4{c}5 1,{c}20 {c}",), {}
+        # the numbers a reply and what was set hold, each written one way (reply_guard._numbers, _norm_num): the
+        # refusal names the values set, so every code point's reading of them is compared
+        did = {"did_this_turn": [{"status": "set", "what": f"4{c}5 1,{c}20 {c} 2,50 0.0", "where": f"{c}3.0"},
+                                 {"status": "set_differently", "why": f"1{c}0 mm", "where": f"7,{c}5"}]}
+        yield RG, "check", (f"The size is now set to 4{c}5 mm and 1,{c}20 mm.", did), {}
         yield RR, "cites_a_rule", (f"{c}NOTE-1{c}, A{c}-2",), {}
         yield RR, "is_banned", (f"{c}as an a{c}",), {}
         yield RR, "is_filler", (f"not{c}ed got{c}it {c}noted{c}",), {}

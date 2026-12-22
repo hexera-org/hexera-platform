@@ -1,0 +1,92 @@
+{
+  "unit": "src/meshpipeline/application/card_form_edit.py",
+  "files": 17,
+  "fingerprint": "27a7a73ec526d92d",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
+    "src/meshpipeline/application/card_form_edit.py": "d679ae7a0473d6ca92a4197474529db9fac4c11a7b6d66577964f02d832d4990",
+    "src/meshpipeline/application/study_lead.py": "40d130b282bb681d0f7ed5b0f8150a6c5482b7c4d101411bac2c8511078096c6",
+    "src/meshpipeline/application/study_pick.py": "b0df9f8798ebf039cb6851958fa8ebab5da56b6fa0e18129f0b177f817b4ebb8",
+    "src/meshpipeline/engineer/__init__.py": "3ac1c0c6b81b1421b68714e4e52205082a8a5efdbd28ba9951a72519f05d09b5",
+    "src/meshpipeline/engineer/catalog.py": "17a5ed81b461182dd7e1fdeb65392842b93b6ec4ab1229e078ab53f5779e4e83",
+    "src/meshpipeline/engineer/controls.py": "46092e0f4b2468aafc7e8650347ed048cb3af07dcec43aa80a6c8dfede1dbf8d",
+    "src/meshpipeline/engineer/routes/__init__.py": "3882311b7547a29ef9a11dbd92f0f4853779727987ad1b8c4b1b358b4a26ccc1",
+    "src/meshpipeline/engineer/routes/base.py": "a92ad1823b6d5f5c93e8e88719187ae5d12d04a6e6fcf701dbfd537c3c0f3bbb",
+    "src/meshpipeline/engineer/routes/gmsh_fea.py": "0359ccda3556fb3d48859a1f082b61203b5620e87c974372a543c88dd285747f",
+    "src/meshpipeline/engines/__init__.py": "fc267deb3a699bcdb0aa4c06c48c12badf4464017e97292383c249ec7b83f8b9",
+    "src/meshpipeline/engines/bucket_files.py": "831260c7764330a768dcab2fd001dda939db50ebdad88236681d417b9aeb5b17",
+    "src/meshpipeline/engines/cfd_exports.py": "da1d28887d95830168761b976606206bfbe634ab6ab90c997dbf95234288e317",
+    "src/meshpipeline/engines/gmsh/__init__.py": "90a306bc4fc6ffa43e17a469f12c0e028fd3166612b6957d7ce1bbf0665eb75f",
+    "src/meshpipeline/engines/gmsh/driver.py": "1566f928c9133287d3f5d3d16b3cc25582a6262df507596c94c00bbe0316f473",
+    "src/meshpipeline/engines/gmsh/fea_tiny.py": "9658e0ad341525664f00677dd9decd55ce0f3870b489335fd6f42a830836cb7c"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 2473,
+  "cases_hash": "be7ceceacf11113e",
+  "coverage": {
+    "lines": 509,
+    "reached": 509,
+    "files": [
+      {
+        "file": "src/meshpipeline/application/card_form_edit.py",
+        "lines": 509,
+        "reached": 509,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 2473,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/application/__init__.py",
+    "src/meshpipeline/application/study_lead.py",
+    "src/meshpipeline/application/study_pick.py",
+    "src/meshpipeline/engineer/__init__.py",
+    "src/meshpipeline/engineer/catalog.py",
+    "src/meshpipeline/engineer/controls.py",
+    "src/meshpipeline/engineer/routes/__init__.py",
+    "src/meshpipeline/engineer/routes/base.py",
+    "src/meshpipeline/engineer/routes/gmsh_fea.py",
+    "src/meshpipeline/engines/__init__.py",
+    "src/meshpipeline/engines/bucket_files.py",
+    "src/meshpipeline/engines/cfd_exports.py",
+    "src/meshpipeline/engines/gmsh/__init__.py",
+    "src/meshpipeline/engines/gmsh/driver.py",
+    "src/meshpipeline/engines/gmsh/fea_tiny.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/card-form-edit-rs",
+      "--messages",
+      "--inputs",
+      "rust/card-form-edit-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}
