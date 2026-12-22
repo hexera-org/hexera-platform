@@ -7,6 +7,7 @@ import logging
 import math
 import tempfile
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -957,18 +958,27 @@ GMSH_TET10_TO_SOLVER = (0, 1, 2, 3, 4, 5, 6, 7, 9, 8)
 _TET_KEYS = ("scaled_jacobian", "aspect", "jac_ratio", "min_dihedral", "max_dihedral")
 
 
+#: tetrahedra measured at a time: a chunk's arrays stay near the processor's cache
+_TET_CHUNK = 20_000
+
+
 def tet_measures(X: np.ndarray) -> dict[str, np.ndarray]:
     """engines/fea_quality.element_measures on one block of tetrahedra (E, 4|10, 3; midside nodes in the solver's
-    order), in chunks: the corner scaled Jacobian (#1130: one figure for 4- and 10-node tets, below 0 when invalid,
+    order), in chunks on the job's cores: the corner scaled Jacobian (#1130: one figure for 4- and 10-node tets, below 0 when invalid,
     curved included), the aspect and Jacobian ratios, the dihedral angles."""
+    from meshpipeline.engines.determinism import job_cpus
     from meshpipeline.engines.fea_quality import element_measures
 
-    got: dict[str, list[np.ndarray]] = {k: [] for k in _TET_KEYS}
-    for at in range(0, len(X), 200_000):
-        m = element_measures(X[at:at + 200_000])
-        for key in _TET_KEYS:
-            got[key].append(np.asarray(m[key], dtype=float))
-    return {k: np.concatenate(v) if v else np.zeros(0) for k, v in got.items()}
+    def one(at: int) -> list[np.ndarray]:
+        m = element_measures(X[at:at + _TET_CHUNK])
+        return [np.asarray(m[key], dtype=float) for key in _TET_KEYS]
+    starts = range(0, len(X), _TET_CHUNK)
+    if len(starts) < 2:
+        got = [one(at) for at in starts]
+    else:                                 # (numpy lets go of Python's lock while it computes)
+        with ThreadPoolExecutor(max_workers=max(1, min(int(job_cpus()), len(starts)))) as pool:
+            got = list(pool.map(one, starts))
+    return {k: np.concatenate([g[i] for g in got]) if got else np.zeros(0) for i, k in enumerate(_TET_KEYS)}
 
 
 def shape_measures(blocks: list[np.ndarray], measured: list[dict[str, np.ndarray]] | None = None) -> dict[str, Any]:

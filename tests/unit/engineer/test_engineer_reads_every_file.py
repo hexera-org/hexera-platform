@@ -560,6 +560,21 @@ def test_the_same_file_again_takes_over_the_reading_of_this_owner_only(upload_re
     assert [q["session_id"] for q in upload_read.queued] == ["s4"]
 
 
+@pytest.mark.parametrize("was", [{"read_as": "skin"}, {"reader": "older code"}, {"reader": None}],
+                         ids=["a step down", "read by other code", "read before this was kept"])
+def test_a_failed_or_older_reading_of_the_same_file_is_read_afresh(upload_read, was):
+    """21 Dec, dev-areen: an assembly's failed reading came back on every upload of it after the fault was fixed."""
+    EP = upload_read.EP
+    source = {"source_id": "s1", "sha256": "a" * 64}
+    assert EP.queue_preread("s1", "u1", source)
+    assert EP.preread(**upload_read.queued.pop()) == {"state": "done"}
+    mark = EP._marker(upload_read.store, "s1")
+    assert mark["reader"] == EP._reader() and mark["read_as"] in ("cad", "surface")
+    EP._put_marker(upload_read.store, "s1", {**mark, **was})
+    assert EP.queue_preread("s2", "u1", source)
+    assert [q["session_id"] for q in upload_read.queued] == ["s2"]
+
+
 def test_a_later_message_opens_the_part_only_when_something_needs_it(files, tmp_path, monkeypatch):
     """18 Dec: every later message read and sewed the file again (9 to 13 s on a 255-face IGES) for a turn that opens no
     part. The same reading is still what a build opens."""
