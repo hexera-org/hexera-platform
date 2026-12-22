@@ -177,6 +177,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "build-details-rs"
+version = "0.1.0"
+dependencies = [
+ "build-ledger-data-rs",
+ "final-result-rs",
+ "ground-plane-rs",
+ "mimalloc",
+ "num-bigint",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "build-ledger-data-rs"
 version = "0.1.0"
 dependencies = [
@@ -1581,6 +1597,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "quality-metrics-rs"
+version = "0.1.0"
+dependencies = [
+ "ground-plane-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "spread-records-rs",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "quinn"
 version = "0.11.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1938,6 +1968,7 @@ dependencies = [
  "api-key-rs",
  "axum",
  "billing-service-rs",
+ "build-details-rs",
  "build-ledger-data-rs",
  "build-ledger-record-rs",
  "build-slots-rs",
@@ -1960,6 +1991,7 @@ dependencies = [
  "percent-encoding",
  "projects-rs",
  "py-compat",
+ "quality-metrics-rs",
  "redis",
  "regex",
  "repair-goal-rs",

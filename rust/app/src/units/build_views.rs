@@ -437,6 +437,83 @@ async fn spreads_for(b: &Value) -> Served<Value> {
     Ok(Value::Object(out))
 }
 
+/// `builds._numbers`: the other builds named in `vs` (digits only, not `own`, each once, at most twelve).
+fn numbers(raw: &str, own: i64) -> Vec<i64> {
+    let mut out: Vec<i64> = Vec::new();
+    for bit in raw.split(',') {
+        let bit =
+            bit.trim_matches(|c: char| c.is_whitespace() || ('\u{1C}'..='\u{1F}').contains(&c));
+        if !bit.is_empty()
+            && bit.bytes().all(|b| b.is_ascii_digit())
+            && let Ok(n) = bit.parse::<i64>()
+            && n != own
+            && !out.contains(&n)
+        {
+            out.push(n);
+        }
+    }
+    out.truncate(12);
+    out
+}
+
+/// `builds._metrics_of`: build `n`'s colour-by measures, `[]` when its view cannot be read now.
+async fn metrics_of(sid: uuid::Uuid, n: i64) -> Vec<Value> {
+    let Ok(m) = mesh(sid, n).await else {
+        return Vec::new();
+    };
+    let Ok(surface) = surface_of(&m).await else {
+        return Vec::new();
+    };
+    quality_metrics_rs::port::available(Some(surface)).unwrap_or_default()
+}
+
+/// `GET .../builds/{n}/details`: what the Compare panel says about one selected mesh (application/build_details).
+pub(super) async fn details(p: &Principal, sid: uuid::Uuid, n: i64, vs: &str) -> Served<Value> {
+    let all = placed(sid, builds(sid).await?).await?;
+    let Some(build) = all.iter().find(|b| b["number"] == json!(n)).cloned() else {
+        return Err(missing(format!("This part has no build #{n}.")));
+    };
+    let want = numbers(vs, n);
+    let others: Vec<Value> = all
+        .iter()
+        .filter(|b| b["number"].as_i64().is_some_and(|x| want.contains(&x)))
+        .cloned()
+        .collect();
+    let building = text(&build, "status") == "building";
+    let spreads = if building {
+        None
+    } else {
+        spreads_for(&build).await.ok()
+    };
+    let metrics = if building {
+        Vec::new()
+    } else {
+        metrics_of(sid, n).await
+    };
+    let read = if let Some(job) = build["job_id"].as_str().filter(|j| !j.is_empty()) {
+        match uuid::Uuid::parse_str(job) {
+            Ok(job) => job_status::outputs_and_result(p, job).await,
+            Err(e) => Err(e.to_string()),
+        }
+    } else if let Some(study) = build["study_id"].as_str().filter(|s| !s.is_empty()) {
+        super::study_outputs(study, n).await.map(|o| (o, None))
+    } else {
+        Ok((json!([]), None))
+    };
+    let (outputs, fr) = read.unwrap_or_else(|e| {
+        eprintln!("details: the files of build #{n} were not read: {e}");
+        (json!([]), None)
+    });
+    Ok(build_details_rs::port::details_of(
+        build,
+        Some(json!(others)),
+        spreads,
+        Some(json!(metrics)),
+        Some(outputs),
+        fr,
+    )?)
+}
+
 /// `builds._build`: the part's build `n`, or the list's own words that there is none.
 async fn listed(sid: uuid::Uuid, n: i64) -> Served<Value> {
     let found = build(sid, n).await?;

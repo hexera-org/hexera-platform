@@ -186,7 +186,8 @@
         "GET /api/v1/parts/{sid}/builds/{n}/spreads",
         "GET /api/v1/parts/{sid}/builds/{n}/surface",
         "GET /api/v1/parts/{sid}/builds/{n}/grid-surface",
-        "GET /api/v1/parts/{sid}/builds/{n}/compare/{name}.png"
+        "GET /api/v1/parts/{sid}/builds/{n}/compare/{name}.png",
+        "GET /api/v1/parts/{sid}/builds/{n}/details"
       ],
       "switch": "RUST_ANYTHING_UNIT_BUILD_LEDGER_RECORD"
     }

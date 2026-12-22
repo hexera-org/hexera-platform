@@ -51,6 +51,8 @@ signoff-report-rs = { path = "../signoff-report-rs", default-features = false }
 build-ledger-record-rs = { path = "../build-ledger-record-rs", default-features = false }
 repair-report-rs = { path = "../repair-report-rs", default-features = false }
 build-ledger-data-rs = { path = "../build-ledger-data-rs", default-features = false }
+build-details-rs = { path = "../build-details-rs", default-features = false }
+quality-metrics-rs = { path = "../quality-metrics-rs", default-features = false }
 edge-health-rs = { path = "../edge-health-rs", default-features = false }
 fea-check-rs = { path = "../fea-check-rs", default-features = false }
 build-slots-rs = { path = "../build-slots-rs", default-features = false }

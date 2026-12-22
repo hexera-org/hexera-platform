@@ -736,6 +736,22 @@ pub async fn repair_report(
 }
 
 /// `builds.build_outputs` for a build a job made: its offered downloads, none for a cancelled run.
+/// `builds._outputs_and_result` for a job's build: its offered downloads and the job's stored final result (none for a
+/// job that is not the caller's or was cancelled; `{}` when what is stored is no dict).
+pub async fn outputs_and_result(
+    p: &Principal,
+    job: uuid::Uuid,
+) -> Result<(Value, Option<Value>), String> {
+    let Some((status, _, fr)) = own_job(p, job).await? else {
+        return Ok((json!([]), None));
+    };
+    if status == "cancelled" {
+        return Ok((json!([]), None));
+    }
+    let fr = fr.filter(Value::is_object).unwrap_or_else(|| json!({}));
+    Ok((outputs(p, job).await?, Some(fr)))
+}
+
 pub async fn outputs(p: &Principal, job: uuid::Uuid) -> Result<Value, String> {
     let col = |e: sqlx::Error| e.to_string();
     let Some((status, _, fr)) = own_job(p, job).await? else {
